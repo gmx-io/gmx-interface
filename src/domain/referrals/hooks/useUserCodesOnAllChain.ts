@@ -2,23 +2,24 @@ import chunk from "lodash/chunk";
 import { Hash } from "viem";
 
 import { getIndexerUrl } from "config/indexers";
+import { REFERRAL_SUPPORTED_CHAIN_IDS } from "lib/indexers";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
 import { decodeReferralCode } from "sdk/utils/referrals";
 
 import type { CodeOwnershipInfo } from "../types";
 
 type CodeOwnersGraphqlResponse = {
-  referralCodes: Array<{ owner: string; id: string }>;
+  ReferralCodeOwner: Array<{ owner: string; code: string }>;
 };
 
-// subgraph defaults to 100 rows and caps `first` at 1000
+// Envio returns at most 1000 rows per query
 const MAX_CODES_PER_QUERY = 1000;
 
 const CODE_OWNERS_GQL = /* GraphQL */ `
-  query allCodes($codes: [String!]!, $first: Int!) {
-    referralCodes(first: $first, where: { code_in: $codes }) {
+  query allCodes($chainId: Int!, $codes: [String!]!, $limit: Int!) {
+    ReferralCodeOwner(limit: $limit, where: { chainId: { _eq: $chainId }, code: { _in: $codes } }) {
       owner
-      id
+      code
     }
   }
 `;
@@ -32,14 +33,16 @@ export async function getCodeOwnersData(
     return undefined;
   }
 
-  const referralsUrl = getIndexerUrl(chainId, "referrals");
-  if (!referralsUrl) return undefined;
+  // referral codes are only checked on the chains the referrals subgraph covered
+  const envioUrl = REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId) ? getIndexerUrl(chainId, "envio") : undefined;
+  if (!envioUrl) return undefined;
 
   const responses = await Promise.all(
     chunk(codes, MAX_CODES_PER_QUERY).map((codesChunk) =>
-      graphqlFetcher<CodeOwnersGraphqlResponse>(referralsUrl, CODE_OWNERS_GQL, {
+      graphqlFetcher<CodeOwnersGraphqlResponse>(envioUrl, CODE_OWNERS_GQL, {
+        chainId,
         codes: codesChunk,
-        first: codesChunk.length,
+        limit: codesChunk.length,
       })
     )
   );
@@ -48,8 +51,8 @@ export async function getCodeOwnersData(
   for (const res of responses) {
     if (!res) return undefined;
 
-    for (const referralCode of res.referralCodes) {
-      codeOwners[referralCode.id] = referralCode.owner;
+    for (const referralCode of res.ReferralCodeOwner) {
+      codeOwners[referralCode.code] = referralCode.owner;
     }
   }
 
