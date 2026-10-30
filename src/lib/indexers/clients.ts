@@ -19,6 +19,11 @@ const avalancheSubsquidClient = createClient(AVALANCHE, "subsquid");
 const avalancheFujiSubsquidClient = createClient(AVALANCHE_FUJI, "subsquid");
 const arbitrumSepoliaSubsquidClient = createClient(ARBITRUM_SEPOLIA, "subsquid");
 const megaethSubsquidClient = createClient(MEGAETH, "subsquid");
+const arbitrumEnvioClient = createClient(ARBITRUM, "envio");
+const avalancheEnvioClient = createClient(AVALANCHE, "envio");
+const avalancheFujiEnvioClient = createClient(AVALANCHE_FUJI, "envio");
+const arbitrumSepoliaEnvioClient = createClient(ARBITRUM_SEPOLIA, "envio");
+const megaethEnvioClient = createClient(MEGAETH, "envio");
 export const REFERRAL_SUPPORTED_CHAIN_IDS = isDevelopment()
   ? [ARBITRUM, AVALANCHE, MEGAETH, AVALANCHE_FUJI]
   : [ARBITRUM, AVALANCHE, MEGAETH];
@@ -67,6 +72,30 @@ export function getSubsquidGraphClient(chainId: number) {
 
   if (chainId === MEGAETH) {
     return megaethSubsquidClient;
+  }
+
+  return null;
+}
+
+export function getEnvioGraphClient(chainId: number) {
+  if (chainId === ARBITRUM) {
+    return arbitrumEnvioClient;
+  }
+
+  if (chainId === AVALANCHE) {
+    return avalancheEnvioClient;
+  }
+
+  if (chainId === AVALANCHE_FUJI) {
+    return avalancheFujiEnvioClient;
+  }
+
+  if (chainId === ARBITRUM_SEPOLIA) {
+    return arbitrumSepoliaEnvioClient;
+  }
+
+  if (chainId === MEGAETH) {
+    return megaethEnvioClient;
   }
 
   return null;

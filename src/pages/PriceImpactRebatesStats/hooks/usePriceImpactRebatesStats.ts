@@ -6,12 +6,12 @@ import { getAddress } from "viem";
 import { MarketInfo, useMarketsInfoRequest } from "domain/synthetics/markets";
 import { TokenData, useTokensDataRequest } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
-import { getSyntheticsGraphClient } from "lib/indexers";
+import { getEnvioGraphClient } from "lib/indexers";
 import { getByKey } from "lib/objects";
 
 type RawRebateGroup = {
   id: string;
-  timeKey: string;
+  timeKey: number;
   marketAddress: string;
   tokenAddress: string;
   factor: string;
@@ -43,6 +43,16 @@ export type UserRebate = {
 };
 
 const pageSize = 1000;
+// the synthetics-stats subgraph broke timeKey ties by lowercase id descending and returned a group's
+// claimables ordered by lowercase id, capped at its default of 100; the page keeps showing exactly those.
+// Envio ids are checksummed and its database compares them case-sensitively, so the order is redone here.
+const claimablesPerGroup = 100;
+
+function compareLowercaseIds(a: { id: string }, b: { id: string }) {
+  const aId = a.id.toLowerCase();
+  const bId = b.id.toLowerCase();
+  return aId < bId ? -1 : aId > bId ? 1 : 0;
+}
 
 export const usePriceImpactRebateGroups = (
   pageIndex: number,
@@ -67,27 +77,27 @@ export const usePriceImpactRebateGroups = (
     setLoadedPageIndex(-1);
   }, [inclReviewed]);
 
-  const client = getSyntheticsGraphClient(chainId);
+  const client = getEnvioGraphClient(chainId);
 
   useEffect(() => {
     if (!marketsReady) return;
 
     async function load() {
       if (!client) throw new Error(`Unsupported chain ${chainId}`);
+      // id breaks timeKey ties, so offset pages neither repeat nor skip groups
       const query = gql(`{
-        claimableCollateralGroups(
-          skip: ${pageIndex * pageSize}
-          first: ${pageSize}
-          orderBy: timeKey
-          orderDirection: desc
-          where: { ${inclReviewed ? "" : "factor: 0"} }
+        ClaimableCollateralGroup(
+          offset: ${pageIndex * pageSize}
+          limit: ${pageSize}
+          order_by: [{ timeKey: desc }, { id: desc }]
+          where: { chainId: { _eq: ${chainId} }${inclReviewed ? "" : ', factor: { _eq: "0" }'} }
         ) {
             id
             timeKey
             marketAddress
             tokenAddress
             factor
-            claimables {
+            claimables(where: { value: { _gt: "0" } }, order_by: { id: asc }) {
               id
               account
               value
@@ -98,24 +108,29 @@ export const usePriceImpactRebateGroups = (
 
       const { data } = await client.query({ query, fetchPolicy: "no-cache" });
 
-      const rebateGroups = data.claimableCollateralGroups.map(
-        (group: RawRebateGroup): RebateGroup => ({
-          factor: BigInt(group.factor),
-          id: group.id,
-          marketInfo: getByKey(marketsInfoDataLatest.current, getAddress(group.marketAddress)),
-          tokenData: getByKey(tokensDataLatest.current, getAddress(group.tokenAddress)),
-          timeKey: group.timeKey,
-          userRebates: group.claimables.map((userRebate) => ({
-            account: userRebate.account,
-            value: BigInt(userRebate.value),
-            factor: BigInt(userRebate.factor),
-            tokenData: getByKey(tokensDataLatest.current, getAddress(group.tokenAddress)),
+      const rebateGroups = [...data.ClaimableCollateralGroup]
+        .sort((a: RawRebateGroup, b: RawRebateGroup) => b.timeKey - a.timeKey || compareLowercaseIds(b, a))
+        .map(
+          (group: RawRebateGroup): RebateGroup => ({
+            factor: BigInt(group.factor),
+            id: group.id,
             marketInfo: getByKey(marketsInfoDataLatest.current, getAddress(group.marketAddress)),
-            timeKey: group.timeKey,
-            id: userRebate.id,
-          })),
-        })
-      );
+            tokenData: getByKey(tokensDataLatest.current, getAddress(group.tokenAddress)),
+            timeKey: String(group.timeKey),
+            userRebates: [...group.claimables]
+              .sort(compareLowercaseIds)
+              .slice(0, claimablesPerGroup)
+              .map((userRebate) => ({
+                account: userRebate.account,
+                value: BigInt(userRebate.value),
+                factor: BigInt(userRebate.factor),
+                tokenData: getByKey(tokensDataLatest.current, getAddress(group.tokenAddress)),
+                marketInfo: getByKey(marketsInfoDataLatest.current, getAddress(group.marketAddress)),
+                timeKey: String(group.timeKey),
+                id: userRebate.id,
+              })),
+          })
+        );
 
       setData(rebateGroups);
       setLoadedPageIndex(pageIndex);

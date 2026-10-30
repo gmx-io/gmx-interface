@@ -1,14 +1,14 @@
 import { gql } from "@apollo/client";
 import { ethers, TransactionResponse } from "ethers";
 import { useEffect, useMemo, useState } from "react";
-import { isAddress, type Hash, zeroAddress, zeroHash } from "viem";
+import { getAddress, isAddress, type Hash, zeroAddress, zeroHash } from "viem";
 
 import { getContract } from "config/contracts";
 import { REFERRAL_CODE_KEY } from "config/localStorage";
 import { isProtocolReferralCode } from "domain/referrals/utils/referralCode";
 import { callContract } from "lib/contracts";
 import { helperToast } from "lib/helperToast";
-import { getReferralsGraphClient } from "lib/indexers";
+import { getEnvioGraphClient, REFERRAL_SUPPORTED_CHAIN_IDS } from "lib/indexers";
 import { isAddressZero, isHashZero } from "lib/legacy";
 import { useMulticall } from "lib/multicall/useMulticall";
 import { basisPointsToFloat } from "lib/numbers";
@@ -426,17 +426,21 @@ export type AffiliateCodesState = {
   success: boolean;
 };
 
+// affiliates are stored lowercase, code owners in either spelling
 const AFFILIATE_CODES_QUERY = gql`
-  query userReferralCodes($account: String!) {
-    affiliateStats: affiliateStats(
-      first: 1000
-      orderBy: volume
-      orderDirection: desc
-      where: { period: total, affiliate_contains_nocase: $account }
+  query userReferralCodes($chainId: Int!, $account: String!, $accountSpellings: [String!]!) {
+    affiliateStats: AffiliateStat(
+      limit: 1000
+      order_by: [{ volume: desc }, { id: desc }]
+      where: { chainId: { _eq: $chainId }, period: { _eq: "total" }, affiliate: { _eq: $account } }
     ) {
       referralCode
     }
-    referralCodes(first: 1000, where: { owner_contains_nocase: $account }) {
+    referralCodes: ReferralCodeOwner(
+      limit: 1000
+      order_by: { id: asc }
+      where: { chainId: { _eq: $chainId }, owner: { _in: $accountSpellings } }
+    ) {
       code
     }
   }
@@ -450,7 +454,8 @@ export function useAffiliateCodes(chainId: ContractsChainId, account: string | u
 
     if (!chainId || !account || !enabled) return;
 
-    const client = getReferralsGraphClient(chainId);
+    // referral codes are only looked up on the chains the referrals subgraph covered
+    const client = REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId) ? getEnvioGraphClient(chainId) : null;
     if (!client) return;
 
     let cancelled = false;
@@ -458,7 +463,11 @@ export function useAffiliateCodes(chainId: ContractsChainId, account: string | u
     client
       .query<AffiliateCodesQueryResponse>({
         query: AFFILIATE_CODES_QUERY,
-        variables: { account },
+        variables: {
+          chainId,
+          account: account.toLowerCase(),
+          accountSpellings: [account.toLowerCase(), getAddress(account)],
+        },
         fetchPolicy: "network-only",
       })
       .then((res) => {
