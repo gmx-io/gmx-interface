@@ -3,17 +3,23 @@ import { useMemo } from "react";
 import useSWR from "swr";
 
 import { SECONDS_IN_DAY } from "lib/dates";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEnvioGraphClient } from "lib/indexers";
 import { Price } from "sdk/codegen/subsquid";
 import { queryPaginated } from "sdk/utils/indexers";
 
 import { Period } from "./usePoolsTimeRange";
 
 const PRICES_QUERY = gql`
-  query Prices($fromTimestamp: Int, $tokenAddress: String!, $limit: Int, $offset: Int) {
-    prices(
-      where: { isSnapshot_eq: true, snapshotTimestamp_gt: $fromTimestamp, token_eq: $tokenAddress, type_not_eq: v2 }
-      orderBy: snapshotTimestamp_ASC
+  query Prices($chainId: Int!, $fromTimestamp: Int, $tokenAddress: String!, $limit: Int, $offset: Int) {
+    prices: Price(
+      where: {
+        chainId: { _eq: $chainId }
+        isSnapshot: { _eq: true }
+        snapshotTimestamp: { _gt: $fromTimestamp }
+        token: { _eq: $tokenAddress }
+        type: { _neq: "v2" }
+      }
+      order_by: [{ snapshotTimestamp: asc }, { id: asc }]
       limit: $limit
       offset: $offset
     ) {
@@ -27,8 +33,12 @@ const PRICES_QUERY = gql`
 `;
 
 const INITIAL_PRICES_QUERY = gql`
-  query InitialPrices($tokenAddress: String!) {
-    prices(where: { isSnapshot_eq: true, token_eq: $tokenAddress }, orderBy: snapshotTimestamp_ASC, limit: 1) {
+  query InitialPrices($chainId: Int!, $tokenAddress: String!) {
+    prices: Price(
+      where: { chainId: { _eq: $chainId }, isSnapshot: { _eq: true }, token: { _eq: $tokenAddress } }
+      order_by: { snapshotTimestamp: asc }
+      limit: 1
+    ) {
       snapshotTimestamp
     }
   }
@@ -53,10 +63,11 @@ export function usePriceSnapshots({
     ["usePriceFirstSnapshotTimestamp", chainId, marketOrGlvTokenAddress],
     {
       fetcher: async () => {
-        const client = getSubsquidGraphClient(chainId);
+        const client = getEnvioGraphClient(chainId);
         const res = await client?.query<PriceQuery>({
           query: INITIAL_PRICES_QUERY,
           variables: {
+            chainId,
             tokenAddress: marketOrGlvTokenAddress,
           },
         });
@@ -70,13 +81,14 @@ export function usePriceSnapshots({
     ["usePriceSnapshots", period.periodStart, period.periodEnd, marketOrGlvTokenAddress],
     {
       fetcher: async () => {
-        const client = getSubsquidGraphClient(chainId);
+        const client = getEnvioGraphClient(chainId);
         const res = await queryPaginated(
           async (limit, offset) =>
             client
               ?.query<PriceQuery>({
                 query: PRICES_QUERY,
                 variables: {
+                  chainId,
                   fromTimestamp: period.periodStart,
                   tokenAddress: marketOrGlvTokenAddress,
                   limit,
