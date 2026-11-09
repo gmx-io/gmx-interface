@@ -4077,6 +4077,7 @@ msgstr "Confirmar compensación"
 msgid "Generating shareable image..."
 msgstr "Generando imagen para compartir..."
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "RANK"
@@ -4348,6 +4349,10 @@ msgid "Open positions"
 msgstr "Posiciones abiertas"
 
 #: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "Use code {0}"
+msgstr ""
+
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Blockchain gas fee (not GMX-specific). Doesn't impact your margin."
 msgstr "Comisión de Gas de la blockchain (no específica de GMX). No afecta a su margen."
