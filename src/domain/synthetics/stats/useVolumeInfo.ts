@@ -1,19 +1,20 @@
 import { gql } from "@apollo/client";
 import useSWR from "swr";
 
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEnvioGraphClient } from "lib/indexers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
 const query = gql`
-  query volumeInfo($lastTimestamp: Int!) {
-    hourlyVolumeInfos: volumeInfos(where: { timestamp_gte: $lastTimestamp, period_eq: "1h" }, limit: 3000) {
+  query volumeInfo($chainId: Int!, $lastTimestamp: Int!) {
+    hourlyVolumeInfos: VolumeInfo(
+      where: { chainId: { _eq: $chainId }, timestamp: { _gte: $lastTimestamp }, period: { _eq: "1h" } }
+      limit: 1000
+    ) {
       volumeUsd
       id
     }
-    totalVolumeInfos: volumeInfos(where: { period_eq: "total" }, limit: 1000) {
+    totalVolumeInfo: VolumeInfo_by_pk(id: "total", chainId: $chainId) {
       volumeUsd
-      period
-      id
     }
   }
 `;
@@ -21,15 +22,16 @@ const query = gql`
 export default function useVolumeInfo(chainId: number) {
   async function fetchVolumeData(chain: number, lastTimestamp: number) {
     try {
-      const client = getSubsquidGraphClient(chain);
+      const client = getEnvioGraphClient(chain);
       const { data } = await client!.query({
         query,
         variables: {
+          chainId: chain,
           lastTimestamp,
         },
         fetchPolicy: "no-cache",
       });
-      const { hourlyVolumeInfos, totalVolumeInfos } = data;
+      const { hourlyVolumeInfos, totalVolumeInfo } = data;
       const dailyVolume = hourlyVolumeInfos.reduce(
         (acc: bigint, { volumeUsd }: { volumeUsd: string }) => acc + BigInt(volumeUsd),
         0n
@@ -37,7 +39,7 @@ export default function useVolumeInfo(chainId: number) {
 
       return {
         dailyVolume,
-        totalVolume: BigInt(totalVolumeInfos[0].volumeUsd),
+        totalVolume: BigInt(totalVolumeInfo.volumeUsd),
       };
     } catch (error) {
       // eslint-disable-next-line no-console
