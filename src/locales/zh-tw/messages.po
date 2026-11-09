@@ -676,10 +676,6 @@ msgstr "倉位和抵押品帶來雙重 {indexSymbol} 曝險。清算價格高於
 msgid "GMX Account balance"
 msgstr "GMX Account 餘額"
 
-#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
-msgid "No GT holders to show yet"
-msgstr ""
-
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "Address copied!"
 msgstr "地址已複製！"
@@ -932,6 +928,7 @@ msgstr "由 GMX 社群開發的專案。<0/>與任何應用程式互動時請謹
 msgid "Active, no expiry, unlimited actions, pending next trade"
 msgstr "使用中，無到期時間，無限操作，等待下一筆交易"
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
@@ -4501,6 +4498,13 @@ msgstr "每 4 小時計入 {tokenSymbol} 價格。無需領取。"
 #: src/pages/Stats/statsTabs.ts
 msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr "Arbitrum 與 Avalanche 上的 11 個 GMX 國庫錢包，其中包含 GMX 買回錢包。代幣以 Oracle 價格計價，GM 與 GLV 代幣以池價值計價，另含 Uniswap V3 與 Venus 倉位。不含 MegaETH 與 Pendle 倉位。"
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "GT HOLDINGS"
+msgstr ""
+
+#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
+msgid "Yield trading"
+msgstr "收益交易"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
@@ -15768,7 +15772,7 @@ msgid "Where can I read more?"
 msgstr "哪裡可以閱讀更多資訊？"
 
 #: src/components/Referrals/Solana/TopGtHoldersModal.tsx
-msgid "GT"
+msgid "Top holders are not available yet"
 msgstr ""
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx

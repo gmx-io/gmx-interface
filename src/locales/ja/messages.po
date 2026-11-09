@@ -676,10 +676,6 @@ msgstr "ポジションと担保による{indexSymbol}の二重エクスポー�
 msgid "GMX Account balance"
 msgstr "GMX Account残高"
 
-#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
-msgid "No GT holders to show yet"
-msgstr ""
-
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "Address copied!"
 msgstr "アドレスがコピーされました！"
@@ -932,6 +928,7 @@ msgstr "GMXコミュニティによって開発されたプロジェクトです
 msgid "Active, no expiry, unlimited actions, pending next trade"
 msgstr "有効、期限なし、アクション無制限、次の取引待ち"
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
@@ -4501,6 +4498,13 @@ msgstr "4時間ごとに{tokenSymbol}の価格に反映されます。受け取�
 #: src/pages/Stats/statsTabs.ts
 msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr "ArbitrumおよびAvalanche上のGMXトレジャリーウォレット11個で、GMX買い戻しウォレットも含まれます。トークンはOracle価格、GMおよびGLVトークンはプール価値で評価し、Uniswap V3とVenusのポジションも加えています。MegaETHとPendleのポジションは含まれません。"
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "GT HOLDINGS"
+msgstr ""
+
+#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
+msgid "Yield trading"
+msgstr "利回りトレーディング"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
@@ -15768,7 +15772,7 @@ msgid "Where can I read more?"
 msgstr "詳細はどこで確認できますか？"
 
 #: src/components/Referrals/Solana/TopGtHoldersModal.tsx
-msgid "GT"
+msgid "Top holders are not available yet"
 msgstr ""
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
