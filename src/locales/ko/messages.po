@@ -685,10 +685,6 @@ msgstr "포지션과 담보에서 {indexSymbol}에 대한 이중 노출이 발�
 msgid "GMX Account balance"
 msgstr "GMX Account 잔액"
 
-#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
-msgid "No GT holders to show yet"
-msgstr ""
-
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "Address copied!"
 msgstr "주소가 복사되었습니다!"
@@ -954,6 +950,7 @@ msgstr "GMX 커뮤니티에서 개발한 프로젝트입니다. <0/>모든 앱�
 msgid "Active, no expiry, unlimited actions, pending next trade"
 msgstr "활성, 만료 없음, 작업 무제한, 다음 거래 대기 중"
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
@@ -4680,6 +4677,13 @@ msgstr "4시간마다 {tokenSymbol} 가격에 반영됩니다. 수령할 필요�
 #: src/pages/Stats/statsTabs.ts
 msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr "Arbitrum 및 Avalanche의 GMX 트레저리 지갑 11개를 대상으로 하며, GMX 바이백 지갑도 여기에 포함됩니다. 토큰은 Oracle 가격, GM 및 GLV 토큰은 풀 가치로 평가하며, Uniswap V3 및 Venus 포지션도 포함합니다. MegaETH 및 Pendle 포지션은 포함되지 않습니다."
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "GT HOLDINGS"
+msgstr ""
+
+#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
+msgid "Yield trading"
+msgstr "수익률 트레이딩"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
@@ -16474,7 +16478,7 @@ msgid "Where can I read more?"
 msgstr "자세한 내용은 어디에서 확인할 수 있습니까?"
 
 #: src/components/Referrals/Solana/TopGtHoldersModal.tsx
-msgid "GT"
+msgid "Top holders are not available yet"
 msgstr ""
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx

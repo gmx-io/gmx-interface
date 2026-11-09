@@ -685,10 +685,6 @@ msgstr "Double exposition {indexSymbol} liée à la position et à la garantie. 
 msgid "GMX Account balance"
 msgstr "Solde du GMX Account"
 
-#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
-msgid "No GT holders to show yet"
-msgstr ""
-
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "Address copied!"
 msgstr "Adresse copiée !"
@@ -954,6 +950,7 @@ msgstr "Projets développés par la communauté GMX. <0/>Faites preuve de pruden
 msgid "Active, no expiry, unlimited actions, pending next trade"
 msgstr "Active, sans expiration, actions illimitées, en attente du prochain trade"
 
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
@@ -4680,6 +4677,13 @@ msgstr "Versé dans le prix du {tokenSymbol} toutes les 4 heures. Rien à récup
 #: src/pages/Stats/statsTabs.ts
 msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr "Les 11 portefeuilles de la trésorerie GMX sur Arbitrum et Avalanche, dont le portefeuille de rachat de GMX. Tokens valorisés au prix Oracle, tokens GM et GLV à la valeur du pool, ainsi que les positions Uniswap V3 et Venus. Les positions MegaETH et Pendle ne sont pas incluses."
+#: src/components/Referrals/Solana/TopGtHoldersModal.tsx
+msgid "GT HOLDINGS"
+msgstr ""
+
+#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
+msgid "Yield trading"
+msgstr "Trading de rendement"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
@@ -16474,7 +16478,7 @@ msgid "Where can I read more?"
 msgstr "Où puis-je en savoir plus ?"
 
 #: src/components/Referrals/Solana/TopGtHoldersModal.tsx
-msgid "GT"
+msgid "Top holders are not available yet"
 msgstr ""
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
