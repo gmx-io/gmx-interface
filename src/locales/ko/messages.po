@@ -455,6 +455,11 @@ msgstr "예상 APR"
 msgid "Execute Market Swap"
 msgstr "Market Swap 실행됨"
 
+#: src/components/GtPoints/Buyback/SellableQuotaCard.tsx
+#: src/components/GtPoints/Buyback/SellGtModal.tsx
+msgid "Minimum sell amount is {0} GT."
+msgstr ""
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "One-Click Trading is unavailable for smart wallets"
 msgstr "One-Click Trading은 스마트 지갑에서 사용할 수 없습니다"
@@ -660,6 +665,10 @@ msgstr "{gasPaymentTokenSymbol}을(를) <0>스왑</0>하거나 <1>브릿지</1>�
 msgid "Rebates are paid in the collateral tokens used by your referrals. For example, if a referral trades with USDC collateral, your rebate portion will be in USDC."
 msgstr "리베이트는 추천을 받은 사용자가 사용한 담보 토큰으로 지급됩니다. 예를 들어 추천을 받은 사용자가 USDC 담보로 거래하면 리베이트 몫도 USDC로 지급됩니다."
 
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
+msgid "Select {0}"
+msgstr ""
+
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Idea stage, nothing shipped yet"
 msgstr "아이디어 단계, 아직 출시된 것 없음"
@@ -814,6 +823,10 @@ msgstr "{trades, plural, other {거래 #회, 일주일에 약 {perWeek}회}}"
 #: src/components/TVChartContainer/constants.ts
 msgid "Deposit margin"
 msgstr "증거금 입금"
+
+#: src/components/GtPoints/Stake/StakeFaq.tsx
+msgid "Yes. Each claim uses your position's Avg APR at that time. Rewards claimed earlier are not recalculated as Avg APR increases. To maximize your total GT rewards, claim once when you unstake."
+msgstr ""
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "From network"
@@ -1211,6 +1224,10 @@ msgstr "모든 포지션은 동일한 연결된 지갑에 속하며, 지갑 자�
 msgid "High external swap impact"
 msgstr "높은 외부 스왑 영향"
 
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Daily value"
+msgstr ""
+
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Keep more of what you earn"
 msgstr "수익을 더 많이 보존하십시오"
@@ -1341,6 +1358,11 @@ msgstr "가용 유동성"
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Scalper"
 msgstr "스캘퍼"
+
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Buyback price"
+msgstr ""
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
@@ -1766,6 +1788,10 @@ msgstr "스왑 수수료 계수 (음의 PI)"
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "No actions left"
 msgstr "남은 작업 없음"
+
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Last buyback price"
+msgstr ""
 
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Claimable balance"
@@ -2316,6 +2342,10 @@ msgstr "마켓을 하나 이상 선택하십시오"
 msgid "Virtual long token ID"
 msgstr "가상 롱 토큰 ID"
 
+#: src/components/GtPoints/Buyback/BuybackFaq.tsx
+msgid "GT buyback is GMX's incentive program for trading, providing liquidity, and making referrals on Solana. Every day, 99% of GMX's Solana fees fund GT buybacks, allowing users to sell eligible GT for USDC rewards."
+msgstr ""
+
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Deactivating..."
 msgstr "비활성화 중..."
@@ -2676,6 +2706,10 @@ msgstr "TP 가격을 지정가보다 낮게 설정하십시오"
 msgid "Which side did you take more often?"
 msgstr "어느 쪽을 더 자주 선택했나요?"
 
+#: src/components/GtPoints/Stake/StakeFaq.tsx
+msgid "GT rewards are based on your staked value, the time covered by each claim, and your position's average APR when you claim."
+msgstr ""
+
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Bridge transaction hash"
 msgstr "브릿지 트랜잭션 해시"
@@ -2833,7 +2867,12 @@ msgid "Set long Stop Market @ {formattedPrice}"
 msgstr "롱 스톱 마켓 @ {formattedPrice} 설정"
 
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 msgid "Avg APR"
+msgstr ""
+
+#: src/components/GtPoints/Stake/StakeModal.tsx
+msgid "You have no GLV or GM to stake. Buy some on the Pools page first."
 msgstr ""
 
 #: src/components/OrderEditor/OrderEditor.tsx
@@ -3044,6 +3083,10 @@ msgstr "주문이 이미 동결되었습니다"
 msgid "Your {year}\\non GMX"
 msgstr "GMX에서의\\n당신의 {year}년"
 
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Bought"
+msgstr ""
+
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 msgid "{orderTypeLabel} {positionText}, -{0}"
 msgstr "{orderTypeLabel} {positionText}, -{0}"
@@ -3073,6 +3116,10 @@ msgstr "가상 숏 토큰 ID"
 #: src/pages/LeaderboardPage/components/LeaderboardNavigation.tsx
 msgid "EIP-4844"
 msgstr "EIP-4844"
+
+#: src/components/GtPoints/Stake/StakeFaq.tsx
+msgid "Unstaking automatically claims the position's GT rewards. You can also claim GT without unstaking. Both actions support selecting multiple positions at once."
+msgstr ""
 
 #: src/components/TradeBox/TradeBox.tsx
 msgid "Keep leverage at {0}"
@@ -3306,6 +3353,10 @@ msgstr "추천한 트레이더의 모든 거래에서 수익이 발생합니다"
 msgid "{days, plural, one {# Day} other {# Days}}"
 msgstr "{days, plural, other {#일}}"
 
+#: src/components/GtPoints/My/VipTiers.tsx
+msgid "The referral discount applies only when you trade with a referral code."
+msgstr ""
+
 #: src/components/OrderItem/OrderItem.tsx
 msgid "Frozen"
 msgstr "동결됨"
@@ -3533,10 +3584,6 @@ msgstr "내 할인"
 msgid "Not even close."
 msgstr "전혀 아니에요."
 
-#: src/components/GtPoints/Buyback/SellGtModal.tsx
-msgid "The final price is set at the buyback. If more GT is submitted before then, you get less per GT. The sale counts toward {seasonName} only."
-msgstr ""
-
 #: src/components/GtPoints/Buyback/SellableQuotaCard.tsx
 msgid "How much GT you can sell this season. You earn quota when the traders you refer use GMX on Solana."
 msgstr ""
@@ -3577,10 +3624,6 @@ msgstr "리퍼럴 등급"
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 msgid "Withdrew {0} from {positionText}"
 msgstr "{positionText}에서 {0} 인출"
-
-#: src/components/GtPoints/Stake/StakeFaq.tsx
-msgid "No. Claiming doesn't change a position's staking time or APR, so you can claim whenever you like."
-msgstr ""
 
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{orderTypeText} {0} for {1}"
@@ -3642,6 +3685,7 @@ msgid "Account"
 msgstr "계정"
 
 #: src/components/GtPoints/My/UnclaimedGtCard.tsx
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
 msgid "Unclaimed GT"
 msgstr ""
@@ -4054,6 +4098,8 @@ msgstr "GMX 개선에 도움을 주십시오. 보안을 위해 당사는 먼저 
 msgid "Cancel margin deposit"
 msgstr "증거금 입금 취소"
 
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
 msgid "Minting price"
@@ -5227,6 +5273,10 @@ msgstr "소리 끄기"
 msgid "What kind of trader\\nwere you in {0}?"
 msgstr "{0}년의 나는\\n어떤 트레이더였을까요?"
 
+#: src/components/GtPoints/Stake/StakeModal.tsx
+msgid "Minimum stake is {minStakeText} (≈{minStakeUsdText})."
+msgstr ""
+
 #: src/components/GtPoints/Buyback/BuybackPoolCards.tsx
 msgid "Next buyback in"
 msgstr ""
@@ -5328,6 +5378,10 @@ msgstr "네트워크 상태"
 msgid "Price impact too high. Impact: {negativeImpactAmountText}, input: {amountAfterFeesText}"
 msgstr "가격 영향이 너무 높습니다. 영향: {negativeImpactAmountText}, 입력: {amountAfterFeesText}"
 
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Minting price {0}"
+msgstr ""
+
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "What networks are supported?"
 msgstr "지원되는 네트워크는 무엇인가요?"
@@ -5363,6 +5417,7 @@ msgstr "업로드 중..."
 msgid "Unstake requested"
 msgstr "언스테이킹 요청 완료"
 
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
 msgid "Initial value"
 msgstr ""
@@ -7051,10 +7106,6 @@ msgstr "수령 중..."
 msgid "<0><1>@GMX_IO</1> enters into a Data Partnership with Token Terminal. GMX is a leading permissionless perpetual exchange built on <2>@Arbitrum</2> and <3>@Avax</3>.</0><4>The protocol serves as a foundational liquidity baselayer for multichain DeFi.</4><5>With ~$280 billion in notional trading volume and counting, GMX recognized the need for reliable and data-driven stakeholder reporting.</5>"
 msgstr "<0><1>@GMX_IO</1>가 Token Terminal과 데이터 파트너십을 체결했습니다. GMX는 <2>@Arbitrum</2> 및 <3>@Avax</3> 기반의 선도적인 무허가형 무기한 거래소입니다.</0><4>이 프로토콜은 멀티체인 DeFi를 위한 기초 유동성 베이스레이어 역할을 합니다.</4><5>약 $2,800억의 명목 거래량을 달성한 GMX는 신뢰성 있고 데이터 기반의 이해관계자 보고의 필요성을 인식했습니다.</5>"
 
-#: src/components/GtPoints/Stake/StakeModal.tsx
-msgid "You have no GLV or GM to stake yet."
-msgstr ""
-
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
 msgid "No staking history yet"
 msgstr ""
@@ -7064,7 +7115,7 @@ msgstr ""
 #: src/components/Earn/AdditionalOpportunities/OpportunityFilters.tsx
 #: src/components/GmList/GmList.tsx
 #: src/components/GmList/GmList.tsx
-#: src/components/GtPoints/Global/GtMintingChart.tsx
+#: src/components/GtPoints/chartPeriods.ts
 #: src/components/OrdersModal/OrdersModal.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
@@ -7333,6 +7384,7 @@ msgstr "v:"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/GtPoints/Stake/StakeReviewModal.tsx
 msgid "Unstake"
 msgstr "언스테이킹"
@@ -7348,6 +7400,10 @@ msgstr "서명:"
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "This action is disabled"
 msgstr "이 작업은 비활성화되어 있습니다"
+
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "No buybacks yet"
+msgstr ""
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
@@ -7523,7 +7579,7 @@ msgstr "출금"
 msgid "Each pool counts under the market it backs, the market it supports trading for: its index token on EVM, the pair in its name on Solana. Pools backing the same market are added up, across pools and chains, and RWA and Other each combine several markets. Swap-only pools back no market and count under their long token."
 msgstr "각 풀은 자신이 뒷받침하는 마켓, 즉 거래를 지원하는 마켓으로 집계됩니다. EVM에서는 인덱스 토큰, Solana에서는 풀 이름에 있는 페어가 기준입니다. 같은 마켓을 뒷받침하는 풀은 풀과 체인에 관계없이 합산되며, RWA와 기타는 각각 여러 마켓을 묶은 항목입니다. 스왑 전용 풀은 뒷받침하는 마켓이 없으므로 롱 토큰으로 집계됩니다."
 
-#: src/components/GtPoints/Global/GtMintingChart.tsx
+#: src/components/GtPoints/chartPeriods.ts
 msgid "180d"
 msgstr ""
 
@@ -7602,6 +7658,10 @@ msgstr "전환 요청이 전송되었습니다"
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Sellable cap for pool GM: {0} [{1}] reached, as tokens are reserved by traders. Choose a different pool, reduce the sell size, or split the withdrawal across pools."
 msgstr "트레이더가 토큰을 예약하여 풀 GM: {0} [{1}]의 판매 가능 한도에 도달했습니다. 다른 풀을 선택하거나, 판매 규모를 줄이거나, 출금을 여러 풀로 분할하십시오."
+
+#: src/components/GtPoints/My/VipTiers.tsx
+msgid "VIP {0} discount"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Positive impact factor"
@@ -8341,6 +8401,10 @@ msgstr "나의 일반적인 포지션은 {duration} 유지됐어요"
 msgid "Permits testing"
 msgstr "허가 테스트"
 
+#: src/components/GtPoints/My/VipTiers.tsx
+msgid "Total with referral"
+msgstr ""
+
 #: src/components/GtPoints/Global/GtMintingChart.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
 msgid "Total minted"
@@ -8706,6 +8770,7 @@ msgstr "esGMX 보상"
 msgid "TP"
 msgstr "TP"
 
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
 msgid "Token"
 msgstr ""
@@ -9281,6 +9346,7 @@ msgstr "무기한 선물"
 
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/GtPoints/Stake/StakeReviewModal.tsx
 msgid "Claim GT"
 msgstr ""
@@ -9325,6 +9391,10 @@ msgstr "USDT0이 현재 {destinationNetworkName}(으)로의 {tokenSymbol} 전송
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral. Liquidation price varies with {collateralSymbol} price."
 msgstr "혼합 익스포저: {indexSymbol} 숏 + {collateralSymbol} 담보 롱. 청산가는 {collateralSymbol} 가격에 따라 달라집니다."
+
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "USDC paid per GT in the most recent buyback. It never goes above the minting price."
+msgstr ""
 
 #: src/components/GtPoints/Stake/StakeFaq.tsx
 msgid "How are GT rewards calculated?"
@@ -9920,6 +9990,10 @@ msgstr "이 설정은 언제든지 설정 메뉴에서 또는 포지션을 청�
 msgid "Apply referral code"
 msgstr "추천 코드 적용"
 
+#: src/components/GtPoints/Stake/StakeReviewModal.tsx
+msgid "Claiming early may reduce your total GT rewards. For maximum rewards, claim when you unstake."
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact exponent (positive)"
 msgstr "영향 지수 (양의 영향)"
@@ -9948,10 +10022,6 @@ msgstr "가격, 마켓, 포지션, 주문 — 호출 한 번이면 됩니다"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "No GMX trades in {year}"
 msgstr "{year}년 GMX 거래 없음"
-
-#: src/components/GtPoints/Stake/StakeFaq.tsx
-msgid "Each stake position earns GT on its staked value at its current APR. The GT adds up as unclaimed GT until you claim it."
-msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Can't withdraw collateral. Remaining collateral would be below minimum"
@@ -10444,6 +10514,10 @@ msgstr "Gas"
 msgid "Withdrawing {balanceFormatted} to main account..."
 msgstr "메인 계정으로 {balanceFormatted}을(를) 출금하는 중…"
 
+#: src/components/GtPoints/Stake/StakeModal.tsx
+msgid "Buy GLV / GM"
+msgstr ""
+
 #: src/components/PositionList/SymbolSortDropdown.tsx
 msgid "Symbol (A to Z)"
 msgstr "심볼(A~Z)"
@@ -10755,7 +10829,6 @@ msgstr "짧은 기간의 성과는 장기 성과를 반영하지 않을 수 있�
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
-#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Asset"
 msgstr "자산"
@@ -10974,7 +11047,7 @@ msgstr "즉시"
 
 #. Change against 30 days earlier
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
-#: src/components/GtPoints/Global/GtMintingChart.tsx
+#: src/components/GtPoints/chartPeriods.ts
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "30d"
@@ -11467,7 +11540,7 @@ msgid "Position fee factor (negative PI)"
 msgstr "포지션 수수료 계수 (음수 PI)"
 
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
-#: src/components/GtPoints/Global/GtMintingChart.tsx
+#: src/components/GtPoints/chartPeriods.ts
 msgid "90d"
 msgstr "90일"
 
@@ -11968,6 +12041,10 @@ msgstr "토픽 없음"
 msgid "Higher tiers come with more active traders and weekly volume"
 msgstr "활성 트레이더와 주간 거래량이 늘면 상위 티어가 됩니다"
 
+#: src/components/GtPoints/Buyback/BuybackFaq.tsx
+msgid "What is GT buyback?"
+msgstr ""
+
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0>🔷 24h Volume: $1.01 Billion.</0><1>Thank you to the hundreds of thousands of GMX users who continue to support permissionless onchain trading.</1>"
 msgstr "<0>🔷 24시간 거래량: $1.01 Billion.</0><1>퍼미션리스 온체인 거래를 계속 지원하는 수십만 GMX 사용자에게 감사드립니다.</1>"
@@ -12396,6 +12473,10 @@ msgstr "총 리베이트"
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Total PnL after fees and price impact. Hover the value to see the breakdown."
 msgstr "수수료와 가격 영향을 반영한 총 PnL입니다. 값을 가리키면 내역을 볼 수 있습니다."
+
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Last buyback · {0}"
+msgstr ""
 
 #: src/components/PositionSeller/rows/PositionSellerPriceImpactFeesRow.tsx
 msgid "Price impact from closing. Positive values benefit you."
@@ -13008,6 +13089,10 @@ msgstr "Arbitrum 및 Avalanche."
 msgid "Send remaining margin to"
 msgstr "잔여 증거금 전송 대상"
 
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
+msgid "Select all positions"
+msgstr ""
+
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} up to the caps below"
 msgstr "아래 한도까지 {0}(으)로 GM을 구매할 수 있습니다"
@@ -13175,6 +13260,10 @@ msgstr "언어 선택"
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Unknown value"
 msgstr "알 수 없는 값"
+
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Buyback history"
+msgstr ""
 
 #: src/pages/AccountDashboard/dailyAndCumulativePnLDebug.tsx
 #: src/pages/AccountDashboard/generalPerformanceDetailsDebug.tsx
@@ -13586,6 +13675,7 @@ msgid "Margin"
 msgstr "증거금"
 
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/TwapRows/TwapRows.tsx
 msgid "Duration"
 msgstr "기간"
@@ -13834,6 +13924,7 @@ msgstr "청구"
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
 #: src/pages/AccountDashboard/DailyAndCumulativePnLChart.tsx
 msgid "Date"
@@ -14069,6 +14160,7 @@ msgstr "새 스탑 마켓 주문 마감"
 msgid "Set long Stop-Loss @ {formattedPrice}"
 msgstr "롱 손절매를 {formattedPrice}에 설정"
 
+#: src/components/GtPoints/My/VipTiers.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Referral discount"
@@ -14128,6 +14220,10 @@ msgstr "트랜잭션 전송됨"
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Unstake request cancelled"
 msgstr "언스테이킹 요청이 취소되었습니다"
+
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "GT bought back in the most recent completed buyback. Buybacks run once a day."
+msgstr ""
 
 #: src/components/GtPoints/Global/TopHolders.tsx
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
@@ -14911,6 +15007,10 @@ msgstr "네트워크 변경"
 msgid "Requesting unstake..."
 msgstr "언스테이킹 요청 중..."
 
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Last buyback"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "순수 {indexSymbol} 롱. 익스포저는 포지션에서만 발생합니다."
@@ -15333,6 +15433,10 @@ msgstr "둘 다 쌓으세요."
 msgid "Ecosystem projects"
 msgstr "생태계 프로젝트"
 
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "All GT bought back since buybacks started."
+msgstr ""
+
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "In progress..."
 msgstr "진행 중..."
@@ -15352,10 +15456,6 @@ msgstr "아래 한도까지 GM을 판매하여 {0}을(를) 받을 수 있습니�
 #: src/components/Wrapped/wrappedCards.ts
 msgid "is how much GMX paid me for balancing the pools."
 msgstr "풀 균형을 맞춘 대가로 GMX가 나에게 지급한 금액."
-
-#: src/components/GtPoints/Stake/StakeFaq.tsx
-msgid "Use Claim GT on a position, or select several positions and use Claim GT above the table. Claimed GT goes to your wallet and shows in your GT history."
-msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserved positive impact"
@@ -15677,6 +15777,7 @@ msgstr "취소 가능 시간 ..."
 msgid "GMX | decentralized perpetual exchange"
 msgstr "GMX | 탈중앙화 무기한 거래소"
 
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
 #: src/pages/AccountDashboard/DailyAndCumulativePnLChart.tsx
 #: src/pages/AccountDashboard/PerformanceShare.tsx
@@ -15705,6 +15806,7 @@ msgstr "유동성은 {chainNames} 또는 {lastChainName}에서만 이용 가능�
 msgid "Transfer history"
 msgstr "전송 내역"
 
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
 msgid "Current APR"
 msgstr ""
@@ -16173,6 +16275,11 @@ msgstr "GMX 수령"
 msgid "Download as CSV"
 msgstr "CSV로 다운로드"
 
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+#: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
+msgid "Total bought"
+msgstr ""
+
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Fee discounts up to 25%"
 msgstr "최대 25% 수수료 할인"
@@ -16420,6 +16527,10 @@ msgstr "타고난 황소"
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Get optimized exposure to the highest-utilized pools"
 msgstr "가장 많이 활용되는 풀에 최적화된 노출 얻기"
+
+#: src/components/GtPoints/Stake/StakePositionsCard.tsx
+msgid "Select all"
+msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "LP pool"
@@ -16697,6 +16808,10 @@ msgstr "트랜잭션이 취소되었습니다"
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Decrease"
 msgstr "Market Decrease 요청"
+
+#: src/components/GtPoints/Stake/StakeModal.tsx
+msgid "Minimum stake is {minStakeUsdText}."
+msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Sending shift request..."
