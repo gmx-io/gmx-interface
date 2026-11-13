@@ -465,6 +465,10 @@ msgstr "Обзор"
 msgid "GM airdrop"
 msgstr "Аирдроп GM"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Your referrer earns GT and GT sellable quota from your trades. This doesn't reduce your discount or GT rewards, or add anything to your fees."
+msgstr ""
+
 #: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 msgid "The share of the GT your referees earn from trading that you receive: 50% to 100%, set by your VIP tier. <0>View tiers in GT Points</0>."
 msgstr ""
@@ -740,6 +744,9 @@ msgstr "GM"
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "Receiver has used the Legacy vault"
 msgstr "Получатель уже использовал хранилище Legacy"
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "How is the trading fee discount calculated?"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Funding exponent"
@@ -1331,6 +1338,10 @@ msgstr "Доступная ликвидность"
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Scalper"
 msgstr "Скальпер"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "No referee rewards in this period"
+msgstr ""
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
@@ -5916,10 +5927,6 @@ msgstr "Найдено {0} событий за последние {DAYS_BACK} д
 msgid "How you earn"
 msgstr "Как вы зарабатываете"
 
-#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
-msgid "The 10% discount applies to the opening and closing fees of your positions."
-msgstr ""
-
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "{gmOrGlvLabel} bridging to..."
 msgstr "{gmOrGlvLabel} переводятся через мост в..."
@@ -6029,10 +6036,6 @@ msgstr "<0>Продажа {0}{1}<1>{poolName}</1></0>"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of my trades were at night (UTC)"
 msgstr "{share} моих сделок были ночью (UTC)"
-
-#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
-msgid "GT REWARD"
-msgstr ""
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Stop-Loss Decrease"
@@ -6495,6 +6498,7 @@ msgstr "Прочитайте правила"
 msgid "Source chain supports single token only"
 msgstr "Исходная сеть поддерживает только один токен"
 
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "Referral discounts apply to opening and closing fees for leverage trading. Swap fees are not included."
 msgstr "Реферальные скидки применяются к комиссиям за открытие и закрытие позиций при торговле с кредитным плечом. Комиссии за обмен не включены."
@@ -8303,6 +8307,10 @@ msgstr "Перемещение доступно только на {chainNames} �
 msgid "Monthly bought"
 msgstr "Куплено за месяц"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Total referrals includes all referees who have used your referral code. Active referees are those who traded in the last 7 days."
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Zero-fee capacity left"
@@ -8597,6 +8605,7 @@ msgstr "Всего пользователей"
 msgid "Settings"
 msgstr "Настройки"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 #: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 msgid "GT EARNED"
 msgstr ""
@@ -9351,10 +9360,6 @@ msgstr ""
 msgid "Shifting from GM to GLV is similar to buying GLV with a GM token. Selecting this option redirects you to the buy GLV tab."
 msgstr "Сдвиг из GM в GLV аналогичен покупке GLV за токен GM. Выбор этого варианта перенаправит вас на вкладку «Купить GLV»."
 
-#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
-msgid "Active referees traded in the last 7 days."
-msgstr ""
-
 #: src/components/OldSubaccountWithdraw/OldSubaccountWithdraw.tsx
 msgid "{balanceFormatted} remaining in old 1CT subaccount"
 msgstr "{balanceFormatted} остаётся на старом субаккаунте 1CT"
@@ -9956,6 +9961,7 @@ msgstr "Торговать"
 msgid "Treasury over time"
 msgstr "Динамика казны"
 #: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 msgid "Rewards show here when your referees trade."
 msgstr ""
 
@@ -10188,6 +10194,10 @@ msgstr "Требует более активного управления, че�
 #: src/components/Errors/LowGasPaymentTokenBalanceWarning.tsx
 msgid "Low {symbol} balance. This amount leaves little for future fees on your GMX Account."
 msgstr "Низкий баланс {symbol}. При такой сумме на вашем GMX Account останется мало средств для оплаты будущих комиссий."
+
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "You're now receiving a discount of {discountLabel} on your trades!"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -10730,6 +10740,10 @@ msgstr "Посмотреть результаты в разделе «Своп»
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
 msgstr "Гарантированная ликвидность"
+
+#: src/pages/Referrals/SolanaReferrals.tsx
+msgid "Get fee discounts and earn GT rewards through the GMX Solana referral program"
+msgstr ""
 
 #: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 msgid "You start earning as soon as a referred trader makes their first trade with your code. GT rewards go straight to your GT balance, with nothing to claim, and show in Recent activity on the Affiliate dashboard."
@@ -11291,6 +11305,10 @@ msgstr "Получить реферальные вознаграждения"
 #: src/lib/tenderly.tsx
 msgid "View transaction"
 msgstr "Просмотреть транзакцию"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Changing your referral code isn't currently supported in the app, so pick one you're happy to share."
+msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Your {walletName} is not deployed on {0} yet</0><1/><2>Make any transaction from it on {1}, then try again</2>"
@@ -12781,7 +12799,7 @@ msgid "30D"
 msgstr "30Д"
 
 #: src/components/Referrals/Solana/solanaReferralsFaq.tsx
-msgid "No. Each wallet can create one referral code, and it can't be changed later, so pick one you're happy to share."
+msgid "It combines the fixed 10% referral discount you receive from having a referrer with the VIP discount based on your GT VIP tier."
 msgstr ""
 
 #: src/components/SettingsModal/DisplaySettings.tsx
