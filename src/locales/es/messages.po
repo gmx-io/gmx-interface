@@ -1385,6 +1385,9 @@ msgstr "No se pudo copiar la imagen. Usa Guardar imagen."
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Open Settings → Notifications → GMX → Allow Notifications"
 msgstr "Abra Ajustes → Notificaciones → GMX → Permitir notificaciones"
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "Trading fee discounts apply to opening and closing fees for leverage trading. Swap fees are not included."
+msgstr ""
 
 #: src/components/GmList/FeeApyLabel.tsx
 msgid "Trading fees, borrow fees, liquidations, swaps."
@@ -2166,6 +2169,14 @@ msgstr "Un trader de GMX compartió su {year}"
 #: src/components/MarketStats/MarketGraphs.tsx
 msgid "Unable to load chart data"
 msgstr "No se pudieron cargar los datos del gráfico"
+
+#: src/pages/Dashboard/AssetDropdown.tsx
+msgid "Buy GM: {0}"
+msgstr "Comprar GM: {0}"
+
+#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
+msgid "A referral code gives you a permanent 10% discount on opening and closing fees for every leverage trade you make. It costs you nothing, and the savings add up quickly."
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
@@ -6498,7 +6509,6 @@ msgstr "Lea las reglas"
 msgid "Source chain supports single token only"
 msgstr "La cadena de origen solo admite un único token"
 
-#: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "Referral discounts apply to opening and closing fees for leverage trading. Swap fees are not included."
 msgstr "Los descuentos por referido se aplican a las comisiones de apertura y cierre de las operaciones con apalancamiento. No se incluyen las comisiones de intercambio."
@@ -12112,6 +12122,9 @@ msgstr "En los pools de USDG, las órdenes límite mantienen USDG. Tus USDC se c
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Claim esGMX"
 msgstr "Reclamar esGMX"
+#: src/components/Referrals/Solana/SolanaPromoCards.tsx
+msgid "Activate someone's referral code to receive a permanent 10% discount on all opening and closing <0/> fees. Your savings apply automatically on every leverage trade. <1>Read more</1>."
+msgstr ""
 
 #: src/components/PositionSeller/rows/PositionSellerPriceImpactFeesRow.tsx
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
@@ -13308,6 +13321,8 @@ msgid "{period} · partial"
 msgstr "{period} · parcial"
 #: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
 msgid "You're now receiving a permanent {SOLANA_TRADER_DISCOUNT_PERCENT}% discount on your trades!"
+#: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
+msgid "<0>Save {traderDiscountPercentageLabel}</0> on every leverage<1/> trade on GMX Solana"
 msgstr ""
 
 #: src/components/Referrals/traders/faq.tsx
@@ -14653,10 +14668,6 @@ msgstr "Contáctenos por el medio que prefiera y le responderemos con su nivel e
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Change network"
 msgstr "Cambiar red"
-
-#: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
-msgid "<0>Save {traderDiscountPercentageLabel}</0> on every<1/> trade on GMX Solana"
-msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Requesting unstake..."
