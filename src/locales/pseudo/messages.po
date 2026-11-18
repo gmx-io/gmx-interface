@@ -1057,6 +1057,10 @@ msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Bear season, every season"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Rewards show here when your referees trade"
 msgstr ""
 
 #: src/pages/Actions/SyntheticsActions.tsx
@@ -2787,10 +2791,6 @@ msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Pool max short amount"
-msgstr ""
-
-#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
-msgid "Share your referral link to start earning."
 msgstr ""
 
 #: src/components/GmList/UsdgPoolBadges.tsx
@@ -12114,6 +12114,10 @@ msgstr ""
 msgid "Enter a valid amount"
 msgstr ""
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Share your referral link to start earning"
+msgstr ""
+
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Keep leverage at {currentLeverage}"
 msgstr ""
@@ -12272,6 +12276,8 @@ msgstr ""
 
 #: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
 msgid "Earn GT rewards and increase your GT sellable quota as your referrals trade."
+#: src/pages/Dashboard/StatsCard.tsx
+msgid "In GMX"
 msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
@@ -16904,6 +16910,10 @@ msgstr ""
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "Dashboards"
+msgstr ""
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Earn GT rewards and increase your GT sellable quota as your referrals trade"
 msgstr ""
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
