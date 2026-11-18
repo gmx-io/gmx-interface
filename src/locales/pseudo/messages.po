@@ -8287,6 +8287,10 @@ msgstr ""
 msgid "Stats for the selected period aren't available. Showing the nearest available period instead."
 msgstr ""
 
+#: src/pages/Referrals/SolanaReferrals.tsx
+msgid "Get fee discounts and earn GT rewards through the GMX referral program on Solana"
+msgstr ""
+
 #: src/components/Referrals/Solana/solanaReferralsFaq.tsx
 #: src/components/Referrals/traders/faq.tsx
 msgid "Which fees get discounted?"
@@ -10727,10 +10731,6 @@ msgstr "[!! View results in Swap !!]"
 
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
-msgstr ""
-
-#: src/pages/Referrals/SolanaReferrals.tsx
-msgid "Get fee discounts and earn GT rewards through the GMX Solana referral program"
 msgstr ""
 
 #: src/components/Referrals/Solana/solanaReferralsFaq.tsx
@@ -15277,6 +15277,10 @@ msgstr ""
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Auto-cancel TP/SL"
+msgstr ""
+
+#: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
+msgid "<0>Save {traderDiscountPercentageLabel}</0> on every GMX<1/> leverage trade on Solana"
 msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
