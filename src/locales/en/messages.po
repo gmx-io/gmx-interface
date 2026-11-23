@@ -6016,10 +6016,6 @@ msgstr "Set acceptable price impact"
 msgid "This margin deposit's position was closed, but the deposit is still active. Cancel it to reclaim its funds."
 msgstr "This margin deposit's position was closed, but the deposit is still active. Cancel it to reclaim its funds."
 
-#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
-msgid "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees."
-msgstr "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees."
-
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
@@ -13877,6 +13873,10 @@ msgstr "Some markets have insufficient pool balance to claim funding fees. These
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Your typical position stayed open {duration}"
 msgstr "Your typical position stayed open {duration}"
+
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+msgid "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees"
+msgstr "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees"
 
 #: src/components/Referrals/affiliates/HowToStartEarning.tsx
 msgid "Share and receive rebates"

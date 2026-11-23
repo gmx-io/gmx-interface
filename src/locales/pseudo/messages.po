@@ -5999,10 +5999,6 @@ msgstr ""
 msgid "This margin deposit's position was closed, but the deposit is still active. Cancel it to reclaim its funds."
 msgstr ""
 
-#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
-msgid "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees."
-msgstr ""
-
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
@@ -13847,6 +13843,9 @@ msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Your typical position stayed open {duration}"
+
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+msgid "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees"
 msgstr ""
 
 #: src/components/Referrals/affiliates/HowToStartEarning.tsx
