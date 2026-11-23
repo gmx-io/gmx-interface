@@ -6252,10 +6252,6 @@ msgstr "허용 가격 영향 설정"
 msgid "This margin deposit's position was closed, but the deposit is still active. Cancel it to reclaim its funds."
 msgstr "이 증거금 입금 주문의 포지션이 종료되었지만 입금 주문은 여전히 활성 상태입니다. 주문을 취소하여 자금을 회수하십시오."
 
-#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
-msgid "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees."
-msgstr ""
-
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
@@ -14480,6 +14476,10 @@ msgstr "일부 시장은 펀딩 수수료를 수령하기 위한 풀 잔액이 �
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Your typical position stayed open {duration}"
 msgstr "일반적인 포지션은 {duration} 열려 있었어요"
+
+#: src/components/Referrals/Solana/SolanaJoinReferralWizard.tsx
+msgid "Enter a referral code to receive a permanent 10% fee discount on opening and closing fees"
+msgstr ""
 
 #: src/components/Referrals/affiliates/HowToStartEarning.tsx
 msgid "Share and receive rebates"
