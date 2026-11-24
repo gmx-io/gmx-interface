@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import useSWR from "swr";
 
-import { getIndexerUrl } from "config/indexers";
+import { getEvmEnvioUrl } from "config/indexers";
 import { selectAccount } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useLidoStakeApr } from "domain/stake/useLidoStakeApr";
@@ -261,10 +261,11 @@ export function useGmMarketsApy(
 
   const marketAddresses = useMarketAddresses(marketsInfoData);
 
-  const subsquidUrl = getIndexerUrl(chainId, "subsquid");
+  // the APYs come from the keeper; the indexer URL only gates the chains that have one (none on Solana)
+  const indexerUrl = getEvmEnvioUrl(chainId);
 
   const key =
-    marketAddresses.length && marketTokensData && subsquidUrl
+    marketAddresses.length && marketTokensData && indexerUrl
       ? marketAddresses.concat("apr-subsquid", period).join(",")
       : null;
 
