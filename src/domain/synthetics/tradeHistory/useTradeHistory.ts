@@ -9,7 +9,7 @@ import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { OrderType } from "domain/synthetics/orders";
 import { definedOrThrow } from "lib/guards";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { Query as SubsquidQuery, TradeAction as SubsquidTradeAction } from "sdk/codegen/subsquid";
 import { GraphQlFilters, buildFiltersBody, queryPaginated } from "sdk/utils/indexers";
@@ -129,7 +129,7 @@ export function useTradeHistory(
   const tokensData = useTokensData();
   const { showDebugValues } = useSettings();
 
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
 
   const getKey = (index: number) => {
     if (chainId && client && (account || forAllAccounts)) {
@@ -257,7 +257,7 @@ export async function fetchRawTradeActions({
   showDebugValues?: boolean;
   abortSignal?: AbortSignal;
 }): Promise<RawTradeActionsResult | undefined> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   definedOrThrow(client);
 
   const offset = pageIndex * pageSize;
@@ -368,10 +368,11 @@ export async function fetchRawTradeActions({
             combination.orderType !== undefined &&
             [OrderType.MarketDecrease, OrderType.MarketIncrease].includes(combination.orderType)
           ) {
+            // BigInt filter values go as strings: the Envio resolver types them String
             if (combination.isDepositOrWithdraw) {
-              sizeDeltaUsdCondition = { sizeDeltaUsd_eq: 0 };
+              sizeDeltaUsdCondition = { sizeDeltaUsd_eq: "0" };
             } else {
-              sizeDeltaUsdCondition = { sizeDeltaUsd_not_eq: 0 };
+              sizeDeltaUsdCondition = { sizeDeltaUsd_not_eq: "0" };
             }
           }
 
@@ -407,7 +408,8 @@ export async function fetchRawTradeActions({
     ],
   });
 
-  const whereClause = `where: ${filtersStr}`;
+  // the Envio resolvers serve every chain from one endpoint
+  const whereClause = `chainId: ${chainId}, where: ${filtersStr}`;
 
   const connectionQuery = includeTotalCount
     ? `tradeActionsConnection(orderBy: [timestamp_DESC, id_DESC], ${whereClause}) {
@@ -461,7 +463,7 @@ export async function fetchTwapGroupExecutedActions({
   twapGroupIds: string[];
   abortSignal?: AbortSignal;
 }): Promise<TwapPartTradeAction[]> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   definedOrThrow(client);
 
   const actions: TwapPartTradeAction[] = [];
@@ -477,6 +479,7 @@ export async function fetchTwapGroupExecutedActions({
     const chunkActions = await queryPaginated<TwapPartTradeAction>(async (limit, offset) => {
       const query = gql(`{
         tradeActions(
+            chainId: ${chainId},
             offset: ${offset},
             limit: ${limit},
             orderBy: [timestamp_ASC, id_ASC],
@@ -513,19 +516,20 @@ export async function fetchPositionLifecycleId({
   positionKey: string;
   increasedAtTime: bigint;
 }): Promise<string | undefined> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
 
   if (!client) {
     return undefined;
   }
 
+  // ProcessorStatus is one row per chain, keyed by the chain id string
   const query = gql`
-    query PositionLifecycle($positionKey: String!, $chainId: String!) {
-      positionLifecycleById(id: $positionKey) {
+    query PositionLifecycle($positionKey: String!, $chainId: Int!, $processorStatusId: String!) {
+      positionLifecycleById: PositionLifecycle_by_pk(id: $positionKey, chainId: $chainId) {
         currentLifecycleId
         isOpen
       }
-      processorStatusById(id: $chainId) {
+      processorStatusById: ProcessorStatus_by_pk(id: $processorStatusId) {
         lastParsedBlockTimestamp
       }
     }
@@ -533,7 +537,7 @@ export async function fetchPositionLifecycleId({
 
   const result = await client.query<Pick<SubsquidQuery, "positionLifecycleById" | "processorStatusById">>({
     query,
-    variables: { positionKey, chainId: String(chainId) },
+    variables: { positionKey, chainId, processorStatusId: String(chainId) },
     fetchPolicy: "no-cache",
   });
   const lifecycle = result.data?.positionLifecycleById;

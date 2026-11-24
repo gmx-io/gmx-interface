@@ -3,7 +3,7 @@ import useSWR from "swr";
 
 import { getCurrentEpochStartedTimestamp } from "domain/stats";
 import { getWeekAgoTimestamp } from "domain/stats/getWeekAgoTimestamp";
-import { getEnvioGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 import { PositionFeesInfoWithPeriod, SwapFeesInfoWithPeriod } from "sdk/codegen/subsquid";
 
@@ -125,7 +125,7 @@ function getSumFees(fees: WeeklyFeesInfo, epochStartedTimestamp: number) {
 export default function useV2FeesInfo(chainId: number) {
   async function fetcher() {
     try {
-      const client = getEnvioGraphClient(chainId);
+      const client = getEvmEnvioGraphClient(chainId);
       const epochStartedTimestamp = getCurrentEpochStartedTimestamp();
       const weekAgoTimestamp = getWeekAgoTimestamp();
 
