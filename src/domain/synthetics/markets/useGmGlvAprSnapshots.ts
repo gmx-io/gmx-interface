@@ -1,7 +1,7 @@
 import { gql } from "@apollo/client";
 import useSWR from "swr";
 
-import { getEnvioGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { AprSnapshot } from "sdk/codegen/subsquid";
 import { queryPaginated } from "sdk/utils/indexers";
 
@@ -48,7 +48,7 @@ export function useAprSnapshots({
     ["useAprSnapshots", period.periodStart, period.periodEnd, tokenAddresses?.join(",")],
     {
       fetcher: async () => {
-        const client = getEnvioGraphClient(chainId);
+        const client = getEvmEnvioGraphClient(chainId);
         const snapshots = await queryPaginated(
           async (limit, offset) =>
             client

@@ -32,7 +32,7 @@ import { DataFeed } from "domain/tradingview/DataFeed";
 import { useChartCandlesFetcher } from "domain/tradingview/useChartCandlesFetcher";
 import { getObjectKeyFromValue, getSymbolName } from "domain/tradingview/utils";
 import { useChainId } from "lib/chains";
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 import { formatUsd, calculateDisplayDecimals } from "lib/numbers";
 import { useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
@@ -85,14 +85,17 @@ const OPENED_AT_QUERY_LIMIT = 500;
 
 async function fetchOpenPositionsOpenedAt(chainId: number, contractKeys: string[]): Promise<Map<string, number>> {
   const result = new Map<string, number>();
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   if (!client || contractKeys.length === 0) {
     return result;
   }
 
   const keysList = contractKeys.map((key) => `"${key}"`).join(",");
   const query = gql(`{
-    positions(limit: ${OPENED_AT_QUERY_LIMIT}, where: { positionKey_in: [${keysList}], isSnapshot_eq: false }) {
+    positions: Position(
+      limit: ${OPENED_AT_QUERY_LIMIT}
+      where: { chainId: { _eq: ${chainId} }, positionKey: { _in: [${keysList}] }, isSnapshot: { _eq: false } }
+    ) {
       positionKey
       openedAt
     }

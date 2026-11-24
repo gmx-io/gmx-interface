@@ -1,7 +1,7 @@
 import { gql } from "@apollo/client";
 import useSWR from "swr";
 
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { expandDecimals } from "lib/numbers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 import { Position as SquidPosition } from "sdk/codegen/subsquid";
@@ -143,7 +143,7 @@ const fetchAccounts = async (
   chainId: number,
   p: { account?: string; from?: number; to?: number }
 ): Promise<LeaderboardAccountBase[] | undefined> => {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   if (!client) {
     // eslint-disable-next-line
     console.error("no client");
@@ -152,8 +152,12 @@ const fetchAccounts = async (
 
   const allAccounts = await client.query<LeaderboardAccountsJson>({
     query: gql`
-      query PeriodAccountStats($requiredMaxCapital: String, $from: Int, $to: Int, $account: String) {
-        all: periodAccountStats(limit: 100000, where: { maxCapital_gte: $requiredMaxCapital, from: $from, to: $to }) {
+      query PeriodAccountStats($chainId: Int, $requiredMaxCapital: String, $from: Int, $to: Int, $account: String) {
+        all: periodAccountStats(
+          chainId: $chainId
+          limit: 100000
+          where: { maxCapital_gte: $requiredMaxCapital, from: $from, to: $to }
+        ) {
           id
           closedCount
           cumsumCollateral
@@ -174,7 +178,7 @@ const fetchAccounts = async (
           startUnrealizedFees
           startUnrealizedPriceImpact
         }
-        account: periodAccountStats(limit: 1, where: { id_eq: $account, from: $from, to: $to }) {
+        account: periodAccountStats(chainId: $chainId, limit: 1, where: { id_eq: $account, from: $from, to: $to }) {
           id
           closedCount
           cumsumCollateral
@@ -198,6 +202,7 @@ const fetchAccounts = async (
       }
     `,
     variables: {
+      chainId,
       requiredMaxCapital: MIN_COLLATERAL_USD_IN_LEADERBOARD.toString(),
       from: p.from,
       to: p.to,
@@ -285,22 +290,8 @@ export function useLeaderboardData(
 }
 
 const positionsQuery = gql`
-  query PositionQuery(
-    $requiredMaxCapital: BigInt
-    $isSnapshot: Boolean
-    $snapshotTimestamp: Int
-    $limit: Int
-    $offset: Int
-  ) {
-    positions(
-      where: {
-        isSnapshot_eq: $isSnapshot
-        snapshotTimestamp_eq: $snapshotTimestamp
-        maxCapital_gt: $requiredMaxCapital
-      }
-      limit: $limit
-      offset: $offset
-    ) {
+  query PositionQuery($where: Position_bool_exp!, $limit: Int, $offset: Int) {
+    positions: Position(where: $where, order_by: { id: asc }, limit: $limit, offset: $offset) {
       id
       account
       market
@@ -327,7 +318,7 @@ const fetchPositions = async (
   chainId: number,
   snapshotTimestamp: number | undefined
 ): Promise<LeaderboardPositionBase[] | undefined> => {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   if (!client) {
     // eslint-disable-next-line
     console.error("no endpoint");
@@ -339,14 +330,7 @@ const fetchPositions = async (
       .query({
         query: positionsQuery,
         variables: {
-          isSnapshot: snapshotTimestamp !== undefined,
-          // filtering by maxCapital capital is not accurate for any specific period
-          // because it uses maxCapital of total period
-          // if trader's pnl is positive at the start of the period
-          // then maxCapital at the start of the period is higher than total maxCapital
-          // use lower threshold to mitigate this issue
-          requiredMaxCapital: expandDecimals(100, 30).toString(),
-          snapshotTimestamp,
+          where: buildLeaderboardPositionsWhere(chainId, snapshotTimestamp),
           limit,
           offset,
         },
@@ -378,3 +362,18 @@ const fetchPositions = async (
     };
   });
 };
+
+/** The squid's where in Hasura terms: an undefined snapshotTimestamp adds no condition (live positions). */
+export function buildLeaderboardPositionsWhere(chainId: number, snapshotTimestamp: number | undefined) {
+  return {
+    chainId: { _eq: chainId },
+    isSnapshot: { _eq: snapshotTimestamp !== undefined },
+    ...(snapshotTimestamp !== undefined ? { snapshotTimestamp: { _eq: snapshotTimestamp } } : {}),
+    // filtering by maxCapital capital is not accurate for any specific period
+    // because it uses maxCapital of total period
+    // if trader's pnl is positive at the start of the period
+    // then maxCapital at the start of the period is higher than total maxCapital
+    // use lower threshold to mitigate this issue
+    maxCapital: { _gt: expandDecimals(100, 30).toString() },
+  };
+}
