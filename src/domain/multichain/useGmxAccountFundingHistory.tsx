@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import useSWR from "swr";
 import { useAccount } from "wagmi";
 
-import { getIndexerUrl } from "config/indexers";
+import { getEvmEnvioUrl } from "config/indexers";
 import { useSyntheticsEvents } from "context/SyntheticsEvents";
 import { getMultichainFundingToken } from "domain/multichain/getMultichainFundingToken";
 import { isMultichainFundingItemLoading } from "domain/multichain/isMultichainFundingItemLoading";
@@ -12,8 +12,8 @@ import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
 
 const query = /* gql */ `
-query ($account: String, $guid: String) {
-  multichainFunding(where: {account: $account, id: $guid}) {
+query ($chainId: Int, $account: String, $guid: String) {
+  multichainFunding(chainId: $chainId, where: {account: $account, id: $guid}) {
     id
     step
     account
@@ -41,13 +41,13 @@ async function fetchGmxAccountFundingHistory(
     guid?: string;
   }
 ): Promise<MultichainFundingHistoryItem[]> {
-  const subsquidUrl = getIndexerUrl(chainId, "subsquid");
+  const indexerUrl = getEvmEnvioUrl(chainId);
 
-  if (!subsquidUrl) {
-    throw new Error("No squid url");
+  if (!indexerUrl) {
+    throw new Error("No indexer url");
   }
 
-  const response = (await graphqlFetcher(subsquidUrl, query, variables)) as {
+  const response = (await graphqlFetcher(indexerUrl, query, { chainId, ...variables })) as {
     multichainFunding: MultichainFundingHistoryItem[];
   };
 
