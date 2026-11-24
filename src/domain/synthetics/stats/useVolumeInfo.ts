@@ -1,7 +1,7 @@
 import { gql } from "@apollo/client";
 import useSWR from "swr";
 
-import { getEnvioGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
 const query = gql`
@@ -22,7 +22,7 @@ const query = gql`
 export default function useVolumeInfo(chainId: number) {
   async function fetchVolumeData(chain: number, lastTimestamp: number) {
     try {
-      const client = getEnvioGraphClient(chain);
+      const client = getEvmEnvioGraphClient(chain);
       const { data } = await client!.query({
         query,
         variables: {

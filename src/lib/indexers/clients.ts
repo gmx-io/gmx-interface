@@ -47,6 +47,18 @@ export function getSubsquidGraphClient(chainId: number) {
   return null;
 }
 
+/**
+ * The Envio client for what the squid used to serve: trade history, positions, account stats, markets.
+ * chainId stays Arbitrum while Solana is selected, so refuse it then, as getSubsquidGraphClient does.
+ */
+export function getEvmEnvioGraphClient(chainId: number) {
+  if (getIsSolanaNetworkSelected()) {
+    return null;
+  }
+
+  return getEnvioGraphClient(chainId);
+}
+
 export function getEnvioGraphClient(chainId: number) {
   if (chainId === ARBITRUM) {
     return arbitrumEnvioClient;

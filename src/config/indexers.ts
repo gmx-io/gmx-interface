@@ -10,6 +10,9 @@ type IndexerUrlMap = Partial<Record<IndexerKey, string>>;
 const ENVIO_URL = "https://gmx-io-628c7d7.dedicated.hyperindex.xyz/v1/graphql";
 const ENVIO_TESTNET_URL = "https://indexer.hyperindex.xyz/70b6f8d/v1/graphql";
 
+// GT prices come from the Solana Envio indexer, a separate project; the squid mirrored them into its Arbitrum database
+export const ENVIO_GT_PRICES_URL = "https://indexer.hyperindex.xyz/25e26d4/v1/graphql";
+
 const INDEXER_URLS: Partial<Record<ContractsChainId, IndexerUrlMap>> = {
   [ARBITRUM]: {
     subsquid: "https://gmx.squids.live/gmx-synthetics-arbitrum:prod/api/graphql",
@@ -59,6 +62,15 @@ export function getIndexerUrl(chainId: number, indexer: IndexerKey): string | un
   }
 
   return getConfiguredIndexerUrl(chainId, indexer);
+}
+
+// The Envio URL for what the squid used to serve, behind the same Solana gate.
+export function getEvmEnvioUrl(chainId: number): string | undefined {
+  if (getIsSolanaNetworkSelected()) {
+    return undefined;
+  }
+
+  return getConfiguredIndexerUrl(chainId, "envio");
 }
 
 export const GMSOL_GRAPHQL_URL = "https://gmx-solana-sqd.squids.live/gmx-solana-base:prod/api/graphql";

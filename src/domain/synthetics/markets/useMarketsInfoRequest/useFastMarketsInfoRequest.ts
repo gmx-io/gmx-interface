@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import useSWR from "swr";
 import { zeroAddress } from "viem";
 
-import { getEnvioGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { metrics } from "lib/metrics";
 import { executeMulticall } from "lib/multicall";
 import { MarketInfo as SquidMarketInfo } from "sdk/codegen/subsquid";
@@ -136,7 +136,7 @@ export function useFastMarketsInfoRequest(chainId: ContractsChainId, { enabled =
     refreshInterval: undefined,
     fetcher: async () => {
       try {
-        const client = getEnvioGraphClient(chainId);
+        const client = getEvmEnvioGraphClient(chainId);
         const rawMarketsInfos = await queryPaginated<SquidMarketInfo>(
           async (limit, offset) =>
             client

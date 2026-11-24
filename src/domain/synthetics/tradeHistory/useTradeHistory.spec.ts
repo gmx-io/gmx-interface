@@ -7,7 +7,7 @@ import { fetchPositionLifecycleId, fetchTwapGroupExecutedActions } from "./useTr
 const queryMock = vi.fn();
 
 vi.mock("lib/indexers", () => ({
-  getSubsquidGraphClient: () => ({ query: queryMock }),
+  getEvmEnvioGraphClient: () => ({ query: queryMock }),
 }));
 
 function getQueryBody(callIndex: number): string {
@@ -31,6 +31,7 @@ describe("fetchTwapGroupExecutedActions", () => {
     expect(body).toContain('twapGroupId_in:["group-1"]');
     expect(body).toContain('eventName_eq:"OrderExecuted"');
     expect(body).toContain("orderBy: [timestamp_ASC, id_ASC]");
+    expect(body).toContain("chainId: 42161,");
   });
 
   it("splits group ids into chunked requests", async () => {
@@ -98,10 +99,11 @@ describe("fetchPositionLifecycleId", () => {
     ).resolves.toBe(expected);
     expect(queryMock).toHaveBeenCalledTimes(1);
     expect(queryMock.mock.calls[0][0]).toMatchObject({
-      variables: { positionKey: "0xPosition", chainId: "42161" },
+      variables: { positionKey: "0xPosition", chainId: 42161, processorStatusId: "42161" },
       fetchPolicy: "no-cache",
     });
-    expect(getQueryBody(0)).toContain("processorStatusById(id: $chainId)");
+    expect(getQueryBody(0)).toContain("PositionLifecycle_by_pk(id: $positionKey, chainId: $chainId)");
+    expect(getQueryBody(0)).toContain("ProcessorStatus_by_pk(id: $processorStatusId)");
     expect(getQueryBody(0)).toContain("lastParsedBlockTimestamp");
   });
 });

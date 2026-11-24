@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import useSWR from "swr";
 
 import { SECONDS_IN_DAY } from "lib/dates";
-import { getEnvioGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { Price } from "sdk/codegen/subsquid";
 import { queryPaginated } from "sdk/utils/indexers";
 
@@ -63,7 +63,7 @@ export function usePriceSnapshots({
     ["usePriceFirstSnapshotTimestamp", chainId, marketOrGlvTokenAddress],
     {
       fetcher: async () => {
-        const client = getEnvioGraphClient(chainId);
+        const client = getEvmEnvioGraphClient(chainId);
         const res = await client?.query<PriceQuery>({
           query: INITIAL_PRICES_QUERY,
           variables: {
@@ -81,7 +81,7 @@ export function usePriceSnapshots({
     ["usePriceSnapshots", period.periodStart, period.periodEnd, marketOrGlvTokenAddress],
     {
       fetcher: async () => {
-        const client = getEnvioGraphClient(chainId);
+        const client = getEvmEnvioGraphClient(chainId);
         const res = await queryPaginated(
           async (limit, offset) =>
             client
