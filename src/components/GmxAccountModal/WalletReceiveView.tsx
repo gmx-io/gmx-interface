@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCopyToClipboard } from "react-use";
 import { useAccount } from "wagmi";
 
-import { getChainName } from "config/chains";
+import { getChainName, isSolanaNetwork } from "config/chains";
 import { getChainIcon } from "config/icons";
 import { useGmxAccountWalletReceiveViewChain } from "context/GmxAccountContext/hooks";
 import { useChainId } from "lib/chains";
+import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
 import Button from "components/Button/Button";
 import { ColorfulBanner } from "components/ColorfulBanner/ColorfulBanner";
@@ -16,12 +17,14 @@ import CheckIcon from "img/ic_check.svg?react";
 import CopyIcon from "img/ic_copy.svg?react";
 
 export function WalletReceiveView() {
-  const { address } = useAccount();
+  const { address: evmAddress } = useAccount();
+  const solanaWallet = useSolanaWalletSession();
   const { chainId: settlementChainId, srcChainId } = useChainId();
   const [walletReceiveViewChain] = useGmxAccountWalletReceiveViewChain();
   const chainId = walletReceiveViewChain ?? srcChainId ?? settlementChainId;
   const chainName = getChainName(chainId);
   const chainIcon = getChainIcon(chainId);
+  const address = isSolanaNetwork(chainId) ? solanaWallet.address : evmAddress;
 
   const [isCopied, setIsCopied] = useState(false);
   const [, copyToClipboard] = useCopyToClipboard();

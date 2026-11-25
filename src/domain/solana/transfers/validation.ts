@@ -1,0 +1,63 @@
+import { t } from "@lingui/macro";
+
+import { formatAmountFree } from "lib/numbers";
+
+import type { SolanaTransferToken } from "./types";
+
+// A wallet account left with fewer lamports than this, but more than zero, fails the network's rent check.
+export const SOLANA_RENT_EXEMPT_MINIMUM_LAMPORTS = 890_880n;
+
+/** The same message as a gmsol order short of SOL, for every SOL shortfall of a transfer. */
+export function getSolanaInsufficientSolMessage() {
+  const tokenSymbol = "SOL";
+  return t`Insufficient ${tokenSymbol} in your wallet for gas.`;
+}
+
+export function getSolanaTransferValidationError({
+  owner,
+  recipient,
+  isRecipientValid,
+  amount,
+  token,
+  tokenBalance,
+  solBalance,
+  networkFee,
+  rentLamports,
+  isPending,
+}: {
+  owner: string | undefined;
+  recipient: string;
+  isRecipientValid: boolean;
+  amount: bigint | undefined;
+  token: SolanaTransferToken | undefined;
+  tokenBalance: bigint | undefined;
+  solBalance: bigint | undefined;
+  networkFee: bigint | undefined;
+  rentLamports: bigint | undefined;
+  isPending: boolean;
+}): string | undefined {
+  if (!owner) return t`Connect a Solana wallet before sending`;
+  if (!recipient) return t`Enter a Solana recipient address`;
+  if (!isRecipientValid) return t`Enter a valid Solana address`;
+  if (recipient === owner) return t`The recipient is the same as your wallet`;
+  if (isPending) return t`The previous transfer is not yet confirmed`;
+  if (!token) return t`Select an asset`;
+  if (amount === undefined || amount <= 0n) return t`Enter an amount greater than zero`;
+  if (tokenBalance !== undefined && amount > tokenBalance) return t`Insufficient ${token.symbol} balance`;
+
+  // Only the quoted fee reserves anything: a placeholder would both block a wallet that can pay and let one
+  // through that cannot, and the quote already gates Send while it loads or fails.
+  if (networkFee !== undefined && solBalance !== undefined) {
+    const solSpent = networkFee + (token.isNative ? amount : rentLamports ?? 0n);
+    if (solBalance < solSpent) {
+      // The rent is unknown until the quote succeeds, so the fee alone still has to be covered.
+      return getSolanaInsufficientSolMessage();
+    }
+    const solLeft = solBalance - solSpent;
+    if (solLeft > 0n && solLeft < SOLANA_RENT_EXEMPT_MINIMUM_LAMPORTS) {
+      return t`Leave at least ${formatAmountFree(SOLANA_RENT_EXEMPT_MINIMUM_LAMPORTS, 9, 9)} SOL in your wallet`;
+    }
+  }
+
+  return undefined;
+}
