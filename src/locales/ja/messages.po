@@ -1573,6 +1573,10 @@ msgstr "決済時の証拠金"
 msgid "Insufficient gas balance. Deposit more ETH."
 msgstr "Gas残高が不足しています。ETHを追加入金してください。"
 
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Wrap SOL"
+msgstr ""
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution fee is too low for current network costs"
 msgstr "実行手数料が現在のネットワークコストに対して低すぎます"
@@ -2828,6 +2832,10 @@ msgstr "利益"
 msgid "Swapped {0} for {1}"
 msgstr "{0} を {1} にスワップしました"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Select SOL to unwrap WSOL"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 msgid "Deposits are closed."
 msgstr "入金受付は終了しました。"
@@ -3159,6 +3167,7 @@ msgstr "ティア {0}: {currentRebatePercentage}% リベート"
 msgid "Annualized rate"
 msgstr "年率"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -7016,6 +7025,10 @@ msgstr "{symbol}建ての証拠金が{indexName}のショートポジション�
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Some TWAP parts failed to execute and are frozen. They stay open and may still execute later if conditions allow.<0/><1/>See the Trades tab for the reason."
 msgstr "一部の TWAP パートの約定に失敗したため、凍結されています。これらは有効なままで、条件が整えば後で約定する可能性があります。<0/><1/>理由は「取引」タブで確認できます。"
+
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Unwrap all WSOL to SOL"
+msgstr ""
 
 #: src/components/OrdersModal/OrdersModal.tsx
 msgid "{positionTitle} orders"
@@ -11749,6 +11762,7 @@ msgstr "GMX内で{0}から{collateralSymbol}へのスワップ経路が見つか
 msgid "Withdrawal unavailable"
 msgstr "出金できません"
 
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
