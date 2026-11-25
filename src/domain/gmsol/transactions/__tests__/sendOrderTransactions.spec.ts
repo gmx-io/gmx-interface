@@ -270,6 +270,22 @@ describe("sendOrderTransactions", () => {
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     });
 
+    it("reads no payer evidence after a successful simulation TRD-213", async () => {
+      const { plan, sign } = await sendFixture();
+      plan.blockhashSlot = 2n;
+      plan.confirmedSlot = 4n;
+      transport.rpc.simulateTransaction.mockReturnValue({
+        send: async () => ({ context: { slot: 9n }, value: { err: null, accounts: [{ lamports: 990000000n }] } }),
+      });
+
+      await send(plan, { signTransaction: sign });
+
+      const simulatedSlotFeeReads = transport.rpc.getFeeForMessage.mock.calls.filter(
+        ([, options]) => (options as { minContextSlot?: bigint }).minContextSlot === 9n
+      );
+      expect(simulatedSlotFeeReads).toEqual([]);
+    });
+
     it("checks zero-SOL payer evidence after signing without changing definitive rejection recovery TRD-158", async () => {
       for (const stage of ["simulation", "preflight"] as const) {
         for (const err of ["AccountNotFound", "InvalidAccountForFee"] as const) {
