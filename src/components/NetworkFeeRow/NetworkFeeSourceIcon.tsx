@@ -1,4 +1,4 @@
-import type { ContractsChainId } from "config/chains";
+import { isSolanaNetwork, SOLANA_NETWORK_ID, type ContractsChainId } from "config/chains";
 import { CHAIN_ID_TO_NETWORK_ICON } from "config/icons";
 import { getNetworkFeeSourceLabel, type NetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { TokenBalanceType } from "domain/tokens";
@@ -24,13 +24,12 @@ export function NetworkFeeSourceIcon({
   source: NetworkFeeSource;
   isDecorative?: boolean;
 }) {
-  const { chainId } = useChainId();
+  const { chainId, networkId } = useChainId();
+  // On Solana the settlement chainId stays an EVM chain; the wallet pays fees on Solana.
+  const src =
+    isSolanaNetwork(networkId) && source.balanceType === TokenBalanceType.Wallet
+      ? CHAIN_ID_TO_NETWORK_ICON[SOLANA_NETWORK_ID]
+      : getNetworkFeeSourceIconSrc(source, chainId);
 
-  return (
-    <img
-      src={getNetworkFeeSourceIconSrc(source, chainId)}
-      alt={isDecorative ? "" : getNetworkFeeSourceLabel(source)}
-      className="size-16 shrink-0"
-    />
-  );
+  return <img src={src} alt={isDecorative ? "" : getNetworkFeeSourceLabel(source)} className="size-16 shrink-0" />;
 }
