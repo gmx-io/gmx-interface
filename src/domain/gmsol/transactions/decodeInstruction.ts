@@ -3,42 +3,12 @@ import type { Instruction } from "@solana/kit";
 
 import { GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { copySolanaBytes } from "lib/solana/bytes";
+import { InstructionReader as GmsolInstructionReader } from "lib/solana/instructionReader";
 
 import orderAbi from "./orderAbi.json";
 import type { GmsolPositionOrderKind } from "./types";
 
 export type GmsolInstructionName = keyof typeof orderAbi;
-
-// Pinned to crates/programs/idls/gmsol_store.json at 7fe40082 (SDK 0.11.0-beta.1).
-export class GmsolInstructionReader {
-  offset = 0;
-  constructor(readonly bytes: Uint8Array) {}
-
-  read(length: number) {
-    if (this.offset + length > this.bytes.length) throw new Error("Truncated instruction data");
-    const value = this.bytes.slice(this.offset, this.offset + length);
-    this.offset += length;
-    return value;
-  }
-
-  uint(length: number): bigint {
-    return this.read(length).reduceRight((value, byte) => (value << 8n) + BigInt(byte), 0n);
-  }
-
-  boolean() {
-    const value = this.uint(1);
-    if (value !== 0n && value !== 1n) throw new Error("Invalid instruction boolean");
-    return value === 1n;
-  }
-
-  option<T>(read: () => T): T | undefined {
-    return this.boolean() ? read() : undefined;
-  }
-
-  end() {
-    if (this.offset !== this.bytes.length) throw new Error("Unexpected trailing instruction data");
-  }
-}
 
 // Borsh variant indexes of the pinned store's OrderKind and DecreasePositionSwapType enums.
 export const GMSOL_POSITION_ORDER_KIND_IDS: Record<GmsolPositionOrderKind, bigint> = {

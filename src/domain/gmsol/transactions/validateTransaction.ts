@@ -18,6 +18,7 @@ import {
 import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { SOLANA_MAX_COMPUTE_UNITS, SOLANA_TRANSACTION_SIZE_LIMIT_BYTES } from "lib/solana/constants";
+import { InstructionReader as GmsolInstructionReader } from "lib/solana/instructionReader";
 import {
   SOLANA_ATA_CREATE_ACCOUNT_COUNT,
   SOLANA_ATA_CREATE_ACCOUNTS,
@@ -40,7 +41,6 @@ import {
   GMSOL_CREATE_ORDER_NONCE_BYTES,
   GMSOL_DECREASE_SWAP_TYPE_IDS,
   GMSOL_POSITION_ORDER_KIND_IDS,
-  GmsolInstructionReader,
   decodeGmsolStoreInstruction,
   readCreateOrderParams,
 } from "./decodeInstruction";

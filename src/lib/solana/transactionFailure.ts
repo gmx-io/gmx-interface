@@ -1,13 +1,18 @@
 import {
+  address,
   isSolanaError,
+  SOLANA_ERROR__TRANSACTION_ERROR__ACCOUNT_NOT_FOUND,
   SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_FEE,
   SOLANA_ERROR__TRANSACTION_ERROR__INSUFFICIENT_FUNDS_FOR_RENT,
+  SOLANA_ERROR__TRANSACTION_ERROR__INVALID_ACCOUNT_FOR_FEE,
   type Signature,
+  type TransactionError as SolanaTransactionError,
 } from "@solana/kit";
 
 import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
 
 import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
+import { retryUntilSolanaSlotReached } from "./minContextSlot";
 import { fetchSolanaTransaction, type SolanaRpc } from "./rpc";
 
 export type SolanaTransactionFailure = { error: unknown; logs: readonly string[] | null };
@@ -40,6 +45,63 @@ export function isSolanaInsufficientFunds({ error, logs }: SolanaTransactionFail
     }
   }
   return false;
+}
+
+/** A simulation error can carry BigInt values, which JSON.stringify refuses to serialize. */
+export function formatSolanaSimulationError(err: SolanaTransactionError) {
+  return JSON.stringify(err, (_key, value) => (typeof value === "bigint" ? value.toString() : value));
+}
+
+/**
+ * A missing payer account is a SOL failure only when the message carries a fee and a fresh read shows the wallet
+ * is unfunded: a node behind the blockhash would otherwise report a funded wallet as missing.
+ */
+export async function readIsSolanaPayerUnfunded({
+  failure,
+  rpc,
+  owner,
+  minContextSlot,
+  fee,
+}: {
+  failure: SolanaTransactionFailure;
+  rpc: SolanaRpc;
+  owner: string;
+  minContextSlot: bigint | undefined;
+  fee: bigint | null | undefined;
+}) {
+  const { error } = failure;
+  if (
+    error !== "AccountNotFound" &&
+    error !== "InvalidAccountForFee" &&
+    !isSolanaError(error, SOLANA_ERROR__TRANSACTION_ERROR__ACCOUNT_NOT_FOUND) &&
+    !isSolanaError(error, SOLANA_ERROR__TRANSACTION_ERROR__INVALID_ACCOUNT_FOR_FEE)
+  )
+    return false;
+  if (fee === null || fee === undefined || fee === 0n) return false;
+  try {
+    const { value } = await retryUntilSolanaSlotReached(() =>
+      rpc
+        .getMultipleAccounts([address(owner)], {
+          encoding: "base64",
+          commitment: "confirmed",
+          minContextSlot,
+        })
+        .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) })
+    );
+    const payer = value[0];
+    return (
+      value.length === 1 &&
+      (payer === null ||
+        (payer?.owner === SOLANA_SYSTEM_PROGRAM_ID &&
+          payer.executable === false &&
+          payer.space === 0n &&
+          payer.data[0] === "" &&
+          payer.lamports === 0n))
+    );
+  } catch {
+    // Diagnostic reads cannot replace the original failure when the payer cannot be verified.
+    return false;
+  }
 }
 
 /** Status owns the failed verdict; unavailable diagnostics must never turn it back into unknown. */
