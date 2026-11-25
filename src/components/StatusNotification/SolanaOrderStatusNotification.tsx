@@ -106,7 +106,7 @@ export function SolanaOrderStatusNotification({
             />
           )}
           {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
-          {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}
+          {index === 0 && !state.isSwap && state.debug && <ToastifyDebug error={state.debug} />}
         </StatusNotification>
       ))}
     </div>

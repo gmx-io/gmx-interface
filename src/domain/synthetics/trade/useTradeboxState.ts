@@ -9,7 +9,7 @@ import { SetStateAction, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useHistory } from "react-router-dom";
 import { useLatest } from "react-use";
 
-import { AVALANCHE, ContractsChainId, type NetworkId, SourceChainId } from "config/chains";
+import { AVALANCHE, ContractsChainId, isSolanaNetwork, type NetworkId, SourceChainId } from "config/chains";
 import { getNetworkFeatures } from "config/features";
 import { getKeepLeverageKey, getLeverageKey, MARGIN_DEPOSIT_SUGGESTION_HIDDEN_KEY } from "config/localStorage";
 import { isSettlementChain } from "config/multichain";
@@ -26,6 +26,7 @@ import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { useSafeState } from "lib/useSafeState";
 import { getContract } from "sdk/configs/contracts";
 import { getToken, getV2Tokens, isSimilarToken } from "sdk/configs/tokens";
+import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import { createTradeFlags } from "sdk/utils/trade";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
 import { TwapDuration } from "sdk/utils/twap/types";
@@ -360,14 +361,20 @@ export function useTradeboxState(
       return [];
     }
 
+    const fromToken = getByKey(tokensData, fromTokenAddress);
+    const toToken = getByKey(tokensData, toTokenAddress);
+
     return getAvailableTradeModes({
       chainId,
       networkId,
       tradeType,
       fromTokenAddress,
       toTokenAddress,
+      isWrapOrUnwrap:
+        isSolanaNetwork(networkId) &&
+        Boolean(fromToken && toToken && (getIsWrap(fromToken, toToken) || getIsUnwrap(fromToken, toToken))),
     });
-  }, [chainId, networkId, tradeType, fromTokenAddress, toTokenAddress]);
+  }, [chainId, networkId, tradeType, fromTokenAddress, toTokenAddress, tokensData]);
 
   const getMaxLongShortLiquidityPool = useMemo(
     () => createGetMaxLongShortLiquidityPool(availableTokensOptions.sortedAllMarkets || [], jitLiquidityMap),
@@ -690,7 +697,7 @@ export function useTradeboxState(
     if (
       !enabled ||
       syncedNetworkId !== networkId ||
-      supportsSwap ||
+      // gmsol increases never swap the pay token, even where the Swap tab is available.
       !tradeFlags.isIncrease ||
       marketInfo?.tradeMath !== "gmsol"
     ) {
@@ -705,7 +712,6 @@ export function useTradeboxState(
     enabled,
     syncedNetworkId,
     networkId,
-    supportsSwap,
     tradeFlags.isIncrease,
     marketInfo?.tradeMath,
     swapTokens,

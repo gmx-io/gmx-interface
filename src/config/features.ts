@@ -42,7 +42,7 @@ const SOLANA_FEATURES: Record<NetworkFeature, boolean> = {
   oneClickTrading: false,
   twap: false,
   stopMarket: false,
-  swap: false,
+  swap: true,
   tokenApprovals: false,
   tpSlWithLimitIncrease: false,
   executionPriceRow: true,

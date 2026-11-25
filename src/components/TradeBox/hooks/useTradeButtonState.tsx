@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react";
 import { ReactNode, useCallback, useMemo } from "react";
 import { zeroAddress } from "viem";
 
-import { AVALANCHE, SettlementChainId } from "config/chains";
+import { AVALANCHE, isSolanaNetwork, SettlementChainId } from "config/chains";
 import { getNetworkFeatures } from "config/features";
 import { JUMPER_BRIDGE_URL } from "config/links";
 import { MULTI_CHAIN_DEPOSIT_TRADE_TOKENS } from "config/multichain";
@@ -113,6 +113,7 @@ import { getContract } from "sdk/configs/contracts";
 import { getToken, getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
 import { ExecutionFee } from "sdk/utils/fees/types";
 import { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
+import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import { TokenData } from "sdk/utils/tokens/types";
 import { getLimitOrderTypeByTradeMode, TradeMode, TradeType } from "sdk/utils/trade";
 import { mustNeverExist } from "sdk/utils/types";
@@ -943,7 +944,12 @@ export function useTradeboxButtonState({
       if (buttonErrorText) {
         submitButtonText = buttonErrorText;
       } else {
-        if (isSwap) {
+        if (isSwap && isSolanaNetwork(networkId) && fromToken && toToken && getIsUnwrap(fromToken, toToken)) {
+          // Closing the wallet's WSOL account unwraps all of it, whatever amount is shown.
+          submitButtonText = t`Unwrap all WSOL to SOL`;
+        } else if (isSwap && isSolanaNetwork(networkId) && fromToken && toToken && getIsWrap(fromToken, toToken)) {
+          submitButtonText = t`Wrap SOL`;
+        } else if (isSwap) {
           const modeLabel = localizedTradeModeLabels[tradeMode];
           submitButtonText = `${modeLabel}: ${t`Swap`} ${fromToken?.symbol}`;
         } else {
@@ -1023,8 +1029,9 @@ export function useTradeboxButtonState({
     isTpSlEnabled,
     chainId,
     isSwap,
-    fromToken?.address,
-    fromToken?.symbol,
+    fromToken,
+    toToken,
+    networkId,
     localizedTradeTypeLabels,
     localizedTradeModeLabels,
     tradeMode,
@@ -1265,7 +1272,9 @@ function NoSwapPathTooltipContent({
   const { isSwap } = useSelector(selectTradeboxTradeFlags);
   const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
   const { networkId } = useChainId();
-  const isSwapAvailable = getNetworkFeatures(networkId).swap;
+  const isSolana = isSolanaNetwork(networkId);
+  // The shortcut and the aggregator link look tokens up by EVM chain; Solana has neither.
+  const isSwapAvailable = getNetworkFeatures(networkId).swap && !isSolana;
 
   const makeHandleSwapClick = useCallback(
     (fromTokenSymbol: string, toTokenSymbol: string) => () => {
@@ -1282,12 +1291,14 @@ function NoSwapPathTooltipContent({
   }
 
   if (isSwap) {
-    const aggregatorSwapUrl = getExternalAggregatorSwapUrl({
-      chainId,
-      isFromTokenGmxAccount,
-      fromTokenAddress: fromToken.address,
-      toTokenAddress: toToken?.address,
-    });
+    const aggregatorSwapUrl = isSolana
+      ? undefined
+      : getExternalAggregatorSwapUrl({
+          chainId,
+          isFromTokenGmxAccount,
+          fromTokenAddress: fromToken.address,
+          toTokenAddress: toToken?.address,
+        });
 
     if (!aggregatorSwapUrl) {
       return (

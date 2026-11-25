@@ -902,7 +902,7 @@ export const selectOrderEditorIsQuoteUnavailable = createSelector((q) => {
 });
 
 export const makeSelectOrderEditorOrderBatch = createSelectorFactory(
-  (closeSizeUsd: bigint, supportsSwap: boolean, isWalletReady: boolean, initial: OrderBatchUpdateParams["initial"]) =>
+  (closeSizeUsd: bigint, isEvmNetwork: boolean, isWalletReady: boolean, initial: OrderBatchUpdateParams["initial"]) =>
     createSelector((q) => {
       const order = q(selectOrderEditorOrder);
       if (
@@ -933,7 +933,7 @@ export const makeSelectOrderEditorOrderBatch = createSelectorFactory(
         executionFeeTopUp: q(selectOrderEditorAdditionalExecutionFee)?.feeTokenAmount ?? 0n,
         executionGasLimit: q(selectOrderEditorExecutionFee)?.gasLimit,
         isMarginDeposit: isMarginDepositOrder(order),
-        supportsSwap,
+        isEvmNetwork,
       });
     })
 );

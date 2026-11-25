@@ -1,3 +1,6 @@
+// gmsol swap orders take at most two markets in `swap_path`; longer routes are neither quoted nor built.
+export const GMSOL_MAX_SWAP_PATH_LENGTH = 2;
+
 export type GmsolMarketConfig = {
   marketTokenAddress: string;
   indexTokenAddress: string;

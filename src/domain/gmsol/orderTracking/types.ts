@@ -3,6 +3,8 @@ import type { OrderTxnType } from "sdk/utils/orders/types";
 
 export type SolanaOrderNotificationState = {
   operation: OrderTxnType | "prepare";
+  // Swaps, wraps and unwraps keep the status toast but show no Show error / Copy error.
+  isSwap: boolean;
   orders: readonly OrderStatusTitleData[];
   submission: "sending" | "submitted" | "failed" | "unknown";
   signatures: readonly string[];

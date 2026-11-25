@@ -2,16 +2,21 @@ import { maxUint256, zeroAddress } from "viem";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { getGmsolToken, getGmsolWrappedToken } from "config/gmsol/tokenLookup";
-import { getGmsolCreateOrderTitles, getGmsolOrderTitle } from "domain/gmsol/orderTracking/orderStatusTitles";
+import {
+  getGmsolCreateOrderTitles,
+  getGmsolOrderTitle,
+  getGmsolSwapOrderTitles,
+} from "domain/gmsol/orderTracking/orderStatusTitles";
 import {
   buildGmsolAttachedTrigger,
   buildGmsolIncreaseAction,
   buildGmsolIncreaseOrder,
+  buildGmsolTradeboxSwapAction,
   GmsolTradeboxError,
   type GmsolTradeboxErrorCode,
   type GmsolTriggerAmounts,
 } from "domain/gmsol/tradebox/buildTradeboxOrderAction";
-import { toGmsolOrderParams, toGmsolUpdateParams } from "domain/gmsol/transactions/orderInputs";
+import { toGmsolOrderParams, toGmsolSwapParams, toGmsolUpdateParams } from "domain/gmsol/transactions/orderInputs";
 import { getGmsolPositionOrderKind, isGmsolMarketKind } from "domain/gmsol/transactions/orderKinds";
 import type { GmsolOrderStep } from "domain/gmsol/transactions/sendGmsolOrderTxn";
 import type { GmsolOrderAction } from "domain/gmsol/transactions/types";
@@ -31,7 +36,7 @@ import type { ActiveSolanaSession } from "lib/solana/activeSession";
 import type { MarketsInfoData } from "sdk/utils/markets/types";
 import { getOrderInfo } from "sdk/utils/orders";
 import { DecreasePositionSwapType, OrderType, type OrdersInfoData } from "sdk/utils/orders/types";
-import type { DecreasePositionOrderParams, OrderPayoutAddresses } from "sdk/utils/orderTransactions";
+import type { DecreasePositionOrderParams, OrderPayoutAddresses, SwapOrderParams } from "sdk/utils/orderTransactions";
 import { getPositionKey } from "sdk/utils/positions";
 import type { PositionInfo, PositionsInfoData } from "sdk/utils/positions/types";
 import type { TokensData } from "sdk/utils/tokens/types";
@@ -462,6 +467,59 @@ function createStep(
   };
 }
 
+function isSwapParams(p: CreateParams): p is SwapOrderParams {
+  return p.orderType === OrderType.MarketSwap || p.orderType === OrderType.LimitSwap;
+}
+
+/** A TradeBox swap is one standalone step: a gmsol swap order, or a wallet-only SOL wrap or WSOL unwrap. */
+function buildTradeboxSwap(input: GmsolOrderStepsInput, entry: OrderBatchEntryRef): GmsolOrderStep {
+  const { session, tokensData, orderBatch } = input;
+  const p = orderBatch.createOrderParams[entry.index];
+  requireInput(isSwapParams(p) && !("marketAddress" in p), "unsupportedKind");
+  requireInput(session?.owner, "session");
+  requireInput(p.receiver === session.owner, "receiver");
+  requireInput(
+    p.executionFeeAmount === 0n &&
+      p.executionGasLimit === 0n &&
+      p.validFromTime === 0n &&
+      p.autoCancel === false &&
+      p.referralCode === undefined &&
+      (p.uiFeeReceiver === undefined || p.uiFeeReceiver === zeroAddress),
+    "fields"
+  );
+  requireInput(p.externalSwapQuote === undefined, "swap");
+  const isMarket = p.orderType === OrderType.MarketSwap;
+  requireInput(
+    Number.isSafeInteger(p.allowedSlippage) &&
+      p.allowedSlippage >= 0 &&
+      p.allowedSlippage <= 10_000 &&
+      (isMarket || p.allowedSlippage === 0),
+    "fields"
+  );
+  requireInput(!isMarket || p.swapPath.every((market) => !input.closedMarkets?.[market]), "marketClosed");
+  requireInput(tokensData, "loading");
+  const fromToken = getListedToken(tokensData, p.payTokenAddress, "swap");
+  const toToken = getListedToken(tokensData, p.receiveTokenAddress, "receive");
+  const action = buildGmsolTradeboxSwapAction({
+    fromToken,
+    toToken,
+    amountIn: p.payTokenAmount,
+    amountOut: p.expectedOutputAmount ?? 0n,
+    minOutputAmount: p.minOutputAmount,
+    swapPath: p.swapPath,
+    tradeMode: isMarket ? TradeMode.Market : TradeMode.Limit,
+    allowedSlippage: p.allowedSlippage,
+  });
+  if (action.type === "swap") toGmsolSwapParams(action.order);
+  return {
+    action,
+    entries: [entry],
+    titles: getGmsolSwapOrderTitles(action, { fromToken, toToken }),
+    // Wrapping creates no order, so there is no keeper execution to follow.
+    trackExecution: action.type === "swap" && action.order.kind === "MarketSwap",
+  };
+}
+
 function buildTradeboxIncrease(input: GmsolOrderStepsInput, entries: OrderBatchEntryRef[]): GmsolOrderStep {
   const [p, ...sidecars] = input.orderBatch.createOrderParams;
   const { marketInfo, collateralToken, position, tokensData } = getCreateContext(input, p);
@@ -633,6 +691,10 @@ export function previewGmsolOrderSteps(input: GmsolOrderStepsInput): GmsolOrderS
         break;
       case OrderTxnOrigin.Tradebox:
         requireInput(creates && !updates && !cancels, "tpslEdit");
+        if (isSwapParams(batch.createOrderParams[0])) {
+          requireInput(creates === 1 && batch.target.positionKey === undefined, "fields");
+          return { steps: [buildTradeboxSwap(input, entries[0])], refusals };
+        }
         if ("payTokenAddress" in batch.createOrderParams[0]) {
           return { steps: [buildTradeboxIncrease(input, entries)], refusals };
         }
@@ -655,7 +717,7 @@ export function previewGmsolOrderSteps(input: GmsolOrderStepsInput): GmsolOrderS
       if (entry.list === OrderBatchEntryList.Create) steps.push(buildSingleCreate(input, entry));
       else {
         const step = buildExistingStep(input, entry);
-        if (step.action.type !== "create") {
+        if (step.action.type === "update" || step.action.type === "cancel") {
           requireInput(!touched.has(step.action.order.address), "order");
           touched.add(step.action.order.address);
         }
