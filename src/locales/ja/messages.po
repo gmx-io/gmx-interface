@@ -212,6 +212,7 @@ msgstr "報酬は一時停止中"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
@@ -253,6 +254,7 @@ msgstr "ティアとオンボーディングをライブでご案内"
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/synthetics/express/validateMultichainExpressSubmit.tsx
 #: src/domain/tokens/useMaxAvailableAmount.ts
 msgid "Network fee unavailable"
@@ -267,6 +269,10 @@ msgstr "USDGプールでは、TWAP注文はUSDGを保有します。まずUSDC�
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Type"
 msgstr "種類"
+
+#: src/domain/solana/transfers/solanaTransferToast.tsx
+msgid "Submitted, confirmation is taking longer than usual"
+msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
 msgid "External swap temporarily disabled. Try again"
@@ -542,6 +548,9 @@ msgstr "期限切れのMarket Increase"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
 msgstr ""
 
@@ -1076,6 +1085,11 @@ msgstr "esGMXをGMXトークンに変換します。ボールトを使用する�
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "On a computer, the browser must be running, but no GMX tab needs to be open"
 msgstr "パソコンではブラウザが起動している必要がありますが、GMX のタブを開いておく必要はありません"
+
+#: src/domain/solana/transfers/useSolanaTransfer.ts
+#: src/domain/solana/transfers/validation.ts
+msgid "The previous transfer is not yet confirmed"
+msgstr ""
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Sender has withdrawn all tokens from the Affiliate vesting vault"
@@ -2272,6 +2286,10 @@ msgstr "自動は安い方のオプションを選択します。どちらのオ
 msgid "This pool holds USDG, so USDC is converted to USDG when you buy and back to USDC when you sell.<0/><1/>Instant swap goes through the GMX USDC/USDG pool within your buy or sell, in one transaction. You pay its swap fee and price impact.<2/><3/>Direct with Paxos converts with Paxos, the issuer of USDG, in a separate transaction that usually settles in 2–10 min. The converted tokens land in your wallet first."
 msgstr "このプールはUSDGを保有しているため、購入時にUSDCはUSDGに変換され、売却時にUSDCに戻されます。<0/><1/>即時スワップは、購入または売却の中でGMX USDC/USDGプールを経由し、1つのトランザクションで完了します。そのプールのスワップ手数料と価格への影響を支払います。<2/><3/>Paxosで直接変換は、USDGの発行体であるPaxosと別のトランザクションで変換し、通常2–10分で決済されます。変換されたトークンはまずウォレットに届きます。"
 
+#: src/domain/solana/transfers/useSolanaTransfer.ts
+msgid "The send form was closed before signing"
+msgstr ""
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max leverage exceeded. Remaining margin {remainingCollateralUsdText} is below the minimum for the position size. Increase margin or reduce size."
 msgstr "最大レバレッジを超過しています。残りの証拠金{remainingCollateralUsdText}はポジションサイズに必要な最低額を下回っています。証拠金を増やすかサイズを減らしてください。"
@@ -2362,6 +2380,7 @@ msgid "CODE"
 msgstr "コード"
 
 #: src/components/GmxAccountModal/DepositView.tsx
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "No fee"
@@ -3387,6 +3406,10 @@ msgstr "ベスティングを停止しました"
 msgid "Driven by our community"
 msgstr "コミュニティ主導"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
+msgid "Solana transactions pay the network fee in SOL from your Wallet"
+msgstr ""
+
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
 msgid "Choose:"
 msgstr "次から選択してください："
@@ -3486,6 +3509,10 @@ msgstr "GMXの改善にご協力ください。セキュリティのため、こ
 #: src/components/TradeHistory/keys.ts
 msgid "Cancel margin deposit"
 msgstr "証拠金入金をキャンセル"
+
+#: src/domain/solana/transfers/validation.ts
+msgid "The recipient is the same as your wallet"
+msgstr ""
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "The order changed. Review it again before submitting."
@@ -3643,12 +3670,17 @@ msgid "High slippage set. Current swap impact: {0}."
 msgstr "高いスリッページが設定されています。現在のスワップへの影響: {0}。"
 
 #: src/components/GmxAccountModal/DepositView.tsx
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/PositionEditor/PositionEditor.tsx
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Instant"
 msgstr "即時"
+
+#: src/domain/solana/transfers/solanaTransferToast.tsx
+msgid "Sending {0} on Solana"
+msgstr ""
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Open positions"
@@ -4503,6 +4535,10 @@ msgstr "購入に進む"
 msgid "Wait one minute between tests"
 msgstr "テストの間隔は1分空けてください"
 
+#: src/domain/solana/transfers/useSolanaTransfer.ts
+msgid "Connected Solana wallet changed"
+msgstr ""
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Withdrawal unavailable: selling this amount would raise long traders' PnL-to-pool ratio to {pnlToPoolRatioText}, above the {maxPnlRatioText} limit. Try a smaller amount or try again later"
 msgstr "引き出しできません：この数量を売却すると、ロングトレーダーのPnL対プール比率が{pnlToPoolRatioText}に上昇し、上限の{maxPnlRatioText}を超えます。より少ない数量でお試しいただくか、しばらくしてから再度お試しください"
@@ -5043,6 +5079,7 @@ msgstr "このデバイスで 30 日間 GMX を開かないと、通知は停止
 msgid "Request to be contacted"
 msgstr "連絡をリクエストする"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Sending..."
@@ -5218,6 +5255,7 @@ msgstr "許容可能な価格への影響を設定する"
 msgid "This margin deposit's position was closed, but the deposit is still active. Cancel it to reclaim its funds."
 msgstr "この証拠金入金のポジションは決済されましたが、入金は引き続き有効です。キャンセルして資金を回収してください。"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
@@ -5246,6 +5284,7 @@ msgstr "<0>{0}{1}<1>{poolName}</1>を売却中</0>"
 msgid "Stop-Loss Decrease"
 msgstr "ストップロス減少"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Wallet balance"
 msgstr "ウォレット残高"
@@ -5410,6 +5449,7 @@ msgstr "{receivedSymbol}で支払われました: {convertToSymbol}への変換�
 #: src/components/OrderItem/OrderItem.tsx
 #: src/components/OrderItem/OrderItem.tsx
 #: src/components/OrderItem/OrderItem.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable price"
 msgstr "許容価格"
@@ -5704,6 +5744,10 @@ msgstr "この注文の一部は実行されない可能性があります：ト
 msgid "Maximum collateral capacity reached"
 msgstr "担保上限に達しました"
 
+#: src/domain/solana/transfers/solanaTransferToast.tsx
+msgid "Transfer confirmed"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory for swaps (long / short)"
 msgstr "スワップの仮想インベントリ（ロング / ショート）"
@@ -5971,6 +6015,10 @@ msgstr "ポートフォリオ"
 msgid "stop market"
 msgstr "ストップマーケット"
 
+#: src/domain/solana/transfers/validation.ts
+msgid "Not enough SOL for the amount and the network fee"
+msgstr ""
+
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
 msgstr "{gmOrGlvLabel} の購入に失敗しました。資金は GMX Account に安全に保管されています。決済チェーンに切り替えて、{indexName} プールで {gmOrGlvLabel} トークンを購入してください。"
@@ -6209,6 +6257,10 @@ msgstr "売却してから変換"
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Swap"
 msgstr "Market Swapリクエスト"
+
+#: src/domain/solana/transfers/validation.ts
+msgid "Enter a Solana recipient address"
+msgstr ""
 
 #: src/components/TradeBox/MarginDepositSuggestionCard.tsx
 msgid "Want to add margin without increasing your position size?"
@@ -7156,6 +7208,10 @@ msgstr "{indexTokenText}のロングを増加：+{sizeDeltaUsdText}"
 msgid "Single"
 msgstr "シングル"
 
+#: src/lib/wallets/solanaWalletSession.tsx
+msgid "Switch to a wallet that can sign Solana v0 transactions without sending them"
+msgstr ""
+
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Invest with control over risk and reward"
 msgstr "リスクと報酬をコントロールして投資"
@@ -7437,6 +7493,10 @@ msgstr "節約額（25%の場合）"
 msgid "Buy GMX on GMX swap"
 msgstr "GMXスワップでGMXを購入"
 
+#: src/domain/solana/transfers/validation.ts
+msgid "Enter an amount greater than zero"
+msgstr ""
+
 #: src/components/Claims/ClaimableCard.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/PositionItem/PositionItem.tsx
@@ -7463,6 +7523,10 @@ msgstr "ドキュメント"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "The request was sent, but its result could not be confirmed. It may have gone through — retry to check and finish the deactivation"
 msgstr "リクエストは送信されましたが、結果を確認できませんでした。すでに完了している可能性があります。再度お試しいただくと、状態を確認して無効化を完了できます"
+
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
+msgid "Solana recipient address"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Account transfers are paused. Try again later."
@@ -7735,6 +7799,7 @@ msgstr "ストップロスを編集：{suffix}"
 msgid "Order failed due to a protocol validation error: {errorName}"
 msgstr "プロトコル検証エラーにより注文が失敗しました: {errorName}"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Send fee"
 msgstr "送金手数料"
@@ -8220,6 +8285,10 @@ msgstr "ネット価格への影響が大きい"
 msgid "Claiming rewards"
 msgstr "報酬の受け取り"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
+msgid "The recipient has no {0} account yet. This transfer creates it and pays its rent in SOL from your Wallet."
+msgstr ""
+
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Same as active code"
 msgstr "現在適用中のコードと同じです"
@@ -8609,6 +8678,8 @@ msgstr "利用可能な流動性を確保します。"
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
@@ -9144,6 +9215,7 @@ msgid "Short timeframes may not reflect long-term performance."
 msgstr "短期間の実績は、長期的なパフォーマンスを反映しない場合があります。"
 
 #: src/components/GmxAccountModal/DepositView.tsx
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Asset"
@@ -9355,6 +9427,7 @@ msgstr "30日"
 msgid "Exit price"
 msgstr "決済価格"
 
+#: src/domain/solana/transfers/solanaTransferToast.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -9424,6 +9497,7 @@ msgstr "対応している場合は、デビット/クレジットカード、Ap
 msgid "For newer markets, the history may not yet be indexed. Refer to Net rate / 1h above the chart."
 msgstr "新しい市場では、履歴がまだインデックス化されていない場合があります。チャート上部の「ネットレート / 1時間」を参照してください。"
 
+#: src/domain/solana/transfers/solanaTransferToast.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -9521,6 +9595,10 @@ msgstr "スワップ利益手数料"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Solv Finance"
 msgstr "Solv Finance"
+
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
+msgid "Select asset"
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
@@ -9820,6 +9898,10 @@ msgstr "手数料に必要な{fromSymbol}がウォレットに不足していま
 msgid "Receive to wallet"
 msgstr "ウォレットに受け取る"
 
+#: src/domain/solana/transfers/validation.ts
+msgid "Enter a valid Solana address"
+msgstr ""
+
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx
 msgid "24h low"
@@ -10008,6 +10090,10 @@ msgstr ""
 msgid "From"
 msgstr "送金元"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
+msgid "Token account rent"
+msgstr ""
+
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 msgid "Earn up to 25% in<0/> rebates as an affiliate"
 msgstr "アフィリエイトとして最大25%の<0/>リベートを獲得"
@@ -10049,6 +10135,7 @@ msgstr "Limit Increase"
 msgid "Transferring..."
 msgstr "移転中..."
 
+#: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
 #: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
 #: src/components/GmxAccountModal/GmxAccountModalMobile.tsx
 #: src/components/GmxAccountModal/MainView.tsx
@@ -10144,6 +10231,10 @@ msgstr "{tokenSymbol} を {chainName} にブリッジするサービス"
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "Buys, sells and shifts through this pool are unavailable until the market reopens."
 msgstr "市場が再開するまで、このプールでの購入、売却、流動性の移動はできません。"
+
+#: src/domain/solana/transfers/validation.ts
+msgid "Leave at least 0.00089 SOL in your wallet"
+msgstr ""
 
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "Show more"
@@ -10659,6 +10750,7 @@ msgstr "あなたの代わりに取引するボットやアプリのセッショ
 
 #: src/components/Earn/Portfolio/AssetsList/GtAssetCard.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
@@ -11115,6 +11207,11 @@ msgstr "約5分"
 msgid "New tier:"
 msgstr "新しいティア:"
 
+#: src/domain/solana/transfers/useSolanaTransfer.ts
+#: src/domain/solana/transfers/validation.ts
+msgid "Connect a Solana wallet before sending"
+msgstr ""
+
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "Market delistings"
 msgstr "マーケットの上場廃止"
@@ -11141,6 +11238,7 @@ msgstr "({operationText}金額の<0>{0}</0>)"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TransactionStatus/TransactionStatus.tsx
 #: src/context/PendingTxnsContext/PendingTxnsContext.tsx
+#: src/domain/solana/transfers/solanaTransferToast.tsx
 #: src/lib/contracts/callContract.tsx
 #: src/lib/contracts/notifications.tsx
 #: src/lib/contracts/notifications.tsx
@@ -11191,6 +11289,10 @@ msgstr "変換はキャンセルされました"
 #: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
 msgid "[{0}]"
 msgstr "[{0}]"
+
+#: src/domain/solana/transfers/validation.ts
+msgid "Not enough SOL for the network fee and the token account rent"
+msgstr ""
 
 #: src/components/Earn/BuybackTracker/BuybackMetricsHeader.tsx
 msgid "Total amount of GMX bought back since tracking began. The USD value is based on the current GMX price."
@@ -11363,6 +11465,10 @@ msgstr "ポジションをクローズ"
 msgid "Results are available in Perpetuals"
 msgstr "パーペチュアルに検索結果があります"
 
+#: src/domain/solana/transfers/useSolanaTransfer.ts
+msgid "A transfer is already being sent"
+msgstr ""
+
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} and {1} up to the caps below"
 msgstr "以下の上限まで{0}と{1}でGMを購入できます"
@@ -11496,6 +11602,10 @@ msgstr "エンドポイント"
 msgid "Insufficient GM: {0} [{1}] liquidity in GLV. Choose a different pool, reduce the sell size, or split the withdrawal across pools."
 msgstr "GLV内のGM：{0} [{1}] の流動性が不足しています。別のプールを選択するか、売却数量を減らすか、複数のプールに分けて出金してください。"
 
+#: src/domain/solana/transfers/validation.ts
+msgid "Select an asset"
+msgstr ""
+
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order filled"
@@ -11591,6 +11701,10 @@ msgstr "請求可能なリベート"
 msgid "Secondary"
 msgstr "セカンダリ"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
+msgid "Reserves {0} SOL for network fees"
+msgstr ""
+
 #: src/domain/tokens/approveTokens.tsx
 msgid "Permit signing cancelled"
 msgstr "Permit署名がキャンセルされました"
@@ -11653,6 +11767,7 @@ msgstr "このプールは最大容量に達しており、現在入金を受け
 
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+#: src/domain/solana/transfers/validation.ts
 #: src/domain/synthetics/paxosTransit/tradeboxRoutes.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -12504,6 +12619,10 @@ msgstr "{tokenSymbol}をステーク"
 #: src/components/ShareModal/useShareCardActions.ts
 msgid "Link copied to clipboard"
 msgstr "リンクがクリップボードにコピーされました"
+
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
+msgid "Wallet address"
+msgstr ""
 
 #: src/components/Stake/GMXAprTooltip.tsx
 msgid "{nativeTokenSymbol} APR"
@@ -13406,6 +13525,10 @@ msgstr "到着"
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Accrued"
 msgstr "蓄積済"
+
+#: src/domain/solana/transfers/solanaTransferToast.tsx
+msgid "Transfer expired before it was processed. No funds were sent"
+msgstr ""
 
 #: src/domain/synthetics/orders/useDisabledCancelMarketOrderMessage.ts
 msgid "Cancellable in ..."
@@ -14369,6 +14492,7 @@ msgstr "資金のブリッジ先..."
 #: src/components/BridgeModal/BridgeInModal.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/InfoRows.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
@@ -14498,6 +14622,7 @@ msgstr "出金が送信されました"
 msgid "Deposits paused"
 msgstr "入金は一時停止中"
 
+#: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Available:"

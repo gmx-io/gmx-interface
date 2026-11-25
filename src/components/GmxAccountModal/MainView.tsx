@@ -5,7 +5,7 @@ import Skeleton from "react-loading-skeleton";
 import { useHistory } from "react-router-dom";
 import { useCopyToClipboard } from "react-use";
 
-import { getChainName, isSolanaNetwork } from "config/chains";
+import { getChainName, isSolanaNetwork, SOLANA_NETWORK_ID } from "config/chains";
 import type { ContractsChainId, SourceChainId } from "config/chains";
 import { getChainIcon } from "config/icons";
 import { GMX_ACCOUNT_CONNECTED_BANNER_DISMISSED_KEY } from "config/localStorage";
@@ -28,6 +28,7 @@ import type { MultichainFundingHistoryItem } from "domain/multichain/types";
 import { useDisconnectAndClose } from "domain/multichain/useDisconnectAndClose";
 import { useGmxAccountFundingHistory } from "domain/multichain/useGmxAccountFundingHistory";
 import { useSolanaWalletAssets } from "domain/solana/SolanaWalletAssetsContext";
+import { useSolanaTransferStatus } from "domain/solana/transfers/useSolanaTransfer";
 import { useChainId } from "lib/chains";
 import { formatRelativeDateWithComma } from "lib/dates";
 import { useLocalizedMap } from "lib/i18n";
@@ -120,6 +121,11 @@ function WalletBlock({ account }: { account: string }) {
   const openWalletReceive = useOpenWalletReceive();
 
   const handleOpenWalletReceive = () => {
+    if (isSolanaSelected) {
+      openWalletReceive({ chain: SOLANA_NETWORK_ID, backTo: "main" });
+      return;
+    }
+
     openWalletReceive();
   };
 
@@ -172,21 +178,20 @@ function WalletBlock({ account }: { account: string }) {
           {isCopied ? <CheckIcon className="size-16 text-green-500" /> : <CopyIcon className="size-16" />}
         </button>
         <div className="flex items-center gap-8">
-          {!isSolanaSelected && (
-            <>
-              <StandardTooltip content={t`Receive to wallet`} position="bottom" variant="none">
-                <button className={WALLET_ICON_BUTTON_BLUE} onClick={handleOpenWalletReceive}>
-                  <ReceiveIcon className="size-16" />
-                </button>
-              </StandardTooltip>
-              <StandardTooltip content={t`Send from wallet`} position="bottom" variant="none">
-                <button className={WALLET_ICON_BUTTON_BLUE} onClick={() => setIsVisibleOrView("walletSend")}>
-                  <SendIcon className="size-16" />
-                </button>
-              </StandardTooltip>
-              <div className="h-16 border-l-1/2 border-slate-600" />
-            </>
-          )}
+          <StandardTooltip content={t`Receive to wallet`} position="bottom" variant="none">
+            <button className={WALLET_ICON_BUTTON_BLUE} onClick={handleOpenWalletReceive}>
+              <ReceiveIcon className="size-16" />
+            </button>
+          </StandardTooltip>
+          <StandardTooltip content={t`Send from wallet`} position="bottom" variant="none">
+            <button
+              className={WALLET_ICON_BUTTON_BLUE}
+              onClick={() => setIsVisibleOrView(isSolanaSelected ? "solanaWalletSend" : "walletSend")}
+            >
+              <SendIcon className="size-16" />
+            </button>
+          </StandardTooltip>
+          {!isSolanaSelected && <div className="h-16 border-l-1/2 border-slate-600" />}
           {canExport && (
             <StandardTooltip content={t`Export wallet`} position="bottom" variant="none">
               <button
@@ -221,6 +226,8 @@ function WalletBlock({ account }: { account: string }) {
 function SolanaWalletBalance() {
   const [, setIsVisibleOrView] = useGmxAccountModalOpen();
   const { totalUsd, isLoading } = useSolanaWalletAssets();
+  // Resumes tracking a transfer submitted before a reload, so its balances refresh once it confirms.
+  useSolanaTransferStatus(useSolanaWalletSession().address);
   const openAssets = () => setIsVisibleOrView("availableToTradeAssets");
 
   if (totalUsd === undefined && !isLoading) {

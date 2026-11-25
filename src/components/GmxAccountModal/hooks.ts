@@ -2,7 +2,14 @@ import { useCallback, useMemo } from "react";
 import useSWRSubscription, { SWRSubscription } from "swr/subscription";
 import { useAccount } from "wagmi";
 
-import { ContractsChainId, getChainName, isSolanaNetwork, SettlementChainId, SourceChainId } from "config/chains";
+import {
+  ContractsChainId,
+  getChainName,
+  isSolanaNetwork,
+  SettlementChainId,
+  SolanaNetworkId,
+  SourceChainId,
+} from "config/chains";
 import { isGmxAccountHoldableToken } from "config/markets";
 import {
   type AccountModalMode,
@@ -476,16 +483,22 @@ export function useGmxAccountDepositEligibility(): {
   }, [chainId, tokenChainDataArray, tokensData, isBalanceDataLoading, isWalletBalancesLoaded]);
 }
 
-export function useOpenWalletReceive(): (opts?: { chain?: SourceChainId; backTo?: GmxAccountModalView }) => void {
+export function useOpenWalletReceive(): (opts?: {
+  chain?: SourceChainId | SolanaNetworkId;
+  backTo?: GmxAccountModalView;
+}) => void {
   const [, setIsVisibleOrView] = useGmxAccountModalOpen();
   const [, setWalletReceiveViewChain] = useGmxAccountWalletReceiveViewChain();
   const [, setWalletReceiveViewBackTo] = useGmxAccountWalletReceiveViewBackTo();
 
   return useCallback(
-    (opts?: { chain?: SourceChainId; backTo?: GmxAccountModalView }) => {
+    (opts?: { chain?: SourceChainId | SolanaNetworkId; backTo?: GmxAccountModalView }) => {
       setWalletReceiveViewChain(opts?.chain);
       setWalletReceiveViewBackTo(opts?.backTo);
-      setIsVisibleOrView("walletReceiveOptions");
+      // Solana has no funding options to choose from: Receive shows the wallet address directly.
+      setIsVisibleOrView(
+        opts?.chain !== undefined && isSolanaNetwork(opts.chain) ? "walletReceive" : "walletReceiveOptions"
+      );
     },
     [setIsVisibleOrView, setWalletReceiveViewBackTo, setWalletReceiveViewChain]
   );
