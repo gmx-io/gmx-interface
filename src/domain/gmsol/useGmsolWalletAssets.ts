@@ -66,6 +66,7 @@ export function useGmsolWalletAssets(owner: string | undefined) {
   return {
     assets: walletAssets?.assets,
     totalUsd: walletAssets?.totalUsd,
+    nativePrice: walletAssets?.nativePrice,
     isLoading: isBalancesLoading || (!balancesError && !prices.error && prices.freshness.asOf === undefined),
     balancesError,
     pricesError: prices.error,
