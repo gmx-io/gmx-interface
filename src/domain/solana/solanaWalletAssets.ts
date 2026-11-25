@@ -8,12 +8,17 @@ export type SolanaWalletToken = {
   iconSymbol: string;
   name: string;
   decimals: number;
+  isNative?: boolean;
   isStable: boolean | undefined;
+  // The mint's token program; native SOL has none.
+  tokenProgram?: string;
 };
 
 export type SolanaWalletAsset = SolanaWalletToken & {
   balance: bigint;
   balanceUsd: bigint | undefined;
+  // Mid price (USD, 30 decimals) for converting amounts typed in the send form; undefined without a fresh price.
+  price: bigint | undefined;
 };
 
 export type SolanaWalletAssets = {
@@ -44,10 +49,11 @@ export function getSolanaWalletAssets({
       continue;
     }
 
-    const price = prices?.[token.address];
-    const balanceUsd = price ? convertToUsd(balance, token.decimals, getMidPrice(price)) : undefined;
+    const tokenPrices = prices?.[token.address];
+    const price = tokenPrices ? getMidPrice(tokenPrices) : undefined;
+    const balanceUsd = price !== undefined ? convertToUsd(balance, token.decimals, price) : undefined;
 
-    assets.push({ ...token, balance, balanceUsd });
+    assets.push({ ...token, balance, balanceUsd, price });
     totalUsd = totalUsd === undefined || balanceUsd === undefined ? undefined : totalUsd + balanceUsd;
   }
 
