@@ -22,7 +22,7 @@ import { useSelector } from "../utils";
 export function useOrderEditorOrderBatch(
   order: OrderInfo,
   closeSizeUsd: bigint,
-  supportsSwap: boolean,
+  isEvmNetwork: boolean,
   isWalletReady: boolean
 ) {
   const initial = useSelector((s) =>
@@ -30,7 +30,7 @@ export function useOrderEditorOrderBatch(
       ? s.orderEditor.openedInitial
       : undefined
   );
-  return useSelector(makeSelectOrderEditorOrderBatch(closeSizeUsd, supportsSwap, isWalletReady, initial));
+  return useSelector(makeSelectOrderEditorOrderBatch(closeSizeUsd, isEvmNetwork, isWalletReady, initial));
 }
 
 export const useCancellingOrdersKeysState = () => {

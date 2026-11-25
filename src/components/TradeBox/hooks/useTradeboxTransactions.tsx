@@ -43,7 +43,10 @@ import {
   selectTradeboxTwapDuration,
   selectTradeboxTwapNumberOfParts,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
-import { selectTradeboxPrimaryOrder } from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
+import {
+  selectTradeboxIsGmsol,
+  selectTradeboxPrimaryOrder,
+} from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { useUserReferralCode } from "domain/referrals";
@@ -100,7 +103,7 @@ export function useTradeboxTransactions({
   canSwitchGasPaymentToken,
 }: TradeboxTransactionsProps) {
   const { chainId, srcChainId, networkId } = useChainId();
-  const { networkFeeEstimate, express, swap } = getNetworkFeatures(networkId);
+  const { networkFeeEstimate, express } = getNetworkFeatures(networkId);
   const account = useSelector(selectAccount);
   const signer = useSelector(selectSigner);
   const tokensData = useTokensData();
@@ -132,6 +135,7 @@ export function useTradeboxTransactions({
   const duration = useSelector(selectTradeboxTwapDuration);
   const numberOfParts = useSelector(selectTradeboxTwapNumberOfParts);
   const isWrapOrUnwrap = useSelector(selectTradeboxIsWrapOrUnwrap);
+  const isGmsol = useSelector(selectTradeboxIsGmsol);
 
   const setShouldFallbackToInternalSwap = useSelector(selectSetShouldFallbackToInternalSwap);
   const setShouldForceExternalSwap = useSelector(selectSetShouldForceExternalSwap);
@@ -434,7 +438,8 @@ export function useTradeboxTransactions({
 
   const onSubmitTrade = useCallback(
     (walletCallsBatch?: WalletCallsBatch) => {
-      if (swap && isWrapOrUnwrap) {
+      // A Solana wrap or unwrap is a wallet-only transaction the gmsol sender builds from the order batch.
+      if (isWrapOrUnwrap && !isGmsol) {
         return submitTradeboxTransaction({
           kind: "wrap",
           send: () => {
@@ -462,13 +467,13 @@ export function useTradeboxTransactions({
       expressParams?.subaccount,
       expressParamsPromise,
       fromToken,
+      isGmsol,
       isWrapOrUnwrap,
       onSubmitOrder,
       orderBatch,
       setPendingTxns,
       signer,
       submitTradeboxTransaction,
-      swap,
       swapAmounts,
     ]
   );
