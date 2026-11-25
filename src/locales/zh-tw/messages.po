@@ -1573,6 +1573,10 @@ msgstr "平倉時保證金"
 msgid "Insufficient gas balance. Deposit more ETH."
 msgstr "Gas 餘額不足。請存入更多 ETH。"
 
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Wrap SOL"
+msgstr ""
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution fee is too low for current network costs"
 msgstr "執行費用低於目前網路成本"
@@ -2828,6 +2832,10 @@ msgstr "獲利"
 msgid "Swapped {0} for {1}"
 msgstr "已將 {0} 兌換為 {1}"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Select SOL to unwrap WSOL"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 msgid "Deposits are closed."
 msgstr "存入功能已關閉。"
@@ -3159,6 +3167,7 @@ msgstr "等級 {0}：{currentRebatePercentage}% 回饋"
 msgid "Annualized rate"
 msgstr "年化率"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -7016,6 +7025,10 @@ msgstr "您的 {symbol} 保證金超過 {indexName} 做空倉位規模。保證�
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Some TWAP parts failed to execute and are frozen. They stay open and may still execute later if conditions allow.<0/><1/>See the Trades tab for the reason."
 msgstr "有些 TWAP 部分執行失敗，已被凍結。這些部分仍保持開啟，條件允許時仍可能在稍後執行。<0/><1/>請在「交易」分頁中查看原因。"
+
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Unwrap all WSOL to SOL"
+msgstr ""
 
 #: src/components/OrdersModal/OrdersModal.tsx
 msgid "{positionTitle} orders"
@@ -11749,6 +11762,7 @@ msgstr "在 GMX 內找不到從 {0} 兌換為 {collateralSymbol} 的路徑。"
 msgid "Withdrawal unavailable"
 msgstr "提取不可用"
 
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
