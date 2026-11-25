@@ -1573,6 +1573,10 @@ msgstr "平仓时保证金"
 msgid "Insufficient gas balance. Deposit more ETH."
 msgstr "Gas 余额不足。请存入更多 ETH。"
 
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Wrap SOL"
+msgstr ""
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution fee is too low for current network costs"
 msgstr "执行费用低于当前网络成本"
@@ -2828,6 +2832,10 @@ msgstr "盈利"
 msgid "Swapped {0} for {1}"
 msgstr "已将 {0} 兑换为 {1}"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Select SOL to unwrap WSOL"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 msgid "Deposits are closed."
 msgstr "存入功能已关闭。"
@@ -3159,6 +3167,7 @@ msgstr "层级 {0}：{currentRebatePercentage}% 返利"
 msgid "Annualized rate"
 msgstr "年化率"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -7016,6 +7025,10 @@ msgstr "您的 {symbol} 保证金超过 {indexName} 做空仓位规模。保证�
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Some TWAP parts failed to execute and are frozen. They stay open and may still execute later if conditions allow.<0/><1/>See the Trades tab for the reason."
 msgstr "部分 TWAP 子单执行失败，已被冻结。这些子单仍保持开启，条件允许时仍可能在稍后执行。<0/><1/>请在\"交易\"标签页中查看原因。"
+
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Unwrap all WSOL to SOL"
+msgstr ""
 
 #: src/components/OrdersModal/OrdersModal.tsx
 msgid "{positionTitle} orders"
@@ -11749,6 +11762,7 @@ msgstr "在 GMX 内未找到从 {0} 到 {collateralSymbol} 的兑换路径。"
 msgid "Withdrawal unavailable"
 msgstr "提取不可用"
 
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts

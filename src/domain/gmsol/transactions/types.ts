@@ -56,10 +56,34 @@ export type GmsolOrderUpdate = {
   validFromTs: number | undefined;
 };
 
+export type GmsolSwapOrderKind = "MarketSwap" | "LimitSwap";
+
+export type GmsolSwapOrder = {
+  kind: GmsolSwapOrderKind;
+  /** Final market of `swapPath`; gmsol reads the remaining markets from the path accounts. */
+  market: GmsolMarketConfig;
+  /** One or two markets, pay token to out token. */
+  swapPath: string[];
+  /** Mint paid into escrow; the WSOL mint when paying native SOL. */
+  payToken: string;
+  payWithNativeSol: boolean;
+  /** Swap-out mint; the WSOL mint when receiving native SOL. */
+  outToken: string;
+  unwrapNative: boolean;
+  /** Pay amount in raw token units of `payToken`. */
+  amountIn: bigint;
+  /** Out amount in raw token units of `outToken`; the slippage bound for swaps, the limit for limit swaps. */
+  minOutput: bigint;
+};
+
 export type GmsolOrderAction =
   | { type: "create"; orders: GmsolCreateOrder[]; atomic: boolean; existingPositionSizeUsd: bigint | undefined }
+  | { type: "swap"; order: GmsolSwapOrder }
   | { type: "update"; order: GmsolOrderContext; changes: GmsolOrderUpdate }
-  | { type: "cancel"; order: GmsolOrderAccounts };
+  | { type: "cancel"; order: GmsolOrderAccounts }
+  // Wrapping moves wallet lamports into the wallet's WSOL account; it creates no order and pays no keeper.
+  | { type: "wrap"; lamports: bigint }
+  | { type: "unwrapAll" };
 
 export type GmsolLookupTableAddresses = Record<string, readonly string[]>;
 

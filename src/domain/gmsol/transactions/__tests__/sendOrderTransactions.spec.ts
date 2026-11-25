@@ -16,6 +16,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock }
 
 import { setAbFlagEnabled } from "config/ab";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
+import { GMSOL_MARKETS } from "config/gmsol/markets";
 import {
   GMSOL_STORE_ADDRESS,
   GMSOL_STORE_PROGRAM_ID,
@@ -2273,5 +2274,109 @@ describe("sendOrderTransactions", () => {
       expect(result.signatures).toHaveLength(2);
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     });
+  });
+
+  describe("swap and wrap fee-error and pending handling", () => {
+    async function actionFixture(kind: "swap" | "wrap") {
+      const wsolUsdc = GMSOL_MARKETS.find((m) => m.marketTokenAddress === "BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg")!;
+      const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+      const action =
+        kind === "wrap"
+          ? { type: "wrap" as const, lamports: 1_000_000n }
+          : {
+              type: "swap" as const,
+              order: {
+                kind: "MarketSwap" as const,
+                market: wsolUsdc,
+                swapPath: [wsolUsdc.marketTokenAddress],
+                payToken: usdc,
+                payWithNativeSol: false,
+                outToken: GMSOL_NATIVE_TOKEN.wrappedAddress,
+                unwrapNative: false,
+                amountIn: 1_000_000n,
+                minOutput: 5_000_000n,
+              },
+            };
+      const tables = emptyLookupTables();
+      transport.tables = tables;
+      const plan = await buildGmsolOrderTransactions({
+        owner,
+        action,
+        ...lifetime,
+        lookupTables: tables,
+        wrappedSolBalance: undefined,
+        sdk,
+      });
+      return { plan, sign: vi.fn(signTransactionBytes) };
+    }
+
+    it.each(["swap", "wrap"] as const)(
+      "classifies a definitive preflight fee failure for %s as insufficient SOL and clears pending TRD-110",
+      async (kind) => {
+        const { plan, sign } = await actionFixture(kind);
+        const rejection = getSolanaErrorFromJsonRpcError({
+          code: -32002,
+          message: "Transaction simulation failed",
+          data: { err: "InsufficientFundsForFee", logs: [] },
+        });
+        transport.rpc.sendTransaction.mockReturnValueOnce({
+          send: async () => {
+            throw rejection;
+          },
+        });
+        const error = await send(plan, { signTransaction: sign }).catch((err) => err);
+        expect(error).toMatchObject({
+          parentError: { name: "GmsolInsufficientSolError", parentError: rejection },
+          errorContext: "sending",
+          pendingSignature: undefined,
+          submittedSignatures: [],
+        });
+        expect(classifyOrderFailure(error)).toMatchObject({
+          submission: "failed",
+          insufficientSol: true,
+        });
+        expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+      }
+    );
+
+    it.each(["swap", "wrap"] as const)(
+      "preserves insufficient SOL cause on failed confirmation for %s TRD-110",
+      async (kind) => {
+        const { plan, sign } = await actionFixture(kind);
+        transport.rpc.getSignatureStatuses.mockReturnValue({
+          send: async () => ({ value: [{ ...confirmed, err: "InsufficientFundsForFee" }] }),
+        });
+        const error = await send(plan, { signTransaction: sign }).catch((err) => err);
+        expect(error).toMatchObject({
+          parentError: { name: "GmsolInsufficientSolError" },
+          errorContext: "minting",
+        });
+        expect(error.failedSignature).toBeDefined();
+        expect(classifyOrderFailure(error)).toMatchObject({
+          submission: "failed",
+          insufficientSol: true,
+        });
+        expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+      }
+    );
+
+    it.each(["swap", "wrap"] as const)(
+      "keeps %s pending when the broadcast outcome is unknown TRD-110",
+      async (kind) => {
+        const { plan, sign } = await actionFixture(kind);
+        transport.rpc.sendTransaction.mockReturnValueOnce({
+          send: async () => {
+            throw new Error("transport timeout");
+          },
+        });
+        const error = await send(plan, { signTransaction: sign }).catch((err) => err);
+        expect(error.pendingSignature).toBeDefined();
+        expect(getPendingGmsolSubmission(owner)?.signature).toBe(error.pendingSignature);
+        expect(classifyOrderFailure(error)).toMatchObject({
+          submission: "unknown",
+          insufficientSol: false,
+        });
+      }
+    );
   });
 });

@@ -8,6 +8,8 @@ export type SolanaOrderNotificationStepState = {
 
 export type SolanaOrderNotificationState = {
   operation: OrderTxnType | "prepare";
+  // Swaps, wraps and unwraps keep the status toast but show no Show error / Copy error.
+  isSwap: boolean;
   orders: readonly OrderStatusTitleData[];
   stepStates?: readonly SolanaOrderNotificationStepState[];
   submission: "sending" | "submitted" | "failed" | "unknown";

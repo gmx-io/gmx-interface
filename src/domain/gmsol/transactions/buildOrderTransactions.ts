@@ -1,5 +1,6 @@
 import type { CreateOrderOptions, CreateOrdersBuilder } from "@gmsol-labs/gmsol-sdk";
 import {
+  AccountRole,
   address,
   blockhash,
   compileTransaction,
@@ -29,14 +30,19 @@ import {
   encodeComputeUnitLimit,
   encodeComputeUnitPrice,
   SOLANA_ATA_CREATE_ACCOUNTS,
+  SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION,
   SOLANA_COMPUTE_BUDGET_INSTRUCTION,
+  SOLANA_SYSTEM_TRANSFER_INSTRUCTION,
   SOLANA_SYSTEM_TRANSFER_LAMPORTS_OFFSET,
+  SOLANA_TOKEN_CLOSE_ACCOUNT_INSTRUCTION,
+  SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION,
 } from "lib/solana/instructions";
 
+import { getGmsolAta } from "./addresses";
 import { compactCreateOrderData, decodeGmsolStoreInstruction, type GmsolInstructionName } from "./decodeInstruction";
-import { toGmsolOrderParams, toGmsolUpdateParams } from "./orderInputs";
+import { assertGmsolSwapPath, toGmsolOrderParams, toGmsolSwapParams, toGmsolUpdateParams } from "./orderInputs";
 import { isGmsolIncreaseKind, isGmsolTriggerKind } from "./orderKinds";
-import { GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS } from "./solReserve";
+import { GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS, GMSOL_WRAP_COMPUTE_UNITS } from "./solReserve";
 import type { GmsolCreateOrder, GmsolOrderAction, GmsolTransactionPlan } from "./types";
 import {
   assertGmsolOrderOwner,
@@ -47,13 +53,16 @@ import {
 } from "./validateTransaction";
 
 type CreateAction = Extract<GmsolOrderAction, { type: "create" }>;
+type SwapAction = Extract<GmsolOrderAction, { type: "swap" }>;
 type GroupOptions = {
   wasm: GmsolSdk;
   common: Pick<CreateOrderOptions, "payer" | "recent_blockhash" | "program" | "transaction_group">;
 };
 type AtomicInstruction = Instruction & { storeInstructionName: GmsolInstructionName | undefined };
 
-function assertOwner(action: Exclude<GmsolOrderAction, { type: "create" }>, owner: string) {
+const WRAPPED_SOL_MINT = GMSOL_NATIVE_TOKEN.wrappedAddress;
+
+function assertOwner(action: Extract<GmsolOrderAction, { type: "update" | "cancel" }>, owner: string) {
   assertGmsolOrderOwner(action.order, owner);
   requireGmsol(action.order.callback === undefined, "Callback orders are not supported by the pinned validator");
 }
@@ -98,12 +107,24 @@ export async function buildGmsolOrderTransactions({
     program: { id: GMSOL_STORE_PROGRAM_ID, store: GMSOL_STORE_ADDRESS },
     transaction_group,
   };
+  if (action.type === "wrap" || action.type === "unwrapAll") {
+    const instructions =
+      action.type === "wrap"
+        ? await buildWrapInstructions(owner, action.lamports)
+        : await buildUnwrapInstructions(owner);
+    plan.groups = [[compileGmsolInstructions({ plan, instructions, units: GMSOL_WRAP_COMPUTE_UNITS })]];
+    // Wrapping is a wallet-only transaction: no order, no keeper, no order accounts to validate.
+    await validateGmsolTransactionPlan(plan);
+    return plan;
+  }
   const group =
     action.type === "create"
       ? buildCreateOrdersGroup({ action, wasm, common })
-      : action.type === "update"
-        ? buildUpdateOrderGroup({ action, wasm, common })
-        : buildCancelOrderGroup({ action, wasm, common });
+      : action.type === "swap"
+        ? buildSwapOrderGroup({ action, wasm, common })
+        : action.type === "update"
+          ? buildUpdateOrderGroup({ action, wasm, common })
+          : buildCancelOrderGroup({ action, wasm, common });
   try {
     plan.groups = group.serialize().map((txs) => txs.map((bytes) => Uint8Array.from(bytes)));
   } finally {
@@ -413,6 +434,101 @@ function splitAtomicOrderInstructions({
       `(maximum ${SOLANA_TRANSACTION_SIZE_LIMIT_BYTES}); no orders were submitted`
   );
   return [[setup], [orders]];
+}
+
+function buildSwapOrderGroup({ action, wasm, common }: GroupOptions & { action: SwapAction }) {
+  const order = action.order;
+  requireGmsol(order.kind === "MarketSwap" || order.kind === "LimitSwap", "Unsupported swap kind");
+  assertGmsolSwapPath(order);
+  requireGmsol(!order.payWithNativeSol || order.payToken === WRAPPED_SOL_MINT, "Native payment must use the WSOL mint");
+  requireGmsol(!order.unwrapNative || order.outToken === WRAPPED_SOL_MINT, "Native receipt must use the WSOL mint");
+  requireGmsol(order.payToken !== order.outToken, "Swap tokens must differ");
+  const hints = new Map<string, { long_token: string; short_token: string }>();
+  // Walk the path: each market must hold the current token and swaps it for its other collateral.
+  let current = order.payToken;
+  for (const marketToken of order.swapPath) {
+    const listed = GMSOL_MARKETS.find((item) => item.marketTokenAddress === marketToken);
+    requireGmsol(listed, "Unknown swap market");
+    requireGmsol(listed.longTokenAddress !== listed.shortTokenAddress, "Single-token pools cannot swap");
+    requireGmsol(
+      [listed.longTokenAddress, listed.shortTokenAddress].every(
+        (mint) => GMSOL_TOKENS.find((token) => token.address === mint)?.tokenProgram === SOLANA_TOKEN_PROGRAM_ID
+      ),
+      "Token-2022 swaps require a reviewed token program adapter"
+    );
+    requireGmsol(
+      current === listed.longTokenAddress || current === listed.shortTokenAddress,
+      "Swap path is not connected"
+    );
+    current = current === listed.longTokenAddress ? listed.shortTokenAddress : listed.longTokenAddress;
+    hints.set(marketToken, { long_token: listed.longTokenAddress, short_token: listed.shortTokenAddress });
+  }
+  requireGmsol(current === order.outToken, "Swap path does not end at the output token");
+  const last = GMSOL_MARKETS.find((item) => item.marketTokenAddress === order.market.marketTokenAddress);
+  requireGmsol(
+    last && Object.entries(last).every(([key, value]) => order.market[key as keyof typeof last] === value),
+    "Unknown or mismatched market metadata"
+  );
+  return wasm.create_orders(order.kind, [toGmsolSwapParams(order)], {
+    ...common,
+    collateral_or_swap_out_token: order.outToken,
+    hints,
+    pay_token: order.payToken,
+    swap_path: order.swapPath,
+    skip_wrap_native_on_pay: !order.payWithNativeSol,
+    skip_unwrap_native_on_receive: !order.unwrapNative,
+  });
+}
+
+async function buildWrapInstructions(owner: string, lamports: bigint): Promise<Instruction[]> {
+  requireGmsol(lamports > 0n && lamports < 2n ** 64n, "Invalid wrap amount");
+  const ata = await getGmsolAta(owner, WRAPPED_SOL_MINT);
+  const transfer = new Uint8Array(12);
+  new DataView(transfer.buffer).setUint32(0, SOLANA_SYSTEM_TRANSFER_INSTRUCTION, true);
+  new DataView(transfer.buffer).setBigUint64(SOLANA_SYSTEM_TRANSFER_LAMPORTS_OFFSET, lamports, true);
+  return [
+    {
+      programAddress: address(SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID),
+      accounts: [
+        { address: address(owner), role: AccountRole.WRITABLE_SIGNER },
+        { address: address(ata), role: AccountRole.WRITABLE },
+        { address: address(owner), role: AccountRole.READONLY },
+        { address: address(WRAPPED_SOL_MINT), role: AccountRole.READONLY },
+        { address: address(SOLANA_SYSTEM_PROGRAM_ID), role: AccountRole.READONLY },
+        { address: address(SOLANA_TOKEN_PROGRAM_ID), role: AccountRole.READONLY },
+      ],
+      data: Uint8Array.of(SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION),
+    },
+    {
+      programAddress: address(SOLANA_SYSTEM_PROGRAM_ID),
+      accounts: [
+        { address: address(owner), role: AccountRole.WRITABLE_SIGNER },
+        { address: address(ata), role: AccountRole.WRITABLE },
+      ],
+      data: transfer,
+    },
+    {
+      programAddress: address(SOLANA_TOKEN_PROGRAM_ID),
+      accounts: [{ address: address(ata), role: AccountRole.WRITABLE }],
+      data: Uint8Array.of(SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION),
+    },
+  ];
+}
+
+async function buildUnwrapInstructions(owner: string): Promise<Instruction[]> {
+  // Closing the wallet's WSOL account returns all lamports in it, so unwrapping is all-or-nothing.
+  const ata = await getGmsolAta(owner, WRAPPED_SOL_MINT);
+  return [
+    {
+      programAddress: address(SOLANA_TOKEN_PROGRAM_ID),
+      accounts: [
+        { address: address(ata), role: AccountRole.WRITABLE },
+        { address: address(owner), role: AccountRole.WRITABLE },
+        { address: address(owner), role: AccountRole.WRITABLE_SIGNER },
+      ],
+      data: Uint8Array.of(SOLANA_TOKEN_CLOSE_ACCOUNT_INSTRUCTION),
+    },
+  ];
 }
 
 function compileGmsolInstructions({

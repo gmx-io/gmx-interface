@@ -4,7 +4,7 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "
 import { useKey, useLatest, usePrevious } from "react-use";
 import { zeroAddress } from "viem";
 
-import { GMX_ACCOUNT_PSEUDO_CHAIN_ID } from "config/chains";
+import { GMX_ACCOUNT_PSEUDO_CHAIN_ID, isSolanaNetwork } from "config/chains";
 import { BASIS_POINTS_DIVISOR, USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
@@ -40,6 +40,7 @@ import {
   selectTradeboxExecutionFee,
   selectTradeboxFees,
   selectTradeboxFormState,
+  selectTradeboxState,
   selectTradeboxFromToken,
   selectTradeboxReusableWrappedTokenBalance,
   selectTradeboxHasPendingInput,
@@ -75,6 +76,7 @@ import {
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
 import { useShowGmxAccountPayTokens } from "domain/multichain/useShowGmxAccountPayTokens";
+import { useSolanaUnwrapAll } from "domain/solana/solanaSwap";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import {
   getNetworkFeeSource,
@@ -230,6 +232,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const chainId = useSelector(selectChainId);
   const { networkId } = useChainId();
   const networkFeatures = getNetworkFeatures(networkId);
+  const isSolana = isSolanaNetwork(networkId);
   const showGmxAccountPayTokens = useShowGmxAccountPayTokens(chainId);
   const gasLimits = useSelector(selectGasLimits);
   const gasPrice = useSelector(selectGasPrice);
@@ -284,6 +287,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     marginDepositSuggestionHidden,
     setMarginDepositSuggestionHidden,
   } = useSelector(selectTradeboxFormState);
+  const { setToTokenAddress } = useSelector(selectTradeboxState);
 
   const hasPendingInput = useSelector(selectTradeboxHasPendingInput);
   useBlockAutoReload(hasPendingInput);
@@ -339,8 +343,14 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   }, [isMobile, isCurrentTarget, setExternalIsCurtainOpen]);
   const sidecars = useTradeboxSidecars();
   const nativeFeeReserve = sender.getNativeFeeReserve({
+    // A SOL→WSOL wrap and a swap build different transactions, so each needs its own fee and rent reserve.
+    action: isSwap ? (isWrapOrUnwrap ? "wrap" : "swap") : "increase",
     marketInfo,
     hasPosition: selectedPosition !== undefined,
+    swapTokenAddresses:
+      isSwap && fromTokenAddress !== undefined && toTokenAddress !== undefined
+        ? [fromTokenAddress, toTokenAddress]
+        : undefined,
     sidecarEntries:
       isIncrease && sidecars.isEnabled && (!isLimit || networkFeatures.tpSlWithLimitIncrease)
         ? sidecars.entries
@@ -455,26 +465,32 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     canSwitchGasPaymentToken: networkFeatures.express && isActiveForm,
   });
 
-  const paxosRoute = useTradeboxPaxosRoute({ enabled: networkFeatures.swap, setFromTokenInputValue, setFocusedInput });
-  const isPaxosRouteActive = networkFeatures.swap && paxosRoute.activePaxosRoute !== undefined;
+  // USDC→USDG conversion and the Paxos route are EVM swaps: on Solana the hooks must drop the EVM account.
+  const isEvmSwapRouteEnabled = !isSolana;
+  const paxosRoute = useTradeboxPaxosRoute({
+    enabled: isEvmSwapRouteEnabled,
+    setFromTokenInputValue,
+    setFocusedInput,
+  });
+  const isPaxosRouteActive = isEvmSwapRouteEnabled && paxosRoute.activePaxosRoute !== undefined;
   const paxosReceiveAmountOut = getPaxosReceiveAmountOut(paxosRoute);
 
   const usdgConversion = useTradeboxUsdgConversion({
-    enabled: networkFeatures.swap,
+    enabled: isEvmSwapRouteEnabled,
     canSwitchGasPaymentToken: networkFeatures.express && isActiveForm,
     setFromTokenInputValue,
     setToTokenInputValue,
     setFocusedInput,
   });
   const isUsdgConversionActive =
-    networkFeatures.swap && (usdgConversion.isBusy || usdgConversion.isOrderAutoSubmitArmed);
+    isEvmSwapRouteEnabled && (usdgConversion.isBusy || usdgConversion.isOrderAutoSubmitArmed);
   const isUsdgConversionTooLarge = useSelector(selectTradeboxIsUsdgConversionTooLarge);
   const isUsdgConvertFirstSetup = useSelector(selectTradeboxIsUsdgConvertFirstSetup);
   const leverageStrategy = useSelector(selectTradeboxLeverageStrategy);
 
   // the convert step takes over only a ready order button, but keeps its spinner while the swap is in flight
   const isConvertStepShown =
-    networkFeatures.swap &&
+    isEvmSwapRouteEnabled &&
     !paxosRoute.buttonState &&
     usdgConversion.buttonState !== undefined &&
     (usdgConversion.isBusy || (!shouldShowDepositButton && !gmxSubmitButtonState.disabled));
@@ -496,7 +512,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     });
 
   const submitButtonState = useMemo(() => {
-    if (networkFeatures.swap && paxosRoute.buttonState) {
+    if (isEvmSwapRouteEnabled && paxosRoute.buttonState) {
       return { ...gmxSubmitButtonState, ...paxosRoute.buttonState, tooltipContent: null, bannerErrorContent: null };
     }
 
@@ -531,7 +547,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
     return gmxSubmitButtonState;
   }, [
-    networkFeatures.swap,
+    isEvmSwapRouteEnabled,
     gmxSubmitButtonState,
     isConvertStepShown,
     isFromTokenGmxAccount,
@@ -554,7 +570,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   }, [submitButtonState, closeMobileCurtain]);
 
   const orderAutoSubmitHandlers = useOrderAutoSubmitAfterConversion({
-    isArmed: networkFeatures.swap && usdgConversion.isOrderAutoSubmitArmed,
+    isArmed: isEvmSwapRouteEnabled && usdgConversion.isOrderAutoSubmitArmed,
     isPending: usdgConversion.isOrderAutoSubmitPending,
     isAwaitingBalance: usdgConversion.isOrderAutoSubmitAwaitingBalance,
     requestedApprovals: usdgConversion.orderAutoSubmitRequestedApprovals,
@@ -692,6 +708,22 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     }
   }, [maxAvailableAmount, formattedMaxAvailableAmount, setFocusedInput, setFromTokenInputValue]);
 
+  // Paying WSOL on Solana unwraps all of it into SOL: the receive token and the amount are fixed.
+  const { isUnwrapAll: isSolanaUnwrapAll, receiveSwapTokens } = useSolanaUnwrapAll({
+    isSolana,
+    isSwap,
+    fromToken,
+    fromTokenBalance,
+    fromTokenInputValue,
+    toTokenAddress,
+    swapTokens,
+    setToTokenAddress,
+    setFocusedInput,
+    setFromTokenInputValue,
+  });
+  // SOL⇄WSOL is not a gmsol order: no route, price impact, fees or slippage to simulate.
+  const hideSolanaSwapDetails = isSolana && (isWrapOrUnwrap || isSolanaUnwrapAll);
+
   const onKeepGasClick = useCallback(() => {
     if (formattedKeepGasAmount !== undefined) {
       setFocusedInput("from");
@@ -716,7 +748,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
   useTradeboxAcceptablePriceImpactValues({
     isUsdgConversionActive,
-    isUsdgOrderAutoSubmitArmed: networkFeatures.swap && usdgConversion.isOrderAutoSubmitArmed,
+    isUsdgOrderAutoSubmitArmed: isEvmSwapRouteEnabled && usdgConversion.isOrderAutoSubmitArmed,
   });
   useTradeboxTPSLReset(priceImpactWarningState.setIsDismissed, isUsdgConversionActive);
   useUsdgPoolPayTokenDefault();
@@ -1052,7 +1084,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
           }
           inputValue={fromTokenInputValue}
           onInputValueChange={handleFromInputTokenChange}
-          maxActions={payMaxActionsProps}
+          maxActions={isSolanaUnwrapAll ? undefined : payMaxActionsProps}
+          isDisabled={isSolanaUnwrapAll}
           qa="pay"
           maxDecimals={fromToken?.decimals}
           placeholder={TRADEBOX_INPUT_PLACEHOLDER}
@@ -1149,7 +1182,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
                 inputValue={toTokenInputValue}
                 onInputValueChange={handleToInputTokenChange}
                 qa="swap-receive"
-                isDisabled={isTwap}
+                isDisabled={isTwap || isSolanaUnwrapAll}
                 maxDecimals={toToken?.decimals}
                 placeholder={TRADEBOX_INPUT_PLACEHOLDER}
               >
@@ -1158,8 +1191,10 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
                     label={t`Receive`}
                     chainId={chainId}
                     tokenAddress={toTokenAddress}
+                    // Solana mints are not in the SDK token config, so the selector cannot look them up by chainId.
+                    tokenInfo={infoTokens[toTokenAddress]}
                     onSelectToken={handleSelectToTokenAddress}
-                    tokens={swapTokens}
+                    tokens={receiveSwapTokens}
                     infoTokens={infoTokens}
                     showSymbolImage={true}
                     showBalances={true}
@@ -1511,7 +1546,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             <PaxosRouteAlerts paxosRoute={paxosRoute} fromToken={fromToken} toToken={toToken} />
           )}
 
-          {priceImpactWarningState.shouldShowWarning && !isPaxosRouteActive && (
+          {priceImpactWarningState.shouldShowWarning && !isPaxosRouteActive && !hideSolanaSwapDetails && (
             <HighPriceImpactOrFeesWarningCard
               priceImpactWarningState={priceImpactWarningState}
               swapPriceImpact={fees?.swapPriceImpact}
@@ -1629,7 +1664,9 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
         {isPaxosRouteActive && fromToken && toToken && (
           <PaxosRouteDetailsRows paxosRoute={paxosRoute} fromToken={fromToken} toToken={toToken} />
         )}
-        {isSwap && !isTwap && !isPaxosRouteActive && <MinReceiveRow allowedSlippage={allowedSlippage} />}
+        {isSwap && !isTwap && !isPaxosRouteActive && !hideSolanaSwapDetails && (
+          <MinReceiveRow allowedSlippage={allowedSlippage} />
+        )}
         {usdgConversion.isConvertFirst && (
           <SyntheticsInfoRow
             label={
@@ -1712,8 +1749,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             }
           />
         )}
-        {!isTwap && !isPaxosRouteActive && <PriceImpactFeesRow />}
-        {!isPaxosRouteActive && (
+        {!isTwap && !isPaxosRouteActive && !hideSolanaSwapDetails && <PriceImpactFeesRow />}
+        {!isPaxosRouteActive && !hideSolanaSwapDetails && (
           <TradeBoxAdvancedGroups
             slippageInputId={submitButtonState.slippageInputId}
             gasPaymentParams={getNetworkFeeGasPaymentParams({

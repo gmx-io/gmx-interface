@@ -8,7 +8,10 @@ import {
   selectTradeboxSelectedPositionKey,
   selectTradeboxTradeFlags,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
-import { selectTradeboxPrimaryOrder } from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
+import {
+  selectTradeboxIsGmsol,
+  selectTradeboxPrimaryOrder,
+} from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { OrderBatch } from "domain/synthetics/orders/orderBatch";
 import { buildTradeboxGmsolBatch, buildTradeboxOrderBatch } from "domain/synthetics/orders/tradeboxOrderBatch";
@@ -44,9 +47,20 @@ export function useTradeboxOrderBatch({
   const collateralAddress = useSelector(selectTradeboxCollateralTokenAddress);
   const { isIncrease, isLong, isLimit, isSwap } = useSelector(selectTradeboxTradeFlags);
   const userReferralInfo = useSelector(selectUserReferralInfo);
+  const isGmsol = useSelector(selectTradeboxIsGmsol);
 
   return useMemo(() => {
     if (!primary) return undefined;
+
+    if (isGmsol && isSwap) {
+      // A Solana swap, wrap or unwrap is one standalone order with no position and no TP/SL.
+      return buildTradeboxOrderBatch({
+        primary: primary.params,
+        positionKey: undefined,
+        sidecars: { createOrderParams: [], updateOrderParams: [], cancelOrderParams: [] },
+        evmTxnParams: undefined,
+      });
+    }
 
     if (marketInfo?.tradeMath === "gmsol") {
       return buildTradeboxGmsolBatch({
@@ -157,6 +171,7 @@ export function useTradeboxOrderBatch({
     primary,
     positionKey,
     isLimit,
+    isGmsol,
     isSwap,
     isTpSlEnabled,
     sidecarEntries,

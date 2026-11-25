@@ -22,6 +22,8 @@ export type OrderTxnCallback =
 export type OrderTxnResult = { sentEntries: OrderBatchEntryRef[]; wait: () => Promise<TransactionWaiterResult> };
 
 export type NativeFeeReserve = { amount: bigint | undefined; isUnavailable: boolean };
+/** What the native pay funds; each needs a different fee and rent reserve. */
+export type NativeFeeReserveAction = "increase" | "swap" | "wrap";
 
 type CheckOrderTxnParams = { origin: OrderTxnOrigin; target: OrderTxnTarget };
 
@@ -42,9 +44,12 @@ export type OrderTxnSender = {
   }) => ValidationResult & { phase?: "prerequisite" };
   getIsOrderBatchSendable: (orderBatch: OrderBatch | undefined) => boolean;
   getNativeFeeReserve: (params: {
+    action: NativeFeeReserveAction;
     marketInfo: MarketInfo | undefined;
     hasPosition: boolean;
     sidecarEntries: readonly SidecarOrderEntry[];
+    /** A swap's pay and receive tokens; existing wallet accounts for them need no rent. */
+    swapTokenAddresses?: readonly [from: string, to: string];
   }) => NativeFeeReserve | undefined;
   registerNativePayWrapped: (params: { origin: OrderTxnOrigin; onNativePayWrapped: () => boolean }) => () => void;
   makeOrderTxnCallback: (ctx: CallbackUiCtx) => OrderTxnCallback;

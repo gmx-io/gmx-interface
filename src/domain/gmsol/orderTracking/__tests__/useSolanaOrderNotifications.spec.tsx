@@ -93,12 +93,12 @@ function mount() {
 }
 const latestToast = () => fakes.toasts[fakes.toasts.length - 1];
 
-function events(batchId: string) {
+function events(batchId: string, operation: GmsolOrderTxnCtx["step"]["operation"] = "create") {
   const step = {
     batchId,
     session: solanaActiveSession.getSession()!,
     origin: "tradebox",
-    step: { index: 0, count: 1, operation: "create", titles: [], entries: [], trackExecution: true },
+    step: { index: 0, count: 1, operation, titles: [], entries: [], trackExecution: operation === "create" || operation === "swap" },
     transaction: undefined,
   } satisfies GmsolOrderTxnCtx;
   const builder = (transaction: GmsolOrderTxnCtx["transaction"]) =>
@@ -195,6 +195,15 @@ describe("Solana order notification lifecycle", () => {
     ]);
     expect(toast.container.textContent).toContain("Insufficient SOL in your wallet for gas.");
     expect(toast.container.textContent).toContain("Pay is set to WSOL");
+  });
+
+  it.each(["swap", "wrap"] as const)("shows Insufficient SOL in your wallet for gas for %s failures TRD-110", (operation) => {
+    const view = mount();
+    const flow = events(`insufficient-${operation}`, operation);
+    act(() => view.callback(flow.step.Submitted()));
+    act(() => view.callback(flow.step.Error(new GmsolInsufficientSolError())));
+    const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+    expect(toast.container.textContent).toContain("Insufficient SOL in your wallet for gas.");
   });
 
   it.each(["wallet", "network", "dismiss", "unmount"] as const)(

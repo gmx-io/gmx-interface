@@ -236,10 +236,7 @@ export function TradeBoxAdvancedGroups({
 
   // the aggregator swap of a limit increase runs at order creation, bounded by this slippage
   const isLimitExternalSwap =
-    features.swap &&
-    isLimit &&
-    !isSwap &&
-    (increaseAmounts?.swapStrategy.type === "externalSwap" || isWaitingForExternalSwapQuote);
+    isLimit && !isSwap && (increaseAmounts?.swapStrategy.type === "externalSwap" || isWaitingForExternalSwapQuote);
 
   const collateralSpreadInfo = useSelector(selectTradeboxCollateralSpreadInfo);
 

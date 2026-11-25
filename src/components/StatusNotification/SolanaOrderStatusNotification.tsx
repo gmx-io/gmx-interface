@@ -129,6 +129,7 @@ export function SolanaOrderStatusNotification({
               />
             )}
             {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
+            {/* Every gmsol operation, a swap included, reports its failure detail the same way. */}
             {index === 0 && state.insufficientSol && (
               <div className="mt-8 break-words text-typography-secondary">
                 <Trans>Insufficient {tokenSymbol} in your wallet for gas.</Trans>

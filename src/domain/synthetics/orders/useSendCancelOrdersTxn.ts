@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { getNetworkFeatures } from "config/features";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
@@ -19,7 +20,8 @@ import { useOrderTxnSender } from "./useOrderTxnSender";
 
 export function useSendCancelOrdersTxn() {
   const { networkId, srcChainId } = useChainId();
-  const { express: supportsExpress, swap: supportsSwap } = getNetworkFeatures(networkId);
+  const { express: supportsExpress } = getNetworkFeatures(networkId);
+  const isEvmNetwork = !isSolanaNetwork(networkId);
   const evmSender = useEvmOrderTxnSenderContext();
   const signer = evmSender?.signer;
   const provider = evmSender?.provider;
@@ -45,7 +47,7 @@ export function useSendCancelOrdersTxn() {
       const orderBatch = buildCancelOrdersBatch({
         orders,
         isEvm:
-          supportsSwap && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol"),
+          isEvmNetwork && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol"),
       });
       if (orderBatch.evmTxnParams && blockOutdatedEvmUi) {
         helperToast.error(getPageOutdatedError());
@@ -94,6 +96,6 @@ export function useSendCancelOrdersTxn() {
         if (deselect) onDeselect?.();
       }
     },
-    [estimateOrdersActionExpressParams, provider, sender, signer, srcChainId, supportsExpress, supportsSwap]
+    [estimateOrdersActionExpressParams, provider, sender, signer, srcChainId, supportsExpress, isEvmNetwork]
   );
 }

@@ -48,6 +48,8 @@ export const GMSOL_POSITION_ORDER_KIND_IDS: Record<GmsolPositionOrderKind, bigin
   LimitDecrease: 7n,
   StopLossDecrease: 8n,
 };
+export const GMSOL_SWAP_ORDER_KIND_IDS = { MarketSwap: 2n, LimitSwap: 5n } as const;
+
 export const GMSOL_DECREASE_SWAP_TYPE_IDS: Record<DecreasePositionSwapType, bigint> = {
   NoSwap: 0n,
   PnlTokenToCollateralToken: 1n,
@@ -82,7 +84,11 @@ export function readCreateOrderParams(
   };
 }
 
-export function decodeGmsolInstruction(data: Uint8Array, accounts: readonly string[]) {
+export function decodeGmsolInstruction(
+  data: Uint8Array,
+  accounts: readonly string[],
+  options: { allowExtraAccounts?: boolean } = {}
+) {
   const reader = new GmsolInstructionReader(data);
   const discriminator = reader.read(8);
   const name = (Object.keys(orderAbi) as GmsolInstructionName[]).find((key) =>
@@ -90,17 +96,20 @@ export function decodeGmsolInstruction(data: Uint8Array, accounts: readonly stri
   );
   if (!name) throw new Error("Unexpected gmsol instruction");
   const names: readonly string[] = orderAbi[name].accounts;
-  // This slice supports direct orders only: callbacks and swap paths require a separately reviewed ABI extension.
-  if (accounts.length !== names.length) throw new Error("Unexpected instruction account count");
+  // Swap orders append the swap-path market accounts after the named accounts; callers that allow them
+  // must validate every extra account themselves.
+  if (options.allowExtraAccounts ? accounts.length < names.length : accounts.length !== names.length)
+    throw new Error("Unexpected instruction account count");
   const accountMap = Object.fromEntries(names.map((key, index) => [key, accounts[index]]));
-  return { name, reader, accounts: accountMap };
+  return { name, reader, accounts: accountMap, extraAccounts: accounts.slice(names.length) };
 }
 
-export function decodeGmsolStoreInstruction(ix: Instruction) {
+export function decodeGmsolStoreInstruction(ix: Instruction, options: { allowExtraAccounts?: boolean } = {}) {
   if (ix.programAddress !== GMSOL_STORE_PROGRAM_ID) return undefined;
   return decodeGmsolInstruction(
     ix.data ? copySolanaBytes(ix.data) : new Uint8Array(),
-    (ix.accounts ?? []).map((account) => account.address)
+    (ix.accounts ?? []).map((account) => account.address),
+    options
   );
 }
 
