@@ -4,7 +4,7 @@ import type { SwapPaths } from "utils/trade/types";
 import type { MarketsGraph } from "./buildMarketsAdjacencyGraph";
 import { MAX_EDGE_PATH_LENGTH } from "./constants";
 
-export function findSwapPathsBetweenTokens(graph: MarketsGraph): SwapPaths {
+export function findSwapPathsBetweenTokens(graph: MarketsGraph, maxEdgePathLength = MAX_EDGE_PATH_LENGTH): SwapPaths {
   const swapRoutes: SwapPaths = {};
 
   const allTokens = objectKeysDeep(graph, 1).sort();
@@ -75,7 +75,7 @@ export function findSwapPathsBetweenTokens(graph: MarketsGraph): SwapPaths {
           }
         }
 
-        if (tokenPath.length >= MAX_EDGE_PATH_LENGTH + 1) {
+        if (tokenPath.length >= maxEdgePathLength + 1) {
           continue;
         }
 

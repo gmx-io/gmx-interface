@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { useKey } from "react-use";
 
+import { isSolanaNetwork } from "config/chains";
 import { DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS, USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -195,7 +196,8 @@ type Props = {
 export function OrderEditor(p: Props) {
   const { _ } = useLingui();
   const { chainId, srcChainId, networkId } = useChainId();
-  const { swap: supportsSwap, express: supportsExpress } = getNetworkFeatures(networkId);
+  const { express: supportsExpress } = getNetworkFeatures(networkId);
+  const isEvmNetwork = !isSolanaNetwork(networkId);
   const sender = useOrderTxnSender();
   const tokensData = useSelector(selectTokensData);
   const hasOutdatedUi = useHasOutdatedUi();
@@ -488,7 +490,7 @@ export function OrderEditor(p: Props) {
   const target = useMemo(() => ({ positionKey: undefined, orderKey: p.order.key }), [p.order.key]);
   const isCurrentForm = useIsCurrentOrderTxnTarget({ origin: OrderTxnOrigin.Update, target, isOpen: true });
   const isCurrentTarget = useCallback(() => isCurrentDraft() && isCurrentForm(), [isCurrentDraft, isCurrentForm]);
-  const orderBatch = useOrderEditorOrderBatch(p.order, closeSize.closeSizeUsd, supportsSwap, sender.isWalletReady);
+  const orderBatch = useOrderEditorOrderBatch(p.order, closeSize.closeSizeUsd, isEvmNetwork, sender.isWalletReady);
   const expressOrderParams = supportsExpress ? orderBatch?.evmTxnParams : undefined;
 
   const { formId, isActiveForm } = useActiveForm();
@@ -543,8 +545,8 @@ export function OrderEditor(p: Props) {
     }
 
     if (isSwapOrderType(p.order.orderType)) {
-      // A stored swap on a market without swaps must show the sender's refusal, not ask for a different ratio.
-      if (!supportsSwap) return undefined;
+      // gmsol cannot edit a stored swap: show the sender's refusal, not ask for a different ratio.
+      if (!isEvmNetwork) return undefined;
       if (triggerRatio?.ratio === undefined || triggerRatio?.ratio < 0 || minOutputAmount <= 0) {
         return t`Enter a ratio`;
       }
@@ -574,7 +576,7 @@ export function OrderEditor(p: Props) {
     minOutputAmount,
     isRatioInverted,
     markRatio,
-    supportsSwap,
+    isEvmNetwork,
     expressError,
   ]);
 

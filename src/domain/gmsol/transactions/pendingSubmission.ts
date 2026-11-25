@@ -23,7 +23,7 @@ export type PendingGmsolSubmission = Partial<GmsolSubmissionTarget> & {
   signature: string;
   orderAddresses: string[];
   trackExecution?: boolean;
-  operation: "create" | "update" | "cancel" | "prepare";
+  operation: "create" | "swap" | "update" | "cancel" | "wrap" | "unwrapAll" | "prepare";
   // A value written by another build counts as another flow, never as a malformed record.
   origin?: GmsolSubmissionOrigin;
   // A decimal string, because the record is JSON; records written before it was stored lack it.

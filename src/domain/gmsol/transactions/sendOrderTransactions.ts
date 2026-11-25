@@ -388,14 +388,16 @@ function recordGmsolSubmission({
   const { message } = decodeGmsolTransaction(bytes, groupPlan);
   const orderAddresses: string[] = [];
   for (const instruction of message.instructions) {
-    const decoded = decodeGmsolStoreInstruction(instruction);
+    const decoded = decodeGmsolStoreInstruction(instruction, { allowExtraAccounts: plan.action.type === "swap" });
     if (decoded?.name === "create_order_v2") orderAddresses.push(decoded.accounts.order);
   }
   const operation = plan.action.type === "create" && !orderAddresses.length ? "prepare" : plan.action.type;
   setPendingGmsolSubmission(plan.owner, {
     signature: expectedSignature,
     orderAddresses,
-    trackExecution: plan.action.type === "create" && plan.action.orders.some((order) => isGmsolMarketKind(order.kind)),
+    trackExecution:
+      (plan.action.type === "create" && plan.action.orders.some((order) => isGmsolMarketKind(order.kind))) ||
+      (plan.action.type === "swap" && plan.action.order.kind === "MarketSwap"),
     operation,
     origin,
     positionKey,
@@ -513,7 +515,7 @@ function settleGmsolConfirmation({
   progress.wrappedLamports += wrapLamports;
   progress.pendingSignature = undefined;
   clearPendingGmsolSubmission(plan.owner, sent);
-  if (plan.action.type === "create" && orderAddresses.length) {
+  if ((plan.action.type === "create" || plan.action.type === "swap") && orderAddresses.length) {
     const trackingRequest = { signature: sent, slot: progress.slot, owner: plan.owner, orderAddresses };
     progress.trackingRequests.push(trackingRequest);
     return trackingRequest;

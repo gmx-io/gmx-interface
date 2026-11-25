@@ -89,6 +89,7 @@ import {
 import {
   selectAccount,
   selectChainId,
+  selectSwapRouting,
   selectGasLimits,
   selectGasPaymentTokenAllowance,
   selectGasPrice,
@@ -111,6 +112,7 @@ import {
   selectIsPnlInLeverage,
   selectShowDebugValues,
 } from "../settingsSelectors";
+import { selectTradeboxGetMaxLongShortLiquidityPool } from "./selectTradeboxGetMaxLongShortLiquidityPool";
 import { selectSelectedMarketVisualMultiplier } from "../shared/marketSelectors";
 import { selectTokenPermits } from "../tokenPermitsSelectors";
 import {
@@ -123,7 +125,6 @@ import {
   selectDisabledSwapMarkets,
   selectExternalSwapQuoteParams,
 } from "../tradeSelectors";
-import { selectTradeboxGetMaxLongShortLiquidityPool } from "./selectTradeboxGetMaxLongShortLiquidityPool";
 
 export * from "./selectTradeboxAvailableAndDisabledTokensForCollateral";
 export * from "./selectTradeboxAvailableMarketsOptions";
@@ -411,6 +412,9 @@ const selectIsExternalSwapSupportedForOrderType = createSelector((q) => {
 });
 
 export const selectExternalSwapDesirability = createSelector((q): "not_wanted" | "required" | "optional" => {
+  // The aggregator routes EVM tokens; networks with their own swap routing (Solana) never use it.
+  if (q(selectSwapRouting)) return "not_wanted";
+
   if (!q(selectIsExternalSwapSupportedForOrderType)) return "not_wanted";
 
   if (!q(selectExternalSwapsEnabledSetting)) return "not_wanted";
@@ -432,6 +436,8 @@ export const selectShouldRequestExternalSwapQuote = createSelector((q) => {
 });
 
 export const selectExternalSwapBlockReason = createSelector((q): ExternalSwapBlockReason | undefined => {
+  if (q(selectSwapRouting)) return undefined;
+
   if (!q(selectExternalSwapsEnabledSetting)) return undefined;
 
   if (q(selectRawExternalSwapDesirability) === "not_wanted") return undefined;

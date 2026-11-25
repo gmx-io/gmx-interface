@@ -8,6 +8,7 @@ import { selectSetEditingOrderState } from "context/SyntheticsStateContext/selec
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { GmsolOrderTxnSenderProvider } from "domain/gmsol/orderActions/GmsolOrderTxnSenderProvider";
 import { gmsolOrderSubmitter } from "domain/gmsol/transactions/GmsolOrderSubmitter";
+import type { GmsolOrderAction } from "domain/gmsol/transactions/types";
 import { CtAppProviders } from "domain/testUtils/CtAppProviders";
 import { mockWagmiConfig, noop } from "domain/testUtils/mockSyntheticsState";
 import { MockSyntheticsStateProvider } from "domain/testUtils/MockSyntheticsStateProvider";
@@ -26,7 +27,7 @@ import {
 } from "./orderBatchScenario";
 
 type Outgoing =
-  | { type: "cancel" | "create" }
+  | { type: Exclude<GmsolOrderAction["type"], "update"> }
   | {
       type: "update";
       order: string;

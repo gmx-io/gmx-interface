@@ -17,11 +17,12 @@ import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/ut
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { getMarketsByChainId } from "sdk/configs/markets";
 import { buildMarketsAdjacencyGraph } from "sdk/utils/swap/buildMarketsAdjacencyGraph";
-import { createFindSwapPath, getWrappedAddress } from "sdk/utils/swap/swapPath";
+import { createFindSwapPath, getSwapRoutingWrappedAddress } from "sdk/utils/swap/swapPath";
 import {
   createMarketEdgeLiquidityGetter,
   getMarketAdjacencyGraph,
   getMaxLiquidityMarketSwapPathFromTokenSwapPaths,
+  getTokenSwapPathsForTokenPair,
   getTokenSwapPathsForTokenPairPrebuilt,
 } from "sdk/utils/swap/swapRouting";
 import { createTradeFlags, getLimitOrderTypeByTradeMode } from "sdk/utils/trade";
@@ -36,6 +37,7 @@ import {
 import {
   selectChainId,
   selectClosedMarkets,
+  selectSwapRouting,
   selectGasLimits,
   selectGasPrice,
   selectMarketsInfoData,
@@ -95,6 +97,12 @@ export const selectDisabledSwapMarkets = createSelector((q) => {
 
 export const selectMarketAdjacencyGraph = createSelector((q) => {
   const chainId = q(selectChainId);
+  const swapRouting = q(selectSwapRouting);
+
+  if (swapRouting) {
+    return swapRouting.graph;
+  }
+
   const disabledMarkets = q(selectDisabledSwapMarkets);
 
   if (!disabledMarkets?.length) {
@@ -111,14 +119,20 @@ export const selectMarketAdjacencyGraph = createSelector((q) => {
 const makeSelectWrappedFromAddress = (fromTokenAddress: string | undefined) =>
   createSelector((q) => {
     const chainId = q(selectChainId);
-    const wrappedFromAddress = getWrappedAddress(chainId, fromTokenAddress);
+    const swapRouting = q(selectSwapRouting);
+    const wrappedFromAddress = getSwapRoutingWrappedAddress({
+      chainId,
+      address: fromTokenAddress,
+      routing: swapRouting,
+    });
     return wrappedFromAddress;
   });
 
 const makeSelectWrappedToAddress = (toTokenAddress: string | undefined) => {
   return createSelector((q) => {
     const chainId = q(selectChainId);
-    const wrappedToAddress = getWrappedAddress(chainId, toTokenAddress);
+    const swapRouting = q(selectSwapRouting);
+    const wrappedToAddress = getSwapRoutingWrappedAddress({ chainId, address: toTokenAddress, routing: swapRouting });
     return wrappedToAddress;
   });
 };
@@ -135,9 +149,12 @@ export const makeSelectMaxLiquidityPath = createSelectorFactory(
       const marketsInfoData = q(selectMarketsInfoData);
       const wrappedFromAddress = q(selectWrappedFromAddress);
       const wrappedToAddress = q(selectWrappedToAddress);
+      const swapRouting = q(selectSwapRouting);
       const tokenSwapRoutes =
         wrappedFromAddress && wrappedToAddress
-          ? getTokenSwapPathsForTokenPairPrebuilt(chainId, wrappedFromAddress, wrappedToAddress)
+          ? swapRouting
+            ? getTokenSwapPathsForTokenPair(swapRouting.tokenSwapPaths, wrappedFromAddress, wrappedToAddress)
+            : getTokenSwapPathsForTokenPairPrebuilt(chainId, wrappedFromAddress, wrappedToAddress)
           : EMPTY_ARRAY;
 
       if (!marketsInfoData || !wrappedFromAddress || !wrappedToAddress) {
@@ -194,6 +211,7 @@ const makeSelectFindSwapPathByKey = createSelectorFactory(
         disabledMarkets: q(selectDisabledSwapMarkets),
         manualPath: manualPath ?? _debugSwapMarketsConfig?.manualPath,
         gasEstimationParams,
+        routing: q(selectSwapRouting),
       });
 
       return findSwapPath;
@@ -642,7 +660,11 @@ export const makeSelectNextPositionValuesForDecrease = createSelectorFactory(
     })
 );
 
-export const selectExternalSwapQuoteParams = createSelector((q): ExternalSwapQuoteParams => {
+export const selectExternalSwapQuoteParams = createSelector((q): ExternalSwapQuoteParams | undefined => {
+  // With its own routing (Solana) there is no aggregator, and the external branch of the swap helpers
+  // would build a path finder from the prebuilt EVM routes of globals.chainId.
+  if (q(selectSwapRouting)) return undefined;
+
   const chainId = q(selectChainId);
   const tokensData = q(selectTokensData);
   const gasPrice = q(selectGasPrice);

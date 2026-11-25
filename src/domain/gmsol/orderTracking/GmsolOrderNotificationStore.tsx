@@ -282,14 +282,15 @@ class GmsolOrderNotificationStore {
           !outcome ||
           controller.signal.aborted ||
           !solanaActiveSession.getIsCurrent(session) ||
-          (outcome.execution !== "executed" && outcome.execution !== "cancelled")
+          outcome.execution === "unresolved"
         )
           return;
         const evidence = outcome.trade ?? outcome.removed;
         const slot = evidence?.event.fields.slot;
         // outcome.reason is the close_order_v2 label, which the keeper always sets to "executed", not a failure cause.
+        // A swap completes without a position trade; its completed removal is the execution evidence.
         this.update(toastId, {
-          execution: outcome.execution,
+          execution: outcome.execution === "cancelled" ? "cancelled" : "executed",
           cancelledBy: outcome.cancelledBy,
           executionSignature: evidence?.signature,
         });
