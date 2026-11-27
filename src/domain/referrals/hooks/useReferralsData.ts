@@ -214,7 +214,7 @@ function reduceAffiliateStatsToTotal(affiliateStats: AffiliateStatRow[]): Affili
 }
 
 async function fetchChainReferralData(chainId: number, account: string): Promise<ReferralsStats> {
-  const envioUrl = getIndexerUrl(chainId, "envio");
+  const envioUrl = getIndexerUrl(chainId);
   if (!envioUrl) {
     throw new Error(`Envio URL not found for chain ${chainId}`);
   }

@@ -34,7 +34,7 @@ export async function getCodeOwnersData(
   }
 
   // referral codes are only checked on the chains the referrals subgraph covered
-  const envioUrl = REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId) ? getIndexerUrl(chainId, "envio") : undefined;
+  const envioUrl = REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId) ? getIndexerUrl(chainId) : undefined;
   if (!envioUrl) return undefined;
 
   const responses = await Promise.all(
