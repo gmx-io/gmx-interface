@@ -16,14 +16,30 @@ export const WRAPPED_SOL_MINT = GMSOL_NATIVE_TOKEN.wrappedAddress;
 // The position seed's side byte, which is not the SDK's GMSOL_LONG and GMSOL_SHORT side index.
 const GMSOL_POSITION_SEED_SIDE = { long: 1, short: 2 } as const;
 
-const encode = (key: string) => getAddressEncoder().encode(address(key));
+const encodeAddress = (key: string) => getAddressEncoder().encode(address(key));
 
 export async function getGmsolPda(seed: string, keys: string[], extra: Uint8Array[] = []) {
   const [key] = await getProgramDerivedAddress({
     programAddress: address(GMSOL_STORE_PROGRAM_ID),
-    seeds: [new TextEncoder().encode(seed), ...keys.map(encode), ...extra],
+    seeds: [new TextEncoder().encode(seed), ...keys.map(encodeAddress), ...extra],
   });
   return key;
+}
+
+export function getGmsolUserAddress(owner: string) {
+  return getGmsolPda("user", [GMSOL_STORE_ADDRESS, owner]);
+}
+
+export function getGmsolMarketAddress(marketToken: string) {
+  return getGmsolPda("market", [GMSOL_STORE_ADDRESS, marketToken]);
+}
+
+export function getGmsolOrderAddress({ owner, nonce }: { owner: string; nonce: Uint8Array }) {
+  return getGmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [nonce]);
+}
+
+export function getGmsolEventAuthorityAddress() {
+  return getGmsolPda("__event_authority", []);
 }
 
 export function getGmsolPositionAddress(p: {
