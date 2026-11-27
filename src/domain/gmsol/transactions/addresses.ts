@@ -18,7 +18,7 @@ const GMSOL_POSITION_SEED_SIDE = { long: 1, short: 2 } as const;
 
 const encode = (key: string) => getAddressEncoder().encode(address(key));
 
-export async function gmsolPda(seed: string, keys: string[], extra: Uint8Array[] = []) {
+export async function getGmsolPda(seed: string, keys: string[], extra: Uint8Array[] = []) {
   const [key] = await getProgramDerivedAddress({
     programAddress: address(GMSOL_STORE_PROGRAM_ID),
     seeds: [new TextEncoder().encode(seed), ...keys.map(encode), ...extra],
@@ -32,7 +32,7 @@ export function getGmsolPositionAddress(p: {
   collateralToken: string;
   isLong: boolean;
 }) {
-  return gmsolPda(
+  return getGmsolPda(
     "position",
     [GMSOL_STORE_ADDRESS, p.owner, p.marketToken, p.collateralToken],
     [Uint8Array.of(p.isLong ? GMSOL_POSITION_SEED_SIDE.long : GMSOL_POSITION_SEED_SIDE.short)]

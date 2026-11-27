@@ -44,8 +44,8 @@ import {
   COMPUTE_BUDGET_PROGRAM,
   WRAPPED_SOL_MINT,
   getGmsolAta,
+  getGmsolPda,
   getGmsolPositionAddress,
-  gmsolPda,
 } from "../addresses";
 import { buildGmsolOrderTransactions } from "../buildOrderTransactions";
 import { compactCreateOrderData, decodeGmsolInstruction, readCreateOrderParams } from "../decodeInstruction";
@@ -127,11 +127,11 @@ async function build(orders: GmsolCreateOrder[], atomic = false, lookupTables: R
 }
 // Same layout as the frozen tables: shared accounts in the first, the market only in the second.
 async function frozenTables(selected = market) {
-  const marketPda = await gmsolPda("market", [GMSOL_STORE_ADDRESS, selected.marketTokenAddress]);
+  const marketPda = await getGmsolPda("market", [GMSOL_STORE_ADDRESS, selected.marketTokenAddress]);
   const excluded = new Set([
     owner,
     marketPda,
-    await gmsolPda("user", [GMSOL_STORE_ADDRESS, owner]),
+    await getGmsolPda("user", [GMSOL_STORE_ADDRESS, owner]),
     await getGmsolPositionAddress({
       owner,
       marketToken: selected.marketTokenAddress,
@@ -631,7 +631,7 @@ it("rejects each create rule at its own check on the frozen tables FESOL-56", as
 });
 it("rejects each update rule at its own check on the frozen tables FESOL-56", async () => {
   const lookupTables = await frozenTables();
-  const orderAddress = await gmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [new Uint8Array(32)]);
+  const orderAddress = await getGmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [new Uint8Array(32)]);
   const action = {
     type: "update" as const,
     order: orderContext("LimitIncrease", true, orderAddress),
@@ -653,7 +653,7 @@ it("rejects each update rule at its own check on the frozen tables FESOL-56", as
 });
 it("rejects each cancel rule at its own check on the frozen tables FESOL-56", async () => {
   const lookupTables = await frozenTables();
-  const orderAddress = await gmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [new Uint8Array(32)]);
+  const orderAddress = await getGmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [new Uint8Array(32)]);
   const action = { type: "cancel" as const, order: orderContext("LimitIncrease", true, orderAddress) };
   const plan = await buildGmsolOrderTransactions({ owner, action, ...lifetime, lookupTables, sdk });
   await expectRejections(plan, [
@@ -1966,7 +1966,7 @@ it.each<RecordCase>([
   [
     "an order update",
     async () => {
-      const orderAddress = await gmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [new Uint8Array(32)]);
+      const orderAddress = await getGmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [new Uint8Array(32)]);
       const action = {
         type: "update" as const,
         order: orderContext("LimitIncrease", true, orderAddress),
@@ -1990,7 +1990,7 @@ it.each<RecordCase>([
   [
     "an order cancel",
     async () => {
-      const orderAddress = await gmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [new Uint8Array(32)]);
+      const orderAddress = await getGmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [new Uint8Array(32)]);
       const action = { type: "cancel" as const, order: orderContext("LimitIncrease", true, orderAddress) };
       return buildGmsolOrderTransactions({ owner, action, ...lifetime, lookupTables: await frozenTables(), sdk });
     },

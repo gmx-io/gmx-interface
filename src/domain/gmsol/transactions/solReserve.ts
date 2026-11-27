@@ -44,7 +44,7 @@ export type GmsolTransactionSolCost = {
   createdAccounts: GmsolCreatedAccounts;
 };
 
-export function getNoGmsolCreatedAccounts(): GmsolCreatedAccounts {
+export function createEmptyGmsolCreatedAccounts(): GmsolCreatedAccounts {
   return { tokenAccount: 0, user: 0, position: 0, order: 0 };
 }
 
@@ -66,7 +66,7 @@ export function getGmsolIncreaseSolCosts({
   hasPosition: boolean;
 }): GmsolTransactionSolCost[] {
   const preparation = getGmsolPositionPreparationCost(isPureMarket);
-  const prepared = hasPosition ? getNoGmsolCreatedAccounts() : { ...preparation.createdAccounts, user: 1 };
+  const prepared = hasPosition ? createEmptyGmsolCreatedAccounts() : { ...preparation.createdAccounts, user: 1 };
   const costs: GmsolTransactionSolCost = {
     networkFee: MAX_NETWORK_FEE_LAMPORTS,
     keeperLamports: BigInt(orderCount) * GMSOL_EXECUTION_LAMPORTS + (hasPosition ? 0n : preparation.keeperLamports),
@@ -87,7 +87,7 @@ export function getGmsolIncreaseSolCosts({
           networkFee: MAX_NETWORK_FEE_LAMPORTS,
           keeperLamports: 0n,
           wrapLamports: 0n,
-          createdAccounts: getNoGmsolCreatedAccounts(),
+          createdAccounts: createEmptyGmsolCreatedAccounts(),
         },
       ]
     : [costs];

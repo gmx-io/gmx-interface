@@ -10,33 +10,44 @@ import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
 import {
   GMSOL_STORE_ADDRESS,
   GMSOL_STORE_PROGRAM_ID,
+  SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID,
+  SOLANA_COMPUTE_BUDGET_PROGRAM_ID,
   SOLANA_SYSTEM_PROGRAM_ID,
   SOLANA_TOKEN_PROGRAM_ID,
 } from "config/gmsol/program";
+import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { copySolanaBytes } from "lib/solana/bytes";
-
+import { SOLANA_MAX_COMPUTE_UNITS, SOLANA_TRANSACTION_SIZE_LIMIT_BYTES } from "lib/solana/constants";
 import {
-  ASSOCIATED_TOKEN_PROGRAM,
-  COMPUTE_BUDGET_PROGRAM,
-  WRAPPED_SOL_MINT,
-  getGmsolAta,
-  getGmsolPositionAddress,
-  gmsolPda,
-} from "./addresses";
-import { GmsolInstructionReader, decodeGmsolInstruction, readCreateOrderParams } from "./decodeInstruction";
+  SOLANA_ATA_CREATE_ACCOUNT_COUNT,
+  SOLANA_ATA_CREATE_ACCOUNTS,
+  SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION,
+  SOLANA_COMPUTE_BUDGET_INSTRUCTION,
+  SOLANA_SYSTEM_TRANSFER_INSTRUCTION,
+  SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION,
+} from "lib/solana/instructions";
+
+import { getGmsolAta, getGmsolPda, getGmsolPositionAddress } from "./addresses";
+import {
+  GMSOL_CREATE_ORDER_NONCE_BYTES,
+  GMSOL_DECREASE_SWAP_TYPE_IDS,
+  GMSOL_POSITION_ORDER_KIND_IDS,
+  GmsolInstructionReader,
+  decodeGmsolInstruction,
+  readCreateOrderParams,
+} from "./decodeInstruction";
 import { toGmsolOrderParams, toGmsolUpdateParams } from "./orderInputs";
 import {
   GMSOL_EXECUTION_LAMPORTS,
-  GMSOL_MAX_COMPUTE_UNIT_PRICE,
-  GMSOL_MAX_COMPUTE_UNITS,
+  GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
+  createEmptyGmsolCreatedAccounts,
   getGmsolPositionPreparationCost,
-  getNoGmsolCreatedAccounts,
   type GmsolCreatedAccounts,
 } from "./solReserve";
 import type { GmsolCreateOrder, GmsolTransactionLifetime, GmsolTransactionPlan } from "./types";
 
-const kindIds = { MarketIncrease: 3n, MarketDecrease: 4n, LimitIncrease: 6n, LimitDecrease: 7n, StopLossDecrease: 8n };
-const swapIds = { NoSwap: 0n, PnlTokenToCollateralToken: 1n, CollateralToPnlToken: 2n };
+const GMSOL_MAX_TRANSACTIONS_PER_ACTION = 4;
+const GMSOL_MAX_CLOSE_REASON_BYTES = 256;
 
 export function requireGmsol(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -56,7 +67,7 @@ export function decodeGmsolTransaction(
   bytes: Uint8Array,
   plan: Pick<GmsolTransactionPlan, "owner" | "lookupTables" | "recentBlockhash" | "lastValidBlockHeight">
 ) {
-  requireGmsol(bytes.length <= 1232, "Transaction exceeds the Solana packet size");
+  requireGmsol(bytes.length <= SOLANA_TRANSACTION_SIZE_LIMIT_BYTES, "Transaction exceeds the Solana packet size");
   const tx = getTransactionDecoder().decode(bytes);
   const canonical = copySolanaBytes(getTransactionEncoder().encode(tx));
   requireGmsol(
@@ -88,10 +99,10 @@ export function decodeGmsolTransaction(
   return { tx, compiled, message };
 }
 
-async function expectedCreateAccounts(order: GmsolCreateOrder, owner: string, nonce: Uint8Array) {
+async function getExpectedCreateOrderAccounts(order: GmsolCreateOrder, owner: string, nonce: Uint8Array) {
   const program = GMSOL_STORE_PROGRAM_ID;
   const isIncrease = order.kind === "MarketIncrease" || order.kind === "LimitIncrease";
-  const orderAccount = await gmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [nonce]);
+  const orderAccount = await getGmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [nonce]);
   const pay = order.payToken ?? order.collateralToken;
   const receive = order.receiveToken ?? order.collateralToken;
   const { longTokenAddress: long, shortTokenAddress: short } = order.market;
@@ -99,8 +110,8 @@ async function expectedCreateAccounts(order: GmsolCreateOrder, owner: string, no
     owner,
     receiver: owner,
     store: GMSOL_STORE_ADDRESS,
-    market: await gmsolPda("market", [GMSOL_STORE_ADDRESS, order.market.marketTokenAddress]),
-    user: await gmsolPda("user", [GMSOL_STORE_ADDRESS, owner]),
+    market: await getGmsolPda("market", [GMSOL_STORE_ADDRESS, order.market.marketTokenAddress]),
+    user: await getGmsolPda("user", [GMSOL_STORE_ADDRESS, owner]),
     order: orderAccount,
     position: await getGmsolPositionAddress({
       owner,
@@ -119,12 +130,12 @@ async function expectedCreateAccounts(order: GmsolCreateOrder, owner: string, no
     initial_collateral_token_source: isIncrease ? await getGmsolAta(owner, pay) : program,
     system_program: SOLANA_SYSTEM_PROGRAM_ID,
     token_program: SOLANA_TOKEN_PROGRAM_ID,
-    associated_token_program: ASSOCIATED_TOKEN_PROGRAM,
+    associated_token_program: SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID,
     callback_authority: program,
     callback_program: program,
     callback_shared_data_account: program,
     callback_partitioned_data_account: program,
-    event_authority: await gmsolPda("__event_authority", []),
+    event_authority: await getGmsolPda("__event_authority", []),
     program,
   };
 }
@@ -140,8 +151,9 @@ function assertCreateParams(
 ) {
   const expected = toGmsolOrderParams(order);
   const fields: typeof actual = {
-    kind: kindIds[order.kind],
-    decreaseSwapType: order.decreaseSwapType === undefined ? undefined : swapIds[order.decreaseSwapType],
+    kind: GMSOL_POSITION_ORDER_KIND_IDS[order.kind],
+    decreaseSwapType:
+      order.decreaseSwapType === undefined ? undefined : GMSOL_DECREASE_SWAP_TYPE_IDS[order.decreaseSwapType],
     executionLamports: preparing ? 0n : GMSOL_EXECUTION_LAMPORTS,
     swapPathLength: 0n,
     amount: expected.amount ?? 0n,
@@ -164,12 +176,12 @@ function assertCreateParams(
 /** Decode and validate the entire plan, including resolved LUT accounts, before any signature. */
 export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
   requireGmsol(plan.groups.length > 0 && plan.groups.every((group) => group.length > 0), "Empty transaction plan");
-  requireGmsol(plan.groups.flat().length <= 4, "Too many transactions in one action");
+  requireGmsol(plan.groups.flat().length <= GMSOL_MAX_TRANSACTIONS_PER_ACTION, "Too many transactions in one action");
   const action = plan.action;
   const owner = address(plan.owner);
   const program = GMSOL_STORE_PROGRAM_ID;
-  const user = await gmsolPda("user", [GMSOL_STORE_ADDRESS, owner]);
-  const event = await gmsolPda("__event_authority", []);
+  const user = await getGmsolPda("user", [GMSOL_STORE_ADDRESS, owner]);
+  const event = await getGmsolPda("__event_authority", []);
   const allowedAtaOwners = new Set<string>([owner]);
   const allowedMints = new Set<string>();
   const orders: string[] = [];
@@ -190,8 +202,8 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
         (ix.accounts ?? []).map((a) => a.address)
       );
       if (decoded.name === "create_order_v2") {
-        const nonce = decoded.reader.read(32);
-        const key = await gmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [nonce]);
+        const nonce = decoded.reader.read(GMSOL_CREATE_ORDER_NONCE_BYTES);
+        const key = await getGmsolPda("order", [GMSOL_STORE_ADDRESS, owner], [nonce]);
         allowedAtaOwners.add(key);
       }
     }
@@ -240,7 +252,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
       action.type === "create" && action.atomic && transactionIndex < transactions.length - 1;
     const startingKeeper = keeperLamports;
     const startingWrap = wrapLamports;
-    const createdAccounts = getNoGmsolCreatedAccounts();
+    const createdAccounts = createEmptyGmsolCreatedAccounts();
     let computeLimitSeen = false;
     let computePriceSeen = false;
     for (const ix of message.instructions) {
@@ -251,55 +263,75 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
         const name = ix.programAddress === program ? decodeGmsolInstruction(data, accounts).name : undefined;
         // System and Token instructions are restricted below to wrapping into the wallet's own WSOL account.
         requireGmsol(
-          ix.programAddress === COMPUTE_BUDGET_PROGRAM ||
+          ix.programAddress === SOLANA_COMPUTE_BUDGET_PROGRAM_ID ||
             ix.programAddress === SOLANA_SYSTEM_PROGRAM_ID ||
             ix.programAddress === SOLANA_TOKEN_PROGRAM_ID ||
-            (ix.programAddress === ASSOCIATED_TOKEN_PROGRAM && accounts[2] === owner) ||
+            (ix.programAddress === SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID &&
+              accounts[SOLANA_ATA_CREATE_ACCOUNTS.owner] === owner) ||
             name === "prepare_user" ||
             name === "prepare_position",
           "Atomic orders and escrow funding must stay in the final transaction"
         );
       }
-      if (ix.programAddress === COMPUTE_BUDGET_PROGRAM) {
+      if (ix.programAddress === SOLANA_COMPUTE_BUDGET_PROGRAM_ID) {
         requireGmsol(accounts.length === 0, "Unexpected compute budget accounts");
         const kind = reader.uint(1);
-        if (kind === 2n) {
+        if (kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitLimit)) {
           const units = reader.uint(4);
-          requireGmsol(!computeLimitSeen && units > 0n && units <= GMSOL_MAX_COMPUTE_UNITS, "Invalid compute limit");
+          requireGmsol(!computeLimitSeen && units > 0n && units <= SOLANA_MAX_COMPUTE_UNITS, "Invalid compute limit");
           computeLimitSeen = true;
         } else {
           requireGmsol(
-            kind === 3n && !computePriceSeen && reader.uint(8) <= GMSOL_MAX_COMPUTE_UNIT_PRICE,
+            kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitPrice) &&
+              !computePriceSeen &&
+              reader.uint(8) <= GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
             "Invalid compute price"
           );
           computePriceSeen = true;
         }
-      } else if (ix.programAddress === ASSOCIATED_TOKEN_PROGRAM) {
-        requireGmsol(reader.uint(1) === 1n && accounts.length === 6, "Only idempotent ATA setup is allowed");
+      } else if (ix.programAddress === SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID) {
         requireGmsol(
-          accounts[0] === owner && allowedAtaOwners.has(accounts[2]) && allowedMints.has(accounts[3]),
+          reader.uint(1) === BigInt(SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION) &&
+            accounts.length === SOLANA_ATA_CREATE_ACCOUNT_COUNT,
+          "Only idempotent ATA setup is allowed"
+        );
+        requireGmsol(
+          accounts[SOLANA_ATA_CREATE_ACCOUNTS.payer] === owner &&
+            allowedAtaOwners.has(accounts[SOLANA_ATA_CREATE_ACCOUNTS.owner]) &&
+            allowedMints.has(accounts[SOLANA_ATA_CREATE_ACCOUNTS.mint]),
           "Unexpected ATA owner or mint"
         );
         requireGmsol(
-          accounts[1] === (await getGmsolAta(accounts[2], accounts[3])) &&
-            accounts[4] === SOLANA_SYSTEM_PROGRAM_ID &&
-            accounts[5] === SOLANA_TOKEN_PROGRAM_ID,
+          accounts[SOLANA_ATA_CREATE_ACCOUNTS.tokenAccount] ===
+            (await getGmsolAta(
+              accounts[SOLANA_ATA_CREATE_ACCOUNTS.owner],
+              accounts[SOLANA_ATA_CREATE_ACCOUNTS.mint]
+            )) &&
+            accounts[SOLANA_ATA_CREATE_ACCOUNTS.systemProgram] === SOLANA_SYSTEM_PROGRAM_ID &&
+            accounts[SOLANA_ATA_CREATE_ACCOUNTS.tokenProgram] === SOLANA_TOKEN_PROGRAM_ID,
           "Invalid ATA setup"
         );
         createdAccounts.tokenAccount++;
       } else if (ix.programAddress === SOLANA_SYSTEM_PROGRAM_ID) {
         requireGmsol(
-          reader.uint(4) === 2n && accounts.length === 2 && accounts[0] === owner,
+          reader.uint(4) === BigInt(SOLANA_SYSTEM_TRANSFER_INSTRUCTION) &&
+            accounts.length === 2 &&
+            accounts[0] === owner,
           "Only wallet SOL wrapping transfers are allowed"
         );
-        requireGmsol(accounts[1] === (await getGmsolAta(owner, WRAPPED_SOL_MINT)), "Unexpected SOL receiver");
+        requireGmsol(
+          accounts[1] === (await getGmsolAta(owner, GMSOL_NATIVE_TOKEN.wrappedAddress)),
+          "Unexpected SOL receiver"
+        );
         const lamports = reader.uint(8);
         wrapLamports += lamports;
         requireGmsol(wrapLamports <= expectedWrap, "Unexpected SOL transfer amount");
       } else if (ix.programAddress === SOLANA_TOKEN_PROGRAM_ID) {
         const kind = reader.uint(1);
         requireGmsol(
-          kind === 17n && accounts.length === 1 && accounts[0] === (await getGmsolAta(owner, WRAPPED_SOL_MINT)),
+          kind === BigInt(SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION) &&
+            accounts.length === 1 &&
+            accounts[0] === (await getGmsolAta(owner, GMSOL_NATIVE_TOKEN.wrappedAddress)),
           "Only wallet SyncNative is allowed"
         );
       } else {
@@ -317,7 +349,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           const order = action.orders.find(
             (order) =>
               (order.kind === "MarketIncrease" || order.kind === "LimitIncrease") &&
-              kindIds[order.kind] === params.kind &&
+              GMSOL_POSITION_ORDER_KIND_IDS[order.kind] === params.kind &&
               order.isLong === params.isLong
           );
           requireGmsol(order, "Unexpected prepared position");
@@ -325,7 +357,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           assertAccounts(a, {
             owner,
             store: GMSOL_STORE_ADDRESS,
-            market: await gmsolPda("market", [GMSOL_STORE_ADDRESS, order.market.marketTokenAddress]),
+            market: await getGmsolPda("market", [GMSOL_STORE_ADDRESS, order.market.marketTokenAddress]),
             position: await getGmsolPositionAddress({
               owner,
               marketToken: order.market.marketTokenAddress,
@@ -344,10 +376,10 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
         } else if (decoded.name === "create_order_v2") {
           requireGmsol(action.type === "create" && actionCount < action.orders.length, "Unexpected created order");
           const order = action.orders[actionCount++];
-          const nonce = r.read(32);
+          const nonce = r.read(GMSOL_CREATE_ORDER_NONCE_BYTES);
           assertCreateParams(readCreateOrderParams(r), order, false);
           requireGmsol(r.option(() => r.uint(1)) === undefined, "Unexpected callback");
-          assertAccounts(a, await expectedCreateAccounts(order, owner, nonce));
+          assertAccounts(a, await getExpectedCreateOrderAccounts(order, owner, nonce));
           requireGmsol(!orders.includes(a.order), "Duplicate order account");
           orders.push(a.order);
           keeperLamports += GMSOL_EXECUTION_LAMPORTS;
@@ -371,7 +403,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           assertAccounts(a, {
             owner,
             store: GMSOL_STORE_ADDRESS,
-            market: await gmsolPda("market", [GMSOL_STORE_ADDRESS, action.order.marketToken]),
+            market: await getGmsolPda("market", [GMSOL_STORE_ADDRESS, action.order.marketToken]),
             order: action.order.address,
             callback_authority: program,
             callback_program: program,
@@ -384,7 +416,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
         } else {
           requireGmsol(action.type === "cancel", "Unexpected order cancellation");
           const length = Number(r.uint(4));
-          requireGmsol(length <= 256, "Unexpected close reason");
+          requireGmsol(length <= GMSOL_MAX_CLOSE_REASON_BYTES, "Unexpected close reason");
           r.read(length);
           const order = action.order;
           const expected: Record<string, string> = {
@@ -393,13 +425,13 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
             receiver: owner,
             rent_receiver: owner,
             store: GMSOL_STORE_ADDRESS,
-            store_wallet: await gmsolPda("store_wallet", [GMSOL_STORE_ADDRESS]),
+            store_wallet: await getGmsolPda("store_wallet", [GMSOL_STORE_ADDRESS]),
             user,
-            referrer_user: order.referrer ? await gmsolPda("user", [GMSOL_STORE_ADDRESS, order.referrer]) : program,
+            referrer_user: order.referrer ? await getGmsolPda("user", [GMSOL_STORE_ADDRESS, order.referrer]) : program,
             order: order.address,
             system_program: SOLANA_SYSTEM_PROGRAM_ID,
             token_program: SOLANA_TOKEN_PROGRAM_ID,
-            associated_token_program: ASSOCIATED_TOKEN_PROGRAM,
+            associated_token_program: SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID,
             callback_authority: program,
             callback_program: program,
             callback_shared_data_account: program,
@@ -416,7 +448,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
             expected[name] = mint ?? program;
             expected[`${name}_escrow`] = mint ? await getGmsolAta(order.address, mint) : program;
             expected[`${name}_ata`] = mint
-              ? order.unwrapNative && mint === WRAPPED_SOL_MINT
+              ? order.unwrapNative && mint === GMSOL_NATIVE_TOKEN.wrappedAddress
                 ? owner
                 : await getGmsolAta(owner, mint)
               : program;
