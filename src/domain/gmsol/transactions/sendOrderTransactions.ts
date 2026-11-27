@@ -22,7 +22,6 @@ import { GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
-import { fetchGmsolLookupTables } from "lib/solana/lookupTables";
 import { retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
 import { fetchSolanaMessageFee, fetchSolanaRentExemptMinimums } from "lib/solana/networkCosts";
 import { getSolanaRpc } from "lib/solana/rpc";
@@ -32,6 +31,7 @@ import { fetchSolanaTradingEnabled } from "../fetchSolanaTradingEnabled";
 import { WRAPPED_SOL_MINT } from "./addresses";
 import { buildGmsolOrderTransactions } from "./buildOrderTransactions";
 import { decodeGmsolInstruction } from "./decodeInstruction";
+import { fetchGmsolLookupTables } from "./lookupTables";
 import {
   clearPendingGmsolSubmission,
   getPendingGmsolSubmission,
@@ -377,7 +377,7 @@ export async function sendGmsolOrderTransactions({
       pendingSignature = pending.signature;
       throw new GmsolPendingSubmissionError(pending.signature);
     }
-    // Tables are fetched again at the signature boundary; their authority policy and contents must still match.
+    // Tables with an authority are read again before signing, frozen ones are cached; contents must still match.
     const liveTables = await fetchGmsolLookupTables();
     requireGmsol(
       GMSOL_LOOKUP_TABLE_ADDRESSES.every((key) => plan.lookupTables[key]),

@@ -1,10 +1,4 @@
-import { address, getAddressDecoder, getBase64Encoder } from "@solana/kit";
-
-import { GMSOL_LOOKUP_TABLE_ADDRESSES, GMSOL_LOOKUP_TABLE_AUTHORITIES } from "config/gmsol/lookupTables";
-import { SOLANA_ADDRESS_LOOKUP_TABLE_PROGRAM_ID } from "config/gmsol/program";
-
-import { copySolanaBytes } from "./bytes";
-import { fetchSolanaAccounts } from "./rpc";
+import { getAddressDecoder } from "@solana/kit";
 
 // The address lookup table program's account layout: a fixed header, then the table's addresses.
 const LOOKUP_TABLE_META_BYTES = 56;
@@ -15,10 +9,8 @@ const DEACTIVATION_SLOT_OFFSET = 4;
 const AUTHORITY_TAG_OFFSET = 21;
 const AUTHORITY_OFFSET = 22;
 const U64_MAX = (1n << 64n) - 1n;
-// Freezing drops the authority for good, so a frozen table can never be extended or deactivated.
-const frozenLookupTables = new Map<string, string[]>();
 
-const isFrozenLookupTable = (data: Uint8Array) => data[AUTHORITY_TAG_OFFSET] === 0;
+export const isFrozenLookupTable = (data: Uint8Array) => data[AUTHORITY_TAG_OFFSET] === 0;
 
 export function decodeReviewedSolanaLookupTable(data: Uint8Array, expectedAuthority?: string): string[] {
   if (
@@ -47,22 +39,5 @@ export function decodeReviewedSolanaLookupTable(data: Uint8Array, expectedAuthor
         LOOKUP_TABLE_META_BYTES + (index + 1) * ADDRESS_BYTES
       )
     )
-  );
-}
-
-export async function fetchGmsolLookupTables(): Promise<Record<string, string[]>> {
-  const unread = GMSOL_LOOKUP_TABLE_ADDRESSES.filter((key) => !frozenLookupTables.has(key));
-  const tables = await fetchSolanaAccounts(unread.map((key) => address(key)));
-  const read: Record<string, string[]> = {};
-  tables.forEach((table, index) => {
-    if (!table || table.owner !== SOLANA_ADDRESS_LOOKUP_TABLE_PROGRAM_ID || table.executable)
-      throw new Error("Invalid lookup table account");
-    const key = unread[index];
-    const data = copySolanaBytes(getBase64Encoder().encode(table.data[0]));
-    read[key] = decodeReviewedSolanaLookupTable(data, GMSOL_LOOKUP_TABLE_AUTHORITIES[key]);
-    if (isFrozenLookupTable(data)) frozenLookupTables.set(key, read[key]);
-  });
-  return Object.fromEntries(
-    GMSOL_LOOKUP_TABLE_ADDRESSES.map((key) => [key, [...(frozenLookupTables.get(key) ?? read[key])]])
   );
 }

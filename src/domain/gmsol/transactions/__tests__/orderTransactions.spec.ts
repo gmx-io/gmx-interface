@@ -83,7 +83,7 @@ vi.mock("lib/solana/balances", async (importOriginal) => ({
   fetchSolanaBalances: () => transport.balances(),
 }));
 vi.mock("lib/solana/rpc", () => ({ getSolanaRpc: () => transport.rpc }));
-vi.mock("lib/solana/lookupTables", () => ({ fetchGmsolLookupTables: async () => transport.tables }));
+vi.mock("domain/gmsol/transactions/lookupTables", () => ({ fetchGmsolLookupTables: async () => transport.tables }));
 vi.mock("domain/gmsol/fetchSolanaTradingEnabled", () => ({ fetchSolanaTradingEnabled: () => transport.flags() }));
 
 const sdk = wasm as unknown as typeof Sdk;
