@@ -13,8 +13,11 @@ const placed = [{ signature: "orders", slot: 1n, owner: "owner", orderAddresses:
 const sent = (
   cause: unknown,
   signatures: string[] = [],
-  p: { pending?: string; failed?: string; confirmed?: string[]; requests?: typeof placed } = {}
-) => new GmsolTransactionError(cause, signatures, p.pending, [], p.requests, p.failed, p.confirmed);
+  p: { pending?: string; failed?: string; confirmed?: string[]; requests?: typeof placed; wrapped?: bigint } = {}
+) =>
+  new GmsolTransactionError(cause, signatures, p.pending, [], p.requests, p.failed, p.confirmed, {
+    wrappedLamports: p.wrapped,
+  });
 const rejection = Object.assign(new Error("Signature declined"), { code: 4001 });
 const expired = new GmsolSubmissionExpiredError("orders");
 const timeout = new GmsolWalletPromptTimeoutError();
@@ -69,8 +72,24 @@ describe("Solana order failure classification", () => {
     ],
     ["a pending earlier submission", new GmsolPendingSubmissionError("orders"), "unknown", undefined, ["orders"]],
     ["a plain error", new Error("The previous transaction failed. Review the order."), "failed", undefined, []],
-  ] as const)("classifies %s", (_, error, submission, failure, signatures) => {
-    const state = classifyOrderFailure(error);
+    [
+      "a setup that wrapped SOL once Pay is set to WSOL",
+      sent(rejection, ["setup"], { ...setup, wrapped: 3_000_000n }),
+      "failed",
+      "paySetToWsol",
+      ["setup"],
+      true,
+    ],
+    [
+      "a setup that wrapped SOL while Pay stays",
+      sent(rejection, ["setup"], { ...setup, wrapped: 3_000_000n }),
+      "failed",
+      "prepared",
+      ["setup"],
+      false,
+    ],
+  ] as const)("classifies %s", (_, error, submission, failure, signatures, isPaySetToWsol = false) => {
+    const state = classifyOrderFailure(error, isPaySetToWsol);
     expect([state.submission, state.failure, state.signatures]).toEqual([submission, failure, signatures]);
   });
 });

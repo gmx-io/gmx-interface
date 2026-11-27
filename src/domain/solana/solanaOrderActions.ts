@@ -24,6 +24,8 @@ export type SolanaOrderChanges = {
  * Close, collateral edits, TP/SL, edit and cancel on Solana for the shared position and order UI.
  * The Solana state provider supplies it, so it is undefined on EVM networks.
  * Actions resolve to true once confirmed, setTriggerOrders to the confirmed entries; failures show in a notification.
+ * cancelOrders resolves to true only if every order was cancelled. Orders Solana cannot cancel are skipped, and the
+ * toast names them once every other order is cancelled.
  */
 export type SolanaOrderActions = {
   isSubmitting: boolean;
@@ -32,7 +34,8 @@ export type SolanaOrderActions = {
   busyReason: string | undefined;
   // An earlier submission from any origin is unresolved: the next action only checks it and reports nothing sent
   hasPendingSubmission: boolean;
-  // Sends nothing new; true only if its order transaction confirmed and its record has the caller's origin or none
+  // Checks the unresolved earlier submission and sends nothing new; true only if its order transaction confirmed
+  // and its record has the caller's origin or none
   checkPendingSubmission: (p: { origin: GmsolSubmissionOrigin }) => Promise<boolean>;
   closePosition: (p: {
     position: PositionInfo;

@@ -191,6 +191,38 @@ describe("confirmed transaction account refresh", () => {
     expect(result.current.positions.error).toBeUndefined();
   });
 
+  it("revalidates when a poll the confirmation refresh overlapped accepts a newer slot TRD-72", async () => {
+    const { owner, result } = await mountAccount();
+    let answerPoll!: () => void;
+    source.wait = new Promise<void>((resolve) => {
+      answerPoll = resolve;
+    });
+    source.requests = [];
+    let poll!: Promise<unknown>;
+    act(() => {
+      poll = result.current.positions.refetch();
+    });
+    source.wait = undefined;
+    source.slot = 2;
+    source.positions = [{ key: "position-refreshed" }];
+    await act(async () => {
+      await refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 2);
+    });
+    expect(result.current.positions.data).toEqual([{ key: "position-refreshed" }]);
+
+    source.slot = 3;
+    source.positions = [{ key: "position-polled" }];
+    await act(async () => {
+      answerPoll();
+      await poll;
+    });
+    await waitFor(() => expect(result.current.positions.data).toEqual([{ key: "position-polled" }]));
+    // The refresh's read, the overlapped poll answering after it, then the revalidation at the poll's slot.
+    expect(
+      source.requests.filter(({ kind }) => kind === "positions").map(({ minContextSlot }) => minContextSlot)
+    ).toEqual([2, 1, 3]);
+  });
+
   it("immediately exposes the confirmed orders and positions through the real freshness hooks", async () => {
     const { owner, result } = await mountAccount();
     source.slot = 2;

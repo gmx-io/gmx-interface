@@ -57,7 +57,12 @@ describe("tracked order lifecycle reads", () => {
       expect(result.execution).toBe(expected);
       expect(result.submission).toBe("submitted");
     }
-    for (const patch of [{ owner: "other-owner" }, { orderAddresses: ["other-order"] }, { orderAddresses: [] }]) {
+    const rejections: [string, { owner?: string; orderAddresses?: string[] }][] = [
+      ["Order creation evidence does not match the transaction", { owner: "other-owner" }],
+      ["Order creation events are incomplete", { orderAddresses: ["other-order"] }],
+      ["Invalid expected order addresses", { orderAddresses: [] }],
+    ];
+    for (const [message, patch] of rejections) {
       const c = fixtures.cases[0];
       expect(() =>
         getCreatedOrderActions({
@@ -68,7 +73,7 @@ describe("tracked order lifecycle reads", () => {
           receipt: receipt(0),
           ...patch,
         })
-      ).toThrow();
+      ).toThrow(message);
     }
   });
 

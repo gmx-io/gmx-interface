@@ -72,29 +72,41 @@ describe("pinned order event decoding", () => {
     for (const err of ["", {}, undefined]) {
       const request = input();
       request.receipt.meta.err = err;
-      expect(decodeOrderEvents(request)).toMatchObject({ status: "invalid", events: [] });
+      expect(decodeOrderEvents(request)).toMatchObject({
+        status: "invalid",
+        events: [],
+        reason: "Invalid execution result",
+      });
     }
-    for (const field of ["meta", "err", "innerInstructions", "loadedAddresses"]) {
+    for (const [field, reason] of [
+      ["meta", "Missing metadata"],
+      ["err", "Missing execution result"],
+      ["innerInstructions", "Missing inner instructions"],
+      ["loadedAddresses", "Missing loaded addresses"],
+    ]) {
       const request = input();
       if (field === "meta") request.receipt.meta = null;
       else delete request.receipt.meta[field];
-      expect(decodeOrderEvents(request)).toMatchObject({ status: "unavailable", events: [] });
+      expect(decodeOrderEvents(request)).toMatchObject({ status: "unavailable", events: [], reason });
     }
   });
 
   it("rejects corrupted target data without exposing partial valid events and skips unknown events", () => {
-    const mutations: ((bytes: Uint8Array) => Uint8Array)[] = [
-      (b) => b.subarray(0, 7),
-      (b) => b.subarray(0, 15),
-      (b) => b.subarray(0, b.length - 1),
-      (b) => new Uint8Array([...b, 0]),
-      (b) => {
-        b[0] ^= 1;
-        return b;
-      },
+    const mutations: [string, (bytes: Uint8Array) => Uint8Array][] = [
+      ["Invalid event envelope", (b) => b.subarray(0, 7)],
+      ["Invalid event envelope", (b) => b.subarray(0, 15)],
+      ["Truncated event", (b) => b.subarray(0, b.length - 1)],
+      ["Trailing event data", (b) => new Uint8Array([...b, 0])],
+      [
+        "Invalid event envelope",
+        (b) => {
+          b[0] ^= 1;
+          return b;
+        },
+      ],
     ];
-    for (const mutation of mutations)
-      expect(decodeOrderEvents(mutateEvent(mutation))).toMatchObject({ status: "invalid", events: [] });
+    for (const [reason, mutation] of mutations)
+      expect(decodeOrderEvents(mutateEvent(mutation))).toMatchObject({ status: "invalid", events: [], reason });
     expect(
       decodeOrderEvents(
         mutateEvent((b) => {
@@ -107,48 +119,70 @@ describe("pinned order event decoding", () => {
       events: [{ name: "OrderRemoved" }],
       otherEventDiscriminators: expect.arrayContaining(["ffffffffffffffff"]),
     });
-    for (const [offset, value] of [
-      [16 + 88, 255],
-      [16 + 153, 255],
-      [16 + 158, 255],
-      [16 + 154, 255],
-    ]) {
+    for (const [offset, value, reason] of [
+      [16 + 88, 255, "Unknown event enum"],
+      [16 + 153, 255, "Unknown event enum"],
+      // Node's TextDecoder words this reason; the decoder passes it through.
+      [16 + 158, 255, "The encoded data was not valid for encoding utf-8"],
+      [16 + 154, 255, "Truncated event"],
+    ] as const) {
       const request = mutateEvent((b) => {
         b[offset] = value;
         return b;
       }, "OrderRemoved");
-      expect(decodeOrderEvents(request)).toMatchObject({ status: "invalid", events: [] });
+      expect(decodeOrderEvents(request)).toMatchObject({ status: "invalid", events: [], reason });
     }
   });
 
   it("rejects wrong signatures, slots, versions and unresolved account indices", () => {
     const mutations = [
-      (r) => {
-        r.signature = fixtures.cases[0].report.signature;
-      },
-      (r) => {
-        r.slot += 1n;
-      },
-      (r) => {
-        r.receipt.version = 1;
-      },
-      (r) => {
-        r.receipt.meta.innerInstructions[0].index = 999;
-      },
-      (r) => {
-        r.receipt.meta.innerInstructions.push(r.receipt.meta.innerInstructions[0]);
-      },
-      (r) => {
-        r.receipt.meta.loadedAddresses.readonly = [];
-      },
-      (r) => {
-        r.receipt.meta.innerInstructions[0].instructions[0].programIdIndex = 999;
-      },
-    ] satisfies ((r: ReturnType<typeof input>) => void)[];
-    for (const mutate of mutations) {
+      [
+        "Receipt signature mismatch",
+        (r) => {
+          r.signature = fixtures.cases[0].report.signature;
+        },
+      ],
+      [
+        "Receipt slot mismatch",
+        (r) => {
+          r.slot += 1n;
+        },
+      ],
+      [
+        "Unsupported transaction version",
+        (r) => {
+          r.receipt.version = 1;
+        },
+      ],
+      [
+        "Account or instruction index out of bounds",
+        (r) => {
+          r.receipt.meta.innerInstructions[0].index = 999;
+        },
+      ],
+      [
+        "Duplicate inner instruction group",
+        (r) => {
+          r.receipt.meta.innerInstructions.push(r.receipt.meta.innerInstructions[0]);
+        },
+      ],
+      [
+        "Account or instruction index out of bounds",
+        (r) => {
+          r.receipt.meta.loadedAddresses.readonly = [];
+        },
+      ],
+      [
+        "Account or instruction index out of bounds",
+        (r) => {
+          r.receipt.meta.innerInstructions[0].instructions[0].programIdIndex = 999;
+        },
+      ],
+    ] satisfies [string, (r: ReturnType<typeof input>) => void][];
+    for (const [reason, mutate] of mutations) {
       const request = input();
       mutate(request);
-      expect(decodeOrderEvents(request)).toMatchObject({ status: "invalid", events: [] });
+      expect(decodeOrderEvents(request)).toMatchObject({ status: "invalid", events: [], reason });
     }
   });
   it("preserves u128 and signed i128 and rejects invalid bool and option tags", () => {
@@ -159,7 +193,10 @@ describe("pinned order event decoding", () => {
       })
     );
     expect(result.events[0].fields).toMatchObject({ execution_price: (1n << 128n) - 1n, price_impact_value: -1n });
-    for (const offset of [16, 16 + 156]) {
+    for (const [offset, reason] of [
+      [16, "Invalid boolean tag"],
+      [16 + 156, "Invalid option tag"],
+    ] as const) {
       expect(
         decodeOrderEvents(
           mutateEvent((b) => {
@@ -167,7 +204,7 @@ describe("pinned order event decoding", () => {
             return b;
           }, "OrderUpdated")
         )
-      ).toMatchObject({ status: "invalid", events: [] });
+      ).toMatchObject({ status: "invalid", events: [], reason });
     }
   });
 
@@ -188,7 +225,7 @@ describe("pinned order event decoding", () => {
       (g: { index: number }) => g.index === Number(event.outerIndex)
     );
     group.instructions[Number(event.innerIndex)].accounts = [0];
-    expect(decodeOrderEvents(wrong)).toMatchObject({ status: "invalid", events: [] });
+    expect(decodeOrderEvents(wrong)).toMatchObject({ status: "invalid", events: [], reason: "Invalid event envelope" });
     const legacy = input();
     legacy.receipt.version = "legacy";
     const loaded = legacy.receipt.meta.loadedAddresses;

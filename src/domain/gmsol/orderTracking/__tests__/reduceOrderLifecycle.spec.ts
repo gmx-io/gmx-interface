@@ -108,50 +108,80 @@ describe("offline order lifecycle evidence", () => {
   });
 
   it("keeps missing, failed, conflicting and incorrectly scoped evidence unresolved", () => {
-    const variants: ((r: OrderLifecycleInput) => void)[] = [
-      (r) => {
-        r.historyComplete = false;
-      },
-      (r) => {
-        r.action.actionId++;
-      },
-      (r) => {
-        r.transactions.shift();
-      },
-      (r) => {
-        r.transactions[1].result.events.splice(0, 1);
-      },
-      (r) => {
-        mutateEvent(r, "OrderRemoved", { state: "Pending" });
-      },
-      (r) => {
-        mutateEvent(r, "OrderRemoved", { state: "Cancelled" });
-      },
-      (r) => {
-        r.transactions[1].result = { ...r.transactions[1].result, status: "transaction-failed", events: [] };
-      },
-      (r) => {
-        r.transactions[1].result = {
-          ...r.transactions[1].result,
-          status: "unavailable",
-          events: [],
-          reason: "Missing receipt",
-        };
-      },
-      (r) => {
-        const e = structuredClone(r.transactions[1].result.events[0]);
-        e.innerIndex++;
-        e.fields.trade_id = 999n;
-        r.transactions[1].result.events = [...r.transactions[1].result.events, e];
-      },
-      (r) => {
-        r.transactions[1].result.slot = r.transactions[0].result.slot;
-      },
+    const variants: [string, (r: OrderLifecycleInput) => void][] = [
+      [
+        "Incomplete lifecycle history",
+        (r) => {
+          r.historyComplete = false;
+        },
+      ],
+      [
+        "Missing action creation",
+        (r) => {
+          r.action.actionId++;
+        },
+      ],
+      [
+        "Missing action creation",
+        (r) => {
+          r.transactions.shift();
+        },
+      ],
+      [
+        "Completed position order missing trade",
+        (r) => {
+          r.transactions[1].result.events.splice(0, 1);
+        },
+      ],
+      [
+        "Conflicting removal state",
+        (r) => {
+          mutateEvent(r, "OrderRemoved", { state: "Pending" });
+        },
+      ],
+      [
+        "Conflicting removal state",
+        (r) => {
+          mutateEvent(r, "OrderRemoved", { state: "Cancelled" });
+        },
+      ],
+      [
+        "Awaiting execution evidence",
+        (r) => {
+          r.transactions[1].result = { ...r.transactions[1].result, status: "transaction-failed", events: [] };
+        },
+      ],
+      [
+        "Unavailable transaction evidence",
+        (r) => {
+          r.transactions[1].result = {
+            ...r.transactions[1].result,
+            status: "unavailable",
+            events: [],
+            reason: "Missing receipt",
+          };
+        },
+      ],
+      [
+        "Conflicting lifecycle trades",
+        (r) => {
+          const e = structuredClone(r.transactions[1].result.events[0]);
+          e.innerIndex++;
+          e.fields.trade_id = 999n;
+          r.transactions[1].result.events = [...r.transactions[1].result.events, e];
+        },
+      ],
+      [
+        "Ambiguous same-slot transaction order",
+        (r) => {
+          r.transactions[1].result.slot = r.transactions[0].result.slot;
+        },
+      ],
     ];
-    for (const mutate of variants) {
+    for (const [reason, mutate] of variants) {
       const request = input();
       mutate(request);
-      expect(reduceOrderLifecycle(request).execution).toBe("unresolved");
+      expect(reduceOrderLifecycle(request)).toMatchObject({ execution: "unresolved", reason });
     }
   });
 
