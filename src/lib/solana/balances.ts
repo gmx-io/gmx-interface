@@ -20,6 +20,7 @@ import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { fetchSolanaAccounts } from "./rpc";
 
 export const TOKEN_ACCOUNT_SIZE = 165;
+// SPL Token account states, the Token-2022 account type, and its extension TLV header: a u16 type, then a u16 length.
 const TOKEN_ACCOUNT_STATE = { initialized: 1, frozen: 2 } as const;
 const TOKEN_2022_ACCOUNT_TYPE = 2;
 const TLV_HEADER_BYTES = 4;

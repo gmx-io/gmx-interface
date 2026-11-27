@@ -3,7 +3,7 @@ import { address, getBase64Encoder } from "@solana/kit";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES, GMSOL_LOOKUP_TABLE_AUTHORITIES } from "config/gmsol/lookupTables";
 import { SOLANA_ADDRESS_LOOKUP_TABLE_PROGRAM_ID } from "config/gmsol/program";
 import { copySolanaBytes } from "lib/solana/bytes";
-import { decodeReviewedSolanaLookupTable, isFrozenLookupTable } from "lib/solana/lookupTables";
+import { decodeReviewedSolanaLookupTable, isFrozenSolanaLookupTable } from "lib/solana/lookupTables";
 import { fetchSolanaAccounts } from "lib/solana/rpc";
 
 export class GmsolLookupTables {
@@ -20,7 +20,7 @@ export class GmsolLookupTables {
       const key = unread[index];
       const data = copySolanaBytes(getBase64Encoder().encode(table.data[0]));
       read[key] = decodeReviewedSolanaLookupTable(data, GMSOL_LOOKUP_TABLE_AUTHORITIES[key]);
-      if (isFrozenLookupTable(data)) this.frozenTables.set(key, read[key]);
+      if (isFrozenSolanaLookupTable(data)) this.frozenTables.set(key, read[key]);
     });
     return Object.fromEntries(
       GMSOL_LOOKUP_TABLE_ADDRESSES.map((key) => [key, [...(this.frozenTables.get(key) ?? read[key])]])

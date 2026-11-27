@@ -8,10 +8,8 @@ import { bigMath } from "sdk/utils/bigmath";
 
 // The keeper fee per order that the pinned WASM's create API fixes (transactions/README.md); the validator requires it.
 export const GMSOL_EXECUTION_LAMPORTS = 300_000n;
-// The validator rejects a higher compute limit or price.
-export const GMSOL_MAX_COMPUTE_UNITS = SOLANA_MAX_COMPUTE_UNITS;
+// The validator rejects a higher compute unit price.
 export const GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 1_000_000n;
-export const GMSOL_MAX_COMPUTE_UNIT_PRICE = GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS;
 // One signature, the only signer the validator allows, plus the full compute limit at the highest price it accepts.
 const MAX_NETWORK_FEE_LAMPORTS =
   SOLANA_LAMPORTS_PER_SIGNATURE +

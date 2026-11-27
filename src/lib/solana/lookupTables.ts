@@ -10,7 +10,7 @@ const AUTHORITY_TAG_OFFSET = 21;
 const AUTHORITY_OFFSET = 22;
 const U64_MAX = (1n << 64n) - 1n;
 
-export const isFrozenLookupTable = (data: Uint8Array) => data[AUTHORITY_TAG_OFFSET] === 0;
+export const isFrozenSolanaLookupTable = (data: Uint8Array) => data[AUTHORITY_TAG_OFFSET] === 0;
 
 export function decodeReviewedSolanaLookupTable(data: Uint8Array, expectedAuthority?: string): string[] {
   if (
@@ -26,7 +26,7 @@ export function decodeReviewedSolanaLookupTable(data: Uint8Array, expectedAuthor
   ) {
     throw new Error("Lookup table is invalid or deactivated");
   }
-  const frozen = isFrozenLookupTable(data);
+  const frozen = isFrozenSolanaLookupTable(data);
   const reviewedGmxAuthority =
     data[AUTHORITY_TAG_OFFSET] === 1 &&
     expectedAuthority !== undefined &&

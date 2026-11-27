@@ -61,7 +61,7 @@ export type GmsolOrderAction =
   | { type: "update"; order: GmsolOrderContext; changes: GmsolOrderUpdate }
   | { type: "cancel"; order: GmsolOrderAccounts };
 
-export type GmsolLookupTables = Record<string, readonly string[]>;
+export type GmsolLookupTableAddresses = Record<string, readonly string[]>;
 
 export type GmsolTransactionLifetime = {
   recentBlockhash: string;
@@ -72,7 +72,7 @@ export type GmsolTransactionLifetime = {
 export type GmsolTransactionPlan = GmsolTransactionLifetime & {
   owner: string;
   action: GmsolOrderAction;
-  lookupTables: GmsolLookupTables;
+  lookupTables: GmsolLookupTableAddresses;
   // Raw lamports in the wallet's WSOL account before building an atomic native-SOL increase.
   wrappedSolBalance: bigint | undefined;
   // Outer groups execute serially; transactions within a group may be independent.
