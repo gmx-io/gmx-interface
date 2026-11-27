@@ -13,6 +13,8 @@ const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 
 type SolanaRpcCheckResult = { responseTime: number; slot: bigint };
 
+export type SolanaRpc = ReturnType<typeof getSolanaRpc>;
+
 export class SolanaRpcForbiddenError extends Error {
   constructor(readonly method: string) {
     super(`Solana RPC ${method} returned 403`);

@@ -1,7 +1,13 @@
-import { signature as toSignature } from "@solana/kit";
+import { signature as toSignature, type Signature } from "@solana/kit";
 
 import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
-import { getSolanaRpc } from "./rpc";
+import { getSolanaRpc, type SolanaRpc } from "./rpc";
+
+export function fetchSolanaSignatureStatus({ rpc, signature }: { rpc: SolanaRpc; signature: Signature }) {
+  return rpc
+    .getSignatureStatuses([signature], { searchTransactionHistory: true })
+    .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
+}
 
 // A landed transaction is visible at any slot after it; an expired blockhash at a finalized block means it never will.
 export async function isSolanaTransactionExpired(signature: string, lastValidBlockHeight: bigint | undefined) {
@@ -13,8 +19,6 @@ export async function isSolanaTransactionExpired(signature: string, lastValidBlo
   const {
     context,
     value: [status],
-  } = await rpc
-    .getSignatureStatuses([toSignature(signature)], { searchTransactionHistory: true })
-    .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
+  } = await fetchSolanaSignatureStatus({ rpc, signature: toSignature(signature) });
   return status === null && context.slot >= finalized.absoluteSlot;
 }

@@ -3,9 +3,8 @@ import { signature as solanaSignature } from "@solana/kit";
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY } from "config/localStorage";
-import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { getSolanaRpc } from "lib/solana/rpc";
-import { isSolanaTransactionExpired } from "lib/solana/transactionExpiry";
+import { fetchSolanaSignatureStatus, isSolanaTransactionExpired } from "lib/solana/transactionExpiry";
 import { Storage } from "lib/storage/Storage";
 
 // The order flow that sent a submission: a status check closes a modal only for a submission of its own origin.
@@ -88,9 +87,10 @@ export async function reconcileGmsolSubmission(owner: string) {
   let preparation;
   let ownWrapLamports;
   try {
-    const { value } = await getSolanaRpc()
-      .getSignatureStatuses([solanaSignature(pending.signature)], { searchTransactionHistory: true })
-      .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
+    const { value } = await fetchSolanaSignatureStatus({
+      rpc: getSolanaRpc(),
+      signature: solanaSignature(pending.signature),
+    });
     status = value[0];
     const lastValidBlockHeight =
       pending.lastValidBlockHeight === undefined ? undefined : BigInt(pending.lastValidBlockHeight);

@@ -7,8 +7,6 @@ import {
   getSignatureFromTransaction,
   getTransactionDecoder,
   getTransactionEncoder,
-  isSolanaError,
-  SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE,
   verifySignature,
   type TransactionError as SolanaTransactionError,
   type TransactionMessageBytes,
@@ -19,15 +17,21 @@ import { getIsSolanaNetworkEnabled } from "config/ab";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
 import { GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
+import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
+import type { TrackedOrderAction } from "domain/gmsol/orderTracking/reduceOrderLifecycle";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
 import { fetchSolanaMessageFee, fetchSolanaRentExemptMinimums } from "lib/solana/networkCosts";
 import { getSolanaRpc } from "lib/solana/rpc";
-import { isSolanaTransactionExpired } from "lib/solana/transactionExpiry";
+import {
+  broadcastSolanaTransaction,
+  getIsSolanaPreflightFailure,
+  waitForSolanaConfirmation,
+  withSolanaWalletPromptTimeout,
+} from "lib/solana/sendSignedTransaction";
 
-import { fetchSolanaTradingEnabled } from "../fetchSolanaTradingEnabled";
 import { WRAPPED_SOL_MINT } from "./addresses";
 import { buildGmsolOrderTransactions } from "./buildOrderTransactions";
 import { decodeGmsolInstruction } from "./decodeInstruction";
@@ -49,12 +53,10 @@ import {
   validateGmsolTransactionPlan,
 } from "./validateTransaction";
 import { validateGmsolWalletTransaction } from "./validateWalletTransaction";
-import type { TrackedOrderAction } from "../orderTracking/reduceOrderLifecycle";
 
-const CONFIRM_TIMEOUT_MS = 90_000;
-const CONFIRM_POLL_INTERVAL_MS = 1_000;
-const RESEND_INTERVAL_MS = 2_000;
-const rpcOptions = () => ({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
+export { SolanaWalletPromptTimeoutError as GmsolWalletPromptTimeoutError } from "lib/solana/sendSignedTransaction";
+
+const createRpcRequestOptions = () => ({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
 const WRAPPED_SOL_TOKENS = GMSOL_TOKENS.filter((token) => token.address === WRAPPED_SOL_MINT);
 
 async function fetchWrappedSolBalance(owner: string) {
@@ -84,7 +86,7 @@ export async function prepareGmsolOrderTransactions({ owner, action }: { owner: 
     );
   const [lookupTables, { context, value: lifetime }, wrappedSolBalance] = await Promise.all([
     fetchGmsolLookupTables(),
-    getSolanaRpc().getLatestBlockhash({ commitment: "confirmed" }).send(rpcOptions()),
+    getSolanaRpc().getLatestBlockhash({ commitment: "confirmed" }).send(createRpcRequestOptions()),
     reusesWrappedSol ? fetchWrappedSolBalance(owner) : undefined,
   ]);
   const plan = await buildGmsolOrderTransactions({
@@ -98,7 +100,7 @@ export async function prepareGmsolOrderTransactions({ owner, action }: { owner: 
   return { ...plan, blockhashSlot: context.slot };
 }
 
-const messageOf = (bytes: Uint8Array) =>
+const getTransactionMessageBase64 = (bytes: Uint8Array) =>
   getBase64Decoder().decode(getTransactionDecoder().decode(bytes).messageBytes) as TransactionMessageBytesBase64;
 
 export class GmsolInsufficientSolError extends Error {
@@ -119,26 +121,6 @@ function requireGmsolSimulationSuccess({ err, logs }: { err: SolanaTransactionEr
     throw new GmsolInsufficientSolError();
   }
   throw new Error(`Solana simulation failed: ${JSON.stringify(err)}`);
-}
-
-// A blockhash lives 150 blocks, so a signature given after this could no longer land.
-const WALLET_PROMPT_TIMEOUT_MS = 120_000;
-
-export class GmsolWalletPromptTimeoutError extends Error {
-  constructor() {
-    super("Wallet signature request timed out");
-    this.name = "GmsolWalletPromptTimeoutError";
-  }
-}
-
-function withWalletPromptTimeout(prompt: Promise<Uint8Array>) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
-    prompt,
-    new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new GmsolWalletPromptTimeoutError()), WALLET_PROMPT_TIMEOUT_MS);
-    }),
-  ]).finally(() => clearTimeout(timer));
 }
 
 /** Real RPC simulation, including the wallet's post-creation SOL balance; never prompts a wallet. */
@@ -169,7 +151,7 @@ export async function checkGmsolTransactionBeforeSignature({
   const [fees, rent, simulation, blockHeight] = await Promise.all([
     Promise.all(
       [bytes, ...later.map(({ candidate }) => candidate)].map((item) =>
-        fetchSolanaMessageFee(messageOf(item), minContextSlot)
+        fetchSolanaMessageFee(getTransactionMessageBase64(item), minContextSlot)
       )
     ),
     fetchSolanaRentExemptMinimums(GMSOL_RENT_ACCOUNT_SIZES),
@@ -183,10 +165,10 @@ export async function checkGmsolTransactionBeforeSignature({
           replaceRecentBlockhash: false,
           accounts: { addresses: [address(plan.owner)], encoding: "base64" },
         })
-        .send(rpcOptions())
+        .send(createRpcRequestOptions())
     ),
     retryUntilSolanaSlotReached(() =>
-      rpc.getBlockHeight({ commitment: "confirmed", minContextSlot }).send(rpcOptions())
+      rpc.getBlockHeight({ commitment: "confirmed", minContextSlot }).send(createRpcRequestOptions())
     ),
     wrapLamports > 0n && plan.wrappedSolBalance !== undefined ? assertWrappedSolUnchanged(plan) : undefined,
   ]);
@@ -217,7 +199,7 @@ async function refreshGmsolGroupLifetimes(plan: GmsolTransactionPlan, fromGroup:
   const { context, value } = await retryUntilSolanaSlotReached(() =>
     getSolanaRpc()
       .getLatestBlockhash({ commitment: "confirmed", minContextSlot: plan.confirmedSlot })
-      .send(rpcOptions())
+      .send(createRpcRequestOptions())
   );
   const lifetime = {
     recentBlockhash: value.blockhash,
@@ -269,7 +251,7 @@ async function signGmsolPlanTransaction({
     getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
     "Solana session changed before signing"
   );
-  const signedBytes = await withWalletPromptTimeout(signTransaction(bytes.slice()));
+  const signedBytes = await withSolanaWalletPromptTimeout(signTransaction(bytes.slice()));
   const { transaction: signed, hasAssertions } = validateGmsolWalletTransaction({
     originalBytes: bytes,
     signedBytes,
@@ -281,7 +263,7 @@ async function signGmsolPlanTransaction({
       (await verifySignature(await getPublicKeyFromAddress(address(plan.owner)), signature, signed.messageBytes)),
     "Invalid wallet signature"
   );
-  const blockHeight = await getSolanaRpc().getBlockHeight({ commitment: "confirmed" }).send(rpcOptions());
+  const blockHeight = await getSolanaRpc().getBlockHeight({ commitment: "confirmed" }).send(createRpcRequestOptions());
   return {
     bytes,
     groupPlan,
@@ -290,21 +272,6 @@ async function signGmsolPlanTransaction({
     hasAssertions,
     expired: blockHeight > groupPlan.lastValidBlockHeight,
   };
-}
-
-// Same bytes keep one signature, so at most one copy lands; a rejected copy says nothing about an earlier one.
-async function resendSignedTransaction(
-  rpc: ReturnType<typeof getSolanaRpc>,
-  wire: ReturnType<typeof getBase64EncodedWireTransaction>,
-  isPending: () => boolean
-) {
-  const resend = async () =>
-    rpc.sendTransaction(wire, { encoding: "base64", skipPreflight: true, maxRetries: 0n }).send(rpcOptions());
-  for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, RESEND_INTERVAL_MS));
-    if (!isPending()) return;
-    void resend().catch(() => undefined);
-  }
 }
 
 /** A broadcast timeout is ambiguous. Reconcile these signatures before constructing a new order. */
@@ -370,7 +337,6 @@ export async function sendGmsolOrderTransactions({
   let slot = 0n;
   let wrappedLamports = 0n;
   let pendingSignature: string | undefined;
-  let resendingSignature: string | undefined;
   try {
     const pending = getPendingGmsolSubmission(plan.owner);
     if (pending) {
@@ -415,7 +381,7 @@ export async function sendGmsolOrderTransactions({
             sigVerify: true,
             replaceRecentBlockhash: false,
           })
-          .send(rpcOptions());
+          .send(createRpcRequestOptions());
         requireGmsolSimulationSuccess(simulation.value);
       }
       // Read immediately before EVERY first broadcast, including after a slow wallet prompt.
@@ -459,114 +425,84 @@ export async function sendGmsolOrderTransactions({
         getPendingGmsolSubmission(plan.owner)?.signature === expectedSignature,
         "Unable to retain the transaction signature before sending"
       );
-      const sent = await rpc
-        .sendTransaction(wire, {
-          encoding: "base64",
-          skipPreflight: false,
-          preflightCommitment: "confirmed",
-          maxRetries: 0n,
-        })
-        .send(rpcOptions())
-        .catch((error: unknown) => {
-          if (isSolanaError(error, SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE)) {
-            clearPendingGmsolSubmission(plan.owner, expectedSignature);
-            pendingSignature = undefined;
-          }
-          throw error;
-        });
+      const sent = await broadcastSolanaTransaction({ rpc, wire }).catch((error: unknown) => {
+        if (getIsSolanaPreflightFailure(error)) {
+          clearPendingGmsolSubmission(plan.owner, expectedSignature);
+          pendingSignature = undefined;
+        }
+        throw error;
+      });
       requireGmsol(sent === expectedSignature, "RPC returned an unexpected transaction signature");
       signatures.push(sent);
-      const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
-      resendingSignature = sent;
-      void resendSignedTransaction(
+      const confirmation = await waitForSolanaConfirmation({
         rpc,
         wire,
-        () =>
-          resendingSignature === sent &&
-          Date.now() < deadline &&
-          getIsSolanaNetworkEnabled() &&
-          getWalletAddress() === plan.owner
-      );
-      for (;;) {
-        // A failed poll proves nothing about the transaction, so it counts as no status until the deadline.
-        const status = await rpc
-          .getSignatureStatuses([sent], { searchTransactionHistory: true })
-          .send(rpcOptions())
-          .then(
-            ({ value }) => value[0],
-            () => null
-          );
-        if (status) {
-          if (
-            status.err !== null &&
-            (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")
-          ) {
-            resendingSignature = undefined;
-            failedSignature = sent;
-            pendingSignature = undefined;
-            clearPendingGmsolSubmission(plan.owner, sent);
-            throw new Error(`Solana transaction failed: ${sent}`);
-          }
-          if (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized") {
-            resendingSignature = undefined;
-            slot = status.slot;
-            plan.confirmedSlot = slot;
-            confirmedSignatures.push(sent);
-            wrappedLamports += wrapLamports;
-            pendingSignature = undefined;
-            clearPendingGmsolSubmission(plan.owner, sent);
-            if (plan.action.type === "create") {
-              // Only track accounts from this confirmed transaction, never another group in the plan.
-              const { message } = decodeGmsolTransaction(bytes, groupPlan);
-              const orderAddresses: string[] = [];
-              for (const instruction of message.instructions) {
-                if (instruction.programAddress !== GMSOL_STORE_PROGRAM_ID) continue;
-                const decoded = decodeGmsolInstruction(
-                  instruction.data ? copySolanaBytes(instruction.data) : new Uint8Array(),
-                  (instruction.accounts ?? []).map((account) => account.address)
-                );
-                if (decoded.name === "create_order_v2") orderAddresses.push(decoded.accounts.order);
-              }
-              if (orderAddresses.length) {
-                const request = { signature: sent, slot, owner: plan.owner, orderAddresses };
-                trackingRequests.push(request);
-                // Receipt indexing belongs to the asynchronous tracker, not submission confirmation.
-              }
-            }
-            if (confirmedSignatures.length === positions.length) {
-              try {
-                onSubmitted?.({
-                  signatures: [...signatures],
-                  slot,
-                  refreshErrors,
-                  orders,
-                  trackingErrors,
-                  trackingRequests,
-                });
-              } catch (error) {
-                refreshErrors.push(error);
-              }
-            }
-            // Not awaited here: the next wallet prompt must not wait for the account refresh.
-            refreshes.push(
-              Promise.resolve({ signature: sent, slot, owner: plan.owner })
-                .then(onConfirmed)
-                .catch((error: unknown) => {
-                  refreshErrors.push(error);
-                })
-            );
-            break;
-          }
-        }
-        if (!status && (await isSolanaTransactionExpired(sent, groupPlan.lastValidBlockHeight).catch(() => false))) {
-          clearPendingGmsolSubmission(plan.owner, sent);
-          pendingSignature = undefined;
-          signatures.pop();
-          throw new GmsolSubmissionExpiredError(sent);
-        }
-        requireGmsol(Date.now() < deadline, `Solana confirmation timed out; check signature ${sent} before retrying`);
-        await new Promise((resolve) => setTimeout(resolve, CONFIRM_POLL_INTERVAL_MS));
+        signature: sent,
+        lastValidBlockHeight: groupPlan.lastValidBlockHeight,
+        shouldResend: () => getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
+      });
+      if (confirmation.status === "failed") {
+        failedSignature = sent;
+        pendingSignature = undefined;
+        clearPendingGmsolSubmission(plan.owner, sent);
+        throw new Error(`Solana transaction failed: ${sent}`);
       }
+      if (confirmation.status === "expired") {
+        clearPendingGmsolSubmission(plan.owner, sent);
+        pendingSignature = undefined;
+        signatures.pop();
+        throw new GmsolSubmissionExpiredError(sent);
+      }
+      requireGmsol(
+        confirmation.status === "confirmed",
+        `Solana confirmation timed out; check signature ${sent} before retrying`
+      );
+      slot = confirmation.slot;
+      plan.confirmedSlot = slot;
+      confirmedSignatures.push(sent);
+      wrappedLamports += wrapLamports;
+      pendingSignature = undefined;
+      clearPendingGmsolSubmission(plan.owner, sent);
+      if (plan.action.type === "create") {
+        // Only track accounts from this confirmed transaction, never another group in the plan.
+        const { message } = decodeGmsolTransaction(bytes, groupPlan);
+        const orderAddresses: string[] = [];
+        for (const instruction of message.instructions) {
+          if (instruction.programAddress !== GMSOL_STORE_PROGRAM_ID) continue;
+          const decoded = decodeGmsolInstruction(
+            instruction.data ? copySolanaBytes(instruction.data) : new Uint8Array(),
+            (instruction.accounts ?? []).map((account) => account.address)
+          );
+          if (decoded.name === "create_order_v2") orderAddresses.push(decoded.accounts.order);
+        }
+        if (orderAddresses.length) {
+          const request = { signature: sent, slot, owner: plan.owner, orderAddresses };
+          trackingRequests.push(request);
+          // Receipt indexing belongs to the asynchronous tracker, not submission confirmation.
+        }
+      }
+      if (confirmedSignatures.length === positions.length) {
+        try {
+          onSubmitted?.({
+            signatures: [...signatures],
+            slot,
+            refreshErrors,
+            orders,
+            trackingErrors,
+            trackingRequests,
+          });
+        } catch (error) {
+          refreshErrors.push(error);
+        }
+      }
+      // Not awaited here: the next wallet prompt must not wait for the account refresh.
+      refreshes.push(
+        Promise.resolve({ signature: sent, slot, owner: plan.owner })
+          .then(onConfirmed)
+          .catch((error: unknown) => {
+            refreshErrors.push(error);
+          })
+      );
     }
     await Promise.all(refreshes);
     return { signatures, slot, refreshErrors, orders, trackingErrors, trackingRequests };
@@ -581,7 +517,5 @@ export async function sendGmsolOrderTransactions({
       confirmedSignatures,
       { wrappedLamports }
     );
-  } finally {
-    resendingSignature = undefined;
   }
 }
