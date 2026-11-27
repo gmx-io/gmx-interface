@@ -54,7 +54,6 @@ export type CandlesFetcher = Pick<OracleFetcher, "fetchOracleCandles"> & Partial
 let metricsRequestId: string | undefined = undefined;
 let metricsIsFirstLoadTime = true;
 let metricsIsFirstDrawTime = true;
-const pendingCandlesLoadFailures = new Set<DeferredLoadFailure>();
 const pendingCandlesDisplayFailures = new Set<DeferredLoadFailure>();
 
 const V2_UPDATE_INTERVAL = 1000;
@@ -256,7 +255,7 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
     }
 
     if (barsToReturn.length > 0) {
-      resolvePendingFailures(pendingCandlesDisplayFailures);
+      resolvePendingCandlesDisplayFailures();
     }
 
     if (isFirstDraw) {
@@ -516,7 +515,6 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
     let result: FromOldToNewArray<Bar> = [];
 
     const res = resolution as TradingViewResolution;
-    const failedDataSource = getCandlesFailedDataSource(this.oracleFetcher);
 
     result = await Promise.race([
       this.oracleFetcher
@@ -525,14 +523,13 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
       sleep(5000).then(() => Promise.reject("Oracle candles timeout")),
     ]).catch((ex) => {
       success = false;
-      onCandlesLoadFailed({ ex, isPrefetch, failedDataSource });
+      onCandlesLoadFailed(ex, isPrefetch);
       // eslint-disable-next-line no-console
       console.warn("Load history candles failed", ex);
       return [];
     });
 
     if (success) {
-      resolvePendingFailures(pendingCandlesLoadFailures);
       freshnessMetrics.reportThrottled(this.chainId, FreshnessMetricId.Candles);
       if (isPrefetch) {
         metrics.pushEvent<LoadingSuccessEvent>({
@@ -575,49 +572,40 @@ function getCandlesFailedDataSource(candlesFetcher: CandlesFetcher): FailedDataS
   return { id: "oracleCandles", host: getUrlHost(candlesFetcher.url) };
 }
 
-function resolvePendingFailures(pendingFailures: Set<DeferredLoadFailure>) {
-  Array.from(pendingFailures).forEach((pendingFailure) => pendingFailure.onLoaded());
-}
-
-function deferCandlesFailure(pendingFailures: Set<DeferredLoadFailure>, event: LoadingFailedEvent) {
-  const pendingFailure = deferLoadFailure(event, () => pendingFailures.delete(pendingFailure));
-
-  pendingFailures.add(pendingFailure);
+function resolvePendingCandlesDisplayFailures() {
+  Array.from(pendingCandlesDisplayFailures).forEach((pendingFailure) => pendingFailure.onLoaded());
 }
 
 function onCandlesDisplayFailed(isFirstTimeLoad: boolean, failedDataSource: FailedDataSource) {
-  deferCandlesFailure(pendingCandlesDisplayFailures, {
-    event: "candlesDisplay.failed",
-    isError: true,
-    time: metrics.getTime("candlesDisplay", true),
-    data: {
-      requestId: metricsRequestId!,
-      isFirstTimeLoad,
-      failedSource: failedDataSource.id,
-      failedHost: failedDataSource.host,
+  const pendingFailure = deferLoadFailure(
+    {
+      event: "candlesDisplay.failed",
+      isError: true,
+      time: metrics.getTime("candlesDisplay", true),
+      data: {
+        requestId: metricsRequestId!,
+        isFirstTimeLoad,
+        failedSource: failedDataSource.id,
+        failedHost: failedDataSource.host,
+      },
     },
-  });
+    () => pendingCandlesDisplayFailures.delete(pendingFailure)
+  );
+
+  pendingCandlesDisplayFailures.add(pendingFailure);
 }
 
-function onCandlesLoadFailed({
-  ex,
-  isPrefetch,
-  failedDataSource,
-}: {
-  ex: any;
-  isPrefetch: boolean;
-  failedDataSource: FailedDataSource;
-}) {
-  deferCandlesFailure(pendingCandlesLoadFailures, {
+function onCandlesLoadFailed(ex: any, isPrefetch: boolean) {
+  const metricData = parseError(ex);
+
+  metrics.pushEvent<LoadingFailedEvent>({
     event: "candlesLoad.failed",
     isError: true,
     time: metrics.getTime("candlesLoad", true),
     data: {
       requestId: metricsRequestId!,
       isFirstTimeLoad: isPrefetch,
-      ...parseError(ex),
-      failedSource: failedDataSource.id,
-      failedHost: failedDataSource.host,
+      ...metricData,
     },
   });
 }

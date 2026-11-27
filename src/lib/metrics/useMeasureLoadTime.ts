@@ -56,6 +56,9 @@ export function useMeasureLoadTime({
   const failedDataSourceRef = useRef(failedDataSource);
   failedDataSourceRef.current = failedDataSource;
 
+  const isPageLoadedRef = useRef(isPageLoaded);
+  isPageLoadedRef.current = isPageLoaded;
+
   useEffect(
     function onLocationChangeEff() {
       if (skip) {
@@ -124,7 +127,7 @@ export function useMeasureLoadTime({
         const source = failedDataSourceRef.current;
 
         measure.done = true;
-        measure.pendingFailure = deferLoadFailure(
+        const pendingFailure = deferLoadFailure(
           {
             event: `${metricType}.failed`,
             isError: true,
@@ -141,6 +144,11 @@ export function useMeasureLoadTime({
             measure.pendingFailure = undefined;
           }
         );
+        measure.pendingFailure = pendingFailure;
+
+        if (isPageLoadedRef.current) {
+          pendingFailure.onLoaded();
+        }
       }
     },
     [error, measure, metricType, skip]

@@ -27,16 +27,18 @@ vi.mock("lib/metrics/deferLoadFailure", () => ({
   },
 }));
 
-function getProps(isMarketDataLoaded: boolean) {
+function getProps(isMarketDataLoaded: boolean, hasError: boolean) {
   return {
     tokensDataResult: {
       tokensData: isMarketDataLoaded ? {} : undefined,
       pricesUpdatedAt: isMarketDataLoaded ? 1 : undefined,
       isBalancesLoaded: false,
     },
-    marketsInfo: isMarketDataLoaded
-      ? { marketsInfoData: {}, isLoading: false }
-      : { error: new Error("Failed to fetch"), isLoading: true },
+    marketsInfo: {
+      marketsInfoData: isMarketDataLoaded ? {} : undefined,
+      error: hasError ? new Error("Failed to fetch") : undefined,
+      isLoading: !isMarketDataLoaded,
+    },
     isCandlesLoaded: isMarketDataLoaded,
     positionsInfoData: undefined,
     positionsInfoDataSource: undefined,
@@ -44,6 +46,23 @@ function getProps(isMarketDataLoaded: boolean) {
     positionsInfoFailedDataSource: undefined,
     isPositionsInfoLoading: false,
     pageType: "trade",
+  };
+}
+
+async function getTestComponent() {
+  const { useCollectSyntheticsMetrics } = await import("./useCollectSyntheticsMetrics");
+
+  return function TestComponent({
+    isMarketDataLoaded,
+    hasError = !isMarketDataLoaded,
+  }: {
+    isMarketDataLoaded: boolean;
+    hasError?: boolean;
+  }) {
+    useCollectSyntheticsMetrics(
+      getProps(isMarketDataLoaded, hasError) as Parameters<typeof useCollectSyntheticsMetrics>[0]
+    );
+    return null;
   };
 }
 
@@ -69,11 +88,7 @@ describe("useCollectSyntheticsMetrics", () => {
     async ({ account, isWalletInitializing, isAccountDataAwaited }) => {
       mocks.account = account;
       mocks.isWalletInitializing = isWalletInitializing;
-      const { useCollectSyntheticsMetrics } = await import("./useCollectSyntheticsMetrics");
-      const TestComponent = ({ isMarketDataLoaded }: { isMarketDataLoaded: boolean }) => {
-        useCollectSyntheticsMetrics(getProps(isMarketDataLoaded) as Parameters<typeof useCollectSyntheticsMetrics>[0]);
-        return null;
-      };
+      const TestComponent = await getTestComponent();
 
       const { rerender } = render(<TestComponent isMarketDataLoaded={false} />);
       rerender(<TestComponent isMarketDataLoaded />);
@@ -87,4 +102,16 @@ describe("useCollectSyntheticsMetrics", () => {
     },
     60_000
   );
+
+  it("reports a markets failure on an already loaded page as loaded at once TRD-33", async () => {
+    mocks.account = undefined;
+    mocks.isWalletInitializing = false;
+    const TestComponent = await getTestComponent();
+
+    const { rerender } = render(<TestComponent isMarketDataLoaded />);
+    rerender(<TestComponent isMarketDataLoaded />);
+    rerender(<TestComponent isMarketDataLoaded hasError />);
+
+    expect(mocks.outcomes).toEqual({ "tradingDataLoad.failed": "loaded", "positionsListLoad.failed": "loaded" });
+  }, 60_000);
 });
