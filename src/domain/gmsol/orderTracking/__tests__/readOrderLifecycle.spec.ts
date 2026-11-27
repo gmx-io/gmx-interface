@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { getCreatedOrderActions } from "../getCreatedOrderActions";
+import { readOrderLifecycle, type OrderLifecycleReader } from "../readOrderLifecycle";
 import fixtures from "./__fixtures__/order-event-fixtures.json";
-import { getCreatedOrderActions } from "./getCreatedOrderActions";
-import { readOrderLifecycle, type OrderLifecycleReader } from "./readOrderLifecycle";
 
 function receipt(index: number) {
   const c = fixtures.cases[index];

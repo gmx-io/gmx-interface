@@ -3,14 +3,14 @@ import { expect, it, vi } from "vitest";
 
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
 
-import { copySolanaBytes } from "./bytes";
-import { decodeReviewedSolanaLookupTable, fetchGmsolLookupTables } from "./lookupTables";
+import { copySolanaBytes } from "../bytes";
+import { decodeReviewedSolanaLookupTable, fetchGmsolLookupTables } from "../lookupTables";
 
 const { fetchSolanaAccounts, reviewedAuthority } = vi.hoisted(() => ({
   fetchSolanaAccounts: vi.fn(),
   reviewedAuthority: "CoMLGFDWf5soeQ6vtzL6yXeARtwNhTV41cVsrTos31wg",
 }));
-vi.mock("./rpc", () => ({ fetchSolanaAccounts }));
+vi.mock("lib/solana/rpc", () => ({ fetchSolanaAccounts }));
 vi.mock("config/gmsol/lookupTables", async (importOriginal) => {
   const config = await importOriginal<typeof import("config/gmsol/lookupTables")>();
   return { ...config, GMSOL_LOOKUP_TABLE_AUTHORITIES: { [config.GMSOL_LOOKUP_TABLE_ADDRESSES[1]]: reviewedAuthority } };

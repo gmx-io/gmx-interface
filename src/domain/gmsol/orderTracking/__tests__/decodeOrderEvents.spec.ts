@@ -2,10 +2,10 @@
 import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 import { describe, expect, it } from "vitest";
 
+import { decodeOrderEvents } from "../decodeOrderEvents";
+import layout from "../orderEventLayout.json";
 import contract from "./__fixtures__/event-contract.json";
 import fixtures from "./__fixtures__/order-event-fixtures.json";
-import { decodeOrderEvents } from "./decodeOrderEvents";
-import layout from "./orderEventLayout.json";
 
 const sample = fixtures.cases[1];
 function input(c = sample) {

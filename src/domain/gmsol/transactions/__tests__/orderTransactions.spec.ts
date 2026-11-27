@@ -42,25 +42,25 @@ import {
   getGmsolAta,
   getGmsolPositionAddress,
   gmsolPda,
-} from "./addresses";
-import { buildGmsolOrderTransactions } from "./buildOrderTransactions";
-import { compactCreateOrderData, decodeGmsolInstruction, readCreateOrderParams } from "./decodeInstruction";
-import { toGmsolOrderParams, toGmsolUpdateParams } from "./orderInputs";
+} from "../addresses";
+import { buildGmsolOrderTransactions } from "../buildOrderTransactions";
+import { compactCreateOrderData, decodeGmsolInstruction, readCreateOrderParams } from "../decodeInstruction";
+import { toGmsolOrderParams, toGmsolUpdateParams } from "../orderInputs";
 import {
   getPendingGmsolSubmission,
   GmsolSubmissionExpiredError,
   reconcileGmsolSubmission,
   setPendingGmsolSubmission,
-} from "./pendingSubmission";
+} from "../pendingSubmission";
 import {
   GmsolTransactionError,
   GmsolWalletPromptTimeoutError,
   prepareGmsolOrderTransactions,
   sendGmsolOrderTransactions,
-} from "./sendOrderTransactions";
-import type { GmsolCreateOrder, GmsolTransactionPlan } from "./types";
-import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "./validateTransaction";
-import { validateGmsolWalletTransaction } from "./validateWalletTransaction";
+} from "../sendOrderTransactions";
+import type { GmsolCreateOrder, GmsolTransactionPlan } from "../types";
+import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
+import { validateGmsolWalletTransaction } from "../validateWalletTransaction";
 
 vi.mock("config/ab", () => ({ getIsSolanaNetworkEnabled: () => true }));
 const transport = vi.hoisted(() => ({
@@ -70,14 +70,14 @@ const transport = vi.hoisted(() => ({
   loadSdk: vi.fn(),
   balances: vi.fn(),
 }));
-vi.mock("../loadGmsolSdk", () => ({ loadGmsolSdk: () => transport.loadSdk() }));
+vi.mock("domain/gmsol/loadGmsolSdk", () => ({ loadGmsolSdk: () => transport.loadSdk() }));
 vi.mock("lib/solana/balances", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchSolanaBalances: () => transport.balances(),
 }));
 vi.mock("lib/solana/rpc", () => ({ getSolanaRpc: () => transport.rpc }));
 vi.mock("lib/solana/lookupTables", () => ({ fetchGmsolLookupTables: async () => transport.tables }));
-vi.mock("../fetchSolanaTradingEnabled", () => ({ fetchSolanaTradingEnabled: () => transport.flags() }));
+vi.mock("domain/gmsol/fetchSolanaTradingEnabled", () => ({ fetchSolanaTradingEnabled: () => transport.flags() }));
 
 const sdk = wasm as unknown as typeof Sdk;
 const market = GMSOL_MARKETS.find((m) => m.marketTokenAddress === "Dqq58gS1TgRMDouUbdvhhzc51XXTNHG921WLxH9X2eB8")!;

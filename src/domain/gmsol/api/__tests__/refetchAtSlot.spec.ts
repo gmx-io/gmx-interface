@@ -1,7 +1,7 @@
 // @vitest-shared-worker
 import { expect, it } from "vitest";
 
-import { commitGmsolSnapshot } from "./refetchAtSlot";
+import { commitGmsolSnapshot } from "../refetchAtSlot";
 
 it.each`
   scenario                                      | requestedSlot | floor        | responseSlot | result

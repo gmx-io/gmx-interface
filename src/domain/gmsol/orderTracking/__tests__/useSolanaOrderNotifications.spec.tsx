@@ -11,8 +11,8 @@ import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import { publishSolanaWalletSession } from "lib/solana/activeSession";
 
-import type { OrderLifecycleResult, TrackedOrderAction } from "./reduceOrderLifecycle";
-import { useSolanaOrderNotifications } from "./useSolanaOrderNotifications";
+import type { OrderLifecycleResult, TrackedOrderAction } from "../reduceOrderLifecycle";
+import { useSolanaOrderNotifications } from "../useSolanaOrderNotifications";
 
 const fakes = vi.hoisted(() => ({
   refresh: vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
@@ -29,13 +29,13 @@ vi.mock("react-toastify", () => ({
     { dismiss: fakes.dismiss, update: fakes.update, isActive: () => true }
   ),
 }));
-vi.mock("./watchSubmittedOrders", () => ({
+vi.mock("domain/gmsol/orderTracking/watchSubmittedOrders", () => ({
   watchSubmittedOrders: ({ signal, onUpdate }: { signal: AbortSignal; onUpdate: (result: unknown) => void }) =>
     new Promise<void>((resolve) => {
       fakes.watching = { signal, onUpdate, finish: resolve };
     }),
 }));
-vi.mock("../useGmsolAccountData", () => ({
+vi.mock("domain/gmsol/useGmsolAccountData", () => ({
   refreshGmsolAccountDataAfterTransaction: (...args: unknown[]) => fakes.refresh(...args),
 }));
 

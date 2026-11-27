@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyOrderFailure } from "./classifyOrderFailure";
-import { GmsolPendingSubmissionError, GmsolSubmissionExpiredError } from "../transactions/pendingSubmission";
+import { GmsolPendingSubmissionError, GmsolSubmissionExpiredError } from "domain/gmsol/transactions/pendingSubmission";
 import {
   GmsolInsufficientSolError,
   GmsolTransactionError,
   GmsolWalletPromptTimeoutError,
-} from "../transactions/sendOrderTransactions";
+} from "domain/gmsol/transactions/sendOrderTransactions";
+
+import { classifyOrderFailure } from "../classifyOrderFailure";
 
 const placed = [{ signature: "orders", slot: 1n, owner: "owner", orderAddresses: ["order"] }];
 const sent = (

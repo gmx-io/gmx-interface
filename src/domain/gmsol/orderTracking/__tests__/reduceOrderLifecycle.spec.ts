@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 
+import { decodeOrderEvents } from "../decodeOrderEvents";
+import type { OrderEventFields, OrderEventsResult } from "../decodeOrderEvents";
+import { reduceOrderLifecycle } from "../reduceOrderLifecycle";
+import type { OrderLifecycleInput } from "../reduceOrderLifecycle";
 import fixtures from "./__fixtures__/order-event-fixtures.json";
-import { decodeOrderEvents } from "./decodeOrderEvents";
-import type { OrderEventFields, OrderEventsResult } from "./decodeOrderEvents";
-import { reduceOrderLifecycle } from "./reduceOrderLifecycle";
-import type { OrderLifecycleInput } from "./reduceOrderLifecycle";
 
 function transaction(index: number): OrderEventsResult {
   const c = fixtures.cases[index];

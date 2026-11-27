@@ -13,7 +13,7 @@ import {
   buildGmsolTradeboxOrderAction,
   buildGmsolTradeboxTriggerAction,
   GmsolTradeboxError,
-} from "./buildTradeboxOrderAction";
+} from "../buildTradeboxOrderAction";
 
 const usd = 10n ** 30n;
 const market = GMSOL_MARKETS[0];

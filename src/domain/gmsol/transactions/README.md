@@ -24,7 +24,7 @@ The Privy Solana `useSignTransaction` bridge signs bytes without sending. The se
 
 ## Acceptance and remaining work
 
-`orderTransactions.spec.ts` uses the pinned real WASM, codecs, PDA derivation and Ed25519 signatures. RPC responses are controlled for adversarial preflight/send tests. Those tests do not establish wallet-extension compatibility, live program execution or keeper behavior.
+`__tests__/orderTransactions.spec.ts` uses the pinned real WASM, codecs, PDA derivation and Ed25519 signatures. RPC responses are controlled for adversarial preflight/send tests. Those tests do not establish wallet-extension compatibility, live program execution or keeper behavior.
 
 Read-only diagnostics on 2026-11-13 also exercised the GMX-built `0.11.0-beta.1` WASM with SHA-256 `e82184caacc60828f024743f88a0a92d97b9d3d55db6839e0d3fab8a9b46c840`, using the user-selected Phantom public account and actual Mainnet LUT snapshots. Native-SOL limit creation (891 bytes, slot 468836637), create+update (981 bytes, same slot), create+cancel (953 bytes, slot 468836638) and create+update+cancel (1043 bytes, slot 468836639) all simulated successfully. The returned 2472-byte order contained the expected USD 10 or USD 20 size at the pinned ABI offset; cancelled orders returned empty System Program accounts with zero lamports.
 

@@ -6,13 +6,13 @@ import { expect, it, vi } from "vitest";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
 import type { SolanaBalances } from "lib/solana/balances";
 
-import { useGmsolTokensData } from "./useGmsolTokensData";
+import { useGmsolTokensData } from "../useGmsolTokensData";
 
 vi.mock("lib/oracleKeeperFetcher/useOracleKeeperFetcher", () => {
   const fetcher = { url: "http://oracle.test" };
   return { useOracleKeeperFetcher: () => fetcher };
 });
-vi.mock("./fetchGmsolPrices", () => ({
+vi.mock("domain/gmsol/tokens/fetchGmsolPrices", () => ({
   fetchGmsolPrices: async () =>
     Object.fromEntries(
       GMSOL_TOKENS.map(({ address }) => [

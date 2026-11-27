@@ -12,7 +12,7 @@ import {
   refreshGmsolAccountDataAfterTransaction,
   useGmsolOrders,
   useGmsolPositions,
-} from "./useGmsolAccountData";
+} from "../useGmsolAccountData";
 
 const source = vi.hoisted(() => ({
   wait: undefined as Promise<void> | undefined,

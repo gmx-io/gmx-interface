@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import SolanaWalletSessionSync from "./SolanaWalletSessionSync";
+import SolanaWalletSessionSync from "../SolanaWalletSessionSync";
 
 const state = vi.hoisted(() => ({ wallets: [], standardWallets: [], sign: vi.fn() }));
 vi.mock("@privy-io/react-auth/solana", () => ({

@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { isSolanaTransactionExpired } from "../transactionExpiry";
 
 const rpc = vi.hoisted(() => ({ getEpochInfo: vi.fn(), getSignatureStatuses: vi.fn() }));
-vi.mock("../rpc", () => ({ getSolanaRpc: () => rpc }));
+vi.mock("lib/solana/rpc", () => ({ getSolanaRpc: () => rpc }));
 
 const signature = getBase58Decoder().decode(new Uint8Array(64).fill(7));
 const seen = { err: null, confirmationStatus: "processed", slot: 15n };

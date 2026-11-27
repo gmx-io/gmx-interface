@@ -8,6 +8,8 @@ import { setAbFlagEnabled } from "config/ab";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
+import { GmsolOrderActionsProvider } from "domain/gmsol/orderActions/GmsolOrderActionsProvider";
+import { classifyOrderFailure, getPreparedWrappedLamports } from "domain/gmsol/orderTracking/classifyOrderFailure";
 import {
   SolanaOrderActionsContext,
   type SolanaOrderActions,
@@ -18,13 +20,11 @@ import { DecreasePositionSwapType, OrderType, type OrderInfo, type PositionOrder
 import type { PositionInfo } from "sdk/utils/positions/types";
 import type { DecreasePositionAmounts } from "sdk/utils/trade/types";
 
-import { WRAPPED_SOL_MINT } from "./addresses";
-import { setPendingGmsolSubmission, type PendingGmsolSubmission } from "./pendingSubmission";
-import { GmsolTransactionError, GmsolWalletPromptTimeoutError, type GmsolSendResult } from "./sendOrderTransactions";
-import type { GmsolOrderAction } from "./types";
-import { getIsGmsolOrderSubmitting, useGmsolOrderTransactions } from "./useGmsolOrderTransactions";
-import { GmsolOrderActionsProvider } from "../orderActions/GmsolOrderActionsProvider";
-import { classifyOrderFailure, getPreparedWrappedLamports } from "../orderTracking/classifyOrderFailure";
+import { WRAPPED_SOL_MINT } from "../addresses";
+import { setPendingGmsolSubmission, type PendingGmsolSubmission } from "../pendingSubmission";
+import { GmsolTransactionError, GmsolWalletPromptTimeoutError, type GmsolSendResult } from "../sendOrderTransactions";
+import type { GmsolOrderAction } from "../types";
+import { getIsGmsolOrderSubmitting, useGmsolOrderTransactions } from "../useGmsolOrderTransactions";
 
 const mocks = vi.hoisted(() => ({ prepare: vi.fn(), send: vi.fn(), sign: vi.fn(), toast: vi.fn(), status: vi.fn() }));
 vi.mock("lib/solana/rpc", () => ({
@@ -39,14 +39,14 @@ vi.mock("lib/wallets/solanaWalletSession", () => ({
 vi.mock("react-toastify", () => ({
   toast: Object.assign(mocks.toast, { dismiss: mocks.toast, error: mocks.toast, update: mocks.toast }),
 }));
-vi.mock("./sendOrderTransactions", async (importOriginal) => ({
+vi.mock("domain/gmsol/transactions/sendOrderTransactions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   prepareGmsolOrderTransactions: (...args: unknown[]) => mocks.prepare(...args),
   sendGmsolOrderTransactions: (...args: unknown[]) => mocks.send(...args),
 }));
-vi.mock("../useGmsolAccountData", () => ({ refreshGmsolAccountDataAfterTransaction: vi.fn() }));
+vi.mock("domain/gmsol/useGmsolAccountData", () => ({ refreshGmsolAccountDataAfterTransaction: vi.fn() }));
 vi.mock("domain/gmsol/useGmsolWalletBalances", () => ({ getSolanaBalancesKey: vi.fn() }));
-vi.mock("../useSolanaTradingEnabled", () => ({
+vi.mock("domain/gmsol/useSolanaTradingEnabled", () => ({
   useSolanaTradingEnabled: () => ({ isSolanaTradingEnabled: true, isLoading: false }),
 }));
 vi.mock("lib/useHasOutdatedUi", () => ({ useHasOutdatedUi: () => false }));
