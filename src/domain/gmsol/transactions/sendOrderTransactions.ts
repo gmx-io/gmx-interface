@@ -21,6 +21,7 @@ import { GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
+import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { fetchGmsolLookupTables } from "lib/solana/lookupTables";
 import { retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
 import { fetchSolanaMessageFee, fetchSolanaRentExemptMinimums } from "lib/solana/networkCosts";
@@ -50,10 +51,10 @@ import {
 import { validateGmsolWalletTransaction } from "./validateWalletTransaction";
 import type { TrackedOrderAction } from "../orderTracking/reduceOrderLifecycle";
 
-const RPC_TIMEOUT_MS = 20_000;
 const CONFIRM_TIMEOUT_MS = 90_000;
+const CONFIRM_POLL_INTERVAL_MS = 1_000;
 const RESEND_INTERVAL_MS = 2_000;
-const rpcOptions = () => ({ abortSignal: AbortSignal.timeout(RPC_TIMEOUT_MS) });
+const rpcOptions = () => ({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
 const WRAPPED_SOL_TOKENS = GMSOL_TOKENS.filter((token) => token.address === WRAPPED_SOL_MINT);
 
 async function fetchWrappedSolBalance(owner: string) {
@@ -564,7 +565,7 @@ export async function sendGmsolOrderTransactions({
           throw new GmsolSubmissionExpiredError(sent);
         }
         requireGmsol(Date.now() < deadline, `Solana confirmation timed out; check signature ${sent} before retrying`);
-        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        await new Promise((resolve) => setTimeout(resolve, CONFIRM_POLL_INTERVAL_MS));
       }
     }
     await Promise.all(refreshes);

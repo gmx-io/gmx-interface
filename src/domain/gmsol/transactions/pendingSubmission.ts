@@ -2,6 +2,8 @@ import { signature as solanaSignature } from "@solana/kit";
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { SOLANA_NETWORK_ID } from "config/chains";
+import { GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY } from "config/localStorage";
+import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { getSolanaRpc } from "lib/solana/rpc";
 import { isSolanaTransactionExpired } from "lib/solana/transactionExpiry";
 import { Storage } from "lib/storage/Storage";
@@ -24,17 +26,21 @@ export type PendingGmsolSubmission = {
   ownWrapLamports?: string;
 };
 
-const storage = () => new Storage<Record<string, PendingGmsolSubmission | undefined>>("gmsol-pending-submissions");
-const key = (owner: string) => `${SOLANA_NETWORK_ID}:${owner}`;
+// A fresh Storage re-reads localStorage, so reads see other tabs and the read-back before broadcast proves the write.
+const createPendingSubmissionsStorage = () =>
+  new Storage<Record<string, PendingGmsolSubmission | undefined>>(GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY);
+const getPendingSubmissionKey = (owner: string) => `${SOLANA_NETWORK_ID}:${owner}`;
 
 export function getPendingGmsolSubmission(owner: string) {
-  return storage().get(key(owner));
+  return createPendingSubmissionsStorage().get(getPendingSubmissionKey(owner));
 }
 
+// With undefined, removes the owner's record whichever flow wrote it.
 export function setPendingGmsolSubmission(owner: string, pending: PendingGmsolSubmission | undefined) {
-  storage().set(key(owner), pending);
+  createPendingSubmissionsStorage().set(getPendingSubmissionKey(owner), pending);
 }
 
+// Removes the record only while it still holds this signature, so it never removes a record another flow wrote.
 export function clearPendingGmsolSubmission(owner: string, signature: string) {
   if (getPendingGmsolSubmission(owner)?.signature === signature) setPendingGmsolSubmission(owner, undefined);
 }
@@ -70,7 +76,10 @@ function parseOwnWrapLamports({ ownWrapLamports }: PendingGmsolSubmission) {
   return BigInt(ownWrapLamports);
 }
 
-/** A missing status proves nothing until the blockhash has expired at a finalized block; an RPC failure never proves anything. */
+/**
+ * A missing status proves nothing until the blockhash has expired at a finalized block;
+ * an RPC failure never proves anything.
+ */
 export async function reconcileGmsolSubmission(owner: string) {
   const pending = getPendingGmsolSubmission(owner);
   if (!pending) return undefined;
@@ -81,7 +90,7 @@ export async function reconcileGmsolSubmission(owner: string) {
   try {
     const { value } = await getSolanaRpc()
       .getSignatureStatuses([solanaSignature(pending.signature)], { searchTransactionHistory: true })
-      .send({ abortSignal: AbortSignal.timeout(20_000) });
+      .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
     status = value[0];
     const lastValidBlockHeight =
       pending.lastValidBlockHeight === undefined ? undefined : BigInt(pending.lastValidBlockHeight);

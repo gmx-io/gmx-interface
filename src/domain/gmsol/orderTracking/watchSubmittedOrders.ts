@@ -3,6 +3,7 @@ import { signature as solanaSignature } from "@solana/kit";
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { createAnySignal } from "lib/abortSignalHelpers";
 import { metrics } from "lib/metrics";
+import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { getSolanaRpc, rethrowSolanaRpcForbidden, SolanaRpcForbiddenError } from "lib/solana/rpc";
 
 import { getCreatedOrderActions } from "./getCreatedOrderActions";
@@ -17,6 +18,7 @@ export type OrderTrackingRequest = {
 };
 
 const IDENTIFICATION_MAX_AGE_MS = 60_000;
+const IDENTIFICATION_RETRY_DELAY_MS = 2_000;
 
 export async function watchSubmittedOrders({
   orders,
@@ -48,7 +50,7 @@ export async function watchSubmittedOrders({
               commitment: "confirmed",
               maxSupportedTransactionVersion: 0,
             })
-            .send({ abortSignal: createAnySignal([signal, AbortSignal.timeout(20_000)]) })
+            .send({ abortSignal: createAnySignal([signal, AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS)]) })
             .catch(rethrowSolanaRpcForbidden("getTransaction"));
           return getCreatedOrderActions({ ...request, receipt });
         } catch (error) {
@@ -61,7 +63,7 @@ export async function watchSubmittedOrders({
             signal.removeEventListener("abort", finish);
             resolve();
           };
-          const timer = setTimeout(finish, 2_000);
+          const timer = setTimeout(finish, IDENTIFICATION_RETRY_DELAY_MS);
           signal.addEventListener("abort", finish, { once: true });
           if (signal.aborted) finish();
         });

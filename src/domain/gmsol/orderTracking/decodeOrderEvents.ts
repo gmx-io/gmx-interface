@@ -1,6 +1,7 @@
 import { getAddressDecoder, getBase58Encoder } from "@solana/kit";
 
 import { GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
+import { U64_MAX } from "sdk/utils/gmsol";
 
 import layout from "./orderEventLayout.json";
 
@@ -30,6 +31,15 @@ const base58 = getBase58Encoder();
 const publicKey = getAddressDecoder();
 // Bounds local decode work; this is not a protocol-level string length limit.
 const MAX_BASE58_INSTRUCTION_LENGTH = 90_000;
+const SIGNATURE_BYTES = 64;
+const MAX_BASE58_SIGNATURE_LENGTH = 88;
+const PUBLIC_KEY_BYTES = 32;
+const MIN_BASE58_PUBLIC_KEY_LENGTH = 32;
+const MAX_BASE58_PUBLIC_KEY_LENGTH = 44;
+// An event instruction's data is the event tag, the event's discriminator, then its fields.
+const EVENT_TAG_BYTES = 8;
+const EVENT_DISCRIMINATOR_BYTES = 8;
+const EVENT_HEADER_BYTES = EVENT_TAG_BYTES + EVENT_DISCRIMINATOR_BYTES;
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 function requireValue(condition: unknown, reason: string): asserts condition {
@@ -45,7 +55,7 @@ function list(value: unknown): unknown[] {
 }
 function uint(value: unknown): bigint {
   if (typeof value === "number" && Number.isSafeInteger(value)) value = BigInt(value);
-  requireValue(typeof value === "bigint" && value >= 0n && value <= (1n << 64n) - 1n, "Invalid unsigned integer");
+  requireValue(typeof value === "bigint" && value >= 0n && value <= U64_MAX, "Invalid unsigned integer");
   return value;
 }
 function index(value: unknown, length: number): number {
@@ -54,8 +64,13 @@ function index(value: unknown, length: number): number {
   return Number(parsed);
 }
 function key(value: unknown): string {
-  requireValue(typeof value === "string" && value.length >= 32 && value.length <= 44, "Invalid public key");
-  requireValue(base58.encode(value).length === 32, "Invalid public key");
+  requireValue(
+    typeof value === "string" &&
+      value.length >= MIN_BASE58_PUBLIC_KEY_LENGTH &&
+      value.length <= MAX_BASE58_PUBLIC_KEY_LENGTH,
+    "Invalid public key"
+  );
+  requireValue(base58.encode(value).length === PUBLIC_KEY_BYTES, "Invalid public key");
   return value;
 }
 
@@ -70,7 +85,7 @@ function decodeFields(name: string, data: Uint8Array): OrderEventFields {
   }
   function decode(type: FieldType): OrderEventValue {
     if (typeof type === "string") {
-      if (type === "pubkey") return publicKey.decode(take(32));
+      if (type === "pubkey") return publicKey.decode(take(PUBLIC_KEY_BYTES));
       if (type === "bool") {
         const tag = take(1)[0];
         requireValue(tag <= 1, "Invalid boolean tag");
@@ -120,8 +135,8 @@ export function decodeOrderEvents(input: {
     requireValue(input.network === "solana-mainnet", "Unsupported event network");
     requireValue(
       typeof input.signature === "string" &&
-        input.signature.length <= 88 &&
-        base58.encode(input.signature).length === 64,
+        input.signature.length <= MAX_BASE58_SIGNATURE_LENGTH &&
+        base58.encode(input.signature).length === SIGNATURE_BYTES,
       "Invalid signature"
     );
     requireValue(uint(input.slot) > 0n, "Invalid slot");
@@ -177,16 +192,16 @@ export function decodeOrderEvents(input: {
         );
         const data = base58.encode(instruction.data);
         const isAuthority = ixAccounts.length === 1 && ixAccounts[0] === layout.envelope.eventAuthority;
-        const isEvent = hex(data.subarray(0, 8)) === layout.envelope.tagHex;
+        const isEvent = hex(data.subarray(0, EVENT_TAG_BYTES)) === layout.envelope.tagHex;
         if (!isEvent && !isAuthority) continue;
-        requireValue(isEvent && isAuthority && data.length >= 16, "Invalid event envelope");
-        const discriminator = hex(data.subarray(8, 16));
+        requireValue(isEvent && isAuthority && data.length >= EVENT_HEADER_BYTES, "Invalid event envelope");
+        const discriminator = hex(data.subarray(EVENT_TAG_BYTES, EVENT_HEADER_BYTES));
         const definition = layout.events.find((event) => event.discriminatorHex === discriminator);
         if (!definition) {
           otherEventDiscriminators.push(discriminator);
           continue;
         }
-        const fields = decodeFields(definition.name, data.subarray(16));
+        const fields = decodeFields(definition.name, data.subarray(EVENT_HEADER_BYTES));
         if ("slot" in fields) requireValue(fields.slot === input.slot, "Event slot mismatch");
         events.push({ name: definition.name as OrderEventName, outerIndex, innerIndex, fields });
       }

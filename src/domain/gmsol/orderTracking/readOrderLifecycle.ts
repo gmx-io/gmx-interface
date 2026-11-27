@@ -9,7 +9,7 @@ import { reduceOrderLifecycle, type OrderLifecycleInput, type TrackedOrderAction
 
 const PAGE_SIZE = 100;
 const MAX_HISTORY_TRANSACTIONS = 500;
-const RPC_TIMEOUT_MS = 20_000;
+const GMSOL_LIFECYCLE_READ_DEADLINE_MS = 20_000;
 
 export type OrderLifecycleReader = {
   getSignatures: (params: {
@@ -68,7 +68,7 @@ export async function readOrderLifecycle({
   let historyComplete = false;
   const unresolved = () => reduceOrderLifecycle({ action, submission: "submitted", historyComplete, transactions });
   if (action.program !== GMSOL_STORE_PROGRAM_ID || action.store !== GMSOL_STORE_ADDRESS) return unresolved();
-  const abortSignal = createAnySignal([signal, AbortSignal.timeout(RPC_TIMEOUT_MS)]);
+  const abortSignal = createAnySignal([signal, AbortSignal.timeout(GMSOL_LIFECYCLE_READ_DEADLINE_MS)]);
   const seen = new Set<string>();
   let before: string | undefined;
   try {

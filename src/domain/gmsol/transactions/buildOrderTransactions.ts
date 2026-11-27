@@ -11,16 +11,19 @@ import {
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import {
+  GMSOL_MAX_ORDERS_PER_ACTION,
   GMSOL_STORE_ADDRESS,
   GMSOL_STORE_PROGRAM_ID,
+  SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID,
+  SOLANA_COMPUTE_BUDGET_PROGRAM_ID,
   SOLANA_SYSTEM_PROGRAM_ID,
   SOLANA_TOKEN_PROGRAM_ID,
 } from "config/gmsol/program";
-import { GMSOL_TOKENS } from "config/gmsol/tokens";
+import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { copySolanaBytes } from "lib/solana/bytes";
+import { SOLANA_MAX_COMPUTE_UNITS, SOLANA_TRANSACTION_SIZE_LIMIT_BYTES } from "lib/solana/constants";
 
 import { loadGmsolSdk } from "../loadGmsolSdk";
-import { ASSOCIATED_TOKEN_PROGRAM, COMPUTE_BUDGET_PROGRAM, WRAPPED_SOL_MINT } from "./addresses";
 import { compactCreateOrderData, decodeGmsolInstruction } from "./decodeInstruction";
 import { toGmsolOrderParams, toGmsolUpdateParams } from "./orderInputs";
 import type { GmsolOrderAction, GmsolTransactionPlan } from "./types";
@@ -66,7 +69,7 @@ export async function buildGmsolOrderTransactions({
   const wasm = sdk ?? (await loadGmsolSdk());
   const transaction_group = {
     luts: new Map(Object.entries(plan.lookupTables).map(([key, addresses]) => [key, [...addresses]])),
-    max_transaction_size: 1232,
+    max_transaction_size: SOLANA_TRANSACTION_SIZE_LIMIT_BYTES,
   };
   const common = {
     payer: owner,
@@ -77,7 +80,7 @@ export async function buildGmsolOrderTransactions({
   let group: ReturnType<typeof wasm.create_orders>;
   if (action.type === "create") {
     requireGmsol(
-      action.orders.length > 0 && action.orders.length <= 3,
+      action.orders.length > 0 && action.orders.length <= GMSOL_MAX_ORDERS_PER_ACTION,
       "One increase and at most two TP/SL orders are supported"
     );
     requireGmsol(action.atomic || action.orders.length === 1, "Multiple orders require an atomic increase with TP/SL");
@@ -139,7 +142,7 @@ export async function buildGmsolOrderTransactions({
           "Swap routes are not supported by this pinned order builder"
         );
         requireGmsol(
-          !order.payWithNativeSol || (order.payToken ?? order.collateralToken) === WRAPPED_SOL_MINT,
+          !order.payWithNativeSol || (order.payToken ?? order.collateralToken) === GMSOL_NATIVE_TOKEN.wrappedAddress,
           "Native payment must use the WSOL mint"
         );
         requireGmsol(
@@ -250,7 +253,7 @@ export async function buildGmsolOrderTransactions({
     const prepared = new Set<string>();
     for (const { message } of decoded)
       for (const ix of message.instructions) {
-        if (ix.programAddress !== COMPUTE_BUDGET_PROGRAM) {
+        if (ix.programAddress !== SOLANA_COMPUTE_BUDGET_PROGRAM_ID) {
           const data = ix.data ? copySolanaBytes(ix.data) : new Uint8Array();
           if (isWrapInstruction(ix)) {
             if (shortfall === 0n) continue;
@@ -263,7 +266,9 @@ export async function buildGmsolOrderTransactions({
           const name =
             ix.programAddress === GMSOL_STORE_PROGRAM_ID ? decodeGmsolInstruction(data, addresses).name : undefined;
           const idempotent =
-            ix.programAddress === ASSOCIATED_TOKEN_PROGRAM || name === "prepare_user" || name === "prepare_position";
+            ix.programAddress === SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID ||
+            name === "prepare_user" ||
+            name === "prepare_position";
           const key = JSON.stringify([ix.programAddress, accounts, [...data]]);
           if (!idempotent || !prepared.has(key)) {
             instructions.push({
@@ -278,9 +283,9 @@ export async function buildGmsolOrderTransactions({
           if (bytes[0] === 2) units += new DataView(bytes.buffer).getUint32(1, true);
         }
       }
-    requireGmsol(units <= 1_400_000, "Atomic order exceeds the compute budget");
+    requireGmsol(BigInt(units) <= SOLANA_MAX_COMPUTE_UNITS, "Atomic order exceeds the compute budget");
     const combined = compileGmsolInstructions(plan, instructions, units);
-    if (combined.length <= 1232) {
+    if (combined.length <= SOLANA_TRANSACTION_SIZE_LIMIT_BYTES) {
       plan.groups = [[combined]];
     } else {
       const preparation: Instruction[] = [];
@@ -296,13 +301,13 @@ export async function buildGmsolOrderTransactions({
         const preparesWalletAccount =
           name === "prepare_user" ||
           name === "prepare_position" ||
-          (ix.programAddress === ASSOCIATED_TOKEN_PROGRAM && ix.accounts?.[2].address === owner);
+          (ix.programAddress === SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID && ix.accounts?.[2].address === owner);
         (preparesWalletAccount ? preparation : execution).push(ix);
       }
       // Keep order escrow setup and collateral transfers atomic with all orders.
       let setup = compileGmsolInstructions(plan, preparation, units);
       let orders = compileGmsolInstructions(plan, execution, units);
-      if (orders.length > 1232 && execution.some(isWrapInstruction)) {
+      if (orders.length > SOLANA_TRANSACTION_SIZE_LIMIT_BYTES && execution.some(isWrapInstruction)) {
         // Only the wallet's own WSOL shortfall may precede the orders; a later rebuild reuses it.
         preparation.push(...execution.filter(isWrapInstruction));
         setup = compileGmsolInstructions(plan, preparation, units);
@@ -313,8 +318,11 @@ export async function buildGmsolOrderTransactions({
         );
       }
       requireGmsol(
-        preparation.length > 0 && setup.length <= 1232 && orders.length <= 1232,
-        `Atomic increase with TP/SL requires ${orders.length} bytes (maximum 1232); no orders were submitted`
+        preparation.length > 0 &&
+          setup.length <= SOLANA_TRANSACTION_SIZE_LIMIT_BYTES &&
+          orders.length <= SOLANA_TRANSACTION_SIZE_LIMIT_BYTES,
+        `Atomic increase with TP/SL requires ${orders.length} bytes ` +
+          `(maximum ${SOLANA_TRANSACTION_SIZE_LIMIT_BYTES}); no orders were submitted`
       );
       plan.groups = [[setup], [orders]];
     }
@@ -337,8 +345,8 @@ function compileGmsolInstructions(plan: GmsolTransactionPlan, instructions: Inst
         lastValidBlockHeight: plan.lastValidBlockHeight,
       },
       instructions: [
-        { programAddress: address(COMPUTE_BUDGET_PROGRAM), data: limit },
-        { programAddress: address(COMPUTE_BUDGET_PROGRAM), data: price },
+        { programAddress: address(SOLANA_COMPUTE_BUDGET_PROGRAM_ID), data: limit },
+        { programAddress: address(SOLANA_COMPUTE_BUDGET_PROGRAM_ID), data: price },
         ...instructions,
       ],
     },

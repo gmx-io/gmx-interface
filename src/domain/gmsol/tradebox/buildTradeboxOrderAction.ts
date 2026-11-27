@@ -1,5 +1,5 @@
 import { GMSOL_MARKETS } from "config/gmsol/markets";
-import { SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
+import { GMSOL_MAX_TRIGGERS_PER_INCREASE, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
 import { getIsSolanaCollateralToken } from "domain/solana/solanaReceiveTokens";
 import type { SidecarOrderEntry } from "domain/synthetics/sidecarOrders/types";
@@ -128,7 +128,7 @@ export function buildGmsolTradeboxOrderAction({
     };
   });
   if (
-    triggers.length > 2 ||
+    triggers.length > GMSOL_MAX_TRIGGERS_PER_INCREASE ||
     new Set(triggers.map((order) => order.kind)).size !== triggers.length ||
     (triggers.length > 0 && primary.kind === "LimitIncrease")
   )

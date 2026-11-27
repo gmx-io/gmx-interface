@@ -8,7 +8,7 @@ import { NetworkStatusObserver } from "lib/FallbackTracker/NetworkStatusObserver
 import { registerRpcTracker } from "lib/rpc/registry";
 
 const MAX_ACCOUNTS_PER_REQUEST = 100;
-const RPC_TIMEOUT = 15_000;
+const SOLANA_ACCOUNT_BATCH_TIMEOUT_MS = 15_000;
 const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 
 type SolanaRpcCheckResult = { responseTime: number; slot: bigint };
@@ -99,7 +99,7 @@ export class SolanaRpcTracker {
         batches.map(async (batch) => {
           const { value } = await rpc
             .getMultipleAccounts(batch, { encoding: "base64", commitment: "confirmed" })
-            .send({ abortSignal: AbortSignal.timeout(RPC_TIMEOUT) });
+            .send({ abortSignal: AbortSignal.timeout(SOLANA_ACCOUNT_BATCH_TIMEOUT_MS) });
           if (value.length !== batch.length) {
             throw new Error("Solana RPC returned an incomplete account batch");
           }

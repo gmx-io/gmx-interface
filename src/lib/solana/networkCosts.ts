@@ -1,9 +1,9 @@
 import type { TransactionMessageBytesBase64 } from "@solana/kit";
 
+import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
 import { retryUntilSolanaSlotReached } from "./minContextSlot";
 import { getSolanaRpc } from "./rpc";
 
-const RPC_TIMEOUT_MS = 20_000;
 const rentExemptMinimums = new Map<number, Promise<bigint>>();
 const messageFees = new Map<string, Promise<bigint | null>>();
 
@@ -29,7 +29,7 @@ export async function fetchSolanaRentExemptMinimums<K extends string>(sizes: Rec
         () =>
           getSolanaRpc()
             .getMinimumBalanceForRentExemption(BigInt(size), { commitment: "confirmed" })
-            .send({ abortSignal: AbortSignal.timeout(RPC_TIMEOUT_MS) }),
+            .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) }),
         () => true
       );
       return [key, lamports] as const;
@@ -48,7 +48,7 @@ export function fetchSolanaMessageFee(message: TransactionMessageBytesBase64, mi
         await retryUntilSolanaSlotReached(() =>
           getSolanaRpc()
             .getFeeForMessage(message, { commitment: "confirmed", minContextSlot })
-            .send({ abortSignal: AbortSignal.timeout(RPC_TIMEOUT_MS) })
+            .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) })
         )
       ).value,
     (fee) => fee !== null

@@ -1,14 +1,30 @@
 import { TOKEN_ACCOUNT_SIZE } from "lib/solana/balances";
+import {
+  SOLANA_LAMPORTS_PER_SIGNATURE,
+  SOLANA_MAX_COMPUTE_UNITS,
+  SOLANA_MICRO_LAMPORTS_PER_LAMPORT,
+} from "lib/solana/constants";
+import { bigMath } from "sdk/utils/bigmath";
 
+// The keeper fee per order that the pinned WASM's create API fixes (transactions/README.md); the validator requires it.
 export const GMSOL_EXECUTION_LAMPORTS = 300_000n;
-// The validator rejects a higher compute limit or price (in micro-lamports per unit).
-export const GMSOL_MAX_COMPUTE_UNITS = 1_400_000n;
-export const GMSOL_MAX_COMPUTE_UNIT_PRICE = 1_000_000n;
-const SIGNATURE_LAMPORTS = 5_000n;
-const MAX_NETWORK_FEE = SIGNATURE_LAMPORTS + (GMSOL_MAX_COMPUTE_UNITS * GMSOL_MAX_COMPUTE_UNIT_PRICE) / 1_000_000n;
+// The validator rejects a higher compute limit or price.
+export const GMSOL_MAX_COMPUTE_UNITS = SOLANA_MAX_COMPUTE_UNITS;
+export const GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 1_000_000n;
+export const GMSOL_MAX_COMPUTE_UNIT_PRICE = GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS;
+// One signature, the only signer the validator allows, plus the full compute limit at the highest price it accepts.
+const MAX_NETWORK_FEE_LAMPORTS =
+  SOLANA_LAMPORTS_PER_SIGNATURE +
+  bigMath.mulDiv(
+    SOLANA_MAX_COMPUTE_UNITS,
+    GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
+    SOLANA_MICRO_LAMPORTS_PER_LAMPORT,
+    true
+  );
 
-// Data sizes at the pinned store commit, discriminator included; the wallet itself must stay rent exempt.
+// User, position and order sizes, discriminator included, from transactions/README.md's mainnet simulations.
 export const GMSOL_RENT_ACCOUNT_SIZES = {
+  // The wallet itself must stay rent exempt.
   wallet: 0,
   tokenAccount: TOKEN_ACCOUNT_SIZE,
   user: 520,
@@ -52,7 +68,7 @@ export function getGmsolIncreaseSolCosts({
   const preparation = getGmsolPositionPreparationCost(isPureMarket);
   const prepared = hasPosition ? getNoGmsolCreatedAccounts() : { ...preparation.createdAccounts, user: 1 };
   const costs: GmsolTransactionSolCost = {
-    networkFee: MAX_NETWORK_FEE,
+    networkFee: MAX_NETWORK_FEE_LAMPORTS,
     keeperLamports: BigInt(orderCount) * GMSOL_EXECUTION_LAMPORTS + (hasPosition ? 0n : preparation.keeperLamports),
     wrapLamports: 0n,
     createdAccounts: {
@@ -68,7 +84,7 @@ export function getGmsolIncreaseSolCosts({
     ? [
         costs,
         {
-          networkFee: MAX_NETWORK_FEE,
+          networkFee: MAX_NETWORK_FEE_LAMPORTS,
           keeperLamports: 0n,
           wrapLamports: 0n,
           createdAccounts: getNoGmsolCreatedAccounts(),
