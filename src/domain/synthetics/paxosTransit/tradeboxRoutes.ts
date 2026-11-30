@@ -432,10 +432,8 @@ export function getTradeboxPaxosDecision(p: {
     p.isUsdcToUsdg &&
     p.amountIn > 0n &&
     zeroFeeState.status === "hidden" &&
-    // Paxos isn't quoted from Receive, so there only a usable zero-fee tier lets the pick give way to the GMX swap
-    (p.isPaxosAvailable ||
-      p.isFeeTierUnknown ||
-      (p.isReceiveAmountTyped && !(p.isWhitelisted && p.isZeroFeeAvailable)));
+    // Paxos isn't quoted from Receive, so there the pick blocks until the trader picks another route or returns to Pay
+    (p.isPaxosAvailable || p.isFeeTierUnknown || p.isReceiveAmountTyped);
   const zeroFeeCapacityToConvert =
     zeroFeeState.status === "capacityShort" &&
     zeroFeeState.capacity > 0n &&

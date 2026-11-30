@@ -312,8 +312,31 @@ describe("getTradeboxPaxosDecision", () => {
       { offered: true, route: "paxosZeroFee", button: "Paxos quote is unavailable" },
     ],
     [
-      "a usable zero-fee pick gives way to the GMX swap when the receive amount is typed TRD-198",
-      { ...WHITELISTED_250K, isPaxosAvailable: false, isReceiveAmountTyped: true, preference: "paxosZeroFee" },
+      "a zero-fee pick keeps the swap blocked when the receive amount is typed past the capacity left TRD-198",
+      {
+        ...WHITELISTED_250K,
+        ...sized(190),
+        zeroFeeCapacity: amount(100),
+        isPaxosAvailable: false,
+        isReceiveAmountTyped: true,
+        preference: "paxosZeroFee",
+      },
+      { offered: true, route: "paxosZeroFee", button: "Paxos quote is unavailable" },
+    ],
+    [
+      "a zero-fee pick keeps the swap blocked when the receive amount is typed after a rejected quote TRD-198",
+      {
+        ...WHITELISTED_250K,
+        zeroFee: { quote: undefined, isError: true },
+        isPaxosAvailable: false,
+        isReceiveAmountTyped: true,
+        preference: "paxosZeroFee",
+      },
+      { offered: true, route: "paxosZeroFee", button: "Paxos quote is unavailable" },
+    ],
+    [
+      "without a zero-fee pick a typed receive amount goes to the GMX swap",
+      { ...WHITELISTED_250K, isPaxosAvailable: false, isReceiveAmountTyped: true },
       { offered: false, route: "instant", button: GMX_FLOW },
     ],
   ])("%s", (_name, overrides, expected) => {
