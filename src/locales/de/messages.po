@@ -2434,7 +2434,7 @@ msgstr "Nicht unterstützt"
 msgid "Acceptable price for the order"
 msgstr "Akzeptabler Preis für die Order"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "TWAP Swap"
 msgstr "TWAP-Swap"
 
@@ -3063,7 +3063,7 @@ msgstr "Renditeoptimierung auf Avalanche"
 msgid "Withdrew {0} from {positionText}"
 msgstr "{0} von {positionText} abgehoben"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{orderTypeText} {0} for {1}"
 msgstr "{orderTypeText} {0} für {1}"
 
@@ -3437,7 +3437,7 @@ msgstr "Teilbares Bild wird erstellt..."
 msgid "RANK"
 msgstr "RANG"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{txnTypeText} {0} order for"
 msgstr "{txnTypeText} {0}-Order für"
 
@@ -3782,7 +3782,7 @@ msgstr "Automatisch rebalancierender Vault von GM-Token, der Gebühren aus Hebel
 msgid "<0>There's no fixed cutoff — the desk sets your tier from your recent and expected monthly volume. Most traders qualify for the base tier; reach out and we'll confirm your rate.</0>"
 msgstr "<0>Es gibt keine feste Grenze — der Desk legt Ihre Stufe anhand Ihres aktuellen und erwarteten monatlichen Volumens fest. Die meisten Trader qualifizieren sich für die Basisstufe; kontaktieren Sie uns und wir bestätigen Ihren Satz.</0>"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "{indexTokenText} Short wird reduziert: -{sizeDeltaUsdText}"
 
@@ -4016,9 +4016,9 @@ msgid "Converting {offerAmount} to {0}"
 msgstr "Umwandlung von {offerAmount} in {0}"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/pages/Announcements/AnnouncementCard.tsx
 msgid "Update"
 msgstr "Aktualisieren"
@@ -4758,7 +4758,7 @@ msgstr "Ihre Übertragung ist abgeschlossen"
 msgid "27% of protocol fees are accumulating in the Treasury and will be distributed proportionally to staking power when GMX reaches $90."
 msgstr "27 % der Protokollgebühren sammeln sich in der Treasury an und werden proportional zur Staking Power verteilt, wenn GMX $90 erreicht."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Long..."
 msgstr "{amountText} wird in {indexTokenText} Long eingezahlt..."
 
@@ -5582,7 +5582,7 @@ msgstr "Gestakte Token für Vesting reserviert"
 msgid "Max 5 auto-cancel TP/SL orders allowed. Extra orders require manual cancellation. Existing orders still close with the position. <0>Read more</0>."
 msgstr "Maximal 5 automatisch stornierbare TP/SL-Orders erlaubt. Zusätzliche Orders erfordern manuelle Stornierung. Bestehende Orders werden weiterhin mit der Position geschlossen. <0>Mehr erfahren</0>."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Withdrawing {amountText} from {indexTokenText} Short..."
 msgstr "{amountText} wird aus der {indexTokenText} Shortposition entnommen..."
 
@@ -5875,8 +5875,8 @@ msgstr "Positiver Faktor"
 #: src/components/OrdersModal/PendingTPSLOrder.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "Vollständige Positionsschließung"
 
@@ -6983,8 +6983,6 @@ msgstr "Abhebung nicht gefunden. Sie wurde möglicherweise ausgeführt oder stor
 #: src/components/PositionShare/PositionShareCard.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeRow.tsx
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -6993,6 +6991,8 @@ msgstr "Abhebung nicht gefunden. Sie wurde möglicherweise ausgeführt oder stor
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
 #: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
@@ -7135,7 +7135,7 @@ msgstr "PnL nach allen Gebühren"
 msgid "Build on GMX. Get paid on every trade."
 msgstr "Entwickeln Sie auf GMX. Verdienen Sie an jedem Trade."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Increasing {indexTokenText} Long: +{sizeDeltaUsdText}"
 msgstr "{indexTokenText} Long wird erhöht: +{sizeDeltaUsdText}"
 
@@ -8490,7 +8490,7 @@ msgstr "{0} beansprucht"
 msgid "Receive at least {toAmountText} if executed. Price updates based on fees and price impact."
 msgstr "Bei Ausführung erhalten Sie mindestens {toAmountText}. Der Preis wird anhand von Gebühren und Preiseinfluss aktualisiert."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Increasing {indexTokenText} Short: +{sizeDeltaUsdText}"
 msgstr "Short für {indexTokenText} wird erhöht: +{sizeDeltaUsdText}"
 
@@ -8822,7 +8822,7 @@ msgstr "Wallet getrennt. Verbinden Sie die Wallet erneut und versuchen Sie es no
 msgid "Connect wallet or add an address to the URL"
 msgstr "Wallet verbinden oder eine Adresse zur URL hinzufügen"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Withdrawing {amountText} from {indexTokenText} Long..."
 msgstr "{amountText} werden aus {indexTokenText} Long abgehoben..."
 
@@ -9589,9 +9589,9 @@ msgstr "Mehr von jedem Trade behalten"
 #: src/components/OneClickSessions/OneClickSessions.tsx
 #: src/components/OrderItem/OrderItem.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -10571,9 +10571,9 @@ msgstr "Mehr Infos"
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Create"
 msgstr "Erstellen"
 
@@ -10777,7 +10777,7 @@ msgstr "<0>Cross-Margin</0><1>Cross-Collateral</1>"
 msgid "Fetching swap route ({0}/{1})..."
 msgstr "Tauschroute wird abgerufen ({0}/{1})..."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Short..."
 msgstr "Einzahlung von {amountText} in {indexTokenText} Short..."
 
@@ -12267,8 +12267,6 @@ msgstr "Order kann nicht aktualisiert werden. Der Ordertyp unterstützt keine Ä
 #: src/components/PositionShare/PositionShareCard.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeRow.tsx
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -12277,6 +12275,8 @@ msgstr "Order kann nicht aktualisiert werden. Der Ordertyp unterstützt keine Ä
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
 #: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
@@ -12548,7 +12548,7 @@ msgstr "Empfangen auf {0}"
 msgid "Allow all tokens to transfer to the new account"
 msgstr "Übertragung aller Token auf das neue Konto erlauben"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{orderTypeText} {visualMultiplierPrefix}{0} {longShortText}: {sizeText}"
 msgstr "{orderTypeText} {visualMultiplierPrefix}{0} {longShortText}: {sizeText}"
 
@@ -12927,7 +12927,7 @@ msgstr "Ungültige Empfängeradresse"
 msgid "Nonce:"
 msgstr "Nonce:"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{txnTypeText} margin deposit: {amountText} to {indexTokenText} {longShortText}"
 msgstr "{txnTypeText} Margineinzahlung: {amountText} in {indexTokenText} {longShortText}"
 
@@ -13586,7 +13586,7 @@ msgstr "Akzeptabler Preiseinfluss"
 msgid "Default sorting"
 msgstr "Standardsortierung"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Decreasing {indexTokenText} Long: -{sizeDeltaUsdText}"
 msgstr "Reduzierung von {indexTokenText} Long: -{sizeDeltaUsdText}"
 
@@ -13669,10 +13669,10 @@ msgstr "Hoher akzeptabler Preiseinfluss festgelegt. Aktueller Einfluss: {0}."
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ModeTabs.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Swap"
 msgstr "Tauschen"
@@ -13793,8 +13793,8 @@ msgstr "Neue Größe oder neuen Preis eingeben"
 msgid "Copy your wallet address or scan a QR code"
 msgstr "Kopieren Sie Ihre Wallet-Adresse oder scannen Sie einen QR-Code"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TVChartContainer/constants.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Unknown order"
 msgstr "Unbekannte Order"
 
@@ -14053,7 +14053,7 @@ msgstr "Trader- & Affiliate-Programm"
 msgid "Explore the VIP Desk"
 msgstr "VIP Desk entdecken"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Limit Swap"
 msgstr "Limit Swap"

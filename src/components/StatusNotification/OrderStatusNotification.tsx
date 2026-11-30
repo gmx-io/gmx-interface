@@ -19,6 +19,7 @@ import {
   isTriggerDecreaseOrderType,
 } from "domain/synthetics/orders";
 import { cancelOrdersTxn } from "domain/synthetics/orders/cancelOrdersTxn";
+import { getOrderStatusTitle } from "domain/synthetics/orders/getOrderStatusTitle";
 import { TokensData } from "domain/synthetics/tokens";
 import { getSwapPathOutputAddresses } from "domain/synthetics/trade";
 import { useChainId } from "lib/chains";
@@ -34,7 +35,6 @@ import ExternalLink from "components/ExternalLink/ExternalLink";
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
 import { TransactionStatus, TransactionStatusType } from "components/TransactionStatus/TransactionStatus";
 
-import { getOrderStatusTitle } from "./getOrderStatusTitle";
 import { UsdgClosePayoutStatus } from "./UsdgClosePayoutStatus";
 import { useToastAutoClose } from "./useToastAutoClose";
 

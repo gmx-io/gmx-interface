@@ -3,28 +3,14 @@ import { useEffect } from "react";
 import { toast } from "react-toastify";
 
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
-import type { OrderTxnType } from "sdk/utils/orders/types";
+import type { SolanaOrderNotificationState } from "domain/gmsol/orderTracking/types";
+import { getOrderStatusTitle } from "domain/synthetics/orders/getOrderStatusTitle";
 
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
 import { TransactionStatus, type TransactionStatusType } from "components/TransactionStatus/TransactionStatus";
 
-import { getOrderStatusTitle, type OrderStatusTitleData } from "./getOrderStatusTitle";
 import { StatusNotification } from "./StatusNotification";
 import { useToastAutoClose } from "./useToastAutoClose";
-
-export type SolanaOrderNotificationState = {
-  operation: OrderTxnType | "prepare";
-  orders: readonly OrderStatusTitleData[];
-  submission: "sending" | "submitted" | "failed" | "unknown";
-  signatures: readonly string[];
-  trackExecution: boolean;
-  isTracking: boolean;
-  execution: "unresolved" | "executed" | "cancelled";
-  cancelledBy: "owner" | undefined;
-  executionSignature: string | undefined;
-  failure: "rejected" | "expired" | "walletTimeout" | "insufficientSol" | "prepared" | "paySetToWsol" | undefined;
-  debug: string | undefined;
-};
 
 export function SolanaOrderStatusNotification({
   state,

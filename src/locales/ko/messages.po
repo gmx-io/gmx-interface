@@ -2434,7 +2434,7 @@ msgstr "지원되지 않음"
 msgid "Acceptable price for the order"
 msgstr "해당 주문의 허용 가격"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "TWAP Swap"
 msgstr "TWAP 스왑"
 
@@ -3063,7 +3063,7 @@ msgstr "Avalanche 수익률 최적화 도구"
 msgid "Withdrew {0} from {positionText}"
 msgstr "{positionText}에서 {0} 인출"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{orderTypeText} {0} for {1}"
 msgstr "{orderTypeText} {0} → {1}"
 
@@ -3437,7 +3437,7 @@ msgstr "공유 가능한 이미지 생성 중..."
 msgid "RANK"
 msgstr "순위"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{txnTypeText} {0} order for"
 msgstr "{txnTypeText} {0} 주문"
 
@@ -3782,7 +3782,7 @@ msgstr "레버리지 거래 및 스왑 수수료를 축적하는 GM 토큰 자�
 msgid "<0>There's no fixed cutoff — the desk sets your tier from your recent and expected monthly volume. Most traders qualify for the base tier; reach out and we'll confirm your rate.</0>"
 msgstr "<0>고정된 기준은 없습니다 — 데스크가 최근 및 예상 월간 거래량을 기준으로 티어를 설정합니다. 대부분의 트레이더는 기본 티어 대상입니다. 문의해 주시면 요율을 확인해 드립니다.</0>"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "{indexTokenText} 숏 축소: -{sizeDeltaUsdText}"
 
@@ -4016,9 +4016,9 @@ msgid "Converting {offerAmount} to {0}"
 msgstr "{offerAmount}을(를) {0}(으)로 변환 중"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/pages/Announcements/AnnouncementCard.tsx
 msgid "Update"
 msgstr "업데이트"
@@ -4758,7 +4758,7 @@ msgstr "전송이 완료되었습니다"
 msgid "27% of protocol fees are accumulating in the Treasury and will be distributed proportionally to staking power when GMX reaches $90."
 msgstr "프로토콜 수수료의 27%가 트레저리에 적립되고 있으며, GMX가 $90에 도달하면 스테이킹 파워에 비례하여 분배됩니다."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Long..."
 msgstr "{indexTokenText} 롱에 {amountText} 예치 중..."
 
@@ -5582,7 +5582,7 @@ msgstr "베스팅을 위해 예약된 스테이킹 토큰"
 msgid "Max 5 auto-cancel TP/SL orders allowed. Extra orders require manual cancellation. Existing orders still close with the position. <0>Read more</0>."
 msgstr "자동 취소 TP/SL 주문은 최대 5개까지 허용됩니다. 추가 주문은 수동으로 취소해야 합니다. 기존 주문은 여전히 포지션과 함께 종료됩니다. <0>자세히 보기</0>."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Withdrawing {amountText} from {indexTokenText} Short..."
 msgstr "{indexTokenText} 숏에서 {amountText} 출금 중..."
 
@@ -5875,8 +5875,8 @@ msgstr "양수 팩터"
 #: src/components/OrdersModal/PendingTPSLOrder.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "포지션 전체 종료"
 
@@ -6983,8 +6983,6 @@ msgstr "출금을 찾을 수 없습니다. 이미 실행되었거나 취소되�
 #: src/components/PositionShare/PositionShareCard.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeRow.tsx
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -6993,6 +6991,8 @@ msgstr "출금을 찾을 수 없습니다. 이미 실행되었거나 취소되�
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
 #: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
@@ -7135,7 +7135,7 @@ msgstr "모든 수수료 차감 후 PnL"
 msgid "Build on GMX. Get paid on every trade."
 msgstr "GMX 위에 구축하고 모든 거래에서 수익을 얻으세요."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Increasing {indexTokenText} Long: +{sizeDeltaUsdText}"
 msgstr "{indexTokenText} 롱 확대: +{sizeDeltaUsdText}"
 
@@ -8490,7 +8490,7 @@ msgstr "{0} 수령 완료"
 msgid "Receive at least {toAmountText} if executed. Price updates based on fees and price impact."
 msgstr "체결 시 최소 {toAmountText}을(를) 수령합니다. 가격은 수수료 및 가격 영향에 따라 변동됩니다."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Increasing {indexTokenText} Short: +{sizeDeltaUsdText}"
 msgstr "{indexTokenText} 숏 포지션 증가 중: +{sizeDeltaUsdText}"
 
@@ -8822,7 +8822,7 @@ msgstr "지갑 연결이 해제되었습니다. 다시 연결 후 재시도하�
 msgid "Connect wallet or add an address to the URL"
 msgstr "지갑을 연결하거나 URL에 주소를 추가하십시오"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Withdrawing {amountText} from {indexTokenText} Long..."
 msgstr "{indexTokenText} 롱에서 {amountText} 출금 중..."
 
@@ -9589,9 +9589,9 @@ msgstr "모든 거래에서 더 많이 가져가십시오"
 #: src/components/OneClickSessions/OneClickSessions.tsx
 #: src/components/OrderItem/OrderItem.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Cancel"
 msgstr "취소"
 
@@ -10571,9 +10571,9 @@ msgstr "더 많은 정보"
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Create"
 msgstr "생성"
 
@@ -10777,7 +10777,7 @@ msgstr "<0>교차 증거금</0><1>교차 담보</1>"
 msgid "Fetching swap route ({0}/{1})..."
 msgstr "스왑 경로 가져오는 중({0}/{1})..."
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Short..."
 msgstr "{indexTokenText} 숏 포지션에 {amountText} 입금 중..."
 
@@ -12267,8 +12267,6 @@ msgstr "주문을 수정할 수 없습니다. 해당 유형은 수정을 지원�
 #: src/components/PositionShare/PositionShareCard.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeRow.tsx
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -12277,6 +12275,8 @@ msgstr "주문을 수정할 수 없습니다. 해당 유형은 수정을 지원�
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
 #: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
@@ -12548,7 +12548,7 @@ msgstr "{0}에서 수신됨"
 msgid "Allow all tokens to transfer to the new account"
 msgstr "새 계정으로 모든 토큰을 전송하도록 허용"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{orderTypeText} {visualMultiplierPrefix}{0} {longShortText}: {sizeText}"
 msgstr "{orderTypeText} {visualMultiplierPrefix}{0} {longShortText}: {sizeText}"
 
@@ -12927,7 +12927,7 @@ msgstr "유효하지 않은 수신자 주소"
 msgid "Nonce:"
 msgstr "Nonce:"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{txnTypeText} margin deposit: {amountText} to {indexTokenText} {longShortText}"
 msgstr "{txnTypeText} 증거금 입금: {indexTokenText} {longShortText}에 {amountText}"
 
@@ -13586,7 +13586,7 @@ msgstr "허용 가격 영향"
 msgid "Default sorting"
 msgstr "기본 정렬"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Decreasing {indexTokenText} Long: -{sizeDeltaUsdText}"
 msgstr "{indexTokenText} 롱 축소: -{sizeDeltaUsdText}"
 
@@ -13669,10 +13669,10 @@ msgstr "높은 허용 가격 영향이 설정되었습니다. 현재 영향: {0}
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ModeTabs.tsx
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Swap"
 msgstr "스왑"
@@ -13793,8 +13793,8 @@ msgstr "새 크기 또는 가격 입력"
 msgid "Copy your wallet address or scan a QR code"
 msgstr "지갑 주소를 복사하거나 QR 코드를 스캔하십시오"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
 #: src/components/TVChartContainer/constants.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Unknown order"
 msgstr "알 수 없는 주문"
 
@@ -14053,7 +14053,7 @@ msgstr "트레이더 및 제휴 프로그램"
 msgid "Explore the VIP Desk"
 msgstr "VIP Desk 살펴보기"
 
-#: src/components/StatusNotification/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Limit Swap"
 msgstr "Limit Swap"

@@ -1,10 +1,8 @@
+import type { GmsolOrderAction, GmsolPositionOrderKind } from "domain/gmsol/transactions/types";
+import type { OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { OrderType, type OrderInfo } from "sdk/utils/orders/types";
 import type { TokenData } from "sdk/utils/tokens/types";
-
-import type { OrderStatusTitleData } from "components/StatusNotification/getOrderStatusTitle";
-
-import type { GmsolOrderAction, GmsolPositionOrderKind } from "../transactions/types";
 
 const ORDER_TYPES: Record<GmsolPositionOrderKind, OrderType> = {
   MarketIncrease: OrderType.MarketIncrease,

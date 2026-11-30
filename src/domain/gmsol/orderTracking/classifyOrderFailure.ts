@@ -1,13 +1,12 @@
-import { parseError, type ErrorLike } from "sdk/utils/errors";
-
-import type { SolanaOrderNotificationState } from "components/StatusNotification/SolanaOrderStatusNotification";
-
-import { GmsolPendingSubmissionError, GmsolSubmissionExpiredError } from "../transactions/pendingSubmission";
+import { GmsolPendingSubmissionError, GmsolSubmissionExpiredError } from "domain/gmsol/transactions/pendingSubmission";
 import {
   GmsolInsufficientSolError,
   GmsolTransactionError,
   GmsolWalletPromptTimeoutError,
-} from "../transactions/sendOrderTransactions";
+} from "domain/gmsol/transactions/sendOrderTransactions";
+import { parseError, type ErrorLike } from "sdk/utils/errors";
+
+import type { SolanaOrderNotificationState } from "./types";
 
 type OrderFailureState = Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "debug">;
 

@@ -7,14 +7,13 @@ import {
   type SolanaOrderChanges,
   type SolanaTriggerEntry,
 } from "domain/solana/solanaOrderActions";
+import { getOrderStatusTitle, type OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
 import { helperToast } from "lib/helperToast";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { isSwapOrderType } from "sdk/utils/orders";
 import type { OrderInfo, PositionOrderInfo } from "sdk/utils/orders/types";
 import { DecreasePositionSwapType } from "sdk/utils/orders/types";
-
-import { getOrderStatusTitle, type OrderStatusTitleData } from "components/StatusNotification/getOrderStatusTitle";
 
 import {
   buildGmsolCancelAction,
@@ -308,7 +307,12 @@ export function GmsolOrderActionsProvider({ children }: { children: ReactNode })
             {
               trackExecution: true,
               build: () => buildGmsolDepositAction({ position, payToken, amount, allowedSlippage }),
-              titles: (action) => getGmsolCreateOrderTitles(action, { marketInfo: position.marketInfo, collateralToken: position.collateralToken, payToken }),
+              titles: (action) =>
+                getGmsolCreateOrderTitles(action, {
+                  marketInfo: position.marketInfo,
+                  collateralToken: position.collateralToken,
+                  payToken,
+                }),
             },
           ],
         })) === 1,
