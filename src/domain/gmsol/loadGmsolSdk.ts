@@ -1,7 +1,9 @@
+import type * as GmsolSdkModule from "@gmsol-labs/gmsol-sdk";
+
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { GMSOL_SDK_ASSET_PATH } from "config/gmsol/sdk";
 
-type GmsolSdk = typeof import("@gmsol-labs/gmsol-sdk");
+export type GmsolSdk = typeof GmsolSdkModule;
 
 type GmsolSdkEntry = { initialize: () => Promise<GmsolSdk> };
 

@@ -5,6 +5,24 @@ import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount } f
 
 import type { GmsolCreateOrder, GmsolOrderUpdate } from "./types";
 
+type PriceInput = { price: bigint; decimals: number; isLong: boolean };
+
+function getGmsolAcceptablePrice({ price, decimals, isLong, isIncrease }: PriceInput & { isIncrease: boolean }) {
+  return appTokenPriceToGmsolUnitPrice({
+    price,
+    decimals,
+    rounding: isLong === isIncrease ? "floor" : "ceil",
+  });
+}
+
+function getGmsolTriggerPrice({ price, decimals, isLong, kind }: PriceInput & Pick<GmsolCreateOrder, "kind">) {
+  return appTokenPriceToGmsolUnitPrice({
+    price,
+    decimals,
+    rounding: (kind === "LimitDecrease" ? isLong : !isLong) ? "ceil" : "floor",
+  });
+}
+
 export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
   const isIncrease = order.kind === "MarketIncrease" || order.kind === "LimitIncrease";
   const isMarket = order.kind === "MarketIncrease" || order.kind === "MarketDecrease";
@@ -41,18 +59,20 @@ export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
     acceptable_price:
       order.acceptablePrice === undefined || unlimited
         ? undefined
-        : appTokenPriceToGmsolUnitPrice({
+        : getGmsolAcceptablePrice({
             price: order.acceptablePrice,
             decimals: order.indexTokenDecimals,
-            rounding: order.isLong === isIncrease ? "floor" : "ceil",
+            isLong: order.isLong,
+            isIncrease,
           }),
     trigger_price:
       order.triggerPrice === undefined
         ? undefined
-        : appTokenPriceToGmsolUnitPrice({
+        : getGmsolTriggerPrice({
             price: order.triggerPrice,
             decimals: order.indexTokenDecimals,
-            rounding: (order.kind === "LimitDecrease" ? order.isLong : !order.isLong) ? "ceil" : "floor",
+            isLong: order.isLong,
+            kind: order.kind,
           }),
     decrease_position_swap_type: order.decreaseSwapType,
     valid_from_ts: order.validFromTs,
@@ -76,18 +96,20 @@ export function toGmsolUpdateParams(p: GmsolOrderUpdate): UpdateOrderParams {
     acceptable_price:
       p.acceptablePrice === undefined
         ? undefined
-        : appTokenPriceToGmsolUnitPrice({
+        : getGmsolAcceptablePrice({
             price: p.acceptablePrice,
             decimals: p.indexTokenDecimals,
-            rounding: p.isLong === isIncrease ? "floor" : "ceil",
+            isLong: p.isLong,
+            isIncrease,
           }),
     trigger_price:
       p.triggerPrice === undefined
         ? undefined
-        : appTokenPriceToGmsolUnitPrice({
+        : getGmsolTriggerPrice({
             price: p.triggerPrice,
             decimals: p.indexTokenDecimals,
-            rounding: (p.kind === "LimitDecrease" ? p.isLong : !p.isLong) ? "ceil" : "floor",
+            isLong: p.isLong,
+            kind: p.kind,
           }),
     min_output:
       p.minOutput === undefined
