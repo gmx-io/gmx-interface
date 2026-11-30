@@ -8566,6 +8566,10 @@ msgstr "{updateOrdersCount} TP/SL-Orders werden aktualisiert..."
 msgid "Execution price didn't meet acceptable price"
 msgstr "Ausführungspreis hat den akzeptablen Preis nicht erreicht"
 
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Couldn't check which orders are still open. Try again."
+msgstr "Es konnte nicht geprüft werden, welche Orders noch offen sind. Versuchen Sie es erneut."
+
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "In which tokens will I receive my rebates?"
 msgstr "In welchen Token erhalte ich meine Rückvergütungen?"

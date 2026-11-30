@@ -5,13 +5,9 @@ import { encodeFunctionData } from "viem";
 
 import { getContract } from "config/contracts";
 import { callContract } from "lib/contracts";
-import { parseError } from "lib/errors";
-import { helperToast } from "lib/helperToast";
 import { abis } from "sdk/abis";
 import type { ContractsChainId } from "sdk/configs/chains";
 import { isTwapOrder } from "sdk/utils/orders";
-
-import { getErrorMessage } from "components/Errors/errorToasts";
 
 import { OrderParams } from "./types";
 
@@ -38,29 +34,27 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
     return undefined;
   }
 
-  const count = p.orders.length;
-
-  const ordersText = plural(count, {
-    one: "Order",
-    other: "# Orders",
-  });
-
-  const failMsg = t`${ordersText} cancellation failed`;
+  const ordersText = getOrdersText(p.orders.length);
 
   return callContract(chainId, router, "multicall", [multicall], {
     sentMsg: t`Canceling ${ordersText}...`,
     successMsg: t`${ordersText} canceled`,
-    failMsg,
     setPendingTxns: p.setPendingTxns,
     detailsMsg: p.detailsMsg,
+    // the caller decides how a failure is shown
     hideErrorMsg: true,
-  }).catch((error) => {
-    // an error toast replaces every other toast, including the notification a rejected request is retried from
-    if (!parseError(error)?.isUserRejectedError) {
-      const { failMsg: errorMsg, autoCloseToast } = getErrorMessage(chainId, error, failMsg);
-      helperToast.error(errorMsg, { autoClose: autoCloseToast });
-    }
+  });
+}
 
-    throw error;
+export function getCancelOrdersFailMsg(count: number) {
+  const ordersText = getOrdersText(count);
+
+  return t`${ordersText} cancellation failed`;
+}
+
+function getOrdersText(count: number) {
+  return plural(count, {
+    one: "Order",
+    other: "# Orders",
   });
 }

@@ -20,7 +20,7 @@ import {
   isSwapOrderType,
   isTriggerDecreaseOrderType,
 } from "domain/synthetics/orders";
-import { cancelOrdersTxn } from "domain/synthetics/orders/cancelOrdersTxn";
+import { cancelOrdersTxn, getCancelOrdersFailMsg } from "domain/synthetics/orders/cancelOrdersTxn";
 import {
   fetchOpenOrderKeys,
   getOutstandingSubmissionTriggerOrders,
@@ -31,13 +31,16 @@ import { TokensData } from "domain/synthetics/tokens";
 import { getSwapPathOutputAddresses } from "domain/synthetics/trade";
 import { isFullPositionCloseSizeDeltaUsd } from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
+import { parseError } from "lib/errors";
+import { helperToast } from "lib/helperToast";
+import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { formatTokenAmount, formatUsd } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { mustNeverExist } from "lib/types";
 import useWallet from "lib/wallets/useWallet";
 import { getTokenVisualMultiplier, getWrappedToken } from "sdk/configs/tokens";
 
-import { getDebugErrorMessage } from "components/Errors/errorToasts";
+import { getDebugErrorMessage, getErrorMessage } from "components/Errors/errorToasts";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
 import { TransactionStatus, TransactionStatusType } from "components/TransactionStatus/TransactionStatus";
@@ -580,6 +583,7 @@ export function OrdersStatusNotificiation({
   const isMainOrderFailed = failedMainOrderStatuses.length > 0;
 
   const [closedOrderKeys, setClosedOrderKeys] = useState<ReadonlySet<string>>(new Set());
+  const [isOpenOrdersCheckFailed, setIsOpenOrdersCheckFailed] = useState(false);
 
   const outstandingTriggerOrders = useMemo(() => {
     return getOutstandingSubmissionTriggerOrders({
@@ -588,40 +592,55 @@ export function OrdersStatusNotificiation({
     }).filter((order) => !closedOrderKeys.has(order.key));
   }, [allOrderStatuses, closedOrderKeys, failedMainOrderStatuses]);
 
+  const ordersAccount = failedMainOrderStatuses[0]?.data?.account;
+  const canCancelTriggerOrders =
+    isMainOrderFailed && account !== undefined && account === ordersAccount && outstandingTriggerOrders.length > 0;
+
   const onCancelOrdersClick = useCallback(async () => {
-    if (!signer || !account || !outstandingTriggerOrders.length || !setPendingTxns) return;
+    if (!signer || !ordersAccount || !canCancelTriggerOrders || !setPendingTxns) return;
 
     setIsCancelOrderProcessing(true);
+    setIsOpenOrdersCheckFailed(false);
 
     try {
-      // websocket events can miss an execution or a cancellation, so the chain decides what is still open
-      const openOrderKeys = await fetchOpenOrderKeys({
-        chainId,
-        account,
-        orderKeys: outstandingTriggerOrders.map((order) => order.key),
-      });
-      const closedKeys = outstandingTriggerOrders
-        .map((order) => order.key)
-        .filter((key) => !openOrderKeys.includes(key));
+      const orderKeys = outstandingTriggerOrders.map((order) => order.key);
+      let openOrderKeys: string[];
+
+      try {
+        // websocket events can miss an execution or a cancellation, so the chain decides what is still open
+        openOrderKeys = await fetchOpenOrderKeys({ chainId, account: ordersAccount, orderKeys });
+      } catch (error) {
+        reportHandledRejection("orderStatusNotification.checkOpenOrders")(error);
+        setIsOpenOrdersCheckFailed(true);
+        return;
+      }
+
+      const closedKeys = orderKeys.filter((key) => !openOrderKeys.includes(key));
 
       if (closedKeys.length > 0) {
         setClosedOrderKeys((prev) => new Set([...prev, ...closedKeys]));
       }
 
-      if (openOrderKeys.length === 0) {
+      const orders = outstandingTriggerOrders.filter((order) => openOrderKeys.includes(order.key));
+
+      if (orders.length === 0) {
         return;
       }
 
-      await cancelOrdersTxn(chainId, signer, {
-        orders: outstandingTriggerOrders.filter((order) => openOrderKeys.includes(order.key)),
-        setPendingTxns,
+      await cancelOrdersTxn(chainId, signer, { orders, setPendingTxns }).catch((error) => {
+        // an error toast replaces every toast, so a rejection skips it and this notification stays for a retry
+        if (parseError(error)?.isUserRejectedError) {
+          return;
+        }
+
+        reportHandledRejection("orderStatusNotification.cancel")(error);
+        const { failMsg, autoCloseToast } = getErrorMessage(chainId, error, getCancelOrdersFailMsg(orders.length));
+        helperToast.error(failMsg, { autoClose: autoCloseToast });
       });
-    } catch {
-      // cancelOrdersTxn reports its own errors; a rejected or unverified request stays retryable
     } finally {
       setIsCancelOrderProcessing(false);
     }
-  }, [account, chainId, outstandingTriggerOrders, setPendingTxns, signer]);
+  }, [canCancelTriggerOrders, chainId, ordersAccount, outstandingTriggerOrders, setPendingTxns, signer]);
 
   const createdTxnHashList = useMemo(() => {
     const uniqueHashSet = pendingOrders.reduce((acc, order) => {
@@ -683,11 +702,10 @@ export function OrdersStatusNotificiation({
         })}
       </div>
       {pendingOrders.length > 1 &&
-        ((isMainOrderFailed && outstandingTriggerOrders.length > 0) ||
-          (createdTxnHashList && createdTxnHashList.length > 0)) && (
+        (canCancelTriggerOrders || (createdTxnHashList && createdTxnHashList.length > 0)) && (
           <div className="StatusNotification-actions">
             <div>
-              {isMainOrderFailed && outstandingTriggerOrders.length > 0 && (
+              {canCancelTriggerOrders && (
                 <button
                   disabled={isCancelOrderProcessing}
                   onClick={onCancelOrdersClick}
@@ -695,6 +713,9 @@ export function OrdersStatusNotificiation({
                 >
                   {t`Cancel new orders`}
                 </button>
+              )}
+              {canCancelTriggerOrders && isOpenOrdersCheckFailed && (
+                <div className="mt-4 text-12 text-red-500">{t`Couldn't check which orders are still open. Try again.`}</div>
               )}
             </div>
             <div className="inline-flex items-center">
