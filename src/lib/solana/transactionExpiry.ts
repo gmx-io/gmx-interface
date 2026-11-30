@@ -1,4 +1,4 @@
-import { signature as toSignature, type Signature } from "@solana/kit";
+import { signature as toSignature, type Commitment, type Signature } from "@solana/kit";
 
 import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
 import { getSolanaRpc, type SolanaRpc } from "./rpc";
@@ -7,6 +7,10 @@ export function fetchSolanaSignatureStatus({ rpc, signature }: { rpc: SolanaRpc;
   return rpc
     .getSignatureStatuses([signature], { searchTransactionHistory: true })
     .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
+}
+
+export function isSolanaStatusConfirmed(status: { confirmationStatus: Commitment | null }) {
+  return status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized";
 }
 
 // A landed transaction is visible at any slot after it; an expired blockhash at a finalized block means it never will.

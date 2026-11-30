@@ -4,7 +4,11 @@ import { getIsSolanaNetworkEnabled } from "config/ab";
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY } from "config/localStorage";
 import { getSolanaRpc } from "lib/solana/rpc";
-import { fetchSolanaSignatureStatus, isSolanaTransactionExpired } from "lib/solana/transactionExpiry";
+import {
+  fetchSolanaSignatureStatus,
+  isSolanaStatusConfirmed,
+  isSolanaTransactionExpired,
+} from "lib/solana/transactionExpiry";
 import { Storage } from "lib/storage/Storage";
 
 // The order flow that sent a submission: a status check closes a modal only for a submission of its own origin.
@@ -102,7 +106,7 @@ export async function reconcileGmsolSubmission(owner: string) {
   } catch {
     throw new GmsolPendingSubmissionError(pending.signature);
   }
-  if (!status || (status.confirmationStatus !== "confirmed" && status.confirmationStatus !== "finalized")) {
+  if (!status || !isSolanaStatusConfirmed(status)) {
     throw new GmsolPendingSubmissionError(pending.signature);
   }
   return {

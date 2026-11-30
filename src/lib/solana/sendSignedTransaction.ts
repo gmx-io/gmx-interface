@@ -9,7 +9,7 @@ import { sleep } from "lib/sleep";
 
 import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
 import type { SolanaRpc } from "./rpc";
-import { fetchSolanaSignatureStatus, isSolanaTransactionExpired } from "./transactionExpiry";
+import { fetchSolanaSignatureStatus, isSolanaStatusConfirmed, isSolanaTransactionExpired } from "./transactionExpiry";
 
 // A blockhash lives 150 blocks, so a signature given after this could no longer land.
 const WALLET_PROMPT_TIMEOUT_MS = 120_000;
@@ -104,13 +104,10 @@ export async function waitForSolanaConfirmation({
         () => null
       );
       if (status) {
-        if (
-          status.err !== null &&
-          (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")
-        ) {
+        if (status.err !== null && isSolanaStatusConfirmed(status)) {
           return { status: "failed" };
         }
-        if (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized") {
+        if (isSolanaStatusConfirmed(status)) {
           return { status: "confirmed", slot: status.slot };
         }
       }
