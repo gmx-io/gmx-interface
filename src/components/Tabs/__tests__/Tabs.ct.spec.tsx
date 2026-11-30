@@ -28,6 +28,13 @@ const NESTED_OPTIONS: Option<string>[] = [
   },
 ];
 
+const LONG_LABEL_OPTIONS: Option<string>[] = [
+  { value: "positions", label: "Posiciones" },
+  { value: "orders", label: "Órdenes" },
+  { value: "trades", label: "Operaciones" },
+  { value: "claims", label: "Reclamaciones" },
+];
+
 const NUMERIC_OPTIONS: Option<number>[] = [
   { value: 1, label: "One" },
   { value: 2, label: "Two" },
@@ -81,6 +88,20 @@ test.describe("Tabs", () => {
     const component = await mount(<Tabs options={SIMPLE_OPTIONS} selectedValue="tab1" type="block" qa="test-tabs" />);
 
     await expect(component).toHaveAttribute("data-qa", "test-tabs");
+  });
+
+  test("keeps the selected block tab inside a bar narrower than its tabs", async ({ mount }) => {
+    const component = await mount(
+      <div className="w-[240px]">
+        <Tabs options={LONG_LABEL_OPTIONS} selectedValue="claims" type="block" qa="narrow-tabs" />
+      </div>
+    );
+
+    const barBox = (await component.locator('[data-qa="narrow-tabs"]').boundingBox())!;
+    const selectedBox = (await component.getByText("Reclamaciones").boundingBox())!;
+
+    expect(selectedBox.x).toBeGreaterThanOrEqual(barBox.x);
+    expect(selectedBox.x + selectedBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 0.5);
   });
 
   test("renders rightContent", async ({ mount }) => {
