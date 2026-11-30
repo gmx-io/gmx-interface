@@ -21,6 +21,7 @@ import { convertTokenAddress, getToken, getTokenBySymbol } from "./tokens";
 export const SWAP_GRAPH_MAX_MARKETS_PER_TOKEN = 5;
 
 export const UI_MAX_LEVERAGE_BY_MARKET: Record<string, number> = {
+  "0x22A6abF42686b8AD6813A509164Cf17969285Bb1": 10,
   "0x470128853D74dab7423904a20eA5AA230e9e561B": 10,
 };
 
@@ -855,6 +856,13 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
     "0x2Ce2bc8B0f9d000f359d756a5816C125474Bb39b": {
       marketTokenAddress: "0x2Ce2bc8B0f9d000f359d756a5816C125474Bb39b",
       indexTokenAddress: "0x620aC65BE29066Bb9D1E92C65b35B9fD321Fb963",
+      longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+      shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    },
+    // ANT/USD [WETH-USDC]
+    "0x22A6abF42686b8AD6813A509164Cf17969285Bb1": {
+      marketTokenAddress: "0x22A6abF42686b8AD6813A509164Cf17969285Bb1",
+      indexTokenAddress: "0xF0eb92b98C992d184D3D01227E935235Fb46C29F",
       longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
     },

@@ -1141,6 +1141,16 @@ export const TOKENS: { [chainId: number]: Token[] } = {
       explorerUrl: "https://arbiscan.io/token/0x620aC65BE29066Bb9D1E92C65b35B9fD321Fb963",
     },
     {
+      name: "Anthropic",
+      symbol: "ANT",
+      address: "0xF0eb92b98C992d184D3D01227E935235Fb46C29F",
+      isSynthetic: true,
+      decimals: 18,
+      categories: ["tradfi", "stocks"],
+      searchAliases: ["Claude"],
+      explorerUrl: "https://arbiscan.io/token/0xF0eb92b98C992d184D3D01227E935235Fb46C29F",
+    },
+    {
       name: "SpaceX",
       symbol: "SPCX",
       address: "0x8CBd0d5d81e7957123E6D8fFaE657a40bDC5691b",
