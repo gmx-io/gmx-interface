@@ -481,7 +481,7 @@ export function OrdersStatusNotificiation({
   tokensData?: TokensData;
   toastTimestamp: number;
 }) {
-  const { setPendingTxns } = usePendingTxns();
+  const { setPendingTxns, repricedTxnHashes } = usePendingTxns();
   const [isCancelOrderProcessing, setIsCancelOrderProcessing] = useState(false);
   const { chainId } = useChainId();
   const { signer, account } = useWallet();
@@ -575,7 +575,12 @@ export function OrdersStatusNotificiation({
 
   const submissionPendingOrder = pendingOrders.find((order) => order.txnType === "create");
   const submissionTxnHash = submissionPendingOrder
-    ? getSubmissionTxnHash({ pendingOrder: submissionPendingOrder, pendingExpressTxns, relayTaskStatuses })
+    ? getSubmissionTxnHash({
+        pendingOrder: submissionPendingOrder,
+        pendingExpressTxns,
+        relayTaskStatuses,
+        repricedTxnHashes,
+      })
     : undefined;
 
   const failedSubmission = useMemo(

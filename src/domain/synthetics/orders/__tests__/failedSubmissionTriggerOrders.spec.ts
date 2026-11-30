@@ -84,7 +84,7 @@ describe("getFailedSubmissionTriggerOrders", () => {
 });
 
 describe("getSubmissionTxnHash", () => {
-  it("resolves the wallet hash or this submission's relay transaction TRD-200", () => {
+  it("resolves the wallet hash, following speed-ups, or this submission's relay transaction TRD-200", () => {
     const first = pendingMarketIncrease(1000);
     const second = pendingMarketIncrease(2000);
     const expressTxn = (key: string, createdAt: number, taskId: string | undefined) =>
@@ -98,10 +98,18 @@ describe("getSubmissionTxnHash", () => {
       "task-2": { taskId: "task-2", statusCode: StatusCode.Success, transactionHash: OTHER_TAB_TXN },
     };
 
+    const repricedTxnHashes = { "0xsent": "0xspedup", "0xspedup": "0xspedupagain" };
+
     expect(
-      [pendingMarketIncrease(1000, "0xwallet"), first, second, pendingMarketIncrease(3000)].map((pendingOrder) =>
-        getSubmissionTxnHash({ pendingOrder, pendingExpressTxns, relayTaskStatuses })
+      [
+        pendingMarketIncrease(1000, "0xwallet"),
+        pendingMarketIncrease(1000, "0xsent"),
+        first,
+        second,
+        pendingMarketIncrease(3000),
+      ].map((pendingOrder) =>
+        getSubmissionTxnHash({ pendingOrder, pendingExpressTxns, relayTaskStatuses, repricedTxnHashes })
       )
-    ).toEqual(["0xwallet", SUBMISSION_TXN, OTHER_TAB_TXN, undefined]);
+    ).toEqual(["0xwallet", "0xspedupagain", SUBMISSION_TXN, OTHER_TAB_TXN, undefined]);
   });
 });

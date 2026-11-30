@@ -19,13 +19,24 @@ export function getSubmissionTxnHash({
   pendingOrder,
   pendingExpressTxns,
   relayTaskStatuses,
+  repricedTxnHashes,
 }: {
   pendingOrder: PendingOrderData;
   pendingExpressTxns: PendingExpressTxns;
   relayTaskStatuses: { [taskId: string]: RelayTaskStatus };
+  repricedTxnHashes: Record<string, string>;
 }): string | undefined {
   if (pendingOrder.transactionHash) {
-    return pendingOrder.transactionHash;
+    let transactionHash = pendingOrder.transactionHash;
+    const seen = new Set<string>();
+
+    // a sped-up wallet transaction creates the same orders under a new hash, possibly more than once
+    while (repricedTxnHashes[transactionHash] && !seen.has(transactionHash)) {
+      seen.add(transactionHash);
+      transactionHash = repricedTxnHashes[transactionHash];
+    }
+
+    return transactionHash;
   }
 
   const pendingOrderKey = getPendingOrderKey(pendingOrder);
