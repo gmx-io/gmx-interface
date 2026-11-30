@@ -3,17 +3,12 @@ import { mutate } from "swr";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
+import { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { getSolanaBalancesKey } from "domain/gmsol/useGmsolWalletBalances";
-import {
-  getActiveSolanaSession,
-  getActiveSolanaSigner,
-  subscribeActiveSolanaSession,
-  type ActiveSolanaSession,
-} from "lib/solana/activeSession";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import type { GmxApiSdk } from "sdk/clients/v2";
 
-import { refreshGmsolAccountDataAfterTransaction } from "../useGmsolAccountData";
 import {
   clearPendingGmsolSubmission,
   getPendingGmsolSubmission,
@@ -69,7 +64,7 @@ async function submitGmsolOrder(
   options: SubmitOptions | undefined
 ): Promise<GmsolSendResult> {
   const { owner } = session;
-  const isActive = () => getActiveSolanaSession() === session;
+  const isActive = () => solanaActiveSession.getIsCurrent(session);
   if (action) {
     const pending = getPendingGmsolSubmission(owner);
     if (pending) throw new GmsolPendingSubmissionError(pending.signature);
@@ -80,7 +75,7 @@ async function submitGmsolOrder(
       origin: options?.origin,
       getWalletAddress: () => (isActive() ? owner : undefined),
       signTransaction: async (bytes) => {
-        const signTransaction = getActiveSolanaSigner();
+        const signTransaction = solanaActiveSession.getSigner();
         requireGmsol(isActive() && signTransaction, "Connected Solana wallet changed");
         return signTransaction(bytes);
       },
@@ -165,13 +160,14 @@ export function useGmsolOrderTransactions() {
   // Synchronous, so a caller it refuses has neither shown a toast nor opened the wallet.
   const acquire = useCallback(
     (owner: string | undefined): GmsolOrderSubmission | undefined => {
-      const session = getActiveSolanaSession();
-      if (submitting || !sdk || !owner || session?.owner !== owner || !getActiveSolanaSigner()) return undefined;
+      const session = solanaActiveSession.getSession();
+      if (submitting || !sdk || !owner || session?.owner !== owner || !solanaActiveSession.getSigner())
+        return undefined;
       setSubmitting(true);
       let isReleased = false;
       // A flow whose owner or network changed can no longer sign or send, so a stuck prompt stops blocking others.
-      const stopWatchingSession = subscribeActiveSolanaSession(() => {
-        if (getActiveSolanaSession() !== session) release();
+      const stopWatchingSession = solanaActiveSession.subscribe(() => {
+        if (!solanaActiveSession.getIsCurrent(session)) release();
       });
       const release = () => {
         if (isReleased) return;
@@ -182,7 +178,7 @@ export function useGmsolOrderTransactions() {
 
       return {
         owner,
-        isActive: () => getActiveSolanaSession() === session,
+        isActive: () => solanaActiveSession.getIsCurrent(session),
         submit: async (action, options) => {
           requireGmsol(!isReleased, "Solana order submission already ended");
           return submitGmsolOrder(session, sdk, action, options);

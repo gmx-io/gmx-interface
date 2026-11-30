@@ -17,7 +17,7 @@ import {
   type SolanaOrderActions,
   type SolanaTriggerEntry,
 } from "domain/solana/solanaOrderActions";
-import { publishSolanaWalletSession } from "lib/solana/activeSession";
+import { solanaActiveSession } from "lib/solana/activeSession";
 import { DecreasePositionSwapType, OrderType, type OrderInfo, type PositionOrderInfo } from "sdk/utils/orders/types";
 import type { PositionInfo } from "sdk/utils/positions/types";
 import type { DecreasePositionAmounts } from "sdk/utils/trade/types";
@@ -89,11 +89,11 @@ beforeEach(() => {
   i18n.activate("en");
   setAbFlagEnabled("solanaNetwork", true);
   setIsSolanaNetworkSelected(true);
-  publishSolanaWalletSession({ address: "owner", signTransaction: mocks.sign });
+  solanaActiveSession.publishWallet({ address: "owner", signTransaction: mocks.sign });
 });
 afterEach(() => {
   cleanup();
-  publishSolanaWalletSession(undefined);
+  solanaActiveSession.publishWallet(undefined);
   vi.clearAllMocks();
 });
 
@@ -156,8 +156,8 @@ it("drops a signed order after the wallet or the network switches away and back 
     await waitFor(() => expect(mocks.sign).toHaveBeenCalledTimes(1));
     act(() => {
       if (change === "wallet") {
-        publishSolanaWalletSession({ address: "other" });
-        publishSolanaWalletSession({ address: "owner", signTransaction: mocks.sign });
+        solanaActiveSession.publishWallet({ address: "other" });
+        solanaActiveSession.publishWallet({ address: "owner", signTransaction: mocks.sign });
       }
       for (const isSelected of change === "network" ? [false, true] : []) {
         setIsSolanaNetworkSelected(isSelected);

@@ -7,11 +7,7 @@ import { GmsolTransactionError, type GmsolOrderTrackingRequest } from "domain/gm
 import { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { helperToast } from "lib/helperToast";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
-import {
-  getActiveSolanaSession,
-  subscribeActiveSolanaSession,
-  type ActiveSolanaSession,
-} from "lib/solana/activeSession";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import type { GmxApiSdk } from "sdk/clients/v2";
 
 import {
@@ -56,7 +52,7 @@ function subscribe(listener: () => void) {
 
 // A network switch remounts the ToastContainer without calling onClose, so the store ends that session itself.
 function endInactiveSessions() {
-  const session = getActiveSolanaSession();
+  const session = solanaActiveSession.getSession();
   for (const [controller, trackedSession] of trackers) {
     if (trackedSession === session) continue;
     controller.abort();
@@ -91,7 +87,7 @@ function beginNotification({
 }: Omit<SolanaOrderNotificationRequest, "owner"> & { session: ActiveSolanaSession; sdk: GmxApiSdk }) {
   if (!isWatchingSession) {
     isWatchingSession = true;
-    subscribeActiveSolanaSession(endInactiveSessions);
+    solanaActiveSession.subscribe(endInactiveSessions);
   }
   const toastId = (lastToastId = Math.max(Date.now(), lastToastId + 1));
   let state: SolanaOrderNotificationState = {
@@ -118,7 +114,7 @@ function beginNotification({
     },
   });
   const { owner } = session;
-  const isActive = () => getActiveSolanaSession() === session;
+  const isActive = () => solanaActiveSession.getIsCurrent(session);
   const update = (next: Partial<SolanaOrderNotificationState>) => {
     state = { ...state, ...next };
     if (!notifications.has(toastId)) return;
@@ -197,7 +193,7 @@ export function useSolanaOrderNotifications() {
 
   const begin = useCallback(
     ({ owner, ...request }: SolanaOrderNotificationRequest) => {
-      const session = getActiveSolanaSession();
+      const session = solanaActiveSession.getSession();
       if (!sdk || session?.owner !== owner) throw new Error("Connect a Solana wallet before submitting an order");
       return beginNotification({ ...request, session, sdk });
     },

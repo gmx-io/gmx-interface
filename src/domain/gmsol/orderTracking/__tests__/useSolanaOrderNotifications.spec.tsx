@@ -9,7 +9,7 @@ import { SOLANA_NETWORK_ID } from "config/chains";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
-import { publishSolanaWalletSession } from "lib/solana/activeSession";
+import { solanaActiveSession } from "lib/solana/activeSession";
 
 import type { OrderLifecycleResult, TrackedOrderAction } from "../reduceOrderLifecycle";
 import { useSolanaOrderNotifications } from "../useSolanaOrderNotifications";
@@ -44,7 +44,7 @@ beforeEach(() => {
   i18n.activate("en");
   setAbFlagEnabled("solanaNetwork", true);
   setIsSolanaNetworkSelected(true);
-  publishSolanaWalletSession({ address: "wallet-A" });
+  solanaActiveSession.publishWallet({ address: "wallet-A" });
   fakes.toasts.length = 0;
   fakes.watching = undefined;
   fakes.refresh.mockClear();
@@ -54,7 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   fakes.watching?.finish();
   cleanup();
-  publishSolanaWalletSession(undefined);
+  solanaActiveSession.publishWallet(undefined);
   setAbFlagEnabled("solanaNetwork", false);
   vi.useRealTimers();
 });
@@ -145,8 +145,8 @@ describe("Solana order notification lifecycle", () => {
       act(() => notification.submitted({ signatures: ["creation"], orders: [order] }));
       const tracking = fakes.watching!;
       if (close === "wallet") {
-        act(() => publishSolanaWalletSession({ address: "wallet-B" }));
-        act(() => publishSolanaWalletSession({ address: "wallet-A" }));
+        act(() => solanaActiveSession.publishWallet({ address: "wallet-B" }));
+        act(() => solanaActiveSession.publishWallet({ address: "wallet-A" }));
       }
       if (close === "network") {
         act(() => selectSolana(false));

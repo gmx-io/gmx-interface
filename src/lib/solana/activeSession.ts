@@ -5,41 +5,56 @@ type PublishedWallet = Pick<SolanaWalletSession, "address" | "signTransaction">;
 
 export type ActiveSolanaSession = { readonly owner: string };
 
-let wallet: PublishedWallet | undefined;
-let isSolanaSelected = false;
-let session: ActiveSolanaSession | undefined;
-const listeners = new Set<() => void>();
+class SolanaActiveSession {
+  private wallet: PublishedWallet | undefined;
+  private isSolanaSelected = false;
+  private session: ActiveSolanaSession | undefined;
+  private readonly listeners = new Set<() => void>();
 
-// A new object on every owner or network change, so a flow holding the old one also notices a switch and back.
-function renew() {
-  isSolanaSelected = getIsSolanaNetworkSelected();
-  session = wallet?.address && isSolanaSelected ? { owner: wallet.address } : undefined;
-  listeners.forEach((listener) => listener());
+  publishWallet(next: PublishedWallet | undefined) {
+    const isOwnerChanged = next?.address !== this.wallet?.address;
+    this.wallet = next;
+    if (isOwnerChanged) this.renewSession();
+  }
+
+  // A new object on every owner or network change makes a switch away and back observable to an ongoing flow.
+  renewSession() {
+    this.isSolanaSelected = getIsSolanaNetworkSelected();
+    this.session = this.wallet?.address && this.isSolanaSelected ? { owner: this.wallet.address } : undefined;
+    this.notify();
+  }
+
+  getSession() {
+    return getIsSolanaNetworkSelected() ? this.session : undefined;
+  }
+
+  getSigner() {
+    return this.wallet?.signTransaction;
+  }
+
+  getIsCurrent(session: ActiveSolanaSession) {
+    return this.getSession() === session;
+  }
+
+  subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  notify() {
+    this.listeners.forEach((listener) => listener());
+  }
+
+  watchNetworkChange() {
+    const onNetworkChange = () => {
+      if (getIsSolanaNetworkSelected() !== this.isSolanaSelected) this.renewSession();
+    };
+    document.addEventListener("networkChange", onNetworkChange);
+    return () => document.removeEventListener("networkChange", onNetworkChange);
+  }
 }
 
-document.addEventListener("networkChange", () => {
-  if (getIsSolanaNetworkSelected() !== isSolanaSelected) renew();
-});
-
-export function publishSolanaWalletSession(next: PublishedWallet | undefined) {
-  const isOwnerChanged = next?.address !== wallet?.address;
-  wallet = next;
-  if (isOwnerChanged) renew();
-}
-
-// Order sends and tracking read it at every step: unlike React state, it outlives a remount or a route change.
-export function getActiveSolanaSession() {
-  return getIsSolanaNetworkSelected() ? session : undefined;
-}
-
-export function getActiveSolanaSigner() {
-  return wallet?.signTransaction;
-}
-
-export function subscribeActiveSolanaSession(listener: () => void) {
-  listeners.add(listener);
-
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const solanaActiveSession = new SolanaActiveSession();
+solanaActiveSession.watchNetworkChange();
