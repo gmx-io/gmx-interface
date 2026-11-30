@@ -11,7 +11,7 @@ import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import { solanaActiveSession } from "lib/solana/activeSession";
 
-import type { OrderLifecycleResult, TrackedOrderAction } from "../reduceOrderLifecycle";
+import type { OrderLifecycleResult, TrackedOrder } from "../reduceOrderLifecycle";
 import { useSolanaOrderNotifications } from "../useSolanaOrderNotifications";
 
 const fakes = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const fakes = vi.hoisted(() => ({
   dismiss: vi.fn(),
   update: vi.fn(),
   toasts: [] as { content: unknown; options: { toastId: number; onClose?: () => void } }[],
-  watching: undefined as { signal: AbortSignal; onUpdate: (result: unknown) => void; finish: () => void } | undefined,
+  watching: undefined as { signal: AbortSignal; finish: (result?: unknown) => void } | undefined,
 }));
 vi.mock("react-toastify", () => ({
   toast: Object.assign(
@@ -30,10 +30,11 @@ vi.mock("react-toastify", () => ({
   ),
 }));
 vi.mock("domain/gmsol/orderTracking/watchSubmittedOrders", () => ({
-  watchSubmittedOrders: ({ signal, onUpdate }: { signal: AbortSignal; onUpdate: (result: unknown) => void }) =>
-    new Promise<void>((resolve) => {
-      fakes.watching = { signal, onUpdate, finish: resolve };
-    }),
+  watchSubmittedOrders: ({ signal }: { signal: AbortSignal }) => {
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    fakes.watching = { signal, finish: resolve };
+    return promise;
+  },
 }));
 vi.mock("domain/gmsol/useGmsolAccountData", () => ({
   refreshGmsolAccountDataAfterTransaction: (...args: unknown[]) => fakes.refresh(...args),
@@ -88,15 +89,15 @@ function selectSolana(isSelected: boolean) {
     new CustomEvent("networkChange", { detail: { chainId: isSelected ? SOLANA_NETWORK_ID : 42161 } })
   );
 }
-const order: TrackedOrderAction = {
+const order: TrackedOrder = {
   network: "solana-mainnet",
   program: "program",
   store: "store",
   owner: "wallet-A",
-  order: "order",
+  orderAddress: "order",
   actionId: 1n,
-  market: "market",
-  position: "position",
+  marketToken: "market",
+  positionAddress: "position",
   kind: "MarketIncrease",
   creationSignature: "creation",
 };
@@ -107,24 +108,16 @@ const executed = {
 };
 
 describe("Solana order notification lifecycle", () => {
-  it("keeps an unresolved toast open, marks a keeper cancel as an error and closes it once settled", () => {
+  it("keeps an unresolved toast open, marks a keeper cancel as an error and closes it once settled", async () => {
     vi.useFakeTimers();
     const view = mount();
     const notification = view.begin(true);
     const { toastId } = showToast();
     act(() => notification.submitted({ signatures: ["creation"], orders: [order] }));
-    act(() =>
-      fakes.watching!.onUpdate({
-        action: order,
-        submission: "submitted",
-        execution: "unresolved",
-        closure: "pending",
-      } satisfies OrderLifecycleResult)
-    );
     act(() => vi.advanceTimersByTime(TOAST_AUTO_CLOSE_TIME));
     expect(fakes.dismiss).not.toHaveBeenCalledWith(toastId);
-    act(() =>
-      fakes.watching!.onUpdate({
+    await act(async () =>
+      fakes.watching!.finish({
         action: order,
         submission: "submitted",
         execution: "cancelled",
@@ -157,12 +150,15 @@ describe("Solana order notification lifecycle", () => {
       const isSessionEnded = close === "wallet" || close === "network";
       expect(tracking.signal.aborted).toBe(isSessionEnded);
       expect(fakes.dismiss.mock.calls.some(([id]) => id === toastId)).toBe(isSessionEnded);
-      act(() => tracking.onUpdate(executed));
+      // Isolate cancellation from the separate session veto when the promise settles after switching back.
+      const current =
+        close === "wallet" ? vi.spyOn(solanaActiveSession, "getIsCurrent").mockReturnValue(true) : undefined;
+      await act(async () => tracking.finish(executed));
+      current?.mockRestore();
       expect(fakes.refresh).toHaveBeenCalledTimes(isSessionEnded ? 0 : 1);
       const count = fakes.toasts.length;
       act(() => notification.failed(new Error("late failure")));
       expect(fakes.toasts.length).toBe(count);
-      await act(async () => tracking.finish());
       cleanup();
       fakes.refresh.mockClear();
       fakes.dismiss.mockClear();

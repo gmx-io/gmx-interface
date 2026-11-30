@@ -13,13 +13,13 @@ import type { GmxApiSdk } from "sdk/clients/v2";
 import { SolanaOrderStatusNotification } from "components/StatusNotification/SolanaOrderStatusNotification";
 
 import { classifyOrderFailure } from "./classifyOrderFailure";
-import type { TrackedOrderAction } from "./reduceOrderLifecycle";
+import type { TrackedOrder } from "./reduceOrderLifecycle";
 import type { SolanaOrderNotificationState } from "./types";
 import { watchSubmittedOrders } from "./watchSubmittedOrders";
 
 export type SolanaSubmittedOrders = {
   signatures: readonly string[];
-  orders?: readonly TrackedOrderAction[];
+  orders?: readonly TrackedOrder[];
   trackingRequests?: readonly GmsolOrderTrackingRequest[];
 };
 
@@ -27,11 +27,11 @@ type SolanaOrderNotificationRequest = Pick<SolanaOrderNotificationState, "operat
   owner: string;
 };
 
-type Notification = { session: ActiveSolanaSession; state: SolanaOrderNotificationState };
+type OrderNotificationRecord = { session: ActiveSolanaSession; state: SolanaOrderNotificationState };
 
 // Toasts and tracking outlive the TradeBox or order list that started them.
 class GmsolOrderNotificationStore {
-  private readonly notifications = new Map<number, Notification>();
+  private readonly notifications = new Map<number, OrderNotificationRecord>();
   private readonly trackers = new Map<AbortController, ActiveSolanaSession>();
   private readonly listeners = new Set<() => void>();
   private lastToastId = 0;
@@ -128,7 +128,7 @@ class GmsolOrderNotificationStore {
       }
       update({ submission: "submitted", signatures: result.signatures, isTracking: trackExecution });
       if (!trackExecution) return;
-      const orders = (result.orders ?? []).filter(
+      const trackedOrders = (result.orders ?? []).filter(
         (action) => action.owner === owner && result.signatures.includes(action.creationSignature)
       );
       const requests = (result.trackingRequests ?? []).filter(
@@ -137,17 +137,9 @@ class GmsolOrderNotificationStore {
       const controller = new AbortController();
       this.trackers.set(controller, session);
 
-      void watchSubmittedOrders({
-        orders,
-        requests,
-        signal: controller.signal,
-        onUpdate: (outcome) => {
-          if (
-            controller.signal.aborted ||
-            !isActive() ||
-            (outcome.execution !== "executed" && outcome.execution !== "cancelled")
-          )
-            return;
+      void watchSubmittedOrders({ orders: trackedOrders, requests, signal: controller.signal })
+        .then((outcome) => {
+          if (!outcome || controller.signal.aborted || !isActive()) return;
           const evidence = outcome.trade ?? outcome.removed;
           const slot = evidence?.event.fields.slot;
           const execution = outcome.execution === "cancelled" ? "cancelled" : "executed";
@@ -158,11 +150,10 @@ class GmsolOrderNotificationStore {
             cancelledBy: outcome.cancelledBy,
             executionSignature: evidence?.signature,
           });
-          if (typeof slot === "bigint" && slot <= BigInt(Number.MAX_SAFE_INTEGER)) {
+          if (slot !== undefined && slot <= BigInt(Number.MAX_SAFE_INTEGER)) {
             refreshGmsolAccountDataAfterTransaction(sdk, owner, Number(slot)).catch(() => undefined);
           }
-        },
-      })
+        })
         .catch(() => undefined)
         .finally(() => {
           this.trackers.delete(controller);

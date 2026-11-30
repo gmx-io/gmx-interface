@@ -1,7 +1,14 @@
-import { Address, createSolanaRpc, isSolanaError, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR } from "@solana/kit";
+import {
+  Address,
+  createSolanaRpc,
+  isSolanaError,
+  signature as toSignature,
+  SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
+} from "@solana/kit";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { getRpcProviders, getSolanaRpcUrl } from "config/rpc";
+import { createAnySignal } from "lib/abortSignalHelpers";
 import { DEFAULT_FALLBACK_TRACKER_CONFIG } from "lib/FallbackTracker/const";
 import { FallbackTracker } from "lib/FallbackTracker/FallbackTracker";
 import { NetworkStatusObserver } from "lib/FallbackTracker/NetworkStatusObserver";
@@ -130,6 +137,25 @@ export function getSolanaRpcTracker() {
 
 export function getSolanaRpc() {
   return getSolanaRpcTracker().getRpc();
+}
+
+export function fetchSolanaTransaction({
+  signature,
+  signal,
+  timeoutMs,
+}: {
+  signature: string;
+  signal: AbortSignal;
+  timeoutMs?: number;
+}) {
+  return getSolanaRpc()
+    .getTransaction(toSignature(signature), {
+      encoding: "json",
+      commitment: "confirmed",
+      maxSupportedTransactionVersion: 0,
+    })
+    .send({ abortSignal: timeoutMs === undefined ? signal : createAnySignal([signal, AbortSignal.timeout(timeoutMs)]) })
+    .catch(rethrowSolanaRpcForbidden("getTransaction"));
 }
 
 export function fetchSolanaAccounts(addresses: readonly Address[]) {

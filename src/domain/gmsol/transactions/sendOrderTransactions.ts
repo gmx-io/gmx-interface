@@ -18,7 +18,7 @@ import { getIsSolanaNetworkEnabled } from "config/ab";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
-import type { TrackedOrderAction } from "domain/gmsol/orderTracking/reduceOrderLifecycle";
+import type { TrackedOrder } from "domain/gmsol/orderTracking/reduceOrderLifecycle";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
@@ -282,7 +282,7 @@ export class GmsolTransactionError extends Error {
     readonly originalError: unknown,
     readonly submittedSignatures: readonly string[],
     readonly pendingSignature: string | undefined,
-    readonly orders: readonly TrackedOrderAction[] = [],
+    readonly orders: readonly TrackedOrder[] = [],
     readonly trackingRequests: readonly GmsolOrderTrackingRequest[] = [],
     readonly failedSignature: string | undefined = undefined,
     readonly confirmedSignatures: readonly string[] = [],
@@ -306,7 +306,7 @@ export type GmsolSendResult = {
   signatures: string[];
   slot: bigint;
   refreshErrors: unknown[];
-  orders: TrackedOrderAction[];
+  orders: TrackedOrder[];
   trackingErrors: unknown[];
   trackingRequests: GmsolOrderTrackingRequest[];
 };
@@ -316,7 +316,7 @@ type GmsolSendProgress = {
   confirmedSignatures: string[];
   failedSignature: string | undefined;
   refreshErrors: unknown[];
-  orders: TrackedOrderAction[];
+  orders: TrackedOrder[];
   trackingErrors: unknown[];
   trackingRequests: GmsolOrderTrackingRequest[];
   slot: bigint;

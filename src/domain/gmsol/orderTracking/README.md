@@ -1,93 +1,19 @@
-# Solana order outcome evidence
+# Solana order tracking
 
-The decoder accepts the Anchor CPI event envelope and IDL at
-`c6778dc9bf6444f9037c3b0d2dc219c857e1b45d`. The four event discriminators
-and all 15 referenced Borsh type layouts were also compared with the SDK
-0.11.0-beta.1 source at `7fe4008292ffc09061f3a733ad9b5cd2e6235fa8`: they
-are structurally identical after excluding IDL documentation. The latter IDL
-SHA-256 is `fece132b79a631793ff86d9b2fd7ea29e31094a3afdcea9d72028f85b1838383`.
-This source comparison does not establish the deployed program identity or
-change the historical fixture provenance. The envelope, discriminator and Borsh layouts are
-stored in `orderEventLayout.json`. Store events with other discriminators are
-skipped, and truncated events and failed transaction metadata cannot supply
-successful execution evidence.
+A confirmed submission means the request landed, not that the position changed. The sender supplies the evidence needed to track execution later; it does not wait for receipt indexing or keeper execution.
 
-`getCreatedOrderActions` binds creation receipts to order addresses obtained
-from the validated transaction, then takes the action id and context from the
-matching `OrderUpdated(is_create)` event. A confirmed signature alone does not
-identify a filled order. A receipt indexing delay must not turn a successful
-send into a failed send.
+1. An entry flow calls `useSolanaOrderNotifications().begin({ owner, operation, orders, trackExecution })`. The returned notification starts at “Sending order request...”. The sender's `onSubmitted` callback calls `notification.submitted({ signatures, orders, trackingRequests })` after the last confirmation. Calling `submitted` again on return is harmless: only its first call in the current session takes effect. No signatures means unknown. A submission-only notification finishes on confirmation (including limit/trigger creation, updates and cancellations).
+2. **Identify the created orders.** For execution tracking, the store keeps only known orders and tracking requests for this owner and these signatures. `watchSubmittedOrders` uses the known identities and reads creation receipts for requests with missing identities. `getCreatedOrderActions` requires a matching `OrderUpdated(is_create)` for each validated order address; it binds the action ID, owner, store, market, position and kind to the creation signature. Each request has a 60-second identification window, a 20-second RPC timeout per read and a 2-second retry delay. A missing receipt is not a failed send.
+3. **Look for execution evidence.** Only after identification succeeds for all requests does the watcher select the single primary market increase or decrease, ignoring attached triggers. Zero or multiple primary market orders yield no outcome. `readOrderLifecycle` reads that order address, not the wallet's order list. It pages through the full creation slot, requires the creation signature as its anchor, and uses the block's signature list to order same-slot observations. Each read is limited to 500 signatures and a 20-second deadline. Unresolved reads are retried 2 seconds apart on a separate five-minute tracking window.
+4. **Return one outcome.** A matching position trade proves execution even if closure follows later. Closure alone, or a `Completed` removal without the trade, does not prove a fill. A `Cancelled` removal without a trade is a keeper cancellation; a `Pending` removal without a trade is an owner cancellation. The keeper's close label `executed` is not a failure reason. `watchSubmittedOrders` returns one executed or cancelled outcome, or `undefined` if it finds neither. An HTTP 403 in either phase ends the watch without retrying the refused read; metrics record the refused RPC method once for the watch.
+5. **Apply the outcome.** In the watch promise's `.then`, the notification store checks the abort signal and the current session before applying evidence or refreshing account data. A terminal outcome links the trade or removal signature and refreshes the account at its evidence slot if it fits a safe integer. Without evidence the confirmed submission stays confirmed; when tracking stops, the execution row says “Order outcome not confirmed. Check the transaction for updates.”
 
-`readOrderLifecycle` reads the history of this specific order through the
-configured GMX RPC, collecting through the full creation slot and requiring its
-creation signature as an anchor. It never enumerates a
-wallet's orders. The read is bounded to 500 signatures and a 20-second deadline;
-missing history or receipts remain unresolved. Same-slot observations require
-transaction ordering from the block's signature list. `watchOrderLifecycle`
-retries unresolved observations for up to five minutes and supports cancellation.
-The notification consumer supports one primary market order per submission,
-with optional attached triggers; it does not infer a whole batch's outcome from
-one completed member. Limit/trigger creation does not wait for execution.
+Each order has a title; only the primary row shows execution. A confirmed create reads “Order request sent”, an update “Order updated” and a cancel “Order canceled”. A fill reads “Order filled”; a cancellation distinguishes “Canceled by you” from “The order could not be executed”. `notification.failed(error)` reports the error and distinguishes an ambiguous submission from a definitive failure. Rejection, wallet timeout, expiry, insufficient SOL and confirmed preparation have specific details; `failed(error, true)` distinguishes a TradeBox that already switched Pay to WSOL. Raw error text is available through the debug control.
 
-A matching trade may precede account closure. Conversely, account closure or a
-`Completed` removal without the position trade is insufficient proof of a fill.
-Keepers close only completed or cancelled orders, so a `Pending` removal without
-a trade is a cancel by the owner (`cancelledBy: "owner"`).
-Cancellation states and reasons are independent from submission confirmation.
-The lifecycle semantics follow protocol PR
-https://github.com/gmsol-labs/gmx-solana/pull/492; unlike that Rust reader's
-original scope, this decoder explicitly excludes failed transactions.
+The shared `GmsolOrderNotificationStore` outlives the component that submitted the order. Toasts render from the store even when queued. Closing or replacing a toast hides it without stopping the watcher or refresh. Changing wallet or network aborts the old session's trackers and dismisses its toasts; late evidence cannot update the new session.
 
-The committed fixtures preserve historical finalized mainnet receipts captured
-on 2026-10-27 and their source/IDL hashes. Their metadata records that historical
-binary-to-source identity is unproven and business acceptance was not evaluated.
-They exercise the supported decoder contract, not current deployment acceptance.
-Synthetic test mutations are state-machine edge cases, not additional observed
-mainnet transactions. Verify deployment compatibility and live order/toast
-behavior before release; offline tests do not authorize signing or broadcasting.
+## Decoder and fixture provenance
 
-The sender reports confirmed `trackingRequests` without waiting for transaction
-indexing. `watchSubmittedOrders` retries the creation receipt for up to one
-minute to recover typed identities, then starts lifecycle tracking. This keeps
-confirmation feedback independent from indexing and API refresh latency. An
-HTTP 403 from the RPC is not retried: it ends tracking at once and is reported
-to metrics once per tracked order with the refused method.
+`orderEventLayout.json` pins the Anchor CPI envelope and store IDL at `c6778dc9bf6444f9037c3b0d2dc219c857e1b45d` (IDL SHA-256 `9bc76f2081a1f45334208618aa1b5c1a944e6f1c885c5afb696978210ba81a94`). Its four event discriminators and 15 referenced Borsh layouts also match SDK `0.11.0-beta.1` source `7fe4008292ffc09061f3a733ad9b5cd2e6235fa8` (IDL SHA-256 `fece132b79a631793ff86d9b2fd7ea29e31094a3afdcea9d72028f85b1838383`), excluding documentation. The decoder skips unknown discriminators; truncated events and failed transactions are not execution evidence. The lifecycle rules follow [the protocol reader](https://github.com/gmsol-labs/gmx-solana/pull/492).
 
-Shared order-entry consumers use
-`useSolanaOrderNotifications().begin({ owner, operation, orders, trackExecution })`,
-call `submitted({ signatures, orders, trackingRequests })` at confirmation, and
-pass caught submission errors to `failed(error)`. Each order gets its own row,
-titled by `getOrderStatusTitle` as EVM order toasts are, and a confirmed edit or
-cancel reads as updated or canceled. `failed` reports every error to metrics.
-Known chain failures, wallet rejections and ambiguous broadcasts are distinct;
-a rejection, an expired transaction, a timed-out wallet prompt, insufficient SOL
-and a confirmed preparation whose order transaction did not land get localized
-messages, and the raw error text is shown only on request. The TradeBox passes
-`failed(error, true)` once it has set Pay to the WSOL such a preparation wrapped,
-and the message then says so.
-The keeper closes an order with the label
-`executed` whatever happened, so a keeper cancel reads as an order that could not
-be executed and an owner cancel as canceled by the user. Notifications reuse the
-GMX status and transaction-row components with explicit Solana explorer links.
-The TradeBox and the order actions share one module store of notifications and
-tracking, keyed by the owner's session, so a remount or a route change keeps
-both. A toast opens through `helperToast` and replaces the open toast as EVM
-order toasts do; it renders from the store, because react-toastify drops
-updates to a queued toast, and closes with `useToastAutoClose`. A toast closed
-by the user or by another toast is not shown again, while its tracking and the
-account refresh continue. Only an owner or network change cancels tracking and
-closes the toasts of the previous session. A tracking deadline leaves a visible
-unconfirmed outcome, never a fabricated fill or failure. Live browser
-acceptance of newly submitted orders remains separate from historical RPC
-replay and offline fixture verification.
-
-## Shared entry integration
-
-FESOL-20 owns the sender identity, immediate submission callback, lifecycle
-tracking and notification contracts used here. The FESOL-19 TradeBox consumes
-this implementation with `trackExecution: true` for market orders and `false`
-for limit and TP/SL creation. Its current integrated delivery therefore includes
-the FESOL-20 contract as a code prerequisite, alongside the FESOL-56 sender.
-A submission-only consumer passes `false`: the notification completes on
-submission and does not run the lifecycle watcher. Submission
-confirmation and execution evidence remain separate in either mode.
+In `__tests__/__fixtures__/`, `event-contract.json` preserves the generator and source provenance for the layout comparison. `order-event-fixtures.json` holds historical finalized mainnet receipts captured on 2026-10-27, their hashes and expected decoded events. The fixture records contract SHA-256 `2e9a04d98af2ba9e30034204ebf3e95360a1e6ec2bcc7fe051581cf77abd0fad`. Neither fixture establishes binary-to-source identity or current deployment compatibility.

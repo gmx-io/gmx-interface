@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import type { SolanaOrderNotificationState } from "domain/gmsol/orderTracking/types";
 import { getOrderStatusTitle } from "domain/synthetics/orders/getOrderStatusTitle";
+import { mustNeverExist } from "lib/types";
 
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
 import { TransactionStatus, type TransactionStatusType } from "components/TransactionStatus/TransactionStatus";
@@ -67,28 +68,12 @@ export function SolanaOrderStatusNotification({
           ? "loading"
           : "muted";
   const detail =
-    state.failure === "paySetToWsol" ? (
-      <Trans>
-        Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit
-        again to place the order.
-      </Trans>
-    ) : state.failure === "prepared" ? (
-      <Trans>
-        Your accounts are prepared and any wrapped SOL is now WSOL in your wallet. Submit again to place the order.
-      </Trans>
-    ) : state.failure === "expired" ? (
-      <Trans>The transaction expired before it landed. Nothing was executed.</Trans>
-    ) : state.failure === "walletTimeout" ? (
-      <Trans>The wallet request timed out. Nothing was sent.</Trans>
-    ) : state.failure === "rejected" ? (
-      <Trans>Transaction canceled</Trans>
-    ) : state.failure === "insufficientSol" ? (
-      <Trans>Not enough SOL for network fees, keeper fees and account rent</Trans>
-    ) : isOwnerCancel ? (
+    getFailureDetail(state.failure) ??
+    (isOwnerCancel ? (
       <Trans>Canceled by you</Trans>
     ) : state.execution === "cancelled" ? (
       <Trans>The order could not be executed</Trans>
-    ) : undefined;
+    ) : undefined);
   const signature = state.signatures[state.signatures.length - 1];
   const txUrl = (value: string | undefined) => (value ? `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${value}` : undefined);
   const titles = state.orders.length
@@ -126,4 +111,34 @@ export function SolanaOrderStatusNotification({
       ))}
     </div>
   );
+}
+
+function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {
+  switch (failure) {
+    case "paySetToWsol":
+      return (
+        <Trans>
+          Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit
+          again to place the order.
+        </Trans>
+      );
+    case "prepared":
+      return (
+        <Trans>
+          Your accounts are prepared and any wrapped SOL is now WSOL in your wallet. Submit again to place the order.
+        </Trans>
+      );
+    case "expired":
+      return <Trans>The transaction expired before it landed. Nothing was executed.</Trans>;
+    case "walletTimeout":
+      return <Trans>The wallet request timed out. Nothing was sent.</Trans>;
+    case "rejected":
+      return <Trans>Transaction canceled</Trans>;
+    case "insufficientSol":
+      return <Trans>Not enough SOL for network fees, keeper fees and account rent</Trans>;
+    case undefined:
+      return undefined;
+    default:
+      return mustNeverExist(failure);
+  }
 }

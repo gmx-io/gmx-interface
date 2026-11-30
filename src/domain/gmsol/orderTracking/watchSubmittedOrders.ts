@@ -1,82 +1,80 @@
-import { signature as solanaSignature } from "@solana/kit";
-
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import type { GmsolOrderTrackingRequest } from "domain/gmsol/transactions/sendOrderTransactions";
-import { createAnySignal } from "lib/abortSignalHelpers";
 import { metrics } from "lib/metrics";
+import { sleepWithSignal } from "lib/sleep";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
-import { getSolanaRpc, rethrowSolanaRpcForbidden, SolanaRpcForbiddenError } from "lib/solana/rpc";
+import { fetchSolanaTransaction, SolanaRpcForbiddenError } from "lib/solana/rpc";
 
 import { getCreatedOrderActions } from "./getCreatedOrderActions";
-import type { OrderLifecycleResult, TrackedOrderAction } from "./reduceOrderLifecycle";
-import { watchOrderLifecycle } from "./watchOrderLifecycle";
+import { readOrderLifecycle } from "./readOrderLifecycle";
+import type { OrderLifecycleResult, TrackedOrder } from "./reduceOrderLifecycle";
 
 const IDENTIFICATION_MAX_AGE_MS = 60_000;
-const IDENTIFICATION_RETRY_DELAY_MS = 2_000;
+const ORDER_TRACKING_RETRY_DELAY_MS = 2_000;
+const MAX_TRACKING_AGE_MS = 5 * 60_000;
 
 export async function watchSubmittedOrders({
   orders,
   requests,
   signal,
-  onUpdate,
 }: {
-  orders: readonly TrackedOrderAction[];
+  orders: readonly TrackedOrder[];
   requests: readonly GmsolOrderTrackingRequest[];
   signal: AbortSignal;
-  onUpdate: (result: OrderLifecycleResult) => void;
-}) {
+}): Promise<OrderLifecycleResult | undefined> {
   const endOnForbidden = (error: unknown) => {
     if (signal.aborted || !(error instanceof SolanaRpcForbiddenError)) throw error;
     metrics.pushError(error, "solana.orderTracking");
+    return undefined;
   };
-  const known = new Set(orders.map((order) => `${order.creationSignature}:${order.order}`));
+  const known = new Set(orders.map((order) => `${order.creationSignature}:${order.orderAddress}`));
   const unresolvedRequests = requests.filter((request) =>
     request.orderAddresses.some((order) => !known.has(`${request.signature}:${order}`))
   );
   const recovered = await Promise.all(
-    unresolvedRequests.map(async (request): Promise<TrackedOrderAction[] | undefined> => {
-      const deadline = Date.now() + IDENTIFICATION_MAX_AGE_MS;
-      while (!signal.aborted && getIsSolanaNetworkEnabled() && Date.now() < deadline) {
-        try {
-          const receipt = await getSolanaRpc()
-            .getTransaction(solanaSignature(request.signature), {
-              encoding: "json",
-              commitment: "confirmed",
-              maxSupportedTransactionVersion: 0,
-            })
-            .send({ abortSignal: createAnySignal([signal, AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS)]) })
-            .catch(rethrowSolanaRpcForbidden("getTransaction"));
-          return getCreatedOrderActions({ ...request, receipt });
-        } catch (error) {
-          if (signal.aborted || error instanceof SolanaRpcForbiddenError) throw error;
-          // A confirmed send remains confirmed while its creation receipt is indexing.
-        }
-        await new Promise<void>((resolve) => {
-          const finish = () => {
-            clearTimeout(timer);
-            signal.removeEventListener("abort", finish);
-            resolve();
-          };
-          const timer = setTimeout(finish, IDENTIFICATION_RETRY_DELAY_MS);
-          signal.addEventListener("abort", finish, { once: true });
-          if (signal.aborted) finish();
-        });
-      }
-      return undefined;
-    })
+    unresolvedRequests.map((request) => identifyCreatedOrders(request, signal))
   ).catch(endOnForbidden);
   if (signal.aborted || !recovered || recovered.some((value) => value === undefined)) return;
   const actions = new Map(
     [...orders, ...recovered.flatMap((value) => value ?? [])].map((action) => [
-      `${action.creationSignature}:${action.order}`,
+      `${action.creationSignature}:${action.orderAddress}`,
       action,
     ])
   );
-  const markets = [...actions.values()].filter(
+  const marketOrders = [...actions.values()].filter(
     (order) => order.kind === "MarketIncrease" || order.kind === "MarketDecrease"
   );
   // The entry flow creates one primary order with optional triggers. Never report an entire batch
   // filled from one member when a future consumer submits multiple primary market orders.
-  if (markets.length !== 1) return;
-  await watchOrderLifecycle({ action: markets[0], signal, onUpdate }).catch(endOnForbidden);
+  if (marketOrders.length !== 1) return;
+  return pollOrderOutcome(marketOrders[0], signal).catch(endOnForbidden);
+}
+
+async function identifyCreatedOrders(request: GmsolOrderTrackingRequest, signal: AbortSignal) {
+  const deadline = Date.now() + IDENTIFICATION_MAX_AGE_MS;
+  while (!signal.aborted && getIsSolanaNetworkEnabled() && Date.now() < deadline) {
+    try {
+      const receipt = await fetchSolanaTransaction({
+        signature: request.signature,
+        signal,
+        timeoutMs: SOLANA_RPC_TIMEOUT_MS,
+      });
+      return getCreatedOrderActions({ ...request, receipt });
+    } catch (error) {
+      if (signal.aborted || error instanceof SolanaRpcForbiddenError) throw error;
+      // The confirmed creation receipt may still be indexing.
+    }
+    await sleepWithSignal(ORDER_TRACKING_RETRY_DELAY_MS, signal);
+  }
+}
+
+async function pollOrderOutcome(action: TrackedOrder, signal: AbortSignal) {
+  const deadline = Date.now() + MAX_TRACKING_AGE_MS;
+  while (!signal.aborted && getIsSolanaNetworkEnabled()) {
+    const result = await readOrderLifecycle({ action, signal });
+    if (signal.aborted || !getIsSolanaNetworkEnabled()) return;
+    if (result.execution === "executed" || result.execution === "cancelled") return result;
+    if (Date.now() >= deadline) return;
+    await sleepWithSignal(ORDER_TRACKING_RETRY_DELAY_MS, signal);
+  }
 }

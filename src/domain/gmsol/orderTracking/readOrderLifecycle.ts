@@ -2,10 +2,15 @@ import { address, signature as solanaSignature } from "@solana/kit";
 
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { createAnySignal } from "lib/abortSignalHelpers";
-import { getSolanaRpc, rethrowSolanaRpcForbidden, SolanaRpcForbiddenError } from "lib/solana/rpc";
+import {
+  fetchSolanaTransaction,
+  getSolanaRpc,
+  rethrowSolanaRpcForbidden,
+  SolanaRpcForbiddenError,
+} from "lib/solana/rpc";
 
 import { decodeOrderEvents } from "./decodeOrderEvents";
-import { reduceOrderLifecycle, type OrderLifecycleInput, type TrackedOrderAction } from "./reduceOrderLifecycle";
+import { reduceOrderLifecycle, type OrderLifecycleInput, type TrackedOrder } from "./reduceOrderLifecycle";
 
 const PAGE_SIZE = 100;
 const MAX_HISTORY_TRANSACTIONS = 500;
@@ -31,15 +36,7 @@ const rpcReader: OrderLifecycleReader = {
       })
       .send({ abortSignal: signal })
       .catch(rethrowSolanaRpcForbidden("getSignaturesForAddress")),
-  getTransaction: (signature, signal) =>
-    getSolanaRpc()
-      .getTransaction(solanaSignature(signature), {
-        encoding: "json",
-        commitment: "confirmed",
-        maxSupportedTransactionVersion: 0,
-      })
-      .send({ abortSignal: signal })
-      .catch(rethrowSolanaRpcForbidden("getTransaction")),
+  getTransaction: (signature, signal) => fetchSolanaTransaction({ signature, signal }),
   getBlockSignatures: async (slot, signal) => {
     const block = await getSolanaRpc()
       .getBlock(slot, {
@@ -60,14 +57,15 @@ export async function readOrderLifecycle({
   signal,
   reader = rpcReader,
 }: {
-  action: TrackedOrderAction;
+  action: TrackedOrder;
   signal: AbortSignal;
   reader?: OrderLifecycleReader;
 }) {
   const transactions: OrderLifecycleInput["transactions"] = [];
   let historyComplete = false;
-  const unresolved = () => reduceOrderLifecycle({ action, submission: "submitted", historyComplete, transactions });
-  if (action.program !== GMSOL_STORE_PROGRAM_ID || action.store !== GMSOL_STORE_ADDRESS) return unresolved();
+  const getLifecycleResult = () =>
+    reduceOrderLifecycle({ action, submission: "submitted", historyComplete, transactions });
+  if (action.program !== GMSOL_STORE_PROGRAM_ID || action.store !== GMSOL_STORE_ADDRESS) return getLifecycleResult();
   const abortSignal = createAnySignal([signal, AbortSignal.timeout(GMSOL_LIFECYCLE_READ_DEADLINE_MS)]);
   const seen = new Set<string>();
   let before: string | undefined;
@@ -76,7 +74,7 @@ export async function readOrderLifecycle({
     let creationSlot: bigint | undefined;
     while (signatures.length < MAX_HISTORY_TRANSACTIONS) {
       abortSignal.throwIfAborted();
-      const page = await reader.getSignatures({ order: action.order, before, signal: abortSignal });
+      const page = await reader.getSignatures({ order: action.orderAddress, before, signal: abortSignal });
       if (!page.length) {
         historyComplete = creationSlot !== undefined;
         break;
@@ -86,7 +84,7 @@ export async function readOrderLifecycle({
           historyComplete = true;
           break;
         }
-        if (seen.has(item.signature)) return unresolved();
+        if (seen.has(item.signature)) return getLifecycleResult();
         seen.add(item.signature);
         signatures.push(item);
         if (item.signature === action.creationSignature) {
@@ -97,7 +95,7 @@ export async function readOrderLifecycle({
       if (historyComplete || page.length < PAGE_SIZE) break;
       before = page[page.length - 1].signature;
     }
-    if (!historyComplete) return unresolved();
+    if (!historyComplete) return getLifecycleResult();
     // Sequential reads bound RPC pressure; the next poll retries missing/index-lagged receipts.
     for (const item of signatures) {
       abortSignal.throwIfAborted();
@@ -133,11 +131,11 @@ export async function readOrderLifecycle({
         if (index !== undefined && index >= 0) tx.transactionIndex = index;
       }
     }
-    return unresolved();
+    return getLifecycleResult();
   } catch (error) {
     if (signal.aborted || error instanceof SolanaRpcForbiddenError) throw error;
     // A read failure cannot turn an incomplete lifecycle into a fill or cancellation.
     historyComplete = false;
-    return unresolved();
+    return getLifecycleResult();
   }
 }
