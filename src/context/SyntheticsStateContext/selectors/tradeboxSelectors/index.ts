@@ -70,9 +70,9 @@ import { bigMath } from "sdk/utils/bigmath";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
 import { getOrderPositionKey } from "sdk/utils/orders";
 import { ExternalSwapStrategy } from "sdk/utils/swap/types";
-import { convertToTokenAmount, getIsEquivalentTokens } from "sdk/utils/tokens";
+import { getIsEquivalentTokens } from "sdk/utils/tokens";
 import { TokenBalanceType } from "sdk/utils/tokens/types";
-import { createTradeFlags } from "sdk/utils/trade";
+import { createTradeFlags, getLimitOrderTypeByTradeMode } from "sdk/utils/trade";
 import {
   getTwapIncreasePartsGrossCollateralUsd,
   type TwapIncreaseSequenceParams,
@@ -100,6 +100,7 @@ import {
   selectTokensData,
   selectUiFeeFactor,
   selectFeeDiscountFactor,
+  selectProDiscountFactor,
   selectUserReferralInfo,
 } from "../globalSelectors";
 import {
@@ -175,6 +176,18 @@ export const selectExternalSwapInputs = createSelector((q) => {
 export const selectExternalSwapRequestResult = (s: SyntheticsState) => s.externalSwap.requestResult;
 export const selectSetExternalSwapRequestResult = (s: SyntheticsState) => s.externalSwap.setRequestResult;
 
+// User edits must refetch the quote: the request amount tolerance only absorbs price ticks.
+// The typed USD size is used because its token amount follows the mark price on market orders.
+export const selectExternalSwapRequestInputsKey = createSelector((q) => {
+  if (q(selectExternalSwapInputs)?.strategy !== "leverageBySize") return undefined;
+
+  const { isLimit } = q(selectTradeboxTradeFlags);
+  const typedSizeUsd = q(selectTradeboxTypedSizeUsd);
+  const size = typedSizeUsd ? `usd:${typedSizeUsd.sizeInputValue}` : `tokens:${q(selectTradeboxToTokenInputValue)}`;
+
+  return `${isLimit ? q(selectTradeboxTriggerPriceInputValue) : ""}:${size}:${q(selectTradeboxLeverage)}`;
+});
+
 const selectCurrentExternalSwapRequestKey = createSelector((q) => {
   const inputs = q(selectExternalSwapInputs);
   if (!inputs) return undefined;
@@ -189,6 +202,7 @@ const selectCurrentExternalSwapRequestKey = createSelector((q) => {
     amountIn: inputs.amountIn,
     desiredAmountOut: inputs.desiredAmountOut,
     slippage: q(selectTradeboxAllowedSlippage),
+    inputsKey: q(selectExternalSwapRequestInputsKey),
   });
 });
 
@@ -246,18 +260,13 @@ export const selectExternalSwapQuote = createSelector((q) => {
   }
 
   const baseOutput = result.quote;
-  let amountIn = baseOutput.amountIn;
+  const amountIn = baseOutput.amountIn;
   const priceIn = tokenIn.prices.minPrice > 0n ? tokenIn.prices.minPrice : baseOutput.priceIn ?? 0n;
-  let usdIn = convertToUsd(amountIn, tokenIn.decimals, priceIn)!;
+  const usdIn = convertToUsd(amountIn, tokenIn.decimals, priceIn)!;
 
   const amountOut = baseOutput.amountOut;
   const priceOut = tokenOut.prices.maxPrice > 0n ? tokenOut.prices.maxPrice : baseOutput.priceOut ?? 0n;
   const usdOut = convertToUsd(amountOut, tokenOut.decimals, priceOut)!;
-
-  if (inputs?.strategy === "leverageBySize") {
-    usdIn = bigMath.mulDiv(usdIn, inputs.usdOut, usdOut);
-    amountIn = convertToTokenAmount(usdIn, tokenIn.decimals, priceIn)!;
-  }
 
   const feesUsd = usdIn - usdOut;
 
@@ -508,6 +517,12 @@ const selectExternalSwapInputsByLeverageSize = createSelector((q) => {
     return undefined;
   }
 
+  const isLiquidatedBeforeTrigger = getIsPositionLiquidatedBeforeTrigger({
+    liqPrice: existingPosition?.liquidationPrice,
+    triggerPrice: tradeFlags.isLimit ? triggerPrice : undefined,
+    isLong: tradeFlags.isLong,
+  });
+
   return getExternalSwapInputsByLeverageSize({
     marketInfo,
     tokenIn,
@@ -516,10 +531,12 @@ const selectExternalSwapInputsByLeverageSize = createSelector((q) => {
     findSwapPath,
     uiFeeFactor,
     triggerPrice,
-    existingPosition,
+    limitOrderType: getLimitOrderTypeByTradeMode(tradeMode),
+    existingPosition: isLiquidatedBeforeTrigger ? undefined : existingPosition,
     leverage,
     isLong: tradeFlags.isLong,
     userReferralInfo,
+    proDiscountFactor: q(selectProDiscountFactor),
     feeDiscountFactor: q(selectFeeDiscountFactor),
     chainId,
     marketsInfoData,
@@ -565,6 +582,7 @@ export const selectTradeboxSwapTokens = createSelector((q) => {
 export const selectTradeboxFromTokenInputValue = (s: SyntheticsState) => s.tradebox.fromTokenInputValue;
 const selectTradeboxSetFromTokenInputValue = (s: SyntheticsState) => s.tradebox.setFromTokenInputValue;
 export const selectTradeboxToTokenInputValue = (s: SyntheticsState) => s.tradebox.toTokenInputValue;
+const selectTradeboxTypedSizeUsd = (s: SyntheticsState) => s.tradebox.typedSizeUsd;
 const selectTradeboxSetToTokenInputValue = (s: SyntheticsState) => s.tradebox.setToTokenInputValue;
 export const selectTradeboxStage = (s: SyntheticsState) => s.tradebox.stage;
 export const selectTradeboxFocusedInput = (s: SyntheticsState) => s.tradebox.focusedInput;

@@ -21,6 +21,7 @@ import {
   selectIsExternalSwapDisabledByExpressSchema,
   selectIsWaitingForExternalSwapQuote,
   selectExternalSwapQuote,
+  selectExternalSwapRequestInputsKey,
   selectRawExternalSwapDesirability,
   selectShouldRequestExternalSwapQuote,
 } from "../tradeboxSelectors";
@@ -188,7 +189,7 @@ describe("externalSwapSelectors", () => {
       expect(result).toEqual(mockBaseSwapQuote);
     });
 
-    it("should recalculate amountIn and usdIn for leverageBySize strategy", () => {
+    it("keeps the quoted amountIn for leverageBySize so the pay amount matches the swap calldata TRD-202", () => {
       mockSwapPathStats.totalFeesDeltaUsd = -expandDecimals(10, 30);
 
       const inputsState = createMockState({
@@ -200,9 +201,8 @@ describe("externalSwapSelectors", () => {
       const inputs = selectExternalSwapInputs(inputsState as SyntheticsState);
       expect(inputs?.strategy).toBe("leverageBySize");
 
-      // Align baseOutput.amountIn with the strategy's required amountIn so the quote is not
-      // filtered as stale. Rescaling still fires because inputs.usdOut diverges from
-      // baseOutput.usdOut (oracle vs KyberSwap price).
+      // Align baseOutput.amountIn with the strategy's required amountIn so the quote is not filtered as stale,
+      // while inputs.usdOut still diverges from baseOutput.usdOut (oracle vs KyberSwap price).
       mockBaseSwapQuote.amountIn = inputs!.amountIn;
       mockBaseSwapQuote.usdIn = bigMath.mulDiv(inputs!.amountIn, mockBaseSwapQuote.priceIn, expandDecimals(1, 18));
 
@@ -213,6 +213,7 @@ describe("externalSwapSelectors", () => {
         amountIn: inputs!.amountIn,
         desiredAmountOut: undefined,
         slippage: DEFAULT_SLIPPAGE,
+        inputsKey: selectExternalSwapRequestInputsKey(inputsState as SyntheticsState),
       })!;
 
       const state = createMockState({
@@ -228,11 +229,10 @@ describe("externalSwapSelectors", () => {
 
       const result = selectExternalSwapQuote(state as SyntheticsState);
 
-      const expectedUsdIn = (mockBaseSwapQuote.usdIn * inputs!.usdOut) / mockBaseSwapQuote.usdOut;
-      const expectedAmountIn = bigMath.mulDiv(expectedUsdIn, expandDecimals(1, 18), mockBaseSwapQuote.priceIn);
-
-      expect(result?.usdIn).toBe(expectedUsdIn);
-      expect(result?.amountIn).toBe(expectedAmountIn);
+      expect(result?.amountIn).toBe(mockBaseSwapQuote.amountIn);
+      expect(result?.usdIn).toBe(
+        bigMath.mulDiv(mockBaseSwapQuote.amountIn, tokensData.ETH.prices.minPrice, expandDecimals(1, 18))
+      );
     });
   });
 
