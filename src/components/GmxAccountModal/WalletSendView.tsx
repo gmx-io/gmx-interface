@@ -1,5 +1,5 @@
 import { Trans, t } from "@lingui/macro";
-import { ReactNode, useCallback, useMemo, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { Address, encodeFunctionData, isAddress } from "viem";
 
@@ -31,11 +31,14 @@ import { convertToUsd, TokenBalanceType, TokenData } from "domain/tokens";
 import { useMaxAvailableAmount } from "domain/tokens/useMaxAvailableAmount";
 import { useTokenApproval } from "domain/tokens/useTokenApproval";
 import { useChainId } from "lib/chains";
+import { isTransactionCancelledError, TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { helperToast } from "lib/helperToast";
 import { expandDecimals, formatUsdParts, parseValue, USD_DECIMALS } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
+import { useLatestValueRef } from "lib/useLatestValueRef";
 import { useThrottledAsync } from "lib/useThrottledAsync";
+import { WalletSigner } from "lib/wallets";
 import useWallet from "lib/wallets/useWallet";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { abis } from "sdk/abis";
@@ -144,7 +147,7 @@ function getSendNetworkOptions({
 export function WalletSendView() {
   const { chainId } = useChainId();
   const { account } = useWallet();
-  const [, setIsVisibleOrView] = useGmxAccountModalOpen();
+  const [isVisibleOrView, setIsVisibleOrView] = useGmxAccountModalOpen();
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
 
   const { tokensData } = useTokensDataRequest(chainId);
@@ -434,16 +437,48 @@ export function WalletSendView() {
       : undefined;
 
   const handleMaxClick = useCallback(() => {
-    if (maxAvailableAmount > 0n) {
+    if (!isSubmitting && maxAvailableAmount > 0n) {
       setInputValue(formattedMaxAvailableAmount);
     }
-  }, [maxAvailableAmount, formattedMaxAvailableAmount]);
+  }, [isSubmitting, maxAvailableAmount, formattedMaxAvailableAmount]);
 
   const handleKeepGasClick = useCallback(() => {
-    if (formattedKeepGasAmount !== undefined) {
+    if (!isSubmitting && formattedKeepGasAmount !== undefined) {
       setInputValue(formattedKeepGasAmount);
     }
-  }, [formattedKeepGasAmount]);
+  }, [isSubmitting, formattedKeepGasAmount]);
+
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const latestSend = useLatestValueRef({
+    account,
+    chainId,
+    selectedTokenAddress,
+    destinationChainId,
+    recipient,
+    amount,
+    isVisibleOrView,
+  });
+  const validateSend = useCallback(() => {
+    const current = latestSend.current;
+    if (
+      !mountedRef.current ||
+      current.isVisibleOrView !== "walletSend" ||
+      current.account !== account ||
+      current.chainId !== chainId ||
+      current.selectedTokenAddress !== selectedTokenAddress ||
+      current.destinationChainId !== destinationChainId ||
+      current.recipient !== recipient ||
+      current.amount !== amount
+    ) {
+      throw new TransactionCancelledError();
+    }
+  }, [latestSend, account, chainId, selectedTokenAddress, destinationChainId, recipient, amount]);
 
   const handleSameChainSend = useCallback(async () => {
     if (
@@ -459,7 +494,9 @@ export function WalletSendView() {
     setIsSubmitting(true);
 
     try {
-      await wrapChainAction(chainId, setSettlementChainId, async (signer) => {
+      validateSend();
+      const send = async (signer: WalletSigner) => {
+        validateSend();
         const to = selectedToken.isNative ? recipient : selectedToken.address;
         const value = selectedToken.isNative ? amount : 0n;
         const callData = selectedToken.isNative
@@ -470,17 +507,19 @@ export function WalletSendView() {
               args: [recipient as Address, amount],
             });
 
-        await sendWalletTransaction({ chainId, signer, to, callData, value });
-      });
+        await sendWalletTransaction({ chainId, signer, to, callData, value, validateBeforeSend: validateSend });
+      };
+      await wrapChainAction(chainId, setSettlementChainId, send, validateSend);
 
       helperToast.success(t`Sent`);
       setIsVisibleOrView("main");
     } catch (error) {
+      if (isTransactionCancelledError(error)) return;
       helperToast.error(t`Send failed`);
     } finally {
       setIsSubmitting(false);
     }
-  }, [account, amount, chainId, recipient, selectedToken, setIsVisibleOrView, setSettlementChainId]);
+  }, [account, amount, chainId, recipient, selectedToken, setIsVisibleOrView, setSettlementChainId, validateSend]);
 
   const handleCrossChainSend = useCallback(async () => {
     if (
@@ -501,7 +540,9 @@ export function WalletSendView() {
     try {
       let sourceTxHash: string | undefined;
 
-      await wrapChainAction(chainId, setSettlementChainId, async (signer) => {
+      validateSend();
+      const send = async (signer: WalletSigner) => {
+        validateSend();
         const result = await sendCrossChainDepositTxn({
           chainId: chainId as SourceChainId,
           signer,
@@ -511,10 +552,12 @@ export function WalletSendView() {
           quoteSendNativeFee,
           sendParams: sendParamsWithSlippage,
           account,
+          validateBeforeSend: validateSend,
         });
 
         sourceTxHash = result.transactionHash;
-      });
+      };
+      await wrapChainAction(chainId, setSettlementChainId, send, validateSend);
 
       if (sourceTxHash !== undefined) {
         showWalletCrossChainSendStatusToast({
@@ -530,6 +573,7 @@ export function WalletSendView() {
 
       setIsVisibleOrView("main");
     } catch (error) {
+      if (isTransactionCancelledError(error)) return;
       helperToast.error(t`Send failed`);
     } finally {
       setIsSubmitting(false);
@@ -546,6 +590,7 @@ export function WalletSendView() {
     setIsVisibleOrView,
     setSettlementChainId,
     stargateAddress,
+    validateSend,
   ]);
 
   const handleSend = useCallback(() => {
@@ -739,6 +784,7 @@ export function WalletSendView() {
             <Trans>Asset</Trans>
           </div>
           <DropdownSelector
+            disabled={isSubmitting}
             value={selectedTokenAddress}
             onChange={setSelectedTokenAddress}
             placeholder={t`Select token`}
@@ -761,6 +807,7 @@ export function WalletSendView() {
             <Trans>Network</Trans>
           </div>
           <DropdownSelector
+            disabled={isSubmitting}
             value={destinationChainId}
             onChange={(value) => setSelectedNetwork(Number(value))}
             placeholder={t`Select network`}
@@ -790,6 +837,7 @@ export function WalletSendView() {
             type="text"
             value={recipient}
             onChange={(e) => setRecipient(e.target.value.trim())}
+            disabled={isSubmitting}
             spellCheck={false}
             autoComplete="off"
             placeholder="0x..."
@@ -806,7 +854,7 @@ export function WalletSendView() {
                 {walletBalance > 0n && (
                   <MaxActions qa="send" state={maxActions} onMax={handleMaxClick} onKeepGas={handleKeepGasClick} />
                 )}
-                <button type="button" onClick={handleMaxClick}>
+                <button type="button" onClick={handleMaxClick} disabled={isSubmitting}>
                   <Trans>Available:</Trans>{" "}
                   <Amount
                     className="text-typography-primary"
@@ -821,6 +869,7 @@ export function WalletSendView() {
           </div>
           <div className="relative text-16 leading-base">
             <NumberInput
+              isDisabled={isSubmitting}
               value={inputValue}
               onValueChange={(e) => setInputValue(e.target.value)}
               className="w-full rounded-8 border border-slate-800 bg-slate-800 py-13 pl-14 pr-96 text-16 leading-base
