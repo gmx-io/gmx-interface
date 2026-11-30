@@ -49,6 +49,19 @@ export function sanitizeNumberInputValue(rawValue: string, stripLeadingZeros = f
   return newValue;
 }
 
+/**
+ * Puts back the value from before a refused key (a letter, a symbol, a digit over the limit) and leaves the cursor
+ * where the key was pressed. Letting React restore the value would move the cursor to the end of the field.
+ */
+function restoreRefusedInput(input: HTMLInputElement, prevValue: string) {
+  const editedValue = input.value;
+  const cursor = (input.selectionStart ?? editedValue.length) - (editedValue.length - prevValue.length);
+  const position = Math.min(Math.max(cursor, 0), prevValue.length);
+
+  input.value = prevValue;
+  input.setSelectionRange(position, position);
+}
+
 type Props = {
   value?: string | number;
   inputRef?: RefObject<HTMLInputElement>;
@@ -83,13 +96,15 @@ function NumberInput({
   function onChange(e: ChangeEvent<HTMLInputElement>) {
     if (!onValueChange) return;
 
+    const prevValue = String(value);
     const sanitizedValue = sanitizeNumberInputValue(e.target.value, stripLeadingZeros);
+    const newValue =
+      sanitizedValue === undefined ? undefined : limitNumberInputValue(sanitizedValue, prevValue, maxDecimals);
 
-    if (sanitizedValue === undefined) return;
-
-    const newValue = limitNumberInputValue(sanitizedValue, String(value), maxDecimals);
-
-    if (newValue === undefined) return;
+    if (newValue === undefined || newValue === prevValue) {
+      restoreRefusedInput(e.target, prevValue);
+      return;
+    }
 
     e.target.value = newValue;
     onValueChange(e);
