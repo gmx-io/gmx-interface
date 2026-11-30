@@ -7,8 +7,6 @@ import { isNestedOption, Option, BaseOptionValue } from "./types";
 
 import "./Tabs.css";
 
-const USER_SCROLL_EVENTS = ["pointerdown", "wheel"] as const;
-
 type Props<V extends BaseOptionValue> = {
   options: Option<V>[];
   selectedValue: V | undefined;
@@ -45,6 +43,10 @@ export default function Tabs<V extends string | number>({
       return;
     }
 
+    // last scrollLeft set here, so a scroll event that ends elsewhere is the user's own horizontal scroll
+    let ownScrollLeft = scrollContainer.scrollLeft;
+    let isScrolledByUser = false;
+
     const scrollSelectedTabIntoView = () => {
       const selectedTab = tabs.children[selectedIndex];
 
@@ -60,6 +62,8 @@ export default function Tabs<V extends string | number>({
       } else if (selectedTabRect.right > containerRect.right) {
         scrollContainer.scrollLeft += selectedTabRect.right - containerRect.right;
       }
+
+      ownScrollLeft = scrollContainer.scrollLeft;
     };
 
     scrollSelectedTabIntoView();
@@ -70,22 +74,25 @@ export default function Tabs<V extends string | number>({
 
     // labels grow after mount (translations, count badges) and can push the selected tab out of view,
     // but once the user scrolls the bar themselves their position wins until the selection changes
-    let isScrolledByUser = false;
-    const handleUserScroll = () => {
-      isScrolledByUser = true;
+    const handleScroll = () => {
+      if (Math.abs(scrollContainer.scrollLeft - ownScrollLeft) >= 1) {
+        isScrolledByUser = true;
+      }
     };
     const resizeObserver = new ResizeObserver(() => {
-      if (!isScrolledByUser) {
-        scrollSelectedTabIntoView();
+      if (isScrolledByUser) {
+        return;
       }
+
+      scrollSelectedTabIntoView();
     });
     resizeObserver.observe(scrollContainer);
     Array.from(tabs.children).forEach((tab) => resizeObserver.observe(tab));
-    USER_SCROLL_EVENTS.forEach((event) => scrollContainer.addEventListener(event, handleUserScroll, { passive: true }));
+    scrollContainer.addEventListener("scroll", handleScroll, { passive: true });
 
     return () => {
       resizeObserver.disconnect();
-      USER_SCROLL_EVENTS.forEach((event) => scrollContainer.removeEventListener(event, handleUserScroll));
+      scrollContainer.removeEventListener("scroll", handleScroll);
     };
   }, [type, selectedIndex, options.length]);
 
