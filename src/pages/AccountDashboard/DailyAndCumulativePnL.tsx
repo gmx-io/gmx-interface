@@ -17,6 +17,7 @@ import { DailyAndCumulativePnLChart } from "./DailyAndCumulativePnLChart";
 import { DailyAndCumulativePnLControls } from "./DailyAndCumulativePnLControls";
 import { PerformanceShare } from "./PerformanceShare";
 import { usePnlHistoricalData } from "./usePnlHistoricalData";
+import { useTraderDatesTesterHistory } from "./tester/traderDatesTester"; // rewards-tester (DES-93 date buttons)
 
 import "./DailyAndCumulativePnL.css";
 
@@ -40,7 +41,7 @@ export function DailyAndCumulativePnL({
     data: historicalPnlData,
     error,
     loading,
-  } = usePnlHistoricalData(chainId, account, fromTimestamp, toTimestamp);
+  } = useTraderDatesTesterHistory(usePnlHistoricalData(chainId, account, fromTimestamp, toTimestamp), fromTimestamp, toTimestamp); // rewards-tester (DES-93 date buttons)
   const grouping = useMemo(
     () => userGrouping ?? getDefaultPnlChartGrouping(historicalPnlData),
     [historicalPnlData, userGrouping]
