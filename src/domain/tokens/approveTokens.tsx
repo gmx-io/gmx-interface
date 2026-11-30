@@ -5,6 +5,7 @@ import { maxUint256 } from "viem";
 
 import { getChainName, getExplorerUrl } from "config/chains";
 import { JUMPER_BRIDGE_URL } from "config/links";
+import { getMultichainTokenId } from "config/multichain";
 import { AddTokenPermitFn } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { type ErrorLike, parseError, TxErrorType } from "lib/errors";
 import { INVALID_PERMIT_SIGNATURE_ERROR, PERMIT_WALLET_CHANGED_ERROR } from "lib/errors/customErrors";
@@ -187,7 +188,19 @@ export async function approveTokens({
   const finalApproveAmount = approveAmount ?? maxUint256;
 
   try {
-    const gasLimit = await estimateGasLimit(getProvider(undefined, chainId), {
+    const provider = getProvider(undefined, chainId);
+
+    if (finalApproveAmount > 0n && getMultichainTokenId(chainId, tokenAddress)?.isApprovalResetRequired) {
+      const allowance: bigint = await contract.allowance(await signer!.getAddress(), spender);
+
+      if (allowance > 0n) {
+        const resetTxn = await contract.approve(spender, 0n, { chainId });
+        // the estimate below reads the app's rpc, so wait for the reset there, not on the wallet's
+        await provider.waitForTransaction(resetTxn.hash);
+      }
+    }
+
+    const gasLimit = await estimateGasLimit(provider, {
       to: tokenAddress,
       data: contract.interface.encodeFunctionData("approve", [spender, finalApproveAmount]),
       from: await signer!.getAddress(),

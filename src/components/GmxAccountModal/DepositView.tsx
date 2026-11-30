@@ -54,7 +54,7 @@ import {
   estimateSameChainDepositGas,
   sendSameChainDepositTxn,
 } from "domain/multichain/sendSameChainDepositTxn";
-import { decodeStargateError, getIsStargateRouteUnavailableError } from "domain/multichain/stargateErrors";
+import { decodeStargateError, getIsRouteUnavailableError } from "domain/multichain/stargateErrors";
 import { SendParam } from "domain/multichain/types";
 import { useGmxAccountFundingHistory } from "domain/multichain/useGmxAccountFundingHistory";
 import { useIsStargatePoolPaused } from "domain/multichain/useIsStargatePoolPaused";
@@ -494,13 +494,14 @@ export const DepositView = () => {
   const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused(
     depositViewChain === undefined || depositViewChain === settlementChainId || depositViewTokenAddress === undefined
       ? undefined
-      : getMultichainTokenId(settlementChainId, depositViewTokenAddress)
+      : getMultichainTokenId(settlementChainId, depositViewTokenAddress),
+    depositViewChain
   );
 
   const isRouteUnavailable = useMemo(
     () =>
-      [probeQuoteOftError, quoteOftError, quoteSendError, baseQuoteSendError].some(
-        getIsStargateRouteUnavailableError
+      [probeQuoteOftError, quoteOftError, quoteSendError, baseQuoteSendError].some((error) =>
+        getIsRouteUnavailableError(error, selectedTokenSourceChainTokenId)
       ) ||
       // A path with no credit left still quotes, with maxAmountLD = 0; only the send reverts
       [probeQuoteOft, quoteOft].some((quote) => quote?.limit.maxAmountLD === 0n) ||
@@ -513,6 +514,7 @@ export const DepositView = () => {
       probeQuoteOft,
       quoteOft,
       isDestinationPoolPaused,
+      selectedTokenSourceChainTokenId,
     ]
   );
 
@@ -1058,7 +1060,10 @@ export const DepositView = () => {
         depositViewTokenAddress === undefined ||
         !MULTI_CHAIN_DEPOSIT_TRADE_TOKENS[settlementChainId as SettlementChainId].includes(
           depositViewTokenAddress as NativeTokenSupportedAddress
-        );
+        ) ||
+        (depositViewChain !== undefined &&
+          getMappedTokenId(settlementChainId as SettlementChainId, depositViewTokenAddress, depositViewChain) ===
+            undefined);
 
       if (
         !isPriceDataLoading &&
@@ -1690,9 +1695,15 @@ export const DepositView = () => {
           <>
             {isRouteUnavailable && (
               <AlertInfoCard type="error" hideClose>
-                <Trans>
-                  Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset.
-                </Trans>
+                {selectedTokenSourceChainTokenId?.isStandardOft ? (
+                  <Trans>
+                    USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset.
+                  </Trans>
+                ) : (
+                  <Trans>
+                    Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset.
+                  </Trans>
+                )}
               </AlertInfoCard>
             )}
             {buttonState.bannerErrorName && (

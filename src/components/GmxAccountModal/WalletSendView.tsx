@@ -16,7 +16,7 @@ import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { showWalletCrossChainSendStatusToast } from "domain/multichain/progress/walletCrossChainSendToast";
 import { sendCrossChainDepositTxn } from "domain/multichain/sendCrossChainDepositTxn";
-import { getIsStargateRouteUnavailableError } from "domain/multichain/stargateErrors";
+import { getIsRouteUnavailableError } from "domain/multichain/stargateErrors";
 import { SendParam } from "domain/multichain/types";
 import { useIsStargatePoolPaused } from "domain/multichain/useIsStargatePoolPaused";
 import { useMultichainQuoteFeeUsd } from "domain/multichain/useMultichainQuoteFeeUsd";
@@ -299,14 +299,16 @@ export function WalletSendView() {
   const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused(
     isSameChain || isDestinationUnsupported || selectedToken === undefined
       ? undefined
-      : getMappedTokenId(chainId as SettlementChainId, selectedToken.address, destinationChainId as SourceChainId)
+      : getMappedTokenId(chainId as SettlementChainId, selectedToken.address, destinationChainId as SourceChainId),
+    chainId
   );
 
   const isRouteUnavailable = useMemo(
     () =>
-      [quoteOftError, quoteSendError, baseQuoteSendError].some(getIsStargateRouteUnavailableError) ||
-      isDestinationPoolPaused,
-    [quoteOftError, quoteSendError, baseQuoteSendError, isDestinationPoolPaused]
+      [quoteOftError, quoteSendError, baseQuoteSendError].some((error) =>
+        getIsRouteUnavailableError(error, selectedTokenMultichainId)
+      ) || isDestinationPoolPaused,
+    [quoteOftError, quoteSendError, baseQuoteSendError, isDestinationPoolPaused, selectedTokenMultichainId]
   );
 
   const { networkFee, networkFeeUsd, protocolFeeAmount, protocolFeeUsd } = useMultichainQuoteFeeUsd({
@@ -889,9 +891,15 @@ export function WalletSendView() {
 
       {isRouteUnavailable && (
         <AlertInfoCard type="error" className="mb-16" hideClose>
-          <Trans>
-            Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
-          </Trans>
+          {selectedTokenMultichainId?.isStandardOft ? (
+            <Trans>
+              USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+            </Trans>
+          ) : (
+            <Trans>
+              Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+            </Trans>
+          )}
         </AlertInfoCard>
       )}
 

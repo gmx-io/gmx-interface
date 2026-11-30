@@ -21,6 +21,8 @@ export type MultichainTokenId = {
   stargate: string;
   /** A plain LayerZero OFT (USDT0), not a Stargate pool: it has no pool `status()`. */
   isStandardOft?: boolean;
+  /** The token reverts `approve` between two non-zero allowances (Ethereum USDT), so a leftover one is reset to 0 first. */
+  isApprovalResetRequired?: boolean;
   symbol: string;
   isTestnet?: boolean;
   isPlatformToken?: boolean;
@@ -121,6 +123,7 @@ const MAINNET_TOKEN_GROUPS: MultichainTokenGroups = {
       chainId: SOURCE_ETHEREUM_MAINNET,
       stargate: USDT0_OFTS[SOURCE_ETHEREUM_MAINNET],
       isStandardOft: true,
+      isApprovalResetRequired: true,
       symbol: "USDT",
     },
   },
