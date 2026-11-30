@@ -9,12 +9,10 @@ import { DEBUG_ORDER_TOAST_AUTO_CLOSE_TIME, TOAST_AUTO_CLOSE_TIME } from "config
 import { getIsUsdgToken } from "config/usdgPools";
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import { PendingOrderData, getPendingOrderKey, useSyntheticsEvents } from "context/SyntheticsEvents";
-import type { OrderStatus } from "context/SyntheticsEvents/types";
 import { findOrderStatusForAllocation } from "context/SyntheticsEvents/utils";
 import { MarketsInfoData } from "domain/synthetics/markets";
 import {
   isIncreaseOrderType,
-  isLimitOrderType,
   isLimitSwapOrderType,
   isMarketOrderType,
   isSwapOrderType,
@@ -23,7 +21,8 @@ import {
 import { cancelOrdersTxn, getCancelOrdersFailMsg } from "domain/synthetics/orders/cancelOrdersTxn";
 import {
   fetchOpenOrderKeys,
-  getOutstandingSubmissionTriggerOrders,
+  getFailedSubmissionTriggerOrders,
+  getSubmissionTxnHash,
 } from "domain/synthetics/orders/failedSubmissionTriggerOrders";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { getNameByOrderType } from "domain/synthetics/positions";
@@ -486,7 +485,12 @@ export function OrdersStatusNotificiation({
   const [isCancelOrderProcessing, setIsCancelOrderProcessing] = useState(false);
   const { chainId } = useChainId();
   const { signer, account } = useWallet();
-  const { orderStatuses: allOrderStatuses, setOrderStatusViewed } = useSyntheticsEvents();
+  const {
+    orderStatuses: allOrderStatuses,
+    setOrderStatusViewed,
+    pendingExpressTxns,
+    relayTaskStatuses,
+  } = useSyntheticsEvents();
   const pendingOrders = useMemo(
     () => (Array.isArray(pendingOrderData) ? pendingOrderData : [pendingOrderData]),
     [pendingOrderData]
@@ -569,32 +573,27 @@ export function OrdersStatusNotificiation({
     });
   }, [getMatchedOrderStatus, pendingOrders]);
 
-  const failedMainOrderStatuses = useMemo(() => {
-    return pendingOrders
-      .filter(
-        (pendingOrder) =>
-          pendingOrder.txnType === "create" &&
-          (isMarketOrderType(pendingOrder.orderType) || isLimitOrderType(pendingOrder.orderType))
-      )
-      .map(getMatchedOrderStatus)
-      .filter((orderStatus): orderStatus is OrderStatus => orderStatus?.cancelledTxnHash !== undefined);
-  }, [getMatchedOrderStatus, pendingOrders]);
+  const submissionPendingOrder = pendingOrders.find((order) => order.txnType === "create");
+  const submissionTxnHash = submissionPendingOrder
+    ? getSubmissionTxnHash({ pendingOrder: submissionPendingOrder, pendingExpressTxns, relayTaskStatuses })
+    : undefined;
 
-  const isMainOrderFailed = failedMainOrderStatuses.length > 0;
+  const failedSubmission = useMemo(
+    () => getFailedSubmissionTriggerOrders({ submissionTxnHash, orderStatuses: Object.values(allOrderStatuses) }),
+    [allOrderStatuses, submissionTxnHash]
+  );
 
   const [closedOrderKeys, setClosedOrderKeys] = useState<ReadonlySet<string>>(new Set());
   const [isOpenOrdersCheckFailed, setIsOpenOrdersCheckFailed] = useState(false);
 
-  const outstandingTriggerOrders = useMemo(() => {
-    return getOutstandingSubmissionTriggerOrders({
-      failedOrderStatuses: failedMainOrderStatuses,
-      orderStatuses: Object.values(allOrderStatuses),
-    }).filter((order) => !closedOrderKeys.has(order.key));
-  }, [allOrderStatuses, closedOrderKeys, failedMainOrderStatuses]);
+  const outstandingTriggerOrders = useMemo(
+    () => failedSubmission?.orders.filter((order) => !closedOrderKeys.has(order.key)) ?? [],
+    [closedOrderKeys, failedSubmission]
+  );
 
-  const ordersAccount = failedMainOrderStatuses[0]?.data?.account;
+  const ordersAccount = failedSubmission?.account;
   const canCancelTriggerOrders =
-    isMainOrderFailed && account !== undefined && account === ordersAccount && outstandingTriggerOrders.length > 0;
+    account !== undefined && account === ordersAccount && outstandingTriggerOrders.length > 0;
 
   const onCancelOrdersClick = useCallback(async () => {
     if (!signer || !ordersAccount || !canCancelTriggerOrders || !setPendingTxns) return;
@@ -679,7 +678,8 @@ export function OrdersStatusNotificiation({
   }, []);
 
   useToastAutoClose(
-    isCompleted && keptOpenKeys.size === 0,
+    // a limit order completes on creation, so its later failure would close the notification under the cancel
+    isCompleted && keptOpenKeys.size === 0 && !canCancelTriggerOrders && !isCancelOrderProcessing,
     toastTimestamp,
     getIsFlagEnabled("keepOrderToastOpen") ? DEBUG_ORDER_TOAST_AUTO_CLOSE_TIME : TOAST_AUTO_CLOSE_TIME
   );

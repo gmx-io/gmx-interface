@@ -2,34 +2,73 @@ import type { Address } from "viem";
 
 import { getContract } from "config/contracts";
 import { accountOrderListKey } from "config/dataStore";
-import type { OrderStatus } from "context/SyntheticsEvents/types";
+import type {
+  OrderStatus,
+  PendingExpressTxns,
+  PendingOrderData,
+  RelayTaskStatus,
+} from "context/SyntheticsEvents/types";
+import { getPendingOrderKey } from "context/SyntheticsEvents/utils";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { abis } from "sdk/abis";
 import type { ContractsChainId } from "sdk/configs/chains";
 import type { OrderType } from "sdk/utils/orders/types";
-import { isTriggerDecreaseOrderType } from "sdk/utils/orders/utils";
+import { isLimitOrderType, isMarketOrderType, isTriggerDecreaseOrderType } from "sdk/utils/orders/utils";
 
-// a submission creates all of its orders in one transaction, so a similar TP/SL from another transaction is not ours
-export function getOutstandingSubmissionTriggerOrders({
-  failedOrderStatuses,
+export function getSubmissionTxnHash({
+  pendingOrder,
+  pendingExpressTxns,
+  relayTaskStatuses,
+}: {
+  pendingOrder: PendingOrderData;
+  pendingExpressTxns: PendingExpressTxns;
+  relayTaskStatuses: { [taskId: string]: RelayTaskStatus };
+}): string | undefined {
+  if (pendingOrder.transactionHash) {
+    return pendingOrder.transactionHash;
+  }
+
+  const pendingOrderKey = getPendingOrderKey(pendingOrder);
+  // createdAt is stamped once per submission, so it tells two identical trades apart
+  const expressTxn = Object.values(pendingExpressTxns).find(
+    (txn) => txn.createdAt === pendingOrder.createdAt && txn.pendingOrdersKeys?.includes(pendingOrderKey)
+  );
+
+  return expressTxn?.taskId ? relayTaskStatuses[expressTxn.taskId]?.transactionHash : undefined;
+}
+
+// a submission creates all of its orders in one transaction, so orders from another transaction are not ours
+export function getFailedSubmissionTriggerOrders({
+  submissionTxnHash,
   orderStatuses,
 }: {
-  failedOrderStatuses: OrderStatus[];
+  submissionTxnHash: string | undefined;
   orderStatuses: OrderStatus[];
-}): { key: string; isTwap: false; orderType: OrderType }[] {
-  const submissionTxnHashes = new Set(failedOrderStatuses.map((status) => status.createdTxnHash).filter(Boolean));
+}): { account: string; orders: { key: string; isTwap: false; orderType: OrderType }[] } | undefined {
+  if (!submissionTxnHash) {
+    return undefined;
+  }
 
-  return orderStatuses.flatMap((status) =>
-    status.createdTxnHash !== undefined &&
-    submissionTxnHashes.has(status.createdTxnHash) &&
-    status.data !== undefined &&
-    isTriggerDecreaseOrderType(status.data.orderType) &&
-    !status.data.isTwap &&
-    !status.executedTxnHash &&
-    !status.cancelledTxnHash
-      ? [{ key: status.key, isTwap: false as const, orderType: status.data.orderType }]
-      : []
+  const submissionOrders = orderStatuses.flatMap((status) =>
+    status.createdTxnHash === submissionTxnHash && status.data ? [{ status, data: status.data }] : []
   );
+  const failedOrder = submissionOrders.find(
+    ({ status, data }) =>
+      status.cancelledTxnHash !== undefined && (isMarketOrderType(data.orderType) || isLimitOrderType(data.orderType))
+  );
+
+  if (!failedOrder) {
+    return undefined;
+  }
+
+  return {
+    account: failedOrder.data.account,
+    orders: submissionOrders.flatMap(({ status, data }) =>
+      isTriggerDecreaseOrderType(data.orderType) && !data.isTwap && !status.executedTxnHash && !status.cancelledTxnHash
+        ? [{ key: status.key, isTwap: false as const, orderType: data.orderType }]
+        : []
+    ),
+  };
 }
 
 export async function fetchOpenOrderKeys({
