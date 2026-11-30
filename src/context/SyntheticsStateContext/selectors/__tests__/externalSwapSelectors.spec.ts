@@ -487,9 +487,28 @@ describe("externalSwapSelectors", () => {
 
     // the quote costs 5 of 1 200 USD (~42 bps); "optional" needs internal costs above 15 bps
     it.each([
-      { name: "the quote in use", internalFeeBps: 100n, isWaiting: true },
-      { name: "a quote the internal route beats", internalFeeBps: 30n, isWaiting: false },
-    ])("waits on an optional route after a size edit invalidates $name TRD-202", ({ internalFeeBps, isWaiting }) => {
+      {
+        name: "a size edit makes the quote in use stale",
+        internalFeeBps: 100n,
+        change: { toTokenInputValue: "1801" },
+        desirability: "optional",
+        isWaiting: true,
+      },
+      {
+        name: "a size edit makes a quote the internal route beats stale",
+        internalFeeBps: 30n,
+        change: { toTokenInputValue: "1801" },
+        desirability: "optional",
+        isWaiting: false,
+      },
+      {
+        name: "a slippage edit makes the quote in use stale",
+        internalFeeBps: 100n,
+        change: { allowedSlippage: 150 },
+        desirability: "optional",
+        isWaiting: true,
+      },
+    ])("waits for the aggregator quote when $name TRD-202", ({ internalFeeBps, change, desirability, isWaiting }) => {
       const before = createMockState({ tradebox: { ...defaultState.tradebox, focusedInput: "to" } });
       const inputs = selectExternalSwapInputs(before)!;
       mockSwapPathStats.totalFeesDeltaUsd = -(inputs.internalSwapAmounts.usdIn * internalFeeBps) / 10_000n;
@@ -505,14 +524,14 @@ describe("externalSwapSelectors", () => {
       })!;
 
       const after = createMockState({
-        tradebox: { ...defaultState.tradebox, focusedInput: "to", toTokenInputValue: "1801" },
+        tradebox: { ...defaultState.tradebox, focusedInput: "to", ...change },
         externalSwap: {
           ...defaultState.externalSwap,
           requestResult: { status: "success", key, quote: mockBaseSwapQuote },
         },
       });
 
-      expect(selectExternalSwapDesirability(after)).toBe("optional");
+      expect(selectExternalSwapDesirability(after)).toBe(desirability);
       expect(selectIsWaitingForExternalSwapQuote(after)).toBe(isWaiting);
     });
 

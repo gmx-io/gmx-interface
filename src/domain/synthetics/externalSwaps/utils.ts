@@ -301,7 +301,8 @@ export function getExternalSwapRequestKey(params: {
   const amount = strategy === "byToValue" ? desiredAmountOut : amountIn;
   if (amount === undefined || amount <= 0n) return undefined;
   return {
-    structuralKey: `${fromTokenAddress}:${toTokenAddress}:${strategy}:${slippage}`,
+    structuralKey: `${fromTokenAddress}:${toTokenAddress}:${strategy}`,
+    slippage,
     inputsKey,
     amount,
     strategy,
@@ -323,7 +324,7 @@ export function externalSwapRequestKeysMatch(
   b: ExternalSwapRequestKey | undefined
 ): boolean {
   if (!a || !b) return false;
-  if (a.structuralKey !== b.structuralKey || a.inputsKey !== b.inputsKey) return false;
+  if (a.structuralKey !== b.structuralKey || a.slippage !== b.slippage || a.inputsKey !== b.inputsKey) return false;
 
   return a.strategy === "leverageBySize" ? isAmountWithinKeyTolerance(a.amount, b.amount) : a.amount === b.amount;
 }

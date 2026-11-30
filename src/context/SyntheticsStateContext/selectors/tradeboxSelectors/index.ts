@@ -232,9 +232,9 @@ export const selectIsWaitingForExternalSwapQuote = createSelector((q) => {
 
   // an edit made the quote in use stale: wait for its refetch instead of submitting the internal route meanwhile
   const storedKey = q(selectExternalSwapRequestResult)?.key;
-  return (
-    storedKey?.inputsKey !== q(selectExternalSwapRequestInputsKey) && q(selectStoredExternalSwapQuote) !== undefined
-  );
+  const currentKey = q(selectCurrentExternalSwapRequestKey);
+  const isEdited = storedKey?.inputsKey !== currentKey?.inputsKey || storedKey?.slippage !== currentKey?.slippage;
+  return isEdited && q(selectStoredExternalSwapQuote) !== undefined;
 });
 
 export const selectExternalSwapQuote = createSelector((q) => {
@@ -244,7 +244,7 @@ export const selectExternalSwapQuote = createSelector((q) => {
   return q(selectStoredExternalSwapQuote);
 });
 
-// The stored quote for the current token pair, strategy and slippage, valued at the current prices,
+// The stored quote for the current token pair and strategy, valued at the current prices,
 // when it would be chosen over the internal swap. It may have been requested for other inputs.
 const selectStoredExternalSwapQuote = createSelector((q) => {
   const inputs = q(selectExternalSwapInputs);
