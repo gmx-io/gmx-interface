@@ -1,11 +1,17 @@
 // @vitest-shared-worker
+import { zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 
+import type { ExpressTxnParams } from "domain/synthetics/express/types";
 import type { TokenData, TokensData } from "domain/tokens";
 import { ARBITRUM } from "sdk/configs/chainIds";
 import { getTokenBySymbol } from "sdk/configs/tokens";
 
-import { findNextGasPaymentToken, getGasPaymentTokenToSwitchTo } from "../useSwitchGasPaymentTokenIfRequired";
+import {
+  findNextGasPaymentToken,
+  getFeeBalancePayabilityWithAnyGasToken,
+  getGasPaymentTokenToSwitchTo,
+} from "../useSwitchGasPaymentTokenIfRequired";
 
 const USDC = getTokenBySymbol(ARBITRUM, "USDC");
 const USDT = getTokenBySymbol(ARBITRUM, "USDT");
@@ -262,4 +268,124 @@ describe("getGasPaymentTokenToSwitchTo", () => {
       })
     ).toBe(USDT.address);
   });
+});
+
+const USD = 10n ** 30n;
+const ONE_ETH = 10n ** 18n;
+const RELAYER_FEE = ONE_ETH / 10_000n;
+const FEE_TOKENS = { USDC: 1n, USDT: 1n, WETH: 3_000n };
+type FeeTokenSymbol = keyof typeof FEE_TOKENS;
+type FeeBalances = Partial<Record<FeeTokenSymbol, bigint>>;
+
+function makeFeeTokensData({
+  wallet = {},
+  gmxAccount = {},
+  walletEth = 0n,
+}: {
+  wallet?: FeeBalances;
+  gmxAccount?: FeeBalances;
+  walletEth?: bigint;
+}): TokensData {
+  const tokens = Object.entries(FEE_TOKENS).map(([symbol, price]) => {
+    const token = getTokenBySymbol(ARBITRUM, symbol);
+    return {
+      ...token,
+      prices: { minPrice: price * USD, maxPrice: price * USD },
+      walletBalance: wallet[symbol as FeeTokenSymbol] ?? 0n,
+      gmxAccountBalance: gmxAccount[symbol as FeeTokenSymbol] ?? 0n,
+    };
+  });
+
+  return Object.fromEntries([
+    ...tokens.map((token) => [token.address, token]),
+    [zeroAddress, { address: zeroAddress, walletBalance: walletEth }],
+  ]) as unknown as TokensData;
+}
+
+function makeFeeExpressParams({
+  tokensData,
+  symbol,
+  isGmxAccount,
+  validations,
+}: {
+  tokensData: TokensData;
+  symbol: FeeTokenSymbol;
+  isGmxAccount: boolean;
+  validations: "valid" | "outOfBalance" | "needsApproval" | "balanceLoading";
+}): ExpressTxnParams {
+  const gasPaymentToken = tokensData[getTokenBySymbol(ARBITRUM, symbol).address];
+
+  return {
+    isGmxAccount,
+    gasPaymentParams: {
+      gasPaymentToken,
+      gasPaymentTokenAddress: gasPaymentToken.address,
+      // $0.05 fee
+      gasPaymentTokenAmount: (5n * 10n ** BigInt(gasPaymentToken.decimals)) / (100n * FEE_TOKENS[symbol]),
+      totalRelayerFeeTokenAmount: RELAYER_FEE,
+    },
+    gasPaymentValidations: {
+      isValid: validations === "valid",
+      isOutGasTokenBalance: validations === "outOfBalance",
+      needGasPaymentTokenApproval: validations === "needsApproval",
+      isGasPaymentTokenBalanceLoaded: validations !== "balanceLoading",
+    },
+  } as unknown as ExpressTxnParams;
+}
+
+describe("close fee payability with any gas payment token TRD-216", () => {
+  it.each([
+    // the report: empty wallet, the GMX Account holds its fee token
+    { balance: "wallet", symbol: "USDC", validations: "outOfBalance", tokens: {}, expected: "cannot" },
+    { balance: "gmxAccount", symbol: "USDC", validations: "outOfBalance", tokens: {}, expected: "cannot" },
+    {
+      balance: "gmxAccount",
+      symbol: "USDC",
+      validations: "valid",
+      tokens: { gmxAccount: { USDC: 589_000_000n } },
+      expected: "can",
+    },
+    // the saved wallet fee token is empty and the fee form switches to USDC
+    {
+      balance: "wallet",
+      symbol: "USDT",
+      validations: "outOfBalance",
+      tokens: { wallet: { USDC: 31_650_000n } },
+      expected: "can",
+    },
+    // only WETH in the GMX Account
+    {
+      balance: "gmxAccount",
+      symbol: "USDC",
+      validations: "outOfBalance",
+      tokens: { gmxAccount: { WETH: 27n * 10n ** 15n } },
+      expected: "can",
+    },
+    { balance: "wallet", symbol: "USDC", validations: "outOfBalance", tokens: { walletEth: ONE_ETH }, expected: "can" },
+    {
+      balance: "wallet",
+      symbol: "USDC",
+      validations: "needsApproval",
+      tokens: { wallet: { USDC: 31_650_000n } },
+      expected: "can",
+    },
+    { balance: "wallet", symbol: "USDC", validations: "balanceLoading", tokens: {}, expected: "unknown" },
+  ] as const)(
+    "$balance with $symbol fee token ($validations) and $tokens: $expected",
+    ({ balance, symbol, validations, tokens, expected }) => {
+      const isGmxAccount = balance === "gmxAccount";
+      const tokensData = makeFeeTokensData(tokens);
+
+      expect(
+        getFeeBalancePayabilityWithAnyGasToken({
+          chainId: ARBITRUM,
+          isGmxAccount,
+          expressParams: makeFeeExpressParams({ tokensData, symbol, isGmxAccount, validations }),
+          tokensData,
+          payAmounts: {},
+          unavailableTokenAddresses: [],
+        })
+      ).toBe(expected);
+    }
+  );
 });

@@ -23,6 +23,7 @@ import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { getGasPaymentTokens } from "sdk/configs/express";
 import { getIsConfirmedOutOfGasPaymentTokenBalance } from "sdk/utils/express";
 
+import { type FeeBalancePayability, getFeeBalancePayability } from "./feeBalance";
 import { ExpressTxnParams, GasPaymentValidations } from "./types";
 
 const GAS_PAYMENT_TOKEN_SWITCHED_TOAST_ID = "gas-payment-token-switched";
@@ -83,6 +84,44 @@ export function findNextGasPaymentToken({
 
     return !tokensAllowanceData || !getNeedTokenApprove(tokensAllowanceData, tokenAddress, requiredAmount, EMPTY_ARRAY);
   });
+}
+
+/**
+ * Like `getFeeBalancePayability`, but the balance can still pay when another of its gas payment tokens covers
+ * the fee (the fee form switches to it) or when the saved token only lacks an approval
+ */
+export function getFeeBalancePayabilityWithAnyGasToken({
+  chainId,
+  isGmxAccount,
+  expressParams,
+  tokensData,
+  payAmounts,
+  unavailableTokenAddresses,
+}: {
+  chainId: number;
+  isGmxAccount: boolean;
+  expressParams: ExpressTxnParams | undefined;
+  tokensData: TokensData | undefined;
+  payAmounts: Record<string, bigint>;
+  unavailableTokenAddresses: string[];
+}): FeeBalancePayability {
+  if (!expressParams || !getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)) {
+    return expressParams?.gasPaymentValidations.isGasPaymentTokenBalanceLoaded
+      ? "can"
+      : getFeeBalancePayability({ isGmxAccount, expressParams, tokensData });
+  }
+
+  const anotherGasPaymentToken = findNextGasPaymentToken({
+    chainId,
+    tokensData,
+    gasPaymentToken: expressParams.gasPaymentParams.gasPaymentToken,
+    gasPaymentTokenAmount: expressParams.gasPaymentParams.gasPaymentTokenAmount,
+    payAmounts,
+    isGmxAccount,
+    excludeTokenAddresses: unavailableTokenAddresses,
+  });
+
+  return anotherGasPaymentToken ? "can" : getFeeBalancePayability({ isGmxAccount, expressParams, tokensData });
 }
 
 export function findGasPaymentTokenWithPositiveBalance({

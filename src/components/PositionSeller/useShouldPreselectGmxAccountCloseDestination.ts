@@ -1,8 +1,13 @@
-import { selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { useEffect, useMemo, useState } from "react";
+
+import { selectUnavailableGasPaymentTokenAddresses } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import { selectChainId, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { getFeeBalancePayability } from "domain/synthetics/express/feeBalance";
 import { ExpressOrdersParamsResult, useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
-import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
+import { getFeeBalancePayabilityWithAnyGasToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
+import { BatchOrderTxnParams, getBatchTotalPayCollateralAmount } from "sdk/utils/orderTransactions";
+
+const GMX_ACCOUNT_CHECK_TIMEOUT_MS = 10_000;
 
 export function useShouldPreselectGmxAccountCloseDestination({
   isEnabled,
@@ -11,38 +16,66 @@ export function useShouldPreselectGmxAccountCloseDestination({
 }: {
   isEnabled: boolean;
   orderParams: BatchOrderTxnParams | undefined;
-  walletExpressOrdersParams: Pick<ExpressOrdersParamsResult, "expressParams" | "isLoading">;
+  walletExpressOrdersParams: Pick<ExpressOrdersParamsResult, "expressParams" | "isLoading" | "gasPaymentToken">;
 }): { shouldPreselect: boolean; isPending: boolean } {
+  const chainId = useSelector(selectChainId);
   const tokensData = useSelector(selectTokensData);
+  const unavailableTokenAddresses = useSelector(selectUnavailableGasPaymentTokenAddresses);
+  const payAmounts = useMemo(() => (orderParams ? getBatchTotalPayCollateralAmount(orderParams) : {}), [orderParams]);
   const walletExpressParams = walletExpressOrdersParams.expressParams;
 
   const isWalletShort =
     isEnabled &&
     !walletExpressOrdersParams.isLoading &&
-    // a wallet that only lacks a gas token approval can still pay
-    walletExpressParams?.gasPaymentValidations.isOutGasTokenBalance !== false &&
-    getFeeBalancePayability({ isGmxAccount: false, expressParams: walletExpressParams, tokensData }) === "cannot";
+    walletExpressParams !== undefined &&
+    // an estimate left from the fee token the wallet just switched away from
+    walletExpressParams.gasPaymentParams.gasPaymentTokenAddress ===
+      walletExpressOrdersParams.gasPaymentToken?.address &&
+    getFeeBalancePayabilityWithAnyGasToken({
+      chainId,
+      isGmxAccount: false,
+      expressParams: walletExpressParams,
+      tokensData,
+      payAmounts,
+      unavailableTokenAddresses,
+    }) === "cannot";
 
   const gmxAccountExpressOrdersParams = useExpressOrdersParams({
     orderParams: isWalletShort ? orderParams : undefined,
     label: "Position Seller GMX Account fee",
     isGmxAccount: true,
+    // switching would save the GMX Account fee token before the user picks the GMX Account
     canSwitchGasPaymentToken: false,
   });
 
   // a failed estimate settles as "cannot", so the wallet error shows instead of an endless loading state
   const gmxAccountPayability =
     isWalletShort && !gmxAccountExpressOrdersParams.isLoading
-      ? getFeeBalancePayability({
+      ? getFeeBalancePayabilityWithAnyGasToken({
+          chainId,
           isGmxAccount: true,
           expressParams: gmxAccountExpressOrdersParams.expressParams,
           tokensData,
+          payAmounts,
+          unavailableTokenAddresses,
         })
       : "unknown";
+
+  const [isGmxAccountCheckTimedOut, setIsGmxAccountCheckTimedOut] = useState(false);
+
+  useEffect(() => {
+    setIsGmxAccountCheckTimedOut(false);
+    if (!isWalletShort) return;
+
+    const timeoutId = setTimeout(() => setIsGmxAccountCheckTimedOut(true), GMX_ACCOUNT_CHECK_TIMEOUT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [isWalletShort]);
 
   return {
     shouldPreselect: gmxAccountPayability === "can",
     // stays pending until the caller switches the destination, so the wallet error doesn't flash for a render
-    isPending: isWalletShort && gmxAccountPayability !== "cannot",
+    isPending:
+      isWalletShort &&
+      (gmxAccountPayability === "can" || (gmxAccountPayability === "unknown" && !isGmxAccountCheckTimedOut)),
   };
 }

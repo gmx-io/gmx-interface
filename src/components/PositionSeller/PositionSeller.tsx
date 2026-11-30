@@ -517,6 +517,7 @@ export function PositionSeller() {
     expressParamsPromise,
     fastExpressParams,
     asyncExpressParams,
+    gasPaymentToken: destinationGasPaymentToken,
   } = useExpressOrdersParams({
     label: "Position Seller",
     orderParams: batchParams,
@@ -538,6 +539,7 @@ export function PositionSeller() {
       walletExpressOrdersParams: {
         expressParams: destinationExpressParams,
         isLoading: isDestinationExpressLoading,
+        gasPaymentToken: destinationGasPaymentToken,
       },
     });
   // hides the wallet's insufficient-fee error until the GMX Account check settles
@@ -1139,7 +1141,7 @@ export function PositionSeller() {
 
       syncCloseSizeWithField();
 
-      if (!latestSubmit.current.error) {
+      if (!latestSubmit.current.error && !latestSubmit.current.isButtonDisabled) {
         submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
         latestSubmit.current.onSubmit();
       }
