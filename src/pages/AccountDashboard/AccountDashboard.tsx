@@ -18,6 +18,7 @@ import { HistoricalLists } from "./HistoricalLists";
 import { getActivePnlSummaryBucket, getPnlSummaryBucketDateRange } from "./pnlSummaryBuckets";
 import { usePageParams } from "./usePageParams";
 import { VersionNetworkSwitcherRow } from "./VersionNetworkSwitcherRow";
+import { TraderDatesTesterPanel } from "./tester/TraderDatesTesterPanel"; // rewards-tester (DES-93 date buttons)
 
 type DashboardDateRange = [Date | undefined, Date | undefined];
 
@@ -99,6 +100,7 @@ export function AccountDashboard() {
             </div>
           </SyntheticsStateContextProvider>
         )}
+        <TraderDatesTesterPanel /> {/* rewards-tester (DES-93 date buttons) */}
       </div>
     </AppPageLayout>
   );
