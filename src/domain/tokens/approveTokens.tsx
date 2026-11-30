@@ -1,7 +1,7 @@
 import { Trans, t } from "@lingui/macro";
 import { Signer, ethers } from "ethers";
 import { Link } from "react-router-dom";
-import { maxUint256 } from "viem";
+import { type Address, maxUint256 } from "viem";
 
 import { getChainName, getExplorerUrl } from "config/chains";
 import { JUMPER_BRIDGE_URL } from "config/links";
@@ -15,6 +15,8 @@ import { metrics, type TokenApprovalEvent, type TokenApprovalMetricParams } from
 import { getTokenPermitId, sendTokenPermitMetric } from "lib/metrics/tokenPermitMetrics";
 import { getTxnErrorOutcome } from "lib/metrics/txnErrorOutcome";
 import { getProvider } from "lib/rpc";
+import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
+import { abis } from "sdk/abis";
 import TokenAbi from "sdk/abis/Token";
 import { getNativeToken } from "sdk/configs/tokens";
 import { InfoTokens, TokenInfo } from "sdk/utils/tokens/types";
@@ -188,19 +190,31 @@ export async function approveTokens({
   const finalApproveAmount = approveAmount ?? maxUint256;
 
   try {
-    const provider = getProvider(undefined, chainId);
-
     if (finalApproveAmount > 0n && getMultichainTokenId(chainId, tokenAddress)?.isApprovalResetRequired) {
-      const allowance: bigint = await contract.allowance(await signer!.getAddress(), spender);
+      const owner = await signer!.getAddress();
+      const allowance: bigint = await contract.allowance(owner, spender);
 
       if (allowance > 0n) {
         const resetTxn = await contract.approve(spender, 0n, { chainId });
-        // the estimate below reads the app's rpc, so wait for the reset there, not on the wallet's
-        await provider.waitForTransaction(resetTxn.hash);
+        // the signer's wait() only polls this hash: viem follows a sped-up or cancelled reset and gives up after 3 min,
+        // and it reads the app's rpc, the one the estimate below uses
+        const client = getPublicClientWithRpc(chainId);
+        await client.waitForTransactionReceipt({ hash: resetTxn.hash });
+
+        const allowanceAfterReset = await client.readContract({
+          address: tokenAddress as Address,
+          abi: abis.ERC20,
+          functionName: "allowance",
+          args: [owner as Address, spender as Address],
+        });
+
+        if (allowanceAfterReset > 0n) {
+          throw new Error("The allowance reset didn't go through");
+        }
       }
     }
 
-    const gasLimit = await estimateGasLimit(provider, {
+    const gasLimit = await estimateGasLimit(getProvider(undefined, chainId), {
       to: tokenAddress,
       data: contract.interface.encodeFunctionData("approve", [spender, finalApproveAmount]),
       from: await signer!.getAddress(),
