@@ -1,4 +1,4 @@
-import { maxUint256, StateOverride, zeroAddress, zeroHash } from "viem";
+import { maxUint256, StateOverride, zeroAddress } from "viem";
 
 import type { AnyChainId, SettlementChainId, SourceChainId } from "config/chains";
 import { RANDOM_WALLET } from "config/multichain";
@@ -8,7 +8,7 @@ import { abis } from "sdk/abis";
 import { bigMath } from "sdk/utils/bigmath";
 import { applyGasLimitBuffer } from "sdk/utils/gas/applyBuffer";
 import { quoteFromNativeFee } from "sdk/utils/multichain/sendParams";
-import { OVERRIDE_ERC20_BYTECODE, RANDOM_SLOT } from "sdk/utils/multichain/stateOverrides";
+import { getUnlimitedTokenStateOverride } from "sdk/utils/multichain/stateOverrides";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "sdk/utils/numbers";
 
 const LZ_NATIVE_FEE_BUFFER_BPS = 3000n; // 30%
@@ -105,7 +105,7 @@ export async function stargateTransferFees({
       stateOverride:
         isPlatformToken && !forceFullOverride
           ? getPlatformTokenStateOverride(account)
-          : getTradeTokenStateOverride(account, tokenAddress),
+          : getTradeTokenStateOverride(chainId, account, tokenAddress),
     })
     .then(applyGasLimitBuffer);
 
@@ -125,21 +125,12 @@ function getPlatformTokenStateOverride(account: string): StateOverride {
   ];
 }
 
-function getTradeTokenStateOverride(account: string, tokenAddress: string): StateOverride {
+function getTradeTokenStateOverride(chainId: number, account: string, tokenAddress: string): StateOverride {
   return [
     {
       address: account,
       balance: maxUint256,
     },
-    {
-      address: tokenAddress,
-      code: OVERRIDE_ERC20_BYTECODE,
-      state: [
-        {
-          slot: RANDOM_SLOT,
-          value: zeroHash,
-        },
-      ],
-    },
+    getUnlimitedTokenStateOverride(chainId, tokenAddress, [account]),
   ];
 }
