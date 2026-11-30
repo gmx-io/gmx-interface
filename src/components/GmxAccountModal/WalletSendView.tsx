@@ -1,6 +1,7 @@
 import { Trans, t } from "@lingui/macro";
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useCallback, useMemo, useState } from "react";
 import Skeleton from "react-loading-skeleton";
+import { useMountedState } from "react-use";
 import { Address, encodeFunctionData, isAddress } from "viem";
 
 import { AnyChainId, getChainName, isTestnetChain, SettlementChainId, SourceChainId } from "config/chains";
@@ -448,13 +449,7 @@ export function WalletSendView() {
     }
   }, [isSubmitting, formattedKeepGasAmount]);
 
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const isMounted = useMountedState();
   const latestSend = useLatestValueRef({
     account,
     chainId,
@@ -467,7 +462,7 @@ export function WalletSendView() {
   const validateSend = useCallback(() => {
     const current = latestSend.current;
     if (
-      !mountedRef.current ||
+      !isMounted() ||
       current.isVisibleOrView !== "walletSend" ||
       current.account !== account ||
       current.chainId !== chainId ||
@@ -478,7 +473,7 @@ export function WalletSendView() {
     ) {
       throw new TransactionCancelledError();
     }
-  }, [latestSend, account, chainId, selectedTokenAddress, destinationChainId, recipient, amount]);
+  }, [isMounted, latestSend, account, chainId, selectedTokenAddress, destinationChainId, recipient, amount]);
 
   const handleSameChainSend = useCallback(async () => {
     if (
@@ -512,14 +507,24 @@ export function WalletSendView() {
       await wrapChainAction(chainId, setSettlementChainId, send, validateSend);
 
       helperToast.success(t`Sent`);
-      setIsVisibleOrView("main");
+      if (isMounted()) setIsVisibleOrView("main");
     } catch (error) {
       if (isTransactionCancelledError(error)) return;
       helperToast.error(t`Send failed`);
     } finally {
       setIsSubmitting(false);
     }
-  }, [account, amount, chainId, recipient, selectedToken, setIsVisibleOrView, setSettlementChainId, validateSend]);
+  }, [
+    account,
+    amount,
+    chainId,
+    isMounted,
+    recipient,
+    selectedToken,
+    setIsVisibleOrView,
+    setSettlementChainId,
+    validateSend,
+  ]);
 
   const handleCrossChainSend = useCallback(async () => {
     if (
@@ -571,7 +576,7 @@ export function WalletSendView() {
         helperToast.success(t`Sent`);
       }
 
-      setIsVisibleOrView("main");
+      if (isMounted()) setIsVisibleOrView("main");
     } catch (error) {
       if (isTransactionCancelledError(error)) return;
       helperToast.error(t`Send failed`);
@@ -583,6 +588,7 @@ export function WalletSendView() {
     amount,
     chainId,
     destinationChainId,
+    isMounted,
     quoteSendNativeFee,
     recipient,
     selectedToken,

@@ -3,7 +3,7 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { createWalletClient, custom, decodeFunctionData, getAddress, toHex, zeroAddress, type Hex } from "viem";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, AVALANCHE, SOURCE_BASE_MAINNET } from "config/chains";
 import { getMultichainTokenId } from "config/multichain";
@@ -22,6 +22,7 @@ const RECIPIENT_B = "0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB";
 const state = vi.hoisted(() => ({
   account: "0x1111111111111111111111111111111111111111" as string | undefined,
   chainId: 42161,
+  walletChainId: 42161,
   view: "walletSend" as string | false,
   notify: (): void => undefined,
   tokens: {} as TokensData,
@@ -36,7 +37,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@wagmi/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@wagmi/core")>()),
   getAccount: () => ({ address: state.account }),
-  getChainId: () => ARBITRUM,
+  getChainId: () => state.walletChainId,
   getWalletClient: async () =>
     createWalletClient({
       account: state.account as Hex,
@@ -45,8 +46,9 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
         request: async ({ method, params }) => {
           if (method === "wallet_switchEthereumChain") return null;
           if (method === "eth_chainId") {
+            const walletChainId = state.walletChainId;
             await state.chainCheck;
-            return "0xa4b1";
+            return toHex(walletChainId);
           }
           if (method === "eth_sendTransaction") {
             const { to, value, data } = params[0];
@@ -60,6 +62,17 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
     }),
 }));
 vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: state.chainId }) }));
+vi.mock("lib/wallets", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("lib/wallets")>()),
+  switchNetwork: async (chainId: number) => {
+    if (chainId !== ARBITRUM) throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+    state.walletChainId = chainId;
+  },
+}));
+vi.mock("lib/metrics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("lib/metrics")>()),
+  metrics: { pushError: () => undefined, pushEvent: () => undefined },
+}));
 vi.mock("lib/wallets/useWallet", () => ({ default: () => ({ account: state.account }) }));
 vi.mock("context/GmxAccountContext/hooks", () => ({
   useGmxAccountModalOpen: () => [
@@ -163,14 +176,30 @@ beforeAll(() => {
   i18n.activate("en");
 });
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
 afterEach(() => {
   cleanup();
   state.notify = () => undefined;
+  vi.useRealTimers();
 });
 
-function mountSend({ token, destination, amount }: { token: string; destination: number; amount: string }) {
+function mountSend({
+  token,
+  destination,
+  amount,
+  walletChainId = ARBITRUM,
+}: {
+  token: string;
+  destination: number;
+  amount: string;
+  walletChainId?: number;
+}) {
   state.account = "0x1111111111111111111111111111111111111111";
   state.chainId = ARBITRUM;
+  state.walletChainId = walletChainId;
   state.view = "walletSend";
   state.gasEstimate = undefined;
   state.chainCheck = undefined;
@@ -208,7 +237,7 @@ function mountSend({ token, destination, amount }: { token: string; destination:
 // ethers batches wallet requests on a timer
 async function settle() {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.advanceTimersByTimeAsync(20);
   });
 }
 
@@ -269,20 +298,24 @@ const CASES = [
 
 describe("WalletSendView", () => {
   it.each(CASES)("sends the confirmed $name transfer once TRD-196", async ({ token, destination, expected }) => {
-    const view = mountSend({ token, destination, amount: "1" });
+    // from Base the wallet is switched to Arbitrum for the send, and the user rejects the switch back
+    for (const walletChainId of [ARBITRUM, SOURCE_BASE_MAINNET]) {
+      const view = mountSend({ token, destination, amount: "1", walletChainId });
 
-    fireEvent.click(view.getByRole("button", { name: "Send" }));
-    await settle();
+      fireEvent.click(view.getByRole("button", { name: "Send" }));
+      await settle();
 
-    expect(state.requests.map(decodeRequest)).toEqual([expected]);
-    expect(state.errorToast).not.toHaveBeenCalled();
-    expect(state.view).toBe("main");
+      expect(state.requests.map(decodeRequest), `wallet on ${walletChainId}`).toEqual([expected]);
+      expect(state.errorToast, `wallet on ${walletChainId}`).not.toHaveBeenCalled();
+      expect(state.view, `wallet on ${walletChainId}`).toBe("main");
+      cleanup();
+    }
   });
 
   it.each(CASES)(
     "stops the pending $name send when the form or its context changes before the wallet request TRD-196",
     async ({ token, destination }) => {
-      for (const change of ["recipient", "amount", "account", "network", "close"]) {
+      for (const change of ["recipient", "amount", "account", "network", "hide", "unmount"]) {
         for (const boundary of ["estimate", "chainCheck"]) {
           const view = mountSend({ token, destination, amount: "1" });
           let release!: () => void;
@@ -308,9 +341,13 @@ describe("WalletSendView", () => {
             if (change === "recipient") fireEvent.change(recipientInput, { target: { value: RECIPIENT_B } });
             if (change === "amount") fireEvent.change(amountInput, { target: { value: "2" } });
             if (change === "account") state.account = "0x3333333333333333333333333333333333333333";
-            if (change === "network") state.chainId = AVALANCHE;
-            if (change === "close") state.view = false;
-            state.notify();
+            if (change === "network") {
+              state.chainId = AVALANCHE;
+              state.walletChainId = AVALANCHE;
+            }
+            if (change === "hide") state.view = false;
+            if (change === "unmount") view.unmount();
+            else state.notify();
           });
           release();
           await settle();
@@ -322,7 +359,7 @@ describe("WalletSendView", () => {
             .soft(requests, `${change} at ${boundary}`)
             .toHaveLength(isUnchanged && ["recipient", "amount"].includes(change) ? 1 : 0);
           expect.soft(state.errorToast, `${change} at ${boundary}`).not.toHaveBeenCalled();
-          if (change !== "close") {
+          if (change !== "unmount") {
             expect.soft(recipientInput.disabled, `${change} at ${boundary}`).toBe(false);
           }
           cleanup();
