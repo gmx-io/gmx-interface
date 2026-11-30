@@ -82,7 +82,7 @@ export class KyberSwapSlippageError extends Error {
   }
 }
 
-const KYBER_SWAP_TXN_DATA_TIMEOUT_MS = 10_000;
+export const KYBER_SWAP_REQUEST_TIMEOUT_MS = 10_000;
 
 export async function getKyberSwapTxnData({
   chainId,
@@ -114,7 +114,7 @@ export async function getKyberSwapTxnData({
 
   const excludedSources = EXCLUDED_KYBER_SWAP_SOURCES[chainId]?.join(",");
 
-  const timeoutSignal = AbortSignal.timeout(KYBER_SWAP_TXN_DATA_TIMEOUT_MS);
+  const timeoutSignal = AbortSignal.timeout(KYBER_SWAP_REQUEST_TIMEOUT_MS);
   const requestSignal = signal ? combineAbortSignals(signal, timeoutSignal).signal : timeoutSignal;
 
   // Step 1: Get route
