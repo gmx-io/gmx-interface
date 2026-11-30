@@ -147,6 +147,7 @@ import SpinnerIcon from "img/ic_spinner.svg?react";
 
 import { MarginDestinationDialog } from "./MarginDestinationDialog";
 import { PositionSellerAdvancedRows } from "./PositionSellerAdvancedDisplayRows";
+import { useShouldPreselectGmxAccountCloseDestination } from "./useShouldPreselectGmxAccountCloseDestination";
 import { HighPriceImpactOrFeesWarningCard } from "../HighPriceImpactOrFeesWarningCard/HighPriceImpactOrFeesWarningCard";
 import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 import { getSplitReceiveSwapProfitFeeWarning } from "./SplitReceiveSwapProfitFeeWarning";
@@ -186,7 +187,9 @@ export function PositionSeller() {
   useInitCollateralCloseDestination();
   const defaultReceiveToGmxAccount = settings.receiveToGmxAccount ?? false;
   const [chosenReceiveToGmxAccount, setChosenReceiveToGmxAccount] = useState<boolean>();
-  const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? defaultReceiveToGmxAccount;
+  // not saved as the default and opens no prompt: it is not the user's choice
+  const [isGmxAccountPreselected, setIsGmxAccountPreselected] = useState(false);
+  const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? (isGmxAccountPreselected || defaultReceiveToGmxAccount);
   const effectiveIsReceiveToGmxAccount = isReceiveToGmxAccount && expressOrdersEnabled;
   const [isDestinationDialogVisible, setIsDestinationDialogVisible] = useState(false);
   const [dialogHidden, setDialogHidden] = useLocalStorageSerializeKey(
@@ -293,6 +296,7 @@ export function PositionSeller() {
         closeSizeReset();
         setIsUsdgChosenInsteadOfUsdc(false);
         setChosenReceiveToGmxAccount(undefined);
+        setIsGmxAccountPreselected(false);
       }, 200);
     }
   }, [isVisible, resetPositionSeller, closeSizeReset]);
@@ -507,8 +511,8 @@ export function PositionSeller() {
   const { formId, isActiveForm } = useActiveForm();
 
   const {
-    expressParams,
-    isLoading: isExpressLoading,
+    expressParams: destinationExpressParams,
+    isLoading: isDestinationExpressLoading,
     isMultichainSubmitDisabled,
     expressParamsPromise,
     fastExpressParams,
@@ -520,6 +524,31 @@ export function PositionSeller() {
     canSwitchGasPaymentToken: isActiveForm,
     gasPaymentTokenFallback: "skipApproval",
   });
+
+  const { shouldPreselect: shouldPreselectGmxAccount, isPending: isGmxAccountPreselectPending } =
+    useShouldPreselectGmxAccountCloseDestination({
+      isEnabled:
+        chainId === ARBITRUM &&
+        srcChainId === undefined &&
+        expressOrdersEnabled &&
+        chosenReceiveToGmxAccount === undefined &&
+        !isReceiveToGmxAccount &&
+        batchParams !== undefined,
+      orderParams: batchParams,
+      walletExpressOrdersParams: {
+        expressParams: destinationExpressParams,
+        isLoading: isDestinationExpressLoading,
+      },
+    });
+  // hides the wallet's insufficient-fee error until the GMX Account check settles
+  const expressParams = isGmxAccountPreselectPending ? undefined : destinationExpressParams;
+  const isExpressLoading = isDestinationExpressLoading || isGmxAccountPreselectPending;
+
+  useEffect(() => {
+    if (shouldPreselectGmxAccount) {
+      setIsGmxAccountPreselected(true);
+    }
+  }, [shouldPreselectGmxAccount]);
 
   const approvalTokens = useMemo(() => {
     const gasPaymentTokenToApprove = getGasPaymentTokenToApprove(expressParams);
