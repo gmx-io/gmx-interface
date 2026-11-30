@@ -8,7 +8,11 @@ import { ExpressOrdersParamsResult, useExpressOrdersParams } from "domain/synthe
 import { getFeeBalancePayabilityWithAnyGasToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import type { TokensData } from "domain/tokens";
 import { getByKey } from "lib/objects";
-import { BatchOrderTxnParams, getBatchTotalPayCollateralAmount } from "sdk/utils/orderTransactions";
+import {
+  BatchOrderTxnParams,
+  getBatchTotalExecutionFee,
+  getBatchTotalPayCollateralAmount,
+} from "sdk/utils/orderTransactions";
 
 const GMX_ACCOUNT_CHECK_TIMEOUT_MS = 10_000;
 
@@ -27,6 +31,10 @@ export function useShouldPreselectGmxAccountCloseDestination({
   const tokensData = useSelector(selectTokensData);
   const unavailableTokenAddresses = useSelector(selectUnavailableGasPaymentTokenAddresses);
   const payAmounts = useMemo(() => (orderParams ? getBatchTotalPayCollateralAmount(orderParams) : {}), [orderParams]);
+  const classicExecutionFeeAmount =
+    orderParams && tokensData
+      ? getBatchTotalExecutionFee({ batchParams: orderParams, chainId, tokensData })?.feeTokenAmount
+      : undefined;
   const getIsEstimateFresh = useGetIsEstimateFromThisOpening(isVisible, tokensData);
   const walletExpressParams = walletExpressOrdersParams.expressParams;
   const isWalletEstimateFresh = getIsEstimateFresh(walletExpressParams);
@@ -45,10 +53,14 @@ export function useShouldPreselectGmxAccountCloseDestination({
           tokensData,
           payAmounts,
           unavailableTokenAddresses,
+          classicExecutionFeeAmount,
         })
       : "unknown";
   const isWalletShort = walletPayability === "cannot" && isWalletEstimateFresh;
   const isWaitingForFreshWalletEstimate = walletPayability === "cannot" && !isWalletEstimateFresh;
+  // without an estimate, unloaded balances or execution fee must not read as a wallet that can pay
+  const isWaitingForWalletBalances =
+    isEnabled && !walletExpressOrdersParams.isLoading && !walletExpressParams && walletPayability === "unknown";
 
   const gmxAccountExpressOrdersParams = useExpressOrdersParams({
     orderParams: isWalletShort ? orderParams : undefined,
@@ -69,10 +81,11 @@ export function useShouldPreselectGmxAccountCloseDestination({
           tokensData,
           payAmounts,
           unavailableTokenAddresses,
+          classicExecutionFeeAmount,
         })
       : "unknown";
 
-  const isChecking = isWalletShort || isWaitingForFreshWalletEstimate;
+  const isChecking = isWalletShort || isWaitingForFreshWalletEstimate || isWaitingForWalletBalances;
   const [isCheckTimedOut, setIsCheckTimedOut] = useState(false);
 
   useEffect(() => {

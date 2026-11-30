@@ -380,6 +380,8 @@ describe("close fee payability with any gas payment token TRD-216", () => {
       expected: "can",
     },
     { balance: "wallet", symbol: undefined, validations: undefined, tokens: { walletEth: ONE_ETH }, expected: "can" },
+    // 1 wei can't send the close's execution fee as a Classic transaction
+    { balance: "wallet", symbol: undefined, validations: undefined, tokens: { walletEth: 1n }, expected: "cannot" },
   ] as const)(
     "$balance with $symbol fee token ($validations) and $tokens: $expected",
     ({ balance, symbol, validations, tokens, expected }) => {
@@ -395,6 +397,7 @@ describe("close fee payability with any gas payment token TRD-216", () => {
           tokensData,
           payAmounts: {},
           unavailableTokenAddresses: [],
+          classicExecutionFeeAmount: RELAYER_FEE,
         })
       ).toBe(expected);
     }

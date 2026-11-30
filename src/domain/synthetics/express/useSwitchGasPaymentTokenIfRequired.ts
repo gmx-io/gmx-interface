@@ -1,5 +1,6 @@
 import { t } from "@lingui/macro";
 import { useEffect } from "react";
+import { zeroAddress } from "viem";
 
 import { selectUnavailableGasPaymentTokenAddresses } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
@@ -89,7 +90,8 @@ export function findNextGasPaymentToken({
 /**
  * Like `getFeeBalancePayability`, but the balance can still pay when another of its gas payment tokens covers
  * the fee (the fee form switches to it) or when the saved token only lacks an approval.
- * Without an estimate (the saved wallet token can't pay fees right now), any usable wallet gas token counts as paying
+ * Without an estimate (the saved wallet token can't pay fees right now), any usable wallet gas token counts as paying,
+ * and otherwise the order goes as a Classic transaction that sends its execution fee in the native token
  */
 export function getFeeBalancePayabilityWithAnyGasToken({
   chainId,
@@ -98,6 +100,7 @@ export function getFeeBalancePayabilityWithAnyGasToken({
   tokensData,
   payAmounts,
   unavailableTokenAddresses,
+  classicExecutionFeeAmount,
 }: {
   chainId: number;
   isGmxAccount: boolean;
@@ -105,6 +108,7 @@ export function getFeeBalancePayabilityWithAnyGasToken({
   tokensData: TokensData | undefined;
   payAmounts: Record<string, bigint>;
   unavailableTokenAddresses: string[];
+  classicExecutionFeeAmount: bigint | undefined;
 }): FeeBalancePayability {
   if (!expressParams && !isGmxAccount) {
     const walletBalances = getGasPaymentTokens(chainId)
@@ -113,6 +117,11 @@ export function getFeeBalancePayabilityWithAnyGasToken({
 
     if (walletBalances.some((balance) => balance === undefined)) return "unknown";
     if (walletBalances.some((balance) => (balance ?? 0n) > 0n)) return "can";
+
+    const nativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+    if (nativeBalance === undefined || classicExecutionFeeAmount === undefined) return "unknown";
+
+    return nativeBalance >= classicExecutionFeeAmount ? "can" : "cannot";
   }
 
   if (!expressParams || !getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)) {
