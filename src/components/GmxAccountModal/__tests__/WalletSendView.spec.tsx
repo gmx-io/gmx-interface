@@ -69,10 +69,7 @@ vi.mock("lib/wallets", async (importOriginal) => ({
     state.walletChainId = chainId;
   },
 }));
-vi.mock("lib/metrics", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("lib/metrics")>()),
-  metrics: { pushError: () => undefined, pushEvent: () => undefined },
-}));
+vi.mock("lib/metrics/reportHandledRejection", () => ({ reportHandledRejection: () => () => undefined }));
 vi.mock("lib/wallets/useWallet", () => ({ default: () => ({ account: state.account }) }));
 vi.mock("context/GmxAccountContext/hooks", () => ({
   useGmxAccountModalOpen: () => [

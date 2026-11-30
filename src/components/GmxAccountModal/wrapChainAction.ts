@@ -3,7 +3,7 @@ import { getAccount, getChainId, getWalletClient } from "@wagmi/core";
 import type { AnyChainId, SettlementChainId } from "config/chains";
 import { SELECTED_SETTLEMENT_CHAIN_ID_KEY } from "config/localStorage";
 import { isSettlementChain } from "config/multichain";
-import { metrics } from "lib/metrics";
+import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { switchNetwork, WalletSigner } from "lib/wallets";
 import { clientToSigner } from "lib/wallets/useEthersSigner";
 import { getWagmiConfig } from "lib/wallets/walletConfig";
@@ -51,6 +51,6 @@ export async function wrapChainAction(
     await action(signer);
   } finally {
     // A rejected switch back must not turn an already sent transaction into a failure the user would retry
-    await switchNetwork(currentChainId, true).catch((error) => metrics.pushError(error, "wrapChainAction.switchBack"));
+    await switchNetwork(currentChainId, true).catch(reportHandledRejection("wrapChainAction.switchBack"));
   }
 }
