@@ -485,6 +485,37 @@ describe("externalSwapSelectors", () => {
       expect(selectIsWaitingForExternalSwapQuote(state)).toBe(false);
     });
 
+    // the quote costs 5 of 1 200 USD (~42 bps); "optional" needs internal costs above 15 bps
+    it.each([
+      { name: "the quote in use", internalFeeBps: 100n, isWaiting: true },
+      { name: "a quote the internal route beats", internalFeeBps: 30n, isWaiting: false },
+    ])("waits on an optional route after a size edit invalidates $name TRD-202", ({ internalFeeBps, isWaiting }) => {
+      const before = createMockState({ tradebox: { ...defaultState.tradebox, focusedInput: "to" } });
+      const inputs = selectExternalSwapInputs(before)!;
+      mockSwapPathStats.totalFeesDeltaUsd = -(inputs.internalSwapAmounts.usdIn * internalFeeBps) / 10_000n;
+
+      const key = getExternalSwapRequestKey({
+        fromTokenAddress: tokensData.ETH.address,
+        toTokenAddress: tokensData.USDC.address,
+        strategy: inputs.strategy,
+        amountIn: inputs.amountIn,
+        desiredAmountOut: undefined,
+        slippage: DEFAULT_SLIPPAGE,
+        inputsKey: selectExternalSwapRequestInputsKey(before),
+      })!;
+
+      const after = createMockState({
+        tradebox: { ...defaultState.tradebox, focusedInput: "to", toTokenInputValue: "1801" },
+        externalSwap: {
+          ...defaultState.externalSwap,
+          requestResult: { status: "success", key, quote: mockBaseSwapQuote },
+        },
+      });
+
+      expect(selectExternalSwapDesirability(after)).toBe("optional");
+      expect(selectIsWaitingForExternalSwapQuote(after)).toBe(isWaiting);
+    });
+
     it("returns true when external routing is required and the quote is still loading", () => {
       findSwapPathFn = vi.fn().mockReturnValue(undefined);
 

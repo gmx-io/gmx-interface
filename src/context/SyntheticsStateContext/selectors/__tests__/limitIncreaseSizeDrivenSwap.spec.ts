@@ -142,6 +142,7 @@ describe("tradebox — size-driven limit increase paid through an external swap"
     { name: "a trigger edit", change: { triggerPriceInputValue: "2201" }, isLoading: true },
     { name: "a size edit", change: { toTokenInputValue: "1.001" }, isLoading: true },
     { name: "a leverage edit", change: { leverageOption: 10.01 }, isLoading: true },
+    { name: "a flip to long", change: { tradeType: TradeType.Long }, isLoading: true },
   ])("refetches the aggregator quote only after a user edit: $name TRD-202", ({ base, change, isLoading }) => {
     const before = stateFor({ tradeType: TradeType.Short, triggerPriceInputValue: "2200", ...base });
     const inputs = selectExternalSwapInputs(before)!;

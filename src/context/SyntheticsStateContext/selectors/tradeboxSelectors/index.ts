@@ -181,11 +181,12 @@ export const selectSetExternalSwapRequestResult = (s: SyntheticsState) => s.exte
 export const selectExternalSwapRequestInputsKey = createSelector((q) => {
   if (q(selectExternalSwapInputs)?.strategy !== "leverageBySize") return undefined;
 
-  const { isLimit } = q(selectTradeboxTradeFlags);
+  const { isLimit, isLong } = q(selectTradeboxTradeFlags);
   const typedSizeUsd = q(selectTradeboxTypedSizeUsd);
   const size = typedSizeUsd ? `usd:${typedSizeUsd.sizeInputValue}` : `tokens:${q(selectTradeboxToTokenInputValue)}`;
+  const trigger = isLimit ? q(selectTradeboxTriggerPriceInputValue) : "";
 
-  return `${isLimit ? q(selectTradeboxTriggerPriceInputValue) : ""}:${size}:${q(selectTradeboxLeverage)}`;
+  return `${q(selectTradeboxMarketAddress)}:${isLong}:${trigger}:${size}:${q(selectTradeboxLeverage)}`;
 });
 
 const selectCurrentExternalSwapRequestKey = createSelector((q) => {
@@ -223,15 +224,29 @@ export const selectShouldForceExternalSwap = (s: SyntheticsState) => s.externalS
 export const selectSetShouldForceExternalSwap = (s: SyntheticsState) => s.externalSwap.setShouldForceExternalSwap;
 
 export const selectIsWaitingForExternalSwapQuote = createSelector((q) => {
-  if (q(selectExternalSwapDesirability) !== "required") return false;
-
   const externalSwapInputs = q(selectExternalSwapInputs);
   if (!externalSwapInputs || externalSwapInputs.amountIn <= 0n) return false;
 
-  return q(selectExternalSwapIsLoading);
+  if (!q(selectExternalSwapIsLoading)) return false;
+  if (q(selectExternalSwapDesirability) === "required") return true;
+
+  // an edit made the quote in use stale: wait for its refetch instead of submitting the internal route meanwhile
+  const storedKey = q(selectExternalSwapRequestResult)?.key;
+  return (
+    storedKey?.inputsKey !== q(selectExternalSwapRequestInputsKey) && q(selectStoredExternalSwapQuote) !== undefined
+  );
 });
 
 export const selectExternalSwapQuote = createSelector((q) => {
+  const result = q(selectExternalSwapRequestResult);
+  if (!externalSwapRequestKeysMatch(result?.key, q(selectCurrentExternalSwapRequestKey))) return undefined;
+
+  return q(selectStoredExternalSwapQuote);
+});
+
+// The stored quote for the current token pair, strategy and slippage, valued at the current prices,
+// when it would be chosen over the internal swap. It may have been requested for other inputs.
+const selectStoredExternalSwapQuote = createSelector((q) => {
   const inputs = q(selectExternalSwapInputs);
   const result = q(selectExternalSwapRequestResult);
   const currentKey = q(selectCurrentExternalSwapRequestKey);
@@ -250,7 +265,7 @@ export const selectExternalSwapQuote = createSelector((q) => {
   if (!inputs || !tokenIn || !tokenOut) return undefined;
   if (
     result?.status !== "success" ||
-    !externalSwapRequestKeysMatch(result.key, currentKey) ||
+    result.key.structuralKey !== currentKey?.structuralKey ||
     result.quote.amountIn === 0n
   )
     return undefined;
@@ -509,19 +524,13 @@ const selectExternalSwapInputsByLeverageSize = createSelector((q) => {
   const leverage = q(selectTradeboxLeverage);
   const uiFeeFactor = q(selectUiFeeFactor);
 
-  const existingPosition = q(selectTradeboxExistingPosition);
+  const existingPosition = q(selectTradeboxExistingPositionForPreview);
 
   const findSwapPath = q(selectTradeboxFindSwapPath);
 
   if (!tokenIn || !collateralToken || !marketInfo || leverage === undefined) {
     return undefined;
   }
-
-  const isLiquidatedBeforeTrigger = getIsPositionLiquidatedBeforeTrigger({
-    liqPrice: existingPosition?.liquidationPrice,
-    triggerPrice: tradeFlags.isLimit ? triggerPrice : undefined,
-    isLong: tradeFlags.isLong,
-  });
 
   return getExternalSwapInputsByLeverageSize({
     marketInfo,
@@ -532,7 +541,7 @@ const selectExternalSwapInputsByLeverageSize = createSelector((q) => {
     uiFeeFactor,
     triggerPrice,
     limitOrderType: getLimitOrderTypeByTradeMode(tradeMode),
-    existingPosition: isLiquidatedBeforeTrigger ? undefined : existingPosition,
+    existingPosition,
     leverage,
     isLong: tradeFlags.isLong,
     userReferralInfo,
@@ -2192,13 +2201,6 @@ const selectTradeboxIsNeedSwap = createSelector((q) => {
   const swapToToken = q(selectTradeboxSelectSwapToToken);
 
   return fromToken && swapToToken && !getIsEquivalentTokens(fromToken, swapToToken);
-});
-
-const selectTradeboxExistingPosition = createSelector((q) => {
-  const selectedPositionKey = q(selectTradeboxSelectedPositionKey);
-  const positionsInfoData = q(selectPositionsInfoData);
-
-  return getByKey(positionsInfoData, selectedPositionKey);
 });
 
 export const selectTradeboxCloseSizeUsd = createSelector((q) => {

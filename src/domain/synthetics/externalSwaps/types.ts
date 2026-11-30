@@ -2,6 +2,7 @@ import { ExternalSwapCalculationStrategy, ExternalSwapQuote } from "sdk/utils/tr
 
 export type ExternalSwapRequestKey = {
   structuralKey: string;
+  inputsKey?: string;
   amount: bigint;
   strategy: ExternalSwapCalculationStrategy;
 };

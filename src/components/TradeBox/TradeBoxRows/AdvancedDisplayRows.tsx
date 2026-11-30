@@ -6,7 +6,7 @@ import {
   selectShowDebugValues,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import {
-  selectExternalSwapIsLoading,
+  selectIsWaitingForExternalSwapQuote,
   selectTradeboxAdvancedOptions,
   selectTradeboxDecreasePositionAmounts,
   selectTradeboxDefaultTriggerAcceptablePriceImpactBps,
@@ -169,7 +169,7 @@ export function TradeBoxAdvancedGroups({
   const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const limitPrice = useSelector(selectTradeboxTriggerPrice);
-  const isExternalSwapLoading = useSelector(selectExternalSwapIsLoading);
+  const isWaitingForExternalSwapQuote = useSelector(selectIsWaitingForExternalSwapQuote);
 
   const setUserSelectedAcceptablePriceImpactBps = useSelector(selectTradeboxSetUserSelectedAcceptablePriceImpactBps);
   const selectedTriggerAcceptablePriceImpactBps = useSelector(selectTradeboxSelectedTriggerAcceptablePriceImpactBps);
@@ -193,7 +193,7 @@ export function TradeBoxAdvancedGroups({
 
   // the aggregator swap of a limit increase runs at order creation, bounded by this slippage
   const isLimitExternalSwap =
-    isLimit && (increaseAmounts?.swapStrategy.type === "externalSwap" || isExternalSwapLoading);
+    isLimit && (increaseAmounts?.swapStrategy.type === "externalSwap" || isWaitingForExternalSwapQuote);
 
   const collateralSpreadInfo = useSelector(selectTradeboxCollateralSpreadInfo);
 
