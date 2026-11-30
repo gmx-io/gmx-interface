@@ -144,7 +144,8 @@ export function PositionList(p: Props) {
           hideControls
           className="flex grow flex-col bg-slate-900"
         >
-          <Table className="!w-[max(100%,1260px)] table-fixed">
+          {/* Without the TP/SL and action columns, 1060px is enough for every header in every language */}
+          <Table className={hideActions ? "!w-[max(100%,1060px)] table-fixed" : "!w-[max(100%,1260px)] table-fixed"}>
             <thead className="text-body-medium">
               <TableTheadTr>
                 <TableTh className="w-[13%]">

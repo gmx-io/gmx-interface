@@ -397,7 +397,7 @@ const COLUMN_RULES: DocsRule[] = [
   ["First column", "Give it a minimum width that fits its widest content, like a long pool name with a badge."],
   [
     "Header room",
-    "In tables whose columns can't grow, size the columns so every header fits in all languages at the table's minimum width, counting the 20px at the table edges, so no word has to break. A label with an info or filter icon stays on one line.",
+    "In tables whose columns can't grow, size the columns so every header fits in all languages at the table's minimum width, counting the 20px at the table edges, so no word has to break. A label with an info or filter icon stays on one line. Where a table hides columns (positions on a trader's page), give it its own smaller minimum width, so it only scrolls sideways when it has to.",
   ],
   ["Phones", "Tables keep their minimum width and scroll sideways inside their card."],
 ];
