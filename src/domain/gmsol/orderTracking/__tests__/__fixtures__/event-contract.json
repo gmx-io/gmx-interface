@@ -1,9 +1,6 @@
 {
   "schemaVersion": 1,
   "scope": "order-event-layout-contract",
-  "status": "source-derived-not-live-validated",
-  "parser": "not-implemented",
-  "rulesDocument": "docs/solana-order-events.md",
   "program": "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo",
   "idlCommit": "c6778dc9bf6444f9037c3b0d2dc219c857e1b45d",
   "idlSha256": "9bc76f2081a1f45334208618aa1b5c1a944e6f1c885c5afb696978210ba81a94",
@@ -47,655 +44,29 @@
   ],
   "lifecycleReference": {
     "url": "https://github.com/gmsol-labs/gmx-solana/pull/492",
-    "head": "15ab63420a531a2921d7e7a95217b55ac5e8d432",
-    "statusAtReview": "OPEN",
-    "failedTransactionsCovered": false,
-    "adoptedScanner": false
+    "head": "15ab63420a531a2921d7e7a95217b55ac5e8d432"
   },
   "events": [
     {
       "name": "OrderCreated",
-      "discriminatorHex": "e001e53ffe3cbe9f",
-      "fields": [
-        {
-          "name": "ts",
-          "type": "i64",
-          "payloadOffset": {
-            "min": 0,
-            "max": 0
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "store",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 8,
-            "max": 8
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "order",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 40,
-            "max": 40
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "position",
-          "type": {
-            "option": "pubkey"
-          },
-          "payloadOffset": {
-            "min": 72,
-            "max": 72
-          },
-          "size": {
-            "min": 1,
-            "max": 33
-          }
-        }
-      ],
-      "size": {
-        "min": 73,
-        "max": 105
-      }
+      "discriminatorHex": "e001e53ffe3cbe9f"
     },
     {
       "name": "OrderUpdated",
-      "discriminatorHex": "ac8cd2f16c757a91",
-      "fields": [
-        {
-          "name": "is_create",
-          "type": "bool",
-          "payloadOffset": {
-            "min": 0,
-            "max": 0
-          },
-          "size": {
-            "min": 1,
-            "max": 1
-          }
-        },
-        {
-          "name": "id",
-          "type": "u64",
-          "payloadOffset": {
-            "min": 1,
-            "max": 1
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "ts",
-          "type": "i64",
-          "payloadOffset": {
-            "min": 9,
-            "max": 9
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "slot",
-          "type": "u64",
-          "payloadOffset": {
-            "min": 17,
-            "max": 17
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "store",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 25,
-            "max": 25
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "order",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 57,
-            "max": 57
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "market_token",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 89,
-            "max": 89
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "owner",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 121,
-            "max": 121
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "params",
-          "type": {
-            "defined": {
-              "name": "OrderParamsForEvent"
-            }
-          },
-          "payloadOffset": {
-            "min": 153,
-            "max": 153
-          },
-          "size": {
-            "min": 117,
-            "max": 181
-          }
-        }
-      ],
-      "size": {
-        "min": 270,
-        "max": 334
-      }
+      "discriminatorHex": "ac8cd2f16c757a91"
     },
     {
       "name": "OrderRemoved",
-      "discriminatorHex": "549b798ef0eb9017",
-      "fields": [
-        {
-          "name": "id",
-          "type": "u64",
-          "payloadOffset": {
-            "min": 0,
-            "max": 0
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "ts",
-          "type": "i64",
-          "payloadOffset": {
-            "min": 8,
-            "max": 8
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "slot",
-          "type": "u64",
-          "payloadOffset": {
-            "min": 16,
-            "max": 16
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "store",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 24,
-            "max": 24
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "order",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 56,
-            "max": 56
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "kind",
-          "type": {
-            "defined": {
-              "name": "OrderKind"
-            }
-          },
-          "payloadOffset": {
-            "min": 88,
-            "max": 88
-          },
-          "size": {
-            "min": 1,
-            "max": 1
-          }
-        },
-        {
-          "name": "market_token",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 89,
-            "max": 89
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "owner",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 121,
-            "max": 121
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "state",
-          "type": {
-            "defined": {
-              "name": "ActionState"
-            }
-          },
-          "payloadOffset": {
-            "min": 153,
-            "max": 153
-          },
-          "size": {
-            "min": 1,
-            "max": 1
-          }
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "payloadOffset": {
-            "min": 154,
-            "max": 154
-          },
-          "size": {
-            "min": 4,
-            "max": null
-          }
-        }
-      ],
-      "size": {
-        "min": 158,
-        "max": null
-      }
+      "discriminatorHex": "549b798ef0eb9017"
     },
     {
       "name": "TradeEvent",
-      "discriminatorHex": "bddb7fd34ee661ee",
-      "fields": [
-        {
-          "name": "flags",
-          "type": "u8",
-          "payloadOffset": {
-            "min": 0,
-            "max": 0
-          },
-          "size": {
-            "min": 1,
-            "max": 1
-          }
-        },
-        {
-          "name": "padding_0",
-          "type": {
-            "array": ["u8", 7]
-          },
-          "payloadOffset": {
-            "min": 1,
-            "max": 1
-          },
-          "size": {
-            "min": 7,
-            "max": 7
-          }
-        },
-        {
-          "name": "trade_id",
-          "type": "u64",
-          "payloadOffset": {
-            "min": 8,
-            "max": 8
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "authority",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 16,
-            "max": 16
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "store",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 48,
-            "max": 48
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "market_token",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 80,
-            "max": 80
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "user",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 112,
-            "max": 112
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "position",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 144,
-            "max": 144
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "order",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 176,
-            "max": 176
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "final_output_token",
-          "type": "pubkey",
-          "payloadOffset": {
-            "min": 208,
-            "max": 208
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "ts",
-          "type": "i64",
-          "payloadOffset": {
-            "min": 240,
-            "max": 240
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "slot",
-          "type": "u64",
-          "payloadOffset": {
-            "min": 248,
-            "max": 248
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "before",
-          "type": {
-            "defined": {
-              "name": "EventPositionState"
-            }
-          },
-          "payloadOffset": {
-            "min": 256,
-            "max": 256
-          },
-          "size": {
-            "min": 272,
-            "max": 272
-          }
-        },
-        {
-          "name": "after",
-          "type": {
-            "defined": {
-              "name": "EventPositionState"
-            }
-          },
-          "payloadOffset": {
-            "min": 528,
-            "max": 528
-          },
-          "size": {
-            "min": 272,
-            "max": 272
-          }
-        },
-        {
-          "name": "transfer_out",
-          "type": {
-            "defined": {
-              "name": "EventTransferOut"
-            }
-          },
-          "payloadOffset": {
-            "min": 800,
-            "max": 800
-          },
-          "size": {
-            "min": 72,
-            "max": 72
-          }
-        },
-        {
-          "name": "padding_1",
-          "type": {
-            "array": ["u8", 8]
-          },
-          "payloadOffset": {
-            "min": 872,
-            "max": 872
-          },
-          "size": {
-            "min": 8,
-            "max": 8
-          }
-        },
-        {
-          "name": "prices",
-          "type": {
-            "defined": {
-              "name": "EventTradePrices"
-            }
-          },
-          "payloadOffset": {
-            "min": 880,
-            "max": 880
-          },
-          "size": {
-            "min": 96,
-            "max": 96
-          }
-        },
-        {
-          "name": "execution_price",
-          "type": "u128",
-          "payloadOffset": {
-            "min": 976,
-            "max": 976
-          },
-          "size": {
-            "min": 16,
-            "max": 16
-          }
-        },
-        {
-          "name": "price_impact_value",
-          "type": "i128",
-          "payloadOffset": {
-            "min": 992,
-            "max": 992
-          },
-          "size": {
-            "min": 16,
-            "max": 16
-          }
-        },
-        {
-          "name": "price_impact_diff",
-          "type": "u128",
-          "payloadOffset": {
-            "min": 1008,
-            "max": 1008
-          },
-          "size": {
-            "min": 16,
-            "max": 16
-          }
-        },
-        {
-          "name": "pnl",
-          "type": {
-            "defined": {
-              "name": "EventTradePnl"
-            }
-          },
-          "payloadOffset": {
-            "min": 1024,
-            "max": 1024
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        },
-        {
-          "name": "fees",
-          "type": {
-            "defined": {
-              "name": "EventTradeFees"
-            }
-          },
-          "payloadOffset": {
-            "min": 1056,
-            "max": 1056
-          },
-          "size": {
-            "min": 144,
-            "max": 144
-          }
-        },
-        {
-          "name": "output_amounts",
-          "type": {
-            "defined": {
-              "name": "EventTradeOutputAmounts"
-            }
-          },
-          "payloadOffset": {
-            "min": 1200,
-            "max": 1200
-          },
-          "size": {
-            "min": 32,
-            "max": 32
-          }
-        }
-      ],
-      "size": {
-        "min": 1232,
-        "max": 1232
-      }
+      "discriminatorHex": "bddb7fd34ee661ee"
     }
   ],
   "types": [
     {
       "name": "OrderCreated",
-      "docs": ["Order created event."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -726,15 +97,6 @@
     },
     {
       "name": "OrderUpdated",
-      "docs": [
-        "An event indicating that an order is created or updated.",
-        "",
-        "# Notes",
-        "- For compatibility reasons, the [`OrderUpdated`] event is not emitted",
-        "by the (deprecated) `create_order` and `update_order` instructions.",
-        "As a result, there is no guarantee that every order will have",
-        "corresponding [`OrderUpdated`] events."
-      ],
       "type": {
         "kind": "struct",
         "fields": [
@@ -792,7 +154,6 @@
     },
     {
       "name": "OrderParamsForEvent",
-      "docs": ["Order parameters for event."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -873,10 +234,6 @@
     },
     {
       "name": "OrderKind",
-      "docs": ["Order Kind."],
-      "repr": {
-        "kind": "rust"
-      },
       "type": {
         "kind": "enum",
         "variants": [
@@ -912,10 +269,6 @@
     },
     {
       "name": "DecreasePositionSwapType",
-      "docs": ["Swap Type for the decrease position action."],
-      "repr": {
-        "kind": "rust"
-      },
       "type": {
         "kind": "enum",
         "variants": [
@@ -933,7 +286,6 @@
     },
     {
       "name": "OrderRemoved",
-      "docs": ["Order removed event."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1000,10 +352,6 @@
     },
     {
       "name": "ActionState",
-      "docs": ["Action State."],
-      "repr": {
-        "kind": "rust"
-      },
       "type": {
         "kind": "enum",
         "variants": [
@@ -1021,7 +369,6 @@
     },
     {
       "name": "TradeEvent",
-      "docs": ["Trade event."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1175,7 +522,6 @@
     },
     {
       "name": "EventPositionState",
-      "docs": ["Position State."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1246,7 +592,6 @@
     },
     {
       "name": "EventTransferOut",
-      "docs": ["Transfer Out."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1306,7 +651,6 @@
     },
     {
       "name": "EventTradePrices",
-      "docs": ["Trade Prices."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1342,7 +686,6 @@
     },
     {
       "name": "EventTradePrice",
-      "docs": ["Price."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1361,7 +704,6 @@
     },
     {
       "name": "EventTradePnl",
-      "docs": ["Trade PnL."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1380,7 +722,6 @@
     },
     {
       "name": "EventTradeFees",
-      "docs": ["Trade Fees."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1434,7 +775,6 @@
     },
     {
       "name": "EventTradeOutputAmounts",
-      "docs": ["Output amounts."],
       "type": {
         "kind": "struct",
         "fields": [
@@ -1451,12 +791,5 @@
         ]
       }
     }
-  ],
-  "pending": [
-    "real receipt fixtures",
-    "strict TS parser",
-    "offline lifecycle reducer",
-    "failed metadata and mutation acceptance",
-    "live program layout compatibility"
   ]
 }

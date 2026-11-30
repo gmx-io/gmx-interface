@@ -130,8 +130,9 @@ describe("Solana order notification lifecycle", () => {
     expect(fakes.dismiss).toHaveBeenCalledWith(toastId);
   });
 
-  it("ends tracking on a wallet or network change, even one switched back, and never reopens a toast", async () => {
-    for (const close of ["wallet", "network", "dismiss", "unmount"] as const) {
+  it.each(["wallet", "network", "dismiss", "unmount"] as const)(
+    "ends tracking on a wallet or network change, even one switched back, and never reopens a toast: %s",
+    async (close) => {
       const view = mount();
       const notification = view.begin(true);
       const { toastId, onClose } = latestToast().options;
@@ -159,9 +160,6 @@ describe("Solana order notification lifecycle", () => {
       const count = fakes.toasts.length;
       act(() => notification.failed(new Error("late failure")));
       expect(fakes.toasts.length).toBe(count);
-      cleanup();
-      fakes.refresh.mockClear();
-      fakes.dismiss.mockClear();
     }
-  });
+  );
 });

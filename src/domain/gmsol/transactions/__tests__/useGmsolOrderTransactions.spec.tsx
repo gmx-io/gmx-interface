@@ -2,7 +2,7 @@ import { i18n } from "@lingui/core";
 import { getBase58Decoder } from "@solana/kit";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { useContext } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
@@ -90,9 +90,11 @@ beforeEach(() => {
   setAbFlagEnabled("solanaNetwork", true);
   setIsSolanaNetworkSelected(true);
   solanaActiveSession.publishWallet({ address: "owner", signTransaction: mocks.sign });
+  vi.mocked(refreshGmsolAccountDataAfterTransaction).mockReset();
 });
 afterEach(() => {
   cleanup();
+  setPendingGmsolSubmission("owner", undefined);
   solanaActiveSession.publishWallet(undefined);
   vi.clearAllMocks();
 });
@@ -143,8 +145,9 @@ it("refuses a second submission before the wallet and before any toast FESOL-56"
   act(() => submission.release());
 });
 
-it("drops a signed order after the wallet or the network switches away and back FESOL-56", async () => {
-  for (const change of ["wallet", "network"] as const) {
+it.each(["wallet", "network"] as const)(
+  "drops a signed order after the wallet or the network switches away and back FESOL-56: %s",
+  async (change) => {
     const finishSigning = sendAfterSigning();
     render(
       <GmxSdkProvider>
@@ -168,10 +171,8 @@ it("drops a signed order after the wallet or the network switches away and back 
     const rejected = expect(result).rejects.toThrow("Solana session changed before sending");
     await finishSigning();
     await rejected;
-    cleanup();
-    vi.clearAllMocks();
   }
-});
+);
 
 it("frees the shared submitter when the wallet prompt times out TRD-72", async () => {
   let isHeldDuringSend: boolean | undefined;
@@ -202,12 +203,7 @@ it("frees the shared submitter when the wallet prompt times out TRD-72", async (
   act(() => next!.release());
 });
 
-it("reconciles each stored record shape into the setup, expiry or unresolved state TRD-72", async () => {
-  render(
-    <GmxSdkProvider>
-      <Probe />
-    </GmxSdkProvider>
-  );
+describe("reconciling a stored record", () => {
   const [setup, orders] = [1, 2].map((byte) => getBase58Decoder().decode(new Uint8Array(64).fill(byte)));
   const prepared = { confirmedSignatures: [setup], wrappedLamports: "5" };
   const preparing: Partial<PendingGmsolSubmission> = { operation: "prepare", orderAddresses: [], ownWrapLamports: "7" };
@@ -231,25 +227,29 @@ it("reconciles each stored record shape into the setup, expiry or unresolved sta
     [{ origin: "close" }, null, ["failed", "expired", [], 0n]],
     [{ origin: "swap" as never }, null, ["failed", "expired", [], 0n]],
   ];
-  for (const [fields, status, expected] of rows) {
-    const record = { signature: orders, orderAddresses: ["order"], lastValidBlockHeight: "1", ...fields };
-    setPendingGmsolSubmission("owner", { operation: "create", ...record });
-    mocks.status.mockReturnValue(status);
-    const submission = state.acquire("owner")!;
-    const error = await submission.submit(undefined).catch((caught: unknown) => caught);
-    act(() => submission.release());
-    const { submission: outcome, failure, signatures } = classifyOrderFailure(error);
-    expect([outcome, failure, signatures, getPreparedWrappedLamports(error)], JSON.stringify(fields)).toEqual(expected);
-  }
-  setPendingGmsolSubmission("owner", undefined);
+  it.each(rows)(
+    "reconciles each stored record shape into the setup, expiry or unresolved state TRD-72: row %#",
+    async (fields, status, expected) => {
+      render(
+        <GmxSdkProvider>
+          <Probe />
+        </GmxSdkProvider>
+      );
+      const record = { signature: orders, orderAddresses: ["order"], lastValidBlockHeight: "1", ...fields };
+      setPendingGmsolSubmission("owner", { operation: "create", ...record });
+      mocks.status.mockReturnValue(status);
+      const submission = state.acquire("owner")!;
+      const error = await submission.submit(undefined).catch((caught: unknown) => caught);
+      act(() => submission.release());
+      const { submission: outcome, failure, signatures } = classifyOrderFailure(error);
+      expect([outcome, failure, signatures, getPreparedWrappedLamports(error)], JSON.stringify(fields)).toEqual(
+        expected
+      );
+    }
+  );
 });
 
-it("settles a confirmed or failed earlier order, clears its record and reports the outcome TRD-72", async () => {
-  render(
-    <GmxSdkProvider>
-      <Probe />
-    </GmxSdkProvider>
-  );
+describe("settling an earlier order", () => {
   const signature = getBase58Decoder().decode(new Uint8Array(64).fill(2));
   const confirmed = { err: null, confirmationStatus: "confirmed", slot: 3n };
   const failed = { ...confirmed, err: { InstructionError: [0, { Custom: 1 }] } };
@@ -278,34 +278,41 @@ it("settles a confirmed or failed earlier order, clears its record and reports t
       "The previous transaction failed. Review the order before submitting again.",
     ],
   ];
-  for (const [fields, status, refreshError, expected] of rows) {
-    setPendingGmsolSubmission("owner", { signature, orderAddresses: [], operation: "create", ...fields });
-    mocks.status.mockReturnValue(status);
-    vi.mocked(refreshGmsolAccountDataAfterTransaction).mockReset();
-    if (refreshError) vi.mocked(refreshGmsolAccountDataAfterTransaction).mockRejectedValueOnce(refreshError);
-    const onSubmitted = vi.fn();
-    const submission = state.acquire("owner")!;
-    const outcome = await submission.submit(undefined, { onSubmitted }).catch((error: unknown) => error);
-    act(() => submission.release());
-    const label = `${fields.operation} ${status === failed ? "failed" : "confirmed"}`;
-    if (typeof expected === "string") {
-      expect(outcome, label).toBeInstanceOf(Error);
-      expect(outcome, label).toMatchObject({ message: expected });
-      expect(classifyOrderFailure(outcome), label).toMatchObject({
-        submission: "failed",
-        failure: undefined,
-        signatures: [],
-      });
-    } else {
-      expect(outcome, label).toEqual(expected);
+  it.each(rows)(
+    "settles a confirmed or failed earlier order, clears its record and reports the outcome TRD-72: row %#",
+    async (fields, status, refreshError, expected) => {
+      render(
+        <GmxSdkProvider>
+          <Probe />
+        </GmxSdkProvider>
+      );
+      setPendingGmsolSubmission("owner", { signature, orderAddresses: [], operation: "create", ...fields });
+      mocks.status.mockReturnValue(status);
+      if (refreshError) vi.mocked(refreshGmsolAccountDataAfterTransaction).mockRejectedValueOnce(refreshError);
+      const onSubmitted = vi.fn();
+      const submission = state.acquire("owner")!;
+      const outcome = await submission.submit(undefined, { onSubmitted }).catch((error: unknown) => error);
+      act(() => submission.release());
+      const label = `${fields.operation} ${status === failed ? "failed" : "confirmed"}`;
+      if (typeof expected === "string") {
+        expect(outcome, label).toBeInstanceOf(Error);
+        expect(outcome, label).toMatchObject({ message: expected });
+        expect(classifyOrderFailure(outcome), label).toMatchObject({
+          submission: "failed",
+          failure: undefined,
+          signatures: [],
+        });
+      } else {
+        expect(outcome, label).toEqual(expected);
+      }
+      expect(onSubmitted.mock.calls, label).toEqual(typeof expected === "string" ? [] : [[outcome]]);
+      const refreshes = vi
+        .mocked(refreshGmsolAccountDataAfterTransaction)
+        .mock.calls.map(([, owner, slot]) => [owner, slot]);
+      expect(refreshes, label).toEqual(typeof expected === "string" ? [] : [["owner", 3]]);
+      expect(getPendingGmsolSubmission("owner"), label).toBeUndefined();
     }
-    expect(onSubmitted.mock.calls, label).toEqual(typeof expected === "string" ? [] : [[outcome]]);
-    const refreshes = vi
-      .mocked(refreshGmsolAccountDataAfterTransaction)
-      .mock.calls.map(([, owner, slot]) => [owner, slot]);
-    expect(refreshes, label).toEqual(typeof expected === "string" ? [] : [["owner", 3]]);
-    expect(getPendingGmsolSubmission("owner"), label).toBeUndefined();
-  }
+  );
 });
 
 it("reports an earlier order as confirmed only to its own origin or when its record has none TRD-72", async () => {
@@ -353,7 +360,6 @@ it("reports an earlier order as confirmed only to its own origin or when its rec
         );
       }
   }
-  setPendingGmsolSubmission("owner", undefined);
 });
 
 it("reports only the TP/SL entries whose own order confirmed TRD-72", async () => {

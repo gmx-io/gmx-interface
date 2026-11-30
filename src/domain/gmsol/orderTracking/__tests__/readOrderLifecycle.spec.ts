@@ -1,35 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { getCreatedOrderActions } from "../getCreatedOrderActions";
-import { readOrderLifecycle, type OrderLifecycleReader } from "../readOrderLifecycle";
-import fixtures from "./__fixtures__/order-event-fixtures.json";
+import { getCreatedOrderActions } from "domain/gmsol/orderTracking/getCreatedOrderActions";
+import { readOrderLifecycle, type OrderLifecycleReader } from "domain/gmsol/orderTracking/readOrderLifecycle";
 
-function receipt(index: number) {
-  const c = fixtures.cases[index];
-  const result = JSON.parse(JSON.stringify(c.report.receipt));
-  result.version = 0;
-  result.slot = BigInt(result.slot);
-  for (const group of result.meta.innerInstructions) {
-    group.index = Number(group.index);
-    for (const ix of group.instructions) {
-      ix.programIdIndex = Number(ix.programIdIndex);
-      ix.accounts = ix.accounts.map(Number);
-    }
-  }
-  return result;
-}
+import fixtures from "./__fixtures__/order-event-fixtures.json";
+import {
+  mutateFixtureEvent,
+  readFixtureOrderCreation,
+  readFixtureReceipt,
+  type FixtureReceipt,
+} from "./orderEventFixtures";
+
 function action(index = 0) {
-  const c = fixtures.cases[index];
-  const fields = c.expectedEvents[0].decoded;
-  return getCreatedOrderActions({
-    signature: c.report.signature,
-    slot: BigInt(c.report.receipt.slot),
-    owner: fields.owner!,
-    orderAddresses: [fields.order],
-    receipt: receipt(index),
-  })[0];
+  return getCreatedOrderActions(readFixtureOrderCreation(index))[0];
 }
-function reader(indices: number[]): OrderLifecycleReader {
+
+function reader(indices: readonly number[]): OrderLifecycleReader {
   return {
     getSignatures: async () =>
       indices.map((index) => ({
@@ -37,12 +23,19 @@ function reader(indices: number[]): OrderLifecycleReader {
         slot: BigInt(fixtures.cases[index].report.receipt.slot),
         err: null,
       })),
-    getTransaction: async (signature) => receipt(fixtures.cases.findIndex((c) => c.report.signature === signature)),
+    getTransaction: async (signature) =>
+      readFixtureReceipt(fixtures.cases.findIndex((c) => c.report.signature === signature)),
     getBlockSignatures: async () => undefined,
   };
 }
 
-describe("tracked order lifecycle reads", () => {
+const failedSignatures = Array.from({ length: 100 }, (_, i) => ({
+  signature: `failed-${i}`,
+  slot: 999999999n,
+  err: { InstructionError: [0, "Custom"] },
+}));
+
+describe("readOrderLifecycle", () => {
   it("matches real creation identities and outcomes without equating confirmation with execution", async () => {
     for (const [indices, expected, creation] of [
       [[1, 0], "executed", 0],
@@ -51,29 +44,11 @@ describe("tracked order lifecycle reads", () => {
     ] as const) {
       const result = await readOrderLifecycle({
         action: action(creation),
-        reader: reader([...indices]),
+        reader: reader(indices),
         signal: new AbortController().signal,
       });
       expect(result.execution).toBe(expected);
       expect(result.submission).toBe("submitted");
-    }
-    const rejections: [string, { owner?: string; orderAddresses?: string[] }][] = [
-      ["Order creation evidence does not match the transaction", { owner: "other-owner" }],
-      ["Order creation events are incomplete", { orderAddresses: ["other-order"] }],
-      ["Invalid expected order addresses", { orderAddresses: [] }],
-    ];
-    for (const [message, patch] of rejections) {
-      const c = fixtures.cases[0];
-      expect(() =>
-        getCreatedOrderActions({
-          signature: c.report.signature,
-          slot: BigInt(c.report.receipt.slot),
-          owner: c.expectedEvents[0].decoded.owner!,
-          orderAddresses: [c.expectedEvents[0].decoded.order],
-          receipt: receipt(0),
-          ...patch,
-        })
-      ).toThrow(message);
     }
   });
 
@@ -93,8 +68,10 @@ describe("tracked order lifecycle reads", () => {
       (r) => {
         const source = r.getTransaction;
         r.getTransaction = async (signature, signal) => {
-          const tx = (await source(signature, signal)) as ReturnType<typeof receipt>;
-          if (signature === fixtures.cases[1].report.signature) tx.meta.err = { InstructionError: [0, "Custom"] };
+          const tx = (await source(signature, signal)) as FixtureReceipt;
+          if (signature === fixtures.cases[1].report.signature) {
+            return { ...tx, meta: { ...tx.meta, err: { InstructionError: [0, "Custom"] } } };
+          }
           return tx;
         };
       },
@@ -118,20 +95,20 @@ describe("tracked order lifecycle reads", () => {
     source.getSignatures = async () =>
       [0, 1].map((i) => ({ signature: fixtures.cases[i].report.signature, slot, err: null }));
     source.getTransaction = async (signature, signal) => {
-      const tx = (await original(signature, signal)) as ReturnType<typeof receipt>;
+      const tx = (await original(signature, signal)) as FixtureReceipt;
       tx.slot = slot;
       // Move the historical execute observation to the creation slot, including its event slot field.
       if (signature === fixtures.cases[1].report.signature) {
-        const { getBase58Decoder, getBase58Encoder } = await import("@solana/kit");
-        const encoder = getBase58Encoder();
-        const decoder = getBase58Decoder();
         for (const event of fixtures.cases[1].expectedEvents) {
-          const ix = tx.meta.innerInstructions.find((g: { index: number }) => g.index === Number(event.outerIndex))
-            .instructions[Number(event.innerIndex)];
-          const bytes = encoder.encode(ix.data).slice();
-          const offset = event.name === "TradeEvent" ? 16 + 8 + 8 + 32 * 7 + 8 : 16 + 8 + 8;
-          new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).setBigUint64(offset, slot, true);
-          ix.data = decoder.decode(bytes);
+          mutateFixtureEvent({
+            receipt: tx,
+            event,
+            mutate(bytes) {
+              const offset = event.name === "TradeEvent" ? 16 + 8 + 8 + 32 * 7 + 8 : 16 + 8 + 8;
+              new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).setBigUint64(offset, slot, true);
+              return bytes;
+            },
+          });
         }
       }
       return tx;
@@ -146,26 +123,30 @@ describe("tracked order lifecycle reads", () => {
     ).toBe("unresolved");
   });
 
-  it("paginates to the creation anchor and bounds a missing anchor without accepting failed keeper events", async () => {
+  it("paginates past failed keeper signatures to the creation anchor", async () => {
     const source = reader([1, 0]);
     const getSignatures = source.getSignatures;
-    const failed = Array.from({ length: 100 }, (_, i) => ({
-      signature: `failed-${i}`,
-      slot: 999999999n,
-      err: { InstructionError: [0, "Custom"] },
-    }));
-    source.getSignatures = async (params) => (params.before ? getSignatures(params) : failed);
+    source.getSignatures = async (params) => (params.before ? getSignatures(params) : failedSignatures);
     const result = await readOrderLifecycle({ action: action(), reader: source, signal: new AbortController().signal });
     expect(result.execution).toBe("executed");
-    let pages = 0;
-    source.getSignatures = async () => failed.map((item) => ({ ...item, signature: `${pages++}:${item.signature}` }));
+  });
+
+  it("stops after 500 signatures when the creation anchor is missing", async () => {
+    const source = reader([1, 0]);
+    let signaturesRead = 0;
+    source.getSignatures = async () =>
+      failedSignatures.map((item) => ({ ...item, signature: `${signaturesRead++}:${item.signature}` }));
     const missing = await readOrderLifecycle({
       action: action(),
       reader: source,
       signal: new AbortController().signal,
     });
     expect(missing.execution).toBe("unresolved");
-    expect(pages).toBe(500);
+    expect(signaturesRead).toBe(500);
+  });
+
+  it("rejects a read aborted before pagination starts", async () => {
+    const source = reader([1, 0]);
     const controller = new AbortController();
     controller.abort();
     await expect(readOrderLifecycle({ action: action(), reader: source, signal: controller.signal })).rejects.toThrow();

@@ -11,19 +11,11 @@ import {
 import { reduceOrderLifecycle, type OrderLifecycleInput } from "domain/gmsol/orderTracking/reduceOrderLifecycle";
 
 import fixtures from "./__fixtures__/order-event-fixtures.json";
+import { readFixtureReceipt } from "./orderEventFixtures";
 
 function transaction(index: number): OrderEventsResult {
   const c = fixtures.cases[index];
-  const receipt = JSON.parse(JSON.stringify(c.report.receipt));
-  receipt.version = 0;
-  receipt.slot = BigInt(receipt.slot);
-  for (const group of receipt.meta.innerInstructions) {
-    group.index = Number(group.index);
-    for (const ix of group.instructions) {
-      ix.programIdIndex = Number(ix.programIdIndex);
-      ix.accounts = ix.accounts.map(Number);
-    }
-  }
+  const receipt = readFixtureReceipt(index);
   return decodeOrderEvents({ network: "solana-mainnet", signature: c.report.signature, slot: receipt.slot, receipt });
 }
 function assertFixtureEvent<Name extends OrderEventName>(
@@ -65,19 +57,37 @@ function mutateEvent<Name extends OrderEventName>(
   Object.assign(event.fields, fields);
 }
 
-describe("offline order lifecycle evidence", () => {
-  it("reduces real execution and cancellation while preserving reason and separate submission", () => {
+function addNextCreation(request: OrderLifecycleInput, slot: bigint) {
+  const next = structuredClone(request.transactions[0]);
+  next.result.signature = "structural-reuse";
+  next.result.slot = slot;
+  const creation = next.result.events[0];
+  assertFixtureEvent(creation, OrderEventName.OrderUpdated);
+  creation.fields.id = 999n;
+  request.transactions.push(next);
+  return next;
+}
+
+describe("reduceOrderLifecycle", () => {
+  it("marks the executed position order closed without changing its submission", () => {
     expect(reduceOrderLifecycle(input())).toMatchObject({
       execution: "executed",
       closure: "closed",
       submission: "submitted",
     });
-    expect(reduceOrderLifecycle(input(true))).toMatchObject({
+  });
+
+  it("preserves the keeper cancellation reason without attributing it to the owner", () => {
+    const result = reduceOrderLifecycle(input(true));
+    expect(result).toMatchObject({
       execution: "cancelled",
       closure: "closed",
       reason: "executed",
     });
-    expect(reduceOrderLifecycle(input(true)).cancelledBy).toBeUndefined();
+    expect(result.cancelledBy).toBeUndefined();
+  });
+
+  it("attributes a pending order removed by its owner to the owner", () => {
     const ownerCancel = input(true);
     mutateEvent(ownerCancel, OrderEventName.OrderRemoved, { state: "Pending", reason: "cancel" });
     expect(reduceOrderLifecycle(ownerCancel)).toMatchObject({
@@ -85,6 +95,9 @@ describe("offline order lifecycle evidence", () => {
       closure: "closed",
       cancelledBy: "owner",
     });
+  });
+
+  it("does not treat a closed swap as a position trade", () => {
     for (const kind of ["MarketSwap", "LimitSwap"] as const) {
       const swap = input(true);
       swap.action.kind = kind;
@@ -94,11 +107,19 @@ describe("offline order lifecycle evidence", () => {
       mutateEvent(swap, OrderEventName.OrderRemoved, { kind, state: "Completed" });
       expect(reduceOrderLifecycle(swap).execution).toBe("closed-without-position-trade");
     }
+  });
+
+  it("keeps a submitted creation pending before a terminal observation", () => {
     const pending = input();
     pending.transactions.pop();
     expect(reduceOrderLifecycle(pending)).toMatchObject({ execution: "unresolved", closure: "pending" });
-    pending.transactions[0].result = { ...pending.transactions[0].result, status: "transaction-failed", events: [] };
-    expect(reduceOrderLifecycle(pending).submission).toBe("failed");
+  });
+
+  it("reports a failed creation as a failed submission", () => {
+    const failed = input();
+    failed.transactions.pop();
+    failed.transactions[0].result = { ...failed.transactions[0].result, status: "transaction-failed", events: [] };
+    expect(reduceOrderLifecycle(failed).submission).toBe("failed");
   });
 
   it("uses chain order and event locations, deduplicating replay without confusing trade id with action id", () => {
@@ -219,21 +240,23 @@ describe("offline order lifecycle evidence", () => {
     expect(reduceOrderLifecycle(request)).toMatchObject({ execution: "executed", closure: "closed" });
   });
 
-  it("isolates reused addresses and unrelated orders, requiring trustworthy same-slot order", () => {
+  it("attributes a trade only to the creation before the order address was reused", () => {
     const request = input();
-    const next = structuredClone(request.transactions[0]);
-    next.result.signature = "structural-reuse";
-    next.result.slot = request.transactions[1].result.slot + 1n;
-    const creation = next.result.events[0];
-    assertFixtureEvent(creation, OrderEventName.OrderUpdated);
-    creation.fields.id = 999n;
-    request.transactions.push(next);
+    const next = addNextCreation(request, request.transactions[1].result.slot + 1n);
     expect(reduceOrderLifecycle(request).execution).toBe("executed");
     next.result.slot = request.transactions[1].result.slot - 1n;
     expect(reduceOrderLifecycle(request).execution).toBe("unresolved");
+  });
+
+  it("ignores another order created between the tracked creation and its trade", () => {
+    const request = input();
+    const next = addNextCreation(request, request.transactions[1].result.slot - 1n);
     next.result.events[0].fields.order = "unrelated";
     expect(reduceOrderLifecycle(request).execution).toBe("executed");
-    request.transactions.pop();
+  });
+
+  it("uses transaction indices to order evidence in the same slot", () => {
+    const request = input();
     request.transactions[1].result.slot = request.transactions[0].result.slot;
     request.transactions[0].transactionIndex = 2;
     request.transactions[1].transactionIndex = 3;

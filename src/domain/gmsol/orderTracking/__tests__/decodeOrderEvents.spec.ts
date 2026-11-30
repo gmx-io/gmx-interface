@@ -1,46 +1,39 @@
 // @vitest-environment node
-import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 import { describe, expect, it } from "vitest";
 
-import { decodeOrderEvents } from "../decodeOrderEvents";
-import layout from "../orderEventLayout.json";
+import { decodeOrderEvents } from "domain/gmsol/orderTracking/decodeOrderEvents";
+import layout from "domain/gmsol/orderTracking/orderEventLayout.json";
+
 import contract from "./__fixtures__/event-contract.json";
 import fixtures from "./__fixtures__/order-event-fixtures.json";
+import {
+  getFixtureEventInstruction,
+  mutateFixtureEvent,
+  readFixtureReceipt,
+  type FixtureReceipt,
+} from "./orderEventFixtures";
 
-const sample = fixtures.cases[1];
-function input(c = sample) {
-  const receipt = JSON.parse(JSON.stringify(c.report.receipt));
-  receipt.version = 0;
-  receipt.slot = BigInt(receipt.slot);
-  for (const group of receipt.meta.innerInstructions) {
-    group.index = Number(group.index);
-    for (const ix of group.instructions) {
-      ix.programIdIndex = Number(ix.programIdIndex);
-      ix.accounts = ix.accounts.map(Number);
-    }
-  }
-  return { network: "solana-mainnet" as const, signature: c.report.signature, slot: receipt.slot as bigint, receipt };
+type FixtureRequest = { network: "solana-mainnet"; signature: string; slot: bigint; receipt: FixtureReceipt };
+
+function input(index = 1): FixtureRequest {
+  const receipt = readFixtureReceipt(index);
+  return { network: "solana-mainnet", signature: fixtures.cases[index].report.signature, slot: receipt.slot, receipt };
 }
 const serializable = (value: unknown) =>
   JSON.parse(JSON.stringify(value, (_, item) => (typeof item === "bigint" ? item.toString() : item)));
-const encoder = getBase58Encoder();
-const decoder = getBase58Decoder();
+
 function mutateEvent(mutate: (bytes: Uint8Array) => Uint8Array, name = "TradeEvent") {
-  const c = name === "OrderUpdated" ? fixtures.cases[0] : sample;
-  const request = input(c);
-  const event = c.expectedEvents.find((e) => e.name === name)!;
-  const group = request.receipt.meta.innerInstructions.find(
-    (g: { index: number }) => g.index === Number(event.outerIndex)
-  );
-  const ix = group.instructions[Number(event.innerIndex)];
-  ix.data = decoder.decode(mutate(encoder.encode(ix.data).slice()));
+  const index = name === "OrderUpdated" ? 0 : 1;
+  const request = input(index);
+  const event = fixtures.cases[index].expectedEvents.find((e) => e.name === name)!;
+  mutateFixtureEvent({ receipt: request.receipt, event, mutate });
   return request;
 }
 
-describe("pinned order event decoding", () => {
+describe("decodeOrderEvents", () => {
   it("decodes all fields of actual finalized v0 receipts including LUTs and preserves scope and location", () => {
-    for (const c of fixtures.cases) {
-      const request = input(c);
+    for (const [index, c] of fixtures.cases.entries()) {
+      const request = input(index);
       const result = decodeOrderEvents(request);
       expect(result.status).toBe("decoded");
       if (result.status !== "decoded") throw new Error("Expected decoded receipt");
@@ -55,43 +48,53 @@ describe("pinned order event decoding", () => {
         }))
       );
     }
-    const cancelled = decodeOrderEvents(input(fixtures.cases[3]));
+    const cancelled = decodeOrderEvents(input(3));
     expect(cancelled.events[0].fields).toMatchObject({ state: "Cancelled", reason: "executed", id: 6273n });
+  });
+
+  it("matches the pinned IDL hash, CPI envelope, event discriminators and field layouts", () => {
     expect(layout.idlSha256).toBe(contract.idlSha256);
     expect(layout.envelope).toEqual(contract.envelope);
     expect(layout.events).toEqual(contract.events.map(({ name, discriminatorHex }) => ({ name, discriminatorHex })));
     expect(layout.types).toEqual(Object.fromEntries(contract.types.map((t) => [t.name, stripDocs(t.type)])));
   });
 
-  it("excludes failed metadata before inspecting event bytes and distinguishes missing evidence", () => {
+  it("excludes failed transactions before inspecting event bytes", () => {
     for (const err of ["AccountNotFound", { InstructionError: [0, "Custom"] }]) {
       const request = input();
-      request.receipt.meta = { err };
-      expect(decodeOrderEvents(request)).toMatchObject({ status: "transaction-failed", events: [] });
+      const receipt = { ...request.receipt, meta: { err } };
+      expect(decodeOrderEvents({ ...request, receipt })).toMatchObject({ status: "transaction-failed", events: [] });
     }
+  });
+
+  it("rejects malformed execution results", () => {
     for (const err of ["", {}, undefined]) {
       const request = input();
-      request.receipt.meta.err = err;
-      expect(decodeOrderEvents(request)).toMatchObject({
+      const receipt = { ...request.receipt, meta: { ...request.receipt.meta, err } };
+      expect(decodeOrderEvents({ ...request, receipt })).toMatchObject({
         status: "invalid",
         events: [],
         reason: "Invalid execution result",
       });
     }
+  });
+
+  it("distinguishes missing receipt evidence from a failed transaction", () => {
     for (const [field, reason] of [
       ["meta", "Missing metadata"],
       ["err", "Missing execution result"],
       ["innerInstructions", "Missing inner instructions"],
       ["loadedAddresses", "Missing loaded addresses"],
-    ]) {
+    ] as const) {
       const request = input();
-      if (field === "meta") request.receipt.meta = null;
-      else delete request.receipt.meta[field];
-      expect(decodeOrderEvents(request)).toMatchObject({ status: "unavailable", events: [], reason });
+      const meta: Partial<FixtureReceipt["meta"]> = request.receipt.meta;
+      if (field !== "meta") delete meta[field];
+      const receipt = { ...request.receipt, meta: field === "meta" ? null : meta };
+      expect(decodeOrderEvents({ ...request, receipt })).toMatchObject({ status: "unavailable", events: [], reason });
     }
   });
 
-  it("rejects corrupted target data without exposing partial valid events and skips unknown events", () => {
+  it("rejects a corrupt trade event without exposing partial valid events", () => {
     const mutations: [string, (bytes: Uint8Array) => Uint8Array][] = [
       ["Invalid event envelope", (b) => b.subarray(0, 7)],
       ["Invalid event envelope", (b) => b.subarray(0, 15)],
@@ -107,6 +110,9 @@ describe("pinned order event decoding", () => {
     ];
     for (const [reason, mutation] of mutations)
       expect(decodeOrderEvents(mutateEvent(mutation))).toMatchObject({ status: "invalid", events: [], reason });
+  });
+
+  it("skips an unknown event discriminator without discarding the known removal", () => {
     expect(
       decodeOrderEvents(
         mutateEvent((b) => {
@@ -119,6 +125,9 @@ describe("pinned order event decoding", () => {
       events: [{ name: "OrderRemoved" }],
       otherEventDiscriminators: expect.arrayContaining(["ffffffffffffffff"]),
     });
+  });
+
+  it("rejects malformed removal fields without exposing the preceding trade", () => {
     for (const [offset, value, reason] of [
       [16 + 88, 255, "Unknown event enum"],
       [16 + 153, 255, "Unknown event enum"],
@@ -178,14 +187,15 @@ describe("pinned order event decoding", () => {
           r.receipt.meta.innerInstructions[0].instructions[0].programIdIndex = 999;
         },
       ],
-    ] satisfies [string, (r: ReturnType<typeof input>) => void][];
+    ] satisfies [string, (r: FixtureRequest) => void][];
     for (const [reason, mutate] of mutations) {
       const request = input();
       mutate(request);
       expect(decodeOrderEvents(request)).toMatchObject({ status: "invalid", events: [], reason });
     }
   });
-  it("preserves u128 and signed i128 and rejects invalid bool and option tags", () => {
+
+  it("preserves unsigned and signed 128-bit fields", () => {
     const result = decodeOrderEvents(
       mutateEvent((b) => {
         b.fill(255, 16 + 976, 16 + 1008);
@@ -193,6 +203,9 @@ describe("pinned order event decoding", () => {
       })
     );
     expect(result.events[0].fields).toMatchObject({ execution_price: (1n << 128n) - 1n, price_impact_value: -1n });
+  });
+
+  it("rejects invalid boolean and option tags", () => {
     for (const [offset, reason] of [
       [16, "Invalid boolean tag"],
       [16 + 156, "Invalid option tag"],
@@ -208,30 +221,37 @@ describe("pinned order event decoding", () => {
     }
   });
 
-  it("never consumes top-level/log events, rejects a forged authority, and supports explicit legacy accounts", () => {
-    const empty = input();
-    const target = sample.expectedEvents[0];
-    const eventGroup = empty.receipt.meta.innerInstructions.find(
-      (g: { index: number }) => g.index === Number(target.outerIndex)
-    );
-    const fakeTopLevel = eventGroup.instructions[Number(target.innerIndex)];
-    empty.receipt.transaction.message.instructions.push(fakeTopLevel);
-    empty.receipt.meta.logMessages = [fakeTopLevel.data];
-    empty.receipt.meta.innerInstructions = [];
-    expect(decodeOrderEvents(empty)).toMatchObject({ status: "decoded", events: [] });
-    const wrong = input();
-    const event = sample.expectedEvents[0];
-    const group = wrong.receipt.meta.innerInstructions.find(
-      (g: { index: number }) => g.index === Number(event.outerIndex)
-    );
-    group.instructions[Number(event.innerIndex)].accounts = [0];
-    expect(decodeOrderEvents(wrong)).toMatchObject({ status: "invalid", events: [], reason: "Invalid event envelope" });
-    const legacy = input();
-    legacy.receipt.version = "legacy";
-    const loaded = legacy.receipt.meta.loadedAddresses;
-    legacy.receipt.transaction.message.accountKeys.push(...loaded.writable, ...loaded.readonly);
-    legacy.receipt.meta.loadedAddresses = null;
-    expect(decodeOrderEvents(legacy).events).toEqual(decodeOrderEvents(input()).events);
+  it("never consumes top-level instructions or log messages as events", () => {
+    const request = input();
+    const { transaction, meta } = request.receipt;
+    const event = getFixtureEventInstruction(request.receipt, fixtures.cases[1].expectedEvents[0]);
+    const receipt = {
+      ...request.receipt,
+      transaction: {
+        ...transaction,
+        message: { ...transaction.message, instructions: [...transaction.message.instructions, event] },
+      },
+      meta: { ...meta, logMessages: [event.data], innerInstructions: [] },
+    };
+    expect(decodeOrderEvents({ ...request, receipt })).toMatchObject({ status: "decoded", events: [] });
+  });
+
+  it("rejects a forged event authority", () => {
+    const request = input();
+    getFixtureEventInstruction(request.receipt, fixtures.cases[1].expectedEvents[0]).accounts = [0];
+    expect(decodeOrderEvents(request)).toMatchObject({
+      status: "invalid",
+      events: [],
+      reason: "Invalid event envelope",
+    });
+  });
+
+  it("decodes the same events when legacy account keys contain the loaded addresses", () => {
+    const request = input();
+    const { loadedAddresses } = request.receipt.meta;
+    request.receipt.transaction.message.accountKeys.push(...loadedAddresses.writable, ...loadedAddresses.readonly);
+    const receipt = { ...request.receipt, version: "legacy", meta: { ...request.receipt.meta, loadedAddresses: null } };
+    expect(decodeOrderEvents({ ...request, receipt }).events).toEqual(decodeOrderEvents(input()).events);
   });
 });
 

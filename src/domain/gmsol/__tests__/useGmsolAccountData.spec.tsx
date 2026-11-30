@@ -100,20 +100,20 @@ async function mountAccount() {
 }
 
 describe("confirmed transaction account refresh", () => {
-  it("keeps cached data without a failure warning while syncing, but reports actual failures TRD-72", async () => {
-    const indexBehind = [
-      new HttpError(503, "not reached", { code: "SLOT_NOT_REACHED" }),
-      new HttpError(429, "busy", { code: "BUSY" }),
-    ];
-    const failures = [
-      undefined,
-      new Error("Snapshot service unavailable"),
-      new HttpError(503, "stale", { code: "BACKEND_UNAVAILABLE" }),
-      ...indexBehind,
-    ];
-    for (const failure of failures) {
+  const indexBehind = [
+    new HttpError(503, "not reached", { code: "SLOT_NOT_REACHED" }),
+    new HttpError(429, "busy", { code: "BUSY" }),
+  ];
+  const failures = [
+    undefined,
+    new Error("Snapshot service unavailable"),
+    new HttpError(503, "stale", { code: "BACKEND_UNAVAILABLE" }),
+    ...indexBehind,
+  ];
+  it.each(failures)(
+    "keeps cached data without a failure warning while syncing, but reports actual failures TRD-72: row %#",
+    async (failure) => {
       const expectedError = indexBehind.includes(failure as HttpError) ? undefined : failure;
-      source.slot = 1;
       const { owner, result } = await mountAccount();
       let release!: () => void;
       source.wait = new Promise<void>((resolve) => {
@@ -141,11 +141,8 @@ describe("confirmed transaction account refresh", () => {
       }
       const outcome = await refresh;
       expect(outcome instanceof Error ? outcome : undefined).toBe(expectedError);
-      source.wait = undefined;
-      source.error = undefined;
-      cleanup();
     }
-  });
+  );
 
   it("keeps the highest confirmation floor through failed refreshes until polling catches up FESOL-56", async () => {
     const { owner, result } = await mountAccount();
