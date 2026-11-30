@@ -142,6 +142,7 @@ export function getTradeboxSwapRoutes(p: {
   isInstantLoading: boolean;
   minSavingAmount: bigint;
   preference: TradeboxSwapRoutePreference;
+  isZeroFeePickLost: boolean;
 }): TradeboxSwapRoutes {
   const zeroFeeOption = getZeroFeeOption(p);
   const standardOption = getStandardOption(p);
@@ -198,11 +199,15 @@ export function getTradeboxSwapRoutes(p: {
 function getZeroFeeOption(p: {
   paxosRouteStates: Record<PaxosSwapRoute, PaxosRouteState>;
   zeroFee: PaxosQuoteState;
+  isZeroFeePickLost: boolean;
 }): TradeboxSwapRouteOption | undefined {
   const state = p.paxosRouteStates.paxosZeroFee;
 
   if (state.status === "hidden") {
-    return undefined;
+    // kept listed and unavailable so the trader has to pick a fee route themselves
+    return p.isZeroFeePickLost
+      ? { route: "paxosZeroFee", amountOut: undefined, feeAmount: undefined, unavailableReason: "quoteError" }
+      : undefined;
   }
 
   if (state.status !== "quote") {
@@ -383,6 +388,7 @@ export function getTradeboxPaxosButtonState(p: {
 
 export function getTradeboxPaxosDecision(p: {
   isPaxosAvailable: boolean;
+  isFeeTierUnknown: boolean;
   isWhitelisted: boolean;
   isStandardForced: boolean;
   isUsdcToUsdg: boolean;
@@ -411,10 +417,24 @@ export function getTradeboxPaxosDecision(p: {
     amountIn: p.isPaxosAvailable ? p.amountIn : 0n,
   });
 
-  const routes = getTradeboxSwapRoutes({ ...p, paxosRouteStates });
+  const zeroFeeState = paxosRouteStates.paxosZeroFee;
+  const isZeroFeePickLost =
+    p.preference === "paxosZeroFee" &&
+    p.isUsdcToUsdg &&
+    p.amountIn > 0n &&
+    (p.isPaxosAvailable || p.isFeeTierUnknown) &&
+    zeroFeeState.status === "hidden";
+  const zeroFeeCapacityToConvert =
+    zeroFeeState.status === "capacityShort" &&
+    zeroFeeState.capacity > 0n &&
+    (p.zeroFeeMinOrderSize === undefined || zeroFeeState.capacity >= p.zeroFeeMinOrderSize)
+      ? zeroFeeState.capacity
+      : undefined;
+
+  const routes = getTradeboxSwapRoutes({ ...p, paxosRouteStates, isZeroFeePickLost });
   const buttonState = getTradeboxPaxosButtonState({ ...p, routes, paxosRouteStates });
 
-  return { paxosRouteStates, routes, buttonState };
+  return { paxosRouteStates, routes, buttonState, zeroFeeCapacityToConvert };
 }
 
 export function getIsPaxosQuoteWorseThanShown(p: {

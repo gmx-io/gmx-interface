@@ -17,6 +17,7 @@ type DecisionInput = Parameters<typeof getTradeboxPaxosDecision>[0];
 
 const BASE: DecisionInput = {
   isPaxosAvailable: true,
+  isFeeTierUnknown: false,
   isWhitelisted: false,
   isStandardForced: false,
   isUsdcToUsdg: true,
@@ -272,12 +273,49 @@ describe("getTradeboxPaxosDecision", () => {
       { ...WHITELISTED_250K, isPaxosAvailable: false },
       { offered: false, route: "instant", button: GMX_FLOW },
     ],
+    [
+      "a zero-fee pick that loses eligibility does not fall back to the instant route TRD-198",
+      { ...WHITELISTED_250K, isWhitelisted: false, preference: "paxosZeroFee" },
+      { offered: true, route: "paxosZeroFee", button: "Paxos quote is unavailable" },
+    ],
+    [
+      "a zero-fee pick that loses eligibility does not fall back to Paxos standard TRD-198",
+      {
+        ...WHITELISTED_250K,
+        isWhitelisted: false,
+        standard: { quote: quote(249_990, 10), isError: false },
+        preference: "paxosZeroFee",
+      },
+      { offered: true, route: "paxosZeroFee", button: "Paxos quote is unavailable" },
+    ],
+    [
+      "a zero-fee pick does not fall back while eligibility cannot be checked TRD-198",
+      { ...WHITELISTED_250K, isPaxosAvailable: false, isFeeTierUnknown: true, preference: "paxosZeroFee" },
+      { offered: true, route: "paxosZeroFee", button: "Paxos quote is unavailable" },
+    ],
   ])("%s", (_name, overrides, expected) => {
     const { routes, buttonState } = getTradeboxPaxosDecision({ ...BASE, ...overrides });
 
     const button = buttonState?.text.replace(/\s+/g, " ");
 
     expect({ offered: routes.isPaxosOffered, route: routes.activeRoute, button }).toEqual(expected);
+  });
+
+  it.each<[string, Partial<DecisionInput>, bigint | undefined]>([
+    ["offers the capacity left above the zero-fee minimum", WHITELISTED_400K_CAPACITY_SHORT, amount(346_200)],
+    [
+      "offers the capacity left equal to the zero-fee minimum",
+      { ...WHITELISTED_400K_CAPACITY_SHORT, zeroFeeCapacity: amount(35) },
+      amount(35),
+    ],
+    [
+      "does not offer the capacity left below the zero-fee minimum",
+      { ...WHITELISTED_400K_CAPACITY_SHORT, zeroFeeCapacity: amount(34.99) },
+      undefined,
+    ],
+    ["does not offer an empty capacity", { ...WHITELISTED_400K_CAPACITY_SHORT, zeroFeeCapacity: 0n }, undefined],
+  ])("zero-fee capacity shortcut %s TRD-198", (_name, overrides, expected) => {
+    expect(getTradeboxPaxosDecision({ ...BASE, ...overrides }).zeroFeeCapacityToConvert).toBe(expected);
   });
 
   it("lists paused zero-fee as unavailable with its reopen time", () => {

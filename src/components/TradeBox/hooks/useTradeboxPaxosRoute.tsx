@@ -216,8 +216,9 @@ export function useTradeboxPaxosRoute({
     !isConversionStatusUnknown &&
     !isPaxosTransitOrderLookupExpired;
 
-  const { paxosRouteStates, routes, buttonState } = getTradeboxPaxosDecision({
+  const { paxosRouteStates, routes, buttonState, zeroFeeCapacityToConvert } = getTradeboxPaxosDecision({
     isPaxosAvailable,
+    isFeeTierUnknown: isActive && isByPay && feeTierError !== undefined,
     isWhitelisted,
     isStandardForced,
     isUsdcToUsdg: direction === "usdcToUsdg",
@@ -375,14 +376,14 @@ export function useTradeboxPaxosRoute({
   const zeroFeeCapacity = zeroFeeState.status === "capacityShort" ? zeroFeeState.capacity : undefined;
 
   const onReduceToZeroFeeCapacity = useCallback(() => {
-    if (zeroFeeCapacity === undefined || !fromToken) {
+    if (zeroFeeCapacityToConvert === undefined || !fromToken) {
       return;
     }
 
     setFocusedInput("from");
-    setFromTokenInputValue(formatAmountFree(zeroFeeCapacity, fromToken.decimals), true);
-    setPreference("auto");
-  }, [fromToken, setFocusedInput, setFromTokenInputValue, zeroFeeCapacity]);
+    setFromTokenInputValue(formatAmountFree(zeroFeeCapacityToConvert, fromToken.decimals), true);
+    setPreference("paxosZeroFee");
+  }, [fromToken, setFocusedInput, setFromTokenInputValue, zeroFeeCapacityToConvert]);
 
   const onUsePayAmount = useCallback(() => setFocusedInput("from"), [setFocusedInput]);
 
@@ -408,6 +409,7 @@ export function useTradeboxPaxosRoute({
         : undefined,
     zeroFeeCapacityShortBy: zeroFeeCapacity !== undefined ? fromTokenAmount - zeroFeeCapacity : undefined,
     zeroFeeCapacity,
+    zeroFeeCapacityToConvert,
     isPayAmountHintShown:
       isActive &&
       !isByPay &&
