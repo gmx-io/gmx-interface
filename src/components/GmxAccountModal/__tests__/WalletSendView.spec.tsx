@@ -312,7 +312,16 @@ describe("WalletSendView", () => {
   it.each(CASES)(
     "stops the pending $name send when the form or its context changes before the wallet request TRD-196",
     async ({ token, destination }) => {
-      for (const change of ["recipient", "amount", "account", "network", "hide", "unmount"]) {
+      for (const change of [
+        "recipient",
+        "amount",
+        "account",
+        "account and back",
+        "network",
+        "network and back",
+        "hide",
+        "unmount",
+      ]) {
         for (const boundary of ["estimate", "chainCheck"]) {
           const view = mountSend({ token, destination, amount: "1" });
           let release!: () => void;
@@ -337,8 +346,8 @@ describe("WalletSendView", () => {
           await act(async () => {
             if (change === "recipient") fireEvent.change(recipientInput, { target: { value: RECIPIENT_B } });
             if (change === "amount") fireEvent.change(amountInput, { target: { value: "2" } });
-            if (change === "account") state.account = "0x3333333333333333333333333333333333333333";
-            if (change === "network") {
+            if (change.startsWith("account")) state.account = "0x3333333333333333333333333333333333333333";
+            if (change.startsWith("network")) {
               state.chainId = AVALANCHE;
               state.walletChainId = AVALANCHE;
             }
@@ -346,6 +355,14 @@ describe("WalletSendView", () => {
             if (change === "unmount") view.unmount();
             else state.notify();
           });
+          if (change.endsWith("and back")) {
+            await act(async () => {
+              state.account = "0x1111111111111111111111111111111111111111";
+              state.chainId = ARBITRUM;
+              state.walletChainId = ARBITRUM;
+              state.notify();
+            });
+          }
           release();
           await settle();
 

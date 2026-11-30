@@ -1,5 +1,5 @@
 import { Trans, t } from "@lingui/macro";
-import { ReactNode, useCallback, useMemo, useState } from "react";
+import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { useMountedState } from "react-use";
 import { Address, encodeFunctionData, isAddress } from "viem";
@@ -37,7 +37,6 @@ import { helperToast } from "lib/helperToast";
 import { expandDecimals, formatUsdParts, parseValue, USD_DECIMALS } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
-import { useLatestValueRef } from "lib/useLatestValueRef";
 import { useThrottledAsync } from "lib/useThrottledAsync";
 import { WalletSigner } from "lib/wallets";
 import useWallet from "lib/wallets/useWallet";
@@ -450,30 +449,19 @@ export function WalletSendView() {
   }, [isSubmitting, formattedKeepGasAmount]);
 
   const isMounted = useMountedState();
-  const latestSend = useLatestValueRef({
-    account,
-    chainId,
-    selectedTokenAddress,
-    destinationChainId,
-    recipient,
-    amount,
-    isVisibleOrView,
-  });
-  const validateSend = useCallback(() => {
-    const current = latestSend.current;
-    if (
-      !isMounted() ||
-      current.isVisibleOrView !== "walletSend" ||
-      current.account !== account ||
-      current.chainId !== chainId ||
-      current.selectedTokenAddress !== selectedTokenAddress ||
-      current.destinationChainId !== destinationChainId ||
-      current.recipient !== recipient ||
-      current.amount !== amount
-    ) {
-      throw new TransactionCancelledError();
-    }
-  }, [isMounted, latestSend, account, chainId, selectedTokenAddress, destinationChainId, recipient, amount]);
+  // Any change cancels a pending send for good, even if the value comes back (account A -> B -> A)
+  const sendGenerationRef = useRef(0);
+  useLayoutEffect(() => {
+    sendGenerationRef.current++;
+  }, [account, chainId, selectedTokenAddress, destinationChainId, recipient, amount, isVisibleOrView]);
+  const createSendValidator = useCallback(() => {
+    const generation = sendGenerationRef.current;
+    return () => {
+      if (!isMounted() || sendGenerationRef.current !== generation) {
+        throw new TransactionCancelledError();
+      }
+    };
+  }, [isMounted]);
 
   const handleSameChainSend = useCallback(async () => {
     if (
@@ -487,9 +475,9 @@ export function WalletSendView() {
     }
 
     setIsSubmitting(true);
+    const validateSend = createSendValidator();
 
     try {
-      validateSend();
       const send = async (signer: WalletSigner) => {
         validateSend();
         const to = selectedToken.isNative ? recipient : selectedToken.address;
@@ -523,7 +511,7 @@ export function WalletSendView() {
     selectedToken,
     setIsVisibleOrView,
     setSettlementChainId,
-    validateSend,
+    createSendValidator,
   ]);
 
   const handleCrossChainSend = useCallback(async () => {
@@ -541,11 +529,11 @@ export function WalletSendView() {
     }
 
     setIsSubmitting(true);
+    const validateSend = createSendValidator();
 
     try {
       let sourceTxHash: string | undefined;
 
-      validateSend();
       const send = async (signer: WalletSigner) => {
         validateSend();
         const result = await sendCrossChainDepositTxn({
@@ -596,7 +584,7 @@ export function WalletSendView() {
     setIsVisibleOrView,
     setSettlementChainId,
     stargateAddress,
-    validateSend,
+    createSendValidator,
   ]);
 
   const handleSend = useCallback(() => {
