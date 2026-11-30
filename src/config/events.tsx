@@ -49,6 +49,25 @@ export type EventData = {
 
 export const appEventsData: EventData[] = [
   {
+    id: "ant-arbitrum-listing",
+    type: "listing",
+    variant: "info",
+    flagId: "showAntArbitrumListing",
+    endDate: "07 Dec 2026, 00:00",
+    chains: [ARBITRUM],
+    title: "Anthropic market added on Arbitrum",
+    description: (
+      <>
+        <Link to="/trade/long?to=ANT&pool=WETH-USDC&chainId=42161">Trade Anthropic (ANT)</Link> perpetuals 24/7, or{" "}
+        <Link to="/pools/details?market=0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9&chainId=42161">
+          provide liquidity
+        </Link>{" "}
+        via GLV <span className="text-slate-100">[WETH-USDC]</span>. Find ANT under TradFi &gt; Stocks in the market
+        dropdown.
+      </>
+    ),
+  },
+  {
     id: "release-134-135-136-137-highlights",
     type: "update",
     isActive: true,
