@@ -397,6 +397,7 @@ export function getTradeboxPaxosDecision(p: {
   isPaxosAvailable: boolean;
   isFeeTierUnknown: boolean;
   isFeeTierLoading: boolean;
+  isReceiveAmountTyped: boolean;
   isWhitelisted: boolean;
   isStandardForced: boolean;
   isUsdcToUsdg: boolean;
@@ -430,8 +431,11 @@ export function getTradeboxPaxosDecision(p: {
     p.preference === "paxosZeroFee" &&
     p.isUsdcToUsdg &&
     p.amountIn > 0n &&
-    (p.isPaxosAvailable || p.isFeeTierUnknown) &&
-    zeroFeeState.status === "hidden";
+    zeroFeeState.status === "hidden" &&
+    // Paxos isn't quoted from Receive, so there only a usable zero-fee tier lets the pick give way to the GMX swap
+    (p.isPaxosAvailable ||
+      p.isFeeTierUnknown ||
+      (p.isReceiveAmountTyped && !(p.isWhitelisted && p.isZeroFeeAvailable)));
   const zeroFeeCapacityToConvert =
     zeroFeeState.status === "capacityShort" &&
     zeroFeeState.capacity > 0n &&

@@ -218,8 +218,9 @@ export function useTradeboxPaxosRoute({
 
   const { paxosRouteStates, routes, buttonState, zeroFeeCapacityToConvert } = getTradeboxPaxosDecision({
     isPaxosAvailable,
-    isFeeTierUnknown: isActive && isByPay && feeTierError !== undefined,
-    isFeeTierLoading: isActive && isByPay && feeTierData === undefined && feeTierError === undefined,
+    isFeeTierUnknown: isActive && feeTierError !== undefined,
+    isFeeTierLoading: isActive && feeTierData === undefined && feeTierError === undefined,
+    isReceiveAmountTyped: isActive && !isByPay,
     isWhitelisted,
     isStandardForced,
     isUsdcToUsdg: direction === "usdcToUsdg",

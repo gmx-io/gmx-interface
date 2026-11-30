@@ -19,6 +19,7 @@ const BASE: DecisionInput = {
   isPaxosAvailable: true,
   isFeeTierUnknown: false,
   isFeeTierLoading: false,
+  isReceiveAmountTyped: false,
   isWhitelisted: false,
   isStandardForced: false,
   isUsdcToUsdg: true,
@@ -298,6 +299,22 @@ describe("getTradeboxPaxosDecision", () => {
       "a zero-fee pick waits while the fee tier loads TRD-198",
       { ...WHITELISTED_250K, isWhitelisted: false, isFeeTierLoading: true, preference: "paxosZeroFee" },
       { offered: true, route: "paxosZeroFee", button: "Loading routes…" },
+    ],
+    [
+      "a lost zero-fee pick keeps the swap blocked when the receive amount is typed TRD-198",
+      {
+        ...WHITELISTED_250K,
+        isWhitelisted: false,
+        isPaxosAvailable: false,
+        isReceiveAmountTyped: true,
+        preference: "paxosZeroFee",
+      },
+      { offered: true, route: "paxosZeroFee", button: "Paxos quote is unavailable" },
+    ],
+    [
+      "a usable zero-fee pick gives way to the GMX swap when the receive amount is typed TRD-198",
+      { ...WHITELISTED_250K, isPaxosAvailable: false, isReceiveAmountTyped: true, preference: "paxosZeroFee" },
+      { offered: false, route: "instant", button: GMX_FLOW },
     ],
   ])("%s", (_name, overrides, expected) => {
     const { routes, buttonState } = getTradeboxPaxosDecision({ ...BASE, ...overrides });
