@@ -528,6 +528,7 @@ export function PositionSeller() {
 
   const { shouldPreselect: shouldPreselectGmxAccount, isPending: isGmxAccountPreselectPending } =
     useShouldPreselectGmxAccountCloseDestination({
+      isVisible,
       isEnabled:
         chainId === ARBITRUM &&
         srcChainId === undefined &&

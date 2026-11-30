@@ -273,7 +273,7 @@ describe("getGasPaymentTokenToSwitchTo", () => {
 const USD = 10n ** 30n;
 const ONE_ETH = 10n ** 18n;
 const RELAYER_FEE = ONE_ETH / 10_000n;
-const FEE_TOKENS = { USDC: 1n, USDT: 1n, WETH: 3_000n };
+const FEE_TOKENS = { USDC: 1n, USDT: 1n, USDG: 1n, WETH: 3_000n };
 type FeeTokenSymbol = keyof typeof FEE_TOKENS;
 type FeeBalances = Partial<Record<FeeTokenSymbol, bigint>>;
 
@@ -370,6 +370,16 @@ describe("close fee payability with any gas payment token TRD-216", () => {
       expected: "can",
     },
     { balance: "wallet", symbol: "USDC", validations: "balanceLoading", tokens: {}, expected: "unknown" },
+    // no wallet estimate: the saved wallet fee token can't pay fees right now
+    { balance: "wallet", symbol: undefined, validations: undefined, tokens: {}, expected: "cannot" },
+    {
+      balance: "wallet",
+      symbol: undefined,
+      validations: undefined,
+      tokens: { wallet: { WETH: 10n ** 15n } },
+      expected: "can",
+    },
+    { balance: "wallet", symbol: undefined, validations: undefined, tokens: { walletEth: ONE_ETH }, expected: "can" },
   ] as const)(
     "$balance with $symbol fee token ($validations) and $tokens: $expected",
     ({ balance, symbol, validations, tokens, expected }) => {
@@ -380,7 +390,8 @@ describe("close fee payability with any gas payment token TRD-216", () => {
         getFeeBalancePayabilityWithAnyGasToken({
           chainId: ARBITRUM,
           isGmxAccount,
-          expressParams: makeFeeExpressParams({ tokensData, symbol, isGmxAccount, validations }),
+          expressParams:
+            symbol && validations ? makeFeeExpressParams({ tokensData, symbol, isGmxAccount, validations }) : undefined,
           tokensData,
           payAmounts: {},
           unavailableTokenAddresses: [],

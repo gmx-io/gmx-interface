@@ -88,7 +88,8 @@ export function findNextGasPaymentToken({
 
 /**
  * Like `getFeeBalancePayability`, but the balance can still pay when another of its gas payment tokens covers
- * the fee (the fee form switches to it) or when the saved token only lacks an approval
+ * the fee (the fee form switches to it) or when the saved token only lacks an approval.
+ * Without an estimate (the saved wallet token can't pay fees right now), any usable wallet gas token counts as paying
  */
 export function getFeeBalancePayabilityWithAnyGasToken({
   chainId,
@@ -105,6 +106,15 @@ export function getFeeBalancePayabilityWithAnyGasToken({
   payAmounts: Record<string, bigint>;
   unavailableTokenAddresses: string[];
 }): FeeBalancePayability {
+  if (!expressParams && !isGmxAccount) {
+    const walletBalances = getGasPaymentTokens(chainId)
+      .filter((tokenAddress) => !unavailableTokenAddresses.includes(tokenAddress))
+      .map((tokenAddress) => getByKey(tokensData, tokenAddress)?.walletBalance);
+
+    if (walletBalances.some((balance) => balance === undefined)) return "unknown";
+    if (walletBalances.some((balance) => (balance ?? 0n) > 0n)) return "can";
+  }
+
   if (!expressParams || !getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)) {
     return expressParams?.gasPaymentValidations.isGasPaymentTokenBalanceLoaded
       ? "can"
