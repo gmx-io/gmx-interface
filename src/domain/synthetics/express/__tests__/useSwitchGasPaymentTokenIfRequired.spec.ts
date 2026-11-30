@@ -273,6 +273,8 @@ describe("getGasPaymentTokenToSwitchTo", () => {
 const USD = 10n ** 30n;
 const ONE_ETH = 10n ** 18n;
 const RELAYER_FEE = ONE_ETH / 10_000n;
+const EXECUTION_FEE = ONE_ETH / 10_000n;
+const SUBMISSION_GAS_COST = 2_000_000n * 10_000_000n;
 const FEE_TOKENS = { USDC: 1n, USDT: 1n, USDG: 1n, WETH: 3_000n };
 type FeeTokenSymbol = keyof typeof FEE_TOKENS;
 type FeeBalances = Partial<Record<FeeTokenSymbol, bigint>>;
@@ -379,27 +381,58 @@ describe("close fee payability with any gas payment token TRD-216", () => {
       tokens: { wallet: { WETH: 10n ** 15n } },
       expected: "can",
     },
-    { balance: "wallet", symbol: undefined, validations: undefined, tokens: { walletEth: ONE_ETH }, expected: "can" },
+    {
+      balance: "wallet",
+      symbol: undefined,
+      validations: undefined,
+      tokens: { walletEth: EXECUTION_FEE + SUBMISSION_GAS_COST },
+      expected: "can",
+    },
     // 1 wei can't send the close's execution fee as a Classic transaction
     { balance: "wallet", symbol: undefined, validations: undefined, tokens: { walletEth: 1n }, expected: "cannot" },
-  ] as const)(
-    "$balance with $symbol fee token ($validations) and $tokens: $expected",
-    ({ balance, symbol, validations, tokens, expected }) => {
-      const isGmxAccount = balance === "gmxAccount";
-      const tokensData = makeFeeTokensData(tokens);
+    // exactly the execution fee leaves nothing for the gas to submit it
+    {
+      balance: "wallet",
+      symbol: undefined,
+      validations: undefined,
+      tokens: { walletEth: EXECUTION_FEE },
+      expected: "cannot",
+    },
+    // the node refuses the gas estimate: the balance can't cover value plus gas
+    {
+      balance: "wallet",
+      symbol: undefined,
+      validations: undefined,
+      tokens: { walletEth: ONE_ETH },
+      classicTxnCost: { isInsufficientFunds: true },
+      expected: "cannot",
+    },
+    // the submission gas isn't estimated yet
+    {
+      balance: "wallet",
+      symbol: undefined,
+      validations: undefined,
+      tokens: { walletEth: ONE_ETH },
+      classicTxnCost: undefined,
+      expected: "unknown",
+    },
+  ] as const)("$balance with $symbol fee token ($validations) and $tokens: $expected", (row) => {
+    const { balance, symbol, validations, tokens, expected } = row;
+    const isGmxAccount = balance === "gmxAccount";
+    const tokensData = makeFeeTokensData(tokens);
 
-      expect(
-        getFeeBalancePayabilityWithAnyGasToken({
-          chainId: ARBITRUM,
-          isGmxAccount,
-          expressParams:
-            symbol && validations ? makeFeeExpressParams({ tokensData, symbol, isGmxAccount, validations }) : undefined,
-          tokensData,
-          payAmounts: {},
-          unavailableTokenAddresses: [],
-          classicExecutionFeeAmount: RELAYER_FEE,
-        })
-      ).toBe(expected);
-    }
-  );
+    expect(
+      getFeeBalancePayabilityWithAnyGasToken({
+        chainId: ARBITRUM,
+        isGmxAccount,
+        expressParams:
+          symbol && validations ? makeFeeExpressParams({ tokensData, symbol, isGmxAccount, validations }) : undefined,
+        tokensData,
+        payAmounts: {},
+        unavailableTokenAddresses: [],
+        classicExecutionFeeAmount: EXECUTION_FEE,
+        classicTxnCost: "classicTxnCost" in row ? row.classicTxnCost : { cost: EXECUTION_FEE + SUBMISSION_GAS_COST },
+      })
+    ).toBe(expected);
+  });
 });

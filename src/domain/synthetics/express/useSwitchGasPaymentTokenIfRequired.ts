@@ -15,6 +15,7 @@ import {
   selectSetGmxAccountGasPaymentTokenAddress,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import type { WalletTxnCostEstimate } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { getNeedTokenApprove, type TokensAllowanceData } from "domain/synthetics/tokens";
 import { convertToTokenAmount, convertToUsd, TokenData, TokensData } from "domain/tokens";
 import { applyMinimalBuffer } from "domain/tokens/useMaxAvailableAmount";
@@ -91,7 +92,7 @@ export function findNextGasPaymentToken({
  * Like `getFeeBalancePayability`, but the balance can still pay when another of its gas payment tokens covers
  * the fee (the fee form switches to it) or when the saved token only lacks an approval.
  * Without an estimate (the saved wallet token can't pay fees right now), any usable wallet gas token counts as paying,
- * and otherwise the order goes as a Classic transaction that sends its execution fee in the native token
+ * and otherwise the order goes as a Classic transaction that pays its execution fee and submission gas in the native token
  */
 export function getFeeBalancePayabilityWithAnyGasToken({
   chainId,
@@ -101,6 +102,7 @@ export function getFeeBalancePayabilityWithAnyGasToken({
   payAmounts,
   unavailableTokenAddresses,
   classicExecutionFeeAmount,
+  classicTxnCost,
 }: {
   chainId: number;
   isGmxAccount: boolean;
@@ -109,6 +111,8 @@ export function getFeeBalancePayabilityWithAnyGasToken({
   payAmounts: Record<string, bigint>;
   unavailableTokenAddresses: string[];
   classicExecutionFeeAmount: bigint | undefined;
+  /** the execution fee plus the gas to submit the Classic transaction */
+  classicTxnCost: WalletTxnCostEstimate | undefined;
 }): FeeBalancePayability {
   if (!expressParams && !isGmxAccount) {
     const walletBalances = getGasPaymentTokens(chainId)
@@ -120,8 +124,11 @@ export function getFeeBalancePayabilityWithAnyGasToken({
 
     const nativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
     if (nativeBalance === undefined || classicExecutionFeeAmount === undefined) return "unknown";
+    if (nativeBalance < classicExecutionFeeAmount) return "cannot";
+    if (classicTxnCost === undefined) return "unknown";
+    if ("isInsufficientFunds" in classicTxnCost) return "cannot";
 
-    return nativeBalance >= classicExecutionFeeAmount ? "can" : "cannot";
+    return nativeBalance >= classicTxnCost.cost ? "can" : "cannot";
   }
 
   if (!expressParams || !getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)) {

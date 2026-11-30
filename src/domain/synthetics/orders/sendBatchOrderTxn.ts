@@ -10,10 +10,12 @@ import { GlvShiftParam } from "domain/synthetics/jit/utils";
 import { isLimitOrderType, isTriggerDecreaseOrderType } from "domain/synthetics/orders";
 import { TokensData } from "domain/tokens";
 import { checkTokenPermitsBeforeSend, getWalletTxnTokenPermits } from "domain/tokens/checkTokenPermitsBeforeSend";
-import { extendError } from "lib/errors";
+import { type ErrorLike, extendError, parseError, TxErrorType } from "lib/errors";
+import { getGasPrice } from "lib/gas/gasPrice";
+import { getProvider } from "lib/rpc";
 import { sendExpressTransaction } from "lib/transactions/sendExpressTransaction";
 import { assertNoPendingWalletBatch, type WalletCall, type WalletCallsBatch } from "lib/transactions/sendWalletCalls";
-import { sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
+import { estimateWalletTransactionGasLimit, sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
 import { TxnCallback, TxnEventBuilder } from "lib/transactions/types";
 import { BlockTimestampData } from "lib/useBlockTimestampRequest";
 import { WalletSigner } from "lib/wallets";
@@ -227,6 +229,59 @@ export async function sendBatchOrderTxn({
 
     throw error;
   }
+}
+
+export type WalletTxnCostEstimate = { cost: bigint } | { isInsufficientFunds: true };
+
+/**
+ * The native token a wallet (Classic) send of the batch spends: its value (the execution fees) plus the gas to submit
+ * it, estimated the way `sendWalletTransaction` does. The node refuses the gas estimate when the balance can't cover
+ * value plus gas, so that refusal is an answer, not a missing estimate
+ */
+export async function estimateWalletBatchOrderTxnCost({
+  chainId,
+  account,
+  batchParams,
+}: {
+  chainId: ContractsChainId;
+  account: string;
+  batchParams: BatchOrderTxnParams;
+}): Promise<WalletTxnCostEstimate | undefined> {
+  const { callData, value } = getBatchOrderMulticallPayload({
+    chainId,
+    params: encodeJitBatchOrderMetadata(batchParams, undefined),
+  });
+
+  const [gasLimitResult, gasPriceData] = await Promise.all([
+    estimateWalletTransactionGasLimit({
+      chainId,
+      from: account,
+      to: getContract(chainId, "ExchangeRouter"),
+      callData,
+      value,
+    }).then(
+      (gasLimit) => ({ gasLimit, isInsufficientFunds: false }),
+      (error) => ({
+        gasLimit: undefined,
+        isInsufficientFunds: parseError(error as ErrorLike)?.txErrorType === TxErrorType.NotEnoughFunds,
+      })
+    ),
+    getGasPrice(getProvider(undefined, chainId), chainId).catch(() => undefined),
+  ]);
+
+  if (gasLimitResult.isInsufficientFunds) {
+    return { isInsufficientFunds: true };
+  }
+
+  const { gasLimit } = gasLimitResult;
+
+  if (gasLimit === undefined || gasPriceData === undefined) {
+    return undefined;
+  }
+
+  return {
+    cost: value + gasLimit * ("gasPrice" in gasPriceData ? gasPriceData.gasPrice : gasPriceData.maxFeePerGas),
+  };
 }
 
 async function checkExpressTokenPermits({
