@@ -105,16 +105,16 @@ async function submitGmsolOrder(
   const prepared = (
     error: Error,
     confirmed: string[],
-    failed?: string,
+    failedSignature?: string,
     { ownWrapLamports = 0n }: { ownWrapLamports?: bigint } = {}
   ) =>
     new GmsolTransactionError(
       error,
-      failed ? [...confirmed, failed] : confirmed,
+      failedSignature ? [...confirmed, failedSignature] : confirmed,
       undefined,
       [],
       [],
-      failed,
+      failedSignature,
       confirmed,
       { wrappedLamports: (preparation?.wrappedLamports ?? 0n) + ownWrapLamports }
     );
@@ -125,8 +125,8 @@ async function submitGmsolOrder(
   }
   if (previous.failed || previous.operation === "prepare") setPendingGmsolSubmission(owner, undefined);
   if (previous.failed) {
-    const failed = new Error("The previous transaction failed. Review the order before submitting again.");
-    throw preparation ? prepared(failed, preparation.signatures, previous.signature) : failed;
+    const failureError = new Error("The previous transaction failed. Review the order before submitting again.");
+    throw preparation ? prepared(failureError, preparation.signatures, previous.signature) : failureError;
   }
   if (previous.operation === "prepare") {
     const error = new Error("Previous account preparation confirmed. Submit the order again.");

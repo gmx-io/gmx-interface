@@ -311,6 +311,19 @@ export type GmsolSendResult = {
   trackingRequests: GmsolOrderTrackingRequest[];
 };
 
+type GmsolSendProgress = {
+  signatures: string[];
+  confirmedSignatures: string[];
+  failedSignature: string | undefined;
+  refreshErrors: unknown[];
+  orders: TrackedOrderAction[];
+  trackingErrors: unknown[];
+  trackingRequests: GmsolOrderTrackingRequest[];
+  slot: bigint;
+  wrappedLamports: bigint;
+  pendingSignature: string | undefined;
+};
+
 export async function sendGmsolOrderTransactions({
   plan: input,
   origin,
@@ -327,20 +340,22 @@ export async function sendGmsolOrderTransactions({
   onSubmitted?: (result: GmsolSendResult) => void;
 }): Promise<GmsolSendResult> {
   const plan = structuredClone(input);
-  const signatures: string[] = [];
-  const confirmedSignatures: string[] = [];
-  let failedSignature: string | undefined;
-  const refreshErrors: unknown[] = [];
-  const orders: TrackedOrderAction[] = [];
-  const trackingErrors: unknown[] = [];
-  const trackingRequests: GmsolOrderTrackingRequest[] = [];
-  let slot = 0n;
-  let wrappedLamports = 0n;
-  let pendingSignature: string | undefined;
+  const progress: GmsolSendProgress = {
+    signatures: [],
+    confirmedSignatures: [],
+    failedSignature: undefined,
+    refreshErrors: [],
+    orders: [],
+    trackingErrors: [],
+    trackingRequests: [],
+    slot: 0n,
+    wrappedLamports: 0n,
+    pendingSignature: undefined,
+  };
   try {
     const pending = getPendingGmsolSubmission(plan.owner);
     if (pending) {
-      pendingSignature = pending.signature;
+      progress.pendingSignature = pending.signature;
       throw new GmsolPendingSubmissionError(pending.signature);
     }
     // Tables with an authority are read again before signing, frozen ones are cached; contents must still match.
@@ -356,9 +371,11 @@ export async function sendGmsolOrderTransactions({
         "Lookup table contents changed; rebuild the transaction"
       );
     }
-    const positions = plan.groups.flatMap((group, groupIndex) => group.map((_, index) => ({ groupIndex, index })));
+    const transactionRefs = plan.groups.flatMap((group, groupIndex) =>
+      group.map((_, index) => ({ groupIndex, index }))
+    );
     const refreshes: Promise<void>[] = [];
-    for (const { groupIndex, index } of positions) {
+    for (const { groupIndex, index } of transactionRefs) {
       // A later group's prompt starts after an earlier prompt and confirmation, so it gets a blockhash of its own.
       if (groupIndex > 0 && index === 0) await refreshGmsolGroupLifetimes(plan, groupIndex);
       const signing = { plan, groupIndex, index, getWalletAddress, signTransaction };
@@ -393,10 +410,10 @@ export async function sendGmsolOrderTransactions({
       const expectedSignature = getSignatureFromTransaction(signed);
       const existing = getPendingGmsolSubmission(plan.owner);
       if (existing) {
-        pendingSignature = existing.signature;
+        progress.pendingSignature = existing.signature;
         throw new GmsolPendingSubmissionError(existing.signature);
       }
-      pendingSignature = expectedSignature;
+      progress.pendingSignature = expectedSignature;
       const { message } = decodeGmsolTransaction(bytes, groupPlan);
       const orderAddresses = [...message.instructions].flatMap((instruction) => {
         if (instruction.programAddress !== GMSOL_STORE_PROGRAM_ID) return [];
@@ -417,8 +434,11 @@ export async function sendGmsolOrderTransactions({
         origin,
         lastValidBlockHeight: groupPlan.lastValidBlockHeight.toString(),
         ...(operation === "prepare" ? { ownWrapLamports: wrapLamports.toString() } : {}),
-        ...(confirmedSignatures.length > 0 && !trackingRequests.length
-          ? { confirmedSignatures: [...confirmedSignatures], wrappedLamports: wrappedLamports.toString() }
+        ...(progress.confirmedSignatures.length > 0 && !progress.trackingRequests.length
+          ? {
+              confirmedSignatures: [...progress.confirmedSignatures],
+              wrappedLamports: progress.wrappedLamports.toString(),
+            }
           : {}),
       });
       requireGmsol(
@@ -428,12 +448,12 @@ export async function sendGmsolOrderTransactions({
       const sent = await broadcastSolanaTransaction({ rpc, wire }).catch((error: unknown) => {
         if (getIsSolanaPreflightFailure(error)) {
           clearPendingGmsolSubmission(plan.owner, expectedSignature);
-          pendingSignature = undefined;
+          progress.pendingSignature = undefined;
         }
         throw error;
       });
       requireGmsol(sent === expectedSignature, "RPC returned an unexpected transaction signature");
-      signatures.push(sent);
+      progress.signatures.push(sent);
       const confirmation = await waitForSolanaConfirmation({
         rpc,
         wire,
@@ -442,26 +462,26 @@ export async function sendGmsolOrderTransactions({
         shouldResend: () => getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
       });
       if (confirmation.status === "failed") {
-        failedSignature = sent;
-        pendingSignature = undefined;
+        progress.failedSignature = sent;
+        progress.pendingSignature = undefined;
         clearPendingGmsolSubmission(plan.owner, sent);
         throw new Error(`Solana transaction failed: ${sent}`);
       }
       if (confirmation.status === "expired") {
         clearPendingGmsolSubmission(plan.owner, sent);
-        pendingSignature = undefined;
-        signatures.pop();
+        progress.pendingSignature = undefined;
+        progress.signatures.pop();
         throw new GmsolSubmissionExpiredError(sent);
       }
       requireGmsol(
         confirmation.status === "confirmed",
         `Solana confirmation timed out; check signature ${sent} before retrying`
       );
-      slot = confirmation.slot;
-      plan.confirmedSlot = slot;
-      confirmedSignatures.push(sent);
-      wrappedLamports += wrapLamports;
-      pendingSignature = undefined;
+      progress.slot = confirmation.slot;
+      plan.confirmedSlot = progress.slot;
+      progress.confirmedSignatures.push(sent);
+      progress.wrappedLamports += wrapLamports;
+      progress.pendingSignature = undefined;
       clearPendingGmsolSubmission(plan.owner, sent);
       if (plan.action.type === "create") {
         // Only track accounts from this confirmed transaction, never another group in the plan.
@@ -476,46 +496,47 @@ export async function sendGmsolOrderTransactions({
           if (decoded.name === "create_order_v2") orderAddresses.push(decoded.accounts.order);
         }
         if (orderAddresses.length) {
-          const request = { signature: sent, slot, owner: plan.owner, orderAddresses };
-          trackingRequests.push(request);
+          const request = { signature: sent, slot: progress.slot, owner: plan.owner, orderAddresses };
+          progress.trackingRequests.push(request);
           // Receipt indexing belongs to the asynchronous tracker, not submission confirmation.
         }
       }
-      if (confirmedSignatures.length === positions.length) {
+      if (progress.confirmedSignatures.length === transactionRefs.length) {
         try {
           onSubmitted?.({
-            signatures: [...signatures],
-            slot,
-            refreshErrors,
-            orders,
-            trackingErrors,
-            trackingRequests,
+            signatures: [...progress.signatures],
+            slot: progress.slot,
+            refreshErrors: progress.refreshErrors,
+            orders: progress.orders,
+            trackingErrors: progress.trackingErrors,
+            trackingRequests: progress.trackingRequests,
           });
         } catch (error) {
-          refreshErrors.push(error);
+          progress.refreshErrors.push(error);
         }
       }
       // Not awaited here: the next wallet prompt must not wait for the account refresh.
       refreshes.push(
-        Promise.resolve({ signature: sent, slot, owner: plan.owner })
+        Promise.resolve({ signature: sent, slot: progress.slot, owner: plan.owner })
           .then(onConfirmed)
           .catch((error: unknown) => {
-            refreshErrors.push(error);
+            progress.refreshErrors.push(error);
           })
       );
     }
     await Promise.all(refreshes);
+    const { signatures, slot, refreshErrors, orders, trackingErrors, trackingRequests } = progress;
     return { signatures, slot, refreshErrors, orders, trackingErrors, trackingRequests };
   } catch (error) {
     throw new GmsolTransactionError(
       error,
-      signatures,
-      pendingSignature,
-      orders,
-      trackingRequests,
-      failedSignature,
-      confirmedSignatures,
-      { wrappedLamports }
+      progress.signatures,
+      progress.pendingSignature,
+      progress.orders,
+      progress.trackingRequests,
+      progress.failedSignature,
+      progress.confirmedSignatures,
+      { wrappedLamports: progress.wrappedLamports }
     );
   }
 }
