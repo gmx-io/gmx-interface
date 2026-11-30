@@ -1,0 +1,202 @@
+import { address, getAddressEncoder, getProgramDerivedAddress } from "@solana/kit";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { SOLANA_TOKEN_2022_PROGRAM_ID } from "config/gmsol/program";
+
+import { fetchGmsolPoolHoldings } from "../fetchPoolHoldings";
+import {
+  decodeGmsolStakingPosition,
+  getGmsolStakingAddress,
+  GMSOL_LP_PROGRAM_ID,
+  validateGmsolStakingController,
+} from "../stakingAccounts";
+
+const owner = "23Q3xyAvpD5FqkcQ1WBeppHSyyLqfpwjfA1FFbUVceX9";
+const mint = "7r3XADNMW12k8QiLPaFjW1giYMJNZzUjmDA5HiK7hAPu";
+const otherOwner = "BbaNymU2AZaC1bCUzDahwgCE64b19pwoLMDAPYaeRPE7";
+const encoder = getAddressEncoder();
+const key = (value: string) => {
+  const encoded = encoder.encode(address(value));
+  return Uint8Array.from({ length: 32 }, (_, index) => encoded[index]);
+};
+const u64 = (value: bigint) => {
+  const bytes = new Uint8Array(8);
+  new DataView(bytes.buffer).setBigUint64(0, value, true);
+  return bytes;
+};
+const account = (bytes: Uint8Array) => ({
+  owner: GMSOL_LP_PROGRAM_ID,
+  executable: false,
+  data: [btoa(String.fromCharCode(...bytes)), "base64"] as const,
+});
+
+async function fixture(positionId: bigint, amount: bigint) {
+  const globalState = await getGmsolStakingAddress(["global_state"]);
+  const controller = await getGmsolStakingAddress(["lp_token_controller", key(globalState), key(mint), u64(2n)]);
+  const positionAddress = await getGmsolStakingAddress(["position", key(controller), key(owner), u64(positionId)]);
+  const vault = await getGmsolStakingAddress(["vault", key(positionAddress)]);
+  const bytes = new Uint8Array(261);
+  bytes.set([170, 188, 143, 228, 122, 64, 247, 208]);
+  [owner, controller, mint, vault].forEach((value, index) => bytes.set(key(value), 8 + index * 32));
+  bytes.set(u64(positionId), 136);
+  bytes.set(u64(amount), 144);
+  const controllerBytes = new Uint8Array(374);
+  controllerBytes.set([210, 163, 6, 69, 215, 217, 239, 57]);
+  controllerBytes.set(key(globalState), 8);
+  controllerBytes.set(key(mint), 40);
+  controllerBytes.set(u64(2n), 72);
+  return { bytes, positionAddress, controllerBytes, globalState, controller, vault };
+}
+
+const source = vi.hoisted(() => ({ rpc: {} as Record<string, unknown> }));
+vi.mock("lib/solana/rpc", () => ({
+  getSolanaRpcTracker: () => ({
+    getRpc: () => source.rpc,
+    assertMainnet: () => undefined,
+    fallbackTracker: { reportFailure: () => undefined },
+  }),
+}));
+afterEach(() => {
+  source.rpc = {};
+});
+
+describe("Solana staking account identity", () => {
+  it("preserves u64 precision and nonconsecutive position IDs", async () => {
+    for (const [id, amount] of [
+      [0n, 0n],
+      [901n, 213478964404n],
+      [2n ** 64n - 1n, 2n ** 64n - 1n],
+    ]) {
+      const { bytes, positionAddress } = await fixture(id, amount);
+      const position = await decodeGmsolStakingPosition({ account: account(bytes), positionAddress, owner });
+      expect(position).toMatchObject({ owner, mint, positionId: id, amount });
+    }
+  });
+
+  it("rejects mismatched ownership, layouts and PDA identities", async () => {
+    const { bytes, positionAddress } = await fixture(901n, 213478964404n);
+    for (const mutate of [
+      (value: Uint8Array) => {
+        value[0] ^= 1;
+      },
+      (value: Uint8Array) => {
+        value.set(key(otherOwner), 8);
+      },
+      (value: Uint8Array) => {
+        value.set(key(otherOwner), 40);
+      },
+      (value: Uint8Array) => {
+        value.set(key(otherOwner), 104);
+      },
+      (value: Uint8Array) => {
+        value[136] ^= 1;
+      },
+      (value: Uint8Array) => {
+        new DataView(value.buffer).setUint32(193, 65, true);
+      },
+    ]) {
+      const changed = bytes.slice();
+      mutate(changed);
+      await expect(decodeGmsolStakingPosition({ account: account(changed), positionAddress, owner })).rejects.toThrow();
+    }
+    for (const invalid of [
+      { ...account(bytes), owner: otherOwner },
+      { ...account(bytes), executable: true },
+      account(bytes.slice(0, 196)),
+    ]) {
+      await expect(decodeGmsolStakingPosition({ account: invalid, positionAddress, owner })).rejects.toThrow(
+        "staking account"
+      );
+    }
+  });
+
+  it("retains disabled-controller holdings but rejects a different controller mint or identity", async () => {
+    const { bytes, positionAddress, controllerBytes, globalState } = await fixture(901n, 213478964404n);
+    const position = await decodeGmsolStakingPosition({ account: account(bytes), positionAddress, owner });
+    for (const enabled of [0, 1]) {
+      controllerBytes[88] = enabled;
+      expect(await validateGmsolStakingController({ account: account(controllerBytes), position })).toBe(globalState);
+    }
+    for (const offset of [8, 40, 72, 88]) {
+      const changed = controllerBytes.slice();
+      changed[offset] ^= 3;
+      await expect(validateGmsolStakingController({ account: account(changed), position })).rejects.toThrow(
+        "controller identity"
+      );
+    }
+  });
+});
+
+describe("Solana wallet and staked pool holdings", () => {
+  it("sums registered positions separately from spendable wallet LP and ignores vault dust", async () => {
+    for (const walletAmount of [0n, 32615059981n]) {
+      const positions = await Promise.all([fixture(9n, 100507633820n), fixture(901n, 1n)]);
+      const entries = positions.map((position) => ({
+        pubkey: position.positionAddress,
+        account: account(position.bytes),
+      }));
+      const [ata] = await getProgramDerivedAddress({
+        programAddress: address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
+        seeds: [key(owner), key(SOLANA_TOKEN_2022_PROGRAM_ID), key(mint)],
+      });
+      const tokenAccount = (authority: string, amount: bigint) => {
+        const bytes = new Uint8Array(165);
+        bytes.set(key(mint));
+        bytes.set(key(authority), 32);
+        bytes.set(u64(amount), 64);
+        bytes[108] = 1;
+        return { ...account(bytes), owner: SOLANA_TOKEN_2022_PROGRAM_ID };
+      };
+      const values = new Map([
+        [ata as string, walletAmount ? tokenAccount(owner, walletAmount) : null],
+        ...positions.flatMap(
+          (position) =>
+            [
+              [position.positionAddress, account(position.bytes)],
+              [position.controller, account(position.controllerBytes)],
+              [
+                position.vault,
+                tokenAccount(position.globalState, new DataView(position.bytes.buffer).getBigUint64(144, true) + 7n),
+              ],
+            ] as [string, ReturnType<typeof account> | null][]
+        ),
+      ]);
+      source.rpc = {
+        getProgramAccounts: () => ({ send: async () => ({ context: { slot: 100n }, value: entries }) }),
+        getMultipleAccounts: (addresses: string[]) => ({
+          send: async () => ({ context: { slot: 100n }, value: addresses.map((key) => values.get(key) ?? null) }),
+        }),
+      };
+      const result = await fetchGmsolPoolHoldings({
+        owner,
+        tokens: [{ address: mint, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }],
+      });
+      expect(result.tokens[mint]).toEqual({
+        walletBalance: walletAmount,
+        stakedBalance: 100507633821n,
+        balance: walletAmount + 100507633821n,
+      });
+    }
+  });
+
+  it("returns zero only for a successful empty read and propagates an RPC failure", async () => {
+    source.rpc = {
+      getProgramAccounts: () => ({ send: async () => ({ context: { slot: 100n }, value: [] }) }),
+      getMultipleAccounts: (addresses: string[]) => ({
+        send: async () => ({ context: { slot: 100n }, value: addresses.map(() => null) }),
+      }),
+    };
+    const input = { owner, tokens: [{ address: mint, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }] } as const;
+    expect((await fetchGmsolPoolHoldings(input)).tokens[mint]).toEqual({
+      walletBalance: 0n,
+      stakedBalance: 0n,
+      balance: 0n,
+    });
+    source.rpc.getProgramAccounts = () => ({
+      send: async () => {
+        throw new Error("RPC unavailable");
+      },
+    });
+    await expect(fetchGmsolPoolHoldings(input)).rejects.toThrow("RPC unavailable");
+  });
+});
