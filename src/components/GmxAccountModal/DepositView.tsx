@@ -26,7 +26,7 @@ import {
   RANDOM_ACCOUNT,
   getDepositTokenSymbolsForNetwork,
   getMappedTokenId,
-  getStargatePoolAddress,
+  getMultichainTokenId,
 } from "config/multichain";
 import {
   useGmxAccountDepositViewChain,
@@ -491,13 +491,11 @@ export const DepositView = () => {
     decimals: selectedTokenSourceChainTokenId?.decimals,
   });
 
-  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused({
-    chainId: settlementChainId,
-    stargateAddress:
-      depositViewChain === undefined || depositViewChain === settlementChainId || depositViewTokenAddress === undefined
-        ? undefined
-        : getStargatePoolAddress(settlementChainId, depositViewTokenAddress),
-  });
+  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused(
+    depositViewChain === undefined || depositViewChain === settlementChainId || depositViewTokenAddress === undefined
+      ? undefined
+      : getMultichainTokenId(settlementChainId, depositViewTokenAddress)
+  );
 
   const isRouteUnavailable = useMemo(
     () =>

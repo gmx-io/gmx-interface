@@ -751,18 +751,15 @@ export const WithdrawalView = () => {
     decimals: selectedTokenSettlementChainTokenId?.decimals,
   });
 
-  const { isPaused: isSourcePoolPaused, isLoading: isSourcePoolStatusLoading } = useIsStargatePoolPaused({
-    chainId,
-    stargateAddress: isSameChain ? undefined : selectedTokenSettlementChainTokenId?.stargate,
-  });
+  const { isPaused: isSourcePoolPaused, isLoading: isSourcePoolStatusLoading } = useIsStargatePoolPaused(
+    isSameChain ? undefined : selectedTokenSettlementChainTokenId
+  );
 
-  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused({
-    chainId: withdrawalViewChain,
-    stargateAddress:
-      isSameChain || withdrawalViewChain === undefined || unwrappedSelectedTokenAddress === undefined
-        ? undefined
-        : getMappedTokenId(chainId as SettlementChainId, unwrappedSelectedTokenAddress, withdrawalViewChain)?.stargate,
-  });
+  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused(
+    isSameChain || withdrawalViewChain === undefined || unwrappedSelectedTokenAddress === undefined
+      ? undefined
+      : getMappedTokenId(chainId as SettlementChainId, unwrappedSelectedTokenAddress, withdrawalViewChain)
+  );
 
   const isRouteUnavailable = useMemo(
     () =>

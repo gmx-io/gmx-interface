@@ -17,8 +17,10 @@ export type MultichainTokenId = {
   chainId: SettlementChainId | SourceChainId;
   address: string;
   decimals: number;
-  /** Stargate pool address on this chain for the same logical token. */
+  /** Stargate pool address on this chain for the same logical token, or its OFT (adapter) when `isStandardOft`. */
   stargate: string;
+  /** A plain LayerZero OFT (USDT0), not a Stargate pool: it has no pool `status()`. */
+  isStandardOft?: boolean;
   symbol: string;
   isTestnet?: boolean;
   isPlatformToken?: boolean;
@@ -40,10 +42,7 @@ const STARGATE_POOLS = {
     [SOURCE_OPTIMISM_SEPOLIA]: "0x314B753272a3C79646b92A87dbFDEE643237033a",
   },
   USDT: {
-    [ARBITRUM]: "0xcE8CcA271Ebc0533920C83d39F417ED6A0abB7D0",
     [AVALANCHE]: "0x12dC9256Acc9895B076f6638D628382881e62CeE",
-    [SOURCE_BSC_MAINNET]: "0x138EB30f73BC423c6455C53df6D89CB01d9eBc63",
-    [SOURCE_ETHEREUM_MAINNET]: "0x933597a323Eb81cAe705C5bC29985172fd5A3973",
     [ARBITRUM_SEPOLIA]: "0xB956d6FDFB235636DE7885C5166756823bb27e3a",
     [SOURCE_SEPOLIA]: "0x9D819CcAE96d41d8F775bD1259311041248fF980",
   },
@@ -55,6 +54,11 @@ const STARGATE_POOLS = {
     [SOURCE_OPTIMISM_SEPOLIA]: "0xa31dCc5C71E25146b598bADA33E303627D7fC97e",
     [SOURCE_SEPOLIA]: "0x9Cc7e185162Aa5D1425ee924D97a87A0a34A0706",
   },
+} as const;
+
+const USDT0_OFTS = {
+  [ARBITRUM]: "0x14E4A1B13bf7F943c8ff7C51fb60FA964A298D92",
+  [SOURCE_ETHEREUM_MAINNET]: "0x6C96dE32CEa08842dcc4058c14d3aaAD7Fa41dee",
 } as const;
 
 const MAINNET_TOKEN_GROUPS: MultichainTokenGroups = {
@@ -100,7 +104,8 @@ const MAINNET_TOKEN_GROUPS: MultichainTokenGroups = {
       address: "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
       decimals: 6,
       chainId: ARBITRUM,
-      stargate: STARGATE_POOLS.USDT[ARBITRUM],
+      stargate: USDT0_OFTS[ARBITRUM],
+      isStandardOft: true,
       symbol: "USDT",
     },
     [AVALANCHE]: {
@@ -110,18 +115,12 @@ const MAINNET_TOKEN_GROUPS: MultichainTokenGroups = {
       stargate: STARGATE_POOLS.USDT[AVALANCHE],
       symbol: "USDT",
     },
-    [SOURCE_BSC_MAINNET]: {
-      address: "0x55d398326f99059fF775485246999027B3197955",
-      decimals: 18,
-      chainId: SOURCE_BSC_MAINNET,
-      stargate: STARGATE_POOLS.USDT[SOURCE_BSC_MAINNET],
-      symbol: "USDT",
-    },
     [SOURCE_ETHEREUM_MAINNET]: {
       address: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
       decimals: 6,
       chainId: SOURCE_ETHEREUM_MAINNET,
-      stargate: STARGATE_POOLS.USDT[SOURCE_ETHEREUM_MAINNET],
+      stargate: USDT0_OFTS[SOURCE_ETHEREUM_MAINNET],
+      isStandardOft: true,
       symbol: "USDT",
     },
   },

@@ -98,7 +98,7 @@ export async function stargateTransferFees({
     .estimateContractGas({
       address: stargateAddress,
       abi: abis.IStargate,
-      functionName: isPlatformToken ? "send" : "sendToken",
+      functionName: "send",
       account: account,
       args: [sendParams, quoteFromNativeFee(nativeFee), account],
       value,

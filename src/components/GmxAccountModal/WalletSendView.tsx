@@ -296,14 +296,11 @@ export function WalletSendView() {
   const hasCrossChainQuoteError =
     quoteOftError !== undefined || quoteSendError !== undefined || baseQuoteSendError !== undefined;
 
-  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused({
-    chainId: destinationChainId,
-    stargateAddress:
-      isSameChain || isDestinationUnsupported || selectedToken === undefined
-        ? undefined
-        : getMappedTokenId(chainId as SettlementChainId, selectedToken.address, destinationChainId as SourceChainId)
-            ?.stargate,
-  });
+  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused(
+    isSameChain || isDestinationUnsupported || selectedToken === undefined
+      ? undefined
+      : getMappedTokenId(chainId as SettlementChainId, selectedToken.address, destinationChainId as SourceChainId)
+  );
 
   const isRouteUnavailable = useMemo(
     () =>
