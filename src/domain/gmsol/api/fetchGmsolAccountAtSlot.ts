@@ -4,28 +4,6 @@ import type { ApiPositionInfo } from "sdk/utils/positions/types";
 
 export type GmsolSlotted<T> = { data: T; slot: number | undefined };
 
-export function commitGmsolSnapshot<T>({
-  requestedSlot,
-  floor,
-  responseSlot,
-  response,
-}: {
-  requestedSlot: number | undefined;
-  floor: number | undefined;
-  responseSlot: number | undefined;
-  response: T;
-}): { slot: number; data: T } | undefined {
-  if (responseSlot === undefined) {
-    throw new Error("Missing or invalid X-Solana-Slot response header");
-  }
-
-  if (requestedSlot !== undefined && responseSlot < requestedSlot) {
-    throw new Error("Solana response slot is older than the requested context slot");
-  }
-
-  return floor !== undefined && responseSlot < floor ? undefined : { slot: responseSlot, data: response };
-}
-
 async function readGmsolAccount<T>(
   read: (onResponse: (metadata: { slot: number | undefined }) => void) => Promise<T>
 ): Promise<GmsolSlotted<T>> {

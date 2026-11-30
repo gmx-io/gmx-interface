@@ -1,6 +1,6 @@
 import { HttpError } from "sdk/utils/http/http";
 
-import { commitGmsolSnapshot, type GmsolSlotted } from "./refetchAtSlot";
+import type { GmsolSlotted } from "./fetchGmsolAccountAtSlot";
 
 type AccountSlots = {
   acceptedSlot?: number;
@@ -19,6 +19,28 @@ function isIndexBehindFloor(error: unknown) {
     ((error.statusCode === 503 && error.code === "SLOT_NOT_REACHED") ||
       (error.statusCode === 429 && error.code === "BUSY"))
   );
+}
+
+export function getAcceptedGmsolSnapshot<T>({
+  requestedSlot,
+  floor,
+  responseSlot,
+  response,
+}: {
+  requestedSlot: number | undefined;
+  floor: number | undefined;
+  responseSlot: number | undefined;
+  response: T;
+}): { slot: number; data: T } | undefined {
+  if (responseSlot === undefined) {
+    throw new Error("Missing or invalid X-Solana-Slot response header");
+  }
+
+  if (requestedSlot !== undefined && responseSlot < requestedSlot) {
+    throw new Error("Solana response slot is older than the requested context slot");
+  }
+
+  return floor !== undefined && responseSlot < floor ? undefined : { slot: responseSlot, data: response };
 }
 
 export class GmsolAccountSlotTracker {
@@ -43,7 +65,7 @@ export class GmsolAccountSlotTracker {
     return Math.max(state.acceptedSlot, state.requiredSlot ?? 0);
   }
 
-  isPending(key: string | undefined) {
+  isSyncing(key: string | undefined) {
     const state = key ? this.slots.get(key) : undefined;
     return state?.requiredSlot !== undefined && (state.acceptedSlot ?? -1) < state.requiredSlot;
   }
@@ -66,7 +88,7 @@ export class GmsolAccountSlotTracker {
 
   isCatchingUp(key: string) {
     const requiredAt = this.slots.get(key)?.requiredAt;
-    return this.isPending(key) && requiredAt !== undefined && Date.now() - requiredAt <= INDEX_CATCH_UP_MS;
+    return this.isSyncing(key) && requiredAt !== undefined && Date.now() - requiredAt <= INDEX_CATCH_UP_MS;
   }
 
   async acceptsNewerSlotInFlight(key: string) {
@@ -75,43 +97,49 @@ export class GmsolAccountSlotTracker {
     return this.slots.get(key)?.acceptedSlot !== acceptedSlot;
   }
 
-  read<T>(key: string, read: (minContextSlot: number | undefined) => Promise<GmsolSlotted<T>>): Promise<T> {
-    const reading = this.commitRead(key, read);
+  // A response below its requested slot is invalid; one below only the raised floor cannot replace accepted data.
+  read<T>(key: string, fetchSnapshot: (minContextSlot: number | undefined) => Promise<GmsolSlotted<T>>): Promise<T> {
+    let reading: Promise<T>;
+    try {
+      const requestedSlot = this.getMinContextSlot(key);
+      reading = fetchSnapshot(requestedSlot)
+        .then(
+          (response) => ({ response }),
+          (error: unknown) => ({ error })
+        )
+        .then((settled) => {
+          const state = this.slots.get(key);
+          const floor = this.getMinContextSlot(key);
+          const kept = state?.acceptedSlot === undefined ? undefined : { data: state.acceptedData as T };
+          try {
+            if ("error" in settled) {
+              if (kept && floor !== undefined && (requestedSlot === undefined || requestedSlot < floor))
+                return kept.data;
+              if (kept && this.isCatchingUp(key) && isIndexBehindFloor(settled.error)) {
+                if (state?.error) {
+                  this.slots.set(key, { ...state, error: undefined });
+                  this.notify();
+                }
+                return kept.data;
+              }
+              throw settled.error;
+            }
+            const { slot, data } = settled.response;
+            const next = getAcceptedGmsolSnapshot({ requestedSlot, floor, responseSlot: slot, response: data });
+            if (!next) return kept ? kept.data : data;
+            this.slots.set(key, { ...state, acceptedSlot: next.slot, acceptedData: next.data, error: undefined });
+            this.notify();
+            return next.data;
+          } catch (error) {
+            this.fail(key, error);
+            throw error;
+          }
+        });
+    } catch (error) {
+      reading = Promise.reject(error);
+    }
     const reads = this.readsInFlight.get(key) ?? new Set<Promise<unknown>>();
     this.readsInFlight.set(key, reads.add(reading));
     return reading.finally(() => reads.delete(reading));
-  }
-
-  async commitRead<T>(key: string, read: (minContextSlot: number | undefined) => Promise<GmsolSlotted<T>>): Promise<T> {
-    const requestedSlot = this.getMinContextSlot(key);
-    const settled = await read(requestedSlot).then(
-      (response) => ({ response }),
-      (error: unknown) => ({ error })
-    );
-    const state = this.slots.get(key);
-    const floor = this.getMinContextSlot(key);
-    const kept = state?.acceptedSlot === undefined ? undefined : { data: state.acceptedData as T };
-    try {
-      if ("error" in settled) {
-        if (kept && floor !== undefined && (requestedSlot === undefined || requestedSlot < floor)) return kept.data;
-        if (kept && this.isCatchingUp(key) && isIndexBehindFloor(settled.error)) {
-          if (state?.error) {
-            this.slots.set(key, { ...state, error: undefined });
-            this.notify();
-          }
-          return kept.data;
-        }
-        throw settled.error;
-      }
-      const { slot, data } = settled.response;
-      const next = commitGmsolSnapshot({ requestedSlot, floor, responseSlot: slot, response: data });
-      if (!next) return kept ? kept.data : data;
-      this.slots.set(key, { ...state, acceptedSlot: next.slot, acceptedData: next.data, error: undefined });
-      this.notify();
-      return next.data;
-    } catch (error) {
-      this.fail(key, error);
-      throw error;
-    }
   }
 }
