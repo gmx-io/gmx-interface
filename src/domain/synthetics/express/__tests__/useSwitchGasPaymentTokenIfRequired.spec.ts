@@ -431,7 +431,7 @@ describe("close fee payability with any gas payment token TRD-216", () => {
         payAmounts: {},
         unavailableTokenAddresses: [],
         classicExecutionFeeAmount: EXECUTION_FEE,
-        classicTxnCost: "classicTxnCost" in row ? row.classicTxnCost : { cost: EXECUTION_FEE + SUBMISSION_GAS_COST },
+        classicTxnCost: "classicTxnCost" in row ? row.classicTxnCost : { gasCost: SUBMISSION_GAS_COST },
       })
     ).toBe(expected);
   });

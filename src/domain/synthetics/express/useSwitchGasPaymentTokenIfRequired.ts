@@ -111,7 +111,7 @@ export function getFeeBalancePayabilityWithAnyGasToken({
   payAmounts: Record<string, bigint>;
   unavailableTokenAddresses: string[];
   classicExecutionFeeAmount: bigint | undefined;
-  /** the execution fee plus the gas to submit the Classic transaction */
+  /** the gas to submit the Classic transaction, paid on top of its execution fee */
   classicTxnCost: WalletTxnCostEstimate | undefined;
 }): FeeBalancePayability {
   if (!expressParams && !isGmxAccount) {
@@ -128,7 +128,7 @@ export function getFeeBalancePayabilityWithAnyGasToken({
     if (classicTxnCost === undefined) return "unknown";
     if ("isInsufficientFunds" in classicTxnCost) return "cannot";
 
-    return nativeBalance >= classicTxnCost.cost ? "can" : "cannot";
+    return nativeBalance >= classicExecutionFeeAmount + classicTxnCost.gasCost ? "can" : "cannot";
   }
 
   if (!expressParams || !getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)) {

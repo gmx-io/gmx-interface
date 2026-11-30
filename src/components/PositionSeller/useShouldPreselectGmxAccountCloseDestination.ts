@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { zeroAddress } from "viem";
+import { useEffect, useMemo, useState } from "react";
+import { type Address, isAddressEqual, zeroAddress } from "viem";
 
 import { selectUnavailableGasPaymentTokenAddresses } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
@@ -9,7 +9,11 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { ExpressTxnParams } from "domain/synthetics/express/types";
-import { ExpressOrdersParamsResult, useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
+import {
+  ExpressOrdersParamsResult,
+  getExpressParamsRequest,
+  useExpressOrdersParams,
+} from "domain/synthetics/express/useRelayerFeeHandler";
 import { getFeeBalancePayabilityWithAnyGasToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import { estimateWalletBatchOrderTxnCost } from "domain/synthetics/orders/sendBatchOrderTxn";
 import type { TokensData } from "domain/tokens";
@@ -43,16 +47,23 @@ export function useShouldPreselectGmxAccountCloseDestination({
     orderParams && tokensData
       ? getBatchTotalExecutionFee({ batchParams: orderParams, chainId, tokensData })?.feeTokenAmount
       : undefined;
-  const isFresh = useIsEstimateFresh(isVisible);
   const walletNativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+  const getIsCurrentRequest = useGetIsCurrentRequest({ isVisible, chainId, account, orderParams });
   const walletExpressParams = walletExpressOrdersParams.expressParams;
   const isClassicWalletClose = isEnabled && !walletExpressOrdersParams.isLoading && !walletExpressParams;
 
   const { data: classicTxnCostResult } = useThrottledAsync(
-    async ({ params: { walletNativeBalance, ...params } }) => ({
-      estimate: await estimateWalletBatchOrderTxnCost(params),
-      walletNativeBalance,
-    }),
+    async ({ params: { walletNativeBalance, ...params } }) => {
+      const request: EstimateRequest = {
+        requestedAt: Date.now(),
+        chainId: params.chainId,
+        account: params.account,
+        batchParams: params.batchParams,
+        balance: walletNativeBalance,
+      };
+
+      return { estimate: await estimateWalletBatchOrderTxnCost(params), request };
+    },
     {
       params:
         isClassicWalletClose && account && orderParams
@@ -62,12 +73,11 @@ export function useShouldPreselectGmxAccountCloseDestination({
     }
   );
   const classicTxnCost =
-    classicTxnCostResult && isFresh(classicTxnCostResult, classicTxnCostResult.walletNativeBalance, walletNativeBalance)
+    classicTxnCostResult && getIsCurrentRequest(classicTxnCostResult.request, walletNativeBalance)
       ? classicTxnCostResult.estimate
       : undefined;
   const isWalletEstimateFresh =
-    !walletExpressParams ||
-    isFresh(walletExpressParams, ...getExpressEstimateBalances(walletExpressParams, tokensData));
+    !walletExpressParams || getIsCurrentExpressRequest(getIsCurrentRequest, walletExpressParams, tokensData);
 
   const walletPayability =
     isEnabled &&
@@ -101,8 +111,7 @@ export function useShouldPreselectGmxAccountCloseDestination({
   });
   const gmxAccountExpressParams = gmxAccountExpressOrdersParams.expressParams;
   const isGmxAccountEstimateFresh =
-    !gmxAccountExpressParams ||
-    isFresh(gmxAccountExpressParams, ...getExpressEstimateBalances(gmxAccountExpressParams, tokensData));
+    !gmxAccountExpressParams || getIsCurrentExpressRequest(getIsCurrentRequest, gmxAccountExpressParams, tokensData);
 
   // a failed estimate settles as "cannot", so the wallet error shows instead of an endless loading state
   const gmxAccountPayability =
@@ -138,38 +147,81 @@ export function useShouldPreselectGmxAccountCloseDestination({
   };
 }
 
+type EstimateRequest = {
+  requestedAt: number;
+  chainId: number;
+  account: string;
+  batchParams: BatchOrderTxnParams;
+  /** the balance the result depends on, as it was when the request started */
+  balance: bigint | undefined;
+};
+
 /**
- * Estimates outlive the modal: on reopen the previous opening's results come back first, made with the balances from
- * before a top-up. Every async input of the decision counts only if it was first seen in this opening and was made
- * with the balance it depends on that is shown now; otherwise the caller treats it as missing
+ * Estimates outlive the modal and the order they were made for: a request started in a previous opening, for another
+ * order (a TWAP close before switching to Market), account or chain, or with a balance from before a top-up can land
+ * later. Every async input of the decision counts only if its request, captured when it started, matches all of these
+ * now; otherwise the caller treats it as missing
  */
-function useIsEstimateFresh(isVisible: boolean) {
-  const [opening, setOpening] = useState({ id: 0, isVisible });
+function useGetIsCurrentRequest({
+  isVisible,
+  chainId,
+  account,
+  orderParams,
+}: {
+  isVisible: boolean;
+  chainId: number;
+  account: string | undefined;
+  orderParams: BatchOrderTxnParams | undefined;
+}) {
+  const [opening, setOpening] = useState({ openedAt: Date.now(), isVisible });
   if (opening.isVisible !== isVisible) {
-    setOpening({ id: isVisible ? opening.id + 1 : opening.id, isVisible });
+    setOpening({ openedAt: isVisible ? Date.now() : opening.openedAt, isVisible });
   }
 
-  const openingIdByEstimate = useRef(new WeakMap<object, number>()).current;
+  const orderKey = orderParams ? getOrderKey(orderParams) : undefined;
 
-  return (estimate: object, balanceAtEstimate: bigint | undefined, currentBalance: bigint | undefined) => {
-    if (!openingIdByEstimate.has(estimate)) {
-      openingIdByEstimate.set(estimate, opening.id);
-    }
-
-    return (
-      openingIdByEstimate.get(estimate) === opening.id &&
-      balanceAtEstimate !== undefined &&
-      balanceAtEstimate === currentBalance
-    );
-  };
+  return (request: EstimateRequest | undefined, currentBalance: bigint | undefined) =>
+    request !== undefined &&
+    request.requestedAt >= opening.openedAt &&
+    request.chainId === chainId &&
+    account !== undefined &&
+    isAddressEqual(request.account as Address, account as Address) &&
+    getOrderKey(request.batchParams) === orderKey &&
+    request.balance !== undefined &&
+    request.balance === currentBalance;
 }
 
-function getExpressEstimateBalances(
+function getIsCurrentExpressRequest(
+  getIsCurrentRequest: ReturnType<typeof useGetIsCurrentRequest>,
   expressParams: ExpressTxnParams,
   tokensData: TokensData | undefined
-): [balanceAtEstimate: bigint | undefined, currentBalance: bigint | undefined] {
+) {
+  const request = getExpressParamsRequest(expressParams);
   const { gasPaymentToken } = expressParams.gasPaymentParams;
   const balanceKey = expressParams.isGmxAccount ? "gmxAccountBalance" : "walletBalance";
 
-  return [gasPaymentToken[balanceKey], getByKey(tokensData, gasPaymentToken.address)?.[balanceKey]];
+  // the estimate's gas payment token is the one from when the request started
+  return getIsCurrentRequest(
+    request && { ...request, balance: gasPaymentToken[balanceKey] },
+    getByKey(tokensData, gasPaymentToken.address)?.[balanceKey]
+  );
+}
+
+// what the fees depend on; prices and amounts that move every tick don't change them
+function getOrderKey({ createOrderParams, updateOrderParams, cancelOrderParams }: BatchOrderTxnParams) {
+  return [
+    ...createOrderParams.map(({ orderPayload }) =>
+      [
+        orderPayload.orderType,
+        orderPayload.addresses.market,
+        orderPayload.isLong,
+        orderPayload.numbers.sizeDeltaUsd,
+        orderPayload.addresses.swapPath.join(","),
+        orderPayload.decreasePositionSwapType,
+        orderPayload.shouldUnwrapNativeToken,
+      ].join(":")
+    ),
+    `updates:${updateOrderParams.length}`,
+    `cancels:${cancelOrderParams.length}`,
+  ].join("|");
 }

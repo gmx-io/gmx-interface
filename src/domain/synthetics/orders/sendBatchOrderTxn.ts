@@ -231,12 +231,12 @@ export async function sendBatchOrderTxn({
   }
 }
 
-export type WalletTxnCostEstimate = { cost: bigint } | { isInsufficientFunds: true };
+export type WalletTxnCostEstimate = { gasCost: bigint } | { isInsufficientFunds: true };
 
 /**
- * The native token a wallet (Classic) send of the batch spends: its value (the execution fees) plus the gas to submit
- * it, estimated the way `sendWalletTransaction` does. The node refuses the gas estimate when the balance can't cover
- * value plus gas, so that refusal is an answer, not a missing estimate
+ * The gas a wallet (Classic) send of the batch costs on top of its value (the execution fees), estimated the way
+ * `sendWalletTransaction` does. The node refuses the gas estimate when the balance can't cover value plus gas, so that
+ * refusal is an answer, not a missing estimate
  */
 export async function estimateWalletBatchOrderTxnCost({
   chainId,
@@ -280,7 +280,7 @@ export async function estimateWalletBatchOrderTxnCost({
   }
 
   return {
-    cost: value + gasLimit * ("gasPrice" in gasPriceData ? gasPriceData.gasPrice : gasPriceData.maxFeePerGas),
+    gasCost: gasLimit * ("gasPrice" in gasPriceData ? gasPriceData.gasPrice : gasPriceData.maxFeePerGas),
   };
 }
 
