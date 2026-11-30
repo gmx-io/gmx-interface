@@ -9,6 +9,7 @@ import { DEBUG_ORDER_TOAST_AUTO_CLOSE_TIME, TOAST_AUTO_CLOSE_TIME } from "config
 import { getIsUsdgToken } from "config/usdgPools";
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import { PendingOrderData, getPendingOrderKey, useSyntheticsEvents } from "context/SyntheticsEvents";
+import type { OrderStatus } from "context/SyntheticsEvents/types";
 import { findOrderStatusForAllocation } from "context/SyntheticsEvents/utils";
 import { MarketsInfoData } from "domain/synthetics/markets";
 import {
@@ -20,13 +21,16 @@ import {
   isTriggerDecreaseOrderType,
 } from "domain/synthetics/orders";
 import { cancelOrdersTxn } from "domain/synthetics/orders/cancelOrdersTxn";
+import {
+  fetchOpenOrderKeys,
+  getOutstandingSubmissionTriggerOrders,
+} from "domain/synthetics/orders/failedSubmissionTriggerOrders";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { getNameByOrderType } from "domain/synthetics/positions";
 import { TokensData } from "domain/synthetics/tokens";
 import { getSwapPathOutputAddresses } from "domain/synthetics/trade";
 import { isFullPositionCloseSizeDeltaUsd } from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
-import { defined } from "lib/guards";
 import { formatTokenAmount, formatUsd } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { mustNeverExist } from "lib/types";
@@ -478,7 +482,7 @@ export function OrdersStatusNotificiation({
   const { setPendingTxns } = usePendingTxns();
   const [isCancelOrderProcessing, setIsCancelOrderProcessing] = useState(false);
   const { chainId } = useChainId();
-  const { signer } = useWallet();
+  const { signer, account } = useWallet();
   const { orderStatuses: allOrderStatuses, setOrderStatusViewed } = useSyntheticsEvents();
   const pendingOrders = useMemo(
     () => (Array.isArray(pendingOrderData) ? pendingOrderData : [pendingOrderData]),
@@ -562,50 +566,62 @@ export function OrdersStatusNotificiation({
     });
   }, [getMatchedOrderStatus, pendingOrders]);
 
-  const isMainOrderFailed = useMemo(() => {
-    return pendingOrders.some((pendingOrder) => {
-      if (isMarketOrderType(pendingOrder.orderType) || isLimitOrderType(pendingOrder.orderType)) {
-        const orderStatus = getMatchedOrderStatus(pendingOrder);
-
-        return pendingOrder.txnType === "create" && orderStatus?.cancelledTxnHash !== undefined;
-      }
-      return false;
-    });
+  const failedMainOrderStatuses = useMemo(() => {
+    return pendingOrders
+      .filter(
+        (pendingOrder) =>
+          pendingOrder.txnType === "create" &&
+          (isMarketOrderType(pendingOrder.orderType) || isLimitOrderType(pendingOrder.orderType))
+      )
+      .map(getMatchedOrderStatus)
+      .filter((orderStatus): orderStatus is OrderStatus => orderStatus?.cancelledTxnHash !== undefined);
   }, [getMatchedOrderStatus, pendingOrders]);
 
-  const newlyCreatedTriggerOrders = useMemo(() => {
-    return pendingOrders.reduce((result, order) => {
-      if (isTriggerDecreaseOrderType(order.orderType) && !order.isTwap && order.txnType === "create") {
-        const orderStatus = getMatchedOrderStatus(order);
+  const isMainOrderFailed = failedMainOrderStatuses.length > 0;
 
-        if (orderStatus?.createdTxnHash && orderStatus?.key) {
-          result.push(order);
-        }
-      }
-      return result;
-    }, [] as PendingOrderData[]);
-  }, [getMatchedOrderStatus, pendingOrders]);
+  const [closedOrderKeys, setClosedOrderKeys] = useState<ReadonlySet<string>>(new Set());
+
+  const outstandingTriggerOrders = useMemo(() => {
+    return getOutstandingSubmissionTriggerOrders({
+      failedOrderStatuses: failedMainOrderStatuses,
+      orderStatuses: Object.values(allOrderStatuses),
+    }).filter((order) => !closedOrderKeys.has(order.key));
+  }, [allOrderStatuses, closedOrderKeys, failedMainOrderStatuses]);
 
   const onCancelOrdersClick = useCallback(async () => {
-    if (!signer || !newlyCreatedTriggerOrders.length || !setPendingTxns) return;
+    if (!signer || !account || !outstandingTriggerOrders.length || !setPendingTxns) return;
 
     setIsCancelOrderProcessing(true);
-    cancelOrdersTxn(chainId, signer, {
-      orders: newlyCreatedTriggerOrders
-        .map((order) =>
-          order.orderKey && !order.isTwap
-            ? {
-                key: order.orderKey,
-                isTwap: order.isTwap,
-                orderType: order.orderType,
-                orders: [],
-              }
-            : undefined
-        )
-        .filter(defined),
-      setPendingTxns,
-    }).finally(() => setIsCancelOrderProcessing(false));
-  }, [chainId, newlyCreatedTriggerOrders, setPendingTxns, signer]);
+
+    try {
+      // websocket events can miss an execution or a cancellation, so the chain decides what is still open
+      const openOrderKeys = await fetchOpenOrderKeys({
+        chainId,
+        account,
+        orderKeys: outstandingTriggerOrders.map((order) => order.key),
+      });
+      const closedKeys = outstandingTriggerOrders
+        .map((order) => order.key)
+        .filter((key) => !openOrderKeys.includes(key));
+
+      if (closedKeys.length > 0) {
+        setClosedOrderKeys((prev) => new Set([...prev, ...closedKeys]));
+      }
+
+      if (openOrderKeys.length === 0) {
+        return;
+      }
+
+      await cancelOrdersTxn(chainId, signer, {
+        orders: outstandingTriggerOrders.filter((order) => openOrderKeys.includes(order.key)),
+        setPendingTxns,
+      });
+    } catch {
+      // cancelOrdersTxn reports its own errors; a rejected or unverified request stays retryable
+    } finally {
+      setIsCancelOrderProcessing(false);
+    }
+  }, [account, chainId, outstandingTriggerOrders, setPendingTxns, signer]);
 
   const createdTxnHashList = useMemo(() => {
     const uniqueHashSet = pendingOrders.reduce((acc, order) => {
@@ -667,11 +683,11 @@ export function OrdersStatusNotificiation({
         })}
       </div>
       {pendingOrders.length > 1 &&
-        ((isMainOrderFailed && newlyCreatedTriggerOrders.length > 0) ||
+        ((isMainOrderFailed && outstandingTriggerOrders.length > 0) ||
           (createdTxnHashList && createdTxnHashList.length > 0)) && (
           <div className="StatusNotification-actions">
             <div>
-              {isMainOrderFailed && newlyCreatedTriggerOrders.length > 0 && (
+              {isMainOrderFailed && outstandingTriggerOrders.length > 0 && (
                 <button
                   disabled={isCancelOrderProcessing}
                   onClick={onCancelOrdersClick}
