@@ -143,6 +143,8 @@ export enum TokenBalanceType {
 export type TokenAsyncData = {
   prices: TokenPrices;
   walletBalance?: bigint;
+  /** Registered LP staking principal, excluded from directly spendable balances. */
+  stakedBalance?: bigint;
   gmxAccountBalance?: bigint;
   /**
    * In source chain decimals, use `getMappedTokenId` to get the decimals
