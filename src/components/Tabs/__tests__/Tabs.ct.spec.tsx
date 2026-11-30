@@ -90,18 +90,18 @@ test.describe("Tabs", () => {
     await expect(component).toHaveAttribute("data-qa", "test-tabs");
   });
 
-  test("keeps the selected block tab inside a bar narrower than its tabs", async ({ mount }) => {
+  test("scrolls the selected block tab into view in a narrow scroller (TRD-185)", async ({ mount }) => {
     const component = await mount(
-      <div className="w-[240px]">
-        <Tabs options={LONG_LABEL_OPTIONS} selectedValue="claims" type="block" qa="narrow-tabs" />
+      <div className="w-[240px] overflow-x-auto">
+        <Tabs options={LONG_LABEL_OPTIONS} selectedValue="claims" type="block" />
       </div>
     );
 
-    const barBox = (await component.locator('[data-qa="narrow-tabs"]').boundingBox())!;
+    const scrollerBox = (await component.boundingBox())!;
     const selectedBox = (await component.getByText("Reclamaciones").boundingBox())!;
 
-    expect(selectedBox.x).toBeGreaterThanOrEqual(barBox.x);
-    expect(selectedBox.x + selectedBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 0.5);
+    expect(selectedBox.x).toBeGreaterThanOrEqual(scrollerBox.x);
+    expect(selectedBox.x + selectedBox.width).toBeLessThanOrEqual(scrollerBox.x + scrollerBox.width + 0.5);
   });
 
   test("renders rightContent", async ({ mount }) => {

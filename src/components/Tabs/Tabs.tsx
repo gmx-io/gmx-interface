@@ -7,6 +7,8 @@ import { isNestedOption, Option, BaseOptionValue } from "./types";
 
 import "./Tabs.css";
 
+const USER_SCROLL_EVENTS = ["pointerdown", "wheel"] as const;
+
 type Props<V extends BaseOptionValue> = {
   options: Option<V>[];
   selectedValue: V | undefined;
@@ -66,12 +68,25 @@ export default function Tabs<V extends string | number>({
       return;
     }
 
-    // labels grow after mount (translations, count badges) and can push the selected tab out of view
-    const resizeObserver = new ResizeObserver(scrollSelectedTabIntoView);
+    // labels grow after mount (translations, count badges) and can push the selected tab out of view,
+    // but once the user scrolls the bar themselves their position wins until the selection changes
+    let isScrolledByUser = false;
+    const handleUserScroll = () => {
+      isScrolledByUser = true;
+    };
+    const resizeObserver = new ResizeObserver(() => {
+      if (!isScrolledByUser) {
+        scrollSelectedTabIntoView();
+      }
+    });
     resizeObserver.observe(scrollContainer);
     Array.from(tabs.children).forEach((tab) => resizeObserver.observe(tab));
+    USER_SCROLL_EVENTS.forEach((event) => scrollContainer.addEventListener(event, handleUserScroll, { passive: true }));
 
-    return () => resizeObserver.disconnect();
+    return () => {
+      resizeObserver.disconnect();
+      USER_SCROLL_EVENTS.forEach((event) => scrollContainer.removeEventListener(event, handleUserScroll));
+    };
   }, [type, selectedIndex, options.length]);
 
   return (
@@ -80,8 +95,7 @@ export default function Tabs<V extends string | number>({
       className={cx(
         "flex items-center justify-between",
         {
-          // min-w-min keeps the bar background under every tab when they don't fit, e.g. long translations
-          "min-w-min rounded-t-8 border-b-1/2 border-b-slate-600": type === "block",
+          "rounded-t-8 border-b-1/2 border-b-slate-600": type === "block",
         },
         className
       )}
@@ -125,18 +139,15 @@ export default function Tabs<V extends string | number>({
   );
 }
 
-function getHorizontalScrollContainer(element: HTMLElement) {
-  for (let node: HTMLElement | null = element; node && node !== document.body; node = node.parentElement) {
-    const { overflowX } = getComputedStyle(node);
-
-    if (overflowX === "auto" || overflowX === "scroll") {
-      return node;
+// only the tab list itself or the bar's direct parent: any further ancestor is a page or modal scroller
+function getHorizontalScrollContainer(tabs: HTMLElement) {
+  return [tabs, tabs.parentElement?.parentElement].find((element): element is HTMLElement => {
+    if (!element) {
+      return false;
     }
 
-    if (overflowX !== "visible") {
-      return undefined;
-    }
-  }
+    const { overflowX } = getComputedStyle(element);
 
-  return undefined;
+    return overflowX === "auto" || overflowX === "scroll";
+  });
 }
