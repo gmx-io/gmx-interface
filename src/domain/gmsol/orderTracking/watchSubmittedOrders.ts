@@ -50,6 +50,12 @@ export async function watchSubmittedOrders({
   return pollOrderOutcome(marketOrders[0], signal).catch(endOnForbidden);
 }
 
+function waitForTrackingRetry(signal: AbortSignal) {
+  return sleepWithSignal(ORDER_TRACKING_RETRY_DELAY_MS, signal).catch((error: Error) => {
+    if (!signal.aborted || error?.name !== "AbortError") throw error;
+  });
+}
+
 async function identifyCreatedOrders(request: GmsolOrderTrackingRequest, signal: AbortSignal) {
   const deadline = Date.now() + IDENTIFICATION_MAX_AGE_MS;
   while (!signal.aborted && getIsSolanaNetworkEnabled() && Date.now() < deadline) {
@@ -64,7 +70,7 @@ async function identifyCreatedOrders(request: GmsolOrderTrackingRequest, signal:
       if (signal.aborted || error instanceof SolanaRpcForbiddenError) throw error;
       // The confirmed creation receipt may still be indexing.
     }
-    await sleepWithSignal(ORDER_TRACKING_RETRY_DELAY_MS, signal);
+    await waitForTrackingRetry(signal);
   }
 }
 
@@ -75,6 +81,6 @@ async function pollOrderOutcome(action: TrackedOrder, signal: AbortSignal) {
     if (signal.aborted || !getIsSolanaNetworkEnabled()) return;
     if (result.execution === "executed" || result.execution === "cancelled") return result;
     if (Date.now() >= deadline) return;
-    await sleepWithSignal(ORDER_TRACKING_RETRY_DELAY_MS, signal);
+    await waitForTrackingRetry(signal);
   }
 }

@@ -139,7 +139,13 @@ class GmsolOrderNotificationStore {
 
       void watchSubmittedOrders({ orders: trackedOrders, requests, signal: controller.signal })
         .then((outcome) => {
-          if (!outcome || controller.signal.aborted || !isActive()) return;
+          if (
+            !outcome ||
+            controller.signal.aborted ||
+            !isActive() ||
+            (outcome.execution !== "executed" && outcome.execution !== "cancelled")
+          )
+            return;
           const evidence = outcome.trade ?? outcome.removed;
           const slot = evidence?.event.fields.slot;
           const execution = outcome.execution === "cancelled" ? "cancelled" : "executed";
@@ -150,7 +156,7 @@ class GmsolOrderNotificationStore {
             cancelledBy: outcome.cancelledBy,
             executionSignature: evidence?.signature,
           });
-          if (slot !== undefined && slot <= BigInt(Number.MAX_SAFE_INTEGER)) {
+          if (typeof slot === "bigint" && slot <= BigInt(Number.MAX_SAFE_INTEGER)) {
             refreshGmsolAccountDataAfterTransaction(sdk, owner, Number(slot)).catch(() => undefined);
           }
         })
