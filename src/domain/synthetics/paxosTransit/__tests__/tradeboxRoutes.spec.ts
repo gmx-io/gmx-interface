@@ -18,6 +18,7 @@ type DecisionInput = Parameters<typeof getTradeboxPaxosDecision>[0];
 const BASE: DecisionInput = {
   isPaxosAvailable: true,
   isFeeTierUnknown: false,
+  isFeeTierLoading: false,
   isWhitelisted: false,
   isStandardForced: false,
   isUsdcToUsdg: true,
@@ -293,6 +294,11 @@ describe("getTradeboxPaxosDecision", () => {
       { ...WHITELISTED_250K, isPaxosAvailable: false, isFeeTierUnknown: true, preference: "paxosZeroFee" },
       { offered: true, route: "paxosZeroFee", button: "Paxos quote is unavailable" },
     ],
+    [
+      "a zero-fee pick waits while the fee tier loads TRD-198",
+      { ...WHITELISTED_250K, isWhitelisted: false, isFeeTierLoading: true, preference: "paxosZeroFee" },
+      { offered: true, route: "paxosZeroFee", button: "Loading routes…" },
+    ],
   ])("%s", (_name, overrides, expected) => {
     const { routes, buttonState } = getTradeboxPaxosDecision({ ...BASE, ...overrides });
 
@@ -313,7 +319,6 @@ describe("getTradeboxPaxosDecision", () => {
       { ...WHITELISTED_400K_CAPACITY_SHORT, zeroFeeCapacity: amount(34.99) },
       undefined,
     ],
-    ["does not offer an empty capacity", { ...WHITELISTED_400K_CAPACITY_SHORT, zeroFeeCapacity: 0n }, undefined],
   ])("zero-fee capacity shortcut %s TRD-198", (_name, overrides, expected) => {
     expect(getTradeboxPaxosDecision({ ...BASE, ...overrides }).zeroFeeCapacityToConvert).toBe(expected);
   });

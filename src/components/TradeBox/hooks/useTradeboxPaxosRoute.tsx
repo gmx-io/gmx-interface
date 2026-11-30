@@ -219,6 +219,7 @@ export function useTradeboxPaxosRoute({
   const { paxosRouteStates, routes, buttonState, zeroFeeCapacityToConvert } = getTradeboxPaxosDecision({
     isPaxosAvailable,
     isFeeTierUnknown: isActive && isByPay && feeTierError !== undefined,
+    isFeeTierLoading: isActive && isByPay && feeTierData === undefined && feeTierError === undefined,
     isWhitelisted,
     isStandardForced,
     isUsdcToUsdg: direction === "usdcToUsdg",
@@ -252,7 +253,8 @@ export function useTradeboxPaxosRoute({
 
   useEffect(
     function resetPreferenceWhenPaxosIsNotOffered() {
-      if (!routes.isPaxosOffered && !routes.isAutoPending && preference !== "auto") {
+      // only the trader or a new pair drops a zero-fee pick, so Auto never moves it to a fee route
+      if (!routes.isPaxosOffered && !routes.isAutoPending && preference !== "auto" && preference !== "paxosZeroFee") {
         setPreference("auto");
       }
     },
@@ -404,7 +406,7 @@ export function useTradeboxPaxosRoute({
     instantAmountOut,
     minSavingUsd: paxosTransitConfig?.autoMinSavingUsd,
     zeroFeeAvailableCapacity:
-      isWhitelisted && direction === "usdcToUsdg" && feeTierData?.isZeroFeeAvailable
+      isPaxosAvailable && isWhitelisted && direction === "usdcToUsdg" && feeTierData?.isZeroFeeAvailable
         ? feeTierData.zeroFeeCapacity
         : undefined,
     zeroFeeCapacityShortBy: zeroFeeCapacity !== undefined ? fromTokenAmount - zeroFeeCapacity : undefined,

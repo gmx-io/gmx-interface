@@ -143,6 +143,7 @@ export function getTradeboxSwapRoutes(p: {
   minSavingAmount: bigint;
   preference: TradeboxSwapRoutePreference;
   isZeroFeePickLost: boolean;
+  isFeeTierLoading: boolean;
 }): TradeboxSwapRoutes {
   const zeroFeeOption = getZeroFeeOption(p);
   const standardOption = getStandardOption(p);
@@ -200,13 +201,19 @@ function getZeroFeeOption(p: {
   paxosRouteStates: Record<PaxosSwapRoute, PaxosRouteState>;
   zeroFee: PaxosQuoteState;
   isZeroFeePickLost: boolean;
+  isFeeTierLoading: boolean;
 }): TradeboxSwapRouteOption | undefined {
   const state = p.paxosRouteStates.paxosZeroFee;
 
   if (state.status === "hidden") {
     // kept listed and unavailable so the trader has to pick a fee route themselves
     return p.isZeroFeePickLost
-      ? { route: "paxosZeroFee", amountOut: undefined, feeAmount: undefined, unavailableReason: "quoteError" }
+      ? {
+          route: "paxosZeroFee",
+          amountOut: undefined,
+          feeAmount: undefined,
+          unavailableReason: p.isFeeTierLoading ? "loading" : "quoteError",
+        }
       : undefined;
   }
 
@@ -389,6 +396,7 @@ export function getTradeboxPaxosButtonState(p: {
 export function getTradeboxPaxosDecision(p: {
   isPaxosAvailable: boolean;
   isFeeTierUnknown: boolean;
+  isFeeTierLoading: boolean;
   isWhitelisted: boolean;
   isStandardForced: boolean;
   isUsdcToUsdg: boolean;
