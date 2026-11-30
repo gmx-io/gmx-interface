@@ -129,8 +129,14 @@ describe("Solana staking account identity", () => {
 
 describe("Solana wallet and staked pool holdings", () => {
   it("sums registered positions separately from spendable wallet LP and ignores vault dust", async () => {
-    for (const walletAmount of [0n, 32615059981n]) {
-      const positions = await Promise.all([fixture(9n, 100507633820n), fixture(901n, 1n)]);
+    for (const [walletAmount, count] of [
+      [0n, 44],
+      [32615059981n, 2],
+    ] as const) {
+      const positions = await Promise.all(
+        Array.from({ length: count }, (_, index) => fixture(BigInt(index), index === 0 ? 100507633820n : 1n))
+      );
+      const stakedBalance = 100507633820n + BigInt(count - 1);
       const entries = positions.map((position) => ({
         pubkey: position.positionAddress,
         account: account(position.bytes),
@@ -164,7 +170,10 @@ describe("Solana wallet and staked pool holdings", () => {
       source.rpc = {
         getProgramAccounts: () => ({ send: async () => ({ context: { slot: 100n }, value: entries }) }),
         getMultipleAccounts: (addresses: string[]) => ({
-          send: async () => ({ context: { slot: 100n }, value: addresses.map((key) => values.get(key) ?? null) }),
+          send: async () => {
+            if (addresses.length > 100) throw new Error("RPC account limit exceeded");
+            return { context: { slot: 100n }, value: addresses.map((key) => values.get(key) ?? null) };
+          },
         }),
       };
       const result = await fetchGmsolPoolHoldings({
@@ -173,8 +182,8 @@ describe("Solana wallet and staked pool holdings", () => {
       });
       expect(result.tokens[mint]).toEqual({
         walletBalance: walletAmount,
-        stakedBalance: 100507633821n,
-        balance: walletAmount + 100507633821n,
+        stakedBalance,
+        balance: walletAmount + stakedBalance,
       });
     }
   });
@@ -198,5 +207,31 @@ describe("Solana wallet and staked pool holdings", () => {
       },
     });
     await expect(fetchGmsolPoolHoldings(input)).rejects.toThrow("RPC unavailable");
+  });
+  it("restarts a changing position snapshot and refuses a collection that never stabilizes", async () => {
+    const position = await fixture(9n, 100n);
+    const entry = { pubkey: position.positionAddress, account: account(position.bytes) };
+    const input = { owner, tokens: [{ address: mint, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }] } as const;
+    let reads = 0;
+    let unstable = false;
+    source.rpc = {
+      getProgramAccounts: () => ({
+        send: async () => ({
+          context: { slot: 100n },
+          value: (unstable ? reads++ % 2 === 0 : reads++ === 0) ? [entry] : [],
+        }),
+      }),
+      getMultipleAccounts: (addresses: string[]) => ({
+        send: async () => ({ context: { slot: 100n }, value: addresses.map(() => null) }),
+      }),
+    };
+    expect((await fetchGmsolPoolHoldings(input)).tokens[mint]).toEqual({
+      walletBalance: 0n,
+      stakedBalance: 0n,
+      balance: 0n,
+    });
+    reads = 0;
+    unstable = true;
+    await expect(fetchGmsolPoolHoldings(input)).rejects.toThrow("changed during reading");
   });
 });

@@ -1,21 +1,21 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import useSWR from "swr";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { SOLANA_TOKEN_2022_PROGRAM_ID } from "config/gmsol/program";
 import { getSolanaRpcUrl } from "config/rpc";
 import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
-import { API_STALE_MS, useSWRWithFreshness } from "lib/useSWRWithFreshness";
+import { API_STALE_MS, mutateSWRWithFreshness, useSWRWithFreshness } from "lib/useSWRWithFreshness";
 import type { RawMarketsInfoData } from "sdk/utils/markets/types";
 import type { TokensData } from "sdk/utils/tokens/types";
 
 import { loadGmsolSdk } from "../loadGmsolSdk";
-import { getGmsolListedMarketAddresses } from "../markets/composeGmsolMarkets";
 import { composeGmsolGlvs } from "./composeGlvs";
 import { composeGmsolMarketTokens, getGmsolPoolBalanceTokens } from "./composeMarketTokens";
 import { fetchGmsolGlvAccounts } from "./fetchGlvAccounts";
 import { fetchGmsolPoolAccounts } from "./fetchPoolAccounts";
 import { fetchGmsolPoolHoldings } from "./fetchPoolHoldings";
+import { getGmsolListedMarketAddresses } from "../markets/composeGmsolMarkets";
 
 // One holdings snapshot feeds GM and GLV consumers. Neither list rows nor transaction
 // forms own another staking query, and unknown balances never become spendable zeros.
@@ -30,16 +30,15 @@ export function useGmsolPoolData({
   rawMarketsInfoData: RawMarketsInfoData | undefined;
   tokensData: TokensData | undefined;
 }) {
-  const addresses = rawMarketsInfoData ? getGmsolListedMarketAddresses(rawMarketsInfoData) : undefined;
-  const scope = [SOLANA_NETWORK_ID, getSolanaRpcUrl(), addresses?.join(",")];
+  const addressList = rawMarketsInfoData ? getGmsolListedMarketAddresses(rawMarketsInfoData).join(",") : undefined;
+  const addresses = useMemo(() => addressList?.split(","), [addressList]);
+  const rpcUrl = getSolanaRpcUrl();
+  const scope = useMemo(() => [SOLANA_NETWORK_ID, rpcUrl, addressList], [rpcUrl, addressList]);
   const config = { refreshInterval: FREQUENT_UPDATE_INTERVAL, maxAgeMs: FREQUENT_UPDATE_INTERVAL + API_STALE_MS };
   const sdk = useSWR(enabled ? ["gmsolPoolSdk", SOLANA_NETWORK_ID] : null, loadGmsolSdk);
   const accounts = useSWRWithFreshness(
     enabled && addresses ? ["gmsolPoolAccounts", ...scope] : null,
-    async () => {
-      const [pools, glvs] = await Promise.all([fetchGmsolPoolAccounts(addresses!), fetchGmsolGlvAccounts()]);
-      return { pools, glvs };
-    },
+    () => fetchPoolData(addresses!),
     config
   );
   const current = enabled && !accounts.freshness.isStale && !accounts.error ? accounts.data : undefined;
@@ -69,15 +68,16 @@ export function useGmsolPoolData({
         balances,
         decodeMarket: (data) => sdk.data!.Market.decode_from_base64(data),
       });
-      const glvData = composeGmsolGlvs({
-        sdk: sdk.data,
-        glvs: current.glvs,
-        pools: current.pools,
-        tokensData,
-        balances,
-      });
+      let glvError = current.glvsError;
+      let glvData: ReturnType<typeof composeGmsolGlvs> = {};
+      try {
+        glvData = composeGmsolGlvs({ sdk: sdk.data, glvs: current.glvs, pools: current.pools, tokensData, balances });
+      } catch (error) {
+        glvError = asError(error);
+      }
       const glvTokens = Object.fromEntries(Object.values(glvData).map((glv) => [glv.glvTokenAddress, glv.glvToken]));
       return {
+        glvError,
         data: {
           deposit: { ...marketTokens.deposit, ...glvTokens },
           withdrawal: { ...marketTokens.withdrawal, ...glvTokens },
@@ -93,6 +93,29 @@ export function useGmsolPoolData({
     accounts.error ??
     sdk.error ??
     (accounts.freshness.isStale ? new Error("Solana pool data is stale") : undefined);
+  const refetch = useCallback(async () => {
+    if (!enabled || !addresses) return;
+    // Bind refreshes to this owner/key, even if a pending request finishes after a wallet switch or unmount.
+    const next = await fetchPoolData(addresses);
+    await mutateSWRWithFreshness(["gmsolPoolAccounts", ...scope], Promise.resolve(next));
+    if (owner)
+      await mutateSWRWithFreshness(
+        ["gmsolPoolHoldings", ...scope, owner],
+        fetchGmsolPoolHoldings({
+          owner,
+          tokens: [
+            ...getGmsolPoolBalanceTokens(addresses),
+            ...next.glvs.map(
+              (glv) =>
+                ({
+                  address: glv.address,
+                  tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID,
+                }) as const
+            ),
+          ],
+        })
+      );
+  }, [enabled, addresses, scope, owner]);
   return {
     sdk: enabled ? sdk.data : undefined,
     poolAccounts: current?.pools,
@@ -107,11 +130,27 @@ export function useGmsolPoolData({
       glvData: composed.data?.glvData,
       isLoading: enabled && !composed.data && !error,
     },
-    error,
+    error: error ?? composed.glvError ?? current?.glvsError,
+    marketError: error,
+    glvError: composed.glvError ?? current?.glvsError,
     balancesError:
       holdings.error ?? (holdings.freshness.isStale ? new Error("Solana pool holdings are stale") : undefined),
     isBalancesLoading: enabled && Boolean(owner) && !balances && !holdings.error,
     isStale: accounts.freshness.isStale || (Boolean(owner) && holdings.freshness.isStale),
-    refetch: async () => Promise.all([accounts.refetch(), holdings.refetch()]),
+    refetch,
+  };
+}
+
+function asError(error: unknown) {
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+async function fetchPoolData(addresses: string[]) {
+  const [pools, glvs] = await Promise.allSettled([fetchGmsolPoolAccounts(addresses), fetchGmsolGlvAccounts()]);
+  if (pools.status === "rejected") throw pools.reason;
+  return {
+    pools: pools.value,
+    glvs: glvs.status === "fulfilled" ? glvs.value : [],
+    glvsError: glvs.status === "rejected" ? asError(glvs.reason) : undefined,
   };
 }

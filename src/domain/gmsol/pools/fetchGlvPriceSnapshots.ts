@@ -51,7 +51,17 @@ export async function fetchGmsolGlvPriceSnapshots(
     }
     const page = result.data.glvPriceHourlies;
     const size = records.size;
-    for (const record of page) records.set(record.id, record);
+    for (const record of page) {
+      const previous = records.get(record.id);
+      if (
+        previous &&
+        (previous.glvToken !== record.glvToken ||
+          previous.glvPrice !== record.glvPrice ||
+          previous.priceTimestamp !== record.priceTimestamp)
+      )
+        throw new Error("Conflicting Solana GLV history record");
+      records.set(record.id, record);
+    }
     if (page.length < PAGE_SIZE) break;
     if (size === records.size) throw new Error("Solana GLV price history pagination did not advance");
   }

@@ -52,4 +52,23 @@ describe("Solana GLV historical valuations", () => {
       fetchGmsolGlvPriceSnapshots({ mint, from, to }, api([], [{ message: "Indexer unavailable" }]))
     ).rejects.toThrow("Indexer unavailable");
   });
+  it("reads beyond a full page and rejects repeated or conflicting pages instead of truncating history", async () => {
+    const page = Array.from({ length: 1000 }, (_, index) => ({ ...record, id: String(index) }));
+    let count = 0;
+    const next = { ...record, id: "next", priceTimestamp: "2026-11-30T11:00:00Z" };
+    const result = await fetchGmsolGlvPriceSnapshots(
+      { mint, from, to },
+      {
+        postJson: async <T>() => ({ data: { glvPriceHourlies: count++ === 0 ? page : [next] } }) as T,
+      }
+    );
+    expect(result.map((point) => point.snapshotTimestamp)).toEqual([
+      Date.parse(record.priceTimestamp) / 1000,
+      Date.parse(next.priceTimestamp) / 1000,
+    ]);
+    await expect(fetchGmsolGlvPriceSnapshots({ mint, from, to }, api(page))).rejects.toThrow("did not advance");
+    await expect(
+      fetchGmsolGlvPriceSnapshots({ mint, from, to }, api([record, { ...record, glvPrice: "1" }]))
+    ).rejects.toThrow("Conflicting");
+  });
 });
