@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import { GmsolOrderActionsProvider } from "domain/gmsol/orderActions/GmsolOrderActionsProvider";
@@ -21,7 +22,6 @@ import { DecreasePositionSwapType, OrderType, type OrderInfo, type PositionOrder
 import type { PositionInfo } from "sdk/utils/positions/types";
 import type { DecreasePositionAmounts } from "sdk/utils/trade/types";
 
-import { WRAPPED_SOL_MINT } from "../addresses";
 import {
   getPendingGmsolSubmission,
   setPendingGmsolSubmission,
@@ -31,6 +31,8 @@ import {
 import { GmsolTransactionError, GmsolWalletPromptTimeoutError, type GmsolSendResult } from "../sendOrderTransactions";
 import type { GmsolOrderAction } from "../types";
 import { getIsGmsolOrderSubmitting, useGmsolOrderTransactions } from "../useGmsolOrderTransactions";
+
+const { wrappedAddress: WRAPPED_SOL_MINT } = GMSOL_NATIVE_TOKEN;
 
 const mocks = vi.hoisted(() => ({ prepare: vi.fn(), send: vi.fn(), sign: vi.fn(), toast: vi.fn(), status: vi.fn() }));
 vi.mock("lib/solana/rpc", () => ({

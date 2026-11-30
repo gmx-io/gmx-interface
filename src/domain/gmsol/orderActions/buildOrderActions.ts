@@ -1,5 +1,6 @@
 import { maxUint256 } from "viem";
 
+import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import type { OrderInfo, PositionOrderInfo } from "sdk/utils/orders/types";
 import type { PositionInfo } from "sdk/utils/positions/types";
@@ -13,7 +14,6 @@ import {
   getGmsolDecreaseSwapType,
   GmsolTradeboxError,
 } from "../tradebox/buildTradeboxOrderAction";
-import { WRAPPED_SOL_MINT } from "../transactions/addresses";
 import { getGmsolOrderAccounts, getGmsolOrderContext } from "../transactions/orderContext";
 import type { GmsolOrderAction, GmsolOrderUpdate } from "../transactions/types";
 
@@ -22,7 +22,7 @@ function getReceivesNativeSol(position: PositionInfo, receiveToken: TokenData) {
   const receivesNativeSol =
     receiveToken.isNative === true &&
     receiveToken.address === NATIVE_TOKEN_ADDRESS &&
-    position.collateralTokenAddress === WRAPPED_SOL_MINT;
+    position.collateralTokenAddress === GMSOL_NATIVE_TOKEN.wrappedAddress;
   if (!receivesNativeSol && receiveToken.address !== position.collateralTokenAddress)
     throw new GmsolTradeboxError("receive");
   return receivesNativeSol;

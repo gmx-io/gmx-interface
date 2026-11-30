@@ -29,24 +29,19 @@ import { GMSOL_MARKETS } from "config/gmsol/markets";
 import {
   GMSOL_STORE_PROGRAM_ID,
   GMSOL_STORE_ADDRESS,
+  SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID as ASSOCIATED_TOKEN_PROGRAM,
+  SOLANA_COMPUTE_BUDGET_PROGRAM_ID as COMPUTE_BUDGET_PROGRAM,
   SOLANA_SYSTEM_PROGRAM_ID,
   SOLANA_TOKEN_PROGRAM_ID,
 } from "config/gmsol/program";
 import { GMSOL_SDK_WASM_SHA256 } from "config/gmsol/sdk";
-import { GMSOL_TOKENS } from "config/gmsol/tokens";
+import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { classifyOrderFailure } from "domain/gmsol/orderTracking/classifyOrderFailure";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { mockMarginCheckMarketInfo, mockTokensData } from "sdk/test/mock";
 import { getAcceptablePriceInfo } from "sdk/utils/prices";
 
-import {
-  ASSOCIATED_TOKEN_PROGRAM,
-  COMPUTE_BUDGET_PROGRAM,
-  WRAPPED_SOL_MINT,
-  getGmsolAta,
-  getGmsolPda,
-  getGmsolPositionAddress,
-} from "../addresses";
+import { getGmsolAta, getGmsolPda, getGmsolPositionAddress } from "../addresses";
 import { buildGmsolOrderTransactions } from "../buildOrderTransactions";
 import { compactCreateOrderData, decodeGmsolInstruction, readCreateOrderParams } from "../decodeInstruction";
 import { toGmsolOrderParams, toGmsolUpdateParams } from "../orderInputs";
@@ -68,6 +63,8 @@ import {
 import type { GmsolCreateOrder, GmsolTransactionPlan } from "../types";
 import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
 import { validateGmsolWalletTransaction } from "../validateWalletTransaction";
+
+const { wrappedAddress: WRAPPED_SOL_MINT } = GMSOL_NATIVE_TOKEN;
 
 vi.mock("config/ab", () => ({ getIsSolanaNetworkEnabled: () => true }));
 const transport = vi.hoisted(() => ({
@@ -250,7 +247,12 @@ it("builds collateral-only market orders and keeps every other order sized TRD-8
         .flat()
         .flatMap((bytes) => decodeGmsolTransaction(bytes, plan).message.instructions)
         .filter((ix) => ix.programAddress === GMSOL_STORE_PROGRAM_ID)
-        .map((ix) => decodeGmsolInstruction(copySolanaBytes(ix.data!), [...ix.accounts!].map((a) => a.address)))
+        .map((ix) =>
+          decodeGmsolInstruction(
+            copySolanaBytes(ix.data!),
+            [...ix.accounts!].map((a) => a.address)
+          )
+        )
         .find((ix) => ix.name === "create_order_v2")!;
       create.reader.read(32);
       expect(readCreateOrderParams(create.reader)).toMatchObject({ size: 0n, amount: 1000000n });

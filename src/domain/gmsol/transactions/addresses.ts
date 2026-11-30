@@ -1,18 +1,8 @@
 import { address, getAddressEncoder, getProgramDerivedAddress } from "@solana/kit";
 
-import {
-  GMSOL_STORE_ADDRESS,
-  GMSOL_STORE_PROGRAM_ID,
-  SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID,
-  SOLANA_COMPUTE_BUDGET_PROGRAM_ID,
-  SOLANA_TOKEN_PROGRAM_ID,
-} from "config/gmsol/program";
-import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
+import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { getSolanaAssociatedTokenAddress } from "lib/solana/balances";
 
-export const ASSOCIATED_TOKEN_PROGRAM = SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID;
-export const COMPUTE_BUDGET_PROGRAM = SOLANA_COMPUTE_BUDGET_PROGRAM_ID;
-export const WRAPPED_SOL_MINT = GMSOL_NATIVE_TOKEN.wrappedAddress;
 // The position seed's side byte, which is not the SDK's GMSOL_LONG and GMSOL_SHORT side index.
 const GMSOL_POSITION_SEED_SIDE = { long: 1, short: 2 } as const;
 

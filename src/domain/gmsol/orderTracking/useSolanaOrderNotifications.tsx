@@ -3,6 +3,8 @@ import { toast } from "react-toastify";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
+import { GmsolTransactionError, type GmsolOrderTrackingRequest } from "domain/gmsol/transactions/sendOrderTransactions";
+import { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { helperToast } from "lib/helperToast";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import {
@@ -17,16 +19,14 @@ import {
   type SolanaOrderNotificationState,
 } from "components/StatusNotification/SolanaOrderStatusNotification";
 
-import { GmsolTransactionError } from "../transactions/sendOrderTransactions";
-import { refreshGmsolAccountDataAfterTransaction } from "../useGmsolAccountData";
 import { classifyOrderFailure } from "./classifyOrderFailure";
 import type { TrackedOrderAction } from "./reduceOrderLifecycle";
-import { watchSubmittedOrders, type OrderTrackingRequest } from "./watchSubmittedOrders";
+import { watchSubmittedOrders } from "./watchSubmittedOrders";
 
 export type SolanaSubmittedOrders = {
   signatures: readonly string[];
   orders?: readonly TrackedOrderAction[];
-  trackingRequests?: readonly OrderTrackingRequest[];
+  trackingRequests?: readonly GmsolOrderTrackingRequest[];
 };
 
 type SolanaOrderNotificationRequest = Pick<SolanaOrderNotificationState, "operation" | "orders" | "trackExecution"> & {

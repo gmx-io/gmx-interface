@@ -1,6 +1,7 @@
 import { signature as solanaSignature } from "@solana/kit";
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
+import type { GmsolOrderTrackingRequest } from "domain/gmsol/transactions/sendOrderTransactions";
 import { createAnySignal } from "lib/abortSignalHelpers";
 import { metrics } from "lib/metrics";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
@@ -9,13 +10,6 @@ import { getSolanaRpc, rethrowSolanaRpcForbidden, SolanaRpcForbiddenError } from
 import { getCreatedOrderActions } from "./getCreatedOrderActions";
 import type { OrderLifecycleResult, TrackedOrderAction } from "./reduceOrderLifecycle";
 import { watchOrderLifecycle } from "./watchOrderLifecycle";
-
-export type OrderTrackingRequest = {
-  signature: string;
-  slot: bigint;
-  owner: string;
-  orderAddresses: readonly string[];
-};
 
 const IDENTIFICATION_MAX_AGE_MS = 60_000;
 const IDENTIFICATION_RETRY_DELAY_MS = 2_000;
@@ -27,7 +21,7 @@ export async function watchSubmittedOrders({
   onUpdate,
 }: {
   orders: readonly TrackedOrderAction[];
-  requests: readonly OrderTrackingRequest[];
+  requests: readonly GmsolOrderTrackingRequest[];
   signal: AbortSignal;
   onUpdate: (result: OrderLifecycleResult) => void;
 }) {

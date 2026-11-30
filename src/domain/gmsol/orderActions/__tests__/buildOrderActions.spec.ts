@@ -2,9 +2,8 @@ import { maxUint256 } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
-import { GMSOL_TOKENS } from "config/gmsol/tokens";
+import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { GmsolTradeboxError } from "domain/gmsol/tradebox/buildTradeboxOrderAction";
-import { WRAPPED_SOL_MINT } from "domain/gmsol/transactions/addresses";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { DecreasePositionSwapType, OrderType, type PositionOrderInfo } from "sdk/utils/orders/types";
 import type { PositionInfo } from "sdk/utils/positions/types";
@@ -19,6 +18,7 @@ import {
   buildGmsolWithdrawAction,
 } from "../buildOrderActions";
 
+const { wrappedAddress: WRAPPED_SOL_MINT } = GMSOL_NATIVE_TOKEN;
 const usd = 10n ** 30n;
 const owner = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const market = GMSOL_MARKETS.find((item) => item.longTokenAddress === WRAPPED_SOL_MINT)!;

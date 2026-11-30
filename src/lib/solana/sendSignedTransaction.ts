@@ -70,7 +70,7 @@ async function resendSolanaTransaction({
   }
 }
 
-type SolanaConfirmation =
+export type SolanaConfirmation =
   | { status: "confirmed"; slot: bigint }
   | { status: "failed" }
   | { status: "expired" }
