@@ -9725,6 +9725,7 @@ msgid "STATUS"
 msgstr "ESTADO"
 
 #: src/pages/Pools/Pools.tsx
+#: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Pool data is unavailable. Please try again."
 msgstr ""
 
@@ -10970,10 +10971,7 @@ msgstr "La posición no puede aumentarse con el apalancamiento actual. Aumente e
 msgid "Max funding factor (long)"
 msgstr "Factor de financiación máximo (largo)"
 
-#: src/components/OrdersModal/AddTPSLModal.tsx
-#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
-#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient collateral to cover order costs"
 msgstr "Garantía insuficiente para cubrir los costes de la orden"

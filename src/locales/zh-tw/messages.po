@@ -9725,6 +9725,7 @@ msgid "STATUS"
 msgstr "狀態"
 
 #: src/pages/Pools/Pools.tsx
+#: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Pool data is unavailable. Please try again."
 msgstr ""
 
@@ -10970,10 +10971,7 @@ msgstr "當前槓桿下無法增加倉位。請增加保證金或減小規模。
 msgid "Max funding factor (long)"
 msgstr "最大資金因子（做多）"
 
-#: src/components/OrdersModal/AddTPSLModal.tsx
-#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
-#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient collateral to cover order costs"
 msgstr "抵押品不足以支付訂單成本"

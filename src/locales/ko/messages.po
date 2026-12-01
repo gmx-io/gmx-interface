@@ -9725,6 +9725,7 @@ msgid "STATUS"
 msgstr "상태"
 
 #: src/pages/Pools/Pools.tsx
+#: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Pool data is unavailable. Please try again."
 msgstr ""
 
@@ -10970,10 +10971,7 @@ msgstr "현재 레버리지로는 포지션을 늘릴 수 없습니다. 증거�
 msgid "Max funding factor (long)"
 msgstr "최대 펀딩 계수(롱)"
 
-#: src/components/OrdersModal/AddTPSLModal.tsx
-#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
-#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient collateral to cover order costs"
 msgstr "주문 비용을 충당할 담보가 부족합니다"
