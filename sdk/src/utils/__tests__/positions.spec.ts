@@ -395,7 +395,9 @@ describe("getLiquidationPrice", () => {
       sizeInUsd: 1000n,
       sizeInTokens: 100n,
       collateralAmount: 50n, // not used if tokens not equivalent
-      collateralToken: {} as any,
+      collateralToken: {
+        prices: { minPrice: expandDecimals(1, USD_DECIMALS), maxPrice: expandDecimals(1, USD_DECIMALS) },
+      } as any,
       collateralUsd: 400n,
       marketInfo,
       pendingFundingFeesUsd: 0n,
