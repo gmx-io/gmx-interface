@@ -6,9 +6,10 @@ import {
   getPriceImpactByAcceptablePrice,
 } from "utils/fees";
 import { getGmsolIncreaseSizeDeltaInTokens, getGmsolUsdAmount, GMSOL_PRECISION_SCALE } from "utils/gmsol";
+import type { MarketInfo } from "utils/markets/types";
 import { expandDecimals, getBasisPoints, roundUpMagnitudeDivision } from "utils/numbers";
 import { OrderType } from "utils/orders/types";
-import { convertToTokenAmount } from "utils/tokens";
+import { convertToTokenAmount, convertToTokenAmountForIncrease } from "utils/tokens";
 import { TokenPrices } from "utils/tokens/types";
 import { TriggerThresholdType } from "utils/trade/types";
 
@@ -190,6 +191,19 @@ export function getAcceptablePriceInfo(p: AcceptablePriceParams) {
     return values;
   }
 
+  const executionPrice = isIncrease
+    ? getIncreaseExecutionPrice({ ...p, priceImpactDeltaUsd })
+    : getDecreaseExecutionPrice({ ...p, priceImpactDeltaUsd });
+
+  if (executionPrice !== undefined) {
+    values.acceptablePrice = executionPrice;
+    values.acceptablePriceDeltaBps = getBasisPoints(
+      (executionPrice - indexPrice) * (shouldFlipPriceImpact ? -1n : 1n),
+      indexPrice
+    );
+    return values;
+  }
+
   const acceptablePriceValues = getAcceptablePriceByPriceImpact({
     isIncrease,
     isLong,
@@ -248,6 +262,76 @@ function getGmsolDecreaseAcceptablePrice(p: GmsolAcceptablePriceParams): bigint 
   priceAdjustment = bigMath.mulDiv(priceAdjustment, 1n, priceUnit) * priceUnit;
 
   return indexPrice + (isLong ? priceAdjustment : -priceAdjustment);
+}
+
+/**
+ * PositionUtils.getExecutionPriceForIncrease: the size over the tokens left after the impact, both rounded as the
+ * contract rounds them. Undefined where the contract reverts
+ */
+export function getIncreaseExecutionPrice(p: {
+  marketInfo: MarketInfo;
+  isLimit: boolean;
+  isLong: boolean;
+  indexPrice: bigint;
+  sizeDeltaUsd: bigint;
+  sizeDeltaInTokens?: bigint;
+  priceImpactDeltaUsd: bigint;
+}): bigint | undefined {
+  const { indexToken } = p.marketInfo;
+  const tokenUnit = expandDecimals(1, indexToken.decimals);
+  // a limit order executes at its trigger price
+  const prices = p.isLimit ? { minPrice: p.indexPrice, maxPrice: p.indexPrice } : indexToken.prices;
+  const baseSizeDeltaInTokens =
+    p.sizeDeltaInTokens ?? convertToTokenAmountForIncrease(p.sizeDeltaUsd, indexToken.decimals, p.indexPrice, p.isLong);
+
+  if (baseSizeDeltaInTokens === undefined || prices.minPrice <= 0n || prices.maxPrice <= 0n) {
+    return undefined;
+  }
+
+  const priceImpactAmount =
+    p.priceImpactDeltaUsd > 0n
+      ? (p.priceImpactDeltaUsd * tokenUnit) / prices.maxPrice
+      : roundUpMagnitudeDivision(p.priceImpactDeltaUsd * tokenUnit, prices.minPrice);
+  const sizeDeltaInTokens = p.isLong
+    ? baseSizeDeltaInTokens + priceImpactAmount
+    : baseSizeDeltaInTokens - priceImpactAmount;
+
+  if (sizeDeltaInTokens <= 0n) {
+    return undefined;
+  }
+
+  return (p.sizeDeltaUsd / sizeDeltaInTokens) * tokenUnit;
+}
+
+/**
+ * BaseOrderUtils.getExecutionPriceForDecrease: the impact moves the price by impact / size at the position's entry
+ * price. Undefined without a position or where the contract reverts
+ */
+export function getDecreaseExecutionPrice(p: {
+  marketInfo: MarketInfo;
+  isLong: boolean;
+  indexPrice: bigint;
+  sizeDeltaUsd: bigint;
+  positionSizeInUsd?: bigint;
+  positionSizeInTokens?: bigint;
+  priceImpactDeltaUsd: bigint;
+}): bigint | undefined {
+  const { positionSizeInUsd, positionSizeInTokens } = p;
+
+  if (positionSizeInUsd === undefined || positionSizeInTokens === undefined || positionSizeInTokens <= 0n) {
+    return undefined;
+  }
+
+  const adjustedPriceImpactUsd = p.isLong ? p.priceImpactDeltaUsd : -p.priceImpactDeltaUsd;
+
+  if (-adjustedPriceImpactUsd > p.sizeDeltaUsd) {
+    return undefined;
+  }
+
+  const adjustment = bigMath.mulDiv(positionSizeInUsd, adjustedPriceImpactUsd, positionSizeInTokens) / p.sizeDeltaUsd;
+  const executionPrice = p.indexPrice + adjustment * expandDecimals(1, p.marketInfo.indexToken.decimals);
+
+  return executionPrice < 0n ? undefined : executionPrice;
 }
 
 export function getAcceptablePriceByPriceImpact(p: {

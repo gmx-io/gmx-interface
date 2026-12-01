@@ -123,6 +123,7 @@ function getMarginDepositOrderErrors(p: {
   positionsInfoData: PositionsInfoData | undefined;
   minCollateralUsd: bigint | undefined;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
 }): OrderError[] {
   const { order, positionsInfoData, minCollateralUsd, userReferralInfo } = p;
@@ -149,6 +150,7 @@ function getMarginDepositOrderErrors(p: {
     triggerPrice: order.triggerPrice,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
     pendingFeesUsd: position.pendingBorrowingFeesUsd + position.pendingFundingFeesUsd,
   });
@@ -301,6 +303,7 @@ export function getOrderErrors(p: {
   nextPositionValues?: NextPositionValues;
   minCollateralUsd?: bigint;
   userReferralInfo?: UserReferralInfo;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   resultingPositionMarginState?: PositionMarginState;
   closingPool?: ClosingPool;
@@ -394,6 +397,7 @@ export function getOrderErrors(p: {
         positionsInfoData,
         minCollateralUsd: p.minCollateralUsd,
         userReferralInfo: p.userReferralInfo,
+        proDiscountFactor: p.proDiscountFactor,
         feeDiscountFactor: p.feeDiscountFactor,
       })
     );
@@ -806,12 +810,14 @@ export function getOrderIncreaseNextPositionValues({
   projection,
   minCollateralUsd,
   userReferralInfo,
+  proDiscountFactor,
   feeDiscountFactor,
   isPnlInLeverage,
 }: {
   projection: OrderIncreaseProjection | undefined;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   isPnlInLeverage: boolean;
 }): NextPositionValues | undefined {
@@ -836,6 +842,7 @@ export function getOrderIncreaseNextPositionValues({
     showPnlInLeverage: isPnlInLeverage,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor,
     feeDiscountFactor,
   });
 }

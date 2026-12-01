@@ -125,17 +125,40 @@ export function capPositionImpactUsdByMaxImpactPool(marketInfo: MarketInfo, posi
 
   const { indexToken } = marketInfo;
   const impactPoolAmount = marketInfo.positionImpactPoolAmount;
-  const maxPriceImpactUsdBasedOnImpactPool = convertToUsd(
+  let maxPriceImpactUsdBasedOnImpactPool = convertToUsd(
     impactPoolAmount,
     indexToken.decimals,
     indexToken.prices.minPrice
   )!;
+
+  if (positionImpactDeltaUsd > maxPriceImpactUsdBasedOnImpactPool && marketInfo.tradeMath !== "gmsol") {
+    maxPriceImpactUsdBasedOnImpactPool += getMaxLendableImpactUsdAvailable(marketInfo);
+  }
 
   if (positionImpactDeltaUsd > maxPriceImpactUsdBasedOnImpactPool) {
     positionImpactDeltaUsd = maxPriceImpactUsdBasedOnImpactPool;
   }
 
   return positionImpactDeltaUsd;
+}
+
+/** MarketUtils.getMaxLendableUsdAvailable: what the market still lends to pay a positive impact the impact pool lacks */
+function getMaxLendableImpactUsdAvailable(marketInfo: MarketInfo) {
+  const { longToken, shortToken, indexToken } = marketInfo;
+  const poolUsd =
+    convertToUsd(marketInfo.longPoolAmount, longToken.decimals, longToken.prices.minPrice)! +
+    convertToUsd(marketInfo.shortPoolAmount, shortToken.decimals, shortToken.prices.minPrice)!;
+  const maxLendableUsd = bigMath.min(
+    applyFactor(poolUsd, marketInfo.maxLendableImpactFactor),
+    marketInfo.maxLendableImpactUsd
+  );
+  const lentUsd = convertToUsd(
+    marketInfo.lentPositionImpactPoolAmount,
+    indexToken.decimals,
+    indexToken.prices.maxPrice
+  )!;
+
+  return lentUsd > maxLendableUsd ? 0n : maxLendableUsd - lentUsd;
 }
 
 export function capPositionImpactUsdByMaxPriceImpactFactor(

@@ -950,7 +950,7 @@ export function getIncreasePositionAmounts(p: IncreasePositionParams): IncreaseP
         sizeDeltaUsd: values.sizeDeltaUsd,
         priceImpactDeltaUsd: values.positionPriceImpactDeltaUsd,
         acceptablePriceImpactBuffer: acceptablePriceImpactBuffer || DEFAULT_ACCEPTABLE_PRICE_IMPACT_BUFFER,
-        executionPrice: marketInfo.tradeMath === "gmsol" ? acceptablePriceInfo.acceptablePrice : undefined,
+        executionPrice: acceptablePriceInfo.acceptablePrice,
       });
 
       if (maxNegativePriceImpactBps === undefined) {
@@ -1128,6 +1128,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
   showPnlInLeverage: boolean;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   collateralPrice?: bigint;
 }): NextPositionValues {
@@ -1222,6 +1223,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
     pendingImpactAmount: (existingPosition?.pendingImpactAmount ?? 0n) + increasePendingImpactAmount,
     isLong: isLong,
     userReferralInfo,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor,
     cappedPnlHistory: existingPosition,
   });

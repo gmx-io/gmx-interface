@@ -495,6 +495,7 @@ export function AddTPSLModal({
         isLong,
         minCollateralUsd,
         userReferralInfo,
+        proDiscountFactor,
         feeDiscountFactor,
         priceImpactDiffUsd: decreaseAmounts.priceImpactDiffUsd,
         collateralPrice: decreaseAmounts.collateralPrice,
@@ -507,6 +508,7 @@ export function AddTPSLModal({
       minCollateralUsd,
       position,
       userReferralInfo,
+      proDiscountFactor,
       feeDiscountFactor,
       isPnlInLeverage,
     ]
