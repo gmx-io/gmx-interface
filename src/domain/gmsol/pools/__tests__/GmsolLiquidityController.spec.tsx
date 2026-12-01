@@ -78,6 +78,9 @@ vi.mock("../liquidityOperations", () => ({
   liquidityOperations: {
     subscribe: () => () => undefined,
     get: () => currentOperation,
+    update: (_owner: string, next: Partial<LiquidityOperation>) => {
+      currentOperation = { ...currentOperation, ...next };
+    },
     restore: () => undefined,
     submit: (...args: unknown[]) => mocks.submit(...args),
   },
@@ -218,6 +221,38 @@ it("does not carry a previous wallet rejection into a successfully prepared revi
   expect(state.funding).toBeDefined();
   expect(mocks.submit).not.toHaveBeenCalled();
   expect(mocks.wallet.signTransaction).not.toHaveBeenCalled();
+});
+
+it("clears a completed input once and allows the same amount for a new review TRD-116", async () => {
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const setFirstValue = vi.fn((value: string) => {
+    mocks.selectors.selectPoolsDetailsFirstTokenInputValue = value;
+  });
+  mocks.selectors.selectPoolsDetailsSetFirstTokenInputValue = setFirstValue;
+  const view = render(<Consumer />);
+  mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "1";
+  view.rerender(<Consumer />);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  act(() => state.onConfirm());
+  const completedIntent = mocks.submit.mock.calls[0][1] as string;
+  setFirstValue.mockClear();
+  currentOperation = { ...EMPTY_OPERATION, stage: "completed", completedIntent };
+  view.rerender(<Consumer />);
+  expect(mocks.selectors.selectPoolsDetailsFirstTokenInputValue).toBe("");
+  expect(setFirstValue).toHaveBeenCalledTimes(1);
+  view.rerender(<Consumer />);
+  expect(state.fields[0].value).toBe("");
+
+  mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "1";
+  view.rerender(<Consumer />);
+  expect(mocks.selectors.selectPoolsDetailsFirstTokenInputValue).toBe("1");
+  expect(state.fields[0].value).toBe("1");
+  expect(setFirstValue).toHaveBeenCalledTimes(1);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  expect(state.fields[0].value).toBe("1");
+  expect(mocks.submit).toHaveBeenCalledTimes(1);
 });
 
 it("keeps terminal results on their GM or GLV pool while preserving wallet-wide pending recovery TRD-116", () => {

@@ -269,12 +269,13 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     if (wallet.address) liquidityOperations.restore(wallet.address, refresh);
   }, [wallet.address, refresh]);
   useEffect(() => {
-    if (operationState.completedIntent !== intent) return;
+    if (!wallet.address || liquidityOperations.get(wallet.address).completedIntent !== intent) return;
+    liquidityOperations.update(wallet.address, { completedIntent: undefined });
     setPrepared(undefined);
     setFirstValue("");
     setSecondValue("");
     setLpValue("");
-  }, [operationState.completedIntent, intent, setFirstValue, setSecondValue, setLpValue]);
+  }, [operationState.completedIntent, intent, wallet.address, setFirstValue, setSecondValue, setLpValue]);
   const run = async (action: () => Promise<void>) => {
     if (busyRef.current) return;
     busyRef.current = true;
