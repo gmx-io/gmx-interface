@@ -15,7 +15,6 @@ import BeginAccountTransfer from "pages/AccountTransfer/BeginAccountTransfer/Beg
 import CompleteAccountTransfer from "pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer";
 import { AccountsRouter } from "pages/Actions/ActionsRouter";
 import AnnouncementsPage from "pages/Announcements/Announcements";
-import DashboardV2 from "pages/Dashboard/DashboardV2";
 import { getBuyGmxDeepLinkUrl } from "pages/Earn/buyGmxDeepLink";
 import EarnAdditionalOpportunitiesPage from "pages/Earn/EarnAdditionalOpportunitiesPage";
 import EarnDiscoveryPage from "pages/Earn/EarnDiscoveryPage";
@@ -101,11 +100,10 @@ const DecodeErrorPage = () => (
   </Suspense>
 );
 
-// The new Stats page. Local and preview links only, until it replaces /stats.
-const LazyStatsPreview = lazy(() => import("pages/Stats/StatsPage").then((module) => ({ default: module.StatsPage })));
-const StatsPreviewPage = () => (
+const LazyStatsPage = lazy(() => import("pages/Stats/StatsPage").then((module) => ({ default: module.StatsPage })));
+const StatsPage = () => (
   <Suspense fallback={<Trans>Loading...</Trans>}>
-    <LazyStatsPreview />
+    <LazyStatsPage />
   </Suspense>
 );
 
@@ -208,9 +206,7 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
         <PriceImpactRebatesStatsPage />
       </Route>
       <Route exact path="/stats">
-        <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="stats">
-          <DashboardV2 />
-        </SyntheticsStateContextProvider>
+        <StatsPage />
       </Route>
       <Route exact path="/monitor">
         <SyntheticsStats />
@@ -343,9 +339,6 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
         </Route>,
         <Route exact path="/decode-error" key="decode-error">
           <DecodeErrorPage />
-        </Route>,
-        <Route exact path="/stats-new" key="stats-new">
-          <StatsPreviewPage />
         </Route>,
       ]}
       <Route path="*">

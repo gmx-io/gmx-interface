@@ -106,7 +106,6 @@ export type SyntheticsPageType =
   | "pools"
   | "leaderboard"
   | "competitions"
-  | "stats"
   | "earn"
   | "buy"
   | "home"
