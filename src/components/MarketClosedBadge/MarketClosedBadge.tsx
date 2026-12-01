@@ -8,19 +8,15 @@ type Props = {
   poolName?: string;
   poolType?: "GM" | "GLV";
   label?: "closed" | "marketClosed";
-  isTruncatable?: boolean;
   className?: string;
 };
 
-export function MarketClosedBadge({ poolName, poolType, label = "closed", isTruncatable = false, className }: Props) {
+export function MarketClosedBadge({ poolName, poolType, label = "closed", className }: Props) {
   return (
     <StandardTooltip
-      className={cx(isTruncatable ? "min-w-0 max-w-full" : "shrink-0", className)}
-      handleClassName={cx(
-        "whitespace-nowrap rounded-full bg-yellow-300/20 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-yellow-300",
-        { "max-w-full": isTruncatable }
-      )}
-      contentClassName={cx("gap-4", { "min-w-0": isTruncatable })}
+      className={cx("shrink-0", className)}
+      handleClassName="whitespace-nowrap rounded-full bg-yellow-300/20 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-yellow-300"
+      contentClassName="gap-4"
       variant="iconStroke"
       iconClassName="!size-12"
       shouldStopPropagation="touch"
@@ -54,7 +50,7 @@ export function MarketClosedBadge({ poolName, poolType, label = "closed", isTrun
         </TooltipContent>
       }
     >
-      <span className={cx({ truncate: isTruncatable })}>
+      <span>
         {label === "marketClosed" ? <Trans>Market closed</Trans> : <Trans context="Market state">Closed</Trans>}
       </span>
     </StandardTooltip>
