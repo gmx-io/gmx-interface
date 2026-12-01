@@ -1,6 +1,6 @@
 import { Trans } from "@lingui/macro";
 import cx from "classnames";
-import { type ReactNode, Suspense, lazy, useRef, useState } from "react";
+import { type ReactNode, Suspense, lazy, useMemo, useRef, useState } from "react";
 
 import { isDevelopment } from "config/env";
 import { DOCS_LINKS } from "config/links";
@@ -24,6 +24,7 @@ import type { OpenChartTPSLModalParams } from "components/TVChartContainer/useCh
 
 import { ChartResizeHandle } from "./ChartResizeHandle";
 import { TVChart } from "./TVChart";
+import { useChartHeight } from "./useChartHeight";
 
 import "./TVChart.scss";
 
@@ -67,6 +68,12 @@ type Props = {
 
 export function Chart({ onOpenChartTPSLModal, isResizable = false }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const heightState = useChartHeight(containerRef);
+  // The saved height renders with the first paint after a reload (TRD-212)
+  const containerStyle = useMemo(
+    () => (isResizable ? { height: heightState.chartHeight, minHeight: heightState.chartHeight } : undefined),
+    [isResizable, heightState.chartHeight]
+  );
   const [tab, setTab] = useLocalStorageSerializeKey("chart-tab", "PRICE");
   const { isSwap } = useSelector(selectTradeboxTradeFlags);
   const activeTab = tab || "PRICE";
@@ -103,7 +110,11 @@ export function Chart({ onOpenChartTPSLModal, isResizable = false }: Props) {
 
   return (
     // With the resize handle, the 4 px margin makes the gap under the chart 12 px (CHART_HANDLE_GAP)
-    <div ref={containerRef} className={cx("ExchangeChart tv Synthetics-chart flex flex-col", { "mb-4": isResizable })}>
+    <div
+      ref={containerRef}
+      className={cx("ExchangeChart tv Synthetics-chart flex flex-col", { "mb-4": isResizable })}
+      style={containerStyle}
+    >
       <div className="flex grow flex-col overflow-hidden rounded-8 bg-slate-900">
         {isSwap ? (
           activeTab === "MARKET_GRAPH" ? (
@@ -120,7 +131,7 @@ export function Chart({ onOpenChartTPSLModal, isResizable = false }: Props) {
         )}
       </div>
 
-      {isResizable && <ChartResizeHandle containerRef={containerRef} />}
+      {isResizable && <ChartResizeHandle containerRef={containerRef} heightState={heightState} />}
     </div>
   );
 }
@@ -141,7 +152,7 @@ function DepthChartContainer() {
   const jitLiquidityInfo = getJitLiquidityInfo(jitLiquidityMap, marketInfo.marketTokenAddress);
 
   return (
-    <div className="flex h-full w-full flex-col gap-8 p-8">
+    <div className="flex h-full min-h-0 w-full flex-col gap-8 p-8">
       {!isDepthBannerDismissed && (
         <ColorfulBanner color="blue" onClose={() => setIsDepthBannerDismissed(true)}>
           <span>
@@ -162,7 +173,8 @@ function DepthChartContainer() {
           </span>
         </ColorfulBanner>
       )}
-      <div className="w-full grow">
+      {/* min-h-0 lets the chart shrink with the container, below the size it drew last (TRD-212) */}
+      <div className="min-h-0 w-full grow">
         <DepthChart marketInfo={marketInfo} jitLiquidityInfo={jitLiquidityInfo} />
       </div>
     </div>

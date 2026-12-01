@@ -30,18 +30,10 @@ export function getDefaultChartHeight(windowWidth: number): number {
 
 /**
  * The tallest chart that keeps the resize handle in the window when the page is at the top.
- * It is never below the default height, so a trader who never resizes keeps today's height.
+ * It caps a height the trader set. A trader who never resizes keeps the default height (see getChartHeight).
  */
-export function getChartMaxHeight({
-  windowHeight,
-  chartTop,
-  defaultHeight,
-}: {
-  windowHeight: number;
-  chartTop: number;
-  defaultHeight: number;
-}): number {
-  return Math.max(defaultHeight, Math.floor(windowHeight - chartTop - CHART_HANDLE_GAP));
+export function getChartMaxHeight({ windowHeight, chartTop }: { windowHeight: number; chartTop: number }): number {
+  return Math.max(CHART_MIN_HEIGHT, Math.floor(windowHeight - chartTop - CHART_HANDLE_GAP));
 }
 
 export function clampChartHeight(height: number, maxHeight: number): number {

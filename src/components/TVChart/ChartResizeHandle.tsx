@@ -1,20 +1,11 @@
 import { t } from "@lingui/macro";
 import cx from "classnames";
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, type PointerEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 
 import { CHART_DRAG_THRESHOLD, CHART_HEIGHT_KEYBOARD_STEP, CHART_MIN_HEIGHT, clampChartHeight } from "./chartHeight";
-import { useChartHeight } from "./useChartHeight";
+import type { ChartHeightState } from "./useChartHeight";
 
 // Set on the body during a drag: a resize cursor everywhere, and the chart iframe does not take the pointer
 const DRAGGING_CLASS_NAME = "ChartResizeHandle-dragging";
@@ -28,44 +19,42 @@ type DragState = {
   isMoved: boolean;
 };
 
-function setContainerHeight(container: HTMLElement | null, height: number | undefined) {
+function setContainerHeight(container: HTMLElement | null, height: number) {
   if (!container) {
     return;
   }
 
-  const value = height === undefined ? "" : `${height}px`;
-  container.style.height = value;
-  container.style.minHeight = value;
+  container.style.height = `${height}px`;
+  container.style.minHeight = `${height}px`;
 }
 
 /**
  * Drag handle under the chart on the desktop trade page (TRD-212), built as a WAI-ARIA window splitter.
- * It owns the inline height of the chart container. During a drag it writes the height straight to the DOM,
- * so the page does not re-render on each pointer move, and it saves the height on release.
+ * The chart container renders the saved height (see useChartHeight). During a drag the handle writes the height
+ * straight to the DOM, so the page does not re-render on each pointer move, and it saves the height on release.
  * A standard tooltip tells the trader about the drag and the double-click reset. It closes during a drag.
  */
-export function ChartResizeHandle({ containerRef }: { containerRef: RefObject<HTMLDivElement> }) {
-  const { chartHeight, maxHeight, getMaxHeight, saveChartHeight, resetChartHeight } = useChartHeight(containerRef);
+export function ChartResizeHandle({
+  containerRef,
+  heightState,
+}: {
+  containerRef: RefObject<HTMLDivElement>;
+  heightState: ChartHeightState;
+}) {
+  const { chartHeight, maxHeight, getMaxHeight, saveChartHeight, resetChartHeight } = heightState;
   const dragRef = useRef<DragState | undefined>(undefined);
   const frameRef = useRef<number | undefined>(undefined);
   const [isPressed, setIsPressed] = useState(false);
 
-  useLayoutEffect(() => {
-    setContainerHeight(containerRef.current, chartHeight);
-  }, [containerRef, chartHeight]);
-
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-
+  useEffect(() => {
     return () => {
-      setContainerHeight(container, undefined);
       document.body.classList.remove(DRAGGING_CLASS_NAME);
 
       if (frameRef.current !== undefined) {
         cancelAnimationFrame(frameRef.current);
       }
     };
-  }, [containerRef]);
+  }, []);
 
   const endDrag = useCallback(() => {
     const drag = dragRef.current;

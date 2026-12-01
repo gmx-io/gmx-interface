@@ -23,9 +23,10 @@ describe("chartHeight", () => {
 
   it.each([
     ["fills the window under the page header", 860, 776],
-    ["never goes below the default height in a short window", 600, 536],
+    ["keeps the handle in a short window, also below the default height", 540, 456],
+    ["never goes below the minimum height", 300, CHART_MIN_HEIGHT],
   ])("%s", (_, windowHeight, expected) => {
-    expect(getChartMaxHeight({ windowHeight, chartTop: 72, defaultHeight: 536 })).toBe(expected);
+    expect(getChartMaxHeight({ windowHeight, chartTop: 72 })).toBe(expected);
   });
 
   it.each([
