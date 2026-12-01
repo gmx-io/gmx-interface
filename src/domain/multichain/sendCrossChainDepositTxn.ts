@@ -37,7 +37,7 @@ export async function sendCrossChainDepositTxn({
     signer: signer,
     callData: encodeFunctionData({
       abi: abis.IStargate,
-      functionName: "sendToken",
+      functionName: "send",
       args: [sendParams, quoteFromNativeFee(quoteSendNativeFee), account],
     }),
     value,
