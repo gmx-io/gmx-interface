@@ -6,6 +6,7 @@ import { getMarketPnl, getPositiveMarketPnl } from "utils/markets";
 import type { MarketInfo } from "utils/markets/types";
 import { expandDecimals } from "utils/numbers";
 import { getPositionInfo, getPositionPnlUsd } from "utils/positions";
+import { getDecreasePositionAmounts } from "utils/trade/decrease";
 
 const MARKET_KEY = "ETH-ETH-USDC";
 
@@ -144,7 +145,7 @@ describe("capped-close history (2.2.1)", () => {
       },
     })["BTC-BTC-USDC"];
 
-    const { pnl } = getPositionInfo({
+    const positionInfo = getPositionInfo({
       position: {
         key: "",
         contractKey: "",
@@ -181,6 +182,22 @@ describe("capped-close history (2.2.1)", () => {
     });
 
     // $70k uncapped * cap $1.02M / pool $1.15M (incl. $25k forgone and $75k paid), plus the $63,750 allowance, minus $75k
-    expect(pnl).toBe((usd(70_000) * usd(1_020_000)) / usd(1_150_000) + usd(63_750) - usd(75_000));
+    const expectedPnlUsd = (usd(70_000) * usd(1_020_000)) / usd(1_150_000) + usd(63_750) - usd(75_000);
+    const fullClose = getDecreasePositionAmounts({
+      marketInfo,
+      collateralToken: marketInfo.shortToken,
+      isLong: true,
+      position: { ...positionInfo, marketInfo },
+      closeSizeUsd: usd(100_000),
+      keepLeverage: false,
+      userReferralInfo: undefined,
+      minCollateralUsd: usd(1),
+      minPositionSizeUsd: usd(1),
+      uiFeeFactor: 0n,
+      isSetAcceptablePriceImpactEnabled: true,
+    });
+
+    expect(positionInfo.pnl).toBe(expectedPnlUsd);
+    expect(fullClose.realizedPnl).toBe(expectedPnlUsd);
   });
 });

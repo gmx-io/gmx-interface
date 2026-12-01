@@ -60,14 +60,20 @@ export function getEntryPrice(p: { sizeInUsd: bigint; sizeInTokens: bigint; inde
   return bigMath.mulDiv(sizeInUsd, expandDecimals(1, indexToken.decimals), sizeInTokens);
 }
 
-export function getPositionPnlUsd(p: {
+type PositionPnlParams = {
   marketInfo: MarketInfo;
   sizeInUsd: bigint;
   sizeInTokens: bigint;
   markPrice: bigint;
   isLong: boolean;
   cappedPnlHistory?: PositionCappedPnlHistory;
-}) {
+};
+
+export function getPositionPnlUsd(p: PositionPnlParams) {
+  return getCappedPositionPnl(p).pnlUsd;
+}
+
+function getCappedPositionPnl(p: PositionPnlParams): { pnlUsd: bigint; isCapped: boolean; isInProfit: boolean } {
   const { marketInfo, sizeInUsd, sizeInTokens, markPrice, isLong } = p;
 
   const positionValueUsd = getPositionValueUsd({ indexToken: marketInfo.indexToken, sizeInTokens, markPrice });
@@ -76,7 +82,7 @@ export function getPositionPnlUsd(p: {
   let totalPnl = uncappedPnl;
 
   if (totalPnl <= 0) {
-    return totalPnl;
+    return { pnlUsd: totalPnl, isCapped: false, isInProfit: false };
   }
 
   const history = marketInfo.tradeMath === "gmsol" ? undefined : p.cappedPnlHistory;
@@ -110,18 +116,18 @@ export function getPositionPnlUsd(p: {
   });
 
   if (cappedPnl === poolPnl || (cappedPnl <= 0 && marketInfo.tradeMath !== "gmsol") || poolPnl <= 0) {
-    return totalPnl;
+    return { pnlUsd: totalPnl, isCapped: false, isInProfit: true };
   }
 
   totalPnl = bigMath.mulDiv(totalPnl, cappedPnl, poolPnl);
   if (marketInfo.tradeMath === "gmsol") {
-    return getGmsolUsdAmount(totalPnl);
+    return { pnlUsd: getGmsolUsdAmount(totalPnl), isCapped: true, isInProfit: true };
   }
 
   const allowancePerPrice = history?.cappedPnlAllowancePerPrice ?? 0n;
   const pnlToken = isLong ? marketInfo.longToken : marketInfo.shortToken;
   if (allowancePerPrice === 0n || pnlToken.prices.minPrice === 0n) {
-    return totalPnl;
+    return { pnlUsd: totalPnl, isCapped: true, isInProfit: true };
   }
 
   // PositionUtils._boundHistoricalCappedPnl: earlier capped closes keep the cap ratio they settled at
@@ -130,7 +136,11 @@ export function getPositionPnlUsd(p: {
     realizedUncappedPnlUsd
   );
 
-  return bigMath.clamp(historicalAllowanceUsd + totalPnl - realizedPnlUsd, 0n, uncappedPnl);
+  return {
+    pnlUsd: bigMath.clamp(historicalAllowanceUsd + totalPnl - realizedPnlUsd, 0n, uncappedPnl),
+    isCapped: true,
+    isInProfit: true,
+  };
 }
 
 export function getPositionValueUsd(p: { indexToken: Token; sizeInTokens: bigint; markPrice: bigint }) {
@@ -432,7 +442,7 @@ function getRemainingCollateralUsdAtIndexPrice(p: LiquidationPriceParams, indexP
   };
 
   const { priceImpactDeltaUsd, closingFeeUsd } = getLiquidationCloseCosts({ ...p, marketInfo: marketInfoAtPrice });
-  const pnlUsd = getPositionPnlUsd({
+  const { pnlUsd, isCapped, isInProfit } = getCappedPositionPnl({
     marketInfo: marketInfoAtPrice,
     sizeInUsd,
     sizeInTokens,
@@ -466,7 +476,12 @@ function getRemainingCollateralUsdAtIndexPrice(p: LiquidationPriceParams, indexP
       : convertToUsd(netCollateralAmount, collateralToken.decimals, atIndexPrice(collateralToken).prices.minPrice)!;
   }
 
-  return collateralNetOfFundingUsd + pnlUsd + priceImpactDeltaUsd - p.pendingBorrowingFeesUsd - closingFeeUsd;
+  return {
+    remainingCollateralUsd:
+      collateralNetOfFundingUsd + pnlUsd + priceImpactDeltaUsd - p.pendingBorrowingFeesUsd - closingFeeUsd,
+    isPnlCapped: isCapped,
+    isInProfit,
+  };
 }
 
 // 0.00001 bps, far below what a price display shows
@@ -476,7 +491,37 @@ const LIQUIDATION_SCAN_FIRST_STEP_DIVISOR = 1000n;
 const MAX_LIQUIDATION_SCAN_STEPS = 24n;
 const MAX_LIQUIDATION_REFINE_STEPS = 64;
 
+// steps inside a scan segment where the trader pnl cap binds, the margin can dip and recover there
+const LIQUIDATION_SEGMENT_STEPS = 8n;
+
 const getIsBetween = (price: bigint, a: bigint, b: bigint) => (price >= a && price <= b) || (price >= b && price <= a);
+
+type LiquidationMargin = { price: bigint; marginUsd: bigint; isPnlCapped: boolean; isInProfit: boolean };
+
+/**
+ * The first price from `from` to `to` where `getIsFlipped` turns true, with the last price before it where it isn't.
+ * Where the trader pnl cap starts or stops binding the margin can jump, by the capped-close history, so a change of
+ * `getRegime` between the two is narrowed down and both sides are checked
+ */
+function findFlipBetween(
+  from: LiquidationMargin,
+  to: LiquidationMargin,
+  p: {
+    getMargin: (price: bigint) => LiquidationMargin;
+    getRegime: (margin: LiquidationMargin) => string;
+    getIsFlipped: (margin: LiquidationMargin) => boolean;
+  }
+): [LiquidationMargin, LiquidationMargin] | undefined {
+  const isNarrow = bigMath.abs(to.price - from.price) * LIQUIDATION_PRICE_PRECISION <= to.price;
+
+  if (p.getRegime(from) === p.getRegime(to) || isNarrow) {
+    return p.getIsFlipped(to) ? [from, to] : undefined;
+  }
+
+  const middle = p.getMargin((from.price + to.price) / 2n);
+
+  return findFlipBetween(from, middle, p) ?? findFlipBetween(middle, to, p);
+}
 
 /**
  * The price where the contract's liquidation check flips nearest to the mark: as the mark moves against a healthy
@@ -487,19 +532,22 @@ function solveLiquidationPrice(p: {
   estimate: bigint | undefined;
   markPrice: bigint;
   isLong: boolean;
-  getMarginUsd: (price: bigint) => bigint;
+  hasCappedPnlHistory: boolean;
+  getMargin: (price: bigint) => LiquidationMargin;
 }): bigint | undefined {
-  const { estimate, markPrice, isLong, getMarginUsd } = p;
+  const { estimate, markPrice, isLong, hasCappedPnlHistory, getMargin } = p;
+  const getMarginUsd = (price: bigint) => getMargin(price).marginUsd;
+  // with a history the margin also jumps where the position turns to a profit, the only place the cap applies
+  const getRegime = ({ isPnlCapped, isInProfit }: LiquidationMargin) =>
+    `${isPnlCapped} ${hasCappedPnlHistory && isInProfit}`;
   const getIsPastMark = (price: bigint | undefined) =>
     price !== undefined && (isLong ? price > markPrice : price < markPrice);
-  const markMarginUsd = getMarginUsd(markPrice);
-  const isLiquidatedAtMark = markMarginUsd < 0n;
+  let near = getMargin(markPrice);
+  const isLiquidatedAtMark = near.marginUsd < 0n;
+  const getIsFlipped = ({ marginUsd }: LiquidationMargin) => marginUsd < 0n !== isLiquidatedAtMark;
   // a long is liquidated as the price falls, a short as it rises
   const isStepDown = isLong !== isLiquidatedAtMark;
-  let nearPrice = markPrice;
-  let nearMarginUsd = markMarginUsd;
-  let farPrice: bigint | undefined;
-  let farMarginUsd = 0n;
+  let far: LiquidationMargin | undefined;
 
   for (let step = 0n; step < MAX_LIQUIDATION_SCAN_STEPS; step++) {
     const stepFactor = LIQUIDATION_SCAN_FIRST_STEP_DIVISOR + (1n << step);
@@ -511,22 +559,45 @@ function solveLiquidationPrice(p: {
       break;
     }
 
-    const marginUsd = getMarginUsd(price);
+    const point = getMargin(price);
+    const isCappedSegment = near.isPnlCapped || point.isPnlCapped;
 
-    if (marginUsd < 0n !== isLiquidatedAtMark) {
-      farPrice = price;
-      farMarginUsd = marginUsd;
+    if (isCappedSegment || getRegime(near) !== getRegime(point)) {
+      const segmentSteps = isCappedSegment ? LIQUIDATION_SEGMENT_STEPS : 1n;
+      let previous = near;
+
+      for (let segmentStep = 1n; segmentStep <= segmentSteps; segmentStep++) {
+        const next =
+          segmentStep === segmentSteps
+            ? point
+            : getMargin(near.price + ((price - near.price) * segmentStep) / segmentSteps);
+        const bracket = findFlipBetween(previous, next, { getMargin, getRegime, getIsFlipped });
+
+        if (bracket) {
+          [near, far] = bracket;
+          break;
+        }
+
+        previous = next;
+      }
+
+      if (far) {
+        break;
+      }
+    }
+
+    if (getIsFlipped(point)) {
+      far = point;
       break;
     }
 
-    nearPrice = price;
-    nearMarginUsd = marginUsd;
+    near = point;
   }
 
   const priceJustPastMark = isLong ? markPrice + 1n : markPrice - 1n;
 
   // no flip in reach: keep the estimate only on the side of the mark the contract agrees with
-  if (farPrice === undefined) {
+  if (far === undefined) {
     if (getIsPastMark(estimate) === isLiquidatedAtMark) {
       return estimate;
     }
@@ -534,9 +605,11 @@ function solveLiquidationPrice(p: {
     return isLiquidatedAtMark ? priceJustPastMark : undefined;
   }
 
-  let [safePrice, safeMarginUsd, liquidatedPrice, liquidatedMarginUsd] = isLiquidatedAtMark
-    ? [farPrice, farMarginUsd, nearPrice, nearMarginUsd]
-    : [nearPrice, nearMarginUsd, farPrice, farMarginUsd];
+  const [safe, liquidated] = isLiquidatedAtMark ? [far, near] : [near, far];
+  let safePrice = safe.price;
+  let liquidatedPrice = liquidated.price;
+  const { marginUsd: safeMarginUsd } = safe;
+  const { marginUsd: liquidatedMarginUsd } = liquidated;
 
   // secant steps kept inside the bracket, a bisection when one leaves it or two stop halving it. Once a step is tiny,
   // a probe just across the point closes the bracket
@@ -732,11 +805,23 @@ export function getLiquidationPrice(p: LiquidationPriceParams) {
 
   // the estimate above takes the impact at today's prices and the pnl in full, the contract takes the impact, the
   // trader pnl cap and the collateral's min price at the liquidation price itself
+  const history = p.cappedPnlHistory;
+
   return solveLiquidationPrice({
     estimate,
     markPrice,
     isLong,
-    getMarginUsd: (price) => getRemainingCollateralUsdAtIndexPrice(p, price) - liquidationCollateralUsd,
+    hasCappedPnlHistory: [
+      history?.realizedPnlUsd,
+      history?.realizedUncappedPnlUsd,
+      history?.cappedPnlPoolTokenAmount,
+      history?.cappedPnlAllowancePerPrice,
+    ].some((value) => value !== undefined && value !== 0n),
+    getMargin: (price) => {
+      const { remainingCollateralUsd, isPnlCapped, isInProfit } = getRemainingCollateralUsdAtIndexPrice(p, price);
+
+      return { price, marginUsd: remainingCollateralUsd - liquidationCollateralUsd, isPnlCapped, isInProfit };
+    },
   });
 }
 

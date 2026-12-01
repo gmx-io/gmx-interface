@@ -324,6 +324,7 @@ export function getDecreasePositionAmounts(p: {
     sizeInTokens: position.sizeInTokens,
     markPrice: values.indexPrice,
     isLong,
+    cappedPnlHistory: position,
   });
 
   values.realizedPnl = bigMath.mulDiv(values.estimatedPnl, values.sizeDeltaInTokens, position.sizeInTokens);
@@ -940,6 +941,7 @@ export function getMaxWithdrawAmount(p: {
     proDiscountFactor,
     feeDiscountFactor,
     shouldValidateMinCollateralUsd: false,
+    cappedPnlHistory: position,
   });
 
   const maxAllowedLeverage = getMaxAllowedLeverage({

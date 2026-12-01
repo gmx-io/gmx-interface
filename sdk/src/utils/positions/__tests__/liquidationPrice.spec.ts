@@ -325,6 +325,25 @@ describe("EVM liquidation price", () => {
         },
       },
       {
+        // the cap starts binding near $24,300 and the history drops the margin there: a band narrower than the scan step
+        name: "healthy long with a capped close history, a narrow band past the cap switch",
+        isLong: true,
+        spread: ["29997", "30003"],
+        collateral: "USDC",
+        collateralAmount: usdc("30000"),
+        sizeInUsd: usd("1000000"),
+        sizeInTokens: btc("44.44444444"),
+        borrowingUsd: usd("50000"),
+        pendingImpactAmount: 0n,
+        pool: { interestInTokens: btc("60"), interestUsd: usd("1440000"), poolAmount: btc("100"), capBps: 500n },
+        history: {
+          realizedPnlUsd: usd("80000"),
+          realizedUncappedPnlUsd: usd("100000"),
+          cappedPnlPoolTokenAmount: btc("0.83333333"),
+          cappedPnlAllowancePerPrice: btc("0.83333333") * expandDecimals(1, 30),
+        },
+      },
+      {
         // with the cap the profit tops out near $816, so it never covers the fees
         name: "short with BTC collateral liquidated at the mark and at any lower price",
         isNeverSafe: true,
