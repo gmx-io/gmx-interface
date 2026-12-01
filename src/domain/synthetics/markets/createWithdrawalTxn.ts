@@ -96,7 +96,7 @@ export async function createWithdrawalTxn({
         method: "simulateExecuteLatestWithdrawal",
         errorTitle: t`Withdrawal error`,
         value: params.executionFee,
-        swapPricingType: SwapPricingType.Swap,
+        swapPricingType: SwapPricingType.Withdrawal,
         metricId: metricId,
         blockTimestampData: blockTimestampData,
         preCalls: walletCallsBatch?.calls,

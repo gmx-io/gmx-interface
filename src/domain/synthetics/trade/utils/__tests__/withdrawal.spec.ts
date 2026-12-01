@@ -2,8 +2,10 @@
 import { parseUnits } from "viem";
 import { describe, expect, it } from "vitest";
 
-import { MarketInfo } from "domain/synthetics/markets";
+import { GlvInfo, MarketInfo } from "domain/synthetics/markets";
 import { TokenData } from "domain/synthetics/tokens";
+import { ERC20Address } from "domain/tokens";
+import { FindSwapPath, SwapPathStats } from "sdk/utils/trade/types";
 
 import { getWithdrawalAmounts } from "../withdrawal";
 import { MARKET_INFO_FIXTURE } from "./fixtures";
@@ -73,5 +75,113 @@ describe("getWithdrawalAmounts", () => {
     });
 
     expect(amounts.swapFeeUsd).toBe(parseUnits("0.0084", 30));
+  });
+});
+
+describe("getWithdrawalAmounts matches the contract withdrawal", () => {
+  const WETH: TokenData = {
+    ...MARKET_INFO_FIXTURE.longToken,
+    decimals: 18,
+    prices: { minPrice: parseUnits("2997", 30), maxPrice: parseUnits("3000", 30) },
+  };
+  const USDC: TokenData = {
+    ...MARKET_INFO_FIXTURE.shortToken,
+    address: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    decimals: 6,
+    prices: { minPrice: parseUnits("1", 30), maxPrice: parseUnits("1", 30) },
+  };
+  const marketInfo: MarketInfo = {
+    ...MARKET_INFO_FIXTURE,
+    longToken: WETH,
+    shortToken: USDC,
+    longPoolAmount: parseUnits("100", 18),
+    shortPoolAmount: parseUnits("300000", 6),
+    poolValueMax: parseUnits("600000", 30),
+    withdrawalFeeFactorBalanceWasImproved: 0n,
+    withdrawalFeeFactorBalanceWasNotImproved: 0n,
+  };
+  // the withdrawal GM prices: pool value / supply with the withdrawal pnl cap, minimized and maximized
+  const marketToken: TokenData = {
+    ...USDG_MARKET_TOKEN,
+    address: marketInfo.marketTokenAddress,
+    prices: { minPrice: parseUnits("1.996", 30), maxPrice: parseUnits("2", 30) },
+    totalSupply: parseUnits("300000", 18),
+  };
+  const glvToken: TokenData = {
+    ...USDG_MARKET_TOKEN,
+    symbol: "GLV",
+    address: "0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9",
+    prices: { minPrice: parseUnits("1.25", 30), maxPrice: parseUnits("1.26", 30) },
+  };
+  const params = { ...BASE_PARAMS, marketInfo, marketToken };
+  const glvParams = { glvInfo: {} as GlvInfo, glvToken };
+
+  it("prices GM at its min price, both when selling GM and when typing the receive amount TRD-241", () => {
+    // 1000 GM at $1.996 = $1996, half from each side
+    const byGm = getWithdrawalAmounts({
+      ...params,
+      marketTokenAmount: parseUnits("1000", 18),
+      strategy: "byMarketToken",
+    });
+    // 800 GLV at $1.25 = $1000 = 500 GM at the max price, paid out at the min price: $998
+    const byGlv = getWithdrawalAmounts({
+      ...params,
+      ...glvParams,
+      glvTokenAmount: parseUnits("800", 18),
+      strategy: "byMarketToken",
+    });
+    const byReceiveAmount = getWithdrawalAmounts({
+      ...params,
+      shortTokenAmount: parseUnits("998", 6),
+      strategy: "byShortCollateral",
+    });
+    // 1000 GM bought back into GLV at the GM max price: $2000 = 1600 GLV
+    const byGlvReceiveAmount = getWithdrawalAmounts({
+      ...params,
+      ...glvParams,
+      shortTokenAmount: parseUnits("998", 6),
+      strategy: "byShortCollateral",
+    });
+
+    expect(byGm.shortTokenAmount).toBe(parseUnits("998", 6));
+    expect(byGlv.shortTokenAmount).toBe(parseUnits("499", 6));
+    expect(byReceiveAmount.marketTokenAmount).toBe(parseUnits("1000", 18));
+    expect(byGlvReceiveAmount.glvTokenAmount).toBe(parseUnits("1600", 18));
+  });
+
+  it("takes each side's ui fee from that side's output TRD-241", () => {
+    const amounts = getWithdrawalAmounts({
+      ...params,
+      marketTokenAmount: parseUnits("1000", 18),
+      uiFeeFactor: parseUnits("0.001", 30),
+      strategy: "byMarketToken",
+    });
+
+    // $998 per side minus 0.1%
+    expect(amounts.longTokenAmount).toBe(parseUnits("0.332334", 18));
+    expect(amounts.shortTokenAmount).toBe(parseUnits("997.002", 6));
+  });
+
+  it("swaps exactly the withdrawn tokens into the receive token TRD-241", () => {
+    const swapUsdIns: bigint[] = [];
+    const findSwapPath: FindSwapPath = (usdIn) => {
+      swapUsdIns.push(usdIn);
+
+      return { swapPath: [marketInfo.marketTokenAddress], usdOut: usdIn, amountOut: 0n } as unknown as SwapPathStats;
+    };
+
+    const amounts = getWithdrawalAmounts({
+      ...params,
+      marketTokenAmount: parseUnits("1000", 18),
+      strategy: "byMarketToken",
+      findSwapPath,
+      wrappedReceiveTokenAddress: USDC.address as ERC20Address,
+    });
+    // getSwapStats sells usdIn / min price of WETH
+    const swappedWeth = (swapUsdIns[0] * 10n ** 18n) / WETH.prices.minPrice;
+
+    expect(amounts.longTokenBeforeSwapAmount).toBe(parseUnits("998", 18) / 3000n);
+    expect(swappedWeth).toBeGreaterThanOrEqual(amounts.longTokenBeforeSwapAmount - 1n);
+    expect(swappedWeth).toBeLessThanOrEqual(amounts.longTokenBeforeSwapAmount);
   });
 });
