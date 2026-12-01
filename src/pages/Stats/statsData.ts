@@ -805,6 +805,8 @@ export type ChartCardConfig = {
   series?: StatsSeries[];
   variants?: ChartVariant[];
   variantSeg?: string;
+  /** Picks the variant from a dropdown instead of buttons. */
+  variantDropdown?: boolean;
   grains?: Grain[];
   /** The interval the card opens with. Weekly when not set. */
   defaultGrain?: Grain;
@@ -1355,6 +1357,7 @@ function buildTabs(data: StatsData): TabConfig[] {
               defaultGrain: "M",
               pctStyle: "area",
               variants: glvVariants(data),
+              variantDropdown: true,
               note: t`The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Arbitrum and Avalanche only.`,
             },
           ],

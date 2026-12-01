@@ -48,6 +48,7 @@ import {
   RangeButton,
   Segmented,
   SegToggle,
+  SelectDropdown,
   TbdBadge,
   TextButton,
   type SegOption,
@@ -124,6 +125,20 @@ function mirrorTicks(max: number) {
   const pow = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((m) => m * pow).find((s) => s >= raw) ?? 10 * pow;
   return [-2 * step, -step, 0, step, 2 * step];
+}
+
+/** The card's variant switch: buttons, or a dropdown when the card asks for one (GLV vaults). */
+function VariantPicker({
+  dropdown,
+  ...props
+}: {
+  dropdown?: boolean;
+  label: string;
+  options: { id: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return dropdown ? <SelectDropdown {...props} /> : <Segmented {...props} />;
 }
 
 export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
@@ -490,10 +505,11 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
         </div>
         <div className="flex flex-wrap items-center gap-8">
           {cfg.variants ? (
-            <Segmented
+            <VariantPicker
+              dropdown={cfg.variantDropdown}
               label={cfg.variantSeg ?? t`Vault`}
               options={cfg.variants.map((v) => ({ id: v.id, label: v.shortLabel ?? v.label }))}
-              value={src?.id ?? variant}
+              value={src?.id ?? variant ?? ""}
               onChange={(v) => {
                 smooth();
                 setVariant(v);

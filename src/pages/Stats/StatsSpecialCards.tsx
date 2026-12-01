@@ -14,7 +14,7 @@ import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table
 
 import { grainOptions } from "./StatsChartCard";
 import { ChartTip, ChartTipRow, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
-import { InfoTitle, LegendChip, PeriodSelect, Segmented, SegToggle, TbdBadge, type SegOption } from "./StatsControls";
+import { InfoTitle, LegendChip, Segmented, SegToggle, SelectDropdown, TbdBadge, type SegOption } from "./StatsControls";
 import {
   aggregate,
   bucketEnd,
@@ -1045,7 +1045,7 @@ export function FeeFlowCard() {
         tools={
           <>
             {g !== "All" ? (
-              <PeriodSelect
+              <SelectDropdown
                 label={t`Period`}
                 options={periods.map((x) => ({ id: String(x), label: label(x) }))}
                 value={String(b)}

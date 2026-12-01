@@ -460,6 +460,19 @@ describe("liquidity tab", () => {
       ["glv", "M"],
     ]);
   });
+
+  it("picks the GLV vault from a dropdown, while other cards keep their variant buttons", () => {
+    const cards = ["liquidity", "overview"].flatMap((tab) =>
+      getStatsTabs("en", buildStatsData({}))
+        .find((t) => t.id === tab)!
+        .sections.flatMap((s) => s.cards)
+    );
+
+    expect(cards.flatMap((c) => ("variants" in c && c.variants ? [[c.id, !!c.variantDropdown]] : []))).toEqual([
+      ["glv", true],
+      ["oi-side", false],
+    ]);
+  });
 });
 
 describe("buybackAnnualizedRate", () => {

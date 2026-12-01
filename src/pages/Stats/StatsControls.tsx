@@ -244,7 +244,7 @@ export function TextButton({ children, onClick }: { children: ReactNode; onClick
   );
 }
 
-export function PeriodSelect<V extends string>({
+export function SelectDropdown<V extends string>({
   options,
   value,
   onChange,
@@ -267,14 +267,14 @@ export function PeriodSelect<V extends string>({
     >
       <div className="flex max-h-[320px] flex-col overflow-y-auto">
         {options.map((o) => (
-          <PeriodOption key={o.id} option={o} isSelected={o.id === value} onSelect={onChange} />
+          <SelectDropdownOption key={o.id} option={o} isSelected={o.id === value} onSelect={onChange} />
         ))}
       </div>
     </SelectorBase>
   );
 }
 
-function PeriodOption<V extends string>({
+function SelectDropdownOption<V extends string>({
   option,
   isSelected,
   onSelect,
