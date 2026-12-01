@@ -358,6 +358,19 @@ describe("EVM liquidation price", () => {
         pool: { interestInTokens: btc("60"), interestUsd: usd("720000"), poolAmount: btc("100"), capBps: 50n },
       },
       {
+        // collateral tokens equal the size in tokens, so the estimate has no denominator; the spread still makes the
+        // short lose more than its collateral gains as the price rises
+        name: "short with BTC collateral equal to its size in tokens",
+        isLong: false,
+        spread: ["19990", "20010"],
+        collateral: "BTC",
+        collateralAmount: btc("1"),
+        sizeInUsd: usd("20000"),
+        sizeInTokens: btc("1"),
+        borrowingUsd: usd("19800"),
+        pendingImpactAmount: 0n,
+      },
+      {
         // with the cap the profit tops out near $816, so it never covers the fees
         name: "short with BTC collateral liquidated at the mark and at any lower price",
         isNeverSafe: true,

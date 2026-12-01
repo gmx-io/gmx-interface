@@ -812,7 +812,20 @@ function solveLiquidationPrice(p: {
   return isLiquidatedAtMark && !getIsPastMark(liquidationPrice) ? priceJustPastMark : liquidationPrice;
 }
 
-export function getLiquidationPrice(p: LiquidationPriceParams) {
+/**
+ * The closed-form liquidation price with today's price impact and the pnl in full: the search's seed, and the result
+ * for GMX Solana. Undefined when the formula has no answer, e.g. a short's index-token collateral covering exactly its
+ * size in tokens, which doesn't mean the contract can't liquidate the position
+ */
+function getLiquidationPriceEstimate(
+  p: LiquidationPriceParams,
+  costs: {
+    liquidationCollateralUsd: bigint;
+    priceImpactDeltaUsd: bigint;
+    closingFeeUsd: bigint;
+    totalPendingFeesUsd: bigint;
+  }
+): bigint | undefined {
   const {
     sizeInUsd,
     sizeInTokens,
@@ -822,31 +835,11 @@ export function getLiquidationPrice(p: LiquidationPriceParams) {
     collateralToken,
     pendingFundingFeesUsd,
     pendingBorrowingFeesUsd,
-    minCollateralUsd,
     isLong,
   } = p;
-
-  if (sizeInUsd <= 0 || sizeInTokens <= 0) {
-    return undefined;
-  }
-
+  const { liquidationCollateralUsd, priceImpactDeltaUsd, closingFeeUsd, totalPendingFeesUsd } = costs;
   const { indexToken } = marketInfo;
-
-  const { priceImpactDeltaUsd, closingFeeUsd } = getLiquidationCloseCosts(p);
-  const totalPendingFeesUsd = getPositionPendingFeesUsd({ pendingFundingFeesUsd, pendingBorrowingFeesUsd });
   const totalFeesUsd = totalPendingFeesUsd + closingFeeUsd;
-
-  const effectiveMinCollateralUsd =
-    marketInfo.tradeMath === "gmsol" ? marketInfo.minCollateralUsd ?? minCollateralUsd : minCollateralUsd;
-  let liquidationCollateralUsd = applyFactor(sizeInUsd, marketInfo.minCollateralFactorForLiquidation);
-  if (marketInfo.tradeMath === "gmsol") {
-    liquidationCollateralUsd = getGmsolUsdAmount(liquidationCollateralUsd);
-  }
-  if (liquidationCollateralUsd < effectiveMinCollateralUsd) {
-    liquidationCollateralUsd = effectiveMinCollateralUsd;
-  }
-
-  let liquidationPrice: bigint;
 
   if (marketInfo.tradeMath === "gmsol" && getIsEquivalentTokens(collateralToken, indexToken)) {
     const fundingAmount =
@@ -867,7 +860,7 @@ export function getLiquidationPrice(p: LiquidationPriceParams) {
     const numerator = isLong
       ? sizeInUsd + liquidationCollateralUsd + surchargeUsd
       : sizeInUsd - liquidationCollateralUsd - surchargeUsd;
-    liquidationPrice = bigMath.mulDiv(numerator, expandDecimals(1, indexToken.decimals), denominator);
+    return bigMath.mulDiv(numerator, expandDecimals(1, indexToken.decimals), denominator);
   } else if (getIsEquivalentTokens(collateralToken, indexToken)) {
     const fundingFeeAmount =
       p.fundingFeeAmount ??
@@ -895,7 +888,7 @@ export function getLiquidationPrice(p: LiquidationPriceParams) {
       ? sizeInUsd + liquidationCollateralUsd - priceImpactDeltaUsd + fixedFeesUsd
       : sizeInUsd - liquidationCollateralUsd + priceImpactDeltaUsd - fixedFeesUsd;
 
-    liquidationPrice = bigMath.mulDiv(numerator, expandDecimals(1, indexToken.decimals), denominator);
+    return bigMath.mulDiv(numerator, expandDecimals(1, indexToken.decimals), denominator);
   } else if (getIsTokenTrackingPrice(collateralToken, indexToken)) {
     const indexPrice = getMarkPrice({ prices: indexToken.prices, isIncrease: false, isLong });
     const positionValueUsd = convertToUsd(sizeInTokens, indexToken.decimals, indexPrice)!;
@@ -914,7 +907,7 @@ export function getLiquidationPrice(p: LiquidationPriceParams) {
       ? sizeInUsd + liquidationCollateralUsd - priceImpactDeltaUsd + fixedFeesUsd
       : sizeInUsd - liquidationCollateralUsd + priceImpactDeltaUsd - fixedFeesUsd;
 
-    liquidationPrice = bigMath.mulDiv(indexPrice, numerator, denominator);
+    return bigMath.mulDiv(indexPrice, numerator, denominator);
   } else {
     if (sizeInTokens == 0n) {
       return undefined;
@@ -922,18 +915,52 @@ export function getLiquidationPrice(p: LiquidationPriceParams) {
 
     const remainingCollateralUsd = collateralUsd + priceImpactDeltaUsd - totalPendingFeesUsd - closingFeeUsd;
 
-    if (isLong) {
-      liquidationPrice =
-        ((liquidationCollateralUsd - remainingCollateralUsd + sizeInUsd) / sizeInTokens) *
-        expandDecimals(1, indexToken.decimals);
-    } else {
-      liquidationPrice =
-        ((liquidationCollateralUsd - remainingCollateralUsd - sizeInUsd) / -sizeInTokens) *
-        expandDecimals(1, indexToken.decimals);
-    }
+    return isLong
+      ? ((liquidationCollateralUsd - remainingCollateralUsd + sizeInUsd) / sizeInTokens) *
+          expandDecimals(1, indexToken.decimals)
+      : ((liquidationCollateralUsd - remainingCollateralUsd - sizeInUsd) / -sizeInTokens) *
+          expandDecimals(1, indexToken.decimals);
+  }
+}
+
+export function getLiquidationPrice(p: LiquidationPriceParams) {
+  const {
+    sizeInUsd,
+    sizeInTokens,
+    marketInfo,
+    collateralToken,
+    pendingFundingFeesUsd,
+    pendingBorrowingFeesUsd,
+    minCollateralUsd,
+    isLong,
+  } = p;
+
+  if (sizeInUsd <= 0 || sizeInTokens <= 0) {
+    return undefined;
   }
 
-  const estimate = liquidationPrice > 0n ? liquidationPrice : undefined;
+  const { indexToken } = marketInfo;
+
+  const { priceImpactDeltaUsd, closingFeeUsd } = getLiquidationCloseCosts(p);
+  const totalPendingFeesUsd = getPositionPendingFeesUsd({ pendingFundingFeesUsd, pendingBorrowingFeesUsd });
+
+  const effectiveMinCollateralUsd =
+    marketInfo.tradeMath === "gmsol" ? marketInfo.minCollateralUsd ?? minCollateralUsd : minCollateralUsd;
+  let liquidationCollateralUsd = applyFactor(sizeInUsd, marketInfo.minCollateralFactorForLiquidation);
+  if (marketInfo.tradeMath === "gmsol") {
+    liquidationCollateralUsd = getGmsolUsdAmount(liquidationCollateralUsd);
+  }
+  if (liquidationCollateralUsd < effectiveMinCollateralUsd) {
+    liquidationCollateralUsd = effectiveMinCollateralUsd;
+  }
+
+  const liquidationPrice = getLiquidationPriceEstimate(p, {
+    liquidationCollateralUsd,
+    priceImpactDeltaUsd,
+    closingFeeUsd,
+    totalPendingFeesUsd,
+  });
+  const estimate = liquidationPrice !== undefined && liquidationPrice > 0n ? liquidationPrice : undefined;
   const markPrice = getMarkPrice({ prices: indexToken.prices, isIncrease: false, isLong });
 
   if (marketInfo.tradeMath === "gmsol" || markPrice <= 0n || collateralToken.prices.minPrice <= 0n) {
