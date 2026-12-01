@@ -181,6 +181,7 @@ export function PositionSeller() {
   const closedMarkets = useSelector(selectClosedMarkets);
   const isMarketClosed = getIsMarketClosed(closedMarkets, position?.marketAddress);
   const toToken = position?.indexToken;
+  const indexTokenDisplaySymbol = toToken ? `${getTokenVisualMultiplier(toToken)}${toToken.symbol}` : "";
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const settings = useSettings();
   const { shouldDisableValidationForTesting, expressOrdersEnabled } = settings;
@@ -1160,7 +1161,7 @@ export function PositionSeller() {
         label={(() => {
           if (!position) return t`Close`;
           const directionLabel = position.isLong ? t`Long` : t`Short`;
-          const tokenLabel = `${position.indexToken ? getTokenVisualMultiplier(position.indexToken) : ""}${position.indexToken?.symbol ?? ""}/USD`;
+          const tokenLabel = `${indexTokenDisplaySymbol}/USD`;
           const isFullClose = decreaseAmounts?.isFullClose ?? false;
           const actionLabel = isFullClose ? t`close` : t`decrease`;
           const isMarketMode = tradeMode === TradeMode.Market;
@@ -1206,7 +1207,11 @@ export function PositionSeller() {
                       if (!position || !toToken || position.sizeInUsd === 0n) return "0";
                       const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
                       const visualMultiplier = BigInt(toToken.visualMultiplier ?? 1);
-                      return formatTokenAmount(closeSizeInTokens / visualMultiplier, toToken.decimals, toToken.symbol);
+                      return formatTokenAmount(
+                        closeSizeInTokens / visualMultiplier,
+                        toToken.decimals,
+                        indexTokenDisplaySymbol
+                      );
                     })()}
                     rightHeadline={
                       <button
