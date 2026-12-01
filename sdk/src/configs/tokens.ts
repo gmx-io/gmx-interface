@@ -1191,6 +1191,15 @@ export const TOKENS: { [chainId: number]: Token[] } = {
       explorerUrl: "https://arbiscan.io/token/0xfe71D55D0080b6995Ec2C3f48b7702c86e200766",
     },
     {
+      name: "Roundhill Memory ETF",
+      symbol: "DRAM",
+      address: "0xde4A2957Bc56508B702685d41d98356235B62da6",
+      isSynthetic: true,
+      decimals: 18,
+      categories: ["tradfi", "indices"],
+      explorerUrl: "https://arbiscan.io/token/0xde4A2957Bc56508B702685d41d98356235B62da6",
+    },
+    {
       name: "SPDR S&P 500 ETF",
       symbol: "SPY",
       address: "0x0315441076FF6d3eA09814a2F90a1f980cF03e9e",
@@ -1933,6 +1942,7 @@ export const TOKEN_COLOR_MAP: { default: string } & Partial<Record<string, strin
   SPCX: "#1A1E21",
   PLATINUM: "#C2B8AB",
   QQQ: "#000AD2",
+  DRAM: "#FDD300",
   SPY: "#273F33",
   XPT: "#C2B8AB",
   XPD: "#A9ACB6",
