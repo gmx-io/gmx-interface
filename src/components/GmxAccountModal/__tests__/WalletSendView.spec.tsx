@@ -253,7 +253,7 @@ function decodeRequest(request: { to: string; value: bigint; data: Hex }) {
     return { kind: "erc20", token: getAddress(request.to), to: erc20.args[0], amount: erc20.args[1] };
   }
   const stargate = decodeFunctionData({ abi: abis.IStargate, data: request.data });
-  if (stargate.functionName !== "sendToken") throw new Error("Unexpected request");
+  if (stargate.functionName !== "send") throw new Error("Unexpected request");
   const sendParam = stargate.args[0] as SendParam;
   return {
     kind: "stargate",
