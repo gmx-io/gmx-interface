@@ -34,7 +34,7 @@ export function getPositionOffHoursLiqRisk(p: {
   position: PositionInfo;
   minCollateralUsd: bigint | undefined;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
 }): { showWarning: boolean; offHoursLiqPrice: bigint | undefined } {
   const { chainId, position, minCollateralUsd, userReferralInfo } = p;
   const offHoursMarketInfo = getOffHoursMarketInfo(chainId, position.marketInfo);

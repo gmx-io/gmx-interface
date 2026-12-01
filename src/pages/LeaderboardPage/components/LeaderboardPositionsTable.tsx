@@ -289,6 +289,8 @@ const TableRow = memo(({ position, rank }: { position: LeaderboardPosition; rank
       pendingFundingFeesUsd: 0n,
       isLong: position.isLong,
       userReferralInfo,
+      // other traders' pro tiers aren't loaded, and the viewer's tier isn't theirs
+      proDiscountFactor: undefined,
     });
   }, [
     collateralToken,

@@ -142,6 +142,7 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       uiFeeFactor,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       marketsInfoData: undefined,
       chainId: ARBITRUM,
     });
@@ -248,6 +249,7 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       uiFeeFactor,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       marketsInfoData: undefined,
       chainId: ARBITRUM,
     });
@@ -301,6 +303,7 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       uiFeeFactor,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       marketsInfoData: undefined,
       chainId: ARBITRUM,
     });
@@ -322,6 +325,7 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       uiFeeFactor,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       marketsInfoData: undefined,
       chainId: ARBITRUM,
     });

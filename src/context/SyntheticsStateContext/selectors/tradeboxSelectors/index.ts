@@ -99,6 +99,7 @@ import {
   selectSubaccountForChainAction,
   selectTokensData,
   selectUiFeeFactor,
+  selectProDiscountFactor,
   selectFeeDiscountFactor,
   selectUserReferralInfo,
 } from "../globalSelectors";
@@ -520,6 +521,7 @@ const selectExternalSwapInputsByLeverageSize = createSelector((q) => {
     leverage,
     isLong: tradeFlags.isLong,
     userReferralInfo,
+    proDiscountFactor: q(selectProDiscountFactor),
     feeDiscountFactor: q(selectFeeDiscountFactor),
     chainId,
     marketsInfoData,

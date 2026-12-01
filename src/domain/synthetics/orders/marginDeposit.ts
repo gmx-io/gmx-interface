@@ -71,7 +71,7 @@ export function getMarginDepositProjections(p: {
   triggerPrice: bigint | undefined;
   minCollateralUsd: bigint | undefined;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   pendingFeesUsd: bigint;
   isPnlInLeverage?: boolean;

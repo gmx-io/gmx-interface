@@ -142,6 +142,7 @@ export function getExternalSwapInputsByLeverageSize({
   leverage,
   isLong,
   userReferralInfo,
+  proDiscountFactor,
   feeDiscountFactor,
   marketsInfoData,
   chainId,
@@ -157,6 +158,7 @@ export function getExternalSwapInputsByLeverageSize({
   isLong: boolean;
   findSwapPath: FindSwapPath;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   marketsInfoData: MarketsInfoData | undefined;
   chainId: number;
@@ -177,7 +179,7 @@ export function getExternalSwapInputsByLeverageSize({
     false,
     userReferralInfo,
     undefined,
-    undefined,
+    proDiscountFactor,
     feeDiscountFactor
   );
 

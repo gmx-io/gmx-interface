@@ -69,7 +69,7 @@ export function usePositionsInfoRequest(
     tokensData?: TokensData;
     showPnlInLeverage: boolean;
     skipLocalReferralCode?: boolean;
-    proDiscountFactor?: bigint;
+    proDiscountFactor: bigint | undefined;
   }
 ): PositionsInfoResult {
   const {
