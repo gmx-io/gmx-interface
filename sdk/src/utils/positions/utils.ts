@@ -490,43 +490,201 @@ const LIQUIDATION_PRICE_PRECISION = 10n ** 9n;
 const LIQUIDATION_SCAN_FIRST_STEP_DIVISOR = 1000n;
 const MAX_LIQUIDATION_SCAN_STEPS = 24n;
 const MAX_LIQUIDATION_REFINE_STEPS = 64;
+const MAX_LIQUIDATION_DIP_STEPS = 64;
 
-// steps inside a scan segment where the trader pnl cap binds, the margin can dip and recover there
+// steps inside a scan segment where the trader pnl cap binds: they keep the chords short where the exit impact on token
+// open interest or a capped-close history bends the margin away from convex
 const LIQUIDATION_SEGMENT_STEPS = 8n;
 
 const getIsBetween = (price: bigint, a: bigint, b: bigint) => (price >= a && price <= b) || (price >= b && price <= a);
 
 type LiquidationMargin = { price: bigint; marginUsd: bigint; isPnlCapped: boolean; isInProfit: boolean };
 
+type LiquidationSearch = {
+  getMargin: (price: bigint) => LiquidationMargin;
+  getIsFlipped: (margin: LiquidationMargin) => boolean;
+  /** Changes where the margin can jump */
+  getJumpRegime: (margin: LiquidationMargin) => string;
+  /** How far from the mark a price is, in the direction of the search */
+  getDistance: (price: bigint) => bigint;
+  getPriceAt: (distance: bigint) => bigint;
+  /** The margin, below 0 where the check flips */
+  getSignedMarginUsd: (margin: LiquidationMargin) => bigint;
+  dipSteps: number;
+};
+
+const getIsNarrow = (from: LiquidationMargin, to: LiquidationMargin) =>
+  bigMath.abs(to.price - from.price) * LIQUIDATION_PRICE_PRECISION <= to.price;
+
 /**
- * The first price from `from` to `to` where `getIsFlipped` turns true, with the last price before it where it isn't.
- * Where the trader pnl cap starts or stops binding the margin can jump, by the capped-close history, so a change of
- * `getRegime` between the two is narrowed down and both sides are checked
+ * The points after `from` up to `to`, in search order. A jump of the margin between them is narrowed down and both
+ * sides are returned
  */
-function findFlipBetween(
+function* walkBetween(
   from: LiquidationMargin,
   to: LiquidationMargin,
-  p: {
-    getMargin: (price: bigint) => LiquidationMargin;
-    getRegime: (margin: LiquidationMargin) => string;
-    getIsFlipped: (margin: LiquidationMargin) => boolean;
+  s: LiquidationSearch
+): Generator<LiquidationMargin> {
+  if (s.getJumpRegime(from) === s.getJumpRegime(to) || getIsNarrow(from, to)) {
+    yield to;
+    return;
   }
+
+  const middle = s.getMargin((from.price + to.price) / 2n);
+
+  yield* walkBetween(from, middle, s);
+  yield* walkBetween(middle, to, s);
+}
+
+/** The scan from the mark: 0.1% of it, every next step doubles, with sub-steps where the cap binds */
+function* walkFromMark(mark: LiquidationMargin, isStepDown: boolean, s: LiquidationSearch) {
+  let near = mark;
+
+  for (let step = 0n; step < MAX_LIQUIDATION_SCAN_STEPS; step++) {
+    const stepFactor = LIQUIDATION_SCAN_FIRST_STEP_DIVISOR + (1n << step);
+    const price = isStepDown
+      ? bigMath.mulDiv(mark.price, LIQUIDATION_SCAN_FIRST_STEP_DIVISOR, stepFactor)
+      : bigMath.mulDiv(mark.price, stepFactor, LIQUIDATION_SCAN_FIRST_STEP_DIVISOR);
+
+    if (price <= 0n) {
+      return;
+    }
+
+    const point = s.getMargin(price);
+    const segmentSteps = near.isPnlCapped || point.isPnlCapped ? LIQUIDATION_SEGMENT_STEPS : 1n;
+    let previous = near;
+
+    for (let segmentStep = 1n; segmentStep <= segmentSteps; segmentStep++) {
+      const next =
+        segmentStep === segmentSteps
+          ? point
+          : s.getMargin(near.price + ((price - near.price) * segmentStep) / segmentSteps);
+
+      yield* walkBetween(previous, next, s);
+      previous = next;
+    }
+
+    near = point;
+  }
+}
+
+/**
+ * The distances from the mark between `b` and `c`, two points short of the flip, where the margin could reach it.
+ * Without a capped-close history the capped pnl is (linear × linear) / linear in the price and the rest of the margin
+ * is linear in it, but for the exit impact on token open interest. So where the cap binds, and where it doesn't, the
+ * margin is convex or concave: a convex margin stays above the chords before `b` and after `c` extended into the
+ * interval, a concave one never dips between its ends. Where the cap starts binding the margin is continuous with a
+ * concave kink, so each side stays above its own chord. `a` and `d` are the points around them
+ */
+function getDipRange(
+  s: LiquidationSearch,
+  a: LiquidationMargin | undefined,
+  b: LiquidationMargin,
+  c: LiquidationMargin,
+  d: LiquidationMargin | undefined
+): [bigint, bigint] | undefined {
+  const [distanceB, distanceC] = [s.getDistance(b.price), s.getDistance(c.price)];
+  const [marginB, marginC] = [s.getSignedMarginUsd(b), s.getSignedMarginUsd(c)];
+  // where each chord reaches the flip, rounded toward the other end; undefined when it turns away from it
+  let leftReach: bigint | undefined = distanceB;
+  let rightReach: bigint | undefined = distanceC;
+
+  if (a !== undefined && a.isPnlCapped === b.isPnlCapped) {
+    const marginA = s.getSignedMarginUsd(a);
+
+    leftReach =
+      marginA > marginB
+        ? distanceB + bigMath.mulDiv(marginB, distanceB - s.getDistance(a.price), marginA - marginB)
+        : undefined;
+  }
+
+  if (d !== undefined && d.isPnlCapped === c.isPnlCapped) {
+    const marginD = s.getSignedMarginUsd(d);
+
+    rightReach =
+      marginD > marginC
+        ? distanceC - bigMath.mulDiv(marginC, s.getDistance(d.price) - distanceC, marginD - marginC)
+        : undefined;
+  }
+
+  if (b.isPnlCapped === c.isPnlCapped) {
+    return leftReach !== undefined && rightReach !== undefined && leftReach < rightReach
+      ? [leftReach, rightReach]
+      : undefined;
+  }
+
+  return (leftReach !== undefined && leftReach < distanceC) || (rightReach !== undefined && rightReach > distanceB)
+    ? [distanceB, distanceC]
+    : undefined;
+}
+
+/** The first flip between `b`, short of it, and `c`, past it, with the point before it */
+function findFirstFlip(
+  s: LiquidationSearch,
+  a: LiquidationMargin | undefined,
+  b: LiquidationMargin,
+  c: LiquidationMargin
+): [LiquidationMargin, LiquidationMargin] {
+  // with the cap binding at both or at neither, the margin is convex or concave and crosses once between them
+  if (b.isPnlCapped === c.isPnlCapped || getIsNarrow(b, c)) {
+    return [b, c];
+  }
+
+  const middle = s.getMargin((b.price + c.price) / 2n);
+
+  if (s.getIsFlipped(middle)) {
+    return findFirstFlip(s, a, b, middle);
+  }
+
+  return findDipBetween(s, a, b, middle, c) ?? findFirstFlip(s, b, middle, c);
+}
+
+/** A flip between `b` and `c`, two points short of it, inside the range from `getDipRange`, with the point before it */
+function findDipBetween(
+  s: LiquidationSearch,
+  a: LiquidationMargin | undefined,
+  b: LiquidationMargin,
+  c: LiquidationMargin,
+  d: LiquidationMargin | undefined
 ): [LiquidationMargin, LiquidationMargin] | undefined {
-  const isNarrow = bigMath.abs(to.price - from.price) * LIQUIDATION_PRICE_PRECISION <= to.price;
+  const range = getDipRange(s, a, b, c, d);
 
-  if (p.getRegime(from) === p.getRegime(to) || isNarrow) {
-    return p.getIsFlipped(to) ? [from, to] : undefined;
+  if (range === undefined || getIsNarrow(b, c) || s.dipSteps >= MAX_LIQUIDATION_DIP_STEPS) {
+    return undefined;
   }
 
-  const middle = p.getMargin((from.price + to.price) / 2n);
+  s.dipSteps++;
+  const middle = s.getMargin(s.getPriceAt((range[0] + range[1]) / 2n));
 
-  return findFlipBetween(from, middle, p) ?? findFlipBetween(middle, to, p);
+  if (s.getIsFlipped(middle)) {
+    return findFirstFlip(s, a, b, middle);
+  }
+
+  // the margin jumps between them, the chords don't hold across: walk through as the scan does
+  if (s.getJumpRegime(middle) !== s.getJumpRegime(b) || s.getJumpRegime(middle) !== s.getJumpRegime(c)) {
+    let previous = b;
+
+    for (const end of [middle, c]) {
+      for (const point of walkBetween(previous, end, s)) {
+        if (s.getIsFlipped(point)) {
+          return findFirstFlip(s, undefined, previous, point);
+        }
+
+        previous = point;
+      }
+    }
+
+    return undefined;
+  }
+
+  return findDipBetween(s, a, b, middle, c) ?? findDipBetween(s, b, middle, c, d);
 }
 
 /**
  * The price where the contract's liquidation check flips nearest to the mark: as the mark moves against a healthy
- * position, or toward safety for one the contract already liquidates. A capped-close history can turn the margin
- * negative and back, so the search steps out from the mark instead of starting at the estimate
+ * position, or toward safety for one the contract already liquidates. The trader pnl cap can turn the margin
+ * negative and back, so the search steps out from the mark instead of starting at the estimate, and checks the
+ * margin between its points
  */
 function solveLiquidationPrice(p: {
   estimate: bigint | undefined;
@@ -537,67 +695,50 @@ function solveLiquidationPrice(p: {
 }): bigint | undefined {
   const { estimate, markPrice, isLong, hasCappedPnlHistory, getMargin } = p;
   const getMarginUsd = (price: bigint) => getMargin(price).marginUsd;
-  // with a history the margin also jumps where the position turns to a profit, the only place the cap applies
-  const getRegime = ({ isPnlCapped, isInProfit }: LiquidationMargin) =>
-    `${isPnlCapped} ${hasCappedPnlHistory && isInProfit}`;
   const getIsPastMark = (price: bigint | undefined) =>
     price !== undefined && (isLong ? price > markPrice : price < markPrice);
-  let near = getMargin(markPrice);
-  const isLiquidatedAtMark = near.marginUsd < 0n;
-  const getIsFlipped = ({ marginUsd }: LiquidationMargin) => marginUsd < 0n !== isLiquidatedAtMark;
+  const mark = getMargin(markPrice);
+  const isLiquidatedAtMark = mark.marginUsd < 0n;
   // a long is liquidated as the price falls, a short as it rises
   const isStepDown = isLong !== isLiquidatedAtMark;
-  let far: LiquidationMargin | undefined;
+  const s: LiquidationSearch = {
+    getMargin,
+    getIsFlipped: ({ marginUsd }) => marginUsd < 0n !== isLiquidatedAtMark,
+    // with a capped-close history the margin jumps where the cap starts or stops binding and where the profit starts
+    getJumpRegime: ({ isPnlCapped, isInProfit }) => (hasCappedPnlHistory ? `${isPnlCapped} ${isInProfit}` : ""),
+    getDistance: (price) => (isStepDown ? markPrice - price : price - markPrice),
+    getPriceAt: (distance) => (isStepDown ? markPrice - distance : markPrice + distance),
+    getSignedMarginUsd: ({ marginUsd }) => (isLiquidatedAtMark ? -marginUsd : marginUsd),
+    dipSteps: 0,
+  };
+  let bracket: [LiquidationMargin, LiquidationMargin] | undefined;
+  // the last points of the scan, the newest last
+  let [first, second, last]: [LiquidationMargin | undefined, LiquidationMargin | undefined, LiquidationMargin] = [
+    undefined,
+    undefined,
+    mark,
+  ];
 
-  for (let step = 0n; step < MAX_LIQUIDATION_SCAN_STEPS; step++) {
-    const stepFactor = LIQUIDATION_SCAN_FIRST_STEP_DIVISOR + (1n << step);
-    const price = isStepDown
-      ? bigMath.mulDiv(markPrice, LIQUIDATION_SCAN_FIRST_STEP_DIVISOR, stepFactor)
-      : bigMath.mulDiv(markPrice, stepFactor, LIQUIDATION_SCAN_FIRST_STEP_DIVISOR);
+  for (const next of walkFromMark(mark, isStepDown, s)) {
+    bracket =
+      (second && findDipBetween(s, first, second, last, next)) ||
+      (s.getIsFlipped(next) ? findFirstFlip(s, second, last, next) : undefined);
 
-    if (price <= 0n) {
+    if (bracket) {
       break;
     }
 
-    const point = getMargin(price);
-    const isCappedSegment = near.isPnlCapped || point.isPnlCapped;
+    [first, second, last] = [second, last, next];
+  }
 
-    if (isCappedSegment || getRegime(near) !== getRegime(point)) {
-      const segmentSteps = isCappedSegment ? LIQUIDATION_SEGMENT_STEPS : 1n;
-      let previous = near;
-
-      for (let segmentStep = 1n; segmentStep <= segmentSteps; segmentStep++) {
-        const next =
-          segmentStep === segmentSteps
-            ? point
-            : getMargin(near.price + ((price - near.price) * segmentStep) / segmentSteps);
-        const bracket = findFlipBetween(previous, next, { getMargin, getRegime, getIsFlipped });
-
-        if (bracket) {
-          [near, far] = bracket;
-          break;
-        }
-
-        previous = next;
-      }
-
-      if (far) {
-        break;
-      }
-    }
-
-    if (getIsFlipped(point)) {
-      far = point;
-      break;
-    }
-
-    near = point;
+  if (!bracket && second) {
+    bracket = findDipBetween(s, first, second, last, undefined);
   }
 
   const priceJustPastMark = isLong ? markPrice + 1n : markPrice - 1n;
 
   // no flip in reach: keep the estimate only on the side of the mark the contract agrees with
-  if (far === undefined) {
+  if (bracket === undefined) {
     if (getIsPastMark(estimate) === isLiquidatedAtMark) {
       return estimate;
     }
@@ -605,7 +746,7 @@ function solveLiquidationPrice(p: {
     return isLiquidatedAtMark ? priceJustPastMark : undefined;
   }
 
-  const [safe, liquidated] = isLiquidatedAtMark ? [far, near] : [near, far];
+  const [safe, liquidated] = isLiquidatedAtMark ? [bracket[1], bracket[0]] : bracket;
   let safePrice = safe.price;
   let liquidatedPrice = liquidated.price;
   const { marginUsd: safeMarginUsd } = safe;
