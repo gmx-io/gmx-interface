@@ -6,7 +6,6 @@ import {
   AreaChart,
   Bar,
   CartesianGrid,
-  Cell,
   ComposedChart,
   Line,
   ResponsiveContainer,
@@ -15,38 +14,40 @@ import {
   YAxis,
 } from "recharts";
 
+import {
+  addArrays,
+  aggregate,
+  type DailyValues,
+  EMPTY_AXIS,
+  type Grain,
+  sliceRows,
+  type StatsAxis,
+  type StatsRow,
+  sumOf,
+} from "domain/stats/statsPage/dailySeries";
+import type { TradingSummary } from "domain/stats/statsPage/statsPageData";
+import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
 import { type DateRange, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate } from "lib/dates";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import {
-  ACTIVE_BAR,
   ACTIVE_DOT,
   AXIS_TICK,
   BandCursor,
   BAR_RADIUS_TOP,
+  barShapes,
   ChartTip,
   ChartTipRow,
   GRID_PROPS,
   LINE_CURSOR,
-  PARTIAL_OPACITY,
+  partialFade,
   TOOLTIP_WRAPPER_STYLE,
 } from "./StatsChartParts";
 import { InfoTitle, RangeButton, Segmented, type SegOption, SMALL_CARD_TITLE } from "./StatsControls";
-import {
-  aggregate,
-  CHART_COLORS,
-  fmtCompact,
-  fmtDate,
-  fmtFull,
-  type Grain,
-  pctChange,
-  sliceRows,
-  type StatsData,
-  type StatsRow,
-  type Unit,
-} from "./statsData";
-import { NO_VALUE, StatsStatus, useStatsData, useStatsDataState } from "./statsDataState";
+import { CardBoundary, NO_VALUE, type StatsDataState, StatsStatus } from "./statsDataState";
+import { formatChange, formatCompact, formatFull, formatPeriod, pctChange, type Unit } from "./statsFormat";
 import { seriesMotion, useChartMotion, useFadeIn } from "./statsMotion";
+import { CHART_COLORS, defaultChartStart } from "./statsTabs";
 
 function intervalOptions(): SegOption<Grain>[] {
   return [
@@ -65,38 +66,36 @@ function intervalOptions(): SegOption<Grain>[] {
 const OV_MARGIN = { top: 10, right: 4, bottom: 0, left: 0 };
 const SPARK_MARGIN = { top: 6, right: 0, bottom: 0, left: 0 };
 const SPARK_DOMAIN: [string, string] = ["dataMin", "dataMax"];
+const NO_VALUES: DailyValues = new Float64Array(0);
+const OV_BARS = barShapes(partialFade);
 
 /** A period's value and running total; usd and cumUsd are USD estimates of them, shown in brackets. */
 export type OvRow = StatsRow & { v: number; cum: number; usd?: number; cumUsd?: number };
 
-function useOvRows(a: Float64Array, iv: Grain, fromIdx: number) {
-  const { axis } = useStatsData();
+function useOvRows(axis: StatsAxis, a: DailyValues, iv: Grain) {
   return useMemo(() => {
-    const r = aggregate(axis, [{ key: "v", label: "", color: "", arr: a }], "flow", iv, fromIdx) as OvRow[];
+    const r = aggregate(axis, [{ key: "v", arr: a }], "flow", iv, 0) as OvRow[];
     let c = 0;
     for (const x of r) {
       c += x.v;
       x.cum = c;
     }
     return r;
-  }, [axis, a, iv, fromIdx]);
+  }, [axis, a, iv]);
 }
 
-/** Change against an earlier day, e.g. "1d +0.30%". Hidden until the data is ready. */
+/** Change against an earlier day, e.g. "1d +0.30%". */
 export function Delta({ label, v }: { label: string; v: number }) {
   return (
     <span className="text-body-small flex items-center gap-4 text-typography-secondary">
       {label}
-      <span className={cx("font-medium numbers", v >= 0 ? "text-green-500" : "text-red-500")}>
-        {v >= 0 ? "+" : "−"}
-        {Math.abs(v).toFixed(2)}%
-      </span>
+      <span className={cx("font-medium numbers", v >= 0 ? "text-green-500" : "text-red-500")}>{formatChange(v)}</span>
     </span>
   );
 }
 
-function Deltas({ a }: { a: Float64Array }) {
-  const { n } = useStatsData().axis;
+function Deltas({ a }: { a: DailyValues }) {
+  const n = a.length;
   const v = a[n - 1];
   return (
     <div className="flex flex-wrap gap-x-16 gap-y-4">
@@ -131,9 +130,9 @@ function OvTip({
 }) {
   if (!active || !payload?.length) return null;
   const r = payload[0].payload;
-  const period = fmtDate(r.d, grain, true);
+  const period = formatPeriod(r.d, grain, true);
   const value = (v: number, usd?: number) =>
-    usd === undefined ? fmtFull(v, unit) : `${fmtFull(v, unit)} (${fmtFull(usd, "usd")})`;
+    usd === undefined ? formatFull(v, unit) : `${formatFull(v, unit)} (${formatFull(usd, "usd")})`;
   return (
     <ChartTip head={r.p ? t`${period} · partial` : period}>
       <ChartTipRow label={barLabel ?? (grain === "D" ? t`Day` : t`Period`)} value={value(r.v, r.usd)} />
@@ -162,14 +161,14 @@ export function OvBarChart({
   barLabel?: string;
 }) {
   const motion = seriesMotion(animate);
-  const yTick = (v: number) => fmtCompact(v, unit);
+  const yTick = (v: number) => formatCompact(v, unit);
   return (
     <ResponsiveContainer width="100%" height={height}>
       <ComposedChart data={view} margin={OV_MARGIN} barCategoryGap="14%">
         <CartesianGrid {...GRID_PROPS} />
         <XAxis
           dataKey="d"
-          tickFormatter={(v: number) => fmtDate(v, grain)}
+          tickFormatter={(v: number) => formatPeriod(v, grain)}
           tick={AXIS_TICK}
           axisLine={false}
           tickLine={false}
@@ -194,18 +193,7 @@ export function OvBarChart({
           wrapperStyle={TOOLTIP_WRAPPER_STYLE}
           content={<OvTip grain={grain} unit={unit} showCum={Boolean(cumulative)} barLabel={barLabel} />}
         />
-        <Bar
-          dataKey="v"
-          fill={CHART_COLORS.s1}
-          radius={BAR_RADIUS_TOP}
-          maxBarSize={48}
-          {...motion}
-          activeBar={ACTIVE_BAR}
-        >
-          {view.map((r, i) => (
-            <Cell key={i} fillOpacity={r.p ? PARTIAL_OPACITY : 1} />
-          ))}
-        </Bar>
+        <Bar dataKey="v" fill={CHART_COLORS.s1} radius={BAR_RADIUS_TOP} maxBarSize={48} {...motion} {...OV_BARS} />
         {cumulative ? (
           <Line
             yAxisId="cum"
@@ -223,23 +211,23 @@ export function OvBarChart({
   );
 }
 
-function VolumeHeroCard() {
-  const dataState = useStatsDataState();
-  const { axis, totals, firstIdx, lastDay } = useStatsData();
+/** The headline is the trading summary's last day; the bars come from total-volume, up to its own last day. */
+function VolumeHeroCard({ summary }: { summary: TradingSummary | undefined }) {
+  const volume = useStatsPageChart("total-volume");
+  const axis = volume.data?.axis ?? EMPTY_AXIS;
   const { isMobile } = useBreakpoints();
   const [iv, setIv] = useState<Grain>("W");
-  // null = all time, like the prototype
+  // null = all time, like the prototype; daily bars open on the last days
   const [range, setRange] = useState<DateRange | null>(null);
-  const fromIdx = firstIdx["total-volume"] ?? 0;
-  const rows = useOvRows(totals.volume, iv, fromIdx);
-  const start = axis.days[fromIdx] ?? axis.start;
-  const from = range?.[0] ? Math.max(start, toUtcDayStartByCalendarDate(range[0])) : start;
+  const rows = useOvRows(axis, volume.data?.series.total ?? NO_VALUES, iv);
+  const from = range?.[0]
+    ? Math.max(axis.start, toUtcDayStartByCalendarDate(range[0]))
+    : defaultChartStart(axis.start, axis.end, iv);
   const to = range?.[1] ? Math.min(axis.end, toUtcDayEndByCalendarDate(range[1])) : axis.end;
   const [si, ei] = sliceRows(rows, iv, from, to);
   // a stable array, so the chart only re-animates when the shown data really changes
   const view = useMemo(() => rows.slice(si, ei + 1), [rows, si, ei]);
-  const ready = dataState === "ready";
-  const latestDay = ready && lastDay ? fmtDate(lastDay.day, "D", true) : NO_VALUE;
+  const latestDay = summary ? formatPeriod(summary.day, "D", true) : NO_VALUE;
   const chartHeight = isMobile ? 260 : 380;
   // interval and dates fade the chart
   const motion = useChartMotion();
@@ -274,47 +262,55 @@ function VolumeHeroCard() {
           />
         </div>
       </div>
-      <div className="text-h1 numbers">{ready && lastDay ? fmtCompact(lastDay.volume, "usd", 2) : NO_VALUE}</div>
+      <div className="text-h1 numbers">{summary ? formatCompact(summary.volume, "usd", 2) : NO_VALUE}</div>
       <div ref={fadeRef} className="grow">
-        {ready ? (
+        {volume.state === "ready" ? (
           <OvBarChart view={view} grain={iv} height={chartHeight} unit="usd" animate={motion.animate} cumulative />
         ) : (
-          <StatsStatus state={dataState} className={isMobile ? "h-[260px]" : "h-[380px]"} />
+          <StatsStatus state={volume.state} className={isMobile ? "h-[260px]" : "h-[380px]"} />
         )}
       </div>
     </OvCard>
   );
 }
 
+/**
+ * A figure with its last 30 days. It shows the last day of its own document: when that is behind the latest day of the
+ * section, the card says which day it is.
+ */
 export function StatSparkCard({
   title,
-  a,
   unit,
-  meta,
   note,
+  axis,
+  values,
+  state,
+  latestDay,
 }: {
   title: string;
-  a: Float64Array;
   unit: Unit;
-  meta?: string;
   note?: string;
+  axis: StatsAxis;
+  values: DailyValues;
+  state: StatsDataState;
+  latestDay?: number;
 }) {
-  const dataState = useStatsDataState();
-  const { axis } = useStatsData();
-  const ready = dataState === "ready";
+  const ready = state === "ready" && values.length > 0;
   const data = useMemo(() => {
     const out: { d: number; v: number }[] = [];
-    for (let i = Math.max(0, axis.n - 30); i < axis.n; i++) out.push({ d: axis.days[i], v: a[i] });
+    for (let i = Math.max(0, axis.n - 30); i < axis.n; i++) out.push({ d: axis.days[i], v: values[i] });
     return out;
-  }, [axis, a]);
+  }, [axis, values]);
+  const behind = ready && latestDay !== undefined && axis.end < latestDay;
+  const ownDay = formatPeriod(axis.end, "D", true);
   return (
     <OvCard className="overflow-hidden">
       <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-8">
         <div className="flex flex-col gap-8">
           <InfoTitle heading title={title} note={note} className={SMALL_CARD_TITLE} />
-          <div className="text-h2 numbers">{ready ? fmtCompact(a[axis.n - 1], unit, 2) : NO_VALUE}</div>
-          {ready ? <Deltas a={a} /> : null}
-          {meta ? <div className="text-body-small text-typography-secondary">{meta}</div> : null}
+          <div className="text-h2 numbers">{ready ? formatCompact(values[values.length - 1], unit, 2) : NO_VALUE}</div>
+          {ready ? <Deltas a={values} /> : null}
+          {behind ? <div className="text-body-small text-typography-secondary">{t`As of ${ownDay} (UTC)`}</div> : null}
         </div>
       </div>
       {/* the sparkline runs to the card's bottom edge and fills any extra height in the row */}
@@ -331,8 +327,8 @@ export function StatSparkCard({
                   wrapperStyle={TOOLTIP_WRAPPER_STYLE}
                   content={({ active, payload }) =>
                     active && payload?.length ? (
-                      <ChartTip head={fmtDate(payload[0].payload.d, "D", true)}>
-                        <ChartTipRow label={t`Value`} value={fmtFull(payload[0].payload.v, unit)} />
+                      <ChartTip head={formatPeriod(payload[0].payload.d, "D", true)}>
+                        <ChartTipRow label={t`Value`} value={formatFull(payload[0].payload.v, unit)} />
                       </ChartTip>
                     ) : null
                   }
@@ -349,7 +345,7 @@ export function StatSparkCard({
               </AreaChart>
             </ResponsiveContainer>
           ) : (
-            <StatsStatus state={dataState} className="h-full overflow-hidden" />
+            <StatsStatus state={state === "ready" ? "empty" : state} className="h-full overflow-hidden" />
           )}
         </div>
       </div>
@@ -357,17 +353,52 @@ export function StatSparkCard({
   );
 }
 
-function FeesHeroCard() {
-  const dataState = useStatsDataState();
-  const { axis, daily, firstIdx, lastDay } = useStatsData();
-  const ready = dataState === "ready";
+function OpenInterestCard({ latestDay }: { latestDay?: number }) {
+  const { data, state } = useStatsPageChart("open-interest-by-chain");
+  const values = useMemo(() => (data ? addArrays(data.axis.n, data.series.evm, data.series.sol) : NO_VALUES), [data]);
+  return (
+    <StatSparkCard
+      title={t`Open interest`}
+      unit="usd"
+      note={t`End of day, last 30 days.`}
+      axis={data?.axis ?? EMPTY_AXIS}
+      values={values}
+      state={state}
+      latestDay={latestDay}
+    />
+  );
+}
+
+function TvlCard({ latestDay }: { latestDay?: number }) {
+  const { data, state } = useStatsPageChart("tvl-total");
+  const values = useMemo(
+    () => (data ? addArrays(data.axis.n, data.series.evm, data.series.sol, data.series.stakedGmx) : NO_VALUES),
+    [data]
+  );
+  return (
+    <StatSparkCard
+      title={t`TVL`}
+      unit="usd"
+      note={t`The GM pools on all chains plus the GMX staked on Arbitrum and Avalanche, at the day's GMX closing price. End of day, last 30 days.`}
+      axis={data?.axis ?? EMPTY_AXIS}
+      values={values}
+      state={state}
+      latestDay={latestDay}
+    />
+  );
+}
+
+/** The headline is the trading summary's last day; the 30-day average and the bars come from the fees document. */
+function FeesHeroCard({ summary }: { summary: TradingSummary | undefined }) {
+  const fees = useStatsPageChart("fees");
+  const axis = fees.data?.axis ?? EMPTY_AXIS;
+  const values = fees.data?.series.total ?? NO_VALUES;
   const [iv, setIv] = useState<Grain>("W");
   const fadeRef = useFadeIn<HTMLDivElement>(iv);
-  const rows = useOvRows(daily.fees, iv, firstIdx.fees ?? 0);
-  let s30 = 0;
-  for (let i = Math.max(0, axis.n - 30); i < axis.n; i++) s30 += daily.fees[i];
-  const fig = (v: number) => (ready ? fmtCompact(v, "usd", 2) : NO_VALUE);
-  const latestDay = ready && lastDay ? fmtDate(lastDay.day, "D", true) : NO_VALUE;
+  const rows = useOvRows(axis, values, iv);
+  const [si, ei] = sliceRows(rows, iv, defaultChartStart(axis.start, axis.end, iv), axis.end);
+  const view = useMemo(() => rows.slice(si, ei + 1), [rows, si, ei]);
+  const latestDay = summary ? formatPeriod(summary.day, "D", true) : NO_VALUE;
   return (
     <OvCard>
       <div className="flex flex-wrap items-start justify-between gap-12">
@@ -380,14 +411,14 @@ function FeesHeroCard() {
         <Segmented label={t`Interval`} options={intervalOptions()} value={iv} onChange={setIv} />
       </div>
       <div className="flex flex-wrap items-start gap-x-24 gap-y-8">
-        <KV k={t`Latest day`} v={lastDay ? fig(lastDay.fees) : NO_VALUE} headline />
-        <KV k={t`30d daily avg`} v={fig(s30 / 30)} />
+        <KV k={t`Latest day`} v={summary ? formatCompact(summary.fees, "usd", 2) : NO_VALUE} headline />
+        <KV k={t`30d daily avg`} v={fees.data ? formatCompact(sumOf(values, 30) / 30, "usd", 2) : NO_VALUE} />
       </div>
       <div ref={fadeRef}>
-        {ready ? (
-          <OvBarChart view={rows} grain={iv} height={150} unit="usd" animate={false} />
+        {fees.state === "ready" ? (
+          <OvBarChart view={view} grain={iv} height={150} unit="usd" animate={false} />
         ) : (
-          <StatsStatus state={dataState} className="h-[150px]" />
+          <StatsStatus state={fees.state} className="h-[150px]" />
         )}
       </div>
     </OvCard>
@@ -404,11 +435,13 @@ function KV({ k, v, headline }: { k: string; v: string; headline?: boolean }) {
   );
 }
 
-/** k = label, v = value, sub = second value after it, m = small note below. Values show a dash until data is ready. */
-export type StatItem = { k: string; v: string; sub?: string; m?: string };
+/**
+ * k = label, v = value (a dash until its data is ready), sub = second value after it, m = small note below.
+ * Each item shows its own data: one missing document leaves only its own items without a value.
+ */
+export type StatItem = { k: string; v: string | undefined; sub?: string; m?: string };
 
 export function StatRow({ items, twoCols }: { items: StatItem[]; twoCols?: boolean }) {
-  const ready = useStatsDataState() === "ready";
   return (
     <div
       className={cx("grid gap-8", {
@@ -421,8 +454,8 @@ export function StatRow({ items, twoCols }: { items: StatItem[]; twoCols?: boole
         <div key={it.k} className="flex min-w-0 flex-col gap-4 rounded-8 bg-slate-900 p-adaptive">
           <div className="text-body-medium font-medium text-typography-secondary">{it.k}</div>
           <div className="flex flex-wrap items-baseline gap-x-8">
-            <span className="text-h2 numbers">{ready ? it.v : NO_VALUE}</span>
-            {it.sub && ready ? (
+            <span className="text-h2 numbers">{it.v ?? NO_VALUE}</span>
+            {it.sub && it.v !== undefined ? (
               <span className="text-body-medium text-typography-secondary numbers">{it.sub}</span>
             ) : null}
           </div>
@@ -437,43 +470,72 @@ export function SectionHeading({ children }: { children: ReactNode }) {
   return <h2 className="text-h3 mb-4 mt-12 text-typography-primary max-lg:mb-0 max-lg:mt-4">{children}</h2>;
 }
 
-export function OverviewTop() {
-  const { totals, allTime } = useStatsData();
+/** The sum of a document's series, from its first day: a dash until the document is there. */
+function totalOf(data: { series: Record<string, DailyValues> } | undefined, unit: Unit) {
   return (
-    <div className="flex flex-col gap-8">
-      <SectionHeading>
-        <Trans>Latest day</Trans>
-      </SectionHeading>
-      <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
-        <VolumeHeroCard />
-        <div className="grid gap-8 md:grid-cols-2">
-          <StatSparkCard
-            title={t`Open interest`}
-            a={totals.openInterest}
-            unit="usd"
-            note={t`End of day, last 30 days.`}
-          />
-          <StatSparkCard
-            title={t`TVL`}
-            a={totals.tvl}
-            unit="usd"
-            note={t`The GM pools on all chains plus the GMX staked on Arbitrum and Avalanche, at the day's GMX closing price. End of day, last 30 days.`}
-          />
-        </div>
-        <FeesHeroCard />
-      </div>
-      <SectionHeading>
-        <Trans>All-time</Trans>
-      </SectionHeading>
-      <StatRow items={allTimeItems(allTime)} />
-    </div>
+    data &&
+    formatCompact(
+      Object.values(data.series).reduce((sum, values) => sum + sumOf(values), 0),
+      unit,
+      2
+    )
   );
 }
 
-function allTimeItems(allTime: StatsData["allTime"]): StatItem[] {
+function totalsItems(users: string | undefined, volume: string | undefined, fees: string | undefined): StatItem[] {
   return [
-    { k: t`Total users`, v: fmtCompact(allTime.users, "count", 2) },
-    { k: t`Total volume`, v: fmtCompact(allTime.volume, "usd", 2) },
-    { k: t`Total fees`, v: fmtCompact(allTime.fees, "usd", 2) },
+    { k: t`Total users`, v: users, m: t`Wallets, not people` },
+    { k: t`Total volume`, v: volume, m: t`Perps and swaps, all chains` },
+    { k: t`Total fees`, v: fees, m: t`Gross, funding excluded` },
   ];
+}
+
+/**
+ * Totals of the stats API's history, each summed from its own document: GMX V2 since July 2023, and Solana. GMX V1 is
+ * not in the stats API, so the heading says where the totals start.
+ */
+function TotalsRow() {
+  const users = useStatsPageChart("new-traders");
+  const volume = useStatsPageChart("total-volume");
+  const fees = useStatsPageChart("fees");
+  return (
+    <StatRow
+      items={totalsItems(totalOf(users.data, "count"), totalOf(volume.data, "usd"), totalOf(fees.data, "usd"))}
+    />
+  );
+}
+
+/** The Overview's top: the latest full UTC day, then the totals. Each card loads and fails with its own documents. */
+export function OverviewTop() {
+  const { data: summary } = useStatsPageChart("trading-summary");
+  const latestDay = summary ? formatPeriod(summary.day, "D", true) : undefined;
+  return (
+    <div className="flex flex-col gap-8">
+      <SectionHeading>
+        {latestDay ? <Trans>Latest day · {latestDay} (UTC)</Trans> : <Trans>Latest day</Trans>}
+      </SectionHeading>
+      <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+        <CardBoundary id="volume">
+          <VolumeHeroCard summary={summary} />
+        </CardBoundary>
+        <div className="grid gap-8 md:grid-cols-2">
+          <CardBoundary id="openInterest">
+            <OpenInterestCard latestDay={summary?.day} />
+          </CardBoundary>
+          <CardBoundary id="tvl">
+            <TvlCard latestDay={summary?.day} />
+          </CardBoundary>
+        </div>
+        <CardBoundary id="fees">
+          <FeesHeroCard summary={summary} />
+        </CardBoundary>
+      </div>
+      <SectionHeading>
+        <Trans>Since Jul 2023</Trans>
+      </SectionHeading>
+      <CardBoundary id="totals">
+        <TotalsRow />
+      </CardBoundary>
+    </div>
+  );
 }

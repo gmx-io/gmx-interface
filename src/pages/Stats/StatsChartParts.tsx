@@ -1,5 +1,8 @@
 import cx from "classnames";
 import { type ReactNode, useMemo } from "react";
+import { Rectangle, type RectangleProps } from "recharts";
+
+import type { StatsRow } from "domain/stats/statsPage/dailySeries";
 
 import { STANDARD_TOOLTIP_LOOK } from "components/Tooltip/StandardTooltip";
 
@@ -50,6 +53,21 @@ export const PARTIAL_OPACITY = 0.45;
 /** Bars drawn shorter than their value (a one-off spike). */
 export const SHORTENED_OPACITY = 0.4;
 export const TOOLTIP_WRAPPER_STYLE = { zIndex: 10000, outline: "none" };
+
+/**
+ * A Bar's shape and hover shape that style each bar from its row (a partial period drawn lighter, a net flow's sign).
+ * One function for every bar instead of a <Cell> per row, which slows down long daily charts.
+ */
+export function barShapes(style: (row: StatsRow) => { fillOpacity?: number; fill?: string }) {
+  const draw = (props: unknown, active: boolean) => {
+    const bar = props as RectangleProps & { payload: StatsRow };
+    return <Rectangle {...bar} {...style(bar.payload)} style={active ? ACTIVE_BAR.style : undefined} />;
+  };
+  return { shape: (props: unknown) => draw(props, false), activeBar: (props: unknown) => draw(props, true) };
+}
+
+/** A partial period's bar is drawn lighter. */
+export const partialFade = (row: StatsRow) => ({ fillOpacity: row.p ? PARTIAL_OPACITY : 1 });
 
 /* Chart hover popup in the design system's standard tooltip look. */
 export function ChartTip({ head, children }: { head: ReactNode; children: ReactNode }) {

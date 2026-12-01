@@ -5,7 +5,6 @@ import {
   Area,
   Bar,
   CartesianGrid,
-  Cell,
   ComposedChart,
   Line,
   ReferenceLine,
@@ -16,6 +15,15 @@ import {
 } from "recharts";
 
 import {
+  aggregate,
+  bucketEnd,
+  EMPTY_AXIS,
+  type Grain,
+  sliceRows,
+  type StatsRow,
+} from "domain/stats/statsPage/dailySeries";
+import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
+import {
   type DateRange,
   toCalendarDateByUtcDay,
   toUtcDayEndByCalendarDate,
@@ -25,13 +33,13 @@ import {
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
 import {
-  ACTIVE_BAR,
   ACTIVE_DOT,
   AXIS_TICK,
   BandCursor,
   BAR_RADIUS_ALL,
   BAR_RADIUS_TOP,
   BAR_RADIUS_TOP_THIN,
+  barShapes,
   CHART_MARGIN,
   ChartTip,
   ChartTipRow,
@@ -54,26 +62,19 @@ import {
   TextButton,
   type SegOption,
 } from "./StatsControls";
+import { NO_VALUE, type StatsDataState, StatsStatus } from "./statsDataState";
+import { formatCompact, formatFull, formatPeriod, formatShare } from "./statsFormat";
+import { MAX_ANIMATED_BARS, seriesMotion, useChartMotion, useFadeIn } from "./statsMotion";
+import { StatsRangeSelector } from "./StatsRangeSelector";
 import {
-  aggregate,
-  bucketEnd,
   CHART_COLORS,
   type ChartCardConfig,
   type ChartType,
-  fmtCompact,
-  fmtDate,
-  fmtFull,
-  fmtPct,
-  type Grain,
+  defaultChartStart,
   overlapsSpike,
-  sliceRows,
   spikeScale,
-  type StatsRow,
   type StatsSeries,
-} from "./statsData";
-import { NO_VALUE, StatsStatus, useStatsData, useStatsDataState } from "./statsDataState";
-import { MAX_ANIMATED_BARS, seriesMotion, useChartMotion, useFadeIn } from "./statsMotion";
-import { StatsRangeSelector } from "./StatsRangeSelector";
+} from "./statsTabs";
 
 type Domain = [number | string, number | string];
 const DOMAIN_PCT: Domain = [0, 100];
@@ -142,16 +143,20 @@ function VariantPicker({
   return dropdown ? <SelectDropdown {...props} /> : <Segmented {...props} />;
 }
 
+const NO_SERIES: StatsSeries[] = [];
+
 export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
-  const dataState = useStatsDataState();
-  const { axis } = useStatsData();
+  const { data, state } = useStatsPageChart(cfg.doc);
+  const selection = useMemo(() => (data === undefined ? undefined : cfg.select(data)), [cfg, data]);
+  const axis = selection?.axis ?? EMPTY_AXIS;
+  const variants = selection?.variants;
   const grains = cfg.grains || ["D", "W", "M", "Y"];
   const [grain, setGrain] = useState<Grain>(cfg.defaultGrain ?? (grains.includes("W") ? "W" : grains[0]));
   const [type, setType] = useState<ChartType>(cfg.types[0]);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const [range, setRange] = useState<DateRange | null>(null);
   const [table, setTable] = useState(false);
-  const [variant, setVariant] = useState<string | null>(cfg.variants ? cfg.variants[0].id : null);
+  const [variant, setVariant] = useState<string | null>(null);
   // Type, legend and variant clicks ease the chart; interval, dates and the table view fade it (see statsMotion.ts).
   const motion = useChartMotion();
   const [swap, setSwap] = useState(0);
@@ -159,12 +164,15 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   const fadeRef = useFadeIn<HTMLDivElement>(swap);
 
   // the variants come from the data (GLV vaults), so a picked variant can be gone after a reload: show the first one
-  const src = cfg.variants ? cfg.variants.find((v) => v.id === variant) ?? cfg.variants[0] : null;
-  const series: StatsSeries[] = src ? src.series : cfg.series!;
-  const fromIdx = src?.fromIdx ?? cfg.fromIdx ?? 0;
+  const src = variants ? variants.find((v) => v.id === variant) ?? variants[0] : undefined;
+  const series: StatsSeries[] = src ? src.series : selection?.series ?? NO_SERIES;
+  const fromIdx = src?.fromIdx ?? 0;
+  const rowsByGrain = selection?.rowsByGrain;
+  // a document without any series (no GLV vault yet) has nothing to draw
+  const dataState: StatsDataState = state === "ready" && !series.length ? "empty" : state;
 
   const rows = useMemo(() => {
-    const given = cfg.rowsByGrain?.[grain];
+    const given = rowsByGrain?.[grain];
     const r = (given ? given.map((x) => ({ ...x })) : aggregate(axis, series, cfg.kind, grain, fromIdx)) as ViewRow[];
     if (cfg.cumulative) {
       let c = 0;
@@ -174,11 +182,14 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
       }
     }
     return r;
-  }, [axis, series, grain, fromIdx, cfg.kind, cfg.cumulative, cfg.rowsByGrain]);
+  }, [axis, series, grain, fromIdx, cfg.kind, cfg.cumulative, rowsByGrain]);
 
-  // The date range holds calendar dates (the picker's UTC days); rows are keyed by UTC seconds.
+  // The date range holds calendar dates (the picker's UTC days); rows are keyed by UTC seconds. Without one, a daily
+  // chart opens on its last days.
   const firstTs = axis.days[fromIdx] ?? axis.start;
-  const from = range?.[0] ? Math.max(firstTs, toUtcDayStartByCalendarDate(range[0])) : firstTs;
+  const from = range?.[0]
+    ? Math.max(firstTs, toUtcDayStartByCalendarDate(range[0]))
+    : defaultChartStart(firstTs, axis.end, grain);
   const to = range?.[1] ? Math.min(axis.end, toUtcDayEndByCalendarDate(range[1])) : axis.end;
   const [si, ei] = sliceRows(rows, grain, from, to);
 
@@ -243,14 +254,14 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   const narrow = (cfg.kind === "stock" && type === "line") || type === "flowTotal";
   // below the axis the values are still amounts: label them without the minus
   const yFmt = (v: number) =>
-    pct ? Math.round(v) + "%" : fmtCompact(down ? Math.abs(v) : v, cfg.unit, narrow ? 2 : undefined);
+    pct ? Math.round(v) + "%" : formatCompact(down ? Math.abs(v) : v, cfg.unit, narrow ? 2 : undefined);
   const lineLike = type === "line" || type === "area" || (pct && pctArea);
   const cursor = lineLike ? LINE_CURSOR : <BandCursor count={view.length} />;
 
   const xAxis = (
     <XAxis
       dataKey="d"
-      tickFormatter={(v: number) => fmtDate(v, grain)}
+      tickFormatter={(v: number) => formatPeriod(v, grain)}
       tick={AXIS_TICK}
       axisLine={false}
       tickLine={false}
@@ -260,7 +271,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   );
   const yAxis = (domain?: Domain, plainFmt?: boolean, ticks?: number[]) => (
     <YAxis
-      tickFormatter={plainFmt ? (v: number) => fmtCompact(v, cfg.unit) : yFmt}
+      tickFormatter={plainFmt ? (v: number) => formatCompact(v, cfg.unit) : yFmt}
       tick={AXIS_TICK}
       axisLine={false}
       tickLine={false}
@@ -286,6 +297,10 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   const thin = view.length > 60;
   const barMotion = seriesMotion(motion.animate && !heavy);
   const markKey = (s: StatsSeries, suffix: string) => (down?.has(s.key) ? s.key + "Down" : s.key + suffix);
+  // a partial period is drawn lighter, and so is a spike's period drawn shorter than its value
+  const fadedBars = barShapes((r) => ({
+    fillOpacity: r.p ? PARTIAL_OPACITY : r._short && !pct ? SHORTENED_OPACITY : 1,
+  }));
   // marks are keyed by chart type, so switching type (e.g. stacked to % share) remounts them and they ease in
   const barMarks = (keys: StatsSeries[], suffix = "") => {
     const top = keys[keys.length - 1]?.key;
@@ -301,12 +316,8 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
         radius={s.key === top ? (thin ? BAR_RADIUS_TOP_THIN : BAR_RADIUS_TOP) : 0}
         maxBarSize={26}
         {...barMotion}
-        activeBar={ACTIVE_BAR}
-      >
-        {view.map((r, i) => (
-          <Cell key={i} fillOpacity={r.p ? PARTIAL_OPACITY : r._short && !pct ? SHORTENED_OPACITY : 1} />
-        ))}
-      </Bar>
+        {...fadedBars}
+      />
     ));
   };
   const lineMarks = (keys: StatsSeries[]) =>
@@ -339,6 +350,12 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
         {...seriesMotion(motion.animate)}
       />
     ));
+
+  // net flow bars are green above the axis and red below it
+  const flowBars = barShapes((r) => ({
+    fill: num(r, "flow") >= 0 ? CHART_COLORS.pos : CHART_COLORS.neg,
+    fillOpacity: r.p ? PARTIAL_OPACITY : 1,
+  }));
 
   let plot;
   if (dataState !== "ready") {
@@ -382,15 +399,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
                 ) : (
                   <>
                     <ReferenceLine y={0} stroke="var(--color-slate-600)" />
-                    <Bar dataKey="flow" maxBarSize={26} radius={BAR_RADIUS_ALL} {...barMotion} activeBar={ACTIVE_BAR}>
-                      {view.map((r, i) => (
-                        <Cell
-                          key={i}
-                          fill={num(r, "flow") >= 0 ? CHART_COLORS.pos : CHART_COLORS.neg}
-                          fillOpacity={r.p ? PARTIAL_OPACITY : 1}
-                        />
-                      ))}
-                    </Bar>
+                    <Bar dataKey="flow" maxBarSize={26} radius={BAR_RADIUS_ALL} {...barMotion} {...flowBars} />
                   </>
                 )}
               </ComposedChart>
@@ -489,7 +498,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
           {cfg.headline ? (
             <div className="text-h2 numbers">
               {dataState === "ready" && axis.n
-                ? fmtCompact(
+                ? formatCompact(
                     series.reduce((a, s) => a + s.arr[axis.n - 1], 0),
                     cfg.unit,
                     2
@@ -500,11 +509,11 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
           {cfg.breakdown ? <div className="text-body-small text-typography-secondary">{cfg.breakdown}</div> : null}
         </div>
         <div className="flex flex-wrap items-center gap-8">
-          {cfg.variants ? (
+          {variants?.length ? (
             <VariantPicker
               dropdown={cfg.variantDropdown}
               label={cfg.variantSeg ?? t`Vault`}
-              options={cfg.variants.map((v) => ({ id: v.id, label: v.shortLabel ?? v.label }))}
+              options={variants.map((v) => ({ id: v.id, label: v.shortLabel ?? v.label }))}
               value={src?.id ?? variant ?? ""}
               onChange={(v) => {
                 smooth();
@@ -611,7 +620,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
                   .map((r) => (
                     <TableTr key={r.d}>
                       <TableTd className="whitespace-nowrap">
-                        {fmtDate(r.d, grain, true)}
+                        {formatPeriod(r.d, grain, true)}
                         {r.p ? (
                           <span className="text-typography-secondary">
                             {" "}
@@ -621,12 +630,12 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
                       </TableTd>
                       {tableKeys.map((s) => (
                         <TableTd key={s.key} className="whitespace-nowrap text-right numbers">
-                          {fmtFull(real(r, s.key), cfg.unit)}
+                          {formatFull(real(r, s.key), cfg.unit)}
                         </TableTd>
                       ))}
                       {tableKeys.length > 1 && !cfg.composite ? (
                         <TableTd className="whitespace-nowrap text-right numbers">
-                          {fmtFull(
+                          {formatFull(
                             tableKeys.reduce((a, s) => a + real(r, s.key), 0),
                             cfg.unit
                           )}
@@ -634,7 +643,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
                       ) : null}
                       {type === "barCum" ? (
                         <TableTd className="whitespace-nowrap text-right numbers">
-                          {fmtFull(r.cum ?? 0, cfg.unit)}
+                          {formatFull(r.cum ?? 0, cfg.unit)}
                         </TableTd>
                       ) : null}
                     </TableTr>
@@ -653,7 +662,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
             values={miniValues}
             start={si}
             end={ei}
-            formatLabel={(i) => fmtDate(rows[i].d, grain, true)}
+            formatLabel={(i) => formatPeriod(rows[i].d, grain, true)}
             onChange={(s, e) => {
               motion.hold();
               setRange([
@@ -686,14 +695,14 @@ function CardTip({
   if (!active || !payload || !payload.length) return null;
   const r = payload[0].payload;
   const unit = cfg.unit;
-  const period = fmtDate(r.d, grain, true);
+  const period = formatPeriod(r.d, grain, true);
   const head = r.p ? t`${period} · partial` : period;
   if (type === "barCum") {
     const k = shown[0];
     return (
       <ChartTip head={head}>
-        <ChartTipRow label={t`This period`} value={fmtFull(num(r, k.key), unit)} color={k.color} />
-        <ChartTipRow label={t`Cumulative`} value={fmtFull(r.cum ?? 0, unit)} color={CHART_COLORS.muted} />
+        <ChartTipRow label={t`This period`} value={formatFull(num(r, k.key), unit)} color={k.color} />
+        <ChartTipRow label={t`Cumulative`} value={formatFull(r.cum ?? 0, unit)} color={CHART_COLORS.muted} />
       </ChartTip>
     );
   }
@@ -703,12 +712,12 @@ function CardTip({
       <ChartTip head={head}>
         <ChartTipRow
           label={t`Total staked (end of period)`}
-          value={fmtFull(num(r, "total"), unit)}
+          value={formatFull(num(r, "total"), unit)}
           color={CHART_COLORS.s1}
         />
         <ChartTipRow
           label={t`Net flow`}
-          value={fmtFull(flow, unit)}
+          value={formatFull(flow, unit)}
           color={flow >= 0 ? CHART_COLORS.pos : CHART_COLORS.neg}
         />
       </ChartTip>
@@ -728,10 +737,10 @@ function CardTip({
           key={s.key}
           label={s.label}
           color={shown.length > 1 ? s.color : undefined}
-          value={pct ? fmtPct(num(r, s.key + "Pct")) : fmtFull(real(r, s.key), unit)}
+          value={pct ? formatShare(num(r, s.key + "Pct")) : formatFull(real(r, s.key), unit)}
         />
       ))}
-      {shown.length > 1 && !pct ? <ChartTipRow total label={t`Total`} value={fmtFull(total, unit)} /> : null}
+      {shown.length > 1 && !pct ? <ChartTipRow total label={t`Total`} value={formatFull(total, unit)} /> : null}
       {r._spike && cfg.spike ? (
         <div className="mt-4 max-w-[260px] whitespace-normal text-typography-secondary">
           {cfg.spike.note}

@@ -6,6 +6,31 @@ import { type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ResponsiveContainer, Sankey, Tooltip, Treemap } from "recharts";
 
+import { USD_DECIMALS } from "config/factors";
+import {
+  aggregate,
+  bucketEnd,
+  bucketStart,
+  buybackAnnualizedRate,
+  type DailyValues,
+  type Grain,
+  sumOf,
+} from "domain/stats/statsPage/dailySeries";
+import type {
+  ChainKey,
+  FeeFlow,
+  FeeFlowOutput,
+  FeeType,
+  GmxHolders,
+  GmxTokenSnapshot,
+  HolderRow,
+  HolderType,
+  TopPeriod,
+  TreasuryHoldings,
+} from "domain/stats/statsPage/statsPageData";
+import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
+import { shortenAddress } from "lib/legacy";
+import { formatPercentage, formatUsd, numberToBigint } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
 
@@ -24,34 +49,11 @@ import {
   TbdBadge,
   type SegOption,
 } from "./StatsControls";
-import {
-  aggregate,
-  bucketEnd,
-  bucketStart,
-  buybackAnnualizedRate,
-  CHAINS,
-  type ChainKey,
-  CHART_COLORS,
-  type DailyValues,
-  type FeeFlowOutput,
-  type FeeType,
-  fmtAddress,
-  fmtCompact,
-  fmtDate,
-  fmtFull,
-  fmtPct,
-  fmtTime,
-  getTreasuryGroups,
-  getTreasuryNote,
-  type Grain,
-  type HolderRow,
-  type HolderType,
-  type StatsData,
-  type TopPeriod,
-} from "./statsData";
-import { NO_VALUE, StatsStatus, useStatsData, useStatsDataState } from "./statsDataState";
+import { CardBoundary, NO_VALUE, StatsStatus } from "./statsDataState";
+import { formatCompact, formatFull, formatPeriod, formatShare, formatSnapshotTime } from "./statsFormat";
 import { useChartMotion, useFadeIn } from "./statsMotion";
 import { OvBarChart, type OvRow, type StatItem, StatRow } from "./StatsOverview";
+import { CHAINS, CHART_COLORS, getTreasuryGroups, getTreasuryNote } from "./statsTabs";
 
 /* ---------------- shared card head ---------------- */
 function CardHead({
@@ -108,12 +110,13 @@ function topPeriodOptions(): SegOption<TopPeriod>[] {
   ];
 }
 
+const shortAddress = (address: string) => shortenAddress(address, 13)!;
+
 export function TopUsersCard() {
-  const dataState = useStatsDataState();
-  const { topUsers } = useStatsData();
+  const { data: topUsers, state: dataState } = useStatsPageChart("top-users");
   const [p, setP] = useState<TopPeriod>("30D");
   const fadeRef = useFadeIn<HTMLDivElement>(p);
-  const rows = topUsers[p];
+  const rows = topUsers?.[p] ?? [];
   const days = p === "7D" ? 7 : 30;
   return (
     <Card>
@@ -159,15 +162,15 @@ export function TopUsersCard() {
                           target="_blank"
                           className="hover:underline focus-visible:underline"
                         >
-                          {fmtAddress(r.address)}
+                          {shortAddress(r.address)}
                         </Link>
                       ) : (
-                        fmtAddress(r.address)
+                        shortAddress(r.address)
                       )}
                     </TableTd>
                     <TableTd className="text-typography-secondary">{r.chains.join(", ")}</TableTd>
-                    <TableTd className="whitespace-nowrap text-right numbers">{fmtFull(r.volume, "usd")}</TableTd>
-                    <TableTd className="text-right numbers">{fmtFull(r.trades, "count")}</TableTd>
+                    <TableTd className="whitespace-nowrap text-right numbers">{formatFull(r.volume, "usd")}</TableTd>
+                    <TableTd className="text-right numbers">{formatFull(r.trades, "count")}</TableTd>
                   </TableTr>
                 ))}
               </tbody>
@@ -266,7 +269,7 @@ function TreeCell(
     return <rect key={i} x={r.x} y={r.y} width={Math.max(0, r.w)} height={Math.max(0, r.h)} fill={q.p.color} />;
   });
   const show = width > 88 && height > 30;
-  const share = fmtPct((p.size / supply) * 100);
+  const share = formatShare((p.size / supply) * 100);
   // under the address: who holds it, when known, then its share of supply
   const lines = p.label ? [fitLabel(p.label, width), share] : [share];
   return (
@@ -314,9 +317,11 @@ function topNOptions(): SegOption<"20" | "50">[] {
   ];
 }
 
+const NO_HOLDERS: GmxHolders = { rows: [], rest: { gmx: 0, staked: 0 }, supply: 0 };
+
 export function HoldersCard() {
-  const dataState = useStatsDataState();
-  const { holders } = useStatsData();
+  const { data: holdersData, state: dataState } = useStatsPageChart("gmx-holders");
+  const holders = holdersData ?? NO_HOLDERS;
   const { _ } = useLingui();
   const ready = dataState === "ready";
   const [topN, setTopN] = useState<"20" | "50">("20");
@@ -330,7 +335,7 @@ export function HoldersCard() {
     const top = holders.rows.slice(0, n);
     const rest = holders.rows.slice(n);
     const out: HolderDatum[] = top.map((h) => ({
-      name: fmtAddress(h.address),
+      name: shortAddress(h.address),
       label: holderLabel(h, _),
       full: h.address,
       size: h.gmx,
@@ -353,7 +358,12 @@ export function HoldersCard() {
         note={t`GMX on Arbitrum and Avalanche, current snapshot. Each square is one holder, sized by the GMX it holds. The darker blue part is staked GMX and the lighter blue part is GMX not staked. LP pools can't stake, so their squares are green. Staked GMX is counted under its owner, so the staking contract is not one giant square. Known owners are named under the address: LP pools, the treasury, exchanges and protocol contracts.`}
         tools={
           <>
-            <Segmented label={t`View`} options={holderViewOptions()} value={view} onChange={setView} />
+            <Segmented
+              label={t({ message: "View", context: "How the data is shown: map or table" })}
+              options={holderViewOptions()}
+              value={view}
+              onChange={setView}
+            />
             <Segmented label={t`Top N`} options={topNOptions()} value={topN} onChange={setTopN} />
           </>
         }
@@ -392,16 +402,16 @@ export function HoldersCard() {
                         </>
                       }
                     >
-                      <ChartTipRow label={holderTypeLabel(d.type)} value={fmtFull(d.size, "gmx")} />
+                      <ChartTipRow label={holderTypeLabel(d.type)} value={formatFull(d.size, "gmx")} />
                       {holdParts(d, parts).map((q) => (
                         <ChartTipRow
                           key={q.p.key}
                           label={q.p.label}
                           color={q.p.color}
-                          value={fmtFull(q.v, "gmx") + " (" + fmtPct((q.v / d.size) * 100) + ")"}
+                          value={formatFull(q.v, "gmx") + " (" + formatShare((q.v / d.size) * 100) + ")"}
                         />
                       ))}
-                      <ChartTipRow total label={t`Share of supply`} value={fmtPct((d.size / supply) * 100)} />
+                      <ChartTipRow total label={t`Share of supply`} value={formatShare((d.size / supply) * 100)} />
                     </ChartTip>
                   );
                 }}
@@ -428,7 +438,7 @@ export function HoldersCard() {
                     <Trans>Not staked</Trans>
                   </TableTh>
                   <TableTh className="!text-right">
-                    <Trans>Share</Trans>
+                    <Trans context="Part of the total, in percent">Share</Trans>
                   </TableTh>
                 </TableTheadTr>
               </thead>
@@ -445,14 +455,14 @@ export function HoldersCard() {
                     <TableTd className="text-typography-secondary">
                       {d.type === "other" ? NO_VALUE : holderTypeLabel(d.type)}
                     </TableTd>
-                    <TableTd className="text-right numbers">{fmtFull(d.size, "count")}</TableTd>
+                    <TableTd className="text-right numbers">{formatFull(d.size, "count")}</TableTd>
                     <TableTd className="text-right numbers">
-                      {d.type === "lp" ? NO_VALUE : fmtFull(d.staked, "count")}
+                      {d.type === "lp" ? NO_VALUE : formatFull(d.staked, "count")}
                     </TableTd>
                     <TableTd className="whitespace-nowrap text-right numbers">
-                      {d.type === "lp" ? <Trans>In liquidity</Trans> : fmtFull(d.size - d.staked, "count")}
+                      {d.type === "lp" ? <Trans>In liquidity</Trans> : formatFull(d.size - d.staked, "count")}
                     </TableTd>
-                    <TableTd className="text-right numbers">{fmtPct((d.size / supply) * 100)}</TableTd>
+                    <TableTd className="text-right numbers">{formatShare((d.size / supply) * 100)}</TableTd>
                   </TableTr>
                 ))}
               </tbody>
@@ -465,17 +475,26 @@ export function HoldersCard() {
 }
 
 /* ---------------- treasury ---------------- */
-function treasuryKpiItems({ total, byAsset }: StatsData["treasuryHoldings"]): StatItem[] {
+function treasuryKpiItems(holdings: TreasuryHoldings | undefined): StatItem[] {
+  const usd = (value: (h: TreasuryHoldings) => number) => holdings && formatFull(value(holdings), "usd");
   return [
-    { k: t`Total treasury`, v: fmtFull(total, "usd") },
-    { k: t`Excluding GMX token`, v: fmtFull(total - byAsset.gmx, "usd") },
-    { k: t`Stablecoins`, v: fmtFull(byAsset.stable, "usd") },
+    { k: t`Total treasury`, v: usd((h) => h.total) },
+    { k: t`Excluding GMX token`, v: usd((h) => h.total - h.byAsset.gmx) },
+    { k: t`Stablecoins`, v: usd((h) => h.byAsset.stable) },
   ];
 }
 
+function TreasuryKpiRow() {
+  const { data } = useStatsPageChart("treasury-holdings");
+  return <StatRow items={treasuryKpiItems(data)} />;
+}
+
 export function TreasuryKpis() {
-  const { treasuryHoldings } = useStatsData();
-  return <StatRow items={treasuryKpiItems(treasuryHoldings)} />;
+  return (
+    <CardBoundary id="treasuryKpis">
+      <TreasuryKpiRow />
+    </CardBoundary>
+  );
 }
 
 function HoldingRow({ label, color, value, share }: { label: string; color: string; value: number; share: number }) {
@@ -488,8 +507,8 @@ function HoldingRow({ label, color, value, share }: { label: string; color: stri
           {label}
         </span>
         <span className="flex items-baseline gap-6 numbers">
-          <span className="font-medium">{fmtCompact(value, "usd", 2)}</span>
-          <span className="text-body-small text-typography-secondary">{fmtPct(share)}</span>
+          <span className="font-medium">{formatCompact(value, "usd", 2)}</span>
+          <span className="text-body-small text-typography-secondary">{formatShare(share)}</span>
         </span>
       </div>
       <div className="h-6 overflow-hidden rounded-full bg-slate-800">
@@ -500,17 +519,16 @@ function HoldingRow({ label, color, value, share }: { label: string; color: stri
 }
 
 export function HoldingsCard() {
-  const dataState = useStatsDataState();
-  const { treasuryHoldings } = useStatsData();
+  const { data: treasuryHoldings, state: dataState } = useStatsPageChart("treasury-holdings");
   const [group, setGroup] = useState("asset");
   const fadeRef = useFadeIn<HTMLDivElement>(group);
   const groups = getTreasuryGroups();
   const g = groups.find((x) => x.id === group) ?? groups[0];
   const rows = g.series
-    .map((s) => ({ a: s, v: s.parts.reduce((sum, part) => sum + treasuryHoldings.byAsset[part], 0) }))
+    .map((s) => ({ a: s, v: s.parts.reduce((sum, part) => sum + (treasuryHoldings?.byAsset[part] ?? 0), 0) }))
     .filter((r) => r.v > 0);
   const total = rows.reduce((sum, r) => sum + r.v, 0);
-  const time = dataState === "ready" ? fmtTime(treasuryHoldings.asOf) : NO_VALUE;
+  const time = treasuryHoldings ? formatSnapshotTime(treasuryHoldings.asOf) : NO_VALUE;
   return (
     <Card>
       <CardHead
@@ -539,24 +557,49 @@ export function HoldingsCard() {
 }
 
 /* ---------------- GMX token ---------------- */
-function gmxTokenItems({ price, supply, staked, stakedUsd, marketCap }: StatsData["gmxToken"]): StatItem[] {
+function gmxTokenItems(token: GmxTokenSnapshot | undefined): StatItem[] {
   return [
-    { k: t`Price`, v: "$" + price.toFixed(2) },
-    { k: t`Total supply`, v: fmtCompact(supply, "count", 2) },
-    { k: t`Total staked`, v: fmtCompact(stakedUsd, "usd", 2), m: fmtCompact(staked, "count", 2) + " GMX" },
-    { k: t`Market cap`, v: fmtCompact(marketCap, "usd", 2) },
+    { k: t`Price`, v: token && formatUsd(numberToBigint(token.price, USD_DECIMALS)) },
+    { k: t`Total supply`, v: token && formatCompact(token.supply, "count", 2) },
+    {
+      k: t`Total staked`,
+      v: token && formatCompact(token.stakedUsd, "usd", 2),
+      m: token ? formatCompact(token.staked, "count", 2) + " GMX" : undefined,
+    },
+    { k: t`Market cap`, v: token && formatCompact(token.marketCap, "usd", 2) },
   ];
+}
+
+function GmxTokenKpis() {
+  const { data } = useStatsPageChart("gmx-token");
+  return <StatRow twoCols items={gmxTokenItems(data)} />;
 }
 
 function DistributionSegment({ label, share, color }: { label: string; share: number; color: string }) {
   const style = useMemo(() => ({ flex: share, background: color }), [share, color]);
-  return <div title={label + ": " + fmtPct(share)} style={style} />;
+  return <div title={label + ": " + formatShare(share)} style={style} />;
 }
 
+/** The GMX token figures (gmx-token) and how its supply splits (gmx-distribution): each with its own document. */
 export function GmxTokenTop() {
-  const ready = useStatsDataState() === "ready";
-  const { gmxToken, gmxDistribution } = useStatsData();
-  const { supply, staked, notStaked, liquidity } = gmxDistribution;
+  return (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <div className="flex flex-col gap-8">
+        <CardBoundary id="gmxToken">
+          <GmxTokenKpis />
+        </CardBoundary>
+      </div>
+      <CardBoundary id="gmxDistribution">
+        <GmxDistributionCard />
+      </CardBoundary>
+    </div>
+  );
+}
+
+function GmxDistributionCard() {
+  const { data } = useStatsPageChart("gmx-distribution");
+  const ready = data !== undefined;
+  const { supply, staked, notStaked, liquidity } = data ?? { supply: 0, staked: 0, notStaked: 0, liquidity: {} };
   const share = (v: number) => (supply ? (v / supply) * 100 : 0);
   // the source names the venues "Uniswap", "TraderJoe" and "GMX V2"
   const venue = (name: string) => share(liquidity[name] ?? 0);
@@ -565,48 +608,43 @@ export function GmxTokenTop() {
     { k: "free", label: t`Not staked`, v: share(notStaked), c: CHART_COLORS.notStaked },
     { k: "liq", label: t`In liquidity`, v: share(supply - staked - notStaked), c: CHART_COLORS.lp },
   ];
-  const pct = (v: number) => (ready ? fmtPct(v) : NO_VALUE);
+  const pct = (v: number) => (ready ? formatShare(v) : NO_VALUE);
   const uniswap = pct(venue("Uniswap"));
   const traderJoe = pct(venue("TraderJoe"));
   const gmxV2 = pct(venue("GMX V2"));
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      <div className="flex flex-col gap-8">
-        <StatRow twoCols items={gmxTokenItems(gmxToken)} />
+    <Card>
+      <CardHead title={t`GMX distribution`} note={t`Share of total supply, Arbitrum and Avalanche.`} />
+      <div className="grid grid-cols-3 gap-12">
+        {segs.map((s) => (
+          <div key={s.k} className="flex flex-col gap-2">
+            <span className="text-body-small flex items-center gap-6 text-typography-secondary">
+              <Dot color={s.c} />
+              {s.label}
+            </span>
+            <span className="text-h3 numbers">{pct(s.v)}</span>
+          </div>
+        ))}
       </div>
-      <Card>
-        <CardHead title={t`GMX distribution`} note={t`Share of total supply, Arbitrum and Avalanche.`} />
-        <div className="grid grid-cols-3 gap-12">
-          {segs.map((s) => (
-            <div key={s.k} className="flex flex-col gap-2">
-              <span className="text-body-small flex items-center gap-6 text-typography-secondary">
-                <Dot color={s.c} />
-                {s.label}
-              </span>
-              <span className="text-h3 numbers">{pct(s.v)}</span>
-            </div>
+      {ready ? (
+        <div
+          className="flex h-8 gap-2 overflow-hidden rounded-full"
+          role="img"
+          aria-label={segs.map((x) => x.label + " " + formatShare(x.v)).join(", ")}
+        >
+          {segs.map((x) => (
+            <DistributionSegment key={x.k} label={x.label} share={x.v} color={x.c} />
           ))}
         </div>
-        {ready ? (
-          <div
-            className="flex h-8 gap-2 overflow-hidden rounded-full"
-            role="img"
-            aria-label={segs.map((x) => x.label + " " + fmtPct(x.v)).join(", ")}
-          >
-            {segs.map((x) => (
-              <DistributionSegment key={x.k} label={x.label} share={x.v} color={x.c} />
-            ))}
-          </div>
-        ) : (
-          <div className="h-8 rounded-full bg-slate-800" />
-        )}
-        <div className="text-body-small text-typography-secondary">
-          <Trans>
-            In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}
-          </Trans>
-        </div>
-      </Card>
-    </div>
+      ) : (
+        <div className="h-8 rounded-full bg-slate-800" />
+      )}
+      <div className="text-body-small text-typography-secondary">
+        <Trans>
+          In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}
+        </Trans>
+      </div>
+    </Card>
   );
 }
 
@@ -625,21 +663,26 @@ function BuybackMetric({ label, note, value, sub }: { label: string; note: strin
   );
 }
 
-/** Laid out like the Dashboard's buyback dashboard, without its title: the totals, then GMX bought per period and the running total. */
+/**
+ * Laid out like the old Stats page's buyback dashboard, without its title: the totals, then GMX bought per period and
+ * the running total. The chart and the GMX bought come from gmx-buyback; the USD value and the rate also need the GMX
+ * price and supply (gmx-token), and show a dash without them.
+ */
 export function BuybackCard() {
-  const dataState = useStatsDataState();
-  const { axis, daily, firstIdx, gmxToken } = useStatsData();
+  const buyback = useStatsPageChart("gmx-buyback");
+  const { data: gmxToken } = useStatsPageChart("gmx-token");
   const { isMobile } = useBreakpoints();
   const [grain, setGrain] = useState<Grain>("M");
   const motion = useChartMotion();
   const fadeRef = useFadeIn<HTMLDivElement>(grain);
-  const fromIdx = firstIdx["gmx-buyback"] ?? 0;
+  const data = buyback.data;
   const rows = useMemo(() => {
+    if (!data) return [];
     const series = [
-      { key: "v", label: "", color: "", arr: daily.buyback },
-      { key: "usd", label: "", color: "", arr: daily.buybackUsd },
+      { key: "v", arr: data.series.gmx },
+      { key: "usd", arr: data.series.usd },
     ];
-    const r = aggregate(axis, series, "flow", grain, fromIdx) as OvRow[];
+    const r = aggregate(data.axis, series, "flow", grain, 0) as OvRow[];
     let cum = 0;
     let cumUsd = 0;
     for (const x of r) {
@@ -649,10 +692,10 @@ export function BuybackCard() {
       x.cumUsd = cumUsd;
     }
     return r;
-  }, [axis, daily, grain, fromIdx]);
-  const ready = dataState === "ready";
-  const total = rows.length ? rows[rows.length - 1].cum : 0;
-  const rate = buybackAnnualizedRate(axis, daily.buyback, gmxToken.supply);
+  }, [data, grain]);
+  const dataState = buyback.state;
+  const total = data ? sumOf(data.series.gmx) : undefined;
+  const rate = data && gmxToken ? buybackAnnualizedRate(data.axis, data.series.gmx, gmxToken.supply) : undefined;
   const barLabel = grain === "Y" ? t`Yearly bought` : t`Monthly bought`;
   return (
     <div className="lg:col-span-2">
@@ -663,13 +706,17 @@ export function BuybackCard() {
               <BuybackMetric
                 label={t`Total bought GMX`}
                 note={t`Total amount of GMX bought back since tracking began. The USD value is based on the current GMX price.`}
-                value={ready ? fmtFull(total, "gmx") : NO_VALUE}
-                sub={ready && gmxToken.price ? `(${fmtFull(total * gmxToken.price, "usd")})` : undefined}
+                value={total !== undefined ? formatFull(total, "gmx") : NO_VALUE}
+                sub={total !== undefined && gmxToken ? `(${formatFull(total * gmxToken.price, "usd")})` : undefined}
               />
               <BuybackMetric
                 label={t`Annualized rate`}
                 note={t`Estimated yearly buyback rate. At the recent average pace, GMX buybacks would equal this percentage of total GMX supply over one year. This is a protocol-wide buyback metric, not a personal staking APR.`}
-                value={ready && rate !== undefined ? (rate * 100).toFixed(2) + "%" : NO_VALUE}
+                value={
+                  rate !== undefined
+                    ? formatPercentage(BigInt(Math.round(rate * 10_000)), { displayDecimals: 2 })!
+                    : NO_VALUE
+                }
               />
             </div>
             <Segmented
@@ -697,7 +744,7 @@ export function BuybackCard() {
             />
           </div>
           <div ref={fadeRef}>
-            {ready ? (
+            {dataState === "ready" ? (
               <OvBarChart
                 view={rows}
                 grain={grain}
@@ -772,10 +819,9 @@ type FlowNodeT = {
 type SankeyDatum = Partial<FlowNodeT> & { source?: FlowNodeT; target?: FlowNodeT; value?: number };
 
 /** The sum of a daily array over one period (g, b), or over all days. */
-function periodSum({ axis, firstIdx }: StatsData, a: DailyValues, g: FlowGrain, b: number | null) {
+function periodSum({ axis }: FeeFlow, a: DailyValues, g: FlowGrain, b: number | null) {
   let sum = 0;
-  for (let i = firstIdx["fee-flow"] ?? 0; i < axis.n; i++)
-    if (g === "All" || bucketStart(axis.days[i], g as Grain) === b) sum += a[i];
+  for (let i = 0; i < axis.n; i++) if (g === "All" || bucketStart(axis.days[i], g as Grain) === b) sum += a[i];
   return sum;
 }
 
@@ -785,8 +831,8 @@ function periodSum({ axis, firstIdx }: StatsData, a: DailyValues, g: FlowGrain, 
  * chain. Treasury reserves (treasury money spent on GT buybacks beyond the fees, not a fee) go straight to the GT
  * buyback, so "Total fees" stays fees only and every node still balances. Links carry their chain's colour.
  */
-function buildFlow(data: StatsData, g: FlowGrain, b: number | null) {
-  const { inputs, outputs } = data.feeFlow;
+function buildFlow(data: FeeFlow, g: FlowGrain, b: number | null) {
+  const { inputs, outputs } = data;
   const sum = (a: DailyValues) => periodSum(data, a, g, b);
   const byChain = {} as Record<ChainKey, number>;
   const reserves = {} as Record<ChainKey, number>;
@@ -909,7 +955,7 @@ function FlowNode(
 ) {
   const { x, y, width, height, payload } = p;
   const pct = total ? (payload.value / total) * 100 : 0;
-  const val = fmtCompact(payload.value, "usd", 2) + " · " + pct.toFixed(1) + "%";
+  const val = formatCompact(payload.value, "usd", 2) + " · " + formatShare(pct);
   // a destination of both chains (the Treasury) shows each chain's part in its colour, EVM on top like its links
   const parts = payload.side === "out" ? CHAINS.filter((c) => (payload.by?.[c.key] ?? 0) > 0) : [];
   let rect: ReactNode = (
@@ -946,7 +992,7 @@ function FlowNode(
           {payload.name}
         </text>
         <text x={x + width / 2} y={y - 8} textAnchor="middle" fontSize={12} fill="var(--color-typography-secondary)">
-          {fmtCompact(payload.value, "usd", 2)}
+          {formatCompact(payload.value, "usd", 2)}
         </text>
       </g>
     );
@@ -1008,37 +1054,35 @@ function flowGrainOptions(): SegOption<FlowGrain>[] {
 }
 
 export function FeeFlowCard() {
-  const dataState = useStatsDataState();
-  const data = useStatsData();
-  const { axis, firstIdx } = data;
-  const ready = dataState === "ready";
+  const { data, state: dataState } = useStatsPageChart("fee-flow");
+  const ready = data !== undefined;
   const [g, setG] = useState<FlowGrain>("M");
   const [table, setTable] = useState(false);
   const periods = useMemo(() => {
-    if (g === "All") return [];
+    if (g === "All" || !data) return [];
     const out: number[] = [];
     let last: number | null = null;
-    for (let i = firstIdx["fee-flow"] ?? 0; i < axis.n; i++) {
-      const b = bucketStart(axis.days[i], g);
+    for (const day of data.axis.days) {
+      const b = bucketStart(day, g);
       if (b !== last) {
         out.push(b);
         last = b;
       }
     }
     return out.reverse();
-  }, [axis, firstIdx, g]);
+  }, [data, g]);
   const [sel, setSel] = useState<number | null>(null);
   const b = g === "All" ? null : sel !== null && periods.includes(sel) ? sel : periods[0] ?? null;
-  const flow = useMemo(() => buildFlow(data, g, b), [data, g, b]);
+  const flow = useMemo(() => (data ? buildFlow(data, g, b) : undefined), [data, g, b]);
   const fadeRef = useFadeIn<HTMLDivElement>(`${g}-${b}-${table}`);
-  const sankeyData = useMemo(() => ({ nodes: flow.nodes, links: flow.links }), [flow]);
-  const total = flow.total;
-  const pct = (v: number) => (total ? ((v / total) * 100).toFixed(1) + "%" : "–");
+  const sankeyData = useMemo(() => ({ nodes: flow?.nodes ?? [], links: flow?.links ?? [] }), [flow]);
+  const total = flow?.total ?? 0;
+  const pct = (v: number) => (total ? formatShare((v / total) * 100) : "–");
   const label = (x: number) => {
-    const period = fmtDate(x, g as Grain, true);
-    return bucketEnd(x, g as Grain) > axis.end ? t`${period} (partial)` : period;
+    const period = formatPeriod(x, g as Grain, true);
+    return data && bucketEnd(x, g as Grain) > data.axis.end ? t`${period} (partial)` : period;
   };
-  const totalText = ready ? fmtCompact(total, "usd", 2) : NO_VALUE;
+  const totalText = ready ? formatCompact(total, "usd", 2) : NO_VALUE;
   const periodText = b === null ? t`all time` : label(b);
   return (
     <Card span2>
@@ -1076,9 +1120,9 @@ export function FeeFlowCard() {
               label={c.label}
               color={c.color}
               extra={
-                ready ? (
+                flow ? (
                   <span className="text-typography-primary numbers">
-                    {fmtCompact(flow.byChain[c.key], "usd", 2)} · {pct(flow.byChain[c.key])}
+                    {formatCompact(flow.byChain[c.key], "usd", 2)} · {pct(flow.byChain[c.key])}
                   </span>
                 ) : null
               }
@@ -1087,7 +1131,7 @@ export function FeeFlowCard() {
         ))}
       </div>
       <div ref={fadeRef} className="min-w-0">
-        {!ready ? (
+        {!flow ? (
           <StatsStatus state={dataState} className="min-h-[320px]" />
         ) : table ? (
           <div className={SCROLL_TABLE}>
@@ -1109,7 +1153,7 @@ export function FeeFlowCard() {
                     </TableTh>
                   ))}
                   <TableTh className="!text-right">
-                    <Trans>Share</Trans>
+                    <Trans context="Part of the total, in percent">Share</Trans>
                   </TableTh>
                 </TableTheadTr>
               </thead>
@@ -1118,10 +1162,10 @@ export function FeeFlowCard() {
                   <TableTr key={i}>
                     <TableTd className="whitespace-nowrap">{r.from}</TableTd>
                     <TableTd className="whitespace-nowrap">{r.to}</TableTd>
-                    <TableTd className="whitespace-nowrap text-right numbers">{fmtFull(r.v, "usd")}</TableTd>
+                    <TableTd className="whitespace-nowrap text-right numbers">{formatFull(r.v, "usd")}</TableTd>
                     {CHAINS.map((c) => (
                       <TableTd key={c.key} className="whitespace-nowrap text-right numbers">
-                        {r.by[c.key] !== undefined ? fmtFull(r.by[c.key]!, "usd") : "–"}
+                        {r.by[c.key] !== undefined ? formatFull(r.by[c.key]!, "usd") : "–"}
                       </TableTd>
                     ))}
                     <TableTd className="text-right numbers">{pct(r.v)}</TableTd>
@@ -1166,7 +1210,7 @@ export function FeeFlowCard() {
                           <ChartTipRow
                             label={linkChain ? fromChain(linkChain.label) : t`Amount`}
                             color={linkChain?.color}
-                            value={fmtFull(val, "usd")}
+                            value={formatFull(val, "usd")}
                           />
                           {by
                             ? CHAINS.filter((c) => by[c.key] !== undefined).map((c) => (
@@ -1174,15 +1218,11 @@ export function FeeFlowCard() {
                                   key={c.key}
                                   label={fromChain(c.label)}
                                   color={c.color}
-                                  value={fmtFull(by[c.key]!, "usd")}
+                                  value={formatFull(by[c.key]!, "usd")}
                                 />
                               ))
                             : null}
-                          <ChartTipRow
-                            total
-                            label={t`Share of total fees`}
-                            value={total ? ((val / total) * 100).toFixed(1) + "%" : "–"}
-                          />
+                          <ChartTipRow total label={t`Share of total fees`} value={pct(val)} />
                         </ChartTip>
                       );
                     }}

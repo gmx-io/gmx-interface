@@ -1,38 +1,19 @@
 import { Trans } from "@lingui/macro";
 import cx from "classnames";
-import { createContext, useContext } from "react";
+import type { ReactNode } from "react";
 
+import type { StatsPageChartState } from "domain/stats/statsPage/useStatsPageChart";
+
+import ErrorBoundary from "components/Errors/ErrorBoundary";
 import Loader from "components/Loader/Loader";
 
-import type { StatsData } from "./statsData";
-
-const StatsDataContext = createContext<StatsData | null>(null);
-
-/** The page's data, built from the stats API documents of the shown tab. */
-export const StatsDataProvider = StatsDataContext.Provider;
-
-export function useStatsData(): StatsData {
-  const data = useContext(StatsDataContext);
-  if (!data) throw new Error("useStatsData must be used inside StatsDataProvider");
-  return data;
-}
-
 /**
- * Data state of the Stats page.
+ * Data state of a card or figure, from the documents it reads (useStatsPageChart).
  * - "ready": the data is shown.
- * - "loading": until every source behind the page has answered. Figures show a dash (at most 5 s, the rule for
- *   Stats figures) and charts, tables and maps show the loader.
- * - "empty": a source returned no data. Figures show a dash and charts say "No data available".
+ * - "loading": until its documents have answered. Figures show a dash and charts, tables and maps show the loader.
+ * - "empty": a document failed or isn't published yet. Figures show a dash and charts say "No data available".
  */
-export type StatsDataState = "ready" | "loading" | "empty";
-
-const StatsDataStateContext = createContext<StatsDataState>("ready");
-
-export const StatsDataStateProvider = StatsDataStateContext.Provider;
-
-export function useStatsDataState() {
-  return useContext(StatsDataStateContext);
-}
+export type StatsDataState = StatsPageChartState;
 
 /** Shown instead of a figure until its data is ready. */
 export const NO_VALUE = "—";
@@ -55,5 +36,14 @@ export function StatsStatus({ state, className }: { state: StatsDataState; class
         <Trans>No data available</Trans>
       )}
     </div>
+  );
+}
+
+/** One card's error boundary: a card that breaks shows the app's error block in its place, the rest of the page stays. */
+export function CardBoundary({ id, wide, children }: { id: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <ErrorBoundary id={`Stats-${id}`} variant="block" wrapperClassName={cx("rounded-8", { "lg:col-span-2": wide })}>
+      {children}
+    </ErrorBoundary>
   );
 }

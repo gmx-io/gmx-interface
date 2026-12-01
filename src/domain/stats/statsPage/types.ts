@@ -179,6 +179,3 @@ export type StatsPageDocumentById = {
 };
 
 export type StatsPageChartId = keyof StatsPageDocumentById;
-
-/** The documents that loaded; a document that failed or is not published yet is missing. */
-export type StatsPageDocuments = Partial<StatsPageDocumentById>;

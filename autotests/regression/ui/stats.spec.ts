@@ -46,7 +46,8 @@ test("18.01 18.02 18.03 the Stats overview shows the latest day's volume, open i
   page,
 }) => {
   await openTab(page, "overview");
-  await expect(page.getByRole("heading", { name: "Latest day", exact: true })).toBeVisible();
+  // the heading names the day the figures are of
+  await expect(page.getByRole("heading", { name: /^Latest day · .+ \(UTC\)$/ })).toBeVisible();
   for (const title of ["Volume", "Open interest", "TVL", "Fees"]) {
     await positive(headline(page, title), title);
     await expect(card(page, title)).not.toContainText(invalid);
