@@ -23,6 +23,7 @@ import {
 } from "context/SyntheticsStateContext/hooks/positionSellerHooks";
 import {
   selectBlockTimestampData,
+  selectClosedMarkets,
   selectMarketsInfoData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
@@ -54,6 +55,7 @@ import {
   reportMultichainExpressSubmitError,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
+import { getIsMarketClosed } from "domain/synthetics/markets/utils";
 import { OrderType } from "domain/synthetics/orders";
 import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marginDeposit";
 import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
@@ -120,6 +122,7 @@ import { EmbeddedActionButton } from "components/Button/EmbeddedActionButton";
 import { ColorfulBanner } from "components/ColorfulBanner/ColorfulBanner";
 import {
   DecreaseReceiveOutputDisplay,
+  getTokenDisplaySymbol,
   SplitReceiveTokensLabel,
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
@@ -144,6 +147,7 @@ import SpinnerIcon from "img/ic_spinner.svg?react";
 
 import { MarginDestinationDialog } from "./MarginDestinationDialog";
 import { PositionSellerAdvancedRows } from "./PositionSellerAdvancedDisplayRows";
+import { useShouldPreselectGmxAccountCloseDestination } from "./useShouldPreselectGmxAccountCloseDestination";
 import { HighPriceImpactOrFeesWarningCard } from "../HighPriceImpactOrFeesWarningCard/HighPriceImpactOrFeesWarningCard";
 import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 import { getSplitReceiveSwapProfitFeeWarning } from "./SplitReceiveSwapProfitFeeWarning";
@@ -174,6 +178,8 @@ export function PositionSeller() {
   const hasOutdatedUi = useHasOutdatedUi();
   const multipleWalletExtensionsChainError = useMultipleWalletExtensionsChainError();
   const position = useSelector(selectPositionSellerPosition);
+  const closedMarkets = useSelector(selectClosedMarkets);
+  const isMarketClosed = getIsMarketClosed(closedMarkets, position?.marketAddress);
   const toToken = position?.indexToken;
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const settings = useSettings();
@@ -181,7 +187,9 @@ export function PositionSeller() {
   useInitCollateralCloseDestination();
   const defaultReceiveToGmxAccount = settings.receiveToGmxAccount ?? false;
   const [chosenReceiveToGmxAccount, setChosenReceiveToGmxAccount] = useState<boolean>();
-  const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? defaultReceiveToGmxAccount;
+  // not saved as the default and opens no prompt: it is not the user's choice
+  const [isGmxAccountPreselected, setIsGmxAccountPreselected] = useState(false);
+  const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? (isGmxAccountPreselected || defaultReceiveToGmxAccount);
   const effectiveIsReceiveToGmxAccount = isReceiveToGmxAccount && expressOrdersEnabled;
   const [isDestinationDialogVisible, setIsDestinationDialogVisible] = useState(false);
   const [dialogHidden, setDialogHidden] = useLocalStorageSerializeKey(
@@ -288,6 +296,7 @@ export function PositionSeller() {
         closeSizeReset();
         setIsUsdgChosenInsteadOfUsdc(false);
         setChosenReceiveToGmxAccount(undefined);
+        setIsGmxAccountPreselected(false);
       }, 200);
     }
   }, [isVisible, resetPositionSeller, closeSizeReset]);
@@ -386,7 +395,7 @@ export function PositionSeller() {
 
   const splitReceiveSwapProfitFeeWarning = getSplitReceiveSwapProfitFeeWarning({
     shouldShow: !isTwap && isSplitReceiveAvailable && !isReceiveSeparated,
-    receiveToken,
+    receiveTokenSymbol: getTokenDisplaySymbol(receiveToken),
     profitToken: position?.pnlToken,
     collateralToken: position?.collateralToken,
     swapProfitFee: fees?.swapProfitFee,
@@ -394,7 +403,7 @@ export function PositionSeller() {
 
   const twapSplitReceiveSwapProfitFeeWarning = getSplitReceiveSwapProfitFeeWarning({
     shouldShow: isTwap && isSplitReceiveAvailable && !isReceiveSeparated && getIsHighSwapProfitFee(fees?.swapProfitFee),
-    receiveToken: position?.collateralToken,
+    receiveTokenSymbol: getTokenDisplaySymbol(position?.collateralToken),
     profitToken: position?.pnlToken,
     collateralToken: position?.collateralToken,
     swapProfitFee: fees?.swapProfitFee,
@@ -502,12 +511,13 @@ export function PositionSeller() {
   const { formId, isActiveForm } = useActiveForm();
 
   const {
-    expressParams,
-    isLoading: isExpressLoading,
+    expressParams: destinationExpressParams,
+    isLoading: isDestinationExpressLoading,
     isMultichainSubmitDisabled,
     expressParamsPromise,
     fastExpressParams,
     asyncExpressParams,
+    gasPaymentToken: destinationGasPaymentToken,
   } = useExpressOrdersParams({
     label: "Position Seller",
     orderParams: batchParams,
@@ -515,6 +525,33 @@ export function PositionSeller() {
     canSwitchGasPaymentToken: isActiveForm,
     gasPaymentTokenFallback: "skipApproval",
   });
+
+  const { shouldPreselect: shouldPreselectGmxAccount, isPending: isGmxAccountPreselectPending } =
+    useShouldPreselectGmxAccountCloseDestination({
+      isVisible,
+      isEnabled:
+        chainId === ARBITRUM &&
+        srcChainId === undefined &&
+        expressOrdersEnabled &&
+        chosenReceiveToGmxAccount === undefined &&
+        !isReceiveToGmxAccount &&
+        batchParams !== undefined,
+      orderParams: batchParams,
+      walletExpressOrdersParams: {
+        expressParams: destinationExpressParams,
+        isLoading: isDestinationExpressLoading,
+        gasPaymentToken: destinationGasPaymentToken,
+      },
+    });
+  // hides the wallet's insufficient-fee error until the GMX Account check settles
+  const expressParams = isGmxAccountPreselectPending ? undefined : destinationExpressParams;
+  const isExpressLoading = isDestinationExpressLoading || isGmxAccountPreselectPending;
+
+  useEffect(() => {
+    if (shouldPreselectGmxAccount) {
+      setIsGmxAccountPreselected(true);
+    }
+  }, [shouldPreselectGmxAccount]);
 
   const approvalTokens = useMemo(() => {
     const gasPaymentTokenToApprove = getGasPaymentTokenToApprove(expressParams);
@@ -548,6 +585,10 @@ export function PositionSeller() {
   const { error, bannerErrorName, errorDescription } = useMemo(() => {
     if (!position) {
       return {};
+    }
+
+    if (isMarketClosed) {
+      return { error: t`Market closed` };
     }
 
     const commonError = getCommonError({
@@ -591,6 +632,7 @@ export function PositionSeller() {
     decreaseError,
     expressParams,
     hasOutdatedUi,
+    isMarketClosed,
     isUsdcReceiveUnfillable,
     isSubmitting,
     position,
@@ -973,6 +1015,13 @@ export function PositionSeller() {
   );
 
   const buttonState = useMemo(() => {
+    if (isMarketClosed) {
+      return {
+        text: t`Market closed`,
+        disabled: !shouldDisableValidationForTesting,
+      };
+    }
+
     if (!isAllowanceLoaded) {
       return {
         text: t`Loading...`,
@@ -1049,6 +1098,7 @@ export function PositionSeller() {
     isAllowanceLoaded,
     isApproving,
     isExpressLoading,
+    isMarketClosed,
     isMultichainSubmitDisabled,
     localizedTradeModeLabels,
     localizedTradeTypeLabels,
@@ -1092,7 +1142,7 @@ export function PositionSeller() {
 
       syncCloseSizeWithField();
 
-      if (!latestSubmit.current.error) {
+      if (!latestSubmit.current.error && !latestSubmit.current.isButtonDisabled) {
         submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
         latestSubmit.current.onSubmit();
       }
@@ -1274,7 +1324,7 @@ export function PositionSeller() {
                   </AlertInfoCard>
                 )}
 
-                {twapRecommendation && !isTwapBannerDismissed && (
+                {twapRecommendation && !isTwapBannerDismissed && !isMarketClosed && (
                   <ColorfulBanner color="blue" icon={InfoCircleIcon} onClose={() => setIsTwapBannerDismissed(true)}>
                     <div className="flex flex-col gap-8">
                       <span>

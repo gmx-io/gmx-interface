@@ -10,6 +10,7 @@ import { selectPositionsInfoData } from "context/SyntheticsStateContext/selector
 import { selectOrdersCount } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { OrderTypeFilterValue } from "domain/synthetics/orders/ordersFilters";
+import { useChainId } from "lib/chains";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import useWallet from "lib/wallets/useWallet";
 import type { ContractsChainId } from "sdk/configs/chains";
@@ -105,7 +106,8 @@ export function HistoricalLists({ chainId, account, dateRange, onDateRangeChange
 
   const [marketsDirectionsFilter, setMarketsDirectionsFilter] = useState<MarketFilterLongShortItemData[]>([]);
   const [orderTypesFilter, setOrderTypesFilter] = useState<OrderTypeFilterValue[]>([]);
-  const hideOrderActions = !walletAccount || walletAccount !== account;
+  const { chainId: tradingChainId } = useChainId();
+  const hideOrderActions = !walletAccount || walletAccount !== account || tradingChainId !== chainId;
 
   const handleOrdersClick = useCallback(() => {
     setTabKey(TabKey.Orders);
@@ -130,7 +132,7 @@ export function HistoricalLists({ chainId, account, dateRange, onDateRangeChange
           selectedValue={tabKey}
           onChange={setTabKey}
           type="block"
-          className={cx("w-[max(100%,600px)] bg-slate-900 max-md:w-[max(100%,420px)]", {
+          className={cx("w-[max(100%,600px)] min-w-min bg-slate-900 max-md:w-[max(100%,420px)]", {
             "max-lg:mb-8 max-lg:rounded-b-8": [TabKey.Positions, TabKey.Orders].includes(tabKey as TabKey),
           })}
           regularOptionClassname={cx({

@@ -16,6 +16,8 @@ export type GlvAndGmMarketsInfoData = {
 
 export type GlvOrMarketInfo = MarketInfo | GlvInfo;
 
+export type ClosedMarkets = Partial<Record<string, true>>;
+
 export type GlvInfoData = {
   [key in string]: GlvInfo;
 };
@@ -32,6 +34,7 @@ export type GlvInfo = {
   name: string;
   longToken: TokenData;
   shortToken: TokenData;
+  marketAddresses: string[];
   markets: GlvMarket[];
   shiftLastExecutedAt: bigint;
   shiftMinInterval: bigint;

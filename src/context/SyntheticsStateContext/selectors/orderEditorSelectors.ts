@@ -10,11 +10,13 @@ import {
 } from "domain/synthetics/fees";
 import { getMaxAllowedLeverage } from "domain/synthetics/markets";
 import {
+  DecreasePositionSwapType,
   getOrderPositionKey,
   isDecreaseOrderType,
   isIncreaseOrderType,
   isLimitOrderType,
   isLimitSwapOrderType,
+  isPositionOrder,
   isSwapOrder,
   isSwapOrderType,
   isTriggerDecreaseOrderType,
@@ -22,8 +24,12 @@ import {
   OrderType,
   PositionOrderInfo,
 } from "domain/synthetics/orders";
-import { getPositionOrderError } from "domain/synthetics/orders/getPositionOrderError";
+import {
+  getPositionOrderError,
+  getTriggerDecreaseMarkPriceError,
+} from "domain/synthetics/orders/getPositionOrderError";
 import { getMarginDepositProjections, isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
+import { getStoredTpSlTriggerPrice } from "domain/synthetics/orders/triggerPriceInput";
 import { getIsPositionInfoLoaded, PositionInfoLoaded } from "domain/synthetics/positions";
 import {
   convertToTokenAmount,
@@ -41,18 +47,36 @@ import {
   getTradeFees,
 } from "domain/synthetics/trade";
 import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
-import { getTpSlLiqPriceWarning } from "domain/tpsl/utils";
+import { ORDER_EDITOR_RECEIVE_MODE_FLAG } from "domain/synthetics/uiFlags/uiFlags";
+import { getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
+import {
+  FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+  getCappedTpSlEstimatedPnl,
+  getPositionCloseSizeDeltaUsdForDisplay,
+  getTpSlCollateralUsdAtPrice,
+  getTpSlLiqPriceWarning,
+} from "domain/tpsl/utils";
 import { BN_ZERO, expandDecimals, formatAmountFree, parseValue, PRECISION, roundUpDivision } from "lib/numbers";
+import { EMPTY_ARRAY } from "lib/objects";
+import { isContractsV2_2_1 } from "sdk/configs/contracts";
 import { getWrappedToken } from "sdk/configs/tokens";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
 import { getByKey } from "sdk/utils/objects";
+import { getCollateralAmountInIndexTokens } from "sdk/utils/positions";
 import { getIsIncreaseOrderExecutableNow } from "sdk/utils/prices";
 import type { UserReferralInfo } from "sdk/utils/referrals/types";
 import {
+  getIsEquivalentTokens,
   getTokensRatioByMinOutputAmountAndTriggerPrice,
   getTokensRatioByPriceInDirection,
 } from "sdk/utils/tokens/utils";
 import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
+import { getStoredTriggerDecreaseQuote } from "sdk/utils/trade/decreaseMarginCheck";
+import {
+  type DecreaseReceiveOutput,
+  getDecreaseReceiveOutputs,
+  getSplitReceiveDecreaseSwapType,
+} from "sdk/utils/trade/decreaseOutputs";
 
 import { SyntheticsState } from "../SyntheticsStateContextProvider";
 import { createSelector, createSelectorFactory } from "../utils";
@@ -66,8 +90,10 @@ import {
   selectOrdersInfoData,
   makeSelectPositionConstants,
   selectPositionsInfoData,
+  selectProDiscountFactor,
   selectTokensData,
   selectUiFeeFactor,
+  selectUiFlags,
   selectUserReferralInfo,
 } from "./globalSelectors";
 import {
@@ -101,6 +127,8 @@ export const selectOrderEditorSetTriggerPriceInputValue = (s: SyntheticsState) =
 export const selectOrderEditorTriggerRatioInputValue = (s: SyntheticsState) => s.orderEditor.triggerRatioInputValue;
 export const selectOrderEditorSetTriggerRatioInputValue = (s: SyntheticsState) =>
   s.orderEditor.setTriggerRatioInputValue;
+const selectOrderEditorIsReceiveSeparatedInput = (s: SyntheticsState) => s.orderEditor.isReceiveSeparated;
+export const selectOrderEditorSetIsReceiveSeparated = (s: SyntheticsState) => s.orderEditor.setIsReceiveSeparated;
 
 export const selectOrderEditorAcceptablePrice = (s: SyntheticsState) => s.orderEditor.acceptablePrice;
 export const selectOrderEditorAcceptablePriceImpactBps = (s: SyntheticsState) => s.orderEditor.acceptablePriceImpactBps;
@@ -188,6 +216,10 @@ export const selectOrderEditorTriggerPrice = createSelector((q) => {
 
   if (!triggerPriceInputValue || !indexToken) return undefined;
 
+  const storedTriggerPrice = getStoredTpSlTriggerPrice(q(selectOrderEditorOrder), triggerPriceInputValue);
+
+  if (storedTriggerPrice !== undefined) return storedTriggerPrice;
+
   let triggerPrice = parseValue(triggerPriceInputValue, USD_DECIMALS);
 
   if (triggerPrice === 0n) {
@@ -226,6 +258,51 @@ export const selectOrderEditorExistingPosition = createSelector((q) => {
   }
 
   return positionInfo;
+});
+
+export const selectOrderEditorReceiveTokens = createSelector((q) => {
+  const order = q(selectOrderEditorOrder);
+  if (!order || !isPositionOrder(order) || !isTriggerDecreaseOrderType(order.orderType) || order.swapPath.length > 0) {
+    return;
+  }
+
+  if (!isContractsV2_2_1(q(selectChainId)) || q(selectUiFlags)?.[ORDER_EDITOR_RECEIVE_MODE_FLAG]?.enabled !== true) {
+    return;
+  }
+
+  const pnlToken = order.isLong ? order.marketInfo.longToken : order.marketInfo.shortToken;
+  const collateralToken = order.targetCollateralToken;
+  if (getIsEquivalentTokens(pnlToken, collateralToken)) return;
+
+  // a stored withdrawal was sized for the stored mode and 2.2.1 updateOrder can't change it. Only a MaxUint256 close
+  // that this edit keeps whole is a full close at execution, which returns all collateral whatever the withdrawal
+  const canSwitchMode =
+    order.initialCollateralDeltaAmount === 0n ||
+    (order.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD &&
+      q(selectOrderEditorSizeDeltaUsd) ===
+        getPositionCloseSizeDeltaUsdForDisplay(order.sizeDeltaUsd, q(selectOrderEditorExistingPosition)?.sizeInUsd));
+
+  return { pnlToken, collateralToken, canSwitchMode };
+});
+
+export const selectOrderEditorIsReceiveSeparated = createSelector((q) => {
+  const order = q(selectOrderEditorOrder);
+
+  return (
+    q(selectOrderEditorIsReceiveSeparatedInput) ?? order?.decreasePositionSwapType === DecreasePositionSwapType.NoSwap
+  );
+});
+
+export const selectOrderEditorDecreasePositionSwapType = createSelector((q) => {
+  const order = q(selectOrderEditorOrder);
+
+  if (!order) return undefined;
+
+  if (!q(selectOrderEditorReceiveTokens)?.canSwitchMode) {
+    return order.decreasePositionSwapType;
+  }
+
+  return getSplitReceiveDecreaseSwapType(order.decreasePositionSwapType, q(selectOrderEditorIsReceiveSeparated));
 });
 
 export const selectOrderEditorIncreaseProjection = createSelector((q) => {
@@ -286,7 +363,7 @@ export const selectOrderEditorIncreaseResultingPositionMarginState = createSelec
   );
 });
 
-export const selectOrderEditorDecreaseAmounts = createSelector((q) => {
+const selectOrderEditorDecreaseProjection = createSelector((q) => {
   const order = q(selectOrderEditorOrder);
 
   if (!order) return undefined;
@@ -308,34 +385,51 @@ export const selectOrderEditorDecreaseAmounts = createSelector((q) => {
   }
 
   const existingPosition = q(selectOrderEditorExistingPosition);
-  const keepLeverage = q(selectKeepLeverage);
+  const keepLeverage = isTriggerDecreaseOrderType(order.orderType) ? false : q(selectKeepLeverage);
   const acceptablePriceImpactBps = q(selectOrderEditorAcceptablePriceImpactBps);
   const savedAcceptablePriceImpactBuffer = q(selectSavedAcceptablePriceImpactBuffer);
   const userReferralInfo = q(selectUserReferralInfo);
   const uiFeeFactor = q(selectUiFeeFactor);
   const isSetAcceptablePriceImpactEnabled = q(selectIsSetAcceptablePriceImpactEnabled);
 
-  return getAvailableTradeQuote(market.tradeMath, () =>
-    getDecreasePositionAmounts({
-      marketInfo: market,
-      collateralToken: order.targetCollateralToken,
-      isLong: order.isLong,
+  const params = {
+    marketInfo: market,
+    collateralToken: order.targetCollateralToken,
+    isLong: order.isLong,
+    position: existingPosition,
+    closeSizeUsd: sizeDeltaUsd,
+    keepLeverage,
+    triggerPrice,
+    fixedAcceptablePriceImpactBps: acceptablePriceImpactBps,
+    acceptablePriceImpactBuffer: savedAcceptablePriceImpactBuffer,
+    userReferralInfo,
+    proDiscountFactor: q(selectProDiscountFactor),
+    feeDiscountFactor: q(selectFeeDiscountFactor),
+    minCollateralUsd,
+    minPositionSizeUsd,
+    uiFeeFactor: order.uiFeeFactor ?? uiFeeFactor,
+    triggerOrderType: order.orderType as OrderType.LimitDecrease | OrderType.StopLossDecrease | undefined,
+    isSetAcceptablePriceImpactEnabled,
+    forceDecreaseSwapType: q(selectOrderEditorDecreasePositionSwapType),
+  };
+  if (existingPosition && market.tradeMath !== "gmsol" && q(selectOrderEditorReceiveTokens)) {
+    return getStoredTriggerDecreaseQuote({
+      ...params,
+      collateralToken: existingPosition.collateralToken,
       position: existingPosition,
-      closeSizeUsd: sizeDeltaUsd,
-      keepLeverage,
-      triggerPrice,
-      fixedAcceptablePriceImpactBps: acceptablePriceImpactBps,
-      acceptablePriceImpactBuffer: savedAcceptablePriceImpactBuffer,
-      userReferralInfo,
-      feeDiscountFactor: q(selectFeeDiscountFactor),
-      minCollateralUsd,
-      minPositionSizeUsd,
-      uiFeeFactor: order.uiFeeFactor ?? uiFeeFactor,
-      triggerOrderType: order.orderType as OrderType.LimitDecrease | OrderType.StopLossDecrease | undefined,
-      isSetAcceptablePriceImpactEnabled,
-    })
-  );
+      storedCollateralDeltaAmount: order.initialCollateralDeltaAmount,
+    });
+  }
+
+  return getAvailableTradeQuote(market.tradeMath, () => ({
+    decreaseAmounts: getDecreasePositionAmounts(params),
+    marginState: undefined,
+  }));
 });
+
+export const selectOrderEditorDecreaseAmounts = createSelector(
+  (q) => q(selectOrderEditorDecreaseProjection)?.decreaseAmounts
+);
 
 export const selectOrderEditorFromToken = createSelector((q) => {
   const order = q(selectOrderEditorOrder);
@@ -383,6 +477,13 @@ export const selectOrderEditorIndexToken = createSelector((q) => {
   const token = getTokenData(tokensData, indexTokenAddress);
 
   return token;
+});
+
+const selectOrderEditorMarkPrice = createSelector((q) => {
+  const order = q(selectOrderEditorOrder);
+  const indexToken = q(selectOrderEditorIndexToken);
+
+  return order?.isLong ? indexToken?.prices.minPrice : indexToken?.prices.maxPrice;
 });
 
 export const selectOrderEditorMarkRatio = createSelector((q) => {
@@ -596,7 +697,7 @@ export const selectOrderEditorExecutionFee = createSelector((q) => {
 
   if (isDecreaseOrderType(order.orderType)) {
     estimatedGas = estimateExecuteDecreaseOrderGasLimit(gasLimits, {
-      decreaseSwapType: order.decreasePositionSwapType,
+      decreaseSwapType: q(selectOrderEditorDecreasePositionSwapType),
       swapsCount: order.swapPath.length,
     });
   }
@@ -749,9 +850,7 @@ export const selectOrderEditorPositionOrderError = createSelector((q) => {
 
   const positionOrder = order as PositionOrderInfo;
 
-  const indexToken = q(selectOrderEditorIndexToken);
-  const markPrice = positionOrder.isLong ? indexToken?.prices?.minPrice : indexToken?.prices?.maxPrice;
-
+  const markPrice = q(selectOrderEditorMarkPrice);
   const sizeDeltaUsd = q(selectOrderEditorSizeDeltaUsd);
   const triggerPrice = q(selectOrderEditorTriggerPrice);
   const acceptablePrice = q(selectOrderEditorAcceptablePrice);
@@ -759,6 +858,16 @@ export const selectOrderEditorPositionOrderError = createSelector((q) => {
   const nextPositionValuesForIncrease = q(selectOrderEditorNextPositionValuesWithoutPnlForIncrease);
   const maxAllowedLeverage = q(selectOrderEditorMaxAllowedLeverage);
   const marginDepositProjections = q(selectOrderEditorMarginDepositProjections);
+  let unpaidCostUsd: bigint | undefined;
+  // with an editable receive mode the projection settles the mode that will be signed, as in the max leverage check
+  if (q(selectOrderEditorReceiveTokens)) {
+    const decreaseProjection = q(selectOrderEditorDecreaseProjection);
+    unpaidCostUsd = decreaseProjection?.marginState ? decreaseProjection.decreaseAmounts.unpaidCostUsd : undefined;
+  } else {
+    unpaidCostUsd = q(
+      makeSelectOrderDecreaseRemainingPositionMarginState(order.key, triggerPrice, sizeDeltaUsd)
+    )?.unpaidCostUsd;
+  }
 
   return getPositionOrderError({
     positionOrder,
@@ -772,6 +881,8 @@ export const selectOrderEditorPositionOrderError = createSelector((q) => {
     resultingPositionMarginState: q(selectOrderEditorIncreaseResultingPositionMarginState),
     isResultingPositionCheckBlocking: q(selectOrderEditorIsIncreaseExecutableNow),
     marginDepositNextLiqPrice: marginDepositProjections?.nextLiqPrice,
+    isCostUnpayable: (unpaidCostUsd ?? 0n) > 0n,
+    decreasePositionSwapType: q(selectOrderEditorDecreasePositionSwapType),
   });
 });
 
@@ -792,6 +903,74 @@ export const selectOrderEditorTpSlLiqPriceWarning = createSelector((q) => {
   });
 });
 
+export const selectOrderEditorTpSlEstimatedPnl = createSelector((q) => {
+  const order = q(selectOrderEditorOrder);
+
+  if (!order || !isTriggerDecreaseOrderType(order.orderType)) {
+    return undefined;
+  }
+
+  const position = q(selectOrderEditorExistingPosition);
+  const sizeDeltaUsd = q(selectOrderEditorSizeDeltaUsd);
+  const triggerPrice = q(selectOrderEditorTriggerPrice);
+  const markPrice = q(selectOrderEditorMarkPrice);
+
+  if (
+    !position ||
+    sizeDeltaUsd === undefined ||
+    sizeDeltaUsd <= 0n ||
+    sizeDeltaUsd > position.sizeInUsd ||
+    triggerPrice === undefined ||
+    markPrice === undefined ||
+    getTriggerDecreaseMarkPriceError({ orderType: order.orderType, isLong: order.isLong, triggerPrice, markPrice })
+  ) {
+    return undefined;
+  }
+
+  const { minCollateralUsd, minPositionSizeUsd } = q(makeSelectPositionConstants(order.marketAddress));
+
+  const decreaseAmounts = getAvailableTradeQuote(position.marketInfo.tradeMath, () =>
+    getTpSlDecreaseAmounts({
+      position,
+      closeSizeUsd: sizeDeltaUsd,
+      triggerPrice,
+      triggerOrderType: order.orderType as OrderType.LimitDecrease | OrderType.StopLossDecrease,
+      keepLeverage: false,
+      isLimit: false,
+      limitPrice: undefined,
+      minCollateralUsd,
+      minPositionSizeUsd,
+      uiFeeFactor: order.uiFeeFactor ?? q(selectUiFeeFactor),
+      userReferralInfo: q(selectUserReferralInfo),
+      isSetAcceptablePriceImpactEnabled: q(selectIsSetAcceptablePriceImpactEnabled),
+      proDiscountFactor: q(selectProDiscountFactor),
+      feeDiscountFactor: q(selectFeeDiscountFactor),
+    })
+  );
+
+  if (!decreaseAmounts) {
+    return undefined;
+  }
+
+  return getCappedTpSlEstimatedPnl({
+    estimatedPnl: { pnlUsd: decreaseAmounts.realizedPnl, pnlPercentage: decreaseAmounts.realizedPnlPercentage },
+    collateralUsd: getTpSlCollateralUsdAtPrice({
+      collateralUsd: position.collateralUsd,
+      collateralAmountInIndexTokens: getCollateralAmountInIndexTokens({
+        collateralToken: position.collateralToken,
+        indexToken: position.indexToken,
+        collateralAmount: position.collateralAmount,
+        isLong: position.isLong,
+      }),
+      indexTokenDecimals: position.indexToken.decimals,
+      price: triggerPrice,
+    }),
+    triggerPrice,
+    liquidationPrice: position.liquidationPrice,
+    isLong: position.isLong,
+  });
+});
+
 export const selectOrderEditorIsRemainingPositionAboveMaxLeverage = createSelector((q) => {
   const order = q(selectOrderEditorOrder);
 
@@ -804,15 +983,28 @@ export const selectOrderEditorIsRemainingPositionAboveMaxLeverage = createSelect
     return false;
   }
 
-  const marginState = q(
-    makeSelectOrderDecreaseRemainingPositionMarginState(
-      order.key,
-      q(selectOrderEditorTriggerPrice),
-      q(selectOrderEditorSizeDeltaUsd)
-    )
-  );
+  const marginState = q(selectOrderEditorReceiveTokens)
+    ? q(selectOrderEditorDecreaseProjection)?.marginState
+    : q(
+        makeSelectOrderDecreaseRemainingPositionMarginState(
+          order.key,
+          q(selectOrderEditorTriggerPrice),
+          q(selectOrderEditorSizeDeltaUsd)
+        )
+      );
 
   return marginState?.isLiquidatable === true;
+});
+
+export const selectOrderEditorReceiveOutputs = createSelector((q): DecreaseReceiveOutput[] => {
+  const order = q(selectOrderEditorOrder);
+  if (!order || !q(selectOrderEditorReceiveTokens) || !q(selectOrderEditorExistingPosition)) return EMPTY_ARRAY;
+
+  return getDecreaseReceiveOutputs({
+    decreaseAmounts: q(selectOrderEditorDecreaseAmounts),
+    tokensData: q(selectTokensData),
+    shouldUnwrapNativeToken: order.srcChainId === 0n && order.shouldUnwrapNativeToken,
+  });
 });
 
 export const makeSelectOrderEditorPositionOrderError = createSelectorFactory(
@@ -879,6 +1071,9 @@ export const makeSelectOrderEditorPositionOrderError = createSelectorFactory(
       const resultingPositionMarginState = isIncrease
         ? q(makeSelectOrderIncreaseResultingPositionMarginState(orderKey, triggerPrice, order.sizeDeltaUsd))
         : undefined;
+      const decreaseMarginState = q(
+        makeSelectOrderDecreaseRemainingPositionMarginState(orderKey, triggerPrice, sizeDeltaUsd)
+      );
       const isIncreaseExecutableNow =
         isIncrease && indexToken
           ? getIsIncreaseOrderExecutableNow({
@@ -901,6 +1096,7 @@ export const makeSelectOrderEditorPositionOrderError = createSelectorFactory(
         resultingPositionMarginState,
         isResultingPositionCheckBlocking: isIncreaseExecutableNow,
         marginDepositNextLiqPrice: marginDepositProjections?.nextLiqPrice,
+        isCostUnpayable: (decreaseMarginState?.unpaidCostUsd ?? 0n) > 0n,
       });
     });
   }
