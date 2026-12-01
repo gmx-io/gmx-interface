@@ -9294,10 +9294,6 @@ msgstr "已為 {0} 簽署許可"
 msgid "Transaction failed: provider unavailable"
 msgstr "交易失敗：提供者不可用"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged)."
-msgstr ""
-
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "Switch to account {receiver} to complete this transfer."
 msgstr "切換至帳戶 {receiver} 以完成此轉帳。"
@@ -11658,6 +11654,10 @@ msgstr "自 2021 年上線的去中心化無許可鏈上交易所，具有深度
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL VOLUME"
 msgstr "總交易量"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
+msgstr ""
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"

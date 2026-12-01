@@ -9294,10 +9294,6 @@ msgstr "{0}에 대한 허가가 서명되었습니다"
 msgid "Transaction failed: provider unavailable"
 msgstr "거래 실패: 공급자를 사용할 수 없습니다"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged)."
-msgstr ""
-
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "Switch to account {receiver} to complete this transfer."
 msgstr "이 전송을 완료하려면 계정 {receiver}(으)로 전환하십시오."
@@ -11658,6 +11654,10 @@ msgstr "2021년부터 운영되는 깊은 유동성과 저비용의 탈중앙화
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL VOLUME"
 msgstr "총 거래량"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
+msgstr ""
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"

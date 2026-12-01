@@ -3,9 +3,11 @@ import { plural, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
 import { type ReactNode, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { ResponsiveContainer, Sankey, Tooltip, Treemap } from "recharts";
 
 import { useBreakpoints } from "lib/useBreakpoints";
+import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
 
 import { AppCard, AppCardSection } from "components/AppCard/AppCard";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
@@ -113,7 +115,7 @@ export function TopUsersCard() {
     <Card>
       <CardHead
         title={t`Top users by volume`}
-        note={t`Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged).`}
+        note={t`Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page.`}
         eyebrow={
           p === "All"
             ? t`Top 20 · all time`
@@ -147,7 +149,17 @@ export function TopUsersCard() {
                   <TableTr key={r.address}>
                     <TableTd className="text-typography-secondary numbers">{i + 1}</TableTd>
                     <TableTd className="whitespace-nowrap font-medium" title={r.address}>
-                      {fmtAddress(r.address)}
+                      {r.traderChainId ? (
+                        <Link
+                          to={buildAccountDashboardUrl(r.address, r.traderChainId, 2)}
+                          target="_blank"
+                          className="hover:underline focus-visible:underline"
+                        >
+                          {fmtAddress(r.address)}
+                        </Link>
+                      ) : (
+                        fmtAddress(r.address)
+                      )}
                     </TableTd>
                     <TableTd className="text-typography-secondary">{r.chains.join(", ")}</TableTd>
                     <TableTd className="whitespace-nowrap text-right numbers">{fmtFull(r.volume, "usd")}</TableTd>

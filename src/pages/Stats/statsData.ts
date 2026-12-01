@@ -108,7 +108,14 @@ export type StatsDailyData = {
 
 export type TopPeriod = "7D" | "30D" | "All";
 /** One of the traders with the largest perps volume (USD) in a period, largest first. */
-export type TopUserRow = { address: string; chains: string[]; volume: number; trades: number };
+export type TopUserRow = {
+  address: string;
+  chains: string[];
+  /** The chain to open the trader's page on: Arbitrum first, then Avalanche. Solana wallets have no trader page. */
+  traderChainId: number | undefined;
+  volume: number;
+  trades: number;
+};
 
 export type HolderType = "wallet" | "treasury" | "exchange" | "lp" | "protocol" | "burn";
 /**
@@ -510,6 +517,11 @@ function getTopUsers(doc: StatsPageRankingDocument | undefined): Record<TopPerio
     (doc?.periods[TOP_PERIODS_API[period]] ?? []).map((row) => ({
       address: row.account,
       chains: row.chains.map((chain) => CHAIN_NAMES[chain] ?? chain),
+      traderChainId: row.chains.includes("arbitrum")
+        ? ARBITRUM
+        : row.chains.includes("avalanche")
+          ? AVALANCHE
+          : undefined,
       volume: toNumber(row.volume, USD_DECIMALS),
       trades: row.trades,
     }));

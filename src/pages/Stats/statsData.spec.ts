@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ARBITRUM } from "config/chains";
+import { ARBITRUM, AVALANCHE } from "config/chains";
 import { getContract } from "config/contracts";
 import { TREASURY_WALLET_ADDRESSES } from "domain/stats/treasury/useTreasury";
 import type { StatsPageDocuments } from "domain/statsPage/types";
@@ -257,6 +257,31 @@ describe("buildStatsData", () => {
     expect(data.axis.start).toBe(ts("2026-11-28"));
     expect(data.axis.n).toBe(3);
     expect(buildStatsData({}).lastDay).toBeUndefined();
+  });
+
+  it("opens a top trader's page on Arbitrum, then Avalanche, and gives Solana wallets none", () => {
+    const row = (account: string, chains: string[]) => ({ account, chains, volume: usd(1), trades: 1 });
+    const data = buildStatsData({
+      "top-users": {
+        id: "top-users",
+        kind: "ranking",
+        unit: "usd",
+        dataThrough: "2026-11-30",
+        periods: {
+          "30d": [
+            row("0x1111111111111111111111111111111111111111", ["arbitrum", "avalanche"]),
+            row("0x2222222222222222222222222222222222222222", ["avalanche"]),
+            row("7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", ["solana"]),
+          ],
+        },
+      },
+    });
+
+    expect(data.topUsers["30D"].map((r) => [r.chains, r.traderChainId])).toEqual([
+      [["Arbitrum", "Avalanche"], ARBITRUM],
+      [["Avalanche"], AVALANCHE],
+      [["Solana"], undefined],
+    ]);
   });
 
   it("adds the GMX staked to the GM pools for the TVL, and keeps the GM pools on their own for the Liquidity tab", () => {

@@ -9294,10 +9294,6 @@ msgstr "Permit für {0} signiert"
 msgid "Transaction failed: provider unavailable"
 msgstr "Transaktion fehlgeschlagen: Anbieter nicht verfügbar"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged)."
-msgstr ""
-
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "Switch to account {receiver} to complete this transfer."
 msgstr "Wechseln Sie zum Konto {receiver}, um diese Übertragung abzuschließen."
@@ -11658,6 +11654,10 @@ msgstr "Dezentrale, genehmigungsfreie On-Chain-Börse mit tiefer Liquidität und
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL VOLUME"
 msgstr "GESAMTVOLUMEN"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
+msgstr ""
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"
