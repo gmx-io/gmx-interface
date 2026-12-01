@@ -18,6 +18,7 @@ import {
   type SolanaTriggerEntry,
 } from "domain/solana/solanaOrderActions";
 import { solanaActiveSession } from "lib/solana/activeSession";
+import { solanaSubmissionGate } from "lib/solana/submissionGate";
 import { DecreasePositionSwapType, OrderType, type OrderInfo, type PositionOrderInfo } from "sdk/utils/orders/types";
 import type { PositionInfo } from "sdk/utils/positions/types";
 import type { DecreasePositionAmounts } from "sdk/utils/trade/types";
@@ -145,7 +146,33 @@ it("refuses a second submission before the wallet and before any toast FESOL-56"
   act(() => submission.release());
 });
 
-it.each(["wallet", "network"] as const)(
+it("shares the wallet prompt gate with Pools and keeps a successor locked after a stale release TRD-116", () => {
+  render(
+    <GmxSdkProvider>
+      <Probe />
+    </GmxSdkProvider>
+  );
+  let releasePool!: () => void;
+  act(() => {
+    releasePool = solanaSubmissionGate.acquire(solanaActiveSession.getSession()!)!;
+  });
+  expect(state.acquire("owner")).toBeUndefined();
+  expect(mocks.prepare).not.toHaveBeenCalled();
+  expect(mocks.sign).not.toHaveBeenCalled();
+  act(() => releasePool());
+  let order!: NonNullable<ReturnType<typeof state.acquire>>;
+  act(() => {
+    order = state.acquire("owner")!;
+  });
+  expect(order).toBeDefined();
+  expect(solanaSubmissionGate.acquire(solanaActiveSession.getSession()!)).toBeUndefined();
+  act(() => releasePool());
+  expect(state.isSubmitting).toBe(true);
+  act(() => order.release());
+  expect(state.isSubmitting).toBe(false);
+});
+
+it.each(["wallet", "network", "connector"] as const)(
   "drops a signed order after the wallet or the network switches away and back FESOL-56: %s",
   async (change) => {
     const finishSigning = sendAfterSigning();
@@ -160,6 +187,10 @@ it.each(["wallet", "network"] as const)(
     act(() => {
       if (change === "wallet") {
         solanaActiveSession.publishWallet({ address: "other" });
+        solanaActiveSession.publishWallet({ address: "owner", signTransaction: mocks.sign });
+      }
+      if (change === "connector") {
+        solanaActiveSession.publishWallet({ address: "owner", walletId: "other", signTransaction: mocks.sign });
         solanaActiveSession.publishWallet({ address: "owner", signTransaction: mocks.sign });
       }
       for (const isSelected of change === "network" ? [false, true] : []) {

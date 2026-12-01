@@ -6,6 +6,7 @@ import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { getSolanaBalancesKey } from "domain/gmsol/useGmsolWalletBalances";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
+import { solanaSubmissionGate, getIsSolanaSubmitting, subscribeToSolanaSubmission } from "lib/solana/submissionGate";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import type { GmxApiSdk } from "sdk/clients/v2";
 
@@ -36,66 +37,34 @@ export type GmsolOrderSubmission = {
   release: () => void;
 };
 
-// The TradeBox and the order actions mount separately, and only one of them may prompt the wallet at a time.
-class GmsolOrderSubmitter {
-  private isSubmitting = false;
-  private readonly listeners = new Set<() => void>();
+export const subscribeToGmsolOrderSubmitter = subscribeToSolanaSubmission;
+export const getIsGmsolOrderSubmitting = getIsSolanaSubmitting;
 
-  subscribe(listener: () => void) {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  notify() {
-    this.listeners.forEach((listener) => listener());
-  }
-
-  getIsSubmitting() {
-    return this.isSubmitting;
-  }
-
-  // Synchronous, so a caller it refuses has neither shown a toast nor opened the wallet.
-  acquire({ owner, sdk }: { owner: string | undefined; sdk: GmxApiSdk | undefined }): GmsolOrderSubmission | undefined {
-    const session = solanaActiveSession.getSession();
-    if (this.isSubmitting || !sdk || !owner || session?.owner !== owner || !solanaActiveSession.getSigner())
-      return undefined;
-    this.isSubmitting = true;
-    this.notify();
-    let isReleased = false;
-    // A flow whose owner or network changed can no longer sign or send, so a stuck prompt stops blocking others.
-    const stopWatchingSession = solanaActiveSession.subscribe(() => {
-      if (!solanaActiveSession.getIsCurrent(session)) release();
-    });
-    const release = () => {
+function acquireGmsolOrder({
+  owner,
+  sdk,
+}: {
+  owner: string | undefined;
+  sdk: GmxApiSdk | undefined;
+}): GmsolOrderSubmission | undefined {
+  const session = solanaActiveSession.getSession();
+  if (!sdk || !owner || session?.owner !== owner || !solanaActiveSession.getSigner()) return undefined;
+  const releaseGate = solanaSubmissionGate.acquire(session);
+  if (!releaseGate) return undefined;
+  let isReleased = false;
+  return {
+    owner,
+    isActive: () => !isReleased && solanaActiveSession.getIsCurrent(session),
+    submit: async (action, options) => {
+      requireGmsol(!isReleased, "Solana order submission already ended");
+      return submitGmsolOrder(session, sdk, action, options);
+    },
+    release: () => {
       if (isReleased) return;
       isReleased = true;
-      stopWatchingSession();
-      this.isSubmitting = false;
-      this.notify();
-    };
-
-    return {
-      owner,
-      isActive: () => solanaActiveSession.getIsCurrent(session),
-      submit: async (action, options) => {
-        requireGmsol(!isReleased, "Solana order submission already ended");
-        return submitGmsolOrder(session, sdk, action, options);
-      },
-      release,
-    };
-  }
-}
-
-const gmsolOrderSubmitter = new GmsolOrderSubmitter();
-
-export function subscribeToGmsolOrderSubmitter(listener: () => void) {
-  return gmsolOrderSubmitter.subscribe(listener);
-}
-
-export function getIsGmsolOrderSubmitting() {
-  return gmsolOrderSubmitter.getIsSubmitting();
+      releaseGate();
+    },
+  };
 }
 
 async function submitGmsolOrder(
@@ -197,7 +166,7 @@ export function useGmsolOrderTransactions() {
   const sdk = useGmxSdk(SOLANA_NETWORK_ID);
   const wallet = useSolanaWalletSession();
   const isSubmitting = useSyncExternalStore(subscribeToGmsolOrderSubmitter, getIsGmsolOrderSubmitting);
-  const acquire = useCallback((owner: string | undefined) => gmsolOrderSubmitter.acquire({ owner, sdk }), [sdk]);
+  const acquire = useCallback((owner: string | undefined) => acquireGmsolOrder({ owner, sdk }), [sdk]);
 
   return {
     acquire,

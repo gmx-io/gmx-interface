@@ -34,13 +34,22 @@ export function withSolanaWalletPromptTimeout(prompt: Promise<Uint8Array>) {
   ]).finally(() => clearTimeout(timer));
 }
 
-export function broadcastSolanaTransaction({ rpc, wire }: { rpc: SolanaRpc; wire: Base64EncodedWireTransaction }) {
+export function broadcastSolanaTransaction({
+  rpc,
+  wire,
+  minContextSlot,
+}: {
+  rpc: SolanaRpc;
+  wire: Base64EncodedWireTransaction;
+  minContextSlot?: bigint;
+}) {
   return rpc
     .sendTransaction(wire, {
       encoding: "base64",
       skipPreflight: false,
       preflightCommitment: "confirmed",
       maxRetries: 0n,
+      ...(minContextSlot === undefined ? {} : { minContextSlot }),
     })
     .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
 }
