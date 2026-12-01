@@ -17,6 +17,7 @@ export async function sendCrossChainDepositTxn({
   quoteSendNativeFee,
   amount,
   callback,
+  validateBeforeSend,
 }: {
   chainId: SourceChainId;
   signer: WalletSigner;
@@ -27,6 +28,7 @@ export async function sendCrossChainDepositTxn({
   account: string;
   quoteSendNativeFee: bigint;
   callback?: TxnCallback<WalletTxnCtx>;
+  validateBeforeSend?: () => void;
 }) {
   const isNative = tokenAddress === zeroAddress;
   const value = quoteSendNativeFee + (isNative ? amount : 0n);
@@ -42,5 +44,6 @@ export async function sendCrossChainDepositTxn({
     }),
     value,
     callback,
+    validateBeforeSend,
   });
 }
