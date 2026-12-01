@@ -231,6 +231,7 @@ export function getDecreaseResultingPositionMarginState(
     proDiscountFactor,
     feeDiscountFactor,
     shouldValidateMinCollateralUsd: false,
+    cappedPnlHistory: position,
   });
 
   return { ...marginState, isCollateralWithdrawalCancelled, collateralDeltaAmount };
