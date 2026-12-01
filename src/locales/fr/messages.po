@@ -81,11 +81,6 @@ msgstr "Demande de dépôt"
 msgid "Sign each transaction on-chain using your own RPC, typically provided by your wallet.<0/><1/>Gas payments in {nativeTokenSymbol}."
 msgstr "Signez chaque transaction on-chain en utilisant votre propre RPC, généralement fourni par votre portefeuille.<0/><1/>Paiements de Gas en {nativeTokenSymbol}."
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Automatically compounds your GMX rewards without manual claiming"
-msgstr "Réinvestit automatiquement vos récompenses GMX sans récupération manuelle"
-
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Swap tokens in evenly distributed parts over a specified time"
 msgstr "Échanger des jetons en parts réparties uniformément sur une durée déterminée"
@@ -3112,7 +3107,6 @@ msgid "No results found"
 msgstr "Aucun résultat trouvé"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GM tokens and borrow against them"
 msgstr "Prêtez des tokens GM et empruntez en les utilisant comme garantie"
 
@@ -4858,8 +4852,8 @@ msgid "Insufficient GM pool liquidity"
 msgstr "Liquidité insuffisante dans le pool GM"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
-msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, and Beefy. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-msgstr "<0>Oui, nous vous encourageons à construire sur GMX ou à l'intégrer dans votre application DeFi. GMX est entièrement composable et déjà intégré à des centaines de protocoles dans l'écosystème, y compris des noms notables comme Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound et Beefy. Vous pouvez interagir directement avec les smart contracts GMX ou utiliser les API et SDK disponibles pour vous connecter aux flux de trading, de liquidité ou de données. Consultez la <1>documentation développeur GMX</1> pour commencer.</0>"
+msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
+msgstr "<0>Oui, nous vous encourageons à construire sur GMX ou à l'intégrer dans votre application DeFi. GMX est entièrement composable et déjà intégré à des centaines de protocoles dans l'écosystème, y compris des noms notables comme Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra et Compound. Vous pouvez interagir directement avec les smart contracts GMX ou utiliser les API et SDK disponibles pour vous connecter aux flux de trading, de liquidité ou de données. Consultez la <1>documentation développeur GMX</1> pour commencer.</0>"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
@@ -6349,7 +6343,6 @@ msgstr "Paxos sans frais est en pause"
 msgid "Current tier:"
 msgstr "Niveau actuel :"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GLV or GM tokens and borrow against them"
 msgstr "Prêtez vos tokens GLV ou GM et empruntez en les utilisant comme garantie"
@@ -8742,11 +8735,6 @@ msgstr "D'abord, vous convertissez des USDC en USDG dans votre portefeuille, pui
 msgid "No opportunities match your holdings"
 msgstr "Aucune opportunité ne correspond à vos avoirs"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Lend your tokens or borrow against them"
-msgstr "Prêtez vos jetons ou empruntez en les utilisant comme garantie"
-
 #: src/components/AppHeader/AppHeaderLogo.tsx
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -10084,10 +10072,6 @@ msgstr "Classement des traders sur GMX V2"
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL REBATES"
 msgstr "TOTAL DES REMISES"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Single-sided liquidity vaults with active hedging and rebalancing to minimize impermanent loss"
-msgstr "Vaults de liquidité unilatéraux avec couverture et rééquilibrage actifs pour minimiser la perte impermanente"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set trigger price below liquidation price"

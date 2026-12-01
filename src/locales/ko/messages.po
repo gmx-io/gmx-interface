@@ -81,11 +81,6 @@ msgstr "입금 요청"
 msgid "Sign each transaction on-chain using your own RPC, typically provided by your wallet.<0/><1/>Gas payments in {nativeTokenSymbol}."
 msgstr "일반적으로 지갑에서 제공하는 자체 RPC를 사용하여 각 트랜잭션을 온체인에서 서명합니다.<0/><1/>Gas 수수료는 {nativeTokenSymbol}로 지불합니다."
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Automatically compounds your GMX rewards without manual claiming"
-msgstr "수동 수령 없이 GMX 보상을 자동으로 재투자합니다"
-
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Swap tokens in evenly distributed parts over a specified time"
 msgstr "지정된 시간에 걸쳐 균등 분할로 토큰을 스왑합니다"
@@ -3112,7 +3107,6 @@ msgid "No results found"
 msgstr "결과 없음"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GM tokens and borrow against them"
 msgstr "GM 토큰을 대여하고 이를 담보로 차입합니다"
 
@@ -4858,8 +4852,8 @@ msgid "Insufficient GM pool liquidity"
 msgstr "GM 풀 유동성 부족"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
-msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, and Beefy. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-msgstr "<0>네, GMX를 기반으로 개발하거나 DeFi 앱에 통합하는 것을 권장합니다. GMX는 완전한 조합성을 갖추고 있으며 Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, Beefy 등 생태계 전반의 수백 개 프로토콜과 이미 통합되어 있습니다. GMX 스마트 컨트랙트와 직접 상호작용하거나 제공되는 API 및 SDK를 사용하여 거래, 유동성 또는 데이터 흐름에 연결할 수 있습니다. 시작하려면 <1>GMX 개발자 문서</1>를 확인하십시오.</0>"
+msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
+msgstr "<0>네, GMX를 기반으로 개발하거나 DeFi 앱에 통합하는 것을 권장합니다. GMX는 완전한 조합성을 갖추고 있으며 Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound 등 생태계 전반의 수백 개 프로토콜과 이미 통합되어 있습니다. GMX 스마트 컨트랙트와 직접 상호작용하거나 제공되는 API 및 SDK를 사용하여 거래, 유동성 또는 데이터 흐름에 연결할 수 있습니다. 시작하려면 <1>GMX 개발자 문서</1>를 확인하십시오.</0>"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
@@ -6349,7 +6343,6 @@ msgstr "Paxos 수수료 무료가 일시 중지되었습니다"
 msgid "Current tier:"
 msgstr "현재 등급:"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GLV or GM tokens and borrow against them"
 msgstr "GLV 또는 GM 토큰을 대여하고 이를 담보로 차입합니다"
@@ -8742,11 +8735,6 @@ msgstr "먼저 지갑에서 USDC를 USDG로 변환한 다음 구매를 확인합
 msgid "No opportunities match your holdings"
 msgstr "보유 자산과 일치하는 기회가 없습니다"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Lend your tokens or borrow against them"
-msgstr "토큰을 대여하거나 담보로 차입하십시오"
-
 #: src/components/AppHeader/AppHeaderLogo.tsx
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -10084,10 +10072,6 @@ msgstr "GMX V2 트레이더 리더보드"
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL REBATES"
 msgstr "총 리베이트"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Single-sided liquidity vaults with active hedging and rebalancing to minimize impermanent loss"
-msgstr "비영구적 손실을 최소화하기 위해 능동적 헤징 및 리밸런싱을 수행하는 단일 자산 유동성 볼트"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set trigger price below liquidation price"

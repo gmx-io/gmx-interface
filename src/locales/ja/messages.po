@@ -81,11 +81,6 @@ msgstr "入金リクエスト"
 msgid "Sign each transaction on-chain using your own RPC, typically provided by your wallet.<0/><1/>Gas payments in {nativeTokenSymbol}."
 msgstr "ご自身のRPC（通常はウォレットが提供）を使用して、各トランザクションにオンチェーンで署名します。<0/><1/>Gasの支払いは{nativeTokenSymbol}で行われます。"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Automatically compounds your GMX rewards without manual claiming"
-msgstr "GMXの報酬を手動で受け取ることなく自動的に複利運用します"
-
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Swap tokens in evenly distributed parts over a specified time"
 msgstr "トークンを指定期間にわたり均等に分割してスワップ"
@@ -3112,7 +3107,6 @@ msgid "No results found"
 msgstr "結果が見つかりません"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GM tokens and borrow against them"
 msgstr "GMトークンを貸し出し、それを担保に借入する"
 
@@ -4858,8 +4852,8 @@ msgid "Insufficient GM pool liquidity"
 msgstr "GMプールの流動性が不足しています"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
-msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, and Beefy. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-msgstr "<0>はい、GMXを基盤として構築したり、DeFiアプリに統合したりすることを推奨しています。GMXは完全にコンポーザブルで、Pendle、Dolomite、Radiant、Silo Finance、Venus Protocol、Abracadabra、Compound、Beefyなどの著名なプロトコルを含む、エコシステム全体の数百のプロトコルにすでに統合されています。GMXのスマートコントラクトと直接やり取りしたり、利用可能なAPIやSDKを使用して取引、流動性、データフローに接続したりできます。まずは<1>GMX開発者ドキュメント</1>をご確認ください。</0>"
+msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
+msgstr "<0>はい、GMXを基盤として構築したり、DeFiアプリに統合したりすることを推奨しています。GMXは完全にコンポーザブルで、Pendle、Dolomite、Radiant、Silo Finance、Venus Protocol、Abracadabra、Compoundなどの著名なプロトコルを含む、エコシステム全体の数百のプロトコルにすでに統合されています。GMXのスマートコントラクトと直接やり取りしたり、利用可能なAPIやSDKを使用して取引、流動性、データフローに接続したりできます。まずは<1>GMX開発者ドキュメント</1>をご確認ください。</0>"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
@@ -6349,7 +6343,6 @@ msgstr "Paxos手数料無料は一時停止中です"
 msgid "Current tier:"
 msgstr "現在のティア:"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GLV or GM tokens and borrow against them"
 msgstr "GLVまたはGMトークンを貸し出し、それを担保に借り入れます"
@@ -8742,11 +8735,6 @@ msgstr "まずウォレット内でUSDCをUSDGに変換し、その後購入を�
 msgid "No opportunities match your holdings"
 msgstr "お持ちの資産に一致する機会はありません"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Lend your tokens or borrow against them"
-msgstr "トークンを貸し出すか、それを担保に借り入れができます"
-
 #: src/components/AppHeader/AppHeaderLogo.tsx
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -10084,10 +10072,6 @@ msgstr "GMX V2トレーダーリーダーボード"
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL REBATES"
 msgstr "合計リベート"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Single-sided liquidity vaults with active hedging and rebalancing to minimize impermanent loss"
-msgstr "インパーマネントロスを最小化するため、アクティブなヘッジとリバランスを行うシングルサイド流動性ボールト"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set trigger price below liquidation price"

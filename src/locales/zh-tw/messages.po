@@ -81,11 +81,6 @@ msgstr "請求存入"
 msgid "Sign each transaction on-chain using your own RPC, typically provided by your wallet.<0/><1/>Gas payments in {nativeTokenSymbol}."
 msgstr "使用您自己的 RPC（通常由您的錢包提供）在鏈上簽署每筆交易。<0/><1/>Gas 以 {nativeTokenSymbol} 支付。"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Automatically compounds your GMX rewards without manual claiming"
-msgstr "自動將您的 GMX 獎勵以複利方式再投入，無需手動領取"
-
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Swap tokens in evenly distributed parts over a specified time"
 msgstr "在指定時間內將代幣均分為多份進行兌換"
@@ -3112,7 +3107,6 @@ msgid "No results found"
 msgstr "未找到結果"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GM tokens and borrow against them"
 msgstr "出借 GM 代幣並以其作為抵押進行借款"
 
@@ -4858,8 +4852,8 @@ msgid "Insufficient GM pool liquidity"
 msgstr "GM 池流動性不足"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
-msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, and Beefy. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-msgstr "<0>是的，我們鼓勵您在 GMX 之上進行開發或將其整合至您的 DeFi 應用程式。GMX 具有完全的可組合性，已與生態系統中數百個協議整合，包括 Pendle、Dolomite、Radiant、Silo Finance、Venus Protocol、Abracadabra、Compound 和 Beefy 等知名專案。您可以直接與 GMX 智慧合約互動，或使用可用的 API 和 SDK 接入交易、流動性或資料流。請查看 <1>GMX 開發者文件</1>以開始使用。</0>"
+msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
+msgstr "<0>是的，我們鼓勵您在 GMX 之上進行開發或將其整合至您的 DeFi 應用程式。GMX 具有完全的可組合性，已與生態系統中數百個協議整合，包括 Pendle、Dolomite、Radiant、Silo Finance、Venus Protocol、Abracadabra 和 Compound 等知名專案。您可以直接與 GMX 智慧合約互動，或使用可用的 API 和 SDK 接入交易、流動性或資料流。請查看 <1>GMX 開發者文件</1>以開始使用。</0>"
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
@@ -6349,7 +6343,6 @@ msgstr "Paxos 零費用已暫停"
 msgid "Current tier:"
 msgstr "目前等級："
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GLV or GM tokens and borrow against them"
 msgstr "出借 GLV 或 GM 代幣並以其作為抵押借款"
@@ -8742,11 +8735,6 @@ msgstr "您先在錢包中將 USDC 轉換為 USDG，然後確認買入。若買�
 msgid "No opportunities match your holdings"
 msgstr "沒有符合您持有資產的機會"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Lend your tokens or borrow against them"
-msgstr "借出您的代幣或以其為抵押借入"
-
 #: src/components/AppHeader/AppHeaderLogo.tsx
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -10084,10 +10072,6 @@ msgstr "GMX V2 交易者排行榜"
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL REBATES"
 msgstr "總返佣"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Single-sided liquidity vaults with active hedging and rebalancing to minimize impermanent loss"
-msgstr "單邊流動性金庫，透過主動對沖與再平衡來最小化無常損失"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set trigger price below liquidation price"
