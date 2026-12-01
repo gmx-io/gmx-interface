@@ -12,6 +12,7 @@ import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks
 import {
   selectAccountWhitelistsResult,
   selectChainId,
+  selectNetworkId,
   selectGlvAndMarketsInfoData,
   selectMultichainMarketTokensBalancesIsLoading,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -100,6 +101,7 @@ export function GmListItem({
   isEstimated365dFeesUnavailable?: boolean;
 }) {
   const chainId = useSelector(selectChainId);
+  const networkId = useSelector(selectNetworkId);
   const marketsInfoData = useSelector(selectGlvAndMarketsInfoData);
   const tokensData = useTokensData();
   const daysConsidered = useDaysConsideredInMarketsApr();
@@ -108,7 +110,7 @@ export function GmListItem({
   const multichainMarketTokenBalances = multichainMarketTokensBalances[token.address];
   const isMultichainBalancesLoading = useSelector(selectMultichainMarketTokensBalancesIsLoading);
   const whitelistsResult = useSelector(selectAccountWhitelistsResult);
-  const hasBalanceOutsideWallet = getHasBalanceOutsideWallet(multichainMarketTokenBalances, chainId);
+  const hasBalanceOutsideWallet = getHasBalanceOutsideWallet(multichainMarketTokenBalances, networkId);
 
   const marketOrGlv = getByKey(marketsInfoData, token?.address);
 

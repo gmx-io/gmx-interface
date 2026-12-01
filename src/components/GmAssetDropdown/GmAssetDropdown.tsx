@@ -4,8 +4,8 @@ import { t, Trans } from "@lingui/macro";
 import React, { useCallback, type ReactNode } from "react";
 import { createBreakpoint } from "react-use";
 
-import { getExplorerUrl } from "config/chains";
-import { getIcon } from "config/icons";
+import { getExplorerUrl, isSolanaNetwork } from "config/chains";
+import { getChainIcon } from "config/icons";
 import {
   GlvAndGmMarketsInfoData,
   GlvOrMarketInfo,
@@ -61,14 +61,15 @@ const handleMenuItemsClick = (e: React.MouseEvent) => {
 };
 
 export default function GmAssetDropdown({ token, marketsInfoData, tokensData, position }: Props) {
-  const { chainId } = useChainId();
-  const { active, walletClient } = useWallet();
-  const chainIcon = getIcon(chainId, "network");
+  const { networkId } = useChainId();
+  const { active: evmActive, walletClient } = useWallet();
+  const active = !isSolanaNetwork(networkId) && evmActive;
+  const chainIcon = getChainIcon(networkId);
 
   const market = getByKey(marketsInfoData, token?.address);
   const longToken = getTokenData(tokensData, market?.longTokenAddress);
   const shortToken = getTokenData(tokensData, market?.shortTokenAddress);
-  const explorerUrl = getExplorerUrl(chainId);
+  const explorerUrl = getExplorerUrl(networkId);
   const useBreakpoint = createBreakpoint({ S: 0, M: 600 });
   const breakpoint = useBreakpoint();
   const marketName = renderMarketName(market);

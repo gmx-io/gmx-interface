@@ -111,7 +111,6 @@ const EVM_ONLY_PAGE_PATHS = [
   "/price_impact_rebates_stats",
   "/stats",
   "/earn",
-  "/pools",
   "/leaderboard",
   "/competitions",
   "/referrals",
@@ -138,6 +137,8 @@ function SolanaTradePage({ openSettings }: { openSettings: () => void }) {
   );
 }
 
+const LazySolanaPools = lazy(() => import("pages/Pools/SolanaPools"));
+
 function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
   return (
     <Switch>
@@ -153,6 +154,11 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/rpc-debug">
         <RpcDebugPage />
+      </Route>
+      <Route path="/pools">
+        <Suspense fallback={<Trans>Loading...</Trans>}>
+          <LazySolanaPools />
+        </Suspense>
       </Route>
       <Route path={EVM_ONLY_PAGE_PATHS}>
         <EvmNetworksOnlyNotice />

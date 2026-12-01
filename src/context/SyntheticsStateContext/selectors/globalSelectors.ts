@@ -8,6 +8,8 @@ import { getMarketPositionLimits } from "sdk/utils/markets";
 import { SyntheticsState } from "../SyntheticsStateContextProvider";
 import { createSelector, createSelectorDeprecated, createSelectorFactory } from "../utils";
 
+export const selectNetworkId = (s: SyntheticsState) => s.globals.networkId ?? s.globals.chainId;
+
 export const selectAccount = (s: SyntheticsState) => s.globals.account;
 export const selectSigner = (s: SyntheticsState) => s.globals.signer;
 export const selectOrdersInfoData = (s: SyntheticsState) => s.globals.ordersInfo.ordersInfoData;

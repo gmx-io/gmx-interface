@@ -2,14 +2,16 @@ import { Trans, t } from "@lingui/macro";
 import mapValues from "lodash/mapValues";
 import { useMemo, useState } from "react";
 
+import { isSolanaNetwork } from "config/chains";
+import { usePoolsData } from "context/PoolsDetailsContext/PoolsDataContext";
 import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
 import {
   selectAccountWhitelistsResult,
   selectChainId,
+  selectNetworkId,
   selectDepositMarketTokensData,
   selectMarketsInfoData,
   selectProgressiveDepositMarketTokensDataWithoutGlv,
-  selectSrcChainId,
   selectUsdgBoostAprResult,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
@@ -24,12 +26,10 @@ import { MarketTokensAPRData, getTotalGmInfo } from "domain/synthetics/markets";
 import { useMarketsListingDates } from "domain/synthetics/markets/useMarketsListingDates";
 import { PerformanceData } from "domain/synthetics/markets/usePerformanceAnnualized";
 import { PerformanceSnapshotsData } from "domain/synthetics/markets/usePerformanceSnapshots";
-import { useUserEarnings } from "domain/synthetics/markets/useUserEarnings";
 import { getUsdgLaunchBoost, getUsdgLaunchBoostApr } from "domain/synthetics/usdgLaunchBoost/utils";
 import { getWhitelistedMarketAddresses } from "domain/synthetics/whitelists/utils";
 import { useLocalizedMap } from "lib/i18n";
 import { getByKey } from "lib/objects";
-import useWallet from "lib/wallets/useWallet";
 import PoolsCard from "pages/Pools/PoolsCard";
 import { usePoolsIsMobilePage } from "pages/Pools/usePoolsIsMobilePage";
 import { getAddressKey } from "sdk/utils/address";
@@ -79,7 +79,7 @@ export function GmList({
   performanceSnapshots,
 }: Props) {
   const chainId = useSelector(selectChainId);
-  const srcChainId = useSelector(selectSrcChainId);
+  const networkId = useSelector(selectNetworkId);
   const marketsInfo = useSelector(selectMarketsInfoData);
   const marketTokensData = useSelector(selectDepositMarketTokensData);
   const progressiveMarketTokensData = useSelector(selectProgressiveDepositMarketTokensDataWithoutGlv);
@@ -87,14 +87,14 @@ export function GmList({
   const whitelistsResult = useSelector(selectAccountWhitelistsResult);
   const usdgBoostAprResult = useSelector(selectUsdgBoostAprResult);
 
-  const { active } = useWallet();
+  const { earnings, isWalletConnected: active } = usePoolsData();
   const {
     userEarnings,
     isLoading: isUserEarningsLoading,
     isUnavailable: isUserEarningsUnavailable,
     isEstimated365dFeesLoading,
     isEstimated365dFeesUnavailable,
-  } = useUserEarnings(chainId, srcChainId);
+  } = earnings;
   const { orderBy, direction, getSorterProps } = useSorterHandlers<SortField>("gm-list");
   const [searchText, setSearchText] = useState("");
   const { topLevelTab, subCategoryTab, setSubCategoryTab, favoriteTokens, toggleFavoriteToken } =
@@ -197,15 +197,22 @@ export function GmList({
   });
 
   const { currentPage, currentData, pageCount, setCurrentPage } = usePagination(
-    `${chainId} ${direction} ${orderBy} ${searchText}`,
+    `${networkId} ${direction} ${orderBy} ${searchText}`,
     filteredGmTokens,
     DEFAULT_PAGE_SIZE
   );
 
   const userTotalGmInfo = useMemo(() => {
     if (!active || !marketTokensData) return;
-    return getTotalGmInfo({ tokensData: marketTokensData, multichainMarketTokensBalances, chainId });
-  }, [active, chainId, marketTokensData, multichainMarketTokensBalances]);
+    if (
+      isSolanaNetwork(networkId) &&
+      Object.values(marketTokensData).some(
+        (token) => token.symbol === "GM" && (token.walletBalance === undefined || token.stakedBalance === undefined)
+      )
+    )
+      return;
+    return getTotalGmInfo({ tokensData: marketTokensData, multichainMarketTokensBalances, chainId: networkId });
+  }, [active, networkId, marketTokensData, multichainMarketTokensBalances]);
 
   const rows =
     currentData.length > 0 &&
@@ -341,7 +348,9 @@ export function GmList({
                     <TableTh>
                       <Sorter {...getSorterProps("balance")}>
                         <GmTokensTotalBalanceInfo
+                          decimals={isSolanaNetwork(networkId) ? 9 : 18}
                           balance={userTotalGmInfo?.balance}
+                          balanceLabel={isSolanaNetwork(networkId) ? t`Total balance` : undefined}
                           balanceUsd={userTotalGmInfo?.balanceUsd}
                           userEarnings={userEarnings}
                           isUserEarningsLoading={isUserEarningsLoading}

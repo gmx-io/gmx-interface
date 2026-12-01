@@ -58,7 +58,7 @@ export const GmTokensBalanceInfo = ({
   const balanceUsd = getPlatformTokenBalanceAfterThreshold(multichainBalances?.totalBalanceUsd);
 
   const content =
-    token && balance !== 0n ? (
+    token && (balance !== 0n || isMultichainBalancesLoading) ? (
       <TokenValuesInfoCell
         value={formatBalanceAmount(balance, token.decimals)}
         usd={balanceUsd !== 0n ? <UsdValue usd={balanceUsd} /> : "..."}
@@ -81,6 +81,7 @@ export const GmTokensBalanceInfo = ({
       <MultichainBalanceTooltip multichainBalances={multichainBalances} symbol={symbol} decimals={token?.decimals} />
     );
   }, [hasChainBalances, balanceUsd, multichainBalances, symbol, token?.decimals]);
+  const hasStakedBreakdown = token?.stakedBalance !== undefined && token.walletBalance !== undefined;
   const hasEarnedFees = earnedTotal !== undefined || earnedRecently !== undefined;
   const hasEstimated365dFees = earnedExpected365d !== undefined && earnedExpected365d > 0n;
   const shouldShowFeesLoading = !isGlv && isUserEarningsLoading && balance !== 0n;
@@ -97,13 +98,14 @@ export const GmTokensBalanceInfo = ({
   const shouldShowFeeRows = shouldShowEarnedFeeRows || shouldShowEstimated365dFeeRow;
 
   const tooltipContent = useMemo(() => {
-    if (!shouldShowFeeRows && !hasChainBalances) {
+    if (!shouldShowFeeRows && !hasChainBalances && !hasStakedBreakdown) {
       return null;
     }
 
     return (
       <TooltipContent>
         {multichainBalanceTooltip}
+        {hasStakedBreakdown && <PoolTokenBalanceBreakdown token={token} symbol={symbol} />}
         {shouldShowEarnedFeeRows && (
           <TooltipRow
             label={t`Total earned fees`}
@@ -189,6 +191,9 @@ export const GmTokensBalanceInfo = ({
     earnedRecently,
     earnedTotal,
     hasChainBalances,
+    hasStakedBreakdown,
+    token,
+    symbol,
     hasEarnedFees,
     hasEstimated365dFees,
     multichainBalanceTooltip,
@@ -202,7 +207,7 @@ export const GmTokensBalanceInfo = ({
     shouldShowFeesUnavailable,
   ]);
 
-  if (!shouldShowFeeRows && !hasChainBalances) {
+  if (!shouldShowFeeRows && !hasChainBalances && !hasStakedBreakdown) {
     return content;
   }
 
@@ -214,6 +219,7 @@ export const GmTokensBalanceInfo = ({
 export const GmTokensTotalBalanceInfo = ({
   balance,
   balanceUsd,
+  decimals = 18,
   userEarnings,
   isUserEarningsLoading = false,
   isUserEarningsUnavailable = false,
@@ -222,9 +228,11 @@ export const GmTokensTotalBalanceInfo = ({
   hasBalanceOutsideWallet = false,
   tooltipPosition,
   label,
+  balanceLabel,
 }: {
   balance?: bigint;
   balanceUsd?: bigint;
+  decimals?: number;
   userEarnings: UserEarningsData | null;
   isUserEarningsLoading?: boolean;
   isUserEarningsUnavailable?: boolean;
@@ -233,6 +241,7 @@ export const GmTokensTotalBalanceInfo = ({
   hasBalanceOutsideWallet?: boolean;
   tooltipPosition?: StandardTooltipPosition;
   label: string;
+  balanceLabel?: string;
 }) => {
   const shouldShowIncentivesNote = useLpIncentivesIsActive();
   const daysConsidered = useDaysConsideredInMarketsApr();
@@ -252,8 +261,10 @@ export const GmTokensTotalBalanceInfo = ({
     return (
       <TooltipContent>
         <TooltipRow
-          label={t`Wallet`}
-          value={<AmountWithUsdBalance amount={balance} decimals={18} symbol="GM" usd={balanceUsd} usdAsPrimary />}
+          label={balanceLabel ?? t`Wallet`}
+          value={
+            <AmountWithUsdBalance amount={balance} decimals={decimals} symbol="GM" usd={balanceUsd} usdAsPrimary />
+          }
         />
         {shouldShowEarningsRows && (
           <>
@@ -340,7 +351,9 @@ export const GmTokensTotalBalanceInfo = ({
     );
   }, [
     balance,
+    balanceLabel,
     balanceUsd,
+    decimals,
     areEarningsAvailable,
     areEstimated365dFeesAvailable,
     daysConsidered,
@@ -370,4 +383,23 @@ export const GmTokensTotalBalanceInfo = ({
 
 function useLpIncentivesIsActive() {
   return useIncentiveStats()?.lp?.isActive ?? false;
+}
+
+export function PoolTokenBalanceBreakdown({
+  token,
+  symbol,
+}: {
+  token: ProgressiveTokenData | undefined;
+  symbol: string;
+}) {
+  if (token?.walletBalance === undefined || token.stakedBalance === undefined) return null;
+  return (
+    <>
+      <TooltipRow label={t`Wallet`} value={`${formatBalanceAmount(token.walletBalance, token.decimals)} ${symbol}`} />
+      <TooltipRow label={t`Staked`} value={`${formatBalanceAmount(token.stakedBalance, token.decimals)} ${symbol}`} />
+      <TooltipFootnote>
+        <Trans>Only wallet tokens are available for withdrawal.</Trans>
+      </TooltipFootnote>
+    </>
+  );
 }
