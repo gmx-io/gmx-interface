@@ -812,6 +812,7 @@ export function getIsFullClose(p: {
     sizeInTokens: position.sizeInTokens,
     markPrice: indexPrice,
     isLong,
+    cappedPnlHistory: position,
   });
 
   const realizedPnl = bigMath.mulDiv(estimatedPnl, sizeDeltaUsd, position.sizeInUsd);

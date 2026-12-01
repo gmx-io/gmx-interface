@@ -107,6 +107,7 @@ export function getMarginDepositProjections(p: {
           sizeInTokens: position.sizeInTokens,
           markPrice: triggerPrice,
           isLong: position.isLong,
+          cappedPnlHistory: position,
         })
       : position.pnl;
 

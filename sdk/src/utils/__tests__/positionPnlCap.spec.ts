@@ -5,7 +5,7 @@ import { mockMarketsInfoData, mockTokensData } from "test/mock";
 import { getMarketPnl, getPositiveMarketPnl } from "utils/markets";
 import type { MarketInfo } from "utils/markets/types";
 import { expandDecimals } from "utils/numbers";
-import { getPositionPnlUsd } from "utils/positions";
+import { getPositionInfo, getPositionPnlUsd } from "utils/positions";
 
 const MARKET_KEY = "ETH-ETH-USDC";
 
@@ -127,5 +127,60 @@ describe("per-position pnl cap (v2.2c parity)", () => {
     expect(getPositiveMarketPnl(marketInfo, true, false)).toBe(usd(1_200_000));
     expect(getMarketPnl(marketInfo, true, true)).toBe(usd(1_200_000));
     expect(getLongPositionPnl(marketInfo)).toBe(usd(75_000));
+  });
+});
+
+describe("capped-close history (2.2.1)", () => {
+  it("rebuilds the pool and bounds the positions list pnl with the position's capped closes TRD-242", () => {
+    const btc = (amount: number) => expandDecimals(Math.round(amount * 1000), 5);
+    const tokensData = mockTokensData({ BTC: { prices: { minPrice: usd(34_000), maxPrice: usd(34_000) } } });
+    // longs make $1.05M, the cap is 30% of the pool: 98.125 BTC plus the 1.875 BTC paid out by the capped close
+    const marketInfo = mockMarketsInfoData(tokensData, ["BTC-BTC-USDC"], {
+      "BTC-BTC-USDC": {
+        longPoolAmount: btc(98.125),
+        maxPnlFactorForTradersLong: expandDecimals(3, 29),
+        longInterestInTokens: btc(60),
+        longInterestUsd: usd(990_000),
+      },
+    })["BTC-BTC-USDC"];
+
+    const { pnl } = getPositionInfo({
+      position: {
+        key: "",
+        contractKey: "",
+        account: "",
+        marketAddress: marketInfo.marketTokenAddress,
+        collateralTokenAddress: "USDC",
+        sizeInUsd: usd(100_000),
+        sizeInTokens: btc(5),
+        collateralAmount: expandDecimals(10_000, 6),
+        pendingBorrowingFeesUsd: 0n,
+        increasedAtTime: 0n,
+        decreasedAtTime: 0n,
+        isLong: true,
+        fundingFeeAmount: 0n,
+        claimableLongTokenAmount: 0n,
+        claimableShortTokenAmount: 0n,
+        pnl: 0n,
+        positionFeeAmount: 0n,
+        traderDiscountAmount: 0n,
+        uiFeeAmount: 0n,
+        pendingImpactAmount: 0n,
+        positionValueInUsd: 0n,
+        data: "",
+        // a capped half close at $40k paid $75k of $100k
+        realizedPnlUsd: usd(75_000),
+        realizedUncappedPnlUsd: usd(100_000),
+        cappedPnlPoolTokenAmount: btc(1.875),
+        cappedPnlAllowancePerPrice: btc(1.875) * expandDecimals(1, 30),
+      },
+      marketInfo,
+      minCollateralUsd: usd(1),
+      userReferralInfo: undefined,
+      uiFeeFactor: 0n,
+    });
+
+    // $70k uncapped * cap $1.02M / pool $1.15M (incl. $25k forgone and $75k paid), plus the $63,750 allowance, minus $75k
+    expect(pnl).toBe((usd(70_000) * usd(1_020_000)) / usd(1_150_000) + usd(63_750) - usd(75_000));
   });
 });

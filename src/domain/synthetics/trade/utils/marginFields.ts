@@ -126,7 +126,7 @@ function capSizeDeltaByResultingPositionMargin({
       return sizeDeltaUsdBound;
     }
 
-    resultingExistingPosition = { sizeInUsd, sizeInTokens, collateralAmount, pendingImpactAmount };
+    resultingExistingPosition = { ...existingPosition, sizeInUsd, sizeInTokens, collateralAmount, pendingImpactAmount };
   }
 
   const isSizeDeltaValid = (sizeDeltaUsd: bigint): boolean => {

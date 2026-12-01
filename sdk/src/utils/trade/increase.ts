@@ -1190,6 +1190,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
           sizeInTokens: nextSizeInTokens,
           markPrice: indexPrice,
           isLong,
+          cappedPnlHistory: existingPosition,
         })
       : undefined;
 
