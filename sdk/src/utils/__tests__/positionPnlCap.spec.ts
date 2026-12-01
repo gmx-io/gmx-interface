@@ -178,6 +178,7 @@ describe("capped-close history (2.2.1)", () => {
       marketInfo,
       minCollateralUsd: usd(1),
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       uiFeeFactor: 0n,
     });
 

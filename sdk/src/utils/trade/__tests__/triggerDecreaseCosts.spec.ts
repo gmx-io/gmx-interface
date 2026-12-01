@@ -94,6 +94,7 @@ function closeHalf(p: {
     isLong,
     minCollateralUsd: expandDecimals(1, USD_DECIMALS),
     userReferralInfo: undefined,
+    proDiscountFactor: undefined,
     priceImpactDiffUsd: amounts.priceImpactDiffUsd,
     collateralPrice: amounts.collateralPrice,
   });

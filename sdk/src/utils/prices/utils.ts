@@ -4,6 +4,7 @@ import {
   capPositionImpactUsdByMaxPriceImpactFactor,
   getCappedPositionImpactUsd,
   getPriceImpactByAcceptablePrice,
+  getPriceImpactDeltaAmount,
 } from "utils/fees";
 import { getGmsolIncreaseSizeDeltaInTokens, getGmsolUsdAmount, GMSOL_PRECISION_SCALE } from "utils/gmsol";
 import type { MarketInfo } from "utils/markets/types";
@@ -280,18 +281,21 @@ export function getIncreaseExecutionPrice(p: {
   const { indexToken } = p.marketInfo;
   const tokenUnit = expandDecimals(1, indexToken.decimals);
   // a limit order executes at its trigger price
-  const prices = p.isLimit ? { minPrice: p.indexPrice, maxPrice: p.indexPrice } : indexToken.prices;
+  const executionIndexToken = p.isLimit
+    ? { ...indexToken, prices: { minPrice: p.indexPrice, maxPrice: p.indexPrice } }
+    : indexToken;
   const baseSizeDeltaInTokens =
     p.sizeDeltaInTokens ?? convertToTokenAmountForIncrease(p.sizeDeltaUsd, indexToken.decimals, p.indexPrice, p.isLong);
 
-  if (baseSizeDeltaInTokens === undefined || prices.minPrice <= 0n || prices.maxPrice <= 0n) {
+  if (
+    baseSizeDeltaInTokens === undefined ||
+    executionIndexToken.prices.minPrice <= 0n ||
+    executionIndexToken.prices.maxPrice <= 0n
+  ) {
     return undefined;
   }
 
-  const priceImpactAmount =
-    p.priceImpactDeltaUsd > 0n
-      ? (p.priceImpactDeltaUsd * tokenUnit) / prices.maxPrice
-      : roundUpMagnitudeDivision(p.priceImpactDeltaUsd * tokenUnit, prices.minPrice);
+  const priceImpactAmount = getPriceImpactDeltaAmount(executionIndexToken, p.priceImpactDeltaUsd);
   const sizeDeltaInTokens = p.isLong
     ? baseSizeDeltaInTokens + priceImpactAmount
     : baseSizeDeltaInTokens - priceImpactAmount;

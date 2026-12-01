@@ -392,7 +392,7 @@ type LiquidationPriceParams = {
   isLong: boolean;
   useMaxPriceImpact?: boolean;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   cappedPnlHistory?: PositionCappedPnlHistory;
 };
@@ -834,7 +834,7 @@ export function getMinCollateralUsdForLiquidationPrice(p: {
   pnl: bigint;
   isLong: boolean;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
 }): bigint {
   const { sizeInUsd, sizeInTokens, marketInfo, pendingImpactAmount, minCollateralUsd, pnl, isLong, userReferralInfo } =
@@ -1045,13 +1045,15 @@ function getFundingAmount(
   return bigMath.mulDiv(positionSizeInUsd, fundingDiffFactor, PRECISION * FLOAT_PRECISION_SQRT);
 }
 
-type MarketAccrualState = {
+export type MarketAccrualState = {
   /** the block time the fees are for, in seconds */
   timestamp: bigint;
   fundingUpdatedAt: bigint;
   savedFundingFactorPerSecond: bigint;
   cumulativeBorrowingFactorUpdatedAtLong: bigint;
   cumulativeBorrowingFactorUpdatedAtShort: bigint;
+  /** 2.2.1 contracts charge funding at the interval's average rate, earlier ones at its end rate */
+  isContractsV2_2_1: boolean;
 };
 
 function getSecondsSince(updatedAt: bigint, timestamp: bigint) {
@@ -1059,7 +1061,7 @@ function getSecondsSince(updatedAt: bigint, timestamp: bigint) {
 }
 
 // Calc.boundMagnitude
-function boundMagnitude(value: bigint, min: bigint, max: bigint) {
+function boundMagnitude({ value, min, max }: { value: bigint; min: bigint; max: bigint }) {
   let magnitude = bigMath.abs(value);
 
   if (magnitude < min) {
@@ -1077,11 +1079,17 @@ function boundMagnitude(value: bigint, min: bigint, max: bigint) {
  * MarketUtils.getNextFundingFactorPerSecond: the side that pays and the rate it pays since the last update, the average
  * of the start and end rates on 2.2.1 contracts and the end rate before them
  */
-function getAccruedFundingFactorPerSecond(
-  marketInfo: MarketInfo,
-  savedFundingFactorPerSecond: bigint,
-  durationInSeconds: bigint
-) {
+function getAccruedFundingFactorPerSecond({
+  marketInfo,
+  savedFundingFactorPerSecond,
+  durationInSeconds,
+  isContractsV2_2_1,
+}: {
+  marketInfo: MarketInfo;
+  savedFundingFactorPerSecond: bigint;
+  durationInSeconds: bigint;
+  isContractsV2_2_1: boolean;
+}) {
   const longOpenInterest = getOpenInterestForBalance(marketInfo, true);
   const shortOpenInterest = getOpenInterestForBalance(marketInfo, false);
   const diffUsd = bigMath.abs(longOpenInterest - shortOpenInterest);
@@ -1143,23 +1151,30 @@ function getAccruedFundingFactorPerSecond(
   const maxFundingFactorPerSecond = isLongFunding
     ? marketInfo.maxFundingFactorPerSecondLong
     : marketInfo.maxFundingFactorPerSecondShort;
-  nextSaved = boundMagnitude(nextSaved, 0n, maxFundingFactorPerSecond);
-  const endRate = boundMagnitude(nextSaved, minFundingFactorPerSecond, maxFundingFactorPerSecond);
-  // useV221LiquidationImpact marks 2.2.1 contracts; a rate that crossed zero during the interval is charged at its end value
-  const isAveraged = marketInfo.useV221LiquidationImpact === true && (saved === 0n || saved > 0n === nextSaved > 0n);
+  nextSaved = boundMagnitude({ value: nextSaved, min: 0n, max: maxFundingFactorPerSecond });
+  const endRate = boundMagnitude({ value: nextSaved, min: minFundingFactorPerSecond, max: maxFundingFactorPerSecond });
+  // a rate that crossed zero during the interval is charged at its end value
+  const isAveraged = isContractsV2_2_1 && (saved === 0n || saved > 0n === nextSaved > 0n);
+  const startRate = boundMagnitude({ value: saved, min: minFundingFactorPerSecond, max: maxFundingFactorPerSecond });
 
   return {
     longsPayShorts: endRate > 0n,
-    fundingFactorPerSecond: isAveraged
-      ? (bigMath.abs(boundMagnitude(saved, minFundingFactorPerSecond, maxFundingFactorPerSecond)) +
-          bigMath.abs(endRate)) /
-        2n
-      : bigMath.abs(endRate),
+    fundingFactorPerSecond: isAveraged ? (bigMath.abs(startRate) + bigMath.abs(endRate)) / 2n : bigMath.abs(endRate),
   };
 }
 
 // MarketUtils.getFundingAmountPerSizeDelta
-function getFundingAmountPerSizeDelta(fundingUsd: bigint, openInterest: bigint, token: TokenData, roundUp: boolean) {
+function getFundingAmountPerSizeDelta({
+  fundingUsd,
+  openInterest,
+  token,
+  roundUp,
+}: {
+  fundingUsd: bigint;
+  openInterest: bigint;
+  token: TokenData;
+  roundUp: boolean;
+}) {
   if (fundingUsd === 0n || openInterest === 0n) {
     return 0n;
   }
@@ -1205,11 +1220,12 @@ function getAccruedFundingAmountPerSize(p: {
   }
 
   const durationInSeconds = getSecondsSince(state.fundingUpdatedAt, state.timestamp);
-  const { longsPayShorts, fundingFactorPerSecond } = getAccruedFundingFactorPerSecond(
+  const { longsPayShorts, fundingFactorPerSecond } = getAccruedFundingFactorPerSecond({
     marketInfo,
-    state.savedFundingFactorPerSecond,
-    durationInSeconds
-  );
+    savedFundingFactorPerSecond: state.savedFundingFactorPerSecond,
+    durationInSeconds,
+    isContractsV2_2_1: state.isContractsV2_2_1,
+  });
   const divisor = getMarketDivisor(marketInfo);
   const [payingLong, payingShort, payingOpenInterest] = longsPayShorts
     ? [longLong, longShort, longOpenInterest]
@@ -1222,8 +1238,18 @@ function getAccruedFundingAmountPerSize(p: {
   // a single token market halves each delta because it applies them once per collateral token, the Reader doubles them back
   if (isLong === longsPayShorts) {
     const fundingFeeAmountPerSize = isCollateralLongToken
-      ? getFundingAmountPerSizeDelta(fundingUsdForLongCollateral, payingLong, longToken, true)
-      : getFundingAmountPerSizeDelta(fundingUsdForShortCollateral, payingShort, shortToken, true);
+      ? getFundingAmountPerSizeDelta({
+          fundingUsd: fundingUsdForLongCollateral,
+          openInterest: payingLong,
+          token: longToken,
+          roundUp: true,
+        })
+      : getFundingAmountPerSizeDelta({
+          fundingUsd: fundingUsdForShortCollateral,
+          openInterest: payingShort,
+          token: shortToken,
+          roundUp: true,
+        });
 
     return { ...none, fundingFeeAmountPerSize: fundingFeeAmountPerSize * divisor };
   }
@@ -1233,9 +1259,19 @@ function getAccruedFundingAmountPerSize(p: {
   return {
     ...none,
     longTokenClaimableAmountPerSize:
-      getFundingAmountPerSizeDelta(fundingUsdForLongCollateral, receivingOpenInterest, longToken, false) * divisor,
+      getFundingAmountPerSizeDelta({
+        fundingUsd: fundingUsdForLongCollateral,
+        openInterest: receivingOpenInterest,
+        token: longToken,
+        roundUp: false,
+      }) * divisor,
     shortTokenClaimableAmountPerSize:
-      getFundingAmountPerSizeDelta(fundingUsdForShortCollateral, receivingOpenInterest, shortToken, false) * divisor,
+      getFundingAmountPerSizeDelta({
+        fundingUsd: fundingUsdForShortCollateral,
+        openInterest: receivingOpenInterest,
+        token: shortToken,
+        roundUp: false,
+      }) * divisor,
   };
 }
 
@@ -1272,9 +1308,9 @@ export function getContractPositionDynamicFees({
     claimableFundingAmountPerSizeShortShort: bigint;
   };
   /** With it the fees include what accrued since the market's last update, as the Reader charges them */
-  accrualState?: MarketAccrualState;
+  accrualState: MarketAccrualState | undefined;
   referralInfo?: UserReferralInfo;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
 }) {
   const { sizeInUsd, isLong, borrowingFactor } = position;
@@ -1373,7 +1409,7 @@ export function getPositionInfo(p: {
   marketInfo: MarketInfo;
   minCollateralUsd: bigint;
   userReferralInfo?: UserReferralInfo;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   showPnlInLeverage?: boolean;
   uiFeeFactor?: bigint;

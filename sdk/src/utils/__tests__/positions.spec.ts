@@ -355,6 +355,7 @@ describe("getLiquidationPrice", () => {
         minCollateralUsd: 100n,
         isLong: true,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
       })
     ).toBeUndefined();
     expect(
@@ -371,6 +372,7 @@ describe("getLiquidationPrice", () => {
         minCollateralUsd: 100n,
         isLong: true,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
       })
     ).toBeUndefined();
   });
@@ -406,6 +408,7 @@ describe("getLiquidationPrice", () => {
       minCollateralUsd: 200n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(result).toBeDefined();
   });
@@ -442,6 +445,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: 0n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(result).toBe(0n);
   });
@@ -456,6 +460,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: 0n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(result).toBe(0n);
   });
@@ -470,6 +475,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: 500n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(result).toBe(-250n);
   });
@@ -484,6 +490,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: -300n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     const profitable = getMinCollateralUsdForLiquidationPrice({
       sizeInUsd: 1000n,
@@ -494,6 +501,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: 300n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(losing).toBeGreaterThan(profitable);
     expect(losing).toBe(550n);
@@ -510,6 +518,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: 0n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(result).toBe(550n);
   });
@@ -525,6 +534,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: 0n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(result).toBe(250n);
   });
@@ -557,6 +567,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: expandDecimals(50, USD_DECIMALS),
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(result).toBe(expandDecimals(65, USD_DECIMALS));
   });
@@ -571,6 +582,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: 200n,
       isLong: true,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     const short = getMinCollateralUsdForLiquidationPrice({
       sizeInUsd: 1000n,
@@ -581,6 +593,7 @@ describe("getMinCollateralUsdForLiquidationPrice", () => {
       pnl: 200n,
       isLong: false,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(short).toBe(long);
   });

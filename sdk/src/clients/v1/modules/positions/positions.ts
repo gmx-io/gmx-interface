@@ -468,7 +468,7 @@ export class Positions extends Module {
     };
   }
 
-  private async getProDiscountFactor(): Promise<bigint> {
+  async getProDiscountFactor(): Promise<bigint> {
     if (!this.account) {
       return 0n;
     }
@@ -485,9 +485,14 @@ export class Positions extends Module {
         })
         .then((res) => res.data.dataStore.value.returnValues[0] as bigint);
 
-    const proTier = await readUint(proTraderTierKey(this.account));
+    try {
+      const proTier = await readUint(proTraderTierKey(this.account));
 
-    return proTier > 0n ? readUint(proDiscountFactorKey(proTier)) : 0n;
+      return proTier > 0n ? await readUint(proDiscountFactorKey(proTier)) : 0n;
+    } catch {
+      // as the app does, a failed read leaves the fees without the pro discount
+      return 0n;
+    }
   }
 
   async getPositionsInfo(p: {
@@ -501,9 +506,11 @@ export class Positions extends Module {
       tokensData: p.tokensData,
     });
     const { minCollateralUsd } = await this.getPositionsConstants();
-    const uiFeeFactor = await this.getUiFeeFactorRequest();
-    const userReferralInfo = await this.getUserReferralInfo();
-    const proDiscountFactor = await this.getProDiscountFactor();
+    const [uiFeeFactor, userReferralInfo, proDiscountFactor] = await Promise.all([
+      this.getUiFeeFactorRequest(),
+      this.getUserReferralInfo(),
+      this.getProDiscountFactor(),
+    ]);
 
     if (!positionsData || minCollateralUsd === undefined) {
       return {};

@@ -908,8 +908,9 @@ export function getIncreasePositionAmounts(p: IncreasePositionParams): IncreaseP
     isLong
   )!;
 
+  // a limit or stop order executes at its trigger price, so the contract values its impact there
   const impactMarketInfo =
-    marketInfo.tradeMath === "gmsol" && evaluationPrice !== undefined
+    evaluationPrice !== undefined
       ? {
           ...marketInfo,
           indexToken: { ...marketInfo.indexToken, prices: { minPrice: evaluationPrice, maxPrice: evaluationPrice } },
@@ -1128,7 +1129,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
   showPnlInLeverage: boolean;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   collateralPrice?: bigint;
 }): NextPositionValues {

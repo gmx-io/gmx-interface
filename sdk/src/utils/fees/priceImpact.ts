@@ -10,7 +10,7 @@ import {
   GMSOL_PRECISION_SCALE,
 } from "utils/gmsol/constants";
 import { getGmsolFractionalPower } from "utils/gmsol/numbers";
-import { getOpenInterestForBalance, getTokenPoolType } from "utils/markets";
+import { getOpenInterestForBalance, getPoolUsdWithoutPnl, getTokenPoolType } from "utils/markets";
 import { MarketInfo } from "utils/markets/types";
 import {
   applyExponentFactor,
@@ -144,10 +144,9 @@ export function capPositionImpactUsdByMaxImpactPool(marketInfo: MarketInfo, posi
 
 /** MarketUtils.getMaxLendableUsdAvailable: what the market still lends to pay a positive impact the impact pool lacks */
 function getMaxLendableImpactUsdAvailable(marketInfo: MarketInfo) {
-  const { longToken, shortToken, indexToken } = marketInfo;
+  const { indexToken } = marketInfo;
   const poolUsd =
-    convertToUsd(marketInfo.longPoolAmount, longToken.decimals, longToken.prices.minPrice)! +
-    convertToUsd(marketInfo.shortPoolAmount, shortToken.decimals, shortToken.prices.minPrice)!;
+    getPoolUsdWithoutPnl(marketInfo, true, "minPrice") + getPoolUsdWithoutPnl(marketInfo, false, "minPrice");
   const maxLendableUsd = bigMath.min(
     applyFactor(poolUsd, marketInfo.maxLendableImpactFactor),
     marketInfo.maxLendableImpactUsd

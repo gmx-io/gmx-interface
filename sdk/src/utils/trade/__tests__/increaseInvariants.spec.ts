@@ -329,6 +329,7 @@ describe("one price base in next-position values", () => {
       showPnlInLeverage: false,
       minCollateralUsd: expandDecimals(1, USD_DECIMALS),
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       collateralPrice: increaseAmounts.collateralPrice,
     });
 

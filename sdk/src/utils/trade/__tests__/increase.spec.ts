@@ -579,6 +579,7 @@ describe("getNextPositionValuesForIncreaseTrade — prices the existing collater
     showPnlInLeverage: false,
     minCollateralUsd: expandDecimals(1, USD_DECIMALS),
     userReferralInfo: undefined,
+    proDiscountFactor: undefined,
   };
 
   // 1 ETH of collateral, booked at the 1 200 mark

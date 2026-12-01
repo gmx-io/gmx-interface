@@ -79,6 +79,7 @@ function positionInfo(marketInfo: MarketInfo, sizeInUsd: bigint, sizeInTokens: b
     (sizeInTokens * (isLong ? marketInfo.indexToken.prices.minPrice : marketInfo.indexToken.prices.maxPrice)) /
     10n ** BigInt(marketInfo.indexToken.decimals);
   return getPositionInfo({
+    proDiscountFactor: undefined,
     marketInfo,
     minCollateralUsd: 0n,
     position: {
@@ -288,6 +289,7 @@ describe("gmsol trade math", () => {
   it("values trigger collateral and funding at the execution price FESOL-57", () => {
     const marketInfo = market({ decimals: 8, minPrice: 50000n * P, maxPrice: 50000n * P, tradeMath: "gmsol" });
     const position = getPositionInfo({
+      proDiscountFactor: undefined,
       marketInfo,
       minCollateralUsd: 0n,
       position: {
@@ -357,6 +359,7 @@ describe("gmsol trade math", () => {
         },
       });
       const position = getPositionInfo({
+        proDiscountFactor: undefined,
         marketInfo,
         minCollateralUsd: 0n,
         position: {

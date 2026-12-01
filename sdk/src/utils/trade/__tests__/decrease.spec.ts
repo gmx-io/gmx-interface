@@ -78,6 +78,7 @@ it("values a partial close using remaining pending impact and market balance aft
       isLong: false,
       minCollateralUsd: usd(1),
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     const expectedPrice = (usd(valueAtLiquidationUsd) * 100n) / 255n;
     expect(bigMath.abs(preview.nextLiqPrice! - expectedPrice) * 10n ** 9n).toBeLessThanOrEqual(expectedPrice);

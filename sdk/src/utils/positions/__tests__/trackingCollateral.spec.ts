@@ -177,6 +177,7 @@ describe("tBTC and wstETH collateral", () => {
         isLong: c.isLong,
         useMaxPriceImpact: true,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
       });
 
       expect(liquidationPrice, c.name).toBeDefined();
@@ -252,6 +253,7 @@ describe("tBTC and wstETH collateral", () => {
       }[c.moves];
 
       const position = getPositionInfo({
+        proDiscountFactor: undefined,
         position: {
           key: c.name,
           contractKey: c.name,

@@ -856,7 +856,7 @@ export function getMinCollateralUsdForLeverage(position: PositionInfoLoaded, ope
 }
 
 export function getMinRequiredCollateralUsdForPosition(p: {
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   position: PositionInfoLoaded;
   minCollateralUsd: bigint | undefined;
@@ -1267,8 +1267,21 @@ function applyAcceptablePrice(p: {
     isSetAcceptablePriceImpactEnabled,
   } = p;
 
+  // an EVM trigger executes at its trigger price, so the contract values the close and pending impact there; gmsol
+  // already prices its index token there
+  const impactMarketInfo =
+    isTrigger && marketInfo.tradeMath !== "gmsol"
+      ? {
+          ...marketInfo,
+          indexToken: {
+            ...marketInfo.indexToken,
+            prices: { minPrice: values.indexPrice, maxPrice: values.indexPrice },
+          },
+        }
+      : marketInfo;
+
   const acceptablePriceInfo = getAcceptablePriceInfo({
-    marketInfo,
+    marketInfo: impactMarketInfo,
     isIncrease: false,
     isLimit: marketInfo.tradeMath === "gmsol" && isTrigger,
     isLong,
@@ -1282,18 +1295,6 @@ function applyAcceptablePrice(p: {
   values.acceptablePrice = acceptablePriceInfo.acceptablePrice;
   values.acceptablePriceDeltaBps = acceptablePriceInfo.acceptablePriceDeltaBps;
   values.balanceWasImproved = acceptablePriceInfo.balanceWasImproved;
-
-  // an EVM trigger realizes the pending impact at its execution price, gmsol already prices its index token there
-  const impactMarketInfo =
-    isTrigger && marketInfo.tradeMath !== "gmsol"
-      ? {
-          ...marketInfo,
-          indexToken: {
-            ...marketInfo.indexToken,
-            prices: { minPrice: values.indexPrice, maxPrice: values.indexPrice },
-          },
-        }
-      : marketInfo;
 
   const totalImpactValues = getNetPriceImpactDeltaUsdForDecrease({
     marketInfo: impactMarketInfo,
@@ -1408,7 +1409,7 @@ export function getNextPositionValuesForDecreaseTrade(p: {
   isLong: boolean;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   priceImpactDiffUsd?: bigint;
   /** the collateral price at execution, the current min price by default */
