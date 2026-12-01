@@ -22,6 +22,7 @@ export const SWAP_GRAPH_MAX_MARKETS_PER_TOKEN = 5;
 
 export const UI_MAX_LEVERAGE_BY_MARKET: Record<string, number> = {
   "0x22A6abF42686b8AD6813A509164Cf17969285Bb1": 10,
+  "0x058cCD6618211AA4AE566013c044beB8FfF446B6": 10,
   "0x470128853D74dab7423904a20eA5AA230e9e561B": 10,
 };
 
@@ -1005,6 +1006,14 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
       listingDate: new Date("2026-08-21"),
+    },
+    // DRAM/USD [WETH-USDC]
+    "0x058cCD6618211AA4AE566013c044beB8FfF446B6": {
+      marketTokenAddress: "0x058cCD6618211AA4AE566013c044beB8FfF446B6",
+      indexTokenAddress: "0xde4A2957Bc56508B702685d41d98356235B62da6",
+      longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+      shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      listingDate: new Date("2026-12-03"),
     },
     // SPY/USD [WETH-USDC]
     "0xcBd4c1b0c89D50793c5A3e8d96d98FcB4f1B1c47": {
