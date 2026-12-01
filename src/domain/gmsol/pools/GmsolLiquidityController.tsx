@@ -245,6 +245,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const latest = useRef({ intent, wallet, session, ready: quoteReady });
   latest.current = { intent, wallet, session, ready: quoteReady };
   const review = prepared?.intent === intent && prepared.session === session ? prepared.plan : undefined;
+  const operationError =
+    isUnrelatedTerminal || (review && !submission && !operationState.busy) ? undefined : operationState.error;
   const quote = review?.quote ?? preview.quote;
   useEffect(() => {
     setPrepared(undefined);
@@ -403,7 +405,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     connected: Boolean(wallet.address),
     restoring: wallet.isRestoring,
     busy: busy || operationState.busy || sharedBusy,
-    error: error ?? balanceError ?? preview.error?.message ?? (isUnrelatedTerminal ? undefined : operationState.error),
+    error: error ?? balanceError ?? preview.error?.message ?? operationError,
     canReview: Boolean(
       quoteReady &&
         !balanceError &&

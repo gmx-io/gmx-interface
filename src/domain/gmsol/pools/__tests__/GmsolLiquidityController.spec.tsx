@@ -207,6 +207,19 @@ it.each(["amount", "connector"])("refuses confirmation after the reviewed %s cha
   expect(mocks.submit).not.toHaveBeenCalled();
 });
 
+it("does not carry a previous wallet rejection into a successfully prepared review TRD-116", async () => {
+  currentOperation = { ...EMPTY_OPERATION, stage: "failed", error: "User rejected the request." };
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  render(<Consumer />);
+  expect(state.error).toBe("User rejected the request.");
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  expect(state.error).toBeUndefined();
+  expect(state.funding).toBeDefined();
+  expect(mocks.submit).not.toHaveBeenCalled();
+  expect(mocks.wallet.signTransaction).not.toHaveBeenCalled();
+});
+
 it("keeps terminal results on their GM or GLV pool while preserving wallet-wide pending recovery TRD-116", () => {
   const view = render(<Consumer />);
   const identity = {
