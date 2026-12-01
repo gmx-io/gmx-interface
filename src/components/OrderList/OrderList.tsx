@@ -258,16 +258,16 @@ export function OrderList({
                     onChange={setMarketsDirectionsFilter}
                   />
                 </TableTh>
-                <TableTh className="w-[13%]">
+                <TableTh className="w-[11%]">
                   <OrderTypeFilter value={orderTypesFilter} onChange={setOrderTypesFilter} />
                 </TableTh>
                 <TableTh className="w-[15%]">
                   <Trans>SIZE</Trans>
                 </TableTh>
-                <TableTh className="w-[17%]">
+                <TableTh className="w-[20%]">
                   <Trans>TRIGGER PRICE</Trans>
                 </TableTh>
-                <TableTh className="w-[14%]">
+                <TableTh className="w-[17%]">
                   <Trans>MARK PRICE</Trans>
                 </TableTh>
 
