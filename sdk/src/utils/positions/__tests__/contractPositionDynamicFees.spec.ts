@@ -170,7 +170,6 @@ describe("getContractPositionDynamicFees accrual since the market's last update"
           cumulativeBorrowingFactorUpdatedAtShort: 1000n,
           isContractsV2_2_1,
         },
-        proDiscountFactor: undefined,
       });
 
       expect({

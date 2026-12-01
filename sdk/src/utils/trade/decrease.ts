@@ -856,7 +856,7 @@ export function getMinCollateralUsdForLeverage(position: PositionInfoLoaded, ope
 }
 
 export function getMinRequiredCollateralUsdForPosition(p: {
-  proDiscountFactor: bigint | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   position: PositionInfoLoaded;
   minCollateralUsd: bigint | undefined;
@@ -1409,7 +1409,7 @@ export function getNextPositionValuesForDecreaseTrade(p: {
   isLong: boolean;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor: bigint | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   priceImpactDiffUsd?: bigint;
   /** the collateral price at execution, the current min price by default */

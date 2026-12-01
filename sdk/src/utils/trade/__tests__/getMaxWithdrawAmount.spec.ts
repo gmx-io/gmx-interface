@@ -128,7 +128,6 @@ describe("getMaxWithdrawAmount", () => {
       marketInfo: position.marketInfo,
       pendingImpactAmount: position.pendingImpactAmount,
       userReferralInfo: undefined,
-      proDiscountFactor: undefined,
       pendingFundingFeesUsd: 0n,
       pendingBorrowingFeesUsd: 0n,
       isLong: position.isLong,
@@ -154,7 +153,6 @@ describe("getMaxWithdrawAmount", () => {
       position,
       minCollateralUsd,
       userReferralInfo: undefined,
-      proDiscountFactor: undefined,
     });
 
     const maxWithdraw = getMaxWithdrawAmount({
@@ -187,7 +185,6 @@ describe("getMaxWithdrawAmount", () => {
       position: underwaterPosition,
       minCollateralUsd,
       userReferralInfo: undefined,
-      proDiscountFactor: undefined,
     });
 
     expect(minRequiredCollateralUsd - underwaterPosition.collateralUsd).toBeGreaterThan(feeShortfallUsd);
@@ -238,12 +235,7 @@ describe("getMaxWithdrawAmount", () => {
     const maxWithdrawUsd = (maxWithdraw * collateralPrice) / expandDecimals(1, usdcToken.decimals);
     const liquidationBasedMaxUsd =
       position.collateralUsd -
-      getMinRequiredCollateralUsdForPosition({
-        proDiscountFactor: undefined,
-        position,
-        minCollateralUsd,
-        userReferralInfo: undefined,
-      });
+      getMinRequiredCollateralUsdForPosition({ position, minCollateralUsd, userReferralInfo: undefined });
 
     const factorGapUsd = applyFactor(
       position.sizeInUsd,

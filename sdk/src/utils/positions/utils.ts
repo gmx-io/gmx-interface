@@ -392,7 +392,7 @@ type LiquidationPriceParams = {
   isLong: boolean;
   useMaxPriceImpact?: boolean;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor: bigint | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   cappedPnlHistory?: PositionCappedPnlHistory;
 };
@@ -975,7 +975,7 @@ export function getMinCollateralUsdForLiquidationPrice(p: {
   pnl: bigint;
   isLong: boolean;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor: bigint | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
 }): bigint {
   const { sizeInUsd, sizeInTokens, marketInfo, pendingImpactAmount, minCollateralUsd, pnl, isLong, userReferralInfo } =
@@ -1449,9 +1449,9 @@ export function getContractPositionDynamicFees({
     claimableFundingAmountPerSizeShortShort: bigint;
   };
   /** With it the fees include what accrued since the market's last update, as the Reader charges them */
-  accrualState: MarketAccrualState | undefined;
+  accrualState?: MarketAccrualState;
   referralInfo?: UserReferralInfo;
-  proDiscountFactor: bigint | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
 }) {
   const { sizeInUsd, isLong, borrowingFactor } = position;
@@ -1550,7 +1550,7 @@ export function getPositionInfo(p: {
   marketInfo: MarketInfo;
   minCollateralUsd: bigint;
   userReferralInfo?: UserReferralInfo;
-  proDiscountFactor: bigint | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   showPnlInLeverage?: boolean;
   uiFeeFactor?: bigint;

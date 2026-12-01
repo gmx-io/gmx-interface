@@ -52,7 +52,6 @@ describe("gmsol liquidation price", () => {
           minCollateralUsd: PRECISION,
           isLong,
           userReferralInfo: undefined,
-          proDiscountFactor: undefined,
         };
         for (const fundingFeeAmount of [undefined, funding * 1_000_000n]) {
           const actual = getLiquidationPrice({ ...params, fundingFeeAmount });
@@ -226,7 +225,6 @@ describe("EVM liquidation price", () => {
           isLong: c.isLong,
           useMaxPriceImpact: true,
           userReferralInfo: undefined,
-          proDiscountFactor: undefined,
         };
         const liquidationPrice = getLiquidationPrice(params);
         expect(
@@ -453,7 +451,6 @@ describe("EVM liquidation price", () => {
         minCollateralUsd,
         isLong: c.isLong,
         userReferralInfo: undefined,
-        proDiscountFactor: undefined,
         cappedPnlHistory: h,
       })!;
       const isLiquidatableAtMark = getIsLiquidatable(markPrice);

@@ -1129,7 +1129,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
   showPnlInLeverage: boolean;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor: bigint | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   collateralPrice?: bigint;
 }): NextPositionValues {
