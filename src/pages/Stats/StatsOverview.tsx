@@ -31,7 +31,7 @@ import {
   PARTIAL_OPACITY,
   TOOLTIP_WRAPPER_STYLE,
 } from "./StatsChartParts";
-import { InfoTitle, RangeButton, Segmented, type SegOption } from "./StatsControls";
+import { InfoTitle, RangeButton, Segmented, type SegOption, SMALL_CARD_TITLE } from "./StatsControls";
 import {
   aggregate,
   CHART_COLORS,
@@ -253,7 +253,7 @@ function VolumeHeroCard() {
           heading
           title={t`Volume`}
           note={t`The headline is the latest full UTC day (${latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total since the first day (right axis).`}
-          className="text-body-medium font-medium text-typography-secondary"
+          className={SMALL_CARD_TITLE}
         />
         <div className="flex flex-wrap items-center gap-8">
           <Segmented
@@ -311,12 +311,7 @@ export function StatSparkCard({
     <OvCard className="overflow-hidden">
       <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-8">
         <div className="flex flex-col gap-8">
-          <InfoTitle
-            heading
-            title={title}
-            note={note}
-            className="text-body-medium font-medium text-typography-secondary"
-          />
+          <InfoTitle heading title={title} note={note} className={SMALL_CARD_TITLE} />
           <div className="text-h2 numbers">{ready ? fmtCompact(a[axis.n - 1], unit, 2) : NO_VALUE}</div>
           {ready ? <Deltas a={a} /> : null}
           {meta ? <div className="text-body-small text-typography-secondary">{meta}</div> : null}
@@ -380,7 +375,7 @@ function FeesHeroCard() {
           heading
           title={t`Fees`}
           note={t`The headline is the latest full day (${latestDay}); the daily average is over the last 30 days. Gross fees, funding excluded.`}
-          className="text-body-medium font-medium text-typography-secondary"
+          className={SMALL_CARD_TITLE}
         />
         <Segmented label={t`Interval`} options={intervalOptions()} value={iv} onChange={setIv} />
       </div>

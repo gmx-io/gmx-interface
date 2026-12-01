@@ -43,6 +43,7 @@ import {
   TOOLTIP_WRAPPER_STYLE,
 } from "./StatsChartParts";
 import {
+  CARD_TITLE,
   InfoTitle,
   LegendChip,
   RangeButton,
@@ -482,12 +483,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
       <div className="flex flex-wrap items-start justify-between gap-x-16 gap-y-12">
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-8">
-            <InfoTitle
-              heading
-              title={cfg.title}
-              note={noteText}
-              className="text-h3 font-medium text-typography-primary max-md:text-body-medium"
-            />
+            <InfoTitle heading title={cfg.title} note={noteText} className={CARD_TITLE} />
             {cfg.badge ? <TbdBadge>{cfg.badge}</TbdBadge> : null}
           </div>
           {cfg.headline ? (

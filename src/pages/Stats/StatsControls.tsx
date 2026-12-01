@@ -165,6 +165,11 @@ export function RangeButton({
   );
 }
 
+// Card titles. A 14px title gets an 18px line: the text style's 17.5px line would leave the 16px info icon half a
+// pixel low.
+export const CARD_TITLE = "text-h3 font-medium text-typography-primary max-md:text-body-medium max-md:leading-[1.8rem]";
+export const SMALL_CARD_TITLE = "text-body-medium font-medium leading-[1.8rem] text-typography-secondary";
+
 /* A card or figure title with an info tooltip. heading = the card's title, shown as an h3 for screen readers. */
 export function InfoTitle({
   title,
@@ -180,7 +185,8 @@ export function InfoTitle({
   const content = note ? (
     <StandardTooltip
       variant="iconStroke"
-      iconClassName="text-typography-secondary"
+      // 4px from the title: the handle's 2px gap and 2px more
+      iconClassName="ml-2 text-typography-secondary"
       handle={<span className={className}>{title}</span>}
       content={note}
       position="bottom-start"

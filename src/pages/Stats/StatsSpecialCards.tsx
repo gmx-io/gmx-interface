@@ -14,7 +14,16 @@ import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table
 
 import { grainOptions } from "./StatsChartCard";
 import { ChartTip, ChartTipRow, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
-import { InfoTitle, LegendChip, Segmented, SegToggle, SelectDropdown, TbdBadge, type SegOption } from "./StatsControls";
+import {
+  CARD_TITLE,
+  InfoTitle,
+  LegendChip,
+  Segmented,
+  SegToggle,
+  SelectDropdown,
+  TbdBadge,
+  type SegOption,
+} from "./StatsControls";
 import {
   aggregate,
   bucketEnd,
@@ -62,12 +71,7 @@ function CardHead({
     <div className="flex flex-wrap items-start justify-between gap-x-16 gap-y-12">
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-8">
-          <InfoTitle
-            heading
-            title={title}
-            note={note}
-            className="text-h3 font-medium text-typography-primary max-md:text-body-medium"
-          />
+          <InfoTitle heading title={title} note={note} className={CARD_TITLE} />
           {badge ? <TbdBadge>{badge}</TbdBadge> : null}
         </div>
         {eyebrow ? <div className="text-body-small text-typography-secondary">{eyebrow}</div> : null}
