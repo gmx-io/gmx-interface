@@ -20,6 +20,10 @@ export type NetworkFeature =
   | "twap"
   | "stopMarket"
   | "swap"
+  | "tokenApprovals"
+  | "tpSlWithLimitIncrease"
+  | "executionPriceRow"
+  | "networkFeeEstimate"
   | "collateralDeposit"
   | "collateralWithdrawal"
   // Deposit margin "At price": a size-zero limit increase that needs auto-cancel slots, which Solana does not offer.
@@ -39,6 +43,10 @@ const SOLANA_FEATURES: Record<NetworkFeature, boolean> = {
   twap: false,
   stopMarket: false,
   swap: false,
+  tokenApprovals: false,
+  tpSlWithLimitIncrease: false,
+  executionPriceRow: true,
+  networkFeeEstimate: false,
   collateralDeposit: true,
   collateralWithdrawal: true,
   collateralDepositAtPrice: false,
@@ -48,7 +56,7 @@ const SOLANA_FEATURES: Record<NetworkFeature, boolean> = {
   positionFeeHistory: false,
 };
 
-/** Solana is off for every listed feature except collateral deposits and withdrawals. On EVM, Express and One-Click follow `getIsExpressSupported`; the rest stay available. */
+/** Express and One-Click on EVM follow `getIsExpressSupported`, not the user's saved trading mode. */
 export function getNetworkFeatures(networkId: number): Record<NetworkFeature, boolean> {
   if (isSolanaNetwork(networkId)) {
     return SOLANA_FEATURES;
@@ -63,6 +71,10 @@ export function getNetworkFeatures(networkId: number): Record<NetworkFeature, bo
     twap: true,
     stopMarket: true,
     swap: true,
+    tokenApprovals: true,
+    tpSlWithLimitIncrease: true,
+    executionPriceRow: false,
+    networkFeeEstimate: true,
     collateralDeposit: true,
     collateralWithdrawal: true,
     collateralDepositAtPrice: true,

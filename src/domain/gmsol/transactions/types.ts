@@ -57,7 +57,7 @@ export type GmsolOrderUpdate = {
 };
 
 export type GmsolOrderAction =
-  | { type: "create"; orders: GmsolCreateOrder[]; atomic: boolean; existingPositionSizeUsd?: bigint }
+  | { type: "create"; orders: GmsolCreateOrder[]; atomic: boolean; existingPositionSizeUsd: bigint | undefined }
   | { type: "update"; order: GmsolOrderContext; changes: GmsolOrderUpdate }
   | { type: "cancel"; order: GmsolOrderAccounts };
 

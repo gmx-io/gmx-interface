@@ -1,16 +1,9 @@
-import type { GmsolOrderAction, GmsolPositionOrderKind } from "domain/gmsol/transactions/types";
+import { GMSOL_ORDER_TYPES } from "domain/gmsol/transactions/orderKinds";
+import type { GmsolOrderAction } from "domain/gmsol/transactions/types";
 import type { OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
 import type { MarketInfo } from "sdk/utils/markets/types";
-import { OrderType, type OrderInfo } from "sdk/utils/orders/types";
+import type { OrderInfo } from "sdk/utils/orders/types";
 import type { TokenData } from "sdk/utils/tokens/types";
-
-const ORDER_TYPES: Record<GmsolPositionOrderKind, OrderType> = {
-  MarketIncrease: OrderType.MarketIncrease,
-  LimitIncrease: OrderType.LimitIncrease,
-  MarketDecrease: OrderType.MarketDecrease,
-  LimitDecrease: OrderType.LimitDecrease,
-  StopLossDecrease: OrderType.StopLossDecrease,
-};
 
 export function getGmsolCreateOrderTitles(
   action: GmsolOrderAction,
@@ -18,12 +11,12 @@ export function getGmsolCreateOrderTitles(
     marketInfo,
     collateralToken,
     payToken,
-  }: { marketInfo: MarketInfo | undefined; collateralToken: TokenData | undefined; payToken?: TokenData }
+  }: { marketInfo: MarketInfo | undefined; collateralToken: TokenData | undefined; payToken: TokenData | undefined }
 ): OrderStatusTitleData[] {
   if (action.type !== "create") return [];
   return action.orders.map((order) => ({
     txnType: "create",
-    orderType: ORDER_TYPES[order.kind],
+    orderType: GMSOL_ORDER_TYPES[order.kind],
     isLong: order.isLong,
     isTwap: false,
     sizeDeltaUsd: order.sizeDeltaUsd,

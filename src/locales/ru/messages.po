@@ -540,7 +540,8 @@ msgstr "Изменить Limit Swap: {fromSymbol} на {toSymbol}"
 msgid "Expired Market Increase"
 msgstr "Истёкший Market Increase"
 
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Unable to load trading data"
 msgstr ""
 
@@ -559,8 +560,7 @@ msgstr "Комиссия UI за своп"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Connecting wallet..."
 msgstr "Подключение кошелька..."
 
@@ -1658,6 +1658,10 @@ msgstr "Минимум {0} {1}"
 msgid "Smart contracts"
 msgstr "Смарт-контракты"
 
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Connect the wallet that owns this position"
+msgstr ""
+
 #: src/components/TradeBox/TradeBoxRows/CollateralSelectorField.tsx
 msgid "Existing position uses {0} collateral. If executed, this order will create a separate position. <0>Switch to {1} collateral</0>"
 msgstr "В существующей позиции в качестве обеспечения используется {0}. При исполнении этого ордера будет создана отдельная позиция. <0>Переключиться на обеспечение {1}</0>"
@@ -1799,8 +1803,7 @@ msgstr "Недостаточный баланс токена оплаты Gas в
 msgid "Paused until {reopenTime}"
 msgstr "Приостановлено до {reopenTime}"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Solana trading is unavailable"
 msgstr ""
 
@@ -3205,7 +3208,7 @@ msgid "A standard approval transaction is required to continue"
 msgstr "Для продолжения требуется стандартная транзакция одобрения"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Not enough SOL for network fees, keeper fees and account rent"
 msgstr ""
 
@@ -3288,6 +3291,7 @@ msgid "FUNDING APR"
 msgstr "APR ФИНАНСИРОВАНИЯ"
 
 #: src/components/TradeBox/components/SideOrderEntry.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Edit existing TP/SL orders in the positions list"
 msgstr ""
@@ -3479,6 +3483,10 @@ msgstr "Помогите нам улучшить GMX. В целях безопа
 msgid "Cancel margin deposit"
 msgstr "Отмена депозита маржи"
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "The order changed. Review it again before submitting."
+msgstr ""
+
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "Onchain revenue in stablecoins — your own builder<0/>fee plus a cut of GMX's fees, every time someone trades<1/>through you"
 msgstr "Ончейн-доход в стейблкоинах — ваша комиссия билдера<0/>плюс доля комиссий GMX каждый раз, когда кто-то<1/>торгует через вас"
@@ -3574,6 +3582,10 @@ msgstr "Комиссия Paxos {fee} · ~2–10 мин, отдельным ша�
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "You have not traded during the selected period"
 msgstr "Вы не совершали сделок за выбранный период"
+
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "Connect Wallet"
+msgstr ""
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -3972,6 +3984,7 @@ msgstr "Обмены"
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 #: src/components/PositionSeller/PositionSeller.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Creating order..."
 msgstr "Создание ордера…"
 
@@ -4006,8 +4019,7 @@ msgstr "ПОЗИЦИЯ"
 msgid "<0>Deposit</0> or <1>buy</1> {wrappedNativeTokenSymbol}."
 msgstr "<0>Внести</0> или <1>купить</1> {wrappedNativeTokenSymbol}."
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order cannot be changed on Solana"
 msgstr ""
 
@@ -4076,11 +4088,7 @@ msgstr "Недостаточно {symbol} в вашем GMX Account для эт�
 msgid "Removing old session..."
 msgstr "Удаление старой сессии..."
 
-#: src/components/OrderEditor/OrderEditor.tsx
-#: src/components/OrdersModal/AddTPSLModal.tsx
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-#: src/components/PositionSeller/PositionSeller.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Check transaction status"
 msgstr ""
 
@@ -4340,10 +4348,7 @@ msgstr "Аналитика GMX V2 для Telegram и Discord"
 msgid "Share your referral code with friends or your community —<0/> every trade made with your code earns you $-rewards"
 msgstr "Поделитесь реферальным кодом с друзьями или сообществом —<0/> каждая сделка с вашим кодом приносит вам вознаграждения в $"
 
-#: src/components/OrderEditor/OrderEditor.tsx
-#: src/components/PositionEditor/usePositionEditorButtonState.tsx
-#: src/components/PositionSeller/PositionSeller.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Checking transaction status..."
 msgstr ""
 
@@ -4639,7 +4644,7 @@ msgstr "Свернуть"
 msgid "Launch boost (target)"
 msgstr "Бонус запуска (цель)"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Another order request is in progress. Check your wallet"
 msgstr ""
 
@@ -5221,7 +5226,6 @@ msgstr "Возвращённая маржа"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
 msgid "Sending order request..."
 msgstr "Отправка запроса ордера…"
 
@@ -5710,7 +5714,7 @@ msgstr "Отправка..."
 msgid "Estimated time: ~5 min"
 msgstr "Расчётное время: ~5 мин"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Orders with a callback cannot be changed on Solana yet"
 msgstr ""
 
@@ -5784,7 +5788,8 @@ msgstr "Вывод в {sourceChainName} не удался"
 msgid "Enter recipient address"
 msgstr "Введите адрес получателя"
 
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Select wallet balance to trade on Solana"
 msgstr ""
 
@@ -6236,7 +6241,7 @@ msgstr "Подпись:"
 msgid "This action is disabled"
 msgstr "Это действие отключено"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
 msgstr ""
 
@@ -6633,7 +6638,7 @@ msgstr "Загрузка…"
 msgid "Funds will appear in your GMX Account soon"
 msgstr "Средства скоро поступят на ваш GMX Account"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Not sent: {title}. {reason}"
 msgstr ""
 
@@ -6669,8 +6674,7 @@ msgstr "Перевод не найден"
 msgid "Insufficient {tokenInSymbol} balance"
 msgstr "Недостаточный баланс {tokenInSymbol}"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/lib/useHasOutdatedUi.ts
 msgid "Page outdated. Refresh"
 msgstr "Страница устарела. Обновите"
@@ -6704,9 +6708,9 @@ msgstr "Макс. лонг USD пула для депозита"
 msgid "Net value"
 msgstr "Чистая стоимость"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to prepare order"
 msgstr ""
 
@@ -6990,7 +6994,6 @@ msgstr "Вывод не найден. Возможно, он был исполн
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
@@ -7815,9 +7818,7 @@ msgstr "Активна, без срока, без ограничения дей�
 #: src/components/ShareModal/CreateReferralCode.tsx
 #: src/components/TokenSelector/ConnectWalletModalContent.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Connect wallet"
 msgstr "Подключить кошелёк"
@@ -8582,6 +8583,7 @@ msgstr "Обеспечивает доступную ликвидность."
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
+#: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 #: src/components/PositionSeller/PositionSeller.tsx
@@ -8592,13 +8594,15 @@ msgstr "Обеспечивает доступную ликвидность."
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
-#: src/components/TradeBox/TradeBox.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/multichain/useWithdrawBlockedError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/orders/orderTxnSender.ts
+#: src/domain/synthetics/orders/orderTxnSender.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -8905,10 +8909,6 @@ msgstr "Изменить маржу"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "TP/SL orders exceed the position"
 msgstr "Ордера TP/SL превышают позицию"
-
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
-msgid "Create TP/SL order"
-msgstr ""
 
 #: src/components/MarketNetFee/MarketNetFee.tsx
 #: src/components/MarketNetFee/MarketNetFee.tsx
@@ -9315,6 +9315,10 @@ msgstr "Переключите сеть на Arbitrum, затем подключ
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
 msgstr "из {BLOCKCHAIN_COUNT} блокчейнов"
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "Order owner and receivers must be the wallet"
+msgstr ""
+
 #: src/components/TradeBox/TradeBox.tsx
 msgid "Off-hours risk: when this market moves to off-hours mode, this position may be close to liquidation. Consider lowering leverage or adding margin."
 msgstr "Риск нерабочих часов: когда этот рынок перейдёт в режим нерабочих часов, эта позиция может оказаться близка к ликвидации. Рассмотрите возможность снижения кредитного плеча или добавления маржи."
@@ -9693,6 +9697,7 @@ msgstr "FX"
 #: src/components/PositionSeller/PositionSeller.tsx
 #: src/components/PositionSeller/PositionSeller.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Market closed"
 msgstr "Рынок закрыт"
 
@@ -11263,7 +11268,10 @@ msgstr "В GMX не найден маршрут обмена {0} на {collatera
 msgid "Withdrawal unavailable"
 msgstr "Вывод недоступен"
 
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This order type is not supported on Solana"
 msgstr ""
@@ -12274,7 +12282,6 @@ msgstr "Ордер не может быть обновлён. Данный ти�
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
@@ -12498,6 +12505,7 @@ msgstr "Все сети"
 msgid "BLOCK"
 msgstr "БЛОК"
 
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Pay with the selected collateral token"
 msgstr ""
@@ -12618,7 +12626,7 @@ msgstr "Два источника дохода."
 msgid "Fulfilling shift request..."
 msgstr "Выполнение запроса на перемещение…"
 
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Review your TP/SL orders"
 msgstr ""
@@ -13140,6 +13148,7 @@ msgstr "Привлечённые"
 msgid "Expired on {expiryDate}"
 msgstr "Истекла {expiryDate}"
 
+#: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Updating order..."
 msgstr "Обновление ордера…"
@@ -14165,7 +14174,7 @@ msgstr "Вывод {glvOrGm}: {0}"
 msgid "Save tier"
 msgstr "Сохранить уровень"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "{count, plural, one {Order} other {# Orders}}"
 msgstr "{count, plural, one {Ордер} other {Ордера (#)}}"
@@ -14391,7 +14400,7 @@ msgstr "Чистые комиссии при закрытии / влияние �
 msgid "Lifetime"
 msgstr "За всё время"
 
-#: src/domain/gmsol/orderActions/GmsolOrderActionsProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "{ordersText} canceled"
 msgstr "Отменено: {ordersText}"
@@ -14722,7 +14731,8 @@ msgstr "Чистая сумма комиссий и влияния на цену
 msgid "Set trigger price below mark price"
 msgstr "Установите цену активации ниже расчётной цены"
 
-#: src/domain/gmsol/tradebox/GmsolTradeboxAdapter.tsx
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Select a position"
 msgstr ""
 

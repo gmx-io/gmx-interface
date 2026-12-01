@@ -5,12 +5,14 @@ vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
   useSettings: () => ({ isSetAcceptablePriceImpactEnabled: false }),
 }));
 
+import { ARBITRUM } from "config/chains";
+
 import { useOrderEditorState, type OrderEditorState } from "../useOrderEditorState";
 
 let state: OrderEditorState;
 
 function Harness() {
-  state = useOrderEditorState(undefined);
+  state = useOrderEditorState(undefined, { viewedAccount: undefined, walletAccount: undefined, networkId: ARBITRUM });
   return null;
 }
 

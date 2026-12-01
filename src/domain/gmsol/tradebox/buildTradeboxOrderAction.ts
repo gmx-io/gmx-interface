@@ -2,6 +2,7 @@ import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { GMSOL_MAX_TRIGGERS_PER_INCREASE, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
 import { getIsSolanaCollateralToken } from "domain/solana/solanaReceiveTokens";
+import { getAttachedTriggerAmounts, isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import type { SidecarOrderEntry } from "domain/synthetics/sidecarOrders/types";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import type { MarketInfo } from "sdk/utils/markets/types";
@@ -31,28 +32,41 @@ export class GmsolTradeboxError extends Error {
   }
 }
 
+export type GmsolTriggerAmounts = Pick<
+  DecreasePositionAmounts,
+  | "triggerOrderType"
+  | "triggerPrice"
+  | "acceptablePrice"
+  | "sizeDeltaUsd"
+  | "collateralDeltaAmount"
+  | "decreaseSwapType"
+>;
+
+type IncreaseInput = {
+  marketInfo: MarketInfo | undefined;
+  fromToken: TokenData | undefined;
+  collateralToken: TokenData | undefined;
+  amounts:
+    | (Pick<
+        IncreasePositionAmounts,
+        "initialCollateralAmount" | "sizeDeltaUsd" | "limitOrderType" | "acceptablePrice" | "triggerPrice"
+      > & { swapStrategy: Pick<IncreasePositionAmounts["swapStrategy"], "type"> })
+    | undefined;
+  tradeMode: TradeMode;
+  isLong: boolean;
+  allowedSlippage: number;
+};
+
 /** Shared previews stay in application units; the transaction adapter owns ABI conversion. */
-export function buildGmsolTradeboxOrderAction({
+export function buildGmsolIncreaseOrder({
   marketInfo,
   fromToken,
   collateralToken,
   amounts,
   tradeMode,
   isLong,
-  sidecarEntries,
   allowedSlippage,
-  existingPositionSizeUsd,
-}: {
-  marketInfo: MarketInfo | undefined;
-  fromToken: TokenData | undefined;
-  collateralToken: TokenData | undefined;
-  amounts: IncreasePositionAmounts | undefined;
-  tradeMode: TradeMode;
-  isLong: boolean;
-  sidecarEntries: readonly SidecarOrderEntry[];
-  allowedSlippage: number;
-  existingPositionSizeUsd: bigint | undefined;
-}): GmsolOrderAction {
+}: IncreaseInput): GmsolCreateOrder {
   const market = GMSOL_MARKETS.find((item) => item.marketTokenAddress === marketInfo?.marketTokenAddress);
   if (!market || !marketInfo || marketInfo.isDisabled) throw new GmsolTradeboxError("market");
   if (marketInfo.tradeMath !== "gmsol") throw new GmsolTradeboxError("math");
@@ -75,7 +89,7 @@ export function buildGmsolTradeboxOrderAction({
     throw new GmsolTradeboxError("tokenProgram");
   if (tradeMode === TradeMode.Limit && amounts.limitOrderType !== OrderType.LimitIncrease)
     throw new GmsolTradeboxError("mode");
-  const primary: GmsolCreateOrder = {
+  return {
     kind: tradeMode === TradeMode.Market ? "MarketIncrease" : "LimitIncrease",
     market,
     collateralToken: collateralToken.address,
@@ -99,34 +113,48 @@ export function buildGmsolTradeboxOrderAction({
     validFromTs: undefined,
     decreaseSwapType: undefined,
   };
-  const triggers = getGmsolTradeboxTriggerEntries(sidecarEntries).map((entry): GmsolCreateOrder => {
-    if (entry.txnType !== "create") throw new GmsolTradeboxError("tpslEdit");
-    const decrease = entry.decreaseAmounts;
-    if (
-      !decrease ||
-      entry.price.error ||
-      entry.sizeUsd.error ||
-      entry.percentage.error ||
-      (decrease.triggerOrderType !== OrderType.LimitDecrease &&
-        decrease.triggerOrderType !== OrderType.StopLossDecrease) ||
-      decrease.sizeDeltaUsd <= 0n ||
-      decrease.sizeDeltaUsd > (existingPositionSizeUsd ?? 0n) + primary.sizeDeltaUsd
-    )
-      throw new GmsolTradeboxError("tpsl");
-    return {
-      ...primary,
-      kind: decrease.triggerOrderType === OrderType.LimitDecrease ? "LimitDecrease" : "StopLossDecrease",
-      sizeDeltaUsd: decrease.sizeDeltaUsd,
-      collateralDeltaAmount: decrease.collateralDeltaAmount,
-      minOutput: 0n,
-      triggerPrice: decrease.triggerPrice,
-      acceptablePrice: decrease.acceptablePrice,
-      decreaseSwapType: getGmsolDecreaseSwapType(decrease.decreaseSwapType),
-      payToken: undefined,
-      payWithNativeSol: false,
-      unwrapNative: false,
-    };
-  });
+}
+
+export function buildGmsolAttachedTrigger({
+  primary,
+  decrease,
+  existingPositionSizeUsd,
+}: {
+  primary: GmsolCreateOrder;
+  decrease: GmsolTriggerAmounts;
+  existingPositionSizeUsd: bigint | undefined;
+}): GmsolCreateOrder {
+  if (
+    (decrease.triggerOrderType !== OrderType.LimitDecrease &&
+      decrease.triggerOrderType !== OrderType.StopLossDecrease) ||
+    decrease.sizeDeltaUsd <= 0n ||
+    decrease.sizeDeltaUsd > (existingPositionSizeUsd ?? 0n) + primary.sizeDeltaUsd
+  )
+    throw new GmsolTradeboxError("tpsl");
+  return {
+    ...primary,
+    kind: decrease.triggerOrderType === OrderType.LimitDecrease ? "LimitDecrease" : "StopLossDecrease",
+    sizeDeltaUsd: decrease.sizeDeltaUsd,
+    collateralDeltaAmount: decrease.collateralDeltaAmount,
+    minOutput: 0n,
+    triggerPrice: decrease.triggerPrice,
+    acceptablePrice: decrease.acceptablePrice,
+    decreaseSwapType: getGmsolDecreaseSwapType(decrease.decreaseSwapType),
+    payToken: undefined,
+    payWithNativeSol: false,
+    unwrapNative: false,
+  };
+}
+
+export function buildGmsolIncreaseAction({
+  primary,
+  triggers,
+  existingPositionSizeUsd,
+}: {
+  primary: GmsolCreateOrder;
+  triggers: GmsolCreateOrder[];
+  existingPositionSizeUsd: bigint | undefined;
+}): GmsolOrderAction {
   if (
     triggers.length > GMSOL_MAX_TRIGGERS_PER_INCREASE ||
     new Set(triggers.map((order) => order.kind)).size !== triggers.length ||
@@ -136,11 +164,18 @@ export function buildGmsolTradeboxOrderAction({
   return { type: "create", orders: [primary, ...triggers], atomic: triggers.length > 0, existingPositionSizeUsd };
 }
 
-/** Rows that reach the order: a new row the user cleared has no price and is left out, as on EVM. */
-export function getGmsolTradeboxTriggerEntries(entries: readonly SidecarOrderEntry[]) {
-  return entries.filter(
-    (entry) => entry.txnType !== null && !(entry.txnType === "create" && entry.price.value === null)
-  );
+export function buildGmsolTradeboxOrderAction(
+  p: IncreaseInput & { sidecarEntries: readonly SidecarOrderEntry[]; existingPositionSizeUsd: bigint | undefined }
+): GmsolOrderAction {
+  const primary = buildGmsolIncreaseOrder(p);
+  const triggers: GmsolCreateOrder[] = [];
+  for (const entry of p.sidecarEntries) {
+    if (!isActiveAttachedTrigger(entry)) continue;
+    const decrease = getAttachedTriggerAmounts(entry);
+    if (typeof decrease === "string") throw new GmsolTradeboxError(decrease);
+    triggers.push(buildGmsolAttachedTrigger({ primary, decrease, existingPositionSizeUsd: p.existingPositionSizeUsd }));
+  }
+  return buildGmsolIncreaseAction({ primary, triggers, existingPositionSizeUsd: p.existingPositionSizeUsd });
 }
 
 /** The shared TP/SL tab creates a trigger against the selected existing position. */
@@ -152,7 +187,7 @@ export function buildGmsolTradeboxTriggerAction({
 }: {
   marketInfo: MarketInfo | undefined;
   collateralToken: TokenData | undefined;
-  amounts: DecreasePositionAmounts | undefined;
+  amounts: GmsolTriggerAmounts | undefined;
   isLong: boolean;
 }): GmsolOrderAction {
   const market = getGmsolDecreaseMarket(marketInfo);
@@ -170,6 +205,7 @@ export function buildGmsolTradeboxTriggerAction({
   return {
     type: "create",
     atomic: false,
+    existingPositionSizeUsd: undefined,
     orders: [
       {
         market,

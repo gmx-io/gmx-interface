@@ -1,7 +1,7 @@
 import { t, Trans } from "@lingui/macro";
 import { ReactNode, useCallback, useMemo } from "react";
 
-import { isSolanaNetwork } from "config/chains";
+import { getNetworkFeatures } from "config/features";
 import {
   selectIsSetAcceptablePriceImpactEnabled,
   selectShowDebugValues,
@@ -14,6 +14,7 @@ import {
   selectTradeboxFees,
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxMarkPrice,
+  selectTradeboxMarketInfo,
   selectTradeboxNextPositionValues,
   selectTradeboxExistingPositionForPreview,
   selectTradeboxSelectedTriggerAcceptablePriceImpactBps,
@@ -165,7 +166,8 @@ export function TradeBoxAdvancedGroups({
   feeSource: NetworkFeeSource | undefined;
 }) {
   const { networkId } = useChainId();
-  const isSolana = isSolanaNetwork(networkId);
+  const features = getNetworkFeatures(networkId);
+  const tradeMath = useSelector(selectTradeboxMarketInfo)?.tradeMath;
   const toToken = useSelector(selectTradeboxToToken);
   const allowedSlippage = useSelector(selectTradeboxAllowedSlippage);
   const options = useSelector(selectTradeboxAdvancedOptions);
@@ -252,7 +254,7 @@ export function TradeBoxAdvancedGroups({
         </>
       )}
 
-      {isSolana && !isSwap && (
+      {features.executionPriceRow && !isSwap && (
         <SyntheticsInfoRow
           label={t`Execution price`}
           value={
@@ -298,9 +300,9 @@ export function TradeBoxAdvancedGroups({
           }
         />
       )}
-      <TradeFeesRow {...fees} feesType={feesType} />
+      <TradeFeesRow {...fees} feesType={feesType} tradeMath={tradeMath} />
       {showDebugValues && <SwapDebugRow />}
-      {!isSolana && (
+      {features.networkFeeEstimate && (
         <NetworkFeeRow executionFee={totalExecutionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
       )}
 
@@ -317,7 +319,7 @@ export function TradeBoxAdvancedGroups({
         <>
           {isMarket && !isSwap && <CollateralSpreadRow />}
           {isMarket && !isSwap && <AllowedSlippageRow slippageInputId={slippageInputId} />}
-          {!isSwap && !isSolana && <NextStoredImpactRows />}
+          {!isSwap && features.pendingPriceImpact && <NextStoredImpactRows />}
           <LeverageInfoRows />
           <EntryPriceRow />
           <ExistingPositionInfoRows />

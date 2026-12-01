@@ -12,7 +12,7 @@ const U64_MAX = (1n << 64n) - 1n;
 
 export const isFrozenSolanaLookupTable = (data: Uint8Array) => data[AUTHORITY_TAG_OFFSET] === 0;
 
-export function decodeReviewedSolanaLookupTable(data: Uint8Array, expectedAuthority?: string): string[] {
+export function decodeReviewedSolanaLookupTable(data: Uint8Array, expectedAuthority: string | undefined): string[] {
   if (
     data.length < LOOKUP_TABLE_META_BYTES ||
     data.length > LOOKUP_TABLE_META_BYTES + LOOKUP_TABLE_MAX_ADDRESSES * ADDRESS_BYTES ||

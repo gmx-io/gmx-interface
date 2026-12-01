@@ -123,7 +123,9 @@ describe("confirmed transaction account refresh", () => {
       source.slot = 2;
       let refresh!: Promise<unknown>;
       act(() => {
-        refresh = refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 2).catch((error) => error);
+        refresh = refreshGmsolAccountDataAfterTransaction({ sdk: result.current.sdk, owner, slot: 2 }).catch(
+          (error) => error
+        );
       });
       for (const account of [result.current.orders, result.current.positions]) {
         expect(account.isSyncing).toBe(true);
@@ -148,12 +150,12 @@ describe("confirmed transaction account refresh", () => {
     const { owner, result } = await mountAccount();
     source.error = new Error("Snapshot service unavailable");
     await act(async () => {
-      await expect(refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 3)).rejects.toThrow(
-        "unavailable"
-      );
-      await expect(refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 2)).rejects.toThrow(
-        "unavailable"
-      );
+      await expect(
+        refreshGmsolAccountDataAfterTransaction({ sdk: result.current.sdk, owner, slot: 3 })
+      ).rejects.toThrow("unavailable");
+      await expect(
+        refreshGmsolAccountDataAfterTransaction({ sdk: result.current.sdk, owner, slot: 2 })
+      ).rejects.toThrow("unavailable");
     });
     expect(result.current.orders.error).toBeDefined();
     expect(result.current.positions.error).toBeDefined();
@@ -161,7 +163,7 @@ describe("confirmed transaction account refresh", () => {
     const poll = () =>
       Promise.all(
         (["gmsolOrders", "gmsolPositions"] as const).map((request) =>
-          mutate(getGmsolAccountDataKey(request, getUiApiCacheKey(SOLANA_NETWORK_ID), owner))
+          mutate(getGmsolAccountDataKey({ request, apiCacheKey: getUiApiCacheKey(SOLANA_NETWORK_ID), owner }))
         )
       );
     source.error = undefined;
@@ -203,7 +205,7 @@ describe("confirmed transaction account refresh", () => {
     source.slot = 2;
     source.positions = [{ key: "position-refreshed" }];
     await act(async () => {
-      await refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 2);
+      await refreshGmsolAccountDataAfterTransaction({ sdk: result.current.sdk, owner, slot: 2 });
     });
     expect(result.current.positions.data).toEqual([{ key: "position-refreshed" }]);
 
@@ -228,7 +230,7 @@ describe("confirmed transaction account refresh", () => {
     source.requests = [];
 
     await act(async () => {
-      await refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 2);
+      await refreshGmsolAccountDataAfterTransaction({ sdk: result.current.sdk, owner, slot: 2 });
     });
 
     expect(result.current.orders.data).toEqual(source.orders);
@@ -249,16 +251,16 @@ describe("confirmed transaction account refresh", () => {
     source.orders = [{ key: "confirmed-order" }];
     source.positions = [{ key: "confirmed-position" }];
     await act(async () => {
-      await refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 3);
+      await refreshGmsolAccountDataAfterTransaction({ sdk: result.current.sdk, owner, slot: 3 });
     });
     source.slot = 2;
     source.orders = [{ key: "stale-order" }];
     source.positions = [{ key: "stale-position" }];
 
     await act(async () => {
-      await expect(refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 3)).rejects.toThrow(
-        "older than the requested context slot"
-      );
+      await expect(
+        refreshGmsolAccountDataAfterTransaction({ sdk: result.current.sdk, owner, slot: 3 })
+      ).rejects.toThrow("older than the requested context slot");
     });
 
     expect(result.current.orders.data).toEqual([{ key: "confirmed-order" }]);
@@ -270,9 +272,9 @@ describe("confirmed transaction account refresh", () => {
     source.error = new Error("Snapshot service unavailable");
 
     await act(async () => {
-      await expect(refreshGmsolAccountDataAfterTransaction(result.current.sdk, owner, 2)).rejects.toThrow(
-        "Snapshot service unavailable"
-      );
+      await expect(
+        refreshGmsolAccountDataAfterTransaction({ sdk: result.current.sdk, owner, slot: 2 })
+      ).rejects.toThrow("Snapshot service unavailable");
     });
 
     expect(result.current.orders.data).toEqual([{ key: "order-before" }]);

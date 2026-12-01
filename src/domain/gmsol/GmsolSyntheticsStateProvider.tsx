@@ -5,6 +5,7 @@ import { getKeepLeverageKey } from "config/localStorage";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
+import { selectTradeboxTradeFlags } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import type { ChartDataProvider, SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { useLeaderboardState } from "context/SyntheticsStateContext/useLeaderboardState";
 import { latestStateRef, StateCtx } from "context/SyntheticsStateContext/utils";
@@ -34,7 +35,7 @@ import { preloadGmsolSdk } from "./loadGmsolSdk";
 import { composeGmsolMarkets } from "./markets/composeGmsolMarkets";
 import { fetchGmsol24hVolumes } from "./markets/fetchGmsol24hVolumes";
 import { GmsolMarketsUnavailableError } from "./markets/gmsolMarketsUnavailable";
-import { GmsolOrderActionsProvider } from "./orderActions/GmsolOrderActionsProvider";
+import { GmsolOrderTxnSenderProvider } from "./orderActions/GmsolOrderTxnSenderProvider";
 import { composeGmsolOrdersInfo } from "./orders/composeGmsolOrdersInfo";
 import { resolveGmsolAccountSnapshot } from "./resolveGmsolAccountSnapshot";
 import { fetchGmsol24hPriceDeltas } from "./tokens/fetchGmsol24hPriceDeltas";
@@ -309,6 +310,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
 
   const tradeboxState = useTradeboxState(chainId, true, {
     networkId,
+    walletAccount: owner,
     marketsInfoData,
     marketsData: markets.marketsData,
     tokensData,
@@ -318,7 +320,11 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     jitLiquidityMap: undefined,
   });
 
-  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData);
+  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData, {
+    viewedAccount: owner,
+    walletAccount: owner,
+    networkId,
+  });
 
   const [closingPositionKeyRaw, setClosingPositionKeyRaw] = useState<string>();
   const closingPositionKey = closingPositionKeyRaw;
@@ -464,7 +470,14 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
 
   return (
     <StateCtx.Provider value={state}>
-      <GmsolOrderActionsProvider>{children}</GmsolOrderActionsProvider>
+      <GmsolOrderTxnSenderProvider
+        globals={state.globals}
+        balances={balances}
+        selectedMarketAddress={tradeboxState.marketAddress}
+        tradeboxIsMarket={selectTradeboxTradeFlags(state).isMarket}
+      >
+        {children}
+      </GmsolOrderTxnSenderProvider>
     </StateCtx.Provider>
   );
 }

@@ -3,6 +3,7 @@ import { maxUint256 } from "viem";
 
 import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount } from "sdk/utils/gmsol";
 
+import { isGmsolIncreaseKind, isGmsolMarketKind } from "./orderKinds";
 import type { GmsolCreateOrder, GmsolOrderUpdate } from "./types";
 
 type PriceInput = { price: bigint; decimals: number; isLong: boolean };
@@ -24,8 +25,8 @@ function getGmsolTriggerPrice({ price, decimals, isLong, kind }: PriceInput & Pi
 }
 
 export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
-  const isIncrease = order.kind === "MarketIncrease" || order.kind === "LimitIncrease";
-  const isMarket = order.kind === "MarketIncrease" || order.kind === "MarketDecrease";
+  const isIncrease = isGmsolIncreaseKind(order.kind);
+  const isMarket = isGmsolMarketKind(order.kind);
   // A market order with no size only deposits or withdraws collateral; gmsol accepts it when the amount is positive.
   const isCollateralOnly = isMarket && order.sizeDeltaUsd === 0n;
   if (isCollateralOnly ? order.collateralDeltaAmount <= 0n : order.sizeDeltaUsd <= 0n) {
@@ -80,7 +81,7 @@ export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
 }
 
 export function toGmsolUpdateParams(p: GmsolOrderUpdate): UpdateOrderParams {
-  const isIncrease = p.kind === "MarketIncrease" || p.kind === "LimitIncrease";
+  const isIncrease = isGmsolIncreaseKind(p.kind);
   if (p.validFromTs !== undefined && (!Number.isSafeInteger(p.validFromTs) || p.validFromTs < 0))
     throw new Error("Invalid order timestamp");
   if (p.triggerPrice !== undefined && p.triggerPrice <= 0n) throw new Error("Trigger price must be positive");

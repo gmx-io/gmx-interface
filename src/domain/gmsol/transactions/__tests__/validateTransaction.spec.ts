@@ -81,7 +81,14 @@ async function editableOrderPlan(type: "update" | "cancel") {
     type === "update"
       ? { type: "update" as const, order: context, changes: orderUpdate("LimitIncrease", true) }
       : { type: "cancel" as const, order: context };
-  const plan = await buildGmsolOrderTransactions({ owner, action, ...lifetime, lookupTables, sdk });
+  const plan = await buildGmsolOrderTransactions({
+    owner,
+    action,
+    ...lifetime,
+    lookupTables,
+    wrappedSolBalance: undefined,
+    sdk,
+  });
   return { plan, action };
 }
 
@@ -122,14 +129,28 @@ describe("validateTransaction", () => {
     it.each(positionOrderSides)("accepts a pinned WASM %s update (isLong=%s) FESOL-56", async (kind, isLong) => {
       const { context, lookupTables } = await createdOrderContext(kind, isLong);
       const action = { type: "update" as const, order: context, changes: orderUpdate(kind, isLong) };
-      const edited = await buildGmsolOrderTransactions({ owner, action, ...lifetime, lookupTables, sdk });
+      const edited = await buildGmsolOrderTransactions({
+        owner,
+        action,
+        ...lifetime,
+        lookupTables,
+        wrappedSolBalance: undefined,
+        sdk,
+      });
       await expect(validateGmsolTransactionPlan(edited)).resolves.toBeDefined();
     });
 
     it.each(positionOrderSides)("accepts a pinned WASM %s cancel (isLong=%s) FESOL-56", async (kind, isLong) => {
       const { context, lookupTables } = await createdOrderContext(kind, isLong);
       const action = { type: "cancel" as const, order: context };
-      const edited = await buildGmsolOrderTransactions({ owner, action, ...lifetime, lookupTables, sdk });
+      const edited = await buildGmsolOrderTransactions({
+        owner,
+        action,
+        ...lifetime,
+        lookupTables,
+        wrappedSolBalance: undefined,
+        sdk,
+      });
       await expect(validateGmsolTransactionPlan(edited)).resolves.toBeDefined();
     });
 
@@ -148,6 +169,7 @@ describe("validateTransaction", () => {
         action: { type: "cancel", order: swap },
         ...lifetime,
         lookupTables,
+        wrappedSolBalance: undefined,
         sdk,
       });
       await expect(validateGmsolTransactionPlan(cancelled)).resolves.toBeDefined();

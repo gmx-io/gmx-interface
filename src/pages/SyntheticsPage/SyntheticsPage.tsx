@@ -26,7 +26,6 @@ import {
   selectTradeboxTradeFlags,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
-import { useSolanaOrderActions } from "domain/solana/solanaOrderActions";
 import { useExternalSwapHandler } from "domain/synthetics/externalSwaps/useExternalSwapHandler";
 import {
   isLimitDecreaseOrderType,
@@ -35,8 +34,10 @@ import {
   isStopLossOrderType,
   isTwapOrder,
 } from "domain/synthetics/orders";
+import { OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { OrderTypeFilterValue } from "domain/synthetics/orders/ordersFilters";
 import type { OrderInfo, PositionOrderInfo } from "domain/synthetics/orders/types";
+import { useIsCurrentOrderTxnTarget } from "domain/synthetics/orders/useOrderTxnSender";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { useSetOrdersAutoCancelByQueryParams } from "domain/synthetics/orders/useSetOrdersAutoCancelByQueryParams";
 import {
@@ -54,6 +55,7 @@ import { defined } from "lib/guards";
 import { helperToast } from "lib/helperToast";
 import { getPageTitle } from "lib/legacy";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
+import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { useMeasureComponentMountTime } from "lib/metrics/useMeasureComponentMountTime";
 import { formatUsdPrice } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
@@ -166,6 +168,7 @@ export function SyntheticsPage(p: Props) {
     isCancelOrdersProcessing,
     selectedOrderKeys,
     setSelectedOrderKeys,
+    deselectAfterCancel,
     onCancelSelectedOrders,
     onCancelOrder,
     marketsDirectionsFilter,
@@ -517,6 +520,7 @@ export function SyntheticsPage(p: Props) {
                   <OrderList
                     selectedOrdersKeys={selectedOrderKeys}
                     setSelectedOrderKeys={setSelectedOrderKeys}
+                    onDeselectAfterCancel={deselectAfterCancel}
                     selectedPositionOrderKey={selectedPositionOrderKey}
                     setSelectedPositionOrderKey={setSelectedPositionOrderKey}
                     marketsDirectionsFilter={marketsDirectionsFilter}
@@ -613,6 +617,7 @@ export function SyntheticsPage(p: Props) {
                 <OrderList
                   selectedOrdersKeys={selectedOrderKeys}
                   setSelectedOrderKeys={setSelectedOrderKeys}
+                  onDeselectAfterCancel={deselectAfterCancel}
                   selectedPositionOrderKey={selectedPositionOrderKey}
                   setSelectedPositionOrderKey={setSelectedPositionOrderKey}
                   marketsDirectionsFilter={marketsDirectionsFilter}
@@ -678,11 +683,25 @@ export function SyntheticsPage(p: Props) {
 }
 
 function useOrdersControl() {
-  const solanaOrderActions = useSolanaOrderActions();
   const [cancellingOrdersKeys, setCanellingOrdersKeys] = useCancellingOrdersKeysState();
   const [selectedOrderKeysRaw, setSelectedOrderKeysRaw] = useState<string[]>(EMPTY_ARRAY);
   const hasOutdatedUi = useHasOutdatedUi();
   const sendCancelOrdersTxn = useSendCancelOrdersTxn();
+  const isCurrentTable = useIsCurrentOrderTxnTarget({
+    origin: OrderTxnOrigin.Cancel,
+    target: { orderKey: undefined, positionKey: undefined },
+    isOpen: true,
+  });
+  const deselectAfterCancel = useCallback(
+    (key?: string) => {
+      if (!isCurrentTable()) return;
+      setSelectedOrderKeysRaw((current) => {
+        if (current !== selectedOrderKeysRaw) return current;
+        return key === undefined ? EMPTY_ARRAY : current.filter((k) => k !== key);
+      });
+    },
+    [isCurrentTable, selectedOrderKeysRaw]
+  );
 
   const isCancelOrdersProcessing = cancellingOrdersKeys.length > 0;
 
@@ -703,19 +722,6 @@ function useOrdersControl() {
       }
       const orders = selectedOrderKeys.map((key) => getByKey(ordersInfoData, key)).filter(defined) as OrderInfo[];
 
-      if (solanaOrderActions) {
-        const keys = orders.map((order) => order.key);
-        setCanellingOrdersKeys((p) => uniq(p.concat(keys)));
-        try {
-          if (await solanaOrderActions.cancelOrders(orders)) {
-            setSelectedOrderKeysRaw(EMPTY_ARRAY);
-          }
-        } finally {
-          setCanellingOrdersKeys((p) => p.filter((e) => !keys.includes(e)));
-        }
-        return;
-      }
-
       const orderKeys = orders.flatMap(getOrderKeys);
       setCanellingOrdersKeys((p) => uniq(p.concat(orderKeys)));
 
@@ -723,13 +729,15 @@ function useOrdersControl() {
         const tx = await sendCancelOrdersTxn({ orders, collateralSymbol: undefined });
         const txnResult = await tx?.wait();
         if (txnResult?.status === "success") {
-          setSelectedOrderKeysRaw(EMPTY_ARRAY);
+          deselectAfterCancel();
         }
+      } catch (error) {
+        reportHandledRejection("syntheticsPage.cancelSelected")(error);
       } finally {
         setCanellingOrdersKeys((p) => p.filter((e) => !orderKeys.includes(e)));
       }
     },
-    [hasOutdatedUi, ordersInfoData, selectedOrderKeys, sendCancelOrdersTxn, setCanellingOrdersKeys, solanaOrderActions]
+    [deselectAfterCancel, hasOutdatedUi, ordersInfoData, selectedOrderKeys, sendCancelOrdersTxn, setCanellingOrdersKeys]
   );
 
   const onCancelOrder = useCallback(
@@ -741,28 +749,23 @@ function useOrdersControl() {
       const order = getByKey(ordersInfoData, key);
       if (!order) return;
 
-      if (solanaOrderActions) {
-        setCanellingOrdersKeys((p) => uniq(p.concat(key)));
-        try {
-          await solanaOrderActions.cancelOrders([order]);
-        } finally {
-          setCanellingOrdersKeys((p) => p.filter((e) => e !== key));
-        }
-        return;
-      }
-
       const orderKeys = getOrderKeys(order);
 
       setCanellingOrdersKeys((p) => uniq(p.concat(orderKeys)));
 
       try {
-        await sendCancelOrdersTxn({ orders: [order], collateralSymbol: order.initialCollateralToken.symbol });
+        await sendCancelOrdersTxn({
+          orders: [order],
+          collateralSymbol: order.initialCollateralToken.symbol,
+          onDeselect: () => deselectAfterCancel(key),
+        });
+      } catch (error) {
+        reportHandledRejection("syntheticsPage.cancel")(error);
       } finally {
-        setCanellingOrdersKeys((prev) => prev.filter((k) => k !== key));
-        setSelectedOrderKeysRaw((prev) => prev.filter((k) => k !== key));
+        setCanellingOrdersKeys((prev) => prev.filter((k) => !orderKeys.includes(k)));
       }
     },
-    [hasOutdatedUi, ordersInfoData, sendCancelOrdersTxn, setCanellingOrdersKeys, solanaOrderActions]
+    [deselectAfterCancel, hasOutdatedUi, ordersInfoData, sendCancelOrdersTxn, setCanellingOrdersKeys]
   );
 
   return {
@@ -770,6 +773,7 @@ function useOrdersControl() {
     onCancelSelectedOrders,
     onCancelOrder,
     selectedOrderKeys,
+    deselectAfterCancel,
     setSelectedOrderKeys: setSelectedOrderKeysRaw,
     marketsDirectionsFilter,
     setMarketsDirectionsFilter,

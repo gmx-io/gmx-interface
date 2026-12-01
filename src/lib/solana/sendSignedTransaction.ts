@@ -20,7 +20,7 @@ const RESEND_INTERVAL_MS = 2_000;
 export class SolanaWalletPromptTimeoutError extends Error {
   constructor() {
     super("Wallet signature request timed out");
-    this.name = "GmsolWalletPromptTimeoutError";
+    this.name = "SolanaWalletPromptTimeoutError";
   }
 }
 

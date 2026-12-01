@@ -1,6 +1,7 @@
-import { OrderType, type ApiOrderInfo, type OrderInfo } from "sdk/utils/orders/types";
+import type { ApiOrderInfo, OrderInfo } from "sdk/utils/orders/types";
 
-import type { GmsolOrderAccounts, GmsolOrderContext, GmsolPositionOrderKind } from "./types";
+import { getGmsolPositionOrderKind } from "./orderKinds";
+import type { GmsolOrderAccounts, GmsolOrderContext } from "./types";
 import { requireGmsol } from "./validateTransaction";
 
 // A cancel closes the order account whatever its kind, a swap included.
@@ -35,14 +36,7 @@ export function getGmsolOrderAccounts(order: ApiOrderInfo | OrderInfo): GmsolOrd
 
 export function getGmsolOrderContext(order: ApiOrderInfo | OrderInfo): GmsolOrderContext {
   const accounts = getGmsolOrderAccounts(order);
-  const kinds: Partial<Record<number, GmsolPositionOrderKind>> = {
-    [OrderType.MarketIncrease]: "MarketIncrease",
-    [OrderType.LimitIncrease]: "LimitIncrease",
-    [OrderType.MarketDecrease]: "MarketDecrease",
-    [OrderType.LimitDecrease]: "LimitDecrease",
-    [OrderType.StopLossDecrease]: "StopLossDecrease",
-  };
-  const kind = kinds[order.orderType];
+  const kind = getGmsolPositionOrderKind(order.orderType);
   requireGmsol(kind, "Unsupported Solana order kind");
   return { kind, ...accounts };
 }
