@@ -178,6 +178,10 @@ msgstr ""
 msgid "BonsaiDAO"
 msgstr ""
 
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Latest day · {latestDay} (UTC)"
+msgstr ""
+
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Approval signed"
 msgstr ""
@@ -367,8 +371,8 @@ msgstr "[!! Open fees !!]"
 msgid "May take a few minutes"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Other"
 msgstr ""
@@ -515,11 +519,11 @@ msgstr ""
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
 #: src/pages/Stats/StatsOverview.tsx
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Fees"
 msgstr ""
 
@@ -953,9 +957,9 @@ msgid "Open"
 msgstr ""
 
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
-#: src/pages/Stats/statsData.ts
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Treasury"
 msgstr ""
 
@@ -1032,7 +1036,7 @@ msgstr ""
 msgid "Increased {positionText}, +{0}"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Long vs short"
 msgstr ""
 
@@ -1139,7 +1143,7 @@ msgstr ""
 msgid "Market Swap"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Volume and open interest"
 msgstr ""
 
@@ -1410,7 +1414,6 @@ msgstr ""
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
-#: src/pages/Stats/statsData.ts
 msgid "Borrowing"
 msgstr ""
 
@@ -1827,6 +1830,10 @@ msgstr ""
 msgid "Stop-Loss"
 msgstr ""
 
+#: src/pages/Stats/statsTabs.ts
+msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains, EVM and Solana; a vault without a name shows the start of its address."
+msgstr ""
+
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "External swap {0} to {1}"
 msgstr ""
@@ -1910,7 +1917,7 @@ msgstr ""
 msgid "Competition airdrop"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Swap orders only: swaps inside position orders, GM deposits and withdrawals are not included."
 msgstr ""
 
@@ -2024,8 +2031,8 @@ msgstr ""
 msgid "Launch boost · {boostValue} APR · Paid into {tokenSymbol} price every 4h, nothing to claim. <0>Read more</0>."
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "GMX (own token)"
 msgstr ""
 
@@ -2062,8 +2069,8 @@ msgid "Vesting only available on {chainNames} or {lastChainName}. Switch network
 msgstr ""
 
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
-#: src/pages/Stats/statsData.ts
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Protocol"
 msgstr ""
 
@@ -2074,7 +2081,7 @@ msgstr ""
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Overview"
 msgstr ""
 
@@ -2201,10 +2208,6 @@ msgstr ""
 msgid "How is my fee discount applied?"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
-msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Arbitrum and Avalanche only."
-msgstr ""
-
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Onchain quests and rewards"
 msgstr ""
@@ -2300,7 +2303,7 @@ msgstr ""
 msgid "Markets"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Gross fees; funding is excluded."
 msgstr ""
 
@@ -2368,8 +2371,8 @@ msgstr ""
 msgid "Select pool"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Liquidity"
 msgstr ""
 
@@ -2741,7 +2744,7 @@ msgstr ""
 msgid "AVAIL. LIQ."
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Number of trades"
 msgstr ""
 
@@ -3091,7 +3094,7 @@ msgstr ""
 msgid "Number of parts must be between {MIN_TWAP_NUMBER_OF_PARTS} and {MAX_TWAP_NUMBER_OF_PARTS}"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "All chains, GLV included"
 msgstr ""
 
@@ -3153,8 +3156,8 @@ msgstr ""
 msgid "No fees in this period."
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Group by"
 msgstr ""
 
@@ -3264,8 +3267,8 @@ msgstr ""
 msgid "Max deposit limit reached"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Total staked"
 msgstr ""
 
@@ -3398,7 +3401,7 @@ msgstr ""
 msgid "FUNDING APR"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "The treasury wallets of the current Stats page (11 addresses on Arbitrum and Avalanche), the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr ""
 
@@ -3589,7 +3592,7 @@ msgstr ""
 msgid "Onchain revenue in stablecoins — your own builder<0/>fee plus a cut of GMX's fees, every time someone trades<1/>through you"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "{0} – {1}: tens of thousands of first-time wallets traded, without a rise in volume."
 msgstr ""
 
@@ -3669,6 +3672,10 @@ msgstr ""
 msgid "Convert to {convertToSymbol}"
 msgstr ""
 
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Since Jul 2023"
+msgstr ""
+
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Loading Express params..."
 msgstr ""
@@ -3691,6 +3698,10 @@ msgstr ""
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "You have not traded during the selected period"
+msgstr ""
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Perps and swaps, all chains"
 msgstr ""
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
@@ -4554,6 +4565,11 @@ msgstr ""
 msgid "Market graph"
 msgstr ""
 
+#: src/pages/Stats/statsTabs.ts
+msgctxt "Fee type"
+msgid "Borrowing"
+msgstr ""
+
 #: src/domain/referrals/utils/referralsHelper.ts
 msgid "Only letters, numbers, and underscores allowed"
 msgstr ""
@@ -4607,7 +4623,7 @@ msgstr ""
 msgid "Total borrow fee"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "esGMX staked"
 msgstr ""
 
@@ -4812,7 +4828,7 @@ msgstr ""
 msgid "Job openings"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "By fee type"
 msgstr ""
 
@@ -5023,7 +5039,7 @@ msgstr ""
 msgid "No events in the past {DAYS_BACK} days"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Buyback"
 msgstr ""
 
@@ -5195,7 +5211,7 @@ msgstr ""
 msgid "Builder Program"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Long above the axis, short below, at entry value. Together they are the total open interest."
 msgstr ""
 
@@ -5223,8 +5239,8 @@ msgstr ""
 msgid "Force markets closed"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Stablecoins"
 msgstr ""
 
@@ -5370,7 +5386,7 @@ msgstr ""
 msgid "Stop-Loss Decrease"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Active traders"
 msgstr ""
 
@@ -5795,8 +5811,8 @@ msgid "Show rPnL after fees"
 msgstr ""
 
 #: landing/src/pages/Home/HeroSection/HeroSection.tsx
-#: src/pages/Stats/statsData.ts
 #: src/pages/Stats/StatsOverview.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "Open interest"
 msgstr ""
 
@@ -5955,7 +5971,7 @@ msgstr ""
 msgid "Removing..."
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/domain/stats/statsPage/statsPageData.ts
 msgid "esGMX vesting vault"
 msgstr ""
 
@@ -6141,9 +6157,9 @@ msgstr ""
 #: src/components/OrdersModal/OrdersModal.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
-#: src/pages/Stats/statsData.ts
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/statsTabs.ts
 msgid "All"
 msgstr ""
 
@@ -6319,6 +6335,11 @@ msgstr ""
 msgid "Show detailed price impact breakdown: stored impact (increase orders) and close impact (decrease orders) in execution details."
 msgstr ""
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgctxt "How the data is shown: map or table"
+msgid "View"
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "Sell, then convert"
 msgstr ""
@@ -6422,10 +6443,6 @@ msgstr ""
 msgid "Favourites"
 msgstr "[!! Favourites !!]"
 
-#: src/pages/Stats/statsData.ts
-msgid "All chains (EVM and Solana). GLV vaults hold GM tokens, so their liquidity is in the GM pools' value and counts once. This is not GMX's TVL, which also counts staked GMX and position collateral. Solana values before 2026 change only on some days."
-msgstr ""
-
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Position size too small. Min: {minPositionSizeUsdText}, current: {positionSizeInUsdText}"
 msgstr ""
@@ -6518,7 +6535,7 @@ msgstr ""
 msgid "Withdraw"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Each pool counts under the market it backs, the market it supports trading for: its index token on EVM, the pair in its name on Solana. Pools backing the same market are added up, across pools and chains, and RWA and Other each combine several markets. Swap-only pools back no market and count under their long token."
 msgstr ""
 
@@ -6618,6 +6635,10 @@ msgstr ""
 msgid "Current tier:"
 msgstr ""
 
+#: src/pages/Stats/StatsOverview.tsx
+msgid "As of {ownDay} (UTC)"
+msgstr ""
+
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GLV or GM tokens and borrow against them"
@@ -6674,8 +6695,8 @@ msgstr ""
 msgid "Received before close (GMX balance)"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Other tokens"
 msgstr ""
 
@@ -6772,11 +6793,11 @@ msgstr ""
 msgid "Funds will appear in your GMX Account soon"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/domain/stats/statsPage/statsPageData.ts
 msgid "GMX staking rewards"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Long plus short, at entry value."
 msgstr ""
 
@@ -6845,7 +6866,7 @@ msgstr ""
 msgid "Net value"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Cash and stable pools"
 msgstr ""
 
@@ -7145,7 +7166,7 @@ msgstr ""
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -7184,6 +7205,10 @@ msgstr ""
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
+msgstr ""
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Gross, funding excluded"
 msgstr ""
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
@@ -7270,10 +7295,6 @@ msgstr ""
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 #: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
 msgid "GLV"
-msgstr ""
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "All-time"
 msgstr ""
 
 #: src/components/PositionItem/PositionItem.tsx
@@ -8201,6 +8222,11 @@ msgstr ""
 msgid "TYPE"
 msgstr ""
 
+#: src/pages/Stats/statsTabs.ts
+msgctxt "Fee type"
+msgid "Position"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Convert and create order"
 msgstr ""
@@ -8309,6 +8335,11 @@ msgstr ""
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "COMPOSITION"
 msgstr "COMPOSITION"
+
+#: src/pages/Stats/statsTabs.ts
+msgctxt "Fee type"
+msgid "Swap"
+msgstr ""
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Two ways, and you can run both. Builder Code is your own fee: you set the rate (5 to 10 bps is typical), it stacks on top of GMX's fees, and 100% comes to you. Referral Fees are a cut of GMX's own fees: up to 25% of open/close fees, paid automatically."
@@ -8785,7 +8816,7 @@ msgstr ""
 msgid "Trade now"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Treasury over time"
 msgstr ""
 
@@ -8799,8 +8830,6 @@ msgstr ""
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Share"
 msgstr ""
 
@@ -8821,7 +8850,7 @@ msgstr ""
 msgid "Execute"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Gross fees by chain; funding is excluded."
 msgstr ""
 
@@ -9047,7 +9076,7 @@ msgstr ""
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "GMX token"
 msgstr ""
 
@@ -9331,7 +9360,7 @@ msgstr ""
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Asset"
 msgstr ""
 
@@ -9360,7 +9389,7 @@ msgstr ""
 msgid "Receiver has staked GMX/GLP"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "GMX staked"
 msgstr ""
 
@@ -9775,7 +9804,7 @@ msgstr ""
 msgid "Wallet esGMX"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "By backed market"
 msgstr ""
 
@@ -9936,7 +9965,7 @@ msgstr ""
 
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Net flow"
 msgstr ""
 
@@ -9970,7 +9999,6 @@ msgstr ""
 
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 #: src/domain/synthetics/orders/utils.tsx
-#: src/pages/Stats/statsData.ts
 msgid "Liquidation"
 msgstr ""
 
@@ -10337,7 +10365,7 @@ msgstr ""
 msgid "GLP reimbursement (test)"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "By asset"
 msgstr ""
 
@@ -10369,7 +10397,7 @@ msgstr ""
 msgid "Minimum capital used of {0} required to qualify for rankings"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "esGMX held by the vesting contracts at the end of the day. It is an upper bound of what is still vesting: vested esGMX is burned only at the account's next deposit, claim or withdrawal."
 msgstr ""
 
@@ -10512,6 +10540,12 @@ msgstr ""
 
 #: src/pages/Earn/EarnAdditionalOpportunitiesPage.tsx
 msgid "No opportunities match your search"
+msgstr ""
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgctxt "Part of the total, in percent"
+msgid "Share"
 msgstr ""
 
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
@@ -10828,7 +10862,7 @@ msgstr ""
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Trading volume"
 msgstr ""
 
@@ -10917,6 +10951,10 @@ msgstr ""
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Claim"
+msgstr ""
+
+#: src/pages/Stats/statsTabs.ts
+msgid "All chains (EVM and Solana). GLV vaults hold GM tokens, so their liquidity is in the GM pools' value and counts once. This is not the TVL on the Overview tab, which also counts the GMX staked. Solana values before 2026 change only on some days."
 msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -11280,7 +11318,7 @@ msgstr ""
 msgid "Top positions"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Arbitrum and Avalanche."
 msgstr ""
 
@@ -11367,7 +11405,6 @@ msgstr ""
 #: src/lib/contracts/callContract.tsx
 #: src/lib/contracts/notifications.tsx
 #: src/lib/contracts/notifications.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "View"
 msgstr ""
@@ -11566,6 +11603,10 @@ msgstr ""
 msgid "with 100x leverage"
 msgstr ""
 
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Wallets, not people"
+msgstr ""
+
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
 msgstr ""
@@ -11707,7 +11748,7 @@ msgstr ""
 msgid "Receive"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Asset type"
 msgstr ""
 
@@ -11923,7 +11964,7 @@ msgstr ""
 msgid "Receive (approximate)"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Fee split"
 msgstr ""
 
@@ -12587,7 +12628,7 @@ msgstr ""
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -12641,10 +12682,6 @@ msgstr ""
 
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Open {marketName} in explorer"
-msgstr ""
-
-#: src/pages/Stats/statsData.ts
-msgid "Position"
 msgstr ""
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
@@ -12951,7 +12988,7 @@ msgid "This margin deposit may not execute before liquidation: its trigger is at
 msgstr ""
 
 #: landing/src/pages/Home/HeroSection/HeroSection.tsx
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Traders"
 msgstr ""
 
@@ -13053,8 +13090,8 @@ msgstr ""
 msgid "Select at least one distribution to claim"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "esGMX vesting"
 msgstr ""
 
@@ -13467,7 +13504,7 @@ msgstr ""
 msgid "Escrowed GMX APR"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "New traders"
 msgstr ""
 
@@ -13594,7 +13631,7 @@ msgstr ""
 msgid "RPC error. Update your wallet's RPC via <0>chainlist.org</0>. <1>Read more</1>."
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "ETH and BTC"
 msgstr ""
 
@@ -13741,7 +13778,7 @@ msgstr ""
 msgid "{count, plural, one {# action in this lifecycle} other {# actions in this lifecycle}}"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "A wallet counts on the day of its first trade."
 msgstr ""
 
@@ -13967,7 +14004,7 @@ msgstr ""
 msgid "Nothing can be converted instantly right now. <0>Convert with Paxos first</0> in the Swap tab: a one-time conversion, 2 to 10 min or longer. Trades paid in USDG need no conversion."
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "GM pool value"
 msgstr ""
 
@@ -14015,7 +14052,6 @@ msgstr ""
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
 #: src/domain/synthetics/orders/utils.tsx
-#: src/pages/Stats/statsData.ts
 msgid "Swap"
 msgstr ""
 
@@ -14071,7 +14107,7 @@ msgstr ""
 msgid "{idleSeconds}s"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "The same asset on different chains is one group."
 msgstr ""
 
@@ -14215,7 +14251,7 @@ msgstr ""
 msgid "Failed to decode error. Make sure the hex data is valid and starts with \"0x\"."
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "GM pool value only; GLV is not counted twice. Solana values before 2026 change only on some days."
 msgstr ""
 
@@ -14261,7 +14297,7 @@ msgstr ""
 msgid "1h"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "By chain"
 msgstr ""
 
@@ -14641,6 +14677,11 @@ msgstr ""
 msgid "Technical updates and developer announcements"
 msgstr ""
 
+#: src/pages/Stats/statsTabs.ts
+msgctxt "Fee type"
+msgid "Liquidation"
+msgstr ""
+
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "No distributions to claim"
 msgstr ""
@@ -14922,7 +14963,7 @@ msgstr ""
 msgid "General performance details"
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "GLV composition"
 msgstr ""
 
@@ -15031,8 +15072,8 @@ msgstr ""
 msgid "Code already taken on: {takenNetworkNamesJoined}. No rebates received from this network."
 msgstr ""
 
-#: src/pages/Stats/statsData.ts
-#: src/pages/Stats/statsData.ts
+#: src/pages/Stats/statsTabs.ts
+#: src/pages/Stats/statsTabs.ts
 msgid "Swap volume"
 msgstr ""
 
