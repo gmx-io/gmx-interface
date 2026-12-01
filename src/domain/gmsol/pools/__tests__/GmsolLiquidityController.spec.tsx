@@ -1,0 +1,205 @@
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { setAbFlagEnabled } from "config/ab";
+import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
+import type { PoolLiquidityFormState } from "domain/synthetics/markets/poolLiquidityForm";
+import { Mode, Operation } from "domain/synthetics/markets/types";
+import { solanaActiveSession } from "lib/solana/activeSession";
+
+import GmsolLiquidityController from "../GmsolLiquidityController";
+
+const mocks = vi.hoisted(() => ({
+  selectors: {} as Record<string, unknown>,
+  wallet: {} as { address: string | undefined; walletId?: string; signTransaction?: () => Promise<Uint8Array> },
+  balances: {} as { data?: Record<string, bigint>; error?: Error },
+  quote: { quote: undefined as unknown, error: undefined as Error | undefined },
+  prepare: vi.fn(),
+  submit: vi.fn(),
+  pools: { sdk: {}, glvs: { refetch: vi.fn() }, refetch: vi.fn() },
+  mutate: vi.fn(),
+}));
+vi.mock("context/PoolsDetailsContext/selectors", () =>
+  Object.fromEntries(
+    [
+      "selectPoolsDetailsWithdrawalMarketTokensData",
+      "selectPoolsDetailsFirstTokenAddress",
+      "selectPoolsDetailsFirstTokenInputValue",
+      "selectPoolsDetailsSecondTokenInputValue",
+      "selectPoolsDetailsMarketOrGlvTokenInputValue",
+      "selectPoolsDetailsGlvOrMarketAddress",
+      "selectPoolsDetailsOperation",
+      "selectPoolsDetailsMode",
+      "selectPoolsDetailsSetFirstTokenAddress",
+      "selectPoolsDetailsSetFirstTokenInputValue",
+      "selectPoolsDetailsSetSecondTokenInputValue",
+      "selectPoolsDetailsSetMarketOrGlvTokenInputValue",
+      "selectPoolsDetailsSetMode",
+      "selectPoolsDetailsSelectedMarketAddressForGlv",
+      "selectPoolsDetailsSetSelectedMarketAddressForGlv",
+    ].map((key) => [key, key])
+  )
+);
+vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () =>
+  Object.fromEntries(
+    ["selectTokensData", "selectGlvAndMarketsInfoData", "selectDepositMarketTokensData"].map((key) => [key, key])
+  )
+);
+vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSelector: (key: string) => mocks.selectors[key],
+}));
+vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
+  useSettings: () => ({ savedAllowedSlippage: 100, setSavedAllowedSlippage: vi.fn() }),
+}));
+vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: -501 }) }));
+vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () => mocks.wallet }));
+vi.mock("domain/synthetics/markets/glv", () => ({
+  isGlvInfo: (value: { isGlv?: boolean } | undefined) => value?.isGlv === true,
+}));
+vi.mock("swr", () => ({ useSWRConfig: () => ({ mutate: mocks.mutate }) }));
+vi.mock("../../useGmsolWalletBalances", () => ({ useGmsolWalletBalances: () => mocks.balances }));
+vi.mock("../GmsolPoolsContext", () => ({ useGmsolPools: () => mocks.pools }));
+vi.mock("../useGmsolLiquidityQuote", () => ({ useGmsolLiquidityQuote: () => mocks.quote }));
+vi.mock("../prepareLiquidityTransactions", () => ({
+  prepareGmsolLiquidityTransactions: (...args: unknown[]) => mocks.prepare(...args),
+}));
+const EMPTY_OPERATION = {
+  stage: "idle",
+  busy: false,
+  submission: undefined,
+  error: undefined,
+  completedIntent: undefined,
+};
+vi.mock("../liquidityOperations", () => ({
+  liquidityOperations: {
+    subscribe: () => () => undefined,
+    get: () => EMPTY_OPERATION,
+    restore: () => undefined,
+    submit: (...args: unknown[]) => mocks.submit(...args),
+  },
+}));
+let state: PoolLiquidityFormState;
+function Consumer() {
+  return (
+    <GmsolLiquidityController>
+      {(value) => {
+        state = value;
+        return null;
+      }}
+    </GmsolLiquidityController>
+  );
+}
+const market = GMSOL_MARKETS[0];
+beforeEach(() => {
+  vi.resetAllMocks();
+  const token = (address: string, symbol: string) => ({
+    address,
+    symbol,
+    decimals: 9,
+    prices: { minPrice: 10n ** 30n, maxPrice: 10n ** 30n },
+    walletBalance: 100n * 10n ** 9n,
+  });
+  mocks.wallet = { address: "owner", walletId: "Phantom", signTransaction: vi.fn() };
+  setAbFlagEnabled("solanaNetwork", true);
+  setIsSolanaNetworkSelected(true);
+  solanaActiveSession.publishWallet(mocks.wallet);
+  mocks.balances = {
+    data: { [market.longTokenAddress]: 100n * 10n ** 9n, [market.shortTokenAddress]: 100n * 10n ** 9n },
+  };
+  mocks.quote = {
+    quote: {
+      kind: "deposit",
+      params: { min_receive_amount: 1n },
+      outputAmount: 1n,
+      longTokenFee: 0n,
+      shortTokenFee: 0n,
+    },
+    error: undefined,
+  };
+  mocks.selectors = {
+    selectTokensData: {
+      [market.longTokenAddress]: token(market.longTokenAddress, "LONG"),
+      [market.shortTokenAddress]: token(market.shortTokenAddress, "SHORT"),
+    },
+    selectGlvAndMarketsInfoData: { [market.marketTokenAddress]: { marketTokenAddress: market.marketTokenAddress } },
+    selectDepositMarketTokensData: { [market.marketTokenAddress]: token(market.marketTokenAddress, "GM") },
+    selectPoolsDetailsWithdrawalMarketTokensData: {
+      [market.marketTokenAddress]: token(market.marketTokenAddress, "GM"),
+    },
+    selectPoolsDetailsGlvOrMarketAddress: market.marketTokenAddress,
+    selectPoolsDetailsFirstTokenAddress: market.shortTokenAddress,
+    selectPoolsDetailsFirstTokenInputValue: "1",
+    selectPoolsDetailsSecondTokenInputValue: "",
+    selectPoolsDetailsMarketOrGlvTokenInputValue: "",
+    selectPoolsDetailsOperation: Operation.Deposit,
+    selectPoolsDetailsMode: Mode.Single,
+  };
+  for (const key of [
+    "selectPoolsDetailsSetFirstTokenAddress",
+    "selectPoolsDetailsSetFirstTokenInputValue",
+    "selectPoolsDetailsSetSecondTokenInputValue",
+    "selectPoolsDetailsSetMarketOrGlvTokenInputValue",
+    "selectPoolsDetailsSetMode",
+    "selectPoolsDetailsSetSelectedMarketAddressForGlv",
+  ])
+    if (mocks.selectors[key] === undefined) mocks.selectors[key] = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  solanaActiveSession.publishWallet(undefined);
+});
+
+it("requires explicit confirmation after preview preparation and never signs during review TRD-116", async () => {
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  render(<Consumer />);
+  expect(state.canReview).toBe(true);
+  act(() => state.onConfirm());
+  expect(mocks.submit).not.toHaveBeenCalled();
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  expect(state.funding).toBeDefined();
+  expect(mocks.wallet.signTransaction).not.toHaveBeenCalled();
+  expect(mocks.submit).not.toHaveBeenCalled();
+  act(() => state.onConfirm());
+  expect(mocks.submit).toHaveBeenCalledTimes(1);
+  expect(mocks.submit.mock.calls[0][0]).toMatchObject({ quote: mocks.quote.quote });
+});
+
+it("does not submit when a funding failure is corrected and preview is retried TRD-116", async () => {
+  mocks.prepare.mockRejectedValueOnce(new Error("Insufficient SOL for liquidity execution fees and account rent"));
+  mocks.prepare.mockResolvedValueOnce({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const view = render(<Consumer />);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.busy).toBe(false));
+  expect(state.error).toBe("Insufficient SOL for liquidity execution fees and account rent");
+  expect(state.funding).toBeUndefined();
+  act(() => state.onConfirm());
+  expect(mocks.submit).not.toHaveBeenCalled();
+  mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "0.001";
+  view.rerender(<Consumer />);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  expect(mocks.wallet.signTransaction).not.toHaveBeenCalled();
+  expect(mocks.submit).not.toHaveBeenCalled();
+});
+
+it.each(["amount", "connector"])("refuses confirmation after the reviewed %s changes TRD-116", async (change) => {
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const view = render(<Consumer />);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  act(() => {
+    if (change === "amount") mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "2";
+    else {
+      mocks.wallet = { ...mocks.wallet, walletId: "Solflare" };
+      solanaActiveSession.publishWallet(mocks.wallet);
+    }
+    view.rerender(<Consumer />);
+  });
+  expect(state.funding).toBeUndefined();
+  expect(state.stage).toBe("idle");
+  act(() => state.onConfirm());
+  expect(mocks.submit).not.toHaveBeenCalled();
+});
