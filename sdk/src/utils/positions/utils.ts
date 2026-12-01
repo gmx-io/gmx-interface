@@ -1126,6 +1126,7 @@ export function getPositionInfo(p: {
     sizeInTokens: position.sizeInTokens,
     markPrice,
     isLong: position.isLong,
+    cappedPnlHistory: position,
   });
 
   const pnlPercentage = collateralUsd !== 0n ? getBasisPoints(pnl, collateralUsd) : 0n;
