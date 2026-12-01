@@ -1223,6 +1223,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
     isLong: isLong,
     userReferralInfo,
     feeDiscountFactor,
+    cappedPnlHistory: existingPosition,
   });
 
   let nextPendingImpactDeltaUsd =

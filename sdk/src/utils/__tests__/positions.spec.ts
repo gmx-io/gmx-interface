@@ -383,6 +383,8 @@ describe("getLiquidationPrice", () => {
         decimals: 8,
         prices: { minPrice: expandDecimals(1, USD_DECIMALS), maxPrice: expandDecimals(1, USD_DECIMALS) },
       },
+      longToken: {},
+      shortToken: {},
       minCollateralFactorForLiquidation: 1000n, // 0.001
       maxPositionImpactFactorForLiquidations: 500n, // 0.005
       maxPositionImpactFactorPositive: 1000n, // 0.01

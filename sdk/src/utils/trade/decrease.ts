@@ -1518,6 +1518,7 @@ export function getNextPositionValuesForDecreaseTrade(p: {
     pendingBorrowingFeesUsd: 0n, // deducted on order
     pendingFundingFeesUsd: 0n, // deducted on order
     isLong: isLong,
+    cappedPnlHistory: existingPosition,
   });
 
   let nextPendingImpactDeltaUsd = 0n;

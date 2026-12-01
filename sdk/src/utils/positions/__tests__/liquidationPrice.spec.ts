@@ -251,4 +251,138 @@ describe("EVM liquidation price", () => {
       }
     }
   });
+  it("values the pending impact, the trader pnl cap and a short's collateral at the liquidation price TRD-242", () => {
+    const btc = (value: string) => parseUnits(value, 8);
+    const usdc = (value: string) => parseUnits(value, 6);
+    const usdByBtc = (amount: bigint, price: bigint) => (amount * price) / expandDecimals(1, 8);
+    const minCollateralUsd = usd("1");
+    const longPool = { longInterestInTokens: btc("50"), longInterestUsd: usd("1000000"), longPoolAmount: btc("100") };
+    const history = {
+      realizedPnlUsd: usd("4000"),
+      realizedUncappedPnlUsd: usd("5000"),
+      cappedPnlPoolTokenAmount: btc("0.2"),
+      // 0.2 BTC of allowance: allowance per price * BTC price per unit / 1e30
+      cappedPnlAllowancePerPrice: btc("0.2") * expandDecimals(1, 30),
+    };
+    const base = { sizeInUsd: usd("100000"), sizeInTokens: btc("5"), borrowingUsd: 0n, pendingImpactAmount: 0n };
+
+    const cases = [
+      {
+        name: "short, BTC collateral at the min price",
+        isLong: false,
+        spread: ["19990", "20010"],
+        collateral: "BTC",
+        collateralAmount: btc("0.5"),
+        ...base,
+      },
+      {
+        name: "long, pending impact at the max price",
+        isLong: true,
+        spread: ["20000", "20000"],
+        collateral: "USDC",
+        collateralAmount: usdc("10000"),
+        ...base,
+        pendingImpactAmount: -btc("0.05"),
+      },
+      {
+        name: "long in profit, trader pnl cap",
+        isLong: true,
+        spread: ["20000", "20000"],
+        collateral: "USDC",
+        collateralAmount: usdc("1000"),
+        ...base,
+        borrowingUsd: usd("3000"),
+        pool: longPool,
+      },
+      {
+        name: "long in profit, capped close history",
+        isLong: true,
+        spread: ["20000", "20000"],
+        collateral: "USDC",
+        collateralAmount: usdc("1000"),
+        ...base,
+        borrowingUsd: usd("3000"),
+        pool: longPool,
+        history,
+      },
+    ] as const;
+
+    for (const c of cases) {
+      const [minPrice, maxPrice] = c.spread.map(usd);
+      const tokensData = mockTokensData({ BTC: { prices: { minPrice, maxPrice } } });
+      const pool = "pool" in c ? c.pool : undefined;
+      const marketInfo = mockMarginCheckMarketInfo(tokensData, {
+        useV221LiquidationImpact: true,
+        maxPositionImpactFactorNegative: PRECISION,
+        maxPositionImpactFactorForLiquidations: PRECISION,
+        maxPnlFactorForTradersLong: PRECISION / 100n,
+        ...pool,
+      });
+      const collateralToken = getTokenData(tokensData, c.collateral)!;
+      const h = "history" in c ? c.history : undefined;
+      const markPrice = c.isLong ? minPrice : maxPrice;
+
+      // PositionUtils.isPositionLiquidatable with both BTC prices moved to a close mark price of `price`
+      const getRemainingCollateralUsd = (price: bigint) => {
+        const [btcMin, btcMax] = [(minPrice * price) / markPrice, (maxPrice * price) / markPrice];
+        const collateralUsd =
+          c.collateral === "BTC" ? usdByBtc(c.collateralAmount, btcMin) : c.collateralAmount * expandDecimals(1, 24);
+        const uncappedPnl = c.isLong
+          ? usdByBtc(c.sizeInTokens, btcMin) - c.sizeInUsd
+          : c.sizeInUsd - usdByBtc(c.sizeInTokens, btcMax);
+        let pnl = uncappedPnl;
+
+        if (pnl > 0n && pool) {
+          const [realized, realizedUncapped] = [h?.realizedPnlUsd ?? 0n, h?.realizedUncappedPnlUsd ?? 0n];
+          const poolPnl =
+            usdByBtc(pool.longInterestInTokens, btcMax) -
+            pool.longInterestUsd +
+            (realizedUncapped - realized) +
+            realized;
+          const poolUsd = usdByBtc(pool.longPoolAmount + (h?.cappedPnlPoolTokenAmount ?? 0n), btcMin);
+          pnl = (pnl * bigMath.min(poolPnl, poolUsd / 100n)) / poolPnl;
+
+          if (h) {
+            const allowanceUsd = bigMath.min(
+              (h.cappedPnlAllowancePerPrice * btcMin) / expandDecimals(1, 38),
+              realizedUncapped
+            );
+            pnl = bigMath.clamp(allowanceUsd + pnl - realized, 0n, uncappedPnl);
+          }
+        }
+
+        const pendingImpactUsd = usdByBtc(c.pendingImpactAmount, c.pendingImpactAmount > 0n ? btcMin : btcMax);
+
+        return collateralUsd + pnl + bigMath.min(pendingImpactUsd, 0n) - c.borrowingUsd;
+      };
+
+      const liquidationPrice = getLiquidationPrice({
+        marketInfo,
+        collateralToken,
+        sizeInUsd: c.sizeInUsd,
+        sizeInTokens: c.sizeInTokens,
+        collateralAmount: c.collateralAmount,
+        collateralUsd: convertToUsd(c.collateralAmount, collateralToken.decimals, collateralToken.prices.minPrice)!,
+        pendingFundingFeesUsd: 0n,
+        pendingBorrowingFeesUsd: c.borrowingUsd,
+        pendingImpactAmount: c.pendingImpactAmount,
+        minCollateralUsd,
+        isLong: c.isLong,
+        userReferralInfo: undefined,
+        cappedPnlHistory: h,
+      });
+      const thresholdUsd = bigMath.max(
+        applyFactor(c.sizeInUsd, marketInfo.minCollateralFactorForLiquidation),
+        minCollateralUsd
+      );
+      const [safeSide, liquidatableSide] = c.isLong ? [1_000_001n, 999_999n] : [999_999n, 1_000_001n];
+
+      expect(liquidationPrice, c.name).toBeDefined();
+      expect(getRemainingCollateralUsd((liquidationPrice! * safeSide) / 1_000_000n) > thresholdUsd, c.name).toBe(true);
+      expect(
+        getRemainingCollateralUsd((liquidationPrice! * liquidatableSide) / 1_000_000n) < thresholdUsd,
+        c.name
+      ).toBe(true);
+    }
+  });
 });

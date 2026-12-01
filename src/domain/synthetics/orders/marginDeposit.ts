@@ -131,6 +131,7 @@ export function getMarginDepositProjections(p: {
     pendingBorrowingFeesUsd: 0n,
     isLong: position.isLong,
     minCollateralUsd,
+    cappedPnlHistory: position,
   });
 
   return {
