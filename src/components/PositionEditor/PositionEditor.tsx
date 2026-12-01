@@ -807,7 +807,7 @@ export function PositionEditor() {
                 <div data-token-selector>
                   {hasMultipleTokens ? (
                     <PositionEditorCollateralSelector
-                      chainId={isSolanaNetwork(networkId) ? networkId : chainId}
+                      networkId={networkId}
                       selectedTokenSymbol={collateralToken?.symbol}
                       isCollateralTokenFromGmxAccount={isCollateralTokenFromGmxAccount}
                       options={options}

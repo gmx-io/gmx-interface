@@ -118,7 +118,11 @@ import {
 } from "domain/synthetics/trade/utils/warnings";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { TokensRatioAndSlippage } from "domain/tokens";
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, getPositionCloseSizeDeltaUsdForDisplay } from "domain/tpsl/utils";
+import {
+  FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+  getPositionCloseSizeDeltaUsdForDisplay,
+  getPositionCloseSizeDeltaUsdForUpdate,
+} from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
@@ -327,11 +331,13 @@ export function OrderEditor(p: Props) {
   const isFullCloseWithoutPosition =
     isTriggerDecrease && !existingPosition && p.order.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD;
 
-  // The close input shows a full-close stored size as the position size, so an unedited size keeps the stored one
   const solanaSizeDeltaUsd =
-    isTriggerDecrease &&
-    sizeDeltaUsd === getPositionCloseSizeDeltaUsdForDisplay(p.order.sizeDeltaUsd, existingPosition?.sizeInUsd)
-      ? p.order.sizeDeltaUsd
+    isTriggerDecrease && sizeDeltaUsd !== undefined
+      ? getPositionCloseSizeDeltaUsdForUpdate({
+          inputSizeDeltaUsd: sizeDeltaUsd,
+          storedSizeDeltaUsd: p.order.sizeDeltaUsd,
+          positionSizeUsd: existingPosition?.sizeInUsd,
+        })
       : sizeDeltaUsd;
 
   const closeSize = useCloseSizeInput({
@@ -530,12 +536,15 @@ export function OrderEditor(p: Props) {
       };
     } else {
       const positionOrder = p.order as PositionOrderInfo;
-      const nextSizeDeltaUsd = isTriggerDecrease ? closeSize.closeSizeUsd : sizeDeltaUsd ?? positionOrder.sizeDeltaUsd;
-      const keepStoredSize =
-        isTriggerDecrease &&
-        nextSizeDeltaUsd ===
-          getPositionCloseSizeDeltaUsdForDisplay(positionOrder.sizeDeltaUsd, existingPosition?.sizeInUsd);
-      const updateSizeDeltaUsd = isMarginDeposit ? 0n : keepStoredSize ? positionOrder.sizeDeltaUsd : nextSizeDeltaUsd;
+      const updateSizeDeltaUsd = isMarginDeposit
+        ? 0n
+        : isTriggerDecrease
+          ? getPositionCloseSizeDeltaUsdForUpdate({
+              inputSizeDeltaUsd: closeSize.closeSizeUsd,
+              storedSizeDeltaUsd: positionOrder.sizeDeltaUsd,
+              positionSizeUsd: existingPosition?.sizeInUsd,
+            })
+          : sizeDeltaUsd ?? positionOrder.sizeDeltaUsd;
 
       return {
         createOrderParams: [],
