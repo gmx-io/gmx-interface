@@ -6,6 +6,7 @@ import {
   getSolanaAssociatedTokenAddress,
   type SolanaBalanceToken,
 } from "lib/solana/balances";
+import { retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
 import { getSolanaRpcTracker } from "lib/solana/rpc";
 
 import {
@@ -48,18 +49,20 @@ export async function fetchGmsolPoolHoldings({
     })
   );
   const discover = async (minContextSlot?: bigint) => {
-    const response = await rpc
-      .getProgramAccounts(address(GMSOL_LP_PROGRAM_ID), {
-        encoding: "base64",
-        commitment: "confirmed",
-        withContext: true,
-        minContextSlot,
-        filters: [
-          { memcmp: { offset: 0n, bytes: GMSOL_LP_POSITION_FILTER as Base58EncodedBytes, encoding: "base58" } },
-          { memcmp: { offset: 8n, bytes: owner as Base58EncodedBytes, encoding: "base58" } },
-        ],
-      })
-      .send({ abortSignal: AbortSignal.timeout(TIMEOUT) });
+    const response = await retryUntilSolanaSlotReached(() =>
+      rpc
+        .getProgramAccounts(address(GMSOL_LP_PROGRAM_ID), {
+          encoding: "base64",
+          commitment: "confirmed",
+          withContext: true,
+          minContextSlot,
+          filters: [
+            { memcmp: { offset: 0n, bytes: GMSOL_LP_POSITION_FILTER as Base58EncodedBytes, encoding: "base58" } },
+            { memcmp: { offset: 8n, bytes: owner as Base58EncodedBytes, encoding: "base58" } },
+          ],
+        })
+        .send({ abortSignal: AbortSignal.timeout(TIMEOUT) })
+    );
     const positions = await Promise.all(
       response.value.map(({ pubkey, account }) =>
         decodeGmsolStakingPosition({ account, positionAddress: pubkey, owner })
@@ -86,16 +89,18 @@ export async function fetchGmsolPoolHoldings({
       let maxSlot = discovered.slot;
       for (let offset = 0; offset < addresses.length; offset += 100) {
         const batch = addresses.slice(offset, offset + 100);
-        const response = await rpc
-          .getMultipleAccounts(
-            batch.map((value) => address(value)),
-            {
-              encoding: "base64",
-              commitment: "confirmed",
-              minContextSlot: maxSlot,
-            }
-          )
-          .send({ abortSignal: AbortSignal.timeout(TIMEOUT) });
+        const response = await retryUntilSolanaSlotReached(() =>
+          rpc
+            .getMultipleAccounts(
+              batch.map((value) => address(value)),
+              {
+                encoding: "base64",
+                commitment: "confirmed",
+                minContextSlot: maxSlot,
+              }
+            )
+            .send({ abortSignal: AbortSignal.timeout(TIMEOUT) })
+        );
         if (response.value.length !== batch.length) throw new Error("Incomplete Solana holdings batch");
         if (minSlot === undefined) minSlot = response.context.slot;
         maxSlot = response.context.slot;

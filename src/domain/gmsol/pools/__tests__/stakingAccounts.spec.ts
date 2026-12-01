@@ -1,4 +1,10 @@
-import { address, getAddressEncoder, getProgramDerivedAddress } from "@solana/kit";
+import {
+  address,
+  getAddressEncoder,
+  getProgramDerivedAddress,
+  SolanaError,
+  SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED,
+} from "@solana/kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SOLANA_TOKEN_2022_PROGRAM_ID } from "config/gmsol/program";
@@ -201,13 +207,49 @@ describe("Solana wallet and staked pool holdings", () => {
       stakedBalance: 0n,
       balance: 0n,
     });
-    source.rpc.getProgramAccounts = () => ({
-      send: async () => {
-        throw new Error("RPC unavailable");
-      },
-    });
+    const failedRead = vi.fn().mockRejectedValue(new Error("RPC unavailable"));
+    source.rpc.getProgramAccounts = () => ({ send: failedRead });
     await expect(fetchGmsolPoolHoldings(input)).rejects.toThrow("RPC unavailable");
+    expect(failedRead).toHaveBeenCalledTimes(1);
   });
+  it("waits for lagging RPC nodes without lowering the holdings snapshot slot TRD-116", async () => {
+    const minimumSlotError = new SolanaError(SOLANA_ERROR__JSON_RPC__SERVER_ERROR_MIN_CONTEXT_SLOT_NOT_REACHED, {
+      contextSlot: 99n,
+    });
+    const discoverySlots: (bigint | undefined)[] = [];
+    const batchSlots: bigint[] = [];
+    const input = { owner, tokens: [{ address: mint, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }] } as const;
+    source.rpc = {
+      getProgramAccounts: (_program: string, config: { minContextSlot?: bigint }) => ({
+        send: async () => {
+          discoverySlots.push(config.minContextSlot);
+          if (config.minContextSlot === 101n && discoverySlots.length === 2) throw minimumSlotError;
+          return { context: { slot: config.minContextSlot === undefined ? 100n : 102n }, value: [] };
+        },
+      }),
+      getMultipleAccounts: (addresses: string[], config: { minContextSlot: bigint }) => ({
+        send: async () => {
+          batchSlots.push(config.minContextSlot);
+          if (batchSlots.length === 1) throw minimumSlotError;
+          return { context: { slot: 101n }, value: addresses.map(() => null) };
+        },
+      }),
+    };
+    const result = await fetchGmsolPoolHoldings(input);
+    expect(discoverySlots).toEqual([undefined, 101n, 101n]);
+    expect(batchSlots).toEqual([100n, 100n]);
+    expect(result).toEqual({
+      tokens: { [mint]: { walletBalance: 0n, stakedBalance: 0n, balance: 0n } },
+      minSlot: 101n,
+      maxSlot: 101n,
+    });
+
+    const failedRead = vi.fn().mockRejectedValue(minimumSlotError);
+    source.rpc.getMultipleAccounts = () => ({ send: failedRead });
+    await expect(fetchGmsolPoolHoldings(input)).rejects.toBe(minimumSlotError);
+    expect(failedRead).toHaveBeenCalledTimes(5);
+  });
+
   it("restarts a changing position snapshot and refuses a collection that never stabilizes", async () => {
     const position = await fixture(9n, 100n);
     const entry = { pubkey: position.positionAddress, account: account(position.bytes) };
