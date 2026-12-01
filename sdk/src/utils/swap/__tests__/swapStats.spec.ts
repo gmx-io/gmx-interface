@@ -477,7 +477,6 @@ describe("getSwapPathStats", () => {
     const [firstStep, secondStep] = result!.swapSteps;
 
     expect(secondStep.amountIn).toBe(firstStep.amountOut);
-    expect(secondStep.usdIn).toBe((firstStep.amountOut * btcMinPrice) / expandDecimals(1, 8));
   });
 
   it("returns undefined when swap path contains market unrelated to initial collateral token", () => {

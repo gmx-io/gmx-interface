@@ -154,7 +154,6 @@ export function getSwapPathStats(p: {
   const swapSteps: SwapStats[] = [];
 
   let stepUsdIn = usdIn;
-  let usdOut = usdIn;
 
   let tokenInAddress = initialCollateralAddress;
   let tokenOutAddress = initialCollateralAddress;
@@ -170,13 +169,13 @@ export function getSwapPathStats(p: {
       return undefined;
     }
 
-    const nextTokenOut = getOppositeCollateral(marketInfo, tokenInAddress);
+    const tokenOut = getOppositeCollateral(marketInfo, tokenInAddress);
 
-    if (!nextTokenOut) {
+    if (!tokenOut) {
       return undefined;
     }
 
-    tokenOutAddress = nextTokenOut.address;
+    tokenOutAddress = tokenOut.address;
 
     if (i === swapPath.length - 1 && shouldUnwrapNativeToken && tokenOutAddress === wrappedNativeTokenAddress) {
       tokenOutAddress = NATIVE_TOKEN_ADDRESS;
@@ -192,9 +191,8 @@ export function getSwapPathStats(p: {
     });
 
     tokenInAddress = swapStep.tokenOutAddress;
-    usdOut = swapStep.usdOut;
     // usdOut values the tokens out at the max price, the next market takes them in at the min price like SwapUtils
-    stepUsdIn = convertToUsd(swapStep.amountOut, nextTokenOut.decimals, nextTokenOut.prices.minPrice)!;
+    stepUsdIn = convertToUsd(swapStep.amountOut, tokenOut.decimals, tokenOut.prices.minPrice)!;
 
     totalSwapPriceImpactDeltaUsd = totalSwapPriceImpactDeltaUsd + swapStep.priceImpactDeltaUsd;
     totalSwapFeeUsd = totalSwapFeeUsd + swapStep.swapFeeUsd;
@@ -204,6 +202,7 @@ export function getSwapPathStats(p: {
 
   const lastStep = swapSteps[swapSteps.length - 1];
   const targetMarketAddress = lastStep.marketAddress;
+  const usdOut = lastStep.usdOut;
   const amountOut = lastStep.amountOut;
 
   const totalFeesDeltaUsd = 0n - totalSwapFeeUsd + totalSwapPriceImpactDeltaUsd;
