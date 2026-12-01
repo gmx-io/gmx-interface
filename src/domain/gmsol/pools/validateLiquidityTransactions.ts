@@ -16,6 +16,13 @@ import {
   SOLANA_TOKEN_PROGRAM_ID,
 } from "config/gmsol/program";
 import { SOLANA_TRANSACTION_SIZE_LIMIT_BYTES, SOLANA_MAX_COMPUTE_UNITS } from "lib/solana/constants";
+import {
+  SOLANA_ATA_CREATE_ACCOUNT_COUNT,
+  SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION,
+  SOLANA_COMPUTE_BUDGET_INSTRUCTION,
+  SOLANA_SYSTEM_TRANSFER_INSTRUCTION,
+  SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION,
+} from "lib/solana/instructions";
 
 import { decodeGmsolLiquidityInstruction, LiquidityInstructionReader } from "./decodeLiquidityInstruction";
 import {
@@ -248,7 +255,11 @@ export async function validateGmsolLiquidityPlan(plan: GmsolLiquidityPlan) {
       decoded.reader.end();
       preparedUser = true;
     } else if (ix.programAddress === ASSOCIATED_TOKEN_PROGRAM) {
-      requireLiquidity(reader.uint(1) === 1n && keys.length === 6, "Unexpected Solana liquidity token preparation");
+      requireLiquidity(
+        reader.uint(1) === BigInt(SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION) &&
+          keys.length === SOLANA_ATA_CREATE_ACCOUNT_COUNT,
+        "Unexpected Solana liquidity token preparation"
+      );
       reader.end();
       const [payer, ata, owner, mint, system, tokenProgram] = keys;
       requireLiquidity(
@@ -263,21 +274,25 @@ export async function validateGmsolLiquidityPlan(plan: GmsolLiquidityPlan) {
     } else if (ix.programAddress === COMPUTE_BUDGET_PROGRAM) {
       const kind = reader.uint(1);
       requireLiquidity(keys.length === 0, "Unexpected Solana liquidity compute accounts");
-      if (kind === 2n)
+      if (kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitLimit))
         requireLiquidity(reader.uint(4) <= SOLANA_MAX_COMPUTE_UNITS, "Solana liquidity compute limit is too high");
-      else if (kind === 3n) requireLiquidity(reader.uint(8) <= 1_000_000n, "Solana liquidity priority fee is too high");
+      else if (kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitPrice))
+        requireLiquidity(reader.uint(8) <= 1_000_000n, "Solana liquidity priority fee is too high");
       else throw new Error("Unexpected Solana liquidity compute instruction");
       reader.end();
     } else if (ix.programAddress === SOLANA_SYSTEM_PROGRAM_ID) {
       requireLiquidity(
-        reader.uint(4) === 2n && keys.length === 2 && keys[0] === plan.owner && keys[1] === wrappedAta,
+        reader.uint(4) === BigInt(SOLANA_SYSTEM_TRANSFER_INSTRUCTION) &&
+          keys.length === 2 &&
+          keys[0] === plan.owner &&
+          keys[1] === wrappedAta,
         "Unexpected Solana liquidity SOL transfer"
       );
       wrapLamports += reader.uint(8);
       reader.end();
     } else if (ix.programAddress === SOLANA_TOKEN_PROGRAM_ID) {
       requireLiquidity(
-        reader.uint(1) === 17n && keys.length === 1 && keys[0] === wrappedAta,
+        reader.uint(1) === BigInt(SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION) && keys.length === 1 && keys[0] === wrappedAta,
         "Unexpected Solana liquidity token instruction"
       );
       reader.end();
