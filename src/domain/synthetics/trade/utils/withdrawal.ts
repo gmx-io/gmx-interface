@@ -222,7 +222,7 @@ export function getWithdrawalAmounts(p: {
           collateralBeforeSwapAmount = convertToTokenAmount(
             adjustedUsdIn,
             longToken.decimals,
-            longToken.prices.maxPrice
+            longToken.prices.minPrice
           )!;
         }
 

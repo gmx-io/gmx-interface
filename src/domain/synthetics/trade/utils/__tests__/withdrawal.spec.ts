@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import { GlvInfo, MarketInfo } from "domain/synthetics/markets";
 import { TokenData } from "domain/synthetics/tokens";
 import { ERC20Address } from "domain/tokens";
-import { FindSwapPath, SwapPathStats } from "sdk/utils/trade/types";
+import { SwapPricingType } from "sdk/utils/orders/types";
+import { getSwapPathStats } from "sdk/utils/swap/swapStats";
+import { FindSwapPath } from "sdk/utils/trade/types";
 
 import { getWithdrawalAmounts } from "../withdrawal";
 import { MARKET_INFO_FIXTURE } from "./fixtures";
@@ -163,12 +165,17 @@ describe("getWithdrawalAmounts matches the contract withdrawal", () => {
   });
 
   it("swaps exactly the withdrawn tokens into the receive token TRD-241", () => {
-    const swapUsdIns: bigint[] = [];
-    const findSwapPath: FindSwapPath = (usdIn) => {
-      swapUsdIns.push(usdIn);
-
-      return { swapPath: [marketInfo.marketTokenAddress], usdOut: usdIn, amountOut: 0n } as unknown as SwapPathStats;
-    };
+    const findSwapPath: FindSwapPath = (usdIn) =>
+      getSwapPathStats({
+        marketsInfoData: { [marketInfo.marketTokenAddress]: marketInfo },
+        swapPath: [marketInfo.marketTokenAddress],
+        initialCollateralAddress: WETH.address,
+        wrappedNativeTokenAddress: WETH.address,
+        usdIn,
+        shouldUnwrapNativeToken: false,
+        shouldApplyPriceImpact: true,
+        swapPricingType: SwapPricingType.Swap,
+      });
 
     const amounts = getWithdrawalAmounts({
       ...params,
@@ -177,11 +184,8 @@ describe("getWithdrawalAmounts matches the contract withdrawal", () => {
       findSwapPath,
       wrappedReceiveTokenAddress: USDC.address as ERC20Address,
     });
-    // getSwapStats sells usdIn / min price of WETH
-    const swappedWeth = (swapUsdIns[0] * 10n ** 18n) / WETH.prices.minPrice;
 
-    expect(amounts.longTokenBeforeSwapAmount).toBe(parseUnits("998", 18) / 3000n);
-    expect(swappedWeth).toBeGreaterThanOrEqual(amounts.longTokenBeforeSwapAmount - 1n);
-    expect(swappedWeth).toBeLessThanOrEqual(amounts.longTokenBeforeSwapAmount);
+    // the $998 long half withdrawn at the WETH max price
+    expect(amounts.longTokenSwapPathStats?.swapSteps[0].amountIn).toBe(parseUnits("998", 18) / 3000n);
   });
 });

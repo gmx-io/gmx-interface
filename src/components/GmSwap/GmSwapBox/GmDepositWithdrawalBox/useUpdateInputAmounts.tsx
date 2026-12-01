@@ -254,7 +254,9 @@ export function useUpdateInputAmounts() {
         return;
       }
 
-      setMarketOrGlvTokenInputValue(formatTokenAmount(amounts.marketTokenAmount, PLATFORM_TOKEN_DECIMALS));
+      const inputAmount = isGlv ? amounts.glvTokenAmount : amounts.marketTokenAmount;
+
+      setMarketOrGlvTokenInputValue(formatTokenAmount(inputAmount, PLATFORM_TOKEN_DECIMALS));
 
       if (!isSameCollaterals) {
         if (isLongFocused) {
@@ -282,6 +284,7 @@ export function useUpdateInputAmounts() {
     amounts,
     hasMarketInfo,
     focusedInput,
+    isGlv,
     collateralSwapTokens,
     transitAmountOut,
     isSameCollaterals,
