@@ -729,7 +729,13 @@ export function getDecreasePositionAmounts(p: {
   } else if (values.decreaseSwapType === DecreasePositionSwapType.SwapCollateralTokenToPnlToken) {
     values.primaryOutput = {
       tokenAddress: pnlToken.address,
-      amount: convertToTokenAmount(values.receiveUsd, pnlToken.decimals, pnlTokenPrice) ?? 0n,
+      amount:
+        (convertToTokenAmount(remainingPnlOutputUsd, pnlToken.decimals, pnlTokenPrice) ?? 0n) +
+        (convertToTokenAmount(
+          values.receiveUsd - remainingPnlOutputUsd,
+          pnlToken.decimals,
+          executionPnlToken.prices.maxPrice
+        ) ?? 0n),
       usd: values.receiveUsd,
     };
     values.secondaryOutput = { tokenAddress: collateralToken.address, amount: 0n, usd: 0n };
@@ -1579,17 +1585,6 @@ export function isThirdTokenDecreaseSwap(
   );
 }
 
-export function getCollateralToPnlInternalSwapStats(p: { pnlToken: TokenData; receiveUsd: bigint }): {
-  amountOut: bigint;
-} {
-  const { pnlToken, receiveUsd } = p;
-
-  // Fees already deducted in getDecreasePositionAmounts — convert at oracle price to avoid double-counting
-  const amountOut = convertToTokenAmount(receiveUsd, pnlToken.decimals, pnlToken.prices.minPrice) ?? 0n;
-
-  return { amountOut };
-}
-
 export function selectBetterDecreaseSwapType(p: { pathAUsdOut: bigint; pathBUsdOut: bigint }): "pathA" | "pathB" {
   return p.pathBUsdOut > p.pathAUsdOut ? "pathB" : "pathA";
 }
@@ -1736,19 +1731,15 @@ export function getOptimalDecreaseAndSwapAmounts(p: {
     return { decreaseAmounts: pathADecrease, swapAmounts: pathASwap };
   }
 
-  const internalSwapStats = getCollateralToPnlInternalSwapStats({
-    pnlToken,
-    receiveUsd: pathBDecrease.primaryOutput.usd,
-  });
-
-  if (internalSwapStats.amountOut <= 0n) {
+  if (pathBDecrease.primaryOutput.amount <= 0n) {
     return { decreaseAmounts: pathADecrease, swapAmounts: pathASwap };
   }
 
+  // the decrease already swapped the collateral to the pnl token at its max price, as the contract pays it out
   const pathBSwap = getSwapAmountsByFromValue({
     tokenIn: pnlToken,
     tokenOut: receiveToken,
-    amountIn: internalSwapStats.amountOut,
+    amountIn: pathBDecrease.primaryOutput.amount,
     isLimit: false,
     findSwapPath: findSwapPathFromPnl,
     uiFeeFactor,
