@@ -1,4 +1,5 @@
 import type { TokenData, TokensData } from "domain/synthetics/tokens";
+import { bigMath } from "sdk/utils/bigmath";
 import { gmsolUsdToAppUsd } from "sdk/utils/gmsol/units";
 
 import type { GmsolGlvAccount } from "./fetchGlvAccounts";
@@ -21,8 +22,8 @@ export function getGmsolGlvMintable(glv: GmsolGlvAccount, token: TokenData, mark
       throw new Error("Solana GLV constituent capacity price is unavailable");
     // GlvMarketConfig::validate_balance (7fe4008292ff): each zero cap is independently disabled.
     const amountCap = market.maxAmount > 0n ? market.maxAmount : U64_MAX;
-    const amountCapacityUsd = (max(0n, amountCap - market.balance) * gm.prices.maxPrice) / LP_UNIT;
-    const currentValue = (market.balance * gm.prices.maxPrice) / LP_UNIT;
+    const amountCapacityUsd = bigMath.mulDiv(max(0n, amountCap - market.balance), gm.prices.maxPrice, LP_UNIT);
+    const currentValue = bigMath.mulDiv(market.balance, gm.prices.maxPrice, LP_UNIT);
     const capacityUsd =
       market.maxValue > 0n
         ? min(amountCapacityUsd, max(0n, gmsolUsdToAppUsd(market.maxValue) - currentValue))
@@ -30,10 +31,10 @@ export function getGmsolGlvMintable(glv: GmsolGlvAccount, token: TokenData, mark
     // Clamp each constituent before adding; an over-cap pool must not cancel another pool's capacity.
     value += capacityUsd;
   }
-  const byValue = (value * LP_UNIT) / token.prices.maxPrice;
+  const byValue = bigMath.mulDiv(value, LP_UNIT, token.prices.maxPrice);
   const mintableAmount = min(byValue, max(0n, U64_MAX - glv.supply));
   return {
     mintableAmount,
-    mintableUsd: (mintableAmount * token.prices.maxPrice) / LP_UNIT,
+    mintableUsd: bigMath.mulDiv(mintableAmount, token.prices.maxPrice, LP_UNIT),
   };
 }

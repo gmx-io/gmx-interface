@@ -1,4 +1,5 @@
 import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { bigMath } from "sdk/utils/bigmath";
 import { gmsolUsdToAppUsd } from "sdk/utils/gmsol/units";
 
 import { createGmsolPoolSimulator, type GmsolPoolSimulatorInput } from "./createPoolSimulator";
@@ -39,10 +40,10 @@ export function getGmsolPoolSellable(sources: GmsolPoolSimulatorInput, poolAddre
     }
   }
   if (tokenPrice <= 0n || maxValue < 0n) throw new Error("Invalid Solana pool sellable capacity");
-  const amount = (maxValue * 10n ** 9n) / tokenPrice;
+  const amount = bigMath.mulDiv(maxValue, 10n ** 9n, tokenPrice);
   const totalAmount = amount < supply ? amount : supply;
   return {
     totalAmount,
-    totalUsd: gmsolUsdToAppUsd((totalAmount * tokenPrice) / 10n ** 9n),
+    totalUsd: gmsolUsdToAppUsd(bigMath.mulDiv(totalAmount, tokenPrice, 10n ** 9n)),
   };
 }

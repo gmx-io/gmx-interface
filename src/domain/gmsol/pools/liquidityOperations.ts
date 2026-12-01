@@ -1,0 +1,255 @@
+import { t } from "@lingui/macro";
+
+import { getIsSolanaNetworkEnabled } from "config/ab";
+import { helperToast } from "lib/helperToast";
+import { solanaActiveSession } from "lib/solana/activeSession";
+import { solanaSubmissionGate } from "lib/solana/submissionGate";
+
+import {
+  clearGmsolLiquiditySubmission,
+  getGmsolLiquiditySubmission,
+  GmsolLiquidityPendingError,
+  reconcileGmsolLiquiditySubmission,
+  saveGmsolLiquiditySubmission,
+  type GmsolLiquiditySubmission,
+} from "./liquiditySubmission";
+import type { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
+import { sendGmsolLiquidityTransactions } from "./sendLiquidityTransactions";
+import { fetchGmsolLiquidityRequestOutcome } from "./trackLiquidityRequest";
+
+type Stage =
+  | "idle"
+  | "simulating"
+  | "signing"
+  | "confirming"
+  | "executionPending"
+  | "completed"
+  | "cancelled"
+  | "prepared"
+  | "failed";
+export type LiquidityOperation = {
+  stage: Stage;
+  busy: boolean;
+  submission: GmsolLiquiditySubmission | undefined;
+  error: string | undefined;
+  completedIntent: string | undefined;
+  terminalSignature?: string;
+};
+const EMPTY: LiquidityOperation = {
+  stage: "idle",
+  busy: false,
+  submission: undefined,
+  error: undefined,
+  completedIntent: undefined,
+};
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+// View lifetime never owns a broadcast request. All pool entry points subscribe to
+// one owner-scoped operation, while the shared gate serializes wallet prompts with orders.
+export class LiquidityOperations {
+  private operations = new Map<string, LiquidityOperation>();
+  private listeners = new Set<() => void>();
+  private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private checking = new Set<string>();
+  private refreshers = new Map<string, () => Promise<unknown>>();
+  private intents = new Map<string, string>();
+
+  get(owner: string | undefined) {
+    return owner ? this.operations.get(owner) ?? EMPTY : EMPTY;
+  }
+  subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  update(owner: string, next: Partial<LiquidityOperation>) {
+    this.operations.set(owner, { ...this.get(owner), ...next });
+    this.listeners.forEach((listener) => listener());
+  }
+  read(owner: string) {
+    const submission = getGmsolLiquiditySubmission(owner);
+    this.update(owner, { submission });
+    return submission;
+  }
+  restore(owner: string, refresh: () => Promise<unknown>) {
+    this.refreshers.set(owner, refresh);
+    try {
+      const submission = this.read(owner);
+      if (submission) {
+        if (!submission.signature) this.update(owner, { stage: "prepared" });
+        else {
+          this.update(owner, { stage: "confirming" });
+          this.schedule(owner);
+        }
+      }
+    } catch (error) {
+      this.update(owner, { error: message(error) });
+    }
+  }
+  schedule(owner: string) {
+    if (this.timers.has(owner)) return;
+    this.timers.set(
+      owner,
+      setTimeout(() => {
+        this.timers.delete(owner);
+        void this.check(owner);
+      }, 5000)
+    );
+  }
+  async refresh(owner: string) {
+    try {
+      await this.refreshers.get(owner)?.();
+    } catch (error) {
+      this.update(owner, { error: `Pool balances could not be refreshed: ${message(error)}` });
+    }
+  }
+  async check(owner: string) {
+    if (this.checking.has(owner) || this.get(owner).busy) return;
+    if (!getIsSolanaNetworkEnabled() || document.visibilityState === "hidden") {
+      this.schedule(owner);
+      return;
+    }
+    this.checking.add(owner);
+    try {
+      const before = getGmsolLiquiditySubmission(owner);
+      if (!before) {
+        this.update(owner, { submission: undefined });
+        return;
+      }
+      const result = await reconcileGmsolLiquiditySubmission(owner);
+      if (!result || getGmsolLiquiditySubmission(owner)?.request !== before.request) return;
+      if (result.status === "prepared") this.update(owner, { stage: "prepared" });
+      else if (result.status === "failed" || result.status === "expired") {
+        if (result.confirmedSignatures.length) {
+          saveGmsolLiquiditySubmission({
+            ...result,
+            kind: "prepare",
+            signature: undefined,
+            lastValidBlockHeight: undefined,
+          });
+          this.update(owner, { stage: "prepared" });
+        } else {
+          clearGmsolLiquiditySubmission(owner, result.request);
+          this.update(owner, { stage: "failed" });
+        }
+        this.update(owner, {
+          error:
+            result.status === "failed"
+              ? "Pool transaction failed on chain"
+              : "Pool transaction expired before it landed",
+        });
+        await this.refresh(owner);
+      } else if (result.kind === "prepare") {
+        saveGmsolLiquiditySubmission({
+          ...result,
+          signature: undefined,
+          lastValidBlockHeight: undefined,
+          wrappedLamports: (BigInt(result.wrappedLamports) + BigInt(result.ownWrapLamports ?? "0")).toString(),
+          ownWrapLamports: undefined,
+          confirmedSignatures: [...result.confirmedSignatures, result.signature!],
+        });
+        this.update(owner, { stage: "prepared" });
+        await this.refresh(owner);
+      } else if (result.identity) {
+        const outcome = await fetchGmsolLiquidityRequestOutcome(result.identity);
+        if (getGmsolLiquiditySubmission(owner)?.request !== result.request) return;
+        if (outcome.status === "pending") this.update(owner, { stage: "executionPending", error: undefined });
+        else {
+          clearGmsolLiquiditySubmission(owner, result.request);
+          this.update(owner, {
+            stage: outcome.status,
+            terminalSignature: result.signature,
+            completedIntent: this.intents.get(owner),
+            error: outcome.status === "cancelled" ? outcome.reason : undefined,
+          });
+          this.intents.delete(owner);
+          if (solanaActiveSession.getSession()?.owner === owner) {
+            if (outcome.status === "completed") helperToast.success(t`Pool transaction completed`);
+            else helperToast.error(t`Pool transaction cancelled`);
+          }
+          await this.refresh(owner);
+        }
+      }
+      this.read(owner);
+    } catch (error) {
+      if (error instanceof GmsolLiquidityPendingError) this.update(owner, { stage: "confirming", error: undefined });
+      else this.update(owner, { error: message(error) });
+    } finally {
+      this.checking.delete(owner);
+      if (this.get(owner).submission?.signature) this.schedule(owner);
+    }
+  }
+  async submit(
+    plan: Awaited<ReturnType<typeof prepareGmsolLiquidityTransactions>>,
+    intent: string,
+    isIntentCurrent: () => boolean
+  ) {
+    const owner = plan.owner;
+    const session = solanaActiveSession.getSession();
+    if (!session || session.owner !== owner || this.get(owner).busy) return;
+    const release = solanaSubmissionGate.acquire(session);
+    if (!release) {
+      this.update(owner, { error: "Another Solana transaction is awaiting the wallet" });
+      return;
+    }
+    try {
+      const pending = this.read(owner);
+      if (pending) {
+        release();
+        this.update(owner, {
+          stage: pending.signature ? "confirming" : "prepared",
+          error: new GmsolLiquidityPendingError(pending).message,
+        });
+        if (pending.signature) this.schedule(owner);
+        return;
+      }
+    } catch (error) {
+      release();
+      this.update(owner, { error: message(error) });
+      return;
+    }
+    this.intents.set(owner, intent);
+    this.update(owner, { busy: true, error: undefined, completedIntent: undefined, terminalSignature: undefined });
+    try {
+      await sendGmsolLiquidityTransactions({
+        plan,
+        isCurrentSession: () => solanaActiveSession.getSession() === session && isIntentCurrent(),
+        signTransaction: async (bytes) => {
+          const signer = solanaActiveSession.getSigner();
+          if (!signer || solanaActiveSession.getSession() !== session)
+            throw new Error("Connected Solana wallet changed");
+          return signer(bytes);
+        },
+        onProgress: ({ stage }) => {
+          this.update(owner, { stage });
+          this.read(owner);
+        },
+      });
+      this.update(owner, { stage: "executionPending" });
+      this.read(owner);
+      await this.refresh(owner);
+    } catch (error) {
+      this.update(owner, { error: message(error) });
+      try {
+        const pending = this.read(owner);
+        this.update(owner, { stage: pending ? (pending.signature ? "confirming" : "prepared") : "failed" });
+      } catch (storageError) {
+        this.update(owner, { error: message(storageError) });
+      }
+    } finally {
+      release();
+      this.update(owner, { busy: false });
+      if (this.get(owner).submission?.signature) this.schedule(owner);
+    }
+  }
+  acknowledge(owner: string, request: string) {
+    const submission = getGmsolLiquiditySubmission(owner);
+    if (this.get(owner).busy || !submission || submission.signature || submission.request !== request) return;
+    clearGmsolLiquiditySubmission(owner, request);
+    this.update(owner, { stage: "idle", error: undefined, submission: undefined });
+    void this.refresh(owner);
+  }
+}
+
+export const liquidityOperations = new LiquidityOperations();

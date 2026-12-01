@@ -1,7 +1,11 @@
-import { address, getAddressEncoder, getProgramDerivedAddress, type Base58EncodedBytes } from "@solana/kit";
+import { address, type Base58EncodedBytes } from "@solana/kit";
 
 import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
-import { decodeSolanaTokenBalance, type SolanaBalanceToken } from "lib/solana/balances";
+import {
+  decodeSolanaTokenBalance,
+  getSolanaAssociatedTokenAddress,
+  type SolanaBalanceToken,
+} from "lib/solana/balances";
 import { getSolanaRpcTracker } from "lib/solana/rpc";
 
 import {
@@ -19,7 +23,6 @@ export type GmsolPoolHoldings = {
   maxSlot: bigint;
 };
 
-const ASSOCIATED_TOKEN_PROGRAM_ID = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 const TIMEOUT = 15_000;
 
 // The caller supplies only LP mints verified against the supported market/GLV read model.
@@ -32,18 +35,14 @@ export async function fetchGmsolPoolHoldings({
 }): Promise<GmsolPoolHoldings> {
   const tracker = getSolanaRpcTracker();
   const rpc = tracker.getRpc();
-  const encoder = getAddressEncoder();
   const tokenMap = new Map(tokens.map((token) => [token.address, token]));
   if (tokenMap.size !== tokens.length) throw new Error("Duplicate Solana pool mint");
   const walletAccounts = await Promise.all(
     tokens.map(async (token) => {
-      const [ata] = await getProgramDerivedAddress({
-        programAddress: ASSOCIATED_TOKEN_PROGRAM_ID,
-        seeds: [
-          encoder.encode(address(owner)),
-          encoder.encode(address(token.tokenProgram)),
-          encoder.encode(address(token.address)),
-        ],
+      const ata = await getSolanaAssociatedTokenAddress({
+        owner,
+        mint: token.address,
+        tokenProgram: token.tokenProgram,
       });
       return { token, ata };
     })

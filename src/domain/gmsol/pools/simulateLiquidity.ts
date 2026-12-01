@@ -1,0 +1,178 @@
+import type {
+  CreateDepositParamsJs,
+  CreateGlvDepositParamsJs,
+  CreateGlvWithdrawalParamsJs,
+  CreateWithdrawalParamsJs,
+} from "@gmsol-labs/gmsol-sdk";
+
+import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
+import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { bigMath } from "sdk/utils/bigmath";
+
+import { createGmsolPoolSimulator, type GmsolPoolSimulatorInput } from "./createPoolSimulator";
+import { decodeGmsolDepositReport, decodeGmsolWithdrawalReport } from "./decodeLiquidityReport";
+
+export type GmsolLiquidityInput = {
+  marketAddress: string;
+  glvAddress?: string;
+  slippageBps: bigint;
+  payWithNativeSol?: boolean;
+  receiveNativeSol?: boolean;
+} & (
+  | { operation: "deposit"; longAmount: bigint; shortAmount: bigint; marketTokenAmount?: bigint }
+  | { operation: "withdrawal"; tokenAmount: bigint }
+);
+
+type QuoteDetails = {
+  payWithNativeSol?: boolean;
+  outputAmount: bigint | undefined;
+  longOutputAmount: bigint;
+  shortOutputAmount: bigint;
+  longTokenFee: bigint;
+  shortTokenFee: bigint;
+  priceImpactUsd20: bigint | undefined;
+};
+export type GmsolLiquidityQuote = QuoteDetails &
+  (
+    | { kind: "deposit"; params: CreateDepositParamsJs }
+    | { kind: "withdrawal"; params: CreateWithdrawalParamsJs }
+    | { kind: "glvDeposit"; params: CreateGlvDepositParamsJs }
+    | { kind: "glvWithdrawal"; params: CreateGlvWithdrawalParamsJs }
+  );
+const U64_MAX = (1n << 64n) - 1n;
+function validateAmount(amount: bigint) {
+  if (amount < 0n || amount > U64_MAX) throw new Error("Invalid Solana liquidity amount");
+}
+
+export function simulateGmsolLiquidity(
+  sources: GmsolPoolSimulatorInput,
+  input: GmsolLiquidityInput
+): GmsolLiquidityQuote {
+  const market = GMSOL_MARKETS.find((entry) => entry.marketTokenAddress === input.marketAddress);
+  if (!market) throw new Error("Unsupported Solana liquidity market");
+  if (input.slippageBps < 0n || input.slippageBps >= BASIS_POINTS_DIVISOR_BIGINT)
+    throw new Error("Invalid Solana liquidity slippage");
+  const minimum = (amount: bigint) =>
+    bigMath.mulDiv(amount, BASIS_POINTS_DIVISOR_BIGINT - input.slippageBps, BASIS_POINTS_DIVISOR_BIGINT);
+  const glv = input.glvAddress ? sources.glvs?.find((entry) => entry.address === input.glvAddress) : undefined;
+  if (input.glvAddress && !glv) throw new Error("Solana GLV is unavailable");
+  const constituent = glv?.markets.find((entry) => entry.address === input.marketAddress);
+  if (glv && !constituent) throw new Error("Market does not belong to the Solana GLV");
+  if (input.operation === "deposit") {
+    for (const amount of [input.longAmount, input.shortAmount, input.marketTokenAmount ?? 0n]) validateAmount(amount);
+    if (input.longAmount + input.shortAmount + (input.marketTokenAmount ?? 0n) === 0n)
+      throw new Error("Enter an amount");
+    if ((input.marketTokenAmount ?? 0n) > 0n && (!glv || input.longAmount > 0n || input.shortAmount > 0n)) {
+      throw new Error("Invalid Solana GM token deposit");
+    }
+    if (constituent && !constituent.isDepositAllowed) throw new Error("Solana GLV constituent deposits are disabled");
+  } else {
+    validateAmount(input.tokenAmount);
+    if (input.tokenAmount === 0n) throw new Error("Enter an amount");
+  }
+  const simulator = createGmsolPoolSimulator({ ...sources, marketAddresses: [input.marketAddress] });
+  try {
+    if (input.operation === "deposit") {
+      const params = {
+        market_token: input.marketAddress,
+        long_pay_token: market.longTokenAddress,
+        short_pay_token: market.shortTokenAddress,
+        long_pay_amount: input.longAmount,
+        short_pay_amount: input.shortAmount,
+      };
+      if (glv) {
+        const glvParams = { ...params, glv_token: glv.address, market_token_amount: input.marketTokenAmount };
+        const output = simulator.simulate_glv_deposit({ params: glvParams });
+        try {
+          const report = output.deposit_report();
+          const fees = report
+            ? decodeGmsolDepositReport(report)
+            : { longTokenFee: 0n, shortTokenFee: 0n, priceImpactUsd20: 0n };
+          const outputAmount = output.output_amount();
+          return {
+            kind: "glvDeposit",
+            payWithNativeSol: input.payWithNativeSol ?? false,
+            params: { ...glvParams, min_receive_amount: minimum(outputAmount) },
+            outputAmount,
+            longOutputAmount: 0n,
+            shortOutputAmount: 0n,
+            ...fees,
+          };
+        } finally {
+          output.free();
+        }
+      }
+      const output = simulator.simulate_deposit({ params });
+      try {
+        const report = decodeGmsolDepositReport(output.report());
+        return {
+          kind: "deposit",
+          payWithNativeSol: input.payWithNativeSol ?? false,
+          params: { ...params, min_receive_amount: minimum(report.minted) },
+          outputAmount: report.minted,
+          longOutputAmount: 0n,
+          shortOutputAmount: 0n,
+          ...report,
+        };
+      } finally {
+        output.free();
+      }
+    }
+    const params = {
+      market_token: input.marketAddress,
+      skip_unwrap_native_on_receive: input.receiveNativeSol === false,
+      long_receive_token: market.longTokenAddress,
+      short_receive_token: market.shortTokenAddress,
+    };
+    if (glv) {
+      const glvParams = { ...params, glv_token: glv.address, glv_token_amount: input.tokenAmount };
+      const output = simulator.simulate_glv_withdrawal({ params: glvParams });
+      try {
+        const fees = decodeGmsolWithdrawalReport(output.withdraw_report());
+        const longOutputAmount = output.long_output_amount();
+        const shortOutputAmount = output.short_output_amount();
+        return {
+          kind: "glvWithdrawal",
+          params: {
+            ...glvParams,
+            min_long_receive_amount: minimum(longOutputAmount),
+            min_short_receive_amount: minimum(shortOutputAmount),
+          },
+          outputAmount: undefined,
+          longOutputAmount,
+          shortOutputAmount,
+          longTokenFee: fees.longTokenFee,
+          shortTokenFee: fees.shortTokenFee,
+          priceImpactUsd20: undefined,
+        };
+      } finally {
+        output.free();
+      }
+    }
+    const withdrawalParams = { ...params, market_token_amount: input.tokenAmount };
+    const output = simulator.simulate_withdrawal({ params: withdrawalParams });
+    try {
+      const fees = decodeGmsolWithdrawalReport(output.report());
+      const longOutputAmount = output.long_output_amount();
+      const shortOutputAmount = output.short_output_amount();
+      return {
+        kind: "withdrawal",
+        params: {
+          ...withdrawalParams,
+          min_long_receive_amount: minimum(longOutputAmount),
+          min_short_receive_amount: minimum(shortOutputAmount),
+        },
+        outputAmount: undefined,
+        longOutputAmount,
+        shortOutputAmount,
+        longTokenFee: fees.longTokenFee,
+        shortTokenFee: fees.shortTokenFee,
+        priceImpactUsd20: undefined,
+      };
+    } finally {
+      output.free();
+    }
+  } finally {
+    simulator.free();
+  }
+}

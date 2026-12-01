@@ -5,8 +5,8 @@ import type { SolanaBalanceToken } from "lib/solana/balances";
 import type { RawMarketsInfoData } from "sdk/utils/markets/types";
 import { TokenBalanceType, type TokensData } from "sdk/utils/tokens/types";
 
-import { getGmsolMarketTokenPrices, getGmsolPoolPrices, GMSOL_POOL_TOKEN_DECIMALS } from "./marketTokenPricing";
 import type { GmsolPoolHoldings } from "./fetchPoolHoldings";
+import { getGmsolMarketTokenPrices, getGmsolPoolPrices, GMSOL_POOL_TOKEN_DECIMALS } from "./marketTokenPricing";
 import { getGmsolListedMarketAddresses } from "../markets/composeGmsolMarkets";
 
 export function composeGmsolMarketTokens({

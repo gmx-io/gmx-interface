@@ -1,0 +1,404 @@
+import type * as GmsolSdk from "@gmsol-labs/gmsol-sdk";
+import * as bindings from "@gmsol-labs/gmsol-sdk/index_bg.js";
+import { address, compileTransaction, getAddressEncoder, getTransactionEncoder, type Instruction } from "@solana/kit";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+
+import { GMSOL_MARKETS } from "config/gmsol/markets";
+import type { TokensData } from "sdk/utils/tokens/types";
+
+import { buildGmsolLiquidityTransactions } from "../buildLiquidityTransactions";
+import { composeGmsolGlvs } from "../composeGlvs";
+import { decodeGmsolGlv } from "../decodeGlv";
+import { getGmsolPoolSellable } from "../getPoolSellable";
+import { getGmsolPoolPrices } from "../marketTokenPricing";
+import { prepareGmsolLiquidityTransactions } from "../prepareLiquidityTransactions";
+import { simulateGmsolLiquidity } from "../simulateLiquidity";
+import {
+  decodeLiquidityTransaction,
+  validateGmsolLiquidityPlan,
+  type GmsolLiquidityPlan,
+} from "../validateLiquidityTransactions";
+import fixture from "./fixtures/glvValuation.json";
+
+const rpcSources = vi.hoisted(() => ({
+  balance: 1000000000n,
+  genesis: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+  tokens: {} as Record<string, { owner: string; executable: boolean; lamports: bigint; data: [string, string] }>,
+  fee: 5000n as bigint | null,
+}));
+vi.mock("lib/solana/rpc", () => ({
+  getSolanaRpc: () => ({
+    getMultipleAccounts: (keys: string[], options: { minContextSlot: bigint }) => ({
+      send: async () => {
+        if (options.minContextSlot !== 123n) throw new Error("Missing reviewed slot floor");
+        return {
+          context: { slot: 123n },
+          value: keys.map((key, index) =>
+            index === 0
+              ? {
+                  owner: "11111111111111111111111111111111",
+                  executable: false,
+                  lamports: rpcSources.balance,
+                  data: ["", "base64"],
+                }
+              : rpcSources.tokens[key] ?? null
+          ),
+        };
+      },
+    }),
+    getGenesisHash: () => ({ send: async () => rpcSources.genesis }),
+    getLatestBlockhash: () => ({
+      send: async () => ({
+        context: { slot: 123n },
+        value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 456n },
+      }),
+    }),
+    getMinimumBalanceForRentExemption: (size: bigint) => ({ send: async () => 1234n + size * 100n }),
+    getFeeForMessage: () => ({ send: async () => ({ value: rpcSources.fee }) }),
+  }),
+}));
+
+const sdk = bindings as typeof GmsolSdk & { __wbg_set_wasm: (exports: WebAssembly.Exports) => void };
+beforeAll(async () => {
+  const { instance } = await WebAssembly.instantiate(readFileSync(resolve("vendor/gmsol-sdk/index_bg.wasm")), {
+    "./index_bg.js": bindings,
+  });
+  sdk.__wbg_set_wasm(instance.exports);
+  (instance.exports.__wbindgen_start as () => void)();
+});
+afterEach(() => vi.useRealTimers());
+
+function input() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(fixture.now);
+  const glvs = fixture.glvs.map((glv) => ({
+    ...decodeGmsolGlv(glv.data, glv.address),
+    name: glv.name,
+    supply: BigInt(glv.supply),
+    decimals: glv.decimals,
+  }));
+  const pools = {
+    mints: Object.fromEntries(
+      fixture.constituents.map((pool) => [pool.address, { supply: BigInt(pool.supply), decimals: pool.decimals }])
+    ),
+    marketAccounts: Object.fromEntries(fixture.constituents.map((pool) => [pool.address, pool.data])),
+  };
+  const tokensData: TokensData = Object.fromEntries(
+    Object.entries(fixture.tokensData).map(([address, token]) => [
+      address,
+      {
+        ...token,
+        prices: { minPrice: BigInt(token.prices.minPrice), maxPrice: BigInt(token.prices.maxPrice) },
+      },
+    ])
+  );
+  return { sdk, pools, glvs, tokensData, balances: undefined, virtualInventories: fixture.virtualInventories };
+}
+
+it("reads GM and GLV sellable capacities from real pinned WASM accounts without consuming the next preview", () => {
+  const sources = input();
+  const addresses = [
+    ...sources.glvs.map((glv) => glv.address),
+    ...sources.glvs[0].markets.map((market) => market.address),
+  ];
+  for (const address of addresses) {
+    const capacity = getGmsolPoolSellable(sources, address);
+    expect(capacity.totalAmount).toBeGreaterThanOrEqual(0n);
+    expect(capacity.totalUsd).toBeGreaterThanOrEqual(0n);
+    expect(getGmsolPoolSellable(sources, address)).toEqual(capacity);
+  }
+  expect(Object.keys(composeGmsolGlvs(sources))).toHaveLength(2);
+});
+
+it("values real GLV accounts with all constituent prices registered and matches a sum of individual GM models", () => {
+  const args = input();
+  const values = composeGmsolGlvs(args);
+  for (const glv of args.glvs) {
+    const value = values[glv.address];
+    expect(value.glvToken.decimals).toBe(9);
+    expect(value.glvToken.totalSupply).toBe(glv.supply);
+    expect(value.glvToken.walletBalance).toBeUndefined();
+    for (const maximize of [false, true]) {
+      let total = 0n;
+      let roundingBound = 0n;
+      for (const pool of glv.markets) {
+        const market = sdk.Market.decode_from_base64(args.pools.marketAccounts[pool.address]);
+        const model = market.to_model(args.pools.mints[pool.address].supply);
+        try {
+          const prices = getGmsolPoolPrices(
+            GMSOL_MARKETS.find((entry) => entry.marketTokenAddress === pool.address)!,
+            args.tokensData
+          );
+          const price = model.market_token_price({ prices, pnl_factor: "max_after_deposit", maximize });
+          total += (price * pool.balance) / 10n ** 9n;
+          // The individual whole-GM price is truncated before multiplication;
+          // the GLV simulator multiplies the full pool value before dividing by supply.
+          roundingBound += pool.balance / 10n ** 9n + 2n;
+        } finally {
+          model.free();
+          market.free();
+        }
+      }
+      // Two independently composed SDK paths: GLV simulator vs per-market LP models.
+      // This checks graph population and LP cap selection; it is not a native view or transaction acceptance.
+      const observed = maximize ? value.poolValueMax : value.poolValueMin;
+      const difference = observed - total * 10n ** 10n;
+      expect(difference < 0n ? -difference : difference).toBeLessThan(roundingBound * 10n ** 10n);
+    }
+  }
+});
+
+it("rejects incomplete constituents and can compose again after failure without consuming WASM handles", () => {
+  const args = input();
+  const address = args.glvs[0].markets[0].address;
+  const original = args.pools.marketAccounts[address];
+  delete args.pools.marketAccounts[address];
+  expect(() => composeGmsolGlvs(args)).toThrow(/constituent is unavailable/);
+  args.pools.marketAccounts[address] = original;
+  const glvAddress = args.glvs[0].address;
+  const result = composeGmsolGlvs({
+    ...args,
+    balances: { [glvAddress]: { walletBalance: 123n, stakedBalance: 456n, balance: 579n } },
+  });
+  expect(result[glvAddress].glvToken.walletBalance).toBe(123n);
+  expect(result[glvAddress].glvToken.balance).toBe(123n);
+  expect(result[glvAddress].glvToken.stakedBalance).toBe(456n);
+  expect(composeGmsolGlvs(args)[glvAddress].glvToken.prices).toEqual(result[glvAddress].glvToken.prices);
+});
+
+it.each([false, true])(
+  "simulates GM deposits and withdrawals from real accounts without accumulating previous previews: GLV=%s",
+  async (withGlv) => {
+    const sources = input();
+    const glv = sources.glvs[0];
+    const marketAddress = glv.markets.find((market) => market.isDepositAllowed)!.address;
+    const market = GMSOL_MARKETS.find((entry) => entry.marketTokenAddress === marketAddress)!;
+    const params = {
+      marketAddress,
+      glvAddress: withGlv ? glv.address : undefined,
+      slippageBps: 100n,
+      operation: "deposit" as const,
+      longAmount: 0n,
+      shortAmount: 100n * 10n ** BigInt(sources.tokensData[market.shortTokenAddress].decimals),
+    };
+    const deposit = simulateGmsolLiquidity(sources, params);
+    expect(deposit.outputAmount).toBeGreaterThan(0n);
+    expect(deposit.kind).toBe(withGlv ? "glvDeposit" : "deposit");
+    if (deposit.kind !== "deposit" && deposit.kind !== "glvDeposit") throw new Error("Expected deposit");
+    expect(deposit.params.min_receive_amount).toBe((deposit.outputAmount! * 99n) / 100n);
+    expect(simulateGmsolLiquidity(sources, params)).toEqual(deposit);
+    const unsigned = buildGmsolLiquidityTransactions({
+      sdk,
+      quote: deposit,
+      owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
+      recentBlockhash: "11111111111111111111111111111111",
+    });
+    expect(unsigned.flat().length).toBeGreaterThan(0);
+    await validateGmsolLiquidityPlan({
+      owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
+      recentBlockhash: "11111111111111111111111111111111",
+      quote: deposit,
+      groups: unsigned,
+    });
+    const withdrawal = simulateGmsolLiquidity(sources, {
+      marketAddress,
+      glvAddress: params.glvAddress,
+      slippageBps: 100n,
+      operation: "withdrawal",
+      tokenAmount: 10n ** 9n,
+    });
+    expect(withdrawal.kind).toBe(withGlv ? "glvWithdrawal" : "withdrawal");
+    expect(withdrawal.longOutputAmount + withdrawal.shortOutputAmount).toBeGreaterThan(0n);
+    if (withdrawal.kind !== "withdrawal" && withdrawal.kind !== "glvWithdrawal") throw new Error("Expected withdrawal");
+    expect(withdrawal.params.min_long_receive_amount).toBe((withdrawal.longOutputAmount * 99n) / 100n);
+    expect(withdrawal.params.min_short_receive_amount).toBe((withdrawal.shortOutputAmount * 99n) / 100n);
+    const withdrawalGroups = buildGmsolLiquidityTransactions({
+      sdk,
+      quote: withdrawal,
+      owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
+      recentBlockhash: "11111111111111111111111111111111",
+    });
+    await validateGmsolLiquidityPlan({
+      owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
+      recentBlockhash: "11111111111111111111111111111111",
+      quote: withdrawal,
+      groups: withdrawalGroups,
+    });
+  }
+);
+
+it("validates liquidity request amounts and membership before running the SDK", () => {
+  const sources = input();
+  const request = {
+    marketAddress: sources.glvs[0].markets[0].address,
+    slippageBps: 50n,
+    operation: "withdrawal" as const,
+    tokenAmount: 1n,
+  };
+  expect(() => simulateGmsolLiquidity(sources, { ...request, tokenAmount: -1n })).toThrow(/amount/);
+  expect(() => simulateGmsolLiquidity(sources, { ...request, tokenAmount: 1n << 64n })).toThrow(/amount/);
+  expect(() => simulateGmsolLiquidity(sources, { ...request, tokenAmount: 0n })).toThrow(/amount/);
+  expect(() => simulateGmsolLiquidity(sources, { ...request, slippageBps: 10000n })).toThrow(/slippage/);
+  expect(() => simulateGmsolLiquidity(sources, { ...request, glvAddress: "unknown" })).toThrow(/GLV is unavailable/);
+});
+
+function mutateRequest(plan: GmsolLiquidityPlan, mutate: (ix: Instruction) => Instruction): GmsolLiquidityPlan {
+  const groups = plan.groups.map((group) =>
+    group.map((bytes) => {
+      const decoded = decodeLiquidityTransaction(Uint8Array.from(bytes), plan);
+      const instructions = (decoded.message.instructions as readonly Instruction[]).map((ix) => {
+        if (ix.programAddress !== "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo" || ix.data?.length === 8) return ix;
+        return mutate(ix);
+      });
+      const transaction = compileTransaction({ ...decoded.message, instructions });
+      return Array.from(getTransactionEncoder().encode(transaction) as unknown as Uint8Array);
+    })
+  );
+  return { ...plan, groups };
+}
+
+it("rejects altered amounts, receivers, blockhashes and extra liquidity requests from real SDK transactions", async () => {
+  const sources = input();
+  const marketAddress = sources.glvs[0].markets.find((market) => market.isDepositAllowed)!.address;
+  const quote = simulateGmsolLiquidity(sources, {
+    operation: "deposit",
+    marketAddress,
+    longAmount: 0n,
+    shortAmount: 1000000n,
+    slippageBps: 100n,
+  });
+  const base = {
+    sdk,
+    quote,
+    owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
+    recentBlockhash: "11111111111111111111111111111111",
+  };
+  const plan: GmsolLiquidityPlan = { ...base, groups: buildGmsolLiquidityTransactions(base) };
+  await validateGmsolLiquidityPlan(plan);
+  await expect(validateGmsolLiquidityPlan({ ...plan, owner: marketAddress })).rejects.toThrow(/signer/);
+  await expect(validateGmsolLiquidityPlan({ ...plan, recentBlockhash: marketAddress })).rejects.toThrow(/blockhash/);
+  const changedAmount = mutateRequest(plan, (ix) => {
+    const data = Uint8Array.from(ix.data as unknown as Uint8Array);
+    data[58] ^= 1; // Short input amount, after discriminator, nonce, fee and swap lengths.
+    return { ...ix, data };
+  });
+  await expect(validateGmsolLiquidityPlan(changedAmount)).rejects.toThrow(/amount/);
+  const changedReceiver = mutateRequest(plan, (ix) => ({
+    ...ix,
+    accounts: ix.accounts!.map((account, index) =>
+      index === 1 ? { ...account, address: ix.accounts![3].address, role: 1 } : account
+    ),
+  }));
+  await expect(validateGmsolLiquidityPlan(changedReceiver)).rejects.toThrow(/receiver/);
+  const decoded = decodeLiquidityTransaction(Uint8Array.from(plan.groups[0][0]), plan);
+  const extraTransfer: Instruction = {
+    programAddress: address("11111111111111111111111111111111"),
+    accounts: [
+      { address: address(plan.owner), role: 3 },
+      { address: address(marketAddress), role: 1 },
+    ],
+    data: Uint8Array.of(2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0),
+  };
+  const transferred = compileTransaction({
+    ...decoded.message,
+    instructions: [...decoded.message.instructions, extraTransfer],
+  });
+  const extraPlan = {
+    ...plan,
+    groups: plan.groups.map((group, index) =>
+      index === 0
+        ? [Array.from(getTransactionEncoder().encode(transferred) as unknown as Uint8Array), ...group.slice(1)]
+        : group
+    ),
+  };
+  await expect(validateGmsolLiquidityPlan(extraPlan)).rejects.toThrow(/SOL transfer/);
+  const duplicate = { ...plan, groups: [...plan.groups, ...plan.groups] };
+  await expect(validateGmsolLiquidityPlan(duplicate)).rejects.toThrow(/exactly one/);
+  await expect(validateGmsolLiquidityPlan({ ...plan, groups: [] })).rejects.toThrow(/Empty/);
+});
+
+it("validates native SOL wrapping against the requested collateral amount", async () => {
+  const sources = input();
+  const market = GMSOL_MARKETS.find(
+    (entry) =>
+      entry.longTokenAddress === "So11111111111111111111111111111111111111112" &&
+      sources.glvs[0].markets.some((member) => member.address === entry.marketTokenAddress)
+  )!;
+  const quote = simulateGmsolLiquidity(sources, {
+    operation: "deposit",
+    marketAddress: market.marketTokenAddress,
+    longAmount: 1000000000n,
+    payWithNativeSol: true,
+    shortAmount: 0n,
+    slippageBps: 100n,
+  });
+  const base = {
+    sdk,
+    quote,
+    owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
+    recentBlockhash: "11111111111111111111111111111111",
+  };
+  expect(
+    (await validateGmsolLiquidityPlan({ ...base, groups: buildGmsolLiquidityTransactions(base) })).wrapLamports
+  ).toBe(1000000000n);
+  const wrapped = { ...base, quote: { ...quote, payWithNativeSol: false } };
+  const validated = await validateGmsolLiquidityPlan({ ...wrapped, groups: buildGmsolLiquidityTransactions(wrapped) });
+  expect(validated.wrapLamports).toBe(0n);
+  expect(validated.tokenSpends).toEqual([
+    expect.objectContaining({ mint: market.longTokenAddress, amount: 1000000000n }),
+  ]);
+});
+
+it("requires enough native SOL for network fees, keeper execution, new accounts and the retained wallet rent", async () => {
+  const sources = input();
+  const marketAddress = sources.glvs[0].markets.find((market) => market.isDepositAllowed)!.address;
+  const quote = simulateGmsolLiquidity(sources, {
+    operation: "deposit",
+    marketAddress,
+    longAmount: 0n,
+    shortAmount: 1000000n,
+    slippageBps: 100n,
+  });
+  const args = { sdk, quote, owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN" };
+  const planned = await validateGmsolLiquidityPlan({
+    ...args,
+    recentBlockhash: "11111111111111111111111111111111",
+    groups: buildGmsolLiquidityTransactions({ ...args, recentBlockhash: "11111111111111111111111111111111" }),
+  });
+  for (const spend of planned.tokenSpends) {
+    const bytes = new Uint8Array(165);
+    bytes.set(Array.from(getAddressEncoder().encode(address(spend.mint)) as unknown as Uint8Array), 0);
+    bytes.set(Array.from(getAddressEncoder().encode(address(args.owner)) as unknown as Uint8Array), 32);
+    new DataView(bytes.buffer).setBigUint64(64, spend.amount, true);
+    bytes[108] = 1;
+    rpcSources.tokens[spend.address] = {
+      owner: spend.program,
+      executable: false,
+      lamports: 10000000n,
+      data: [btoa(String.fromCharCode(...bytes)), "base64"],
+    };
+  }
+  rpcSources.balance = 1000000000n;
+  const prepared = await prepareGmsolLiquidityTransactions(args);
+  expect(prepared.funding.requiredLamports).toBe(
+    prepared.funding.walletRent + prepared.funding.rentLamports + prepared.funding.networkFee + 200000n
+  );
+  expect(prepared.funding.rentLamports).toBeGreaterThan(0n);
+  rpcSources.balance = prepared.funding.requiredLamports;
+  await expect(prepareGmsolLiquidityTransactions(args)).resolves.toBeDefined();
+  rpcSources.balance -= 1n;
+  await expect(prepareGmsolLiquidityTransactions(args)).rejects.toThrow(/Insufficient SOL/);
+  rpcSources.balance = 1000000000n;
+  const fundedTokens = rpcSources.tokens;
+  rpcSources.tokens = {};
+  await expect(prepareGmsolLiquidityTransactions(args)).rejects.toThrow(/token balance/);
+  rpcSources.tokens = fundedTokens;
+  rpcSources.fee = null;
+  await expect(prepareGmsolLiquidityTransactions(args)).rejects.toThrow(/blockhash expired/);
+  rpcSources.fee = 5000n;
+  rpcSources.genesis = "wrong-network";
+  await expect(prepareGmsolLiquidityTransactions(args)).rejects.toThrow(/Mainnet/);
+  rpcSources.genesis = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+});

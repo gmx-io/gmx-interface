@@ -1,0 +1,98 @@
+{
+  "create_deposit": {
+    "discriminator": [157, 30, 11, 129, 16, 166, 115, 75],
+    "accounts": [
+      "owner",
+      "receiver",
+      "store",
+      "market",
+      "deposit",
+      "market_token",
+      "initial_long_token",
+      "initial_short_token",
+      "market_token_escrow",
+      "initial_long_token_escrow",
+      "initial_short_token_escrow",
+      "market_token_ata",
+      "initial_long_token_source",
+      "initial_short_token_source",
+      "system_program",
+      "token_program",
+      "associated_token_program"
+    ]
+  },
+  "create_glv_deposit": {
+    "discriminator": [170, 67, 137, 159, 159, 116, 48, 86],
+    "accounts": [
+      "owner",
+      "receiver",
+      "store",
+      "market",
+      "glv",
+      "glv_deposit",
+      "glv_token",
+      "market_token",
+      "initial_long_token",
+      "initial_short_token",
+      "market_token_source",
+      "initial_long_token_source",
+      "initial_short_token_source",
+      "glv_token_escrow",
+      "market_token_escrow",
+      "initial_long_token_escrow",
+      "initial_short_token_escrow",
+      "system_program",
+      "token_program",
+      "glv_token_program",
+      "associated_token_program"
+    ]
+  },
+  "create_glv_withdrawal": {
+    "discriminator": [25, 224, 16, 45, 95, 39, 208, 35],
+    "accounts": [
+      "owner",
+      "receiver",
+      "store",
+      "market",
+      "glv",
+      "glv_withdrawal",
+      "glv_token",
+      "market_token",
+      "final_long_token",
+      "final_short_token",
+      "glv_token_source",
+      "glv_token_escrow",
+      "market_token_escrow",
+      "final_long_token_escrow",
+      "final_short_token_escrow",
+      "system_program",
+      "token_program",
+      "glv_token_program",
+      "associated_token_program"
+    ]
+  },
+  "create_withdrawal": {
+    "discriminator": [247, 103, 160, 95, 42, 161, 108, 91],
+    "accounts": [
+      "owner",
+      "receiver",
+      "store",
+      "market",
+      "withdrawal",
+      "market_token",
+      "final_long_token",
+      "final_short_token",
+      "market_token_escrow",
+      "final_long_token_escrow",
+      "final_short_token_escrow",
+      "market_token_source",
+      "system_program",
+      "token_program",
+      "associated_token_program"
+    ]
+  },
+  "prepare_user": {
+    "discriminator": [190, 173, 143, 193, 139, 80, 231, 133],
+    "accounts": ["owner", "store", "user", "system_program"]
+  }
+}
