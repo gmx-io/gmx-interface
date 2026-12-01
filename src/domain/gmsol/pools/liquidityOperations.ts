@@ -15,7 +15,7 @@ import {
 } from "./liquiditySubmission";
 import type { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
 import { sendGmsolLiquidityTransactions } from "./sendLiquidityTransactions";
-import { fetchGmsolLiquidityRequestOutcome } from "./trackLiquidityRequest";
+import { fetchGmsolLiquidityRequestOutcome, type GmsolLiquidityRequestIdentity } from "./trackLiquidityRequest";
 
 type Stage =
   | "idle"
@@ -34,6 +34,7 @@ export type LiquidityOperation = {
   error: string | undefined;
   completedIntent: string | undefined;
   terminalSignature?: string;
+  terminalIdentity?: GmsolLiquidityRequestIdentity;
 };
 const EMPTY: LiquidityOperation = {
   stage: "idle",
@@ -160,6 +161,7 @@ export class LiquidityOperations {
           this.update(owner, {
             stage: outcome.status,
             terminalSignature: result.signature,
+            terminalIdentity: result.identity,
             completedIntent: this.intents.get(owner),
             error: outcome.status === "cancelled" ? outcome.reason : undefined,
           });
@@ -210,7 +212,13 @@ export class LiquidityOperations {
       return;
     }
     this.intents.set(owner, intent);
-    this.update(owner, { busy: true, error: undefined, completedIntent: undefined, terminalSignature: undefined });
+    this.update(owner, {
+      busy: true,
+      error: undefined,
+      completedIntent: undefined,
+      terminalSignature: undefined,
+      terminalIdentity: undefined,
+    });
     try {
       await sendGmsolLiquidityTransactions({
         plan,

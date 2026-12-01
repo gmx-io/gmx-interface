@@ -9,6 +9,7 @@ import { Mode, Operation } from "domain/synthetics/markets/types";
 import { solanaActiveSession } from "lib/solana/activeSession";
 
 import GmsolLiquidityController from "../GmsolLiquidityController";
+import type { LiquidityOperation } from "../liquidityOperations";
 
 const mocks = vi.hoisted(() => ({
   selectors: {} as Record<string, unknown>,
@@ -65,17 +66,18 @@ vi.mock("../useGmsolLiquidityQuote", () => ({ useGmsolLiquidityQuote: () => mock
 vi.mock("../prepareLiquidityTransactions", () => ({
   prepareGmsolLiquidityTransactions: (...args: unknown[]) => mocks.prepare(...args),
 }));
-const EMPTY_OPERATION = {
+const EMPTY_OPERATION: LiquidityOperation = {
   stage: "idle",
   busy: false,
   submission: undefined,
   error: undefined,
   completedIntent: undefined,
 };
+let currentOperation = EMPTY_OPERATION;
 vi.mock("../liquidityOperations", () => ({
   liquidityOperations: {
     subscribe: () => () => undefined,
-    get: () => EMPTY_OPERATION,
+    get: () => currentOperation,
     restore: () => undefined,
     submit: (...args: unknown[]) => mocks.submit(...args),
   },
@@ -94,6 +96,7 @@ function Consumer() {
 const market = GMSOL_MARKETS[0];
 beforeEach(() => {
   vi.resetAllMocks();
+  currentOperation = EMPTY_OPERATION;
   const token = (address: string, symbol: string) => ({
     address,
     symbol,
@@ -202,4 +205,60 @@ it.each(["amount", "connector"])("refuses confirmation after the reviewed %s cha
   expect(state.stage).toBe("idle");
   act(() => state.onConfirm());
   expect(mocks.submit).not.toHaveBeenCalled();
+});
+
+it("keeps terminal results on their GM or GLV pool while preserving wallet-wide pending recovery TRD-116", () => {
+  const view = render(<Consumer />);
+  const identity = {
+    owner: "owner",
+    request: "request",
+    market: market.marketTokenAddress,
+    kind: "withdrawal" as const,
+  };
+  for (const stage of ["completed", "cancelled"] as const) {
+    currentOperation = {
+      ...EMPTY_OPERATION,
+      stage,
+      terminalIdentity: identity,
+      terminalSignature: "signature",
+      error: stage === "cancelled" ? "Request cancelled" : undefined,
+    };
+    view.rerender(<Consumer />);
+    expect(state.stage).toBe(stage);
+    expect(state.signature).toBe("signature");
+
+    currentOperation = {
+      ...currentOperation,
+      terminalIdentity: { ...identity, kind: "glvWithdrawal", glv: "other-glv" },
+    };
+    view.rerender(<Consumer />);
+    expect(state.stage).toBe("idle");
+    expect(state.signature).toBeUndefined();
+    expect(state.error).toBeUndefined();
+    mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = "other-glv";
+    view.rerender(<Consumer />);
+    expect(state.stage).toBe(stage);
+    expect(state.signature).toBe("signature");
+    mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = market.marketTokenAddress;
+  }
+  currentOperation = {
+    ...currentOperation,
+    stage: "executionPending",
+    busy: false,
+    error: undefined,
+    submission: {
+      identity: currentOperation.terminalIdentity,
+      owner: "owner",
+      request: "request",
+      kind: "request",
+      signature: "pending-signature",
+      confirmedSignatures: [],
+      wrappedLamports: "0",
+    },
+  };
+  view.rerender(<Consumer />);
+  expect(state.stage).toBe("executionPending");
+  expect(state.signature).toBe("pending-signature");
+  expect(state.onCheckStatus).toBeDefined();
+  expect(state.canReview).toBe(false);
 });

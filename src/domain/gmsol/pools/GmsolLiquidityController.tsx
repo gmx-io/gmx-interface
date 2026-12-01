@@ -112,6 +112,10 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     () => liquidityOperations.get(wallet.address)
   );
   const submission = operationState.submission;
+  const isUnrelatedTerminal =
+    (operationState.stage === "completed" || operationState.stage === "cancelled") &&
+    (operationState.terminalIdentity?.glv ?? operationState.terminalIdentity?.market) !== poolAddress;
+  const operationStage = isUnrelatedTerminal ? "idle" : operationState.stage;
   const sharedBusy = useSyncExternalStore(
     (listener) => solanaSubmissionGate.subscribe(listener),
     () => solanaSubmissionGate.getIsSubmitting()
@@ -399,7 +403,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     connected: Boolean(wallet.address),
     restoring: wallet.isRestoring,
     busy: busy || operationState.busy || sharedBusy,
-    error: error ?? balanceError ?? preview.error?.message ?? operationState.error,
+    error: error ?? balanceError ?? preview.error?.message ?? (isUnrelatedTerminal ? undefined : operationState.error),
     canReview: Boolean(
       quoteReady &&
         !balanceError &&
@@ -413,12 +417,12 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     stage:
       stage === "review" && review
         ? "review"
-        : submission || operationState.busy || operationState.stage !== "idle"
-          ? operationState.stage
+        : submission || operationState.busy || operationStage !== "idle"
+          ? operationStage
           : stage === "review"
             ? "idle"
             : stage,
-    signature: submission?.signature ?? operationState.terminalSignature,
+    signature: submission?.signature ?? (isUnrelatedTerminal ? undefined : operationState.terminalSignature),
     recoveryWrappedLamports: submission && !submission.signature ? BigInt(submission.wrappedLamports) : undefined,
     funding: review?.funding,
     onReview: () =>

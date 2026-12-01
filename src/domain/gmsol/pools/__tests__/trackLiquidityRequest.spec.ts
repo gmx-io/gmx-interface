@@ -167,6 +167,7 @@ it.each([1, 2])(
       stage: state === 1 ? "completed" : "cancelled",
       submission: undefined,
       terminalSignature: signature,
+      terminalIdentity: identity,
     });
     expect(runtime.get(request).error).toContain("could not be refreshed");
     expect(getGmsolLiquiditySubmission(request)).toBeUndefined();
