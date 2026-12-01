@@ -344,6 +344,20 @@ describe("EVM liquidation price", () => {
         },
       },
       {
+        // no history: the capped profit falls to ~$4,125 near $21,800 and rises again before the cap stops binding
+        // near $12,100, so the margin dips below the threshold between ~$21,439 and ~$22,171 inside one capped stretch
+        name: "healthy long without a history, a dip inside one capped stretch",
+        isLong: true,
+        spread: ["40000", "40000"],
+        collateral: "USDC",
+        collateralAmount: usdc("1000"),
+        sizeInUsd: usd("50000"),
+        sizeInTokens: btc("12.5"),
+        borrowingUsd: usd("4876"),
+        pendingImpactAmount: 0n,
+        pool: { interestInTokens: btc("60"), interestUsd: usd("720000"), poolAmount: btc("100"), capBps: 50n },
+      },
+      {
         // with the cap the profit tops out near $816, so it never covers the fees
         name: "short with BTC collateral liquidated at the mark and at any lower price",
         isNeverSafe: true,
