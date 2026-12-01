@@ -15,6 +15,7 @@ import {
   ExternalSwapInputs,
   ExternalSwapQuote,
   SwapAmounts,
+  SwapPathStats,
 } from "sdk/utils/trade/types";
 import { mustNeverExist } from "sdk/utils/types";
 
@@ -57,9 +58,7 @@ export function getExternalSwapInputsByFromValue({
     allowSameTokenSwap: false,
   });
 
-  const internalSwapTotalFeesDeltaUsd = swapAmounts.swapStrategy.swapPathStats
-    ? swapAmounts.swapStrategy.swapPathStats.totalFeesDeltaUsd
-    : undefined;
+  const internalSwapTotalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats);
 
   const internalSwapTotalFeeItem = getFeeItem(internalSwapTotalFeesDeltaUsd, swapAmounts.usdIn);
 
@@ -106,9 +105,7 @@ export function getExternalSwapInputsByToValue({
     allowSameTokenSwap: false,
   });
 
-  const internalSwapTotalFeesDeltaUsd = swapAmounts.swapStrategy.swapPathStats
-    ? swapAmounts.swapStrategy.swapPathStats.totalFeesDeltaUsd
-    : undefined;
+  const internalSwapTotalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats);
 
   const internalSwapTotalFeeItem = getFeeItem(internalSwapTotalFeesDeltaUsd, swapAmounts.usdIn);
 
@@ -214,9 +211,7 @@ export function getExternalSwapInputsByLeverageSize({
     allowSameTokenSwap: false,
   });
 
-  const internalSwapTotalFeesDeltaUsd = swapAmounts.swapStrategy.swapPathStats
-    ? swapAmounts.swapStrategy.swapPathStats.totalFeesDeltaUsd
-    : undefined;
+  const internalSwapTotalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats);
 
   const internalSwapTotalFeeItem = getFeeItem(internalSwapTotalFeesDeltaUsd, swapAmounts.usdIn);
 
@@ -231,6 +226,19 @@ export function getExternalSwapInputsByLeverageSize({
     internalSwapTotalFeesDeltaUsd,
     internalSwapAmounts: swapAmounts,
   };
+}
+
+/**
+ * The internal route's usdOut - usdIn, like the external quote's oracle fees: totalFeesDeltaUsd plus what a token in
+ * the middle of the route loses to its spread between two markets
+ */
+export function getInternalSwapFeesDeltaUsd(swapPathStats: SwapPathStats | undefined): bigint | undefined {
+  if (!swapPathStats) return undefined;
+
+  const { swapSteps, totalFeesDeltaUsd } = swapPathStats;
+  const middleSpreadUsd = swapSteps.slice(1).reduce((total, step, i) => total + swapSteps[i].usdOut - step.usdIn, 0n);
+
+  return totalFeesDeltaUsd - middleSpreadUsd;
 }
 
 export function isInternalSwapBetterByFeeRate(params: {

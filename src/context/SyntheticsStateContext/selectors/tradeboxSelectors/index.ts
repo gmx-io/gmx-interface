@@ -17,6 +17,7 @@ import {
   getExternalSwapInputsByLeverageSize,
   getExternalSwapInputsByToValue,
   getExternalSwapRequestKey,
+  getInternalSwapFeesDeltaUsd,
   inflateAmountForSlippage,
   isInternalSwapBetterByFeeRate,
   overrideQuoteWithOraclePrices,
@@ -1073,7 +1074,7 @@ export const selectTradeboxSwapAmounts = createSelector((q) => {
     // Fee-rate (fee / usdIn) comparison — the "to" direction inflates amountOut by slippage,
     // so absolute fee comparison would bias toward the smaller swap. Normalizing by usdIn fixes that.
     const isInternalSwapBetter = isInternalSwapBetterByFeeRate({
-      internalFeesDeltaUsd: swapAmounts.swapStrategy.swapPathStats?.totalFeesDeltaUsd,
+      internalFeesDeltaUsd: getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats),
       internalUsdIn: swapAmounts.usdIn,
       internalAmountOut: swapAmounts.amountOut,
       internalSwapType: swapAmounts.swapStrategy.type,
@@ -1212,7 +1213,7 @@ export const selectSwapDebugComparison = createSelector((q) => {
     toTokenAmount,
   });
 
-  const internalFeesDeltaUsd = internalSwap.swapStrategy.swapPathStats?.totalFeesDeltaUsd;
+  const internalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(internalSwap.swapStrategy.swapPathStats);
   const internalUsdIn = internalSwap.usdIn;
 
   let oracleUsdIn: bigint | undefined;
