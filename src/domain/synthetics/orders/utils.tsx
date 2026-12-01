@@ -2,7 +2,7 @@ import { t, Trans } from "@lingui/macro";
 
 import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
 import { Token } from "domain/tokens";
-import { formatPercentage } from "lib/numbers";
+import { formatPercentage, getBasisPoints } from "lib/numbers";
 import { getWrappedToken } from "sdk/configs/tokens";
 import {
   isDecreaseOrderType,
@@ -17,7 +17,7 @@ import {
   isTwapOrder,
   isTwapSwapOrder,
 } from "sdk/utils/orders";
-import { getIncreaseEvaluationIndexPrice } from "sdk/utils/prices";
+import { getIncreaseEvaluationIndexPrice, getShouldUseMaxPrice } from "sdk/utils/prices";
 import type { UserReferralInfo } from "sdk/utils/referrals/types";
 import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
 import {
@@ -123,7 +123,7 @@ function getMarginDepositOrderErrors(p: {
   positionsInfoData: PositionsInfoData | undefined;
   minCollateralUsd: bigint | undefined;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
 }): OrderError[] {
   const { order, positionsInfoData, minCollateralUsd, userReferralInfo } = p;
@@ -303,7 +303,7 @@ export function getOrderErrors(p: {
   nextPositionValues?: NextPositionValues;
   minCollateralUsd?: bigint;
   userReferralInfo?: UserReferralInfo;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   resultingPositionMarginState?: PositionMarginState;
   closingPool?: ClosingPool;
@@ -460,25 +460,59 @@ export function getOrderErrors(p: {
       (!isDecreaseOrderType(positionOrder.orderType) || sizeDeltaInTokens !== undefined) &&
       !isTwapOrder(order)
     ) {
-      const { acceptablePriceDeltaBps: currentAcceptablePriceDeltaBps } = getAcceptablePriceInfo({
-        marketInfo: positionOrder.marketInfo,
-        isIncrease: isIncreaseOrderType(positionOrder.orderType),
+      const isIncrease = isIncreaseOrderType(positionOrder.orderType);
+      const isGmsol = positionOrder.marketInfo.tradeMath === "gmsol";
+      // a full-close order stores MaxUint256 as its size
+      const sizeDeltaUsd =
+        !isGmsol && !isIncrease && position && positionOrder.sizeDeltaUsd > position.sizeInUsd
+          ? position.sizeInUsd
+          : positionOrder.sizeDeltaUsd;
+      // an EVM order executes at its trigger price, where the contract values its impact
+      const marketInfo = isGmsol
+        ? positionOrder.marketInfo
+        : {
+            ...positionOrder.marketInfo,
+            indexToken: {
+              ...positionOrder.marketInfo.indexToken,
+              prices: { minPrice: positionOrder.triggerPrice, maxPrice: positionOrder.triggerPrice },
+            },
+          };
+      const currentPriceInfo = getAcceptablePriceInfo({
+        marketInfo,
+        isIncrease,
         isLimit: isLimitOrderType(positionOrder.orderType),
         isLong: positionOrder.isLong,
         indexPrice: positionOrder.triggerPrice,
-        sizeDeltaUsd: positionOrder.sizeDeltaUsd,
+        sizeDeltaUsd,
         sizeDeltaInTokens,
+        positionSizeInUsd: isGmsol || isIncrease ? undefined : position?.sizeInUsd,
+        positionSizeInTokens: isGmsol || isIncrease ? undefined : position?.sizeInTokens,
       });
 
       const { acceptablePriceDeltaBps: orderAcceptablePriceDeltaBps } = getPriceImpactByAcceptablePrice({
-        sizeDeltaUsd: positionOrder.sizeDeltaUsd,
-        isIncrease: isIncreaseOrderType(positionOrder.orderType),
+        sizeDeltaUsd,
+        isIncrease,
         isLong: positionOrder.isLong,
         indexPrice: positionOrder.triggerPrice,
         acceptablePrice: positionOrder.acceptablePrice,
       });
 
-      if (currentAcceptablePriceDeltaBps < 0 && currentAcceptablePriceDeltaBps < orderAcceptablePriceDeltaBps) {
+      // EVM compares the exact execution price, its move rounded up so the message can't show the stored value
+      const shouldUseMaxPrice = getShouldUseMaxPrice(isIncrease, positionOrder.isLong);
+      const currentAcceptablePriceDeltaBps = isGmsol
+        ? currentPriceInfo.acceptablePriceDeltaBps
+        : getBasisPoints(
+            (currentPriceInfo.acceptablePrice - positionOrder.triggerPrice) * (shouldUseMaxPrice ? -1n : 1n),
+            positionOrder.triggerPrice,
+            true
+          );
+      const isBeyondAcceptablePrice = isGmsol
+        ? currentAcceptablePriceDeltaBps < orderAcceptablePriceDeltaBps
+        : shouldUseMaxPrice
+          ? currentPriceInfo.acceptablePrice > positionOrder.acceptablePrice
+          : currentPriceInfo.acceptablePrice < positionOrder.acceptablePrice;
+
+      if (currentAcceptablePriceDeltaBps < 0 && isBeyondAcceptablePrice) {
         const priceText = positionOrder.orderType === OrderType.LimitIncrease ? t`limit` : t`trigger`;
         const formattedCurrentAcceptablePriceImpact = formatPercentage(currentAcceptablePriceDeltaBps, {
           signed: true,
@@ -817,7 +851,7 @@ export function getOrderIncreaseNextPositionValues({
   projection: OrderIncreaseProjection | undefined;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
-  proDiscountFactor?: bigint;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   isPnlInLeverage: boolean;
 }): NextPositionValues | undefined {

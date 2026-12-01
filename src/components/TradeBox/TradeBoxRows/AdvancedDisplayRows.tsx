@@ -11,6 +11,7 @@ import {
   selectTradeboxDefaultTriggerAcceptablePriceImpactBps,
   selectTradeboxFees,
   selectTradeboxIncreasePositionAmounts,
+  selectTradeboxMarketInfo,
   selectTradeboxMarkPrice,
   selectTradeboxNextPositionValues,
   selectTradeboxExistingPositionForPreview,
@@ -207,6 +208,7 @@ export function TradeBoxAdvancedGroups({
 
   const isVisible = options.advancedDisplay;
   const markPrice = useSelector(selectTradeboxMarkPrice);
+  const marketInfo = useSelector(selectTradeboxMarketInfo);
 
   return (
     <ExpandableRow
@@ -220,7 +222,13 @@ export function TradeBoxAdvancedGroups({
       wrapped
     >
       {isTrigger ? (
-        <ExitPriceRow isSwap={isSwap} fees={fees} price={isTrigger ? limitPrice : markPrice} isLong={isLong} />
+        <ExitPriceRow
+          fees={fees}
+          price={isTrigger ? limitPrice : markPrice}
+          isLong={isLong}
+          sizeDeltaInTokens={decreaseAmounts?.sizeDeltaInTokens}
+          indexTokenDecimals={marketInfo?.indexToken.decimals}
+        />
       ) : null}
       {(isLimit || isTrigger || isTwap) && !isSwap && isSetAcceptablePriceImpactEnabled && (
         <>

@@ -1437,7 +1437,13 @@ export function AddTPSLModal({
           contentClassName="flex flex-col gap-10"
           wrapped
         >
-          <ExitPriceRow price={activeTriggerPrice} isLong={isLong} isSwap={false} fees={activeFees} />
+          <ExitPriceRow
+            price={activeTriggerPrice}
+            isLong={isLong}
+            fees={activeFees}
+            sizeDeltaInTokens={activeDecreaseAmounts?.sizeDeltaInTokens}
+            indexTokenDecimals={marketInfo?.indexToken.decimals}
+          />
           <TradeFeesRow {...(activeFees || {})} feesType="decrease" />
           <NetworkFeeRow
             executionFee={isGmxAccountExpressUnavailable ? undefined : totalExecutionFee}
