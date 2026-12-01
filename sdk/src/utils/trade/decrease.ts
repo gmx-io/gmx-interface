@@ -1585,6 +1585,21 @@ export function isThirdTokenDecreaseSwap(
   );
 }
 
+/**
+ * @deprecated prices the whole receive at the pnl token's min price, while the contract pays the swapped collateral at
+ * the max price. Route B in getOptimalDecreaseAndSwapAmounts swaps the decrease's primaryOutput.amount instead
+ */
+export function getCollateralToPnlInternalSwapStats(p: { pnlToken: TokenData; receiveUsd: bigint }): {
+  amountOut: bigint;
+} {
+  const { pnlToken, receiveUsd } = p;
+
+  // Fees already deducted in getDecreasePositionAmounts — convert at oracle price to avoid double-counting
+  const amountOut = convertToTokenAmount(receiveUsd, pnlToken.decimals, pnlToken.prices.minPrice) ?? 0n;
+
+  return { amountOut };
+}
+
 export function selectBetterDecreaseSwapType(p: { pathAUsdOut: bigint; pathBUsdOut: bigint }): "pathA" | "pathB" {
   return p.pathBUsdOut > p.pathAUsdOut ? "pathB" : "pathA";
 }
