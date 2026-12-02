@@ -4,7 +4,7 @@ export type SolanaConnectedWallet = {
   address: string;
   walletId: string;
   disconnect: () => Promise<void>;
-  signTransaction?: (transaction: Uint8Array) => Promise<Uint8Array>;
+  signTransaction: ((transaction: Uint8Array) => Promise<Uint8Array>) | undefined;
 };
 
 export type SolanaWalletList = {
@@ -17,7 +17,7 @@ export type SolanaWalletSession = {
   address: string | undefined;
   disconnect: (() => Promise<void>) | undefined;
   isRestoring: boolean;
-  signTransaction?: (transaction: Uint8Array) => Promise<Uint8Array>;
+  signTransaction: SolanaConnectedWallet["signTransaction"];
 };
 
 export type SolanaWalletSessionContextValue = SolanaWalletSession & {
@@ -28,6 +28,7 @@ const defaultSession: SolanaWalletSessionContextValue = {
   address: undefined,
   disconnect: undefined,
   isRestoring: false,
+  signTransaction: undefined,
   rememberConnectedWallet: () => undefined,
 };
 

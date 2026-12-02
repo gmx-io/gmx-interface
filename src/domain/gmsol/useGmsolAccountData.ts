@@ -18,24 +18,17 @@ const POSITIONS_REFRESH_INTERVAL = 15_000;
 const FEE_DISCOUNT_REFRESH_INTERVAL = 60_000;
 
 type GmsolAccountRequest = "gmsolPositions" | "gmsolOrders" | "gmsolFeeDiscount";
+type GmsolAccountKeyParams = { request: GmsolAccountRequest; apiCacheKey: string; owner: string };
 type GmsolAccountRead = { sdk: GmxApiSdk; owner: string; apiCacheKey: string };
 
 const accountSlots = new GmsolAccountSlotTracker();
 const subscribeToAccountSlots = (listener: () => void) => accountSlots.subscribe(listener);
 
-function getAccountSlotKey({
-  request,
-  apiCacheKey,
-  owner,
-}: {
-  request: GmsolAccountRequest;
-  apiCacheKey: string;
-  owner: string;
-}) {
+function getAccountSlotKey({ request, apiCacheKey, owner }: GmsolAccountKeyParams) {
   return `${apiCacheKey}:${request}:${owner}`;
 }
 
-export function getGmsolAccountDataKey(request: GmsolAccountRequest, apiCacheKey: string, owner: string) {
+export function getGmsolAccountDataKey({ request, apiCacheKey, owner }: GmsolAccountKeyParams) {
   return [request, SOLANA_NETWORK_ID, apiCacheKey, owner] as const;
 }
 
@@ -60,7 +53,7 @@ function useGmsolAccountRequest<T>({
 }): GmsolAccountDataResult<T> {
   const apiCacheKey = getUiApiCacheKey(SOLANA_NETWORK_ID);
   const sdk = useGmxSdk(SOLANA_NETWORK_ID);
-  const key = owner && sdk ? getGmsolAccountDataKey(request, apiCacheKey, owner) : null;
+  const key = owner && sdk ? getGmsolAccountDataKey({ request, apiCacheKey, owner }) : null;
   const slotKey = owner ? getAccountSlotKey({ request, apiCacheKey, owner }) : undefined;
   const isSyncing = useSyncExternalStore(subscribeToAccountSlots, () => accountSlots.isSyncing(slotKey));
   const refreshError = useSyncExternalStore(subscribeToAccountSlots, () => accountSlots.getError(slotKey));
@@ -98,7 +91,15 @@ function fetchOrders({ sdk, owner, apiCacheKey }: GmsolAccountRead) {
   );
 }
 
-export async function refreshGmsolAccountDataAfterTransaction(sdk: GmxApiSdk, owner: string, slot: number) {
+export async function refreshGmsolAccountDataAfterTransaction({
+  sdk,
+  owner,
+  slot,
+}: {
+  sdk: GmxApiSdk;
+  owner: string;
+  slot: number;
+}) {
   const apiCacheKey = getUiApiCacheKey(SOLANA_NETWORK_ID);
   for (const request of ["gmsolPositions", "gmsolOrders"] as const) {
     accountSlots.requireSlot(getAccountSlotKey({ request, apiCacheKey, owner }), slot);
@@ -107,15 +108,15 @@ export async function refreshGmsolAccountDataAfterTransaction(sdk: GmxApiSdk, ow
   const revalidateAfterOverlappingReads = (request: GmsolAccountRequest) => {
     void accountSlots
       .acceptsNewerSlotInFlight(getAccountSlotKey({ request, apiCacheKey, owner }))
-      .then((accepted) => accepted && mutate(getGmsolAccountDataKey(request, apiCacheKey, owner)));
+      .then((accepted) => accepted && mutate(getGmsolAccountDataKey({ request, apiCacheKey, owner })));
   };
   await Promise.all([
     mutateSWRWithFreshness(
-      getGmsolAccountDataKey("gmsolPositions", apiCacheKey, owner),
+      getGmsolAccountDataKey({ request: "gmsolPositions", apiCacheKey, owner }),
       fetchPositions({ sdk, owner, apiCacheKey })
     ).finally(() => revalidateAfterOverlappingReads("gmsolPositions")),
     mutateSWRWithFreshness(
-      getGmsolAccountDataKey("gmsolOrders", apiCacheKey, owner),
+      getGmsolAccountDataKey({ request: "gmsolOrders", apiCacheKey, owner }),
       fetchOrders({ sdk, owner, apiCacheKey })
     ).finally(() => revalidateAfterOverlappingReads("gmsolOrders")),
   ]);

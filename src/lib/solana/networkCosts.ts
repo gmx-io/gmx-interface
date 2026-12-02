@@ -27,7 +27,7 @@ class SolanaNetworkCosts {
   }
 
   /** Null while the RPC does not know the message's blockhash, which is not cached. */
-  fetchMessageFee(message: TransactionMessageBytesBase64, minContextSlot?: bigint) {
+  fetchMessageFee(message: TransactionMessageBytesBase64, minContextSlot: bigint | undefined) {
     return this.loadCached({
       cache: this.messageFees,
       key: message,
@@ -73,6 +73,6 @@ export function fetchSolanaRentExemptMinimums<K extends string>(sizes: Record<K,
   return solanaNetworkCosts.fetchRentExemptMinimums(sizes);
 }
 
-export function fetchSolanaMessageFee(message: TransactionMessageBytesBase64, minContextSlot?: bigint) {
+export function fetchSolanaMessageFee(message: TransactionMessageBytesBase64, minContextSlot: bigint | undefined) {
   return solanaNetworkCosts.fetchMessageFee(message, minContextSlot);
 }

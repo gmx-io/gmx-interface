@@ -1,4 +1,5 @@
 import { getIsSolanaNetworkEnabled } from "config/ab";
+import { isGmsolMarketKind } from "domain/gmsol/transactions/orderKinds";
 import type { GmsolOrderTrackingRequest } from "domain/gmsol/transactions/sendOrderTransactions";
 import { metrics } from "lib/metrics";
 import { sleepWithSignal } from "lib/sleep";
@@ -14,11 +15,9 @@ const ORDER_TRACKING_RETRY_DELAY_MS = 2_000;
 const MAX_TRACKING_AGE_MS = 5 * 60_000;
 
 export async function watchSubmittedOrders({
-  orders,
   requests,
   signal,
 }: {
-  orders: readonly TrackedOrder[];
   requests: readonly GmsolOrderTrackingRequest[];
   signal: AbortSignal;
 }): Promise<OrderLifecycleResult | undefined> {
@@ -27,23 +26,16 @@ export async function watchSubmittedOrders({
     metrics.pushError(error, "solana.orderTracking");
     return undefined;
   };
-  const known = new Set(orders.map((order) => `${order.creationSignature}:${order.orderAddress}`));
-  const unresolvedRequests = requests.filter((request) =>
-    request.orderAddresses.some((order) => !known.has(`${request.signature}:${order}`))
+  const recovered = await Promise.all(requests.map((request) => identifyCreatedOrders(request, signal))).catch(
+    endOnForbidden
   );
-  const recovered = await Promise.all(
-    unresolvedRequests.map((request) => identifyCreatedOrders(request, signal))
-  ).catch(endOnForbidden);
   if (signal.aborted || !recovered || recovered.some((value) => value === undefined)) return;
   const actions = new Map(
-    [...orders, ...recovered.flatMap((value) => value ?? [])].map((action) => [
-      `${action.creationSignature}:${action.orderAddress}`,
-      action,
-    ])
+    recovered
+      .flatMap((value) => value ?? [])
+      .map((action) => [`${action.creationSignature}:${action.orderAddress}`, action] as const)
   );
-  const marketOrders = [...actions.values()].filter(
-    (order) => order.kind === "MarketIncrease" || order.kind === "MarketDecrease"
-  );
+  const marketOrders = [...actions.values()].filter((order) => isGmsolMarketKind(order.kind));
   // The entry flow creates one primary order with optional triggers. Never report an entire batch
   // filled from one member when a future consumer submits multiple primary market orders.
   if (marketOrders.length !== 1) return;

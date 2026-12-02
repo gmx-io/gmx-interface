@@ -18,7 +18,7 @@ import { getIsSolanaNetworkEnabled } from "config/ab";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
-import type { TrackedOrder } from "domain/gmsol/orderTracking/reduceOrderLifecycle";
+import type { OrderErrorContext } from "lib/errors";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
@@ -35,14 +35,21 @@ import {
 
 import { buildGmsolOrderTransactions } from "./buildOrderTransactions";
 import { decodeGmsolStoreInstruction } from "./decodeInstruction";
+import {
+  GmsolInsufficientSolError,
+  GmsolPendingSubmissionError,
+  GmsolSubmissionExpiredError,
+  GmsolTransactionError,
+  hasOnlyPreparationConfirmed,
+} from "./errors";
 import { fetchGmsolLookupTables } from "./lookupTables";
+import { isGmsolMarketKind } from "./orderKinds";
 import {
   clearPendingGmsolSubmission,
   getPendingGmsolSubmission,
   setPendingGmsolSubmission,
-  GmsolPendingSubmissionError,
-  GmsolSubmissionExpiredError,
   type GmsolSubmissionOrigin,
+  type GmsolSubmissionTarget,
 } from "./pendingSubmission";
 import { GMSOL_RENT_ACCOUNT_SIZES, getGmsolSolReserve } from "./solReserve";
 import type { GmsolLookupTableAddresses, GmsolOrderAction, GmsolTransactionPlan } from "./types";
@@ -53,8 +60,6 @@ import {
   validateGmsolTransactionPlan,
 } from "./validateTransaction";
 import { validateGmsolWalletTransaction } from "./validateWalletTransaction";
-
-export { SolanaWalletPromptTimeoutError as GmsolWalletPromptTimeoutError } from "lib/solana/sendSignedTransaction";
 
 const createRpcRequestOptions = () => ({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
 const WRAPPED_SOL_TOKENS = GMSOL_TOKENS.filter((token) => token.address === GMSOL_NATIVE_TOKEN.wrappedAddress);
@@ -102,13 +107,6 @@ export async function prepareGmsolOrderTransactions({ owner, action }: { owner: 
 
 const getTransactionMessageBase64 = (bytes: Uint8Array) =>
   getBase64Decoder().decode(getTransactionDecoder().decode(bytes).messageBytes) as TransactionMessageBytesBase64;
-
-export class GmsolInsufficientSolError extends Error {
-  constructor() {
-    super("Insufficient SOL for network and keeper fees, rent and wrapping");
-    this.name = "GmsolInsufficientSolError";
-  }
-}
 
 // The runtime refuses a fee or rent the wallet cannot pay, and the System program logs a transfer it cannot fund.
 function requireGmsolSimulationSuccess({ err, logs }: { err: SolanaTransactionError | null; logs: string[] | null }) {
@@ -234,11 +232,16 @@ async function signGmsolPlanTransaction({
   groupIndex,
   index,
   getWalletAddress,
+  progress,
+  transaction,
+  onProgress,
   signTransaction,
-}: {
+}: Pick<GmsolSendParams, "onProgress"> & {
   plan: GmsolTransactionPlan;
   groupIndex: number;
   index: number;
+  progress: GmsolSendProgress;
+  transaction: GmsolTransactionProgress["transaction"];
   getWalletAddress: () => string | undefined;
   signTransaction: (bytes: Uint8Array) => Promise<Uint8Array>;
 }) {
@@ -246,11 +249,14 @@ async function signGmsolPlanTransaction({
   const groupPlan = { ...plan, ...getGmsolGroupLifetime(plan, groupIndex) };
   requireGmsol(getWalletAddress() === plan.owner, "Connected Solana wallet changed");
   const { wrapLamports } = await checkGmsolTransactionBeforeSignature({ plan, bytes });
+  onProgress?.({ type: "simulated", transaction });
   requireGmsol(await fetchSolanaTradingEnabled(), "Solana trading is disabled");
   requireGmsol(
     getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
     "Solana session changed before signing"
   );
+  progress.errorContext = "sending";
+  onProgress?.({ type: "sending", transaction });
   const signedBytes = await withSolanaWalletPromptTimeout(signTransaction(bytes.slice()));
   const { transaction: signed, hasAssertions } = validateGmsolWalletTransaction({
     originalBytes: bytes,
@@ -274,27 +280,6 @@ async function signGmsolPlanTransaction({
   };
 }
 
-/** A broadcast timeout is ambiguous. Reconcile these signatures before constructing a new order. */
-export class GmsolTransactionError extends Error {
-  readonly wrappedLamports: bigint;
-
-  constructor(
-    readonly originalError: unknown,
-    readonly submittedSignatures: readonly string[],
-    readonly pendingSignature: string | undefined,
-    readonly orders: readonly TrackedOrder[] = [],
-    readonly trackingRequests: readonly GmsolOrderTrackingRequest[] = [],
-    readonly failedSignature: string | undefined = undefined,
-    readonly confirmedSignatures: readonly string[] = [],
-    { wrappedLamports = 0n }: { wrappedLamports?: bigint } = {}
-  ) {
-    const detail = originalError instanceof Error ? originalError.message : String(originalError);
-    super(pendingSignature ? `${detail}; check signature ${pendingSignature} before retrying` : detail);
-    this.name = "GmsolTransactionError";
-    this.wrappedLamports = wrappedLamports;
-  }
-}
-
 export type GmsolOrderTrackingRequest = {
   signature: string;
   slot: bigint;
@@ -302,22 +287,26 @@ export type GmsolOrderTrackingRequest = {
   orderAddresses: readonly string[];
 };
 
+export type GmsolTransactionProgress = { transaction: { index: number; count: number } } & (
+  | { type: "simulated" }
+  | { type: "sending" }
+  | { type: "sent"; signature: string }
+  | { type: "confirmed"; signature: string; slot: bigint; trackingRequest: GmsolOrderTrackingRequest | undefined }
+);
+
 export type GmsolSendResult = {
   signatures: string[];
   slot: bigint;
   refreshErrors: unknown[];
-  orders: TrackedOrder[];
-  trackingErrors: unknown[];
   trackingRequests: GmsolOrderTrackingRequest[];
 };
 
 type GmsolSendProgress = {
+  errorContext: OrderErrorContext;
   signatures: string[];
   confirmedSignatures: string[];
   failedSignature: string | undefined;
   refreshErrors: unknown[];
-  orders: TrackedOrder[];
-  trackingErrors: unknown[];
   trackingRequests: GmsolOrderTrackingRequest[];
   slot: bigint;
   wrappedLamports: bigint;
@@ -326,18 +315,31 @@ type GmsolSendProgress = {
 
 type GmsolSendParams = {
   plan: GmsolTransactionPlan;
-  origin?: GmsolSubmissionOrigin;
+  origin: GmsolSubmissionOrigin | undefined;
+  target?: GmsolSubmissionTarget;
+  onProgress?: (progress: GmsolTransactionProgress) => void;
   getWalletAddress: () => string | undefined;
   signTransaction: (bytes: Uint8Array) => Promise<Uint8Array>;
   onConfirmed: (result: { signature: string; slot: bigint; owner: string }) => Promise<void>;
-  onSubmitted?: (result: GmsolSendResult) => void;
 };
+
+function getProgressObserver(onProgress: GmsolSendParams["onProgress"], refreshErrors: unknown[]) {
+  if (!onProgress) return undefined;
+  return (event: GmsolTransactionProgress) => {
+    try {
+      onProgress(event);
+    } catch (error) {
+      refreshErrors.push(error);
+    }
+  };
+}
 
 function requireNoPendingGmsolSubmission(owner: string, progress: GmsolSendProgress) {
   const pending = getPendingGmsolSubmission(owner);
   if (pending) {
     progress.pendingSignature = pending.signature;
-    throw new GmsolPendingSubmissionError(pending.signature);
+    progress.errorContext = "pending";
+    throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature });
   }
 }
 
@@ -358,10 +360,12 @@ function requireMatchingLookupTables(plan: GmsolTransactionPlan, liveTables: Gms
 function recordGmsolSubmission({
   plan,
   origin,
+  positionKey,
+  orderKey,
   progress,
   expectedSignature,
   attempt: { bytes, groupPlan, wrapLamports },
-}: {
+}: GmsolSubmissionTarget & {
   plan: GmsolTransactionPlan;
   origin: GmsolSubmissionOrigin | undefined;
   progress: GmsolSendProgress;
@@ -369,7 +373,6 @@ function recordGmsolSubmission({
   attempt: { bytes: Uint8Array; groupPlan: GmsolTransactionPlan; wrapLamports: bigint };
 }) {
   requireNoPendingGmsolSubmission(plan.owner, progress);
-  progress.pendingSignature = expectedSignature;
   const { message } = decodeGmsolTransaction(bytes, groupPlan);
   const orderAddresses: string[] = [];
   for (const instruction of message.instructions) {
@@ -380,14 +383,14 @@ function recordGmsolSubmission({
   setPendingGmsolSubmission(plan.owner, {
     signature: expectedSignature,
     orderAddresses,
-    trackExecution:
-      plan.action.type === "create" &&
-      plan.action.orders.some((order) => order.kind === "MarketIncrease" || order.kind === "MarketDecrease"),
+    trackExecution: plan.action.type === "create" && plan.action.orders.some((order) => isGmsolMarketKind(order.kind)),
     operation,
     origin,
+    positionKey,
+    orderKey,
     lastValidBlockHeight: groupPlan.lastValidBlockHeight.toString(),
     ...(operation === "prepare" ? { ownWrapLamports: wrapLamports.toString() } : {}),
-    ...(progress.confirmedSignatures.length > 0 && !progress.trackingRequests.length
+    ...(hasOnlyPreparationConfirmed(progress)
       ? {
           confirmedSignatures: [...progress.confirmedSignatures],
           wrappedLamports: progress.wrappedLamports.toString(),
@@ -398,6 +401,7 @@ function recordGmsolSubmission({
     getPendingGmsolSubmission(plan.owner)?.signature === expectedSignature,
     "Unable to retain the transaction signature before sending"
   );
+  progress.pendingSignature = expectedSignature;
   return orderAddresses;
 }
 
@@ -439,6 +443,7 @@ function settleGmsolConfirmation({
   orderAddresses: string[];
 }) {
   if (confirmation.status === "failed") {
+    progress.errorContext = "minting";
     progress.failedSignature = sent;
     progress.pendingSignature = undefined;
     clearPendingGmsolSubmission(plan.owner, sent);
@@ -461,37 +466,23 @@ function settleGmsolConfirmation({
   progress.pendingSignature = undefined;
   clearPendingGmsolSubmission(plan.owner, sent);
   if (plan.action.type === "create" && orderAddresses.length) {
-    progress.trackingRequests.push({ signature: sent, slot: progress.slot, owner: plan.owner, orderAddresses });
+    const trackingRequest = { signature: sent, slot: progress.slot, owner: plan.owner, orderAddresses };
+    progress.trackingRequests.push(trackingRequest);
+    return trackingRequest;
   }
+  return undefined;
 }
 
 function notifyGmsolConfirmation({
   progress,
   signature,
   owner,
-  transactionCount,
-  onSubmitted,
   onConfirmed,
-}: Pick<GmsolSendParams, "onSubmitted" | "onConfirmed"> & {
+}: Pick<GmsolSendParams, "onConfirmed"> & {
   progress: GmsolSendProgress;
   signature: string;
   owner: string;
-  transactionCount: number;
 }) {
-  if (progress.confirmedSignatures.length === transactionCount) {
-    try {
-      onSubmitted?.({
-        signatures: [...progress.signatures],
-        slot: progress.slot,
-        refreshErrors: progress.refreshErrors,
-        orders: progress.orders,
-        trackingErrors: progress.trackingErrors,
-        trackingRequests: progress.trackingRequests,
-      });
-    } catch (error) {
-      progress.refreshErrors.push(error);
-    }
-  }
   return Promise.resolve({ signature, slot: progress.slot, owner })
     .then(onConfirmed)
     .catch((error: unknown) => {
@@ -502,46 +493,62 @@ function notifyGmsolConfirmation({
 export async function sendGmsolOrderTransactions({
   plan: input,
   origin,
+  target,
+  onProgress,
   getWalletAddress,
   signTransaction,
   onConfirmed,
-  onSubmitted,
 }: GmsolSendParams): Promise<GmsolSendResult> {
   const plan = structuredClone(input);
+  const { positionKey, orderKey } = target ?? {};
   const progress: GmsolSendProgress = {
+    errorContext: "sending",
     signatures: [],
     confirmedSignatures: [],
     failedSignature: undefined,
     refreshErrors: [],
-    orders: [],
-    trackingErrors: [],
     trackingRequests: [],
     slot: 0n,
     wrappedLamports: 0n,
     pendingSignature: undefined,
   };
+  const emitProgress = getProgressObserver(onProgress, progress.refreshErrors);
+  const refreshes: Promise<void>[] = [];
   try {
     requireNoPendingGmsolSubmission(plan.owner, progress);
+    progress.errorContext = "simulation";
     // Tables with an authority are read again before signing, frozen ones are cached; contents must still match.
     requireMatchingLookupTables(plan, await fetchGmsolLookupTables());
     const transactionRefs = plan.groups.flatMap((group, groupIndex) =>
       group.map((_, index) => ({ groupIndex, index }))
     );
-    const refreshes: Promise<void>[] = [];
-    for (const { groupIndex, index } of transactionRefs) {
+    for (const [transactionIndex, { groupIndex, index }] of transactionRefs.entries()) {
+      progress.errorContext = "simulation";
       // A later group's prompt starts after an earlier prompt and confirmation, so it gets a blockhash of its own.
       if (groupIndex > 0 && index === 0) await refreshGmsolGroupLifetimes(plan, groupIndex);
-      const signing = { plan, groupIndex, index, getWalletAddress, signTransaction };
+      const transaction = { index: transactionIndex, count: transactionRefs.length };
+      const signing = {
+        plan,
+        groupIndex,
+        index,
+        progress,
+        transaction,
+        onProgress: emitProgress,
+        getWalletAddress,
+        signTransaction,
+      };
       let attempt = await signGmsolPlanTransaction(signing);
       if (attempt.expired) {
         // Not broadcast or recorded yet, so a fresh blockhash and one more signature cannot duplicate it.
+        progress.errorContext = "simulation";
         await refreshGmsolGroupLifetimes(plan, groupIndex);
-        attempt = await signGmsolPlanTransaction(signing);
+        attempt = await signGmsolPlanTransaction({ ...signing, onProgress: undefined });
       }
       requireGmsol(!attempt.expired, "Signed transaction expired; rebuild and sign again");
       const { groupPlan, wrapLamports, signed, hasAssertions } = attempt;
       const rpc = getSolanaRpc();
       const wire = getBase64EncodedWireTransaction(signed);
+      progress.errorContext = "simulation";
       if (wrapLamports > 0n && plan.wrappedSolBalance !== undefined) await assertWrappedSolUnchanged(plan);
       if (hasAssertions) {
         const simulation = await rpc
@@ -554,6 +561,7 @@ export async function sendGmsolOrderTransactions({
           .send(createRpcRequestOptions());
         requireGmsolSimulationSuccess(simulation.value);
       }
+      progress.errorContext = "sending";
       // Read immediately before EVERY first broadcast, including after a slow wallet prompt.
       requireGmsol(await fetchSolanaTradingEnabled(), "Solana trading is disabled");
       requireGmsol(
@@ -561,7 +569,15 @@ export async function sendGmsolOrderTransactions({
         "Solana session changed before sending"
       );
       const expectedSignature = getSignatureFromTransaction(signed);
-      const orderAddresses = recordGmsolSubmission({ plan, origin, progress, expectedSignature, attempt });
+      const orderAddresses = recordGmsolSubmission({
+        plan,
+        origin,
+        positionKey,
+        orderKey,
+        progress,
+        expectedSignature,
+        attempt,
+      });
       const sent = await broadcastRecordedGmsolTransaction({
         rpc,
         wire,
@@ -571,6 +587,8 @@ export async function sendGmsolOrderTransactions({
       });
       requireGmsol(sent === expectedSignature, "RPC returned an unexpected transaction signature");
       progress.signatures.push(sent);
+      progress.errorContext = "pending";
+      emitProgress?.({ type: "sent", transaction, signature: sent });
       const confirmation = await waitForSolanaConfirmation({
         rpc,
         wire,
@@ -578,32 +596,40 @@ export async function sendGmsolOrderTransactions({
         lastValidBlockHeight: groupPlan.lastValidBlockHeight,
         shouldResend: () => getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
       });
-      settleGmsolConfirmation({ plan, progress, confirmation, sent, wrapLamports, orderAddresses });
+      const trackingRequest = settleGmsolConfirmation({
+        plan,
+        progress,
+        confirmation,
+        sent,
+        wrapLamports,
+        orderAddresses,
+      });
+      emitProgress?.({ type: "confirmed", transaction, signature: sent, slot: progress.slot, trackingRequest });
       // Not awaited here: the next wallet prompt must not wait for the account refresh.
       refreshes.push(
         notifyGmsolConfirmation({
           progress,
           signature: sent,
           owner: plan.owner,
-          transactionCount: transactionRefs.length,
-          onSubmitted,
           onConfirmed,
         })
       );
     }
+  } catch (parentError) {
+    throw new GmsolTransactionError({
+      parentError,
+      errorContext: progress.errorContext,
+      submittedSignatures: progress.signatures,
+      pendingSignature: progress.pendingSignature,
+      failedSignature: progress.failedSignature,
+      confirmedSignatures: progress.confirmedSignatures,
+      trackingRequests: progress.trackingRequests,
+      wrappedLamports: progress.wrappedLamports,
+    });
+  } finally {
+    // A later refusal must not release the lease while a confirmed setup's refresh is still pending.
     await Promise.all(refreshes);
-    const { signatures, slot, refreshErrors, orders, trackingErrors, trackingRequests } = progress;
-    return { signatures, slot, refreshErrors, orders, trackingErrors, trackingRequests };
-  } catch (error) {
-    throw new GmsolTransactionError(
-      error,
-      progress.signatures,
-      progress.pendingSignature,
-      progress.orders,
-      progress.trackingRequests,
-      progress.failedSignature,
-      progress.confirmedSignatures,
-      { wrappedLamports: progress.wrappedLamports }
-    );
   }
+  const { signatures, slot, refreshErrors, trackingRequests } = progress;
+  return { signatures, slot, refreshErrors, trackingRequests };
 }

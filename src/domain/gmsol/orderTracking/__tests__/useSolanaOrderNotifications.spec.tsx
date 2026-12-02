@@ -7,17 +7,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAbFlagEnabled } from "config/ab";
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
-import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
+import { createPreparedSubmissionError } from "domain/gmsol/transactions/errors";
+import type {
+  GmsolOrderTxnCallback,
+  GmsolOrderTxnCtx,
+  GmsolTxnConfirmedParams,
+  GmsolTxnSentParams,
+} from "domain/gmsol/transactions/sendGmsolOrderTxn";
+import type { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { solanaActiveSession } from "lib/solana/activeSession";
+import { TxnEventBuilder } from "lib/transactions/types";
 
-import type { OrderLifecycleResult, TrackedOrder } from "../reduceOrderLifecycle";
-import { useSolanaOrderNotifications } from "../useSolanaOrderNotifications";
+import type { TrackedOrder } from "../reduceOrderLifecycle";
+import { useGmsolOrderTxnCallbacks } from "../useGmsolOrderTxnCallbacks";
 
 const fakes = vi.hoisted(() => ({
-  refresh: vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
+  refresh: vi.fn<typeof refreshGmsolAccountDataAfterTransaction>(async () => undefined),
   dismiss: vi.fn(),
   update: vi.fn(),
+  switchPay: vi.fn(() => true),
+  report: vi.fn(),
   toasts: [] as { content: unknown; options: { toastId: number; onClose?: () => void } }[],
   watching: undefined as { signal: AbortSignal; finish: (result?: unknown) => void } | undefined,
 }));
@@ -37,7 +47,10 @@ vi.mock("domain/gmsol/orderTracking/watchSubmittedOrders", () => ({
   },
 }));
 vi.mock("domain/gmsol/useGmsolAccountData", () => ({
-  refreshGmsolAccountDataAfterTransaction: (...args: unknown[]) => fakes.refresh(...args),
+  refreshGmsolAccountDataAfterTransaction: fakes.refresh,
+}));
+vi.mock("lib/metrics/reportHandledRejection", () => ({
+  reportHandledRejection: (source: string) => (error: unknown) => fakes.report(source, error),
 }));
 
 beforeEach(() => {
@@ -45,24 +58,25 @@ beforeEach(() => {
   i18n.activate("en");
   setAbFlagEnabled("solanaNetwork", true);
   setIsSolanaNetworkSelected(true);
-  solanaActiveSession.publishWallet({ address: "wallet-A" });
+  solanaActiveSession.publishWallet({ address: "wallet-A", signTransaction: undefined });
   fakes.toasts.length = 0;
   fakes.watching = undefined;
   fakes.refresh.mockClear();
   fakes.dismiss.mockClear();
   fakes.update.mockClear();
+  fakes.switchPay.mockClear();
+  fakes.report.mockClear();
 });
 afterEach(() => {
   fakes.watching?.finish();
   cleanup();
   solanaActiveSession.publishWallet(undefined);
   setAbFlagEnabled("solanaNetwork", false);
-  vi.useRealTimers();
 });
 function mount() {
-  let value!: ReturnType<typeof useSolanaOrderNotifications>;
+  let callback!: GmsolOrderTxnCallback;
   function Probe() {
-    value = useSolanaOrderNotifications();
+    callback = useGmsolOrderTxnCallbacks({ onNativePayWrapped: fakes.switchPay });
     return null;
   }
   const view = render(
@@ -70,18 +84,21 @@ function mount() {
       <Probe />
     </GmxSdkProvider>
   );
-  return {
-    begin: (trackExecution: boolean) =>
-      value.begin({ owner: "wallet-A", operation: "create", orders: [], trackExecution }),
-    unmount: view.unmount,
-  };
+  return { callback, unmount: view.unmount };
 }
 const latestToast = () => fakes.toasts[fakes.toasts.length - 1];
-// Renders the latest toast as the ToastContainer does: apart from the consumer that opened it.
-function showToast() {
-  const { content, options } = latestToast();
-  render(<I18nProvider i18n={i18n}>{content as ReactElement}</I18nProvider>);
-  return options;
+
+function events(batchId: string) {
+  const step = {
+    batchId,
+    session: solanaActiveSession.getSession()!,
+    origin: "tradebox",
+    step: { index: 0, count: 1, operation: "create", titles: [], entries: [], trackExecution: true },
+    transaction: undefined,
+  } satisfies GmsolOrderTxnCtx;
+  const builder = (transaction: GmsolOrderTxnCtx["transaction"]) =>
+    new TxnEventBuilder<GmsolOrderTxnCtx, GmsolTxnSentParams, GmsolTxnConfirmedParams>({ ...step, transaction });
+  return { step: builder(undefined), transaction: builder({ index: 0, count: 1 }) };
 }
 function selectSolana(isSelected: boolean) {
   setIsSolanaNetworkSelected(isSelected);
@@ -101,6 +118,7 @@ const order: TrackedOrder = {
   kind: "MarketIncrease",
   creationSignature: "creation",
 };
+const trackingRequest = { signature: "creation", slot: 1n, owner: order.owner, orderAddresses: [order.orderAddress] };
 const executed = {
   action: order,
   execution: "executed",
@@ -108,39 +126,22 @@ const executed = {
 };
 
 describe("Solana order notification lifecycle", () => {
-  it("keeps an unresolved toast open, marks a keeper cancel as an error and closes it once settled", async () => {
-    vi.useFakeTimers();
-    const view = mount();
-    const notification = view.begin(true);
-    const { toastId } = showToast();
-    act(() => notification.submitted({ signatures: ["creation"], orders: [order] }));
-    act(() => vi.advanceTimersByTime(TOAST_AUTO_CLOSE_TIME));
-    expect(fakes.dismiss).not.toHaveBeenCalledWith(toastId);
-    await act(async () =>
-      fakes.watching!.finish({
-        action: order,
-        submission: "submitted",
-        execution: "cancelled",
-        closure: "closed",
-        reason: "executed",
-      } satisfies OrderLifecycleResult)
-    );
-    expect(fakes.update).toHaveBeenCalledWith(toastId, { type: "error" });
-    act(() => vi.advanceTimersByTime(TOAST_AUTO_CLOSE_TIME));
-    expect(fakes.dismiss).toHaveBeenCalledWith(toastId);
-  });
-
   it.each(["wallet", "network", "dismiss", "unmount"] as const)(
     "ends tracking on a wallet or network change, even one switched back, and never reopens a toast: %s",
     async (close) => {
       const view = mount();
-      const notification = view.begin(true);
+      const tracked = events("tracking");
+      act(() => view.callback(tracked.step.Submitted()));
       const { toastId, onClose } = latestToast().options;
-      act(() => notification.submitted({ signatures: ["creation"], orders: [order] }));
+      act(() => view.callback(tracked.transaction.Confirmed({ signature: "creation", slot: 1n, trackingRequest })));
       const tracking = fakes.watching!;
+      // This separate step is still pending when the session switches; no duplicate terminal event is fabricated.
+      const inFlight = events("in-flight");
+      act(() => view.callback(inFlight.step.Submitted()));
+      const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
       if (close === "wallet") {
-        act(() => solanaActiveSession.publishWallet({ address: "wallet-B" }));
-        act(() => solanaActiveSession.publishWallet({ address: "wallet-A" }));
+        act(() => solanaActiveSession.publishWallet({ address: "wallet-B", signTransaction: undefined }));
+        act(() => solanaActiveSession.publishWallet({ address: "wallet-A", signTransaction: undefined }));
       }
       if (close === "network") {
         act(() => selectSolana(false));
@@ -158,7 +159,17 @@ describe("Solana order notification lifecycle", () => {
       current?.mockRestore();
       expect(fakes.refresh).toHaveBeenCalledTimes(isSessionEnded ? 0 : 1);
       const count = fakes.toasts.length;
-      act(() => notification.failed(new Error("late failure")));
+      const lateFailure = createPreparedSubmissionError({
+        parentError: new Error("late failure"),
+        confirmedSignatures: ["setup"],
+        wrappedLamports: 3_000_000n,
+      });
+      act(() => view.callback(inFlight.step.Error(lateFailure)));
+      // A reported transaction failure from a previous session must never change this wallet's Pay or UI.
+      expect(fakes.report.mock.calls).toEqual([["solana.order", lateFailure]]);
+      expect(fakes.switchPay.mock.calls).toEqual(isSessionEnded ? [] : [["tradebox"]]);
+      if (isSessionEnded) expect(toast.container.textContent).toBe("");
+      else expect(toast.container.textContent).toContain("Pay is set to WSOL");
       expect(fakes.toasts.length).toBe(count);
     }
   );

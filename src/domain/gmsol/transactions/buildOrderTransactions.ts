@@ -33,6 +33,7 @@ import {
 
 import { compactCreateOrderData, decodeGmsolStoreInstruction, type GmsolInstructionName } from "./decodeInstruction";
 import { toGmsolOrderParams, toGmsolUpdateParams } from "./orderInputs";
+import { isGmsolIncreaseKind, isGmsolTriggerKind } from "./orderKinds";
 import type { GmsolCreateOrder, GmsolOrderAction, GmsolTransactionPlan } from "./types";
 import {
   assertGmsolOrderOwner,
@@ -65,10 +66,10 @@ export async function buildGmsolOrderTransactions({
   recentBlockhash,
   lastValidBlockHeight,
   lookupTables,
-  wrappedSolBalance = undefined,
+  wrappedSolBalance,
   sdk = undefined,
 }: Pick<GmsolTransactionPlan, "owner" | "action" | "recentBlockhash" | "lastValidBlockHeight" | "lookupTables"> & {
-  wrappedSolBalance?: bigint;
+  wrappedSolBalance: bigint | undefined;
   sdk?: GmsolSdk;
 }): Promise<GmsolTransactionPlan> {
   requireGmsol(getIsSolanaNetworkEnabled(), "Solana network is disabled");
@@ -128,10 +129,7 @@ function assertCreateActionShape(action: CreateAction) {
   if (action.atomic) {
     const [increase, ...triggers] = action.orders;
     requireGmsol(new Set(triggers.map((order) => order.kind)).size === triggers.length, "Duplicate atomic TP/SL kind");
-    requireGmsol(
-      increase.kind === "MarketIncrease" || increase.kind === "LimitIncrease",
-      "Atomic order must start with an increase"
-    );
+    requireGmsol(isGmsolIncreaseKind(increase.kind), "Atomic order must start with an increase");
     // A trigger that fires before the limit fills closes the shared empty position the limit order needs.
     requireGmsol(
       increase.kind === "MarketIncrease" || triggers.length === 0,
@@ -140,7 +138,7 @@ function assertCreateActionShape(action: CreateAction) {
     requireGmsol(
       triggers.every(
         (order) =>
-          (order.kind === "LimitDecrease" || order.kind === "StopLossDecrease") &&
+          isGmsolTriggerKind(order.kind) &&
           order.market.marketTokenAddress === increase.market.marketTokenAddress &&
           order.collateralToken === increase.collateralToken &&
           order.isLong === increase.isLong &&
@@ -205,7 +203,7 @@ function buildCreateOrdersGroup({ action, wasm, common }: GroupOptions & { actio
         skip_wrap_native_on_pay: !order.payWithNativeSol,
         skip_unwrap_native_on_receive: !order.unwrapNative,
         // A decrease must fail simulation when its position is gone, so only an increase prepares one.
-        force_create_positions: order.kind === "MarketIncrease" || order.kind === "LimitIncrease",
+        force_create_positions: isGmsolIncreaseKind(order.kind),
       };
       const next = wasm.create_orders_builder(order.kind, [toGmsolOrderParams(order)], options);
       if (builder) {

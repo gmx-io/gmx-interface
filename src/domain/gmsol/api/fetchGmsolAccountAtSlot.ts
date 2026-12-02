@@ -17,7 +17,7 @@ async function readGmsolAccount<T>(
 export function fetchGmsolPositions(
   sdk: GmxApiSdk,
   owner: string,
-  minContextSlot?: number
+  minContextSlot: number | undefined
 ): Promise<GmsolSlotted<ApiPositionInfo[]>> {
   return readGmsolAccount((onResponse) => sdk.fetchPositionsInfo({ address: owner, minContextSlot, onResponse }));
 }
@@ -25,7 +25,7 @@ export function fetchGmsolPositions(
 export function fetchGmsolOrders(
   sdk: GmxApiSdk,
   owner: string,
-  minContextSlot?: number
+  minContextSlot: number | undefined
 ): Promise<GmsolSlotted<ApiOrderInfo[]>> {
   return readGmsolAccount((onResponse) => sdk.fetchOrders({ address: owner, minContextSlot, onResponse }));
 }

@@ -37,7 +37,6 @@ export function usePositionSellerState(
   const [closeUsdInputValue, setCloseUsdInputValue] = useState("");
   const [receiveTokenAddress, setReceiveTokenAddress] = useState<string>();
   const [allowedSlippage, setAllowedSlippage] = useState(savedAllowedSlippage);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReceiveTokenChanged, setIsReceiveTokenChanged] = useState(false);
   const [isReceiveSeparated, setIsReceiveSeparated] = useState(false);
   const [duration, setDuration] = useState<TwapDuration>(DEFAULT_TWAP_DURATION);
@@ -57,7 +56,6 @@ export function usePositionSellerState(
     setCloseUsdInputValue("");
     setReceiveTokenAddress("");
     setAllowedSlippage(savedAllowedSlippage);
-    setIsSubmitting(false);
     setIsReceiveTokenChanged(false);
     setIsReceiveSeparated(false);
   }, [savedAllowedSlippage, setReceiveTokenAddress]);
@@ -98,8 +96,6 @@ export function usePositionSellerState(
     setReceiveTokenAddress,
     allowedSlippage,
     setAllowedSlippage,
-    isSubmitting,
-    setIsSubmitting,
     resetPositionSeller,
     isReceiveTokenChanged,
     setIsReceiveTokenChanged,

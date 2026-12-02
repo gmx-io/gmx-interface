@@ -3,7 +3,7 @@ import React, { useCallback, useEffect } from "react";
 import { toast } from "react-toastify";
 import { useMedia } from "react-use";
 
-import { GMX_ACCOUNT_PSEUDO_CHAIN_ID, getChainName } from "config/chains";
+import { GMX_ACCOUNT_PSEUDO_CHAIN_ID, getChainName, type NetworkId } from "config/chains";
 import { getChainIcon } from "config/icons";
 import type { TokenData } from "domain/synthetics/tokens/types";
 import { formatBalanceAmount } from "lib/numbers";
@@ -26,8 +26,7 @@ import {
 import "./CollateralSelector.scss";
 
 type Props = {
-  // only shown as a badge and name, so a Solana network id works too
-  chainId: number;
+  networkId: NetworkId;
   // eslint-disable-next-line react/no-unused-prop-types
   selectedTokenSymbol?: string;
   // eslint-disable-next-line react/no-unused-prop-types
@@ -49,7 +48,7 @@ export function PositionEditorCollateralSelector(props: Props) {
             <TokenIcon
               symbol={props.selectedTokenSymbol}
               displaySize={20}
-              chainIdBadge={props.isCollateralTokenFromGmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : props.chainId}
+              chainIdBadge={props.isCollateralTokenFromGmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : props.networkId}
             />
             {props.selectedTokenSymbol}
           </div>
@@ -77,7 +76,7 @@ function CollateralSelectorDesktop(props: Props) {
           props.onSelect(option.address, option.balanceType === TokenBalanceType.GmxAccount);
           close();
         }}
-        chainId={props.chainId}
+        networkId={props.networkId}
         tokenData={option}
         variant={props.variant}
       />
@@ -115,13 +114,12 @@ function ConversionGroupHeaderRow({ children }: { children: React.ReactNode }) {
 
 function CollateralListItemDesktop({
   variant,
-  chainId,
+  networkId,
   tokenData,
   onSelect,
 }: {
   variant?: "balance" | "destination";
-  // only shown as a badge and name, so a Solana network id works too
-  chainId: number;
+  networkId: NetworkId;
   tokenData: TokenData;
   onSelect: () => void;
 }) {
@@ -151,7 +149,7 @@ function CollateralListItemDesktop({
                   ? undefined
                   : tokenData.balanceType === TokenBalanceType.GmxAccount
                     ? 0
-                    : chainId
+                    : networkId
               }
             />
             {tokenData.symbol}
@@ -163,17 +161,17 @@ function CollateralListItemDesktop({
               <div className="flex items-center gap-4">
                 <img
                   src={getChainIcon(
-                    tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : chainId
+                    tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId
                   )}
                   alt={getChainName(
-                    tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : chainId
+                    tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId
                   )}
                   className="size-16"
                 />
                 {tokenData.balanceType === TokenBalanceType.GmxAccount ? (
                   <Trans>GMX balance</Trans>
                 ) : (
-                  getChainName(chainId)
+                  getChainName(networkId)
                 )}
               </div>
             </>
@@ -205,7 +203,7 @@ function CollateralSelectorMobile(props: Props) {
           props.onSelect(option.address, option.balanceType === TokenBalanceType.GmxAccount);
           close();
         }}
-        chainId={props.chainId}
+        networkId={props.networkId}
         tokenData={option}
         variant={props.variant}
       />
@@ -231,13 +229,12 @@ function CollateralSelectorMobile(props: Props) {
 
 function CollateralListItemMobile({
   variant,
-  chainId,
+  networkId,
   tokenData,
   onSelect,
 }: {
   variant?: "balance" | "destination";
-  // only shown as a badge and name, so a Solana network id works too
-  chainId: number;
+  networkId: NetworkId;
   tokenData: TokenData;
   onSelect: () => void;
 }) {
@@ -258,7 +255,7 @@ function CollateralListItemMobile({
         <TokenIcon
           symbol={tokenData.symbol}
           displaySize={28}
-          chainIdBadge={tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : chainId}
+          chainIdBadge={tokenData.balanceType === TokenBalanceType.GmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : networkId}
         />
         <div>{tokenData.symbol}</div>
       </div>

@@ -13,12 +13,11 @@ import {
   selectOrderEditorSetTriggerPriceInputValue,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
-import { useSolanaOrderActions } from "domain/solana/solanaOrderActions";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
-import { helperToast } from "lib/helperToast";
+import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { calculateDisplayDecimals, formatAmount, numberToBigint } from "lib/numbers";
 import { getByKey } from "lib/objects";
-import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
+import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { getOrderKeys } from "sdk/utils/orders";
 import { PositionOrderInfo } from "sdk/utils/orders/types";
 
@@ -37,7 +36,6 @@ export function DynamicLines({
   lines: Array<DynamicChartLine & { lineLength: number }>;
   bodyFontSizePt: number;
 }) {
-  const solanaOrderActions = useSolanaOrderActions();
   const [, setCancellingOrdersKeys] = useCancellingOrdersKeysState();
   const sendCancelOrdersTxn = useSendCancelOrdersTxn();
   const [isSubmitting] = useOrderEditorIsSubmittingState();
@@ -49,24 +47,6 @@ export function DynamicLines({
 
   const onCancelOrder = useCallback(
     async (key: string) => {
-      if (solanaOrderActions) {
-        const order = getByKey(ordersInfoData, key);
-        if (!order) return;
-
-        setCancellingOrdersKeys((prev) => [...prev, key]);
-        try {
-          await solanaOrderActions.cancelOrders([order]);
-        } finally {
-          setCancellingOrdersKeys((prev) => prev.filter((k) => k !== key));
-        }
-        return;
-      }
-
-      if (hasOutdatedUi) {
-        helperToast.error(getPageOutdatedError());
-        return;
-      }
-
       const order = getByKey(ordersInfoData, key);
 
       if (!order) return;
@@ -75,12 +55,18 @@ export function DynamicLines({
       setCancellingOrdersKeys((prev) => [...prev, ...orderKeys]);
 
       try {
-        await sendCancelOrdersTxn({ orders: [order], collateralSymbol: order.initialCollateralToken.symbol });
+        await sendCancelOrdersTxn({
+          orders: [order],
+          collateralSymbol: order.initialCollateralToken.symbol,
+          blockOutdatedEvmUi: hasOutdatedUi,
+        });
+      } catch (error) {
+        reportHandledRejection("dynamicLines.cancel")(error);
       } finally {
-        setCancellingOrdersKeys((prev) => prev.filter((k) => k !== key));
+        setCancellingOrdersKeys((prev) => prev.filter((k) => !orderKeys.includes(k)));
       }
     },
-    [hasOutdatedUi, ordersInfoData, sendCancelOrdersTxn, setCancellingOrdersKeys, solanaOrderActions]
+    [hasOutdatedUi, ordersInfoData, sendCancelOrdersTxn, setCancellingOrdersKeys]
   );
 
   const calcSelector = useCalcSelector();

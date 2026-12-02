@@ -5,7 +5,7 @@ import { useHistory } from "react-router-dom";
 import { useKey, useLatest } from "react-use";
 import { Address } from "viem";
 
-import { getChainName, isSolanaNetwork } from "config/chains";
+import { getChainName } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { isSettlementChain } from "config/multichain";
@@ -69,17 +69,13 @@ import {
   getShouldDefaultToUsdc,
 } from "domain/synthetics/usdgPools/usdcConversion";
 import { DEFAULT_MAX_ACTIONS_STATE, MaxActionsState, useMaxAvailableAmount } from "domain/tokens/useMaxAvailableAmount";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { useChainId } from "lib/chains";
 import { useLocalizedMap } from "lib/i18n";
 import { formatAmountFree, formatBalanceAmount, formatTokenAmountWithUsdParts } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { usePrevious } from "lib/usePrevious";
-import {
-  convertTokenAddress,
-  getTokenVisualMultiplier,
-  getWrappedToken,
-  NATIVE_TOKEN_ADDRESS,
-} from "sdk/configs/tokens";
+import { getNativeToken, getTokenVisualMultiplier, getWrappedToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 
 import { useActiveForm } from "components/ActiveFormScope/ActiveFormScope";
@@ -126,6 +122,7 @@ export function PositionEditor() {
   const tokensData = useTokensData();
   const nativeToken = getByKey(tokensData, NATIVE_TOKEN_ADDRESS);
   const position = usePositionEditorPosition();
+  const isGmsol = position?.marketInfo?.tradeMath === "gmsol";
   const fundingPayout = useMemo(
     () =>
       position?.marketInfo?.tradeMath === "gmsol"
@@ -214,30 +211,20 @@ export function PositionEditor() {
   const setTradeboxIsFromTokenGmxAccount = useSelector(selectTradeboxSetIsFromTokenGmxAccount);
   const history = useHistory();
 
-  // a selected conversion token isn't the position collateral, so collateral options are keyed off the position
+  // The chosen payment or payout (native SOL or a conversion token) can differ from the position collateral.
   const collateralOptionsAddress =
-    depositConversionTokenAddress !== undefined ? position?.collateralTokenAddress : selectedCollateralAddress;
+    isGmsol || depositConversionTokenAddress !== undefined
+      ? position?.collateralTokenAddress
+      : selectedCollateralAddress;
+  const collateralMint =
+    collateralOptionsAddress === NATIVE_TOKEN_ADDRESS
+      ? (nativeToken ?? getNativeToken(networkId))?.wrappedAddress ?? collateralOptionsAddress
+      : collateralOptionsAddress;
 
-  const filteredTokensData = useMemo(() => {
-    if (isSolanaNetwork(networkId)) {
-      // the SDK token getters know no Solana mints, and synthetic index placeholders also carry a collateral
-      // wrappedAddress: only the collateral mint itself and native SOL for WSOL can be paid or received
-      return pickBy(
-        tokensData,
-        (token) =>
-          token.address === collateralOptionsAddress ||
-          (token.isNative === true && token.wrappedAddress === collateralOptionsAddress)
-      );
-    }
-
-    return pickBy(
-      tokensData,
-      (token) =>
-        token.address === collateralOptionsAddress ||
-        token.wrappedAddress === collateralOptionsAddress ||
-        convertTokenAddress(chainId, token.address, "native") === collateralOptionsAddress
-    );
-  }, [chainId, collateralOptionsAddress, networkId, tokensData]);
+  const filteredTokensData = useMemo(
+    () => pickBy(tokensData, (token) => getWrappedTokenAddress(token) === collateralMint),
+    [collateralMint, tokensData]
+  );
 
   const options = useMemo(
     () => getCollateralOptions(Object.values(filteredTokensData), srcChainId, features.gmxAccount),
@@ -258,8 +245,8 @@ export function PositionEditor() {
       return true;
     }
 
-    if (isSolanaNetwork(networkId)) {
-      return Object.keys(filteredTokensData).length > 1;
+    if (isGmsol) {
+      return options.length > 1;
     }
 
     if (srcChainId === undefined) {
@@ -271,7 +258,7 @@ export function PositionEditor() {
     }
 
     return false;
-  }, [chainId, depositConversionTokenAddress, filteredTokensData, networkId, selectedCollateralAddress, srcChainId]);
+  }, [chainId, depositConversionTokenAddress, isGmsol, options.length, selectedCollateralAddress, srcChainId]);
 
   const onClose = useCallback(() => {
     setEditingPositionKey(undefined);
@@ -490,18 +477,18 @@ export function PositionEditor() {
     collateralDeltaAmount > 0n &&
     (!isAtPriceDeposit || triggerPrice !== undefined);
 
-  const latestOnSubmit = useLatest(submitButtonState.onSubmit);
+  const latestButtonState = useLatest(submitButtonState);
 
   useKey(
     "Enter",
-    () => {
-      if (isVisible && !submitButtonState.disabled) {
-        submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-        latestOnSubmit.current();
-      }
+    (event) => {
+      if (!isVisible || event.defaultPrevented || event.repeat || latestButtonState.current.disabled) return;
+      event.preventDefault();
+      submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      latestButtonState.current.onSubmit();
     },
     {},
-    [isVisible, submitButtonState.disabled, latestOnSubmit]
+    [isVisible, latestButtonState]
   );
 
   useEffect(
@@ -807,7 +794,7 @@ export function PositionEditor() {
                 <div data-token-selector>
                   {hasMultipleTokens ? (
                     <PositionEditorCollateralSelector
-                      chainId={isSolanaNetwork(networkId) ? networkId : chainId}
+                      networkId={networkId}
                       selectedTokenSymbol={collateralToken?.symbol}
                       isCollateralTokenFromGmxAccount={isCollateralTokenFromGmxAccount}
                       options={options}

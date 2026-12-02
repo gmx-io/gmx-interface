@@ -13,6 +13,7 @@ import {
   getGmsolDecreaseMarket,
   getGmsolDecreaseSwapType,
   GmsolTradeboxError,
+  type GmsolTriggerAmounts,
 } from "../tradebox/buildTradeboxOrderAction";
 import { getGmsolOrderAccounts, getGmsolOrderContext } from "../transactions/orderContext";
 import type { GmsolOrderAction, GmsolOrderUpdate } from "../transactions/types";
@@ -36,7 +37,10 @@ export function buildGmsolCloseAction({
   allowedSlippage,
 }: {
   position: PositionInfo;
-  decreaseAmounts: DecreasePositionAmounts;
+  decreaseAmounts: Pick<
+    DecreasePositionAmounts,
+    "sizeDeltaUsd" | "collateralDeltaAmount" | "acceptablePrice" | "decreaseSwapType"
+  >;
   receiveToken: TokenData;
   allowedSlippage: number;
 }): GmsolOrderAction {
@@ -48,6 +52,7 @@ export function buildGmsolCloseAction({
   return {
     type: "create",
     atomic: false,
+    existingPositionSizeUsd: undefined,
     orders: [
       {
         kind: "MarketDecrease",
@@ -96,6 +101,7 @@ export function buildGmsolDepositAction({
   return {
     type: "create",
     atomic: false,
+    existingPositionSizeUsd: undefined,
     orders: [
       {
         kind: "MarketIncrease",
@@ -139,6 +145,7 @@ export function buildGmsolWithdrawAction({
   return {
     type: "create",
     atomic: false,
+    existingPositionSizeUsd: undefined,
     orders: [
       {
         kind: "MarketDecrease",
@@ -164,7 +171,7 @@ export function buildGmsolWithdrawAction({
 }
 
 /** A new take-profit or stop-loss on an existing position. */
-export function buildGmsolTriggerAction(position: PositionInfo, amounts: DecreasePositionAmounts): GmsolOrderAction {
+export function buildGmsolTriggerAction(position: PositionInfo, amounts: GmsolTriggerAmounts): GmsolOrderAction {
   return buildGmsolTradeboxTriggerAction({
     marketInfo: position.marketInfo,
     collateralToken: position.collateralToken,

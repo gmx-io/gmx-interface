@@ -1,6 +1,6 @@
 import { ReactNode, useMemo } from "react";
 
-import { ARBITRUM, type SourceChainId } from "config/chains";
+import { ARBITRUM, isSolanaNetwork, type SourceChainId } from "config/chains";
 import type { PoolsDetailsState } from "context/PoolsDetailsContext/PoolsDetailsContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
@@ -18,6 +18,8 @@ import { useConfirmationBoxState } from "domain/synthetics/trade/useConfirmation
 import { usePositionEditorState } from "domain/synthetics/trade/usePositionEditorState";
 import { usePositionSellerState } from "domain/synthetics/trade/usePositionSellerState";
 import { useTradeboxState } from "domain/synthetics/trade/useTradeboxState";
+import { useChainId } from "lib/chains";
+import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import useWallet from "lib/wallets/useWallet";
 import type { L1ExpressOrderGasReference } from "sdk/utils/fees/types";
 
@@ -45,6 +47,7 @@ const EMPTY_CLAIMS: SyntheticsState["claims"] = {
 
 export type MockSyntheticsStateProviderProps = {
   children: ReactNode;
+  accountOverride?: string;
   tokensData?: TokensData;
   marketsInfoData?: MarketsInfoData;
   positionsInfoData?: PositionsInfoData;
@@ -69,6 +72,7 @@ export type MockSyntheticsStateProviderProps = {
  */
 export function MockSyntheticsStateProvider({
   children,
+  accountOverride,
   tokensData = DEFAULT_MOCK_TOKENS_DATA,
   marketsInfoData = DEFAULT_MOCK_MARKETS_INFO_DATA,
   positionsInfoData = EMPTY_POSITIONS_INFO_DATA,
@@ -86,7 +90,11 @@ export function MockSyntheticsStateProvider({
   gasPaymentTokenAllowance,
 }: MockSyntheticsStateProviderProps) {
   const chainId = ARBITRUM;
-  const { account, signer } = useWallet();
+  const { networkId } = useChainId();
+  const { account: evmAccount, signer } = useWallet();
+  const { address: solanaAccount } = useSolanaWalletSession();
+  const walletAccount = isSolanaNetwork(networkId) ? solanaAccount : evmAccount;
+  const viewedAccount = accountOverride ?? walletAccount;
   const settings = useSettings();
   const realSubaccountState = useSubaccountContext();
   const subaccountState = useMemo(
@@ -95,15 +103,16 @@ export function MockSyntheticsStateProvider({
   );
   const tokenPermitsState = useTokenPermitsContext();
   const externalSwapState = useInitExternalSwapState();
-  const orderEditorState = useOrderEditorState(ordersInfoData);
-  const positionSellerState = usePositionSellerState(chainId, undefined, undefined, chainId);
+  const orderEditorState = useOrderEditorState(ordersInfoData, { viewedAccount, walletAccount, networkId, srcChainId });
+  const positionSellerState = usePositionSellerState(chainId, undefined, undefined, networkId);
   const positionEditorState = usePositionEditorState(chainId, undefined);
   const confirmationBoxState = useConfirmationBoxState();
 
   const marketsData = useMemo(() => createMockMarketsData(Object.values(marketsInfoData)), [marketsInfoData]);
 
   const tradeboxState = useTradeboxState(chainId, true, {
-    networkId: chainId,
+    networkId,
+    walletAccount,
     marketsData,
     marketsInfoData,
     tokensData,
@@ -119,7 +128,7 @@ export function MockSyntheticsStateProvider({
       globals: {
         chainId,
         srcChainId,
-        account,
+        account: viewedAccount,
         signer,
         markets: { marketsData, marketsAddresses: Object.keys(marketsData) },
         marketsInfo: { marketsInfoData, isLoading: false },
@@ -198,7 +207,7 @@ export function MockSyntheticsStateProvider({
   }, [
     chainId,
     srcChainId,
-    account,
+    viewedAccount,
     signer,
     marketsData,
     marketsInfoData,

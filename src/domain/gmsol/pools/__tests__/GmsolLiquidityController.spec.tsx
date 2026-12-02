@@ -13,7 +13,11 @@ import type { LiquidityOperation } from "../liquidityOperations";
 
 const mocks = vi.hoisted(() => ({
   selectors: {} as Record<string, unknown>,
-  wallet: {} as { address: string | undefined; walletId?: string; signTransaction?: () => Promise<Uint8Array> },
+  wallet: {} as {
+    address: string | undefined;
+    walletId?: string;
+    signTransaction: (() => Promise<Uint8Array>) | undefined;
+  },
   balances: {} as { data?: Record<string, bigint>; error?: Error },
   quote: { quote: undefined as unknown, error: undefined as Error | undefined },
   prepare: vi.fn(),

@@ -74,9 +74,10 @@ export function order(
 export async function build(orders: GmsolCreateOrder[], atomic = false, lookupTables: Record<string, string[]> = {}) {
   return buildGmsolOrderTransactions({
     owner,
-    action: { type: "create", orders, atomic },
+    action: { type: "create", orders, atomic, existingPositionSizeUsd: undefined },
     ...lifetime,
     lookupTables,
+    wrappedSolBalance: undefined,
     sdk,
   });
 }
@@ -168,6 +169,7 @@ export async function nativeAtomicFixture() {
   const action = {
     type: "create" as const,
     atomic: true,
+    existingPositionSizeUsd: undefined,
     orders: [
       {
         ...order("MarketIncrease", true, solMarket),

@@ -45,6 +45,7 @@ import {
   readCreateOrderParams,
 } from "./decodeInstruction";
 import { toGmsolOrderParams, toGmsolUpdateParams } from "./orderInputs";
+import { isGmsolIncreaseKind } from "./orderKinds";
 import {
   GMSOL_EXECUTION_LAMPORTS,
   GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
@@ -109,7 +110,7 @@ export function decodeGmsolTransaction(
 
 async function getExpectedCreateOrderAccounts(order: GmsolCreateOrder, owner: string, nonce: Uint8Array) {
   const program = GMSOL_STORE_PROGRAM_ID;
-  const isIncrease = order.kind === "MarketIncrease" || order.kind === "LimitIncrease";
+  const isIncrease = isGmsolIncreaseKind(order.kind);
   const orderAccount = await getGmsolOrderAddress({ owner, nonce });
   const pay = order.payToken ?? order.collateralToken;
   const receive = order.receiveToken ?? order.collateralToken;
@@ -227,8 +228,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
         order.market.longTokenAddress,
         order.market.shortTokenAddress,
       ].forEach((mint) => mint && allowedMints.add(mint));
-      if ((order.kind === "MarketIncrease" || order.kind === "LimitIncrease") && order.payWithNativeSol)
-        nativePayment += order.collateralDeltaAmount;
+      if (isGmsolIncreaseKind(order.kind) && order.payWithNativeSol) nativePayment += order.collateralDeltaAmount;
     }
   else {
     assertGmsolOrderOwner(action.order, owner);
@@ -356,7 +356,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           const params = readCreateOrderParams(r);
           const order = action.orders.find(
             (order) =>
-              (order.kind === "MarketIncrease" || order.kind === "LimitIncrease") &&
+              isGmsolIncreaseKind(order.kind) &&
               GMSOL_POSITION_ORDER_KIND_IDS[order.kind] === params.kind &&
               order.isLong === params.isLong
           );

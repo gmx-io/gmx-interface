@@ -1,8 +1,9 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
-import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { BASIS_POINTS_DIVISOR_BIGINT, USD_DECIMALS } from "config/factors";
+import { getNetworkFeatures } from "config/features";
 import { isSettlementChain } from "config/multichain";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import {
@@ -32,7 +33,6 @@ import {
   selectIsSetAcceptablePriceImpactEnabled,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { type SolanaTriggerEntry, useSolanaOrderActions } from "domain/solana/solanaOrderActions";
 import { getIsGmxAccountPosition, getIsPositionActionGmxAccount } from "domain/synthetics/express/feeBalance";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
@@ -50,8 +50,10 @@ import {
   isTwapOrder,
   OrderType,
 } from "domain/synthetics/orders";
-import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
-import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
+import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
+import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
+import { buildTriggerOrdersBatch } from "domain/synthetics/orders/positionOrderBatches";
+import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import {
   PositionInfo,
   formatLeverage,
@@ -82,7 +84,7 @@ import {
 } from "domain/synthetics/trade/useMaxAutoCancelOrdersState";
 import { getExpressError, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
-import { buildTpSlBatchPayloads, buildTpSlInputPositionData, getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
+import { buildTpSlInputPositionData, getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
   getTpSlRemainingPositionWarning,
@@ -90,6 +92,7 @@ import {
   isTriggerBeyondLiquidation,
   TpSlRemainingPositionWarning,
 } from "domain/tpsl/utils";
+import { useChainId } from "lib/chains";
 import { DUST_USD } from "lib/legacy";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
@@ -101,8 +104,6 @@ import {
   formatUsdParts,
   parseValue,
 } from "lib/numbers";
-import { useJsonRpcProvider } from "lib/rpc";
-import useWallet from "lib/wallets/useWallet";
 import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getCappedPriceImpactPercentageFromFees } from "sdk/utils/fees";
@@ -168,7 +169,7 @@ export function AddTPSLModal({
   const [slRowKey, setSlRowKey] = useState(0);
   const [keepLeverage, setKeepLeverage] = useState(true);
   const [editTPSLSize, setEditTPSLSize] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittingTarget, setSubmittingTarget] = useState<() => boolean>();
   const [isReceiveSeparated, setIsReceiveSeparated] = useState(false);
   const [executionDetailsOpen, setExecutionDetailsOpen] = useLocalStorageSerializeKey(
     "add-tpsl-execution-details-open",
@@ -179,11 +180,12 @@ export function AddTPSLModal({
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
   const account = useSelector(selectAccount);
-  const { signer } = useWallet();
-  const solanaOrderActions = useSolanaOrderActions();
-  const isSolana = Boolean(solanaOrderActions);
-  const { provider } = useJsonRpcProvider(chainId);
-  const { makeOrderTxnCallback } = useOrderTxnCallbacks();
+  const { networkId } = useChainId();
+  const features = getNetworkFeatures(networkId);
+  const sender = useOrderTxnSender();
+  const target = { positionKey: position.key, orderKey: undefined };
+  const isCurrentTarget = useIsCurrentOrderTxnTarget({ origin: OrderTxnOrigin.Triggers, target, isOpen: isVisible });
+  const isSubmitting = submittingTarget === isCurrentTarget;
   const userReferralInfo = useUserReferralInfo();
   const proDiscountFactor = useProDiscountFactor();
   const feeDiscountFactor = useFeeDiscountFactor();
@@ -394,9 +396,10 @@ export function AddTPSLModal({
     [positionData, slDecreaseAmounts?.sizeDeltaInTokens]
   );
 
+  const isGmsolMarket = marketInfo?.tradeMath === "gmsol";
   const getSidecarExecutionFee = useCallback(
     (decreaseSwapType: DecreasePositionSwapType | undefined) => {
-      if (!gasLimits || !tokensData || gasPrice === undefined) {
+      if (isGmsolMarket || !gasLimits || !tokensData || gasPrice === undefined) {
         return undefined;
       }
 
@@ -409,7 +412,7 @@ export function AddTPSLModal({
 
       return getExecutionFee(chainId, gasLimits, tokensData, estimatedGas, gasPrice, oraclePriceCount);
     },
-    [chainId, gasLimits, gasPrice, tokensData]
+    [chainId, isGmsolMarket, gasLimits, gasPrice, tokensData]
   );
 
   const tpExecutionFee = useMemo(() => {
@@ -788,6 +791,8 @@ export function AddTPSLModal({
 
   const positionOrders = useSelector(makeSelectOrdersByPositionKey(position.key));
   const isOrdersLoading = useSelector(selectIsOrdersLoading);
+  // Cached orders may omit the very trigger we would otherwise recreate.
+  const triggerOrdersError = sender.getTriggerOrdersError(position.marketAddress);
 
   const existingFullCloseTp = useMemo(() => {
     return positionOrders.find(
@@ -812,37 +817,41 @@ export function AddTPSLModal({
     isExpressEnabled: expressOrdersEnabled,
     positionLastSrcChainId: position.lastSrcChainId,
   });
-  // Solana keeps globals.chainId on Arbitrum, and its positions never get a lastSrcChainId
   const isPositionBalanceLoading =
-    !solanaOrderActions && isSettlementChain(chainId) && position.lastSrcChainId === undefined;
+    features.gmxAccount && isSettlementChain(chainId) && position.lastSrcChainId === undefined;
   const isGmxAccountPosition = isPositionBalanceLoading ? undefined : getIsGmxAccountPosition(position.lastSrcChainId);
   const isExpressAvailable = useSelector(selectIsExpressTransactionAvailable);
   const isGmxAccountExpressUnavailable = isGmxAccount && !isExpressAvailable;
 
-  const orderPayloads = useMemo(() => {
-    const empty = { createOrderParams: [], updateOrderParams: [], cancelOrderParams: [] };
-
-    // EVM payload builders look tokens up by EVM chain id; Solana sends through solanaOrderActions instead
-    if (solanaOrderActions || !account || !marketInfo || !collateralToken) {
-      return empty;
+  const triggerBatch = useMemo(() => {
+    if (
+      !account ||
+      !marketInfo ||
+      !collateralToken ||
+      isOrdersLoading ||
+      triggerOrdersError ||
+      isGmxAccountPosition === undefined
+    ) {
+      return undefined;
     }
 
     const tpCreateAmounts = tpPriceError ? undefined : tpDecreaseAmounts;
     const slCreateAmounts = slPriceError ? undefined : slDecreaseAmounts;
 
     if (!tpCreateAmounts && !slCreateAmounts) {
-      return empty;
+      return undefined;
     }
 
-    if ((tpCreateAmounts && !tpExecutionFee) || (slCreateAmounts && !slExecutionFee)) {
-      return empty;
+    if (!isGmsolMarket && ((tpCreateAmounts && !tpExecutionFee) || (slCreateAmounts && !slExecutionFee))) {
+      return undefined;
     }
 
     const autoCancelOrdersLimitForModal = Math.min(2, autoCancelOrdersLimit);
     const tpSizeDeltaUsd = tpCreateAmounts?.isFullClose ? FULL_POSITION_CLOSE_SIZE_DELTA_USD : undefined;
     const slSizeDeltaUsd = slCreateAmounts?.isFullClose ? FULL_POSITION_CLOSE_SIZE_DELTA_USD : undefined;
 
-    return buildTpSlBatchPayloads({
+    return buildTriggerOrdersBatch({
+      position,
       autoCancelOrdersLimit: autoCancelOrdersLimitForModal,
       chainId,
       account,
@@ -872,7 +881,9 @@ export function AddTPSLModal({
       userReferralCode: userReferralInfo?.referralCodeForTxn,
     });
   }, [
-    solanaOrderActions,
+    position,
+    isGmsolMarket,
+    triggerOrdersError,
     tpDecreaseAmounts,
     slDecreaseAmounts,
     account,
@@ -893,39 +904,11 @@ export function AddTPSLModal({
     isOrdersLoading,
   ]);
 
-  // Solana sends each TP/SL as its own transaction from the decrease amounts; there are no EVM payloads or keeper fees.
-  const solanaTriggerEntries = useMemo((): SolanaTriggerEntry[] | undefined => {
-    if (!solanaOrderActions) return undefined;
-    return [
-      { amounts: tpPriceError ? undefined : tpDecreaseAmounts, existingFullCloseOrder: existingFullCloseTp },
-      { amounts: slPriceError ? undefined : slDecreaseAmounts, existingFullCloseOrder: existingFullCloseSl },
-    ];
-  }, [
-    solanaOrderActions,
-    tpPriceError,
-    tpDecreaseAmounts,
-    existingFullCloseTp,
-    slPriceError,
-    slDecreaseAmounts,
-    existingFullCloseSl,
-  ]);
+  const orderBatch = triggerBatch?.orderBatch;
+  const batchParams = orderBatch?.evmTxnParams;
 
   const isAutoCancelOrdersLimitExceeded =
-    allowedAutoCancelOrdersNumber !== undefined && orderPayloads.createOrderParams.length > autoCancelOrdersLimit;
-
-  const batchParams = useMemo(() => {
-    if (
-      orderPayloads.createOrderParams.length === 0 &&
-      orderPayloads.updateOrderParams.length === 0 &&
-      orderPayloads.cancelOrderParams.length === 0
-    )
-      return undefined;
-    return {
-      createOrderParams: orderPayloads.createOrderParams,
-      updateOrderParams: orderPayloads.updateOrderParams,
-      cancelOrderParams: orderPayloads.cancelOrderParams,
-    };
-  }, [orderPayloads]);
+    allowedAutoCancelOrdersNumber !== undefined && (batchParams?.createOrderParams.length ?? 0) > autoCancelOrdersLimit;
 
   const totalExecutionFee = useMemo(() => {
     if (!batchParams || !tokensData) return undefined;
@@ -957,6 +940,9 @@ export function AddTPSLModal({
   const feeSource = getNetworkFeeSource({ isGmxAccount });
 
   const submitError = useMemo(() => {
+    if (sender.blockingError.buttonErrorMessage) return sender.blockingError.buttonErrorMessage;
+    if (triggerOrdersError) return triggerOrdersError;
+    if (isOrdersLoading) return t`Loading...`;
     if (!tpPriceInput && !slPriceInput) {
       return t`Enter an amount`;
     }
@@ -974,126 +960,35 @@ export function AddTPSLModal({
     if (slPriceError && slPriceInput) {
       return slPriceError;
     }
-    if (
-      solanaTriggerEntries
-        ? !solanaTriggerEntries.some((entry) => entry.amounts)
-        : orderPayloads.createOrderParams.length === 0 && orderPayloads.updateOrderParams.length === 0
-    ) {
+    if (!orderBatch?.createOrderParams.length && !orderBatch?.updateOrderParams.length) {
       return t`Unable to calculate order`;
     }
-    return solanaOrderActions?.error;
+    return sender.getOrderBatchError({ orderBatch, isGmxAccount, requiresSettledTradeData: false }).buttonErrorMessage;
   }, [
     tpPriceInput,
     slPriceInput,
     tpPriceError,
     slPriceError,
-    orderPayloads.createOrderParams.length,
-    orderPayloads.updateOrderParams.length,
+    orderBatch,
+    isGmxAccount,
     editTPSLSize,
     closeSizeInput,
     closeSize.showSizeInTokens,
     closeSize.formattedMaxCloseSize,
     indexTokenDecimals,
-    solanaTriggerEntries,
-    solanaOrderActions?.error,
+    sender,
+    isOrdersLoading,
+    triggerOrdersError,
   ]);
 
-  const handleSubmit = useCallback(async () => {
-    if (solanaOrderActions) {
-      if (isSubmitting || isCreationPending || !solanaTriggerEntries) return;
-
-      setIsSubmitting(true);
-      try {
-        if (solanaOrderActions.hasPendingSubmission) {
-          if (await solanaOrderActions.checkPendingSubmission({ origin: "triggers" })) setIsVisible(false);
-        } else {
-          const [tpEntry, slEntry] = solanaTriggerEntries;
-          const sent = await solanaOrderActions.setTriggerOrders({ position, entries: solanaTriggerEntries });
-          if (sent.length > 0 && solanaTriggerEntries.every((entry) => !entry.amounts || sent.includes(entry))) {
-            setIsVisible(false);
-            onSuccess?.();
-          } else {
-            // A confirmed entry's row is cleared and remounted, so its gain/loss input cannot bring the price back.
-            if (sent.includes(tpEntry)) {
-              setTpPriceInput("");
-              setTpRowKey((key) => key + 1);
-            }
-            if (sent.includes(slEntry)) {
-              setSlPriceInput("");
-              setSlRowKey((key) => key + 1);
-            }
-          }
-        }
-      } finally {
-        setIsSubmitting(false);
-      }
-      return;
-    }
-
-    if (isSubmitting || isCreationPending || !signer || !provider || !batchParams || !tokensData || !marketsInfoData)
-      return;
-
-    setIsSubmitting(true);
-
-    try {
-      const fulfilledExpressParams = await expressParamsPromise;
-
-      if (
-        reportMultichainExpressSubmitError({
-          isGmxAccount,
-          expressParams: fulfilledExpressParams,
-          tokensData,
-          actionName: "Add TP/SL",
-          collateral: position.collateralToken.symbol,
-        })
-      ) {
-        return;
-      }
-
-      await sendBatchOrderTxn({
-        chainId,
-        signer,
-        batchParams,
-        expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
-        simulationParams: shouldDisableValidationForTesting
-          ? undefined
-          : {
-              tokensData,
-              blockTimestampData,
-            },
-        callback: makeOrderTxnCallback({
-          actionName: "Add TP/SL",
-          collateralSymbol: position.collateralToken.symbol,
-        }),
-        provider,
-        isGmxAccount,
-      }).then(() => {
-        setIsVisible(false);
-        onSuccess?.();
-      }, reportHandledRejection("addTPSLModal.submit"));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [
+  const buttonOverride = getOrderTxnButtonOverride({
+    sender,
+    origin: OrderTxnOrigin.Triggers,
+    target,
+    isCurrentTarget,
     isSubmitting,
-    isCreationPending,
-    solanaOrderActions,
-    solanaTriggerEntries,
-    position,
-    signer,
-    provider,
-    batchParams,
-    tokensData,
-    marketsInfoData,
-    expressParamsPromise,
-    chainId,
-    shouldDisableValidationForTesting,
-    blockTimestampData,
-    makeOrderTxnCallback,
-    isGmxAccount,
-    setIsVisible,
-    onSuccess,
-  ]);
+    onChecked: () => setIsVisible(false),
+  });
 
   const closeSizeReset = closeSize.reset;
   useEffect(() => {
@@ -1127,11 +1022,12 @@ export function AddTPSLModal({
   const modePrefix = hasTP && hasSL ? "TP/SL" : hasTP ? "TP" : hasSL ? "SL" : "TP/SL";
 
   const submitButtonState = useMemo(() => {
+    if (buttonOverride) return buttonOverride;
     if (
       isExpressLoading ||
       isMultichainSubmitDisabled ||
       isPositionBalanceLoading ||
-      (isOrdersLoading && !isSolana) ||
+      (isOrdersLoading && !isGmsolMarket) ||
       isGmxAccountBalanceLoading
     ) {
       return {
@@ -1150,18 +1046,6 @@ export function AddTPSLModal({
         text: t`Creating...`,
         disabled: true,
       };
-    }
-
-    if (solanaOrderActions?.busyReason) {
-      return { text: solanaOrderActions.busyReason, disabled: true };
-    }
-
-    if (solanaOrderActions?.hasPendingSubmission) {
-      return { text: t`Check transaction status`, disabled: false };
-    }
-
-    if (isSolana && isOrdersLoading) {
-      return { text: t`Loading...`, disabled: true };
     }
 
     if (submitError) {
@@ -1197,7 +1081,7 @@ export function AddTPSLModal({
     isMultichainSubmitDisabled,
     isPositionBalanceLoading,
     isOrdersLoading,
-    isSolana,
+    isGmsolMarket,
     isGmxAccountBalanceLoading,
     isGmxAccountExpressUnavailable,
     isSubmitting,
@@ -1205,9 +1089,79 @@ export function AddTPSLModal({
     marketPairLabel,
     modePrefix,
     submitError,
-    solanaOrderActions?.busyReason,
-    solanaOrderActions?.hasPendingSubmission,
+    buttonOverride,
   ]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (buttonOverride) {
+      if (!buttonOverride.disabled) await buttonOverride.onClick?.();
+      return;
+    }
+    if (
+      submitButtonState.disabled ||
+      !sender.isWalletReady ||
+      !triggerBatch ||
+      !orderBatch ||
+      !sender.getIsOrderBatchSendable(orderBatch) ||
+      !tokensData ||
+      !marketsInfoData
+    ) {
+      return;
+    }
+
+    setSubmittingTarget(() => isCurrentTarget);
+    try {
+      const fulfilledExpressParams = await expressParamsPromise;
+      if (!isCurrentTarget() || sender.getTriggerOrdersError(position.marketAddress)) return;
+      if (
+        reportMultichainExpressSubmitError({
+          isGmxAccount,
+          expressParams: fulfilledExpressParams,
+          tokensData,
+          actionName: "Add TP/SL",
+          collateral: position.collateralToken.symbol,
+        })
+      ) {
+        return;
+      }
+
+      const result = await sender.sendOrderTxn({
+        orderBatch,
+        isGmxAccount,
+        expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
+        simulationParams: shouldDisableValidationForTesting ? undefined : { tokensData, blockTimestampData },
+        tokenPermits: undefined,
+        walletCallsBatch: undefined,
+        callback: sender.makeOrderTxnCallback({
+          actionName: "Add TP/SL",
+          collateralSymbol: position.collateralToken.symbol,
+        }),
+      });
+      if (!isCurrentTarget()) return;
+      if (getIsOrderBatchSent({ orderBatch, result })) {
+        setIsVisible(false);
+        onSuccess?.();
+      } else {
+        // A confirmed create/update clears its row even if the replacement's later cancel failed.
+        const [tpSent, slSent] = triggerBatch.rowEntries.map(
+          (entry) => entry && result.sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index)
+        );
+        if (tpSent) {
+          setTpPriceInput("");
+          setTpRowKey((key) => key + 1);
+        }
+        if (slSent) {
+          setSlPriceInput("");
+          setSlRowKey((key) => key + 1);
+        }
+      }
+    } catch (error) {
+      reportHandledRejection("addTPSLModal.submit")(error);
+    } finally {
+      setSubmittingTarget((pending) => (pending === isCurrentTarget ? undefined : pending));
+    }
+  }
 
   const currentLeverage = formatLeverage(position.leverage);
   const currentLeverageParts = useMemo(() => formatLeverageParts(position.leverage), [position.leverage]);
@@ -1285,7 +1239,7 @@ export function AddTPSLModal({
       withMobileBottomPosition
       contentPadding={false}
     >
-      <div className="flex max-w-[464px] flex-col gap-16 px-20 py-16 max-md:max-w-none">
+      <form className="flex max-w-[464px] flex-col gap-16 px-20 py-16 max-md:max-w-none" onSubmit={handleSubmit}>
         <div className="flex flex-col gap-4">
           <TPSLInputRow
             key={tpRowKey}
@@ -1412,12 +1366,7 @@ export function AddTPSLModal({
           <MaxAutoCancelOrdersWarning allowedAutoCancelOrdersNumber={allowedAutoCancelOrdersNumber} />
         )}
 
-        <Button
-          variant="primary-action"
-          className="w-full"
-          onClick={handleSubmit}
-          disabled={submitButtonState.disabled}
-        >
+        <Button type="submit" variant="primary-action" className="w-full" disabled={submitButtonState.disabled}>
           {submitButtonState.text}
         </Button>
 
@@ -1516,7 +1465,7 @@ export function AddTPSLModal({
           wrapped
         >
           <ExitPriceRow price={activeTriggerPrice} isLong={isLong} isSwap={false} fees={activeFees} />
-          <TradeFeesRow {...(activeFees || {})} feesType="decrease" />
+          <TradeFeesRow {...(activeFees || {})} feesType="decrease" tradeMath={marketInfo?.tradeMath} />
           <NetworkFeeRow
             executionFee={isGmxAccountExpressUnavailable ? undefined : totalExecutionFee}
             gasPaymentParams={getNetworkFeeGasPaymentParams({
@@ -1568,7 +1517,7 @@ export function AddTPSLModal({
             }
           />
         </ExpandableRow>
-      </div>
+      </form>
     </Modal>
   );
 }

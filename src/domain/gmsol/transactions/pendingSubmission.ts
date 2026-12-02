@@ -11,10 +11,15 @@ import {
 } from "lib/solana/transactionExpiry";
 import { Storage } from "lib/storage/Storage";
 
+import { GmsolPendingSubmissionError } from "./errors";
+
 // The order flow that sent a submission: a status check closes a modal only for a submission of its own origin.
 export type GmsolSubmissionOrigin = "tradebox" | "close" | "editCollateral" | "triggers" | "update" | "cancel";
 
-export type PendingGmsolSubmission = {
+export type GmsolSubmissionTarget = { positionKey: string | undefined; orderKey: string | undefined };
+
+// Older records have neither key; keep their original wire shape and origin.
+export type PendingGmsolSubmission = Partial<GmsolSubmissionTarget> & {
   signature: string;
   orderAddresses: string[];
   trackExecution?: boolean;
@@ -39,27 +44,16 @@ export function getPendingGmsolSubmission(owner: string) {
 }
 
 // With undefined, removes the owner's record whichever flow wrote it.
-export function setPendingGmsolSubmission(owner: string, pending: PendingGmsolSubmission | undefined) {
+export function setPendingGmsolSubmission(
+  owner: string,
+  pending: (PendingGmsolSubmission & { origin: GmsolSubmissionOrigin | undefined }) | undefined
+) {
   createPendingSubmissionsStorage().set(getPendingSubmissionKey(owner), pending);
 }
 
 // Removes the record only while it still holds this signature, so it never removes a record another flow wrote.
 export function clearPendingGmsolSubmission(owner: string, signature: string) {
   if (getPendingGmsolSubmission(owner)?.signature === signature) setPendingGmsolSubmission(owner, undefined);
-}
-
-export class GmsolPendingSubmissionError extends Error {
-  constructor(readonly pendingSignature: string) {
-    super("The previous transaction is not yet confirmed. Check its status before submitting another order.");
-    this.name = "GmsolPendingSubmissionError";
-  }
-}
-
-export class GmsolSubmissionExpiredError extends Error {
-  constructor(readonly expiredSignature: string) {
-    super("The transaction expired before it landed. Nothing was executed.");
-    this.name = "GmsolSubmissionExpiredError";
-  }
 }
 
 function parsePreparation({ confirmedSignatures, wrappedLamports }: PendingGmsolSubmission) {
@@ -83,10 +77,21 @@ function parseOwnWrapLamports({ ownWrapLamports }: PendingGmsolSubmission) {
  * A missing status proves nothing until the blockhash has expired at a finalized block;
  * an RPC failure never proves anything.
  */
-export async function reconcileGmsolSubmission(owner: string) {
+export async function reconcileGmsolSubmission(
+  owner: string,
+  observer?: { onChecking: (record: PendingGmsolSubmission) => void; refreshErrors: unknown[] }
+) {
   const pending = getPendingGmsolSubmission(owner);
   if (!pending) return undefined;
-  if (!getIsSolanaNetworkEnabled()) throw new GmsolPendingSubmissionError(pending.signature);
+  if (observer) {
+    try {
+      // Observe this read, not the caller's earlier snapshot; keep the observer out of the RPC's input.
+      observer.onChecking(structuredClone(pending));
+    } catch (error) {
+      observer.refreshErrors.push(error);
+    }
+  }
+  if (!getIsSolanaNetworkEnabled()) throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature });
   let status;
   let preparation;
   let ownWrapLamports;
@@ -103,11 +108,11 @@ export async function reconcileGmsolSubmission(owner: string) {
     if (!status && (await isSolanaTransactionExpired(pending.signature, lastValidBlockHeight))) {
       return { ...pending, preparation, ownWrapLamports, expired: true as const };
     }
-  } catch {
-    throw new GmsolPendingSubmissionError(pending.signature);
+  } catch (parentError) {
+    throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature, parentError });
   }
   if (!status || !isSolanaStatusConfirmed(status)) {
-    throw new GmsolPendingSubmissionError(pending.signature);
+    throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature });
   }
   return {
     ...pending,

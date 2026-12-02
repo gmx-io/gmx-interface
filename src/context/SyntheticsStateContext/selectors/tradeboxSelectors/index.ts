@@ -9,7 +9,6 @@ import {
 import { BASIS_POINTS_DIVISOR, BASIS_POINTS_DIVISOR_BIGINT, USD_DECIMALS } from "config/factors";
 import { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { createSelector } from "context/SyntheticsStateContext/utils";
-import { getIsSolanaCollateralToken } from "domain/solana/solanaReceiveTokens";
 import { resolveGasPaymentTokenAddress } from "domain/synthetics/express/gasPaymentTokenFallback";
 import type { ExternalSwapBlockReason } from "domain/synthetics/externalSwaps/types";
 import {
@@ -60,6 +59,7 @@ import {
   getTradeFees,
 } from "domain/synthetics/trade";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { getIsEnteredAmount } from "lib/getIsEnteredAmount";
 import { getPositionKey } from "lib/legacy";
 import { PRECISION, parseValue } from "lib/numbers";
@@ -563,18 +563,21 @@ export const selectTradeboxSwapTokens = createSelector((q) => {
   return sourceTokens.filter((token) => !token.isNative && !token.isWrapped);
 });
 
-// A gmsol increase takes no swap yet, so its Pay list holds only what the order builder accepts.
 export const selectTradeboxMarginPayTokens = createSelector((q) => {
   const { swapTokens } = q(selectTradeboxAvailableTokensOptions);
-
-  if (q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol") {
-    return swapTokens;
-  }
-
-  const collateralToken = q(selectTradeboxCollateralToken);
-
-  return collateralToken ? swapTokens.filter((token) => getIsSolanaCollateralToken(token, collateralToken)) : [];
+  return q(selectTradeboxMarketInfo)?.tradeMath === "gmsol"
+    ? getNoSwapPayTokens(swapTokens, q(selectTradeboxCollateralToken))
+    : swapTokens;
 });
+
+export function getNoSwapPayTokens(swapTokens: TokenData[], collateralToken: TokenData | undefined): TokenData[] {
+  return collateralToken
+    ? swapTokens.filter(
+        (token) =>
+          token.address === collateralToken.address || getWrappedTokenAddress(token) === collateralToken.address
+      )
+    : [];
+}
 
 export const selectTradeboxFromTokenInputValue = (s: SyntheticsState) => s.tradebox.fromTokenInputValue;
 const selectTradeboxSetFromTokenInputValue = (s: SyntheticsState) => s.tradebox.setFromTokenInputValue;
@@ -1477,6 +1480,8 @@ export const selectTradeboxAllowedSlippage = createSelector((q) => {
 });
 
 export const selectTradeboxExecutionFee = createSelector(function selectTradeboxExecutionFee(q) {
+  if (q(selectTradeboxMarketInfo)?.tradeMath === "gmsol") return undefined;
+
   const gasLimits = q(selectGasLimits);
   if (!gasLimits) return undefined;
 

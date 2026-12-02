@@ -1,9 +1,9 @@
 import uniq from "lodash/uniq";
 import { useCallback, useMemo } from "react";
 
-import { useSolanaOrderActions } from "domain/solana/solanaOrderActions";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { helperToast } from "lib/helperToast";
+import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { OrderInfo } from "sdk/utils/orders/types";
 
@@ -31,7 +31,6 @@ export function useCancelOrder(order: OrderInfo) {
   const [cancellingOrdersKeys, setCancellingOrdersKeys] = useCancellingOrdersKeysState();
   const sendCancelOrdersTxn = useSendCancelOrdersTxn();
   const hasOutdatedUi = useHasOutdatedUi();
-  const solanaOrderActions = useSolanaOrderActions();
 
   const isCancelOrderProcessing = cancellingOrdersKeys.includes(order.key);
 
@@ -42,25 +41,17 @@ export function useCancelOrder(order: OrderInfo) {
         return;
       }
 
-      if (solanaOrderActions) {
-        setCancellingOrdersKeys((p) => uniq(p.concat(order.key)));
-        try {
-          await solanaOrderActions.cancelOrders([order]);
-        } finally {
-          setCancellingOrdersKeys((prev) => prev.filter((k) => k !== order.key));
-        }
-        return;
-      }
-
       setCancellingOrdersKeys((p) => uniq(p.concat(order.key)));
 
       try {
         await sendCancelOrdersTxn({ orders: [order], collateralSymbol: order.initialCollateralToken.symbol });
+      } catch (error) {
+        reportHandledRejection("orders.cancel")(error);
       } finally {
         setCancellingOrdersKeys((prev) => prev.filter((k) => k !== order.key));
       }
     },
-    [hasOutdatedUi, order, sendCancelOrdersTxn, setCancellingOrdersKeys, solanaOrderActions]
+    [hasOutdatedUi, order, sendCancelOrdersTxn, setCancellingOrdersKeys]
   );
 
   return [isCancelOrderProcessing, onCancelOrder] as const;
