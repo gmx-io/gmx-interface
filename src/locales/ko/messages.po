@@ -8332,6 +8332,10 @@ msgstr "추천 카드 공유"
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
 msgstr "<0>지갑이 {0}에 연결되지 않았습니다</0><1/><2>{1}(으)로 전환</2>"
 
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+msgid "Your pending unstake request already covers this. When it's ready, withdraw it as esGMX to vest it."
+msgstr "대기 중인 언스테이킹 요청으로 이미 충분합니다. 준비되면 esGMX로 출금해 베스팅하세요."
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "TVL/CAP"
 msgstr "TVL/수용량"

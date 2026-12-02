@@ -30,6 +30,7 @@ import { showStakingErrorToast } from "components/Errors/stakingToasts";
 import { ProgressRow } from "components/ProgressRow/ProgressRow";
 import { SwitchToSettlementChainButtons } from "components/SwitchToSettlementChain/SwitchToSettlementChainButtons";
 import { SwitchToSettlementChainWarning } from "components/SwitchToSettlementChain/SwitchToSettlementChainWarning";
+import { needSwitchToSettlementChain } from "components/SwitchToSettlementChain/utils";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 
@@ -72,7 +73,7 @@ export function OrphanVaultPanel({
   onUnstakeEsGmx: () => void;
 }) {
   const { chainId } = useChainId();
-  const { signer } = useWallet();
+  const { signer, chainId: walletChainId } = useWallet();
   const { setPendingTxns } = usePendingTxns();
   const hasOutdatedUi = useHasOutdatedUi();
 
@@ -109,7 +110,9 @@ export function OrphanVaultPanel({
   const hasDepositPreview = depositAmount !== undefined && depositAmount > 0n;
   const vestingEndTime = hasDepositPreview ? now + data.vestingDuration : data.vestingEndTime;
 
-  const isActionDisabled = hasOutdatedUi || !signer || pendingAction !== undefined;
+  // only Deposit is swapped for the network switch, so the other actions stay disabled on a source chain
+  const isActionDisabled =
+    hasOutdatedUi || !signer || pendingAction !== undefined || needSwitchToSettlementChain(walletChainId);
   const canDeposit = error === undefined;
   const canClaim = getOrphanClaimableGmx(data) > 0n;
   const canWithdraw = data.depositedAmount > 0n || data.reservedAmount > 0n;
@@ -117,6 +120,7 @@ export function OrphanVaultPanel({
   const hasUnstakeAction = unstakeRequestsData !== undefined && shortfallActions.unstakeAmount > 0n;
   const hasUnstakeTradeOffNote =
     !hasUnstakeAction &&
+    !shortfallActions.isCoveredByPendingUnstake &&
     stakedEsGmxAmount !== undefined &&
     stakedEsGmxAmount > 0n &&
     (!shortfallActions.isWalletLimited || unstakeRequestsData !== undefined);
@@ -228,6 +232,12 @@ export function OrphanVaultPanel({
                   <ColorfulButtonLink onClick={onUnstakeEsGmx}>
                     <Trans>Request unstake</Trans>
                   </ColorfulButtonLink>
+                </div>
+              ) : shortfallActions.isCoveredByPendingUnstake ? (
+                <div>
+                  <Trans>
+                    Your pending unstake request already covers this. When it's ready, withdraw it as esGMX to vest it.
+                  </Trans>
                 </div>
               ) : (
                 hasUnstakeTradeOffNote && (

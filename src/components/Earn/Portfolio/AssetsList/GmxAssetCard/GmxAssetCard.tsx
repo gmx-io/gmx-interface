@@ -88,8 +88,15 @@ export function GmxAssetCard({ processedData, hasEsGmx }: { processedData: Staki
       getReservedForVestingAmount({
         stakedAmount: (processedData?.gmxInStakedGmx ?? 0n) + (processedData?.esGmxInStakedGmx ?? 0n),
         sbfGmxBalance,
+        vaultPairAmount: (vestingData?.gmxVesterPairAmount ?? 0n) + (orphanVaultData?.reservedAmount ?? 0n),
       }),
-    [processedData?.esGmxInStakedGmx, processedData?.gmxInStakedGmx, sbfGmxBalance]
+    [
+      processedData?.esGmxInStakedGmx,
+      processedData?.gmxInStakedGmx,
+      sbfGmxBalance,
+      vestingData?.gmxVesterPairAmount,
+      orphanVaultData?.reservedAmount,
+    ]
   );
 
   const requestableUnstakeAmount = useMemo(() => {

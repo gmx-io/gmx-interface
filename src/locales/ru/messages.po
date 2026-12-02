@@ -8332,6 +8332,10 @@ msgstr "Поделитесь своей реферальной карточко�
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
 msgstr "<0>Кошелёк не подключён к {0}</0><1/><2>Переключиться на {1}</2>"
 
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+msgid "Your pending unstake request already covers this. When it's ready, withdraw it as esGMX to vest it."
+msgstr "Ваша заявка на вывод из стейкинга уже покрывает эту сумму. Когда она будет готова, выведите её в esGMX, чтобы отправить в вестинг."
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "TVL/CAP"
 msgstr "TVL/ЛИМИТ"

@@ -1,6 +1,6 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
-import { ethers, TransactionReceipt, TransactionResponse } from "ethers";
+import { ethers, TransactionReceipt } from "ethers";
 import noop from "lodash/noop";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -217,10 +217,8 @@ export function ClaimModal(props: {
           nativeTokenRewards: totalNativeTokenRewards ?? 0n,
         });
 
-      let rewardRouterTxn: TransactionResponse | undefined;
-
       if (isRewardRouterClaimNeeded) {
-        rewardRouterTxn = await callContract(
+        const rewardRouterTxn = await callContract(
           chainId,
           rewardRouterContract,
           "handleRewards",
@@ -242,6 +240,9 @@ export function ClaimModal(props: {
             hideErrorMsg: true,
           }
         );
+        // the Legacy vault data polls once a minute, so refresh once the claim is mined, even if a later
+        // vester claim is rejected
+        rewardRouterTxn?.wait().then(onClaimSuccess, onClaimSuccess);
       }
 
       const vesterClaimReceipts: { vesterAddress: string; receipt: Promise<TransactionReceipt | null> }[] = [];
@@ -280,8 +281,6 @@ export function ClaimModal(props: {
       sendStakingActionMetric({ action: stakingAction, tokenSymbol: undefined, chainId });
       setIsVisible(false);
       onClaimSuccess?.();
-      // the Legacy vault data polls once a minute, so refresh again once the claim is mined
-      rewardRouterTxn?.wait().then(onClaimSuccess, onClaimSuccess);
     } catch (error) {
       showStakingErrorToast({ chainId, error, failMsg });
       sendStakingActionMetric({ action: stakingAction, tokenSymbol: undefined, chainId, error });

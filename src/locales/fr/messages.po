@@ -8332,6 +8332,10 @@ msgstr "Partagez votre carte de parrainage"
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
 msgstr "<0>Portefeuille non connecté à {0}</0><1/><2>Basculer vers {1}</2>"
 
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+msgid "Your pending unstake request already covers this. When it's ready, withdraw it as esGMX to vest it."
+msgstr "Votre demande d’unstaking en attente couvre déjà ce montant. Une fois prête, retirez-la en esGMX pour l’acquérir progressivement."
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "TVL/CAP"
 msgstr "TVL/CAP"

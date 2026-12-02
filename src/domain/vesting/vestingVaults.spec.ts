@@ -206,6 +206,16 @@ describe("getOrphanDepositState", () => {
     },
     { name: "up to the staked esGMX", vault: {}, wallet: 0n, staked: 10n, pending: 0n, limited: true, unstake: 10n },
     {
+      name: "a pending request already covers all staked esGMX",
+      vault: {},
+      wallet: 0n,
+      staked: 10n,
+      pending: 10n,
+      limited: true,
+      unstake: 0n,
+      covered: true,
+    },
+    {
       // 0x099D…8216 on 2026-11-18, unstaking would drop its max deposit from 2,499 to 1,319
       name: "the reserve is the limit",
       vault: { eligibleAmount: 19_304n * UNIT, freePairAmount: 24_996n * UNIT },
@@ -231,8 +241,9 @@ describe("getOrphanDepositState", () => {
       pending: 2_000n,
       limited: true,
       unstake: 0n,
+      covered: true,
     },
-  ])("wallet shortfall actions: $name ECO-1", ({ vault, wallet, staked, pending, limited, unstake }) => {
+  ])("wallet shortfall actions: $name ECO-1", ({ vault, wallet, staked, pending, limited, unstake, covered }) => {
     const data = { ...openVault, eligibleAmount: 100n * UNIT, freePairAmount: 550n * UNIT, ...vault };
     const walletEsGmxBalance = wallet * UNIT;
     const { maxByPairAmount, walletShortfallAmount } = getOrphanDepositState({
@@ -251,7 +262,7 @@ describe("getOrphanDepositState", () => {
         stakedEsGmxAmount: staked * UNIT,
         pendingUnstakeAmount: pending * UNIT,
       })
-    ).toEqual({ isWalletLimited: limited, unstakeAmount: unstake * UNIT });
+    ).toEqual({ isWalletLimited: limited, unstakeAmount: unstake * UNIT, isCoveredByPendingUnstake: covered ?? false });
   });
 
   it.each([

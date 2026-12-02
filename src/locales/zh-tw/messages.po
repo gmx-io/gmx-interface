@@ -8332,6 +8332,10 @@ msgstr "分享您的推薦卡"
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
 msgstr "<0>錢包未連接至 {0}</0><1/><2>切換至 {1}</2>"
 
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+msgid "Your pending unstake request already covers this. When it's ready, withdraw it as esGMX to vest it."
+msgstr "您待處理的解除質押申請已足夠涵蓋此數量。準備就緒後，請以 esGMX 形式提取以用於歸屬。"
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "TVL/CAP"
 msgstr "TVL/上限"

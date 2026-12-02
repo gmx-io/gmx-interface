@@ -193,22 +193,21 @@ export function getOrphanWalletShortfallActions({
   walletShortfallAmount: bigint;
   stakedEsGmxAmount: bigint;
   pendingUnstakeAmount: bigint;
-}): { isWalletLimited: boolean; unstakeAmount: bigint } {
+}): { isWalletLimited: boolean; unstakeAmount: bigint; isCoveredByPendingUnstake: boolean } {
   const isWalletLimited = walletShortfallAmount > 0n && walletEsGmxBalance < maxByPairAmount;
 
   if (!isWalletLimited) {
-    return { isWalletLimited, unstakeAmount: 0n };
+    return { isWalletLimited, unstakeAmount: 0n, isCoveredByPendingUnstake: false };
   }
 
   const balancedAmount =
     ((maxByPairAmount - walletEsGmxBalance) * data.pairRatioFactor) /
     (data.pairRatioFactor + RATIO_VESTER_PAIR_RATIO_PRECISION);
-  const neededAmount = bigMath.min(balancedAmount, walletShortfallAmount, data.freePairAmount);
-  // pending requests already take that much out of the stake
-  const unstakeAmount =
-    neededAmount > pendingUnstakeAmount ? bigMath.min(neededAmount - pendingUnstakeAmount, stakedEsGmxAmount) : 0n;
+  // only staked esGMX can come back as esGMX, and pending requests already take that much out of the stake
+  const neededAmount = bigMath.min(balancedAmount, walletShortfallAmount, data.freePairAmount, stakedEsGmxAmount);
+  const unstakeAmount = neededAmount > pendingUnstakeAmount ? neededAmount - pendingUnstakeAmount : 0n;
 
-  return { isWalletLimited, unstakeAmount };
+  return { isWalletLimited, unstakeAmount, isCoveredByPendingUnstake: neededAmount > 0n && unstakeAmount === 0n };
 }
 
 // what handleRewards pays from the Legacy vault; it silently skips a paused claim or a frozen account
