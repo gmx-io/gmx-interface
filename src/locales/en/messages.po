@@ -1243,6 +1243,10 @@ msgstr "Expired Market Decrease"
 msgid "Prices are volatile. <0>Increase allowed slippage</0>"
 msgstr "Prices are volatile. <0>Increase allowed slippage</0>"
 
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "{chartHeight} pixels"
+msgstr "{chartHeight} pixels"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The approval has not executed yet. Convert again after it executes."
@@ -4843,10 +4847,6 @@ msgstr "Deposit not found. It may have been executed or canceled."
 msgid "Insufficient GM pool liquidity"
 msgstr "Insufficient GM pool liquidity"
 
-#: landing/src/pages/Home/FaqSection/FaqSection.tsx
-msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-msgstr "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
 msgid "Referral terms"
@@ -4921,6 +4921,10 @@ msgstr "Request to be contacted"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Sending..."
 msgstr "Sending..."
+
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "Drag to resize. Double-click to reset."
+msgstr "Drag to resize. Double-click to reset."
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -5115,6 +5119,7 @@ msgstr "Stop-Loss Decrease"
 msgid "Wallet balance"
 msgstr "Wallet balance"
 
+#: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/TPSLInputRow.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "Est. PnL"
@@ -5356,6 +5361,7 @@ msgstr "Order may not execute: insufficient liquidity to fill the swap at the mi
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Leverage"
@@ -7729,6 +7735,11 @@ msgstr "Remove all"
 msgid "Fewer details"
 msgstr "Fewer details"
 
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
+msgstr "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral. Liquidation price varies with {collateralSymbol} price."
 msgstr "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral. Liquidation price varies with {collateralSymbol} price."
@@ -8498,6 +8509,10 @@ msgstr "Updating {updateOrdersCount} TP/SL orders..."
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution price didn't meet acceptable price"
 msgstr "Execution price didn't meet acceptable price"
+
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Couldn't check which orders are still open. Try again."
+msgstr "Couldn't check which orders are still open. Try again."
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "In which tokens will I receive my rebates?"
@@ -9478,6 +9493,8 @@ msgstr "<0>To </0><1>{0}</1>"
 msgid "FX"
 msgstr "FX"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
+#: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
@@ -9895,6 +9912,10 @@ msgstr "Convert, then buy"
 msgid "Bridge {tokenSymbol} to {chainName} with"
 msgstr "Bridge {tokenSymbol} to {chainName} with"
 
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "Buys, sells and shifts through this pool are unavailable until the market reopens."
+msgstr "Buys, sells and shifts through this pool are unavailable until the market reopens."
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "Show more"
 msgstr "Show more"
@@ -10182,6 +10203,10 @@ msgstr "Chains"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
 msgstr "Open interest reserve factor shorts"
+
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "Resize chart"
+msgstr "Resize chart"
 
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/Errors/getContractErrorMessage.ts
@@ -10580,6 +10605,7 @@ msgstr "24h volume"
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -10644,7 +10670,10 @@ msgstr "The position cannot be increased at the current leverage. Increase margi
 msgid "Max funding factor (long)"
 msgstr "Max funding factor (long)"
 
+#: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient collateral to cover order costs"
 msgstr "Insufficient collateral to cover order costs"
@@ -10984,6 +11013,7 @@ msgstr "Stop vesting"
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Margin ({0})"
 msgstr "Margin ({0})"
 
@@ -11035,6 +11065,10 @@ msgstr "It accrues to the code owner ({0})."
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
 msgid "Retry external route"
 msgstr "Retry external route"
+
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
+msgstr "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{poolName} pool: won't fill after {closingDate}. Cancel and re-place it in the {targetPoolName} pool."
@@ -11664,6 +11698,10 @@ msgstr "The API's open and the economics are real.<0/>Ship an integration, or ap
 #: src/components/BridgeModal/BridgeInModal.tsx
 msgid "Deposit {glvOrGm}: {0}"
 msgstr "Deposit {glvOrGm}: {0}"
+
+#: landing/src/pages/Home/FaqSection/FaqSection.tsx
+msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
+msgstr "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
 
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "Force external swaps"
@@ -12452,6 +12490,10 @@ msgstr "Pure {indexSymbol} long. Exposure is only from the position."
 msgid "Total portfolio value"
 msgstr "Total portfolio value"
 
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
+msgstr "GLV buys and sells are unavailable while any market in this GLV is closed."
+
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
 msgid "Used referral code"
 msgstr "Used referral code"
@@ -12732,6 +12774,10 @@ msgstr "{0} (external)"
 msgid "TRIGGER PRICE"
 msgstr "TRIGGER PRICE"
 
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
+msgstr "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
+
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
 msgstr "Set max withdrawal"
@@ -12969,6 +13015,10 @@ msgstr "Staked GMX and esGMX are counted on {chainName} only. GM and GLV are cou
 #: src/components/PositionSeller/MarginDestinationDialog.tsx
 msgid "Yes, set {chosenLabel} as default"
 msgstr "Yes, set {chosenLabel} as default"
+
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
+msgstr "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"

@@ -1243,6 +1243,10 @@ msgstr "期限切れのMarket Decrease"
 msgid "Prices are volatile. <0>Increase allowed slippage</0>"
 msgstr "価格が不安定です。<0>許容スリッページを増やしてください</0>"
 
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "{chartHeight} pixels"
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The approval has not executed yet. Convert again after it executes."
@@ -4843,10 +4847,6 @@ msgstr "入金が見つかりません。すでに実行またはキャンセル
 msgid "Insufficient GM pool liquidity"
 msgstr "GMプールの流動性が不足しています"
 
-#: landing/src/pages/Home/FaqSection/FaqSection.tsx
-msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-msgstr "<0>はい、GMXを基盤として構築したり、DeFiアプリに統合したりすることを推奨しています。GMXは完全にコンポーザブルで、Pendle、Dolomite、Radiant、Silo Finance、Venus Protocol、Abracadabra、Compoundなどの著名なプロトコルを含む、エコシステム全体の数百のプロトコルにすでに統合されています。GMXのスマートコントラクトと直接やり取りしたり、利用可能なAPIやSDKを使用して取引、流動性、データフローに接続したりできます。まずは<1>GMX開発者ドキュメント</1>をご確認ください。</0>"
-
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
 msgid "Referral terms"
@@ -4921,6 +4921,10 @@ msgstr "連絡をリクエストする"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Sending..."
 msgstr "送信中..."
+
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "Drag to resize. Double-click to reset."
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -5115,6 +5119,7 @@ msgstr "ストップロス減少"
 msgid "Wallet balance"
 msgstr "ウォレット残高"
 
+#: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/TPSLInputRow.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "Est. PnL"
@@ -5356,6 +5361,7 @@ msgstr "注文は約定しない可能性があります：最小受取額でス
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Leverage"
@@ -7729,6 +7735,11 @@ msgstr "すべて削除"
 msgid "Fewer details"
 msgstr "詳細を折りたたむ"
 
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
+msgstr "USDT0は現在、{destinationNetworkName}への{tokenSymbol}の送金を受け付けていません。別の資産をお試しください。"
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral. Liquidation price varies with {collateralSymbol} price."
 msgstr "複合エクスポージャー：{indexSymbol}のショート + 担保である{collateralSymbol}のロング。清算価格は{collateralSymbol}の価格に応じて変動します。"
@@ -8498,6 +8509,10 @@ msgstr "{updateOrdersCount}件のTP/SL注文を更新中..."
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution price didn't meet acceptable price"
 msgstr "約定価格が許容価格を満たしませんでした"
+
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Couldn't check which orders are still open. Try again."
+msgstr "まだ有効な注文を確認できませんでした。もう一度お試しください。"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "In which tokens will I receive my rebates?"
@@ -9478,6 +9493,8 @@ msgstr "<0>送信先：</0><1>{0}</1>"
 msgid "FX"
 msgstr "FX"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
+#: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
@@ -9895,6 +9912,10 @@ msgstr "変換してから購入"
 msgid "Bridge {tokenSymbol} to {chainName} with"
 msgstr "{tokenSymbol} を {chainName} にブリッジするサービス"
 
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "Buys, sells and shifts through this pool are unavailable until the market reopens."
+msgstr "市場が再開するまで、このプールでの購入、売却、流動性の移動はできません。"
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "Show more"
 msgstr "さらに表示"
@@ -10182,6 +10203,10 @@ msgstr "チェーン"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
 msgstr "建玉リザーブファクター（ショート）"
+
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "Resize chart"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/Errors/getContractErrorMessage.ts
@@ -10580,6 +10605,7 @@ msgstr "24時間取引高"
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -10644,7 +10670,10 @@ msgstr "現在のレバレッジではポジションを増やせません。証
 msgid "Max funding factor (long)"
 msgstr "最大ファンディングファクター（ロング）"
 
+#: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient collateral to cover order costs"
 msgstr "注文コストを賄うための担保が不足しています"
@@ -10984,6 +11013,7 @@ msgstr "ベスティングを停止"
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Margin ({0})"
 msgstr "証拠金 ({0})"
 
@@ -11035,6 +11065,10 @@ msgstr "コード所有者（{0}）に蓄積されます。"
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
 msgid "Retry external route"
 msgstr "外部ルートを再試行"
+
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
+msgstr "USDT0は現在、{networkName}からの{tokenSymbol}の送金を受け付けていません。別の資産をお試しください。"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{poolName} pool: won't fill after {closingDate}. Cancel and re-place it in the {targetPoolName} pool."
@@ -11664,6 +11698,10 @@ msgstr "APIはオープンで、収益性は本物です。<0/>インテグレ�
 #: src/components/BridgeModal/BridgeInModal.tsx
 msgid "Deposit {glvOrGm}: {0}"
 msgstr "{glvOrGm}を入金: {0}"
+
+#: landing/src/pages/Home/FaqSection/FaqSection.tsx
+msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
+msgstr "<0>はい、GMXを基盤として構築したり、DeFiアプリに統合したりすることを推奨しています。GMXは完全にコンポーザブルで、Pendle、Dolomite、Radiant、Silo Finance、Venus Protocol、Abracadabra、Compoundなどの著名なプロトコルを含む、エコシステム全体の数百のプロトコルにすでに統合されています。GMXのスマートコントラクトと直接やり取りしたり、利用可能なAPIやSDKを使用して取引、流動性、データフローに接続したりできます。まずは<1>GMX開発者ドキュメント</1>をご確認ください。</0>"
 
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "Force external swaps"
@@ -12452,6 +12490,10 @@ msgstr "純粋な{indexSymbol}ロングです。エクスポージャーはポ�
 msgid "Total portfolio value"
 msgstr "ポートフォリオ総額"
 
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
+msgstr "このGLVに含まれる市場が1つでも閉まっている間は、GLVを購入または売却できません。"
+
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
 msgid "Used referral code"
 msgstr "使用した紹介コード"
@@ -12732,6 +12774,10 @@ msgstr "{0}（外部）"
 msgid "TRIGGER PRICE"
 msgstr "トリガー価格"
 
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
+msgstr ""
+
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
 msgstr "最大出金額を設定"
@@ -12969,6 +13015,10 @@ msgstr "ステーク済みのGMXとesGMXは{chainName}のみで集計されま�
 #: src/components/PositionSeller/MarginDestinationDialog.tsx
 msgid "Yes, set {chosenLabel} as default"
 msgstr "はい、{chosenLabel}をデフォルトに設定"
+
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
+msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"
