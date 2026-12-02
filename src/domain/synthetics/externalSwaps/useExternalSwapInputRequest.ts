@@ -6,10 +6,11 @@ import { metrics } from "lib/metrics";
 import { ContractsChainId } from "sdk/configs/chains";
 import { getContract } from "sdk/configs/contracts";
 import { convertTokenAddress } from "sdk/configs/tokens";
+import { combineAbortSignals } from "sdk/utils/abort";
 import { ExternalSwapAggregator, ExternalSwapQuote } from "sdk/utils/trade/types";
 
 import { getNeedTokenApprove, useTokensAllowanceData } from "../tokens";
-import { getKyberSwapBuildFromRoute, KyberSwapQuote } from "./kyberSwap";
+import { getKyberSwapBuildFromRoute, KYBER_SWAP_REQUEST_TIMEOUT_MS, KyberSwapQuote } from "./kyberSwap";
 import { searchAmountInForDesiredOutput } from "./searchAmountInForDesiredOutput";
 import { ExternalSwapRequestKey } from "./types";
 import { getExternalSwapRequestKey, inflateAmountForSlippage, isAbortError } from "./utils";
@@ -70,6 +71,8 @@ export function useExternalSwapInputRequest({
       abortControllerRef.current?.abort();
       const abortController = new AbortController();
       abortControllerRef.current = abortController;
+      const timeoutSignal = AbortSignal.timeout(KYBER_SWAP_REQUEST_TIMEOUT_MS);
+      const requestSignal = combineAbortSignals(abortController.signal, timeoutSignal).signal;
 
       try {
         if (
@@ -95,7 +98,7 @@ export function useExternalSwapInputRequest({
           desiredAmountOut: targetAmountOut,
           initialAmountIn,
           gasPrice,
-          signal: abortController.signal,
+          signal: requestSignal,
         });
 
         if (!searchResult) {
@@ -111,7 +114,7 @@ export function useExternalSwapInputRequest({
           tokenInAddress,
           tokenOutAddress,
           gasPrice,
-          signal: abortController.signal,
+          signal: requestSignal,
         });
 
         if (!result) {
@@ -128,7 +131,11 @@ export function useExternalSwapInputRequest({
         });
 
         return { ...result, desiredAmountOut, requestKey };
-      } catch (error) {
+      } catch (caught) {
+        // one deadline covers the whole search and build; a timed-out request must end as a failed quote
+        const isTimeout = isAbortError(caught) && timeoutSignal.aborted && !abortController.signal.aborted;
+        const error = isTimeout ? new Error("ExternalSwap input request timed out") : caught;
+
         if (!(error instanceof InputRequestNoResultError) && !isAbortError(error)) {
           metrics.pushError(error, "externalSwap.useExternalSwapInputRequest");
         }

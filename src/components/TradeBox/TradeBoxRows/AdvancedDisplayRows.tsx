@@ -6,7 +6,9 @@ import {
   selectShowDebugValues,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import {
+  selectIsWaitingForExternalSwapQuote,
   selectTradeboxAdvancedOptions,
+  selectTradeboxCollateralToken,
   selectTradeboxDecreasePositionAmounts,
   selectTradeboxDefaultTriggerAcceptablePriceImpactBps,
   selectTradeboxFees,
@@ -37,6 +39,7 @@ import { AcceptablePriceImpactInputRow } from "components/AcceptablePriceImpactI
 import { ExitPriceRow } from "components/ExitPriceRow/ExitPriceRow";
 import { ExpandableRow } from "components/ExpandableRow";
 import { NetworkFeeRow } from "components/NetworkFeeRow/NetworkFeeRow";
+import { NumericValue } from "components/NumericValue/NumericValue";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
 import { TradeFeesRow } from "components/TradeFeesRow/TradeFeesRow";
 import { ValueTransition } from "components/ValueTransition/ValueTransition";
@@ -145,6 +148,32 @@ function ExistingPositionInfoRows() {
   );
 }
 
+// a new limit position funded by an aggregator swap gets the margin the quote delivers, which can differ from the slider
+function NewPositionFundedMarginRows() {
+  const existingPosition = useSelector(selectTradeboxExistingPositionForPreview);
+  const nextPositionValues = useSelector(selectTradeboxNextPositionValues);
+  const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
+  const collateralToken = useSelector(selectTradeboxCollateralToken);
+
+  if (existingPosition || !increaseAmounts || increaseAmounts.sizeDeltaUsd <= 0n) {
+    return null;
+  }
+
+  return (
+    <>
+      <SyntheticsInfoRow
+        label={t`Margin (${collateralToken?.symbol})`}
+        value={<NumericValue parts={formatUsdParts(nextPositionValues?.nextCollateralUsd)} fallback="-" />}
+      />
+      <SyntheticsInfoRow
+        label={t`Leverage`}
+        value={<NumericValue parts={formatLeverageParts(nextPositionValues?.nextLeverage)} fallback="-" />}
+        valueClassName="numbers"
+      />
+    </>
+  );
+}
+
 export function TradeBoxAdvancedGroups({
   slippageInputId,
   gasPaymentParams,
@@ -168,6 +197,7 @@ export function TradeBoxAdvancedGroups({
   const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const limitPrice = useSelector(selectTradeboxTriggerPrice);
+  const isWaitingForExternalSwapQuote = useSelector(selectIsWaitingForExternalSwapQuote);
 
   const setUserSelectedAcceptablePriceImpactBps = useSelector(selectTradeboxSetUserSelectedAcceptablePriceImpactBps);
   const selectedTriggerAcceptablePriceImpactBps = useSelector(selectTradeboxSelectedTriggerAcceptablePriceImpactBps);
@@ -188,6 +218,10 @@ export function TradeBoxAdvancedGroups({
 
     return decreaseAmounts && decreaseAmounts.triggerOrderType === OrderType.StopLossDecrease;
   }, [decreaseAmounts, increaseAmounts, isLimit, limitPrice]);
+
+  // the aggregator swap of a limit increase runs at order creation, bounded by this slippage
+  const isLimitExternalSwap =
+    isLimit && (increaseAmounts?.swapStrategy.type === "externalSwap" || isWaitingForExternalSwapQuote);
 
   const collateralSpreadInfo = useSelector(selectTradeboxCollateralSpreadInfo);
 
@@ -256,9 +290,10 @@ export function TradeBoxAdvancedGroups({
       {!isTwap && (
         <>
           {isMarket && !isSwap && <CollateralSpreadRow />}
-          {isMarket && !isSwap && <AllowedSlippageRow slippageInputId={slippageInputId} />}
+          {!isSwap && (isMarket || isLimitExternalSwap) && <AllowedSlippageRow slippageInputId={slippageInputId} />}
           {!isSwap && <NextStoredImpactRows />}
           <LeverageInfoRows />
+          {isLimitExternalSwap && <NewPositionFundedMarginRows />}
           <EntryPriceRow />
           <ExistingPositionInfoRows />
         </>
