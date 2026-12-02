@@ -1274,6 +1274,10 @@ msgstr "Market Decrease caducada"
 msgid "Prices are volatile. <0>Increase allowed slippage</0>"
 msgstr "Los precios son volátiles. <0>Aumente el deslizamiento permitido</0>"
 
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "{chartHeight} pixels"
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The approval has not executed yet. Convert again after it executes."
@@ -5044,6 +5048,10 @@ msgstr "Solicitar que le contactemos"
 msgid "Sending..."
 msgstr "Enviando..."
 
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "Drag to resize. Double-click to reset."
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
 msgstr "La conversión sin comisión ya no está disponible. Revise la conversión y confirme de nuevo."
@@ -5242,6 +5250,7 @@ msgstr "Stop-Loss Decrease"
 msgid "Wallet balance"
 msgstr "Saldo del monedero"
 
+#: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/TPSLInputRow.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "Est. PnL"
@@ -5488,6 +5497,7 @@ msgstr "Es posible que la orden no se ejecute: liquidez insuficiente para comple
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Leverage"
@@ -7905,6 +7915,11 @@ msgstr "Eliminar todas"
 msgid "Fewer details"
 msgstr "Menos detalles"
 
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
+msgstr "USDT0 no acepta transferencias de {tokenSymbol} hacia {destinationNetworkName} en este momento. Pruebe con otro activo."
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral. Liquidation price varies with {collateralSymbol} price."
 msgstr "Exposición mixta: corto en {indexSymbol} + garantía en {collateralSymbol} con exposición larga. El precio de liquidación varía según el precio de {collateralSymbol}."
@@ -9691,6 +9706,8 @@ msgstr "<0>A </0><1>{0}</1>"
 msgid "FX"
 msgstr "Divisas"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
+#: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
@@ -10120,6 +10137,10 @@ msgstr "Convertir y luego comprar"
 msgid "Bridge {tokenSymbol} to {chainName} with"
 msgstr "Transfiera {tokenSymbol} a {chainName} mediante el puente de"
 
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "Buys, sells and shifts through this pool are unavailable until the market reopens."
+msgstr "Las compras, ventas y transferencias de liquidez a través de este pool no están disponibles hasta que el mercado vuelva a abrir."
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "Show more"
 msgstr "Mostrar más"
@@ -10407,6 +10428,10 @@ msgstr "Cadenas"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
 msgstr "Factor de reserva de interés abierto para cortos"
+
+#: src/components/TVChart/ChartResizeHandle.tsx
+msgid "Resize chart"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/Errors/getContractErrorMessage.ts
@@ -10806,6 +10831,7 @@ msgstr "Volumen 24h"
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -10874,7 +10900,10 @@ msgstr "La posición no puede aumentarse con el apalancamiento actual. Aumente e
 msgid "Max funding factor (long)"
 msgstr "Factor de financiación máximo (largo)"
 
+#: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient collateral to cover order costs"
 msgstr "Garantía insuficiente para cubrir los costes de la orden"
@@ -11223,6 +11252,7 @@ msgstr "Detener la consolidación"
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Margin ({0})"
 msgstr "Margen ({0})"
 
@@ -11284,6 +11314,10 @@ msgstr "Se acumula para el propietario del código ({0})."
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
 msgid "Retry external route"
 msgstr "Reintentar ruta externa"
+
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
+msgstr "USDT0 no acepta transferencias de {tokenSymbol} desde {networkName} en este momento. Pruebe con otro activo."
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{poolName} pool: won't fill after {closingDate}. Cancel and re-place it in the {targetPoolName} pool."
@@ -12714,6 +12748,10 @@ msgstr "Largo puro en {indexSymbol}. La exposición proviene únicamente de la p
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"
 msgstr "Valor total de la cartera"
+
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
+msgstr "Las compras y ventas de GLV no están disponibles mientras algún mercado de este GLV esté cerrado."
 
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
 msgid "Used referral code"

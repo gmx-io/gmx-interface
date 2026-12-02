@@ -13,12 +13,13 @@ import {
   selectOrderEditorSetTriggerPriceInputValue,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
+import { formatTriggerPriceInputValue } from "domain/synthetics/orders/triggerPriceInput";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
-import { calculateDisplayDecimals, formatAmount, numberToBigint } from "lib/numbers";
+import { numberToBigint } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
-import { getOrderKeys } from "sdk/utils/orders";
+import { getOrderKeys, isTriggerDecreaseOrderType } from "sdk/utils/orders";
 import { PositionOrderInfo } from "sdk/utils/orders/types";
 
 import { DynamicLine } from "./DynamicLine";
@@ -94,18 +95,14 @@ export function DynamicLines({
       const order = getByKey(ordersInfoData, id) as PositionOrderInfo;
       if (!order?.indexToken) return;
 
-      const indexToken = order.indexToken;
-
-      const decimals = calculateDisplayDecimals(order.triggerPrice, USD_DECIMALS, indexToken?.visualMultiplier);
-      const formattedInitialPrice = formatAmount(
-        order.triggerPrice,
-        USD_DECIMALS,
-        decimals,
-        undefined,
-        undefined,
-        indexToken?.visualMultiplier
-      );
-      setTriggerPriceInputValue(price !== undefined ? String(price) : formattedInitialPrice);
+      if (price !== undefined) {
+        setTriggerPriceInputValue(String(price));
+      } else {
+        setTriggerPriceInputValue(
+          formatTriggerPriceInputValue(order.triggerPrice, order.indexToken.visualMultiplier),
+          isTriggerDecreaseOrderType(order.orderType) ? order.triggerPrice : undefined
+        );
+      }
     },
     [ordersInfoData, setEditingOrderState, setTriggerPriceInputValue]
   );

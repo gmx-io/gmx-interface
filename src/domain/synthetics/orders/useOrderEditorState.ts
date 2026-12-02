@@ -20,6 +20,7 @@ import {
 import { applySlippageToPrice } from "sdk/utils/trade";
 
 import { getOrderBatchUpdateInitial } from "./orderBatchUpdateInitial";
+import { formatTriggerPriceInputValue, getStoredTpSlTriggerPrice } from "./triggerPriceInput";
 import { EditingOrderState, OrderInfo, OrdersInfoData, PositionOrderInfo } from "./types";
 
 export type OrderEditorState = ReturnType<typeof useOrderEditorState>;
@@ -50,7 +51,11 @@ export function useOrderEditorState(
   const [sizeInputValue, setSizeInputValue] = useState("");
   const [closeSizeValue, setCloseSizeValue] = useState<CloseSizeInputValue>();
   const [customPriceImpactBps, setCustomPriceImpactBps] = useState<bigint>();
-  const [triggerPriceInputValue, setTriggerPriceInputValue] = useState("");
+  const [triggerPriceInput, setTriggerPriceInput] = useState<{ value: string; storedPrice?: bigint }>();
+  const isTriggerPriceEdited = triggerPriceInput !== undefined && triggerPriceInput.storedPrice === undefined;
+  const setTriggerPriceInputValue = useCallback((value: string, storedPrice?: bigint) => {
+    setTriggerPriceInput(value ? { value, storedPrice } : undefined);
+  }, []);
   const [isReceiveSeparated, setIsReceiveSeparated] = useState<boolean>();
 
   /* eslint-disable react/hook-use-state */
@@ -122,15 +127,29 @@ export function useOrderEditorState(
 
       setEditingOrderState(nextState);
     },
-    [orders, session]
+    [orders, session, setTriggerPriceInputValue]
   );
 
   const order = getByKey(ordersInfoData, editingOrderState?.orderKey);
-  const storedAcceptablePrice = order && isPositionOrder(order) ? order.acceptablePrice : undefined;
+  const positionOrder = order && isPositionOrder(order) ? order : undefined;
+  const storedAcceptablePrice = positionOrder?.acceptablePrice;
   useLayoutEffect(() => {
     setCustomPriceImpactBps(undefined);
   }, [storedAcceptablePrice]);
   const draft = currentDraft.current;
+  const openedTriggerPrice = draft?.initial?.triggerPrice;
+  const storedTriggerPrice = openedTriggerPrice ?? positionOrder?.triggerPrice;
+  const visualMultiplier = positionOrder?.indexToken?.visualMultiplier;
+  const triggerPriceInputValue = useMemo(() => {
+    if (
+      triggerPriceInput?.storedPrice !== undefined &&
+      storedTriggerPrice !== undefined &&
+      triggerPriceInput.storedPrice !== storedTriggerPrice
+    ) {
+      return formatTriggerPriceInputValue(storedTriggerPrice, visualMultiplier);
+    }
+    return triggerPriceInput?.value ?? "";
+  }, [storedTriggerPrice, triggerPriceInput, visualMultiplier]);
   useLayoutEffect(() => {
     if (!draft || !editingOrderState) return;
     const owned = order && isSameAddress(order.account, session.viewedAccount);
@@ -176,7 +195,15 @@ export function useOrderEditorState(
   }, [draft, isCurrentDraft]);
 
   const triggerPrice = useMemo(() => {
-    const order = getByKey(ordersInfoData, editingOrderState?.orderKey);
+    const storedPrice = getStoredTpSlTriggerPrice(
+      order,
+      triggerPriceInputValue,
+      isTriggerPriceEdited,
+      openedTriggerPrice
+    );
+    if (storedPrice !== undefined) {
+      return storedPrice;
+    }
 
     let triggerPrice = parseValue(triggerPriceInputValue || "0", USD_DECIMALS);
 
@@ -194,7 +221,7 @@ export function useOrderEditorState(
     }
 
     return triggerPrice;
-  }, [editingOrderState?.orderKey, ordersInfoData, triggerPriceInputValue]);
+  }, [isTriggerPriceEdited, openedTriggerPrice, order, triggerPriceInputValue]);
 
   const setAcceptablePriceImpactBps = useCallback(
     (bps: bigint) => {
@@ -223,6 +250,7 @@ export function useOrderEditorState(
       sizeInputValue,
       setSizeInputValue,
       triggerPriceInputValue,
+      isTriggerPriceEdited,
       setTriggerPriceInputValue,
       triggerRatioInputValue,
       setTriggerRatioInputValue,
@@ -258,6 +286,8 @@ export function useOrderEditorState(
     setAcceptablePriceImpactBps,
     sizeInputValue,
     triggerPriceInputValue,
+    isTriggerPriceEdited,
+    setTriggerPriceInputValue,
     triggerRatioInputValue,
     isReceiveSeparated,
 

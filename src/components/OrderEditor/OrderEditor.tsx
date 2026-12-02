@@ -53,6 +53,7 @@ import {
   selectOrderEditorPositionKey,
   selectOrderEditorPositionOrderError,
   selectOrderEditorIsWaitingForPosition,
+  selectOrderEditorTpSlEstimatedPnl,
   selectOrderEditorTpSlLiqPriceWarning,
   selectOrderEditorPriceImpactFeeBps,
   selectOrderEditorReceiveOutputs,
@@ -91,6 +92,7 @@ import {
 import { getMarginDepositRiskLevel, isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
+import { formatTriggerPriceInputValue } from "domain/synthetics/orders/triggerPriceInput";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import {
   formatAcceptablePriceParts,
@@ -123,10 +125,18 @@ import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, getPositionCloseSizeDeltaUsdForDisp
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
-import { calculateDisplayDecimals, formatAmount, formatAmountFree, formatBalanceAmount, parseValue } from "lib/numbers";
+import {
+  calculateDisplayDecimals,
+  formatAmount,
+  formatAmountFree,
+  formatBalanceAmount,
+  parseValue,
+  trimZeroDecimals,
+} from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { sendEditOrderEvent } from "lib/userAnalytics";
+import { getPositiveOrNegativeClass } from "lib/utils";
 import { bigMath } from "sdk/utils/bigmath";
 import { getFeeItem } from "sdk/utils/fees";
 import { OrderType } from "sdk/utils/orders/types";
@@ -195,6 +205,7 @@ export function OrderEditor(p: Props) {
   const isCurrentDraft = useSelector((s) => s.orderEditor.isCurrentDraft);
   const beginInitialization = useSelector((s) => s.orderEditor.beginInitialization);
   const closeSizeInputState = useSelector((s) => s.orderEditor.closeSizeInputState);
+  const openedTriggerPrice = useSelector((s) => s.orderEditor.openedInitial?.triggerPrice);
 
   const [sizeInputValue, setSizeInputValue] = useOrderEditorSizeInputValueState();
   const [triggerPriceInputValue, setTriggerPriceInputValue] = useOrderEditorTriggerPriceInputValueState();
@@ -206,6 +217,7 @@ export function OrderEditor(p: Props) {
   const positionOrderError = useSelector(selectOrderEditorPositionOrderError);
   const triggerPrice = useSelector(selectOrderEditorTriggerPrice);
   const liqPriceWarning = useSelector(selectOrderEditorTpSlLiqPriceWarning);
+  const tpSlEstimatedPnl = useSelector(selectOrderEditorTpSlEstimatedPnl);
   const isRemainingPositionAboveMaxLeverage = useSelector(selectOrderEditorIsRemainingPositionAboveMaxLeverage);
   const fromToken = useSelector(selectOrderEditorFromToken);
   const markRatio = useSelector(selectOrderEditorMarkRatio);
@@ -351,7 +363,7 @@ export function OrderEditor(p: Props) {
     decreaseAmounts && getFeeItem(-decreaseAmounts.swapProfitFeeUsd, decreaseAmounts.swapProfitUsdIn);
   const swapFeeWarning = getSplitReceiveSwapProfitFeeWarning({
     shouldShow: Boolean(
-      existingPosition && receiveTokens && !isReceiveSeparated && getIsHighSwapProfitFee(swapProfitFee)
+      existingPosition && receiveTokens?.canSwitchMode && !isReceiveSeparated && getIsHighSwapProfitFee(swapProfitFee)
     ),
     receiveTokenSymbol: receiveOutputs[0]?.token.symbol,
     profitToken: receiveTokens?.pnlToken,
@@ -877,14 +889,17 @@ export function OrderEditor(p: Props) {
         } else {
           setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
         }
-        const price = positionOrder.triggerPrice ?? 0n;
-        const decimals = calculateDisplayDecimals(price, USD_DECIMALS, indexToken?.visualMultiplier);
-
         if (triggerPriceInputValue === "") {
+          const price = openedTriggerPrice ?? positionOrder.triggerPrice ?? 0n;
+          const multiplier = positionOrder.indexToken?.visualMultiplier;
+          const input = formatTriggerPriceInputValue(price, multiplier);
+          const isExactDraftTrigger =
+            isTriggerDecrease &&
+            openedTriggerPrice !== undefined &&
+            parseValue(input, USD_DECIMALS) === price * BigInt(multiplier ?? 1);
           setTriggerPriceInputValue(
-            isTriggerDecrease
-              ? formatAmountFree(price * BigInt(indexToken?.visualMultiplier ?? 1), USD_DECIMALS)
-              : formatAmount(price, USD_DECIMALS, decimals, undefined, undefined, indexToken?.visualMultiplier)
+            isExactDraftTrigger ? trimZeroDecimals(input) : input,
+            isTriggerDecrease ? price : undefined
           );
         }
       }
@@ -892,9 +907,9 @@ export function OrderEditor(p: Props) {
     [
       closeSize,
       existingPosition,
-      indexToken?.visualMultiplier,
       beginInitialization,
       isTriggerDecrease,
+      openedTriggerPrice,
       p.order,
       setDefaultAllowedSwapSlippageBps,
       setSelectedAllowedSwapSlippageBps,
@@ -1103,18 +1118,34 @@ export function OrderEditor(p: Props) {
         </div>
 
         <div className="flex flex-col gap-14 px-20 pb-16">
+          {isTriggerDecrease && (
+            <SyntheticsInfoRow
+              label={t`Est. PnL`}
+              value={
+                <DeltaUsdValue
+                  deltaUsd={tpSlEstimatedPnl?.pnlUsd}
+                  percentage={tpSlEstimatedPnl?.pnlPercentage}
+                  fallback="-"
+                  className={getPositiveOrNegativeClass(tpSlEstimatedPnl?.pnlUsd)}
+                />
+              }
+            />
+          )}
+
           {receiveTokens && (
             <>
-              <ToggleSwitch
-                textClassName="text-typography-secondary"
-                isChecked={isReceiveSeparated}
-                setIsChecked={setIsReceiveSeparated}
-              >
-                <SplitReceiveTokensLabel
-                  profitToken={receiveTokens.pnlToken}
-                  collateralToken={receiveTokens.collateralToken}
-                />
-              </ToggleSwitch>
+              {receiveTokens.canSwitchMode && (
+                <ToggleSwitch
+                  textClassName="text-typography-secondary"
+                  isChecked={isReceiveSeparated}
+                  setIsChecked={setIsReceiveSeparated}
+                >
+                  <SplitReceiveTokensLabel
+                    profitToken={receiveTokens.pnlToken}
+                    collateralToken={receiveTokens.collateralToken}
+                  />
+                </ToggleSwitch>
+              )}
               {existingPosition && (
                 <SyntheticsInfoRow
                   label={t`Receive`}

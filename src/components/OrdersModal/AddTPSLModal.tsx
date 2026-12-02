@@ -87,6 +87,7 @@ import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { buildTpSlInputPositionData, getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+  getIsTpSlCostUnpayable,
   getTpSlRemainingPositionWarning,
   isFullClosePositionOrder,
   isTriggerBeyondLiquidation,
@@ -503,6 +504,8 @@ export function AddTPSLModal({
         minCollateralUsd,
         userReferralInfo,
         feeDiscountFactor,
+        priceImpactDiffUsd: decreaseAmounts.priceImpactDiffUsd,
+        collateralPrice: decreaseAmounts.collateralPrice,
       });
     },
     [
@@ -812,11 +815,13 @@ export function AddTPSLModal({
     );
   }, [positionOrders, position.sizeInUsd]);
 
-  const isGmxAccount = getIsPositionActionGmxAccount({
-    srcChainId,
-    isExpressEnabled: expressOrdersEnabled,
-    positionLastSrcChainId: position.lastSrcChainId,
-  });
+  const isGmxAccount =
+    features.gmxAccount &&
+    getIsPositionActionGmxAccount({
+      srcChainId,
+      isExpressEnabled: expressOrdersEnabled,
+      positionLastSrcChainId: position.lastSrcChainId,
+    });
   const isPositionBalanceLoading =
     features.gmxAccount && isSettlementChain(chainId) && position.lastSrcChainId === undefined;
   const isGmxAccountPosition = isPositionBalanceLoading ? undefined : getIsGmxAccountPosition(position.lastSrcChainId);
@@ -927,7 +932,7 @@ export function AddTPSLModal({
     orderParams: batchParams,
     label: "Add TP/SL",
     isGmxAccount,
-    canSwitchGasPaymentToken: isActiveForm,
+    canSwitchGasPaymentToken: features.gmxAccount && isActiveForm,
     gasPaymentTokenFallback: "approvedToken",
   });
 
@@ -960,6 +965,9 @@ export function AddTPSLModal({
     if (slPriceError && slPriceInput) {
       return slPriceError;
     }
+    if (getIsTpSlCostUnpayable(tpDecreaseAmounts) || getIsTpSlCostUnpayable(slDecreaseAmounts)) {
+      return t`Insufficient collateral to cover order costs`;
+    }
     if (!orderBatch?.createOrderParams.length && !orderBatch?.updateOrderParams.length) {
       return t`Unable to calculate order`;
     }
@@ -969,6 +977,8 @@ export function AddTPSLModal({
     slPriceInput,
     tpPriceError,
     slPriceError,
+    tpDecreaseAmounts,
+    slDecreaseAmounts,
     orderBatch,
     isGmxAccount,
     editTPSLSize,

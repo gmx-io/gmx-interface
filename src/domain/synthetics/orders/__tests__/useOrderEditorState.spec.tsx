@@ -1,18 +1,41 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ isSetAcceptablePriceImpactEnabled: false }),
-}));
-
 import { ARBITRUM } from "config/chains";
+import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
+import { renderHookProbe } from "domain/testUtils/renderHookProbe";
+import { expandDecimals } from "lib/numbers";
+import { OrderType, type PositionOrderInfo } from "sdk/utils/orders/types";
+
+vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
+  useSettings: () => ({ isSetAcceptablePriceImpactEnabled: true }),
+}));
 
 import { useOrderEditorState, type OrderEditorState } from "../useOrderEditorState";
 
+// the field shows 1968.38 for the stored 1968.384 trigger, the acceptable price is 5 % below it
+const order = {
+  key: "order",
+  account: "0x0000000000000000000000000000000000000001",
+  marketInfo: createMockMarketInfo(),
+  isLong: true,
+  orderType: OrderType.LimitDecrease,
+  triggerPrice: expandDecimals(1968384, 27),
+  acceptablePrice: expandDecimals(18699648, 26),
+  indexToken: { decimals: 18 },
+} as unknown as PositionOrderInfo;
+
 let state: OrderEditorState;
 
+function useEditor(currentOrder: PositionOrderInfo) {
+  return useOrderEditorState(
+    { [currentOrder.key]: currentOrder },
+    { viewedAccount: currentOrder.account, walletAccount: currentOrder.account, networkId: ARBITRUM }
+  );
+}
+
 function Harness() {
-  state = useOrderEditorState(undefined, { viewedAccount: undefined, walletAccount: undefined, networkId: ARBITRUM });
+  state = useEditor(order);
   return null;
 }
 
@@ -80,5 +103,39 @@ describe("order editor reset", () => {
     });
     act(() => vi.advanceTimersByTime(100));
     expect(state.triggerPriceInputValue).toBe("2300");
+  });
+});
+
+describe("order editor acceptable price", () => {
+  afterEach(cleanup);
+
+  it.each<[string, string | undefined, bigint]>([
+    ["unchanged", undefined, order.acceptablePrice],
+    ["explicitly re-entered", "1968.38", (expandDecimals(196838, 28) * 95n) / 100n],
+    ["changed", "1968.39", (expandDecimals(196839, 28) * 95n) / 100n],
+  ])("builds a TP's acceptable price from the %s rounded field", (_, editedPrice, expected) => {
+    render(<Harness />);
+    act(() => state.setEditingOrderState({ orderKey: order.key, source: "PositionsList" }));
+    act(() => state.setTriggerPriceInputValue("1968.38", order.triggerPrice));
+    if (editedPrice !== undefined) act(() => state.setTriggerPriceInputValue(editedPrice));
+
+    expect(state.acceptablePrice).toBe(expected);
+  });
+
+  it.each([
+    [expandDecimals(1968383, 27), "1968.38"],
+    [expandDecimals(19805501, 26), "1980.55"],
+  ] as const)("follows the refetched EVM trigger %s only until the trader edits it", (triggerPrice, expectedInput) => {
+    const { result, rerender } = renderHookProbe(useEditor, order);
+    act(() => result.current.setEditingOrderState({ orderKey: order.key, source: "PositionsList" }));
+    act(() => result.current.setTriggerPriceInputValue("1968.38", order.triggerPrice));
+
+    const currentOrder = { ...order, triggerPrice, acceptablePrice: (triggerPrice * 9n) / 10n };
+    rerender(currentOrder);
+    expect(result.current.triggerPriceInputValue).toBe(expectedInput);
+    expect(result.current.acceptablePrice).toBe(currentOrder.acceptablePrice);
+
+    act(() => result.current.setTriggerPriceInputValue("1968.38"));
+    expect(result.current.acceptablePrice).toBe((expandDecimals(196838, 28) * 9n) / 10n);
   });
 });
