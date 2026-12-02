@@ -59,45 +59,90 @@ function getBpsFromTrigger(price: bigint, trigger: number) {
   return ((diff < 0n ? -diff : diff) * 10_000n) / usd(trigger);
 }
 
+function getTpAmounts(p: {
+  isLong: boolean;
+  entry: number;
+  size: number;
+  trigger: number;
+  fixedAcceptablePriceImpactBps?: bigint;
+}) {
+  const marketInfo = getMarketInfo(MARK);
+  const sizeInUsd = usd(p.size);
+  const sizeInTokens = (sizeInUsd * expandDecimals(1, 18)) / usd(p.entry);
+  const position = {
+    marketInfo,
+    isLong: p.isLong,
+    sizeInUsd,
+    sizeInTokens,
+    collateralToken: marketInfo.shortToken,
+    collateralAmount: expandDecimals(p.size / 5, 6),
+    collateralUsd: usd(p.size / 5),
+    pendingBorrowingFeesUsd: 0n,
+    pendingFundingFeesUsd: 0n,
+    fundingFeeAmount: 0n,
+    pendingImpactAmount: 0n,
+    pendingImpactUsd: 0n,
+  } as unknown as PositionInfoLoaded;
+
+  const amounts = getDecreasePositionAmounts({
+    marketInfo,
+    collateralToken: marketInfo.shortToken,
+    isLong: p.isLong,
+    position,
+    closeSizeUsd: sizeInUsd,
+    keepLeverage: false,
+    triggerPrice: usd(p.trigger),
+    triggerOrderType: OrderType.LimitDecrease,
+    userReferralInfo: undefined,
+    minCollateralUsd: usd(1),
+    minPositionSizeUsd: usd(1),
+    uiFeeFactor: 0n,
+    isSetAcceptablePriceImpactEnabled: true,
+    fixedAcceptablePriceImpactBps: p.fixedAcceptablePriceImpactBps,
+  });
+
+  return { amounts, sizeInUsd, sizeInTokens };
+}
+
+function getLimitAmounts(p: {
+  isLong: boolean;
+  size: number;
+  trigger: number;
+  fixedAcceptablePriceImpactBps?: bigint;
+}) {
+  const marketInfo = getMarketInfo(MARK);
+
+  return getIncreasePositionAmounts({
+    marketInfo,
+    indexToken: marketInfo.indexToken,
+    initialCollateralToken: marketInfo.shortToken,
+    collateralToken: marketInfo.shortToken,
+    isLong: p.isLong,
+    initialCollateralAmount: expandDecimals(p.size / 5, 6),
+    position: undefined,
+    externalSwapQuote: undefined,
+    indexTokenAmount: (usd(p.size) * expandDecimals(1, 18)) / usd(p.trigger),
+    triggerPrice: usd(p.trigger),
+    limitOrderType: OrderType.LimitIncrease,
+    userReferralInfo: undefined,
+    strategy: "independent",
+    findSwapPath: () => undefined,
+    uiFeeFactor: 0n,
+    marketsInfoData: undefined,
+    chainId: ARBITRUM,
+    externalSwapQuoteParams: undefined,
+    isSetAcceptablePriceImpactEnabled: true,
+    fixedAcceptablePriceImpactBps: p.fixedAcceptablePriceImpactBps,
+  });
+}
+
 describe("acceptable price of trigger and limit orders away from the mark", () => {
   it.each([
     { name: "long TP above the mark", isLong: true, entry: 8.5, size: 20_000, trigger: 11.05 },
     { name: "long TP above the mark, entry below it", isLong: true, entry: 7, size: 30_000, trigger: 10.2 },
     { name: "short TP below the mark", isLong: false, entry: 8.5, size: 20_000, trigger: 6.5 },
   ])("$name fills at the trigger", ({ isLong, entry, size, trigger }) => {
-    const marketInfo = getMarketInfo(MARK);
-    const sizeInUsd = usd(size);
-    const sizeInTokens = (sizeInUsd * expandDecimals(1, 18)) / usd(entry);
-    const position = {
-      marketInfo,
-      isLong,
-      sizeInUsd,
-      sizeInTokens,
-      collateralToken: marketInfo.shortToken,
-      collateralAmount: expandDecimals(size / 5, 6),
-      collateralUsd: usd(size / 5),
-      pendingBorrowingFeesUsd: 0n,
-      pendingFundingFeesUsd: 0n,
-      fundingFeeAmount: 0n,
-      pendingImpactAmount: 0n,
-      pendingImpactUsd: 0n,
-    } as unknown as PositionInfoLoaded;
-
-    const amounts = getDecreasePositionAmounts({
-      marketInfo,
-      collateralToken: marketInfo.shortToken,
-      isLong,
-      position,
-      closeSizeUsd: sizeInUsd,
-      keepLeverage: false,
-      triggerPrice: usd(trigger),
-      triggerOrderType: OrderType.LimitDecrease,
-      userReferralInfo: undefined,
-      minCollateralUsd: usd(1),
-      minPositionSizeUsd: usd(1),
-      uiFeeFactor: 0n,
-      isSetAcceptablePriceImpactEnabled: true,
-    });
+    const { amounts, sizeInUsd, sizeInTokens } = getTpAmounts({ isLong, entry, size, trigger });
 
     const executionPrice = getDecreaseExecutionPrice({
       marketInfo: getMarketInfo(trigger),
@@ -126,29 +171,7 @@ describe("acceptable price of trigger and limit orders away from the mark", () =
     { name: "short limit above the mark", isLong: false, size: 20_000, trigger: 11.05 },
     { name: "long limit below the mark", isLong: true, size: 20_000, trigger: 6.5 },
   ])("$name fills at the trigger", ({ isLong, size, trigger }) => {
-    const marketInfo = getMarketInfo(MARK);
-
-    const amounts = getIncreasePositionAmounts({
-      marketInfo,
-      indexToken: marketInfo.indexToken,
-      initialCollateralToken: marketInfo.shortToken,
-      collateralToken: marketInfo.shortToken,
-      isLong,
-      initialCollateralAmount: expandDecimals(size / 5, 6),
-      position: undefined,
-      externalSwapQuote: undefined,
-      indexTokenAmount: (usd(size) * expandDecimals(1, 18)) / usd(trigger),
-      triggerPrice: usd(trigger),
-      limitOrderType: OrderType.LimitIncrease,
-      userReferralInfo: undefined,
-      strategy: "independent",
-      findSwapPath: () => undefined,
-      uiFeeFactor: 0n,
-      marketsInfoData: undefined,
-      chainId: ARBITRUM,
-      externalSwapQuoteParams: undefined,
-      isSetAcceptablePriceImpactEnabled: true,
-    });
+    const amounts = getLimitAmounts({ isLong, size, trigger });
 
     const executionPrice = getIncreaseExecutionPrice({
       marketInfo: getMarketInfo(trigger),
@@ -170,5 +193,19 @@ describe("acceptable price of trigger and limit orders away from the mark", () =
     expect(
       getBpsFromTrigger(amounts.acceptablePrice, trigger) - getBpsFromTrigger(executionPrice, trigger)
     ).toBeLessThanOrEqual(BUFFER_BPS + 1n);
+  });
+
+  // the market's shorts outweigh its longs, so closing a long or opening a short pays impact and the other two get it
+  it.each([
+    { name: "long TP paying impact", isIncrease: false, isLong: true, entry: 8.5, size: 20_000, trigger: 11.05 },
+    { name: "short TP getting impact", isIncrease: false, isLong: false, entry: 8.5, size: 20_000, trigger: 6.5 },
+    { name: "short limit paying impact", isIncrease: true, isLong: false, entry: 0, size: 20_000, trigger: 11.05 },
+    { name: "long limit getting impact", isIncrease: true, isLong: true, entry: 0, size: 20_000, trigger: 6.5 },
+  ])("$name signs its trigger price with an explicit 0% acceptable price impact", (c) => {
+    const amounts = c.isIncrease
+      ? getLimitAmounts({ ...c, fixedAcceptablePriceImpactBps: 0n })
+      : getTpAmounts({ ...c, fixedAcceptablePriceImpactBps: 0n }).amounts;
+
+    expect(amounts.acceptablePrice).toBe(usd(c.trigger));
   });
 });

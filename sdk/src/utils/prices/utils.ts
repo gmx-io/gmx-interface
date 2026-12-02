@@ -124,8 +124,12 @@ export function getAcceptablePriceInfo(p: AcceptablePriceParams) {
 
   const shouldFlipPriceImpact = getShouldUseMaxPrice(p.isIncrease, p.isLong);
 
-  // For Limit / Trigger orders
-  if (maxNegativePriceImpactBps !== undefined && maxNegativePriceImpactBps > 0) {
+  // For Limit / Trigger orders. An explicit 0% bounds an EVM order at its trigger price instead of its quote, which can
+  // be on either side of it; gmsol keeps its quote
+  if (
+    maxNegativePriceImpactBps !== undefined &&
+    (maxNegativePriceImpactBps > 0 || (maxNegativePriceImpactBps === 0n && marketInfo.tradeMath !== "gmsol"))
+  ) {
     let priceDelta = bigMath.mulDiv(indexPrice, maxNegativePriceImpactBps, BASIS_POINTS_DIVISOR_BIGINT);
     priceDelta = shouldFlipPriceImpact ? priceDelta * -1n : priceDelta;
 
