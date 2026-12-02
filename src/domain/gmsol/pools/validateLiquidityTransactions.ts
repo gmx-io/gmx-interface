@@ -1,3 +1,4 @@
+import { t } from "@lingui/macro";
 import {
   decompileTransactionMessage,
   getCompiledTransactionMessageDecoder,
@@ -229,7 +230,7 @@ async function validateShiftRequest(
   const target = getGmsolShiftTargets(quote.params.from_market_token).find(
     (entry) => entry.marketTokenAddress === quote.params.to_market_token
   );
-  requireLiquidity(market && target, "Unsupported Solana shift target");
+  requireLiquidity(market && target, t`Unsupported Solana shift target`);
   const expected: Record<string, string> = {
     owner,
     receiver: owner,

@@ -2115,6 +2115,10 @@ msgstr "メンテナンス"
 msgid "Swap fee"
 msgstr "スワップ手数料"
 
+#: src/domain/gmsol/pools/simulateLiquidity.ts
+msgid "Shift output is too small"
+msgstr ""
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Express"
 msgstr "エクスプレス"
@@ -7713,6 +7717,11 @@ msgstr "GLVボーナスインセンティブ"
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Add your own fee and keep 100% of it"
 msgstr "独自の手数料を追加して、その100%を受け取れます"
+
+#: src/domain/gmsol/pools/simulateLiquidity.ts
+#: src/domain/gmsol/pools/validateLiquidityTransactions.ts
+msgid "Unsupported Solana shift target"
+msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 msgid "Lifetime staking rewards"

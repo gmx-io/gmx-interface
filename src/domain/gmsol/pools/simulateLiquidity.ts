@@ -5,6 +5,7 @@ import type {
   CreateWithdrawalParamsJs,
   CreateShiftParamsJs,
 } from "@gmsol-labs/gmsol-sdk";
+import { t } from "@lingui/macro";
 
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
@@ -79,7 +80,7 @@ export function simulateGmsolLiquidity(
     (input.glvAddress ||
       !getGmsolShiftTargets(input.marketAddress).some((target) => target.marketTokenAddress === input.toMarketAddress))
   )
-    throw new Error("Unsupported Solana shift target");
+    throw new Error(t`Unsupported Solana shift target`);
   const simulator = createGmsolPoolSimulator({
     ...sources,
     marketAddresses: input.operation === "shift" ? [input.marketAddress, input.toMarketAddress] : [input.marketAddress],
@@ -96,7 +97,7 @@ export function simulateGmsolLiquidity(
         const deposit = decodeGmsolDepositReport(output.deposit_report());
         const withdrawal = decodeGmsolWithdrawalReport(output.withdraw_report());
         validateAmount(deposit.minted);
-        if (minimum(deposit.minted) === 0n) throw new Error("Shift output is too small");
+        if (minimum(deposit.minted) === 0n) throw new Error(t`Shift output is too small`);
         return {
           kind: "shift",
           params: { ...params, min_to_market_token_amount: minimum(deposit.minted) },
