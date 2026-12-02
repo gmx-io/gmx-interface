@@ -2,12 +2,14 @@ import { address, getAddressEncoder, getBase58Decoder } from "@solana/kit";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
+import { getSolanaRpcUrl } from "config/rpc";
 import { getSolanaRpc } from "lib/solana/rpc";
 
 import { gmsolLiquidityPda } from "../liquidityAddresses";
 import abi from "../liquidityLifecycleAbi.json";
 import { LiquidityOperations } from "../liquidityOperations";
 import { getGmsolLiquiditySubmission, saveGmsolLiquiditySubmission } from "../liquiditySubmission";
+import { PoolHoldingsSlotTracker } from "../PoolHoldingsSlotTracker";
 import {
   decodeGmsolLiquidityRemovedEvent,
   fetchGmsolLiquidityRequestOutcome,
@@ -19,7 +21,7 @@ vi.mock("lib/solana/rpc", () => ({ getSolanaRpc: vi.fn() }));
 const request = "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN";
 const market = "So11111111111111111111111111111111111111112";
 const encode = (value: string) => Array.from(getAddressEncoder().encode(address(value)) as unknown as Uint8Array);
-function event(expected: GmsolLiquidityRequestIdentity, state: number, reason = "") {
+function event(expected: GmsolLiquidityRequestIdentity, state: number, reason = "", slot = 42) {
   const text = new TextEncoder().encode(reason);
   return Uint8Array.from([
     228,
@@ -32,7 +34,7 @@ function event(expected: GmsolLiquidityRequestIdentity, state: number, reason = 
     29,
     ...abi[expected.kind].event,
     ...new Uint8Array(16),
-    42,
+    slot,
     ...new Uint8Array(7),
     ...encode(GMSOL_STORE_ADDRESS),
     ...encode(expected.request),
@@ -150,7 +152,7 @@ it.each([1, 2])(
                   {
                     programIdIndex: 0,
                     accounts: [1],
-                    data: getBase58Decoder().decode(event(identity, state, state === 2 ? "Slippage" : "")),
+                    data: getBase58Decoder().decode(event(identity, state, state === 2 ? "Slippage" : "", 242)),
                   },
                 ],
               },
@@ -168,6 +170,18 @@ it.each([1, 2])(
     await vi.waitFor(() => expect(runtime.get(request).stage).toBe("executionPending"));
     expect(getGmsolLiquiditySubmission(request)?.signature).toBe(signature);
     signatures.mockResolvedValue([{ signature, err: null }]);
+    const setItem = localStorage.setItem.bind(localStorage);
+    const storage = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
+      if (key.startsWith("gmsol-pool-holdings-slot:") && value === "242") throw new Error("Storage unavailable");
+      setItem(key, value);
+    });
+    try {
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(getGmsolLiquiditySubmission(request)?.signature).toBe(signature);
+      expect(runtime.get(request).stage).toBe("executionPending");
+    } finally {
+      storage.mockRestore();
+    }
     await vi.advanceTimersByTimeAsync(5000);
     await vi.waitFor(() => expect(runtime.get(request).stage).toBe(state === 1 ? "completed" : "cancelled"));
     expect(runtime.get(request)).toMatchObject({
@@ -178,6 +192,14 @@ it.each([1, 2])(
     });
     expect(runtime.get(request).error).toContain("could not be refreshed");
     expect(getGmsolLiquiditySubmission(request)).toBeUndefined();
+    // A new runtime after reload must still reject a balance older than keeper execution.
+    const restored = new PoolHoldingsSlotTracker();
+    await expect(
+      restored.read(request, getSolanaRpcUrl(), async (floor) => {
+        expect(floor).toBe(242n);
+        return { tokens: {}, minSlot: 241n, maxSlot: 241n };
+      })
+    ).rejects.toThrow("required slot");
   }
 );
 

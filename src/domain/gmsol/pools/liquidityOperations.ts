@@ -1,6 +1,7 @@
 import { t } from "@lingui/macro";
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
+import { getSolanaRpcUrl } from "config/rpc";
 import { helperToast } from "lib/helperToast";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
@@ -14,6 +15,7 @@ import {
   saveGmsolLiquiditySubmission,
   type GmsolLiquiditySubmission,
 } from "./liquiditySubmission";
+import { poolHoldingsSlotTracker } from "./PoolHoldingsSlotTracker";
 import type { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
 import { sendGmsolLiquidityTransactions } from "./sendLiquidityTransactions";
 import { fetchGmsolLiquidityRequestOutcome, type GmsolLiquidityRequestIdentity } from "./trackLiquidityRequest";
@@ -112,6 +114,7 @@ export class LiquidityOperations {
       return;
     }
     this.checking.add(owner);
+    const rpcUrl = getSolanaRpcUrl();
     try {
       const before = getGmsolLiquiditySubmission(owner);
       if (!before) {
@@ -119,6 +122,8 @@ export class LiquidityOperations {
         return;
       }
       const result = await reconcileGmsolLiquiditySubmission(owner);
+      if (result && "slot" in result && result.slot !== undefined)
+        poolHoldingsSlotTracker.requireSlot(owner, result.slot, rpcUrl);
       if (!result || getGmsolLiquiditySubmission(owner)?.request !== before.request) return;
       if (result.status === "prepared") this.update(owner, { stage: "prepared" });
       else if (result.status === "failed" || result.status === "expired") {
@@ -157,6 +162,7 @@ export class LiquidityOperations {
         if (getGmsolLiquiditySubmission(owner)?.request !== result.request) return;
         if (outcome.status === "pending") this.update(owner, { stage: "executionPending", error: undefined });
         else {
+          poolHoldingsSlotTracker.requireSlot(owner, outcome.slot, rpcUrl);
           clearGmsolLiquiditySubmission(owner, result.request);
           this.update(owner, {
             stage: outcome.status,

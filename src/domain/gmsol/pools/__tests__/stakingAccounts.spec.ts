@@ -218,13 +218,17 @@ describe("Solana wallet and staked pool holdings", () => {
     });
     const discoverySlots: (bigint | undefined)[] = [];
     const batchSlots: bigint[] = [];
-    const input = { owner, tokens: [{ address: mint, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }] } as const;
+    const input = {
+      minContextSlot: 100n,
+      owner,
+      tokens: [{ address: mint, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }],
+    } as const;
     source.rpc = {
       getProgramAccounts: (_program: string, config: { minContextSlot?: bigint }) => ({
         send: async () => {
           discoverySlots.push(config.minContextSlot);
           if (config.minContextSlot === 101n && discoverySlots.length === 2) throw minimumSlotError;
-          return { context: { slot: config.minContextSlot === undefined ? 100n : 102n }, value: [] };
+          return { context: { slot: config.minContextSlot === 100n ? 100n : 102n }, value: [] };
         },
       }),
       getMultipleAccounts: (addresses: string[], config: { minContextSlot: bigint }) => ({
@@ -236,7 +240,7 @@ describe("Solana wallet and staked pool holdings", () => {
       }),
     };
     const result = await fetchGmsolPoolHoldings(input);
-    expect(discoverySlots).toEqual([undefined, 101n, 101n]);
+    expect(discoverySlots).toEqual([100n, 101n, 101n]);
     expect(batchSlots).toEqual([100n, 100n]);
     expect(result).toEqual({
       tokens: { [mint]: { walletBalance: 0n, stakedBalance: 0n, balance: 0n } },

@@ -11,6 +11,7 @@ import {
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { GMSOL_STORE_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
+import { getSolanaRpcUrl } from "config/rpc";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
 import { getSolanaRpc } from "lib/solana/rpc";
@@ -29,6 +30,7 @@ import {
   GmsolLiquidityPendingError,
   saveGmsolLiquiditySubmission,
 } from "./liquiditySubmission";
+import { poolHoldingsSlotTracker } from "./PoolHoldingsSlotTracker";
 import type { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
 import {
   decodeLiquidityTransaction,
@@ -60,6 +62,7 @@ class GmsolLiquiditySender {
         getIsSolanaNetworkEnabled() && isCurrentSession(),
         "Solana wallet, network or pool quote changed"
       );
+    const rpcUrl = getSolanaRpcUrl();
     let confirmedSlot = plan.blockhashSlot;
     const identity = {
       owner: plan.owner,
@@ -253,6 +256,7 @@ class GmsolLiquiditySender {
               : "Pool transaction expired before confirmation"
           );
         }
+        poolHoldingsSlotTracker.requireSlot(plan.owner, result.slot, rpcUrl);
         confirmedSlot = result.slot;
         confirmedSignatures.push(signature);
         wrappedLamports += ownWrapLamports;

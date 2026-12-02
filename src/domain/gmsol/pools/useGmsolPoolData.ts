@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import useSWR from "swr";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
@@ -15,6 +15,7 @@ import { composeGmsolMarketTokens, getGmsolPoolBalanceTokens } from "./composeMa
 import { fetchGmsolGlvAccounts } from "./fetchGlvAccounts";
 import { fetchGmsolPoolAccounts } from "./fetchPoolAccounts";
 import { fetchGmsolPoolHoldings } from "./fetchPoolHoldings";
+import { poolHoldingsSlotTracker } from "./PoolHoldingsSlotTracker";
 import { getGmsolListedMarketAddresses } from "../markets/composeGmsolMarkets";
 
 // One holdings snapshot feeds GM and GLV consumers. Neither list rows nor transaction
@@ -33,6 +34,7 @@ export function useGmsolPoolData({
   const addressList = rawMarketsInfoData ? getGmsolListedMarketAddresses(rawMarketsInfoData).join(",") : undefined;
   const addresses = useMemo(() => addressList?.split(","), [addressList]);
   const rpcUrl = getSolanaRpcUrl();
+  useSyncExternalStore(poolHoldingsSlotTracker.subscribe, poolHoldingsSlotTracker.getVersion);
   const scope = useMemo(() => [SOLANA_NETWORK_ID, rpcUrl, addressList], [rpcUrl, addressList]);
   const config = { refreshInterval: FREQUENT_UPDATE_INTERVAL, maxAgeMs: FREQUENT_UPDATE_INTERVAL + API_STALE_MS };
   const sdk = useSWR(enabled ? ["gmsolPoolSdk", SOLANA_NETWORK_ID] : null, loadGmsolSdk);
@@ -45,19 +47,27 @@ export function useGmsolPoolData({
   const holdings = useSWRWithFreshness(
     current && owner ? ["gmsolPoolHoldings", ...scope, owner] : null,
     () =>
-      fetchGmsolPoolHoldings({
-        owner: owner!,
-        tokens: [
-          ...getGmsolPoolBalanceTokens(addresses!),
-          ...current!.glvs.map(
-            (glv) => ({ address: glv.address, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }) as const
-          ),
-        ],
-      }),
+      poolHoldingsSlotTracker.read(owner!, rpcUrl, (minContextSlot) =>
+        fetchGmsolPoolHoldings({
+          owner: owner!,
+          minContextSlot,
+          tokens: [
+            ...getGmsolPoolBalanceTokens(addresses!),
+            ...current!.glvs.map(
+              (glv) => ({ address: glv.address, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }) as const
+            ),
+          ],
+        })
+      ),
     { ...config, keepPreviousData: false }
   );
+  const isBehindSlot = Boolean(
+    owner && holdings.data && !poolHoldingsSlotTracker.isCurrent(owner, rpcUrl, holdings.data)
+  );
   const balances =
-    owner && current && !holdings.error && !holdings.freshness.isStale ? holdings.data?.tokens : undefined;
+    owner && current && !holdings.error && !holdings.freshness.isStale && !isBehindSlot
+      ? holdings.data?.tokens
+      : undefined;
   const composed = useMemo(() => {
     if (!enabled || !current || !sdk.data || !rawMarketsInfoData || !tokensData) return {};
     try {
@@ -124,21 +134,24 @@ export function useGmsolPoolData({
     if (owner)
       await mutateSWRWithFreshness(
         ["gmsolPoolHoldings", ...scope, owner],
-        fetchGmsolPoolHoldings({
-          owner,
-          tokens: [
-            ...getGmsolPoolBalanceTokens(addresses),
-            ...next.glvs.map(
-              (glv) =>
-                ({
-                  address: glv.address,
-                  tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID,
-                }) as const
-            ),
-          ],
-        })
+        poolHoldingsSlotTracker.read(owner, rpcUrl, (minContextSlot) =>
+          fetchGmsolPoolHoldings({
+            owner,
+            minContextSlot,
+            tokens: [
+              ...getGmsolPoolBalanceTokens(addresses),
+              ...next.glvs.map(
+                (glv) =>
+                  ({
+                    address: glv.address,
+                    tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID,
+                  }) as const
+              ),
+            ],
+          })
+        )
       );
-  }, [enabled, addresses, scope, owner]);
+  }, [enabled, addresses, scope, owner, rpcUrl]);
   return {
     sdk: enabled ? sdk.data : undefined,
     poolAccounts: current?.pools,
@@ -159,9 +172,11 @@ export function useGmsolPoolData({
     marketError: error,
     glvError: composed.glvError ?? current?.glvsError,
     balancesError:
-      holdings.error ?? (holdings.freshness.isStale ? new Error("Solana pool holdings are stale") : undefined),
+      holdings.error ??
+      (owner ? poolHoldingsSlotTracker.getError(owner, rpcUrl) : undefined) ??
+      (holdings.freshness.isStale ? new Error("Solana pool holdings are stale") : undefined),
     isBalancesLoading: enabled && Boolean(owner) && !balances && !holdings.error,
-    isStale: accounts.freshness.isStale || (Boolean(owner) && holdings.freshness.isStale),
+    isStale: accounts.freshness.isStale || (Boolean(owner) && holdings.freshness.isStale) || isBehindSlot,
     refetch,
   };
 }

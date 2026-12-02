@@ -9,6 +9,7 @@ import { SWRConfig, mutate } from "swr";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { getSolanaRpcUrl } from "config/rpc";
 import type { RawMarketsInfoData } from "sdk/utils/markets/types";
 import type { TokensData } from "sdk/utils/tokens/types";
 
@@ -18,6 +19,7 @@ import { decodeGmsolGlv } from "../decodeGlv";
 import type { GmsolPoolHoldings } from "../fetchPoolHoldings";
 import { GmsolPoolsContext } from "../GmsolPoolsContext";
 import { GmsolPoolsDataProvider } from "../GmsolPoolsDataProvider";
+import { poolHoldingsSlotTracker } from "../PoolHoldingsSlotTracker";
 import { simulateGmsolLiquidity } from "../simulateLiquidity";
 import { useGmsolPoolData } from "../useGmsolPoolData";
 import fixture from "./fixtures/glvValuation.json";
@@ -90,7 +92,7 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 const swrConfig = { dedupingInterval: 0, shouldRetryOnError: false };
-async function mount() {
+async function mount(initialOwner = "owner-a") {
   let current: ReturnType<typeof useGmsolPoolData>;
   function Probe({ owner }: { owner?: string }) {
     current = useGmsolPoolData({ enabled: true, owner, rawMarketsInfoData, tokensData });
@@ -103,7 +105,7 @@ async function mount() {
   );
   let rendered!: ReturnType<typeof render>;
   await act(async () => {
-    rendered = render(view("owner-a"));
+    rendered = render(view(initialOwner));
   });
   return { get: () => current!, rerender: (owner?: string) => rendered.rerender(view(owner)) };
 }
@@ -256,4 +258,53 @@ it("isolates a missing market price while preserving unknown holdings, healthy q
   expect(screen.queryByText("Value unavailable")).toBeNull();
   expect(current.marketErrors).toEqual({});
   expect(Object.keys(current.glvInfo.glvData ?? {})).toHaveLength(glvs.length);
+});
+
+it("never exposes a regressed or pre-execution wallet balance as fresh after refresh or remount TRD-116", async () => {
+  const owner = "owner-slot-regression";
+  sources.holdings.mockResolvedValue({ ...holdings(100n, 0n), minSlot: 200n, maxSlot: 200n });
+  const probe = await mount(owner);
+  const walletBalance = () => probe.get().withdrawalMarketTokensData?.[market.marketTokenAddress]?.walletBalance;
+  await waitFor(() => expect(walletBalance()).toBe(100n));
+  sources.holdings.mockResolvedValue({ ...holdings(150n, 0n), minSlot: 100n, maxSlot: 100n });
+  await act(async () => {
+    await expect(probe.get().refetch()).rejects.toThrow("required slot");
+  });
+  await waitFor(() => expect(walletBalance()).toBeUndefined());
+  expect(probe.get().isStale).toBe(true);
+  sources.holdings.mockResolvedValue({ ...holdings(90n, 0n), minSlot: 210n, maxSlot: 210n });
+  await act(async () => {
+    await probe.get().refetch();
+  });
+  await waitFor(() => expect(walletBalance()).toBe(90n));
+  expect(probe.get().isStale).toBe(false);
+
+  let finish!: (value: GmsolPoolHoldings) => void;
+  sources.holdings.mockImplementationOnce(
+    () =>
+      new Promise<GmsolPoolHoldings>((resolve) => {
+        finish = resolve;
+      })
+  );
+  let refreshing!: Promise<void>;
+  await act(async () => {
+    refreshing = probe.get().refetch();
+  });
+  await waitFor(() => expect(finish).toBeDefined());
+  await act(async () => {
+    poolHoldingsSlotTracker.requireSlot(owner, 300n, getSolanaRpcUrl());
+  });
+  expect(walletBalance()).toBeUndefined();
+  const rejected = expect(refreshing).rejects.toThrow("required slot");
+  await act(async () => {
+    finish({ ...holdings(90n, 0n), minSlot: 220n, maxSlot: 220n });
+    await rejected;
+  });
+  cleanup();
+  sources.holdings.mockResolvedValue({ ...holdings(80n, 0n), minSlot: 300n, maxSlot: 300n });
+  const remounted = await mount(owner);
+  await waitFor(() =>
+    expect(remounted.get().withdrawalMarketTokensData?.[market.marketTokenAddress]?.walletBalance).toBe(80n)
+  );
+  expect(remounted.get().isStale).toBe(false);
 });

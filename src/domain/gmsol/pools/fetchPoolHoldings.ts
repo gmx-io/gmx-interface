@@ -30,9 +30,11 @@ const TIMEOUT = 15_000;
 export async function fetchGmsolPoolHoldings({
   owner,
   tokens,
+  minContextSlot,
 }: {
   owner: string;
   tokens: readonly SolanaBalanceToken[];
+  minContextSlot?: bigint;
 }): Promise<GmsolPoolHoldings> {
   const tracker = getSolanaRpcTracker();
   const rpc = tracker.getRpc();
@@ -74,7 +76,7 @@ export async function fetchGmsolPoolHoldings({
     // A bounded rediscovery detects positions created/closed while batches are read. Slots are
     // exposed as a range: minContextSlot prevents rollback but does not make batches atomic.
     for (let attempt = 0; attempt < 3; attempt++) {
-      const discovered = await discover();
+      const discovered = await discover(minContextSlot);
       const addresses = [
         ...new Set([
           ...walletAccounts.map(({ ata }) => ata),
