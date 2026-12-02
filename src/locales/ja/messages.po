@@ -10558,6 +10558,10 @@ msgstr "ステーキング中のGMX"
 msgid "Real-time referral dashboard"
 msgstr "リアルタイム紹介ダッシュボード"
 
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Value unavailable"
+msgstr ""
+
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
 msgstr "チェーン"
@@ -10720,6 +10724,10 @@ msgstr "エコシステム"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "この注文の一部は約定しない可能性があります：トリガー時に流動性が不足する可能性があります"
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Some holdings cannot be valued. Trading is unavailable until pool data recovers."
+msgstr ""
 
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -11287,6 +11295,8 @@ msgid "Execute Stop Market"
 msgstr "ストップマーケットを執行"
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 msgid "Unavailable"
 msgstr "利用不可"
 
@@ -12829,6 +12839,7 @@ msgid "Failed to export image"
 msgstr "画像のエクスポートに失敗しました"
 
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/pages/Dashboard/GmxCard.tsx
 msgid "Staked"
 msgstr "ステーク済"
@@ -13373,6 +13384,7 @@ msgstr ""
 
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx

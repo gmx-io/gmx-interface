@@ -37,7 +37,7 @@ export function composeGmsolMarketTokens({
     const raw = rawMarketsInfoData[address];
     const mint = mints[address];
     const token = {
-      name: "GM",
+      name: raw.name || "GM",
       symbol: "GM",
       address,
       decimals: GMSOL_POOL_TOKEN_DECIMALS,

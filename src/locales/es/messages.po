@@ -10558,6 +10558,10 @@ msgstr "GMX en staking"
 msgid "Real-time referral dashboard"
 msgstr "Panel de referidos en tiempo real"
 
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Value unavailable"
+msgstr ""
+
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
 msgstr "Cadenas"
@@ -10720,6 +10724,10 @@ msgstr "Ecosistema"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "Es posible que algunas partes de esta orden no se ejecuten: la liquidez puede ser insuficiente cuando se activen"
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Some holdings cannot be valued. Trading is unavailable until pool data recovers."
+msgstr ""
 
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
@@ -11287,6 +11295,8 @@ msgid "Execute Stop Market"
 msgstr "Ejecutar Stop Market"
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 msgid "Unavailable"
 msgstr "No disponible"
 
@@ -12829,6 +12839,7 @@ msgid "Failed to export image"
 msgstr "No se ha podido exportar la imagen"
 
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/pages/Dashboard/GmxCard.tsx
 msgid "Staked"
 msgstr "Stakeado"
@@ -13373,6 +13384,7 @@ msgstr ""
 
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx

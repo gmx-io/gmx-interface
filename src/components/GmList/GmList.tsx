@@ -53,6 +53,7 @@ import { FeeApyLabel } from "./FeeApyLabel";
 import { GmListItem } from "./GmListItem";
 import { GmTokensTotalBalanceInfo } from "./GmTokensTotalBalanceInfo";
 import { PerformanceLabel } from "./PerformanceLabel";
+import { UnavailablePoolHoldings } from "./UnavailablePoolHoldings";
 import { useFilterSortPools } from "./useFilterSortPools";
 
 export type Props = {
@@ -404,6 +405,7 @@ export function GmList({
           </div>
         )}
       </div>
+      <UnavailablePoolHoldings symbol="GM" />
     </PoolsCard>
   );
 }

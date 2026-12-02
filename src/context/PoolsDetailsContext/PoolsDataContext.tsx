@@ -5,6 +5,7 @@ import type { usePerformanceAnnualized } from "domain/synthetics/markets/usePerf
 import type { usePerformanceSnapshots } from "domain/synthetics/markets/usePerformanceSnapshots";
 import type { usePoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
 import type { useUserEarnings } from "domain/synthetics/markets/useUserEarnings";
+import type { ProgressiveTokenData } from "sdk/utils/tokens/types";
 
 export type PoolsData = ReturnType<typeof usePoolsTimeRange> & {
   apy: Partial<ReturnType<typeof useGmMarketsApy>> & { isLoading: boolean };
@@ -13,6 +14,7 @@ export type PoolsData = ReturnType<typeof usePoolsTimeRange> & {
   earnings: ReturnType<typeof useUserEarnings>;
   tvl: bigint | undefined;
   error?: Error;
+  unavailableHoldings?: ProgressiveTokenData[];
   isWalletConnected: boolean;
   // Network adapters may supply protocol-specific capacity calculations.
   sellable?: Record<string, { totalAmount: bigint; totalUsd: bigint }>;

@@ -10558,6 +10558,10 @@ msgstr ""
 msgid "Real-time referral dashboard"
 msgstr ""
 
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Value unavailable"
+msgstr ""
+
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
 msgstr ""
@@ -10719,6 +10723,10 @@ msgstr ""
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
+msgstr ""
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Some holdings cannot be valued. Trading is unavailable until pool data recovers."
 msgstr ""
 
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
@@ -11287,6 +11295,8 @@ msgid "Execute Stop Market"
 msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 msgid "Unavailable"
 msgstr ""
 
@@ -12829,6 +12839,7 @@ msgid "Failed to export image"
 msgstr ""
 
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/pages/Dashboard/GmxCard.tsx
 msgid "Staked"
 msgstr ""
@@ -13373,6 +13384,7 @@ msgstr ""
 
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx

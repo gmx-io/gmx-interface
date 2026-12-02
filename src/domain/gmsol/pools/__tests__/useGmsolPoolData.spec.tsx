@@ -1,6 +1,8 @@
 import type * as GmsolSdk from "@gmsol-labs/gmsol-sdk";
 import * as bindings from "@gmsol-labs/gmsol-sdk/index_bg.js";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SWRConfig, mutate } from "swr";
@@ -10,11 +12,21 @@ import { GMSOL_MARKETS } from "config/gmsol/markets";
 import type { RawMarketsInfoData } from "sdk/utils/markets/types";
 import type { TokensData } from "sdk/utils/tokens/types";
 
+import { UnavailablePoolHoldings } from "components/GmList/UnavailablePoolHoldings";
+
 import { decodeGmsolGlv } from "../decodeGlv";
 import type { GmsolPoolHoldings } from "../fetchPoolHoldings";
+import { GmsolPoolsContext } from "../GmsolPoolsContext";
+import { GmsolPoolsDataProvider } from "../GmsolPoolsDataProvider";
 import { simulateGmsolLiquidity } from "../simulateLiquidity";
 import { useGmsolPoolData } from "../useGmsolPoolData";
 import fixture from "./fixtures/glvValuation.json";
+
+vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSelector: () => undefined,
+}));
+vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () => ({ address: "owner-a" }) }));
 
 const sources = vi.hoisted(() => ({ pools: vi.fn(), glvs: vi.fn(), holdings: vi.fn(), sdk: vi.fn() }));
 vi.mock("../fetchPoolAccounts", () => ({ fetchGmsolPoolAccounts: () => sources.pools() }));
@@ -160,20 +172,36 @@ it("isolates a missing market price while preserving unknown holdings, healthy q
     ...holdings(1500000000n, 1688520428n),
     tokens: {
       ...holdings(1500000000n, 1688520428n).tokens,
-      [other.marketTokenAddress]: { walletBalance: 123n, stakedBalance: 456n, balance: 579n },
+      ...Object.fromEntries(
+        glvs.map((glv) => [
+          glv.address,
+          { walletBalance: 123000000000n, stakedBalance: 456000000000n, balance: 579000000000n },
+        ])
+      ),
+      [other.marketTokenAddress]: { walletBalance: 12000000000n, stakedBalance: 34000000000n, balance: 46000000000n },
     },
   });
   let current!: ReturnType<typeof useGmsolPoolData>;
-  function Probe({ prices }: { prices: TokensData }) {
-    current = useGmsolPoolData({ enabled: true, owner: "owner-a", rawMarketsInfoData: raw, tokensData: prices });
-    return null;
+  function Probe({ prices, owner }: { prices: TokensData; owner: string | undefined }) {
+    current = useGmsolPoolData({ enabled: true, owner, rawMarketsInfoData: raw, tokensData: prices });
+    return (
+      <GmsolPoolsContext.Provider value={current}>
+        <GmsolPoolsDataProvider>
+          <UnavailablePoolHoldings symbol="GM" />
+          <UnavailablePoolHoldings symbol="GLV" />
+        </GmsolPoolsDataProvider>
+      </GmsolPoolsContext.Provider>
+    );
   }
   const cache = new Map();
   const isolatedConfig = { ...swrConfig, provider: () => cache };
-  const view = (prices: TokensData) => (
-    <SWRConfig value={isolatedConfig}>
-      <Probe prices={prices} />
-    </SWRConfig>
+  i18n.loadAndActivate({ locale: "en", messages: {} });
+  const view = (prices: TokensData, owner: string | null = "owner-a") => (
+    <I18nProvider i18n={i18n}>
+      <SWRConfig value={isolatedConfig}>
+        <Probe prices={prices} owner={owner ?? undefined} />
+      </SWRConfig>
+    </I18nProvider>
   );
   let rendered!: ReturnType<typeof render>;
   await act(async () => {
@@ -181,14 +209,20 @@ it("isolates a missing market price while preserving unknown holdings, healthy q
   });
   await waitFor(() => {
     expect(current.marketError?.message).toBeUndefined();
-    expect(current.progressiveDepositMarketTokensData?.[other.marketTokenAddress]?.stakedBalance).toBe(456n);
+    expect(current.progressiveDepositMarketTokensData?.[other.marketTokenAddress]?.stakedBalance).toBe(34000000000n);
   });
+  expect(screen.getByText(other.marketTokenAddress)).toBeTruthy();
+  expect(screen.getByText(/12\.0000 GM/)).toBeTruthy();
+  expect(screen.getByText(/34\.0000 GM/)).toBeTruthy();
+  expect(screen.getByText(/123\.000 GLV/)).toBeTruthy();
+  expect(screen.getByText(/456\.000 GLV/)).toBeTruthy();
+  expect(screen.getAllByText("Value unavailable").length).toBeGreaterThan(0);
   expect(current.marketError).toBeUndefined();
   expect(current.marketErrors?.[other.marketTokenAddress]?.message).toBe("Solana pool token prices are unavailable");
   expect(current.depositMarketTokensData?.[market.marketTokenAddress]?.prices.minPrice).toBeGreaterThan(0n);
   expect(current.depositMarketTokensData?.[other.marketTokenAddress]).toBeUndefined();
   expect(current.progressiveDepositMarketTokensData?.[other.marketTokenAddress]?.prices).toBeUndefined();
-  expect(current.progressiveDepositMarketTokensData?.[other.marketTokenAddress]?.walletBalance).toBe(123n);
+  expect(current.progressiveDepositMarketTokensData?.[other.marketTokenAddress]?.walletBalance).toBe(12000000000n);
   // A healthy GM quote must not load the unrelated GLV's missing constituent price.
   const quoteInput = {
     operation: "deposit" as const,
@@ -213,10 +247,13 @@ it("isolates a missing market price while preserving unknown holdings, healthy q
     if (affected) expect(current.glvInfo.glvData?.[glv.address]).toBeUndefined();
     else expect(current.glvInfo.glvData?.[glv.address]?.glvToken.prices.minPrice).toBeGreaterThan(0n);
   }
+  rendered.rerender(view(incomplete, null));
+  expect(screen.queryByText("Value unavailable")).toBeNull();
   rendered.rerender(view(tokensData));
   await waitFor(() =>
     expect(current.depositMarketTokensData?.[other.marketTokenAddress]?.prices.minPrice).toBeGreaterThan(0n)
   );
+  expect(screen.queryByText("Value unavailable")).toBeNull();
   expect(current.marketErrors).toEqual({});
   expect(Object.keys(current.glvInfo.glvData ?? {})).toHaveLength(glvs.length);
 });
