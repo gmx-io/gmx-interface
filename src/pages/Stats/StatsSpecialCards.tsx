@@ -1074,7 +1074,10 @@ export function FeeFlowCard() {
   }, [data, g]);
   const [sel, setSel] = useState<number | null>(null);
   const b = g === "All" ? null : sel !== null && periods.includes(sel) ? sel : periods[0] ?? null;
-  const flow = useMemo(() => (data ? buildFlow(data, g, b) : undefined), [data, g, b]);
+  const { i18n } = useLingui();
+  // buildFlow translates the node and link labels with `t`, which the hook rule can't see: the locale rebuilds them
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const flow = useMemo(() => (data ? buildFlow(data, g, b) : undefined), [data, g, b, i18n.locale]);
   const fadeRef = useFadeIn<HTMLDivElement>(`${g}-${b}-${table}`);
   const sankeyData = useMemo(() => ({ nodes: flow?.nodes ?? [], links: flow?.links ?? [] }), [flow]);
   const total = flow?.total ?? 0;
