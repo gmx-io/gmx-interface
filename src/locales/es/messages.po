@@ -5344,6 +5344,10 @@ msgstr "Retirando de la subcuenta..."
 msgid "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
 msgstr "Stargate no acepta transferencias de {tokenSymbol} desde {networkName} en este momento. Pruebe con otro activo."
 
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
+msgstr "USDT0 no acepta transferencias de {tokenSymbol} desde {networkName} en este momento. Pruebe con otro activo."
+
 #: src/components/PositionSeller/rows/AllowedSlippageRow.tsx
 #: src/components/TradeBox/TradeBoxRows/AllowedSlippageRow.tsx
 msgid "The difference between expected and actual execution price due to volatility. Orders won't execute if slippage exceeds your maximum. Adjust the default in settings.<0/><1/>A low value (e.g. less than -{0}) may cause failed orders during volatility.<2/><3/>Slippage differs from price impact, which is based on open interest imbalances."
@@ -5733,6 +5737,11 @@ msgstr "Intercambio enviado"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
 msgstr "Stargate no acepta transferencias de {tokenSymbol} hacia {destinationNetworkName} en este momento. Pruebe con otro activo."
+
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
+msgstr "USDT0 no acepta transferencias de {tokenSymbol} hacia {destinationNetworkName} en este momento. Pruebe con otro activo."
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Expired"
@@ -9554,6 +9563,8 @@ msgstr "<0>A </0><1>{0}</1>"
 msgid "FX"
 msgstr "Divisas"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
+#: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
@@ -9976,6 +9987,14 @@ msgstr "Convertir y luego comprar"
 #: src/components/BridgingInfo/BridgingInfo.tsx
 msgid "Bridge {tokenSymbol} to {chainName} with"
 msgstr "Transfiera {tokenSymbol} a {chainName} mediante el puente de"
+
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
+msgstr "Las compras y ventas de GLV no están disponibles mientras algún mercado de este GLV esté cerrado."
+
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "Buys, sells and shifts through this pool are unavailable until the market reopens."
+msgstr "Las compras, ventas y transferencias de liquidez a través de este pool no están disponibles hasta que el mercado vuelva a abrir."
 
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "Show more"

@@ -21,6 +21,7 @@ import {
   selectIsExternalSwapDisabledByExpressSchema,
   selectIsWaitingForExternalSwapQuote,
   selectExternalSwapQuote,
+  selectExternalSwapRequestInputsKey,
   selectRawExternalSwapDesirability,
   selectShouldRequestExternalSwapQuote,
 } from "../tradeboxSelectors";
@@ -188,7 +189,7 @@ describe("externalSwapSelectors", () => {
       expect(result).toEqual(mockBaseSwapQuote);
     });
 
-    it("should recalculate amountIn and usdIn for leverageBySize strategy", () => {
+    it("keeps the quoted amountIn for leverageBySize so the pay amount matches the swap calldata TRD-202", () => {
       mockSwapPathStats.totalFeesDeltaUsd = -expandDecimals(10, 30);
 
       const inputsState = createMockState({
@@ -200,9 +201,8 @@ describe("externalSwapSelectors", () => {
       const inputs = selectExternalSwapInputs(inputsState as SyntheticsState);
       expect(inputs?.strategy).toBe("leverageBySize");
 
-      // Align baseOutput.amountIn with the strategy's required amountIn so the quote is not
-      // filtered as stale. Rescaling still fires because inputs.usdOut diverges from
-      // baseOutput.usdOut (oracle vs KyberSwap price).
+      // Align baseOutput.amountIn with the strategy's required amountIn so the quote is not filtered as stale,
+      // while inputs.usdOut still diverges from baseOutput.usdOut (oracle vs KyberSwap price).
       mockBaseSwapQuote.amountIn = inputs!.amountIn;
       mockBaseSwapQuote.usdIn = bigMath.mulDiv(inputs!.amountIn, mockBaseSwapQuote.priceIn, expandDecimals(1, 18));
 
@@ -213,6 +213,7 @@ describe("externalSwapSelectors", () => {
         amountIn: inputs!.amountIn,
         desiredAmountOut: undefined,
         slippage: DEFAULT_SLIPPAGE,
+        inputsKey: selectExternalSwapRequestInputsKey(inputsState as SyntheticsState),
       })!;
 
       const state = createMockState({
@@ -228,11 +229,10 @@ describe("externalSwapSelectors", () => {
 
       const result = selectExternalSwapQuote(state as SyntheticsState);
 
-      const expectedUsdIn = (mockBaseSwapQuote.usdIn * inputs!.usdOut) / mockBaseSwapQuote.usdOut;
-      const expectedAmountIn = bigMath.mulDiv(expectedUsdIn, expandDecimals(1, 18), mockBaseSwapQuote.priceIn);
-
-      expect(result?.usdIn).toBe(expectedUsdIn);
-      expect(result?.amountIn).toBe(expectedAmountIn);
+      expect(result?.amountIn).toBe(mockBaseSwapQuote.amountIn);
+      expect(result?.usdIn).toBe(
+        bigMath.mulDiv(mockBaseSwapQuote.amountIn, tokensData.ETH.prices.minPrice, expandDecimals(1, 18))
+      );
     });
   });
 
@@ -483,6 +483,56 @@ describe("externalSwapSelectors", () => {
       expect(selectExternalSwapDesirability(state)).toBe("optional");
       expect(selectExternalSwapIsLoading(state)).toBe(true);
       expect(selectIsWaitingForExternalSwapQuote(state)).toBe(false);
+    });
+
+    // the quote costs 5 of 1 200 USD (~42 bps); "optional" needs internal costs above 15 bps
+    it.each([
+      {
+        name: "a size edit makes the quote in use stale",
+        internalFeeBps: 100n,
+        change: { toTokenInputValue: "1801" },
+        desirability: "optional",
+        isWaiting: true,
+      },
+      {
+        name: "a size edit makes a quote the internal route beats stale",
+        internalFeeBps: 30n,
+        change: { toTokenInputValue: "1801" },
+        desirability: "optional",
+        isWaiting: false,
+      },
+      {
+        name: "a slippage edit makes the quote in use stale",
+        internalFeeBps: 100n,
+        change: { allowedSlippage: 150 },
+        desirability: "optional",
+        isWaiting: true,
+      },
+    ])("waits for the aggregator quote when $name TRD-202", ({ internalFeeBps, change, desirability, isWaiting }) => {
+      const before = createMockState({ tradebox: { ...defaultState.tradebox, focusedInput: "to" } });
+      const inputs = selectExternalSwapInputs(before)!;
+      mockSwapPathStats.totalFeesDeltaUsd = -(inputs.internalSwapAmounts.usdIn * internalFeeBps) / 10_000n;
+
+      const key = getExternalSwapRequestKey({
+        fromTokenAddress: tokensData.ETH.address,
+        toTokenAddress: tokensData.USDC.address,
+        strategy: inputs.strategy,
+        amountIn: inputs.amountIn,
+        desiredAmountOut: undefined,
+        slippage: DEFAULT_SLIPPAGE,
+        inputsKey: selectExternalSwapRequestInputsKey(before),
+      })!;
+
+      const after = createMockState({
+        tradebox: { ...defaultState.tradebox, focusedInput: "to", ...change },
+        externalSwap: {
+          ...defaultState.externalSwap,
+          requestResult: { status: "success", key, quote: mockBaseSwapQuote },
+        },
+      });
+
+      expect(selectExternalSwapDesirability(after)).toBe(desirability);
+      expect(selectIsWaitingForExternalSwapQuote(after)).toBe(isWaiting);
     });
 
     it("returns true when external routing is required and the quote is still loading", () => {
