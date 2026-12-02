@@ -5352,10 +5352,6 @@ msgstr "Wird vom Unterkonto abgehoben..."
 msgid "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
 msgstr "Stargate akzeptiert derzeit keine {tokenSymbol}-Übertragungen von {networkName}. Versuchen Sie einen anderen Vermögenswert."
 
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
-msgstr "USDT0 akzeptiert derzeit keine {tokenSymbol}-Übertragungen von {networkName}. Versuchen Sie einen anderen Vermögenswert."
-
 #: src/components/PositionSeller/rows/AllowedSlippageRow.tsx
 #: src/components/TradeBox/TradeBoxRows/AllowedSlippageRow.tsx
 msgid "The difference between expected and actual execution price due to volatility. Orders won't execute if slippage exceeds your maximum. Adjust the default in settings.<0/><1/>A low value (e.g. less than -{0}) may cause failed orders during volatility.<2/><3/>Slippage differs from price impact, which is based on open interest imbalances."
@@ -5419,6 +5415,7 @@ msgstr "Die Order wird möglicherweise nicht ausgeführt: Unzureichende Liquidit
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Leverage"
@@ -5745,11 +5742,6 @@ msgstr "Tausch übermittelt"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
 msgstr "Stargate akzeptiert derzeit keine {tokenSymbol}-Übertragungen nach {destinationNetworkName}. Versuchen Sie einen anderen Vermögenswert."
-
-#: src/components/GmxAccountModal/WalletSendView.tsx
-#: src/components/GmxAccountModal/WithdrawalView.tsx
-msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
-msgstr "USDT0 akzeptiert derzeit keine {tokenSymbol}-Übertragungen nach {destinationNetworkName}. Versuchen Sie einen anderen Vermögenswert."
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Expired"
@@ -7800,6 +7792,11 @@ msgstr "Alle entfernen"
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Fewer details"
 msgstr "Weniger Details"
+
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
+msgstr "USDT0 akzeptiert derzeit keine {tokenSymbol}-Übertragungen nach {destinationNetworkName}. Versuchen Sie einen anderen Vermögenswert."
 
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral. Liquidation price varies with {collateralSymbol} price."
@@ -10001,10 +9998,6 @@ msgid "Bridge {tokenSymbol} to {chainName} with"
 msgstr "Bridgen Sie {tokenSymbol} zu {chainName} mit"
 
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
-msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
-msgstr "GLV-Käufe und -Verkäufe sind nicht möglich, solange mindestens ein Markt in diesem GLV geschlossen ist."
-
-#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "Buys, sells and shifts through this pool are unavailable until the market reopens."
 msgstr "Käufe, Verkäufe und Umschichtungen über diesen Pool sind erst wieder möglich, wenn der Markt öffnet."
 
@@ -10766,7 +10759,10 @@ msgstr "Die Position kann beim aktuellen Hebel nicht erhöht werden. Erhöhen Si
 msgid "Max funding factor (long)"
 msgstr "Maximaler Finanzierungsfaktor (Long)"
 
+#: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient collateral to cover order costs"
 msgstr "Unzureichende Sicherheiten, um die Orderkosten zu decken"
@@ -11114,6 +11110,7 @@ msgstr "Vesting stoppen"
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Margin ({0})"
 msgstr "Margin ({0})"
 
@@ -11165,6 +11162,10 @@ msgstr "Sie fließt dem Codeinhaber ({0}) zu."
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
 msgid "Retry external route"
 msgstr "Externe Route erneut versuchen"
+
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
+msgstr "USDT0 akzeptiert derzeit keine {tokenSymbol}-Übertragungen von {networkName}. Versuchen Sie einen anderen Vermögenswert."
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{poolName} pool: won't fill after {closingDate}. Cancel and re-place it in the {targetPoolName} pool."
@@ -12584,6 +12585,10 @@ msgstr "Reiner {indexSymbol} Long. Das Exposure stammt ausschließlich aus der P
 msgid "Total portfolio value"
 msgstr "Gesamtwert des Portfolios"
 
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
+msgstr "GLV-Käufe und -Verkäufe sind nicht möglich, solange mindestens ein Markt in diesem GLV geschlossen ist."
+
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
 msgid "Used referral code"
 msgstr "Verwendeter Empfehlungscode"
@@ -12864,6 +12869,10 @@ msgstr "{0} (extern)"
 msgid "TRIGGER PRICE"
 msgstr "AUSLÖSEPREIS"
 
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
+msgstr ""
+
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
 msgstr "Maximale Abhebung festlegen"
@@ -13105,6 +13114,10 @@ msgstr "Ja, {chosenLabel} als Standard festlegen"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Stabilize Protocol"
 msgstr "Stabilize Protocol"
+
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
+msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"

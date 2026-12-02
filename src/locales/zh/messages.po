@@ -5352,10 +5352,6 @@ msgstr "正在从子账户提取…"
 msgid "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
 msgstr "Stargate 目前不接受从 {networkName} 转账 {tokenSymbol}。请尝试其他资产。"
 
-#: src/components/GmxAccountModal/DepositView.tsx
-msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
-msgstr "USDT0 目前不接受从 {networkName} 转账 {tokenSymbol}。请尝试其他资产。"
-
 #: src/components/PositionSeller/rows/AllowedSlippageRow.tsx
 #: src/components/TradeBox/TradeBoxRows/AllowedSlippageRow.tsx
 msgid "The difference between expected and actual execution price due to volatility. Orders won't execute if slippage exceeds your maximum. Adjust the default in settings.<0/><1/>A low value (e.g. less than -{0}) may cause failed orders during volatility.<2/><3/>Slippage differs from price impact, which is based on open interest imbalances."
@@ -5419,6 +5415,7 @@ msgstr "订单可能无法执行：按最小接收金额完成兑换的流动性
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Leverage"
@@ -5745,11 +5742,6 @@ msgstr "兑换已提交"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
 msgstr "Stargate 目前不接受向 {destinationNetworkName} 转账 {tokenSymbol}。请尝试其他资产。"
-
-#: src/components/GmxAccountModal/WalletSendView.tsx
-#: src/components/GmxAccountModal/WithdrawalView.tsx
-msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
-msgstr "USDT0 目前不接受向 {destinationNetworkName} 转账 {tokenSymbol}。请尝试其他资产。"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Expired"
@@ -7800,6 +7792,11 @@ msgstr "全部移除"
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Fewer details"
 msgstr "收起详情"
+
+#: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/GmxAccountModal/WithdrawalView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
+msgstr "USDT0 目前不接受向 {destinationNetworkName} 转账 {tokenSymbol}。请尝试其他资产。"
 
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral. Liquidation price varies with {collateralSymbol} price."
@@ -10001,10 +9998,6 @@ msgid "Bridge {tokenSymbol} to {chainName} with"
 msgstr "将 {tokenSymbol} 跨链至 {chainName}，可使用"
 
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
-msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
-msgstr "只要此 GLV 中有任一市场休市，就无法买入或卖出 GLV。"
-
-#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "Buys, sells and shifts through this pool are unavailable until the market reopens."
 msgstr "市场重新开放前，无法通过此池买入、卖出或转移流动性。"
 
@@ -10766,7 +10759,10 @@ msgstr "当前杠杆下无法增加仓位。请增加保证金或减小规模。
 msgid "Max funding factor (long)"
 msgstr "最大资金费率因子（做多）"
 
+#: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient collateral to cover order costs"
 msgstr "抵押品不足以支付订单成本"
@@ -11114,6 +11110,7 @@ msgstr "停止归属"
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Margin ({0})"
 msgstr "保证金（{0}）"
 
@@ -11165,6 +11162,10 @@ msgstr "返佣累积给代码所有者（{0}）。"
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
 msgid "Retry external route"
 msgstr "重试外部路由"
+
+#: src/components/GmxAccountModal/DepositView.tsx
+msgid "USDT0 isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
+msgstr "USDT0 目前不接受从 {networkName} 转账 {tokenSymbol}。请尝试其他资产。"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{poolName} pool: won't fill after {closingDate}. Cancel and re-place it in the {targetPoolName} pool."
@@ -12584,6 +12585,10 @@ msgstr "纯 {indexSymbol} 做多。敞口仅来自仓位。"
 msgid "Total portfolio value"
 msgstr "投资组合总价值"
 
+#: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
+msgstr "只要此 GLV 中有任一市场休市，就无法买入或卖出 GLV。"
+
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
 msgid "Used referral code"
 msgstr "已使用的推荐码"
@@ -12864,6 +12869,10 @@ msgstr "{0}（外部）"
 msgid "TRIGGER PRICE"
 msgstr "触发价格"
 
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
+msgstr ""
+
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
 msgstr "设置最大提取量"
@@ -13105,6 +13114,10 @@ msgstr "是，将 {chosenLabel} 设为默认去向"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Stabilize Protocol"
 msgstr "Stabilize Protocol"
+
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
+msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"
