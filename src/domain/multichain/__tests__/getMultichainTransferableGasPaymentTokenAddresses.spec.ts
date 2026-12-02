@@ -1,3 +1,4 @@
+// @vitest-shared-worker
 import { describe, expect, it } from "vitest";
 
 import { getChainName, SettlementChainId, SourceChainId } from "config/chains";
@@ -44,9 +45,9 @@ describe("getMultichainTransferableGasPaymentTokenSymbols", () => {
     expect(result).toMatchInlineSnapshot(`
       "Source; Settlement; Supported Gas Payment Tokens
       Ethereum; Arbitrum; USDC, ETH, USDT
-      BNB; Arbitrum; USDC, USDT
+      BNB; Arbitrum; USDC
       Base; Arbitrum; USDC, ETH
-      BNB; Avalanche; USDC, USDT
+      BNB; Avalanche; USDC
       Base; Avalanche; USDC
       Sepolia; Arbitrum Sepolia; USDC.SG, ETH
       Optimism Sepolia; Arbitrum Sepolia; USDC.SG, ETH"

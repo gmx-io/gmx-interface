@@ -66,7 +66,18 @@ vi.mock("components/Modal/Modal", () => ({
     isVisible ? <div role="dialog">{children}</div> : null,
 }));
 vi.mock("./AddTPSLModal", () => ({
-  AddTPSLModal: ({ isVisible }: { isVisible: boolean }) => (isVisible ? <div>TP/SL form</div> : null),
+  AddTPSLModal: ({
+    isVisible,
+    initialSlPriceInput,
+    onBack,
+  }: ComponentProps<typeof import("./AddTPSLModal").AddTPSLModal>) =>
+    isVisible ? (
+      <div>
+        TP/SL form
+        <input aria-label="SL price" readOnly value={initialSlPriceInput ?? ""} />
+        <button onClick={onBack}>Back to orders</button>
+      </div>
+    ) : null,
 }));
 
 const position = createMockPositionInfo({ account: "0x1111111111111111111111111111111111111111" });
@@ -115,6 +126,7 @@ function confirmed(key: string, pending = tp): PositionOrderInfo {
     data: [],
     uiFeeFactor: undefined,
     validFromTime: 0n,
+    srcChainId: 0n,
     marketInfo: position.marketInfo!,
     indexToken: position.indexToken,
     initialCollateralToken: position.collateralToken,
@@ -144,6 +156,16 @@ describe.each([false, true])("orders modal (mobile: %s)", (isMobile) => {
     state.isMobile = isMobile;
   });
 
+  it("uses the chart price only for the first add form SEC-52", () => {
+    state.batches = [];
+    const view = render(modal({ initialView: "add", initialSlPriceInput: "123" }));
+    const stopInput = () => view.getByLabelText("SL price") as HTMLInputElement;
+    expect(stopInput().value).toBe("123");
+    fireEvent.click(view.getByRole("button", { name: "Back to orders" }));
+    fireEvent.click(view.getAllByRole("button", { name: "Add TP/SL" })[0]);
+    expect(stopInput().value).toBe("");
+  });
+
   it("renders and filters pending entries while blocking Add TP/SL", () => {
     const view = render(modal());
     expect(view.getAllByRole("status")).toHaveLength(2);
@@ -152,17 +174,18 @@ describe.each([false, true])("orders modal (mobile: %s)", (isMobile) => {
     expect(addButton.disabled).toBe(true);
     fireEvent.click(addButton);
     expect(view.queryByText("TP/SL form")).toBeNull();
-    expect(view.getByText("2,500.00")).toBeTruthy();
-    expect(view.getByText("1,500.00")).toBeTruthy();
+    // The $ is plain text in the same span as the number, so match the number at the end of the text
+    expect(view.getByText(/2,500\.00$/)).toBeTruthy();
+    expect(view.getByText(/1,500\.00$/)).toBeTruthy();
 
     fireEvent.click(view.getByRole("button", { name: /Take-Profit/ }));
     expect(view.getAllByRole("status")).toHaveLength(1);
-    expect(view.getByText("2,500.00")).toBeTruthy();
-    expect(view.queryByText("1,500.00")).toBeNull();
+    expect(view.getByText(/2,500\.00$/)).toBeTruthy();
+    expect(view.queryByText(/1,500\.00$/)).toBeNull();
     fireEvent.click(view.getByRole("button", { name: /Stop-Loss/ }));
     expect(view.getAllByRole("status")).toHaveLength(1);
-    expect(view.getByText("1,500.00")).toBeTruthy();
-    expect(view.queryByText("2,500.00")).toBeNull();
+    expect(view.getByText(/1,500\.00$/)).toBeTruthy();
+    expect(view.queryByText(/2,500\.00$/)).toBeNull();
   });
 
   it("keeps pending entries after closing and reopening directly into the add view", () => {
