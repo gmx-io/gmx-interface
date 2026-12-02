@@ -178,10 +178,6 @@ msgstr "アフィリエイトとして獲得したリベート"
 msgid "BonsaiDAO"
 msgstr "BonsaiDAO"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Latest day · {latestDay} (UTC)"
-msgstr "最新日 · {latestDay}（UTC）"
-
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Approval signed"
 msgstr "承認署名完了"
@@ -2571,6 +2567,10 @@ msgstr "アラートアイコン"
 msgid "Passive management"
 msgstr "パッシブ運用"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "アドレスのみで、ラベルは表示しません。2つのEVMチェーンにまたがるウォレットは1回だけ表示されます（EVMアドレスは統合されます）。EVMアドレスからトレーダープロフィールを開けます。Solanaウォレットにはアプリ内のトレーダープロフィールがありません。"
+
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -3405,10 +3405,6 @@ msgstr "クローズ手数料の"
 msgid "FUNDING APR"
 msgstr "ファンディングAPR"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "ArbitrumおよびAvalanche上のGMXトレジャリーウォレット11個で、GMX買い戻しウォレットも含まれます。トークンはOracle価格、GMおよびGLVトークンはプール価値で評価し、Uniswap V3とVenusのポジションも加えています。MegaETHとPendleのポジションは含まれません。"
-
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Search action"
@@ -3699,10 +3695,6 @@ msgstr "Paxos手数料 {fee} · 約2–10分、別ステップ"
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "You have not traded during the selected period"
 msgstr "選択した期間中に取引はありませんでした"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains, plus GMX V1"
-msgstr "すべてのチェーンのパーペチュアルとスワップ、およびGMX V1"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -4037,6 +4029,10 @@ msgstr "テイクプロフィット / ストップロス"
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "4時間ごとに{tokenSymbol}の価格に反映されます。受け取る操作は不要です。"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "ArbitrumおよびAvalanche上のGMXトレジャリーウォレット11個で、GMX買い戻しウォレットも含まれます。トークンはOracle価格、GMおよびGLVトークンはプール価値で評価し、Uniswap V3とVenusのポジションも加えています。MegaETHとPendleのポジションは含まれません。"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Yield trading"
@@ -7219,10 +7215,6 @@ msgstr "Market Increase 失敗"
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
 msgstr "すべての紹介から収益を獲得"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023 · gross, funding excluded"
-msgstr "2023年7月以降 · グロス（ファンディングを除く）"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -11626,10 +11618,6 @@ msgstr "ポジションを決済"
 msgid "with 100x leverage"
 msgstr "100倍レバレッジで"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023 · wallets, not people"
-msgstr "2023年7月以降 · 人数ではなくウォレット数"
-
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
 msgstr "価格への影響はありません。このサイズでの<0/>ロング増加またはショート減少には<1/>単一の約定価格が適用されます。"
@@ -11718,10 +11706,6 @@ msgstr "2021年より稼働する深い流動性と低コストのパーミッ�
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL VOLUME"
 msgstr "総取引高"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
-msgstr "アドレスのみで、ラベルは表示しません。2つのEVMチェーンにまたがるウォレットは1回だけ表示されます（EVMアドレスは統合されます）。EVMアドレスからトレーダープロフィールを開けます。Solanaウォレットにはアプリ内のトレーダープロフィールがありません。"
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"
@@ -13982,6 +13966,10 @@ msgstr "過去30日"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 msgid "Decreasing {indexTokenText} Long: -{sizeDeltaUsdText}"
 msgstr "{indexTokenText} ロングを縮小: -{sizeDeltaUsdText}"
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Latest day · {latestDay}"
+msgstr "最新日 · {latestDay}"
 
 #: src/components/GmList/GmList.tsx
 #: src/components/GmList/GmList.tsx

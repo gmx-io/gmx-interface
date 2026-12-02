@@ -178,10 +178,6 @@ msgstr "作为推广合作方赚取的返佣"
 msgid "BonsaiDAO"
 msgstr "BonsaiDAO"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Latest day · {latestDay} (UTC)"
-msgstr "最近一日 · {latestDay}（UTC）"
-
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Approval signed"
 msgstr "批准已签名"
@@ -2571,6 +2567,10 @@ msgstr "提示图标"
 msgid "Passive management"
 msgstr "被动管理"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "仅显示地址，不显示标签。同一钱包在两条 EVM 链上只出现一次（EVM 地址已合并）。点击 EVM 地址可打开该交易者档案；Solana 钱包在应用中没有交易者档案。"
+
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -3405,10 +3405,6 @@ msgstr "的平仓费"
 msgid "FUNDING APR"
 msgstr "资金费 APR"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "Arbitrum 和 Avalanche 上的 11 个 GMX 国库钱包，其中包括 GMX 回购钱包。代币按 Oracle 价格计价，GM 和 GLV 代币按池价值计价，另含 Uniswap V3 和 Venus 仓位。不包括 MegaETH 和 Pendle 仓位。"
-
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Search action"
@@ -3699,10 +3695,6 @@ msgstr "Paxos 手续费 {fee} · 约 2–10 分钟，单独步骤"
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "You have not traded during the selected period"
 msgstr "您在所选时间段内没有交易记录"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains, plus GMX V1"
-msgstr "永续合约和兑换，所有链，另含 GMX V1"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -4037,6 +4029,10 @@ msgstr "止盈 / 止损"
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "每 4 小时计入 {tokenSymbol} 价格。无需领取。"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "Arbitrum 和 Avalanche 上的 11 个 GMX 国库钱包，其中包括 GMX 回购钱包。代币按 Oracle 价格计价，GM 和 GLV 代币按池价值计价，另含 Uniswap V3 和 Venus 仓位。不包括 MegaETH 和 Pendle 仓位。"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Yield trading"
@@ -7219,10 +7215,6 @@ msgstr "Market Increase 失败"
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
 msgstr "从每次推荐中赚取收益"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023 · gross, funding excluded"
-msgstr "自 2023 年 7 月起 · 毛额，不含资金费"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -11626,10 +11618,6 @@ msgstr "平仓"
 msgid "with 100x leverage"
 msgstr "使用 100x 杠杆"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023 · wallets, not people"
-msgstr "自 2023 年 7 月起 · 按钱包计，而非按人计"
-
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
 msgstr "无价格影响。在此规模下增加做多<0/>或减少做空仓位的<1/>单一成交价格。"
@@ -11718,10 +11706,6 @@ msgstr "去中心化、无需许可的链上交易所，具备深度流动性和
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL VOLUME"
 msgstr "总交易量"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
-msgstr "仅显示地址，不显示标签。同一钱包在两条 EVM 链上只出现一次（EVM 地址已合并）。点击 EVM 地址可打开该交易者档案；Solana 钱包在应用中没有交易者档案。"
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"
@@ -13982,6 +13966,10 @@ msgstr "过去 30 天"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 msgid "Decreasing {indexTokenText} Long: -{sizeDeltaUsdText}"
 msgstr "减少 {indexTokenText} 做多仓位：-{sizeDeltaUsdText}"
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Latest day · {latestDay}"
+msgstr "最近一日 · {latestDay}"
 
 #: src/components/GmList/GmList.tsx
 #: src/components/GmList/GmList.tsx

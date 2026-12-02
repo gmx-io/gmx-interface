@@ -488,16 +488,16 @@ function totalOf(data: { series: Record<string, DailyValues> } | undefined, unit
 
 function totalsItems(users: string | undefined, volume: string | undefined, fees: string | undefined): StatItem[] {
   return [
-    { k: t`Total users`, v: users, m: t`Since Jul 2023 · wallets, not people` },
-    { k: t`Total volume`, v: volume, m: t`Perps and swaps, all chains, plus GMX V1` },
-    { k: t`Total fees`, v: fees, m: t`Since Jul 2023 · gross, funding excluded` },
+    { k: t`Total users`, v: users },
+    { k: t`Total volume`, v: volume },
+    { k: t`Total fees`, v: fees },
   ];
 }
 
 /**
  * All-time totals, each summed from its own document of the stats API: GMX V2 since July 2023, and Solana. Total
  * volume adds GMX V1 on Arbitrum and Avalanche, read from the V1 servers like the previous Stats page did; the stats
- * API has no GMX V1, so users and fees start in July 2023 and say so.
+ * API has no GMX V1, so users and fees start in July 2023.
  */
 function TotalsRow() {
   const users = useStatsPageChart("new-traders");
@@ -521,9 +521,7 @@ export function OverviewTop() {
   const latestDay = summary ? formatPeriod(summary.day, "D", true) : undefined;
   return (
     <div className="flex flex-col gap-8">
-      <SectionHeading>
-        {latestDay ? <Trans>Latest day · {latestDay} (UTC)</Trans> : <Trans>Latest day</Trans>}
-      </SectionHeading>
+      <SectionHeading>{latestDay ? <Trans>Latest day · {latestDay}</Trans> : <Trans>Latest day</Trans>}</SectionHeading>
       <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
         <CardBoundary id="volume">
           <VolumeHeroCard summary={summary} />

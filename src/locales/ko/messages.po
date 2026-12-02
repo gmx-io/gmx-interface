@@ -178,10 +178,6 @@ msgstr "제휴 파트너로서 적립한 리베이트"
 msgid "BonsaiDAO"
 msgstr "BonsaiDAO"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Latest day · {latestDay} (UTC)"
-msgstr "최근 일자 · {latestDay} (UTC)"
-
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Approval signed"
 msgstr "승인 서명 완료"
@@ -2571,6 +2567,10 @@ msgstr "알림 아이콘"
 msgid "Passive management"
 msgstr "패시브 운용"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "라벨 없이 주소만 표시됩니다. 두 EVM 체인에 있는 지갑은 한 번만 표시됩니다(EVM 주소는 통합됨). EVM 주소를 클릭하면 해당 트레이더 프로필이 열립니다. Solana 지갑은 앱에 트레이더 프로필이 없습니다."
+
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -3405,10 +3405,6 @@ msgstr "종료 수수료 대비"
 msgid "FUNDING APR"
 msgstr "펀딩 APR"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "Arbitrum 및 Avalanche의 GMX 트레저리 지갑 11개를 대상으로 하며, GMX 바이백 지갑도 여기에 포함됩니다. 토큰은 Oracle 가격, GM 및 GLV 토큰은 풀 가치로 평가하며, Uniswap V3 및 Venus 포지션도 포함합니다. MegaETH 및 Pendle 포지션은 포함되지 않습니다."
-
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Search action"
@@ -3699,10 +3695,6 @@ msgstr "Paxos 수수료 {fee} · ~2–10분, 별도 단계"
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "You have not traded during the selected period"
 msgstr "선택한 기간 동안 거래 내역이 없습니다"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains, plus GMX V1"
-msgstr "무기한 선물 및 스왑, 모든 체인, GMX V1 포함"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -4037,6 +4029,10 @@ msgstr "익절매 / 손절매"
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "4시간마다 {tokenSymbol} 가격에 반영됩니다. 수령할 필요가 없습니다."
+
+#: src/pages/Stats/statsTabs.ts
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "Arbitrum 및 Avalanche의 GMX 트레저리 지갑 11개를 대상으로 하며, GMX 바이백 지갑도 여기에 포함됩니다. 토큰은 Oracle 가격, GM 및 GLV 토큰은 풀 가치로 평가하며, Uniswap V3 및 Venus 포지션도 포함합니다. MegaETH 및 Pendle 포지션은 포함되지 않습니다."
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Yield trading"
@@ -7219,10 +7215,6 @@ msgstr "Market Increase 실패"
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
 msgstr "모든 추천에서 수익을 얻으십시오"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023 · gross, funding excluded"
-msgstr "2023년 7월부터 · 총액 기준, 펀딩 제외"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -11626,10 +11618,6 @@ msgstr "포지션 종료"
 msgid "with 100x leverage"
 msgstr "100배 레버리지로"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023 · wallets, not people"
-msgstr "2023년 7월부터 · 사람이 아닌 지갑 기준"
-
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
 msgstr "가격 영향 없음. 이 규모에서 롱 증가 또는<0/>숏 감소 시 단일 체결가가<1/>적용됩니다."
@@ -11718,10 +11706,6 @@ msgstr "2021년부터 운영되는 깊은 유동성과 저비용의 탈중앙화
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL VOLUME"
 msgstr "총 거래량"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
-msgstr "라벨 없이 주소만 표시됩니다. 두 EVM 체인에 있는 지갑은 한 번만 표시됩니다(EVM 주소는 통합됨). EVM 주소를 클릭하면 해당 트레이더 프로필이 열립니다. Solana 지갑은 앱에 트레이더 프로필이 없습니다."
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"
@@ -13982,6 +13966,10 @@ msgstr "최근 30일"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 msgid "Decreasing {indexTokenText} Long: -{sizeDeltaUsdText}"
 msgstr "{indexTokenText} 롱 축소: -{sizeDeltaUsdText}"
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Latest day · {latestDay}"
+msgstr "최근 일자 · {latestDay}"
 
 #: src/components/GmList/GmList.tsx
 #: src/components/GmList/GmList.tsx

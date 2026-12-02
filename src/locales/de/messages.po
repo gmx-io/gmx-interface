@@ -178,10 +178,6 @@ msgstr "Als Affiliate verdiente Rückvergütungen"
 msgid "BonsaiDAO"
 msgstr "BonsaiDAO"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Latest day · {latestDay} (UTC)"
-msgstr "Letzter Tag · {latestDay} (UTC)"
-
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Approval signed"
 msgstr "Genehmigung unterzeichnet"
@@ -2571,6 +2567,10 @@ msgstr "Warnsymbol"
 msgid "Passive management"
 msgstr "Passives Management"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "Nur Adressen, keine Labels. Eine Wallet auf zwei EVM-Chains erscheint einmal (EVM-Adressen werden zusammengeführt). Eine EVM-Adresse öffnet ihr Traderprofil; Solana-Wallets haben in der App kein Traderprofil."
+
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -3405,10 +3405,6 @@ msgstr "der Schließgebühr"
 msgid "FUNDING APR"
 msgstr "FUNDING APR"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "Die 11 GMX-Treasury-Wallets auf Arbitrum und Avalanche, darunter die GMX-Rückkauf-Wallet. Token zum Oracle-Preis, GM- und GLV-Token zum Poolwert, dazu Uniswap-V3- und Venus-Positionen. MegaETH- und Pendle-Positionen sind nicht enthalten."
-
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Search action"
@@ -3699,10 +3695,6 @@ msgstr "Paxos-Gebühr {fee} · ~2–10 Min., separater Schritt"
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "You have not traded during the selected period"
 msgstr "Sie haben im ausgewählten Zeitraum nicht gehandelt"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains, plus GMX V1"
-msgstr "Perps und Swaps, alle Chains, plus GMX V1"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -4037,6 +4029,10 @@ msgstr "Take-Profit / Stop-Loss"
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "Fließt alle 4 Stunden in den {tokenSymbol}-Preis ein. Sie müssen nichts beanspruchen."
+
+#: src/pages/Stats/statsTabs.ts
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "Die 11 GMX-Treasury-Wallets auf Arbitrum und Avalanche, darunter die GMX-Rückkauf-Wallet. Token zum Oracle-Preis, GM- und GLV-Token zum Poolwert, dazu Uniswap-V3- und Venus-Positionen. MegaETH- und Pendle-Positionen sind nicht enthalten."
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Yield trading"
@@ -7219,10 +7215,6 @@ msgstr "Market Increase fehlgeschlagen"
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
 msgstr "Verdienen Sie an jeder Empfehlung"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023 · gross, funding excluded"
-msgstr "Seit Juli 2023 · brutto, ohne Funding"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -11626,10 +11618,6 @@ msgstr "Position schließen"
 msgid "with 100x leverage"
 msgstr "mit 100x Hebel"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023 · wallets, not people"
-msgstr "Seit Juli 2023 · Wallets, keine Personen"
-
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
 msgstr "Kein Preiseinfluss. Einzelner Ausführungspreis für das<0/>Erhöhen von Longs oder Verringern von Shorts bei<1/>dieser Größe."
@@ -11718,10 +11706,6 @@ msgstr "Dezentrale, genehmigungsfreie On-Chain-Börse mit tiefer Liquidität und
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "TOTAL VOLUME"
 msgstr "GESAMTVOLUMEN"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
-msgstr "Nur Adressen, keine Labels. Eine Wallet auf zwei EVM-Chains erscheint einmal (EVM-Adressen werden zusammengeführt). Eine EVM-Adresse öffnet ihr Traderprofil; Solana-Wallets haben in der App kein Traderprofil."
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"
@@ -13982,6 +13966,10 @@ msgstr "Letzte 30 Tage"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 msgid "Decreasing {indexTokenText} Long: -{sizeDeltaUsdText}"
 msgstr "Reduzierung von {indexTokenText} Long: -{sizeDeltaUsdText}"
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "Latest day · {latestDay}"
+msgstr "Letzter Tag · {latestDay}"
 
 #: src/components/GmList/GmList.tsx
 #: src/components/GmList/GmList.tsx

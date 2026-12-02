@@ -290,8 +290,8 @@ const numericPages: {
   {
     path: "/stats",
     ids: "22.17 22.18 22.19 22.20 22.21",
-    ready: (page) => page.getByRole("heading", { name: /^Latest day · .+ \(UTC\)$/ }),
-    // The Overview figures under the card titles: the latest day and the totals since July 2023.
+    ready: (page) => page.getByRole("heading", { name: /^Latest day · .+ \d{4}$/ }),
+    // The Overview figures under the card titles: the latest day and the all-time totals.
     issues: async (page) =>
       amountIssues(await page.locator(".numbers.text-h1, .numbers.text-h2").allInnerTexts(), {
         positive: true,

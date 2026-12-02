@@ -523,9 +523,11 @@ export function HoldingsCard() {
   const fadeRef = useFadeIn<HTMLDivElement>(group);
   const groups = getTreasuryGroups();
   const g = groups.find((x) => x.id === group) ?? groups[0];
+  // the largest holding first
   const rows = g.series
     .map((s) => ({ a: s, v: s.parts.reduce((sum, part) => sum + (treasuryHoldings?.byAsset[part] ?? 0), 0) }))
-    .filter((r) => r.v > 0);
+    .filter((r) => r.v > 0)
+    .sort((a, b) => b.v - a.v);
   const total = rows.reduce((sum, r) => sum + r.v, 0);
   const time = treasuryHoldings ? formatSnapshotTime(treasuryHoldings.asOf) : NO_VALUE;
   return (

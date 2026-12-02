@@ -50,6 +50,9 @@ export const CHART_COLORS = {
   s7: "var(--color-red-100)",
   // a GLV vault shows eight assets
   s8: "var(--color-red-700)",
+  // BTC, ETH and SOL show in their own colours: Bitcoin's orange, which the palette lacks, and for ETH and SOL the
+  // palette's blue (s1) and green (s2), a shade off Ethereum's #627EEA and Solana's #14F195
+  btc: "#F7931A",
   other: "var(--color-slate-500)",
   pos: "var(--color-green-500)",
   neg: "var(--color-red-500)",
@@ -66,9 +69,9 @@ export const CHAINS: { key: ChainKey; label: string; color: string }[] = [
   { key: "sol", label: "Solana", color: CHART_COLORS.s2 },
 ];
 export const BUCKETS: { key: BucketKey; label: string; color: string }[] = [
-  { key: "btc", label: "BTC", color: CHART_COLORS.s1 },
-  { key: "eth", label: "ETH", color: CHART_COLORS.s2 },
-  { key: "sol", label: "SOL", color: CHART_COLORS.s3 },
+  { key: "btc", label: "BTC", color: CHART_COLORS.btc },
+  { key: "eth", label: "ETH", color: CHART_COLORS.s1 },
+  { key: "sol", label: "SOL", color: CHART_COLORS.s2 },
   { key: "rwa", label: "RWA", color: CHART_COLORS.s4 },
   { key: "other", label: "Other", color: CHART_COLORS.other },
 ];
@@ -193,6 +196,7 @@ export function getTreasuryNote() {
 export type TreasuryGroupSeries = { key: string; label: string; color: string; parts: TreasuryAssetKey[] };
 export type TreasuryGroup = { id: string; label: string; series: TreasuryGroupSeries[] };
 
+/** ETH and BTC in their colours from the asset charts; GMX in the light blue, as ETH has the palette's blue. */
 export function getTreasuryGroups(): TreasuryGroup[] {
   return [
     {
@@ -200,9 +204,9 @@ export function getTreasuryGroups(): TreasuryGroup[] {
       label: t`Asset type`,
       series: [
         { key: "stable", label: t`Stablecoins`, color: CHART_COLORS.s2, parts: ["stable"] },
-        { key: "eth", label: "ETH", color: CHART_COLORS.s3, parts: ["eth"] },
-        { key: "btc", label: "BTC", color: CHART_COLORS.s4, parts: ["btc"] },
-        { key: "gmx", label: t`GMX (own token)`, color: CHART_COLORS.s1, parts: ["gmx"] },
+        { key: "eth", label: "ETH", color: CHART_COLORS.s1, parts: ["eth"] },
+        { key: "btc", label: "BTC", color: CHART_COLORS.btc, parts: ["btc"] },
+        { key: "gmx", label: t`GMX (own token)`, color: CHART_COLORS.s4, parts: ["gmx"] },
         { key: "other", label: t`Other tokens`, color: CHART_COLORS.other, parts: ["other"] },
       ],
     },
@@ -213,7 +217,7 @@ export function getTreasuryGroups(): TreasuryGroup[] {
         { key: "cash", label: t`Cash and stable pools`, color: CHART_COLORS.s2, parts: ["stable"] },
         { key: "majors", label: t`ETH and BTC`, color: CHART_COLORS.s3, parts: ["eth", "btc"] },
         { key: "other", label: t`Other tokens`, color: CHART_COLORS.other, parts: ["other"] },
-        { key: "gmx", label: t`GMX (own token)`, color: CHART_COLORS.s1, parts: ["gmx"] },
+        { key: "gmx", label: t`GMX (own token)`, color: CHART_COLORS.s4, parts: ["gmx"] },
       ],
     },
   ];
@@ -251,6 +255,15 @@ const GLV_PALETTE = [
   CHART_COLORS.s7,
   CHART_COLORS.s8,
 ];
+/**
+ * BTC, ETH and SOL in a vault: their colours from the asset charts (BUCKETS), and the palette colour each one holds
+ * back from the vault's other assets, its own or, for BTC, the yellow, too close to its orange.
+ */
+const GLV_TOKENS: Partial<Record<string, { color: string; held: string }>> = {
+  BTC: { color: CHART_COLORS.btc, held: CHART_COLORS.s3 },
+  ETH: { color: CHART_COLORS.s1, held: CHART_COLORS.s1 },
+  SOL: { color: CHART_COLORS.s2, held: CHART_COLORS.s2 },
+};
 const glvLabel = (key: string) => (key === "other" ? t`Other` : key.toUpperCase());
 
 /**
@@ -274,20 +287,18 @@ function glvVariants({ axis, vaults }: StatsPageChartData["glv-composition"]): C
       if (a === "other" || b === "other") return a === "other" ? 1 : -1;
       return last(b) - last(a);
     });
+    const token = (key: string) => GLV_TOKENS[key.toUpperCase()];
+    // BTC, ETH and SOL keep their colours; the other assets take the rest of the palette
+    const held = new Set(keys.map((key) => token(key)?.held));
+    const palette = GLV_PALETTE.filter((color) => !held.has(color));
+    const others = keys.filter((key) => key !== "other" && !token(key));
+    const colorOf = (key: string) =>
+      key === "other" ? CHART_COLORS.other : token(key)?.color ?? palette[others.indexOf(key) % palette.length];
     return {
       id: vault.name,
       label: SOLANA_GLV_NAMES[vault.name] ?? vault.name,
       fromIdx: vault.startIdx,
-      series: keys.map((key, i) =>
-        S(
-          {
-            key,
-            label: glvLabel(key),
-            color: key === "other" ? CHART_COLORS.other : GLV_PALETTE[i % GLV_PALETTE.length],
-          },
-          vault.markets[key]
-        )
-      ),
+      series: keys.map((key) => S({ key, label: glvLabel(key), color: colorOf(key) }, vault.markets[key])),
     };
   });
 }
@@ -398,6 +409,7 @@ function buildTabs(): TabConfig[] {
               unit: "usd",
               kind: "flow",
               types: ["bar", "line"],
+              defaultGrain: "M",
               note: t`Swap orders only: swaps inside position orders, GM deposits and withdrawals are not included.`,
             }),
           ],

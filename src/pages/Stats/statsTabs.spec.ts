@@ -4,6 +4,7 @@ import { parseStatsPageChart } from "domain/stats/statsPage/statsPageData";
 
 import { formatChange, formatCompact, formatFull, formatShare } from "./statsFormat";
 import {
+  CHART_COLORS,
   type ChartCardConfig,
   defaultChartStart,
   getStatsTabs,
@@ -73,6 +74,10 @@ describe("chart cards", () => {
 
     expect(volume).toHaveLength(2);
     for (const c of volume) expect(c).toMatchObject({ defaultGrain: "M", types: ["stackedBar", "pct"] });
+  });
+
+  it("opens swap volume monthly", () => {
+    expect(card("swap")).toMatchObject({ defaultGrain: "M" });
   });
 
   it("shows open interest by side for all markets and per asset group, short below the axis", () => {
@@ -186,6 +191,83 @@ describe("liquidity tab", () => {
     expect(glv.note).toContain("Solana vaults by their name on Solana");
     // the other variant pickers stay buttons
     expect(["oi-side", "treasury"].map((id) => Boolean(card(id).variantDropdown))).toEqual([false, false]);
+  });
+});
+
+describe("token colours", () => {
+  const colours = (list: { key: string; color: string }[]) => Object.fromEntries(list.map((s) => [s.key, s.color]));
+
+  it("shows BTC, ETH and SOL in their own colours on the asset and treasury charts", () => {
+    const one = [usd(1)];
+    const byAsset = parseStatsPageChart(
+      "trading-volume-by-asset",
+      series("trading-volume-by-asset", "flow", "2026-11-25", "2026-11-25", {
+        btc: one,
+        eth: one,
+        sol: one,
+        rwa: one,
+        other: one,
+      })
+    );
+    const treasury = parseStatsPageChart(
+      "treasury-by-asset",
+      series("treasury-by-asset", "stock", "2026-11-25", "2026-11-25", {
+        stablecoins: one,
+        eth: one,
+        btc: one,
+        gmx: one,
+        other: one,
+      })
+    );
+    const [byType] = card("treasury").select(treasury).variants!;
+
+    expect(colours(card("pv-bucket").select(byAsset).series!)).toMatchObject({
+      btc: CHART_COLORS.btc,
+      eth: CHART_COLORS.s1,
+      sol: CHART_COLORS.s2,
+    });
+    expect(colours(byType.series)).toMatchObject({ eth: CHART_COLORS.s1, btc: CHART_COLORS.btc, gmx: CHART_COLORS.s4 });
+  });
+
+  it("keeps BTC, ETH and SOL in their colours in a GLV vault; its other assets take the rest of the palette", () => {
+    const size = (n: number) => [usd(n)];
+    const data = parseStatsPageChart("glv-composition", {
+      id: "glv-composition",
+      kind: "stock",
+      unit: "usd",
+      from: "2026-11-25",
+      dataThrough: "2026-11-25",
+      variants: {
+        USDG: {
+          BTC: size(9),
+          ETH: size(8),
+          XRP: size(7),
+          SOL: size(6),
+          ZEC: size(5),
+          LINK: size(4),
+          NEAR: size(3),
+          HYPE: size(2),
+          other: size(1),
+        },
+        "AVAX-USDC": { AVAX: size(3), DOGE: size(2), other: size(1) },
+      },
+    });
+    const [usdg, avax] = card("glv").select(data).variants!;
+
+    // in size order, without the tokens' blue and green, and without the yellow next to BTC's orange
+    expect(colours(usdg.series)).toEqual({
+      BTC: CHART_COLORS.btc,
+      ETH: CHART_COLORS.s1,
+      XRP: CHART_COLORS.s4,
+      SOL: CHART_COLORS.s2,
+      ZEC: CHART_COLORS.s5,
+      LINK: CHART_COLORS.s6,
+      NEAR: CHART_COLORS.s7,
+      HYPE: CHART_COLORS.s8,
+      other: CHART_COLORS.other,
+    });
+    // a vault without them keeps the whole palette
+    expect(avax.series.map((s) => s.color)).toEqual([CHART_COLORS.s1, CHART_COLORS.s2, CHART_COLORS.other]);
   });
 });
 

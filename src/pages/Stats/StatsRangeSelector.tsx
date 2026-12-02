@@ -8,14 +8,16 @@ import { GLIDE } from "./statsMotion";
  * Range selector: a small preview of the whole history with a window over the part shown in the chart above.
  * Drag the window to move it, drag a handle to change where it starts or ends. A focused handle moves with the arrow
  * keys, Page Up / Page Down (bigger steps), Home and End.
+ * It stays quiet under the chart: a low grey track, the part outside the window dimmed, and grey handles that light up
+ * on hover, like the trade chart's resize handle, and turn blue on keyboard focus.
  * The design system has no such component yet (logged as a gap).
  */
 
 type Mode = "start" | "end" | "move";
 
-const TRACK_H = 36;
+const TRACK_H = 24;
 const HANDLE_HIT_W = 24;
-const HANDLE_H = 48;
+const HANDLE_H = 32;
 const PREVIEW_MARGIN = { top: 4, right: 0, bottom: 0, left: 0 };
 const Y_DOMAIN: [number, string] = [0, "auto"];
 const WRAP_STYLE = { height: HANDLE_H };
@@ -161,7 +163,7 @@ export function StatsRangeSelector({
 
   return (
     <div className="relative select-none" style={WRAP_STYLE}>
-      <div ref={trackRef} className="absolute inset-x-0 overflow-hidden rounded-4" style={TRACK_STYLE}>
+      <div ref={trackRef} className="absolute inset-x-0 overflow-hidden rounded-4 bg-slate-800" style={TRACK_STYLE}>
         <ResponsiveContainer width="100%" height={TRACK_H}>
           <AreaChart data={data} margin={PREVIEW_MARGIN}>
             <XAxis dataKey="x" type="number" domain={xDomain} hide />
@@ -172,7 +174,7 @@ export function StatsRangeSelector({
               stroke="var(--color-slate-500)"
               strokeWidth={1}
               fill="var(--color-slate-500)"
-              fillOpacity={0.35}
+              fillOpacity={0.25}
               isAnimationActive={false}
             />
           </AreaChart>
@@ -188,13 +190,11 @@ export function StatsRangeSelector({
         />
         {/* the window: drag to move */}
         <div
-          className={"absolute inset-y-0 cursor-move rounded-4" + glide}
+          className={"absolute inset-y-0 cursor-move" + glide}
           style={styles.window}
           onPointerDown={onDown("move")}
           {...pointer}
-        >
-          <div className="h-full w-full rounded-4 bg-blue-300 opacity-20" />
-        </div>
+        />
       </div>
       {(["start", "end"] as const).map((mode) => {
         const idx = mode === "start" ? start : end;
@@ -215,7 +215,7 @@ export function StatsRangeSelector({
             onKeyDown={onKey(mode)}
             {...pointer}
           >
-            <div className="h-full w-3 rounded-full bg-typography-primary group-focus-visible:bg-blue-300" />
+            <div className="h-full w-3 rounded-full bg-slate-500 transition-colors group-hover:bg-slate-100 group-focus-visible:bg-blue-300" />
           </div>
         );
       })}
