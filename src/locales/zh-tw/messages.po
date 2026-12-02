@@ -8714,6 +8714,10 @@ msgstr "正在更新 {updateOrdersCount} 個 TP/SL 訂單..."
 msgid "Execution price didn't meet acceptable price"
 msgstr "成交價格未達到可接受價格"
 
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Couldn't check which orders are still open. Try again."
+msgstr "無法確認哪些訂單仍未成交。請重試。"
+
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "In which tokens will I receive my rebates?"
 msgstr "我會收到哪些代幣作為回饋金？"
@@ -13037,6 +13041,10 @@ msgstr "{0}（外部）"
 msgid "TRIGGER PRICE"
 msgstr "觸發價格"
 
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
+msgstr ""
+
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
 msgstr "設定最大提取金額"
@@ -13283,6 +13291,10 @@ msgstr "是，將 {chosenLabel} 設為預設目的地"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Stabilize Protocol"
 msgstr "Stabilize Protocol"
+
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
+msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"

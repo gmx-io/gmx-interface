@@ -8714,6 +8714,10 @@ msgstr "{updateOrdersCount} TP/SL-Orders werden aktualisiert..."
 msgid "Execution price didn't meet acceptable price"
 msgstr "Ausführungspreis hat den akzeptablen Preis nicht erreicht"
 
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Couldn't check which orders are still open. Try again."
+msgstr "Es konnte nicht geprüft werden, welche Orders noch offen sind. Versuchen Sie es erneut."
+
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "In which tokens will I receive my rebates?"
 msgstr "In welchen Token erhalte ich meine Rückvergütungen?"
@@ -13037,6 +13041,10 @@ msgstr "{0} (extern)"
 msgid "TRIGGER PRICE"
 msgstr "AUSLÖSEPREIS"
 
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
+msgstr ""
+
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
 msgstr "Maximale Abhebung festlegen"
@@ -13283,6 +13291,10 @@ msgstr "Ja, {chosenLabel} als Standard festlegen"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Stabilize Protocol"
 msgstr "Stabilize Protocol"
+
+#: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
+msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
+msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"
