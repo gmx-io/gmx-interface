@@ -3850,10 +3850,6 @@ msgstr "익절매 / 손절매"
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "4시간마다 {tokenSymbol} 가격에 반영됩니다. 수령할 필요가 없습니다."
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Yield trading"
-msgstr "수익률 트레이딩"
-
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
 msgstr "스테이킹하여 보상 및 거버넌스 권리 획득"
@@ -4345,10 +4341,6 @@ msgstr "브라우저가 이 사이트의 알림을 차단하고 있습니다"
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show error boundary debug trigger"
 msgstr "에러 바운더리 디버그 트리거 표시"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Autocompound"
-msgstr "자동 재투자"
 
 #: src/components/TVChart/Chart.tsx
 msgid "Market graph"
@@ -13947,10 +13939,6 @@ msgstr "트랜잭션이 취소되었습니다"
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Decrease"
 msgstr "Market Decrease 요청"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Delta neutral vaults"
-msgstr "델타 중립 볼트"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Sending shift request..."

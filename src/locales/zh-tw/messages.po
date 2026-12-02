@@ -3850,10 +3850,6 @@ msgstr "止盈 / 止損"
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "每 4 小時計入 {tokenSymbol} 價格。無需領取。"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Yield trading"
-msgstr "收益交易"
-
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
 msgstr "質押以獲取獎勵和治理權"
@@ -4345,10 +4341,6 @@ msgstr "瀏覽器已封鎖此網站的通知"
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show error boundary debug trigger"
 msgstr "顯示錯誤邊界除錯觸發器"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Autocompound"
-msgstr "自動複利"
 
 #: src/components/TVChart/Chart.tsx
 msgid "Market graph"
@@ -13947,10 +13939,6 @@ msgstr "交易已取消"
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Decrease"
 msgstr "申請 Market Decrease"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Delta neutral vaults"
-msgstr "Delta 中性金庫"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Sending shift request..."

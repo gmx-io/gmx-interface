@@ -13,12 +13,7 @@ import morphoIcon from "img/ic_morpho.svg";
 import venusIcon from "img/ic_venus.svg";
 import dolomiteIcon from "img/tokens/ic_dolo.svg";
 
-export type OpportunityTag =
-  | "lending-and-borrowing"
-  | "looping"
-  | "delta-neutral-vaults"
-  | "autocompound"
-  | "yield-trading";
+export type OpportunityTag = "lending-and-borrowing" | "looping";
 
 export type Opportunity = {
   name: string;
@@ -100,9 +95,6 @@ export const useOpportunityTagLabels = () => {
   return {
     "lending-and-borrowing": t`Lending and borrowing`,
     looping: t`Looping`,
-    "delta-neutral-vaults": t`Delta neutral vaults`,
-    autocompound: t`Autocompound`,
-    "yield-trading": t`Yield trading`,
   };
 };
 

@@ -3850,10 +3850,6 @@ msgstr "Take-Profit / Stop-Loss"
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "Versé dans le prix du {tokenSymbol} toutes les 4 heures. Rien à récupérer."
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Yield trading"
-msgstr "Trading de rendement"
-
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
 msgstr "Staker pour des récompenses et droits de gouvernance"
@@ -4345,10 +4341,6 @@ msgstr "Le navigateur bloque les notifications de ce site"
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show error boundary debug trigger"
 msgstr "Afficher le déclencheur de débogage error boundary"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Autocompound"
-msgstr "Réinvestissement automatique"
 
 #: src/components/TVChart/Chart.tsx
 msgid "Market graph"
@@ -13947,10 +13939,6 @@ msgstr "Transaction annulée"
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Decrease"
 msgstr "Demande de Market Decrease"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Delta neutral vaults"
-msgstr "Vaults delta neutre"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Sending shift request..."

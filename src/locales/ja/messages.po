@@ -3850,10 +3850,6 @@ msgstr "テイクプロフィット / ストップロス"
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "4時間ごとに{tokenSymbol}の価格に反映されます。受け取る操作は不要です。"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Yield trading"
-msgstr "利回りトレーディング"
-
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
 msgstr "ステークして報酬とガバナンス権を獲得"
@@ -4345,10 +4341,6 @@ msgstr "ブラウザがこのサイトの通知をブロックしています"
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show error boundary debug trigger"
 msgstr "エラーバウンダリのデバッグトリガーを表示"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Autocompound"
-msgstr "自動複利"
 
 #: src/components/TVChart/Chart.tsx
 msgid "Market graph"
@@ -13947,10 +13939,6 @@ msgstr "トランザクションがキャンセルされました"
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Decrease"
 msgstr "Market Decreaseリクエスト"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Delta neutral vaults"
-msgstr "デルタニュートラルボールト"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Sending shift request..."

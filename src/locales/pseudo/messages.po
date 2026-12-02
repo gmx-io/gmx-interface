@@ -3850,10 +3850,6 @@ msgstr ""
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr ""
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Yield trading"
-msgstr ""
-
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
 msgstr ""
@@ -4344,10 +4340,6 @@ msgstr ""
 
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show error boundary debug trigger"
-msgstr ""
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Autocompound"
 msgstr ""
 
 #: src/components/TVChart/Chart.tsx
@@ -13946,10 +13938,6 @@ msgstr ""
 
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Decrease"
-msgstr ""
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Delta neutral vaults"
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
