@@ -53,6 +53,7 @@ import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
 import {
   PositionInfo,
+  formatCloseSizeInTokens,
   formatLeverage,
   formatLeverageParts,
   formatLiquidationPriceParts,
@@ -97,7 +98,6 @@ import {
   calculateDisplayDecimals,
   formatDeltaUsdParts,
   formatPercentage,
-  formatTokenAmount,
   formatUsdParts,
   parseValue,
 } from "lib/numbers";
@@ -1269,15 +1269,13 @@ export function AddTPSLModal({
                 }
               }}
               tokenSymbol={indexToken.symbol}
-              alternateValue={(() => {
-                if (closeSize.showSizeInTokens) {
-                  return <UsdValue usd={closeSize.closeSizeUsd} />;
-                }
-                if (position.sizeInUsd === 0n) return "0";
-                const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
-                const vm = BigInt(indexToken.visualMultiplier ?? 1);
-                return formatTokenAmount(closeSizeInTokens / vm, indexToken.decimals, indexToken.symbol);
-              })()}
+              alternateValue={
+                closeSize.showSizeInTokens ? (
+                  <UsdValue usd={closeSize.closeSizeUsd} />
+                ) : (
+                  formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
+                )
+              }
               rightHeadline={
                 <button
                   type="button"
@@ -1435,7 +1433,13 @@ export function AddTPSLModal({
           contentClassName="flex flex-col gap-10"
           wrapped
         >
-          <ExitPriceRow price={activeTriggerPrice} isLong={isLong} isSwap={false} fees={activeFees} />
+          <ExitPriceRow
+            price={activeTriggerPrice}
+            isLong={isLong}
+            isSwap={false}
+            fees={activeFees}
+            visualMultiplier={visualMultiplier}
+          />
           <TradeFeesRow {...(activeFees || {})} feesType="decrease" />
           <NetworkFeeRow
             executionFee={isGmxAccountExpressUnavailable ? undefined : totalExecutionFee}

@@ -82,7 +82,7 @@ import {
 } from "domain/synthetics/fees/networkFeeSource";
 import { getExpressExecutionFeeAmount, getExpressGasPrice } from "domain/synthetics/fees/utils/executionFee";
 import { getMarketIndexName, MarketInfo, OFF_HOURS_DOCS_URL } from "domain/synthetics/markets";
-import { formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
+import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import { convertToUsd, getBalanceByBalanceType, TokenBalanceType } from "domain/synthetics/tokens";
 import { getTwapRecommendation } from "domain/synthetics/trade/twapRecommendation";
 import { useCloseSizeInput } from "domain/synthetics/trade/useCloseSizeInput";
@@ -105,7 +105,6 @@ import {
   formatDeltaUsd,
   formatDeltaUsdParts,
   formatPercentage,
-  formatTokenAmount,
   formatTokenAmountWithUsdParts,
   formatUsd,
   numberParts,
@@ -1169,18 +1168,12 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
       }
     };
 
-    const closeAlternateValue = (() => {
-      if (closeDisplayMode === "token") {
-        return <UsdValue usd={closeSizeHook.closeSizeUsd} />;
-      }
-      if (!selectedPosition || !toToken || selectedPosition.sizeInUsd === 0n) {
-        return "0";
-      }
-      const closeSizeInTokens =
-        (closeSizeHook.closeSizeUsd * selectedPosition.sizeInTokens) / selectedPosition.sizeInUsd;
-      const visualMultiplier = BigInt(toToken.visualMultiplier ?? 1);
-      return formatTokenAmount(closeSizeInTokens / visualMultiplier, toToken.decimals, toToken.symbol);
-    })();
+    const closeAlternateValue =
+      closeDisplayMode === "token" ? (
+        <UsdValue usd={closeSizeHook.closeSizeUsd} />
+      ) : (
+        formatCloseSizeInTokens(selectedPosition, closeSizeHook.closeSizeUsd)
+      );
 
     return (
       <>

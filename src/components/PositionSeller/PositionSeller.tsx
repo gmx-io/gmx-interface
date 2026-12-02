@@ -60,7 +60,7 @@ import { OrderType } from "domain/synthetics/orders";
 import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marginDeposit";
 import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
-import { formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
+import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
   getIsSplitReceiveAvailable,
@@ -85,14 +85,7 @@ import { useLocalizedMap } from "lib/i18n";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { initDecreaseOrderMetricData, sendOrderSubmittedMetric, sendTxnValidationErrorMetric } from "lib/metrics/utils";
-import {
-  expandDecimals,
-  formatAmountFree,
-  formatDeltaUsdParts,
-  formatPercentage,
-  formatTokenAmount,
-  parseValue,
-} from "lib/numbers";
+import { expandDecimals, formatAmountFree, formatDeltaUsdParts, formatPercentage, parseValue } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useJsonRpcProvider } from "lib/rpc";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
@@ -1200,19 +1193,13 @@ export function PositionSeller() {
                       }
                     }}
                     tokenSymbol={position?.indexToken?.symbol}
-                    alternateValue={(() => {
-                      if (closeSize.showSizeInTokens) {
-                        return <UsdValue usd={closeSize.closeSizeUsd} />;
-                      }
-                      if (!position || !toToken || position.sizeInUsd === 0n) return "0";
-                      const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
-                      const visualMultiplier = BigInt(toToken.visualMultiplier ?? 1);
-                      return formatTokenAmount(
-                        closeSizeInTokens / visualMultiplier,
-                        toToken.decimals,
-                        indexTokenDisplaySymbol
-                      );
-                    })()}
+                    alternateValue={
+                      closeSize.showSizeInTokens ? (
+                        <UsdValue usd={closeSize.closeSizeUsd} />
+                      ) : (
+                        formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
+                      )
+                    }
                     rightHeadline={
                       <button
                         type="button"

@@ -25,7 +25,7 @@ export function ExitPriceRow({
   isLong: boolean;
   isSwap: boolean;
   fees: TradeFees | undefined;
-  visualMultiplier?: number;
+  visualMultiplier: number | undefined;
 }) {
   const cappedPriceImpact = getCappedPriceImpactPercentageFromFees({ fees, isSwap });
   const exitPrice =

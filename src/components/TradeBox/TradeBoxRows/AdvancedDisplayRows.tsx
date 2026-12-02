@@ -5,13 +5,13 @@ import {
   selectIsSetAcceptablePriceImpactEnabled,
   selectShowDebugValues,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
+import { selectSelectedMarketVisualMultiplier } from "context/SyntheticsStateContext/selectors/shared/marketSelectors";
 import {
   selectTradeboxAdvancedOptions,
   selectTradeboxDecreasePositionAmounts,
   selectTradeboxDefaultTriggerAcceptablePriceImpactBps,
   selectTradeboxFees,
   selectTradeboxIncreasePositionAmounts,
-  selectTradeboxMarkPrice,
   selectTradeboxNextPositionValues,
   selectTradeboxExistingPositionForPreview,
   selectTradeboxSelectedTriggerAcceptablePriceImpactBps,
@@ -206,7 +206,7 @@ export function TradeBoxAdvancedGroups({
   );
 
   const isVisible = options.advancedDisplay;
-  const markPrice = useSelector(selectTradeboxMarkPrice);
+  const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
 
   return (
     <ExpandableRow
@@ -220,7 +220,13 @@ export function TradeBoxAdvancedGroups({
       wrapped
     >
       {isTrigger ? (
-        <ExitPriceRow isSwap={isSwap} fees={fees} price={isTrigger ? limitPrice : markPrice} isLong={isLong} />
+        <ExitPriceRow
+          isSwap={isSwap}
+          fees={fees}
+          price={limitPrice}
+          isLong={isLong}
+          visualMultiplier={visualMultiplier}
+        />
       ) : null}
       {(isLimit || isTrigger || isTwap) && !isSwap && isSetAcceptablePriceImpactEnabled && (
         <>
