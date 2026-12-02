@@ -5,6 +5,7 @@ import cx from "classnames";
 import { type ReactNode, useMemo, useState } from "react";
 import { ResponsiveContainer, Sankey, Tooltip, Treemap } from "recharts";
 
+import { ARBITRUM, AVALANCHE, getChainName, MEGAETH } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
 import {
   aggregate,
@@ -28,6 +29,10 @@ import type {
   TreasuryHoldings,
 } from "domain/stats/statsPage/statsPageData";
 import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
+import { getTreasuryAssetRows } from "domain/stats/treasury/treasuryAssetRows";
+import type { TreasuryEntryType } from "domain/stats/treasury/types";
+import { useTreasuryAllChains } from "domain/stats/treasury/useTreasuryAllChains";
+import { useMarkets } from "domain/synthetics/markets/useMarkets";
 import { shortenAddress } from "lib/legacy";
 import { formatPercentage, formatUsd, numberToBigint } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
@@ -35,6 +40,7 @@ import { useBreakpoints } from "lib/useBreakpoints";
 import AddressView from "components/AddressView/AddressView";
 import { AppCard, AppCardSection } from "components/AppCard/AppCard";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
+import TokenIcon from "components/TokenIcon/TokenIcon";
 
 import { grainOptions } from "./StatsChartCard";
 import { ChartTip, ChartTipRow, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
@@ -93,6 +99,8 @@ function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
 }
 
 const SCROLL_TABLE = "-mx-16 max-h-[360px] overflow-auto md:-mx-20";
+// the treasury assets table is full width and long: a taller window onto it
+const TALL_SCROLL_TABLE = "-mx-16 max-h-[520px] overflow-auto md:-mx-20";
 
 /** A coloured dot with its style kept stable between renders. */
 function Dot({ color, className }: { color: string; className?: string }) {
@@ -552,6 +560,127 @@ export function HoldingsCard() {
         </div>
       ) : (
         <StatsStatus state={dataState} className="min-h-[200px]" />
+      )}
+    </Card>
+  );
+}
+
+/* ---------------- treasury assets ---------------- */
+function treasuryTypeLabel(type: TreasuryEntryType) {
+  switch (type) {
+    case "token":
+      return t`Token`;
+    case "gmxV2":
+      return "GM";
+    case "glv":
+      return "GLV";
+    case "uniswapV3":
+      return "Uniswap V3";
+    case "venus":
+      return "Venus";
+    case "pendle":
+      return "Pendle";
+  }
+}
+
+/** A token amount: short from 1,000 up ("1.23M"), else up to four significant digits ("0.5231"). */
+function formatUnits(amount: number | undefined) {
+  if (amount === undefined) return NO_VALUE;
+  return Math.abs(amount) >= 1000
+    ? formatCompact(amount, "count", 2)
+    : amount.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+}
+
+/**
+ * Every asset of the treasury, read live from the chains with the previous Stats page's treasury hooks: unlike the
+ * cards above (stats API), it includes MegaETH and Pendle. Loads only with the Protocol tab.
+ */
+export function TreasuryAssetsCard() {
+  const treasury = useTreasuryAllChains();
+  const arbitrumMarkets = useMarkets(ARBITRUM).marketsData;
+  const avalancheMarkets = useMarkets(AVALANCHE).marketsData;
+  const megaethMarkets = useMarkets(MEGAETH).marketsData;
+  const rows = useMemo(
+    () =>
+      treasury
+        ? getTreasuryAssetRows(treasury.assets, {
+            [ARBITRUM]: arbitrumMarkets,
+            [AVALANCHE]: avalancheMarkets,
+            [MEGAETH]: megaethMarkets,
+          })
+        : undefined,
+    [treasury, arbitrumMarkets, avalancheMarkets, megaethMarkets]
+  );
+  const total = rows?.reduce((sum, r) => sum + r.usd, 0) ?? 0;
+  const assetCount = rows?.length ?? 0;
+  const share = (usd: number) => formatShare(total > 0 ? (usd / total) * 100 : 0);
+  return (
+    <Card span2>
+      <CardHead
+        title={t`Treasury assets`}
+        eyebrow={rows ? plural(assetCount, { one: "Live · # asset", other: "Live · # assets" }) : undefined}
+        note={t`Every asset in the 11 GMX treasury wallets, read live from Arbitrum, Avalanche and MegaETH: tokens, GM and GLV tokens, and Uniswap V3, Venus and Pendle positions, at current prices. A token without a price, like esGMX, counts as $0. The figures above leave out MegaETH and Pendle, so their total can differ.`}
+      />
+      {rows ? (
+        <div className={TALL_SCROLL_TABLE}>
+          <Table>
+            <thead className="sticky top-0 z-[1] bg-slate-900">
+              <TableTheadTr>
+                <TableTh>
+                  <Trans>Asset</Trans>
+                </TableTh>
+                <TableTh>
+                  <Trans>Chain</Trans>
+                </TableTh>
+                <TableTh>
+                  <Trans>Type</Trans>
+                </TableTh>
+                <TableTh className="!text-right">
+                  <Trans>Amount</Trans>
+                </TableTh>
+                <TableTh className="!text-right">
+                  <Trans>Value</Trans>
+                </TableTh>
+                <TableTh className="!text-right">
+                  {t({ message: "Share", context: "Part of the total, in percent" })}
+                </TableTh>
+              </TableTheadTr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <TableTr key={r.key}>
+                  <TableTd className="whitespace-nowrap font-medium">
+                    <span className="flex items-center gap-8">
+                      {/* the icon's place is kept when a token has no icon, so the names line up */}
+                      <span className="flex size-20 shrink-0 items-center">
+                        {r.icon ? <TokenIcon symbol={r.icon} displaySize={20} /> : null}
+                      </span>
+                      {r.name}
+                    </span>
+                  </TableTd>
+                  <TableTd className="whitespace-nowrap text-typography-secondary">{getChainName(r.chainId)}</TableTd>
+                  <TableTd className="whitespace-nowrap text-typography-secondary">{treasuryTypeLabel(r.type)}</TableTd>
+                  <TableTd className="whitespace-nowrap text-right numbers">{formatUnits(r.amount)}</TableTd>
+                  <TableTd className="whitespace-nowrap text-right numbers">{formatFull(r.usd, "usd")}</TableTd>
+                  <TableTd className="text-right text-typography-secondary numbers">{share(r.usd)}</TableTd>
+                </TableTr>
+              ))}
+            </tbody>
+            <tfoot className="sticky bottom-0 bg-slate-900">
+              <TableTr>
+                <TableTd className="font-medium" colSpan={4}>
+                  <Trans>Total</Trans>
+                </TableTd>
+                <TableTd className="whitespace-nowrap text-right font-medium numbers">
+                  {formatFull(total, "usd")}
+                </TableTd>
+                <TableTd className="text-right text-typography-secondary numbers">{share(total)}</TableTd>
+              </TableTr>
+            </tfoot>
+          </Table>
+        </div>
+      ) : (
+        <StatsStatus state="loading" className="min-h-[240px]" />
       )}
     </Card>
   );

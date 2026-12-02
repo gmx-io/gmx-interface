@@ -269,6 +269,7 @@ msgstr "在 USDG 池中，TWAP 訂單持有 USDG。系統會先轉換您的 USDC
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Type"
 msgstr "類型"
 
@@ -982,6 +983,10 @@ msgstr "零費用額度不足"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "..."
 msgstr "..."
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Treasury assets"
+msgstr "國庫資產"
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Since position opened"
@@ -1945,6 +1950,10 @@ msgstr "轉帳前請從 GMX 和 GLP 歸屬期金庫提取所有代幣"
 msgid "Go to affiliate dashboard"
 msgstr "前往聯盟夥伴儀表板"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Every asset in the 11 GMX treasury wallets, read live from Arbitrum, Avalanche and MegaETH: tokens, GM and GLV tokens, and Uniswap V3, Venus and Pendle positions, at current prices. A token without a price, like esGMX, counts as $0. The figures above leave out MegaETH and Pendle, so their total can differ."
+msgstr "GMX 國庫 11 個錢包中的所有資產，即時讀取自 Arbitrum、Avalanche 與 MegaETH：代幣、GM 與 GLV 代幣，以及 Uniswap V3、Venus 與 Pendle 部位，按目前價格計算。沒有價格的代幣（如 esGMX）以 $0 計。上方數據不含 MegaETH 與 Pendle，因此合計可能不同。"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "此數量尚不可提取。目前可提取：{executableAmountText} GMX / esGMX"
@@ -2407,6 +2416,7 @@ msgstr "推廣夥伴地址："
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Total"
 msgstr "總計"
@@ -7577,6 +7587,10 @@ msgid "TP"
 msgstr "止盈"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Token"
+msgstr "代幣"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "In liquidity (LP pools)"
 msgstr "流動性池中（LP 池）"
 
@@ -9353,6 +9367,7 @@ msgstr "較短的時間範圍可能無法反映長期績效。"
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Asset"
 msgstr "資產"
@@ -10537,6 +10552,7 @@ msgstr "沒有符合搜尋條件的機會"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgctxt "Part of the total, in percent"
 msgid "Share"
 msgstr "佔比"
@@ -10907,6 +10923,7 @@ msgstr "這也會移除代您交易的機器人和應用程式的工作階段。
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/OrderItem/OrderItem.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Amount"
@@ -13212,6 +13229,10 @@ msgstr "透過 Chainlink 為 GMX 量身打造的透明、亞秒級價格饋送�
 msgid "Stake esGMX"
 msgstr "質押 esGMX"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "{assetCount, plural, one {Live · # asset} other {Live · # assets}}"
+msgstr "{assetCount, plural, one {即時 · # 項資產} other {即時 · # 項資產}}"
+
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "GMX pool"
 msgstr "GMX 池"
@@ -14272,6 +14293,7 @@ msgid "Receiving as {receivingWallet}. Turning off won't affect your other devic
 msgstr "正在以 {receivingWallet} 接收。關閉不會影響您的其他裝置。"
 
 #: src/pages/Stats/StatsOverview.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Value"
 msgstr "數值"
 
@@ -14561,6 +14583,7 @@ msgstr "在兌換分頁 · 單獨到帳"
 msgid "Direct with Paxos"
 msgstr "透過 Paxos 直接轉換"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Chain"
 msgstr "鏈"
