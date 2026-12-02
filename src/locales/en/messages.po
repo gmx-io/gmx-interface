@@ -2688,6 +2688,7 @@ msgstr "Start unrealized PnL before fees"
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Shift GM"
 msgstr "Shift GM"
 
@@ -6918,10 +6919,6 @@ msgstr "<0>GMX executes trades against a dynamically balanced liquidity pool, un
 msgid "Read more"
 msgstr "Read more"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Shift is not available yet."
-msgstr "Shift is not available yet."
-
 #: src/domain/tokens/gasPaymentTokenApproval.ts
 msgid "Approve {tokenSymbol} for Express fees"
 msgstr "Approve {tokenSymbol} for Express fees"
@@ -9868,6 +9865,10 @@ msgstr "Receiver has not staked GLP tokens before"
 msgid "Already live"
 msgstr "Already live"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "No compatible GM pools are available for this shift."
+msgstr "No compatible GM pools are available for this shift."
+
 #: src/components/Referrals/shared/cards/ClaimableRebatesCard.tsx
 msgid "Claim rebates"
 msgstr "Claim rebates"
@@ -10240,6 +10241,11 @@ msgstr "Minimum capital used of {0} required to qualify for rankings"
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
 msgstr "{markets} trading has moved to USDG pools"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "To GM pool"
+msgstr "To GM pool"
 
 #: src/pages/Dashboard/AssetDropdown.tsx
 #: src/pages/Dashboard/AssetDropdown.tsx
@@ -11123,6 +11129,11 @@ msgstr "Some of your staked tokens are still reserved in the GMX vault. Withdraw
 msgid "Set short Limit @ {formattedPrice}"
 msgstr "Set short Limit @ {formattedPrice}"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "From GM pool"
+msgstr "From GM pool"
+
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
 msgstr "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
@@ -11733,6 +11744,10 @@ msgstr "Insufficient {0} balance"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token ETH"
 msgstr "Express Trading is unavailable for wrapping or unwrapping native token ETH"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Confirm shift"
+msgstr "Confirm shift"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Relay fee exceeds the maximum allowed"

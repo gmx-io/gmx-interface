@@ -18,7 +18,10 @@ export function buildGmsolLiquidityTransactions({
   owner: string;
   recentBlockhash: string;
 }) {
-  const market = GMSOL_MARKETS.find((entry) => entry.marketTokenAddress === quote.params.market_token);
+  const market = GMSOL_MARKETS.find(
+    (entry) =>
+      entry.marketTokenAddress === (quote.kind === "shift" ? quote.params.from_market_token : quote.params.market_token)
+  );
   if (!market) throw new Error("Unsupported Solana liquidity market");
   const poolTokens = { long_token: market.longTokenAddress, short_token: market.shortTokenAddress };
   const options = {
@@ -37,6 +40,9 @@ export function buildGmsolLiquidityTransactions({
   };
   let transactions: GmsolSdk.TransactionGroup;
   switch (quote.kind) {
+    case "shift":
+      transactions = sdk.create_shifts([{ ...quote.params, receiver: owner }], options);
+      break;
     case "deposit":
       transactions = sdk.create_deposits([{ ...quote.params, receiver: owner }], options);
       break;

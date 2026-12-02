@@ -1,3 +1,4 @@
+import { t } from "@lingui/macro";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSWRConfig } from "swr";
 
@@ -47,6 +48,7 @@ import { WRAPPED_SOL_MINT } from "./liquidityAddresses";
 import { getGmsolDepositAmounts } from "./liquidityFormAmounts";
 import { liquidityOperations } from "./liquidityOperations";
 import { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
+import { getGmsolShiftTargets } from "./shiftMarkets";
 import type { GmsolLiquidityInput } from "./simulateLiquidity";
 import { useGmsolLiquidityQuote } from "./useGmsolLiquidityQuote";
 
@@ -99,6 +101,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     setSecondValue("");
     setLpValue("");
   }, [operation, setFirstValue, setSecondValue, setLpValue]);
+  const [shiftTarget, setShiftTarget] = useState<string>();
   const [receiveNativeSol, setReceiveNativeSol] = useState(true);
   const [stage, setStage] = useState<PoolLiquidityFormState["stage"]>("idle");
   const [error, setError] = useState<string>();
@@ -131,6 +134,17 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   }, []);
   const poolInfo = poolAddress ? marketsInfo?.[poolAddress] : undefined;
   const isGlv = isGlvInfo(poolInfo);
+  const shiftTargets =
+    !isGlv && poolAddress
+      ? getGmsolShiftTargets(poolAddress).filter((target) => {
+          const info = marketsInfo?.[target.marketTokenAddress];
+          return info && !info.isDisabled && depositTokens?.[target.marketTokenAddress];
+        })
+      : [];
+  const toMarketAddress = shiftTargets.some((target) => target.marketTokenAddress === shiftTarget)
+    ? shiftTarget
+    : shiftTargets[0]?.marketTokenAddress;
+  const toToken = toMarketAddress ? depositTokens?.[toMarketAddress] : undefined;
   const glv = isGlv ? pools.glvAccounts?.find((entry) => entry.address === poolAddress) : undefined;
   const eligible = glv?.markets.filter((entry) => operation !== Operation.Deposit || entry.isDepositAllowed) ?? [];
   const marketAddress = isGlv
@@ -174,6 +188,10 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       slippageBps: BigInt(slippage),
       receiveNativeSol,
     };
+    if (operation === Operation.Shift)
+      return !isGlv && !poolInfo?.isDisabled && toMarketAddress && tokenAmount !== undefined && tokenAmount > 0n
+        ? { ...common, operation: "shift", tokenAmount, toMarketAddress }
+        : undefined;
     if (operation === Operation.Withdrawal)
       return tokenAmount !== undefined && tokenAmount > 0n
         ? { ...common, operation: "withdrawal", tokenAmount }
@@ -216,6 +234,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     poolAddress,
     operation,
     tokenAmount,
+    toMarketAddress,
+    poolInfo?.isDisabled,
     first,
     firstAmount,
     mode,
@@ -228,6 +248,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     networkId,
     poolAddress,
     marketAddress,
+    toMarketAddress,
     operation,
     mode,
     first?.address,
@@ -330,32 +351,36 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const outputs =
     !quote || !lp || !long || !short
       ? []
-      : quote.kind === "deposit" || quote.kind === "glvDeposit"
-        ? [{ token: lp, amount: quote.outputAmount, minimum: quote.params.min_receive_amount }]
-        : long.address === short.address
-          ? [
-              {
-                token: long.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : long,
-                amount: quote.longOutputAmount + quote.shortOutputAmount,
-                minimum:
-                  quote.params.min_long_receive_amount !== undefined &&
-                  quote.params.min_short_receive_amount !== undefined
-                    ? quote.params.min_long_receive_amount + quote.params.min_short_receive_amount
-                    : undefined,
-              },
-            ]
-          : [
-              {
-                token: long.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : long,
-                amount: quote.longOutputAmount,
-                minimum: quote.params.min_long_receive_amount,
-              },
-              {
-                token: short.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : short,
-                amount: quote.shortOutputAmount,
-                minimum: quote.params.min_short_receive_amount,
-              },
-            ];
+      : quote.kind === "shift"
+        ? toToken
+          ? [{ token: toToken, amount: quote.outputAmount, minimum: quote.params.min_to_market_token_amount }]
+          : []
+        : quote.kind === "deposit" || quote.kind === "glvDeposit"
+          ? [{ token: lp, amount: quote.outputAmount, minimum: quote.params.min_receive_amount }]
+          : long.address === short.address
+            ? [
+                {
+                  token: long.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : long,
+                  amount: quote.longOutputAmount + quote.shortOutputAmount,
+                  minimum:
+                    quote.params.min_long_receive_amount !== undefined &&
+                    quote.params.min_short_receive_amount !== undefined
+                      ? quote.params.min_long_receive_amount + quote.params.min_short_receive_amount
+                      : undefined,
+                },
+              ]
+            : [
+                {
+                  token: long.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : long,
+                  amount: quote.longOutputAmount,
+                  minimum: quote.params.min_long_receive_amount,
+                },
+                {
+                  token: short.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : short,
+                  amount: quote.shortOutputAmount,
+                  minimum: quote.params.min_short_receive_amount,
+                },
+              ];
   const balanceError = !wallet.address
     ? undefined
     : fields.some((entry) => entry.token.walletBalance === undefined)
@@ -387,13 +412,21 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         : [],
     slippageBps: slippage,
     onSlippageChange: settings.setSavedAllowedSlippage,
-    markets: eligible.map((entry) => ({
-      address: entry.address,
-      label: marketsInfo?.[entry.address]?.name ?? entry.address,
-    })),
-    selectedMarket: marketAddress ?? "",
+    markets:
+      operation === Operation.Shift
+        ? shiftTargets.map((entry) => ({
+            address: entry.marketTokenAddress,
+            label: marketsInfo?.[entry.marketTokenAddress]?.name ?? entry.marketTokenAddress,
+          }))
+        : eligible.map((entry) => ({
+            address: entry.address,
+            label: marketsInfo?.[entry.address]?.name ?? entry.address,
+          })),
+    sourceMarketName: operation === Operation.Shift ? poolInfo?.name : undefined,
+    selectedMarket: (operation === Operation.Shift ? toMarketAddress : marketAddress) ?? "",
     onMarketChange: (next) => {
-      setMarket(next);
+      if (operation === Operation.Shift) setShiftTarget(next);
+      else setMarket(next);
       setFirstValue("");
       setSecondValue("");
       setLpValue("");
@@ -406,16 +439,16 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     connected: Boolean(wallet.address),
     restoring: wallet.isRestoring,
     busy: busy || operationState.busy || sharedBusy,
-    error: error ?? balanceError ?? preview.error?.message ?? operationError,
+    error:
+      error ??
+      (operation === Operation.Shift && (isGlv || !toMarketAddress || poolInfo?.isDisabled)
+        ? t`No compatible GM pools are available for this shift.`
+        : undefined) ??
+      balanceError ??
+      preview.error?.message ??
+      operationError,
     canReview: Boolean(
-      quoteReady &&
-        !balanceError &&
-        wallet.address &&
-        wallet.signTransaction &&
-        !submission &&
-        !sharedBusy &&
-        !busy &&
-        operation !== Operation.Shift
+      quoteReady && !balanceError && wallet.address && wallet.signTransaction && !submission && !sharedBusy && !busy
     ),
     stage:
       stage === "review" && review

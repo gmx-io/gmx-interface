@@ -14,6 +14,7 @@ export type GmsolLiquidityRequestIdentity = {
   kind: keyof typeof abi;
   market: string;
   glv?: string;
+  toMarket?: string;
 };
 const EVENT_IX_TAG = [228, 69, 165, 46, 81, 203, 154, 29];
 const decodeAddress = (reader: LiquidityInstructionReader) => getAddressDecoder().decode(reader.read(32));

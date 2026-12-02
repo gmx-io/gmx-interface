@@ -32,6 +32,7 @@ import {
   gmsolLiquidityAta,
   gmsolLiquidityPda,
 } from "./liquidityAddresses";
+import { getGmsolShiftTargets } from "./shiftMarkets";
 import type { GmsolLiquidityQuote } from "./simulateLiquidity";
 
 export type GmsolLiquidityPlan = {
@@ -75,18 +76,26 @@ export function decodeLiquidityTransaction(
 }
 
 const names = {
+  shift: "create_shift",
   deposit: "create_deposit",
   withdrawal: "create_withdrawal",
   glvDeposit: "create_glv_deposit",
   glvWithdrawal: "create_glv_withdrawal",
 } as const;
-// All four pinned SDK builders default to 200,000 lamports (not the order fee).
-const executionFees = { deposit: 200_000n, withdrawal: 200_000n, glvDeposit: 200_000n, glvWithdrawal: 200_000n };
+// Pinned SDK builders default to 200,000 lamports (not the order fee).
+const executionFees = {
+  shift: 200_000n,
+  deposit: 200_000n,
+  withdrawal: 200_000n,
+  glvDeposit: 200_000n,
+  glvWithdrawal: 200_000n,
+};
 
 async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
   const { quote, owner } = plan;
   const decoded = decodeGmsolLiquidityInstruction(copy(ix.data), ix.accounts?.map((account) => account.address) ?? []);
   requireLiquidity(decoded.name === names[quote.kind], "Unexpected Solana liquidity operation");
+  if (quote.kind === "shift") return validateShiftRequest(decoded, plan.owner, quote);
   const { reader, accounts } = decoded;
   const nonce = reader.read(32);
   const seed = decoded.name.slice("create_".length);
@@ -199,12 +208,70 @@ async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
     request,
     tokenSpends,
     market,
+    target: undefined,
     glv,
     executionLamports: executionFees[quote.kind],
     wrapLamports: quote.payWithNativeSol
       ? (market.longTokenAddress === WRAPPED_SOL_MINT ? longAmount : 0n) +
         (market.shortTokenAddress === WRAPPED_SOL_MINT ? shortAmount : 0n)
       : 0n,
+  };
+}
+
+async function validateShiftRequest(
+  decoded: ReturnType<typeof decodeGmsolLiquidityInstruction>,
+  owner: string,
+  quote: Extract<GmsolLiquidityQuote, { kind: "shift" }>
+) {
+  const { reader, accounts } = decoded;
+  const request = await gmsolLiquidityPda("shift", [GMSOL_STORE_ADDRESS, owner], reader.read(32));
+  const market = GMSOL_MARKETS.find((entry) => entry.marketTokenAddress === quote.params.from_market_token);
+  const target = getGmsolShiftTargets(quote.params.from_market_token).find(
+    (entry) => entry.marketTokenAddress === quote.params.to_market_token
+  );
+  requireLiquidity(market && target, "Unsupported Solana shift target");
+  const expected: Record<string, string> = {
+    owner,
+    receiver: owner,
+    store: GMSOL_STORE_ADDRESS,
+    from_market: await gmsolLiquidityPda("market", [GMSOL_STORE_ADDRESS, market.marketTokenAddress]),
+    to_market: await gmsolLiquidityPda("market", [GMSOL_STORE_ADDRESS, target.marketTokenAddress]),
+    shift: request,
+    from_market_token: market.marketTokenAddress,
+    to_market_token: target.marketTokenAddress,
+    from_market_token_escrow: await gmsolLiquidityAta(request, market.marketTokenAddress),
+    to_market_token_escrow: await gmsolLiquidityAta(request, target.marketTokenAddress),
+    from_market_token_source: await gmsolLiquidityAta(owner, market.marketTokenAddress),
+    to_market_token_ata: await gmsolLiquidityAta(owner, target.marketTokenAddress),
+    system_program: SOLANA_SYSTEM_PROGRAM_ID,
+    token_program: SOLANA_TOKEN_PROGRAM_ID,
+    associated_token_program: ASSOCIATED_TOKEN_PROGRAM,
+  };
+  for (const [key, value] of Object.entries(accounts))
+    requireLiquidity(value === expected[key], `Unexpected Solana liquidity account: ${key}`);
+  requireLiquidity(reader.uint(8) === executionFees.shift, "Unexpected Solana liquidity execution fee");
+  for (const amount of [quote.params.from_market_token_amount, quote.params.min_to_market_token_amount])
+    requireLiquidity(
+      amount !== undefined && amount > 0n && reader.uint(8) === amount,
+      "Unexpected Solana liquidity amount or slippage bound"
+    );
+  reader.end();
+  requireLiquidity(!quote.payWithNativeSol, "Unexpected Solana shift native funding");
+  return {
+    request,
+    market,
+    target,
+    glv: undefined,
+    tokenSpends: [
+      {
+        mint: market.marketTokenAddress,
+        amount: quote.params.from_market_token_amount!,
+        program: SOLANA_TOKEN_PROGRAM_ID,
+        address: expected.from_market_token_source,
+      },
+    ],
+    executionLamports: executionFees.shift,
+    wrapLamports: 0n,
   };
 }
 
@@ -230,6 +297,7 @@ export async function validateGmsolLiquidityPlan(plan: GmsolLiquidityPlan) {
     [request.market.longTokenAddress, SOLANA_TOKEN_PROGRAM_ID],
     [request.market.shortTokenAddress, SOLANA_TOKEN_PROGRAM_ID],
   ]);
+  if (request.target) allowedMints.set(request.target.marketTokenAddress, SOLANA_TOKEN_PROGRAM_ID);
   if (request.glv) allowedMints.set(request.glv, SOLANA_TOKEN_2022_PROGRAM_ID);
   const tokenAccounts = new Map<string, { owner: string; mint: string; program: string }>();
   const user = await gmsolLiquidityPda("user", [GMSOL_STORE_ADDRESS, plan.owner]);

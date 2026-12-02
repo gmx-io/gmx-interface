@@ -50,7 +50,11 @@ export function useGmsolPoolsDetailsState({
   const [conversionRoutePreference, setConversionRoutePreference] = useState<ConversionRoutePreference>("auto");
   const [paySource, setPaySource] = useState<PoolsDetailsState["paySource"]>("settlementChain");
   useEffect(() => {
-    if (requestedOperation === Operation.Deposit || requestedOperation === Operation.Withdrawal)
+    if (
+      requestedOperation === Operation.Deposit ||
+      requestedOperation === Operation.Withdrawal ||
+      requestedOperation === Operation.Shift
+    )
       setOperation(requestedOperation);
   }, [requestedOperation]);
   useEffect(() => {

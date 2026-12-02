@@ -2688,6 +2688,7 @@ msgstr "手数料控除前の期首含み損益（PnL）"
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Shift GM"
 msgstr "GMをシフト"
 
@@ -6918,10 +6919,6 @@ msgstr "<0>GMXは、従来の注文板とは異なり、動的にバランスが
 msgid "Read more"
 msgstr "詳細を見る"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Shift is not available yet."
-msgstr ""
-
 #: src/domain/tokens/gasPaymentTokenApproval.ts
 msgid "Approve {tokenSymbol} for Express fees"
 msgstr "Express手数料のために{tokenSymbol}を承認"
@@ -9868,6 +9865,10 @@ msgstr "受信者はこれまでGLPトークンをステークしていません
 msgid "Already live"
 msgstr "すでに稼働中"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "No compatible GM pools are available for this shift."
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ClaimableRebatesCard.tsx
 msgid "Claim rebates"
 msgstr "リベートを受け取る"
@@ -10240,6 +10241,11 @@ msgstr "ランキングに参加するには、最低{0}の使用資金が必要
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
 msgstr "{markets}の取引はUSDGプールへ移行しました"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "To GM pool"
+msgstr ""
 
 #: src/pages/Dashboard/AssetDropdown.tsx
 #: src/pages/Dashboard/AssetDropdown.tsx
@@ -11123,6 +11129,11 @@ msgstr "ステーク済みトークンの一部がまだGMX ボールトで予�
 msgid "Set short Limit @ {formattedPrice}"
 msgstr "ショートの指値を設定 @ {formattedPrice}"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "From GM pool"
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
 msgstr "これまでに、私が紹介したユーザーは私のコード（{referralCode}）を使って、合計{totalDiscountsFormatted}の割引を受けました"
@@ -11733,6 +11744,10 @@ msgstr "{0}残高不足"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token ETH"
 msgstr "Express Tradingはネイティブトークン ETHのラップおよびアンラップには対応していません"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Confirm shift"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Relay fee exceeds the maximum allowed"

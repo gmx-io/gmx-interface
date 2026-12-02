@@ -65,7 +65,8 @@ class GmsolLiquiditySender {
       owner: plan.owner,
       request: plan.request,
       kind: plan.quote.kind,
-      market: plan.quote.params.market_token,
+      market: plan.quote.kind === "shift" ? plan.quote.params.from_market_token : plan.quote.params.market_token,
+      toMarket: plan.quote.kind === "shift" ? plan.quote.params.to_market_token : undefined,
       glv:
         plan.quote.kind === "glvDeposit" || plan.quote.kind === "glvWithdrawal"
           ? plan.quote.params.glv_token

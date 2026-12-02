@@ -3,6 +3,7 @@ import type {
   CreateGlvDepositParamsJs,
   CreateGlvWithdrawalParamsJs,
   CreateWithdrawalParamsJs,
+  CreateShiftParamsJs,
 } from "@gmsol-labs/gmsol-sdk";
 
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
@@ -11,6 +12,7 @@ import { bigMath } from "sdk/utils/bigmath";
 
 import { createGmsolPoolSimulator, type GmsolPoolSimulatorInput } from "./createPoolSimulator";
 import { decodeGmsolDepositReport, decodeGmsolWithdrawalReport } from "./decodeLiquidityReport";
+import { getGmsolShiftTargets } from "./shiftMarkets";
 
 export type GmsolLiquidityInput = {
   marketAddress: string;
@@ -21,6 +23,7 @@ export type GmsolLiquidityInput = {
 } & (
   | { operation: "deposit"; longAmount: bigint; shortAmount: bigint; marketTokenAmount?: bigint }
   | { operation: "withdrawal"; tokenAmount: bigint }
+  | { operation: "shift"; tokenAmount: bigint; toMarketAddress: string }
 );
 
 type QuoteDetails = {
@@ -34,6 +37,7 @@ type QuoteDetails = {
 };
 export type GmsolLiquidityQuote = QuoteDetails &
   (
+    | { kind: "shift"; params: CreateShiftParamsJs }
     | { kind: "deposit"; params: CreateDepositParamsJs }
     | { kind: "withdrawal"; params: CreateWithdrawalParamsJs }
     | { kind: "glvDeposit"; params: CreateGlvDepositParamsJs }
@@ -70,8 +74,43 @@ export function simulateGmsolLiquidity(
     validateAmount(input.tokenAmount);
     if (input.tokenAmount === 0n) throw new Error("Enter an amount");
   }
-  const simulator = createGmsolPoolSimulator({ ...sources, marketAddresses: [input.marketAddress] });
+  if (
+    input.operation === "shift" &&
+    (input.glvAddress ||
+      !getGmsolShiftTargets(input.marketAddress).some((target) => target.marketTokenAddress === input.toMarketAddress))
+  )
+    throw new Error("Unsupported Solana shift target");
+  const simulator = createGmsolPoolSimulator({
+    ...sources,
+    marketAddresses: input.operation === "shift" ? [input.marketAddress, input.toMarketAddress] : [input.marketAddress],
+  });
   try {
+    if (input.operation === "shift") {
+      const params: CreateShiftParamsJs = {
+        from_market_token: input.marketAddress,
+        to_market_token: input.toMarketAddress,
+        from_market_token_amount: input.tokenAmount,
+      };
+      const output = simulator.simulate_shift({ params });
+      try {
+        const deposit = decodeGmsolDepositReport(output.deposit_report());
+        const withdrawal = decodeGmsolWithdrawalReport(output.withdraw_report());
+        validateAmount(deposit.minted);
+        if (minimum(deposit.minted) === 0n) throw new Error("Shift output is too small");
+        return {
+          kind: "shift",
+          params: { ...params, min_to_market_token_amount: minimum(deposit.minted) },
+          outputAmount: deposit.minted,
+          longOutputAmount: 0n,
+          shortOutputAmount: 0n,
+          longTokenFee: deposit.longTokenFee + withdrawal.longTokenFee,
+          shortTokenFee: deposit.shortTokenFee + withdrawal.shortTokenFee,
+          priceImpactUsd20: deposit.priceImpactUsd20,
+        };
+      } finally {
+        output.free();
+      }
+    }
     if (input.operation === "deposit") {
       const params = {
         market_token: input.marketAddress,

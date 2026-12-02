@@ -26,6 +26,7 @@ export type PoolLiquidityFormState = {
   onSlippageChange: (value: number) => void;
   markets: { address: string; label: string }[];
   selectedMarket: string;
+  sourceMarketName?: string;
   onMarketChange: (address: string) => void;
   receiveNativeSol?: boolean;
   onReceiveNativeSolChange: (value: boolean) => void;

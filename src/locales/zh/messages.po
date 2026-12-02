@@ -2688,6 +2688,7 @@ msgstr "扣除费用前的起始未实现盈亏 (PnL)"
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Shift GM"
 msgstr "转移 GM"
 
@@ -6918,10 +6919,6 @@ msgstr "<0>与传统订单簿不同，GMX 基于动态平衡的流动性池执�
 msgid "Read more"
 msgstr "阅读更多"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Shift is not available yet."
-msgstr ""
-
 #: src/domain/tokens/gasPaymentTokenApproval.ts
 msgid "Approve {tokenSymbol} for Express fees"
 msgstr "授权 {tokenSymbol} 用于 Express 费用"
@@ -9868,6 +9865,10 @@ msgstr "接收方此前未质押过 GLP 代币"
 msgid "Already live"
 msgstr "已上线"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "No compatible GM pools are available for this shift."
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ClaimableRebatesCard.tsx
 msgid "Claim rebates"
 msgstr "领取返佣"
@@ -10240,6 +10241,11 @@ msgstr "需要使用至少 {0} 的资金才能参与排名"
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
 msgstr "{markets} 交易已迁移至 USDG 池"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "To GM pool"
+msgstr ""
 
 #: src/pages/Dashboard/AssetDropdown.tsx
 #: src/pages/Dashboard/AssetDropdown.tsx
@@ -11123,6 +11129,11 @@ msgstr "您的部分已质押代币仍预留在 GMX 金库中。请先从 GMX �
 msgid "Set short Limit @ {formattedPrice}"
 msgstr "设置做空限价单 @ {formattedPrice}"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "From GM pool"
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
 msgstr "截至目前，我推荐的用户使用以下推荐码已累计节省 {totalDiscountsFormatted}：{referralCode}"
@@ -11733,6 +11744,10 @@ msgstr "{0} 余额不足"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token ETH"
 msgstr "Express Trading 不支持原生代币 ETH 的包装或解包装操作"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Confirm shift"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Relay fee exceeds the maximum allowed"

@@ -295,3 +295,51 @@ it("refreshes reviewed lifetimes without changing the request nonce or financial
     expect(getCompiledTransactionMessageDecoder().decode(transaction.messageBytes).lifetimeToken).toBe(signer.address);
   }
 });
+
+it("persists both GM markets for shift recovery and blocks a duplicate request after signed confirmation", async () => {
+  const from = GMSOL_MARKETS[0];
+  const to = GMSOL_MARKETS.find(
+    (entry) =>
+      entry !== from &&
+      entry.longTokenAddress === from.longTokenAddress &&
+      entry.shortTokenAddress === from.shortTokenAddress
+  )!;
+  const quote = {
+    kind: "shift" as const,
+    params: {
+      from_market_token: from.marketTokenAddress,
+      to_market_token: to.marketTokenAddress,
+      from_market_token_amount: 50000000n,
+      min_to_market_token_amount: 40000000n,
+    },
+    outputAmount: 41000000n,
+    longOutputAmount: 0n,
+    shortOutputAmount: 0n,
+    longTokenFee: 0n,
+    shortTokenFee: 0n,
+    priceImpactUsd20: 0n,
+  };
+  const base = { owner: signer.address, recentBlockhash: plan.recentBlockhash, quote };
+  const groups = buildGmsolLiquidityTransactions({ ...base, sdk });
+  const validated = await validateGmsolLiquidityPlan({ ...base, groups });
+  plan = {
+    ...plan,
+    ...base,
+    groups,
+    request: validated.request,
+    funding: { ...plan.funding, wrapLamports: 0n, transactionCosts: groups.flat().map(() => 1000n) },
+  };
+  const result = await send();
+  expect(getGmsolLiquiditySubmission(signer.address)).toMatchObject({
+    kind: "request",
+    signature: result.signature,
+    wrappedLamports: "0",
+    identity: {
+      kind: "shift",
+      market: from.marketTokenAddress,
+      toMarket: to.marketTokenAddress,
+      request: plan.request,
+    },
+  });
+  await expect(send()).rejects.toThrow(/pending/);
+});

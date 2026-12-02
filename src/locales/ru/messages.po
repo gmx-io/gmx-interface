@@ -2688,6 +2688,7 @@ msgstr "Начальный нереализованный PnL до комисс�
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Shift GM"
 msgstr "Перенести GM"
 
@@ -6918,10 +6919,6 @@ msgstr "<0>В отличие от традиционных книг ордеро
 msgid "Read more"
 msgstr "Подробнее"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Shift is not available yet."
-msgstr ""
-
 #: src/domain/tokens/gasPaymentTokenApproval.ts
 msgid "Approve {tokenSymbol} for Express fees"
 msgstr "Одобрить {tokenSymbol} для комиссий Express"
@@ -9868,6 +9865,10 @@ msgstr "Получатель ранее не стейкал токены GLP"
 msgid "Already live"
 msgstr "Уже работают"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "No compatible GM pools are available for this shift."
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ClaimableRebatesCard.tsx
 msgid "Claim rebates"
 msgstr "Получить реферальные вознаграждения"
@@ -10240,6 +10241,11 @@ msgstr "Для участия в рейтинге необходимо испо�
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
 msgstr "Торговля {markets} перешла в пулы USDG"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "To GM pool"
+msgstr ""
 
 #: src/pages/Dashboard/AssetDropdown.tsx
 #: src/pages/Dashboard/AssetDropdown.tsx
@@ -11123,6 +11129,11 @@ msgstr "Часть ваших застейканных токенов всё е�
 msgid "Set short Limit @ {formattedPrice}"
 msgstr "Установить лимитный ордер на шорт @ {formattedPrice}"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "From GM pool"
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
 msgstr "На данный момент пользователи, которых я пригласил, сэкономили в общей сложности {totalDiscountsFormatted} благодаря скидкам по моему коду: {referralCode}"
@@ -11733,6 +11744,10 @@ msgstr "Недостаточный баланс {0}"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token ETH"
 msgstr "Express Trading недоступен для обёртывания или развёртывания нативного токена ETH"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Confirm shift"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Relay fee exceeds the maximum allowed"

@@ -47,10 +47,13 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
     if (
       identity.owner !== owner ||
       identity.request !== record.request ||
-      !["deposit", "withdrawal", "glvDeposit", "glvWithdrawal"].includes(identity.kind)
+      !["deposit", "withdrawal", "glvDeposit", "glvWithdrawal", "shift"].includes(identity.kind)
     )
       throw new Error("Invalid pending pool request identity");
     address(identity.market);
+    if ((identity.kind === "shift") !== (identity.toMarket !== undefined))
+      throw new Error("Invalid pending pool shift identity");
+    if (identity.toMarket !== undefined) address(identity.toMarket);
     const isGlv = identity.kind === "glvDeposit" || identity.kind === "glvWithdrawal";
     if (isGlv !== (identity.glv !== undefined)) throw new Error("Invalid pending pool GLV identity");
     if (identity.glv !== undefined) address(identity.glv);

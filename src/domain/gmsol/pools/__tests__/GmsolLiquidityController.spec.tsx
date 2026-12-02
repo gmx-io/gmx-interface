@@ -314,3 +314,58 @@ it("keeps terminal results on their GM or GLV pool while preserving wallet-wide 
   expect(state.onCheckStatus).toBeDefined();
   expect(state.canReview).toBe(false);
 });
+
+it("invalidates a reviewed shift when its target changes and keeps only compatible enabled GM targets", async () => {
+  const targets = GMSOL_MARKETS.filter(
+    (entry) =>
+      entry.marketTokenAddress !== market.marketTokenAddress &&
+      entry.longTokenAddress === market.longTokenAddress &&
+      entry.shortTokenAddress === market.shortTokenAddress
+  );
+  expect(targets.length).toBeGreaterThan(1);
+  const sourceToken = (mocks.selectors.selectPoolsDetailsWithdrawalMarketTokensData as Record<string, unknown>)[
+    market.marketTokenAddress
+  ];
+  mocks.selectors.selectGlvAndMarketsInfoData = Object.fromEntries(
+    GMSOL_MARKETS.map((entry) => [
+      entry.marketTokenAddress,
+      { name: entry.marketTokenAddress, isDisabled: entry === targets[1] },
+    ])
+  );
+  mocks.selectors.selectDepositMarketTokensData = Object.fromEntries(
+    GMSOL_MARKETS.map((entry) => [
+      entry.marketTokenAddress,
+      { ...(sourceToken as object), address: entry.marketTokenAddress },
+    ])
+  );
+  mocks.selectors.selectPoolsDetailsOperation = Operation.Shift;
+  mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "1";
+  mocks.quote.quote = {
+    kind: "shift",
+    params: {
+      from_market_token: market.marketTokenAddress,
+      to_market_token: targets[0].marketTokenAddress,
+      min_to_market_token_amount: 990n,
+    },
+    outputAmount: 1000n,
+    longTokenFee: 0n,
+    shortTokenFee: 0n,
+  };
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const view = render(<Consumer />);
+  expect(state.markets.map((entry) => entry.address)).toEqual(
+    targets.filter((entry) => entry !== targets[1]).map((entry) => entry.marketTokenAddress)
+  );
+  expect(state.fields[0].token.walletBalance).toBe(100n * 10n ** 9n);
+  expect(state.outputs[0].token.address).toBe(targets[0].marketTokenAddress);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  act(() => state.onMarketChange(targets[2].marketTokenAddress));
+  expect(state.stage).toBe("idle");
+  act(() => state.onConfirm());
+  expect(mocks.submit).not.toHaveBeenCalled();
+  mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "100.000000001";
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(false);
+  expect(state.error).toBe("Insufficient token balance");
+});

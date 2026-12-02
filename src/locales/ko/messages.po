@@ -2688,6 +2688,7 @@ msgstr "수수료 차감 전 기초 미실현 손익(PnL)"
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Shift GM"
 msgstr "GM 이동"
 
@@ -6918,10 +6919,6 @@ msgstr "<0>GMX는 기존 주문장 방식과 달리 동적으로 균형이 조�
 msgid "Read more"
 msgstr "더 알아보기"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Shift is not available yet."
-msgstr ""
-
 #: src/domain/tokens/gasPaymentTokenApproval.ts
 msgid "Approve {tokenSymbol} for Express fees"
 msgstr "Express 수수료를 위해 {tokenSymbol} 승인"
@@ -9868,6 +9865,10 @@ msgstr "수신자가 이전에 GLP 토큰을 스테이킹한 적이 없습니다
 msgid "Already live"
 msgstr "이미 운영 중"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "No compatible GM pools are available for this shift."
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ClaimableRebatesCard.tsx
 msgid "Claim rebates"
 msgstr "리베이트 수령"
@@ -10240,6 +10241,11 @@ msgstr "순위 자격을 얻으려면 최소 {0}의 사용 자본이 필요합�
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
 msgstr "{markets} 거래가 USDG 풀로 이전되었습니다"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "To GM pool"
+msgstr ""
 
 #: src/pages/Dashboard/AssetDropdown.tsx
 #: src/pages/Dashboard/AssetDropdown.tsx
@@ -11123,6 +11129,11 @@ msgstr "스테이킹된 토큰 일부가 아직 GMX 볼트에 예약되어 있�
 msgid "Set short Limit @ {formattedPrice}"
 msgstr "{formattedPrice}에 숏 지정가 설정"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "From GM pool"
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
 msgstr "지금까지 제가 추천한 사용자들은 제 코드로 총 {totalDiscountsFormatted}의 할인을 받았습니다: {referralCode}"
@@ -11733,6 +11744,10 @@ msgstr "{0} 잔액 부족"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token ETH"
 msgstr "Express Trading은 네이티브 토큰 ETH의 래핑 또는 언래핑에 사용할 수 없습니다"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Confirm shift"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Relay fee exceeds the maximum allowed"

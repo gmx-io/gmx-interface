@@ -25,6 +25,7 @@ import {
 // repr(C) layouts at 7fe4008292ff, including the 8-byte discriminator. They use
 // Solana's 8-byte u128 alignment, also verified by Market/GLV/User RPC layouts.
 export const GMSOL_LIQUIDITY_ACCOUNT_SIZES = {
+  shift: 1056,
   deposit: 2224,
   withdrawal: 2224,
   glvDeposit: 2368,

@@ -47,10 +47,17 @@ function event(expected: GmsolLiquidityRequestIdentity, state: number, reason = 
     ...text,
   ]);
 }
-it.each(["deposit", "withdrawal", "glvDeposit", "glvWithdrawal"] as const)(
+it.each(["deposit", "withdrawal", "glvDeposit", "glvWithdrawal", "shift"] as const)(
   "decodes the pinned %s removal event and distinguishes execution from cancellation",
   (kind) => {
-    const expected = { owner: request, request, market, kind, glv: kind.startsWith("glv") ? market : undefined };
+    const expected = {
+      owner: request,
+      request,
+      market,
+      kind,
+      toMarket: kind === "shift" ? request : undefined,
+      glv: kind.startsWith("glv") ? market : undefined,
+    };
     expect(decodeGmsolLiquidityRemovedEvent(event(expected, 1), expected)).toEqual({
       status: "completed",
       reason: "",
