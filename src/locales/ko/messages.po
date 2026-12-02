@@ -131,7 +131,6 @@ msgstr "<0>Solana 지원</0><1>GMX Express</1>"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/MarketsList/MarketsList.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "PRICE"
@@ -1085,10 +1084,6 @@ msgstr "높은 외부 스왑 영향"
 msgid "Keep more of what you earn"
 msgstr "수익을 더 많이 보존하십시오"
 
-#: src/components/MarketsList/NetFeeTooltip.tsx
-msgid "Shorts / 1h"
-msgstr "숏 / 1시간"
-
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "정산 가능한 미수 펀딩 수수료"
@@ -1934,10 +1929,6 @@ msgstr "설정 업데이트 실패"
 msgid "Buy {operationTokenSymbol}"
 msgstr "{operationTokenSymbol} 구매"
 
-#: src/components/MarketsList/AssetDropdown.tsx
-msgid "Buy GM: {0}"
-msgstr "GM 구매: {0}"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "조건가 도달 조건이 충족되지 않았습니다"
@@ -2662,10 +2653,6 @@ msgstr "<0/> 정산"
 msgid "RECEIVE"
 msgstr "수령"
 
-#: src/components/MarketsList/NetFeeTooltip.tsx
-msgid "Longs / 1h"
-msgstr "롱 / 1시간"
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "VI POSITIONS"
 msgstr "VI 포지션"
@@ -3156,10 +3143,6 @@ msgstr "내 할인"
 #: src/components/Referrals/traders/faq.tsx
 msgid "Can I change my referral code?"
 msgstr "추천 코드를 변경할 수 있습니까?"
-
-#: src/components/MarketsList/MarketsList.tsx
-msgid "MARKETS"
-msgstr "마켓"
 
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
@@ -4083,10 +4066,6 @@ msgstr "수신자가 이전에 GMX 토큰을 스테이킹한 적이 없습니다
 msgid "Referral codes are shared by content creators and community members. You can find codes on Twitter, or from any GMX-related content on social media."
 msgstr "추천 코드는 콘텐츠 제작자와 커뮤니티 구성원이 공유합니다. Twitter 또는 소셜 미디어의 GMX 관련 콘텐츠에서 코드를 찾을 수 있습니다."
 
-#: src/components/MarketsList/MarketsList.tsx
-msgid "LIQUIDITY"
-msgstr "유동성"
-
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -4263,8 +4242,6 @@ msgstr "최대 레버리지 초과"
 msgid "Claiming funding fees failed"
 msgstr "펀딩 수수료 청구 실패"
 
-#. Total Value Locked
-#: src/components/MarketsList/MarketsList.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "TVL"
 msgstr "TVL"
@@ -6448,7 +6425,6 @@ msgstr "높은 스왑 이익 수수료"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 #: src/components/GmList/GmList.tsx
 #: src/pages/PoolsDetails/PoolsDetails.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "GM pools"
 msgstr "GM 풀"
 
@@ -8675,10 +8651,6 @@ msgstr "이 포지션은 미지급 차입 수수료와 펀딩 수수료를 차�
 msgid "TP/SL can't be added to this order. Set them after the new position opens."
 msgstr "이 주문에는 TP/SL을 추가할 수 없습니다. 새 포지션이 열린 후에 설정하십시오."
 
-#: src/components/MarketsList/MarketsList.tsx
-msgid "UTILIZATION"
-msgstr "이용률"
-
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No liquidity available for increasing longs at<0/>this size. Max long size: {0}<1/><2/>No price impact. Single execution price for<3/>decreasing shorts at this size."
 msgstr "이 규모에서 롱 증가를 위한 유동성이 없습니다.<0/>최대 롱 규모: {0}<1/><2/>가격 영향 없음. 이 규모에서 숏 감소 시<3/>단일 체결가가 적용됩니다."
@@ -9475,10 +9447,6 @@ msgstr "GMX 추천 시스템 통계 대시보드"
 msgid "Withdrawing needs a signature this wallet cannot provide, so this is disabled to avoid locking your funds"
 msgstr "출금에는 이 지갑이 제공할 수 없는 서명이 필요하므로, 자금이 잠기는 것을 방지하기 위해 이 작업을 비활성화했습니다"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Live values for the network selected in the app; the other cards show all chains, by day. Each row adds up the pools backing one market: hover a value to see each pool."
-msgstr "앱에서 선택한 네트워크의 실시간 값입니다. 다른 카드는 모든 체인을 일 단위로 보여 줍니다. 각 행은 하나의 마켓을 뒷받침하는 풀을 합산한 값이며, 값에 마우스를 올리면 풀별 값을 볼 수 있습니다."
-
 #: landing/src/pages/Home/LiqiuditySection/LiqiuditySection.tsx
 msgid "Join {0} users earning real yield"
 msgstr "{0}명의 사용자와 함께 실제 수익률을 얻으십시오"
@@ -9491,10 +9459,6 @@ msgstr "액션"
 #: src/components/PoolSelector2/PoolSelector2.tsx
 msgid "LONG LIQ."
 msgstr "롱 유동성."
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Live on {network}"
-msgstr "{network} 실시간 데이터"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "If you're moving serious size on GMX, you shouldn't be paying list price. The desk cuts your fees and gives you a direct line to a person — not a ticket queue."
@@ -10433,11 +10397,6 @@ msgstr "일 마감 시점에 베스팅 컨트랙트가 보유한 esGMX입니다.
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
 msgstr "{markets} 거래가 USDG 풀로 이전되었습니다"
-
-#: src/components/MarketsList/AssetDropdown.tsx
-#: src/components/MarketsList/AssetDropdown.tsx
-msgid "Proof of reserves"
-msgstr "지급준비금 증명"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "When will I start earning?"
@@ -11913,7 +11872,6 @@ msgstr "세션 생성됨"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
-#: src/components/MarketsList/AssetDropdown.tsx
 msgid "Buy GMX"
 msgstr "GMX 구매"
 
@@ -12431,7 +12389,6 @@ msgstr "설정"
 #: src/components/MarketSelector/MarketSelector.tsx
 #: src/components/TableMarketFilter/MarketFilterBase.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Search market"
 msgstr "시장 검색"
 
@@ -12667,7 +12624,6 @@ msgstr "롱"
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
-#: src/components/MarketsList/NetFeeTooltip.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/TradeBox/MarketPoolSelectorField.tsx
@@ -14394,7 +14350,6 @@ msgid "LP pool"
 msgstr "LP 풀"
 
 #: src/components/MarketSelector/MarketSelector.tsx
-#: src/components/MarketsList/MarketsList.tsx
 msgid "No markets found"
 msgstr "마켓을 찾을 수 없습니다"
 
@@ -14907,10 +14862,6 @@ msgstr "다시 표시하지 않기"
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Great for passive users"
 msgstr "패시브 투자자에게 적합"
-
-#: src/components/MarketsList/MarketsList.tsx
-msgid "NET RATE / 1H"
-msgstr "순 요율 / 1H"
 
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 msgid "30d performance APY"

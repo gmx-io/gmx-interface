@@ -131,7 +131,6 @@ msgstr "<0>Solana 支持</0><1>GMX Express</1>"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/MarketsList/MarketsList.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "PRICE"
@@ -1085,10 +1084,6 @@ msgstr "外部兑换影响较高"
 msgid "Keep more of what you earn"
 msgstr "留住更多收益"
 
-#: src/components/MarketsList/NetFeeTooltip.tsx
-msgid "Shorts / 1h"
-msgstr "做空 / 1h"
-
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "可供结算的累计资金费用"
@@ -1934,10 +1929,6 @@ msgstr "设置更新失败"
 msgid "Buy {operationTokenSymbol}"
 msgstr "买入 {operationTokenSymbol}"
 
-#: src/components/MarketsList/AssetDropdown.tsx
-msgid "Buy GM: {0}"
-msgstr "买入 GM: {0}"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "未满足触发价格条件"
@@ -2662,10 +2653,6 @@ msgstr "结算 <0/>"
 msgid "RECEIVE"
 msgstr "接收"
 
-#: src/components/MarketsList/NetFeeTooltip.tsx
-msgid "Longs / 1h"
-msgstr "做多 / 1h"
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "VI POSITIONS"
 msgstr "VI 仓位"
@@ -3156,10 +3143,6 @@ msgstr "您的折扣"
 #: src/components/Referrals/traders/faq.tsx
 msgid "Can I change my referral code?"
 msgstr "我可以更改推荐码吗？"
-
-#: src/components/MarketsList/MarketsList.tsx
-msgid "MARKETS"
-msgstr "市场"
 
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
@@ -4083,10 +4066,6 @@ msgstr "接收方此前未质押过 GMX 代币"
 msgid "Referral codes are shared by content creators and community members. You can find codes on Twitter, or from any GMX-related content on social media."
 msgstr "推荐码由内容创作者和社区成员分享。您可以在 Twitter 上或社交媒体上任何与 GMX 相关的内容中找到推荐码。"
 
-#: src/components/MarketsList/MarketsList.tsx
-msgid "LIQUIDITY"
-msgstr "流动性"
-
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -4263,8 +4242,6 @@ msgstr "已超过最大杠杆"
 msgid "Claiming funding fees failed"
 msgstr "申领资金费用失败"
 
-#. Total Value Locked
-#: src/components/MarketsList/MarketsList.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "TVL"
 msgstr "TVL"
@@ -6448,7 +6425,6 @@ msgstr "兑换利润费用较高"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 #: src/components/GmList/GmList.tsx
 #: src/pages/PoolsDetails/PoolsDetails.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "GM pools"
 msgstr "GM 池"
 
@@ -8675,10 +8651,6 @@ msgstr "该仓位在扣除待结借贷费用和资金费用后保证金为负，
 msgid "TP/SL can't be added to this order. Set them after the new position opens."
 msgstr "无法为此订单添加止盈/止损。请在新仓位开立后再设置。"
 
-#: src/components/MarketsList/MarketsList.tsx
-msgid "UTILIZATION"
-msgstr "利用率"
-
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No liquidity available for increasing longs at<0/>this size. Max long size: {0}<1/><2/>No price impact. Single execution price for<3/>decreasing shorts at this size."
 msgstr "在此规模下无可用流动性<0/>用于增加做多。最大做多规模：{0}<1/><2/>无价格影响。在此规模下减少做空<3/>采用单一成交价格。"
@@ -9475,10 +9447,6 @@ msgstr "GMX 推荐统计仪表盘"
 msgid "Withdrawing needs a signature this wallet cannot provide, so this is disabled to avoid locking your funds"
 msgstr "提取需要签名，但此钱包无法提供，因此已禁用该操作，以避免您的资金被锁定"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Live values for the network selected in the app; the other cards show all chains, by day. Each row adds up the pools backing one market: hover a value to see each pool."
-msgstr "应用中所选网络的实时数值；其他卡片按日显示所有链的数据。每行合计支撑同一市场的各个池：将鼠标悬停在数值上可查看每个池。"
-
 #: landing/src/pages/Home/LiqiuditySection/LiqiuditySection.tsx
 msgid "Join {0} users earning real yield"
 msgstr "加入 {0} 位用户，获取真实收益"
@@ -9491,10 +9459,6 @@ msgstr "操作"
 #: src/components/PoolSelector2/PoolSelector2.tsx
 msgid "LONG LIQ."
 msgstr "做多流动性."
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Live on {network}"
-msgstr "{network} 实时数据"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "If you're moving serious size on GMX, you shouldn't be paying list price. The desk cuts your fees and gives you a direct line to a person — not a ticket queue."
@@ -10433,11 +10397,6 @@ msgstr "归属合约在日终时持有的 esGMX。这是仍在归属中的数量
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
 msgstr "{markets} 交易已迁移至 USDG 池"
-
-#: src/components/MarketsList/AssetDropdown.tsx
-#: src/components/MarketsList/AssetDropdown.tsx
-msgid "Proof of reserves"
-msgstr "储备证明"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "When will I start earning?"
@@ -11913,7 +11872,6 @@ msgstr "会话已生成"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
-#: src/components/MarketsList/AssetDropdown.tsx
 msgid "Buy GMX"
 msgstr "买入 GMX"
 
@@ -12431,7 +12389,6 @@ msgstr "配置"
 #: src/components/MarketSelector/MarketSelector.tsx
 #: src/components/TableMarketFilter/MarketFilterBase.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Search market"
 msgstr "搜索市场"
 
@@ -12667,7 +12624,6 @@ msgstr "做多"
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
-#: src/components/MarketsList/NetFeeTooltip.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/TradeBox/MarketPoolSelectorField.tsx
@@ -14394,7 +14350,6 @@ msgid "LP pool"
 msgstr "LP 池"
 
 #: src/components/MarketSelector/MarketSelector.tsx
-#: src/components/MarketsList/MarketsList.tsx
 msgid "No markets found"
 msgstr "未找到市场"
 
@@ -14907,10 +14862,6 @@ msgstr "不再显示"
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Great for passive users"
 msgstr "非常适合被动用户"
-
-#: src/components/MarketsList/MarketsList.tsx
-msgid "NET RATE / 1H"
-msgstr "净费率 / 1小时"
 
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 msgid "30d performance APY"

@@ -2,14 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { test } from "../fixtures/browser";
 import { displayedNumber } from "../fixtures/displayedNumber";
-import {
-  displayedSumMatches,
-  factor,
-  findMarket,
-  findValues,
-  openTooltip,
-  watchMarketsApi,
-} from "../fixtures/marketData";
+import { openTooltip } from "../fixtures/marketData";
 
 const TABS = ["overview", "fees", "protocol", "liquidity"];
 const invalid = /NaN|undefined|Infinity|null/;
@@ -95,55 +88,6 @@ test("18.08 every Stats tab loads its cards, and every table view has rows witho
     await expect(page.locator("body")).not.toContainText(/\b(?:NaN|Infinity|undefined)\b/);
   }
   expect(tables).toBeGreaterThan(10);
-});
-
-test("18.06 18.08 the Liquidity tab's GM pools table finds ETH with pool TVLs matching /v1/markets/values and recovers from no results", async ({
-  page,
-  chainId,
-}) => {
-  const api = watchMarketsApi(page, chainId);
-  await openTab(page, "liquidity");
-  const pools = card(page, "GM pools");
-  const search = pools.getByPlaceholder("Search market", { exact: true });
-  const table = pools.getByRole("table");
-  await search.fill("ETH");
-  const row = table.locator("tbody tr").first();
-  await expect(row).toContainText("ETH/USD");
-  await expect.poll(async () => displayedNumber(await row.locator("td").nth(1).innerText())).toBeGreaterThan(0);
-  const tvl = row.locator("td").nth(2).locator(".Tooltip-handle");
-  await expect
-    .poll(
-      async () => {
-        const popup = await openTooltip(page, tvl);
-        const [total, text] = [displayedNumber(await tvl.innerText()), await popup.innerText()];
-        await page.mouse.move(0, 0);
-        const parts = [...text.matchAll(/(\S+\/USD)\s*\[([^\]]+)\]\s*(\$\s*[\d.,]+[kmbt]?)/g)].map(
-          ([, index, pool, value]) => ({ name: `${index} [${pool}]`, value: displayedNumber(value) })
-        );
-        return (
-          parts.length > 0 &&
-          displayedSumMatches(
-            total,
-            parts.map((p) => p.value)
-          ) &&
-          parts.every(({ name, value }) =>
-            displayedSumMatches(
-              factor(findValues(api.values, findMarket(api.config, name)).poolValueMax),
-              [value],
-              0.005
-            )
-          )
-        );
-      },
-      { message: "ETH pool TVLs match the poolValueMax the app received" }
-    )
-    .toBe(true);
-  await expect(table).not.toContainText(invalid);
-  await search.fill("no-such-market");
-  await expect(table.getByText("No markets found", { exact: true })).toBeVisible();
-  await search.clear();
-  await expect(table.getByText("No markets found", { exact: true })).toBeHidden();
-  await expect.poll(() => table.locator("tbody tr").count()).toBeGreaterThan(2);
 });
 
 test("18.09 every Stats tooltip opens with content and no NaN, undefined or Infinity", async ({ page }) => {

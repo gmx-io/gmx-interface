@@ -167,8 +167,8 @@ function chartCard<Id extends StatsPageDataId>(
   return card as ChartCardConfig;
 }
 
-/** Cards with their own layout. Each loads its own data: stats API documents, or for gmPools the app's markets. */
-export type SpecialCard = { special: "top" | "holders" | "holdings" | "feeflow" | "buyback" | "gmPools" };
+/** Cards with their own layout. Each loads its own documents. */
+export type SpecialCard = { special: "top" | "holders" | "holdings" | "feeflow" | "buyback" };
 export type CardConfig = ChartCardConfig | SpecialCard;
 export type SectionTop = "treasuryKpis" | "gmxToken";
 export type TabId = "overview" | "fees" | "protocol" | "liquidity";
@@ -677,7 +677,6 @@ function buildTabs(): TabConfig[] {
               variantDropdown: true,
               note: t`The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains: EVM vaults by their token pair, Solana vaults by their name on Solana.`,
             }),
-            { special: "gmPools" },
           ],
         },
       ],
