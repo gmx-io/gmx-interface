@@ -898,7 +898,7 @@ __metadata:
     universal-perf-hooks: "npm:1.0.1"
     viem: "npm:2.48.11"
     vitest: "npm:4.1.11"
-    ws: "npm:8.23.0"
+    ws: "npm:8.23.1"
   languageName: unknown
   linkType: soft
 
@@ -5871,9 +5871,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ws@npm:8.23.0":
-  version: 8.23.0
-  resolution: "ws@npm:8.23.0"
+"ws@npm:8.23.1":
+  version: 8.23.1
+  resolution: "ws@npm:8.23.1"
   peerDependencies:
     bufferutil: ^4.0.1
     utf-8-validate: ">=5.0.2"
@@ -5882,7 +5882,7 @@ __metadata:
       optional: true
     utf-8-validate:
       optional: true
-  checksum: 10/b9e8e16346288769bc945595e4dbb79e94f921e944e798ff7319e422efa05b10f670b2724b34729223689f4b9678e3089998392d236f10cbeccd5465a1b32c0a
+  checksum: 10/298cbfe36403a85d5bba2fc1dbf389c32d30b206450bfebd27ae3d2b3f137d5d67c35615e8cc027391ce7238669f0883bce32c8489c7c2f7fe724c38023d66c2
   languageName: node
   linkType: hard
 
