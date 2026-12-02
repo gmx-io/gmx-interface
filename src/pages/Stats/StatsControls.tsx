@@ -165,15 +165,17 @@ export function RangeButton({
   );
 }
 
-// Card titles. A 14px title gets an 18px line: the text style's 17.5px line would leave the 16px info icon half a
-// pixel low.
+// Card titles. A 14px title gets an 18px line (--line-height-body-medium), not the text style's 17.5px, so the title
+// row stays on whole pixels.
 export const CARD_TITLE = "text-h3 font-medium text-typography-primary max-md:text-body-medium max-md:leading-[1.8rem]";
 export const SMALL_CARD_TITLE = "text-body-medium font-medium leading-[1.8rem] text-typography-secondary";
 
 /*
- * A card or figure title with an info icon, 4px from the title and centered on its line. The icon alone opens the
- * note, so the note opens centered under it. heading = the card's title, shown as an h3 for screen readers; the icon
- * sits outside it, as "More info".
+ * A card or figure title with an info icon 4px after it. On the middle of the line the icon lines up with the capitals
+ * and looks high, so it sits 0.1em lower, rounded to whole pixels to keep its 1px outline sharp: 2px on 20px titles,
+ * 1px on 14px and 12px ones, half a pixel above the middle of the lowercase letters. The title's text style is set on
+ * the row, so the offset follows the title's size. The icon alone opens the note, so the note opens centered under
+ * it. heading = the card's title, shown as an h3 for screen readers; the icon sits outside it, as "More info".
  */
 export function InfoTitle({
   title,
@@ -186,18 +188,15 @@ export function InfoTitle({
   className?: string;
   heading?: boolean;
 }) {
-  const titleEl = heading ? (
-    <h3 className={cx("min-w-0", className)}>{title}</h3>
-  ) : (
-    <span className={className}>{title}</span>
-  );
-  if (!note) return titleEl;
+  if (!note) {
+    return heading ? <h3 className={cx("min-w-0", className)}>{title}</h3> : <span className={className}>{title}</span>;
+  }
   return (
-    <div className="flex min-w-0 items-center gap-4">
-      {titleEl}
+    <div className={cx("flex min-w-0 items-center gap-4", className)}>
+      {heading ? <h3 className="min-w-0">{title}</h3> : <span>{title}</span>}
       <StandardTooltip
         variant="iconStroke"
-        className="flex shrink-0"
+        className="relative top-[round(0.1em,1px)] flex shrink-0"
         iconClassName="text-typography-secondary"
         handle={<span className="sr-only">{t`More info`}</span>}
         content={note}

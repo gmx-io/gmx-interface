@@ -3406,8 +3406,8 @@ msgid "FUNDING APR"
 msgstr "資金費率 APR"
 
 #: src/pages/Stats/statsTabs.ts
-msgid "The treasury wallets of the current Stats page (11 addresses on Arbitrum and Avalanche), the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "現行統計頁面的國庫錢包（Arbitrum 與 Avalanche 上共 11 個地址），其中包含 GMX 買回錢包。代幣以 Oracle 價格計價，GM 與 GLV 代幣以池價值計價，另含 Uniswap V3 與 Venus 倉位。不含 MegaETH 與 Pendle 倉位。"
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "Arbitrum 與 Avalanche 上的 11 個 GMX 國庫錢包，其中包含 GMX 買回錢包。代幣以 Oracle 價格計價，GM 與 GLV 代幣以池價值計價，另含 Uniswap V3 與 Venus 倉位。不含 MegaETH 與 Pendle 倉位。"
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -3676,10 +3676,6 @@ msgstr "規模"
 msgid "Convert to {convertToSymbol}"
 msgstr "轉換為 {convertToSymbol}"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023"
-msgstr "自 2023 年 7 月起"
-
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Loading Express params..."
 msgstr "正在載入 Express 參數..."
@@ -3705,8 +3701,8 @@ msgid "You have not traded during the selected period"
 msgstr "您在所選期間內未進行任何交易"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains"
-msgstr "所有鏈上的永續合約與兌換"
+msgid "Perps and swaps, all chains, plus GMX V1"
+msgstr "所有鏈上的永續合約與兌換，另含 GMX V1"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -7225,8 +7221,8 @@ msgid "Earn from every referral"
 msgstr "從每個推薦中賺取收益"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Gross, funding excluded"
-msgstr "毛額，不含資金費"
+msgid "Since Jul 2023 · gross, funding excluded"
+msgstr "自 2023 年 7 月起 · 毛額，不含資金費"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -8404,6 +8400,7 @@ msgstr "賣出 GM 換取 {0} 和 {1}，上限如下。剩餘代幣保留給未�
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "All time"
@@ -11630,8 +11627,8 @@ msgid "with 100x leverage"
 msgstr "以 100 倍槓桿"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Wallets, not people"
-msgstr "以錢包計，而非人數"
+msgid "Since Jul 2023 · wallets, not people"
+msgstr "自 2023 年 7 月起 · 以錢包計，而非人數"
 
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
@@ -11723,8 +11720,8 @@ msgid "TOTAL VOLUME"
 msgstr "總交易量"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
-msgstr "僅顯示地址，不含標籤。同一錢包若位於兩條 EVM 鏈上，只會出現一次（EVM 地址已合併）。點選 EVM 地址可開啟該交易者的頁面。"
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "僅顯示地址，不含標籤。同一錢包若位於兩條 EVM 鏈上，只會出現一次（EVM 地址已合併）。點選 EVM 地址可開啟該交易者檔案；Solana 錢包在應用程式中沒有交易者檔案。"
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"

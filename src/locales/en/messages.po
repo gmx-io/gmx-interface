@@ -3406,8 +3406,8 @@ msgid "FUNDING APR"
 msgstr "FUNDING APR"
 
 #: src/pages/Stats/statsTabs.ts
-msgid "The treasury wallets of the current Stats page (11 addresses on Arbitrum and Avalanche), the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "The treasury wallets of the current Stats page (11 addresses on Arbitrum and Avalanche), the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -3676,10 +3676,6 @@ msgstr "Size"
 msgid "Convert to {convertToSymbol}"
 msgstr "Convert to {convertToSymbol}"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023"
-msgstr "Since Jul 2023"
-
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Loading Express params..."
 msgstr "Loading Express params..."
@@ -3705,8 +3701,8 @@ msgid "You have not traded during the selected period"
 msgstr "You have not traded during the selected period"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains"
-msgstr "Perps and swaps, all chains"
+msgid "Perps and swaps, all chains, plus GMX V1"
+msgstr "Perps and swaps, all chains, plus GMX V1"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -7225,8 +7221,8 @@ msgid "Earn from every referral"
 msgstr "Earn from every referral"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Gross, funding excluded"
-msgstr "Gross, funding excluded"
+msgid "Since Jul 2023 · gross, funding excluded"
+msgstr "Since Jul 2023 · gross, funding excluded"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -8404,6 +8400,7 @@ msgstr "Sell GM for {0} and {1} up to the caps below. Remaining tokens are reser
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "All time"
@@ -11630,8 +11627,8 @@ msgid "with 100x leverage"
 msgstr "with 100x leverage"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Wallets, not people"
-msgstr "Wallets, not people"
+msgid "Since Jul 2023 · wallets, not people"
+msgstr "Since Jul 2023 · wallets, not people"
 
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
@@ -11723,8 +11720,8 @@ msgid "TOTAL VOLUME"
 msgstr "TOTAL VOLUME"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
-msgstr "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"

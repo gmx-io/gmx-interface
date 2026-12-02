@@ -3406,8 +3406,8 @@ msgid "FUNDING APR"
 msgstr "펀딩 APR"
 
 #: src/pages/Stats/statsTabs.ts
-msgid "The treasury wallets of the current Stats page (11 addresses on Arbitrum and Avalanche), the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "현재 통계 페이지의 트레저리 지갑(Arbitrum 및 Avalanche의 주소 11개)을 대상으로 하며, GMX 바이백 지갑도 여기에 포함됩니다. 토큰은 Oracle 가격, GM 및 GLV 토큰은 풀 가치로 평가하며, Uniswap V3 및 Venus 포지션도 포함합니다. MegaETH 및 Pendle 포지션은 포함되지 않습니다."
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "Arbitrum 및 Avalanche의 GMX 트레저리 지갑 11개를 대상으로 하며, GMX 바이백 지갑도 여기에 포함됩니다. 토큰은 Oracle 가격, GM 및 GLV 토큰은 풀 가치로 평가하며, Uniswap V3 및 Venus 포지션도 포함합니다. MegaETH 및 Pendle 포지션은 포함되지 않습니다."
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -3676,10 +3676,6 @@ msgstr "크기"
 msgid "Convert to {convertToSymbol}"
 msgstr "{convertToSymbol}(으)로 변환"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023"
-msgstr "2023년 7월부터"
-
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Loading Express params..."
 msgstr "Express 매개변수를 불러오는 중…"
@@ -3705,8 +3701,8 @@ msgid "You have not traded during the selected period"
 msgstr "선택한 기간 동안 거래 내역이 없습니다"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains"
-msgstr "무기한 선물 및 스왑, 모든 체인"
+msgid "Perps and swaps, all chains, plus GMX V1"
+msgstr "무기한 선물 및 스왑, 모든 체인, GMX V1 포함"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -7225,8 +7221,8 @@ msgid "Earn from every referral"
 msgstr "모든 추천에서 수익을 얻으십시오"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Gross, funding excluded"
-msgstr "총액 기준, 펀딩 제외"
+msgid "Since Jul 2023 · gross, funding excluded"
+msgstr "2023년 7월부터 · 총액 기준, 펀딩 제외"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -8404,6 +8400,7 @@ msgstr "아래 한도까지 GM을 {0} 및 {1}(으)로 판매할 수 있습니다
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "All time"
@@ -11630,8 +11627,8 @@ msgid "with 100x leverage"
 msgstr "100배 레버리지로"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Wallets, not people"
-msgstr "사람이 아닌 지갑 기준"
+msgid "Since Jul 2023 · wallets, not people"
+msgstr "2023년 7월부터 · 사람이 아닌 지갑 기준"
 
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
@@ -11723,8 +11720,8 @@ msgid "TOTAL VOLUME"
 msgstr "총 거래량"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
-msgstr "라벨 없이 주소만 표시됩니다. 두 EVM 체인에 있는 지갑은 한 번만 표시됩니다(EVM 주소는 통합됨). EVM 주소를 클릭하면 해당 트레이더 페이지가 열립니다."
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "라벨 없이 주소만 표시됩니다. 두 EVM 체인에 있는 지갑은 한 번만 표시됩니다(EVM 주소는 통합됨). EVM 주소를 클릭하면 해당 트레이더 프로필이 열립니다. Solana 지갑은 앱에 트레이더 프로필이 없습니다."
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"

@@ -3406,8 +3406,8 @@ msgid "FUNDING APR"
 msgstr "APR DE FINANCEMENT"
 
 #: src/pages/Stats/statsTabs.ts
-msgid "The treasury wallets of the current Stats page (11 addresses on Arbitrum and Avalanche), the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "Les portefeuilles de la trésorerie de la page Stats actuelle (11 adresses sur Arbitrum et Avalanche), dont le portefeuille de rachat de GMX. Tokens valorisés au prix Oracle, tokens GM et GLV à la valeur du pool, ainsi que les positions Uniswap V3 et Venus. Les positions MegaETH et Pendle ne sont pas incluses."
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "Les 11 portefeuilles de la trésorerie GMX sur Arbitrum et Avalanche, dont le portefeuille de rachat de GMX. Tokens valorisés au prix Oracle, tokens GM et GLV à la valeur du pool, ainsi que les positions Uniswap V3 et Venus. Les positions MegaETH et Pendle ne sont pas incluses."
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -3676,10 +3676,6 @@ msgstr "Taille"
 msgid "Convert to {convertToSymbol}"
 msgstr "Convertir en {convertToSymbol}"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023"
-msgstr "Depuis juil. 2023"
-
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Loading Express params..."
 msgstr "Chargement des paramètres Express…"
@@ -3705,8 +3701,8 @@ msgid "You have not traded during the selected period"
 msgstr "Vous n'avez pas effectué de transactions durant la période sélectionnée"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains"
-msgstr "Perps et swaps, toutes les chaînes"
+msgid "Perps and swaps, all chains, plus GMX V1"
+msgstr "Perps et swaps, toutes les chaînes, plus GMX V1"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -7225,8 +7221,8 @@ msgid "Earn from every referral"
 msgstr "Gagnez sur chaque parrainage"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Gross, funding excluded"
-msgstr "Bruts, hors financement"
+msgid "Since Jul 2023 · gross, funding excluded"
+msgstr "Depuis juil. 2023 · bruts, hors financement"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -8404,6 +8400,7 @@ msgstr "Vendez des GM contre {0} et {1} jusqu'aux plafonds ci-dessous. Les jeton
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "All time"
@@ -11630,8 +11627,8 @@ msgid "with 100x leverage"
 msgstr "avec un effet de levier 100x"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Wallets, not people"
-msgstr "Des portefeuilles, pas des personnes"
+msgid "Since Jul 2023 · wallets, not people"
+msgstr "Depuis juil. 2023 · des portefeuilles, pas des personnes"
 
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
@@ -11723,8 +11720,8 @@ msgid "TOTAL VOLUME"
 msgstr "VOLUME TOTAL"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
-msgstr "Adresses uniquement, sans libellés. Un portefeuille présent sur deux chaînes EVM n'apparaît qu'une fois (les adresses EVM sont fusionnées). Les adresses EVM ouvrent la page du trader."
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "Adresses uniquement, sans libellés. Un portefeuille présent sur deux chaînes EVM n'apparaît qu'une fois (les adresses EVM sont fusionnées). Une adresse EVM ouvre le profil du trader ; les portefeuilles Solana n'ont pas de profil du trader dans l'application."
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"

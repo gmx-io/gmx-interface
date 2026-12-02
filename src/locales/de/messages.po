@@ -3406,8 +3406,8 @@ msgid "FUNDING APR"
 msgstr "FUNDING APR"
 
 #: src/pages/Stats/statsTabs.ts
-msgid "The treasury wallets of the current Stats page (11 addresses on Arbitrum and Avalanche), the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
-msgstr "Die Treasury-Wallets der aktuellen Statistikseite (11 Adressen auf Arbitrum und Avalanche), darunter die GMX-Rückkauf-Wallet. Token zum Oracle-Preis, GM- und GLV-Token zum Poolwert, dazu Uniswap-V3- und Venus-Positionen. MegaETH- und Pendle-Positionen sind nicht enthalten."
+msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
+msgstr "Die 11 GMX-Treasury-Wallets auf Arbitrum und Avalanche, darunter die GMX-Rückkauf-Wallet. Token zum Oracle-Preis, GM- und GLV-Token zum Poolwert, dazu Uniswap-V3- und Venus-Positionen. MegaETH- und Pendle-Positionen sind nicht enthalten."
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -3676,10 +3676,6 @@ msgstr "Größe"
 msgid "Convert to {convertToSymbol}"
 msgstr "In {convertToSymbol} umwandeln"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Since Jul 2023"
-msgstr "Seit Juli 2023"
-
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Loading Express params..."
 msgstr "Express-Parameter werden geladen…"
@@ -3705,8 +3701,8 @@ msgid "You have not traded during the selected period"
 msgstr "Sie haben im ausgewählten Zeitraum nicht gehandelt"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Perps and swaps, all chains"
-msgstr "Perps und Swaps, alle Chains"
+msgid "Perps and swaps, all chains, plus GMX V1"
+msgstr "Perps und Swaps, alle Chains, plus GMX V1"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -7225,8 +7221,8 @@ msgid "Earn from every referral"
 msgstr "Verdienen Sie an jeder Empfehlung"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Gross, funding excluded"
-msgstr "Brutto, ohne Funding"
+msgid "Since Jul 2023 · gross, funding excluded"
+msgstr "Seit Juli 2023 · brutto, ohne Funding"
 
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "LEV."
@@ -8404,6 +8400,7 @@ msgstr "Verkaufen Sie GM für {0} und {1} bis zu den unten angegebenen Obergrenz
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "All time"
@@ -11630,8 +11627,8 @@ msgid "with 100x leverage"
 msgstr "mit 100x Hebel"
 
 #: src/pages/Stats/StatsOverview.tsx
-msgid "Wallets, not people"
-msgstr "Wallets, keine Personen"
+msgid "Since Jul 2023 · wallets, not people"
+msgstr "Seit Juli 2023 · Wallets, keine Personen"
 
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No price impact. Single execution price for<0/>increasing longs or decreasing shorts at<1/>this size."
@@ -11723,8 +11720,8 @@ msgid "TOTAL VOLUME"
 msgstr "GESAMTVOLUMEN"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page."
-msgstr "Nur Adressen, keine Labels. Eine Wallet auf zwei EVM-Chains erscheint einmal (EVM-Adressen werden zusammengeführt). EVM-Adressen öffnen die Seite des Traders."
+msgid "Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app."
+msgstr "Nur Adressen, keine Labels. Eine Wallet auf zwei EVM-Chains erscheint einmal (EVM-Adressen werden zusammengeführt). Eine EVM-Adresse öffnet ihr Traderprofil; Solana-Wallets haben in der App kein Traderprofil."
 
 #: src/components/GmxAccountModal/DepositStatusView.tsx
 msgid "Enable One-Click Trading"

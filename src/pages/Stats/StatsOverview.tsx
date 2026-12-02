@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { USD_DECIMALS } from "config/factors";
 import {
   addArrays,
   aggregate,
@@ -27,7 +28,9 @@ import {
 } from "domain/stats/statsPage/dailySeries";
 import type { TradingSummary } from "domain/stats/statsPage/statsPageData";
 import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
+import { useTotalVolume } from "domain/stats/useTotalVolume";
 import { type DateRange, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate } from "lib/dates";
+import { bigintToNumber } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import {
@@ -470,37 +473,44 @@ export function SectionHeading({ children }: { children: ReactNode }) {
   return <h2 className="text-h3 mb-4 mt-12 text-typography-primary max-lg:mb-0 max-lg:mt-4">{children}</h2>;
 }
 
-/** The sum of a document's series, from its first day: a dash until the document is there. */
-function totalOf(data: { series: Record<string, DailyValues> } | undefined, unit: Unit) {
-  return (
-    data &&
-    formatCompact(
-      Object.values(data.series).reduce((sum, values) => sum + sumOf(values), 0),
-      unit,
-      2
-    )
+/**
+ * The sum of a document's series, from its first day, plus a total from outside the stats API (0 for none): a dash
+ * until the document and that total are both there.
+ */
+function totalOf(data: { series: Record<string, DailyValues> } | undefined, unit: Unit, plus: number | undefined) {
+  if (!data || plus === undefined) return undefined;
+  return formatCompact(
+    Object.values(data.series).reduce((sum, values) => sum + sumOf(values), plus),
+    unit,
+    2
   );
 }
 
 function totalsItems(users: string | undefined, volume: string | undefined, fees: string | undefined): StatItem[] {
   return [
-    { k: t`Total users`, v: users, m: t`Wallets, not people` },
-    { k: t`Total volume`, v: volume, m: t`Perps and swaps, all chains` },
-    { k: t`Total fees`, v: fees, m: t`Gross, funding excluded` },
+    { k: t`Total users`, v: users, m: t`Since Jul 2023 · wallets, not people` },
+    { k: t`Total volume`, v: volume, m: t`Perps and swaps, all chains, plus GMX V1` },
+    { k: t`Total fees`, v: fees, m: t`Since Jul 2023 · gross, funding excluded` },
   ];
 }
 
 /**
- * Totals of the stats API's history, each summed from its own document: GMX V2 since July 2023, and Solana. GMX V1 is
- * not in the stats API, so the heading says where the totals start.
+ * All-time totals, each summed from its own document of the stats API: GMX V2 since July 2023, and Solana. Total
+ * volume adds GMX V1 on Arbitrum and Avalanche, read from the V1 servers like the previous Stats page did; the stats
+ * API has no GMX V1, so users and fees start in July 2023 and say so.
  */
 function TotalsRow() {
   const users = useStatsPageChart("new-traders");
   const volume = useStatsPageChart("total-volume");
   const fees = useStatsPageChart("fees");
+  const v1Volume = useTotalVolume().data?.total;
   return (
     <StatRow
-      items={totalsItems(totalOf(users.data, "count"), totalOf(volume.data, "usd"), totalOf(fees.data, "usd"))}
+      items={totalsItems(
+        totalOf(users.data, "count", 0),
+        totalOf(volume.data, "usd", v1Volume === undefined ? undefined : bigintToNumber(v1Volume, USD_DECIMALS)),
+        totalOf(fees.data, "usd", 0)
+      )}
     />
   );
 }
@@ -531,7 +541,7 @@ export function OverviewTop() {
         </CardBoundary>
       </div>
       <SectionHeading>
-        <Trans>Since Jul 2023</Trans>
+        <Trans>All time</Trans>
       </SectionHeading>
       <CardBoundary id="totals">
         <TotalsRow />

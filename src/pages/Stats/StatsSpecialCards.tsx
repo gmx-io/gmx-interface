@@ -3,7 +3,6 @@ import { plural, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
 import { type ReactNode, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { ResponsiveContainer, Sankey, Tooltip, Treemap } from "recharts";
 
 import { USD_DECIMALS } from "config/factors";
@@ -32,8 +31,8 @@ import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
 import { shortenAddress } from "lib/legacy";
 import { formatPercentage, formatUsd, numberToBigint } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
-import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
 
+import AddressView from "components/AddressView/AddressView";
 import { AppCard, AppCardSection } from "components/AppCard/AppCard";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
@@ -122,7 +121,7 @@ export function TopUsersCard() {
     <Card>
       <CardHead
         title={t`Top users by volume`}
-        note={t`Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). EVM addresses open the trader's page.`}
+        note={t`Addresses only, no labels. A wallet on two EVM chains appears once (EVM addresses are merged). An EVM address opens its trader profile; Solana wallets have no trader profile in the app.`}
         eyebrow={
           p === "All"
             ? t`Top 20 · all time`
@@ -157,15 +156,15 @@ export function TopUsersCard() {
                     <TableTd className="text-typography-secondary numbers">{i + 1}</TableTd>
                     <TableTd className="whitespace-nowrap font-medium" title={r.address}>
                       {r.traderChainId ? (
-                        <Link
-                          to={buildAccountDashboardUrl(r.address, r.traderChainId, 2)}
-                          target="_blank"
-                          className="hover:underline focus-visible:underline"
-                        >
-                          {shortAddress(r.address)}
-                        </Link>
+                        <div className="flex [&_.AddressView]:flex">
+                          <AddressView size={20} address={r.address} chainId={r.traderChainId} breakpoint="XL" />
+                        </div>
                       ) : (
-                        shortAddress(r.address)
+                        // a Solana wallet has no trader profile: no link and no avatar, its place kept to line up
+                        <span className="flex items-center gap-5">
+                          <span className="size-20 shrink-0" />
+                          {shortAddress(r.address)}
+                        </span>
                       )}
                     </TableTd>
                     <TableTd className="text-typography-secondary">{r.chains.join(", ")}</TableTd>

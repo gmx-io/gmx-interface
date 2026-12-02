@@ -186,7 +186,7 @@ const bucketSeries = (by: Record<BucketKey, DailyValues>) =>
   BUCKETS.map((b) => S({ key: b.key, label: bucketLabel(b), color: b.color }, by[b.key]));
 
 export function getTreasuryNote() {
-  return t`The treasury wallets of the current Stats page (11 addresses on Arbitrum and Avalanche), the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included.`;
+  return t`The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included.`;
 }
 
 /** A treasury group's series: the asset types it adds up. */
