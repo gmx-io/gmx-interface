@@ -94,7 +94,7 @@ describe("sendWalletCalls", () => {
 
     expect(mocks.getConnectorClient).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ account, chainId: CHAIN_ID })
+      expect.objectContaining({ account, assertChainId: false, chainId: CHAIN_ID })
     );
     expect(mocks.sendCalls).toHaveBeenCalledWith(
       expect.anything(),

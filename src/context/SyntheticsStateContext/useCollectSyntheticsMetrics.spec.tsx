@@ -108,7 +108,7 @@ describe("useCollectSyntheticsMetrics", () => {
     mocks.isWalletInitializing = false;
     const TestComponent = await getTestComponent();
 
-    const { rerender } = render(<TestComponent isMarketDataLoaded />);
+    const { rerender } = render(<TestComponent isMarketDataLoaded={false} hasError={false} />);
     rerender(<TestComponent isMarketDataLoaded />);
     rerender(<TestComponent isMarketDataLoaded hasError />);
 

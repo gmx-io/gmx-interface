@@ -51,6 +51,8 @@ describe("clientToSigner", () => {
     ["an empty object", {}, { errorMessage: "Unknown error" }],
     ["a code without text", { code: -32603 }, { errorMessage: "Unknown error" }],
     ["a user rejection without text", { code: 4001 }, { isUserRejectedError: true }],
+    ["text", { code: -32000, message: "wallet text" }, { errorMessage: expect.stringContaining("wallet text") }],
+    ["a string", "wallet text", { errorMessage: expect.stringContaining("wallet text") }],
     [
       "text only in data",
       { code: -32603, data: { message: "wallet text" } },
