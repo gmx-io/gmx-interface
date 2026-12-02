@@ -9,8 +9,7 @@ import { zeroAddress } from "viem";
 
 import { getContract } from "config/contracts";
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
-import { getRecentAvgWeeklyBuybackGmx } from "domain/buyback/useBuybackChartData";
-import { useBuybackWeeklyStats } from "domain/buyback/useBuybackWeeklyStats";
+import { getRecentAvgWeeklyBuybackGmx, useBuybackWeeklyStats } from "domain/buyback/useBuybackWeeklyStats";
 import { useGmxPrice } from "domain/legacy";
 import { getRequestableUnstakeAmount, getReservedForVestingAmount } from "domain/stake/unstakeRequests";
 import { useSbfGmxBalance } from "domain/stake/useSbfGmxBalance";
