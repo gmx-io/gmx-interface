@@ -12,8 +12,8 @@ import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import { getRecentAvgWeeklyBuybackGmx } from "domain/buyback/useBuybackChartData";
 import { useBuybackWeeklyStats } from "domain/buyback/useBuybackWeeklyStats";
 import { useGmxPrice } from "domain/legacy";
-import { getRequestableUnstakeAmount, getReservedForVestingAmount } from "domain/stake/unstakeRequests";
-import { useSbfGmxBalance } from "domain/stake/useSbfGmxBalance";
+import { getRequestableUnstakeAmount } from "domain/stake/unstakeRequests";
+import { useReservedForVestingAmount } from "domain/stake/useReservedForVestingAmount";
 import { getUserEstimatedApr, isLoyaltyTrackingActive } from "domain/stake/useStakingPowerData";
 import { useTreasuryProjection } from "domain/stake/useTreasuryProjection";
 import { useUnstakeRequests } from "domain/stake/useUnstakeRequests";
@@ -79,24 +79,13 @@ export function GmxAssetCard({ processedData, hasEsGmx }: { processedData: Staki
   const gmxAddress = getContract(chainId, "GMX");
   const esGmxAddress = getContract(chainId, "ES_GMX");
 
-  const sbfGmxBalance = useSbfGmxBalance(chainId, account);
   const { orphanVaultData } = useOrphanVestingData(chainId, account);
   const vestingData = useVestingData(account);
 
-  const reservedAmount = useMemo(
-    () =>
-      getReservedForVestingAmount({
-        stakedAmount: (processedData?.gmxInStakedGmx ?? 0n) + (processedData?.esGmxInStakedGmx ?? 0n),
-        sbfGmxBalance,
-        vaultPairAmount: (vestingData?.gmxVesterPairAmount ?? 0n) + (orphanVaultData?.reservedAmount ?? 0n),
-      }),
-    [
-      processedData?.esGmxInStakedGmx,
-      processedData?.gmxInStakedGmx,
-      sbfGmxBalance,
-      vestingData?.gmxVesterPairAmount,
-      orphanVaultData?.reservedAmount,
-    ]
+  const reservedAmount = useReservedForVestingAmount(
+    chainId,
+    account,
+    (processedData?.gmxInStakedGmx ?? 0n) + (processedData?.esGmxInStakedGmx ?? 0n)
   );
 
   const requestableUnstakeAmount = useMemo(() => {

@@ -71,6 +71,10 @@ vi.mock("components/AppPageLayout/AppPageLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
+vi.mock("components/SwitchToSettlementChain/SwitchToSettlementChainButtons", () => ({
+  SwitchToSettlementChainButtons: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 beforeAll(() => {
   i18n.load("en", {});
   i18n.activate("en");

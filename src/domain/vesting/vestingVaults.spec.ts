@@ -23,6 +23,8 @@ const orphanWith = ({ cap = 0n }: { cap?: bigint }) =>
 
 const NO_POSITIONS = { gmx: 0n, glp: 0n, affiliate: 0n };
 
+const unstake = (amount: bigint, pendingAmount: bigint) => ({ type: "unstake", amount, pendingAmount });
+
 describe("parseOrphanVestingInfo", () => {
   it("splits the session into converted and deposited amounts and ends a year after the last tranche", () => {
     // balance 70 still includes 5 pending conversion; 30 settled, 10 claimed, 2 unpaid from a withdrawn session
@@ -185,35 +187,50 @@ describe("getOrphanDepositState", () => {
     }
   });
 
+  // 550 free sbfGMX back at most 55 esGMX; with nothing in the wallet the balanced unstake is 55 * 10 / 11 = 50
   it.each([
-    {
-      name: "wallet esGMX is the limit",
-      vault: {},
-      wallet: 0n,
-      staked: 500n,
-      pending: 0n,
-      limited: true,
-      unstake: 50n,
-    },
+    { name: "wallet esGMX is the limit", wallet: 0n, staked: 500n, limited: true, hint: unstake(50n * UNIT, 0n) },
     {
       name: "a pending request covers part",
-      vault: {},
       wallet: 0n,
       staked: 500n,
       pending: 20n,
       limited: true,
-      unstake: 30n,
+      hint: unstake(30n * UNIT, 20n * UNIT),
     },
-    { name: "up to the staked esGMX", vault: {}, wallet: 0n, staked: 10n, pending: 0n, limited: true, unstake: 10n },
+    { name: "up to the staked esGMX", wallet: 0n, staked: 10n, limited: true, hint: unstake(10n * UNIT, 0n) },
     {
       name: "a pending request already covers all staked esGMX",
-      vault: {},
       wallet: 0n,
       staked: 10n,
       pending: 10n,
       limited: true,
-      unstake: 0n,
-      covered: true,
+      hint: { type: "withdrawPending", amount: 10n * UNIT },
+    },
+    {
+      // claiming 20 esGMX first leaves (55 - 20) * 10 / 11 = 31.81 to unstake
+      name: "unclaimed esGMX goes before the unstake",
+      wallet: 0n,
+      unclaimed: 20n,
+      staked: 500n,
+      limited: true,
+      hint: unstake((35n * UNIT * 10n) / 11n, 0n),
+    },
+    {
+      name: "unstake requests are paused",
+      wallet: 0n,
+      staked: 500n,
+      requests: { isSignalPaused: true },
+      limited: true,
+      hint: undefined,
+    },
+    {
+      name: "a request would mature after the vault closes",
+      vault: { deactivatedAt: NOW + 30n * 86400n },
+      wallet: 0n,
+      staked: 500n,
+      limited: true,
+      hint: undefined,
     },
     {
       // 0x099D…8216 on 2026-11-18, unstaking would drop its max deposit from 2,499 to 1,319
@@ -221,12 +238,12 @@ describe("getOrphanDepositState", () => {
       vault: { eligibleAmount: 19_304n * UNIT, freePairAmount: 24_996n * UNIT },
       wallet: 7_501n,
       staked: 11_802n,
-      pending: 0n,
       limited: false,
-      unstake: 0n,
+      hint: { type: "stakeGmx" },
     },
     {
-      // 0x8358…cEDF on 2026-11-18
+      // 0x8358…cEDF on 2026-11-18: 6,491 staked tokens back 649.1 esGMX, 418 is still vesting,
+      // so 231.1 more fits and the balanced amount is 231.1 * 10 / 11
       name: "a pending request past the balanced amount",
       vault: {
         eligibleAmount: 6_966n * UNIT,
@@ -240,30 +257,42 @@ describe("getOrphanDepositState", () => {
       staked: 6_546n,
       pending: 2_000n,
       limited: true,
-      unstake: 0n,
-      covered: true,
+      hint: { type: "withdrawPending", amount: (2_311n * 10n ** 17n * 10n) / 11n },
     },
-  ])("wallet shortfall actions: $name ECO-1", ({ vault, wallet, staked, pending, limited, unstake, covered }) => {
-    const data = { ...openVault, eligibleAmount: 100n * UNIT, freePairAmount: 550n * UNIT, ...vault };
-    const walletEsGmxBalance = wallet * UNIT;
-    const { maxByPairAmount, walletShortfallAmount } = getOrphanDepositState({
-      data,
-      walletEsGmxBalance,
-      depositAmount: undefined,
-      now: NOW,
-    });
-
-    expect(
-      getOrphanWalletShortfallActions({
+  ])(
+    "wallet shortfall actions: $name ECO-1",
+    ({ vault = {}, wallet, unclaimed = 0n, staked, pending = 0n, requests = {}, limited, hint }) => {
+      const data = { ...openVault, eligibleAmount: 100n * UNIT, freePairAmount: 550n * UNIT, ...vault };
+      const walletEsGmxBalance = wallet * UNIT;
+      const { maxByPairAmount, walletShortfallAmount } = getOrphanDepositState({
         data,
         walletEsGmxBalance,
-        maxByPairAmount,
-        walletShortfallAmount,
-        stakedEsGmxAmount: staked * UNIT,
-        pendingUnstakeAmount: pending * UNIT,
-      })
-    ).toEqual({ isWalletLimited: limited, unstakeAmount: unstake * UNIT, isCoveredByPendingUnstake: covered ?? false });
-  });
+        depositAmount: undefined,
+        now: NOW,
+      });
+
+      expect(
+        getOrphanWalletShortfallActions({
+          data,
+          walletEsGmxBalance,
+          maxByPairAmount,
+          walletShortfallAmount,
+          unclaimedEsGmxAmount: unclaimed * UNIT,
+          stakedEsGmxAmount: staked * UNIT,
+          unstakeRequestsData: {
+            requests: [],
+            unstakeDelay: 180 * 86400,
+            pendingAmount: pending * UNIT,
+            executableAmount: 0n,
+            maxRequests: 5,
+            isSignalPaused: false,
+            ...requests,
+          },
+          now: NOW,
+        })
+      ).toEqual({ isWalletLimited: limited, unstakeHint: hint });
+    }
+  );
 
   it.each([
     { name: "open", data: {}, claimable: UNIT },

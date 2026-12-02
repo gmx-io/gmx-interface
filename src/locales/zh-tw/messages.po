@@ -1830,6 +1830,10 @@ msgstr "等待轉帳授權..."
 msgid "Disable share modal PnL check"
 msgstr "停用分享彈窗 PnL 檢查"
 
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+msgid "Stake more GMX to vest more."
+msgstr "質押更多 GMX 以歸屬更多。"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Threshold for stable funding"
 msgstr "穩定資金費率門檻"
@@ -4514,6 +4518,10 @@ msgstr "{fromText} 至 {toMinText}"
 msgid "Fee factors"
 msgstr "費用因子"
 
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+msgid "Fully vested. Withdraw to unlock <0>{0}</0> staked tokens. Vested GMX stays claimable."
+msgstr "已全部歸屬。提取即可解鎖 <0>{0}</0> 個已質押代幣。已歸屬的 GMX 仍可領取。"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Funding factor"
@@ -5278,6 +5286,7 @@ msgid "Share GMX feedback"
 msgstr "分享 GMX 意見回饋"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 msgid "Withdraw failed"
@@ -6331,6 +6340,7 @@ msgstr "除錯"
 
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
@@ -7977,6 +7987,7 @@ msgid "Convert and create order"
 msgstr "轉換並建立訂單"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 msgid "Withdrawn"
 msgstr "已提取"
@@ -8332,10 +8343,6 @@ msgstr "分享您的推薦卡"
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
 msgstr "<0>錢包未連接至 {0}</0><1/><2>切換至 {1}</2>"
 
-#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
-msgid "Your pending unstake request already covers this. When it's ready, withdraw it as esGMX to vest it."
-msgstr "您待處理的解除質押申請已足夠涵蓋此數量。準備就緒後，請以 esGMX 形式提取以用於歸屬。"
-
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "TVL/CAP"
 msgstr "TVL/上限"
@@ -8485,6 +8492,10 @@ msgstr "無需管理的穩定收益"
 #: src/components/TradeBox/TradeBoxRows/SwapSpreadRow.tsx
 msgid "Spread"
 msgstr "價差"
+
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+msgid "Your pending unstake request already covers what you can vest now. When it's ready, withdraw up to {pendingWithdraw} esGMX of it to vest it. Withdrawing more would lower the staked tokens that back vesting."
+msgstr "您待處理的解除質押申請已涵蓋您目前可歸屬的數量。準備就緒後，請從中提取最多 {pendingWithdraw} esGMX 用於歸屬。提取更多會減少為歸屬提供保障的已質押代幣。"
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "GMX newsletter and long-form updates"
@@ -12027,6 +12038,10 @@ msgstr "推薦碼已在以下網路被使用：{takenNetworkNamesJoined}。無�
 msgid "Something went wrong"
 msgstr "發生錯誤"
 
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+msgid "Also withdraw your pending unstake request as esGMX when it's ready."
+msgstr "待處理的解除質押申請準備就緒後，也請以 esGMX 形式提取。"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Freeze"
 msgstr "凍結"
@@ -14388,6 +14403,7 @@ msgid "Invalid receiver address"
 msgstr "接收地址無效"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
+#: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 msgid "Withdraw submitted"
 msgstr "提取已提交"

@@ -1,3 +1,4 @@
+import type { UnstakeRequestsData } from "domain/stake/useUnstakeRequests";
 import { bigMath } from "sdk/utils/bigmath";
 import { roundUpDivision } from "sdk/utils/numbers/utils";
 
@@ -177,6 +178,12 @@ export function getOrphanDepositState({
   };
 }
 
+export type OrphanUnstakeHint =
+  // request `amount` more and take `pendingAmount` out of the pending requests as esGMX
+  | { type: "unstake"; amount: bigint; pendingAmount: bigint }
+  | { type: "withdrawPending"; amount: bigint }
+  | { type: "stakeGmx" };
+
 // unstaking esGMX burns as much free sbfGMX, so it lets more be vested only while wallet esGMX is the limit, and only
 // until the smaller reserve and the bigger wallet balance meet: (maxByPair - wallet) * ratio / (ratio + 1)
 export function getOrphanWalletShortfallActions({
@@ -184,30 +191,73 @@ export function getOrphanWalletShortfallActions({
   walletEsGmxBalance,
   maxByPairAmount,
   walletShortfallAmount,
+  unclaimedEsGmxAmount,
   stakedEsGmxAmount,
-  pendingUnstakeAmount,
+  unstakeRequestsData,
+  now,
 }: {
   data: OrphanVaultData;
   walletEsGmxBalance: bigint;
   maxByPairAmount: bigint;
   walletShortfallAmount: bigint;
+  unclaimedEsGmxAmount: bigint;
   stakedEsGmxAmount: bigint;
-  pendingUnstakeAmount: bigint;
-}): { isWalletLimited: boolean; unstakeAmount: bigint; isCoveredByPendingUnstake: boolean } {
+  unstakeRequestsData: UnstakeRequestsData | undefined;
+  now: bigint;
+}): { isWalletLimited: boolean; unstakeHint: OrphanUnstakeHint | undefined } {
   const isWalletLimited = walletShortfallAmount > 0n && walletEsGmxBalance < maxByPairAmount;
 
-  if (!isWalletLimited) {
-    return { isWalletLimited, unstakeAmount: 0n, isCoveredByPendingUnstake: false };
+  if (walletShortfallAmount === 0n) {
+    return { isWalletLimited, unstakeHint: undefined };
   }
 
-  const balancedAmount =
-    ((maxByPairAmount - walletEsGmxBalance) * data.pairRatioFactor) /
-    (data.pairRatioFactor + RATIO_VESTER_PAIR_RATIO_PRECISION);
-  // only staked esGMX can come back as esGMX, and pending requests already take that much out of the stake
-  const neededAmount = bigMath.min(balancedAmount, walletShortfallAmount, data.freePairAmount, stakedEsGmxAmount);
-  const unstakeAmount = neededAmount > pendingUnstakeAmount ? neededAmount - pendingUnstakeAmount : 0n;
+  if (!isWalletLimited) {
+    return { isWalletLimited, unstakeHint: { type: "stakeGmx" } };
+  }
 
-  return { isWalletLimited, unstakeAmount, isCoveredByPendingUnstake: neededAmount > 0n && unstakeAmount === 0n };
+  if (unstakeRequestsData === undefined) {
+    return { isWalletLimited, unstakeHint: undefined };
+  }
+
+  // claiming esGMX fills the wallet without burning sbfGMX, so the unstake only covers what the claim doesn't
+  const walletAfterClaimAmount = walletEsGmxBalance + unclaimedEsGmxAmount;
+  const balancedAmount =
+    maxByPairAmount > walletAfterClaimAmount
+      ? ((maxByPairAmount - walletAfterClaimAmount) * data.pairRatioFactor) /
+        (data.pairRatioFactor + RATIO_VESTER_PAIR_RATIO_PRECISION)
+      : 0n;
+
+  if (balancedAmount === 0n) {
+    return { isWalletLimited, unstakeHint: { type: "stakeGmx" } };
+  }
+
+  const shortfallAfterClaimAmount =
+    walletShortfallAmount > unclaimedEsGmxAmount ? walletShortfallAmount - unclaimedEsGmxAmount : 0n;
+  // only staked esGMX can come back as esGMX
+  const neededAmount = bigMath.min(balancedAmount, shortfallAfterClaimAmount, data.freePairAmount, stakedEsGmxAmount);
+
+  if (neededAmount === 0n) {
+    return { isWalletLimited, unstakeHint: undefined };
+  }
+
+  const pendingAmount = bigMath.min(neededAmount, unstakeRequestsData.pendingAmount);
+
+  if (pendingAmount === neededAmount) {
+    return { isWalletLimited, unstakeHint: { type: "withdrawPending", amount: neededAmount } };
+  }
+
+  const canRequestUnstake =
+    data.isOpen &&
+    !unstakeRequestsData.isSignalPaused &&
+    unstakeRequestsData.requests.length < unstakeRequestsData.maxRequests &&
+    // a request that matures after the vault closes can't be deposited
+    (data.deactivatedAt === 0n || now + BigInt(unstakeRequestsData.unstakeDelay) < data.deactivatedAt);
+
+  if (!canRequestUnstake) {
+    return { isWalletLimited, unstakeHint: undefined };
+  }
+
+  return { isWalletLimited, unstakeHint: { type: "unstake", amount: neededAmount - pendingAmount, pendingAmount } };
 }
 
 // what handleRewards pays from the Legacy vault; it silently skips a paused claim or a frozen account

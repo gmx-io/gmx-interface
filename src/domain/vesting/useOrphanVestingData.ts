@@ -3,7 +3,7 @@ import { zeroAddress } from "viem";
 import { getContract } from "config/contracts";
 import { useMulticall } from "lib/multicall";
 import type { MulticallRequestConfig, MulticallResult } from "lib/multicall";
-import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
+import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import type { ContractsChainId } from "sdk/configs/chains";
 import {
   incentiveVesterClaimFeatureDisabledKey,
@@ -17,7 +17,8 @@ export function useOrphanVestingData(chainId: ContractsChainId, account: string 
 
   const { data, mutate } = useMulticall<MulticallRequestConfig<any>, OrphanVaultData>(chainId, "useOrphanVestingData", {
     key: orphanVesterAddress !== zeroAddress && account ? [account] : null,
-    refreshInterval: CONFIG_UPDATE_INTERVAL,
+    // the free sbfGMX here moves with every stake, unstake and old-vault withdraw, so it polls like the staking data
+    refreshInterval: FREQUENT_UPDATE_INTERVAL,
     request: (requestChainId) => ({
       reader: {
         contractAddress: getContract(requestChainId, "RatioVesterReader"),

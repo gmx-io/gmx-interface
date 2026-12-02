@@ -55,11 +55,11 @@ export function getWithdrawableUnstakeAmount({
 export function getReservedForVestingAmount({
   stakedAmount,
   sbfGmxBalance,
-  vaultPairAmount = 0n,
+  vaultPairAmount,
 }: {
   stakedAmount: bigint;
   sbfGmxBalance: bigint | undefined;
-  vaultPairAmount?: bigint;
+  vaultPairAmount: bigint;
 }) {
   if (sbfGmxBalance === undefined) {
     return 0n;

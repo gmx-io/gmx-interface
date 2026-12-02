@@ -19,6 +19,7 @@ import { getAccountTransfersPausedMessage } from "components/Errors/getContractE
 import { showStakingErrorToast } from "components/Errors/stakingToasts";
 import Modal from "components/Modal/Modal";
 import PageTitle from "components/PageTitle/PageTitle";
+import { SwitchToSettlementChainButtons } from "components/SwitchToSettlementChain/SwitchToSettlementChainButtons";
 
 export default function CompleteAccountTransfer() {
   const [, copyToClipboard] = useCopyToClipboard();
@@ -169,14 +170,16 @@ export default function CompleteAccountTransfer() {
         <div className="mt-16">
           <div className="input-form">
             <div className="input-row">
-              <Button
-                variant="primary-action"
-                className="w-full"
-                disabled={!isPrimaryEnabled()}
-                onClick={onClickPrimary}
-              >
-                {getPrimaryText()}
-              </Button>
+              <SwitchToSettlementChainButtons>
+                <Button
+                  variant="primary-action"
+                  className="w-full"
+                  disabled={!isPrimaryEnabled()}
+                  onClick={onClickPrimary}
+                >
+                  {getPrimaryText()}
+                </Button>
+              </SwitchToSettlementChainButtons>
             </div>
           </div>
         </div>

@@ -95,18 +95,21 @@ export function OrphanVaultPanel({
     depositAmount,
     now,
   });
-  const shortfallActions = getOrphanWalletShortfallActions({
+  const { isWalletLimited, unstakeHint } = getOrphanWalletShortfallActions({
     data,
     walletEsGmxBalance: walletEsGmxBalance ?? 0n,
     maxByPairAmount,
     walletShortfallAmount,
+    unclaimedEsGmxAmount: unclaimedEsGmxAmount ?? 0n,
     stakedEsGmxAmount: stakedEsGmxAmount ?? 0n,
-    pendingUnstakeAmount: unstakeRequestsData?.pendingAmount ?? 0n,
+    unstakeRequestsData,
+    now,
   });
 
   const pairRatio = formatAmountFree(data.pairRatioFactor, RATIO_VESTER_PAIR_RATIO_DECIMALS);
   const vestingDays = Math.round(Number(data.vestingDuration) / SECONDS_IN_DAY);
   const unvestedAmount = data.depositedAmount - data.convertedAmount;
+  const isFullyVested = data.depositedAmount > 0n && unvestedAmount <= 0n && data.reservedAmount > 0n;
   const hasDepositPreview = depositAmount !== undefined && depositAmount > 0n;
   const vestingEndTime = hasDepositPreview ? now + data.vestingDuration : data.vestingEndTime;
 
@@ -117,18 +120,12 @@ export function OrphanVaultPanel({
   const canClaim = getOrphanClaimableGmx(data) > 0n;
   const canWithdraw = data.depositedAmount > 0n || data.reservedAmount > 0n;
   const hasWalletShortfallHint = walletShortfallAmount > 0n && error !== "closed" && error !== "frozen";
-  const hasUnstakeAction = unstakeRequestsData !== undefined && shortfallActions.unstakeAmount > 0n;
-  const hasUnstakeTradeOffNote =
-    !hasUnstakeAction &&
-    !shortfallActions.isCoveredByPendingUnstake &&
-    stakedEsGmxAmount !== undefined &&
-    stakedEsGmxAmount > 0n &&
-    (!shortfallActions.isWalletLimited || unstakeRequestsData !== undefined);
-  const hasClaimEsGmxAction =
-    shortfallActions.isWalletLimited && unclaimedEsGmxAmount !== undefined && unclaimedEsGmxAmount > 0n;
+  const hasStakedEsGmx = stakedEsGmxAmount !== undefined && stakedEsGmxAmount > 0n;
+  const hasClaimEsGmxAction = isWalletLimited && unclaimedEsGmxAmount !== undefined && unclaimedEsGmxAmount > 0n;
   const unstakeDelayDays = unstakeRequestsData ? getUnstakeDelayDays(unstakeRequestsData.unstakeDelay) : undefined;
   const walletShortfall = formatVaultAmount(walletShortfallAmount);
-  const suggestedUnstake = formatVaultAmount(shortfallActions.unstakeAmount);
+  const suggestedUnstake = formatVaultAmount(unstakeHint?.type === "unstake" ? unstakeHint.amount : undefined);
+  const pendingWithdraw = formatVaultAmount(unstakeHint?.type === "withdrawPending" ? unstakeHint.amount : undefined);
   const unclaimedEsGmx = formatVaultAmount(unclaimedEsGmxAmount);
 
   const handleAction = (action: OrphanVaultAction) => {
@@ -140,6 +137,7 @@ export function OrphanVaultPanel({
       action,
       orphanVesterAddress: getContract(chainId, "OrphanRatioVester"),
       depositAmount,
+      isFullyVested,
     });
     const metric = { ...actionTx.metric, chainId };
 
@@ -222,36 +220,6 @@ export function OrphanVaultPanel({
           <AlertInfoCard type="info" hideClose>
             <div className="flex flex-col gap-8">
               <Trans>{walletShortfall} esGMX of your eligible amount left isn't in your wallet.</Trans>
-              {hasUnstakeAction ? (
-                <div>
-                  <Trans>
-                    Unstake up to {suggestedUnstake} esGMX to vest it. Unstaking more would lower the staked tokens that
-                    back vesting.
-                  </Trans>{" "}
-                  {unstakeDelayDays !== undefined && <Trans>Unstaking takes {unstakeDelayDays} days.</Trans>}
-                  <ColorfulButtonLink onClick={onUnstakeEsGmx}>
-                    <Trans>Request unstake</Trans>
-                  </ColorfulButtonLink>
-                </div>
-              ) : shortfallActions.isCoveredByPendingUnstake ? (
-                <div>
-                  <Trans>
-                    Your pending unstake request already covers this. When it's ready, withdraw it as esGMX to vest it.
-                  </Trans>
-                </div>
-              ) : (
-                hasUnstakeTradeOffNote && (
-                  <div>
-                    <Trans>
-                      Unstaking esGMX would also lower the staked tokens that back vesting, so it won't raise how much
-                      you can vest. Stake more GMX instead.
-                    </Trans>
-                    <ColorfulButtonLink onClick={onStakeGmx}>
-                      <Trans>Stake GMX</Trans>
-                    </ColorfulButtonLink>
-                  </div>
-                )
-              )}
               {hasClaimEsGmxAction && (
                 <div>
                   <Trans>{unclaimedEsGmx} esGMX is unclaimed. Claim it without staking to vest it.</Trans>
@@ -260,6 +228,47 @@ export function OrphanVaultPanel({
                     disabled={isActionDisabled}
                   >
                     {pendingAction === "claimEsGmx" ? <Trans>Claiming...</Trans> : <Trans>Claim esGMX</Trans>}
+                  </ColorfulButtonLink>
+                </div>
+              )}
+              {unstakeHint?.type === "unstake" && (
+                <div>
+                  <Trans>
+                    Unstake up to {suggestedUnstake} esGMX to vest it. Unstaking more would lower the staked tokens that
+                    back vesting.
+                  </Trans>{" "}
+                  {unstakeHint.pendingAmount > 0n && (
+                    <>
+                      <Trans>Also withdraw your pending unstake request as esGMX when it's ready.</Trans>{" "}
+                    </>
+                  )}
+                  {unstakeDelayDays !== undefined && <Trans>Unstaking takes {unstakeDelayDays} days.</Trans>}
+                  <ColorfulButtonLink onClick={onUnstakeEsGmx}>
+                    <Trans>Request unstake</Trans>
+                  </ColorfulButtonLink>
+                </div>
+              )}
+              {unstakeHint?.type === "withdrawPending" && (
+                <div>
+                  <Trans>
+                    Your pending unstake request already covers what you can vest now. When it's ready, withdraw up to{" "}
+                    {pendingWithdraw} esGMX of it to vest it. Withdrawing more would lower the staked tokens that back
+                    vesting.
+                  </Trans>
+                </div>
+              )}
+              {unstakeHint?.type === "stakeGmx" && (
+                <div>
+                  {hasStakedEsGmx ? (
+                    <Trans>
+                      Unstaking esGMX would also lower the staked tokens that back vesting, so it won't raise how much
+                      you can vest. Stake more GMX instead.
+                    </Trans>
+                  ) : (
+                    <Trans>Stake more GMX to vest more.</Trans>
+                  )}
+                  <ColorfulButtonLink onClick={onStakeGmx}>
+                    <Trans>Stake GMX</Trans>
                   </ColorfulButtonLink>
                 </div>
               )}
@@ -335,7 +344,18 @@ export function OrphanVaultPanel({
           value={<span className="numbers">{formatVaultAmount(data.claimableAmount)} GMX</span>}
         />
 
-        {canWithdraw && (
+        {canWithdraw && isFullyVested && (
+          <p className="text-body-small leading-[1.4] text-typography-secondary">
+            <Trans>
+              Fully vested. Withdraw to unlock{" "}
+              <span className="font-medium text-typography-primary numbers">
+                {formatVaultAmount(data.reservedAmount)}
+              </span>{" "}
+              staked tokens. Vested GMX stays claimable.
+            </Trans>
+          </p>
+        )}
+        {canWithdraw && !isFullyVested && (
           <p className="text-body-small leading-[1.4] text-typography-secondary">
             <Trans>
               Stopping vesting returns{" "}
@@ -369,7 +389,13 @@ export function OrphanVaultPanel({
             onClick={() => handleAction("withdraw")}
             disabled={isActionDisabled || !canWithdraw}
           >
-            {pendingAction === "withdraw" ? <Trans>Confirming...</Trans> : <Trans>Stop vesting</Trans>}
+            {pendingAction === "withdraw" ? (
+              <Trans>Confirming...</Trans>
+            ) : isFullyVested ? (
+              <Trans>Withdraw</Trans>
+            ) : (
+              <Trans>Stop vesting</Trans>
+            )}
           </Button>
         </div>
       </div>
@@ -381,10 +407,12 @@ function getActionTx({
   action,
   orphanVesterAddress,
   depositAmount,
+  isFullyVested,
 }: {
   action: OrphanVaultAction;
   orphanVesterAddress: string;
   depositAmount: bigint | undefined;
+  isFullyVested: boolean;
 }): OrphanVaultActionTx {
   switch (action) {
     case "deposit":
@@ -409,9 +437,9 @@ function getActionTx({
       return {
         method: "vesterWithdraw",
         params: [orphanVesterAddress],
-        sentMsg: t`Stop vesting submitted`,
-        failMsg: t`Stop vesting failed`,
-        successMsg: t`Vesting stopped`,
+        sentMsg: isFullyVested ? t`Withdraw submitted` : t`Stop vesting submitted`,
+        failMsg: isFullyVested ? t`Withdraw failed` : t`Stop vesting failed`,
+        successMsg: isFullyVested ? t`Withdrawn` : t`Vesting stopped`,
         metric: { action: "vestWithdraw", tokenSymbol: "esGMX", vault: "orphan" },
       };
     case "claimEsGmx": {

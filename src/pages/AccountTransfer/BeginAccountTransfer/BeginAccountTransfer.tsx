@@ -22,6 +22,7 @@ import { getAccountTransfersPausedMessage } from "components/Errors/getContractE
 import { showStakingErrorToast } from "components/Errors/stakingToasts";
 import Modal from "components/Modal/Modal";
 import PageTitle from "components/PageTitle/PageTitle";
+import { SwitchToSettlementChainButtons } from "components/SwitchToSettlementChain/SwitchToSettlementChainButtons";
 
 import CheckIcon from "img/ic_check.svg?react";
 import CloseIcon from "img/ic_close.svg?react";
@@ -569,14 +570,16 @@ export default function BeginAccountTransfer() {
           </Checkbox>
         </div>
 
-        <Button
-          variant="primary-action"
-          className="w-full"
-          disabled={!isPrimaryEnabled()}
-          onClick={() => onClickPrimary()}
-        >
-          {getPrimaryText()}
-        </Button>
+        <SwitchToSettlementChainButtons>
+          <Button
+            variant="primary-action"
+            className="w-full"
+            disabled={!isPrimaryEnabled()}
+            onClick={() => onClickPrimary()}
+          >
+            {getPrimaryText()}
+          </Button>
+        </SwitchToSettlementChainButtons>
       </div>
     </AppPageLayout>
   );

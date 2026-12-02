@@ -218,7 +218,7 @@ export function ClaimModal(props: {
         });
 
       if (isRewardRouterClaimNeeded) {
-        const rewardRouterTxn = await callContract(
+        await callContract(
           chainId,
           rewardRouterContract,
           "handleRewards",
@@ -240,9 +240,6 @@ export function ClaimModal(props: {
             hideErrorMsg: true,
           }
         );
-        // the Legacy vault data polls once a minute, so refresh once the claim is mined, even if a later
-        // vester claim is rejected
-        rewardRouterTxn?.wait().then(onClaimSuccess, onClaimSuccess);
       }
 
       const vesterClaimReceipts: { vesterAddress: string; receipt: Promise<TransactionReceipt | null> }[] = [];
