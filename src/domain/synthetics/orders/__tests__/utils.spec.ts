@@ -197,6 +197,8 @@ describe("getOrderErrors — TP acceptable price", () => {
   // price by impact / size at the position's entry price; for a whole $100k close that is impact / tokens:
   // - long opened at $1,000 (100 ETH), TP $2,500, impact −$595: −5.95 = 23.8 bps adverse, signed with 54 bps → fills
   // - short opened at $3,000 (33.33 ETH), TP $2,000, impact −$680: +20.4 = 102 bps adverse, signed with 97 bps → frozen
+  // - at 1/35 and 1/40 of those factors the impact is −$17: 0.68 bps for the long, 0.85 bps for a short opened at $1,000
+  //   (100 ETH), both signed at the trigger → frozen
   it.each([
     {
       isLong: true,
@@ -222,7 +224,31 @@ describe("getOrderErrors — TP acceptable price", () => {
       warns: true,
       isWholePosition: true,
     },
-  ])("long $isLong at entry $entry, TP $trigger signed with $signedBps bps", (c) => {
+    {
+      isLong: true,
+      mark: 2_400,
+      entry: 1_000,
+      trigger: 2_500,
+      factor: 1n,
+      longOi: 200_000,
+      shortOi: 1_000_000,
+      signedBps: 0n,
+      warns: true,
+      isWholePosition: false,
+    },
+    {
+      isLong: false,
+      mark: 2_100,
+      entry: 1_000,
+      trigger: 2_000,
+      factor: 1n,
+      longOi: 1_000_000,
+      shortOi: 200_000,
+      signedBps: 0n,
+      warns: true,
+      isWholePosition: false,
+    },
+  ])("long $isLong at entry $entry, TP $trigger with factor $factor signed with $signedBps bps", (c) => {
     const ethTokens = mockTokensData({ ETH: { prices: { minPrice: usd(c.mark), maxPrice: usd(c.mark) } } });
     const ethMarket = mockMarketsInfoData(ethTokens, ["ETH-ETH-USDC"], {
       "ETH-ETH-USDC": {

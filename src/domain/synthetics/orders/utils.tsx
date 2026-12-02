@@ -4,6 +4,7 @@ import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
 import { Token } from "domain/tokens";
 import { formatPercentage, getBasisPoints } from "lib/numbers";
 import { getWrappedToken } from "sdk/configs/tokens";
+import { bigMath } from "sdk/utils/bigmath";
 import {
   isDecreaseOrderType,
   isIncreaseOrderType,
@@ -497,22 +498,23 @@ export function getOrderErrors(p: {
         acceptablePrice: positionOrder.acceptablePrice,
       });
 
-      // EVM compares the exact execution price, its move rounded up so the message can't show the stored value
       const shouldUseMaxPrice = getShouldUseMaxPrice(isIncrease, positionOrder.isLong);
+      // negative when the execution price is worse than the trigger price
+      const currentPriceMove =
+        (currentPriceInfo.acceptablePrice - positionOrder.triggerPrice) * (shouldUseMaxPrice ? -1n : 1n);
+      // EVM decides on the exact prices and rounds only the shown move, away from zero, so a breach under a basis point
+      // still warns and never reads as the stored value
       const currentAcceptablePriceDeltaBps = isGmsol
         ? currentPriceInfo.acceptablePriceDeltaBps
-        : getBasisPoints(
-            (currentPriceInfo.acceptablePrice - positionOrder.triggerPrice) * (shouldUseMaxPrice ? -1n : 1n),
-            positionOrder.triggerPrice,
-            true
-          );
+        : (currentPriceMove < 0n ? -1n : 1n) *
+          getBasisPoints(bigMath.abs(currentPriceMove), positionOrder.triggerPrice, true);
       const isBeyondAcceptablePrice = isGmsol
-        ? currentAcceptablePriceDeltaBps < orderAcceptablePriceDeltaBps
+        ? currentAcceptablePriceDeltaBps < 0 && currentAcceptablePriceDeltaBps < orderAcceptablePriceDeltaBps
         : shouldUseMaxPrice
           ? currentPriceInfo.acceptablePrice > positionOrder.acceptablePrice
           : currentPriceInfo.acceptablePrice < positionOrder.acceptablePrice;
 
-      if (currentAcceptablePriceDeltaBps < 0 && isBeyondAcceptablePrice) {
+      if (isBeyondAcceptablePrice) {
         const priceText = positionOrder.orderType === OrderType.LimitIncrease ? t`limit` : t`trigger`;
         const formattedCurrentAcceptablePriceImpact = formatPercentage(currentAcceptablePriceDeltaBps, {
           signed: true,
