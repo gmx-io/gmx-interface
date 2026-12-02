@@ -19,7 +19,8 @@ export type StatsPageChartState = "loading" | "ready" | "empty";
 /**
  * One document of the Stats page, with its own request and cache entry, so a slow or failed document holds up only
  * the cards that read it. Cards that read the same document share one request. A failed refresh keeps the last good
- * data on screen.
+ * data on screen. Each tab remounts its cards: a document already loaded is shown from the cache without being
+ * fetched and parsed again, and the 5-minute refresh keeps it current.
  */
 export function useStatsPageChart<Id extends StatsPageDataId>(id: Id) {
   const apiUrl = getStatsPageApiUrl();
@@ -30,6 +31,7 @@ export function useStatsPageChart<Id extends StatsPageDataId>(id: Id) {
     {
       refreshInterval: STATS_PAGE_REFRESH_INTERVAL,
       revalidateOnFocus: false,
+      revalidateIfStale: false,
     }
   );
 

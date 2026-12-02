@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ARBITRUM, AVALANCHE } from "config/chains";
 import { getContract } from "config/contracts";
 import { TREASURY_WALLET_ADDRESSES } from "domain/stats/treasury/useTreasury";
+import { bigintToNumber } from "lib/numbers";
 import type { IHttp } from "sdk/utils/http/types";
 
 import { fetchStatsPageChart } from "../api";
@@ -105,6 +106,16 @@ describe("parseStatsPageChart", () => {
 
     expect(Array.from(data.series.total)).toEqual([100, 120, 90]);
     expect(Array.from(data.series.flow)).toEqual([0, 20, -30]);
+  });
+
+  it("reads amounts as exactly as bigintToNumber, negative ones and ones below a unit too", () => {
+    const big = "123456789012345678901234567890123";
+    const data = parseStatsPageChart(
+      "total-volume",
+      series("total-volume", "flow", "usd", "2026-11-23", "2026-11-25", { total: [usd(-1.5), "5", big] })
+    );
+
+    expect(Array.from(data.series.total)).toEqual([-1.5, 5e-30, bigintToNumber(BigInt(big), 30)]);
   });
 
   it("reads the buyback's GMX with 18 decimals and its USD estimate with 30", () => {

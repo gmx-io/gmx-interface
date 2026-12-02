@@ -6,7 +6,6 @@ import { getContract } from "config/contracts";
 import { USD_DECIMALS } from "config/factors";
 import { TREASURY_WALLET_ADDRESSES } from "domain/stats/treasury/useTreasury";
 import { SECONDS_IN_DAY } from "lib/dates";
-import { bigintToNumber } from "lib/numbers";
 
 import {
   bucketEnd,
@@ -187,10 +186,18 @@ function readTime(value: unknown, path: string): number {
 
 const INTEGER_FORMAT = /^-?\d+$/;
 
-/** An amount: an integer string with `decimals` decimals. */
+/**
+ * An amount: an integer string with `decimals` decimals, read by putting the decimal point into the string. As exact
+ * as bigintToNumber (Number(x) / 10 ** decimals is not: 1.5 comes out as 1.4999999999999998), and without BigInt,
+ * which made the largest document (GLV composition) about 3 times slower to read.
+ */
 function readAmount(value: unknown, decimals: number, path: string): number {
   if (typeof value !== "string" || !INTEGER_FORMAT.test(value)) invalid(path, "is not an integer string");
-  return bigintToNumber(BigInt(value), decimals);
+  const negative = value.startsWith("-");
+  const digits = (negative ? value.slice(1) : value).padStart(decimals + 1, "0");
+  const point = digits.length - decimals;
+  const amount = parseFloat(`${digits.slice(0, point)}.${digits.slice(point)}`);
+  return negative && amount !== 0 ? -amount : amount;
 }
 
 function readCount(value: unknown, path: string): number {
