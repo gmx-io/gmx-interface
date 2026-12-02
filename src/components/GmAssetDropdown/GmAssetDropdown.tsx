@@ -26,6 +26,7 @@ import ExternalLink from "components/ExternalLink/ExternalLink";
 import MenuDotsIcon from "img/ic_menu_dots.svg?react";
 import WalletIcon from "img/ic_wallet.svg?react";
 
+import "components/MarketsList/AssetDropdown.scss";
 import "./GmAssetDropdown.scss";
 
 type Props = {

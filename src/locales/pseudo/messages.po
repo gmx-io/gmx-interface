@@ -132,6 +132,7 @@ msgstr ""
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/MarketsList/MarketsList.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "PRICE"
@@ -1087,6 +1088,10 @@ msgstr ""
 msgid "Keep more of what you earn"
 msgstr ""
 
+#: src/components/MarketsList/NetFeeTooltip.tsx
+msgid "Shorts / 1h"
+msgstr ""
+
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr ""
@@ -1933,6 +1938,10 @@ msgstr ""
 msgid "Buy {operationTokenSymbol}"
 msgstr ""
 
+#: src/components/MarketsList/AssetDropdown.tsx
+msgid "Buy GM: {0}"
+msgstr ""
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr ""
@@ -2657,6 +2666,10 @@ msgstr ""
 msgid "RECEIVE"
 msgstr ""
 
+#: src/components/MarketsList/NetFeeTooltip.tsx
+msgid "Longs / 1h"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "VI POSITIONS"
 msgstr ""
@@ -3146,6 +3159,10 @@ msgstr ""
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Can I change my referral code?"
+msgstr ""
+
+#: src/components/MarketsList/MarketsList.tsx
+msgid "MARKETS"
 msgstr ""
 
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
@@ -4075,6 +4092,10 @@ msgstr ""
 msgid "Referral codes are shared by content creators and community members. You can find codes on Twitter, or from any GMX-related content on social media."
 msgstr ""
 
+#: src/components/MarketsList/MarketsList.tsx
+msgid "LIQUIDITY"
+msgstr ""
+
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -4251,6 +4272,8 @@ msgstr ""
 msgid "Claiming funding fees failed"
 msgstr ""
 
+#. Total Value Locked
+#: src/components/MarketsList/MarketsList.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "TVL"
 msgstr ""
@@ -6434,6 +6457,7 @@ msgstr ""
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 #: src/components/GmList/GmList.tsx
 #: src/pages/PoolsDetails/PoolsDetails.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "GM pools"
 msgstr ""
 
@@ -8666,6 +8690,10 @@ msgstr ""
 msgid "TP/SL can't be added to this order. Set them after the new position opens."
 msgstr ""
 
+#: src/components/MarketsList/MarketsList.tsx
+msgid "UTILIZATION"
+msgstr ""
+
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No liquidity available for increasing longs at<0/>this size. Max long size: {0}<1/><2/>No price impact. Single execution price for<3/>decreasing shorts at this size."
 msgstr ""
@@ -9464,6 +9492,10 @@ msgstr ""
 msgid "Withdrawing needs a signature this wallet cannot provide, so this is disabled to avoid locking your funds"
 msgstr ""
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Live values for the network selected in the app; the other cards show all chains, by day. Each row adds up the pools backing one market: hover a value to see each pool."
+msgstr ""
+
 #: landing/src/pages/Home/LiqiuditySection/LiqiuditySection.tsx
 msgid "Join {0} users earning real yield"
 msgstr ""
@@ -9475,6 +9507,10 @@ msgstr ""
 
 #: src/components/PoolSelector2/PoolSelector2.tsx
 msgid "LONG LIQ."
+msgstr ""
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Live on {network}"
 msgstr ""
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
@@ -10413,6 +10449,11 @@ msgstr ""
 
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
+msgstr ""
+
+#: src/components/MarketsList/AssetDropdown.tsx
+#: src/components/MarketsList/AssetDropdown.tsx
+msgid "Proof of reserves"
 msgstr ""
 
 #: src/components/Referrals/affiliates/faq.tsx
@@ -11893,6 +11934,7 @@ msgstr ""
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/components/MarketsList/AssetDropdown.tsx
 msgid "Buy GMX"
 msgstr ""
 
@@ -12413,6 +12455,7 @@ msgstr ""
 #: src/components/MarketSelector/MarketSelector.tsx
 #: src/components/TableMarketFilter/MarketFilterBase.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Search market"
 msgstr ""
 
@@ -12648,6 +12691,7 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+#: src/components/MarketsList/NetFeeTooltip.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/TradeBox/MarketPoolSelectorField.tsx
@@ -14379,6 +14423,7 @@ msgid "LP pool"
 msgstr ""
 
 #: src/components/MarketSelector/MarketSelector.tsx
+#: src/components/MarketsList/MarketsList.tsx
 msgid "No markets found"
 msgstr ""
 
@@ -14890,6 +14935,10 @@ msgstr ""
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Great for passive users"
+msgstr ""
+
+#: src/components/MarketsList/MarketsList.tsx
+msgid "NET RATE / 1H"
 msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx

@@ -132,6 +132,7 @@ msgstr "<0>Solana サポート</0><1>GMX Express</1>"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/MarketsList/MarketsList.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "PRICE"
@@ -1087,6 +1088,10 @@ msgstr "外部スワップの影響が大きい"
 msgid "Keep more of what you earn"
 msgstr "収益をより多く確保"
 
+#: src/components/MarketsList/NetFeeTooltip.tsx
+msgid "Shorts / 1h"
+msgstr "ショート / 1時間"
+
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "決済可能な未収ファンディング手数料"
@@ -1933,6 +1938,10 @@ msgstr "設定の更新に失敗しました"
 msgid "Buy {operationTokenSymbol}"
 msgstr "{operationTokenSymbol}を購入"
 
+#: src/components/MarketsList/AssetDropdown.tsx
+msgid "Buy GM: {0}"
+msgstr "GMを購入: {0}"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "トリガー価格の条件が満たされていません"
@@ -2657,6 +2666,10 @@ msgstr "<0/>を決済する"
 msgid "RECEIVE"
 msgstr "受取額"
 
+#: src/components/MarketsList/NetFeeTooltip.tsx
+msgid "Longs / 1h"
+msgstr "ロング / 1時間"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "VI POSITIONS"
 msgstr "VI ポジション"
@@ -3147,6 +3160,10 @@ msgstr "あなたの割引額"
 #: src/components/Referrals/traders/faq.tsx
 msgid "Can I change my referral code?"
 msgstr "紹介コードを変更できますか？"
+
+#: src/components/MarketsList/MarketsList.tsx
+msgid "MARKETS"
+msgstr "マーケット"
 
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
@@ -4075,6 +4092,10 @@ msgstr "受信者はこれまでGMXトークンをステークしていません
 msgid "Referral codes are shared by content creators and community members. You can find codes on Twitter, or from any GMX-related content on social media."
 msgstr "紹介コードは、コンテンツクリエイターやコミュニティメンバーによって共有されています。コードはTwitterや、SNS上のGMX関連コンテンツから見つけることができます。"
 
+#: src/components/MarketsList/MarketsList.tsx
+msgid "LIQUIDITY"
+msgstr "流動性"
+
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -4251,6 +4272,8 @@ msgstr "最大レバレッジを超過しています"
 msgid "Claiming funding fees failed"
 msgstr "ファンディング手数料の請求に失敗しました"
 
+#. Total Value Locked
+#: src/components/MarketsList/MarketsList.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "TVL"
 msgstr "TVL"
@@ -6434,6 +6457,7 @@ msgstr "高いスワップ利益手数料"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 #: src/components/GmList/GmList.tsx
 #: src/pages/PoolsDetails/PoolsDetails.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "GM pools"
 msgstr "GM プール"
 
@@ -8666,6 +8690,10 @@ msgstr "このポジションは未払いの借入手数料とファンディン
 msgid "TP/SL can't be added to this order. Set them after the new position opens."
 msgstr "この注文にはTP/SLを追加できません。新しいポジションが開かれた後に設定してください。"
 
+#: src/components/MarketsList/MarketsList.tsx
+msgid "UTILIZATION"
+msgstr "利用率"
+
 #: src/components/DepthChart/DepthChartTooltip.tsx
 msgid "No liquidity available for increasing longs at<0/>this size. Max long size: {0}<1/><2/>No price impact. Single execution price for<3/>decreasing shorts at this size."
 msgstr "このサイズでのロング増加に利用可能な流動性がありません。<0/>最大ロングサイズ: {0}<1/><2/>価格への影響なし。このサイズでのショート減少に対して<3/>単一の約定価格です。"
@@ -9464,6 +9492,10 @@ msgstr "GMXの紹介統計ダッシュボード"
 msgid "Withdrawing needs a signature this wallet cannot provide, so this is disabled to avoid locking your funds"
 msgstr "出金にはこのウォレットでは提供できない署名が必要です。資金のロックを防ぐため、この操作は無効になっています"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Live values for the network selected in the app; the other cards show all chains, by day. Each row adds up the pools backing one market: hover a value to see each pool."
+msgstr "アプリで選択中のネットワークのライブ値です。他のカードはすべてのチェーンを日単位で表示します。各行は1つのマーケットを裏付けるプールを合算したもので、値にカーソルを合わせるとプールごとの内訳が表示されます。"
+
 #: landing/src/pages/Home/LiqiuditySection/LiqiuditySection.tsx
 msgid "Join {0} users earning real yield"
 msgstr "{0}人のユーザーとともに実質利回りを獲得しましょう"
@@ -9476,6 +9508,10 @@ msgstr "アクション"
 #: src/components/PoolSelector2/PoolSelector2.tsx
 msgid "LONG LIQ."
 msgstr "ロング流動性."
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Live on {network}"
+msgstr "{network}のライブデータ"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "If you're moving serious size on GMX, you shouldn't be paying list price. The desk cuts your fees and gives you a direct line to a person — not a ticket queue."
@@ -10414,6 +10450,11 @@ msgstr "各日の終了時点でベスティングコントラクトが保有し
 #: src/domain/synthetics/markets/closingPoolsNotices.ts
 msgid "{markets} trading has moved to USDG pools"
 msgstr "{markets}の取引はUSDGプールへ移行しました"
+
+#: src/components/MarketsList/AssetDropdown.tsx
+#: src/components/MarketsList/AssetDropdown.tsx
+msgid "Proof of reserves"
+msgstr "準備金証明"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "When will I start earning?"
@@ -11893,6 +11934,7 @@ msgstr "セッション生成済"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/components/MarketsList/AssetDropdown.tsx
 msgid "Buy GMX"
 msgstr "GMXを購入"
 
@@ -12413,6 +12455,7 @@ msgstr "設定"
 #: src/components/MarketSelector/MarketSelector.tsx
 #: src/components/TableMarketFilter/MarketFilterBase.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Search market"
 msgstr "マーケットを検索"
 
@@ -12648,6 +12691,7 @@ msgstr "ロング"
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
+#: src/components/MarketsList/NetFeeTooltip.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/TradeBox/MarketPoolSelectorField.tsx
@@ -14379,6 +14423,7 @@ msgid "LP pool"
 msgstr "LPプール"
 
 #: src/components/MarketSelector/MarketSelector.tsx
+#: src/components/MarketsList/MarketsList.tsx
 msgid "No markets found"
 msgstr "マーケットが見つかりません"
 
@@ -14891,6 +14936,10 @@ msgstr "今後表示しない"
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Great for passive users"
 msgstr "パッシブユーザー向け"
+
+#: src/components/MarketsList/MarketsList.tsx
+msgid "NET RATE / 1H"
+msgstr "ネットレート / 1H"
 
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 msgid "30d performance APY"

@@ -13,6 +13,7 @@ import { OverviewTop, SectionHeading } from "./StatsOverview";
 import {
   BuybackCard,
   FeeFlowCard,
+  GmPoolsCard,
   GmxTokenTop,
   HoldersCard,
   HoldingsCard,
@@ -32,6 +33,7 @@ function renderCard(c: CardConfig) {
     if (c.special === "holders") return <HoldersCard />;
     if (c.special === "holdings") return <HoldingsCard />;
     if (c.special === "buyback") return <BuybackCard />;
+    if (c.special === "gmPools") return <GmPoolsCard />;
     return <FeeFlowCard />;
   }
   return <StatsChartCard cfg={c} />;
@@ -39,7 +41,9 @@ function renderCard(c: CardConfig) {
 
 /** Cards that take the full width of the grid. */
 function isWide(c: CardConfig) {
-  return "special" in c ? c.special === "feeflow" || c.special === "buyback" : Boolean(c.span2);
+  return "special" in c
+    ? c.special === "feeflow" || c.special === "buyback" || c.special === "gmPools"
+    : Boolean(c.span2);
 }
 
 function readHash(): TabId {
@@ -51,6 +55,8 @@ function readHash(): TabId {
  * The public Stats page: four tabs, kept in the URL hash (#overview, #fees, ...). Each card loads the stats API
  * documents it reads (useStatsPageChart), so a tab fetches only its own documents, and a document that fails or is
  * slow holds up only its own cards. Each card also has its own error boundary, and so does each section top's card.
+ * The GM pools table at the end of Liquidity is the exception: it reads the app's live market data for the network
+ * selected in the app.
  */
 export function StatsPage() {
   const { i18n } = useLingui();

@@ -5,7 +5,9 @@ import cx from "classnames";
 import { type ReactNode, useMemo, useState } from "react";
 import { ResponsiveContainer, Sankey, Tooltip, Treemap } from "recharts";
 
+import { getChainName } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
+import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import {
   aggregate,
   bucketEnd,
@@ -28,12 +30,15 @@ import type {
   TreasuryHoldings,
 } from "domain/stats/statsPage/statsPageData";
 import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
+import { useChainId } from "lib/chains";
 import { shortenAddress } from "lib/legacy";
 import { formatPercentage, formatUsd, numberToBigint } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import AddressView from "components/AddressView/AddressView";
 import { AppCard, AppCardSection } from "components/AppCard/AppCard";
+import { MarketsList } from "components/MarketsList/MarketsList";
+import SearchInput from "components/SearchInput/SearchInput";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
 import { grainOptions } from "./StatsChartCard";
@@ -1237,6 +1242,43 @@ export function FeeFlowCard() {
             <Trans>No fees in this period.</Trans>
           </div>
         )}
+      </div>
+    </Card>
+  );
+}
+
+/* ---------------- GM pools ---------------- */
+/**
+ * The previous Stats page's GM pools table, at the end of the Liquidity tab. Unlike the other cards, it shows live
+ * values for the network selected in the app, read through the app's market data (the Pools page's state).
+ */
+export function GmPoolsCard() {
+  const { chainId } = useChainId();
+  const [search, setSearch] = useState("");
+  const network = getChainName(chainId);
+  return (
+    <Card span2>
+      <CardHead
+        title={t`GM pools`}
+        eyebrow={t`Live on ${network}`}
+        note={t`Live values for the network selected in the app; the other cards show all chains, by day. Each row adds up the pools backing one market: hover a value to see each pool.`}
+        tools={
+          <div className="w-[260px] max-w-full">
+            <SearchInput
+              value={search}
+              setValue={setSearch}
+              className="*:!text-body-medium"
+              placeholder={t`Search market`}
+              autoFocus={false}
+            />
+          </div>
+        }
+      />
+      {/* the table runs to the card's edges, like the chart cards' table view */}
+      <div className="-mx-16 -mb-16 md:-mx-20 md:-mb-20">
+        <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="pools">
+          <MarketsList searchText={search} />
+        </SyntheticsStateContextProvider>
       </div>
     </Card>
   );

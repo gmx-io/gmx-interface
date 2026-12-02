@@ -163,6 +163,13 @@ describe("liquidity tab", () => {
     ]);
   });
 
+  it("ends with the previous Stats page's GM pools table", () => {
+    const { sections } = tab("liquidity");
+    const cards = sections[sections.length - 1].cards;
+
+    expect(cards[cards.length - 1]).toEqual({ special: "gmPools" });
+  });
+
   it("picks the GLV vault from a dropdown of the document's vaults, the Solana ones under their names on Solana", () => {
     const launchedOnDay2 = (asset: string) => ({ [asset]: [usd(0), usd(2)], other: [usd(0), usd(0)] });
     const data = parseStatsPageChart("glv-composition", {

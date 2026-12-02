@@ -12,6 +12,7 @@ const DEFAULT_SORTER_STATE: SorterState = {
   "chart-token-selector-spot": { orderBy: "unspecified", direction: "unspecified", isDefault: true },
   "chart-token-selector-perp": { orderBy: "unspecified", direction: "unspecified", isDefault: true },
   "gm-list": { orderBy: "unspecified", direction: "unspecified", isDefault: true },
+  "dashboard-markets-list": { orderBy: "unspecified", direction: "unspecified", isDefault: true },
   "gm-token-selector": { orderBy: "unspecified", direction: "unspecified", isDefault: true },
   "leaderboard-accounts-table": { orderBy: "unspecified", direction: "unspecified", isDefault: true },
   "leaderboard-positions-table": { orderBy: "unspecified", direction: "unspecified", isDefault: true },
