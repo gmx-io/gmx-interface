@@ -191,6 +191,7 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       {
         pendingBorrowingFeesUsd: expandDecimals(100, USD_DECIMALS),
         pendingFundingFeesUsd: expandDecimals(200, USD_DECIMALS),
+        fundingFeeAmount: expandDecimals(200, tokensData.USDC.decimals),
       }
     );
 
