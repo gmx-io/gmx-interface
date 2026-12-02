@@ -420,54 +420,59 @@ it.each(["deposit", "shift"] as const)(
   }
 );
 
-it("quotes compatible GM shifts and rejects changed bounds, destinations and collateral pairs", async () => {
-  const sources = input();
-  const from = sources.glvs[0].markets.find((market) => market.isDepositAllowed)!.address;
-  const targets = getGmsolShiftTargets(from).filter(
-    (target) => sources.pools.marketAccounts[target.marketTokenAddress]
-  );
-  expect(targets.length).toBeGreaterThan(0);
-  for (const target of targets.slice(0, 2)) {
-    const request = {
-      operation: "shift" as const,
-      marketAddress: from,
-      toMarketAddress: target.marketTokenAddress,
-      tokenAmount: 1000000000n,
-      slippageBps: 100n,
-    };
-    const quote = simulateGmsolLiquidity(sources, request);
-    if (quote.kind !== "shift") throw new Error("Expected shift");
-    expect(quote.outputAmount).toBeGreaterThan(0n);
-    expect(quote.params.min_to_market_token_amount).toBe((quote.outputAmount! * 99n) / 100n);
-    expect(simulateGmsolLiquidity(sources, request)).toEqual(quote);
-    const base = {
-      sdk,
-      quote,
-      owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
-      recentBlockhash: "11111111111111111111111111111111",
-    };
-    const plan = { ...base, groups: buildGmsolLiquidityTransactions(base) };
-    const validated = await validateGmsolLiquidityPlan(plan);
-    expect(validated.tokenSpends).toEqual([expect.objectContaining({ mint: from, amount: request.tokenAmount })]);
-    expect(validated.executionLamports).toBe(200000n);
-    expect(validated.wrapLamports).toBe(0n);
-    for (const offset of [48, 56]) {
-      const changed = mutateRequest(plan, (ix) => {
-        const data = Uint8Array.from(ix.data as unknown as Uint8Array);
-        data[offset] ^= 1;
-        return { ...ix, data };
-      });
-      await expect(validateGmsolLiquidityPlan(changed)).rejects.toThrow(/amount or slippage/);
+it.each([0, 1])(
+  "quotes compatible GM shifts and rejects changed bounds, destinations and collateral pairs: group %s",
+  async (group) => {
+    const sources = input();
+    const from = sources.glvs[group].markets.find((market) => market.isDepositAllowed)!.address;
+    const targets = getGmsolShiftTargets(from).filter(
+      (target) => sources.pools.marketAccounts[target.marketTokenAddress]
+    );
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets.slice(0, 2)) {
+      const request = {
+        operation: "shift" as const,
+        marketAddress: from,
+        toMarketAddress: target.marketTokenAddress,
+        tokenAmount: 1000000000n,
+        slippageBps: 100n,
+      };
+      const quote = simulateGmsolLiquidity(sources, request);
+      if (quote.kind !== "shift") throw new Error("Expected shift");
+      expect(quote.outputAmount).toBeGreaterThan(0n);
+      expect(quote.params.min_to_market_token_amount).toBe((quote.outputAmount! * 99n) / 100n);
+      expect(simulateGmsolLiquidity(sources, request)).toEqual(quote);
+      const base = {
+        sdk,
+        quote,
+        owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
+        recentBlockhash: "11111111111111111111111111111111",
+      };
+      const plan = { ...base, groups: buildGmsolLiquidityTransactions(base) };
+      const validated = await validateGmsolLiquidityPlan(plan);
+      expect(validated.tokenSpends).toEqual([expect.objectContaining({ mint: from, amount: request.tokenAmount })]);
+      expect(validated.executionLamports).toBe(200000n);
+      expect(validated.wrapLamports).toBe(0n);
+      for (const offset of [48, 56]) {
+        const changed = mutateRequest(plan, (ix) => {
+          const data = Uint8Array.from(ix.data as unknown as Uint8Array);
+          data[offset] ^= 1;
+          return { ...ix, data };
+        });
+        await expect(validateGmsolLiquidityPlan(changed)).rejects.toThrow(/amount or slippage/);
+      }
+      const redirected = mutateRequest(plan, (ix) => ({
+        ...ix,
+        accounts: ix.accounts!.map((account, index) =>
+          index === 7 ? { ...account, address: address(from) } : account
+        ),
+      }));
+      await expect(validateGmsolLiquidityPlan(redirected)).rejects.toThrow(/to_market_token/);
+      for (const toMarketAddress of [
+        from,
+        GMSOL_MARKETS.find((market) => market.longTokenAddress !== targets[0].longTokenAddress)!.marketTokenAddress,
+      ])
+        expect(() => simulateGmsolLiquidity(sources, { ...request, toMarketAddress })).toThrow(/shift target/);
     }
-    const redirected = mutateRequest(plan, (ix) => ({
-      ...ix,
-      accounts: ix.accounts!.map((account, index) => (index === 7 ? { ...account, address: address(from) } : account)),
-    }));
-    await expect(validateGmsolLiquidityPlan(redirected)).rejects.toThrow(/to_market_token/);
-    for (const toMarketAddress of [
-      from,
-      GMSOL_MARKETS.find((market) => market.longTokenAddress !== targets[0].longTokenAddress)!.marketTokenAddress,
-    ])
-      expect(() => simulateGmsolLiquidity(sources, { ...request, toMarketAddress })).toThrow(/shift target/);
   }
-});
+);
