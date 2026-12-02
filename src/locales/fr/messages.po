@@ -54,7 +54,6 @@ msgid "This browser"
 msgstr "Ce navigateur"
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Monthly"
 msgstr "Mensuel"
 
@@ -704,8 +703,6 @@ msgstr "Crypto"
 msgid "Image generation failed. Refresh and try again."
 msgstr "La génération d'image a échoué. Actualisez et réessayez."
 
-#: src/pages/Stats/StatsOverview.tsx
-#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Interval"
 msgstr "Intervalle"
@@ -1739,7 +1736,6 @@ msgid "{0} swapped to {1} when executed"
 msgstr "{0} échangé contre {1} lors de l'exécution"
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Weekly"
 msgstr "Hebdomadaire"
 
@@ -3375,11 +3371,6 @@ msgstr "Les dépôts de marge « À un prix » utilisent uniquement {positionCol
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "VI SWAPS"
 msgstr "VI SWAPS"
-
-#. Chart interval button: one bar per day
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1D"
-msgstr "1J"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor longs"
@@ -7094,11 +7085,6 @@ msgstr "Aucun résultat pour « {query} » parmi les {marketTypeLabel}"
 msgid "Fees exceed pay amount"
 msgstr "Les frais dépassent le montant du paiement"
 
-#. Chart interval button: one bar per quarter
-#: src/pages/Stats/StatsOverview.tsx
-msgid "3M"
-msgstr "3M"
-
 #: landing/src/pages/Builders/HeroSection/HeroSection.tsx
 msgid "Real onchain revenue, paid in stablecoins, every time someone trades through you"
 msgstr "De vrais revenus onchain, payés en stablecoins, chaque fois que quelqu'un trade par votre intermédiaire"
@@ -7695,7 +7681,6 @@ msgid "Paxos zero-fee"
 msgstr "Paxos sans frais"
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Daily"
 msgstr "Quotidien"
 
@@ -9334,9 +9319,7 @@ msgstr "Vous pouvez ignorer cette étape et négocier sans code, mais vous paier
 msgid "THREAD"
 msgstr "THREAD"
 
-#. Chart interval button: one bar per week
 #. Period button: the last 7 days
-#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "7D"
 msgstr "7J"
@@ -11582,10 +11565,6 @@ msgstr "Swap Limit"
 msgid "Not enough zero-fee capacity for this amount. Capacity left now: {0}. Your amount is {1} over."
 msgstr "Capacité sans frais insuffisante pour ce montant. Capacité restante : {0}. Votre montant dépasse de {1}."
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Quarterly"
-msgstr "Trimestriel"
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Borrowing exponent short"
@@ -12193,6 +12172,8 @@ msgid "Continue to convert"
 msgstr "Continuer vers la conversion"
 
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsOverview.tsx
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Granularity"
 msgstr "Granularité"
@@ -12391,11 +12372,6 @@ msgstr "Cette clôture"
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "Lorsque cette option est activée, l’effet de levier est défini manuellement et détermine la marge et la taille de la position. Lorsqu’elle est désactivée, la marge et la taille sont définies librement, et l’effet de levier est calculé."
-
-#. Chart interval button: one bar per month
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1M"
-msgstr "1M"
 
 #: src/lib/contracts/callContract.tsx
 #: src/lib/contracts/callContract.tsx
@@ -13066,11 +13042,6 @@ msgstr "Exécuter une partie TWAP"
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position at the current price"
 msgstr "{0} une position short au prix actuel"
-
-#. Chart interval button: one bar per year
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1Y"
-msgstr "1A"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Create Limit Swap"
@@ -15190,10 +15161,6 @@ msgstr "Définissez un prix de déclenchement inférieur au prix de référence"
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Active management"
 msgstr "Gestion active"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Yearly"
-msgstr "Annuel"
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Sent on {0}"

@@ -33,6 +33,7 @@ import { type DateRange, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate 
 import { bigintToNumber } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
 
+import { grainOptions } from "./StatsChartCard";
 import {
   ACTIVE_DOT,
   AXIS_TICK,
@@ -46,25 +47,14 @@ import {
   partialFade,
   TOOLTIP_WRAPPER_STYLE,
 } from "./StatsChartParts";
-import { InfoTitle, RangeButton, Segmented, type SegOption, SMALL_CARD_TITLE } from "./StatsControls";
+import { InfoTitle, RangeButton, Segmented, SMALL_CARD_TITLE } from "./StatsControls";
 import { CardBoundary, NO_VALUE, type StatsDataState, StatsStatus } from "./statsDataState";
 import { formatChange, formatCompact, formatFull, formatPeriod, pctChange, type Unit } from "./statsFormat";
 import { seriesMotion, useChartMotion, useFadeIn } from "./statsMotion";
 import { CHART_COLORS, defaultChartStart } from "./statsTabs";
 
-function intervalOptions(): SegOption<Grain>[] {
-  return [
-    { id: "D", label: t({ message: "1D", comment: "Chart interval button: one bar per day" }), title: t`Daily` },
-    { id: "W", label: t({ message: "7D", comment: "Chart interval button: one bar per week" }), title: t`Weekly` },
-    { id: "M", label: t({ message: "1M", comment: "Chart interval button: one bar per month" }), title: t`Monthly` },
-    {
-      id: "Q",
-      label: t({ message: "3M", comment: "Chart interval button: one bar per quarter" }),
-      title: t`Quarterly`,
-    },
-    { id: "Y", label: t({ message: "1Y", comment: "Chart interval button: one bar per year" }), title: t`Yearly` },
-  ];
-}
+/** The bar sizes of the Volume and Fees cards: the same D / W / M / Y buttons as the other charts. */
+const OV_GRAINS: Grain[] = ["D", "W", "M", "Y"];
 
 const OV_MARGIN = { top: 10, right: 4, bottom: 0, left: 0 };
 const SPARK_MARGIN = { top: 6, right: 0, bottom: 0, left: 0 };
@@ -248,8 +238,8 @@ function VolumeHeroCard({ summary }: { summary: TradingSummary | undefined }) {
         />
         <div className="flex flex-wrap items-center gap-8">
           <Segmented
-            label={t`Interval`}
-            options={intervalOptions()}
+            label={t`Granularity`}
+            options={grainOptions(OV_GRAINS)}
             value={iv}
             onChange={(v) => {
               bump();
@@ -411,7 +401,7 @@ function FeesHeroCard({ summary }: { summary: TradingSummary | undefined }) {
           note={t`The headline is the latest full day (${latestDay}); the daily average is over the last 30 days. Gross fees, funding excluded.`}
           className={SMALL_CARD_TITLE}
         />
-        <Segmented label={t`Interval`} options={intervalOptions()} value={iv} onChange={setIv} />
+        <Segmented label={t`Granularity`} options={grainOptions(OV_GRAINS)} value={iv} onChange={setIv} />
       </div>
       <div className="flex flex-wrap items-start gap-x-24 gap-y-8">
         <KV k={t`Latest day`} v={summary ? formatCompact(summary.fees, "usd", 2) : NO_VALUE} headline />

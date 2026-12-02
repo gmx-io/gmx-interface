@@ -54,7 +54,6 @@ msgid "This browser"
 msgstr ""
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Monthly"
 msgstr ""
 
@@ -704,8 +703,6 @@ msgstr "[!! Crypto !!]"
 msgid "Image generation failed. Refresh and try again."
 msgstr ""
 
-#: src/pages/Stats/StatsOverview.tsx
-#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Interval"
 msgstr ""
@@ -1739,7 +1736,6 @@ msgid "{0} swapped to {1} when executed"
 msgstr ""
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Weekly"
 msgstr ""
 
@@ -3374,11 +3370,6 @@ msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "VI SWAPS"
-msgstr ""
-
-#. Chart interval button: one bar per day
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1D"
 msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -7094,11 +7085,6 @@ msgstr ""
 msgid "Fees exceed pay amount"
 msgstr ""
 
-#. Chart interval button: one bar per quarter
-#: src/pages/Stats/StatsOverview.tsx
-msgid "3M"
-msgstr ""
-
 #: landing/src/pages/Builders/HeroSection/HeroSection.tsx
 msgid "Real onchain revenue, paid in stablecoins, every time someone trades through you"
 msgstr ""
@@ -7695,7 +7681,6 @@ msgid "Paxos zero-fee"
 msgstr ""
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Daily"
 msgstr ""
 
@@ -9334,9 +9319,7 @@ msgstr ""
 msgid "THREAD"
 msgstr ""
 
-#. Chart interval button: one bar per week
 #. Period button: the last 7 days
-#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "7D"
 msgstr ""
@@ -11582,10 +11565,6 @@ msgstr ""
 msgid "Not enough zero-fee capacity for this amount. Capacity left now: {0}. Your amount is {1} over."
 msgstr ""
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Quarterly"
-msgstr ""
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Borrowing exponent short"
@@ -12193,6 +12172,8 @@ msgid "Continue to convert"
 msgstr ""
 
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsOverview.tsx
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Granularity"
 msgstr ""
@@ -12390,11 +12371,6 @@ msgstr ""
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
-msgstr ""
-
-#. Chart interval button: one bar per month
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1M"
 msgstr ""
 
 #: src/lib/contracts/callContract.tsx
@@ -13065,11 +13041,6 @@ msgstr ""
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position at the current price"
-msgstr ""
-
-#. Chart interval button: one bar per year
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1Y"
 msgstr ""
 
 #: src/components/TradeHistory/keys.ts
@@ -15189,10 +15160,6 @@ msgstr ""
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Active management"
-msgstr ""
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Yearly"
 msgstr ""
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx

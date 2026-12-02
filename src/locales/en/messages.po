@@ -54,7 +54,6 @@ msgid "This browser"
 msgstr "This browser"
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Monthly"
 msgstr "Monthly"
 
@@ -704,8 +703,6 @@ msgstr "Crypto"
 msgid "Image generation failed. Refresh and try again."
 msgstr "Image generation failed. Refresh and try again."
 
-#: src/pages/Stats/StatsOverview.tsx
-#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Interval"
 msgstr "Interval"
@@ -1739,7 +1736,6 @@ msgid "{0} swapped to {1} when executed"
 msgstr "{0} swapped to {1} when executed"
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Weekly"
 msgstr "Weekly"
 
@@ -3375,11 +3371,6 @@ msgstr "\"At price\" margin deposits use {positionCollateralSymbol} only. To pay
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "VI SWAPS"
 msgstr "VI SWAPS"
-
-#. Chart interval button: one bar per day
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1D"
-msgstr "1D"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor longs"
@@ -7094,11 +7085,6 @@ msgstr "No {marketTypeLabel} match \"{query}\""
 msgid "Fees exceed pay amount"
 msgstr "Fees exceed pay amount"
 
-#. Chart interval button: one bar per quarter
-#: src/pages/Stats/StatsOverview.tsx
-msgid "3M"
-msgstr "3M"
-
 #: landing/src/pages/Builders/HeroSection/HeroSection.tsx
 msgid "Real onchain revenue, paid in stablecoins, every time someone trades through you"
 msgstr "Real onchain revenue, paid in stablecoins, every time someone trades through you"
@@ -7695,7 +7681,6 @@ msgid "Paxos zero-fee"
 msgstr "Paxos zero-fee"
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
-#: src/pages/Stats/StatsOverview.tsx
 msgid "Daily"
 msgstr "Daily"
 
@@ -9334,9 +9319,7 @@ msgstr "You can skip this step and trade without a code, but you'll pay full fee
 msgid "THREAD"
 msgstr "THREAD"
 
-#. Chart interval button: one bar per week
 #. Period button: the last 7 days
-#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "7D"
 msgstr "7D"
@@ -11582,10 +11565,6 @@ msgstr "Swap Limit"
 msgid "Not enough zero-fee capacity for this amount. Capacity left now: {0}. Your amount is {1} over."
 msgstr "Not enough zero-fee capacity for this amount. Capacity left now: {0}. Your amount is {1} over."
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Quarterly"
-msgstr "Quarterly"
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Borrowing exponent short"
@@ -12193,6 +12172,8 @@ msgid "Continue to convert"
 msgstr "Continue to convert"
 
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsOverview.tsx
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Granularity"
 msgstr "Granularity"
@@ -12391,11 +12372,6 @@ msgstr "This close"
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
-
-#. Chart interval button: one bar per month
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1M"
-msgstr "1M"
 
 #: src/lib/contracts/callContract.tsx
 #: src/lib/contracts/callContract.tsx
@@ -13066,11 +13042,6 @@ msgstr "Execute TWAP part"
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position at the current price"
 msgstr "{0} a short position at the current price"
-
-#. Chart interval button: one bar per year
-#: src/pages/Stats/StatsOverview.tsx
-msgid "1Y"
-msgstr "1Y"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Create Limit Swap"
@@ -15190,10 +15161,6 @@ msgstr "Set trigger price below mark price"
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Active management"
 msgstr "Active management"
-
-#: src/pages/Stats/StatsOverview.tsx
-msgid "Yearly"
-msgstr "Yearly"
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Sent on {0}"
