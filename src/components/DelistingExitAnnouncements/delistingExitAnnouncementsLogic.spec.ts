@@ -15,6 +15,7 @@ import {
   computeAffectedPositionMarkets,
   getActiveDelistingAnnouncements,
   getDelistingMarketLabel,
+  getEarliestDeadline,
   isMarketOpenOnchain,
   joinMarketNames,
   shouldShowDelistingAnnouncement,
@@ -74,6 +75,51 @@ describe("buildLiquidityBodyText", () => {
       "BOME/USD and SATS/USD are being delisted. Withdraw your liquidity as deposits are no longer available, or move it into GLV to keep earning."
     ));
   it("names no deadline", () => expect(buildLiquidityBodyText(["BOME/USD"])).not.toContain("August 5"));
+});
+
+describe("exit deadlines in the body text", () => {
+  // 9 and 16 Dec 2026 at 00:00 UTC: the date must not shift a day in a timezone west of UTC.
+  const DEC_9 = Date.UTC(2026, 11, 9) / 1000;
+  const DEC_16 = Date.UTC(2026, 11, 16) / 1000;
+
+  it("names the close-by date for traders", () =>
+    expect(buildPositionsBodyText(["MET/USD"], 1, DEC_9)).toBe(
+      "MET/USD is being delisted. Close your existing position by 09 Dec 2026, as remaining positions may be auto-closed."
+    ));
+
+  it("names the withdraw-by date for LPs", () =>
+    expect(buildLiquidityBodyText(["MET/USD"], DEC_16)).toBe(
+      "MET/USD is being delisted. Withdraw your liquidity by 16 Dec 2026."
+    ));
+});
+
+describe("DELISTING_MARKETS", () => {
+  const MET = "0xbA30e198CFFeBEf0A84D6943cC8B2e356E324112";
+
+  it("lists MET/USD [WBTC-USDC] on Arbitrum with the trader and LP deadlines", () => {
+    expect(staticMarkets.getDelistingSchedule(ARBITRUM, MET)).toEqual({
+      closePositionsBy: Date.UTC(2026, 11, 9) / 1000,
+      withdrawLiquidityBy: Date.UTC(2026, 11, 16) / 1000,
+    });
+  });
+
+  it("does not list MET/USD on Avalanche", () => {
+    expect(staticMarkets.getDelistingSchedule(AVALANCHE, MET)).toBeUndefined();
+  });
+});
+
+describe("getEarliestDeadline", () => {
+  it("picks the earliest deadline across the affected markets", () => {
+    const schedules: Record<string, staticMarkets.DelistingSchedule> = {
+      "0xA": { closePositionsBy: 200, withdrawLiquidityBy: 900 },
+      "0xB": { closePositionsBy: 100, withdrawLiquidityBy: 800 },
+    };
+    vi.spyOn(staticMarkets, "getDelistingSchedule").mockImplementation((_chainId, address) => schedules[address]);
+
+    expect(getEarliestDeadline(ARBITRUM, ["0xA", "0xB"], "closePositionsBy")).toBe(100);
+    expect(getEarliestDeadline(ARBITRUM, ["0xA"], "withdrawLiquidityBy")).toBe(900);
+    expect(getEarliestDeadline(ARBITRUM, ["0xC"], "closePositionsBy")).toBeUndefined();
+  });
 });
 
 const BOME = "0x71237F8C3d1484495A136022E16840b70fF84a69";
