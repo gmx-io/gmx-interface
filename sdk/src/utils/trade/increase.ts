@@ -681,6 +681,21 @@ export function getIncreasePositionAmounts(p: IncreasePositionParams): IncreaseP
       };
 
       values.swapStrategy = swapStrategy;
+
+      // a limit order's aggregator swap runs at creation, so its margin is what the quote delivers net of fees
+      if (isLimit) {
+        const fundedCollateralUsd = convertToUsd(
+          externalSwapQuote.amountOut,
+          collateralToken.decimals,
+          values.collateralPrice
+        )!;
+        values.collateralDeltaUsd = fundedCollateralUsd - (baseCollateralUsd - collateralDeltaUsd);
+        values.collateralDeltaAmount = convertToTokenAmount(
+          values.collateralDeltaUsd,
+          collateralToken.decimals,
+          values.collateralPrice
+        )!;
+      }
     } else {
       const swapAmounts = getSwapAmountsByToValue({
         tokenIn: initialCollateralToken,
