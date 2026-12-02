@@ -100,7 +100,12 @@ test("18.09 every Stats tooltip opens with content and no NaN, undefined or Infi
     for (let i = 0; i < (await handles.count()); i++) {
       const handle = handles.nth(i);
       if (!(await handle.isVisible())) continue;
-      const name = `${tab}: ${(await handle.innerText()).replace(/\s+/g, " ").slice(0, 40)}`;
+      // an info icon's handle reads "More info": name it by the title next to it
+      const label = await handle.evaluate((el) => {
+        const own = el.textContent ?? "";
+        return own.trim() === "More info" ? el.parentElement?.previousElementSibling?.textContent ?? own : own;
+      });
+      const name = `${tab}: ${label.replace(/\s+/g, " ").slice(0, 40)}`;
       await handle.scrollIntoViewIfNeeded();
       const popup = await openTooltip(page, handle).catch(() => undefined);
       if (!popup) {

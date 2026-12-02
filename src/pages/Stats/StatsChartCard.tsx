@@ -513,7 +513,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
             <VariantPicker
               dropdown={cfg.variantDropdown}
               label={cfg.variantSeg ?? t`Vault`}
-              options={variants.map((v) => ({ id: v.id, label: v.shortLabel ?? v.label }))}
+              options={variants.map((v) => ({ id: v.id, label: v.label }))}
               value={src?.id ?? variant ?? ""}
               onChange={(v) => {
                 smooth();

@@ -1643,6 +1643,10 @@ msgstr "Keine passenden Märkte"
 msgid "Map"
 msgstr "Karte"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains: EVM vaults by their token pair, Solana vaults by their name on Solana."
+msgstr "Der Wert der GM-Token, die jeder Vault hält, nach dem Asset des jeweiligen Markts: die acht größten Assets des Vaults am letzten Tag sowie Sonstiges. Vaults auf allen Chains: EVM-Vaults nach ihrem Token-Paar, Solana-Vaults nach ihrem Namen auf Solana."
+
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Staking rewards are paused. 27% of protocol fees are accumulating in the Treasury instead, to be distributed when GMX reaches $90, subject to DAO governance. Your share is based on staking power (duration × amount staked)."
 msgstr "Staking-Belohnungen sind pausiert. Stattdessen sammeln sich 27 % der Protokollgebühren im Treasury an und werden ausgeschüttet, wenn GMX $90 erreicht, vorbehaltlich der DAO-Governance. Ihr Anteil richtet sich nach der Staking-Power (Dauer × gestakter Betrag)."
@@ -1829,10 +1833,6 @@ msgstr "Liquidität nur auf {chainNames} verfügbar. Wechseln Sie das Netzwerk, 
 #: src/domain/synthetics/positions/utils.ts
 msgid "Stop-Loss"
 msgstr "Stop-Loss"
-
-#: src/pages/Stats/statsTabs.ts
-msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains, EVM and Solana; a vault without a name shows the start of its address."
-msgstr "Der Wert der GM-Token, die jeder Vault hält, nach dem Asset des jeweiligen Markts: die acht größten Assets des Vaults am letzten Tag sowie Sonstiges. Vaults auf allen Chains, EVM und Solana; bei einem Vault ohne Namen wird der Anfang seiner Adresse angezeigt."
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "External swap {0} to {1}"
@@ -7949,6 +7949,10 @@ msgstr "Diese Order wird möglicherweise nicht ausgeführt, da die resultierende
 msgid "See more"
 msgstr "Mehr anzeigen"
 
+#: src/pages/Stats/StatsPage.tsx
+msgid "Data is provisional and may contain mistakes."
+msgstr "Die Daten sind vorläufig und können Fehler enthalten."
+
 #: src/components/Earn/Portfolio/AssetsList/GtAssetCard.tsx
 msgid "GT are the points from GMX on Solana. GMX buys back GT with 99% of Solana protocol fees."
 msgstr "GT sind die Punkte von GMX auf Solana. GMX kauft GT mit 99 % der Protokollgebühren auf Solana zurück."
@@ -10842,6 +10846,7 @@ msgid "Next"
 msgstr "Weiter"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsControls.tsx
 msgid "More info"
 msgstr "Mehr Infos"
 

@@ -1643,6 +1643,10 @@ msgstr "一致する市場がありません"
 msgid "Map"
 msgstr "マップ"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains: EVM vaults by their token pair, Solana vaults by their name on Solana."
+msgstr "各ボールトが保有するGMトークンの価値を、マーケットの資産別に示します。表示するのは、最終日時点でボールトの保有額が大きい上位8資産と「その他」です。対象はすべてのチェーンのボールトで、EVMのボールトはトークンペア、SolanaのボールトはSolana上の名前で表示されます。"
+
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Staking rewards are paused. 27% of protocol fees are accumulating in the Treasury instead, to be distributed when GMX reaches $90, subject to DAO governance. Your share is based on staking power (duration × amount staked)."
 msgstr "ステーキング報酬は一時停止中です。代わりにプロトコル手数料の27%がトレジャリーに蓄積され、GMXが$90に到達した時点でDAOガバナンスの決定に従って分配されます。あなたの取り分はステーキングパワー（期間 × ステーク量）に基づきます。"
@@ -1829,10 +1833,6 @@ msgstr "流動性は {chainNames} でのみ利用可能です。続行するに�
 #: src/domain/synthetics/positions/utils.ts
 msgid "Stop-Loss"
 msgstr "ストップロス"
-
-#: src/pages/Stats/statsTabs.ts
-msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains, EVM and Solana; a vault without a name shows the start of its address."
-msgstr "各ボールトが保有するGMトークンの価値を、マーケットの資産別に示します。表示するのは、最終日時点でボールトの保有額が大きい上位8資産と「その他」です。対象はすべてのチェーン（EVMおよびSolana）のボールトで、名前のないボールトはアドレスの先頭部分が表示されます。"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "External swap {0} to {1}"
@@ -7949,6 +7949,10 @@ msgstr "結果として生じるポジションが最大許容レバレッジを
 msgid "See more"
 msgstr "詳細を見る"
 
+#: src/pages/Stats/StatsPage.tsx
+msgid "Data is provisional and may contain mistakes."
+msgstr "データは暫定値であり、誤りを含む可能性があります。"
+
 #: src/components/Earn/Portfolio/AssetsList/GtAssetCard.tsx
 msgid "GT are the points from GMX on Solana. GMX buys back GT with 99% of Solana protocol fees."
 msgstr "GTはSolana上のGMXのポイントです。GMXはSolanaのプロトコル手数料の99%でGTを買い戻します。"
@@ -10842,6 +10846,7 @@ msgid "Next"
 msgstr "次へ"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsControls.tsx
 msgid "More info"
 msgstr "詳細情報"
 

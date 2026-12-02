@@ -112,7 +112,7 @@ export type StatsSeries = DailySeries & { label: string; color: string };
 
 export type ChartType = "stackedBar" | "bar" | "line" | "area" | "pct" | "barCum" | "flowTotal";
 
-export type ChartVariant = { id: string; label: string; shortLabel?: string; series: StatsSeries[]; fromIdx?: number };
+export type ChartVariant = { id: string; label: string; series: StatsSeries[]; fromIdx?: number };
 
 /** What a chart card draws from its document's data: the series, or the variants to pick from. */
 export type ChartSelection = {
@@ -253,6 +253,19 @@ const GLV_PALETTE = [
 ];
 const glvLabel = (key: string) => (key === "other" ? t`Other` : key.toUpperCase());
 
+/**
+ * The Solana vaults under their names on Solana: their GLV tokens' names, which GMTrade shows. The Stats API names a
+ * vault by its pair, and the vaults that share a pair by the start of their GLV token address.
+ */
+const SOLANA_GLV_NAMES: Record<string, string> = {
+  "SOL-USDC": "GLV(Crypto)[WSOL-USDC]", // 7r3XADNMW12k8QiLPaFjW1giYMJNZzUjmDA5HiK7hAPu
+  "GMX-USDC": "GLV(Crypto)[GMX-USDC]", // HhVNkJ9EWi64j645aVfnNBqXguXvhvKHk7wRnS4wAYmz
+  "USDC (7uwz…)": "GLV(Crypto)[USDC]", // 7uwzUKKbXHNmpC5x67apE7JgAmPoWWQpCf7jJZRTqjMk
+  "USDC (ERHv…)": "GLV(Stock)[USDC]", // ERHvgcB3PRqvPSPGBWckhzatM7Xzgifpp6FeawxShd7o
+  "USDC (GYWB…)": "GLV(Commodity)[USDC]", // GYWBcNWvTHeKiQpV9P3gMpLAioZrx38NGBwmR7puLg9a
+  "USDC (3JSk…)": "GLV(Forex)[USDC]", // 3JSkb3H1kP8F1HKhCiYa9FUnUa5mS2m9RnP8c2uiqCAF
+};
+
 function glvVariants({ axis, vaults }: StatsPageChartData["glv-composition"]): ChartVariant[] {
   return vaults.map((vault) => {
     const last = (key: string) => vault.markets[key][axis.n - 1] ?? 0;
@@ -263,8 +276,7 @@ function glvVariants({ axis, vaults }: StatsPageChartData["glv-composition"]): C
     });
     return {
       id: vault.name,
-      label: "GLV · " + vault.name,
-      shortLabel: vault.name,
+      label: SOLANA_GLV_NAMES[vault.name] ?? vault.name,
       fromIdx: vault.startIdx,
       series: keys.map((key, i) =>
         S(
@@ -651,7 +663,7 @@ function buildTabs(): TabConfig[] {
               defaultGrain: "M",
               pctStyle: "area",
               variantDropdown: true,
-              note: t`The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains, EVM and Solana; a vault without a name shows the start of its address.`,
+              note: t`The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains: EVM vaults by their token pair, Solana vaults by their name on Solana.`,
             }),
           ],
         },

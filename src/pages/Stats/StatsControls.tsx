@@ -170,7 +170,11 @@ export function RangeButton({
 export const CARD_TITLE = "text-h3 font-medium text-typography-primary max-md:text-body-medium max-md:leading-[1.8rem]";
 export const SMALL_CARD_TITLE = "text-body-medium font-medium leading-[1.8rem] text-typography-secondary";
 
-/* A card or figure title with an info tooltip. heading = the card's title, shown as an h3 for screen readers. */
+/*
+ * A card or figure title with an info icon, 4px from the title and centered on its line. The icon alone opens the
+ * note, so the note opens centered under it. heading = the card's title, shown as an h3 for screen readers; the icon
+ * sits outside it, as "More info".
+ */
 export function InfoTitle({
   title,
   note,
@@ -182,19 +186,25 @@ export function InfoTitle({
   className?: string;
   heading?: boolean;
 }) {
-  const content = note ? (
-    <StandardTooltip
-      variant="iconStroke"
-      // 4px from the title: the handle's 2px gap and 2px more
-      iconClassName="ml-2 text-typography-secondary"
-      handle={<span className={className}>{title}</span>}
-      content={note}
-      position="bottom-start"
-    />
+  const titleEl = heading ? (
+    <h3 className={cx("min-w-0", className)}>{title}</h3>
   ) : (
     <span className={className}>{title}</span>
   );
-  return heading ? <h3 className="min-w-0">{content}</h3> : content;
+  if (!note) return titleEl;
+  return (
+    <div className="flex min-w-0 items-center gap-4">
+      {titleEl}
+      <StandardTooltip
+        variant="iconStroke"
+        className="flex shrink-0"
+        iconClassName="text-typography-secondary"
+        handle={<span className="sr-only">{t`More info`}</span>}
+        content={note}
+        position="bottom"
+      />
+    </div>
+  );
 }
 
 export function LegendChip({

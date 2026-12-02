@@ -1643,6 +1643,10 @@ msgstr "沒有相符的市場"
 msgid "Map"
 msgstr "分布圖"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains: EVM vaults by their token pair, Solana vaults by their name on Solana."
+msgstr "各金庫所持 GM 代幣的價值，依所屬市場的資產分類：各金庫在最後一日的前八大資產，以及「其他」。涵蓋所有鏈上的金庫：EVM 金庫以其代幣對顯示，Solana 金庫以其在 Solana 上的名稱顯示。"
+
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Staking rewards are paused. 27% of protocol fees are accumulating in the Treasury instead, to be distributed when GMX reaches $90, subject to DAO governance. Your share is based on staking power (duration × amount staked)."
 msgstr "質押獎勵已暫停。取而代之的是，27% 的協議費用正在累積至金庫中，待 GMX 達到 $90 時分配，實際以 DAO 治理決定為準。您的份額取決於質押力（時長 × 質押數量）。"
@@ -1829,10 +1833,6 @@ msgstr "流動性僅在 {chainNames} 上可用。請切換網路以繼續。"
 #: src/domain/synthetics/positions/utils.ts
 msgid "Stop-Loss"
 msgstr "止損"
-
-#: src/pages/Stats/statsTabs.ts
-msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains, EVM and Solana; a vault without a name shows the start of its address."
-msgstr "各金庫所持 GM 代幣的價值，依所屬市場的資產分類：各金庫在最後一日的前八大資產，以及「其他」。涵蓋所有鏈（EVM 與 Solana）上的金庫；未命名的金庫會顯示其地址開頭。"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "External swap {0} to {1}"
@@ -7949,6 +7949,10 @@ msgstr "由於最終倉位將超過允許的最大槓桿，此訂單可能無法
 msgid "See more"
 msgstr "查看更多"
 
+#: src/pages/Stats/StatsPage.tsx
+msgid "Data is provisional and may contain mistakes."
+msgstr "資料為初步統計，可能存在錯誤。"
+
 #: src/components/Earn/Portfolio/AssetsList/GtAssetCard.tsx
 msgid "GT are the points from GMX on Solana. GMX buys back GT with 99% of Solana protocol fees."
 msgstr "GT 是 Solana 上 GMX 的積分。GMX 使用 Solana 協議費用的 99% 回購 GT。"
@@ -10842,6 +10846,7 @@ msgid "Next"
 msgstr "下一頁"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsControls.tsx
 msgid "More info"
 msgstr "更多資訊"
 

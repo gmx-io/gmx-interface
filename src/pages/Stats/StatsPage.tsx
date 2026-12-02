@@ -1,4 +1,4 @@
-import { t } from "@lingui/macro";
+import { t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import { Fragment, useEffect, useState } from "react";
 
@@ -111,6 +111,9 @@ export function StatsPage() {
               </Fragment>
             );
           })}
+          <p className="text-body-small mt-16 text-typography-secondary">
+            <Trans>Data is provisional and may contain mistakes.</Trans>
+          </p>
         </div>
       </div>
     </AppPageLayout>

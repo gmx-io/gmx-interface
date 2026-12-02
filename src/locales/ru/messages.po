@@ -1643,6 +1643,10 @@ msgstr "Подходящие рынки не найдены"
 msgid "Map"
 msgstr "Карта"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains: EVM vaults by their token pair, Solana vaults by their name on Solana."
+msgstr "Стоимость токенов GM в каждом хранилище с разбивкой по активу рынка: восемь крупнейших активов хранилища на последний день и «Прочее». Хранилища во всех сетях: хранилища EVM — по паре токенов, хранилища Solana — по их названию в Solana."
+
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Staking rewards are paused. 27% of protocol fees are accumulating in the Treasury instead, to be distributed when GMX reaches $90, subject to DAO governance. Your share is based on staking power (duration × amount staked)."
 msgstr "Вознаграждения за стейкинг приостановлены. Вместо этого 27% комиссий протокола накапливаются в Казначействе и будут распределены, когда GMX достигнет $90, при условии одобрения через DAO governance. Ваша доля зависит от силы стейкинга (длительность × размер стейка)."
@@ -1829,10 +1833,6 @@ msgstr "Ликвидность доступна только в сети {chainN
 #: src/domain/synthetics/positions/utils.ts
 msgid "Stop-Loss"
 msgstr "Стоп-лосс"
-
-#: src/pages/Stats/statsTabs.ts
-msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains, EVM and Solana; a vault without a name shows the start of its address."
-msgstr "Стоимость токенов GM в каждом хранилище с разбивкой по активу рынка: восемь крупнейших активов хранилища на последний день и «Прочее». Хранилища во всех сетях, EVM и Solana; у хранилища без названия показано начало его адреса."
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "External swap {0} to {1}"
@@ -7949,6 +7949,10 @@ msgstr "Этот ордер может не исполниться, так ка�
 msgid "See more"
 msgstr "Подробнее"
 
+#: src/pages/Stats/StatsPage.tsx
+msgid "Data is provisional and may contain mistakes."
+msgstr "Данные предварительные и могут содержать ошибки."
+
 #: src/components/Earn/Portfolio/AssetsList/GtAssetCard.tsx
 msgid "GT are the points from GMX on Solana. GMX buys back GT with 99% of Solana protocol fees."
 msgstr "GT — это баллы GMX на Solana. GMX выкупает GT за счёт 99% комиссий протокола на Solana."
@@ -10842,6 +10846,7 @@ msgid "Next"
 msgstr "Далее"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsControls.tsx
 msgid "More info"
 msgstr "Больше информации"
 

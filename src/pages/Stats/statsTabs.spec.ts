@@ -158,7 +158,8 @@ describe("liquidity tab", () => {
     ]);
   });
 
-  it("picks the GLV vault from a dropdown of the document's vaults, EVM and Solana", () => {
+  it("picks the GLV vault from a dropdown of the document's vaults, the Solana ones under their names on Solana", () => {
+    const launchedOnDay2 = (asset: string) => ({ [asset]: [usd(0), usd(2)], other: [usd(0), usd(0)] });
     const data = parseStatsPageChart("glv-composition", {
       id: "glv-composition",
       kind: "stock",
@@ -167,17 +168,22 @@ describe("liquidity tab", () => {
       dataThrough: "2026-11-25",
       variants: {
         "ETH-USDC": { ETH: [usd(5), usd(6)], other: [usd(1), usd(1)] },
-        "USDC (3JSk…)": { EUR: [usd(0), usd(2)], other: [usd(0), usd(0)] },
+        "SOL-USDC": launchedOnDay2("SOL"),
+        "USDC (3JSk…)": launchedOnDay2("EUR"),
+        "USDC (9zzz…)": launchedOnDay2("BTC"),
       },
     });
     const glv = card("glv");
 
     expect(glv.variantDropdown).toBe(true);
-    expect(glv.select(data).variants?.map((v) => [v.shortLabel, v.fromIdx])).toEqual([
-      ["ETH-USDC", 0],
-      ["USDC (3JSk…)", 1],
+    expect(glv.select(data).variants?.map((v) => [v.id, v.label, v.fromIdx])).toEqual([
+      ["ETH-USDC", "ETH-USDC", 0],
+      ["SOL-USDC", "GLV(Crypto)[WSOL-USDC]", 1],
+      ["USDC (3JSk…)", "GLV(Forex)[USDC]", 1],
+      // a Solana vault the page doesn't know yet keeps the Stats API's name
+      ["USDC (9zzz…)", "USDC (9zzz…)", 1],
     ]);
-    expect(glv.note).toContain("EVM and Solana");
+    expect(glv.note).toContain("Solana vaults by their name on Solana");
     // the other variant pickers stay buttons
     expect(["oi-side", "treasury"].map((id) => Boolean(card(id).variantDropdown))).toEqual([false, false]);
   });

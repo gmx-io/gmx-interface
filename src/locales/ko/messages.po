@@ -1643,6 +1643,10 @@ msgstr "일치하는 시장이 없습니다"
 msgid "Map"
 msgstr "맵"
 
+#: src/pages/Stats/statsTabs.ts
+msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains: EVM vaults by their token pair, Solana vaults by their name on Solana."
+msgstr "각 볼트가 보유한 GM 토큰의 가치를 마켓 자산별로 보여 줍니다. 마지막 날 기준 볼트의 상위 8개 자산과 기타로 구분됩니다. 모든 체인의 볼트가 대상이며, EVM 볼트는 토큰 페어로, Solana 볼트는 Solana에서의 이름으로 표시됩니다."
+
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Staking rewards are paused. 27% of protocol fees are accumulating in the Treasury instead, to be distributed when GMX reaches $90, subject to DAO governance. Your share is based on staking power (duration × amount staked)."
 msgstr "스테이킹 보상이 일시 중지되었습니다. 대신 프로토콜 수수료의 27%가 트레저리에 누적되며, GMX가 $90에 도달하면 DAO 거버넌스에 따라 분배될 예정입니다. 귀하의 몫은 스테이킹 파워(기간 × 스테이킹 수량)를 기준으로 합니다."
@@ -1829,10 +1833,6 @@ msgstr "유동성은 {chainNames}에서만 이용 가능합니다. 계속하려�
 #: src/domain/synthetics/positions/utils.ts
 msgid "Stop-Loss"
 msgstr "손절매"
-
-#: src/pages/Stats/statsTabs.ts
-msgid "The value of the GM tokens each vault holds, by the market's asset: the vault's eight largest assets on the last day, and Other. Vaults on all chains, EVM and Solana; a vault without a name shows the start of its address."
-msgstr "각 볼트가 보유한 GM 토큰의 가치를 마켓 자산별로 보여 줍니다. 마지막 날 기준 볼트의 상위 8개 자산과 기타로 구분됩니다. EVM과 Solana를 포함한 모든 체인의 볼트가 대상이며, 이름이 없는 볼트는 주소 앞부분으로 표시됩니다."
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "External swap {0} to {1}"
@@ -7949,6 +7949,10 @@ msgstr "결과 포지션이 최대 허용 레버리지를 초과하여 이 주�
 msgid "See more"
 msgstr "더 보기"
 
+#: src/pages/Stats/StatsPage.tsx
+msgid "Data is provisional and may contain mistakes."
+msgstr "데이터는 잠정치이며 오류가 있을 수 있습니다."
+
 #: src/components/Earn/Portfolio/AssetsList/GtAssetCard.tsx
 msgid "GT are the points from GMX on Solana. GMX buys back GT with 99% of Solana protocol fees."
 msgstr "GT는 Solana 기반 GMX의 포인트입니다. GMX는 Solana 프로토콜 수수료의 99%로 GT를 바이백합니다."
@@ -10842,6 +10846,7 @@ msgid "Next"
 msgstr "다음"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsControls.tsx
 msgid "More info"
 msgstr "더 많은 정보"
 
