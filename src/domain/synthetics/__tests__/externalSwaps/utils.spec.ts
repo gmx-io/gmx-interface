@@ -142,7 +142,6 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       uiFeeFactor,
       isLong: true,
       userReferralInfo: undefined,
-      proDiscountFactor: undefined,
       marketsInfoData: undefined,
       chainId: ARBITRUM,
     });
@@ -192,6 +191,7 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       {
         pendingBorrowingFeesUsd: expandDecimals(100, USD_DECIMALS),
         pendingFundingFeesUsd: expandDecimals(200, USD_DECIMALS),
+        fundingFeeAmount: expandDecimals(200, tokensData.USDC.decimals),
       }
     );
 
@@ -249,7 +249,6 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       uiFeeFactor,
       isLong: true,
       userReferralInfo: undefined,
-      proDiscountFactor: undefined,
       marketsInfoData: undefined,
       chainId: ARBITRUM,
     });
@@ -303,7 +302,6 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       uiFeeFactor,
       isLong: true,
       userReferralInfo: undefined,
-      proDiscountFactor: undefined,
       marketsInfoData: undefined,
       chainId: ARBITRUM,
     });
@@ -325,7 +323,6 @@ describe("getExternalSwapInputsByLeverageSize", () => {
       uiFeeFactor,
       isLong: true,
       userReferralInfo: undefined,
-      proDiscountFactor: undefined,
       marketsInfoData: undefined,
       chainId: ARBITRUM,
     });

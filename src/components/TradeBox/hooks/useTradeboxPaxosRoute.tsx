@@ -216,8 +216,11 @@ export function useTradeboxPaxosRoute({
     !isConversionStatusUnknown &&
     !isPaxosTransitOrderLookupExpired;
 
-  const { paxosRouteStates, routes, buttonState } = getTradeboxPaxosDecision({
+  const { paxosRouteStates, routes, buttonState, zeroFeeCapacityToConvert } = getTradeboxPaxosDecision({
     isPaxosAvailable,
+    isFeeTierUnknown: isActive && feeTierError !== undefined,
+    isFeeTierLoading: isActive && feeTierData === undefined && feeTierError === undefined,
+    isReceiveAmountTyped: isActive && !isByPay,
     isWhitelisted,
     isStandardForced,
     isUsdcToUsdg: direction === "usdcToUsdg",
@@ -251,7 +254,8 @@ export function useTradeboxPaxosRoute({
 
   useEffect(
     function resetPreferenceWhenPaxosIsNotOffered() {
-      if (!routes.isPaxosOffered && !routes.isAutoPending && preference !== "auto") {
+      // only the trader or a new pair drops a zero-fee pick, so Auto never moves it to a fee route
+      if (!routes.isPaxosOffered && !routes.isAutoPending && preference !== "auto" && preference !== "paxosZeroFee") {
         setPreference("auto");
       }
     },
@@ -375,14 +379,14 @@ export function useTradeboxPaxosRoute({
   const zeroFeeCapacity = zeroFeeState.status === "capacityShort" ? zeroFeeState.capacity : undefined;
 
   const onReduceToZeroFeeCapacity = useCallback(() => {
-    if (zeroFeeCapacity === undefined || !fromToken) {
+    if (zeroFeeCapacityToConvert === undefined || !fromToken) {
       return;
     }
 
     setFocusedInput("from");
-    setFromTokenInputValue(formatAmountFree(zeroFeeCapacity, fromToken.decimals), true);
-    setPreference("auto");
-  }, [fromToken, setFocusedInput, setFromTokenInputValue, zeroFeeCapacity]);
+    setFromTokenInputValue(formatAmountFree(zeroFeeCapacityToConvert, fromToken.decimals), true);
+    setPreference("paxosZeroFee");
+  }, [fromToken, setFocusedInput, setFromTokenInputValue, zeroFeeCapacityToConvert]);
 
   const onUsePayAmount = useCallback(() => setFocusedInput("from"), [setFocusedInput]);
 
@@ -403,11 +407,12 @@ export function useTradeboxPaxosRoute({
     instantAmountOut,
     minSavingUsd: paxosTransitConfig?.autoMinSavingUsd,
     zeroFeeAvailableCapacity:
-      isWhitelisted && direction === "usdcToUsdg" && feeTierData?.isZeroFeeAvailable
+      isPaxosAvailable && isWhitelisted && direction === "usdcToUsdg" && feeTierData?.isZeroFeeAvailable
         ? feeTierData.zeroFeeCapacity
         : undefined,
     zeroFeeCapacityShortBy: zeroFeeCapacity !== undefined ? fromTokenAmount - zeroFeeCapacity : undefined,
     zeroFeeCapacity,
+    zeroFeeCapacityToConvert,
     isPayAmountHintShown:
       isActive &&
       !isByPay &&
