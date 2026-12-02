@@ -45,6 +45,7 @@ import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { useGmsolWalletBalances } from "../useGmsolWalletBalances";
 import { useGmsolPools } from "./GmsolPoolsContext";
 import { WRAPPED_SOL_MINT } from "./liquidityAddresses";
+import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
 import { getGmsolDepositAmounts } from "./liquidityFormAmounts";
 import { liquidityOperations } from "./liquidityOperations";
 import { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
@@ -52,7 +53,6 @@ import { getGmsolShiftTargets } from "./shiftMarkets";
 import type { GmsolLiquidityInput } from "./simulateLiquidity";
 import { useGmsolLiquidityQuote } from "./useGmsolLiquidityQuote";
 
-const asError = (error: unknown) => (error instanceof Error ? error.message : String(error));
 type Prepared = Awaited<ReturnType<typeof prepareGmsolLiquidityTransactions>>;
 
 export default function GmsolLiquidityController({ children }: PoolLiquidityControllerProps) {
@@ -307,7 +307,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       await action();
     } catch (e) {
       if (mounted.current && latest.current.intent === snapshotIntent) {
-        setError(asError(e));
+        setError(getGmsolLiquidityErrorMessage(e));
       }
     } finally {
       busyRef.current = false;
@@ -384,11 +384,11 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const balanceError = !wallet.address
     ? undefined
     : fields.some((entry) => entry.token.walletBalance === undefined)
-      ? "Wallet balance is unavailable"
+      ? t`Wallet balance is unavailable`
       : fields.some(
             (entry) => (parseValue(entry.value || "0", entry.token.decimals) ?? 0n) > (entry.token.walletBalance ?? 0n)
           )
-        ? "Insufficient token balance"
+        ? t`Insufficient token balance`
         : undefined;
   return children({
     operation,
@@ -445,7 +445,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         ? t`No compatible GM pools are available for this shift.`
         : undefined) ??
       balanceError ??
-      preview.error?.message ??
+      (preview.error ? t`Pool quote is unavailable. Please refresh pool data and try again.` : undefined) ??
       operationError,
     canReview: Boolean(
       quoteReady && !balanceError && wallet.address && wallet.signTransaction && !submission && !sharedBusy && !busy

@@ -3304,6 +3304,10 @@ msgstr "スワップデバッグ"
 msgid "The more you trade, the more you keep"
 msgstr "取引するほど、手元に残る金額が増えます"
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Pool transaction could not be completed. Check your wallet and pool data before trying again."
+msgstr ""
+
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Unstake requests"
 msgstr "アンステーク申請"
@@ -3550,6 +3554,10 @@ msgstr "変更が反映されるまで数分かかる場合があります"
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
 msgid "Excludes incentives"
 msgstr "インセンティブを除く"
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Pool transaction expired before confirmation. Please review and try again."
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buying {symbol}..."
@@ -4007,6 +4015,10 @@ msgstr "GMX Accountから出金中..."
 msgid "Vesting status"
 msgstr "ベスティング状況"
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Insufficient SOL for liquidity execution fees and account rent"
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Review balances and start again"
 msgstr ""
@@ -4053,6 +4065,10 @@ msgstr "{approved} が承認されましたが、{required} が必要です。�
 #: src/context/PendingTxnsContext/PendingTxnsContext.tsx
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "トランザクション失敗。<0/><1/><2>表示</2>"
+
+#: src/domain/gmsol/pools/liquiditySubmission.ts
+msgid "Check the pending pool transaction before retrying"
+msgstr ""
 
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
@@ -4136,6 +4152,10 @@ msgstr "このトランザクションに必要な{symbol}がGMX Accountに不�
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removing old session..."
 msgstr "古いセッションを削除中..."
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool balances could not be refreshed. Please refresh the page."
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/domain/synthetics/orders/orderTxnSender.ts
@@ -4269,6 +4289,10 @@ msgstr "ウォレット & GMX Account"
 msgid "Tenderly settings"
 msgstr "Tenderly設定"
 
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Another Solana transaction is awaiting the wallet"
+msgstr ""
+
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
 msgid "Swap all rewards into one asset"
 msgstr "すべての報酬を1つの資産にスワップ"
@@ -4389,6 +4413,10 @@ msgstr "{sourceLabel}の{payTokens}または{gasTokenSymbol}が不足してい�
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "27% of protocol revenue is used to buy back GMX on the open market. Bought-back GMX accumulates in the Treasury and will be distributed to stakers when GMX reaches $90, proportional to staking power. No new GMX tokens are minted."
 msgstr "プロトコル収益の27%は、公開市場でのGMXの買い戻しに使用されます。買い戻されたGMXはトレジャリーに蓄積され、GMXが$90に達した時点で、ステーキングパワーに比例してステーカーに分配されます。新しいGMXトークンはミントされません。"
+
+#: src/domain/gmsol/pools/liquiditySubmission.ts
+msgid "Previous pool account setup completed; review the prepared funds before retrying"
+msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "GMX V2 Telegram & Discord analytics"
@@ -5377,6 +5405,10 @@ msgstr "GMX のフィードバックを共有する"
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 msgid "Withdraw failed"
 msgstr "出金に失敗しました"
+
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Pool quote is unavailable. Please refresh pool data and try again."
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapWarningsRow.tsx
 msgid "Only GMX adds liquidity to this pool. To provide USDG liquidity, use GLV [USDG]."
@@ -8422,6 +8454,10 @@ msgstr "マーケット休止中は成行注文とTWAPを利用できません�
 msgid "No transfer history matching search"
 msgstr "検索に一致する送金履歴はありません"
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Transaction cancelled in wallet."
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Create Stop Market"
 msgstr "ストップマーケットを作成"
@@ -10089,6 +10125,11 @@ msgstr "サイズ"
 msgid "Book a 30-min call"
 msgstr "30分の通話を予約"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Insufficient token balance"
+msgstr ""
+
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order outcome not confirmed. Check the transaction for updates."
 msgstr ""
@@ -11029,6 +11070,10 @@ msgstr "受け取ったファンディングの合計"
 msgid "Max reserved + JIT {directionLabel}"
 msgstr "最大予約額 + JIT {directionLabel}"
 
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction cancelled. Please review your balances before retrying."
+msgstr ""
+
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
@@ -11612,6 +11657,10 @@ msgstr "Paxosで変換 · 手数料 {fee}"
 msgid "Max reserved {directionLabel}"
 msgstr "最大予約済み {directionLabel}"
 
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction expired before it landed"
+msgstr ""
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "有効なコードでは、少なくとも5%の割引を受けられます。プレミアムアフィリエイト（Tier 2/3）では10%の割引を受けられます。正確な割引率は、コードの適用後に表示されます。"
@@ -12062,6 +12111,11 @@ msgstr "少額資産を表示（{0}）"
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Fulfilling order request..."
 msgstr "注文リクエストを実行中…"
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction failed on chain"
+msgstr ""
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Couldn't turn them on: the notification service didn't answer."
@@ -13215,6 +13269,10 @@ msgstr "処理中..."
 msgid "One-Click Trading time limit expired. You're now using Express Trading."
 msgstr "One-Click Trading の有効期限が切れました。現在は Express Trading を使用しています。"
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Connected Solana wallet changed. Please review the transaction again."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/VestModal.tsx
 msgid "Affiliate vault"
 msgstr "アフィリエイトボールト"
@@ -13636,6 +13694,10 @@ msgstr "{pools}は{verb}上場廃止されます。入金ができなくなる�
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Status"
 msgstr "ステータス"
+
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Wallet balance is unavailable"
+msgstr ""
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "30s"

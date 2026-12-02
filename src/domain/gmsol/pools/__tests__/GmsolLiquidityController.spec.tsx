@@ -215,10 +215,10 @@ it.each(["amount", "connector"])("refuses confirmation after the reviewed %s cha
 });
 
 it("does not carry a previous wallet rejection into a successfully prepared review TRD-116", async () => {
-  currentOperation = { ...EMPTY_OPERATION, stage: "failed", error: "User rejected the request." };
+  currentOperation = { ...EMPTY_OPERATION, stage: "failed", error: "Transaction cancelled in wallet." };
   mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
   render(<Consumer />);
-  expect(state.error).toBe("User rejected the request.");
+  expect(state.error).toBe("Transaction cancelled in wallet.");
   act(() => state.onReview());
   await waitFor(() => expect(state.stage).toBe("review"));
   expect(state.error).toBeUndefined();

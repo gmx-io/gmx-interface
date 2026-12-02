@@ -206,13 +206,15 @@ export function GmList({
     if (!active || !marketTokensData) return;
     if (
       isSolanaNetwork(networkId) &&
-      Object.values(marketTokensData).some(
-        (token) => token.symbol === "GM" && (token.walletBalance === undefined || token.stakedBalance === undefined)
+      Object.values(progressiveMarketTokensData ?? {}).some(
+        (token) =>
+          token.symbol === "GM" &&
+          (!token.prices || token.walletBalance === undefined || token.stakedBalance === undefined)
       )
     )
       return;
     return getTotalGmInfo({ tokensData: marketTokensData, multichainMarketTokensBalances, chainId: networkId });
-  }, [active, networkId, marketTokensData, multichainMarketTokensBalances]);
+  }, [active, networkId, marketTokensData, progressiveMarketTokensData, multichainMarketTokensBalances]);
 
   const rows =
     currentData.length > 0 &&

@@ -403,7 +403,7 @@ export default function GmsolSyntheticsStateProvider({
         feeDiscountFactor: feeDiscount?.orderFeeDiscountFactor,
         feeDiscountError,
         depositMarketTokensData: pools.depositMarketTokensData,
-        progressiveDepositMarketTokensData: pools.depositMarketTokensData,
+        progressiveDepositMarketTokensData: pools.progressiveDepositMarketTokensData,
         multichainMarketTokensBalancesResult: { tokenBalances: EMPTY_OBJECT, isLoading: pools.isBalancesLoading },
 
         closingPositionKey,
@@ -463,6 +463,7 @@ export default function GmsolSyntheticsStateProvider({
     poolsDetails,
     pools.glvInfo,
     pools.depositMarketTokensData,
+    pools.progressiveDepositMarketTokensData,
     pools.isBalancesLoading,
     chainId,
     owner,

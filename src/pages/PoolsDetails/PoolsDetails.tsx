@@ -47,8 +47,9 @@ import { PoolsDetailsHeader } from "./PoolsDetailsHeader";
 import { UsdgLaunchBoostCard } from "./UsdgLaunchBoostCard";
 
 export function PoolsDetails() {
+  const timeRangeState = usePoolsTimeRange();
   return (
-    <EvmPoolsDataProvider>
+    <EvmPoolsDataProvider {...timeRangeState}>
       <PoolsDetailsContent />
     </EvmPoolsDataProvider>
   );
@@ -91,7 +92,7 @@ export function PoolsDetailsContent({
     marketTokensData: depositMarketTokensData,
   });
 
-  const { timeRange, setTimeRange } = usePoolsTimeRange();
+  const { timeRange, setTimeRange } = usePoolsData();
 
   const isMobile = usePoolsIsMobilePage();
 

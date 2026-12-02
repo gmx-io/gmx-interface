@@ -3,7 +3,7 @@ import type { Market, MarketModel } from "@gmsol-labs/gmsol-sdk";
 import { SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import type { SolanaBalanceToken } from "lib/solana/balances";
 import type { RawMarketsInfoData } from "sdk/utils/markets/types";
-import { TokenBalanceType, type TokensData } from "sdk/utils/tokens/types";
+import { TokenBalanceType, type ProgressiveTokensData, type TokensData } from "sdk/utils/tokens/types";
 
 import type { GmsolPoolHoldings } from "./fetchPoolHoldings";
 import { getGmsolMarketTokenPrices, getGmsolPoolPrices, GMSOL_POOL_TOKEN_DECIMALS } from "./marketTokenPricing";
@@ -31,15 +31,31 @@ export function composeGmsolMarketTokens({
 }) {
   const deposit: TokensData = {};
   const withdrawal: TokensData = {};
+  const progressive: ProgressiveTokensData = {};
+  const errors: Record<string, Error> = {};
   for (const address of getGmsolListedMarketAddresses(rawMarketsInfoData)) {
     const raw = rawMarketsInfoData[address];
     const mint = mints[address];
-    if (!mint || mint.decimals !== GMSOL_POOL_TOKEN_DECIMALS) {
-      throw new Error(`Invalid Solana GM mint: ${address}`);
-    }
-    const market = decodeMarket(marketAccounts[address]);
+    const token = {
+      name: "GM",
+      symbol: "GM",
+      address,
+      decimals: GMSOL_POOL_TOKEN_DECIMALS,
+      totalSupply: mint?.supply,
+      balance: balances?.[address]?.walletBalance,
+      walletBalance: balances?.[address]?.walletBalance,
+      stakedBalance: balances?.[address]?.stakedBalance,
+      balanceType: TokenBalanceType.Wallet,
+      explorerUrl: `https://solscan.io/token/${address}`,
+    };
+    progressive[address] = token;
+    let market: ReturnType<typeof decodeMarket> | undefined;
     let model: MarketModel | undefined;
     try {
+      if (!mint || mint.decimals !== GMSOL_POOL_TOKEN_DECIMALS) {
+        throw new Error(`Invalid Solana GM mint: ${address}`);
+      }
+      market = decodeMarket(marketAccounts[address]);
       if (
         market.market_token_address() !== address ||
         market.index_token_address() !== raw.indexTokenAddress ||
@@ -50,26 +66,19 @@ export function composeGmsolMarketTokens({
       }
       model = market.to_model(mint.supply);
       const prices = getGmsolPoolPrices(raw, tokensData);
-      const token = {
-        name: "GM",
-        symbol: "GM",
-        address,
-        decimals: mint.decimals,
-        totalSupply: mint.supply,
-        balance: balances?.[address]?.walletBalance,
-        walletBalance: balances?.[address]?.walletBalance,
-        stakedBalance: balances?.[address]?.stakedBalance,
-        balanceType: TokenBalanceType.Wallet,
-        explorerUrl: `https://solscan.io/token/${address}`,
-      };
-      deposit[address] = { ...token, prices: getGmsolMarketTokenPrices(model, prices, true) };
-      withdrawal[address] = { ...token, prices: getGmsolMarketTokenPrices(model, prices, false) };
+      const depositPrices = getGmsolMarketTokenPrices(model, prices, true);
+      const withdrawalPrices = getGmsolMarketTokenPrices(model, prices, false);
+      deposit[address] = { ...token, prices: depositPrices };
+      withdrawal[address] = { ...token, prices: withdrawalPrices };
+      progressive[address] = deposit[address];
+    } catch (error) {
+      errors[address] = error instanceof Error ? error : new Error(String(error));
     } finally {
       model?.free();
-      market.free();
+      market?.free();
     }
   }
-  return { deposit, withdrawal };
+  return { deposit, withdrawal, progressive, errors };
 }
 
 export function getGmsolPoolBalanceTokens(addresses: readonly string[]): SolanaBalanceToken[] {

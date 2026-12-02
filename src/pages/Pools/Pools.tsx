@@ -23,18 +23,19 @@ import { usePoolsIsMobilePage } from "./usePoolsIsMobilePage";
 export default function Pools() {
   const { chainId } = useChainId();
   const { totalGMLiquidity } = useV2Stats(chainId);
-  const { timeRange } = usePoolsTimeRange();
+  const timeRangeState = usePoolsTimeRange();
+  const { timeRange } = timeRangeState;
   const performance = usePerformanceAnnualized({ chainId, period: timeRange });
   const snapshots = usePerformanceSnapshots({ chainId, period: timeRange });
   return (
-    <EvmPoolsDataProvider tvl={totalGMLiquidity} performance={performance} snapshots={snapshots}>
+    <EvmPoolsDataProvider {...timeRangeState} tvl={totalGMLiquidity} performance={performance} snapshots={snapshots}>
       <PoolsContent />
     </EvmPoolsDataProvider>
   );
 }
 
 export function PoolsContent() {
-  const { timeRange, setTimeRange } = usePoolsTimeRange();
+  const { timeRange, setTimeRange } = usePoolsData();
 
   const data = usePoolsData();
 

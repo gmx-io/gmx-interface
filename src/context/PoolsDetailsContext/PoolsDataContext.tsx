@@ -3,9 +3,10 @@ import { createContext, ReactNode, useContext } from "react";
 import type { useGmMarketsApy } from "domain/synthetics/markets/useGmMarketsApy";
 import type { usePerformanceAnnualized } from "domain/synthetics/markets/usePerformanceAnnualized";
 import type { usePerformanceSnapshots } from "domain/synthetics/markets/usePerformanceSnapshots";
+import type { usePoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
 import type { useUserEarnings } from "domain/synthetics/markets/useUserEarnings";
 
-export type PoolsData = {
+export type PoolsData = ReturnType<typeof usePoolsTimeRange> & {
   apy: Partial<ReturnType<typeof useGmMarketsApy>> & { isLoading: boolean };
   performance: ReturnType<typeof usePerformanceAnnualized>;
   snapshots: ReturnType<typeof usePerformanceSnapshots>;

@@ -1,3 +1,4 @@
+import { t } from "@lingui/macro";
 import { address, signature } from "@solana/kit";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
@@ -97,8 +98,8 @@ export class GmsolLiquidityPendingError extends Error {
   constructor(readonly submission: GmsolLiquiditySubmission) {
     super(
       submission.signature
-        ? "Check the pending pool transaction before retrying"
-        : "Previous pool account setup completed; review the prepared funds before retrying"
+        ? t`Check the pending pool transaction before retrying`
+        : t`Previous pool account setup completed; review the prepared funds before retrying`
     );
     this.name = "GmsolLiquidityPendingError";
   }

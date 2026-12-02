@@ -5,6 +5,7 @@ import { helperToast } from "lib/helperToast";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
 
+import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
 import {
   clearGmsolLiquiditySubmission,
   getGmsolLiquiditySubmission,
@@ -43,7 +44,6 @@ const EMPTY: LiquidityOperation = {
   error: undefined,
   completedIntent: undefined,
 };
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // View lifetime never owns a broadcast request. All pool entry points subscribe to
 // one owner-scoped operation, while the shared gate serializes wallet prompts with orders.
@@ -85,7 +85,7 @@ export class LiquidityOperations {
         }
       }
     } catch (error) {
-      this.update(owner, { error: message(error) });
+      this.update(owner, { error: getGmsolLiquidityErrorMessage(error) });
     }
   }
   schedule(owner: string) {
@@ -102,7 +102,7 @@ export class LiquidityOperations {
     try {
       await this.refreshers.get(owner)?.();
     } catch (error) {
-      this.update(owner, { error: `Pool balances could not be refreshed: ${message(error)}` });
+      this.update(owner, { error: t`Pool balances could not be refreshed. Please refresh the page.` });
     }
   }
   async check(owner: string) {
@@ -137,8 +137,8 @@ export class LiquidityOperations {
         this.update(owner, {
           error:
             result.status === "failed"
-              ? "Pool transaction failed on chain"
-              : "Pool transaction expired before it landed",
+              ? t`Pool transaction failed on chain`
+              : t`Pool transaction expired before it landed`,
         });
         await this.refresh(owner);
       } else if (result.kind === "prepare") {
@@ -163,7 +163,10 @@ export class LiquidityOperations {
             terminalSignature: result.signature,
             terminalIdentity: result.identity,
             completedIntent: this.intents.get(owner),
-            error: outcome.status === "cancelled" ? outcome.reason : undefined,
+            error:
+              outcome.status === "cancelled"
+                ? t`Pool transaction cancelled. Please review your balances before retrying.`
+                : undefined,
           });
           this.intents.delete(owner);
           if (solanaActiveSession.getSession()?.owner === owner) {
@@ -176,7 +179,7 @@ export class LiquidityOperations {
       this.read(owner);
     } catch (error) {
       if (error instanceof GmsolLiquidityPendingError) this.update(owner, { stage: "confirming", error: undefined });
-      else this.update(owner, { error: message(error) });
+      else this.update(owner, { error: getGmsolLiquidityErrorMessage(error) });
     } finally {
       this.checking.delete(owner);
       if (this.get(owner).submission?.signature) this.schedule(owner);
@@ -192,7 +195,7 @@ export class LiquidityOperations {
     if (!session || session.owner !== owner || this.get(owner).busy) return;
     const release = solanaSubmissionGate.acquire(session);
     if (!release) {
-      this.update(owner, { error: "Another Solana transaction is awaiting the wallet" });
+      this.update(owner, { error: t`Another Solana transaction is awaiting the wallet` });
       return;
     }
     try {
@@ -208,7 +211,7 @@ export class LiquidityOperations {
       }
     } catch (error) {
       release();
-      this.update(owner, { error: message(error) });
+      this.update(owner, { error: getGmsolLiquidityErrorMessage(error) });
       return;
     }
     this.intents.set(owner, intent);
@@ -238,12 +241,12 @@ export class LiquidityOperations {
       this.read(owner);
       await this.refresh(owner);
     } catch (error) {
-      this.update(owner, { error: message(error) });
+      this.update(owner, { error: getGmsolLiquidityErrorMessage(error) });
       try {
         const pending = this.read(owner);
         this.update(owner, { stage: pending ? (pending.signature ? "confirming" : "prepared") : "failed" });
       } catch (storageError) {
-        this.update(owner, { error: message(storageError) });
+        this.update(owner, { error: getGmsolLiquidityErrorMessage(storageError) });
       }
     } finally {
       release();

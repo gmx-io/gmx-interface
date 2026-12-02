@@ -7,7 +7,7 @@ import { getSolanaRpcUrl } from "config/rpc";
 import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import { API_STALE_MS, mutateSWRWithFreshness, useSWRWithFreshness } from "lib/useSWRWithFreshness";
 import type { RawMarketsInfoData } from "sdk/utils/markets/types";
-import type { TokensData } from "sdk/utils/tokens/types";
+import { TokenBalanceType, type ProgressiveTokensData, type TokensData } from "sdk/utils/tokens/types";
 
 import { loadGmsolSdk } from "../loadGmsolSdk";
 import { composeGmsolGlvs } from "./composeGlvs";
@@ -69,19 +69,42 @@ export function useGmsolPoolData({
         decodeMarket: (data) => sdk.data!.Market.decode_from_base64(data),
       });
       let glvError = current.glvsError;
-      let glvData: ReturnType<typeof composeGmsolGlvs> = {};
-      try {
-        glvData = composeGmsolGlvs({ sdk: sdk.data, glvs: current.glvs, pools: current.pools, tokensData, balances });
-      } catch (error) {
-        glvError = asError(error);
+      const glvData: ReturnType<typeof composeGmsolGlvs> = {};
+      for (const glv of current.glvs) {
+        try {
+          Object.assign(
+            glvData,
+            composeGmsolGlvs({ sdk: sdk.data, glvs: [glv], pools: current.pools, tokensData, balances })
+          );
+        } catch (error) {
+          glvError = glvError ?? asError(error);
+        }
       }
+      const progressiveGlvTokens: ProgressiveTokensData = Object.fromEntries(
+        current.glvs.map((glv) => [
+          glv.address,
+          {
+            name: glv.name,
+            symbol: "GLV",
+            address: glv.address,
+            decimals: glv.decimals,
+            totalSupply: glv.supply,
+            balance: balances?.[glv.address]?.walletBalance,
+            walletBalance: balances?.[glv.address]?.walletBalance,
+            stakedBalance: balances?.[glv.address]?.stakedBalance,
+            balanceType: TokenBalanceType.Wallet,
+          },
+        ])
+      );
       const glvTokens = Object.fromEntries(Object.values(glvData).map((glv) => [glv.glvTokenAddress, glv.glvToken]));
       return {
         glvError,
+        marketErrors: marketTokens.errors,
         data: {
           deposit: { ...marketTokens.deposit, ...glvTokens },
           withdrawal: { ...marketTokens.withdrawal, ...glvTokens },
           glvData,
+          progressive: { ...marketTokens.progressive, ...progressiveGlvTokens, ...glvTokens },
         },
       };
     } catch (error) {
@@ -120,6 +143,8 @@ export function useGmsolPoolData({
     sdk: enabled ? sdk.data : undefined,
     poolAccounts: current?.pools,
     glvAccounts: current?.glvs,
+    progressiveDepositMarketTokensData: composed.data?.progressive,
+    marketErrors: composed.marketErrors,
     depositMarketTokensData: composed.data?.deposit,
     withdrawalMarketTokensData: composed.data?.withdrawal,
     glvInfo: {
@@ -130,7 +155,7 @@ export function useGmsolPoolData({
       glvData: composed.data?.glvData,
       isLoading: enabled && !composed.data && !error,
     },
-    error: error ?? composed.glvError ?? current?.glvsError,
+    error: error ?? Object.values(composed.marketErrors ?? {})[0] ?? composed.glvError ?? current?.glvsError,
     marketError: error,
     glvError: composed.glvError ?? current?.glvsError,
     balancesError:

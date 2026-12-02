@@ -8,6 +8,7 @@ import {
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { usePoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
 import { getGmsolGlvMintable } from "./getGlvMintable";
@@ -30,6 +31,7 @@ const deferred = {
 
 export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
   const pools = useGmsolPools();
+  const { timeRange, setTimeRange } = usePoolsTimeRange();
   const markets = useSelector(selectMarketsInfoData);
   const marketsError = useSelector(selectMarketsInfoError);
   const tokensData = useSelector(selectTokensData);
@@ -38,12 +40,15 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
   const value = useMemo((): PoolsData => {
     const base = {
       ...deferred,
+      timeRange,
+      setTimeRange,
       // GLV's constituent GM liquidity is already included in TVL.
       tvl:
-        markets &&
-        Object.values(markets)
-          .filter((market) => !market.isDisabled)
-          .reduce((total, market) => total + market.poolValueMax, 0n),
+        markets && pools.depositMarketTokensData && !Object.keys(pools.marketErrors ?? {}).length
+          ? Object.values(markets)
+              .filter((market) => !market.isDisabled)
+              .reduce((total, market) => total + market.poolValueMax, 0n)
+          : undefined,
       isWalletConnected: Boolean(address),
       error: marketsError ?? pools.error ?? pools.balancesError,
     };
@@ -63,6 +68,6 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       return { ...base, error: error instanceof Error ? error : new Error(String(error)) };
     }
-  }, [pools, markets, marketsError, tokensData, poolAddress, address]);
+  }, [pools, markets, marketsError, tokensData, poolAddress, address, timeRange, setTimeRange]);
   return <PoolsDataProvider value={value}>{children}</PoolsDataProvider>;
 }

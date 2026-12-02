@@ -12,6 +12,7 @@ import type { TokensData } from "sdk/utils/tokens/types";
 
 import { decodeGmsolGlv } from "../decodeGlv";
 import type { GmsolPoolHoldings } from "../fetchPoolHoldings";
+import { simulateGmsolLiquidity } from "../simulateLiquidity";
 import { useGmsolPoolData } from "../useGmsolPoolData";
 import fixture from "./fixtures/glvValuation.json";
 
@@ -144,4 +145,78 @@ it("hides the previous owner's spendable and staked balances until the next owne
   probe.rerender(undefined);
   expect(probe.get().withdrawalMarketTokensData![market.marketTokenAddress].walletBalance).toBeUndefined();
   expect(probe.get().withdrawalMarketTokensData![market.marketTokenAddress].stakedBalance).toBeUndefined();
+});
+
+it("isolates a missing market price while preserving unknown holdings, healthy quotes and recovery TRD-116", async () => {
+  const other = GMSOL_MARKETS.find(
+    (entry) =>
+      fixture.constituents.some((pool) => pool.address === entry.marketTokenAddress) &&
+      ![market.indexTokenAddress, market.longTokenAddress, market.shortTokenAddress].includes(entry.indexTokenAddress)
+  )!;
+  const raw = { ...rawMarketsInfoData, [other.marketTokenAddress]: other } as RawMarketsInfoData;
+  const incomplete = { ...tokensData };
+  delete incomplete[other.indexTokenAddress];
+  sources.holdings.mockResolvedValue({
+    ...holdings(1500000000n, 1688520428n),
+    tokens: {
+      ...holdings(1500000000n, 1688520428n).tokens,
+      [other.marketTokenAddress]: { walletBalance: 123n, stakedBalance: 456n, balance: 579n },
+    },
+  });
+  let current!: ReturnType<typeof useGmsolPoolData>;
+  function Probe({ prices }: { prices: TokensData }) {
+    current = useGmsolPoolData({ enabled: true, owner: "owner-a", rawMarketsInfoData: raw, tokensData: prices });
+    return null;
+  }
+  const cache = new Map();
+  const isolatedConfig = { ...swrConfig, provider: () => cache };
+  const view = (prices: TokensData) => (
+    <SWRConfig value={isolatedConfig}>
+      <Probe prices={prices} />
+    </SWRConfig>
+  );
+  let rendered!: ReturnType<typeof render>;
+  await act(async () => {
+    rendered = render(view(incomplete));
+  });
+  await waitFor(() => {
+    expect(current.marketError?.message).toBeUndefined();
+    expect(current.progressiveDepositMarketTokensData?.[other.marketTokenAddress]?.stakedBalance).toBe(456n);
+  });
+  expect(current.marketError).toBeUndefined();
+  expect(current.marketErrors?.[other.marketTokenAddress]?.message).toBe("Solana pool token prices are unavailable");
+  expect(current.depositMarketTokensData?.[market.marketTokenAddress]?.prices.minPrice).toBeGreaterThan(0n);
+  expect(current.depositMarketTokensData?.[other.marketTokenAddress]).toBeUndefined();
+  expect(current.progressiveDepositMarketTokensData?.[other.marketTokenAddress]?.prices).toBeUndefined();
+  expect(current.progressiveDepositMarketTokensData?.[other.marketTokenAddress]?.walletBalance).toBe(123n);
+  // A healthy GM quote must not load the unrelated GLV's missing constituent price.
+  const quoteInput = {
+    operation: "deposit" as const,
+    marketAddress: market.marketTokenAddress,
+    longAmount: 0n,
+    shortAmount: 100n * 10n ** BigInt(tokensData[market.shortTokenAddress].decimals),
+    slippageBps: 100n,
+  };
+  const quote = simulateGmsolLiquidity(
+    {
+      sdk,
+      pools: current.poolAccounts!,
+      tokensData: incomplete,
+      glvs: current.glvAccounts,
+      virtualInventories: fixture.virtualInventories,
+    },
+    quoteInput
+  );
+  expect(quote.outputAmount).toBeGreaterThan(0n);
+  for (const glv of glvs) {
+    const affected = glv.markets.some((entry) => entry.address === other.marketTokenAddress);
+    if (affected) expect(current.glvInfo.glvData?.[glv.address]).toBeUndefined();
+    else expect(current.glvInfo.glvData?.[glv.address]?.glvToken.prices.minPrice).toBeGreaterThan(0n);
+  }
+  rendered.rerender(view(tokensData));
+  await waitFor(() =>
+    expect(current.depositMarketTokensData?.[other.marketTokenAddress]?.prices.minPrice).toBeGreaterThan(0n)
+  );
+  expect(current.marketErrors).toEqual({});
+  expect(Object.keys(current.glvInfo.glvData ?? {})).toHaveLength(glvs.length);
 });

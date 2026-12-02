@@ -83,6 +83,7 @@ export function simulateGmsolLiquidity(
     throw new Error(t`Unsupported Solana shift target`);
   const simulator = createGmsolPoolSimulator({
     ...sources,
+    glvs: glv ? [glv] : [],
     marketAddresses: input.operation === "shift" ? [input.marketAddress, input.toMarketAddress] : [input.marketAddress],
   });
   try {

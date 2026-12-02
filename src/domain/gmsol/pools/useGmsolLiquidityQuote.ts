@@ -16,13 +16,23 @@ export function useGmsolLiquidityQuote(input: GmsolLiquidityInput | undefined) {
   const tokensData = useSelector(selectTokensData);
   const accounts = pools.poolAccounts;
   const inventories = useMemo(() => {
-    if (!accounts) return {};
+    if (!accounts || !input) return {};
     try {
-      return { addresses: getGmsolSwapInventoryAddresses(accounts.marketAccounts) };
+      const glv = input.glvAddress ? pools.glvAccounts?.find((entry) => entry.address === input.glvAddress) : undefined;
+      const required = new Set([
+        input.marketAddress,
+        ...(input.operation === "shift" ? [input.toMarketAddress] : []),
+        ...(glv?.markets.map((market) => market.address) ?? []),
+      ]);
+      return {
+        addresses: getGmsolSwapInventoryAddresses(
+          Object.fromEntries(Object.entries(accounts.marketAccounts).filter(([address]) => required.has(address)))
+        ),
+      };
     } catch (error) {
       return { error: error instanceof Error ? error : new Error(String(error)) };
     }
-  }, [accounts]);
+  }, [accounts, input, pools.glvAccounts]);
   const inventoryAccounts = useSWRWithFreshness(
     inventories.addresses
       ? ["gmsolPoolInventories", SOLANA_NETWORK_ID, getSolanaRpcUrl(), inventories.addresses.join(",")]
@@ -44,7 +54,6 @@ export function useGmsolLiquidityQuote(input: GmsolLiquidityInput | undefined) {
   const error =
     quote.error ??
     pools.marketError ??
-    (input?.glvAddress ? pools.glvError : undefined) ??
     inventories.error ??
     inventoryAccounts.error ??
     (inventoryAccounts.freshness.isStale ? new Error("Solana virtual inventory data is stale") : undefined);
