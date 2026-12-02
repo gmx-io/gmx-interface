@@ -269,7 +269,6 @@ msgstr "In USDG-Pools halten TWAP-Orders USDG. Ihre USDC werden zuerst umgewande
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Type"
 msgstr "Typ"
 
@@ -983,10 +982,6 @@ msgstr "Nicht genug gebührenfreie Kapazität"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "..."
 msgstr "..."
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Treasury assets"
-msgstr "Treasury-Vermögenswerte"
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Since position opened"
@@ -1950,10 +1945,6 @@ msgstr "Heben Sie vor der Übertragung alle Token aus den GMX- und GLP-Vesting-V
 msgid "Go to affiliate dashboard"
 msgstr "Zum Affiliate Dashboard"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Every asset in the 11 GMX treasury wallets, read live from Arbitrum, Avalanche and MegaETH: tokens, GM and GLV tokens, and Uniswap V3, Venus and Pendle positions, at current prices. A token without a price, like esGMX, counts as $0. The figures above leave out MegaETH and Pendle, so their total can differ."
-msgstr "Alle Vermögenswerte der 11 GMX-Treasury-Wallets, live von Arbitrum, Avalanche und MegaETH gelesen: Tokens, GM- und GLV-Tokens sowie Positionen bei Uniswap V3, Venus und Pendle, zu aktuellen Preisen. Ein Token ohne Preis, etwa esGMX, zählt als $0. Die Werte oben lassen MegaETH und Pendle aus, daher kann ihre Summe abweichen."
-
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "Dieser Betrag kann noch nicht abgehoben werden. Jetzt verfügbar: {executableAmountText} GMX / esGMX"
@@ -2416,7 +2407,6 @@ msgstr "Affiliate-Adresse:"
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Total"
 msgstr "Insgesamt"
@@ -7587,10 +7577,6 @@ msgid "TP"
 msgstr "TP"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Token"
-msgstr "Token"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "In liquidity (LP pools)"
 msgstr "In Liquiditätspools (LP-Pools)"
 
@@ -9367,7 +9353,6 @@ msgstr "Kurze Zeiträume spiegeln möglicherweise nicht die langfristige Wertent
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Asset"
 msgstr "Asset"
@@ -10552,7 +10537,6 @@ msgstr "Keine Ergebnisse für Ihre Suche"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgctxt "Part of the total, in percent"
 msgid "Share"
 msgstr "Anteil"
@@ -10923,7 +10907,6 @@ msgstr "Dadurch werden auch Sitzungen von Bots und Apps entfernt, die für Sie h
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/OrderItem/OrderItem.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Amount"
@@ -13229,10 +13212,6 @@ msgstr "Vermeiden Sie Preisdochte mit transparenten Chainlink-Preisfeeds im Subs
 msgid "Stake esGMX"
 msgstr "esGMX staken"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "{assetCount, plural, one {Live · # asset} other {Live · # assets}}"
-msgstr "{assetCount, plural, one {Live · # Vermögenswert} other {Live · # Vermögenswerte}}"
-
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "GMX pool"
 msgstr "GMX-Pool"
@@ -14293,7 +14272,6 @@ msgid "Receiving as {receivingWallet}. Turning off won't affect your other devic
 msgstr "Empfang für {receivingWallet}. Das Ausschalten wirkt sich nicht auf Ihre anderen Geräte aus."
 
 #: src/pages/Stats/StatsOverview.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Value"
 msgstr "Wert"
 
@@ -14583,7 +14561,6 @@ msgstr "Im Swap-Tab · kommt separat an"
 msgid "Direct with Paxos"
 msgstr "Direkt mit Paxos"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Chain"
 msgstr "Chain"

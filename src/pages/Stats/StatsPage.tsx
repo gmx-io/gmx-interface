@@ -17,7 +17,6 @@ import {
   HoldersCard,
   HoldingsCard,
   TopUsersCard,
-  TreasuryAssetsCard,
   TreasuryKpis,
 } from "./StatsSpecialCards";
 import { type CardConfig, getStatsTabs, type SectionTop, TAB_IDS, type TabId } from "./statsTabs";
@@ -33,7 +32,6 @@ function renderCard(c: CardConfig) {
     if (c.special === "holders") return <HoldersCard />;
     if (c.special === "holdings") return <HoldingsCard />;
     if (c.special === "buyback") return <BuybackCard />;
-    if (c.special === "treasuryAssets") return <TreasuryAssetsCard />;
     return <FeeFlowCard />;
   }
   return <StatsChartCard cfg={c} />;
@@ -41,9 +39,7 @@ function renderCard(c: CardConfig) {
 
 /** Cards that take the full width of the grid. */
 function isWide(c: CardConfig) {
-  return "special" in c
-    ? c.special === "feeflow" || c.special === "buyback" || c.special === "treasuryAssets"
-    : Boolean(c.span2);
+  return "special" in c ? c.special === "feeflow" || c.special === "buyback" : Boolean(c.span2);
 }
 
 function readHash(): TabId {
@@ -55,7 +51,6 @@ function readHash(): TabId {
  * The public Stats page: four tabs, kept in the URL hash (#overview, #fees, ...). Each card loads the stats API
  * documents it reads (useStatsPageChart), so a tab fetches only its own documents, and a document that fails or is
  * slow holds up only its own cards. Each card also has its own error boundary, and so does each section top's card.
- * The treasury assets table on Protocol is the exception: it reads the treasury wallets from the chains.
  */
 export function StatsPage() {
   const { i18n } = useLingui();

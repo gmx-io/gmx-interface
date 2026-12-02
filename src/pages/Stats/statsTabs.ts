@@ -167,10 +167,8 @@ function chartCard<Id extends StatsPageDataId>(
   return card as ChartCardConfig;
 }
 
-/** Cards with their own layout. Each loads its own data: stats API documents, or the treasury's assets from the chains. */
-export type SpecialCard = {
-  special: "top" | "holders" | "holdings" | "treasuryAssets" | "feeflow" | "buyback";
-};
+/** Cards with their own layout. Each loads its own documents. */
+export type SpecialCard = { special: "top" | "holders" | "holdings" | "feeflow" | "buyback" };
 export type CardConfig = ChartCardConfig | SpecialCard;
 export type SectionTop = "treasuryKpis" | "gmxToken";
 export type TabId = "overview" | "fees" | "protocol" | "liquidity";
@@ -545,7 +543,6 @@ function buildTabs(): TabConfig[] {
               types: ["area", "pct"],
               note: getTreasuryNote(),
             }),
-            { special: "treasuryAssets" },
           ],
         },
         {

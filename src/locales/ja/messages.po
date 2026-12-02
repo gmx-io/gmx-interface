@@ -269,7 +269,6 @@ msgstr "USDGプールでは、TWAP注文はUSDGを保有します。まずUSDC�
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Type"
 msgstr "種類"
 
@@ -983,10 +982,6 @@ msgstr "手数料無料枠が不足しています"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "..."
 msgstr "..."
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Treasury assets"
-msgstr "トレジャリーの資産"
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Since position opened"
@@ -1950,10 +1945,6 @@ msgstr "送金前にGMXとGLPのベスティングボールトからすべての
 msgid "Go to affiliate dashboard"
 msgstr "アフィリエイトダッシュボードへ移動"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Every asset in the 11 GMX treasury wallets, read live from Arbitrum, Avalanche and MegaETH: tokens, GM and GLV tokens, and Uniswap V3, Venus and Pendle positions, at current prices. A token without a price, like esGMX, counts as $0. The figures above leave out MegaETH and Pendle, so their total can differ."
-msgstr "GMXトレジャリーの11のウォレットにあるすべての資産を、Arbitrum、Avalanche、MegaETHからライブで読み取ったものです。トークン、GMトークンとGLVトークン、Uniswap V3・Venus・Pendleのポジションを現在の価格で評価しています。esGMXのように価格のないトークンは$0として計上されます。上の数値はMegaETHとPendleを含まないため、合計が異なる場合があります。"
-
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "この金額はまだ出金できません。現在出金可能: {executableAmountText} GMX / esGMX"
@@ -2416,7 +2407,6 @@ msgstr "アフィリエイトアドレス:"
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Total"
 msgstr "総計"
@@ -7587,10 +7577,6 @@ msgid "TP"
 msgstr "TP"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Token"
-msgstr "トークン"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "In liquidity (LP pools)"
 msgstr "流動性プール内（LPプール）"
 
@@ -9367,7 +9353,6 @@ msgstr "短期間の実績は、長期的なパフォーマンスを反映しな
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Asset"
 msgstr "資産"
@@ -10552,7 +10537,6 @@ msgstr "検索に一致する機会はありません"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgctxt "Part of the total, in percent"
 msgid "Share"
 msgstr "割合"
@@ -10923,7 +10907,6 @@ msgstr "あなたの代わりに取引するボットやアプリのセッショ
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/OrderItem/OrderItem.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Amount"
@@ -13229,10 +13212,6 @@ msgstr "GMX向けに設計された透明性の高いサブセカンドChainlink
 msgid "Stake esGMX"
 msgstr "esGMXをステーク"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "{assetCount, plural, one {Live · # asset} other {Live · # assets}}"
-msgstr "{assetCount, plural, one {ライブ · #件の資産} other {ライブ · #件の資産}}"
-
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "GMX pool"
 msgstr "GMXプール"
@@ -14293,7 +14272,6 @@ msgid "Receiving as {receivingWallet}. Turning off won't affect your other devic
 msgstr "{receivingWallet} として受信中。オフにしても他のデバイスには影響しません。"
 
 #: src/pages/Stats/StatsOverview.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Value"
 msgstr "値"
 
@@ -14583,7 +14561,6 @@ msgstr "スワップタブで · 別途着金"
 msgid "Direct with Paxos"
 msgstr "Paxosで直接変換"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Chain"
 msgstr "チェーン"

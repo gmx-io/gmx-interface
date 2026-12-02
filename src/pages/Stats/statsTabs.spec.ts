@@ -117,12 +117,6 @@ describe("chart cards", () => {
     expect(tab("fees").sections[0].cards.filter((c) => "special" in c)).toEqual([{ special: "feeflow" }]);
   });
 
-  it("ends the Treasury section with the table of every treasury asset", () => {
-    const treasury = tab("protocol").sections.find((s) => s.label === "Treasury")!;
-
-    expect(treasury.cards[treasury.cards.length - 1]).toEqual({ special: "treasuryAssets" });
-  });
-
   it("opens GMX staked monthly, as net flow bars with the total line only, and gives the buyback one card", () => {
     const buyback = tab("protocol").sections.find((s) => s.label === "Buyback")!;
 

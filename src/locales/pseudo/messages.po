@@ -269,7 +269,6 @@ msgstr ""
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Type"
 msgstr ""
 
@@ -982,10 +981,6 @@ msgstr ""
 #: src/pages/TestPermits/TestPermits.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "..."
-msgstr ""
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Treasury assets"
 msgstr ""
 
 #: src/components/PositionItem/PositionItem.tsx
@@ -1950,10 +1945,6 @@ msgstr ""
 msgid "Go to affiliate dashboard"
 msgstr ""
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Every asset in the 11 GMX treasury wallets, read live from Arbitrum, Avalanche and MegaETH: tokens, GM and GLV tokens, and Uniswap V3, Venus and Pendle positions, at current prices. A token without a price, like esGMX, counts as $0. The figures above leave out MegaETH and Pendle, so their total can differ."
-msgstr ""
-
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr ""
@@ -2416,7 +2407,6 @@ msgstr ""
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Total"
 msgstr ""
@@ -7587,10 +7577,6 @@ msgid "TP"
 msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Token"
-msgstr ""
-
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "In liquidity (LP pools)"
 msgstr ""
 
@@ -9367,7 +9353,6 @@ msgstr ""
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Asset"
 msgstr ""
@@ -10552,7 +10537,6 @@ msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgctxt "Part of the total, in percent"
 msgid "Share"
 msgstr ""
@@ -10923,7 +10907,6 @@ msgstr ""
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/OrderItem/OrderItem.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Amount"
@@ -13229,10 +13212,6 @@ msgstr ""
 msgid "Stake esGMX"
 msgstr ""
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "{assetCount, plural, one {Live · # asset} other {Live · # assets}}"
-msgstr ""
-
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "GMX pool"
 msgstr ""
@@ -14293,7 +14272,6 @@ msgid "Receiving as {receivingWallet}. Turning off won't affect your other devic
 msgstr ""
 
 #: src/pages/Stats/StatsOverview.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Value"
 msgstr ""
 
@@ -14583,7 +14561,6 @@ msgstr ""
 msgid "Direct with Paxos"
 msgstr ""
 
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Chain"
 msgstr ""
