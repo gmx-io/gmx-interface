@@ -6,6 +6,7 @@ import { KeyedMutator, stableHash } from "swr/_internal";
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import type { ErrorEvent } from "lib/metrics";
 import { emitMetricEvent } from "lib/metrics/emitMetricEvent";
+import { scrubPersonalData } from "lib/metrics/scrubPersonalData";
 import { sleep } from "lib/sleep";
 import type { SWRGCMiddlewareConfig } from "lib/swrMiddlewares";
 import { AnyChainId, ContractsChainId } from "sdk/configs/chains";
@@ -171,7 +172,7 @@ export function useMulticall<
             errorName: e.name,
             errorMessage: e.message,
             errorStack: e.stack,
-            errorStackHash: cryptoJs.SHA256(e.stack).toString(cryptoJs.enc.Hex),
+            errorStackHash: cryptoJs.SHA256(scrubPersonalData(e.stack)).toString(cryptoJs.enc.Hex),
             isUserError: false,
             isUserRejectedError: false,
           },

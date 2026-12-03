@@ -22,6 +22,7 @@ import {
 } from "./emitMetricEvent";
 import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
+import { scrubPersonalData } from "./scrubPersonalData";
 import { getStorageItem, setStorageItem } from "./storage";
 import { ErrorEvent, GlobalMetricData, LongTaskTiming } from "./types";
 
@@ -135,7 +136,7 @@ class Metrics {
   createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => ({
     isDev: isDevelopment(),
     host: window.location.host,
-    url: window.location.href,
+    url: scrubPersonalData(window.location.href),
     event: event,
     version: getAppVersion(),
     isError: Boolean(isError),
@@ -164,7 +165,7 @@ class Metrics {
       event,
       isDev: isDevelopment(),
       host: window.location.host,
-      url: window.location.href,
+      url: scrubPersonalData(window.location.href),
       version: getAppVersion(),
       abFlags: this.globalMetricData.abFlags,
       customFields: data ? this.serializeCustomFields(data) : undefined,
@@ -183,7 +184,7 @@ class Metrics {
       event,
       isDev: isDevelopment(),
       host: window.location.host,
-      url: window.location.href,
+      url: scrubPersonalData(window.location.href),
       version: getAppVersion(),
       time,
       abFlags: this.globalMetricData.abFlags,
@@ -507,6 +508,9 @@ class Metrics {
       if (typeof value === "bigint") {
         value = value.toString();
       }
+
+      // Before the cut, so a cut can't leave part of an address behind
+      value = scrubPersonalData(value);
 
       const charLimit = key === "errorStack" ? 2000 : 500;
       if (typeof value === "string" && value.length > charLimit) {
