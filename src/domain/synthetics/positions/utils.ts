@@ -18,6 +18,8 @@ import {
 import { bigMath } from "sdk/utils/bigmath";
 import { getLiquidationPriceImpactDeltaUsd } from "sdk/utils/positions";
 
+import { formatTokenAmountHint } from "components/TradeboxMarginFields/approxHints";
+
 import { getBorrowingFeeRateUsd, getFundingFeeRateUsd } from "../fees";
 import { PositionInfo, PositionInfoLoaded } from "./types";
 import { OrderType } from "../orders/types";
@@ -28,6 +30,17 @@ export function getPositionPendingFeesUsd(p: { pendingFundingFeesUsd: bigint; pe
   const { pendingFundingFeesUsd, pendingBorrowingFeesUsd } = p;
 
   return pendingBorrowingFeesUsd + pendingFundingFeesUsd;
+}
+
+export function formatCloseSizeInTokens(
+  position: Pick<PositionInfo, "sizeInTokens" | "sizeInUsd" | "indexToken"> | undefined,
+  closeSizeUsd: bigint
+) {
+  if (!position || position.sizeInUsd === 0n) return "0";
+
+  const { indexToken, sizeInUsd, sizeInTokens } = position;
+  // the same "≈" hint as the other amount fields: the market's display units, short form from 1 million
+  return formatTokenAmountHint(bigMath.mulDiv(closeSizeUsd, sizeInTokens, sizeInUsd), indexToken);
 }
 
 export type FormatLiquidationPriceOptions = { displayDecimals?: number; visualMultiplier?: number };

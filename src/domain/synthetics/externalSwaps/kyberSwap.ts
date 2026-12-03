@@ -6,6 +6,7 @@ import { metrics } from "lib/metrics";
 import { expandDecimals, numberToBigint } from "lib/numbers";
 import type { ContractsChainId } from "sdk/configs/chains";
 import { convertTokenAddress, getToken } from "sdk/configs/tokens";
+import { combineAbortSignals } from "sdk/utils/abort";
 
 import { isAbortError } from "./utils";
 
@@ -81,6 +82,8 @@ export class KyberSwapSlippageError extends Error {
   }
 }
 
+export const KYBER_SWAP_REQUEST_TIMEOUT_MS = 10_000;
+
 export async function getKyberSwapTxnData({
   chainId,
   tokenInAddress,
@@ -111,6 +114,9 @@ export async function getKyberSwapTxnData({
 
   const excludedSources = EXCLUDED_KYBER_SWAP_SOURCES[chainId]?.join(",");
 
+  const timeoutSignal = AbortSignal.timeout(KYBER_SWAP_REQUEST_TIMEOUT_MS);
+  const requestSignal = signal ? combineAbortSignals(signal, timeoutSignal).signal : timeoutSignal;
+
   // Step 1: Get route
   const routeUrl = buildUrl(baseUrl, "/api/v1/routes", {
     tokenIn: wrappedTokenIn,
@@ -123,7 +129,7 @@ export async function getKyberSwapTxnData({
   try {
     const routeRes = await fetch(routeUrl, {
       headers: { "x-client-id": KYBER_SWAP_CLIENT_ID },
-      signal,
+      signal: requestSignal,
     });
 
     if (routeRes.status === 403) {
@@ -157,7 +163,7 @@ export async function getKyberSwapTxnData({
         recipient: receiverAddress,
         slippageTolerance: slippage,
       }),
-      signal,
+      signal: requestSignal,
     });
 
     const buildData = (await buildRes.json()) as KyberSwapBuildResponse;
@@ -199,7 +205,8 @@ export async function getKyberSwapTxnData({
     if (e instanceof KyberSwapSlippageError) {
       throw e;
     }
-    if (isAbortError(e)) {
+    // a timed-out request must end as a failure, so a stalled aggregator doesn't keep the quote loading
+    if (isAbortError(e) && (signal?.aborted || !timeoutSignal.aborted)) {
       throw e;
     }
     e.message += ` URL: ${routeUrl.replace(receiverAddress, "...")}`;
