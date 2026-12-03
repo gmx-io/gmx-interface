@@ -19,11 +19,13 @@ export function ExitPriceRow({
   isLong,
   isSwap,
   fees,
+  visualMultiplier,
 }: {
   price: bigint | undefined;
   isLong: boolean;
   isSwap: boolean;
   fees: TradeFees | undefined;
+  visualMultiplier: number | undefined;
 }) {
   const cappedPriceImpact = getCappedPriceImpactPercentageFromFees({ fees, isSwap });
   const exitPrice =
@@ -48,7 +50,7 @@ export function ExitPriceRow({
           }
         />
       }
-      value={exitPrice !== undefined ? <UsdPriceValue price={exitPrice} /> : "-"}
+      value={exitPrice !== undefined ? <UsdPriceValue price={exitPrice} visualMultiplier={visualMultiplier} /> : "-"}
     />
   );
 }
