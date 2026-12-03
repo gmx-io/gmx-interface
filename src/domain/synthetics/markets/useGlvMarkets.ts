@@ -115,26 +115,35 @@ export function useGlvMarketsInfo(
     }));
   }, [glvList, marketsInfoData]);
 
-  const shouldRequest = enabled && marketsInfoData && tokensData && glvs && glvs.length > 0;
+  const pricedGlvs = useMemo(() => {
+    if (!glvs || !marketsInfoData || !tokensData) {
+      return undefined;
+    }
+
+    return glvs.filter(
+      ({ glv, markets }) =>
+        tokensData[glv.longToken] &&
+        tokensData[glv.shortToken] &&
+        markets.every((market) => getContractMarketPrices(tokensData, marketsInfoData[market]))
+    );
+  }, [glvs, marketsInfoData, tokensData]);
+
+  const shouldRequest = enabled && marketsInfoData && tokensData && pricedGlvs && pricedGlvs.length > 0;
 
   const { data: glvRawData, isLoading: isLoadingGlvsInfo } = useMulticall<any, MulticallResult<any>["data"]>(
     chainId,
     "useGlvMarketsInfos",
     {
-      key: shouldRequest ? ["glvMarketsInfos", chainId, glvs, account] : shouldRequest,
+      key: shouldRequest ? ["glvMarketsInfos", chainId, pricedGlvs, account] : shouldRequest,
       disableBatching: true,
       request: () => {
         if (!shouldRequest) {
           throw new Error("Not all required data is loaded");
         }
 
-        const request = glvs.reduce<MulticallRequestConfig>((acc, { glv, markets }) => {
+        const request = pricedGlvs.reduce<MulticallRequestConfig>((acc, { glv, markets }) => {
           const glvLongToken = tokensData[glv.longToken];
           const glvShortToken = tokensData[glv.shortToken];
-
-          if (!glvLongToken || !glvShortToken) {
-            return acc;
-          }
 
           const contractGlvPricesLong = convertToContractTokenPrices(glvLongToken.prices, glvLongToken.decimals);
           const contractGlvPricesShort = convertToContractTokenPrices(glvShortToken.prices, glvShortToken.decimals);
