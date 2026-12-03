@@ -17,12 +17,14 @@ export function ExitPriceRow({
   fees,
   sizeDeltaInTokens,
   indexTokenDecimals,
+  visualMultiplier,
 }: {
   price: bigint | undefined;
   isLong: boolean;
   fees: TradeFees | undefined;
   sizeDeltaInTokens: bigint | undefined;
   indexTokenDecimals: number | undefined;
+  visualMultiplier: number | undefined;
 }) {
   const netPriceImpactUsd = fees?.positionNetPriceImpact?.deltaUsd ?? 0n;
   // the close pays the net impact in USD, so the price per closed token moves by impact / tokens
@@ -47,7 +49,7 @@ export function ExitPriceRow({
           }
         />
       }
-      value={exitPrice !== undefined ? <UsdPriceValue price={exitPrice} /> : "-"}
+      value={exitPrice !== undefined ? <UsdPriceValue price={exitPrice} visualMultiplier={visualMultiplier} /> : "-"}
     />
   );
 }

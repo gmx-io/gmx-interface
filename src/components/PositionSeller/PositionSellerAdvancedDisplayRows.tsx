@@ -125,6 +125,7 @@ export function PositionSellerAdvancedRows({
         isLong={position.isLong}
         sizeDeltaInTokens={decreaseAmounts?.sizeDeltaInTokens}
         indexTokenDecimals={position.indexToken.decimals}
+        visualMultiplier={position.indexToken.visualMultiplier}
       />
       <TradeFeesRow {...fees} feesType="decrease" />
       <NetworkFeeRow executionFee={executionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
