@@ -156,8 +156,22 @@ export function useTradeboxState(
   // and a history.replace in it re-rendered the router until React's update depth limit.
   const pendingStoredOptionsRef = useRef(storedOptions);
 
+  // A setter kept by an async callback can run after unmount and must not write storage or navigate. Starts true:
+  // child effects (useTradeParamsProcessor) call the setters before this hook's own effects run.
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const setStoredOptionsOnChain = useCallback(
     (args: SetStateAction<StoredTradeOptions>) => {
+      if (!isMountedRef.current) {
+        return;
+      }
+
       const oldState = pendingStoredOptionsRef.current;
       const newState = normalizeTradeOptions(networkId, typeof args === "function" ? args(oldState) : args, oldState);
 

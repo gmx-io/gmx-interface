@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, useHistory, useParams } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getLeverageKey, getSyntheticsTradeOptionsKey } from "config/localStorage";
 import type { OrderInfo } from "domain/synthetics/orders";
@@ -240,9 +240,14 @@ describe("useTradeboxState trade type url", () => {
   let root: Root | undefined;
   let history: ReturnType<typeof useHistory>;
 
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  });
+
   afterEach(() => {
     act(() => root?.unmount());
     root = undefined;
+    vi.unstubAllGlobals();
     localStorage.clear();
   });
 
@@ -253,9 +258,8 @@ describe("useTradeboxState trade type url", () => {
     return <Harness networkId={ARBITRUM} />;
   }
 
-  it("replaces the url once when a tab click lands on top of a pending tradebox update TRD-285", () => {
-    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: ETH_ADDRESS, market: MOCK_MARKET_ADDRESS });
-    // lane priorities need a concurrent root, the legacy one renders every update synchronously
+  // lane priorities need a concurrent root, the legacy one renders every update synchronously
+  function renderRouted() {
     const view = createRoot(document.createElement("div"));
     root = view;
     act(() =>
@@ -267,9 +271,14 @@ describe("useTradeboxState trade type url", () => {
         </MemoryRouter>
       )
     );
+  }
+
+  it("replaces the url once when a type change lands on top of a pending tradebox update TRD-285", () => {
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: ETH_ADDRESS, market: MOCK_MARKET_ADDRESS });
+    renderRouted();
     const replace = vi.spyOn(history, "replace");
 
-    // the click renders before the pending update, so React keeps its updater and runs it again on every later render
+    // the sync update renders before the pending one, so React keeps its updater and runs it again on every later render
     act(() => {
       tradebox.setTradeMode(TradeMode.Limit);
       flushSync(() => tradebox.setTradeType(TradeType.Short));
@@ -280,5 +289,23 @@ describe("useTradeboxState trade type url", () => {
     expect(tradebox.tradeType).toBe(TradeType.Short);
     expect(tradebox.tradeMode).toBe(TradeMode.Limit);
     expect(readStoredTradeOptions(ARBITRUM)?.tradeType).toBe(TradeType.Short);
+  });
+
+  it("ignores setters kept past unmount TRD-285", () => {
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: ETH_ADDRESS, market: MOCK_MARKET_ADDRESS });
+    renderRouted();
+    const { setTradeMode, setTradeType } = tradebox;
+    const replace = vi.spyOn(history, "replace");
+    act(() => root?.unmount());
+    root = undefined;
+    // a later instance saved its own form in the meantime
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Short, indexTokenAddress: BTC_ADDRESS, market: BTC_MARKET_ADDRESS });
+    const saved = readStoredTradeOptions(ARBITRUM);
+
+    setTradeMode(TradeMode.Limit);
+    setTradeType(TradeType.Swap);
+
+    expect(readStoredTradeOptions(ARBITRUM)).toEqual(saved);
+    expect(replace).not.toHaveBeenCalled();
   });
 });
