@@ -45,7 +45,7 @@ import { useSolanaTradingEnabled } from "../useSolanaTradingEnabled";
 import { useGmsolPools } from "./GmsolPoolsContext";
 import { WRAPPED_SOL_MINT } from "./liquidityAddresses";
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
-import { getGmsolDepositAmounts } from "./liquidityFormAmounts";
+import { getGmsolDepositAmounts, getGmsolLiquidityQuoteAmounts } from "./liquidityFormAmounts";
 import { liquidityOperations } from "./liquidityOperations";
 import { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
 import { getGmsolShiftTargets } from "./shiftMarkets";
@@ -384,39 +384,82 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       if (mounted.current) setBusy(false);
     }
   };
-  const outputs =
-    !quote || !lp || !long || !short
-      ? []
-      : quote.kind === "shift"
-        ? toToken
-          ? [{ token: toToken, amount: quote.outputAmount, minimum: quote.params.min_to_market_token_amount }]
-          : []
-        : quote.kind === "deposit" || quote.kind === "glvDeposit"
-          ? [{ token: lp, amount: quote.outputAmount, minimum: quote.params.min_receive_amount }]
-          : long.address === short.address
-            ? [
-                {
-                  token: long.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : long,
-                  amount: quote.longOutputAmount + quote.shortOutputAmount,
-                  minimum:
-                    quote.params.min_long_receive_amount !== undefined &&
-                    quote.params.min_short_receive_amount !== undefined
-                      ? quote.params.min_long_receive_amount + quote.params.min_short_receive_amount
-                      : undefined,
-                },
-              ]
-            : [
-                {
-                  token: long.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : long,
-                  amount: quote.longOutputAmount,
-                  minimum: quote.params.min_long_receive_amount,
-                },
-                {
-                  token: short.address === WRAPPED_SOL_MINT && receiveNativeSol && native ? native : short,
-                  amount: quote.shortOutputAmount,
-                  minimum: quote.params.min_short_receive_amount,
-                },
-              ];
+  const { outputs, fees } = getGmsolLiquidityQuoteAmounts({
+    quote,
+    lp,
+    long,
+    short,
+    native,
+    toToken,
+    receiveNativeSol,
+  });
+  const handleReview = () =>
+    void run(async () => {
+      if (!pools.sdk || !preview.quote || !quoteReady || !wallet.address || !session || submission || balanceError)
+        return;
+      const snapshotIntent = intent;
+      const snapshotSession = session;
+      setStage("preparing");
+      const next = await prepareGmsolLiquidityTransactions({
+        sdk: pools.sdk,
+        quote: preview.quote,
+        owner: wallet.address,
+      });
+      if (!mounted.current || latest.current.intent !== snapshotIntent || latest.current.session !== snapshotSession)
+        return;
+      setPrepared({ plan: next, intent: snapshotIntent, session: snapshotSession });
+      setStage("review");
+    });
+  const handleCloseReview = () => {
+    if (!busy) {
+      setPrepared(undefined);
+      setStage("idle");
+    }
+  };
+  const handleConfirm = () => {
+    if (!review || !latest.current.ready) return;
+    const currentIntent = intent;
+    const confirmedSession = session;
+    void liquidityOperations.submit(
+      review,
+      intent,
+      () =>
+        latest.current.intent === currentIntent && latest.current.session === confirmedSession && latest.current.ready
+    );
+    setPrepared(undefined);
+    setStage("idle");
+  };
+  const handleAcknowledgePreparation = () => {
+    if (!submission || submission.signature) return;
+    liquidityOperations.acknowledge(submission.owner, submission.request);
+    if (first?.isNative) setPayTokenAddress(WRAPPED_SOL_MINT);
+    setFirstValue("");
+    setSecondValue("");
+    setLpValue("");
+
+    setError(undefined);
+    setStage("idle");
+  };
+  const displayError =
+    (!isSolanaTradingEnabled ? t`Solana trading is unavailable` : undefined) ??
+    error ??
+    (operation === Operation.Shift && (isGlv || !toMarketAddress || poolInfo?.isDisabled)
+      ? t`No compatible GM pools are available for this shift.`
+      : undefined) ??
+    (disabledDeposit ? t`Deposits are disabled for this pool.` : undefined) ??
+    balanceError ??
+    (preview.error || pools.marketError
+      ? t`Pool quote is unavailable. Please refresh pool data and try again.`
+      : undefined) ??
+    operationError;
+  const displayStage =
+    stage === "review" && review
+      ? "review"
+      : submission || operationState.busy || operationStage !== "idle"
+        ? operationStage
+        : stage === "review"
+          ? "idle"
+          : stage;
   return children({
     operation,
     mode,
@@ -428,15 +471,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     isGlv,
     fields,
     outputs,
-    fees:
-      quote && long && short
-        ? long.address === short.address
-          ? [{ token: long, amount: quote.longTokenFee + quote.shortTokenFee }]
-          : [
-              { token: long, amount: quote.longTokenFee },
-              { token: short, amount: quote.shortTokenFee },
-            ]
-        : [],
+    fees,
     slippageBps: slippage,
     onSlippageChange: setSlippage,
     markets:
@@ -466,82 +501,19 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     connected: Boolean(wallet.address),
     restoring: wallet.isRestoring,
     busy: busy || operationState.busy || sharedBusy,
-    error:
-      (!isSolanaTradingEnabled ? t`Solana trading is unavailable` : undefined) ??
-      error ??
-      (operation === Operation.Shift && (isGlv || !toMarketAddress || poolInfo?.isDisabled)
-        ? t`No compatible GM pools are available for this shift.`
-        : undefined) ??
-      (disabledDeposit ? t`Deposits are disabled for this pool.` : undefined) ??
-      balanceError ??
-      (preview.error || pools.marketError
-        ? t`Pool quote is unavailable. Please refresh pool data and try again.`
-        : undefined) ??
-      operationError,
+    error: displayError,
     canReview: Boolean(
       quoteReady && !balanceError && wallet.address && wallet.signTransaction && !submission && !sharedBusy && !busy
     ),
-    stage:
-      stage === "review" && review
-        ? "review"
-        : submission || operationState.busy || operationStage !== "idle"
-          ? operationStage
-          : stage === "review"
-            ? "idle"
-            : stage,
+    stage: displayStage,
     signature: submission?.signature ?? (isUnrelatedTerminal || review ? undefined : operationState.terminalSignature),
     creationSignature: submission || isUnrelatedTerminal || review ? undefined : operationState.creationSignature,
     recoveryWrappedLamports: submission && !submission.signature ? BigInt(submission.wrappedLamports) : undefined,
     funding: review?.funding,
-    onReview: () =>
-      void run(async () => {
-        if (!pools.sdk || !preview.quote || !quoteReady || !wallet.address || !session || submission || balanceError)
-          return;
-        const snapshotIntent = intent;
-        const snapshotSession = session;
-        setStage("preparing");
-        const next = await prepareGmsolLiquidityTransactions({
-          sdk: pools.sdk,
-          quote: preview.quote,
-          owner: wallet.address,
-        });
-        if (!mounted.current || latest.current.intent !== snapshotIntent || latest.current.session !== snapshotSession)
-          return;
-        setPrepared({ plan: next, intent: snapshotIntent, session: snapshotSession });
-        setStage("review");
-      }),
-    onCloseReview: () => {
-      if (!busy) {
-        setPrepared(undefined);
-        setStage("idle");
-      }
-    },
-    onConfirm: () => {
-      if (!review || !latest.current.ready) return;
-      const currentIntent = intent;
-      const confirmedSession = session;
-      void liquidityOperations.submit(
-        review,
-        intent,
-        () =>
-          latest.current.intent === currentIntent && latest.current.session === confirmedSession && latest.current.ready
-      );
-      setPrepared(undefined);
-      setStage("idle");
-    },
+    onReview: handleReview,
+    onCloseReview: handleCloseReview,
+    onConfirm: handleConfirm,
     onCheckStatus: submission && wallet.address ? () => void liquidityOperations.check(wallet.address!) : undefined,
-    onAcknowledgePreparation:
-      submission && !submission.signature
-        ? () => {
-            liquidityOperations.acknowledge(submission.owner, submission.request);
-            if (first?.isNative) setPayTokenAddress(WRAPPED_SOL_MINT);
-            setFirstValue("");
-            setSecondValue("");
-            setLpValue("");
-
-            setError(undefined);
-            setStage("idle");
-          }
-        : undefined,
+    onAcknowledgePreparation: submission && !submission.signature ? handleAcknowledgePreparation : undefined,
   });
 }
