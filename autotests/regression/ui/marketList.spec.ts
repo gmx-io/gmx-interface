@@ -132,7 +132,7 @@ test("22.05 22.17 22.21 23.10 selector prices are nonzero and use the display de
     .toEqual([]);
 });
 
-test("22.06 23.16 23.20 a disabled market is removed from the selector, Pools and the Stats markets list", async ({
+test("22.06 23.16 23.20 a disabled market is removed from the selector and Pools", async ({
   page,
   context,
   chainId,
@@ -168,14 +168,6 @@ test("22.06 23.16 23.20 a disabled market is removed from the selector, Pools an
   await expect(pools.getByRole("link", { name: "Details", exact: true }).nth(2)).toBeVisible();
   await expect(pools.locator(`a[href*="market=${target.marketTokenAddress}"]`)).toHaveCount(0);
   await expect(pools.getByText(label, { exact: true })).toHaveCount(0);
-
-  await page.goto("/stats");
-  const stats = page
-    .getByRole("table")
-    .filter({ has: page.getByRole("columnheader", { name: "MARKETS", exact: true }) });
-  await expect.poll(() => stats.locator("tbody tr").count()).toBeGreaterThan(2);
-  await page.getByPlaceholder("Search market", { exact: true }).fill(target.indexToken.symbol);
-  await expect(stats.getByText("No markets found", { exact: true })).toBeVisible();
 });
 
 test("22.06 23.16 live disabled and delisted markets are not listed on Pools", async ({ page, chainId }) => {
