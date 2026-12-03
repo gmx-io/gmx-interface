@@ -30,39 +30,35 @@ export function useGmsolLiquidityQuote(input: GmsolLiquidityInput | undefined) {
   const glvAddress = input?.glvAddress;
   const toMarketAddress = input?.operation === "shift" ? input.toMarketAddress : undefined;
   const inventories = useMemo(() => {
-    if (!accounts || !marketAddress) return {};
+    const glv = glvAddress ? pools.glvAccounts?.find((entry) => entry.address === glvAddress) : undefined;
+    const requiredMarkets = new Set(
+      marketAddress
+        ? [
+            marketAddress,
+            ...(toMarketAddress ? [toMarketAddress] : []),
+            ...(glv?.markets.map((market) => market.address) ?? []),
+          ]
+        : []
+    );
+    if (!accounts || !marketAddress) return { requiredMarkets };
     try {
-      const glv = glvAddress ? pools.glvAccounts?.find((entry) => entry.address === glvAddress) : undefined;
-      const required = new Set([
-        marketAddress,
-        ...(toMarketAddress ? [toMarketAddress] : []),
-        ...(glv?.markets.map((market) => market.address) ?? []),
-      ]);
       return {
+        requiredMarkets,
         addresses: getGmsolSwapInventoryAddresses(
-          Object.fromEntries(Object.entries(accounts.marketAccounts).filter(([address]) => required.has(address)))
+          Object.fromEntries(
+            Object.entries(accounts.marketAccounts).filter(([address]) => requiredMarkets.has(address))
+          )
         ),
       };
     } catch (error) {
-      return { error: error instanceof Error ? error : new Error(String(error)) };
+      return { requiredMarkets, error: error instanceof Error ? error : new Error(String(error)) };
     }
   }, [accounts, marketAddress, glvAddress, toMarketAddress, pools.glvAccounts]);
-  const requiredMarkets = input
-    ? [
-        marketAddress,
-        ...(toMarketAddress ? [toMarketAddress] : []),
-        ...(input.glvAddress
-          ? pools.glvAccounts
-              ?.find((entry) => entry.address === input.glvAddress)
-              ?.markets.map((entry) => entry.address) ?? []
-          : []),
-      ]
-    : [];
   const priceError =
     marketsError &&
     (!(marketsError instanceof GmsolMarketsUnavailableError) ||
       marketsError.reason !== "coverage" ||
-      marketsError.marketAddresses.some((address) => requiredMarkets.includes(address)))
+      marketsError.marketAddresses.some((address) => inventories.requiredMarkets.has(address)))
       ? marketsError
       : undefined;
   const inventoryKey = ["gmsolPoolInventories", SOLANA_NETWORK_ID, rpcUrl, owner, inventories.addresses?.join(",")];
