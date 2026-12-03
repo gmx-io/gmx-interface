@@ -12,6 +12,7 @@ import { DEFAULT_SLIPPAGE_AMOUNT } from "config/factors";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import { StateCtx } from "context/SyntheticsStateContext/utils";
+import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import type { OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { usePositionSellerState } from "domain/synthetics/trade/usePositionSellerState";
 import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE } from "domain/testUtils/mockChainData";
@@ -138,6 +139,11 @@ const connectedWallet = {
   account: MOCK_ACCOUNT,
   chainId: ARBITRUM,
   connector,
+  connectorClient: {
+    account: { address: MOCK_ACCOUNT },
+    chain: { id: ARBITRUM, name: "Arbitrum" },
+    transport: { request: io.walletAction },
+  },
   signer: { address: MOCK_ACCOUNT, sendTransaction: io.walletAction },
 };
 const liveAccount = { isConnected: true, address: MOCK_ACCOUNT, chainId: ARBITRUM, connector };
@@ -202,7 +208,13 @@ function Surface({
     <MemoryRouter>
       <I18nProvider i18n={i18n}>
         <StateCtx.Provider value={value}>
-          <PositionSeller />
+          {io.network === SOLANA_NETWORK_ID ? (
+            <PositionSeller />
+          ) : (
+            <EvmOrderTxnSenderProvider>
+              <PositionSeller />
+            </EvmOrderTxnSenderProvider>
+          )}
         </StateCtx.Provider>
       </I18nProvider>
     </MemoryRouter>

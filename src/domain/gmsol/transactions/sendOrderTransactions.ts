@@ -22,8 +22,8 @@ import type { OrderErrorContext } from "lib/errors";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
-import { retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
-import { fetchSolanaMessageFee, fetchSolanaRentExemptMinimums } from "lib/solana/networkCosts";
+import { getIsSolanaSlotNotReached, retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
+import { fetchSolanaRentExemptMinimums, SolanaMessageFeeCache } from "lib/solana/networkCosts";
 import { getSolanaRpc, type SolanaRpc } from "lib/solana/rpc";
 import {
   broadcastSolanaTransaction,
@@ -125,9 +125,11 @@ function requireGmsolSimulationSuccess({ err, logs }: { err: SolanaTransactionEr
 async function checkGmsolTransactionBeforeSignature({
   plan,
   bytes,
+  messageFees,
 }: {
   plan: GmsolTransactionPlan;
   bytes: Uint8Array;
+  messageFees: SolanaMessageFeeCache;
 }) {
   requireGmsol(getIsSolanaNetworkEnabled(), "Solana network is disabled");
   const transactions = plan.groups.flatMap((group, groupIndex) =>
@@ -149,7 +151,7 @@ async function checkGmsolTransactionBeforeSignature({
   const [fees, rent, simulation, blockHeight] = await Promise.all([
     Promise.all(
       [bytes, ...later.map(({ candidate }) => candidate)].map((item) =>
-        fetchSolanaMessageFee(getTransactionMessageBase64(item), minContextSlot)
+        messageFees.fetch(getTransactionMessageBase64(item), minContextSlot)
       )
     ),
     fetchSolanaRentExemptMinimums(GMSOL_RENT_ACCOUNT_SIZES),
@@ -185,7 +187,10 @@ async function checkGmsolTransactionBeforeSignature({
   );
   if (postWallet.lamports < reserve) throw new GmsolInsufficientSolError();
   return {
-    slot: simulation.context.slot,
+    minContextSlot:
+      minContextSlot !== undefined && minContextSlot > simulation.context.slot
+        ? minContextSlot
+        : simulation.context.slot,
     networkFee: fees[0],
     simulatedWalletBalance: postWallet.lamports,
     wrapLamports,
@@ -229,6 +234,7 @@ async function refreshGmsolGroupLifetimes(plan: GmsolTransactionPlan, fromGroup:
 
 async function signGmsolPlanTransaction({
   plan,
+  messageFees,
   groupIndex,
   index,
   getWalletAddress,
@@ -238,6 +244,7 @@ async function signGmsolPlanTransaction({
   signTransaction,
 }: Pick<GmsolSendParams, "onProgress"> & {
   plan: GmsolTransactionPlan;
+  messageFees: SolanaMessageFeeCache;
   groupIndex: number;
   index: number;
   progress: GmsolSendProgress;
@@ -248,7 +255,7 @@ async function signGmsolPlanTransaction({
   const bytes = plan.groups[groupIndex][index];
   const groupPlan = { ...plan, ...getGmsolGroupLifetime(plan, groupIndex) };
   requireGmsol(getWalletAddress() === plan.owner, "Connected Solana wallet changed");
-  const { wrapLamports } = await checkGmsolTransactionBeforeSignature({ plan, bytes });
+  const { wrapLamports, minContextSlot } = await checkGmsolTransactionBeforeSignature({ plan, bytes, messageFees });
   onProgress?.({ type: "simulated", transaction });
   requireGmsol(await fetchSolanaTradingEnabled(), "Solana trading is disabled");
   requireGmsol(
@@ -269,11 +276,16 @@ async function signGmsolPlanTransaction({
       (await verifySignature(await getPublicKeyFromAddress(address(plan.owner)), signature, signed.messageBytes)),
     "Invalid wallet signature"
   );
-  const blockHeight = await getSolanaRpc().getBlockHeight({ commitment: "confirmed" }).send(createRpcRequestOptions());
+  const options = createRpcRequestOptions();
+  const blockHeight = await retryUntilSolanaSlotReached(
+    () => getSolanaRpc().getBlockHeight({ commitment: "confirmed", minContextSlot }).send(options),
+    options.abortSignal
+  );
   return {
     bytes,
     groupPlan,
     wrapLamports,
+    minContextSlot,
     signed,
     hasAssertions,
     expired: blockHeight > groupPlan.lastValidBlockHeight,
@@ -405,26 +417,62 @@ function recordGmsolSubmission({
   return orderAddresses;
 }
 
-function broadcastRecordedGmsolTransaction({
+async function broadcastGmsolTransaction({
   rpc,
   wire,
+  minContextSlot,
   owner,
   expectedSignature,
   progress,
+  getWalletAddress,
+  recordSubmission,
 }: {
   rpc: SolanaRpc;
   wire: Base64EncodedWireTransaction;
+  minContextSlot: bigint;
   owner: string;
   expectedSignature: string;
   progress: GmsolSendProgress;
+  getWalletAddress: GmsolSendParams["getWalletAddress"];
+  recordSubmission: () => string[];
 }) {
-  return broadcastSolanaTransaction({ rpc, wire }).catch((error: unknown) => {
-    if (getIsSolanaPreflightFailure(error)) {
+  const deadline = Date.now() + SOLANA_RPC_TIMEOUT_MS;
+  const { abortSignal } = createRpcRequestOptions();
+  let orderAddresses: string[] | undefined;
+  let ambiguousSend = false;
+  try {
+    return await retryUntilSolanaSlotReached(async () => {
+      requireGmsol(await fetchSolanaTradingEnabled(), "Solana trading is disabled");
+      requireGmsol(
+        getIsSolanaNetworkEnabled() && getWalletAddress() === owner,
+        "Solana session changed before sending"
+      );
+      if (orderAddresses) {
+        requireGmsol(
+          getPendingGmsolSubmission(owner)?.signature === expectedSignature,
+          "Unable to retain the transaction signature before sending"
+        );
+      } else {
+        orderAddresses = recordSubmission();
+      }
+
+      requireGmsol(Date.now() < deadline && !abortSignal.aborted, "Timed out before sending the signed transaction");
+      try {
+        const sent = await broadcastSolanaTransaction({ rpc, wire, minContextSlot, abortSignal });
+        return { sent, orderAddresses };
+      } catch (error) {
+        ambiguousSend = !getIsSolanaSlotNotReached(error) && !getIsSolanaPreflightFailure(error);
+        throw error;
+      }
+    }, abortSignal);
+  } catch (error) {
+    // Keep the checkpoint through lag retries, and after any send that might have reached the cluster.
+    if (orderAddresses && !ambiguousSend) {
       clearPendingGmsolSubmission(owner, expectedSignature);
       progress.pendingSignature = undefined;
     }
     throw error;
-  });
+  }
 }
 
 function settleGmsolConfirmation({
@@ -519,6 +567,7 @@ export async function sendGmsolOrderTransactions({
     progress.errorContext = "simulation";
     // Tables with an authority are read again before signing, frozen ones are cached; contents must still match.
     requireMatchingLookupTables(plan, await fetchGmsolLookupTables());
+    const messageFees = new SolanaMessageFeeCache();
     const transactionRefs = plan.groups.flatMap((group, groupIndex) =>
       group.map((_, index) => ({ groupIndex, index }))
     );
@@ -529,6 +578,7 @@ export async function sendGmsolOrderTransactions({
       const transaction = { index: transactionIndex, count: transactionRefs.length };
       const signing = {
         plan,
+        messageFees,
         groupIndex,
         index,
         progress,
@@ -548,42 +598,39 @@ export async function sendGmsolOrderTransactions({
       const { groupPlan, wrapLamports, signed, hasAssertions } = attempt;
       const rpc = getSolanaRpc();
       const wire = getBase64EncodedWireTransaction(signed);
+      let minContextSlot = attempt.minContextSlot;
       progress.errorContext = "simulation";
       if (wrapLamports > 0n && plan.wrappedSolBalance !== undefined) await assertWrappedSolUnchanged(plan);
       if (hasAssertions) {
-        const simulation = await rpc
-          .simulateTransaction(wire, {
-            encoding: "base64",
-            commitment: "confirmed",
-            sigVerify: true,
-            replaceRecentBlockhash: false,
-          })
-          .send(createRpcRequestOptions());
+        const options = createRpcRequestOptions();
+        const simulation = await retryUntilSolanaSlotReached(
+          () =>
+            rpc
+              .simulateTransaction(wire, {
+                encoding: "base64",
+                commitment: "confirmed",
+                minContextSlot,
+                sigVerify: true,
+                replaceRecentBlockhash: false,
+              })
+              .send(options),
+          options.abortSignal
+        );
         requireGmsolSimulationSuccess(simulation.value);
+        if (simulation.context.slot > minContextSlot) minContextSlot = simulation.context.slot;
       }
       progress.errorContext = "sending";
-      // Read immediately before EVERY first broadcast, including after a slow wallet prompt.
-      requireGmsol(await fetchSolanaTradingEnabled(), "Solana trading is disabled");
-      requireGmsol(
-        getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
-        "Solana session changed before sending"
-      );
       const expectedSignature = getSignatureFromTransaction(signed);
-      const orderAddresses = recordGmsolSubmission({
-        plan,
-        origin,
-        positionKey,
-        orderKey,
-        progress,
-        expectedSignature,
-        attempt,
-      });
-      const sent = await broadcastRecordedGmsolTransaction({
+      const { sent, orderAddresses } = await broadcastGmsolTransaction({
         rpc,
         wire,
+        minContextSlot,
         owner: plan.owner,
         expectedSignature,
         progress,
+        getWalletAddress,
+        recordSubmission: () =>
+          recordGmsolSubmission({ plan, origin, positionKey, orderKey, progress, expectedSignature, attempt }),
       });
       requireGmsol(sent === expectedSignature, "RPC returned an unexpected transaction signature");
       progress.signatures.push(sent);
@@ -595,6 +642,7 @@ export async function sendGmsolOrderTransactions({
         signature: sent,
         lastValidBlockHeight: groupPlan.lastValidBlockHeight,
         shouldResend: () => getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
+        fetchTradingEnabled: fetchSolanaTradingEnabled,
       });
       const trackingRequest = settleGmsolConfirmation({
         plan,

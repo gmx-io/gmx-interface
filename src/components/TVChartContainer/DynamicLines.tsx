@@ -13,13 +13,13 @@ import {
   selectOrderEditorSetTriggerPriceInputValue,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
-import { formatTriggerPriceInputValue } from "domain/synthetics/orders/triggerPriceInput";
+import { formatTriggerPriceInputValue, usesStoredTriggerPrice } from "domain/synthetics/orders/triggerPriceInput";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { numberToBigint } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
-import { getOrderKeys, isTriggerDecreaseOrderType } from "sdk/utils/orders";
+import { getOrderKeys } from "sdk/utils/orders";
 import { PositionOrderInfo } from "sdk/utils/orders/types";
 
 import { DynamicLine } from "./DynamicLine";
@@ -100,7 +100,7 @@ export function DynamicLines({
       } else {
         setTriggerPriceInputValue(
           formatTriggerPriceInputValue(order.triggerPrice, order.indexToken.visualMultiplier),
-          isTriggerDecreaseOrderType(order.orderType) ? order.triggerPrice : undefined
+          usesStoredTriggerPrice(order) ? order.triggerPrice : undefined
         );
       }
     },

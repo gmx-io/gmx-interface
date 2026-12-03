@@ -54,7 +54,7 @@ import {
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { OrderType } from "domain/synthetics/orders";
 import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
-import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
+import { getOrderTxnButtonOverride, type NativeFeeReserve } from "domain/synthetics/orders/orderTxnSender";
 import { buildEditCollateralOrderBatch, orderBatchFromEvmParams } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import { addMinDepositSlippage, getIsPositionInfoLoaded } from "domain/synthetics/positions";
@@ -89,6 +89,7 @@ import {
   sendTxnValidationErrorMetric,
 } from "lib/metrics/utils";
 import { formatAmountFree } from "lib/numbers";
+import { EMPTY_ARRAY } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
@@ -114,6 +115,7 @@ type PositionEditorButtonState = {
   onSubmit: () => void;
   expressParams: ExpressTxnParams | undefined;
   isExpressLoading: boolean;
+  nativeDepositReserve: NativeFeeReserve | undefined;
   bannerErrorName: ValidationBannerErrorName | undefined;
 };
 
@@ -666,10 +668,15 @@ export function usePositionEditorButtonState(
     }
   }
 
-  const commonParams: Pick<
-    PositionEditorButtonState,
-    "expressParams" | "isExpressLoading" | "onSubmit" | "tooltipContent" | "errorBannerContent" | "bannerErrorName"
-  > = {
+  const commonParams: Omit<PositionEditorButtonState, "text" | "disabled"> = {
+    nativeDepositReserve:
+      isDeposit && selectedCollateralToken?.isNative && position?.marketInfo?.tradeMath === "gmsol"
+        ? sender.getNativeFeeReserve({
+            marketInfo: position.marketInfo,
+            hasPosition: true,
+            sidecarEntries: EMPTY_ARRAY,
+          })
+        : undefined,
     expressParams,
     isExpressLoading,
     onSubmit,

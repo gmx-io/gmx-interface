@@ -11,7 +11,6 @@ import {
   clearPendingGmsolSubmission,
   getPendingGmsolSubmission,
   reconcileGmsolSubmission,
-  setPendingGmsolSubmission,
   type GmsolSubmissionOrigin,
   type GmsolSubmissionTarget,
   type PendingGmsolSubmission,
@@ -204,7 +203,7 @@ async function checkPendingGmsolSubmission({
         })
       : expired;
   }
-  if (previous.failed || previous.operation === "prepare") setPendingGmsolSubmission(owner, undefined);
+  if (previous.failed || previous.operation === "prepare") clearPendingGmsolSubmission(owner, previous.signature);
   if (previous.failed) {
     const failureError = extendError(
       new Error("The previous transaction failed. Review the order before submitting again."),
@@ -233,7 +232,7 @@ async function checkPendingGmsolSubmission({
     refreshErrors.push(error);
   }
   requireGmsol(solanaActiveSession.getIsCurrent(session), "Solana order session changed");
-  setPendingGmsolSubmission(owner, undefined);
+  clearPendingGmsolSubmission(owner, previous.signature);
   return {
     signatures: [previous.signature],
     slot: previous.slot,

@@ -265,13 +265,7 @@ export function AddTPSLModal({
 
   const { closeSizeInput, closePercentage } = closeSize;
 
-  const closeSizeUsd = useMemo(() => {
-    if (!editTPSLSize || closePercentage >= 100) {
-      return position.sizeInUsd;
-    }
-
-    return closeSize.closeSizeUsd > 0n ? closeSize.closeSizeUsd : position.sizeInUsd;
-  }, [editTPSLSize, closePercentage, closeSize.closeSizeUsd, position.sizeInUsd]);
+  const closeSizeUsd = editTPSLSize ? closeSize.closeSizeUsd : position.sizeInUsd;
 
   const sizeUsdEntry = useMemo(() => getDefaultEntryField(USD_DECIMALS, { value: closeSizeUsd }), [closeSizeUsd]);
 
@@ -307,7 +301,7 @@ export function AddTPSLModal({
       forceDecreaseSwapType: DecreasePositionSwapType | undefined;
       isKeepLeverage?: boolean;
     }): DecreasePositionAmounts | undefined => {
-      if (triggerPrice === undefined || !getIsPositionInfoLoaded(position)) {
+      if (closeSizeUsd <= 0n || triggerPrice === undefined || !getIsPositionInfoLoaded(position)) {
         return undefined;
       }
       return getTpSlDecreaseAmounts({
@@ -948,7 +942,7 @@ export function AddTPSLModal({
     if (sender.blockingError.buttonErrorMessage) return sender.blockingError.buttonErrorMessage;
     if (triggerOrdersError) return triggerOrdersError;
     if (isOrdersLoading) return t`Loading...`;
-    if (!tpPriceInput && !slPriceInput) {
+    if ((!tpPriceInput && !slPriceInput) || closeSizeUsd <= 0n) {
       return t`Enter an amount`;
     }
     if (editTPSLSize && closeSizeInput) {
@@ -982,6 +976,7 @@ export function AddTPSLModal({
     orderBatch,
     isGmxAccount,
     editTPSLSize,
+    closeSizeUsd,
     closeSizeInput,
     closeSize.showSizeInTokens,
     closeSize.formattedMaxCloseSize,
@@ -1250,89 +1245,91 @@ export function AddTPSLModal({
       contentPadding={false}
     >
       <form className="flex max-w-[464px] flex-col gap-16 px-20 py-16 max-md:max-w-none" onSubmit={handleSubmit}>
-        <div className="flex flex-col gap-4">
-          <TPSLInputRow
-            key={tpRowKey}
-            type="takeProfit"
-            priceValue={tpPriceInput}
-            onPriceChange={handleTpPriceChange}
-            positionData={tpPositionData}
-            priceError={tpPriceError}
-            priceWarning={tpPriceWarning}
-            variant="full"
-            defaultDisplayMode="percentage"
-            estimatedPnl={tpEstimatedPnl}
-          />
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <TPSLInputRow
-            key={slRowKey}
-            type="stopLoss"
-            priceValue={slPriceInput}
-            onPriceChange={handleSlPriceChange}
-            positionData={slPositionData}
-            priceError={slPriceError}
-            priceWarning={slPriceWarning}
-            variant="full"
-            defaultDisplayMode="percentage"
-            estimatedPnl={slEstimatedPnl}
-          />
-        </div>
-
-        <div className="flex flex-col gap-8">
-          <ToggleSwitch isChecked={keepLeverage} setIsChecked={setKeepLeverage}>
-            <Trans>Keep leverage at {currentLeverage}</Trans>
-          </ToggleSwitch>
-          <ToggleSwitch isChecked={editTPSLSize} setIsChecked={handleEditTPSLSizeToggle}>
-            <Trans>Edit TP/SL size</Trans>
-          </ToggleSwitch>
-          {isSplitReceiveAvailable && (
-            <ToggleSwitch isChecked={isReceiveSeparated} setIsChecked={setIsReceiveSeparated}>
-              <SplitReceiveTokensLabel profitToken={position.pnlToken} collateralToken={position.collateralToken} />
-            </ToggleSwitch>
-          )}
-        </div>
-
-        {editTPSLSize && (
-          <div className="flex flex-col gap-12">
-            <TradeInputField
-              label={t`Close`}
-              inputValue={closeSizeInput}
-              onInputValueChange={closeSize.handleInputChange}
-              displayMode={closeSize.showSizeInTokens ? ("token" as DisplayMode) : ("usd" as DisplayMode)}
-              onDisplayModeChange={(mode: DisplayMode) => {
-                if ((mode === "token") !== closeSize.showSizeInTokens) {
-                  closeSize.handleSizeToggle();
-                }
-              }}
-              tokenSymbol={indexToken.symbol}
-              alternateValue={(() => {
-                if (closeSize.showSizeInTokens) {
-                  return <UsdValue usd={closeSize.closeSizeUsd} />;
-                }
-                if (position.sizeInUsd === 0n) return "0";
-                const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
-                const vm = BigInt(indexToken.visualMultiplier ?? 1);
-                return formatTokenAmount(closeSizeInTokens / vm, indexToken.decimals, indexToken.symbol);
-              })()}
-              rightHeadline={
-                <button
-                  type="button"
-                  className="flex items-center gap-4 text-typography-secondary hover:text-typography-primary"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeSize.setMaxCloseSize();
-                  }}
-                >
-                  {t`Max:`} <span className="numbers">{closeSize.formattedMaxCloseSize}</span>
-                </button>
-              }
-              qa="close-size"
+        <fieldset className="contents" disabled={isSubmitting} {...(isSubmitting && { inert: "" })}>
+          <div className="flex flex-col gap-4">
+            <TPSLInputRow
+              key={tpRowKey}
+              type="takeProfit"
+              priceValue={tpPriceInput}
+              onPriceChange={handleTpPriceChange}
+              positionData={tpPositionData}
+              priceError={tpPriceError}
+              priceWarning={tpPriceWarning}
+              variant="full"
+              defaultDisplayMode="percentage"
+              estimatedPnl={tpEstimatedPnl}
             />
-            <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
           </div>
-        )}
+
+          <div className="flex flex-col gap-4">
+            <TPSLInputRow
+              key={slRowKey}
+              type="stopLoss"
+              priceValue={slPriceInput}
+              onPriceChange={handleSlPriceChange}
+              positionData={slPositionData}
+              priceError={slPriceError}
+              priceWarning={slPriceWarning}
+              variant="full"
+              defaultDisplayMode="percentage"
+              estimatedPnl={slEstimatedPnl}
+            />
+          </div>
+
+          <div className="flex flex-col gap-8">
+            <ToggleSwitch isChecked={keepLeverage} setIsChecked={setKeepLeverage}>
+              <Trans>Keep leverage at {currentLeverage}</Trans>
+            </ToggleSwitch>
+            <ToggleSwitch isChecked={editTPSLSize} setIsChecked={handleEditTPSLSizeToggle}>
+              <Trans>Edit TP/SL size</Trans>
+            </ToggleSwitch>
+            {isSplitReceiveAvailable && (
+              <ToggleSwitch isChecked={isReceiveSeparated} setIsChecked={setIsReceiveSeparated}>
+                <SplitReceiveTokensLabel profitToken={position.pnlToken} collateralToken={position.collateralToken} />
+              </ToggleSwitch>
+            )}
+          </div>
+
+          {editTPSLSize && (
+            <div className="flex flex-col gap-12">
+              <TradeInputField
+                label={t`Close`}
+                inputValue={closeSizeInput}
+                onInputValueChange={closeSize.handleInputChange}
+                displayMode={closeSize.showSizeInTokens ? ("token" as DisplayMode) : ("usd" as DisplayMode)}
+                onDisplayModeChange={(mode: DisplayMode) => {
+                  if ((mode === "token") !== closeSize.showSizeInTokens) {
+                    closeSize.handleSizeToggle();
+                  }
+                }}
+                tokenSymbol={indexToken.symbol}
+                alternateValue={(() => {
+                  if (closeSize.showSizeInTokens) {
+                    return <UsdValue usd={closeSize.closeSizeUsd} />;
+                  }
+                  if (position.sizeInUsd === 0n) return "0";
+                  const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
+                  const vm = BigInt(indexToken.visualMultiplier ?? 1);
+                  return formatTokenAmount(closeSizeInTokens / vm, indexToken.decimals, indexToken.symbol);
+                })()}
+                rightHeadline={
+                  <button
+                    type="button"
+                    className="flex items-center gap-4 text-typography-secondary hover:text-typography-primary"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeSize.setMaxCloseSize();
+                    }}
+                  >
+                    {t`Max:`} <span className="numbers">{closeSize.formattedMaxCloseSize}</span>
+                  </button>
+                }
+                qa="close-size"
+              />
+              <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
+            </div>
+          )}
+        </fieldset>
 
         {isGmxAccountExpressUnavailable && (
           <AlertInfoCard type="error" hideClose>

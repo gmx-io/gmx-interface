@@ -1,5 +1,5 @@
 import type { Instruction } from "@solana/kit";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
 import {
@@ -8,11 +8,13 @@ import {
   SOLANA_SYSTEM_PROGRAM_ID,
   SOLANA_TOKEN_PROGRAM_ID,
 } from "config/gmsol/program";
+import { makePosition, sol, wsol } from "domain/gmsol/orderActions/__tests__/orderBatchScenario";
+import { buildGmsolDepositAction } from "domain/gmsol/orderActions/buildOrderActions";
 import { mockMarginCheckMarketInfo, mockTokensData } from "sdk/test/mock";
 import { getAcceptablePriceInfo } from "sdk/utils/prices";
 
 import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
-import { initializeGmsolWasm, owner } from "./gmsolWasm";
+import { initializeGmsolWasm, owner, sdk } from "./gmsolWasm";
 import {
   build,
   buildAtomicPlan,
@@ -48,6 +50,45 @@ describe("buildOrderTransactions", () => {
         .map(getCreateOrderParams)
         .find((params) => params !== undefined);
       expect(create).toMatchObject({ size: 0n, amount: 1000000n });
+    });
+
+    it("preserves the pinned WASM deposit message except for its optional position initialization", async () => {
+      const tables = await frozenTables();
+      const serialize = vi.spyOn(sdk.TransactionGroup.prototype, "serialize");
+      try {
+        const plan = await build([{ ...order("MarketIncrease"), sizeDeltaUsd: 0n }], false, tables);
+        const [result] = serialize.mock.results;
+        if (result.type !== "return") throw new Error("Expected serialized WASM transactions");
+        const raw = Uint8Array.from(result.value[0][0]);
+        const original = decodeGmsolTransaction(raw, plan);
+        const prepareIndex = original.message.instructions.findIndex((ix) => gmsolName(ix) === "prepare_position");
+        expect(prepareIndex).toBeGreaterThanOrEqual(0);
+        expect(original.compiled.addressTableLookups?.length).toBeGreaterThan(0);
+        expect(decodeGmsolTransaction(plan.groups[0][0], plan).compiled).toEqual({
+          ...original.compiled,
+          instructions: original.compiled.instructions.filter((_, i) => i !== prepareIndex),
+        });
+        await expect(validateGmsolTransactionPlan({ ...plan, groups: [[raw]] })).rejects.toThrow(
+          "Unexpected prepared position"
+        );
+      } finally {
+        serialize.mockRestore();
+      }
+    });
+
+    it("encodes the selected SOL or WSOL refund asset for a collateral-only deposit", async () => {
+      const position = makePosition();
+      for (const payToken of [sol, wsol]) {
+        const action = buildGmsolDepositAction({ position, payToken, amount: 1_000_000n, allowedSlippage: 50 });
+        if (action.type !== "create") throw new Error("Expected create");
+        const plan = await build(action.orders);
+        await validateGmsolTransactionPlan(plan);
+        const create = instructionsOf(plan)
+          .flat()
+          .map(getCreateOrderParams)
+          .find((params) => params !== undefined);
+        expect(create).toMatchObject({ amount: 1_000_000n, size: 0n, unwrapNative: payToken === sol });
+      }
     });
 
     it.each(positionOrderSides)("preserves WASM price bounds for %s (isLong=%s) FESOL-56", async (kind, isLong) => {

@@ -306,11 +306,7 @@ describe("GMSOL order notifications from transaction events", () => {
           [creation.owner, floor],
         ])
       );
-      expect(receiptReads).toEqual([
-        creation.signature,
-        executionReceipt.transaction.signatures[0],
-        creation.signature,
-      ]);
+      expect(receiptReads).toEqual([creation.signature, executionReceipt.transaction.signatures[0]]);
     } else {
       expect(receiptReads).toEqual([]);
       expect(refreshes).toEqual([]);

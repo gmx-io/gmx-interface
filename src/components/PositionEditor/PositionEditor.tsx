@@ -285,6 +285,7 @@ export function PositionEditor() {
 
   const { formId, isActiveForm } = useActiveForm();
   const submitButtonState = usePositionEditorButtonState(operation, isActiveForm);
+  const { nativeDepositReserve } = submitButtonState;
   const gasPaymentToken = submitButtonState.expressParams?.gasPaymentParams.gasPaymentToken;
 
   const settlementChainGasPaymentToken = useSelector(selectSettlementChainGasPaymentToken);
@@ -295,14 +296,18 @@ export function PositionEditor() {
       ? settlementChainGasPaymentToken
       : undefined;
 
-  const expressEnabledForMax = expressOrdersEnabled && !collateralToken?.isNative;
+  const expressEnabledForMax = !isGmsol && expressOrdersEnabled && !collateralToken?.isNative;
   const expressGasPaymentParams = submitButtonState.expressParams?.gasPaymentParams;
   const gasPaymentTokenForMax = expressEnabledForMax
     ? expressGasPaymentParams?.gasPaymentToken ?? reserveTokenForMax
     : nativeToken;
   const gasPaymentTokenAmountForMax = expressEnabledForMax
     ? expressGasPaymentParams?.gasPaymentTokenAmount
-    : executionFee?.feeTokenAmount;
+    : nativeDepositReserve
+      ? nativeDepositReserve.isUnavailable
+        ? undefined
+        : nativeDepositReserve.amount
+      : executionFee?.feeTokenAmount;
   const fallbackGasPaymentTokenAmountForMax =
     expressEnabledForMax && executionFee && gasPaymentTokenForMax
       ? convertToTokenAmount(executionFee.feeUsd, gasPaymentTokenForMax.decimals, gasPaymentTokenForMax.prices.minPrice)
@@ -320,7 +325,9 @@ export function PositionEditor() {
     feeToken: isDeposit ? gasPaymentTokenForMax : undefined,
     feeTokenAmount: isDeposit ? gasPaymentTokenAmountForMax : undefined,
     fallbackFeeTokenAmount: isDeposit ? fallbackGasPaymentTokenAmountForMax : undefined,
-    reserveToken: isDeposit ? reserveTokenForMax : undefined,
+    reserveToken: isDeposit && !isGmsol ? reserveTokenForMax : undefined,
+    isFeeUpperBound: nativeDepositReserve !== undefined,
+    isFeeEstimationFailed: nativeDepositReserve?.isUnavailable,
     isGmxAccount: isCollateralTokenFromGmxAccount,
   });
 

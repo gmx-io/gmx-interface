@@ -9,19 +9,22 @@ import {
   SolanaRpcForbiddenError,
 } from "lib/solana/rpc";
 
-import { decodeOrderEvents } from "./decodeOrderEvents";
+import { decodeOrderEvents, OrderEventName, type OrderEventsResult } from "./decodeOrderEvents";
 import { reduceOrderLifecycle, type OrderLifecycleInput, type TrackedOrder } from "./reduceOrderLifecycle";
 
 const PAGE_SIZE = 100;
 const MAX_HISTORY_TRANSACTIONS = 500;
 const GMSOL_LIFECYCLE_READ_DEADLINE_MS = 20_000;
 
+type OrderSignature = { signature: string; slot: bigint; err: unknown };
+export type ConfirmedOrderEvidence = Extract<OrderEventsResult, { status: "decoded" }>;
+
 export type OrderLifecycleReader = {
   getSignatures: (params: {
     order: string;
     before: string | undefined;
     signal: AbortSignal;
-  }) => Promise<readonly { signature: string; slot: bigint; err: unknown }[]>;
+  }) => Promise<readonly OrderSignature[]>;
   getTransaction: (signature: string, signal: AbortSignal) => Promise<unknown>;
   getBlockSignatures: (slot: bigint, signal: AbortSignal) => Promise<readonly string[] | undefined>;
 };
@@ -55,10 +58,12 @@ const rpcReader: OrderLifecycleReader = {
 export async function readOrderLifecycle({
   action,
   signal,
+  confirmedEvidence,
   reader = rpcReader,
 }: {
   action: TrackedOrder;
   signal: AbortSignal;
+  confirmedEvidence?: Map<string, ConfirmedOrderEvidence>;
   reader?: OrderLifecycleReader;
 }) {
   const transactions: OrderLifecycleInput["transactions"] = [];
@@ -67,12 +72,11 @@ export async function readOrderLifecycle({
     reduceOrderLifecycle({ action, submission: "submitted", historyComplete, transactions });
   if (action.program !== GMSOL_STORE_PROGRAM_ID || action.store !== GMSOL_STORE_ADDRESS) return getLifecycleResult();
   const abortSignal = createAnySignal([signal, AbortSignal.timeout(GMSOL_LIFECYCLE_READ_DEADLINE_MS)]);
-  const seen = new Set<string>();
   let before: string | undefined;
   try {
-    const signatures: { signature: string; slot: bigint; err: unknown }[] = [];
+    const signatures = new Map<string, OrderSignature>();
     let creationSlot: bigint | undefined;
-    while (signatures.length < MAX_HISTORY_TRANSACTIONS) {
+    while (signatures.size < MAX_HISTORY_TRANSACTIONS) {
       abortSignal.throwIfAborted();
       const page = await reader.getSignatures({ order: action.orderAddress, before, signal: abortSignal });
       if (!page.length) {
@@ -84,9 +88,11 @@ export async function readOrderLifecycle({
           historyComplete = true;
           break;
         }
-        if (seen.has(item.signature)) return getLifecycleResult();
-        seen.add(item.signature);
-        signatures.push(item);
+        if (signatures.has(item.signature)) {
+          confirmedEvidence?.clear();
+          return getLifecycleResult();
+        }
+        signatures.set(item.signature, item);
         if (item.signature === action.creationSignature) {
           creationSlot = item.slot;
         }
@@ -95,25 +101,56 @@ export async function readOrderLifecycle({
       if (historyComplete || page.length < PAGE_SIZE) break;
       before = page[page.length - 1].signature;
     }
-    if (!historyComplete) return getLifecycleResult();
+    if (!historyComplete) {
+      confirmedEvidence?.clear();
+      return getLifecycleResult();
+    }
+    // Keep only successful observations still present at the same slot in this bounded history.
+    if (confirmedEvidence) {
+      for (const [signature, evidence] of confirmedEvidence) {
+        const current = signatures.get(signature);
+        if (current?.slot !== evidence.slot || current.err !== null) confirmedEvidence.delete(signature);
+      }
+    }
     // Sequential reads bound RPC pressure; the next poll retries missing/index-lagged receipts.
-    for (const item of signatures) {
+    for (const item of signatures.values()) {
       abortSignal.throwIfAborted();
-      const result =
-        item.err !== null
-          ? {
-              network: action.network,
-              signature: item.signature,
-              slot: item.slot,
-              status: "transaction-failed" as const,
-              events: [] as [],
-            }
-          : decodeOrderEvents({
-              network: action.network,
-              signature: item.signature,
-              slot: item.slot,
-              receipt: await reader.getTransaction(item.signature, abortSignal),
-            });
+      if (item.err !== null) {
+        transactions.push({
+          result: {
+            network: action.network,
+            signature: item.signature,
+            slot: item.slot,
+            status: "transaction-failed",
+            events: [],
+          },
+        });
+        continue;
+      }
+      let result: OrderEventsResult | undefined = confirmedEvidence?.get(item.signature);
+      if (!result) {
+        result = decodeOrderEvents({
+          network: action.network,
+          signature: item.signature,
+          slot: item.slot,
+          receipt: await reader.getTransaction(item.signature, abortSignal),
+        });
+        // An indexed update or another order's events do not prove this order's outcome is fully indexed.
+        if (
+          confirmedEvidence &&
+          result.status === "decoded" &&
+          result.events.some(
+            ({ name, fields }) =>
+              fields.store === action.store &&
+              fields.order === action.orderAddress &&
+              (item.signature === action.creationSignature ||
+                name === OrderEventName.TradeEvent ||
+                name === OrderEventName.OrderRemoved)
+          )
+        ) {
+          confirmedEvidence.set(item.signature, result);
+        }
+      }
       transactions.push({ result });
     }
     const bySlot = new Map<bigint, typeof transactions>();
@@ -131,7 +168,16 @@ export async function readOrderLifecycle({
         if (index !== undefined && index >= 0) tx.transactionIndex = index;
       }
     }
-    return getLifecycleResult();
+    const outcome = getLifecycleResult();
+    if (
+      confirmedEvidence?.size &&
+      outcome.closure === "unresolved" &&
+      transactions.every(({ result }) => result.status === "decoded" || result.status === "transaction-failed")
+    ) {
+      // Even decodable receipts can omit a required event, e.g. a completed removal without its trade.
+      confirmedEvidence.clear();
+    }
+    return outcome;
   } catch (error) {
     if (signal.aborted || error instanceof SolanaRpcForbiddenError) throw error;
     // A read failure cannot turn an incomplete lifecycle into a fill or cancellation.

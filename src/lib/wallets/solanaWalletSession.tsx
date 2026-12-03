@@ -1,11 +1,17 @@
+import { t } from "@lingui/macro";
 import { Component, Suspense, createContext, lazy, useContext, useState, type ReactNode } from "react";
 
 export type SolanaConnectedWallet = {
   address: string;
   walletId: string;
   disconnect: () => Promise<void>;
+  // Only present for accounts that can sign mainnet v0 transactions without broadcasting.
   signTransaction: ((transaction: Uint8Array) => Promise<Uint8Array>) | undefined;
 };
+
+export function getUnsupportedSolanaSignerMessage() {
+  return t`Switch to a wallet that can sign Solana v0 transactions without sending them`;
+}
 
 export type SolanaWalletList = {
   ready: boolean;

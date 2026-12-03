@@ -4,8 +4,10 @@ import {
   blockhash,
   compileTransaction,
   compressTransactionMessageUsingAddressLookupTables,
+  getCompiledTransactionMessageEncoder,
   getTransactionEncoder,
   type Instruction,
+  type TransactionMessageBytes,
 } from "@solana/kit";
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
@@ -37,6 +39,7 @@ import { isGmsolIncreaseKind, isGmsolTriggerKind } from "./orderKinds";
 import type { GmsolCreateOrder, GmsolOrderAction, GmsolTransactionPlan } from "./types";
 import {
   assertGmsolOrderOwner,
+  assertGmsolPositionPreparation,
   decodeGmsolTransaction,
   requireGmsol,
   validateGmsolTransactionPlan,
@@ -107,7 +110,10 @@ export async function buildGmsolOrderTransactions({
   } finally {
     group.free();
   }
-  if (
+  const firstOrder = action.type === "create" ? action.orders[0] : undefined;
+  if (firstOrder?.kind === "MarketIncrease" && firstOrder.sizeDeltaUsd === 0n) {
+    await requireExistingDepositPosition(plan, firstOrder);
+  } else if (
     action.type === "create" &&
     action.atomic &&
     (plan.groups.flat().length > 1 || plan.wrappedSolBalance !== undefined)
@@ -118,6 +124,32 @@ export async function buildGmsolOrderTransactions({
   }
   await validateGmsolTransactionPlan(plan);
   return plan;
+}
+
+async function requireExistingDepositPosition(plan: GmsolTransactionPlan, order: GmsolCreateOrder) {
+  requireGmsol(
+    plan.groups.length === 1 && plan.groups[0].length === 1,
+    "A collateral deposit requires one transaction; no accounts were prepared"
+  );
+  const { tx, compiled, message } = decodeGmsolTransaction(plan.groups[0][0], plan);
+  // The pinned JS builder always emits the Rust builder's optional init_if_needed. On an existing
+  // position it only checks the same PDA/owner/store/market/side that create_order_v2 requires.
+  let index = -1;
+  for (const [i, ix] of message.instructions.entries()) {
+    const decoded = decodeGmsolStoreInstruction(ix);
+    if (decoded?.name !== "prepare_position") continue;
+    requireGmsol(index === -1, "Duplicate deposit position preparation");
+    await assertGmsolPositionPreparation(decoded, order, plan.owner);
+    index = i;
+  }
+  requireGmsol(index !== -1, "Pinned deposit builder did not emit its expected position preparation");
+  // Preserve every other compiled instruction, account index/privilege and LUT descriptor verbatim.
+  // create_order_v2 now fails atomically on a missing PDA, both at pre-prompt simulation and on-chain.
+  const messageBytes = getCompiledTransactionMessageEncoder().encode({
+    ...compiled,
+    instructions: compiled.instructions.filter((_, i) => i !== index),
+  }) as TransactionMessageBytes;
+  plan.groups[0][0] = copySolanaBytes(getTransactionEncoder().encode({ ...tx, messageBytes }));
 }
 
 function assertCreateActionShape(action: CreateAction) {
@@ -202,7 +234,7 @@ function buildCreateOrdersGroup({ action, wasm, common }: GroupOptions & { actio
         receive_token: order.receiveToken,
         skip_wrap_native_on_pay: !order.payWithNativeSol,
         skip_unwrap_native_on_receive: !order.unwrapNative,
-        // A decrease must fail simulation when its position is gone, so only an increase prepares one.
+        // Request a separate, identifiable preparation instruction for increases; decreases never initialize a PDA.
         force_create_positions: isGmsolIncreaseKind(order.kind),
       };
       const next = wasm.create_orders_builder(order.kind, [toGmsolOrderParams(order)], options);

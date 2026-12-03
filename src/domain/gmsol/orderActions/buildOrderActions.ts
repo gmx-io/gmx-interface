@@ -118,7 +118,7 @@ export function buildGmsolDepositAction({
         payWithNativeSol,
         receiveToken: undefined,
         swapPath: [],
-        unwrapNative: false,
+        unwrapNative: payWithNativeSol,
         validFromTs: undefined,
         decreaseSwapType: undefined,
       },

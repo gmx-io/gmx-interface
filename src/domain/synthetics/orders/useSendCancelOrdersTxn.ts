@@ -1,8 +1,6 @@
 import { useCallback } from "react";
 
 import { getNetworkFeatures } from "config/features";
-import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
-import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -10,22 +8,21 @@ import {
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { useChainId } from "lib/chains";
 import { helperToast } from "lib/helperToast";
-import { useJsonRpcProvider } from "lib/rpc";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
-import { useEthersSigner } from "lib/wallets/useEthersSigner";
 import { isPositionOrder } from "sdk/utils/orders";
 import type { OrderInfo } from "sdk/utils/orders/types";
 
+import { useEvmOrderTxnSenderContext } from "./EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent } from "./orderBatch";
 import { buildCancelOrdersBatch } from "./positionOrderBatches";
 import { useOrderTxnSender } from "./useOrderTxnSender";
 
 export function useSendCancelOrdersTxn() {
-  const chainId = useSelector(selectChainId);
   const { networkId, srcChainId } = useChainId();
   const { express: supportsExpress, swap: supportsSwap } = getNetworkFeatures(networkId);
-  const signer = useEthersSigner();
-  const { provider } = useJsonRpcProvider(chainId);
+  const evmSender = useEvmOrderTxnSenderContext();
+  const signer = evmSender?.signer;
+  const provider = evmSender?.provider;
   const sender = useOrderTxnSender();
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
 

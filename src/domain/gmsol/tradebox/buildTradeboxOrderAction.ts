@@ -2,8 +2,6 @@ import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { GMSOL_MAX_TRIGGERS_PER_INCREASE, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
 import { getIsSolanaCollateralToken } from "domain/solana/solanaReceiveTokens";
-import { getAttachedTriggerAmounts, isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
-import type { SidecarOrderEntry } from "domain/synthetics/sidecarOrders/types";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
@@ -162,20 +160,6 @@ export function buildGmsolIncreaseAction({
   )
     throw new GmsolTradeboxError("tpsl");
   return { type: "create", orders: [primary, ...triggers], atomic: triggers.length > 0, existingPositionSizeUsd };
-}
-
-export function buildGmsolTradeboxOrderAction(
-  p: IncreaseInput & { sidecarEntries: readonly SidecarOrderEntry[]; existingPositionSizeUsd: bigint | undefined }
-): GmsolOrderAction {
-  const primary = buildGmsolIncreaseOrder(p);
-  const triggers: GmsolCreateOrder[] = [];
-  for (const entry of p.sidecarEntries) {
-    if (!isActiveAttachedTrigger(entry)) continue;
-    const decrease = getAttachedTriggerAmounts(entry);
-    if (typeof decrease === "string") throw new GmsolTradeboxError(decrease);
-    triggers.push(buildGmsolAttachedTrigger({ primary, decrease, existingPositionSizeUsd: p.existingPositionSizeUsd }));
-  }
-  return buildGmsolIncreaseAction({ primary, triggers, existingPositionSizeUsd: p.existingPositionSizeUsd });
 }
 
 /** The shared TP/SL tab creates a trigger against the selected existing position. */

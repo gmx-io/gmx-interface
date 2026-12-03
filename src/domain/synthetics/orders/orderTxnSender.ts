@@ -21,6 +21,8 @@ export type OrderTxnCallback =
 
 export type OrderTxnResult = { sentEntries: OrderBatchEntryRef[]; wait: () => Promise<TransactionWaiterResult> };
 
+export type NativeFeeReserve = { amount: bigint | undefined; isUnavailable: boolean };
+
 type CheckOrderTxnParams = { origin: OrderTxnOrigin; target: OrderTxnTarget };
 
 export type OrderTxnSender = {
@@ -43,7 +45,7 @@ export type OrderTxnSender = {
     marketInfo: MarketInfo | undefined;
     hasPosition: boolean;
     sidecarEntries: readonly SidecarOrderEntry[];
-  }) => { amount: bigint | undefined; isUnavailable: boolean } | undefined;
+  }) => NativeFeeReserve | undefined;
   registerNativePayWrapped: (params: { origin: OrderTxnOrigin; onNativePayWrapped: () => boolean }) => () => void;
   makeOrderTxnCallback: (ctx: CallbackUiCtx) => OrderTxnCallback;
   sendOrderTxn: (params: {
@@ -86,11 +88,13 @@ export function getOrderTxnSender({
   solanaSender,
 }: {
   networkId: NetworkId;
-  evmSender: OrderTxnSender;
+  evmSender: OrderTxnSender | undefined;
   solanaSender: OrderTxnSender | undefined;
 }): OrderTxnSender {
   // The selected network, not the presence of its lazy provider, determines which wallet may be used.
-  return isSolanaNetwork(networkId) ? solanaSender ?? unavailableSolanaSender : evmSender;
+  if (isSolanaNetwork(networkId)) return solanaSender ?? unavailableSolanaSender;
+  if (!evmSender) throw new Error("EVM order sender provider is required");
+  return evmSender;
 }
 
 export type OrderTxnButtonOverride = { text: string; disabled: boolean; onClick: (() => Promise<void>) | undefined };

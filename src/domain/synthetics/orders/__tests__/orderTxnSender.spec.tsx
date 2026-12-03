@@ -16,6 +16,7 @@ import { getRawRelayerParams } from "sdk/utils/express";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 import { getBatchExternalCalls } from "sdk/utils/orderTransactions";
 
+import { EvmOrderTxnSenderProvider } from "../EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent, OrderBatchEntryList, OrderTxnOrigin, type OrderBatch } from "../orderBatch";
 import { getOrderTxnButtonOverride, getOrderTxnSender } from "../orderTxnSender";
 import { useEvmOrderTxnSender } from "../useEvmOrderTxnSender";
@@ -52,7 +53,8 @@ const account = "0x0000000000000000000000000000000000000001";
 const signer = { address: account };
 const provider = { network: ARBITRUM };
 const connector = { uid: "selected-wallet" };
-const connected = { account, signer, connector, chainId: ARBITRUM };
+const connectorClient = { chain: { id: ARBITRUM, name: "Arbitrum" }, account: { address: account }, transport: {} };
+const connected = { account, signer, connector, connectorClient, chainId: ARBITRUM };
 const liveAccount = { address: account, connector, chainId: ARBITRUM, isConnected: true };
 const wagmiConfig = { id: "mounted-provider" };
 const orderKey = `0x${"ab".repeat(32)}`;
@@ -163,24 +165,35 @@ describe("order transaction dispatch", () => {
   });
 
   it("uses the selected network in the form hook even while EVM has a signer and the legacy SDK still has an EVM chain", async () => {
-    const evm = renderHookProbe(useEvmOrderTxnSender, undefined).result.current;
     const solana = {
-      ...getOrderTxnSender({ networkId: SOLANA_NETWORK_ID, evmSender: evm, solanaSender: undefined }),
+      ...getOrderTxnSender({ networkId: SOLANA_NETWORK_ID, evmSender: undefined, solanaSender: undefined }),
       busyReason: "Provider holding the Solana order lease",
     };
     boundary.network.mockReturnValue(SOLANA_NETWORK_ID);
-    const withProvider = renderHookProbe(useOrderTxnSender, undefined, ({ children }) => (
-      <SolanaOrderTxnSenderContext.Provider value={solana}>{children}</SolanaOrderTxnSenderContext.Provider>
-    ));
-    expect(withProvider.result.current).toBe(solana);
+    const withProvider = renderHookProbe(
+      () => [useOrderTxnSender(), useOrderTxnSender()],
+      undefined,
+      ({ children }) =>
+        boundary.network() === SOLANA_NETWORK_ID ? (
+          <SolanaOrderTxnSenderContext.Provider value={solana}>{children}</SolanaOrderTxnSenderContext.Provider>
+        ) : (
+          <EvmOrderTxnSenderProvider>{children}</EvmOrderTxnSenderProvider>
+        )
+    );
+    expect(withProvider.result.current).toEqual([solana, solana]);
     const withoutProvider = renderHookProbe(useOrderTxnSender, undefined);
     await expect(withoutProvider.result.current.sendOrderTxn(request)).rejects.toThrow(
       "Solana order sender is unavailable"
     );
+    expect(boundary.rpc).not.toHaveBeenCalled();
+    expect(boundary.wallet).not.toHaveBeenCalled();
     boundary.network.mockReturnValue(ARBITRUM);
     withProvider.rerender();
-    expect(withProvider.result.current.makeOrderTxnCallback({}).network).toBe("evm");
-    expect(withProvider.result.current.getIsOrderBatchSendable(orderBatch)).toBe(true);
+    for (const sender of withProvider.result.current) {
+      expect(sender.makeOrderTxnCallback({}).network).toBe("evm");
+      expect(sender.getIsOrderBatchSendable(orderBatch)).toBe(true);
+    }
+    expect(boundary.rpc).toHaveBeenCalledOnce();
     expect(boundary.send).not.toHaveBeenCalled();
   });
 
@@ -246,7 +259,10 @@ describe("order transaction dispatch", () => {
     "disconnect",
     "unmount",
   ])("admits only a current EVM sender after the estimate resumes (%s)", async (change) => {
-    const view = renderHookProbe(useOrderTxnSender, undefined);
+    let consumerMounted = true;
+    const view = renderHookProbe(useOrderTxnSender, undefined, ({ children }) => (
+      <EvmOrderTxnSenderProvider>{consumerMounted ? children : null}</EvmOrderTxnSenderProvider>
+    ));
     const captured = view.result.current;
     const callback = captured.makeOrderTxnCallback({});
     const estimate = Promise.withResolvers<void>();
@@ -270,7 +286,10 @@ describe("order transaction dispatch", () => {
       boundary.config.mockReturnValue({ id: "another-provider" });
       view.rerender();
     }
-    if (change === "unmount") view.unmount();
+    if (change === "unmount") {
+      consumerMounted = false;
+      view.rerender();
+    }
     expect(captured.isWalletOwner(account)).toBe(change === "current");
     estimate.resolve();
     if (change === "current") {
@@ -284,6 +303,74 @@ describe("order transaction dispatch", () => {
       expect(boundary.send).not.toHaveBeenCalled();
       expect(boundary.event).not.toHaveBeenCalled();
     }
+  });
+
+  it.each(["app-network", "wallet", "user-chain", "internal-round-trip"] as const)(
+    "admits only the original session or an explicit signing-chain round trip after dispatch: %s",
+    async (change) => {
+      const sourceChain = 8453;
+      const updateChain = (chainId: number) => {
+        boundary.wallet.mockReturnValue({ ...connected, chainId });
+        boundary.liveAccount.mockReturnValue({ ...liveAccount, chainId });
+      };
+      updateChain(sourceChain);
+      const view = renderHookProbe(useEvmOrderTxnSender, undefined);
+      const gate = Promise.withResolvers<void>();
+      const transport = vi.fn();
+      boundary.send.mockImplementation(async ({ validateSubmission }) => {
+        await gate.promise;
+        if (change === "internal-round-trip") {
+          validateSubmission(ARBITRUM);
+          updateChain(sourceChain);
+          view.rerender();
+        }
+        validateSubmission();
+        transport();
+        return { wait: vi.fn() };
+      });
+      const sent = view.result.current.sendOrderTxn(request);
+      if (change === "app-network") setIsSolanaNetworkSelected(true);
+      if (change === "wallet") boundary.liveAccount.mockReturnValue({ ...liveAccount, connector: { uid: "other" } });
+      if (change === "internal-round-trip" || change === "user-chain") {
+        updateChain(ARBITRUM);
+        view.rerender();
+      }
+      gate.resolve();
+      if (change === "internal-round-trip") {
+        await sent;
+        expect(transport).toHaveBeenCalledOnce();
+      } else {
+        await expect(sent).rejects.toThrow("Transaction cancelled");
+        expect(transport).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it("does not forward eth_sendTransaction if the app leaves EVM during ethers' final chain check", async () => {
+    const entered = Promise.withResolvers<void>();
+    const chain = Promise.withResolvers<string>();
+    const requestWallet = vi.fn(async ({ method }: { method: string }) => {
+      if (method === "eth_chainId") {
+        entered.resolve();
+        return chain.promise;
+      }
+      if (method === "eth_sendTransaction") return orderKey;
+      throw new Error(`Unexpected wallet method ${method}`);
+    });
+    boundary.wallet.mockReturnValue({
+      ...connected,
+      connectorClient: { ...connectorClient, transport: { request: requestWallet } },
+    });
+    boundary.send.mockImplementation(async ({ signer }) => {
+      await signer.sendTransaction({ chainId: ARBITRUM, to: account, gasLimit: 21_000n, value: 0n });
+      return { wait: vi.fn() };
+    });
+    const sent = renderHookProbe(useEvmOrderTxnSender, undefined).result.current.sendOrderTxn(request);
+    await entered.promise;
+    setIsSolanaNetworkSelected(true);
+    chain.resolve("0xa4b1");
+    await expect(sent).rejects.toThrow("Transaction cancelled");
+    expect(requestWallet.mock.calls.map(([arg]) => arg.method)).not.toContain("eth_sendTransaction");
   });
 
   it.each([
@@ -438,7 +525,8 @@ describe("order transaction dispatch", () => {
         simulationParams,
         batchFlow: "trade",
         chainId: ARBITRUM,
-        signer,
+        signer: expect.objectContaining({ address: account }),
+        validateSubmission: expect.any(Function),
         provider,
         batchParams: encoded,
         callback: boundary.event,

@@ -77,12 +77,9 @@ vi.mock("lib/chains", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useChainId: () => ({ chainId: 42161, networkId: state.networkId, srcChainId: undefined }),
 }));
-vi.mock("lib/wallets/useEthersSigner", () => ({
-  useEthersSigner: () => (state.evmWallet ? { address: position.account } : undefined),
-}));
-vi.mock("lib/rpc", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useJsonRpcProvider: () => ({ provider: state.evmWallet ? {} : undefined }),
+vi.mock("domain/synthetics/orders/EvmOrderTxnSenderProvider", () => ({
+  useEvmOrderTxnSenderContext: () =>
+    state.evmWallet ? { signer: { address: position.account }, provider: {} } : undefined,
 }));
 vi.mock("lib/helperToast", () => ({
   helperToast: { error: state.toast, success: vi.fn(), info: vi.fn() },

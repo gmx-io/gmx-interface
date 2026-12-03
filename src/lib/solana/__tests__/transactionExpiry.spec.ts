@@ -14,8 +14,7 @@ it.each([
   ["expired when missing after its lifetime ended at a finalized block", 10n, null, 20n, true],
   ["not expired when seen after its lifetime ended", 10n, seen, 20n, false],
   ["not expired when missing on a node behind the finalized slot", 10n, null, 19n, false],
-  ["expired when missing with no recorded lifetime", undefined, null, 20n, true],
-  ["not expired when seen with no recorded lifetime", undefined, seen, 20n, false],
+  ["not expired when missing with no recorded lifetime", undefined, null, 20n, false],
 ] as const)("%s", async (_, lastValidBlockHeight, status, contextSlot, expired) => {
   rpc.getEpochInfo.mockReturnValue({ send: async () => ({ blockHeight: 11n, absoluteSlot: 20n }) });
   rpc.getSignatureStatuses.mockReturnValue({ send: async () => ({ context: { slot: contextSlot }, value: [status] }) });

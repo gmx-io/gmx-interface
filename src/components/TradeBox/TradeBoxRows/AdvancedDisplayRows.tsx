@@ -1,5 +1,6 @@
 import { t, Trans } from "@lingui/macro";
 import { ReactNode, useCallback, useMemo } from "react";
+import { maxUint256 } from "viem";
 
 import { getNetworkFeatures } from "config/features";
 import {
@@ -15,7 +16,6 @@ import {
   selectTradeboxDefaultTriggerAcceptablePriceImpactBps,
   selectTradeboxFees,
   selectTradeboxIncreasePositionAmounts,
-  selectTradeboxMarkPrice,
   selectTradeboxMarketInfo,
   selectTradeboxNextPositionValues,
   selectTradeboxExistingPositionForPreview,
@@ -257,7 +257,56 @@ export function TradeBoxAdvancedGroups({
   );
 
   const isVisible = options.advancedDisplay;
-  const markPrice = useSelector(selectTradeboxMarkPrice);
+  let executionPriceRow: ReactNode;
+  if (features.executionPriceRow && !isSwap) {
+    const bound = isTrigger ? decreaseAmounts?.acceptablePrice : increaseAmounts?.acceptablePrice;
+    const acceptablePrice =
+      bound !== undefined && bound > 0n && bound < maxUint256 ? (
+        <UsdPriceValue
+          price={isMarket && !isTrigger ? applySlippageToPrice(allowedSlippage, bound, true, isLong) : bound}
+          visualMultiplier={toToken?.visualMultiplier}
+        />
+      ) : undefined;
+
+    if (isTrigger) {
+      // ExitPriceRow already shows the impact-adjusted decrease price.
+      executionPriceRow = acceptablePrice && <SyntheticsInfoRow label={t`Acceptable price`} value={acceptablePrice} />;
+    } else {
+      const executionPrice = (
+        <UsdPriceValue
+          price={
+            increaseAmounts && toToken
+              ? getEntryPrice({
+                  sizeInUsd: increaseAmounts.sizeDeltaUsd,
+                  sizeInTokens: increaseAmounts.sizeDeltaInTokens,
+                  indexToken: toToken,
+                })
+              : undefined
+          }
+          visualMultiplier={toToken?.visualMultiplier}
+        />
+      );
+      executionPriceRow = (
+        <SyntheticsInfoRow
+          label={t`Execution price`}
+          value={
+            acceptablePrice ? (
+              <StandardTooltip
+                handle={executionPrice}
+                content={
+                  <div>
+                    {t`Acceptable price`}: {acceptablePrice}
+                  </div>
+                }
+              />
+            ) : (
+              executionPrice
+            )
+          }
+        />
+      );
+    }
+  }
 
   return (
     <ExpandableRow
@@ -270,9 +319,7 @@ export function TradeBoxAdvancedGroups({
       scrollIntoViewOnMobile
       wrapped
     >
-      {isTrigger ? (
-        <ExitPriceRow isSwap={isSwap} fees={fees} price={isTrigger ? limitPrice : markPrice} isLong={isLong} />
-      ) : null}
+      {isTrigger && <ExitPriceRow isSwap={isSwap} fees={fees} price={limitPrice} isLong={isLong} />}
       {(isLimit || isTrigger || isTwap) && !isSwap && isSetAcceptablePriceImpactEnabled && (
         <>
           <AcceptablePriceImpactInputRow
@@ -291,52 +338,7 @@ export function TradeBoxAdvancedGroups({
         </>
       )}
 
-      {features.executionPriceRow && !isSwap && (
-        <SyntheticsInfoRow
-          label={t`Execution price`}
-          value={
-            <StandardTooltip
-              handle={
-                <UsdPriceValue
-                  price={
-                    isTrigger
-                      ? decreaseAmounts?.indexPrice
-                      : increaseAmounts && toToken
-                        ? getEntryPrice({
-                            sizeInUsd: increaseAmounts.sizeDeltaUsd,
-                            sizeInTokens: increaseAmounts.sizeDeltaInTokens,
-                            indexToken: toToken,
-                          })
-                        : undefined
-                  }
-                  visualMultiplier={toToken?.visualMultiplier}
-                />
-              }
-              content={
-                <div>
-                  <Trans>Acceptable price</Trans>
-                  {": "}
-                  <UsdPriceValue
-                    price={
-                      isTrigger
-                        ? decreaseAmounts?.acceptablePrice
-                        : increaseAmounts
-                          ? applySlippageToPrice(
-                              isMarket ? allowedSlippage : 0,
-                              increaseAmounts.acceptablePrice,
-                              true,
-                              isLong
-                            )
-                          : undefined
-                    }
-                    visualMultiplier={toToken?.visualMultiplier}
-                  />
-                </div>
-              }
-            />
-          }
-        />
-      )}
+      {executionPriceRow}
       <TradeFeesRow {...fees} feesType={feesType} tradeMath={tradeMath} />
       {showDebugValues && <SwapDebugRow />}
       {features.networkFeeEstimate && (

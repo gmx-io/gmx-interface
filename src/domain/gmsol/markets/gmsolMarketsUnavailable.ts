@@ -12,3 +12,13 @@ export class GmsolMarketsUnavailableError extends Error {
     this.name = "GmsolMarketsUnavailableError";
   }
 }
+
+export function getAccountGapError(
+  uncoveredMarketAddresses: string[],
+  marketsUnavailable: GmsolMarketsUnavailableError | undefined
+) {
+  if (uncoveredMarketAddresses.length === 0) return undefined;
+  return marketsUnavailable && marketsUnavailable.reason !== "coverage"
+    ? marketsUnavailable
+    : new GmsolMarketsUnavailableError("coverage", uncoveredMarketAddresses);
+}

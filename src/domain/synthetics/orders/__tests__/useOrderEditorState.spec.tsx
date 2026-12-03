@@ -109,6 +109,24 @@ describe("order editor reset", () => {
 describe("order editor acceptable price", () => {
   afterEach(cleanup);
 
+  it("keeps a Solana limit increase's exact protection for size edits but prices explicit input", () => {
+    const limit: PositionOrderInfo = {
+      ...order,
+      orderType: OrderType.LimitIncrease,
+      marketInfo: { ...order.marketInfo, tradeMath: "gmsol" },
+      acceptablePrice: (order.triggerPrice * 105n) / 100n + 1n,
+    };
+    const { result } = renderHookProbe(useEditor, limit);
+    act(() => result.current.setEditingOrderState({ orderKey: limit.key, source: "PositionsList" }));
+    act(() => {
+      result.current.setTriggerPriceInputValue("1968.38", limit.triggerPrice);
+      result.current.setSizeInputValue("1250");
+    });
+    expect(result.current.acceptablePrice).toBe(limit.acceptablePrice);
+    act(() => result.current.setTriggerPriceInputValue("1968.38"));
+    expect(result.current.acceptablePrice).toBe((expandDecimals(196838, 28) * 105n) / 100n);
+  });
+
   it.each<[string, string | undefined, bigint]>([
     ["unchanged", undefined, order.acceptablePrice],
     ["explicitly re-entered", "1968.38", (expandDecimals(196838, 28) * 95n) / 100n],

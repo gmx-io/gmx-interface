@@ -5,7 +5,6 @@ import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import {
   getIsValuesSnapshotFrozen,
-  hasIncompleteMarketValues,
   hasStaleMarketValues,
   trackValuesSnapshot,
   type MarketValuesSnapshot,
@@ -44,8 +43,7 @@ export function getGmsolMarketValuesGaps(
   return {
     isStale:
       (enabledMarkets.length > 0 && coveredMarkets.length === 0) ||
-      hasStaleMarketValues(coveredMarkets, valuesData, new Set()) ||
-      hasIncompleteMarketValues(coveredMarkets, valuesData, new Set()),
+      hasStaleMarketValues(coveredMarkets, valuesData, new Set()),
     missingMarketAddresses: enabledMarkets
       .filter((market) => !valuesAddresses.has(market.marketTokenAddress))
       .map((market) => market.marketTokenAddress),

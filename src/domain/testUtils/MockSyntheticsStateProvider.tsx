@@ -11,6 +11,7 @@ import { useInitExternalSwapState } from "domain/synthetics/externalSwaps/useIni
 import type { FeaturesSettings } from "domain/synthetics/features/useDisabledFeatures";
 import type { MarketsInfoData } from "domain/synthetics/markets";
 import type { OrdersInfoData } from "domain/synthetics/orders";
+import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useOrderEditorState } from "domain/synthetics/orders/useOrderEditorState";
 import type { PositionsInfoData } from "domain/synthetics/positions";
 import type { TokensData } from "domain/synthetics/tokens";
@@ -236,5 +237,9 @@ export function MockSyntheticsStateProvider({
 
   latestStateRef.current = state;
 
-  return <StateCtx.Provider value={state}>{children}</StateCtx.Provider>;
+  return (
+    <StateCtx.Provider value={state}>
+      {isSolanaNetwork(networkId) ? children : <EvmOrderTxnSenderProvider>{children}</EvmOrderTxnSenderProvider>}
+    </StateCtx.Provider>
+  );
 }

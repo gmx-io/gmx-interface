@@ -1,6 +1,6 @@
 import { USD_DECIMALS } from "config/factors";
 import { calculateDisplayDecimals, formatAmount } from "lib/numbers";
-import { isPositionOrder, isTriggerDecreaseOrderType } from "sdk/utils/orders";
+import { isLimitIncreaseOrderType, isPositionOrder, isTriggerDecreaseOrderType } from "sdk/utils/orders";
 
 import type { OrderInfo } from "./types";
 
@@ -15,13 +15,20 @@ export function formatTriggerPriceInputValue(price: bigint, visualMultiplier: nu
   );
 }
 
-export function getStoredTpSlTriggerPrice(
+export function usesStoredTriggerPrice(order: OrderInfo): boolean {
+  return (
+    isTriggerDecreaseOrderType(order.orderType) ||
+    (isLimitIncreaseOrderType(order.orderType) && isPositionOrder(order) && order.marketInfo.tradeMath === "gmsol")
+  );
+}
+
+export function getStoredTriggerPrice(
   order: OrderInfo | undefined,
   input: string,
   isEdited: boolean,
   openedTriggerPrice: bigint | undefined
 ): bigint | undefined {
-  if (isEdited || !input || !order || !isPositionOrder(order) || !isTriggerDecreaseOrderType(order.orderType)) {
+  if (isEdited || !input || !order || !isPositionOrder(order) || !usesStoredTriggerPrice(order)) {
     return undefined;
   }
   if (openedTriggerPrice !== undefined) return openedTriggerPrice;

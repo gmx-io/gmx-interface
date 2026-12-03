@@ -15,12 +15,11 @@ import {
   isStopIncreaseOrderType,
   isStopLossOrderType,
   isSwapOrderType,
-  isTriggerDecreaseOrderType,
 } from "sdk/utils/orders";
 import { applySlippageToPrice } from "sdk/utils/trade";
 
 import { getOrderBatchUpdateInitial } from "./orderBatchUpdateInitial";
-import { formatTriggerPriceInputValue, getStoredTpSlTriggerPrice } from "./triggerPriceInput";
+import { formatTriggerPriceInputValue, getStoredTriggerPrice, usesStoredTriggerPrice } from "./triggerPriceInput";
 import { EditingOrderState, OrderInfo, OrdersInfoData, PositionOrderInfo } from "./types";
 
 export type OrderEditorState = ReturnType<typeof useOrderEditorState>;
@@ -195,12 +194,7 @@ export function useOrderEditorState(
   }, [draft, isCurrentDraft]);
 
   const triggerPrice = useMemo(() => {
-    const storedPrice = getStoredTpSlTriggerPrice(
-      order,
-      triggerPriceInputValue,
-      isTriggerPriceEdited,
-      openedTriggerPrice
-    );
+    const storedPrice = getStoredTriggerPrice(order, triggerPriceInputValue, isTriggerPriceEdited, openedTriggerPrice);
     if (storedPrice !== undefined) {
       return storedPrice;
     }
@@ -333,11 +327,11 @@ function useAcceptablePrice(
     if (isSwapOrder) {
       acceptablePrice = BN_ZERO;
     } else if (
-      isTriggerDecreaseOrderType(order.orderType) &&
+      usesStoredTriggerPrice(order) &&
       triggerPrice === order.triggerPrice &&
       acceptablePriceImpactBps === initialAcceptablePriceImpactBps
     ) {
-      // Editing the receive mode must preserve the exact stored price, including protection set on another device.
+      // Size and receive-mode edits retain the stored bound, even if local protection settings differ.
       acceptablePrice = (order as PositionOrderInfo).acceptablePrice;
     } else if (isStopLossOrderType(order.orderType) || isStopIncreaseOrderType(order.orderType)) {
       // For Stop Loss and Stop Market orders Acceptable Price is not applicable and set to 0 or MaxUnit256

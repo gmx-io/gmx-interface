@@ -1,7 +1,25 @@
-import { useSignTransaction, useStandardWallets, useWallets } from "@privy-io/react-auth/solana";
+import {
+  useSignTransaction,
+  useStandardWallets,
+  useWallets,
+  type ConnectedStandardSolanaWallet,
+} from "@privy-io/react-auth/solana";
 import { useEffect, useRef } from "react";
 
-import type { SolanaWalletList } from "lib/wallets/solanaWalletSession";
+import { getUnsupportedSolanaSignerMessage, type SolanaWalletList } from "lib/wallets/solanaWalletSession";
+
+const chain = "solana:mainnet";
+const signFeature = "solana:signTransaction";
+
+function canSignV0(wallet: ConnectedStandardSolanaWallet) {
+  const standard = wallet.standardWallet;
+  const feature = standard.features[signFeature];
+  if (typeof feature?.signTransaction !== "function" || !feature.supportedTransactionVersions?.includes(0))
+    return false;
+  // Privy wraps each account separately, including its embedded wallet. Wallet-wide support is not sufficient.
+  const account = standard.accounts.find((account) => account.address === wallet.address);
+  return Boolean(account?.features.includes(signFeature) && account.chains.includes(chain));
+}
 
 export default function SolanaWalletSessionSync({
   walletId,
@@ -24,10 +42,14 @@ export default function SolanaWalletSessionSync({
       wallets: wallets.map((wallet) => ({
         address: wallet.address,
         walletId: wallet.standardWallet.name,
-        signTransaction: async (transaction) => {
-          const result = await signTransactionRef.current({ transaction, wallet, chain: "solana:mainnet" });
-          return result.signedTransaction;
-        },
+        signTransaction: canSignV0(wallet)
+          ? async (transaction) => {
+              // Account permissions can change while preparing the transaction.
+              if (!canSignV0(wallet)) throw new Error(getUnsupportedSolanaSignerMessage());
+              const result = await signTransactionRef.current({ transaction, wallet, chain });
+              return result.signedTransaction;
+            }
+          : undefined,
         // TokenPocket's Solana provider has no standard:disconnect; calling disconnect() throws and
         // leaves the wallet connected in Privy.
         disconnect: wallet.standardWallet.features["standard:disconnect"]

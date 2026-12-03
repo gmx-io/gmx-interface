@@ -17,15 +17,11 @@ import { getDecreasePositionAmounts } from "domain/synthetics/trade";
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { bigMath } from "sdk/utils/bigmath";
 import {
-  buildDecreaseOrderPayload,
-  buildUpdateOrderPayload,
   CancelOrderTxnParams,
-  CreateOrderTxnParams,
   DecreasePositionOrderParams,
   getCancelOrderParams,
   getOrderPayoutAddresses,
   UpdateOrderParams,
-  UpdateOrderTxnParams,
 } from "sdk/utils/orderTransactions";
 import { getCollateralAmountInIndexTokens } from "sdk/utils/positions";
 
@@ -269,10 +265,6 @@ type TpSlCreateInputs = {
   userReferralCode: string | undefined;
 };
 
-export function buildTpSlCreatePayloads(p: TpSlCreateInputs) {
-  return buildTpSlCreateParams({ ...p, tradeMath: undefined }).map(buildDecreaseOrderPayload);
-}
-
 export function buildTpSlCreateParams(
   p: TpSlCreateInputs & { tradeMath: MarketInfo["tradeMath"] }
 ): DecreasePositionOrderParams[] {
@@ -347,19 +339,6 @@ export type TpSlBatchInputs = {
   entries: TpSlPayloadEntry[];
   userReferralCode: string | undefined;
 };
-
-export function buildTpSlBatchPayloads(p: TpSlBatchInputs): {
-  createOrderParams: CreateOrderTxnParams<DecreasePositionOrderParams>[];
-  updateOrderParams: UpdateOrderTxnParams[];
-  cancelOrderParams: CancelOrderTxnParams[];
-} {
-  const params = buildTpSlBatchParams({ ...p, tradeMath: undefined });
-  return {
-    createOrderParams: params.createOrderParams.map(buildDecreaseOrderPayload),
-    updateOrderParams: params.updateOrderParams.map(buildUpdateOrderPayload),
-    cancelOrderParams: params.cancelOrderParams,
-  };
-}
 
 export function buildTpSlBatchParams(p: TpSlBatchInputs & { tradeMath: MarketInfo["tradeMath"] }) {
   const rowEntries: (OrderBatchEntryRef | undefined)[] = new Array(p.entries.length).fill(undefined);

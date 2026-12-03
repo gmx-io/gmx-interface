@@ -2,7 +2,7 @@ import { zeroAddress } from "viem";
 
 import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { buildTpSlBatchParams, type TpSlBatchInputs } from "domain/tpsl/sidecar";
-import { getPositionCloseSizeDeltaUsdForDisplay } from "domain/tpsl/utils";
+import { getPositionCloseSizeDeltaUsdForUpdate } from "domain/tpsl/utils";
 import type { ExecutionFee } from "sdk/utils/fees/types";
 import { isTriggerDecreaseOrderType } from "sdk/utils/orders";
 import { DecreasePositionSwapType, OrderType, type OrderInfo } from "sdk/utils/orders/types";
@@ -256,9 +256,6 @@ export function buildUpdateOrderBatch(p: {
   const gmsol = order.isSwap ? !p.supportsSwap : order.marketInfo.tradeMath === "gmsol";
   const isTrigger = isTriggerDecreaseOrderType(order.orderType);
   const proposedSize = p.sizeDeltaUsd ?? order.sizeDeltaUsd;
-  const keepSize =
-    isTrigger &&
-    proposedSize === getPositionCloseSizeDeltaUsdForDisplay(order.sizeDeltaUsd, p.existingPosition?.sizeInUsd);
   const params: OrderBatchUpdateParams = {
     ...(gmsol && !order.isSwap && p.initial !== undefined ? { initial: p.initial } : {}),
     ...getOrderPayoutAddresses(order),
@@ -266,7 +263,16 @@ export function buildUpdateOrderBatch(p: {
     orderKey: order.key,
     orderType: order.orderType,
     indexTokenAddress: order.isSwap ? zeroAddress : order.indexToken.address,
-    sizeDeltaUsd: order.isSwap || p.isMarginDeposit ? 0n : keepSize ? order.sizeDeltaUsd : proposedSize,
+    sizeDeltaUsd:
+      order.isSwap || p.isMarginDeposit
+        ? 0n
+        : isTrigger
+          ? getPositionCloseSizeDeltaUsdForUpdate({
+              inputSizeDeltaUsd: proposedSize,
+              storedSizeDeltaUsd: order.sizeDeltaUsd,
+              positionSizeUsd: p.existingPosition?.sizeInUsd,
+            })
+          : proposedSize,
     triggerPrice: (order.isSwap ? p.swapTriggerPrice : p.triggerPrice) ?? order.triggerPrice,
     acceptablePrice: order.isSwap ? 0n : p.acceptablePrice ?? order.acceptablePrice,
     minOutputAmount: p.minOutputAmount ?? order.minOutputAmount,

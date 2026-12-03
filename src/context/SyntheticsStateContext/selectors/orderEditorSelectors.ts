@@ -32,7 +32,7 @@ import {
 import { getMarginDepositProjections, isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import type { OrderBatchUpdateParams } from "domain/synthetics/orders/orderBatch";
 import { buildUpdateOrderBatch } from "domain/synthetics/orders/positionOrderBatches";
-import { getStoredTpSlTriggerPrice } from "domain/synthetics/orders/triggerPriceInput";
+import { getStoredTriggerPrice } from "domain/synthetics/orders/triggerPriceInput";
 import { getIsPositionInfoLoaded, PositionInfoLoaded } from "domain/synthetics/positions";
 import {
   convertToTokenAmount,
@@ -220,7 +220,7 @@ export const selectOrderEditorTriggerPrice = createSelector((q) => {
 
   if (!triggerPriceInputValue || !indexToken) return undefined;
 
-  const storedPrice = getStoredTpSlTriggerPrice(
+  const storedPrice = getStoredTriggerPrice(
     q(selectOrderEditorOrder),
     triggerPriceInputValue,
     q((s) => s.orderEditor.isTriggerPriceEdited),

@@ -92,7 +92,7 @@ import {
 import { getMarginDepositRiskLevel, isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
-import { formatTriggerPriceInputValue } from "domain/synthetics/orders/triggerPriceInput";
+import { formatTriggerPriceInputValue, usesStoredTriggerPrice } from "domain/synthetics/orders/triggerPriceInput";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import {
   formatAcceptablePriceParts,
@@ -899,7 +899,7 @@ export function OrderEditor(p: Props) {
             parseValue(input, USD_DECIMALS) === price * BigInt(multiplier ?? 1);
           setTriggerPriceInputValue(
             isExactDraftTrigger ? trimZeroDecimals(input) : input,
-            isTriggerDecrease ? price : undefined
+            usesStoredTriggerPrice(positionOrder) ? price : undefined
           );
         }
       }
