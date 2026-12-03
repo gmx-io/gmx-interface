@@ -571,3 +571,62 @@ it("scopes unsigned failures to their originating intent without clearing pendin
   expect(state.stage).toBe("confirming");
   expect(state.canReview).toBe(false);
 });
+
+it("isolates LP holdings failures from collateral deposits without weakening payment or valuation guards TRD-116", async () => {
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const view = render(<Consumer />);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  const output = state.outputs[0].amount;
+  const gm = (mocks.selectors.selectDepositMarketTokensData as Record<string, { walletBalance: bigint | undefined }>)[
+    market.marketTokenAddress
+  ];
+  gm.walletBalance = undefined;
+  Object.assign(mocks.pools, { isStale: true, balancesError: new Error("Staking discovery unavailable") });
+  view.rerender(<Consumer />);
+  expect.soft(state.fields[0].token.walletBalance).toBe(100n * 10n ** 9n);
+  expect.soft(state.outputs[0].amount).toBe(output);
+  expect.soft(state.error).toBeUndefined();
+  expect.soft(state.canReview).toBe(true);
+  act(() => state.onConfirm());
+  expect.soft(mocks.submit).toHaveBeenCalledOnce();
+  const isCurrent = mocks.submit.mock.calls[0]?.[2] as (() => boolean) | undefined;
+  for (const failure of ["payment", "valuation", "quote"] as const) {
+    const payment = mocks.balances;
+    if (failure === "payment") mocks.balances = { error: new Error("Payment source unavailable") };
+    if (failure === "valuation") Object.assign(mocks.pools, { marketError: new Error("Pool data unavailable") });
+    if (failure === "quote") mocks.quote.error = new Error("Virtual inventories unavailable");
+    view.rerender(<Consumer />);
+    expect(state.canReview).toBe(false);
+    expect(state.error).toBeDefined();
+    expect.soft(isCurrent?.()).toBe(false);
+    act(() => state.onReview());
+    await waitFor(() => expect(state.busy).toBe(false));
+    expect(mocks.prepare).toHaveBeenCalledOnce();
+    mocks.balances = payment;
+    Object.assign(mocks.pools, { marketError: undefined });
+    mocks.quote.error = undefined;
+    view.rerender(<Consumer />);
+    expect.soft(state.canReview).toBe(true);
+    expect(state.error).toBeUndefined();
+  }
+  Object.assign(mocks.pools, { isStale: false, balancesError: undefined });
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(true);
+  mocks.selectors.selectPoolsDetailsOperation = Operation.Withdrawal;
+  mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "1";
+  mocks.selectors.selectPoolsDetailsWithdrawalMarketTokensData = {
+    [market.marketTokenAddress]: { ...gm, address: market.marketTokenAddress, decimals: 9 },
+  };
+  mocks.quote.quote = {
+    kind: "withdrawal",
+    params: { min_long_receive_amount: 1n },
+    longOutputAmount: 1n,
+    shortOutputAmount: 0n,
+    longTokenFee: 0n,
+    shortTokenFee: 0n,
+  };
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(false);
+  expect(state.error).toBe("Wallet balance is unavailable");
+});

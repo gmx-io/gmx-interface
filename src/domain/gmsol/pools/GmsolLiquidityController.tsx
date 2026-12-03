@@ -348,7 +348,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       !preview.error &&
       !payTokensChanged &&
       !balanceError &&
-      !pools.isStale
+      !pools.marketError
   );
   const session = useSyncExternalStore(
     (listener) => solanaActiveSession.subscribe(listener),
@@ -500,7 +500,9 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         : undefined) ??
       (disabledDeposit ? t`Deposits are disabled for this pool.` : undefined) ??
       balanceError ??
-      (preview.error ? t`Pool quote is unavailable. Please refresh pool data and try again.` : undefined) ??
+      (preview.error || pools.marketError
+        ? t`Pool quote is unavailable. Please refresh pool data and try again.`
+        : undefined) ??
       operationError,
     canReview: Boolean(
       quoteReady && !balanceError && wallet.address && wallet.signTransaction && !submission && !sharedBusy && !busy
