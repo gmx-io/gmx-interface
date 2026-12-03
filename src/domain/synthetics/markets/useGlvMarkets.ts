@@ -43,6 +43,13 @@ export type GlvList = {
   markets: string[];
 }[];
 
+type GlvsInfoResponse = {
+  chainId: ContractsChainId;
+  account: string | undefined;
+  glvs: { glv: GlvList[number]["glv"]; marketAddresses: string[]; markets: string[] }[];
+  data: MulticallResult<any>["data"];
+};
+
 type GlvsRequestConfig = MulticallRequestConfig<{
   glvs: {
     calls: {
@@ -130,158 +137,163 @@ export function useGlvMarketsInfo(
 
   const shouldRequest = enabled && marketsInfoData && tokensData && pricedGlvs && pricedGlvs.length > 0;
 
-  const { data: glvRawData, isLoading: isLoadingGlvsInfo } = useMulticall<any, MulticallResult<any>["data"]>(
-    chainId,
-    "useGlvMarketsInfos",
-    {
-      key: shouldRequest ? ["glvMarketsInfos", chainId, pricedGlvs, account] : shouldRequest,
-      disableBatching: true,
-      request: () => {
-        if (!shouldRequest) {
-          throw new Error("Not all required data is loaded");
+  const { data: glvsInfoResponse } = useMulticall<any, GlvsInfoResponse>(chainId, "useGlvMarketsInfos", {
+    key: shouldRequest ? ["glvMarketsInfos", chainId, pricedGlvs, account] : shouldRequest,
+    disableBatching: true,
+    keepPreviousData: true,
+    request: () => {
+      if (!shouldRequest) {
+        throw new Error("Not all required data is loaded");
+      }
+
+      const request = pricedGlvs.reduce<MulticallRequestConfig>((acc, { glv, markets }) => {
+        const glvLongToken = tokensData[glv.longToken];
+        const glvShortToken = tokensData[glv.shortToken];
+
+        const contractGlvPricesLong = convertToContractTokenPrices(glvLongToken.prices, glvLongToken.decimals);
+        const contractGlvPricesShort = convertToContractTokenPrices(glvShortToken.prices, glvShortToken.decimals);
+
+        const glvPricesQuery = [
+          dataStoreAddress,
+          markets,
+          markets.map((market) => {
+            const contractPrices = getContractMarketPrices(tokensData, marketsInfoData[market]);
+
+            return [contractPrices?.indexTokenPrice!.min, contractPrices?.indexTokenPrice!.max];
+          }),
+          [contractGlvPricesLong.min, contractGlvPricesLong.max],
+          [contractGlvPricesShort.min, contractGlvPricesShort.max],
+          glv.glvToken,
+        ];
+
+        acc[glv.glvToken + "-prices"] = {
+          contractAddress: glvReaderAddress,
+          abiId: "GlvReader",
+          calls: {
+            glvTokenPriceMin: {
+              methodName: "getGlvTokenPrice",
+              params: [...glvPricesQuery, false],
+            },
+            glvTokenPriceMax: {
+              methodName: "getGlvTokenPrice",
+              params: [...glvPricesQuery, true],
+            },
+          },
+        } satisfies ContractCallsConfig<any>;
+
+        acc[glv.glvToken + "-tokenData"] = {
+          contractAddress: glv.glvToken,
+          abiId: "Token",
+          calls: {
+            symbol: {
+              methodName: "symbol",
+              params: [],
+            },
+          },
+        } satisfies ContractCallsConfig<any>;
+
+        if (account) {
+          acc[glv.glvToken + "-tokenData"].calls.balance = {
+            methodName: "balanceOf",
+            params: [account],
+          } satisfies ContractCallConfig;
+
+          acc[glv.glvToken + "-gmxAccountData"] = {
+            contractAddress: getContract(chainId, "DataStore"),
+            abiId: "DataStore",
+            calls: {
+              balance: {
+                methodName: "getUint",
+                params: [multichainBalanceKey(account, glv.glvToken)],
+              },
+            },
+          } satisfies ContractCallsConfig<any>;
         }
 
-        const request = pricedGlvs.reduce<MulticallRequestConfig>((acc, { glv, markets }) => {
-          const glvLongToken = tokensData[glv.longToken];
-          const glvShortToken = tokensData[glv.shortToken];
-
-          const contractGlvPricesLong = convertToContractTokenPrices(glvLongToken.prices, glvLongToken.decimals);
-          const contractGlvPricesShort = convertToContractTokenPrices(glvShortToken.prices, glvShortToken.decimals);
-
-          const glvPricesQuery = [
-            dataStoreAddress,
-            markets,
-            markets.map((market) => {
-              const contractPrices = getContractMarketPrices(tokensData, marketsInfoData[market]);
-
-              return [contractPrices?.indexTokenPrice!.min, contractPrices?.indexTokenPrice!.max];
-            }),
-            [contractGlvPricesLong.min, contractGlvPricesLong.max],
-            [contractGlvPricesShort.min, contractGlvPricesShort.max],
-            glv.glvToken,
-          ];
-
-          acc[glv.glvToken + "-prices"] = {
-            contractAddress: glvReaderAddress,
-            abiId: "GlvReader",
-            calls: {
-              glvTokenPriceMin: {
-                methodName: "getGlvTokenPrice",
-                params: [...glvPricesQuery, false],
-              },
-              glvTokenPriceMax: {
-                methodName: "getGlvTokenPrice",
-                params: [...glvPricesQuery, true],
-              },
+        acc[glv.glvToken + "-info"] = {
+          contractAddress: dataStoreAddress,
+          abiId: "DataStore",
+          calls: {
+            glvShiftLastExecutedAt: {
+              methodName: "getUint",
+              params: [glvShiftLastExecutedAtKey(glv.glvToken)],
             },
-          } satisfies ContractCallsConfig<any>;
-
-          acc[glv.glvToken + "-tokenData"] = {
-            contractAddress: glv.glvToken,
-            abiId: "Token",
-            calls: {
-              symbol: {
-                methodName: "symbol",
-                params: [],
-              },
+            glvShiftMinInterval: {
+              methodName: "getUint",
+              params: [glvShiftMinIntervalKey(glv.glvToken)],
             },
-          } satisfies ContractCallsConfig<any>;
+          },
+        } satisfies ContractCallsConfig<any>;
 
-          if (account) {
-            acc[glv.glvToken + "-tokenData"].calls.balance = {
-              methodName: "balanceOf",
-              params: [account],
-            } satisfies ContractCallConfig;
-
-            acc[glv.glvToken + "-gmxAccountData"] = {
-              contractAddress: getContract(chainId, "DataStore"),
-              abiId: "DataStore",
-              calls: {
-                balance: {
-                  methodName: "getUint",
-                  params: [multichainBalanceKey(account, glv.glvToken)],
-                },
-              },
-            } satisfies ContractCallsConfig<any>;
-          }
-
-          acc[glv.glvToken + "-info"] = {
+        markets.forEach((market) => {
+          acc[glv.glvToken + "-" + market + "-info"] = {
             contractAddress: dataStoreAddress,
             abiId: "DataStore",
             calls: {
-              glvShiftLastExecutedAt: {
+              maxMarketTokenBalanceUsd: {
                 methodName: "getUint",
-                params: [glvShiftLastExecutedAtKey(glv.glvToken)],
+                params: [glvMaxMarketTokenBalanceUsdKey(glv.glvToken, market)],
               },
-              glvShiftMinInterval: {
+              glvMaxMarketTokenBalanceAmount: {
                 methodName: "getUint",
-                params: [glvShiftMinIntervalKey(glv.glvToken)],
+                params: [glvMaxMarketTokenBalanceAmountKey(glv.glvToken, market)],
+              },
+              isGlvDisabled: {
+                methodName: "getBool",
+                params: [isGlvDisabledKey(glv.glvToken, market)],
               },
             },
           } satisfies ContractCallsConfig<any>;
+        });
 
-          markets.forEach((market) => {
-            acc[glv.glvToken + "-" + market + "-info"] = {
-              contractAddress: dataStoreAddress,
-              abiId: "DataStore",
-              calls: {
-                maxMarketTokenBalanceUsd: {
-                  methodName: "getUint",
-                  params: [glvMaxMarketTokenBalanceUsdKey(glv.glvToken, market)],
-                },
-                glvMaxMarketTokenBalanceAmount: {
-                  methodName: "getUint",
-                  params: [glvMaxMarketTokenBalanceAmountKey(glv.glvToken, market)],
-                },
-                isGlvDisabled: {
-                  methodName: "getBool",
-                  params: [isGlvDisabledKey(glv.glvToken, market)],
-                },
+        markets.forEach((market) => {
+          acc[glv.glvToken + "-" + market + "-gm-balance"] = {
+            contractAddress: market,
+            abiId: "Token",
+            calls: {
+              balance: {
+                methodName: "balanceOf",
+                params: [glv.glvToken],
               },
-            } satisfies ContractCallsConfig<any>;
-          });
+            },
+          } satisfies ContractCallsConfig<any>;
+        });
 
-          markets.forEach((market) => {
-            acc[glv.glvToken + "-" + market + "-gm-balance"] = {
-              contractAddress: market,
-              abiId: "Token",
-              calls: {
-                balance: {
-                  methodName: "balanceOf",
-                  params: [glv.glvToken],
-                },
-              },
-            } satisfies ContractCallsConfig<any>;
-          });
+        return acc;
+      }, {});
 
-          return acc;
-        }, {});
+      return request;
+    },
+    parseResponse({ data }) {
+      // todo move hard cals outside parseResponse
 
-        return request;
-      },
-      parseResponse({ data }) {
-        // todo move hard cals outside parseResponse
+      if (glvs?.length) {
+        const glvTokens = glvs.map(({ glv }) => glv.glvToken);
+        resetTokensBalancesUpdates(glvTokens, TokenBalanceType.Wallet);
+        resetTokensBalancesUpdates(glvTokens, TokenBalanceType.GmxAccount);
+      }
 
-        if (glvs?.length) {
-          const glvTokens = glvs.map(({ glv }) => glv.glvToken);
-          resetTokensBalancesUpdates(glvTokens, TokenBalanceType.Wallet);
-          resetTokensBalancesUpdates(glvTokens, TokenBalanceType.GmxAccount);
-        }
+      return { chainId, account, glvs: pricedGlvs ?? [], data };
+    },
+  });
 
-        return data;
-      },
-    }
-  );
+  // previous data keeps loaded vaults while a request for a changed set of priced vaults is pending,
+  // but must not show another chain's or account's vaults
+  const glvsInfo =
+    shouldRequest && glvsInfoResponse?.chainId === chainId && glvsInfoResponse.account === account
+      ? glvsInfoResponse
+      : undefined;
 
   const glvData = useMemo((): GlvInfoData | undefined => {
-    if (!glvs || !marketsInfoData || !tokensData || !glvRawData) {
+    if (!pricedGlvs || !marketsInfoData || !tokensData || !glvsInfo) {
       return undefined;
     }
 
+    const glvRawData = glvsInfo.data;
     const result: GlvInfoData = {};
-    glvs.forEach(({ glv, marketAddresses, markets }) => {
+    glvsInfo.glvs.forEach(({ glv, marketAddresses, markets }) => {
       const glvPrices = glvRawData[glv.glvToken + "-prices"];
-      if (!glvPrices) {
+      if (!glvPrices || !pricedGlvs.some((pricedGlv) => pricedGlv.glv.glvToken === glv.glvToken)) {
         return;
       }
 
@@ -378,7 +390,16 @@ export function useGlvMarketsInfo(
     });
 
     return result;
-  }, [chainId, glvRawData, glvs, marketsInfoData, multichainMarketTokensBalances, pricesData, srcChainId, tokensData]);
+  }, [
+    chainId,
+    glvsInfo,
+    marketsInfoData,
+    multichainMarketTokensBalances,
+    pricedGlvs,
+    pricesData,
+    srcChainId,
+    tokensData,
+  ]);
 
   // TODO MLTCH: use updated tokens balances hook
   // useUpdatedTokensBalances()
@@ -409,6 +430,6 @@ export function useGlvMarketsInfo(
   return {
     glvs,
     glvData: updatedGlvData,
-    isLoading: isLoadingGlvs || isLoadingGlvsInfo,
+    isLoading: isLoadingGlvs || (Boolean(shouldRequest) && !glvsInfo),
   };
 }

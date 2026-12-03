@@ -42,6 +42,7 @@ const allTokens: TokensData = {
 };
 
 const POOL_VALUE = 10n ** 36n;
+const ACCOUNT = "0x1111111111111111111111111111111111111111";
 
 function getReturnValues(callKey: string) {
   switch (callKey) {
@@ -89,6 +90,24 @@ async function flush() {
   await act(() => vi.advanceTimersByTimeAsync(100));
 }
 
+function holdRequestsWith(contractKey: string) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+
+  vi.mocked(executeMulticall).mockImplementation((async (chainId: number, request: Parameters<typeof respond>[1]) => {
+    if (contractKey in request) {
+      await held;
+    }
+
+    return respond(chainId, request);
+  }) as unknown as typeof executeMulticall);
+
+  return async () => {
+    release();
+    await flush();
+  };
+}
+
 const swrConfig = { provider: () => new Map() };
 
 function withSwr(node: ReactNode) {
@@ -96,12 +115,12 @@ function withSwr(node: ReactNode) {
 }
 
 let glvResult: ReturnType<typeof useGlvMarketsInfo>;
-function GlvHook({ tokensData }: { tokensData: TokensData }) {
+function GlvHook({ tokensData, account }: { tokensData: TokensData; account?: string }) {
   glvResult = useGlvMarketsInfo(true, {
     chainId: ARBITRUM,
     marketsInfoData: {},
     tokensData,
-    account: undefined,
+    account,
     srcChainId: undefined,
   });
 
@@ -141,12 +160,23 @@ describe("multicall requests that need token prices", () => {
 
     expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV]);
 
+    const releaseBtcGlv = holdRequestsWith(`${BTC_GLV}-prices`);
     rerender(withSwr(<GlvHook tokensData={allTokens} />));
     await flush();
+
+    expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV]);
+
+    await releaseBtcGlv();
 
     expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV, BTC_GLV]);
     expect(glvResult.glvData![BTC_GLV].poolValueMax).toBe(POOL_VALUE);
     expect(getEmptyRequestErrors()).toEqual([]);
+
+    holdRequestsWith(`${ETH_GLV}-prices`);
+    rerender(withSwr(<GlvHook tokensData={allTokens} account={ACCOUNT} />));
+    await flush();
+
+    expect(glvResult.glvData).toBeUndefined();
   });
 
   it("requests market values once market tokens are priced, without an empty request TRD-294", async () => {
@@ -163,8 +193,14 @@ describe("multicall requests that need token prices", () => {
     expect(rpcResult.marketsValuesData?.[ETH_USD_MARKET]?.poolValueMax).toBe(POOL_VALUE);
     expect(rpcResult.marketsValuesData?.[BTC_USD_MARKET]).toBeUndefined();
 
+    const releaseBtcValues = holdRequestsWith(`${BTC_USD_MARKET}-reader`);
     rerender(withSwr(<RpcMarketsHook tokensData={allTokens} />));
     await flush();
+
+    expect(rpcResult.marketsValuesData?.[ETH_USD_MARKET]?.poolValueMax).toBe(POOL_VALUE);
+    expect(rpcResult.marketsValuesData?.[BTC_USD_MARKET]).toBeUndefined();
+
+    await releaseBtcValues();
 
     expect(rpcResult.marketsValuesData?.[BTC_USD_MARKET]?.poolValueMax).toBe(POOL_VALUE);
     expect(getEmptyRequestErrors()).toEqual([]);
