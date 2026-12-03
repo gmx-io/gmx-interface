@@ -247,7 +247,8 @@ export class LiquidityOperations {
     try {
       await sendGmsolLiquidityTransactions({
         plan,
-        isCurrentSession: () => solanaActiveSession.getSession() === session && isIntentCurrent(),
+        isCurrentSession: () => solanaActiveSession.getSession() === session,
+        isIntentCurrent,
         signTransaction: async (bytes) => {
           const signer = solanaActiveSession.getSigner();
           if (!signer || solanaActiveSession.getSession() !== session)

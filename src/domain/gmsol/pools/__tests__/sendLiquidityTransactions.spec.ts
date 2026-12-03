@@ -20,6 +20,8 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
+import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
+import { solanaActiveSession } from "lib/solana/activeSession";
 import { copySolanaBytes } from "lib/solana/bytes";
 
 import { decodeGmsolTransaction } from "../../transactions/validateTransaction";
@@ -147,7 +149,12 @@ beforeEach(async () => {
   };
   localStorage.clear();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  solanaActiveSession.publishWallet(undefined);
+  setIsSolanaNetworkSelected(false);
+});
 const sign = async (bytes: Uint8Array) =>
   Uint8Array.from(
     getTransactionEncoder().encode(
@@ -155,7 +162,13 @@ const sign = async (bytes: Uint8Array) =>
     ) as unknown as Uint8Array
   );
 const send = (overrides: Partial<Parameters<typeof sendGmsolLiquidityTransactions>[0]> = {}) =>
-  sendGmsolLiquidityTransactions({ plan, signTransaction: sign, isCurrentSession: () => true, ...overrides });
+  sendGmsolLiquidityTransactions({
+    plan,
+    signTransaction: sign,
+    isCurrentSession: () => true,
+    isIntentCurrent: () => true,
+    ...overrides,
+  });
 
 it("validates and simulates actual signed SDK liquidity transactions, retaining the request until keeper tracking", async () => {
   const stages: string[] = [];
@@ -189,6 +202,7 @@ it("never prompts or broadcasts when simulation, balance, blockhash, kill switch
   await expect(send({ signTransaction: prompt })).rejects.toThrow(/disabled/);
   mocks.trading = true;
   await expect(send({ signTransaction: prompt, isCurrentSession: () => false })).rejects.toThrow(/changed/);
+  await expect(send({ signTransaction: prompt, isIntentCurrent: () => false })).rejects.toThrow(/changed/);
   expect(prompt).not.toHaveBeenCalled();
   expect(mocks.send).not.toHaveBeenCalled();
 });
@@ -469,5 +483,39 @@ it("retains actual confirmed preparation through later failures and reload witho
     await expect(send()).rejects.toThrow(/setup completed/);
     reloaded.acknowledge(signer.address, plan.request);
     expect(getGmsolLiquiditySubmission(signer.address)).toBeUndefined();
+  }
+});
+
+it("stops resending for an inactive sending session while retaining pending and late confirmation TRD-116", async () => {
+  vi.useFakeTimers();
+  const other = await generateKeyPairSigner();
+  for (const cause of ["wallet", "network", "flag", "intent", "unchanged"] as const) {
+    localStorage.clear();
+    mocks.enabled = true;
+    mocks.send.mockClear();
+    mocks.status = null;
+    setIsSolanaNetworkSelected(true);
+    solanaActiveSession.publishWallet({ address: signer.address, walletId: "original", signTransaction: sign });
+    const runtime = new LiquidityOperations();
+    let intentCurrent = true;
+    const sending = runtime.submit(plan, "original-intent", () => intentCurrent);
+    await vi.waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
+    const signature = getGmsolLiquiditySubmission(signer.address)!.signature;
+    if (cause === "wallet")
+      solanaActiveSession.publishWallet({ address: other.address, walletId: "other", signTransaction: sign });
+    if (cause === "network") setIsSolanaNetworkSelected(false);
+    if (cause === "flag") mocks.enabled = false;
+    if (cause === "intent") intentCurrent = false;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect.soft(mocks.send.mock.calls.length, cause).toBe(cause === "intent" || cause === "unchanged" ? 3 : 1);
+    expect(new Set(mocks.send.mock.calls.map(([wire]) => wire)).size).toBe(1);
+    expect(getGmsolLiquiditySubmission(signer.address)?.signature).toBe(signature);
+    expect(getGmsolLiquiditySubmission(other.address)).toBeUndefined();
+    mocks.status = { slot: 220n, err: null, confirmationStatus: "confirmed" };
+    await vi.advanceTimersByTimeAsync(1500);
+    await sending;
+    expect(runtime.get(signer.address)).toMatchObject({ stage: "executionPending", error: undefined });
+    expect(getGmsolLiquiditySubmission(signer.address)?.signature).toBe(signature);
+    vi.clearAllTimers();
   }
 });

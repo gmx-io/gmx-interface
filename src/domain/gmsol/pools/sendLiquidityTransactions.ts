@@ -45,6 +45,7 @@ const options = () => ({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS)
 type SendLiquidityOptions = {
   plan: PreparedPlan;
   isCurrentSession: () => boolean;
+  isIntentCurrent: () => boolean;
   signTransaction: (bytes: Uint8Array) => Promise<Uint8Array>;
   onProgress?: (progress: { stage: "simulating" | "signing" | "confirming"; signature?: string }) => void;
 };
@@ -53,13 +54,13 @@ class GmsolLiquiditySender {
   readonly activeOwners = new Set<string>();
 
   /** Request confirmation means accepted by the program, not keeper execution or received LP tokens. */
-  async send({ plan: input, isCurrentSession, signTransaction, onProgress }: SendLiquidityOptions) {
+  async send({ plan: input, isCurrentSession, isIntentCurrent, signTransaction, onProgress }: SendLiquidityOptions) {
     const plan = structuredClone(input);
     requireLiquidity(!this.activeOwners.has(plan.owner), "A pool transaction is already in progress");
     this.activeOwners.add(plan.owner);
     const assertSession = () =>
       requireLiquidity(
-        getIsSolanaNetworkEnabled() && isCurrentSession(),
+        getIsSolanaNetworkEnabled() && isCurrentSession() && isIntentCurrent(),
         "Solana wallet, network or pool quote changed"
       );
     const rpcUrl = getSolanaRpcUrl();
@@ -203,6 +204,7 @@ class GmsolLiquiditySender {
           lastValidBlockHeight: plan.lastValidBlockHeight,
           shouldResend: () => {
             try {
+              if (!getIsSolanaNetworkEnabled() || !isCurrentSession()) return false;
               const pending = getGmsolLiquiditySubmission(plan.owner);
               return pending?.request === plan.request && pending.signature === signature;
             } catch {
