@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { USD_DECIMALS } from "configs/factors";
 import type { MarketConfig } from "configs/markets";
-import { mockMarketsInfoData, mockTokensData } from "test/mock";
+import { mockMarketsInfoData, mockTokensData, usdToToken } from "test/mock";
 import { bigMath } from "utils/bigmath";
+import { expandDecimals } from "utils/numbers";
 import { SwapPricingType } from "utils/orders/types";
 import { buildMarketsAdjacencyGraph } from "utils/swap/buildMarketsAdjacencyGraph";
 import {
@@ -630,6 +631,43 @@ describe("createSwapEstimator", () => {
     expect(result).toEqual({
       usdOut: 0n,
     });
+  });
+});
+
+describe("createSwapEstimator ranking", () => {
+  it("values the middle token at its min price like the contract, so a 2-hop route loses its spread TRD-244", () => {
+    // 2-hop fees 5+5 bps beat the direct 12 bps only while the 10 bps BTC spread is ignored: 9,980.02 vs 9,988 USDC
+    const tokensData = mockTokensData({
+      BTC: { prices: { minPrice: expandDecimals(19_990, 30), maxPrice: expandDecimals(20_010, 30) } },
+    });
+    const getPoolOverrides = (longSymbol: string, shortSymbol: string, feeBps: bigint) => ({
+      longPoolAmount: usdToToken(1_000_000, tokensData[longSymbol]),
+      shortPoolAmount: usdToToken(1_000_000, tokensData[shortSymbol]),
+      maxLongPoolAmount: usdToToken(10_000_000, tokensData[longSymbol]),
+      maxShortPoolAmount: usdToToken(10_000_000, tokensData[shortSymbol]),
+      swapFeeFactorForBalanceWasImproved: feeBps * expandDecimals(1, 26),
+      swapFeeFactorForBalanceWasNotImproved: feeBps * expandDecimals(1, 26),
+      swapImpactFactorPositive: 0n,
+      swapImpactFactorNegative: 0n,
+    });
+    const marketsInfoData = mockMarketsInfoData(tokensData, ["ETH-ETH-USDC", "BTC-BTC-ETH", "BTC-BTC-USDC"], {
+      "ETH-ETH-USDC": getPoolOverrides("ETH", "USDC", 12n),
+      "BTC-BTC-ETH": getPoolOverrides("BTC", "ETH", 5n),
+      "BTC-BTC-USDC": getPoolOverrides("BTC", "USDC", 5n),
+    });
+    const direct = [{ marketAddress: "ETH-ETH-USDC", from: "ETH", to: "USDC" }];
+    const viaBtc = [
+      { marketAddress: "BTC-BTC-ETH", from: "ETH", to: "BTC" },
+      { marketAddress: "BTC-BTC-USDC", from: "BTC", to: "USDC" },
+    ];
+
+    const bestRoute = getBestSwapPath({
+      routes: [viaBtc, direct],
+      usdIn: 10_000n * dollar,
+      estimator: createSwapEstimator(marketsInfoData, SwapPricingType.Swap),
+    });
+
+    expect(bestRoute).toEqual(direct);
   });
 });
 

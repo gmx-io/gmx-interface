@@ -730,7 +730,13 @@ export function getDecreasePositionAmounts(p: {
   } else if (values.decreaseSwapType === DecreasePositionSwapType.SwapCollateralTokenToPnlToken) {
     values.primaryOutput = {
       tokenAddress: pnlToken.address,
-      amount: convertToTokenAmount(values.receiveUsd, pnlToken.decimals, pnlTokenPrice) ?? 0n,
+      amount:
+        (convertToTokenAmount(remainingPnlOutputUsd, pnlToken.decimals, pnlTokenPrice) ?? 0n) +
+        (convertToTokenAmount(
+          values.receiveUsd - remainingPnlOutputUsd,
+          pnlToken.decimals,
+          executionPnlToken.prices.maxPrice
+        ) ?? 0n),
       usd: values.receiveUsd,
     };
     values.secondaryOutput = { tokenAddress: collateralToken.address, amount: 0n, usd: 0n };
@@ -1589,6 +1595,10 @@ export function isThirdTokenDecreaseSwap(
   );
 }
 
+/**
+ * @deprecated prices the whole receive at the pnl token's min price, while the contract pays the swapped collateral at
+ * the max price. Route B in getOptimalDecreaseAndSwapAmounts swaps the decrease's primaryOutput.amount instead
+ */
 export function getCollateralToPnlInternalSwapStats(p: { pnlToken: TokenData; receiveUsd: bigint }): {
   amountOut: bigint;
 } {
@@ -1746,19 +1756,15 @@ export function getOptimalDecreaseAndSwapAmounts(p: {
     return { decreaseAmounts: pathADecrease, swapAmounts: pathASwap };
   }
 
-  const internalSwapStats = getCollateralToPnlInternalSwapStats({
-    pnlToken,
-    receiveUsd: pathBDecrease.primaryOutput.usd,
-  });
-
-  if (internalSwapStats.amountOut <= 0n) {
+  if (pathBDecrease.primaryOutput.amount <= 0n) {
     return { decreaseAmounts: pathADecrease, swapAmounts: pathASwap };
   }
 
+  // the decrease already swapped the collateral to the pnl token at its max price, as the contract pays it out
   const pathBSwap = getSwapAmountsByFromValue({
     tokenIn: pnlToken,
     tokenOut: receiveToken,
-    amountIn: internalSwapStats.amountOut,
+    amountIn: pathBDecrease.primaryOutput.amount,
     isLimit: false,
     findSwapPath: findSwapPathFromPnl,
     uiFeeFactor,
