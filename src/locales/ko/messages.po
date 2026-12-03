@@ -8624,6 +8624,11 @@ msgstr "단일 자산 및 네이티브 자산 옵션을 제공하는 특정 GMX 
 msgid "If you continue, you will lose {0} in rewards"
 msgstr "계속하면 보상 {0}을(를) 잃게 됩니다"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
+#: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
+msgid "Too many pending Paxos quotes. Try again in a few minutes."
+msgstr "대기 중인 Paxos 견적이 너무 많습니다. 몇 분 후에 다시 시도하세요."
+
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Prices, markets, positions, orders — one call away"
 msgstr "가격, 마켓, 포지션, 주문 — 호출 한 번이면 됩니다"
