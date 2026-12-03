@@ -326,8 +326,7 @@ export function OrderEditor(p: Props) {
     forceUsd: !existingPosition,
     positionSizeInUsd: existingPosition?.sizeInUsd,
     positionSizeInTokens: existingPosition?.sizeInTokens,
-    indexTokenDecimals: positionIndexToken?.decimals ?? 18,
-    indexTokenSymbol: positionIndexToken?.symbol ?? "",
+    indexToken: positionIndexToken,
     inputState: closeSizeInputState,
     onCloseSizeUsdChange: isTriggerDecrease ? setSizeInputValue : undefined,
   });
@@ -1046,13 +1045,11 @@ export function OrderEditor(p: Props) {
                       : undefined
                   }
                   isMaxSelected={sizeUsd === positionSize}
-                  maxDecimals={
-                    isTriggerDecrease && closeSize.showSizeInTokens ? positionIndexToken?.decimals ?? 18 : USD_DECIMALS
-                  }
+                  maxDecimals={isTriggerDecrease ? closeSize.inputDecimals : USD_DECIMALS}
                 >
                   {isTriggerDecrease && existingPosition ? (
                     <span className="cursor-pointer select-none" onClick={closeSize.handleSizeToggle}>
-                      {closeSize.closeSizeLabel}
+                      {closeSize.showSizeInTokens ? closeSize.tokenLabel : t`USD`}
                     </span>
                   ) : (
                     t`USD`

@@ -13,7 +13,6 @@ import {
   type Hex,
 } from "viem";
 import { sendCalls } from "viem/actions";
-import { getAction } from "viem/utils";
 
 import { getPendingWalletBatchKey } from "config/localStorage";
 import { extendError } from "lib/errors";
@@ -24,6 +23,7 @@ import { metrics, type WalletBatchEvent, type WalletBatchOutcome } from "lib/met
 import { sleep } from "lib/sleep";
 import { disableWalletBatchingForSession, getWalletBatchingSessionKey } from "lib/wallets/walletBatchingSession";
 import { getWagmiConfig } from "lib/wallets/walletConfig";
+import { withNormalizedWalletRequestErrors } from "lib/wallets/walletRequestErrors";
 import { withFallback } from "lib/withFallback";
 import { getViemChain } from "sdk/configs/chains";
 
@@ -100,16 +100,13 @@ export async function sendWalletCalls({
   try {
     const client = await getConnectorClient(config, {
       account: account as Address,
+      assertChainId: false,
       chainId: chainId as (typeof config.chains)[number]["id"],
       connector,
-      assertChainId: false,
     });
+
     validateBeforeSend?.();
-    ({ id } = await getAction(
-      client,
-      sendCalls,
-      "sendCalls"
-    )({
+    ({ id } = await sendCalls(withNormalizedWalletRequestErrors(client), {
       account: account as Address,
       calls,
       chain: getViemChain(chainId),

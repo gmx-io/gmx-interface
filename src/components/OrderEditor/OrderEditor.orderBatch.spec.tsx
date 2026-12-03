@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 import { useId, useLayoutEffect, useMemo, type PropsWithChildren } from "react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
 import { useOrderEditorOrderBatch } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
@@ -23,6 +23,10 @@ import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState"
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD as FULL } from "domain/tpsl/utils";
 import { isPositionOrder } from "sdk/utils/orders";
+
+vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
+  useSettings: () => ({ showCloseSizeInTokens: false }),
+}));
 
 type Scenario = typeof OrderBatchScenario;
 let loadOrders: Scenario["loadOrders"];
@@ -295,8 +299,7 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
         size: useCloseSizeInput({
           positionSizeInUsd: positionSize,
           positionSizeInTokens: position.sizeInTokens,
-          indexTokenDecimals: position.indexToken.decimals,
-          indexTokenSymbol: position.indexToken.symbol,
+          indexToken: position.indexToken,
           inputState: draft.closeSizeInputState,
         }),
       }),
@@ -358,8 +361,7 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
           const size = useCloseSizeInput({
             positionSizeInUsd: position.sizeInUsd,
             positionSizeInTokens: position.sizeInTokens,
-            indexTokenDecimals: position.indexToken.decimals,
-            indexTokenSymbol: position.indexToken.symbol,
+            indexToken: position.indexToken,
           });
           return { size, batch: useOrderEditorOrderBatch(active.order, size.closeSizeUsd, false, true) };
         },
@@ -425,8 +427,7 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
         const size = useCloseSizeInput({
           positionSizeInUsd: position.sizeInUsd,
           positionSizeInTokens: position.sizeInTokens,
-          indexTokenDecimals: position.indexToken.decimals,
-          indexTokenSymbol: position.indexToken.symbol,
+          indexToken: position.indexToken,
           onCloseSizeUsdChange: draft.setSizeInputValue,
         });
         return { instance, size, batch: useOrderEditorOrderBatch(active.order, size.closeSizeUsd, false, true) };
@@ -538,8 +539,7 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
         useCloseSizeInput({
           positionSizeInUsd: p.sizeInUsd,
           positionSizeInTokens: p.sizeInTokens,
-          indexTokenDecimals: p.indexToken.decimals,
-          indexTokenSymbol: p.indexToken.symbol,
+          indexToken: p.indexToken,
         }),
       position
     );

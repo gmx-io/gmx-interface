@@ -7,6 +7,7 @@ import {
   selectIsSetAcceptablePriceImpactEnabled,
   selectShowDebugValues,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
+import { selectSelectedMarketVisualMultiplier } from "context/SyntheticsStateContext/selectors/shared/marketSelectors";
 import {
   selectIsWaitingForExternalSwapQuote,
   selectTradeboxAllowedSlippage,
@@ -257,6 +258,7 @@ export function TradeBoxAdvancedGroups({
   );
 
   const isVisible = options.advancedDisplay;
+  const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
   let executionPriceRow: ReactNode;
   if (features.executionPriceRow && !isSwap) {
     const bound = isTrigger ? decreaseAmounts?.acceptablePrice : increaseAmounts?.acceptablePrice;
@@ -319,7 +321,15 @@ export function TradeBoxAdvancedGroups({
       scrollIntoViewOnMobile
       wrapped
     >
-      {isTrigger && <ExitPriceRow isSwap={isSwap} fees={fees} price={limitPrice} isLong={isLong} />}
+      {isTrigger ? (
+        <ExitPriceRow
+          isSwap={isSwap}
+          fees={fees}
+          price={limitPrice}
+          isLong={isLong}
+          visualMultiplier={visualMultiplier}
+        />
+      ) : null}
       {(isLimit || isTrigger || isTwap) && !isSwap && isSetAcceptablePriceImpactEnabled && (
         <>
           <AcceptablePriceImpactInputRow

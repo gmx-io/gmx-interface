@@ -56,6 +56,7 @@ import { buildTriggerOrdersBatch } from "domain/synthetics/orders/positionOrderB
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import {
   PositionInfo,
+  formatCloseSizeInTokens,
   formatLeverage,
   formatLeverageParts,
   formatLiquidationPriceParts,
@@ -101,11 +102,9 @@ import {
   calculateDisplayDecimals,
   formatDeltaUsdParts,
   formatPercentage,
-  formatTokenAmount,
   formatUsdParts,
   parseValue,
 } from "lib/numbers";
-import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getCappedPriceImpactPercentageFromFees } from "sdk/utils/fees";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
@@ -253,13 +252,10 @@ export function AddTPSLModal({
     [slPriceEntry.value]
   );
 
-  const indexTokenDecimals = indexToken?.decimals ?? 18;
-
   const closeSize = useCloseSizeInput({
     positionSizeInUsd: position.sizeInUsd,
     positionSizeInTokens: position.sizeInTokens,
-    indexTokenDecimals,
-    indexTokenSymbol: indexToken.symbol,
+    indexToken,
     initialPercentage: 100,
   });
 
@@ -946,7 +942,7 @@ export function AddTPSLModal({
       return t`Enter an amount`;
     }
     if (editTPSLSize && closeSizeInput) {
-      const decimals = closeSize.showSizeInTokens ? indexTokenDecimals : USD_DECIMALS;
+      const decimals = closeSize.inputDecimals;
       const parsedInput = parseValue(closeSizeInput, decimals);
       const parsedMax = parseValue(closeSize.formattedMaxCloseSize, decimals);
       if (parsedInput !== undefined && parsedMax !== undefined && parsedInput > parsedMax) {
@@ -978,9 +974,8 @@ export function AddTPSLModal({
     editTPSLSize,
     closeSizeUsd,
     closeSizeInput,
-    closeSize.showSizeInTokens,
+    closeSize.inputDecimals,
     closeSize.formattedMaxCloseSize,
-    indexTokenDecimals,
     sender,
     isOrdersLoading,
     triggerOrdersError,
@@ -1021,7 +1016,7 @@ export function AddTPSLModal({
   const isFullClose = closeSizeUsd >= position.sizeInUsd || position.sizeInUsd - closeSizeUsd < DUST_USD;
   const actionLabel = isFullClose ? t`Close` : t`Decrease`;
   const directionLabel = position.isLong ? t`Long` : t`Short`;
-  const marketPairLabel = `${getTokenVisualMultiplier(indexToken)}${indexToken.symbol}/USD`;
+  const marketPairLabel = `${closeSize.tokenLabel}/USD`;
   const hasTP = Boolean(tpPriceInput);
   const hasSL = Boolean(slPriceInput);
   const modePrefix = hasTP && hasSL ? "TP/SL" : hasTP ? "TP" : hasSL ? "SL" : "TP/SL";
@@ -1303,15 +1298,14 @@ export function AddTPSLModal({
                   }
                 }}
                 tokenSymbol={indexToken.symbol}
-                alternateValue={(() => {
-                  if (closeSize.showSizeInTokens) {
-                    return <UsdValue usd={closeSize.closeSizeUsd} />;
-                  }
-                  if (position.sizeInUsd === 0n) return "0";
-                  const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
-                  const vm = BigInt(indexToken.visualMultiplier ?? 1);
-                  return formatTokenAmount(closeSizeInTokens / vm, indexToken.decimals, indexToken.symbol);
-                })()}
+                tokenLabel={closeSize.tokenLabel}
+                alternateValue={
+                  closeSize.showSizeInTokens ? (
+                    <UsdValue usd={closeSize.closeSizeUsd} />
+                  ) : (
+                    formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
+                  )
+                }
                 rightHeadline={
                   <button
                     type="button"
@@ -1324,6 +1318,7 @@ export function AddTPSLModal({
                     {t`Max:`} <span className="numbers">{closeSize.formattedMaxCloseSize}</span>
                   </button>
                 }
+                maxDecimals={closeSize.inputDecimals}
                 qa="close-size"
               />
               <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
@@ -1471,7 +1466,13 @@ export function AddTPSLModal({
           contentClassName="flex flex-col gap-10"
           wrapped
         >
-          <ExitPriceRow price={activeTriggerPrice} isLong={isLong} isSwap={false} fees={activeFees} />
+          <ExitPriceRow
+            price={activeTriggerPrice}
+            isLong={isLong}
+            isSwap={false}
+            fees={activeFees}
+            visualMultiplier={visualMultiplier}
+          />
           <TradeFeesRow {...(activeFees || {})} feesType="decrease" tradeMath={marketInfo?.tradeMath} />
           <NetworkFeeRow
             executionFee={isGmxAccountExpressUnavailable ? undefined : totalExecutionFee}
