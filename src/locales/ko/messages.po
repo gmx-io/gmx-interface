@@ -13399,6 +13399,10 @@ msgstr "익절매 가격과 손절매 가격에서는 남은 포지션이 최대
 msgid "Repeat transaction"
 msgstr "트랜잭션 반복"
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Allow buying GM in GLV-only markets"
+msgstr "GLV 전용 마켓에서 GM 구매 허용"
+
 #: src/components/OldSubaccountWithdraw/OldSubaccountWithdraw.tsx
 msgid "Withdrawn {balanceFormatted} to main account"
 msgstr "메인 계정으로 {balanceFormatted} 출금 완료"
