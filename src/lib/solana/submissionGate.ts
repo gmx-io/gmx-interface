@@ -40,5 +40,3 @@ class SolanaSubmissionGate {
 }
 
 export const solanaSubmissionGate = new SolanaSubmissionGate();
-export const subscribeToSolanaSubmission = (listener: () => void) => solanaSubmissionGate.subscribe(listener);
-export const getIsSolanaSubmitting = () => solanaSubmissionGate.getIsSubmitting();

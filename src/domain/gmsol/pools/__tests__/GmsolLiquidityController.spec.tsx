@@ -25,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   pools: { sdk: {}, glvs: { refetch: vi.fn() }, refetch: vi.fn() },
   mutate: vi.fn(),
+  trading: true,
+  settings: { savedAllowedSlippage: 30, setSavedAllowedSlippage: vi.fn() },
 }));
 vi.mock("context/PoolsDetailsContext/selectors", () =>
   Object.fromEntries(
@@ -57,7 +59,7 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   useSelector: (key: string) => mocks.selectors[key],
 }));
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ savedAllowedSlippage: 100, setSavedAllowedSlippage: vi.fn() }),
+  useSettings: () => mocks.settings,
 }));
 vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: -501 }) }));
 vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () => mocks.wallet }));
@@ -68,6 +70,9 @@ vi.mock("swr", () => ({ useSWRConfig: () => ({ mutate: mocks.mutate }) }));
 vi.mock("../../useGmsolWalletBalances", async (original) => ({
   ...(await original<object>()),
   useGmsolWalletBalances: () => mocks.balances,
+}));
+vi.mock("../../useSolanaTradingEnabled", () => ({
+  useSolanaTradingEnabled: () => ({ isSolanaTradingEnabled: mocks.trading }),
 }));
 vi.mock("../GmsolPoolsContext", () => ({ useGmsolPools: () => mocks.pools }));
 vi.mock("../useGmsolLiquidityQuote", () => ({ useGmsolLiquidityQuote: () => mocks.quote }));
@@ -108,6 +113,8 @@ const market = GMSOL_MARKETS[0];
 beforeEach(() => {
   vi.resetAllMocks();
   currentOperation = EMPTY_OPERATION;
+  mocks.trading = true;
+  Object.assign(mocks.pools, { isStale: false, glvAccounts: undefined });
   const token = (address: string, symbol: string) => ({
     address,
     symbol,
@@ -418,4 +425,149 @@ it("revokes existing review and deposit eligibility when the pool becomes disabl
   expect(state.error).toBe("Deposits are disabled for this pool.");
   act(() => state.onConfirm());
   expect(mocks.submit).not.toHaveBeenCalled();
+});
+it("keeps a GM-funded GLV deposit available when only unrelated collateral balances fail", async () => {
+  const glvAddress = "7r3XADNMW12k8QiLPaFjW1giYMJNZzUjmDA5HiK7hAPu";
+  const gm = (
+    mocks.selectors.selectDepositMarketTokensData as Record<
+      string,
+      { address: string; symbol: string; walletBalance: bigint | undefined }
+    >
+  )[market.marketTokenAddress];
+  mocks.selectors.selectGlvAndMarketsInfoData = {
+    [glvAddress]: { isGlv: true, glvTokenAddress: glvAddress },
+    [market.marketTokenAddress]: { marketTokenAddress: market.marketTokenAddress },
+  };
+  mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = glvAddress;
+  mocks.selectors.selectPoolsDetailsFirstTokenAddress = market.marketTokenAddress;
+  mocks.selectors.selectPoolsDetailsSelectedMarketAddressForGlv = market.marketTokenAddress;
+  mocks.selectors.selectDepositMarketTokensData = {
+    [market.marketTokenAddress]: gm,
+    [glvAddress]: { ...gm, address: glvAddress, symbol: "GLV" },
+  };
+  Object.assign(mocks.pools, {
+    glvAccounts: [{ address: glvAddress, markets: [{ address: market.marketTokenAddress, isDepositAllowed: true }] }],
+    isStale: false,
+  });
+  mocks.quote.quote = {
+    kind: "glvDeposit",
+    params: {
+      market_token: market.marketTokenAddress,
+      glv_token: glvAddress,
+      market_token_amount: 1000000000n,
+      long_pay_amount: 0n,
+      short_pay_amount: 0n,
+      min_receive_amount: 990000000n,
+    },
+    outputAmount: 1000000000n,
+    longTokenFee: 0n,
+    shortTokenFee: 0n,
+  };
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const view = render(<Consumer />);
+  expect(state.fields[0].token.address).toBe(market.marketTokenAddress);
+  expect(state.fields[0].token.walletBalance).toBe(100000000000n);
+  expect(state.canReview).toBe(true);
+  mocks.balances = { error: new Error("Unrelated collateral balance source offline") };
+  view.rerender(<Consumer />);
+  expect(state.fields[0].token.address).toBe(market.marketTokenAddress);
+  expect(state.fields[0].token.walletBalance).toBe(100000000000n);
+  expect.soft(state.error).toBeUndefined();
+  expect.soft(state.canReview).toBe(true);
+  await act(async () => state.onReview());
+  expect(state.stage).toBe("review");
+  expect(mocks.prepare).toHaveBeenCalledOnce();
+  act(() => state.onCloseReview());
+  mocks.prepare.mockClear();
+  mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "101";
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(false);
+  expect(state.error).toBe("Insufficient token balance");
+  mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "1";
+  mocks.balances = {};
+  view.rerender(<Consumer />);
+  expect(state.error).toBeUndefined();
+  expect(state.canReview).toBe(true);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  expect(mocks.prepare).toHaveBeenCalledOnce();
+  gm.walletBalance = undefined;
+  view.rerender(<Consumer />);
+  expect(state.error).toBe("Wallet balance is unavailable");
+  expect(state.canReview).toBe(false);
+  act(() => state.onConfirm());
+  expect(mocks.submit).not.toHaveBeenCalled();
+  gm.walletBalance = 0n;
+  view.rerender(<Consumer />);
+  expect(state.error).toBe("Insufficient token balance");
+  expect(state.canReview).toBe(false);
+});
+
+it("revokes review when trading becomes unavailable and recovers without changing intent TRD-116", async () => {
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const view = render(<Consumer />);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  mocks.trading = false;
+  view.rerender(<Consumer />);
+  expect.soft(state.canReview).toBe(false);
+  expect.soft(state.error).toBe("Solana trading is unavailable");
+  act(() => state.onConfirm());
+  expect.soft(mocks.submit).not.toHaveBeenCalled();
+  act(() => state.onCloseReview());
+  mocks.prepare.mockClear();
+  act(() => state.onReview());
+  await waitFor(() => expect(state.busy).toBe(false));
+  expect.soft(mocks.prepare).not.toHaveBeenCalled();
+  mocks.trading = true;
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(true);
+  expect(state.error).toBeUndefined();
+});
+
+it("scopes unsigned failures to their originating intent without clearing pending TRD-116", async () => {
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const view = render(<Consumer />);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  act(() => state.onConfirm());
+  const intent = mocks.submit.mock.calls[0][1];
+  act(() => state.onCloseReview());
+  currentOperation = {
+    ...EMPTY_OPERATION,
+    stage: "failed",
+    error: "Transaction cancelled in wallet.",
+    failedIntent: intent,
+  };
+  view.rerender(<Consumer />);
+  expect(state.error).toBe("Transaction cancelled in wallet.");
+  mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "2";
+  view.rerender(<Consumer />);
+  expect.soft(state.error).toBeUndefined();
+  expect.soft(state.stage).toBe("idle");
+  mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "1";
+  view.rerender(<Consumer />);
+  expect(state.error).toBe("Transaction cancelled in wallet.");
+  mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = "another-pool";
+  view.rerender(<Consumer />);
+  expect(state.error).toBeUndefined();
+  currentOperation = {
+    ...currentOperation,
+    failedIntent: undefined,
+    terminalIdentity: { kind: "deposit", owner: "owner", market: market.marketTokenAddress, request: "failed-request" },
+  };
+  view.rerender(<Consumer />);
+  expect(state.error).toBeUndefined();
+  currentOperation = {
+    ...currentOperation,
+    terminalIdentity: undefined,
+    error: "Storage unavailable",
+  };
+  view.rerender(<Consumer />);
+  expect(state.error).toBe("Storage unavailable");
+  currentOperation = { ...currentOperation, stage: "confirming", submission: { signature: "pending" } as never };
+  view.rerender(<Consumer />);
+  expect(state.error).toBe("Storage unavailable");
+  expect(state.stage).toBe("confirming");
+  expect(state.canReview).toBe(false);
 });

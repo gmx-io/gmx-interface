@@ -581,3 +581,36 @@ it("checks the GLV constituent post-deposit amount and exact value caps TRD-116"
     /capacity/
   );
 });
+
+it("rejects disabled raw Shift source and target accounts while preserving withdrawal TRD-116", () => {
+  const sources = input();
+  const marketAddress = sources.glvs[0].markets.find((entry) => entry.isDepositAllowed)!.address;
+  const toMarketAddress = getGmsolShiftTargets(marketAddress).find(
+    (entry) => sources.pools.marketAccounts[entry.marketTokenAddress]
+  )!.marketTokenAddress;
+  const request = {
+    operation: "shift" as const,
+    marketAddress,
+    toMarketAddress,
+    tokenAmount: 50000000n,
+    slippageBps: 100n,
+  };
+  for (const key of [marketAddress, toMarketAddress]) {
+    expect(simulateGmsolLiquidity(sources, request).outputAmount).toBeGreaterThan(0n);
+    const original = sources.pools.marketAccounts[key];
+    const bytes = Buffer.from(original, "base64");
+    // Fixed Rust MarketFlag::Enabled is bit zero at account byte 10.
+    bytes[10] &= ~1;
+    sources.pools.marketAccounts[key] = bytes.toString("base64");
+    expect.soft(() => simulateGmsolLiquidity(sources, request)).toThrow(/disabled/);
+    const withdrawal = simulateGmsolLiquidity(sources, {
+      operation: "withdrawal",
+      marketAddress: key,
+      tokenAmount: request.tokenAmount,
+      slippageBps: 100n,
+    });
+    expect(withdrawal.longOutputAmount + withdrawal.shortOutputAmount).toBeGreaterThan(0n);
+    sources.pools.marketAccounts[key] = original;
+    expect(simulateGmsolLiquidity(sources, request).outputAmount).toBeGreaterThan(0n);
+  }
+});

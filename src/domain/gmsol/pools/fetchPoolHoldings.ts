@@ -1,5 +1,6 @@
 import { address, type Base58EncodedBytes } from "@solana/kit";
 
+import { GMSOL_LP_PROGRAM_ID } from "config/gmsol/program";
 import {
   decodeSolanaTokenBalance,
   isSolanaEmptyAccount,
@@ -13,7 +14,6 @@ import { getSolanaRpcTracker } from "lib/solana/rpc";
 import {
   decodeGmsolStakingPosition,
   GMSOL_LP_POSITION_FILTER,
-  GMSOL_LP_PROGRAM_ID,
   validateGmsolStakingController,
   type GmsolStakingPosition,
 } from "./stakingAccounts";

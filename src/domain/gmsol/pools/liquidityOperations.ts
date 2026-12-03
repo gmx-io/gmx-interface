@@ -39,6 +39,7 @@ export type LiquidityOperation = {
   submission: GmsolLiquiditySubmission | undefined;
   error: string | undefined;
   completedIntent: string | undefined;
+  failedIntent?: string;
   terminalSignature?: string;
   creationSignature?: string;
   terminalIdentity?: GmsolLiquidityRequestIdentity;
@@ -74,6 +75,14 @@ export class LiquidityOperations {
     this.operations.set(owner, { ...this.get(owner), ...next });
     this.listeners.forEach((listener) => listener());
   }
+  setGlobalError(owner: string, error: string) {
+    const state = this.get(owner);
+    this.update(owner, {
+      error,
+      failedIntent: undefined,
+      terminalIdentity: state.stage === "failed" ? undefined : state.terminalIdentity,
+    });
+  }
   read(owner: string) {
     const submission = getGmsolLiquiditySubmission(owner);
     this.update(owner, { submission });
@@ -91,7 +100,7 @@ export class LiquidityOperations {
         }
       }
     } catch (error) {
-      this.update(owner, { error: getGmsolLiquidityErrorMessage(error) });
+      this.setGlobalError(owner, getGmsolLiquidityErrorMessage(error));
     }
   }
   schedule(owner: string) {
@@ -108,7 +117,7 @@ export class LiquidityOperations {
     try {
       await this.refreshers.get(owner)?.();
     } catch (error) {
-      this.update(owner, { error: t`Pool balances could not be refreshed. Please refresh the page.` });
+      this.setGlobalError(owner, t`Pool balances could not be refreshed. Please refresh the page.`);
     }
   }
   async check(owner: string) {
@@ -136,7 +145,12 @@ export class LiquidityOperations {
           this.update(owner, { stage: "prepared" });
         } else {
           clearGmsolLiquiditySubmission(owner, result.request);
-          this.update(owner, { stage: "failed" });
+          this.update(owner, {
+            stage: "failed",
+            failedIntent: this.intents.get(owner),
+            terminalIdentity: result.identity,
+          });
+          this.intents.delete(owner);
         }
         this.update(owner, {
           error:
@@ -185,7 +199,7 @@ export class LiquidityOperations {
       this.read(owner);
     } catch (error) {
       if (error instanceof GmsolLiquidityPendingError) this.update(owner, { stage: "confirming", error: undefined });
-      else this.update(owner, { error: getGmsolLiquidityErrorMessage(error) });
+      else this.setGlobalError(owner, getGmsolLiquidityErrorMessage(error));
     } finally {
       this.checking.delete(owner);
       if (this.get(owner).submission?.signature) this.schedule(owner);
@@ -201,7 +215,7 @@ export class LiquidityOperations {
     if (!session || session.owner !== owner || this.get(owner).busy) return;
     const release = solanaSubmissionGate.acquire(session);
     if (!release) {
-      this.update(owner, { error: t`Another Solana transaction is awaiting the wallet` });
+      this.setGlobalError(owner, t`Another Solana transaction is awaiting the wallet`);
       return;
     }
     try {
@@ -217,7 +231,7 @@ export class LiquidityOperations {
       }
     } catch (error) {
       release();
-      this.update(owner, { error: getGmsolLiquidityErrorMessage(error) });
+      this.setGlobalError(owner, getGmsolLiquidityErrorMessage(error));
       return;
     }
     this.intents.set(owner, intent);
@@ -225,6 +239,7 @@ export class LiquidityOperations {
       busy: true,
       error: undefined,
       completedIntent: undefined,
+      failedIntent: undefined,
       terminalSignature: undefined,
       creationSignature: undefined,
       terminalIdentity: undefined,
@@ -251,9 +266,12 @@ export class LiquidityOperations {
       this.update(owner, { error: getGmsolLiquidityErrorMessage(error) });
       try {
         const pending = this.read(owner);
-        this.update(owner, { stage: pending ? (pending.signature ? "confirming" : "prepared") : "failed" });
+        this.update(owner, {
+          stage: pending ? (pending.signature ? "confirming" : "prepared") : "failed",
+          failedIntent: pending ? undefined : intent,
+        });
       } catch (storageError) {
-        this.update(owner, { error: getGmsolLiquidityErrorMessage(storageError) });
+        this.setGlobalError(owner, getGmsolLiquidityErrorMessage(storageError));
       }
     } finally {
       release();

@@ -3,13 +3,29 @@ import { I18nProvider } from "@lingui/react";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { Operation } from "domain/synthetics/markets/types";
 import { getAppUpdateAction, HIDDEN_IDLE_MS } from "lib/pwa/appUpdateDecision";
 import { useIsAutoReloadBlocked } from "lib/pwa/blockAutoReload";
 
 import { SolanaLiquidityBox } from "components/GmSwap/GmSwapBox/SolanaLiquidityBox";
 const source = vi.hoisted(() => ({ pending: false }));
-vi.mock("context/PoolsDetailsContext/selectors", () => ({ selectPoolsDetailsHasPendingInput: "pending" }));
-vi.mock("context/SyntheticsStateContext/utils", () => ({ useSelector: () => source.pending }));
+vi.mock("context/PoolsDetailsContext/selectors", () => ({
+  selectPoolsDetailsHasPendingInput: "pending",
+  selectPoolsDetailsAvailableOperations: "available",
+  selectPoolsDetailsOperation: "operation",
+  selectPoolsDetailsSetOperation: "setOperation",
+}));
+vi.mock("context/SyntheticsStateContext/selectors/shiftSelectors", () => ({ selectShiftAvailableMarkets: "shift" }));
+vi.mock("context/SyntheticsStateContext/utils", () => ({
+  useSelector: (key: string) =>
+    ({
+      pending: source.pending,
+      available: [Operation.Deposit, Operation.Withdrawal],
+      operation: Operation.Deposit,
+      setOperation: () => undefined,
+      shift: [],
+    })[key],
+}));
 vi.mock("lib/useBreakpoints", () => ({ useBreakpoints: () => ({ isDesktop: false }) }));
 vi.mock("components/GmSwap/GmSwapBox/GmSwapBoxHeader", () => ({ GmSwapBoxHeader: () => null }));
 vi.mock("components/GmSwap/GmSwapBox/PoolLiquidityForm", () => ({ PoolLiquidityForm: () => null }));

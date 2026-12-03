@@ -87,7 +87,8 @@ class GmsolLiquiditySender {
       requireLiquidity(plan.funding.transactionCosts.length === candidates.length, "Missing pool funding budget");
       for (const [index, original] of validated.transactions.entries()) {
         assertSession();
-        requireLiquidity(await fetchSolanaTradingEnabled(), "Solana trading is disabled");
+        if (!(await fetchSolanaTradingEnabled()))
+          throw new GmsolLiquidityError("unavailable", "Solana trading is disabled");
         // Refresh the lifetime without rebuilding the SDK request nonce or reviewed instructions.
         const latest = await retryUntilSolanaSlotReached(() =>
           rpc.getLatestBlockhash({ commitment: "confirmed", minContextSlot: confirmedSlot }).send(options())
@@ -155,7 +156,8 @@ class GmsolLiquiditySender {
         );
         // Verify the actual signed bytes, including wallet-added assertions and live token balances.
         await simulate(signed, true);
-        requireLiquidity(await fetchSolanaTradingEnabled(), "Solana trading is disabled");
+        if (!(await fetchSolanaTradingEnabled()))
+          throw new GmsolLiquidityError("unavailable", "Solana trading is disabled");
         assertSession();
         const signature = getSignatureFromTransaction(signed);
         const previous = getGmsolLiquiditySubmission(plan.owner);

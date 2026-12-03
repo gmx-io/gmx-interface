@@ -75,14 +75,6 @@ export function simulateGmsolLiquidity(
     if ((input.marketTokenAmount ?? 0n) > 0n && (!glv || input.longAmount > 0n || input.shortAmount > 0n)) {
       throw new Error("Invalid Solana GM token deposit");
     }
-    // Market v0.11.0 (7fe4008292ff): version/bump/MarketFlagContainer follow the discriminator;
-    // MarketFlag::Enabled is bit zero. The SDK model omits this execution guard.
-    const MARKET_FLAGS_OFFSET = 10;
-    const MARKET_ENABLED = 1;
-    const marketBytes = Uint8Array.from(atob(sources.pools.marketAccounts[input.marketAddress]), (c) =>
-      c.charCodeAt(0)
-    );
-    if ((marketBytes[MARKET_FLAGS_OFFSET] & MARKET_ENABLED) === 0) throw new Error("Solana pool deposits are disabled");
     if (constituent && !constituent.isDepositAllowed) throw new Error("Solana GLV constituent deposits are disabled");
   } else {
     validateAmount(input.tokenAmount);
@@ -94,6 +86,21 @@ export function simulateGmsolLiquidity(
       !getGmsolShiftTargets(input.marketAddress).some((target) => target.marketTokenAddress === input.toMarketAddress))
   )
     throw new Error(t`Unsupported Solana shift target`);
+  if (input.operation === "deposit" || input.operation === "shift") {
+    // Market v0.11.0 (7fe4008292ff): Enabled is bit zero after discriminator/version/bump.
+    // CreateShiftOperation validates both markets; the SDK model omits this guard.
+    const marketAddresses =
+      input.operation === "shift" ? [input.marketAddress, input.toMarketAddress] : [input.marketAddress];
+    for (const marketAddress of marketAddresses) {
+      const MARKET_FLAGS_OFFSET = 10;
+      const MARKET_ENABLED = 1;
+      const data = sources.pools.marketAccounts[marketAddress];
+      if (!data) throw new Error("Solana pool account is unavailable");
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      if (bytes.length <= MARKET_FLAGS_OFFSET || (bytes[MARKET_FLAGS_OFFSET] & MARKET_ENABLED) === 0)
+        throw new Error("Solana pool deposits or shifts are disabled");
+    }
+  }
   const simulator = createGmsolPoolSimulator({
     ...sources,
     glvs: glv ? [glv] : [],

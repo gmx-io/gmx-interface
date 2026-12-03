@@ -17,6 +17,8 @@ export function getGmsolLiquidityErrorMessage(error: unknown): string {
     return t`Insufficient SOL for liquidity execution fees and account rent`;
   if (error instanceof GmsolLiquidityError) {
     switch (error.code) {
+      case "unavailable":
+        return t`Solana trading is unavailable`;
       case "insufficientToken":
         return t`Insufficient token balance`;
       case "failed":

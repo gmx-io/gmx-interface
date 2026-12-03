@@ -2,12 +2,12 @@ import {
   address,
   getAddressDecoder,
   getAddressEncoder,
+  getBase58Decoder,
   getProgramDerivedAddress,
   type ReadonlyUint8Array,
 } from "@solana/kit";
 
-export const GMSOL_LP_PROGRAM_ID = "LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8";
-export const GMSOL_LP_POSITION_FILTER = "VZMoMoKgZQb";
+import { GMSOL_LP_PROGRAM_ID } from "config/gmsol/program";
 
 // Borsh account layouts including the Anchor discriminator, protocol revision 7fe4008292ff.
 // programs/liquidity-provider/src/lib.rs: Position and LpTokenController.
@@ -34,6 +34,7 @@ const CONTROLLER_LAYOUT = {
 } as const;
 
 const POSITION_DISCRIMINATOR = [170, 188, 143, 228, 122, 64, 247, 208];
+export const GMSOL_LP_POSITION_FILTER = getBase58Decoder().decode(Uint8Array.from(POSITION_DISCRIMINATOR));
 const CONTROLLER_DISCRIMINATOR = [210, 163, 6, 69, 215, 217, 239, 57];
 
 export type GmsolStakingPosition = {

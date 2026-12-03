@@ -34,7 +34,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
     [labels]
   );
   const slippageOptions = useMemo(
-    () => [25, 50, 100, 200, ...(![25, 50, 100, 200].includes(state.slippageBps) ? [state.slippageBps] : [])],
+    () => [...new Set([25, 50, 100, 200, state.slippageBps])].sort((a, b) => a - b),
     [state.slippageBps]
   );
   const isShift = state.operation === Operation.Shift;

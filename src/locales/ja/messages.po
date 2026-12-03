@@ -1837,6 +1837,8 @@ msgid "Paused until {reopenTime}"
 msgstr "{reopenTime}まで一時停止中"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
 msgid "Solana trading is unavailable"
 msgstr ""
 
@@ -13735,7 +13737,6 @@ msgstr "{pools}は{verb}上場廃止されます。入金ができなくなる�
 msgid "Status"
 msgstr "ステータス"
 
-#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
 #: src/domain/gmsol/pools/GmsolLiquidityController.tsx
 msgid "Wallet balance is unavailable"
 msgstr ""

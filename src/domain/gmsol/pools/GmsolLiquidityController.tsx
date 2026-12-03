@@ -21,7 +21,6 @@ import {
   selectPoolsDetailsSelectedMarketAddressForGlv,
   selectPoolsDetailsSetSelectedMarketAddressForGlv,
 } from "context/PoolsDetailsContext/selectors";
-import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import {
   selectTokensData,
   selectGlvAndMarketsInfoData,
@@ -34,6 +33,7 @@ import type {
   PoolLiquidityFormState,
 } from "domain/gmsol/pools/poolLiquidityForm";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
+import { getLpDepositSlippageAmount } from "domain/synthetics/markets/lpMinOutput";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import type { TokenData, TokensData } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
@@ -43,6 +43,7 @@ import { solanaSubmissionGate } from "lib/solana/submissionGate";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
+import { useSolanaTradingEnabled } from "../useSolanaTradingEnabled";
 import { poolHoldingsSlotTracker } from "./PoolHoldingsSlotTracker";
 import { getSolanaBalancesKey, useGmsolWalletBalances } from "../useGmsolWalletBalances";
 import { useGmsolPools } from "./GmsolPoolsContext";
@@ -62,7 +63,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const { mutate } = useSWRConfig();
   const wallet = useSolanaWalletSession();
   const { networkId } = useChainId();
-  const settings = useSettings();
+  const [slippage, setSlippage] = useState(() => getLpDepositSlippageAmount(undefined));
+  const { isSolanaTradingEnabled } = useSolanaTradingEnabled({ enabled: true });
   const rawTokens = useSelector(selectTokensData);
   useSyncExternalStore(poolHoldingsSlotTracker.subscribe, poolHoldingsSlotTracker.getVersion);
   const getMinimumSlot = useCallback(
@@ -126,7 +128,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const isUnrelatedTerminal =
     (operationState.stage === "completed" || operationState.stage === "cancelled") &&
     (operationState.terminalIdentity?.glv ?? operationState.terminalIdentity?.market) !== poolAddress;
-  const operationStage = isUnrelatedTerminal ? "idle" : operationState.stage;
   const sharedBusy = useSyncExternalStore(
     (listener) => solanaSubmissionGate.subscribe(listener),
     () => solanaSubmissionGate.getIsSubmitting()
@@ -203,7 +204,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const firstAmount = first ? parseValue(firstValue || "0", first.decimals) : undefined;
   const secondAmount = short ? parseValue(secondValue || "0", short.decimals) : undefined;
   const tokenAmount = lp ? parseValue(lpValue || "0", lp.decimals) : undefined;
-  const slippage = settings.savedAllowedSlippage;
   const disabledDeposit =
     operation === Operation.Deposit &&
     Boolean(poolInfo?.isDisabled || (marketAddress && marketsInfo?.[marketAddress]?.isDisabled));
@@ -298,12 +298,56 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     slippage,
     receiveNativeSol,
   ]);
+  const fields: PoolLiquidityField[] = [];
+  const field = (
+    key: string,
+    token: TokenData,
+    value: string,
+    onChange: (value: string) => void,
+    choices?: TokenData[]
+  ) => ({
+    key,
+    token,
+    value,
+    onChange,
+    options: choices,
+    onTokenChange: setPayTokenAddress,
+    onMax:
+      token.walletBalance !== undefined && !token.isNative
+        ? () => onChange(formatAmountFree(token.walletBalance!, token.decimals))
+        : undefined,
+  });
+  if (operation === Operation.Deposit && first) {
+    fields.push(
+      field(
+        "first",
+        first,
+        firstValue,
+        setFirstValue,
+        mode === Mode.Pair
+          ? [long, long?.address === WRAPPED_SOL_MINT ? native : undefined].filter((t): t is TokenData => Boolean(t))
+          : options
+      )
+    );
+    if (mode === Mode.Pair && short && long?.address !== short.address)
+      fields.push(field("second", short, secondValue, setSecondValue));
+  } else if (lp) fields.push(field("lp", lp, lpValue, setLpValue));
+  const balanceError = !wallet.address
+    ? undefined
+    : fields.some((entry) => entry.token.walletBalance === undefined)
+      ? t`Wallet balance is unavailable`
+      : fields.some(
+            (entry) => (parseValue(entry.value || "0", entry.token.decimals) ?? 0n) > (entry.token.walletBalance ?? 0n)
+          )
+        ? t`Insufficient token balance`
+        : undefined;
   const quoteReady = Boolean(
-    preview.quote &&
+    isSolanaTradingEnabled &&
+      preview.quote &&
       !disabledDeposit &&
       !preview.error &&
       !payTokensChanged &&
-      (operation !== Operation.Deposit || !balances.error) &&
+      !balanceError &&
       !pools.isStale
   );
   const session = useSyncExternalStore(
@@ -313,14 +357,23 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const latest = useRef({ intent, wallet, session, ready: quoteReady });
   latest.current = { intent, wallet, session, ready: quoteReady };
   const review = prepared?.intent === intent && prepared.session === session ? prepared.plan : undefined;
+  const isUnrelatedFailure =
+    !submission &&
+    operationState.stage === "failed" &&
+    ((operationState.failedIntent !== undefined && operationState.failedIntent !== intent) ||
+      (operationState.terminalIdentity !== undefined &&
+        (operationState.terminalIdentity.glv ?? operationState.terminalIdentity.market) !== poolAddress));
+  const operationStage = isUnrelatedTerminal || isUnrelatedFailure ? "idle" : operationState.stage;
   const operationError =
-    isUnrelatedTerminal || (review && !submission && !operationState.busy) ? undefined : operationState.error;
+    isUnrelatedTerminal || isUnrelatedFailure || (review && !submission && !operationState.busy)
+      ? undefined
+      : operationState.error;
   const quote = review?.quote ?? preview.quote;
   useEffect(() => {
     setPrepared(undefined);
     setError(undefined);
     setStage("idle");
-  }, [wallet.address, wallet.walletId, networkId, poolAddress]);
+  }, [intent, session]);
   const refetchPools = pools.refetch;
   const refresh = useCallback(async () => {
     await Promise.all([
@@ -357,40 +410,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       if (mounted.current) setBusy(false);
     }
   };
-  const fields: PoolLiquidityField[] = [];
-  const field = (
-    key: string,
-    token: TokenData,
-    value: string,
-    onChange: (value: string) => void,
-    choices?: TokenData[]
-  ) => ({
-    key,
-    token,
-    value,
-    onChange,
-    options: choices,
-    onTokenChange: setPayTokenAddress,
-    onMax:
-      token.walletBalance !== undefined && !token.isNative
-        ? () => onChange(formatAmountFree(token.walletBalance!, token.decimals))
-        : undefined,
-  });
-  if (operation === Operation.Deposit && first) {
-    fields.push(
-      field(
-        "first",
-        first,
-        firstValue,
-        setFirstValue,
-        mode === Mode.Pair
-          ? [long, long?.address === WRAPPED_SOL_MINT ? native : undefined].filter((t): t is TokenData => Boolean(t))
-          : options
-      )
-    );
-    if (mode === Mode.Pair && short && long?.address !== short.address)
-      fields.push(field("second", short, secondValue, setSecondValue));
-  } else if (lp) fields.push(field("lp", lp, lpValue, setLpValue));
   const outputs =
     !quote || !lp || !long || !short
       ? []
@@ -424,15 +443,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
                   minimum: quote.params.min_short_receive_amount,
                 },
               ];
-  const balanceError = !wallet.address
-    ? undefined
-    : fields.some((entry) => entry.token.walletBalance === undefined)
-      ? t`Wallet balance is unavailable`
-      : fields.some(
-            (entry) => (parseValue(entry.value || "0", entry.token.decimals) ?? 0n) > (entry.token.walletBalance ?? 0n)
-          )
-        ? t`Insufficient token balance`
-        : undefined;
   return children({
     operation,
     mode,
@@ -454,7 +464,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
             ]
         : [],
     slippageBps: slippage,
-    onSlippageChange: settings.setSavedAllowedSlippage,
+    onSlippageChange: setSlippage,
     markets:
       operation === Operation.Shift
         ? shiftTargets.map((entry) => ({
@@ -483,13 +493,13 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     restoring: wallet.isRestoring,
     busy: busy || operationState.busy || sharedBusy,
     error:
+      (!isSolanaTradingEnabled ? t`Solana trading is unavailable` : undefined) ??
       error ??
       (operation === Operation.Shift && (isGlv || !toMarketAddress || poolInfo?.isDisabled)
         ? t`No compatible GM pools are available for this shift.`
         : undefined) ??
       (disabledDeposit ? t`Deposits are disabled for this pool.` : undefined) ??
       balanceError ??
-      (operation === Operation.Deposit && balances.error ? t`Wallet balance is unavailable` : undefined) ??
       (preview.error ? t`Pool quote is unavailable. Please refresh pool data and try again.` : undefined) ??
       operationError,
     canReview: Boolean(

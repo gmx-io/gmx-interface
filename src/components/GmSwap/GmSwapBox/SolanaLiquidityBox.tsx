@@ -10,10 +10,12 @@ import { Curtain } from "components/TradeBox/Curtain";
 
 import { GmSwapBoxHeader } from "./GmSwapBoxHeader";
 import { PoolLiquidityForm } from "./PoolLiquidityForm";
+import { useGmSwapBoxOperation } from "./useGmSwapBoxOperation";
 
 const Controller = lazy(() => import("domain/gmsol/pools/GmsolLiquidityController"));
 
 export function SolanaLiquidityBox() {
+  useGmSwapBoxOperation();
   useBlockAutoReload(useSelector(selectPoolsDetailsHasPendingInput));
   const { isDesktop: isInCurtain } = useBreakpoints();
   const header = <GmSwapBoxHeader isInCurtain={isInCurtain} />;

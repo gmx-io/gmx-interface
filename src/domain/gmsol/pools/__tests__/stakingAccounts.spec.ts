@@ -7,15 +7,10 @@ import {
 } from "@solana/kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SOLANA_TOKEN_2022_PROGRAM_ID } from "config/gmsol/program";
+import { GMSOL_LP_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID } from "config/gmsol/program";
 
 import { fetchGmsolPoolHoldings } from "../fetchPoolHoldings";
-import {
-  decodeGmsolStakingPosition,
-  getGmsolStakingAddress,
-  GMSOL_LP_PROGRAM_ID,
-  validateGmsolStakingController,
-} from "../stakingAccounts";
+import { decodeGmsolStakingPosition, getGmsolStakingAddress, validateGmsolStakingController } from "../stakingAccounts";
 
 const owner = "23Q3xyAvpD5FqkcQ1WBeppHSyyLqfpwjfA1FFbUVceX9";
 const mint = "7r3XADNMW12k8QiLPaFjW1giYMJNZzUjmDA5HiK7hAPu";
