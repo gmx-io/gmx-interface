@@ -12,6 +12,7 @@ import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { bigMath } from "sdk/utils/bigmath";
 
 import { createGmsolPoolSimulator, type GmsolPoolSimulatorInput } from "./createPoolSimulator";
+import { getGmsolGlvConstituentValuationData } from "./decodeGlv";
 import { decodeGmsolDepositReport, decodeGmsolWithdrawalReport } from "./decodeLiquidityReport";
 import { getGmsolShiftTargets } from "./shiftMarkets";
 
@@ -59,6 +60,10 @@ export function simulateGmsolLiquidity(
     throw new Error("Invalid Solana liquidity slippage");
   const minimum = (amount: bigint) =>
     bigMath.mulDiv(amount, BASIS_POINTS_DIVISOR_BIGINT - input.slippageBps, BASIS_POINTS_DIVISOR_BIGINT);
+  const requireOutput = (...amounts: bigint[]) => {
+    if (amounts.some((amount) => amount < 0n || amount > U64_MAX) || amounts.every((amount) => minimum(amount) === 0n))
+      throw new Error("Solana liquidity output is too small");
+  };
   const glv = input.glvAddress ? sources.glvs?.find((entry) => entry.address === input.glvAddress) : undefined;
   if (input.glvAddress && !glv) throw new Error("Solana GLV is unavailable");
   const constituent = glv?.markets.find((entry) => entry.address === input.marketAddress);
@@ -70,6 +75,14 @@ export function simulateGmsolLiquidity(
     if ((input.marketTokenAmount ?? 0n) > 0n && (!glv || input.longAmount > 0n || input.shortAmount > 0n)) {
       throw new Error("Invalid Solana GM token deposit");
     }
+    // Market v0.11.0 (7fe4008292ff): version/bump/MarketFlagContainer follow the discriminator;
+    // MarketFlag::Enabled is bit zero. The SDK model omits this execution guard.
+    const MARKET_FLAGS_OFFSET = 10;
+    const MARKET_ENABLED = 1;
+    const marketBytes = Uint8Array.from(atob(sources.pools.marketAccounts[input.marketAddress]), (c) =>
+      c.charCodeAt(0)
+    );
+    if ((marketBytes[MARKET_FLAGS_OFFSET] & MARKET_ENABLED) === 0) throw new Error("Solana pool deposits are disabled");
     if (constituent && !constituent.isDepositAllowed) throw new Error("Solana GLV constituent deposits are disabled");
   } else {
     validateAmount(input.tokenAmount);
@@ -130,6 +143,32 @@ export function simulateGmsolLiquidity(
             ? decodeGmsolDepositReport(report)
             : { longTokenFee: 0n, shortTokenFee: 0n, priceImpactUsd20: 0n };
           const outputAmount = output.output_amount();
+          requireOutput(outputAmount);
+          const nextBalance =
+            constituent!.balance +
+            (input.marketTokenAmount ?? 0n) +
+            (report ? decodeGmsolDepositReport(report).minted : 0n);
+          if (nextBalance > U64_MAX || (constituent!.maxAmount > 0n && nextBalance > constituent!.maxAmount))
+            throw new Error("Solana GLV constituent capacity exceeded");
+          if (constituent!.maxValue > 0n) {
+            const account = sources.sdk.Glv.decode_from_base64_with_options(
+              getGmsolGlvConstituentValuationData(glv.data, glv.address, input.marketAddress, nextBalance)
+            );
+            try {
+              const model = account.to_model(glv.supply);
+              try {
+                simulator.insert_glv(model);
+              } finally {
+                model.free();
+              }
+              // Same exact post-deposit pool value / supply calculation as
+              // GlvMarketConfig::validate_balance; no whole-GM price truncation.
+              if (simulator.get_glv_status({ glv_token: glv.address }).total_value.max > constituent!.maxValue)
+                throw new Error("Solana GLV constituent capacity exceeded");
+            } finally {
+              account.free();
+            }
+          }
           return {
             kind: "glvDeposit",
             payWithNativeSol: input.payWithNativeSol ?? false,
@@ -146,6 +185,7 @@ export function simulateGmsolLiquidity(
       const output = simulator.simulate_deposit({ params });
       try {
         const report = decodeGmsolDepositReport(output.report());
+        requireOutput(report.minted);
         return {
           kind: "deposit",
           payWithNativeSol: input.payWithNativeSol ?? false,
@@ -172,6 +212,7 @@ export function simulateGmsolLiquidity(
         const fees = decodeGmsolWithdrawalReport(output.withdraw_report());
         const longOutputAmount = output.long_output_amount();
         const shortOutputAmount = output.short_output_amount();
+        requireOutput(longOutputAmount, shortOutputAmount);
         return {
           kind: "glvWithdrawal",
           params: {
@@ -196,6 +237,7 @@ export function simulateGmsolLiquidity(
       const fees = decodeGmsolWithdrawalReport(output.report());
       const longOutputAmount = output.long_output_amount();
       const shortOutputAmount = output.short_output_amount();
+      requireOutput(longOutputAmount, shortOutputAmount);
       return {
         kind: "withdrawal",
         params: {

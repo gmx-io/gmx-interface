@@ -13,6 +13,7 @@ import { getMaxUsdCapUsdInGmGlvMarket, isGlvInfo } from "domain/synthetics/marke
 import { TokenData, TokensData, convertToUsd, getTokenData } from "domain/synthetics/tokens";
 import { defined } from "lib/guards";
 import { bigintToNumber, getBasisPoints } from "lib/numbers";
+import { bigMath } from "sdk/utils/bigmath";
 import { MarketInfo } from "sdk/utils/markets/types";
 
 type MarketCompositionItem = {
@@ -101,11 +102,24 @@ const getGlvInfoCompositionData = ({
     .filter(defined)
     .sort((a, b) => (b.gmBalanceUsd > a.gmBalanceUsd ? 1 : -1));
 
-  const compositionData = glvInfo.markets
+  const hasUnknownBacking =
+    glvInfo.isBackingByGmSupply &&
+    glvInfo.markets.some((market) => {
+      if (market.gmBalance === 0n) return false;
+      const info = glvAndMarketsInfoData[market.address];
+      const supply = marketTokensData[market.address]?.totalSupply;
+      return !info || !isMarketInfo(info) || supply === undefined || supply === 0n || supply < market.gmBalance;
+    });
+  const compositionData = (hasUnknownBacking ? [] : glvInfo.markets)
     .flatMap((market) => {
       const marketInfo = glvAndMarketsInfoData[market.address];
       if (marketInfo && isMarketInfo(marketInfo)) {
-        return getMarketBackingCompositionData(marketInfo);
+        const backing = getMarketBackingCompositionData(marketInfo);
+        if (!glvInfo.isBackingByGmSupply) return backing;
+        if (market.gmBalance === 0n) return [];
+        const supply = marketTokensData[market.address]?.totalSupply;
+        if (supply === undefined || supply === 0n || supply < market.gmBalance) return [];
+        return backing.map((item) => ({ ...item, amount: bigMath.mulDiv(item.amount, market.gmBalance, supply) }));
       }
 
       return [];

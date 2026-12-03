@@ -277,6 +277,17 @@ async function validateShiftRequest(
 }
 
 export async function validateGmsolLiquidityPlan(plan: GmsolLiquidityPlan) {
+  const quote = plan.quote;
+  const minima =
+    quote.kind === "deposit" || quote.kind === "glvDeposit"
+      ? [quote.params.min_receive_amount ?? 0n]
+      : quote.kind === "shift"
+        ? [quote.params.min_to_market_token_amount ?? 0n]
+        : [quote.params.min_long_receive_amount ?? 0n, quote.params.min_short_receive_amount ?? 0n];
+  requireLiquidity(
+    minima.some((amount) => amount > 0n),
+    "Solana liquidity output is too small"
+  );
   requireLiquidity(
     plan.groups.length > 0 && plan.groups.every((group) => group.length > 0),
     "Empty Solana liquidity transaction group"

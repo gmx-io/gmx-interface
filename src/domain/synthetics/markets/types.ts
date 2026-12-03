@@ -35,6 +35,7 @@ export type GlvInfo = {
   longToken: TokenData;
   shortToken: TokenData;
   markets: GlvMarket[];
+  isBackingByGmSupply?: boolean;
   shiftLastExecutedAt: bigint;
   shiftMinInterval: bigint;
   isDisabled: boolean;
@@ -45,6 +46,7 @@ export type GlvInfo = {
 };
 
 export interface GlvMarket {
+  areZeroCapsUnlimited?: boolean;
   address: string;
   isDisabled: boolean;
   maxMarketTokenBalanceUsd: bigint;

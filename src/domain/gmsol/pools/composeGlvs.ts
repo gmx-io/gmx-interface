@@ -62,9 +62,11 @@ export function composeGmsolGlvs({
         name: glv.name,
         data: glv.data,
         isGlv: true,
+        isBackingByGmSupply: true,
         isDisabled: false,
         markets: glv.markets.map((market) => ({
           address: market.address,
+          areZeroCapsUnlimited: true,
           isDisabled: !market.isDepositAllowed,
           maxMarketTokenBalanceUsd: gmsolUsdToAppUsd(market.maxValue),
           glvMaxMarketTokenBalanceAmount: market.maxAmount,

@@ -50,3 +50,21 @@ export function decodeGmsolGlv(data: string, expectedMint: string) {
     data,
   };
 }
+
+// Build an isolated valuation view for the SDK after simulating the deposit.
+// Only balances change; membership, identity and configuration remain validated.
+export function getGmsolGlvConstituentValuationData(data: string, mint: string, market: string, balance: bigint) {
+  const glv = decodeGmsolGlv(data, mint);
+  if (!glv.markets.some((entry) => entry.address === market)) throw new Error("Unknown Solana GLV constituent");
+  const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  const BALANCE_OFFSET = 64;
+  glv.markets.forEach((entry, index) =>
+    view.setBigUint64(
+      MARKETS_OFFSET + index * ENTRY_SIZE + BALANCE_OFFSET,
+      entry.address === market ? balance : 0n,
+      true
+    )
+  );
+  return btoa(String.fromCharCode(...bytes));
+}

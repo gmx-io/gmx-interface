@@ -12,6 +12,7 @@ import {
 } from "domain/synthetics/markets";
 import type { ERC20Address } from "domain/tokens";
 import { bigMath } from "sdk/utils/bigmath";
+import { U64_MAX } from "sdk/utils/gmsol/units";
 
 import { TokenData, TokensData } from "../tokens";
 import { convertToTokenAmount, convertToUsd } from "../tokens";
@@ -21,10 +22,15 @@ export function getMaxUsdCapUsdInGmGlvMarket(market: GlvMarket, gmToken?: TokenD
     return 0n;
   }
 
-  return bigMath.min(
-    market.maxMarketTokenBalanceUsd,
-    convertToUsd(market.glvMaxMarketTokenBalanceAmount, gmToken.decimals, gmToken.prices.minPrice) ?? 0n
-  );
+  // Solana GlvMarketConfig::validate_balance disables each zero cap independently.
+  const amountCap =
+    market.areZeroCapsUnlimited && market.glvMaxMarketTokenBalanceAmount === 0n
+      ? U64_MAX
+      : market.glvMaxMarketTokenBalanceAmount;
+  const amountCapUsd = convertToUsd(amountCap, gmToken.decimals, gmToken.prices.minPrice) ?? 0n;
+  return market.areZeroCapsUnlimited && market.maxMarketTokenBalanceUsd === 0n
+    ? amountCapUsd
+    : bigMath.min(market.maxMarketTokenBalanceUsd, amountCapUsd);
 }
 
 export function getMaxUsdBuyableAmountInMarketWithGm(

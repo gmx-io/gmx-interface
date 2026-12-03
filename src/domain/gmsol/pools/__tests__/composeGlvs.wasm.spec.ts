@@ -476,3 +476,98 @@ it.each([0, 1])(
     }
   }
 );
+
+it("rejects zero protected output for deposits and single/two-sided withdrawals TRD-116", () => {
+  const sources = input();
+  const marketAddress = sources.glvs[0].markets.find((member) => member.isDepositAllowed)!.address;
+  for (const glvAddress of [undefined, sources.glvs[0].address]) {
+    expect(() =>
+      simulateGmsolLiquidity(sources, {
+        operation: "withdrawal",
+        marketAddress,
+        glvAddress,
+        tokenAmount: 1n,
+        slippageBps: 100n,
+      })
+    ).toThrow(/output is too small/);
+  }
+  for (const amount of [1n, 2n]) {
+    expect(() =>
+      simulateGmsolLiquidity(sources, {
+        operation: "deposit",
+        marketAddress,
+        glvAddress: sources.glvs[0].address,
+        marketTokenAmount: amount,
+        longAmount: 0n,
+        shortAmount: 0n,
+        slippageBps: 9999n,
+      })
+    ).toThrow(/output is too small/);
+  }
+  const valid = simulateGmsolLiquidity(sources, {
+    operation: "deposit",
+    marketAddress,
+    glvAddress: sources.glvs[0].address,
+    marketTokenAmount: 1000000000n,
+    longAmount: 0n,
+    shortAmount: 0n,
+    slippageBps: 100n,
+  });
+  expect(valid.outputAmount).toBeGreaterThan(0n);
+});
+
+it("checks the GLV constituent post-deposit amount and exact value caps TRD-116", () => {
+  const sources = input();
+  const original = sources.glvs[0];
+  const index = original.markets.findIndex((member) => member.isDepositAllowed);
+  const member = original.markets[index];
+  const amount = 1000000000n;
+  const request = {
+    operation: "deposit" as const,
+    marketAddress: member.address,
+    glvAddress: original.address,
+    marketTokenAmount: amount,
+    longAmount: 0n,
+    shortAmount: 0n,
+    slippageBps: 100n,
+  };
+  const withCaps = (maxAmount: bigint, maxValue: bigint) => {
+    const bytes = Uint8Array.from(Buffer.from(original.data, "base64"));
+    const view = new DataView(bytes.buffer);
+    // Fixed protocol GlvMarketConfig: amount u64 at +32, value u128 at +48.
+    view.setBigUint64(456 + index * 80 + 32, maxAmount, true);
+    view.setBigUint64(456 + index * 80 + 48, maxValue & ((1n << 64n) - 1n), true);
+    view.setBigUint64(456 + index * 80 + 56, maxValue >> 64n, true);
+    sources.glvs = [{ ...original, ...decodeGmsolGlv(Buffer.from(bytes).toString("base64"), original.address) }];
+  };
+  for (const [maxAmount, maxValue, allowed] of [
+    [0n, 0n, true],
+    [member.balance + amount, 0n, true],
+    [member.balance + amount - 1n, 0n, false],
+    [member.balance, 0n, false],
+    [0n, 1n, false],
+    [0n, 10n ** 35n, true],
+  ] as const) {
+    withCaps(maxAmount, maxValue);
+    if (allowed) expect(simulateGmsolLiquidity(sources, request).outputAmount).toBeGreaterThan(0n);
+    else expect(() => simulateGmsolLiquidity(sources, request)).toThrow(/capacity/);
+  }
+  // Independent SDK valuation path: a fixed account view holding only the
+  // post-deposit member balance. GM-as-pay does not mutate the underlying pool.
+  const valueBytes = Uint8Array.from(Buffer.from(original.data, "base64"));
+  const valueView = new DataView(valueBytes.buffer);
+  original.markets.forEach((_, i) =>
+    valueView.setBigUint64(456 + i * 80 + 64, i === index ? member.balance + amount : 0n, true)
+  );
+  const valueGlv = { ...original, ...decodeGmsolGlv(Buffer.from(valueBytes).toString("base64"), original.address) };
+  const exactCap =
+    composeGmsolGlvs({ ...sources, glvs: [valueGlv], balances: undefined })[original.address].poolValueMax / 10n ** 10n;
+  withCaps(0n, exactCap);
+  expect(simulateGmsolLiquidity(sources, request).outputAmount).toBeGreaterThan(0n);
+  withCaps(0n, exactCap - 1n);
+  expect(() => simulateGmsolLiquidity(sources, request)).toThrow(/capacity/);
+  withCaps(member.balance, 0n);
+  expect(() => simulateGmsolLiquidity(sources, { ...request, marketTokenAmount: 0n, shortAmount: 1000000n })).toThrow(
+    /capacity/
+  );
+});
