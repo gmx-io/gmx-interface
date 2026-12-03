@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WALLET_BATCH_CONFIRMED_LATE_ERROR, WALLET_BATCH_PENDING_ERROR } from "lib/errors/customErrors";
+import { TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { getIsWalletBatchingDisabledForSession, getWalletBatchingSessionKey } from "lib/wallets/walletBatchingSession";
 
 import { assertNoPendingWalletBatch, sendWalletCalls, type WalletCallsBatch } from "../sendWalletCalls";
 
 const mocks = vi.hoisted(() => ({
   sendCalls: vi.fn(),
+  getConnectorClient: vi.fn(),
   getCallsStatus: vi.fn(),
   pushEvent: vi.fn(),
   now: 0,
@@ -15,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@wagmi/core", () => ({
   getAccount: () => ({ connector: { uid: "connector", id: mocks.connectorId } }),
-  sendCalls: mocks.sendCalls,
+  getConnectorClient: mocks.getConnectorClient,
   getCallsStatus: mocks.getCallsStatus,
 }));
 // waiting for the status only moves a fake clock, so the timeout runs out instantly
@@ -70,6 +72,7 @@ describe("sendWalletCalls", () => {
     mocks.now = 0;
     mocks.connectorId = "io.metamask";
     vi.spyOn(Date, "now").mockImplementation(() => mocks.now);
+    mocks.getConnectorClient.mockResolvedValue({ chain: { id: CHAIN_ID }, sendCalls: mocks.sendCalls });
     mocks.sendCalls.mockResolvedValue({ id: "bundle" });
     mocks.getCallsStatus.mockResolvedValue({
       status: "success",
@@ -85,11 +88,36 @@ describe("sendWalletCalls", () => {
     await expect(send(account, { onOutcome })).resolves.toEqual({ transactionHash: "0xhash" });
 
     expect(mocks.sendCalls).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ account, calls: [APPROVE, ACTION], chainId: CHAIN_ID, forceAtomic: true })
+      expect.objectContaining({
+        account,
+        calls: [APPROVE, ACTION],
+        chain: expect.objectContaining({ id: CHAIN_ID }),
+        forceAtomic: true,
+      })
     );
     expect(getOutcomes()).toEqual(["sent", "confirmed"]);
     expect(onOutcome.mock.calls.map(([outcome]) => outcome)).toEqual(["sent", "confirmed"]);
+    expect(getIsDisabled(account)).toBe(false);
+  });
+
+  it("does not submit or disable batching if ownership changes while resolving the connector", async () => {
+    const account = nextAccount();
+    const client = Promise.withResolvers<object>();
+    mocks.getConnectorClient.mockReturnValue(client.promise);
+    let active = true;
+    const pending = sendWalletCalls({
+      chainId: CHAIN_ID,
+      account,
+      calls: [APPROVE, ACTION],
+      batch: { calls: [APPROVE], flow: "trade", atomicStatus: "ready" },
+      validateBeforeSend: () => {
+        if (!active) throw new TransactionCancelledError();
+      },
+    });
+    active = false;
+    client.resolve({ chain: { id: CHAIN_ID }, sendCalls: mocks.sendCalls });
+    await expect(pending).rejects.toThrow("Transaction cancelled");
+    expect(mocks.sendCalls).not.toHaveBeenCalled();
     expect(getIsDisabled(account)).toBe(false);
   });
 

@@ -335,6 +335,7 @@ export function SyntheticsStateContextProvider({
 
   const tradeboxState = useTradeboxState(chainId, isTradePage, {
     networkId,
+    walletAccount,
     marketsInfoData: marketsInfo.marketsInfoData,
     marketsData: markets.marketsData,
     tokensData: tokensDataResult.tokensData,
@@ -344,7 +345,12 @@ export function SyntheticsStateContextProvider({
     jitLiquidityMap: jitLiquidityData.jitLiquidityMap,
   });
 
-  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData);
+  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData, {
+    viewedAccount: account,
+    walletAccount,
+    networkId,
+    srcChainId,
+  });
 
   const timePerios = useMemo(() => getTimePeriodsInSeconds(), []);
 

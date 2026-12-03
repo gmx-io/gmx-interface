@@ -1,6 +1,6 @@
 import { QueryFunction } from "@taskworld.com/rereselect";
 
-import { selectJitLiquidityMap } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectChainId, selectJitLiquidityMap } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectTradeboxAvailableTokensOptions,
   selectTradeboxFromTokenAddress,
@@ -19,6 +19,7 @@ import {
 } from "domain/synthetics/markets";
 import { createTokenSortSequenceComparator } from "domain/tokens/utils";
 import { CHART_PERIODS } from "lib/legacy";
+import { isChartAvailableForToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 
 export { selectChartToken } from "../shared/marketSelectors";
@@ -31,14 +32,27 @@ function getAvailableChartTokensInternal(q: QueryFunction<SyntheticsState>, forS
     return [];
   }
 
-  const { swapTokens, indexTokens, sortedLongAndShortTokens, sortedIndexTokensWithPoolValue } = q(
+  const { swapTokens, indexTokens, sortedAllMarkets, sortedLongAndShortTokens, sortedIndexTokensWithPoolValue } = q(
     selectTradeboxAvailableTokensOptions
   );
 
   const availableChartTokens = forSwap ? swapTokens : indexTokens;
   const currentSortReferenceList = forSwap ? sortedLongAndShortTokens : sortedIndexTokensWithPoolValue;
 
-  return [...availableChartTokens].sort(createTokenSortSequenceComparator(currentSortReferenceList));
+  const chainId = q(selectChainId);
+  // These markets supply charts for their own index mints, independent of the EVM chart-symbol catalogue.
+  let marketChartAddresses: Set<string> | undefined;
+  if (!forSwap) {
+    for (const market of sortedAllMarkets) {
+      if (market.tradeMath === "gmsol") {
+        (marketChartAddresses = marketChartAddresses ?? new Set()).add(market.indexTokenAddress);
+      }
+    }
+  }
+
+  return availableChartTokens
+    .filter((token) => marketChartAddresses?.has(token.address) || isChartAvailableForToken(chainId, token.symbol))
+    .sort(createTokenSortSequenceComparator(currentSortReferenceList));
 }
 
 export const selectAvailableChartTokens = createSelector(function selectAvailableChartTokensImpl(q) {

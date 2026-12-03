@@ -50,6 +50,20 @@ export function getPositionCloseSizeDeltaUsdForDisplay(sizeDeltaUsd: bigint, pos
     : sizeDeltaUsd;
 }
 
+export function getPositionCloseSizeDeltaUsdForUpdate({
+  inputSizeDeltaUsd,
+  storedSizeDeltaUsd,
+  positionSizeUsd,
+}: {
+  inputSizeDeltaUsd: bigint;
+  storedSizeDeltaUsd: bigint;
+  positionSizeUsd: bigint | undefined;
+}) {
+  return inputSizeDeltaUsd === getPositionCloseSizeDeltaUsdForDisplay(storedSizeDeltaUsd, positionSizeUsd)
+    ? storedSizeDeltaUsd
+    : inputSizeDeltaUsd;
+}
+
 export function getPositionCloseSizeDeltaUsdForPayload(sizeDeltaUsd: bigint, isFullClose: boolean) {
   return isFullClose ? FULL_POSITION_CLOSE_SIZE_DELTA_USD : sizeDeltaUsd;
 }

@@ -26,7 +26,7 @@ vi.mock("lib/solana/SolanaWalletSessionSync", () => ({
 }));
 
 function createWallet(address: string, walletId: string): SolanaConnectedWallet {
-  return { address, walletId, disconnect: vi.fn().mockResolvedValue(undefined) };
+  return { address, walletId, disconnect: vi.fn().mockResolvedValue(undefined), signTransaction: undefined };
 }
 
 async function setup() {

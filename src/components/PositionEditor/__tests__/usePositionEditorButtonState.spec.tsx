@@ -1,0 +1,534 @@
+import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { zeroAddress, zeroHash } from "viem";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ARBITRUM, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
+import { StateCtx } from "context/SyntheticsStateContext/utils";
+import type { ExpressTxnParams } from "domain/synthetics/express";
+import type { OrderBatch } from "domain/synthetics/orders/orderBatch";
+import type { OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
+import { Operation } from "domain/synthetics/trade/usePositionEditorState";
+import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE } from "domain/testUtils/mockChainData";
+import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
+import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
+import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
+import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
+import { ETH_TOKEN, NATIVE_ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import { renderHookProbe } from "domain/testUtils/renderHookProbe";
+import { buildTpSlPositionInfo } from "domain/tpsl/sidecar";
+import type { WalletCallsBatch } from "lib/transactions/sendWalletCalls";
+import { getRawRelayerParams } from "sdk/utils/express";
+import { OrderType } from "sdk/utils/orders/types";
+import { getBatchExternalCalls } from "sdk/utils/orderTransactions";
+import { getPositionKey } from "sdk/utils/positions";
+import type { SignedTokenPermit } from "sdk/utils/tokens/types";
+
+import { PositionEditor } from "../PositionEditor";
+import { usePositionEditorButtonState } from "../usePositionEditorButtonState";
+
+vi.mock("domain/synthetics/paxosTransit/useIsSwapTabPaxosOffered", () => ({
+  useIsSwapTabPaxosOffered: () => ({ isOffered: false }),
+}));
+vi.mock("components/TradeBox/ExpressTradingWarningCard", () => ({ ExpressTradingWarningCard: () => null }));
+vi.mock("../PositionEditorAdvancedRows", () => ({ PositionEditorAdvancedRows: () => null }));
+
+const io = vi.hoisted(() => ({
+  network: undefined as NetworkId | undefined,
+  express: undefined as ExpressTxnParams | undefined,
+  ready: true,
+  walletOwner: undefined as string | undefined,
+  quote: undefined as Promise<ExpressTxnParams | undefined> | undefined,
+  disableValidation: false,
+  sendable: true,
+  pending: undefined as OrderTxnSender["pendingSubmission"],
+  approve: vi.fn(),
+  approvals: [] as string[],
+  batch: undefined as WalletCallsBatch | undefined,
+  connect: vi.fn(),
+  init: vi.fn(() => ({ metricId: "position:1", requestId: "1" })),
+  submitted: vi.fn(),
+  invalid: vi.fn(),
+  error: vi.fn(),
+  report: vi.fn(),
+  callback: vi.fn(),
+  send: vi.fn<OrderTxnSender["sendOrderTxn"]>(),
+}));
+vi.mock("lib/chains", async (original) => ({
+  ...(await original<object>()),
+  useChainId: () => ({ chainId: ARBITRUM, networkId: io.network ?? ARBITRUM }),
+}));
+vi.mock("domain/synthetics/orders/useOrderTxnSender", async (original) => ({
+  ...(await original<object>()),
+  useOrderTxnSender: () => ({
+    isWalletReady: io.ready,
+    blockingError: {},
+    pendingSubmission: io.pending,
+    isWalletOwner: (account: string | undefined) => {
+      if (!io.ready || !account) return false;
+      const activeOwner = io.walletOwner ?? (io.network === SOLANA_NETWORK_ID ? owner : MOCK_ACCOUNT);
+      return io.network === SOLANA_NETWORK_ID
+        ? activeOwner === account
+        : activeOwner.toLowerCase() === account.toLowerCase();
+    },
+    getOrderBatchError: () => ({}),
+    getNativeFeeReserve: () => ({ amount: 30_892_280n, isUnavailable: false }),
+    getIsOrderBatchSendable: (batch: OrderBatch | undefined) => Boolean(batch && io.sendable),
+    makeOrderTxnCallback: io.callback,
+    sendOrderTxn: io.send,
+  }),
+}));
+vi.mock("context/ConnectModalContext/ConnectModalContext", () => ({
+  useConnectModal: () => ({ openConnectModal: io.connect }),
+}));
+vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
+  useSettings: () => ({ isPnlInLeverage: false, shouldDisableValidationForTesting: io.disableValidation }),
+}));
+vi.mock("context/TokenPermitsContext/TokenPermitsContextProvider", () => ({
+  useTokenPermitsContext: () => ({ isClassicEnabled: true, classicTokenPermits: permits }),
+}));
+vi.mock("domain/synthetics/express/useRelayerFeeHandler", () => ({
+  useExpressOrdersParams: () => ({
+    expressParams: io.express,
+    expressParamsPromise: io.quote ?? Promise.resolve(io.express),
+  }),
+}));
+vi.mock("domain/tokens/useTokenApproval", () => ({
+  useTokenApproval: ({ skip }: { skip: boolean }) => ({
+    tokensToApprove: skip ? [] : io.approvals,
+    isAllowanceLoaded: true,
+    isApproving: false,
+    handleApprove: io.approve,
+    approvalBatch: skip ? undefined : io.batch,
+  }),
+}));
+vi.mock("lib/chains/getMultipleWalletExtensionsChainError", () => ({
+  useMultipleWalletExtensionsChainError: () => ({}),
+}));
+vi.mock("lib/useHasOutdatedUi", () => ({ useHasOutdatedUi: () => false }));
+vi.mock("lib/helperToast", () => ({ helperToast: { error: io.error } }));
+vi.mock("lib/metrics/utils", async (original) => ({
+  ...(await original<object>()),
+  initEditCollateralMetricData: io.init,
+  sendOrderSubmittedMetric: io.submitted,
+  sendTxnValidationErrorMetric: io.invalid,
+}));
+vi.mock("lib/metrics/reportHandledRejection", () => ({ reportHandledRejection: () => io.report }));
+vi.mock("lib/userAnalytics", () => ({ userAnalytics: { pushEvent: vi.fn() } }));
+
+const permits: SignedTokenPermit[] = [
+  {
+    owner: MOCK_ACCOUNT,
+    spender: zeroAddress,
+    token: USDC_TOKEN.address,
+    deadline: 0n,
+    value: 1n,
+    v: 27,
+    r: zeroHash,
+    s: zeroHash,
+    onchainParams: { name: "USD Coin", version: "2", nonce: 0n },
+  },
+];
+const evmPosition = createMockPositionInfo({ account: MOCK_ACCOUNT });
+const evmTokens = {
+  [USDC_TOKEN.address]: USDC_TOKEN,
+  [ETH_TOKEN.address]: ETH_TOKEN,
+  [NATIVE_ETH_TOKEN.address]: NATIVE_ETH_TOKEN,
+};
+const owner = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+
+// This shared-form spec cannot statically import the Solana token registry.
+async function loadSolanaFixture() {
+  const [{ GMSOL_MARKETS }, { getGmsolNativeToken, getGmsolTokenBySymbol, getGmsolWrappedToken }] = await Promise.all([
+    import("config/gmsol/markets"),
+    import("config/gmsol/tokenLookup"),
+  ]);
+  const usd = 10n ** 30n;
+  const solPrice = { minPrice: 200n * usd, maxPrice: 200n * usd };
+  const index = { ...getGmsolTokenBySymbol("SOL")!, prices: solPrice };
+  const wrapped = { ...getGmsolWrappedToken(), prices: solPrice, walletBalance: 10n ** 9n };
+  const native = { ...getGmsolNativeToken(), prices: solPrice, walletBalance: 10n ** 9n };
+  const short = { ...getGmsolTokenBySymbol("USDC")!, prices: { minPrice: usd, maxPrice: usd } };
+  const market = GMSOL_MARKETS.find(
+    (item) =>
+      item.indexTokenAddress === index.address &&
+      item.longTokenAddress === wrapped.address &&
+      item.shortTokenAddress === short.address
+  )!;
+  const solMarket = createMockMarketInfo(index, {
+    ...market,
+    tradeMath: "gmsol",
+    longToken: wrapped,
+    shortToken: short,
+  });
+  const position = buildTpSlPositionInfo({
+    positionKey: getPositionKey(owner, market.marketTokenAddress, wrapped.address, true),
+    marketInfo: solMarket,
+    collateralToken: wrapped,
+    isIncrease: true,
+    sizeDeltaUsd: 200n * usd,
+    sizeDeltaInTokens: 10n ** 9n,
+    collateralDeltaAmount: 500_000_000n,
+    collateralUsd: 100n * usd,
+    remainingCollateralUsd: 100n * usd,
+    remainingCollateralAmount: 500_000_000n,
+    netValue: 100n * usd,
+    markPrice: solPrice.minPrice,
+    entryPrice: solPrice.minPrice,
+    liquidationPrice: 105n * usd,
+    leverage: 20_000n,
+  })!;
+  const tokens = {
+    [wrapped.address]: wrapped,
+    [native.address]: native,
+    [short.address]: short,
+    [index.address]: index,
+  };
+  return { position, tokens, wrapped, native, otherOwner: GMSOL_MARKETS[0].marketTokenAddress };
+}
+let solana: Awaited<ReturnType<typeof loadSolanaFixture>>;
+beforeAll(async () => {
+  solana = await loadSolanaFixture();
+});
+
+function mount(operation: Operation, useNative = false, viewedAccount?: string, showEditor = false) {
+  const isGmsol = io.network === SOLANA_NETWORK_ID;
+  const position = isGmsol ? solana.position : evmPosition;
+  const state = createMockSyntheticsState({
+    marketInfo: position.marketInfo,
+    positionsInfoData: { [position.key]: position },
+    account: viewedAccount ?? position.account,
+    tokensData: isGmsol ? solana.tokens : evmTokens,
+  });
+  state.tokenPermitsState = { ...state.tokenPermitsState, tokenPermits: [] };
+  if (!isGmsol) {
+    state.globals.gasLimits = MOCK_GAS_LIMITS;
+    state.globals.gasPrice = MOCK_GAS_PRICE;
+  }
+  const close = vi.fn();
+  const setAmount = vi.fn();
+  state.positionEditor = {
+    ...state.positionEditor,
+    operation,
+    depositMode: "now",
+    editingPositionKey: position.key,
+    selectedCollateralAddressMap: useNative ? { [position.collateralTokenAddress]: zeroAddress } : {},
+    isCollateralTokenFromGmxAccount: false,
+    collateralInputValue: isGmsol ? "0.01" : "1",
+    setEditingPositionKey: close,
+    setCollateralInputValue: setAmount,
+  };
+  const view = renderHookProbe(
+    () => usePositionEditorButtonState(operation, false),
+    undefined,
+    ({ children }: { children?: ReactNode }) => (
+      <MemoryRouter>
+        <I18nProvider i18n={i18n}>
+          <StateCtx.Provider value={state}>
+            {children}
+            {showEditor && <PositionEditor />}
+          </StateCtx.Provider>
+        </I18nProvider>
+      </MemoryRouter>
+    )
+  );
+  return {
+    ...view,
+    close,
+    setAmount,
+    position,
+    submit: () =>
+      act(async () => {
+        await view.result.current.onSubmit();
+      }),
+  };
+}
+
+beforeEach(() => {
+  i18n.load("en", {});
+  i18n.activate("en");
+  vi.clearAllMocks();
+  io.network = ARBITRUM;
+  io.ready = true;
+  io.sendable = true;
+  io.pending = undefined;
+  io.approvals = [];
+  io.batch = undefined;
+  io.express = undefined;
+  io.walletOwner = undefined;
+  io.quote = undefined;
+  io.disableValidation = false;
+  io.callback.mockImplementation(() => ({
+    network: io.network === SOLANA_NETWORK_ID ? "solana" : "evm",
+    callback: vi.fn(),
+  }));
+  io.send.mockRejectedValue(new Error("Rejected by user"));
+});
+afterEach(cleanup);
+
+describe("Edit collateral submission", () => {
+  it.each([Operation.Deposit, Operation.Withdraw])(
+    "uses the position target and keeps the editor on rejection: EVM %s",
+    async (operation) => {
+      if (operation === Operation.Deposit) {
+        io.approvals = [USDC_TOKEN.address];
+        io.batch = { calls: [{ to: zeroAddress, data: "0x" }], flow: "editCollateral", atomicStatus: "supported" };
+      }
+      const view = mount(operation);
+      expect(view.result.current.disabled).toBe(false);
+      await view.submit();
+      expect(io.send).toHaveBeenCalledTimes(1);
+      const [submission] = io.send.mock.calls[0];
+      expect(submission.orderBatch.origin).toBe("editCollateral");
+      expect(submission.orderBatch.target).toEqual({ positionKey: view.position.key, orderKey: undefined });
+      expect(submission.orderBatch.evmTxnParams?.createOrderParams).toHaveLength(1);
+      expect(submission.batchFlow).toBe(operation === Operation.Deposit ? "editCollateral" : undefined);
+      expect(submission.walletCallsBatch).toBe(io.batch);
+      expect(submission.tokenPermits).toBe(permits);
+      expect(io.init).toHaveBeenCalledWith(
+        expect.objectContaining({
+          chainId: ARBITRUM,
+          orderType: operation === Operation.Deposit ? OrderType.MarketIncrease : OrderType.MarketDecrease,
+        })
+      );
+      expect(io.submitted).toHaveBeenCalledWith("position:1");
+      expect(io.callback).toHaveBeenCalledWith(expect.objectContaining({ metricId: "position:1", requestId: "1" }));
+      expect(io.approve).not.toHaveBeenCalled();
+      expect(io.report).toHaveBeenCalledTimes(1);
+      expect(view.close).not.toHaveBeenCalled();
+    }
+  );
+
+  it("does not dismiss a one-click submission before the relay accepts it", async () => {
+    const { address } = USDC_TOKEN;
+    io.express = {
+      chainId: ARBITRUM,
+      isGmxAccount: false,
+      subaccount: createMockSubaccount(),
+      subaccountValidations: undefined,
+      gasPaymentValidations: {
+        isGasPaymentTokenBalanceLoaded: true,
+        isOutGasTokenBalance: false,
+        isValid: true,
+        needGasPaymentTokenApproval: false,
+      },
+      gasPaymentParams: {
+        gasPaymentToken: USDC_TOKEN,
+        relayFeeToken: USDC_TOKEN,
+        gasPaymentTokenAddress: address,
+        relayerFeeTokenAddress: address,
+        relayerFeeAmount: 1n,
+        gasPaymentTokenAmount: 1n,
+        totalRelayerFeeTokenAmount: 1n,
+        gasPaymentTokenAsCollateralAmount: 0n,
+      },
+      gasLimit: 100_000n,
+      l1GasLimit: 0n,
+      gasPrice: 1n,
+      executionFeeAmount: 0n,
+      executionGasLimit: 0n,
+      estimationMethod: "estimateGas",
+      relayParamsPayload: getRawRelayerParams({
+        chainId: ARBITRUM,
+        gasPaymentTokenAddress: address,
+        relayerFeeTokenAddress: address,
+        feeParams: { feeToken: address, feeAmount: 1n, feeSwapPath: [] },
+        externalCalls: getBatchExternalCalls({ createOrderParams: [], updateOrderParams: [], cancelOrderParams: [] }),
+        tokenPermits: [],
+      }),
+    };
+    const response = Promise.withResolvers<never>();
+    io.send.mockReturnValueOnce(response.promise);
+    const view = mount(Operation.Deposit);
+    await act(async () => {
+      void view.result.current.onSubmit();
+    });
+    expect(io.send).toHaveBeenCalledWith(
+      expect.objectContaining({ expressParams: io.express, callback: expect.objectContaining({ network: "evm" }) })
+    );
+    expect(io.init).toHaveBeenCalledWith(
+      expect.objectContaining({ subaccount: io.express.subaccount, isExpress: true })
+    );
+    expect(view.close).not.toHaveBeenCalled();
+    const refusal = new Error("Relay refused");
+    await act(async () => {
+      response.reject(refusal);
+    });
+    expect(io.report).toHaveBeenCalledWith(refusal);
+    expect(view.close).not.toHaveBeenCalled();
+  });
+
+  it("a separate approval runs before a deposit metric or send", async () => {
+    io.approvals = [USDC_TOKEN.address];
+    const view = mount(Operation.Deposit);
+    await view.submit();
+    expect(io.approve).toHaveBeenCalledOnce();
+    expect(io.init).not.toHaveBeenCalled();
+    expect(io.send).not.toHaveBeenCalled();
+    expect(view.close).not.toHaveBeenCalled();
+  });
+
+  it("reserves SOL for native deposits but leaves WSOL and Arbitrum USDC available", () => {
+    for (const [network, useNative, half, max] of [
+      [SOLANA_NETWORK_ID, true, "0.48455386", "0.96910772"],
+      [SOLANA_NETWORK_ID, false, "0.5", "1"],
+      [ARBITRUM, false, "5000", "10000"],
+    ] as const) {
+      io.network = network;
+      const view = mount(Operation.Deposit, useNative, undefined, true);
+      fireEvent.mouseDown(screen.getByText("50%"));
+      expect(view.setAmount).toHaveBeenLastCalledWith(half);
+      fireEvent.click(screen.getByText("Max", { exact: true }));
+      expect(view.setAmount).toHaveBeenLastCalledWith(max);
+      view.unmount();
+    }
+  });
+
+  it.each([Operation.Deposit, Operation.Withdraw])(
+    "preserves the native vs wrapped choice on %s without EVM approvals or an estimate",
+    async (operation) => {
+      io.network = SOLANA_NETWORK_ID;
+      const { position, wrapped, native } = solana;
+      for (const useNative of [false, true]) {
+        const view = mount(operation, useNative);
+        expect(view.result.current.disabled).toBe(false);
+        await view.submit();
+        const [submission] = io.send.mock.lastCall!;
+        expect(submission.orderBatch).toMatchObject({
+          origin: "editCollateral",
+          target: { positionKey: position.key, orderKey: undefined },
+          evmTxnParams: undefined,
+        });
+        expect(submission.orderBatch.createOrderParams).toEqual([
+          expect.objectContaining({
+            receiver: owner,
+            collateralTokenAddress: wrapped.address,
+            collateralDeltaAmount: 10_000_000n,
+            [operation === Operation.Deposit ? "payTokenAddress" : "receiveTokenAddress"]: useNative
+              ? native.address
+              : wrapped.address,
+          }),
+        ]);
+        expect(submission.walletCallsBatch).toBeUndefined();
+        expect(submission.tokenPermits).toBeUndefined();
+        expect(io.init).toHaveBeenCalledWith(expect.objectContaining({ chainId: SOLANA_NETWORK_ID }));
+        expect(view.close).not.toHaveBeenCalled();
+        view.unmount();
+      }
+      expect(io.send).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it.each([ARBITRUM, SOLANA_NETWORK_ID] as const)(
+    "a different active wallet cannot approve or submit a viewed account's position (%s)",
+    async (network) => {
+      io.network = network;
+      io.disableValidation = true;
+      if (network === ARBITRUM) io.approvals = [USDC_TOKEN.address];
+      const view = mount(Operation.Deposit);
+      expect(view.result.current.disabled).toBe(false);
+      // The address in the dashboard and the rendered button remain A, but the live wallet switched to B.
+      io.walletOwner = network === ARBITRUM ? zeroAddress : solana.otherOwner;
+      await view.submit();
+      expect(io.approve).not.toHaveBeenCalled();
+      expect(io.init).not.toHaveBeenCalled();
+      expect(io.send).not.toHaveBeenCalled();
+      view.rerender();
+      expect(view.result.current.disabled).toBe(true);
+      expect(view.result.current.text).toBe("Connect the wallet that owns this position");
+      io.walletOwner = view.position.account;
+      io.approvals = [];
+      view.rerender();
+      await view.submit();
+      expect(io.send).toHaveBeenCalledOnce();
+      expect(io.send.mock.calls[0][0].orderBatch.createOrderParams[0].receiver).toBe(view.position.account);
+      expect(view.close).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([ARBITRUM, SOLANA_NETWORK_ID] as const)(
+    "a wallet matching the viewed address does not own another position still in the snapshot (%s)",
+    async (network) => {
+      io.network = network;
+      io.disableValidation = true;
+      io.walletOwner = network === ARBITRUM ? zeroAddress : solana.otherOwner;
+      const view = mount(Operation.Deposit, false, io.walletOwner);
+      expect(view.result.current.disabled).toBe(true);
+      await view.submit();
+      expect(io.approve).not.toHaveBeenCalled();
+      expect(io.init).not.toHaveBeenCalled();
+      expect(io.send).not.toHaveBeenCalled();
+
+      // The independently matching signer may submit, but never to the stale viewed account.
+      io.walletOwner = view.position.account;
+      view.rerender();
+      await view.submit();
+      expect(io.send).toHaveBeenCalledOnce();
+      expect(io.send.mock.calls[0][0].orderBatch.createOrderParams[0].receiver).toBe(view.position.account);
+    }
+  );
+
+  it.each([ARBITRUM, SOLANA_NETWORK_ID] as const)(
+    "rechecks the actual wallet after awaiting the collateral quote (%s)",
+    async (network) => {
+      io.network = network;
+      io.disableValidation = true;
+      const quote = Promise.withResolvers<ExpressTxnParams | undefined>();
+      io.quote = quote.promise;
+      const view = mount(Operation.Withdraw);
+      await act(async () => {
+        void view.result.current.onSubmit();
+      });
+      expect(io.submitted).toHaveBeenCalledOnce();
+      io.walletOwner = network === ARBITRUM ? zeroAddress : solana.otherOwner;
+      await act(async () => {
+        quote.resolve(undefined);
+      });
+      expect(io.send).not.toHaveBeenCalled();
+      expect(io.invalid).toHaveBeenCalledWith("position:1");
+      expect(view.close).not.toHaveBeenCalled();
+    }
+  );
+
+  it("checks a disappearing collateral record before approval, metrics or submit", async () => {
+    io.approvals = [USDC_TOKEN.address];
+    const check = vi.fn().mockResolvedValue(false);
+    io.pending = { check, isChecking: false };
+    const view = mount(Operation.Deposit);
+    expect(view.result.current.text).toBe("Check transaction status");
+    io.pending = undefined;
+    await view.submit();
+    expect(check).toHaveBeenCalledWith({
+      origin: "editCollateral",
+      target: { positionKey: view.position.key, orderKey: undefined },
+    });
+    expect(io.init).not.toHaveBeenCalled();
+    expect(io.approve).not.toHaveBeenCalled();
+    expect(io.send).not.toHaveBeenCalled();
+    expect(view.close).not.toHaveBeenCalled();
+  });
+
+  it("a missing signer opens Connect; a missing provider keeps the validation error and metric", async () => {
+    io.ready = false;
+    const view = mount(Operation.Withdraw);
+    await view.submit();
+    expect(io.connect).toHaveBeenCalledOnce();
+    expect(io.init).not.toHaveBeenCalled();
+    io.ready = true;
+    io.sendable = false;
+    view.rerender();
+    await view.submit();
+    expect(io.error).toHaveBeenCalledWith(
+      "Order failed",
+      expect.objectContaining({
+        tradingErrorInfo: expect.objectContaining({ actionName: "Edit Collateral", requestId: "1" }),
+      })
+    );
+    expect(io.invalid).toHaveBeenCalledWith("position:1");
+    expect(io.send).not.toHaveBeenCalled();
+    expect(view.close).not.toHaveBeenCalled();
+  });
+});

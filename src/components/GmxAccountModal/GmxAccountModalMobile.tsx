@@ -24,6 +24,7 @@ import {
 } from "./GmxAccountModalShared";
 import { MainView } from "./MainView";
 import { SelectAssetToDepositView } from "./SelectAssetToDepositView";
+import { SolanaWalletSendView } from "./SolanaWalletSendView";
 import { WalletReceiveOptionsView } from "./WalletReceiveOptionsView";
 import { WalletReceiveView } from "./WalletReceiveView";
 import { WalletSendView } from "./WalletSendView";
@@ -71,8 +72,11 @@ function ReceiveFundsTitle() {
 }
 
 function ReceiveToWalletTitle() {
+  const [walletReceiveViewBackTo] = useGmxAccountWalletReceiveViewBackTo();
+
+  // Solana opens Receive directly from the wallet, with no funding options behind it.
   return (
-    <TitleWithBack backTo="walletReceiveOptions">
+    <TitleWithBack backTo={walletReceiveViewBackTo ?? "walletReceiveOptions"}>
       <Trans>Receive to wallet</Trans>
     </TitleWithBack>
   );
@@ -97,6 +101,7 @@ const SLIDE_MODAL_LABELS: Record<Exclude<GmxAccountModalView, "depositStatus">, 
   walletReceiveOptions: <ReceiveFundsTitle />,
   walletReceive: <ReceiveToWalletTitle />,
   walletSend: <SendFromWalletTitle />,
+  solanaWalletSend: <SendFromWalletTitle />,
 };
 
 export function GmxAccountModalMobile({ account }: { account: string }) {
@@ -141,6 +146,7 @@ export function GmxAccountModalMobile({ account }: { account: string }) {
         {view === "walletReceiveOptions" && <WalletReceiveOptionsView />}
         {view === "walletReceive" && <WalletReceiveView />}
         {view === "walletSend" && <WalletSendView />}
+        {view === "solanaWalletSend" && <SolanaWalletSendView />}
       </SlideModal>
 
       {isDepositStatus && (
