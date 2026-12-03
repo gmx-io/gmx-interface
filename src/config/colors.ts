@@ -39,9 +39,11 @@ export const colors = {
     950: { light: "rgba(0, 0, 0, 0.05)", dark: "rgba(255, 255, 255, 0.05)", type: "rgba" },
   },
   yellow: {
-    300: { light: "#CB7601", dark: "#ffe166" },
+    300: { light: "#FF9400", dark: "#ffe166" },
     500: { light: "#f3b50c", dark: "#f3b50c" },
     900: { light: "#FFF9D0", dark: "#2E2D29" },
+    // Text on the yellow tint (bg-yellow-300/20): 4.5:1 or more in light mode, same as yellow-300 in dark mode
+    text: { light: "#7D4D00", dark: "#ffe166" },
   },
   red: {
     100: { light: "#EA2A46", dark: "#F9A4A5" },

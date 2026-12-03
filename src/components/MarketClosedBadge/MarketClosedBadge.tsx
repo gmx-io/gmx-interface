@@ -15,7 +15,7 @@ export function MarketClosedBadge({ poolName, poolType, label = "closed", classN
   return (
     <StandardTooltip
       className={cx("shrink-0", className)}
-      handleClassName="whitespace-nowrap rounded-full bg-yellow-300/20 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-yellow-300"
+      handleClassName="whitespace-nowrap rounded-full bg-yellow-300/20 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-yellow-text"
       contentClassName="gap-4"
       variant="iconStroke"
       iconClassName="!size-12"
