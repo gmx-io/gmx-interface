@@ -60,7 +60,7 @@ import { OrderType } from "domain/synthetics/orders";
 import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marginDeposit";
 import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
-import { formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
+import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
   getIsSplitReceiveAvailable,
@@ -85,14 +85,7 @@ import { useLocalizedMap } from "lib/i18n";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { initDecreaseOrderMetricData, sendOrderSubmittedMetric, sendTxnValidationErrorMetric } from "lib/metrics/utils";
-import {
-  expandDecimals,
-  formatAmountFree,
-  formatDeltaUsdParts,
-  formatPercentage,
-  formatTokenAmount,
-  parseValue,
-} from "lib/numbers";
+import { expandDecimals, formatAmountFree, formatDeltaUsdParts, formatPercentage, parseValue } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useJsonRpcProvider } from "lib/rpc";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
@@ -100,7 +93,7 @@ import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
 import useWallet from "lib/wallets/useWallet";
 import { getContract } from "sdk/configs/contracts";
-import { convertTokenAddress, getToken, getTokenVisualMultiplier } from "sdk/configs/tokens";
+import { convertTokenAddress, getToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 import { DecreasePositionSwapType } from "sdk/utils/orders/types";
@@ -248,8 +241,7 @@ export function PositionSeller() {
   const closeSize = useCloseSizeInput({
     positionSizeInUsd: position?.sizeInUsd,
     positionSizeInTokens: position?.sizeInTokens,
-    indexTokenDecimals: position?.indexToken?.decimals ?? 18,
-    indexTokenSymbol: position?.indexToken?.symbol ?? "",
+    indexToken: toToken,
     initialPercentage: 100,
   });
 
@@ -1160,7 +1152,7 @@ export function PositionSeller() {
         label={(() => {
           if (!position) return t`Close`;
           const directionLabel = position.isLong ? t`Long` : t`Short`;
-          const tokenLabel = `${position.indexToken ? getTokenVisualMultiplier(position.indexToken) : ""}${position.indexToken?.symbol ?? ""}/USD`;
+          const tokenLabel = `${closeSize.tokenLabel}/USD`;
           const isFullClose = decreaseAmounts?.isFullClose ?? false;
           const actionLabel = isFullClose ? t`close` : t`decrease`;
           const isMarketMode = tradeMode === TradeMode.Market;
@@ -1198,16 +1190,15 @@ export function PositionSeller() {
                         closeSize.handleSizeToggle();
                       }
                     }}
-                    tokenSymbol={position?.indexToken?.symbol}
-                    alternateValue={(() => {
-                      if (closeSize.showSizeInTokens) {
-                        return <UsdValue usd={closeSize.closeSizeUsd} />;
-                      }
-                      if (!position || !toToken || position.sizeInUsd === 0n) return "0";
-                      const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
-                      const visualMultiplier = BigInt(toToken.visualMultiplier ?? 1);
-                      return formatTokenAmount(closeSizeInTokens / visualMultiplier, toToken.decimals, toToken.symbol);
-                    })()}
+                    tokenSymbol={toToken?.symbol}
+                    tokenLabel={closeSize.tokenLabel}
+                    alternateValue={
+                      closeSize.showSizeInTokens ? (
+                        <UsdValue usd={closeSize.closeSizeUsd} />
+                      ) : (
+                        formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
+                      )
+                    }
                     rightHeadline={
                       <button
                         type="button"
@@ -1221,7 +1212,7 @@ export function PositionSeller() {
                       </button>
                     }
                     qa="amount-input"
-                    maxDecimals={closeSize.showSizeInTokens ? position?.indexToken?.decimals ?? 18 : USD_DECIMALS}
+                    maxDecimals={closeSize.inputDecimals}
                   />
                   <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
                 </div>
