@@ -72,7 +72,7 @@ Test titles start with the checklist row IDs they verify. The CI summary counts 
 - 2.35 runs when **Run workflow** gets `baseline_run_id`, last release's sign-off run. Each landing section is compared with that run's screenshots at 1920 px and on a phone; live figures are masked. Every run saves its own screenshots under `test-results/baselines/` for the next release.
 - 24.04, 24.06 and 23.07 get one test per announcement whose date window is open.
 
-The remaining C rows are release process rather than app behavior (0.05, 0.06, 0.12–0.14), features the app no longer has (3.12, 17.14, 19.07; 5.28 has no confirmation view) and 8.12, whose share links live on the external share service.
+The remaining C rows are release process rather than app behavior (0.05, 0.06, 0.12–0.14), features the app no longer has (3.12, 17.14, 19.07; 5.28 has no confirmation view; 18.05–18.07: the Stats page has no GM token card, markets list or Buy GM link) and 8.12, whose share links live on the external share service.
 
 Still separate from this coverage:
 
