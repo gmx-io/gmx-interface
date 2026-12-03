@@ -3,7 +3,11 @@ import { address, signature } from "@solana/kit";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { getSolanaRpc } from "lib/solana/rpc";
-import { isSolanaTransactionExpired, isSolanaStatusConfirmed } from "lib/solana/transactionExpiry";
+import {
+  isSolanaTransactionExpired,
+  isSolanaStatusConfirmed,
+  fetchSolanaSignatureStatus,
+} from "lib/solana/transactionExpiry";
 
 import type { GmsolLiquidityRequestIdentity } from "./trackLiquidityRequest";
 
@@ -18,6 +22,21 @@ export type GmsolLiquiditySubmission = {
   wrappedLamports: string;
   ownWrapLamports?: string;
 };
+/** Keep confirmed preparation when the next transaction definitely failed or expired. */
+export function toPreparedLiquiditySubmission(record: GmsolLiquiditySubmission): GmsolLiquiditySubmission {
+  const { identity, owner, request, confirmedSignatures, wrappedLamports } = record;
+  return { identity, owner, request, kind: "prepare", confirmedSignatures: [...confirmedSignatures], wrappedLamports };
+}
+
+export function confirmLiquidityPreparation(record: GmsolLiquiditySubmission): GmsolLiquiditySubmission {
+  if (!record.signature) throw new Error("Missing confirmed pool preparation signature");
+  return {
+    ...toPreparedLiquiditySubmission(record),
+    confirmedSignatures: [...record.confirmedSignatures, record.signature],
+    wrappedLamports: (BigInt(record.wrappedLamports) + BigInt(record.ownWrapLamports ?? "0")).toString(),
+  };
+}
+
 const key = (owner: string) => `gmsol-pool-submission:${SOLANA_NETWORK_ID}:${owner}`;
 
 // A failed storage read/write must block sending, rather than lose duplicate-submission protection.
@@ -105,17 +124,13 @@ export class GmsolLiquidityPendingError extends Error {
   }
 }
 
-const options = () => ({ abortSignal: AbortSignal.timeout(20_000) });
-
 /** No status is not proof of expiry until a finalized height and a second history read agree. */
 export async function reconcileGmsolLiquiditySubmission(owner: string) {
   const pending = getGmsolLiquiditySubmission(owner);
   if (!pending) return undefined;
   if (!pending.signature) return { ...pending, status: "prepared" as const };
   const rpc = getSolanaRpc();
-  const read = () =>
-    rpc.getSignatureStatuses([signature(pending.signature!)], { searchTransactionHistory: true }).send(options());
-  const status = (await read()).value[0];
+  const status = (await fetchSolanaSignatureStatus({ rpc, signature: signature(pending.signature) })).value[0];
   if (
     !status &&
     pending.lastValidBlockHeight !== undefined &&

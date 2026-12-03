@@ -95,13 +95,22 @@ export async function fetchSolanaBalances({
 
   tokenAccounts.forEach(({ token, ata }, index) => {
     const account = accounts[index];
-    if (!account || (account.owner === SOLANA_SYSTEM_PROGRAM_ID && !account.executable && account.data[0] === "")) {
+    if (!account || isSolanaEmptyAccount(account)) {
       balances[token.address] = 0n;
       return;
     }
     balances[token.address] = decodeSolanaTokenBalance({ account, token, owner: ownerAddress, ata });
   });
   return balances;
+}
+
+// An unfunded ATA may be absent or still be an empty System account.
+export function isSolanaEmptyAccount(account: {
+  owner: string;
+  executable: boolean;
+  data: readonly [string, "base64"];
+}) {
+  return account.owner === SOLANA_SYSTEM_PROGRAM_ID && !account.executable && account.data[0] === "";
 }
 
 export function decodeSolanaTokenBalance({

@@ -4,6 +4,10 @@ import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/progra
 import { decodeSolanaMint } from "lib/solana/mints";
 import { fetchSolanaAccounts, type SolanaAccountReadOptions } from "lib/solana/rpc";
 
+// Market v0.11.0 at 7fe4008292ff, including the discriminator.
+const MARKET_STORE_OFFSET = 216;
+const PUBKEY_BYTES = 32;
+
 // The formal GMX API deliberately omits raw Market bytes. Read the protocol accounts
 // through the configured RPC for SDK LP pricing and simulation; no keeper/SQD fallback.
 export async function fetchGmsolPoolAccounts(mints: readonly string[], options?: SolanaAccountReadOptions) {
@@ -32,7 +36,11 @@ export async function fetchGmsolPoolAccounts(mints: readonly string[], options?:
     }
     const bytes = Uint8Array.from(atob(account.data[0]), (character) => character.charCodeAt(0));
     // Store is at body offset 208 in the pinned Market layout, after the discriminator.
-    if (bytes.length < 248 || getAddressDecoder().decode(bytes.subarray(216, 248)) !== GMSOL_STORE_ADDRESS) {
+    if (
+      bytes.length < MARKET_STORE_OFFSET + PUBKEY_BYTES ||
+      getAddressDecoder().decode(bytes.subarray(MARKET_STORE_OFFSET, MARKET_STORE_OFFSET + PUBKEY_BYTES)) !==
+        GMSOL_STORE_ADDRESS
+    ) {
       throw new Error("Solana pool belongs to a different store");
     }
     marketAccounts[mint] = account.data[0];

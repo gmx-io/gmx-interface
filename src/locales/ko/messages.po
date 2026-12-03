@@ -11269,6 +11269,10 @@ msgstr "신규 등급:"
 msgid "Market delistings"
 msgstr "마켓 상장 폐지"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "View cancellation transaction"
+msgstr ""
+
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "GMX rewards"
@@ -13313,6 +13317,10 @@ msgstr "예약된 양(+)의 가격 영향"
 msgid "Max rate short"
 msgstr "최대 숏 이율"
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Wallet signature request timed out. Check your wallet before trying again."
+msgstr ""
+
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
 msgid "Alerts"
 msgstr "알림"
@@ -13365,6 +13373,10 @@ msgstr "{expiryDate}에 만료됨"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Updating order..."
 msgstr "주문 업데이트 중..."
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "View execution transaction"
+msgstr ""
 
 #: src/components/Stake/GMXAprTooltip.tsx
 msgid "Escrowed GMX APR"
@@ -13610,6 +13622,10 @@ msgstr "전송 내역"
 #: src/components/TVChartContainer/DynamicLine.tsx
 msgid "Cancel order"
 msgstr "주문 취소"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "View request transaction"
+msgstr ""
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "Current impact: {0}. Use -0.30% or more for better order execution."

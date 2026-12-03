@@ -10,6 +10,7 @@ import { t } from "@lingui/macro";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { bigMath } from "sdk/utils/bigmath";
+import { U64_MAX } from "sdk/utils/gmsol/units";
 
 import { createGmsolPoolSimulator, type GmsolPoolSimulatorInput } from "./createPoolSimulator";
 import { getGmsolGlvConstituentValuationData } from "./decodeGlv";
@@ -45,7 +46,6 @@ export type GmsolLiquidityQuote = QuoteDetails &
     | { kind: "glvDeposit"; params: CreateGlvDepositParamsJs }
     | { kind: "glvWithdrawal"; params: CreateGlvWithdrawalParamsJs }
   );
-const U64_MAX = (1n << 64n) - 1n;
 function validateAmount(amount: bigint) {
   if (amount < 0n || amount > U64_MAX) throw new Error("Invalid Solana liquidity amount");
 }

@@ -3,7 +3,7 @@ import { bigMath } from "sdk/utils/bigmath";
 import { gmsolUsdToAppUsd } from "sdk/utils/gmsol/units";
 
 import { createGmsolPoolSimulator, type GmsolPoolSimulatorInput } from "./createPoolSimulator";
-import { getGmsolPoolPrices } from "./marketTokenPricing";
+import { getGmsolPoolPrices, GMSOL_POOL_TOKEN_UNIT } from "./marketTokenPricing";
 
 /** Use the pinned protocol's reserve AND max-after-withdrawal PnL constraints. */
 export function getGmsolPoolSellable(sources: GmsolPoolSimulatorInput, poolAddress: string) {
@@ -17,7 +17,11 @@ export function getGmsolPoolSellable(sources: GmsolPoolSimulatorInput, poolAddre
       const status = simulator.get_glv_status({ glv_token: glv.address });
       maxValue = status.max_sellable_value;
       supply = glv.supply;
-      tokenPrice = simulator.get_glv_token_value({ glv_token: glv.address, amount: 10n ** 9n, maximize: false });
+      tokenPrice = simulator.get_glv_token_value({
+        glv_token: glv.address,
+        amount: GMSOL_POOL_TOKEN_UNIT,
+        maximize: false,
+      });
     } finally {
       simulator.free();
     }
@@ -40,10 +44,10 @@ export function getGmsolPoolSellable(sources: GmsolPoolSimulatorInput, poolAddre
     }
   }
   if (tokenPrice <= 0n || maxValue < 0n) throw new Error("Invalid Solana pool sellable capacity");
-  const amount = bigMath.mulDiv(maxValue, 10n ** 9n, tokenPrice);
+  const amount = bigMath.mulDiv(maxValue, GMSOL_POOL_TOKEN_UNIT, tokenPrice);
   const totalAmount = amount < supply ? amount : supply;
   return {
     totalAmount,
-    totalUsd: gmsolUsdToAppUsd(bigMath.mulDiv(totalAmount, tokenPrice, 10n ** 9n)),
+    totalUsd: gmsolUsdToAppUsd(bigMath.mulDiv(totalAmount, tokenPrice, GMSOL_POOL_TOKEN_UNIT)),
   };
 }

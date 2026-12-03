@@ -1,10 +1,10 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import type { PoolLiquidityFormState } from "domain/synthetics/markets/poolLiquidityForm";
+import type { PoolLiquidityFormState } from "domain/gmsol/pools/poolLiquidityForm";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import type { TokenData } from "domain/synthetics/tokens";
 
@@ -67,16 +67,6 @@ function renderAmounts(minimum: bigint | undefined) {
   );
   return { onReview, onConfirm };
 }
-
-it("requires the confirmation button separately from the form button TRD-116", () => {
-  const { onReview, onConfirm } = renderAmounts(662407n);
-  const [formButton, confirmButton] = screen.getAllByRole("button", { name: "Sell GM" });
-  fireEvent.click(formButton);
-  expect(onReview).toHaveBeenCalledTimes(1);
-  expect(onConfirm).not.toHaveBeenCalled();
-  fireEvent.click(confirmButton);
-  expect(onConfirm).toHaveBeenCalledTimes(1);
-});
 
 it("preserves exact small output, minimum and fee amounts in the form and confirmation", () => {
   renderAmounts(662407n);

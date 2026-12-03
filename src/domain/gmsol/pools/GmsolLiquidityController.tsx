@@ -28,12 +28,12 @@ import {
   selectDepositMarketTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { isGlvInfo } from "domain/synthetics/markets/glv";
 import type {
   PoolLiquidityControllerProps,
   PoolLiquidityField,
   PoolLiquidityFormState,
-} from "domain/synthetics/markets/poolLiquidityForm";
+} from "domain/gmsol/pools/poolLiquidityForm";
+import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import type { TokenData, TokensData } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
@@ -44,7 +44,7 @@ import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
 import { poolHoldingsSlotTracker } from "./PoolHoldingsSlotTracker";
-import { useGmsolWalletBalances } from "../useGmsolWalletBalances";
+import { getSolanaBalancesKey, useGmsolWalletBalances } from "../useGmsolWalletBalances";
 import { useGmsolPools } from "./GmsolPoolsContext";
 import { WRAPPED_SOL_MINT } from "./liquidityAddresses";
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
@@ -326,14 +326,9 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     await Promise.all([
       refetchPools(),
       refreshBalances(),
-      mutate(
-        (key) =>
-          Array.isArray(key) &&
-          key.includes(wallet.address) &&
-          ["solanaBalances", "gmsolTokensData"].includes(String(key[0]))
-      ),
+      ...(wallet.address ? [mutate(getSolanaBalancesKey(networkId, wallet.address))] : []),
     ]);
-  }, [refetchPools, mutate, wallet.address, refreshBalances]);
+  }, [refetchPools, mutate, wallet.address, networkId, refreshBalances]);
   useEffect(() => {
     if (wallet.address) liquidityOperations.restore(wallet.address, refresh);
   }, [wallet.address, refresh]);
@@ -508,7 +503,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
           : stage === "review"
             ? "idle"
             : stage,
-    signature: submission?.signature ?? (isUnrelatedTerminal ? undefined : operationState.terminalSignature),
+    signature: submission?.signature ?? (isUnrelatedTerminal || review ? undefined : operationState.terminalSignature),
+    creationSignature: submission || isUnrelatedTerminal || review ? undefined : operationState.creationSignature,
     recoveryWrappedLamports: submission && !submission.signature ? BigInt(submission.wrappedLamports) : undefined,
     funding: review?.funding,
     onReview: () =>
@@ -559,7 +555,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
 
             setError(undefined);
             setStage("idle");
-            void refresh();
           }
         : undefined,
   });

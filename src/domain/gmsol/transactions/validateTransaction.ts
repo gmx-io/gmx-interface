@@ -18,6 +18,7 @@ import {
 import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { SOLANA_MAX_COMPUTE_UNITS, SOLANA_TRANSACTION_SIZE_LIMIT_BYTES } from "lib/solana/constants";
+import { SolanaInstructionReader } from "lib/solana/instructionReader";
 import {
   SOLANA_ATA_CREATE_ACCOUNT_COUNT,
   SOLANA_ATA_CREATE_ACCOUNTS,
@@ -40,7 +41,6 @@ import {
   GMSOL_CREATE_ORDER_NONCE_BYTES,
   GMSOL_DECREASE_SWAP_TYPE_IDS,
   GMSOL_POSITION_ORDER_KIND_IDS,
-  GmsolInstructionReader,
   decodeGmsolStoreInstruction,
   readCreateOrderParams,
 } from "./decodeInstruction";
@@ -266,7 +266,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
     for (const ix of message.instructions) {
       const data = ix.data ? copySolanaBytes(ix.data) : new Uint8Array();
       const accounts = (ix.accounts ?? []).map((item) => item.address);
-      const reader = new GmsolInstructionReader(data);
+      const reader = new SolanaInstructionReader(data);
       if (preparingAtomicOrder) {
         const name = decodeGmsolStoreInstruction(ix)?.name;
         // System and Token instructions are restricted below to wrapping into the wallet's own WSOL account.

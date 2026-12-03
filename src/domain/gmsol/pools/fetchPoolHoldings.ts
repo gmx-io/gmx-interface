@@ -1,11 +1,12 @@
 import { address, type Base58EncodedBytes } from "@solana/kit";
 
-import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
 import {
   decodeSolanaTokenBalance,
+  isSolanaEmptyAccount,
   getSolanaAssociatedTokenAddress,
   type SolanaBalanceToken,
 } from "lib/solana/balances";
+import { SOLANA_ACCOUNT_BATCH_TIMEOUT_MS } from "lib/solana/constants";
 import { retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
 import { getSolanaRpcTracker } from "lib/solana/rpc";
 
@@ -23,8 +24,6 @@ export type GmsolPoolHoldings = {
   minSlot: bigint;
   maxSlot: bigint;
 };
-
-const TIMEOUT = 15_000;
 
 // The caller supplies only LP mints verified against the supported market/GLV read model.
 export async function fetchGmsolPoolHoldings({
@@ -63,7 +62,7 @@ export async function fetchGmsolPoolHoldings({
             { memcmp: { offset: 8n, bytes: owner as Base58EncodedBytes, encoding: "base58" } },
           ],
         })
-        .send({ abortSignal: AbortSignal.timeout(TIMEOUT) })
+        .send({ abortSignal: AbortSignal.timeout(SOLANA_ACCOUNT_BATCH_TIMEOUT_MS) })
     );
     const positions = await Promise.all(
       response.value.map(({ pubkey, account }) =>
@@ -101,7 +100,7 @@ export async function fetchGmsolPoolHoldings({
                 minContextSlot: maxSlot,
               }
             )
-            .send({ abortSignal: AbortSignal.timeout(TIMEOUT) })
+            .send({ abortSignal: AbortSignal.timeout(SOLANA_ACCOUNT_BATCH_TIMEOUT_MS) })
         );
         if (response.value.length !== batch.length) throw new Error("Incomplete Solana holdings batch");
         if (minSlot === undefined) minSlot = response.context.slot;
@@ -113,8 +112,7 @@ export async function fetchGmsolPoolHoldings({
       const holdings = Object.fromEntries(
         walletAccounts.map(({ token, ata }) => {
           const account = accounts.get(ata);
-          const empty =
-            !account || (account.owner === SOLANA_SYSTEM_PROGRAM_ID && !account.executable && account.data[0] === "");
+          const empty = !account || isSolanaEmptyAccount(account);
           const walletBalance = empty ? 0n : decodeSolanaTokenBalance({ account, token, owner, ata });
           return [token.address, { walletBalance, stakedBalance: 0n, balance: walletBalance }];
         })

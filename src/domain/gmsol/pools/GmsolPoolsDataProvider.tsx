@@ -37,6 +37,30 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
   const tokensData = useSelector(selectTokensData);
   const poolAddress = useSelector(selectPoolsDetailsGlvOrMarketAddress);
   const { address } = useSolanaWalletSession();
+  const { sdk, poolAccounts, glvAccounts, depositMarketTokensData } = pools;
+  const hasCapacitySources = Boolean(sdk && poolAccounts && glvAccounts && tokensData && depositMarketTokensData);
+  const sellable = useMemo(() => {
+    if (!hasCapacitySources || !poolAddress || !sdk || !poolAccounts || !glvAccounts || !tokensData) return {};
+    try {
+      return {
+        value: {
+          [poolAddress]: getGmsolPoolSellable({ sdk, pools: poolAccounts, tokensData, glvs: glvAccounts }, poolAddress),
+        },
+      };
+    } catch (error) {
+      return { error: error instanceof Error ? error : new Error(String(error)) };
+    }
+  }, [hasCapacitySources, poolAddress, sdk, poolAccounts, glvAccounts, tokensData]);
+  const mintable = useMemo(() => {
+    const glv = glvAccounts?.find((entry) => entry.address === poolAddress);
+    const token = poolAddress ? depositMarketTokensData?.[poolAddress] : undefined;
+    if (!hasCapacitySources || !poolAddress || !glv || !token || !depositMarketTokensData) return {};
+    try {
+      return { value: { [poolAddress]: getGmsolGlvMintable(glv, token, depositMarketTokensData) } };
+    } catch (error) {
+      return { error: error instanceof Error ? error : new Error(String(error)) };
+    }
+  }, [hasCapacitySources, poolAddress, glvAccounts, depositMarketTokensData]);
   const value = useMemo((): PoolsData => {
     const base = {
       ...deferred,
@@ -59,22 +83,12 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
       isWalletConnected: Boolean(address),
       error: marketsError ?? pools.error ?? pools.balancesError,
     };
-    const { sdk, poolAccounts, glvAccounts, depositMarketTokensData } = pools;
-    if (!poolAddress || !sdk || !poolAccounts || !glvAccounts || !tokensData || !depositMarketTokensData) return base;
-    try {
-      const glv = glvAccounts.find((entry) => entry.address === poolAddress);
-      const token = depositMarketTokensData[poolAddress];
-      return {
-        ...base,
-        sellable: {
-          [poolAddress]: getGmsolPoolSellable({ sdk, pools: poolAccounts, tokensData, glvs: glvAccounts }, poolAddress),
-        },
-        mintable:
-          glv && token ? { [poolAddress]: getGmsolGlvMintable(glv, token, depositMarketTokensData) } : undefined,
-      };
-    } catch (error) {
-      return { ...base, error: error instanceof Error ? error : new Error(String(error)) };
-    }
-  }, [pools, markets, marketsError, tokensData, poolAddress, address, timeRange, setTimeRange]);
+    return {
+      ...base,
+      sellable: sellable.value,
+      mintable: mintable.value,
+      error: base.error ?? sellable.error ?? mintable.error,
+    };
+  }, [pools, markets, marketsError, address, timeRange, setTimeRange, sellable, mintable]);
   return <PoolsDataProvider value={value}>{children}</PoolsDataProvider>;
 }

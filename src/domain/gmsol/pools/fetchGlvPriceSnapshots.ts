@@ -1,6 +1,9 @@
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
+import { gmsolUsdToAppUsd } from "sdk/utils/gmsol/units";
 import { HttpClient } from "sdk/utils/http/http";
 import type { IHttp } from "sdk/utils/http/types";
+
+import { GMSOL_POOL_TOKEN_UNIT } from "./marketTokenPricing";
 
 export type GmsolGlvPriceSnapshot = { snapshotTimestamp: number; minPrice: string; maxPrice: string };
 type PriceRecord = { id: string; glvToken: string; glvPrice: string | null; priceTimestamp: string };
@@ -73,7 +76,7 @@ export async function fetchGmsolGlvPriceSnapshots(
     }
     if (record.glvPrice === null) continue;
     if (!/^\d+$/.test(record.glvPrice)) throw new Error("Invalid Solana GLV historical price");
-    const price = BigInt(record.glvPrice) * 10n ** 19n;
+    const price = gmsolUsdToAppUsd(BigInt(record.glvPrice)) * GMSOL_POOL_TOKEN_UNIT;
     if (price === 0n) continue;
     const previous = prices.get(timestamp);
     if (previous && previous.minPrice !== price.toString()) throw new Error("Conflicting Solana GLV historical prices");

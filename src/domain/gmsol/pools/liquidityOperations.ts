@@ -7,8 +7,11 @@ import { solanaActiveSession } from "lib/solana/activeSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
 
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
+import { GmsolLiquidityError } from "./liquidityErrors";
 import {
   clearGmsolLiquiditySubmission,
+  confirmLiquidityPreparation,
+  toPreparedLiquiditySubmission,
   getGmsolLiquiditySubmission,
   GmsolLiquidityPendingError,
   reconcileGmsolLiquiditySubmission,
@@ -37,6 +40,7 @@ export type LiquidityOperation = {
   error: string | undefined;
   completedIntent: string | undefined;
   terminalSignature?: string;
+  creationSignature?: string;
   terminalIdentity?: GmsolLiquidityRequestIdentity;
 };
 const EMPTY: LiquidityOperation = {
@@ -128,12 +132,7 @@ export class LiquidityOperations {
       if (result.status === "prepared") this.update(owner, { stage: "prepared" });
       else if (result.status === "failed" || result.status === "expired") {
         if (result.confirmedSignatures.length) {
-          saveGmsolLiquiditySubmission({
-            ...result,
-            kind: "prepare",
-            signature: undefined,
-            lastValidBlockHeight: undefined,
-          });
+          saveGmsolLiquiditySubmission(toPreparedLiquiditySubmission(result));
           this.update(owner, { stage: "prepared" });
         } else {
           clearGmsolLiquiditySubmission(owner, result.request);
@@ -147,14 +146,7 @@ export class LiquidityOperations {
         });
         await this.refresh(owner);
       } else if (result.kind === "prepare") {
-        saveGmsolLiquiditySubmission({
-          ...result,
-          signature: undefined,
-          lastValidBlockHeight: undefined,
-          wrappedLamports: (BigInt(result.wrappedLamports) + BigInt(result.ownWrapLamports ?? "0")).toString(),
-          ownWrapLamports: undefined,
-          confirmedSignatures: [...result.confirmedSignatures, result.signature!],
-        });
+        saveGmsolLiquiditySubmission(confirmLiquidityPreparation(result));
         this.update(owner, { stage: "prepared" });
         await this.refresh(owner);
       } else if (result.identity) {
@@ -173,7 +165,8 @@ export class LiquidityOperations {
           clearGmsolLiquiditySubmission(owner, result.request);
           this.update(owner, {
             stage: outcome.status,
-            terminalSignature: result.signature,
+            terminalSignature: outcome.signature,
+            creationSignature: result.signature,
             terminalIdentity: result.identity,
             completedIntent: this.intents.get(owner),
             error:
@@ -233,6 +226,7 @@ export class LiquidityOperations {
       error: undefined,
       completedIntent: undefined,
       terminalSignature: undefined,
+      creationSignature: undefined,
       terminalIdentity: undefined,
     });
     try {
@@ -242,7 +236,7 @@ export class LiquidityOperations {
         signTransaction: async (bytes) => {
           const signer = solanaActiveSession.getSigner();
           if (!signer || solanaActiveSession.getSession() !== session)
-            throw new Error("Connected Solana wallet changed");
+            throw new GmsolLiquidityError("session", "Connected Solana wallet changed");
           return signer(bytes);
         },
         onProgress: ({ stage }) => {

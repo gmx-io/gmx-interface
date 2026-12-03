@@ -8,44 +8,65 @@ const ENTRY_SIZE = 80;
 const MARKETS_OFFSET = 456;
 const ACCOUNT_SIZE = 8152;
 
+const GLV_OFFSET = {
+  version: 8,
+  store: 16,
+  mint: 48,
+  longToken: 80,
+  shortToken: 112,
+  shiftLastExecutedAt: 144,
+  minTokensForFirstDeposit: 152,
+  shiftMinInterval: 160,
+  marketCount: 8148,
+} as const;
+const MEMBER_OFFSET = { address: 0, maxAmount: 32, flags: 40, maxValueLow: 48, maxValueHigh: 56, balance: 64 } as const;
+const PUBKEY_BYTES = 32;
+const U64_BITS = 64n;
+
 // gmsol_store IDL v0.11.0 at the vendor SDK's 7fe4008292ff revision.
 // The map stores its populated entries first, followed by 12 padding bytes and count.
 export function decodeGmsolGlv(data: string, expectedMint: string) {
   const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
-  if (bytes.length !== ACCOUNT_SIZE || DISCRIMINATOR.some((byte, index) => bytes[index] !== byte) || bytes[8] !== 0) {
+  if (
+    bytes.length !== ACCOUNT_SIZE ||
+    DISCRIMINATOR.some((byte, index) => bytes[index] !== byte) ||
+    bytes[GLV_OFFSET.version] !== 0
+  ) {
     throw new Error("Unsupported Solana GLV account layout");
   }
   const view = new DataView(bytes.buffer);
-  const pubkey = (offset: number) => getAddressDecoder().decode(bytes.subarray(offset, offset + 32));
-  if (pubkey(16) !== GMSOL_STORE_ADDRESS || pubkey(48) !== expectedMint) {
+  const pubkey = (offset: number) => getAddressDecoder().decode(bytes.subarray(offset, offset + PUBKEY_BYTES));
+  if (pubkey(GLV_OFFSET.store) !== GMSOL_STORE_ADDRESS || pubkey(GLV_OFFSET.mint) !== expectedMint) {
     throw new Error("Solana GLV store or mint does not match");
   }
-  const count = view.getUint32(8148, true);
+  const count = view.getUint32(GLV_OFFSET.marketCount, true);
   if (count > CAPACITY) throw new Error("Invalid Solana GLV market count");
   const seen = new Set<string>();
   const markets = Array.from({ length: count }, (_, index) => {
     const offset = MARKETS_OFFSET + index * ENTRY_SIZE;
-    const address = pubkey(offset);
-    const flags = bytes[offset + 40];
-    if (seen.has(address) || bytes.subarray(offset, offset + 32).every((byte) => byte === 0) || flags > 1) {
+    const address = pubkey(offset + MEMBER_OFFSET.address);
+    const flags = bytes[offset + MEMBER_OFFSET.flags];
+    if (seen.has(address) || bytes.subarray(offset, offset + PUBKEY_BYTES).every((byte) => byte === 0) || flags > 1) {
       throw new Error("Invalid Solana GLV constituent");
     }
     seen.add(address);
     return {
       address,
       isDepositAllowed: (flags & 1) !== 0,
-      maxAmount: view.getBigUint64(offset + 32, true),
-      maxValue: view.getBigUint64(offset + 48, true) + (view.getBigUint64(offset + 56, true) << 64n),
-      balance: view.getBigUint64(offset + 64, true),
+      maxAmount: view.getBigUint64(offset + MEMBER_OFFSET.maxAmount, true),
+      maxValue:
+        view.getBigUint64(offset + MEMBER_OFFSET.maxValueLow, true) +
+        (view.getBigUint64(offset + MEMBER_OFFSET.maxValueHigh, true) << U64_BITS),
+      balance: view.getBigUint64(offset + MEMBER_OFFSET.balance, true),
     };
   });
   return {
     address: expectedMint,
-    longTokenAddress: pubkey(80),
-    shortTokenAddress: pubkey(112),
-    shiftLastExecutedAt: view.getBigInt64(144, true),
-    shiftMinInterval: BigInt(view.getUint32(160, true)),
-    minTokensForFirstDeposit: view.getBigUint64(152, true),
+    longTokenAddress: pubkey(GLV_OFFSET.longToken),
+    shortTokenAddress: pubkey(GLV_OFFSET.shortToken),
+    shiftLastExecutedAt: view.getBigInt64(GLV_OFFSET.shiftLastExecutedAt, true),
+    shiftMinInterval: BigInt(view.getUint32(GLV_OFFSET.shiftMinInterval, true)),
+    minTokensForFirstDeposit: view.getBigUint64(GLV_OFFSET.minTokensForFirstDeposit, true),
     markets,
     data,
   };
@@ -58,10 +79,9 @@ export function getGmsolGlvConstituentValuationData(data: string, mint: string, 
   if (!glv.markets.some((entry) => entry.address === market)) throw new Error("Unknown Solana GLV constituent");
   const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
   const view = new DataView(bytes.buffer);
-  const BALANCE_OFFSET = 64;
   glv.markets.forEach((entry, index) =>
     view.setBigUint64(
-      MARKETS_OFFSET + index * ENTRY_SIZE + BALANCE_OFFSET,
+      MARKETS_OFFSET + index * ENTRY_SIZE + MEMBER_OFFSET.balance,
       entry.address === market ? balance : 0n,
       true
     )

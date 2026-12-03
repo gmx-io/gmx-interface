@@ -14,6 +14,8 @@ import { FallbackTracker } from "lib/FallbackTracker/FallbackTracker";
 import { NetworkStatusObserver } from "lib/FallbackTracker/NetworkStatusObserver";
 import { registerRpcTracker } from "lib/rpc/registry";
 
+import { SOLANA_ACCOUNT_BATCH_TIMEOUT_MS } from "./constants";
+import { assertSolanaMainnet } from "./mainnet";
 import { retryUntilSolanaSlotReached } from "./minContextSlot";
 
 export type SolanaAccountReadOptions = {
@@ -22,8 +24,6 @@ export type SolanaAccountReadOptions = {
 };
 
 const MAX_ACCOUNTS_PER_REQUEST = 100;
-const SOLANA_ACCOUNT_BATCH_TIMEOUT_MS = 15_000;
-const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 
 type SolanaRpcCheckResult = { responseTime: number; slot: bigint };
 
@@ -99,9 +99,7 @@ export class SolanaRpcTracker {
   }
 
   assertMainnet() {
-    if (this.genesisHash !== undefined && this.genesisHash !== MAINNET_GENESIS_HASH) {
-      throw new Error("Solana RPC is not on Mainnet");
-    }
+    if (this.genesisHash !== undefined) assertSolanaMainnet(this.genesisHash);
   }
 
   async fetchAccounts(addresses: readonly Address[], options?: SolanaAccountReadOptions) {

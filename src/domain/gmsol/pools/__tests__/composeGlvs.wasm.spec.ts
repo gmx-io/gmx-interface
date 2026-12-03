@@ -8,6 +8,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import type { TokensData } from "sdk/utils/tokens/types";
 
+import { decodeGmsolTransaction } from "../../transactions/validateTransaction";
 import { buildGmsolLiquidityTransactions } from "../buildLiquidityTransactions";
 import { composeGmsolGlvs } from "../composeGlvs";
 import { decodeGmsolGlv } from "../decodeGlv";
@@ -16,11 +17,7 @@ import { getGmsolPoolPrices } from "../marketTokenPricing";
 import { prepareGmsolLiquidityTransactions } from "../prepareLiquidityTransactions";
 import { getGmsolShiftTargets } from "../shiftMarkets";
 import { simulateGmsolLiquidity } from "../simulateLiquidity";
-import {
-  decodeLiquidityTransaction,
-  validateGmsolLiquidityPlan,
-  type GmsolLiquidityPlan,
-} from "../validateLiquidityTransactions";
+import { validateGmsolLiquidityPlan, type GmsolLiquidityPlan } from "../validateLiquidityTransactions";
 import fixture from "./fixtures/glvValuation.json";
 
 const rpcSources = vi.hoisted(() => ({
@@ -57,7 +54,12 @@ vi.mock("lib/solana/rpc", () => ({
       }),
     }),
     getMinimumBalanceForRentExemption: (size: bigint) => ({ send: async () => 1234n + size * 100n }),
-    getFeeForMessage: () => ({ send: async () => ({ value: rpcSources.fee }) }),
+    getFeeForMessage: (_: unknown, options: { minContextSlot: bigint }) => ({
+      send: async () => {
+        if (options.minContextSlot !== 123n) throw new Error("Missing reviewed fee slot floor");
+        return { value: rpcSources.fee };
+      },
+    }),
   }),
 }));
 
@@ -248,7 +250,11 @@ it("validates liquidity request amounts and membership before running the SDK", 
 function mutateRequest(plan: GmsolLiquidityPlan, mutate: (ix: Instruction) => Instruction): GmsolLiquidityPlan {
   const groups = plan.groups.map((group) =>
     group.map((bytes) => {
-      const decoded = decodeLiquidityTransaction(Uint8Array.from(bytes), plan);
+      const decoded = decodeGmsolTransaction(Uint8Array.from(bytes), {
+        ...plan,
+        lookupTables: {},
+        lastValidBlockHeight: 0n,
+      });
       const instructions = (decoded.message.instructions as readonly Instruction[]).map((ix) => {
         if (ix.programAddress !== "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo" || ix.data?.length === 8) return ix;
         return mutate(ix);
@@ -278,7 +284,7 @@ it("rejects altered amounts, receivers, blockhashes and extra liquidity requests
   };
   const plan: GmsolLiquidityPlan = { ...base, groups: buildGmsolLiquidityTransactions(base) };
   await validateGmsolLiquidityPlan(plan);
-  await expect(validateGmsolLiquidityPlan({ ...plan, owner: marketAddress })).rejects.toThrow(/signer/);
+  await expect(validateGmsolLiquidityPlan({ ...plan, owner: marketAddress })).rejects.toThrow(/fee payer/);
   await expect(validateGmsolLiquidityPlan({ ...plan, recentBlockhash: marketAddress })).rejects.toThrow(/blockhash/);
   const changedAmount = mutateRequest(plan, (ix) => {
     const data = Uint8Array.from(ix.data as unknown as Uint8Array);
@@ -293,7 +299,11 @@ it("rejects altered amounts, receivers, blockhashes and extra liquidity requests
     ),
   }));
   await expect(validateGmsolLiquidityPlan(changedReceiver)).rejects.toThrow(/receiver/);
-  const decoded = decodeLiquidityTransaction(Uint8Array.from(plan.groups[0][0]), plan);
+  const decoded = decodeGmsolTransaction(Uint8Array.from(plan.groups[0][0]), {
+    ...plan,
+    lookupTables: {},
+    lastValidBlockHeight: 0n,
+  });
   const extraTransfer: Instruction = {
     programAddress: address("11111111111111111111111111111111"),
     accounts: [

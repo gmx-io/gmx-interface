@@ -125,6 +125,7 @@ it.each([1, 2])(
     vi.useFakeTimers();
     const identity = { owner: request, request, market, kind: "deposit" as const };
     const signature = getBase58Decoder().decode(new Uint8Array(64).fill(7));
+    const keeper = getBase58Decoder().decode(new Uint8Array(64).fill(8));
     saveGmsolLiquiditySubmission({
       identity,
       owner: request,
@@ -170,7 +171,10 @@ it.each([1, 2])(
     await vi.advanceTimersByTimeAsync(5000);
     await vi.waitFor(() => expect(runtime.get(request).stage).toBe("executionPending"));
     expect(getGmsolLiquiditySubmission(request)?.signature).toBe(signature);
-    signatures.mockResolvedValue([{ signature, err: null }]);
+    signatures.mockResolvedValue([
+      { signature: keeper, err: null },
+      { signature, err: null },
+    ]);
     const setItem = localStorage.setItem.bind(localStorage);
     const storage = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
       if (key.startsWith("gmsol-pool-holdings-slot:") && value === "242") throw new Error("Storage unavailable");
@@ -188,7 +192,8 @@ it.each([1, 2])(
     expect(runtime.get(request)).toMatchObject({
       stage: state === 1 ? "completed" : "cancelled",
       submission: undefined,
-      terminalSignature: signature,
+      terminalSignature: keeper,
+      creationSignature: signature,
       terminalIdentity: identity,
     });
     expect(runtime.get(request).error).toContain("could not be refreshed");

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
+import type { Mode, Operation } from "domain/synthetics/markets/types";
 import type { TokenData } from "domain/synthetics/tokens";
 
-import type { Mode, Operation } from "./types";
+import type { LiquidityOperation } from "./liquidityOperations";
 
 export type PoolLiquidityField = {
   key: string;
@@ -35,19 +36,9 @@ export type PoolLiquidityFormState = {
   busy: boolean;
   error?: string;
   canReview: boolean;
-  stage:
-    | "idle"
-    | "preparing"
-    | "review"
-    | "simulating"
-    | "signing"
-    | "confirming"
-    | "executionPending"
-    | "completed"
-    | "cancelled"
-    | "prepared"
-    | "failed";
+  stage: LiquidityOperation["stage"] | "preparing" | "review";
   signature?: string;
+  creationSignature?: string;
   recoveryWrappedLamports?: bigint;
   funding?: {
     networkFee: bigint;

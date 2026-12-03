@@ -20,19 +20,19 @@ export class PoolHoldingsSlotTracker {
   };
   getVersion = () => this.version;
 
-  private key(owner: string, rpcUrl: string) {
+  key(owner: string, rpcUrl: string) {
     return `gmsol-pool-holdings-slot:${SOLANA_NETWORK_ID}:${rpcUrl}:${owner}`;
   }
-  private notify() {
+  notify() {
     this.version++;
     this.listeners.forEach((listener) => listener());
   }
-  private getState(key: string) {
+  getState(key: string) {
     const state = this.states.get(key) ?? { floor: 0n };
     this.states.set(key, state);
     return state;
   }
-  private load(key: string) {
+  load(key: string) {
     const stored = localStorage.getItem(key);
     if (stored !== null && !/^\d+$/.test(stored)) throw new Error("Invalid Solana pool holdings slot");
     const state = this.getState(key);
@@ -44,7 +44,7 @@ export class PoolHoldingsSlotTracker {
     this.states.set(key, state);
     return state;
   }
-  private persist(key: string, state: HoldingsState) {
+  persist(key: string, state: HoldingsState) {
     localStorage.setItem(key, state.floor.toString());
     if (localStorage.getItem(key) !== state.floor.toString())
       throw new Error("Unable to retain Solana pool holdings slot");

@@ -1,11 +1,5 @@
 import { t } from "@lingui/macro";
-import {
-  decompileTransactionMessage,
-  getCompiledTransactionMessageDecoder,
-  getTransactionDecoder,
-  getTransactionEncoder,
-  type Instruction,
-} from "@solana/kit";
+import { type Instruction } from "@solana/kit";
 
 import { GMSOL_GLVS } from "config/gmsol/glvs";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
@@ -16,7 +10,8 @@ import {
   SOLANA_TOKEN_2022_PROGRAM_ID,
   SOLANA_TOKEN_PROGRAM_ID,
 } from "config/gmsol/program";
-import { SOLANA_TRANSACTION_SIZE_LIMIT_BYTES, SOLANA_MAX_COMPUTE_UNITS } from "lib/solana/constants";
+import { SOLANA_MAX_COMPUTE_UNITS } from "lib/solana/constants";
+import { SolanaInstructionReader } from "lib/solana/instructionReader";
 import {
   SOLANA_ATA_CREATE_ACCOUNT_COUNT,
   SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION,
@@ -25,7 +20,7 @@ import {
   SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION,
 } from "lib/solana/instructions";
 
-import { decodeGmsolLiquidityInstruction, LiquidityInstructionReader } from "./decodeLiquidityInstruction";
+import liquidityAbi from "./liquidityAbi.json";
 import {
   ASSOCIATED_TOKEN_PROGRAM,
   COMPUTE_BUDGET_PROGRAM,
@@ -35,6 +30,9 @@ import {
 } from "./liquidityAddresses";
 import { getGmsolShiftTargets } from "./shiftMarkets";
 import type { GmsolLiquidityQuote } from "./simulateLiquidity";
+import { decodeGmsolInstruction } from "../transactions/decodeInstruction";
+import { GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS } from "../transactions/solReserve";
+import { decodeGmsolTransaction } from "../transactions/validateTransaction";
 
 export type GmsolLiquidityPlan = {
   owner: string;
@@ -46,36 +44,6 @@ export function requireLiquidity(condition: unknown, message: string): asserts c
   if (!condition) throw new Error(message);
 }
 const copy = (bytes: unknown) => Uint8Array.from(bytes as Uint8Array);
-export function decodeLiquidityTransaction(
-  bytes: Uint8Array,
-  plan: Pick<GmsolLiquidityPlan, "owner" | "recentBlockhash">
-) {
-  requireLiquidity(
-    bytes.length <= SOLANA_TRANSACTION_SIZE_LIMIT_BYTES,
-    "Solana liquidity transaction exceeds packet size"
-  );
-  const transaction = getTransactionDecoder().decode(bytes);
-  const canonical = copy(getTransactionEncoder().encode(transaction));
-  requireLiquidity(
-    canonical.length === bytes.length && canonical.every((value, index) => value === bytes[index]),
-    "Noncanonical Solana liquidity transaction"
-  );
-  const compiled = getCompiledTransactionMessageDecoder().decode(transaction.messageBytes);
-  requireLiquidity(
-    compiled.version === 0 && !compiled.addressTableLookups?.length,
-    "Unexpected Solana liquidity lookup tables or version"
-  );
-  requireLiquidity(
-    compiled.header.numSignerAccounts === 1 &&
-      compiled.header.numReadonlySignerAccounts === 0 &&
-      compiled.staticAccounts[0] === plan.owner,
-    "Unexpected Solana liquidity signer"
-  );
-  requireLiquidity(compiled.lifetimeToken === plan.recentBlockhash, "Unexpected Solana liquidity blockhash");
-  const message = decompileTransactionMessage(compiled, { lastValidBlockHeight: 0n });
-  return { transaction, message, compiled };
-}
-
 const names = {
   shift: "create_shift",
   deposit: "create_deposit",
@@ -84,17 +52,15 @@ const names = {
   glvWithdrawal: "create_glv_withdrawal",
 } as const;
 // Pinned SDK builders default to 200,000 lamports (not the order fee).
-const executionFees = {
-  shift: 200_000n,
-  deposit: 200_000n,
-  withdrawal: 200_000n,
-  glvDeposit: 200_000n,
-  glvWithdrawal: 200_000n,
-};
+const GMSOL_LIQUIDITY_EXECUTION_LAMPORTS = 200_000n;
 
 async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
   const { quote, owner } = plan;
-  const decoded = decodeGmsolLiquidityInstruction(copy(ix.data), ix.accounts?.map((account) => account.address) ?? []);
+  const decoded = decodeGmsolInstruction(
+    copy(ix.data),
+    ix.accounts?.map((account) => account.address) ?? [],
+    liquidityAbi
+  );
   requireLiquidity(decoded.name === names[quote.kind], "Unexpected Solana liquidity operation");
   if (quote.kind === "shift") return validateShiftRequest(decoded, plan.owner, quote);
   const { reader, accounts } = decoded;
@@ -155,7 +121,7 @@ async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
   }
   for (const [key, value] of Object.entries(accounts))
     requireLiquidity(value === expected[key], `Unexpected Solana liquidity account: ${key}`);
-  requireLiquidity(reader.uint(8) === executionFees[quote.kind], "Unexpected Solana liquidity execution fee");
+  requireLiquidity(reader.uint(8) === GMSOL_LIQUIDITY_EXECUTION_LAMPORTS, "Unexpected Solana liquidity execution fee");
   requireLiquidity(reader.uint(1) === 0n && reader.uint(1) === 0n, "Unexpected Solana liquidity swap path");
   const amounts: bigint[] =
     quote.kind === "deposit"
@@ -211,7 +177,7 @@ async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
     market,
     target: undefined,
     glv,
-    executionLamports: executionFees[quote.kind],
+    executionLamports: GMSOL_LIQUIDITY_EXECUTION_LAMPORTS,
     wrapLamports: quote.payWithNativeSol
       ? (market.longTokenAddress === WRAPPED_SOL_MINT ? longAmount : 0n) +
         (market.shortTokenAddress === WRAPPED_SOL_MINT ? shortAmount : 0n)
@@ -220,7 +186,7 @@ async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
 }
 
 async function validateShiftRequest(
-  decoded: ReturnType<typeof decodeGmsolLiquidityInstruction>,
+  decoded: ReturnType<typeof decodeGmsolInstruction<typeof liquidityAbi>>,
   owner: string,
   quote: Extract<GmsolLiquidityQuote, { kind: "shift" }>
 ) {
@@ -250,7 +216,7 @@ async function validateShiftRequest(
   };
   for (const [key, value] of Object.entries(accounts))
     requireLiquidity(value === expected[key], `Unexpected Solana liquidity account: ${key}`);
-  requireLiquidity(reader.uint(8) === executionFees.shift, "Unexpected Solana liquidity execution fee");
+  requireLiquidity(reader.uint(8) === GMSOL_LIQUIDITY_EXECUTION_LAMPORTS, "Unexpected Solana liquidity execution fee");
   for (const amount of [quote.params.from_market_token_amount, quote.params.min_to_market_token_amount])
     requireLiquidity(
       amount !== undefined && amount > 0n && reader.uint(8) === amount,
@@ -271,7 +237,7 @@ async function validateShiftRequest(
         address: expected.from_market_token_source,
       },
     ],
-    executionLamports: executionFees.shift,
+    executionLamports: GMSOL_LIQUIDITY_EXECUTION_LAMPORTS,
     wrapLamports: 0n,
   };
 }
@@ -292,13 +258,18 @@ export async function validateGmsolLiquidityPlan(plan: GmsolLiquidityPlan) {
     plan.groups.length > 0 && plan.groups.every((group) => group.length > 0),
     "Empty Solana liquidity transaction group"
   );
-  const instructions = plan.groups.flatMap((group) =>
-    group.flatMap((bytes) => decodeLiquidityTransaction(Uint8Array.from(bytes), plan).message.instructions)
-  );
+  const transactions = plan.groups.flat().map((bytes) => ({
+    ...decodeGmsolTransaction(Uint8Array.from(bytes), { ...plan, lookupTables: {}, lastValidBlockHeight: 0n }),
+    createsRequest: false,
+    wrapLamports: 0n,
+    preparedUser: undefined as string | undefined,
+    tokenAccounts: [] as string[],
+  }));
+  const instructions = transactions.flatMap(({ message }) => message.instructions);
   const requests = instructions.filter((ix) => {
     if (ix.programAddress !== GMSOL_STORE_PROGRAM_ID) return false;
     return (
-      decodeGmsolLiquidityInstruction(copy(ix.data), ix.accounts?.map((account) => account.address) ?? []).name !==
+      decodeGmsolInstruction(copy(ix.data), ix.accounts?.map((account) => account.address) ?? [], liquidityAbi).name !==
       "prepare_user"
     );
   });
@@ -317,73 +288,89 @@ export async function validateGmsolLiquidityPlan(plan: GmsolLiquidityPlan) {
   let wrapLamports = 0n;
   let preparedUser = false;
   let syncNativeCount = 0;
-  for (const ix of instructions) {
-    const keys = ix.accounts?.map((account) => account.address) ?? [];
-    const reader = new LiquidityInstructionReader(copy(ix.data));
-    if (ix.programAddress === GMSOL_STORE_PROGRAM_ID) {
-      if (ix === requests[0]) continue;
-      const decoded = decodeGmsolLiquidityInstruction(copy(ix.data), keys);
-      requireLiquidity(
-        !preparedUser &&
-          decoded.name === "prepare_user" &&
-          decoded.accounts.owner === plan.owner &&
-          decoded.accounts.store === GMSOL_STORE_ADDRESS &&
-          decoded.accounts.user === user &&
-          decoded.accounts.system_program === SOLANA_SYSTEM_PROGRAM_ID,
-        "Unexpected Solana liquidity user preparation"
-      );
-      decoded.reader.end();
-      preparedUser = true;
-    } else if (ix.programAddress === ASSOCIATED_TOKEN_PROGRAM) {
-      requireLiquidity(
-        reader.uint(1) === BigInt(SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION) &&
-          keys.length === SOLANA_ATA_CREATE_ACCOUNT_COUNT,
-        "Unexpected Solana liquidity token preparation"
-      );
-      reader.end();
-      const [payer, ata, owner, mint, system, tokenProgram] = keys;
-      requireLiquidity(
-        payer === plan.owner &&
-          (owner === plan.owner || owner === request.request) &&
-          allowedMints.get(mint) === tokenProgram &&
-          system === SOLANA_SYSTEM_PROGRAM_ID &&
-          ata === (await gmsolLiquidityAta(owner, mint, tokenProgram)),
-        "Unexpected Solana liquidity token account"
-      );
-      tokenAccounts.set(ata, { owner, mint, program: tokenProgram });
-    } else if (ix.programAddress === COMPUTE_BUDGET_PROGRAM) {
-      const kind = reader.uint(1);
-      requireLiquidity(keys.length === 0, "Unexpected Solana liquidity compute accounts");
-      if (kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitLimit))
-        requireLiquidity(reader.uint(4) <= SOLANA_MAX_COMPUTE_UNITS, "Solana liquidity compute limit is too high");
-      else if (kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitPrice))
-        requireLiquidity(reader.uint(8) <= 1_000_000n, "Solana liquidity priority fee is too high");
-      else throw new Error("Unexpected Solana liquidity compute instruction");
-      reader.end();
-    } else if (ix.programAddress === SOLANA_SYSTEM_PROGRAM_ID) {
-      requireLiquidity(
-        reader.uint(4) === BigInt(SOLANA_SYSTEM_TRANSFER_INSTRUCTION) &&
-          keys.length === 2 &&
-          keys[0] === plan.owner &&
-          keys[1] === wrappedAta,
-        "Unexpected Solana liquidity SOL transfer"
-      );
-      wrapLamports += reader.uint(8);
-      reader.end();
-    } else if (ix.programAddress === SOLANA_TOKEN_PROGRAM_ID) {
-      requireLiquidity(
-        reader.uint(1) === BigInt(SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION) && keys.length === 1 && keys[0] === wrappedAta,
-        "Unexpected Solana liquidity token instruction"
-      );
-      reader.end();
-      syncNativeCount++;
-    } else throw new Error("Unexpected Solana liquidity instruction program");
+  for (const transaction of transactions) {
+    const transactionInstructions: readonly Instruction[] = transaction.message.instructions;
+    for (const ix of transactionInstructions) {
+      const keys = ix.accounts?.map((account) => account.address) ?? [];
+      const reader = new SolanaInstructionReader(copy(ix.data));
+      if (ix.programAddress === GMSOL_STORE_PROGRAM_ID) {
+        if (ix === requests[0]) {
+          transaction.createsRequest = true;
+          continue;
+        }
+        const decoded = decodeGmsolInstruction(copy(ix.data), keys, liquidityAbi);
+        requireLiquidity(
+          !preparedUser &&
+            decoded.name === "prepare_user" &&
+            decoded.accounts.owner === plan.owner &&
+            decoded.accounts.store === GMSOL_STORE_ADDRESS &&
+            decoded.accounts.user === user &&
+            decoded.accounts.system_program === SOLANA_SYSTEM_PROGRAM_ID,
+          "Unexpected Solana liquidity user preparation"
+        );
+        decoded.reader.end();
+        preparedUser = true;
+        transaction.preparedUser = user;
+      } else if (ix.programAddress === ASSOCIATED_TOKEN_PROGRAM) {
+        requireLiquidity(
+          reader.uint(1) === BigInt(SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION) &&
+            keys.length === SOLANA_ATA_CREATE_ACCOUNT_COUNT,
+          "Unexpected Solana liquidity token preparation"
+        );
+        reader.end();
+        const [payer, ata, owner, mint, system, tokenProgram] = keys;
+        requireLiquidity(
+          payer === plan.owner &&
+            (owner === plan.owner || owner === request.request) &&
+            allowedMints.get(mint) === tokenProgram &&
+            system === SOLANA_SYSTEM_PROGRAM_ID &&
+            ata === (await gmsolLiquidityAta(owner, mint, tokenProgram)),
+          "Unexpected Solana liquidity token account"
+        );
+        tokenAccounts.set(ata, { owner, mint, program: tokenProgram });
+        transaction.tokenAccounts.push(ata);
+      } else if (ix.programAddress === COMPUTE_BUDGET_PROGRAM) {
+        const kind = reader.uint(1);
+        requireLiquidity(keys.length === 0, "Unexpected Solana liquidity compute accounts");
+        if (kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitLimit))
+          requireLiquidity(reader.uint(4) <= SOLANA_MAX_COMPUTE_UNITS, "Solana liquidity compute limit is too high");
+        else if (kind === BigInt(SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitPrice))
+          requireLiquidity(
+            reader.uint(8) <= GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
+            "Solana liquidity priority fee is too high"
+          );
+        else throw new Error("Unexpected Solana liquidity compute instruction");
+        reader.end();
+      } else if (ix.programAddress === SOLANA_SYSTEM_PROGRAM_ID) {
+        requireLiquidity(
+          reader.uint(4) === BigInt(SOLANA_SYSTEM_TRANSFER_INSTRUCTION) &&
+            keys.length === 2 &&
+            keys[0] === plan.owner &&
+            keys[1] === wrappedAta,
+          "Unexpected Solana liquidity SOL transfer"
+        );
+        const amount = reader.uint(8);
+        wrapLamports += amount;
+        transaction.wrapLamports += amount;
+        reader.end();
+      } else if (ix.programAddress === SOLANA_TOKEN_PROGRAM_ID) {
+        requireLiquidity(
+          reader.uint(1) === BigInt(SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION) &&
+            keys.length === 1 &&
+            keys[0] === wrappedAta,
+          "Unexpected Solana liquidity token instruction"
+        );
+        reader.end();
+        syncNativeCount++;
+      } else throw new Error("Unexpected Solana liquidity instruction program");
+    }
   }
   requireLiquidity(
     wrapLamports === request.wrapLamports && syncNativeCount === (wrapLamports > 0n ? 1 : 0),
     "Unexpected Solana liquidity native funding"
   );
   return {
+    transactions,
     request: request.request,
     tokenSpends: request.tokenSpends,
     executionLamports: request.executionLamports,

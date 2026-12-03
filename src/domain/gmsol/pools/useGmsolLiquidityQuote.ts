@@ -26,13 +26,16 @@ export function useGmsolLiquidityQuote(input: GmsolLiquidityInput | undefined) {
   useSyncExternalStore(poolHoldingsSlotTracker.subscribe, poolHoldingsSlotTracker.getVersion);
   const getMinimumSlot = () => (owner ? poolHoldingsSlotTracker.getRequiredSlot(owner, rpcUrl) : 0n);
   const accounts = pools.poolAccounts;
+  const marketAddress = input?.marketAddress;
+  const glvAddress = input?.glvAddress;
+  const toMarketAddress = input?.operation === "shift" ? input.toMarketAddress : undefined;
   const inventories = useMemo(() => {
-    if (!accounts || !input) return {};
+    if (!accounts || !marketAddress) return {};
     try {
-      const glv = input.glvAddress ? pools.glvAccounts?.find((entry) => entry.address === input.glvAddress) : undefined;
+      const glv = glvAddress ? pools.glvAccounts?.find((entry) => entry.address === glvAddress) : undefined;
       const required = new Set([
-        input.marketAddress,
-        ...(input.operation === "shift" ? [input.toMarketAddress] : []),
+        marketAddress,
+        ...(toMarketAddress ? [toMarketAddress] : []),
         ...(glv?.markets.map((market) => market.address) ?? []),
       ]);
       return {
@@ -43,11 +46,11 @@ export function useGmsolLiquidityQuote(input: GmsolLiquidityInput | undefined) {
     } catch (error) {
       return { error: error instanceof Error ? error : new Error(String(error)) };
     }
-  }, [accounts, input, pools.glvAccounts]);
+  }, [accounts, marketAddress, glvAddress, toMarketAddress, pools.glvAccounts]);
   const requiredMarkets = input
     ? [
-        input.marketAddress,
-        ...(input.operation === "shift" ? [input.toMarketAddress] : []),
+        marketAddress,
+        ...(toMarketAddress ? [toMarketAddress] : []),
         ...(input.glvAddress
           ? pools.glvAccounts
               ?.find((entry) => entry.address === input.glvAddress)

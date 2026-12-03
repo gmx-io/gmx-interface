@@ -85,18 +85,18 @@ export function useGmsolPoolData({
     enabled && !slotError && !accountsBehindSlot && !accounts.freshness.isStale && !accountError
       ? accounts.data?.snapshot?.data
       : undefined;
-  const holdings = useSWRWithFreshness(
-    enabled && addresses && owner ? ["gmsolPoolHoldings", ...scope, owner] : null,
+  const holdingsKey = useMemo(() => ["gmsolPoolHoldings", ...scope, owner], [scope, owner]);
+  const readHoldings = useCallback(
     () =>
       poolHoldingsSlotTracker.read(owner!, rpcUrl, (minContextSlot) =>
-        fetchGmsolPoolHoldings({
-          owner: owner!,
-          minContextSlot,
-          tokens: balanceTokens,
-        })
+        fetchGmsolPoolHoldings({ owner: owner!, minContextSlot, tokens: balanceTokens })
       ),
-    { ...config, keepPreviousData: false }
+    [owner, rpcUrl, balanceTokens]
   );
+  const holdings = useSWRWithFreshness(enabled && addresses && owner ? holdingsKey : null, readHoldings, {
+    ...config,
+    keepPreviousData: false,
+  });
   const isBehindSlot = Boolean(
     owner && holdings.data && !poolHoldingsSlotTracker.isCurrent(owner, rpcUrl, holdings.data)
   );
@@ -192,22 +192,13 @@ export function useGmsolPoolData({
     const nextAccounts = readAccounts();
     const results = await Promise.allSettled([
       mutateSWRWithFreshness(accountKey, nextAccounts),
-      ...(owner
-        ? [
-            mutateSWRWithFreshness(
-              ["gmsolPoolHoldings", ...scope, owner],
-              poolHoldingsSlotTracker.read(owner, rpcUrl, (minContextSlot) =>
-                fetchGmsolPoolHoldings({ owner, minContextSlot, tokens: balanceTokens })
-              )
-            ),
-          ]
-        : []),
+      ...(owner ? [mutateSWRWithFreshness(holdingsKey, readHoldings())] : []),
     ]);
     const failed = results.find((result) => result.status === "rejected");
     if (failed?.status === "rejected") throw failed.reason;
     const accountResult = await nextAccounts;
     if (accountResult.error) throw accountResult.error;
-  }, [enabled, addresses, accountKey, readAccounts, scope, owner, rpcUrl, balanceTokens]);
+  }, [enabled, addresses, accountKey, readAccounts, owner, holdingsKey, readHoldings]);
 
   return {
     sdk: enabled ? sdk.data : undefined,

@@ -90,6 +90,7 @@ export function PoolsDetailsContent({
     glvOrMarketInfo: glvOrMarketInfo,
     glvAndMarketsInfoData: glvAndMarketsInfoData,
     marketTokensData: depositMarketTokensData,
+    depositPriceType: isSolanaNetwork(networkId) ? "maxPrice" : "midPrice",
   });
 
   const { timeRange, setTimeRange } = usePoolsData();

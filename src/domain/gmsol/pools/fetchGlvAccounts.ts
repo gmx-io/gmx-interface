@@ -6,6 +6,7 @@ import { decodeSolanaMint } from "lib/solana/mints";
 import { fetchSolanaAccounts, type SolanaAccountReadOptions } from "lib/solana/rpc";
 
 import { decodeGmsolGlv } from "./decodeGlv";
+import { GMSOL_POOL_TOKEN_DECIMALS } from "./marketTokenPricing";
 
 export type GmsolGlvAccount = ReturnType<typeof decodeGmsolGlv> & {
   name: string;
@@ -29,7 +30,7 @@ export async function fetchGmsolGlvAccounts(options?: SolanaAccountReadOptions):
   );
   return GMSOL_GLVS.map(({ address: mint, name }, index) => {
     const token = decodeSolanaMint(accounts[index], SOLANA_TOKEN_2022_PROGRAM_ID);
-    if (token.decimals !== 9) throw new Error("Unsupported Solana GLV token decimals");
+    if (token.decimals !== GMSOL_POOL_TOKEN_DECIMALS) throw new Error("Unsupported Solana GLV token decimals");
     const account = accounts[GMSOL_GLVS.length + index];
     if (!account || account.executable || account.owner !== GMSOL_STORE_PROGRAM_ID) {
       throw new Error(`Invalid Solana GLV account: ${pdas[index]}`);

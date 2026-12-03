@@ -4,10 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setAbFlagEnabled } from "config/ab";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
-import type { PoolLiquidityFormState } from "domain/synthetics/markets/poolLiquidityForm";
+import type { PoolLiquidityFormState } from "domain/gmsol/pools/poolLiquidityForm";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import { solanaActiveSession } from "lib/solana/activeSession";
 
+import { GmsolInsufficientSolError } from "../../transactions/errors";
 import GmsolLiquidityController from "../GmsolLiquidityController";
 import type { LiquidityOperation } from "../liquidityOperations";
 
@@ -64,7 +65,10 @@ vi.mock("domain/synthetics/markets/glv", () => ({
   isGlvInfo: (value: { isGlv?: boolean } | undefined) => value?.isGlv === true,
 }));
 vi.mock("swr", () => ({ useSWRConfig: () => ({ mutate: mocks.mutate }) }));
-vi.mock("../../useGmsolWalletBalances", () => ({ useGmsolWalletBalances: () => mocks.balances }));
+vi.mock("../../useGmsolWalletBalances", async (original) => ({
+  ...(await original<object>()),
+  useGmsolWalletBalances: () => mocks.balances,
+}));
 vi.mock("../GmsolPoolsContext", () => ({ useGmsolPools: () => mocks.pools }));
 vi.mock("../useGmsolLiquidityQuote", () => ({ useGmsolLiquidityQuote: () => mocks.quote }));
 vi.mock("../prepareLiquidityTransactions", () => ({
@@ -178,7 +182,7 @@ it("requires explicit confirmation after preview preparation and never signs dur
 });
 
 it("does not submit when a funding failure is corrected and preview is retried TRD-116", async () => {
-  mocks.prepare.mockRejectedValueOnce(new Error("Insufficient SOL for liquidity execution fees and account rent"));
+  mocks.prepare.mockRejectedValueOnce(new GmsolInsufficientSolError());
   mocks.prepare.mockResolvedValueOnce({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
   const view = render(<Consumer />);
   act(() => state.onReview());
@@ -273,11 +277,13 @@ it("keeps terminal results on their GM or GLV pool while preserving wallet-wide 
       stage,
       terminalIdentity: identity,
       terminalSignature: "signature",
+      creationSignature: "creation",
       error: stage === "cancelled" ? "Request cancelled" : undefined,
     };
     view.rerender(<Consumer />);
     expect(state.stage).toBe(stage);
     expect(state.signature).toBe("signature");
+    expect(state.creationSignature).toBe("creation");
 
     currentOperation = {
       ...currentOperation,
@@ -286,11 +292,13 @@ it("keeps terminal results on their GM or GLV pool while preserving wallet-wide 
     view.rerender(<Consumer />);
     expect(state.stage).toBe("idle");
     expect(state.signature).toBeUndefined();
+    expect(state.creationSignature).toBeUndefined();
     expect(state.error).toBeUndefined();
     mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = "other-glv";
     view.rerender(<Consumer />);
     expect(state.stage).toBe(stage);
     expect(state.signature).toBe("signature");
+    expect(state.creationSignature).toBe("creation");
     mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = market.marketTokenAddress;
   }
   currentOperation = {
@@ -311,6 +319,7 @@ it("keeps terminal results on their GM or GLV pool while preserving wallet-wide 
   view.rerender(<Consumer />);
   expect(state.stage).toBe("executionPending");
   expect(state.signature).toBe("pending-signature");
+  expect(state.creationSignature).toBeUndefined();
   expect(state.onCheckStatus).toBeDefined();
   expect(state.canReview).toBe(false);
 });

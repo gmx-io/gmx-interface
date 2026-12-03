@@ -3,10 +3,11 @@ import { useMemo } from "react";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
-import type { PoolLiquidityFormState } from "domain/synthetics/markets/poolLiquidityForm";
+import type { PoolLiquidityFormState } from "domain/gmsol/pools/poolLiquidityForm";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import { useLocalizedMap } from "lib/i18n";
 import { formatAmount } from "lib/numbers";
+import { getExplorerUrl } from "sdk/configs/chains";
 
 import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
@@ -193,8 +194,19 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
         </Button>
       )}
       {state.signature && (
-        <Button variant="link" to={`https://solscan.io/tx/${state.signature}`} newTab>
-          <Trans>View transaction</Trans>
+        <Button variant="link" to={`${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${state.signature}`} newTab>
+          {state.stage === "completed" ? (
+            <Trans>View execution transaction</Trans>
+          ) : state.stage === "cancelled" ? (
+            <Trans>View cancellation transaction</Trans>
+          ) : (
+            <Trans>View transaction</Trans>
+          )}
+        </Button>
+      )}
+      {state.creationSignature && (
+        <Button variant="link" to={`${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${state.creationSignature}`} newTab>
+          <Trans>View request transaction</Trans>
         </Button>
       )}
       {!state.connected ? (

@@ -2,9 +2,10 @@ import { address, signature, getAddressDecoder, getBase58Encoder } from "@solana
 
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { getSolanaRpcUrl } from "config/rpc";
+import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
+import { SolanaInstructionReader } from "lib/solana/instructionReader";
 import { getSolanaRpc } from "lib/solana/rpc";
 
-import { LiquidityInstructionReader } from "./decodeLiquidityInstruction";
 import { gmsolLiquidityPda } from "./liquidityAddresses";
 import abi from "./liquidityLifecycleAbi.json";
 import { requireLiquidity } from "./validateLiquidityTransactions";
@@ -18,14 +19,14 @@ export type GmsolLiquidityRequestIdentity = {
   toMarket?: string;
 };
 const EVENT_IX_TAG = [228, 69, 165, 46, 81, 203, 154, 29];
-const decodeAddress = (reader: LiquidityInstructionReader) => getAddressDecoder().decode(reader.read(32));
+const decodeAddress = (reader: SolanaInstructionReader) => getAddressDecoder().decode(reader.read(32));
 
 // Anchor CPI events from the pinned IDL (7fe4008292ff). An absent account alone
 // cannot distinguish execution, cancellation, an RPC lag or an unknown request.
 export function decodeGmsolLiquidityRemovedEvent(data: Uint8Array, expected: GmsolLiquidityRequestIdentity) {
   if (!EVENT_IX_TAG.every((v, i) => data[i] === v) || !abi[expected.kind].event.every((v, i) => data[i + 8] === v))
     return undefined;
-  const reader = new LiquidityInstructionReader(data);
+  const reader = new SolanaInstructionReader(data);
   reader.read(16);
   reader.read(16); // Action id and timestamp.
   const slot = reader.uint(8);
@@ -72,7 +73,7 @@ export async function fetchGmsolLiquidityRequestOutcome(
   creationSignature?: string
 ) {
   const rpc = getSolanaRpc();
-  const signal = AbortSignal.timeout(20_000);
+  const signal = AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS);
   const options = () => ({ abortSignal: signal });
   const historyKey = JSON.stringify([getSolanaRpcUrl(), expected, creationSignature]);
   let before = historyCursors.get(historyKey);

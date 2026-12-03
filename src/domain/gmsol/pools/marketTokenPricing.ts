@@ -5,6 +5,7 @@ import type { Market } from "sdk/utils/markets/types";
 import type { TokenData, TokenPrices, TokensData } from "sdk/utils/tokens/types";
 
 export const GMSOL_POOL_TOKEN_DECIMALS = 9;
+export const GMSOL_POOL_TOKEN_UNIT = 10n ** BigInt(GMSOL_POOL_TOKEN_DECIMALS);
 
 function toUnitPrices(token: TokenData) {
   return {

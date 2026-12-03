@@ -37,10 +37,12 @@ export function useCompositionData({
   glvOrMarketInfo,
   glvAndMarketsInfoData,
   marketTokensData,
+  depositPriceType = "midPrice",
 }: {
   glvOrMarketInfo: GlvOrMarketInfo | undefined;
   glvAndMarketsInfoData: GlvAndGmMarketsInfoData | undefined;
   marketTokensData: TokensData | undefined;
+  depositPriceType?: "midPrice" | "maxPrice";
 }): {
   backing: BackingCompositionItem[];
   market: MarketCompositionItem[];
@@ -61,8 +63,8 @@ export function useCompositionData({
       });
     }
 
-    return getMarketInfoCompositionData({ marketInfo: glvOrMarketInfo, marketTokensData });
-  }, [glvOrMarketInfo, marketTokensData, glvAndMarketsInfoData]);
+    return getMarketInfoCompositionData({ marketInfo: glvOrMarketInfo, marketTokensData, depositPriceType });
+  }, [glvOrMarketInfo, marketTokensData, glvAndMarketsInfoData, depositPriceType]);
 }
 
 const getGlvInfoCompositionData = ({
@@ -159,9 +161,11 @@ const getGlvInfoCompositionData = ({
 const getMarketInfoCompositionData = ({
   marketInfo,
   marketTokensData,
+  depositPriceType,
 }: {
   marketInfo: MarketInfo;
   marketTokensData: TokensData;
+  depositPriceType: "midPrice" | "maxPrice";
 }): {
   backing: BackingCompositionItem[];
   market: MarketCompositionItem[];
@@ -169,7 +173,8 @@ const getMarketInfoCompositionData = ({
   const token = getTokenData(marketTokensData, marketInfo.marketTokenAddress);
   const balanceUsd = convertToUsd(token?.totalSupply, token?.decimals, token?.prices.maxPrice) ?? 0n;
   const maxPoolUsd =
-    getStrictestMaxPoolUsdForDeposit(marketInfo, true) + getStrictestMaxPoolUsdForDeposit(marketInfo, false);
+    getStrictestMaxPoolUsdForDeposit(marketInfo, true, depositPriceType) +
+    getStrictestMaxPoolUsdForDeposit(marketInfo, false, depositPriceType);
 
   const market = token
     ? {

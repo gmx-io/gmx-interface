@@ -1,6 +1,5 @@
 import { validateSolanaWalletMessage } from "lib/solana/validateWalletMessage";
 
-import type { GmsolTransactionPlan } from "./types";
 import { decodeGmsolTransaction } from "./validateTransaction";
 
 export function validateGmsolWalletTransaction({
@@ -10,7 +9,7 @@ export function validateGmsolWalletTransaction({
 }: {
   originalBytes: Uint8Array;
   signedBytes: Uint8Array;
-  plan: GmsolTransactionPlan;
+  plan: Parameters<typeof decodeGmsolTransaction>[1];
 }) {
   const original = decodeGmsolTransaction(originalBytes, plan);
   const signed = decodeGmsolTransaction(signedBytes, plan);
