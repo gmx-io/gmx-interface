@@ -472,6 +472,7 @@ function buildTabs(): TabConfig[] {
               title: t`Fees`,
               unit: "usd",
               kind: "flow",
+              span2: true,
               types: ["bar", "barCum"],
               cumulative: true,
               noTable: true,
