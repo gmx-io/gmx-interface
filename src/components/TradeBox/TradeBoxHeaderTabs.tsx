@@ -60,10 +60,11 @@ export function TradeBoxHeaderTabs({ isInCurtain }: { isInCurtain?: boolean }) {
 
   const onTradeTypeChange = useCallback(
     (type: TradeType) => {
-      onSelectTradeType(type);
+      // Push first: the setter replaces a URL that doesn't match the new type, and would rewrite the previous entry.
       if (tradeType !== type) {
         history.push(`/trade/${type.toLowerCase()}`);
       }
+      onSelectTradeType(type);
     },
     [history, onSelectTradeType, tradeType]
   );
