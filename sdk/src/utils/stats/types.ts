@@ -28,6 +28,7 @@ export type ProtocolStatsFees = {
 export type ProtocolStatsRevenue = {
   lp: ProtocolStatsUsd;
   buyback: ProtocolStatsUsd | null;
+  buybackToken: "GMX" | "GT" | null;
   protocol: ProtocolStatsUsd;
   treasury: ProtocolStatsUsd | null;
 };
