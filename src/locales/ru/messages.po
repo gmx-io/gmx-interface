@@ -13399,6 +13399,10 @@ msgstr "По ценам тейк-профита и стоп-лосса оста�
 msgid "Repeat transaction"
 msgstr "Повторить транзакцию"
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Allow buying GM in GLV-only markets"
+msgstr "Разрешить покупку GM на рынках только для GLV"
+
 #: src/components/OldSubaccountWithdraw/OldSubaccountWithdraw.tsx
 msgid "Withdrawn {balanceFormatted} to main account"
 msgstr "Выведено {balanceFormatted} на основной аккаунт"
