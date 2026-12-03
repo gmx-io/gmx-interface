@@ -219,6 +219,7 @@ describe("multicall requests that need token prices", () => {
     await flush();
 
     expect(glvResult.glvData![ETH_GLV].markets.map(({ address }) => address)).toEqual([DOGE_USD_MARKET]);
+    expect(getMintableInfoGlv(glvResult.glvData![ETH_GLV], {}).mintableUsd).toBe(0n);
 
     const releaseBtcGlv = holdRequestsWith(`${BTC_GLV}-prices`);
     rerender(withSwr(<GlvHook tokensData={allTokensWithDoge} marketsInfoData={dogeMarketInfo} />));
