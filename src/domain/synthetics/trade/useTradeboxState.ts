@@ -152,26 +152,34 @@ export function useTradeboxState(
     return saved;
   });
 
+  // The next state is computed here rather than in a state updater: React can run an updater again on a later render,
+  // and a history.replace in it re-rendered the router until React's update depth limit.
+  const pendingStoredOptionsRef = useRef(storedOptions);
+
   const setStoredOptionsOnChain = useCallback(
     (args: SetStateAction<StoredTradeOptions>) => {
-      setStoredOptionsWithoutFallbacks((oldState) => {
-        const newState = normalizeTradeOptions(networkId, typeof args === "function" ? args(oldState) : args, oldState);
+      const oldState = pendingStoredOptionsRef.current;
+      const newState = normalizeTradeOptions(networkId, typeof args === "function" ? args(oldState) : args, oldState);
 
-        if (isEqual(oldState, newState)) {
-          return oldState;
-        }
+      if (isEqual(oldState, newState)) {
+        return;
+      }
 
-        writeStoredTradeOptions(networkId, newState);
+      pendingStoredOptionsRef.current = newState;
+      setStoredOptionsWithoutFallbacks(newState);
+      writeStoredTradeOptions(networkId, newState);
 
-        if (latestEnabled.current && newState.tradeType !== oldState.tradeType) {
-          latestHistory.current.replace({
-            pathname: `/trade/${newState.tradeType.toLowerCase()}`,
-            // The search still carries deep link params here, they are applied once markets load.
-            search: latestHistory.current.location.search,
-          });
-        }
-        return newState;
-      });
+      const pathname = `/trade/${newState.tradeType.toLowerCase()}`;
+      const currentHistory = latestHistory.current;
+
+      if (
+        latestEnabled.current &&
+        newState.tradeType !== oldState.tradeType &&
+        currentHistory.location.pathname !== pathname
+      ) {
+        // The search still carries deep link params here, they are applied once markets load.
+        currentHistory.replace({ pathname, search: currentHistory.location.search });
+      }
     },
     [latestEnabled, latestHistory, networkId]
   );
