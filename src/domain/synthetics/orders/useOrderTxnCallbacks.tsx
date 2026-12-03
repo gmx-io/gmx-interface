@@ -130,12 +130,18 @@ export function useOrderTxnCallbacks() {
 
       let pendingOrderUpdate: PendingOrderData | undefined = undefined;
 
-      const handleTxnSubmitted = async () => {
+      const handleTxnSubmitted = async (transactionHash?: string) => {
         const createdAt = Date.now();
 
         const pendingOrders = getBatchPendingOrders(e.data.batchParams, ordersInfoData, createdAt).map((order) =>
-          ctx.requestedReceiveTokenAddress !== undefined && order.txnType === "create"
-            ? { ...order, requestedReceiveTokenAddress: ctx.requestedReceiveTokenAddress }
+          order.txnType === "create"
+            ? {
+                ...order,
+                transactionHash,
+                ...(ctx.requestedReceiveTokenAddress !== undefined
+                  ? { requestedReceiveTokenAddress: ctx.requestedReceiveTokenAddress }
+                  : {}),
+              }
             : order
         );
 
@@ -321,7 +327,7 @@ export function useOrderTxnCallbacks() {
           }
 
           if (!expressParams) {
-            handleTxnSubmitted();
+            handleTxnSubmitted(sentData.type === "wallet" ? sentData.transactionHash : undefined);
           }
 
           if (e.data.type === "relay") {

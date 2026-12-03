@@ -1832,6 +1832,21 @@
       "shortInterestInTokensUsingLongToken": "0xccb072d4c5cf74a4a1d0e6f80b7628dba861d6c95037409fc42800e72a935d7c",
       "shortInterestInTokensUsingShortToken": "0x3e1a9a944352a0080a281988fbf04a6b9c44a82767c10d16eb11ad80b1fb5d65"
     },
+    "0x22A6abF42686b8AD6813A509164Cf17969285Bb1": {
+      "longPoolAmount": "0xf4c14020013a93c02e869a6773fcb85e373b20c111b4995e17cdab6989e1a3ba",
+      "shortPoolAmount": "0x97543f9430d5dc87d51a56a3fa6d5b18ee83df61332a2929bb0cfe5325901478",
+      "positionImpactPoolAmount": "0x372549712425fdd2f27d5eccbc62637f589b76c033d6f2baaf771085d8b4dd8d",
+      "swapImpactPoolAmountLong": "0xc5d75497058f2089ebc4f2dea631d329c819e6b52ab788a560feca4055b3837e",
+      "swapImpactPoolAmountShort": "0xf54e27ab8147408ca8de7f9e188a0b0ff858fcaa2b6f20711394bfa154a7f0d3",
+      "longInterestUsingLongToken": "0x54cfc052641cbb7f0bc7152f75f3e6b8931ad2b3c6842028b660df3301e0f58a",
+      "longInterestUsingShortToken": "0xeb301856f228562ee23b2f205d9cbc8b32363601c46e446a1371e26629924c63",
+      "shortInterestUsingLongToken": "0xd70517538167ce93f5396ecf3dffc82988ee4fc0ac90329dbf2f1f760b819f68",
+      "shortInterestUsingShortToken": "0xe54b276844a7e6a471c9dd58feea4c6da8f7a51a4b9aebf74f9f0e6ee1f5625d",
+      "longInterestInTokensUsingLongToken": "0x8f26a229f89b7cdcd648bc5c7d1be96a8b61ecc68ed636092958de75a7a42fbf",
+      "longInterestInTokensUsingShortToken": "0x5863b70207251ebe5a5d2301fe58989780db1e269dfc7f70506b836a8cf0bbc7",
+      "shortInterestInTokensUsingLongToken": "0x85a9f0d14eb3f7b7bd9d37bce935414a40c0735ae669d644510cabb3dbfc0b1b",
+      "shortInterestInTokensUsingShortToken": "0xbec36f7f06b21efa2d08cc57fdf1ba8048be75d8f97d0c12fb8f9795984e2e19"
+    },
     "0x470128853D74dab7423904a20eA5AA230e9e561B": {
       "longPoolAmount": "0x42bb5e8d4ca514798b21267763eeb4d3b35a623bd89689ef66ec1f007087b161",
       "shortPoolAmount": "0x8158632c1d7b805bbf9edba3e15fde98b5cd4d32ed70009ac3f6224ec47fc5ae",

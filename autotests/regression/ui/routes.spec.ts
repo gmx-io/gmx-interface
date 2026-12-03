@@ -39,8 +39,8 @@ const routes: Route[] = [
   { path: "/trade/long", testId: "tradebox" },
   { path: "/trade/short", testId: "tradebox" },
   { path: "/trade/swap", ids: "2.02 2.15", title: TRADE_TITLE, testId: "pay-input" },
-  { path: "/stats", ids: "2.05 2.15", title: pageTitle("Stats"), testId: "dashboard-page" },
-  { path: "/dashboard", url: /\/stats$/, testId: "dashboard-page" },
+  { path: "/stats", ids: "2.05 2.15", title: pageTitle("Stats"), testId: "stats-page" },
+  { path: "/dashboard", url: /\/stats$/, testId: "stats-page" },
   { path: "/monitor", ids: "2.06 18.11 2.15", title: pageTitle("Synthetics Stats"), text: "POOL CAP LONG" },
   { path: "/monitor/v2", url: /\/monitor$/, text: "POOL CAP LONG" },
   { path: "/earn", url: /\/earn\/discover$/, text: "What is GMX?" },
@@ -290,16 +290,13 @@ const numericPages: {
   {
     path: "/stats",
     ids: "22.17 22.18 22.19 22.20 22.21",
-    ready: (page) => tableWith(page, "MARKETS").locator("tbody tr").nth(2),
-    issues: async (page) => {
-      const table = tableWith(page, "MARKETS");
-      return [
-        ...amountIssues(await column(table, "PRICE"), { positive: true, significant: 3 }),
-        ...amountIssues(await column(table, "TVL"), { positive: true, significant: 2 }),
-        ...amountIssues(await column(table, "LIQUIDITY"), { nonNegative: true }),
-        ...amountIssues(await column(table, "UTILIZATION"), { nonNegative: true }),
-      ];
-    },
+    ready: (page) => page.getByRole("heading", { name: /^Latest day · .+ \d{4}$/ }),
+    // The Overview figures under the card titles: the latest day and the all-time totals.
+    issues: async (page) =>
+      amountIssues(await page.locator(".numbers.text-h1, .numbers.text-h2").allInnerTexts(), {
+        positive: true,
+        significant: 3,
+      }),
   },
   {
     path: "/earn/discover",

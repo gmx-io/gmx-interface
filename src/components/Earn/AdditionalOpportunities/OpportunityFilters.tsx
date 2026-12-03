@@ -17,13 +17,7 @@ import { OpportunityTag, useOpportunityTagLabels } from "./useOpportunities";
 
 export type OpportunityFilterValue = "for-me" | "all" | OpportunityTag;
 
-const TAG_FILTER_ORDER: OpportunityTag[] = [
-  "lending-and-borrowing",
-  "looping",
-  "delta-neutral-vaults",
-  "autocompound",
-  "yield-trading",
-];
+const TAG_FILTER_ORDER: OpportunityTag[] = ["lending-and-borrowing", "looping"];
 
 export const AVAILABLE_FILTERS: OpportunityFilterValue[] = ["for-me", "all", ...TAG_FILTER_ORDER];
 
@@ -32,9 +26,6 @@ const FILTER_ANALYTICS_EVENT_LABELS: Record<OpportunityFilterValue, EarnPageOppo
   all: "All",
   "lending-and-borrowing": "LendingAndBorrowing",
   looping: "Looping",
-  "delta-neutral-vaults": "DeltaNeutralVaults",
-  autocompound: "Autocompound",
-  "yield-trading": "YieldTrading",
 };
 
 function OpportunityFilters({

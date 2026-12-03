@@ -1,6 +1,6 @@
 {
   "name": "@gmx-io/sdk",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "repository": {
     "type": "git",
@@ -568,7 +568,7 @@
     "typescript": "5.4.2",
     "universal-perf-hooks": "1.0.1",
     "viem": "^2.48.11",
-    "ws": "8.22.0"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@babel/plugin-transform-private-property-in-object": "7.25.9",

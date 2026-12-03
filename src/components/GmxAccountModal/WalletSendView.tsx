@@ -1,6 +1,7 @@
 import { Trans, t } from "@lingui/macro";
-import { ReactNode, useCallback, useMemo, useState } from "react";
+import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
+import { useMountedState } from "react-use";
 import { Address, encodeFunctionData, isAddress } from "viem";
 
 import { AnyChainId, getChainName, isTestnetChain, SettlementChainId, SourceChainId } from "config/chains";
@@ -16,7 +17,7 @@ import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { showWalletCrossChainSendStatusToast } from "domain/multichain/progress/walletCrossChainSendToast";
 import { sendCrossChainDepositTxn } from "domain/multichain/sendCrossChainDepositTxn";
-import { getIsStargateRouteUnavailableError } from "domain/multichain/stargateErrors";
+import { getIsRouteUnavailableError } from "domain/multichain/stargateErrors";
 import { SendParam } from "domain/multichain/types";
 import { useIsStargatePoolPaused } from "domain/multichain/useIsStargatePoolPaused";
 import { useMultichainQuoteFeeUsd } from "domain/multichain/useMultichainQuoteFeeUsd";
@@ -31,11 +32,13 @@ import { convertToUsd, TokenBalanceType, TokenData } from "domain/tokens";
 import { useMaxAvailableAmount } from "domain/tokens/useMaxAvailableAmount";
 import { useTokenApproval } from "domain/tokens/useTokenApproval";
 import { useChainId } from "lib/chains";
+import { isTransactionCancelledError, TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { helperToast } from "lib/helperToast";
 import { expandDecimals, formatUsdParts, parseValue, USD_DECIMALS } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
 import { useThrottledAsync } from "lib/useThrottledAsync";
+import { WalletSigner } from "lib/wallets";
 import useWallet from "lib/wallets/useWallet";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { abis } from "sdk/abis";
@@ -144,7 +147,7 @@ function getSendNetworkOptions({
 export function WalletSendView() {
   const { chainId } = useChainId();
   const { account } = useWallet();
-  const [, setIsVisibleOrView] = useGmxAccountModalOpen();
+  const [isVisibleOrView, setIsVisibleOrView] = useGmxAccountModalOpen();
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
 
   const { tokensData } = useTokensDataRequest(chainId);
@@ -296,20 +299,19 @@ export function WalletSendView() {
   const hasCrossChainQuoteError =
     quoteOftError !== undefined || quoteSendError !== undefined || baseQuoteSendError !== undefined;
 
-  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused({
-    chainId: destinationChainId,
-    stargateAddress:
-      isSameChain || isDestinationUnsupported || selectedToken === undefined
-        ? undefined
-        : getMappedTokenId(chainId as SettlementChainId, selectedToken.address, destinationChainId as SourceChainId)
-            ?.stargate,
-  });
+  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused(
+    isSameChain || isDestinationUnsupported || selectedToken === undefined
+      ? undefined
+      : getMappedTokenId(chainId as SettlementChainId, selectedToken.address, destinationChainId as SourceChainId),
+    chainId
+  );
 
   const isRouteUnavailable = useMemo(
     () =>
-      [quoteOftError, quoteSendError, baseQuoteSendError].some(getIsStargateRouteUnavailableError) ||
-      isDestinationPoolPaused,
-    [quoteOftError, quoteSendError, baseQuoteSendError, isDestinationPoolPaused]
+      [quoteOftError, quoteSendError, baseQuoteSendError].some((error) =>
+        getIsRouteUnavailableError(error, selectedTokenMultichainId)
+      ) || isDestinationPoolPaused,
+    [quoteOftError, quoteSendError, baseQuoteSendError, isDestinationPoolPaused, selectedTokenMultichainId]
   );
 
   const { networkFee, networkFeeUsd, protocolFeeAmount, protocolFeeUsd } = useMultichainQuoteFeeUsd({
@@ -434,16 +436,31 @@ export function WalletSendView() {
       : undefined;
 
   const handleMaxClick = useCallback(() => {
-    if (maxAvailableAmount > 0n) {
+    if (!isSubmitting && maxAvailableAmount > 0n) {
       setInputValue(formattedMaxAvailableAmount);
     }
-  }, [maxAvailableAmount, formattedMaxAvailableAmount]);
+  }, [isSubmitting, maxAvailableAmount, formattedMaxAvailableAmount]);
 
   const handleKeepGasClick = useCallback(() => {
-    if (formattedKeepGasAmount !== undefined) {
+    if (!isSubmitting && formattedKeepGasAmount !== undefined) {
       setInputValue(formattedKeepGasAmount);
     }
-  }, [formattedKeepGasAmount]);
+  }, [isSubmitting, formattedKeepGasAmount]);
+
+  const isMounted = useMountedState();
+  // Any change cancels a pending send for good, even if the value comes back (account A -> B -> A)
+  const sendGenerationRef = useRef(0);
+  useLayoutEffect(() => {
+    sendGenerationRef.current++;
+  }, [account, chainId, selectedTokenAddress, destinationChainId, recipient, amount, isVisibleOrView]);
+  const createSendValidator = useCallback(() => {
+    const generation = sendGenerationRef.current;
+    return () => {
+      if (!isMounted() || sendGenerationRef.current !== generation) {
+        throw new TransactionCancelledError();
+      }
+    };
+  }, [isMounted]);
 
   const handleSameChainSend = useCallback(async () => {
     if (
@@ -457,9 +474,11 @@ export function WalletSendView() {
     }
 
     setIsSubmitting(true);
+    const validateSend = createSendValidator();
 
     try {
-      await wrapChainAction(chainId, setSettlementChainId, async (signer) => {
+      const send = async (signer: WalletSigner) => {
+        validateSend();
         const to = selectedToken.isNative ? recipient : selectedToken.address;
         const value = selectedToken.isNative ? amount : 0n;
         const callData = selectedToken.isNative
@@ -470,17 +489,29 @@ export function WalletSendView() {
               args: [recipient as Address, amount],
             });
 
-        await sendWalletTransaction({ chainId, signer, to, callData, value });
-      });
+        await sendWalletTransaction({ chainId, signer, to, callData, value, validateBeforeSend: validateSend });
+      };
+      await wrapChainAction(chainId, setSettlementChainId, send, validateSend);
 
       helperToast.success(t`Sent`);
-      setIsVisibleOrView("main");
+      if (isMounted()) setIsVisibleOrView("main");
     } catch (error) {
+      if (isTransactionCancelledError(error)) return;
       helperToast.error(t`Send failed`);
     } finally {
       setIsSubmitting(false);
     }
-  }, [account, amount, chainId, recipient, selectedToken, setIsVisibleOrView, setSettlementChainId]);
+  }, [
+    account,
+    amount,
+    chainId,
+    isMounted,
+    recipient,
+    selectedToken,
+    setIsVisibleOrView,
+    setSettlementChainId,
+    createSendValidator,
+  ]);
 
   const handleCrossChainSend = useCallback(async () => {
     if (
@@ -497,11 +528,13 @@ export function WalletSendView() {
     }
 
     setIsSubmitting(true);
+    const validateSend = createSendValidator();
 
     try {
       let sourceTxHash: string | undefined;
 
-      await wrapChainAction(chainId, setSettlementChainId, async (signer) => {
+      const send = async (signer: WalletSigner) => {
+        validateSend();
         const result = await sendCrossChainDepositTxn({
           chainId: chainId as SourceChainId,
           signer,
@@ -511,10 +544,12 @@ export function WalletSendView() {
           quoteSendNativeFee,
           sendParams: sendParamsWithSlippage,
           account,
+          validateBeforeSend: validateSend,
         });
 
         sourceTxHash = result.transactionHash;
-      });
+      };
+      await wrapChainAction(chainId, setSettlementChainId, send, validateSend);
 
       if (sourceTxHash !== undefined) {
         showWalletCrossChainSendStatusToast({
@@ -528,8 +563,9 @@ export function WalletSendView() {
         helperToast.success(t`Sent`);
       }
 
-      setIsVisibleOrView("main");
+      if (isMounted()) setIsVisibleOrView("main");
     } catch (error) {
+      if (isTransactionCancelledError(error)) return;
       helperToast.error(t`Send failed`);
     } finally {
       setIsSubmitting(false);
@@ -539,6 +575,7 @@ export function WalletSendView() {
     amount,
     chainId,
     destinationChainId,
+    isMounted,
     quoteSendNativeFee,
     recipient,
     selectedToken,
@@ -546,6 +583,7 @@ export function WalletSendView() {
     setIsVisibleOrView,
     setSettlementChainId,
     stargateAddress,
+    createSendValidator,
   ]);
 
   const handleSend = useCallback(() => {
@@ -739,6 +777,7 @@ export function WalletSendView() {
             <Trans>Asset</Trans>
           </div>
           <DropdownSelector
+            disabled={isSubmitting}
             value={selectedTokenAddress}
             onChange={setSelectedTokenAddress}
             placeholder={t`Select token`}
@@ -761,6 +800,7 @@ export function WalletSendView() {
             <Trans>Network</Trans>
           </div>
           <DropdownSelector
+            disabled={isSubmitting}
             value={destinationChainId}
             onChange={(value) => setSelectedNetwork(Number(value))}
             placeholder={t`Select network`}
@@ -790,6 +830,7 @@ export function WalletSendView() {
             type="text"
             value={recipient}
             onChange={(e) => setRecipient(e.target.value.trim())}
+            disabled={isSubmitting}
             spellCheck={false}
             autoComplete="off"
             placeholder="0x..."
@@ -806,7 +847,7 @@ export function WalletSendView() {
                 {walletBalance > 0n && (
                   <MaxActions qa="send" state={maxActions} onMax={handleMaxClick} onKeepGas={handleKeepGasClick} />
                 )}
-                <button type="button" onClick={handleMaxClick}>
+                <button type="button" onClick={handleMaxClick} disabled={isSubmitting}>
                   <Trans>Available:</Trans>{" "}
                   <Amount
                     className="text-typography-primary"
@@ -821,6 +862,7 @@ export function WalletSendView() {
           </div>
           <div className="relative text-16 leading-base">
             <NumberInput
+              isDisabled={isSubmitting}
               value={inputValue}
               onValueChange={(e) => setInputValue(e.target.value)}
               className="w-full rounded-8 border border-slate-800 bg-slate-800 py-13 pl-14 pr-96 text-16 leading-base
@@ -892,9 +934,15 @@ export function WalletSendView() {
 
       {isRouteUnavailable && (
         <AlertInfoCard type="error" className="mb-16" hideClose>
-          <Trans>
-            Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
-          </Trans>
+          {selectedTokenMultichainId?.isStandardOft ? (
+            <Trans>
+              USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+            </Trans>
+          ) : (
+            <Trans>
+              Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+            </Trans>
+          )}
         </AlertInfoCard>
       )}
 
