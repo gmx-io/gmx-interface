@@ -1,5 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter, Route, useHistory, useParams } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getLeverageKey, getSyntheticsTradeOptionsKey } from "config/localStorage";
@@ -230,4 +232,53 @@ describe("useTradeboxState network isolation", () => {
       expect(tradebox.leverageOption).toBe(10);
     }
   );
+});
+
+const LONG_TRADE_URL = ["/trade/long"];
+
+describe("useTradeboxState trade type url", () => {
+  let root: Root | undefined;
+  let history: ReturnType<typeof useHistory>;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+    localStorage.clear();
+  });
+
+  // SyntheticsStateContextProvider reads useParams, so every router update re-renders the tradebox state owner
+  function RoutedHarness() {
+    useParams();
+    history = useHistory();
+    return <Harness networkId={ARBITRUM} />;
+  }
+
+  it("replaces the url once when a tab click lands on top of a pending tradebox update TRD-285", () => {
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: ETH_ADDRESS, market: MOCK_MARKET_ADDRESS });
+    // lane priorities need a concurrent root, the legacy one renders every update synchronously
+    const view = createRoot(document.createElement("div"));
+    root = view;
+    act(() =>
+      view.render(
+        <MemoryRouter initialEntries={LONG_TRADE_URL}>
+          <Route path="/trade/:tradeType?">
+            <RoutedHarness />
+          </Route>
+        </MemoryRouter>
+      )
+    );
+    const replace = vi.spyOn(history, "replace");
+
+    // the click renders before the pending update, so React keeps its updater and runs it again on every later render
+    act(() => {
+      tradebox.setTradeMode(TradeMode.Limit);
+      flushSync(() => tradebox.setTradeType(TradeType.Short));
+    });
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(history.location.pathname).toBe("/trade/short");
+    expect(tradebox.tradeType).toBe(TradeType.Short);
+    expect(tradebox.tradeMode).toBe(TradeMode.Limit);
+    expect(readStoredTradeOptions(ARBITRUM)?.tradeType).toBe(TradeType.Short);
+  });
 });
