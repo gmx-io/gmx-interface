@@ -93,7 +93,7 @@ import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
 import useWallet from "lib/wallets/useWallet";
 import { getContract } from "sdk/configs/contracts";
-import { convertTokenAddress, getToken, getTokenVisualMultiplier } from "sdk/configs/tokens";
+import { convertTokenAddress, getToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 import { DecreasePositionSwapType } from "sdk/utils/orders/types";
@@ -174,7 +174,6 @@ export function PositionSeller() {
   const closedMarkets = useSelector(selectClosedMarkets);
   const isMarketClosed = getIsMarketClosed(closedMarkets, position?.marketAddress);
   const toToken = position?.indexToken;
-  const indexTokenDisplaySymbol = toToken ? `${getTokenVisualMultiplier(toToken)}${toToken.symbol}` : "";
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const settings = useSettings();
   const { shouldDisableValidationForTesting, expressOrdersEnabled } = settings;
@@ -242,8 +241,7 @@ export function PositionSeller() {
   const closeSize = useCloseSizeInput({
     positionSizeInUsd: position?.sizeInUsd,
     positionSizeInTokens: position?.sizeInTokens,
-    indexTokenDecimals: position?.indexToken?.decimals ?? 18,
-    indexTokenSymbol: position?.indexToken?.symbol ?? "",
+    indexToken: toToken,
     initialPercentage: 100,
   });
 
@@ -1154,7 +1152,7 @@ export function PositionSeller() {
         label={(() => {
           if (!position) return t`Close`;
           const directionLabel = position.isLong ? t`Long` : t`Short`;
-          const tokenLabel = `${indexTokenDisplaySymbol}/USD`;
+          const tokenLabel = `${closeSize.tokenLabel}/USD`;
           const isFullClose = decreaseAmounts?.isFullClose ?? false;
           const actionLabel = isFullClose ? t`close` : t`decrease`;
           const isMarketMode = tradeMode === TradeMode.Market;
@@ -1192,7 +1190,8 @@ export function PositionSeller() {
                         closeSize.handleSizeToggle();
                       }
                     }}
-                    tokenSymbol={position?.indexToken?.symbol}
+                    tokenSymbol={toToken?.symbol}
+                    tokenLabel={closeSize.tokenLabel}
                     alternateValue={
                       closeSize.showSizeInTokens ? (
                         <UsdValue usd={closeSize.closeSizeUsd} />
@@ -1213,7 +1212,7 @@ export function PositionSeller() {
                       </button>
                     }
                     qa="amount-input"
-                    maxDecimals={closeSize.showSizeInTokens ? position?.indexToken?.decimals ?? 18 : USD_DECIMALS}
+                    maxDecimals={closeSize.inputDecimals}
                   />
                   <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
                 </div>

@@ -308,11 +308,11 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
   const showIncreaseFreshPositionWarning = useSelector(selectTradeboxIncreaseFreshPositionWarning);
   const increaseMaxLeverageAlert = useSelector(selectTradeboxIncreaseMaxLeverageAlert);
 
+  const closeIndexToken = selectedPosition?.indexToken ?? toToken;
   const closeSizeHook = useCloseSizeInput({
     positionSizeInUsd: selectedPosition?.sizeInUsd,
     positionSizeInTokens: selectedPosition?.sizeInTokens,
-    indexTokenDecimals: toToken?.decimals ?? 18,
-    indexTokenSymbol: toToken?.symbol ?? "",
+    indexToken: closeIndexToken,
     onCloseSizeUsdChange: setCloseSizeInputValue,
   });
 
@@ -1183,7 +1183,8 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
           onInputValueChange={closeSizeHook.handleInputChange}
           displayMode={closeDisplayMode}
           onDisplayModeChange={handleCloseDisplayModeChange}
-          tokenSymbol={toToken?.symbol}
+          tokenSymbol={closeIndexToken?.symbol}
+          tokenLabel={closeSizeHook.tokenLabel}
           alternateValue={closeAlternateValue}
           rightHeadline={
             selectedPosition?.sizeInUsd ? (
@@ -1200,7 +1201,7 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
             ) : undefined
           }
           qa="close"
-          maxDecimals={closeSizeHook.showSizeInTokens ? toToken?.decimals ?? 18 : USD_DECIMALS}
+          maxDecimals={closeSizeHook.inputDecimals}
         />
         {selectedPosition && selectedPosition.sizeInUsd > 0n && (
           <MarginPercentageSlider value={closeSizeHook.closePercentage} onChange={closeSizeHook.handleSliderChange} />
