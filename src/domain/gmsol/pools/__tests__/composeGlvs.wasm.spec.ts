@@ -97,7 +97,7 @@ function input() {
       },
     ])
   );
-  return { sdk, pools, glvs, tokensData, balances: undefined, virtualInventories: fixture.virtualInventories };
+  return { sdk, pools, glvs, tokensData, virtualInventories: fixture.virtualInventories };
 }
 
 it("reads GM and GLV sellable capacities from real pinned WASM accounts without consuming the next preview", () => {
@@ -161,13 +161,7 @@ it("rejects incomplete constituents and can compose again after failure without 
   expect(() => composeGmsolGlvs(args)).toThrow(/constituent is unavailable/);
   args.pools.marketAccounts[address] = original;
   const glvAddress = args.glvs[0].address;
-  const result = composeGmsolGlvs({
-    ...args,
-    balances: { [glvAddress]: { walletBalance: 123n, stakedBalance: 456n, balance: 579n } },
-  });
-  expect(result[glvAddress].glvToken.walletBalance).toBe(123n);
-  expect(result[glvAddress].glvToken.balance).toBe(123n);
-  expect(result[glvAddress].glvToken.stakedBalance).toBe(456n);
+  const result = composeGmsolGlvs(args);
   expect(composeGmsolGlvs(args)[glvAddress].glvToken.prices).toEqual(result[glvAddress].glvToken.prices);
 });
 
@@ -570,8 +564,7 @@ it("checks the GLV constituent post-deposit amount and exact value caps TRD-116"
     valueView.setBigUint64(456 + i * 80 + 64, i === index ? member.balance + amount : 0n, true)
   );
   const valueGlv = { ...original, ...decodeGmsolGlv(Buffer.from(valueBytes).toString("base64"), original.address) };
-  const exactCap =
-    composeGmsolGlvs({ ...sources, glvs: [valueGlv], balances: undefined })[original.address].poolValueMax / 10n ** 10n;
+  const exactCap = composeGmsolGlvs({ ...sources, glvs: [valueGlv] })[original.address].poolValueMax / 10n ** 10n;
   withCaps(0n, exactCap);
   expect(simulateGmsolLiquidity(sources, request).outputAmount).toBeGreaterThan(0n);
   withCaps(0n, exactCap - 1n);

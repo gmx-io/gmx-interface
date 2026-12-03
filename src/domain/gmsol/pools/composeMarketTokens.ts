@@ -5,7 +5,6 @@ import type { SolanaBalanceToken } from "lib/solana/balances";
 import type { RawMarketsInfoData } from "sdk/utils/markets/types";
 import { TokenBalanceType, type ProgressiveTokensData, type TokensData } from "sdk/utils/tokens/types";
 
-import type { GmsolPoolHoldings } from "./fetchPoolHoldings";
 import { getGmsolMarketTokenPrices, getGmsolPoolPrices, GMSOL_POOL_TOKEN_DECIMALS } from "./marketTokenPricing";
 import { getGmsolListedMarketAddresses } from "../markets/composeGmsolMarkets";
 
@@ -13,14 +12,12 @@ export function composeGmsolMarketTokens({
   rawMarketsInfoData,
   tokensData,
   mints,
-  balances,
   decodeMarket,
   marketAccounts,
 }: {
   rawMarketsInfoData: RawMarketsInfoData;
   tokensData: TokensData;
   mints: Record<string, { supply: bigint; decimals: number }>;
-  balances: GmsolPoolHoldings["tokens"] | undefined;
   marketAccounts: Record<string, string>;
   decodeMarket: (
     data: string
@@ -42,9 +39,6 @@ export function composeGmsolMarketTokens({
       address,
       decimals: GMSOL_POOL_TOKEN_DECIMALS,
       totalSupply: mint?.supply,
-      balance: balances?.[address]?.walletBalance,
-      walletBalance: balances?.[address]?.walletBalance,
-      stakedBalance: balances?.[address]?.stakedBalance,
       balanceType: TokenBalanceType.Wallet,
       explorerUrl: `https://solscan.io/token/${address}`,
     };

@@ -7,20 +7,17 @@ import { TokenBalanceType, type TokensData } from "sdk/utils/tokens/types";
 import { createGmsolPoolSimulator } from "./createPoolSimulator";
 import type { fetchGmsolGlvAccounts } from "./fetchGlvAccounts";
 import type { fetchGmsolPoolAccounts } from "./fetchPoolAccounts";
-import type { GmsolPoolHoldings } from "./fetchPoolHoldings";
 
 export function composeGmsolGlvs({
   sdk,
   glvs,
   pools,
   tokensData,
-  balances,
 }: {
   sdk: typeof GmsolSdk;
   glvs: Awaited<ReturnType<typeof fetchGmsolGlvAccounts>>;
   pools: Awaited<ReturnType<typeof fetchGmsolPoolAccounts>>;
   tokensData: TokensData;
-  balances: GmsolPoolHoldings["tokens"] | undefined;
 }): GlvInfoData {
   const simulator = createGmsolPoolSimulator({ sdk, pools, tokensData, glvs });
   const result: GlvInfoData = {};
@@ -47,9 +44,6 @@ export function composeGmsolGlvs({
           decimals: glv.decimals,
           totalSupply: glv.supply,
           prices: { minPrice, maxPrice },
-          balance: balances?.[glv.address]?.walletBalance,
-          walletBalance: balances?.[glv.address]?.walletBalance,
-          stakedBalance: balances?.[glv.address]?.stakedBalance,
           balanceType: TokenBalanceType.Wallet,
           explorerUrl: `https://solscan.io/token/${glv.address}`,
         },

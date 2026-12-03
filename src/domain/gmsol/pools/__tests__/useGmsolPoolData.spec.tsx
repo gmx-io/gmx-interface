@@ -289,6 +289,19 @@ it("isolates a missing market price while preserving unknown holdings, healthy q
   expect(screen.queryByText("Value unavailable")).toBeNull();
   expect(current.marketErrors).toEqual({});
   expect(Object.keys(current.glvInfo.glvData ?? {})).toHaveLength(glvs.length);
+  for (const glv of glvs) {
+    for (const token of [
+      current.depositMarketTokensData?.[glv.address],
+      current.withdrawalMarketTokensData?.[glv.address],
+      current.progressiveDepositMarketTokensData?.[glv.address],
+      current.glvInfo.glvData?.[glv.address]?.glvToken,
+    ])
+      expect(token).toMatchObject({
+        balance: 123000000000n,
+        walletBalance: 123000000000n,
+        stakedBalance: 456000000000n,
+      });
+  }
 });
 
 it("never exposes a regressed or pre-execution wallet balance as fresh after refresh or remount TRD-116", async () => {
