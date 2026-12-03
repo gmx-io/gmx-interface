@@ -56,3 +56,16 @@ it("retains owner/RPC slot floors across reloads, races and storage failure TRD-
   ).rejects.toThrow("required slot");
   expect(await restored.read("owner", "rpc-a", async () => snapshot(400n))).toEqual(snapshot(400n));
 });
+
+it("keeps execution floors independent of ordinary polling across reloads TRD-116", async () => {
+  const tracker = new PoolHoldingsSlotTracker();
+  tracker.requireSlot("owner", 200n, "rpc-a");
+  await tracker.read("owner", "rpc-a", async () => snapshot(500n));
+  expect(tracker.getRequiredSlot("owner", "rpc-a")).toBe(200n);
+  const restored = new PoolHoldingsSlotTracker();
+  expect(restored.getRequiredSlot("owner", "rpc-a")).toBe(200n);
+  await expect(restored.read("owner", "rpc-a", async () => snapshot(499n))).rejects.toThrow("required slot");
+  expect(restored.getRequiredSlot("owner", "rpc-a")).toBe(200n);
+  expect(restored.getRequiredSlot("other", "rpc-a")).toBe(0n);
+  expect(restored.getRequiredSlot("owner", "rpc-b")).toBe(0n);
+});

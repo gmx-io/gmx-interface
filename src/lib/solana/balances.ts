@@ -17,7 +17,7 @@ import {
 } from "config/gmsol/program";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
-import { fetchSolanaAccounts } from "./rpc";
+import { fetchSolanaAccounts, type SolanaAccountReadOptions } from "./rpc";
 
 export const TOKEN_ACCOUNT_SIZE = 165;
 // SPL Token account states, the Token-2022 account type, and its extension TLV header: a u16 type, then a u16 length.
@@ -67,9 +67,11 @@ export async function getSolanaAssociatedTokenAddress({
 export async function fetchSolanaBalances({
   owner,
   tokens,
+  readOptions,
 }: {
   owner: string;
   tokens: readonly SolanaBalanceToken[];
+  readOptions?: SolanaAccountReadOptions;
 }): Promise<SolanaBalances> {
   const ownerAddress = address(owner);
   const tokenAccounts = await Promise.all(
@@ -82,10 +84,10 @@ export async function fetchSolanaBalances({
       return { token, ata };
     })
   );
-  const [nativeAccount, ...accounts] = await fetchSolanaAccounts([
-    ownerAddress,
-    ...tokenAccounts.map(({ ata }) => ata),
-  ]);
+  const [nativeAccount, ...accounts] = await fetchSolanaAccounts(
+    [ownerAddress, ...tokenAccounts.map(({ ata }) => ata)],
+    readOptions
+  );
   if (nativeAccount && (nativeAccount.owner !== SOLANA_SYSTEM_PROGRAM_ID || nativeAccount.executable)) {
     throw new Error(`Invalid Solana wallet account: ${owner}`);
   }

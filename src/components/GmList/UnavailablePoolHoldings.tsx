@@ -13,7 +13,7 @@ export function UnavailablePoolHoldings({ symbol }: { symbol: "GM" | "GLV" }) {
   return (
     <div className="flex flex-col gap-12 border-t border-slate-600 p-16">
       <div className="text-body-medium text-typography-secondary">
-        <Trans>Some holdings cannot be valued. Trading is unavailable until pool data recovers.</Trans>
+        <Trans>Some holdings are unavailable for trading. Your wallet and staked balances are shown below.</Trans>
       </div>
       {holdings.map((token) => (
         <div key={token.address} className="flex flex-wrap justify-between gap-16">
@@ -41,7 +41,7 @@ export function UnavailablePoolHoldings({ symbol }: { symbol: "GM" | "GLV" }) {
               {symbol}
             </div>
             <div className="text-typography-secondary">
-              <Trans>Value unavailable</Trans>
+              {token.prices ? <Trans>Market unavailable for trading</Trans> : <Trans>Value unavailable</Trans>}
             </div>
           </div>
         </div>

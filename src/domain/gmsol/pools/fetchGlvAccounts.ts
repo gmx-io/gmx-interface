@@ -3,7 +3,7 @@ import { address, getAddressEncoder, getProgramDerivedAddress } from "@solana/ki
 import { GMSOL_GLVS } from "config/gmsol/glvs";
 import { GMSOL_STORE_PROGRAM_ID, SOLANA_TOKEN_2022_PROGRAM_ID } from "config/gmsol/program";
 import { decodeSolanaMint } from "lib/solana/mints";
-import { fetchSolanaAccounts } from "lib/solana/rpc";
+import { fetchSolanaAccounts, type SolanaAccountReadOptions } from "lib/solana/rpc";
 
 import { decodeGmsolGlv } from "./decodeGlv";
 
@@ -13,7 +13,7 @@ export type GmsolGlvAccount = ReturnType<typeof decodeGmsolGlv> & {
   decimals: number;
 };
 
-export async function fetchGmsolGlvAccounts(): Promise<GmsolGlvAccount[]> {
+export async function fetchGmsolGlvAccounts(options?: SolanaAccountReadOptions): Promise<GmsolGlvAccount[]> {
   const pdas = await Promise.all(
     GMSOL_GLVS.map(async ({ address: mint }) => {
       const [key] = await getProgramDerivedAddress({
@@ -23,7 +23,10 @@ export async function fetchGmsolGlvAccounts(): Promise<GmsolGlvAccount[]> {
       return key;
     })
   );
-  const accounts = await fetchSolanaAccounts([...GMSOL_GLVS.map(({ address: mint }) => address(mint)), ...pdas]);
+  const accounts = await fetchSolanaAccounts(
+    [...GMSOL_GLVS.map(({ address: mint }) => address(mint)), ...pdas],
+    options
+  );
   return GMSOL_GLVS.map(({ address: mint, name }, index) => {
     const token = decodeSolanaMint(accounts[index], SOLANA_TOKEN_2022_PROGRAM_ID);
     if (token.decimals !== 9) throw new Error("Unsupported Solana GLV token decimals");

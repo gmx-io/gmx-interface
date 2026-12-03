@@ -50,7 +50,11 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
               .reduce((total, market) => total + market.poolValueMax, 0n)
           : undefined,
       unavailableHoldings: Object.values(pools.progressiveDepositMarketTokensData ?? {}).filter(
-        (token) => !token.prices && ((token.walletBalance ?? 0n) > 0n || (token.stakedBalance ?? 0n) > 0n)
+        (token) =>
+          (!token.prices || markets?.[token.address]?.isDisabled) &&
+          ((token.walletBalance ?? 0n) > 0n ||
+            (token.stakedBalance ?? 0n) > 0n ||
+            pools.knownHoldingAddresses?.includes(token.address))
       ),
       isWalletConnected: Boolean(address),
       error: marketsError ?? pools.error ?? pools.balancesError,

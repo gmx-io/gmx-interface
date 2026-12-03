@@ -8,6 +8,7 @@ type HoldingsState = { floor: bigint; accepted?: GmsolPoolHoldings; error?: Erro
 // Unlike view state, the floor survives remounts and reloads after pending is cleared.
 export class PoolHoldingsSlotTracker {
   private states = new Map<string, HoldingsState>();
+  private executionFloors = new Map<string, bigint>();
   private listeners = new Set<() => void>();
   private version = 0;
 
@@ -51,6 +52,9 @@ export class PoolHoldingsSlotTracker {
   requireSlot(owner: string, slot: bigint, rpcUrl = getSolanaRpcUrl()) {
     const key = this.key(owner, rpcUrl);
     const state = this.getState(key);
+    const executionFloor = this.getRequiredSlot(owner, rpcUrl);
+    const nextExecutionFloor = slot > executionFloor ? slot : executionFloor;
+    this.executionFloors.set(key, nextExecutionFloor);
     if (slot > state.floor) {
       state.floor = slot;
       state.error = undefined;
@@ -60,6 +64,26 @@ export class PoolHoldingsSlotTracker {
     // Failure keeps the in-memory floor and must prevent clearing the durable request.
     this.load(key);
     this.persist(key, state);
+    localStorage.setItem(`${key}:execution`, nextExecutionFloor.toString());
+    if (localStorage.getItem(`${key}:execution`) !== nextExecutionFloor.toString())
+      throw new Error("Unable to retain Solana pool execution slot");
+  }
+  getRequiredSlot(owner: string, rpcUrl: string) {
+    try {
+      const key = this.key(owner, rpcUrl);
+      const stored = localStorage.getItem(`${key}:execution`);
+      if (stored !== null && !/^\d+$/.test(stored)) throw new Error("Invalid Solana pool execution slot");
+      // Migrate the old combined watermark once. Ordinary holdings polls must
+      // not keep invalidating independent valuation and payment snapshots.
+      const previous = this.executionFloors.get(key) ?? (stored === null ? this.load(key).floor : 0n);
+      const floor = stored === null ? previous : BigInt(stored) > previous ? BigInt(stored) : previous;
+      this.executionFloors.set(key, floor);
+      return floor;
+    } catch (error) {
+      const state = this.getState(this.key(owner, rpcUrl));
+      state.error = error instanceof Error ? error : new Error(String(error));
+      throw error;
+    }
   }
   getError(owner: string, rpcUrl: string) {
     return this.states.get(this.key(owner, rpcUrl))?.error;

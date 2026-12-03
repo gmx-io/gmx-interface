@@ -14,6 +14,13 @@ import { FallbackTracker } from "lib/FallbackTracker/FallbackTracker";
 import { NetworkStatusObserver } from "lib/FallbackTracker/NetworkStatusObserver";
 import { registerRpcTracker } from "lib/rpc/registry";
 
+import { retryUntilSolanaSlotReached } from "./minContextSlot";
+
+export type SolanaAccountReadOptions = {
+  minContextSlot?: bigint;
+  onContext?: (range: { minSlot: bigint; maxSlot: bigint }) => void;
+};
+
 const MAX_ACCOUNTS_PER_REQUEST = 100;
 const SOLANA_ACCOUNT_BATCH_TIMEOUT_MS = 15_000;
 const MAINNET_GENESIS_HASH = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
@@ -97,8 +104,11 @@ export class SolanaRpcTracker {
     }
   }
 
-  async fetchAccounts(addresses: readonly Address[]) {
-    if (!addresses.length) return [];
+  async fetchAccounts(addresses: readonly Address[], options?: SolanaAccountReadOptions) {
+    if (!addresses.length) {
+      options?.onContext?.({ minSlot: options.minContextSlot ?? 0n, maxSlot: options.minContextSlot ?? 0n });
+      return [];
+    }
     const rpc = this.getRpc();
     try {
       const batches = Array.from({ length: Math.ceil(addresses.length / MAX_ACCOUNTS_PER_REQUEST) }, (_, index) =>
@@ -106,9 +116,20 @@ export class SolanaRpcTracker {
       );
       const responses = await Promise.all(
         batches.map(async (batch) => {
-          const { value } = await rpc
-            .getMultipleAccounts(batch, { encoding: "base64", commitment: "confirmed" })
-            .send({ abortSignal: AbortSignal.timeout(SOLANA_ACCOUNT_BATCH_TIMEOUT_MS) });
+          const { value, context } = await retryUntilSolanaSlotReached(() =>
+            rpc
+              .getMultipleAccounts(batch, {
+                encoding: "base64",
+                commitment: "confirmed",
+                ...(options ? { minContextSlot: options.minContextSlot } : {}),
+              })
+              .send({ abortSignal: AbortSignal.timeout(SOLANA_ACCOUNT_BATCH_TIMEOUT_MS) })
+          );
+          if (options) {
+            if (context.slot < (options.minContextSlot ?? 0n))
+              throw new Error("Solana accounts have not reached the required slot");
+            options.onContext?.({ minSlot: context.slot, maxSlot: context.slot });
+          }
           if (value.length !== batch.length) {
             throw new Error("Solana RPC returned an incomplete account batch");
           }
@@ -158,6 +179,6 @@ export function fetchSolanaTransaction({
     .catch(rethrowSolanaRpcForbidden("getTransaction"));
 }
 
-export function fetchSolanaAccounts(addresses: readonly Address[]) {
-  return getSolanaRpcTracker().fetchAccounts(addresses);
+export function fetchSolanaAccounts(addresses: readonly Address[], options?: SolanaAccountReadOptions) {
+  return getSolanaRpcTracker().fetchAccounts(addresses, options);
 }

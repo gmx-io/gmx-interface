@@ -30,8 +30,21 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
 }));
 vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () => ({ address: "owner-a" }) }));
 
-const sources = vi.hoisted(() => ({ pools: vi.fn(), glvs: vi.fn(), holdings: vi.fn(), sdk: vi.fn() }));
-vi.mock("../fetchPoolAccounts", () => ({ fetchGmsolPoolAccounts: () => sources.pools() }));
+const sources = vi.hoisted(() => ({
+  pools: vi.fn(),
+  glvs: vi.fn(),
+  holdings: vi.fn(),
+  sdk: vi.fn(),
+  valuationSlot: undefined as bigint | undefined,
+}));
+vi.mock("../fetchPoolAccounts", () => ({
+  fetchGmsolPoolAccounts: async (_addresses: unknown, options: import("lib/solana/rpc").SolanaAccountReadOptions) => {
+    const data = await sources.pools();
+    const slot = sources.valuationSlot ?? options.minContextSlot ?? 1n;
+    options.onContext?.({ minSlot: slot, maxSlot: slot });
+    return data;
+  },
+}));
 vi.mock("../fetchGlvAccounts", () => ({ fetchGmsolGlvAccounts: () => sources.glvs() }));
 vi.mock("../fetchPoolHoldings", () => ({ fetchGmsolPoolHoldings: () => sources.holdings() }));
 vi.mock("../../loadGmsolSdk", () => ({ loadGmsolSdk: () => sources.sdk() }));
@@ -73,6 +86,7 @@ beforeAll(async () => {
   (instance.exports.__wbindgen_start as () => void)();
 });
 beforeEach(() => {
+  sources.valuationSlot = undefined;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(fixture.now);
   sources.sdk.mockResolvedValue(sdk);
@@ -145,10 +159,10 @@ it("hides the previous owner's spendable and staked balances until the next owne
     })
   );
   probe.rerender("owner-b");
-  const pending = probe.get().withdrawalMarketTokensData![market.marketTokenAddress];
+  const pending = probe.get().progressiveDepositMarketTokensData![market.marketTokenAddress];
   expect(pending.walletBalance).toBeUndefined();
   expect(pending.stakedBalance).toBeUndefined();
-  expect(pending.prices.minPrice).toBeGreaterThan(0n);
+  expect(pending.prices).toBeUndefined();
   await act(async () => {
     finish(holdings(0n, 2500000000n));
   });
@@ -157,8 +171,8 @@ it("hides the previous owner's spendable and staked balances until the next owne
   );
   expect(probe.get().withdrawalMarketTokensData![market.marketTokenAddress].walletBalance).toBe(0n);
   probe.rerender(undefined);
-  expect(probe.get().withdrawalMarketTokensData![market.marketTokenAddress].walletBalance).toBeUndefined();
-  expect(probe.get().withdrawalMarketTokensData![market.marketTokenAddress].stakedBalance).toBeUndefined();
+  expect(probe.get().progressiveDepositMarketTokensData![market.marketTokenAddress].walletBalance).toBeUndefined();
+  expect(probe.get().progressiveDepositMarketTokensData![market.marketTokenAddress].stakedBalance).toBeUndefined();
 });
 
 it("isolates a missing market price while preserving unknown holdings, healthy quotes and recovery TRD-116", async () => {
@@ -307,4 +321,74 @@ it("never exposes a regressed or pre-execution wallet balance as fresh after ref
     expect(remounted.get().withdrawalMarketTokensData?.[market.marketTokenAddress]?.walletBalance).toBe(80n)
   );
   expect(remounted.get().isStale).toBe(false);
+});
+
+it("retains known GM/GLV quantities through valuation source failure and recovery TRD-116", async () => {
+  const wallet = 123n,
+    staked = 456n;
+  const snapshot = {
+    minSlot: 1n,
+    maxSlot: 1n,
+    tokens: Object.fromEntries(
+      [market.marketTokenAddress, ...glvs.map((glv) => glv.address)].map((mint) => [
+        mint,
+        { walletBalance: wallet, stakedBalance: staked, balance: wallet + staked },
+      ])
+    ),
+  };
+  sources.holdings.mockResolvedValue(snapshot);
+  const probe = await mount("owner-degradation");
+  await waitFor(() => expect(probe.get().glvInfo.glvData?.[glvs[0].address]).toBeDefined());
+  const healthyPools = await sources.pools();
+  for (const failPools of [false, true]) {
+    sources.glvs.mockRejectedValue(new Error("GLV unavailable"));
+    if (failPools) sources.pools.mockRejectedValue(new Error("GM unavailable"));
+    await act(async () => {
+      await probe
+        .get()
+        .refetch()
+        .catch(() => undefined);
+    });
+    for (const mint of [market.marketTokenAddress, ...glvs.map((glv) => glv.address)]) {
+      expect(probe.get().progressiveDepositMarketTokensData?.[mint]).toMatchObject({
+        walletBalance: wallet,
+        stakedBalance: staked,
+      });
+    }
+    expect(probe.get().glvInfo.glvData?.[glvs[0].address]).toBeUndefined();
+    if (failPools) expect(probe.get().depositMarketTokensData).toBeUndefined();
+    else expect(probe.get().depositMarketTokensData?.[market.marketTokenAddress]?.prices).toBeDefined();
+    sources.pools.mockResolvedValue(healthyPools);
+    sources.glvs.mockResolvedValue(glvs);
+    await act(async () => {
+      await probe.get().refetch();
+    });
+    expect(probe.get().glvInfo.glvData?.[glvs[0].address]).toBeDefined();
+  }
+});
+
+it("revokes valuation after a late pre-execution snapshot while preserving current quantities TRD-116", async () => {
+  const owner = "owner-valuation-floor";
+  sources.valuationSlot = 200n;
+  sources.holdings.mockResolvedValue({ ...holdings(100n, 0n), minSlot: 200n, maxSlot: 200n });
+  const probe = await mount(owner);
+  await waitFor(() =>
+    expect(probe.get().depositMarketTokensData?.[market.marketTokenAddress]?.walletBalance).toBe(100n)
+  );
+  const supply = probe.get().depositMarketTokensData?.[market.marketTokenAddress]?.totalSupply;
+  act(() => poolHoldingsSlotTracker.requireSlot(owner, 300n, getSolanaRpcUrl()));
+  sources.valuationSlot = 100n;
+  sources.holdings.mockResolvedValue({ ...holdings(90n, 0n), minSlot: 300n, maxSlot: 300n });
+  await act(async () => {
+    await expect(probe.get().refetch()).rejects.toThrow(/required slot/);
+  });
+  expect(probe.get().depositMarketTokensData).toBeUndefined();
+  expect(probe.get().isStale).toBe(true);
+  expect(probe.get().progressiveDepositMarketTokensData?.[market.marketTokenAddress]?.walletBalance).toBe(90n);
+  sources.valuationSlot = 301n;
+  await act(async () => {
+    await probe.get().refetch();
+  });
+  expect(probe.get().depositMarketTokensData?.[market.marketTokenAddress]?.totalSupply).toBe(supply);
+  expect(probe.get().isStale).toBe(false);
 });

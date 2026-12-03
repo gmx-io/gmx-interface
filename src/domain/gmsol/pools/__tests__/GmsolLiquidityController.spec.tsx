@@ -369,3 +369,44 @@ it("invalidates a reviewed shift when its target changes and keeps only compatib
   expect(state.canReview).toBe(false);
   expect(state.error).toBe("Insufficient token balance");
 });
+
+it("requires collateral balances only for deposits while retaining LP withdrawal and shift guards TRD-116", () => {
+  const view = render(<Consumer />);
+  expect(state.canReview).toBe(true);
+  mocks.balances = { error: new Error("RPC offline") };
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(false);
+  expect(state.error).toBe("Wallet balance is unavailable");
+  mocks.selectors.selectPoolsDetailsOperation = Operation.Withdrawal;
+  mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "1";
+  mocks.quote.quote = {
+    kind: "withdrawal",
+    params: { min_long_receive_amount: 1n },
+    longOutputAmount: 1n,
+    shortOutputAmount: 0n,
+    longTokenFee: 0n,
+    shortTokenFee: 0n,
+  };
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(true);
+  expect(state.error).toBeUndefined();
+  mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "101";
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(false);
+  expect(state.error).toBe("Insufficient token balance");
+});
+
+it("revokes existing review and deposit eligibility when the pool becomes disabled TRD-116", async () => {
+  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+  const view = render(<Consumer />);
+  act(() => state.onReview());
+  await waitFor(() => expect(state.stage).toBe("review"));
+  mocks.selectors.selectGlvAndMarketsInfoData = {
+    [market.marketTokenAddress]: { marketTokenAddress: market.marketTokenAddress, isDisabled: true },
+  };
+  view.rerender(<Consumer />);
+  expect(state.canReview).toBe(false);
+  expect(state.error).toBe("Deposits are disabled for this pool.");
+  act(() => state.onConfirm());
+  expect(mocks.submit).not.toHaveBeenCalled();
+});

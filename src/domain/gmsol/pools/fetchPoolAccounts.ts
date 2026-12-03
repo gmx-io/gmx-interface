@@ -2,11 +2,11 @@ import { address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress
 
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { decodeSolanaMint } from "lib/solana/mints";
-import { fetchSolanaAccounts } from "lib/solana/rpc";
+import { fetchSolanaAccounts, type SolanaAccountReadOptions } from "lib/solana/rpc";
 
 // The formal GMX API deliberately omits raw Market bytes. Read the protocol accounts
 // through the configured RPC for SDK LP pricing and simulation; no keeper/SQD fallback.
-export async function fetchGmsolPoolAccounts(mints: readonly string[]) {
+export async function fetchGmsolPoolAccounts(mints: readonly string[], options?: SolanaAccountReadOptions) {
   const encoder = getAddressEncoder();
   const markets = await Promise.all(
     mints.map(async (mint) => {
@@ -21,7 +21,7 @@ export async function fetchGmsolPoolAccounts(mints: readonly string[]) {
       return market;
     })
   );
-  const accounts = await fetchSolanaAccounts([...mints.map((mint) => address(mint)), ...markets]);
+  const accounts = await fetchSolanaAccounts([...mints.map((mint) => address(mint)), ...markets], options);
   const mintData: Record<string, ReturnType<typeof decodeSolanaMint>> = {};
   const marketAccounts: Record<string, string> = {};
   mints.forEach((mint, index) => {

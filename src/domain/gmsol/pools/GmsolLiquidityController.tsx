@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useSWRConfig } from "swr";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { getSolanaRpcUrl } from "config/rpc";
 import {
   selectPoolsDetailsWithdrawalMarketTokensData,
   selectPoolsDetailsFirstTokenAddress,
@@ -42,6 +43,7 @@ import { solanaSubmissionGate } from "lib/solana/submissionGate";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
+import { poolHoldingsSlotTracker } from "./PoolHoldingsSlotTracker";
 import { useGmsolWalletBalances } from "../useGmsolWalletBalances";
 import { useGmsolPools } from "./GmsolPoolsContext";
 import { WRAPPED_SOL_MINT } from "./liquidityAddresses";
@@ -62,7 +64,13 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const { networkId } = useChainId();
   const settings = useSettings();
   const rawTokens = useSelector(selectTokensData);
-  const balances = useGmsolWalletBalances(wallet.address);
+  useSyncExternalStore(poolHoldingsSlotTracker.subscribe, poolHoldingsSlotTracker.getVersion);
+  const getMinimumSlot = useCallback(
+    () => (wallet.address ? poolHoldingsSlotTracker.getRequiredSlot(wallet.address, getSolanaRpcUrl()) : 0n),
+    [wallet.address]
+  );
+  const balances = useGmsolWalletBalances(wallet.address, getMinimumSlot);
+  const { mutate: refreshBalances } = balances;
   const tokens = useMemo<TokensData | undefined>(
     () =>
       rawTokens &&
@@ -175,12 +183,42 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         ? native
         : long
       : options.find((entry) => entry.address === firstAddress) ?? options[0];
+  const effectivePayTokens =
+    first && (mode !== Mode.Pair || short)
+      ? JSON.stringify([first.address, mode === Mode.Pair ? short?.address : undefined])
+      : undefined;
+  const previousPayTokens = useRef(effectivePayTokens);
+  const payTokensChanged =
+    previousPayTokens.current !== undefined &&
+    effectivePayTokens !== undefined &&
+    previousPayTokens.current !== effectivePayTokens;
+  useEffect(() => {
+    if (effectivePayTokens === undefined || previousPayTokens.current === effectivePayTokens) return;
+    const hadPayTokens = previousPayTokens.current !== undefined;
+    previousPayTokens.current = effectivePayTokens;
+    if (!hadPayTokens) return;
+    setFirstValue("");
+    setSecondValue("");
+  }, [effectivePayTokens, setFirstValue, setSecondValue]);
   const firstAmount = first ? parseValue(firstValue || "0", first.decimals) : undefined;
   const secondAmount = short ? parseValue(secondValue || "0", short.decimals) : undefined;
   const tokenAmount = lp ? parseValue(lpValue || "0", lp.decimals) : undefined;
   const slippage = settings.savedAllowedSlippage;
+  const disabledDeposit =
+    operation === Operation.Deposit &&
+    Boolean(poolInfo?.isDisabled || (marketAddress && marketsInfo?.[marketAddress]?.isDisabled));
   const input = useMemo((): GmsolLiquidityInput | undefined => {
-    if (!market || !lp || !long || !short || !Number.isInteger(slippage) || slippage < 0 || slippage >= 10000)
+    if (
+      disabledDeposit ||
+      payTokensChanged ||
+      !market ||
+      !lp ||
+      !long ||
+      !short ||
+      !Number.isInteger(slippage) ||
+      slippage < 0 ||
+      slippage >= 10000
+    )
       return undefined;
     const common = {
       marketAddress: market.marketTokenAddress,
@@ -224,6 +262,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       payWithNativeSol: first.isNative === true,
     };
   }, [
+    disabledDeposit,
+    payTokensChanged,
     market,
     lp,
     long,
@@ -258,7 +298,14 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     slippage,
     receiveNativeSol,
   ]);
-  const quoteReady = Boolean(preview.quote && !preview.error && !balances.error && !pools.isStale);
+  const quoteReady = Boolean(
+    preview.quote &&
+      !disabledDeposit &&
+      !preview.error &&
+      !payTokensChanged &&
+      (operation !== Operation.Deposit || !balances.error) &&
+      !pools.isStale
+  );
   const session = useSyncExternalStore(
     (listener) => solanaActiveSession.subscribe(listener),
     () => solanaActiveSession.getSession()
@@ -278,6 +325,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const refresh = useCallback(async () => {
     await Promise.all([
       refetchPools(),
+      refreshBalances(),
       mutate(
         (key) =>
           Array.isArray(key) &&
@@ -285,7 +333,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
           ["solanaBalances", "gmsolTokensData"].includes(String(key[0]))
       ),
     ]);
-  }, [refetchPools, mutate, wallet.address]);
+  }, [refetchPools, mutate, wallet.address, refreshBalances]);
   useEffect(() => {
     if (wallet.address) liquidityOperations.restore(wallet.address, refresh);
   }, [wallet.address, refresh]);
@@ -444,7 +492,9 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       (operation === Operation.Shift && (isGlv || !toMarketAddress || poolInfo?.isDisabled)
         ? t`No compatible GM pools are available for this shift.`
         : undefined) ??
+      (disabledDeposit ? t`Deposits are disabled for this pool.` : undefined) ??
       balanceError ??
+      (operation === Operation.Deposit && balances.error ? t`Wallet balance is unavailable` : undefined) ??
       (preview.error ? t`Pool quote is unavailable. Please refresh pool data and try again.` : undefined) ??
       operationError,
     canReview: Boolean(

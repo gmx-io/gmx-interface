@@ -1,7 +1,7 @@
 import { address, getAddressDecoder } from "@solana/kit";
 
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
-import { fetchSolanaAccounts } from "lib/solana/rpc";
+import { fetchSolanaAccounts, type SolanaAccountReadOptions } from "lib/solana/rpc";
 
 const MARKET_ACCOUNT_SIZE = 9176;
 const INVENTORY_DISCRIMINATOR = [115, 193, 34, 238, 66, 28, 198, 164];
@@ -25,8 +25,11 @@ export function getGmsolSwapInventoryAddresses(markets: Record<string, string>) 
   return [...inventories].sort();
 }
 
-export async function fetchGmsolVirtualInventories(addresses: string[]) {
-  const accounts = await fetchSolanaAccounts(addresses.map((key) => address(key)));
+export async function fetchGmsolVirtualInventories(addresses: string[], options?: SolanaAccountReadOptions) {
+  const accounts = await fetchSolanaAccounts(
+    addresses.map((key) => address(key)),
+    options
+  );
   return Object.fromEntries(
     addresses.map((key, index) => {
       const account = accounts[index];
