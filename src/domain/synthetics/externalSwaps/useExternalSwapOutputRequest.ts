@@ -50,6 +50,7 @@ export function useExternalSwapOutputRequest({
   slippage,
   gasPrice,
   strategy,
+  inputsKey,
   enabled = true,
 }: {
   chainId: ContractsChainId;
@@ -60,11 +61,12 @@ export function useExternalSwapOutputRequest({
   slippage: number | undefined;
   gasPrice: bigint | undefined;
   strategy: ExternalSwapCalculationStrategy | undefined;
+  inputsKey?: string;
   enabled?: boolean;
 }) {
   const stableAmountIn = useStableRequestAmountIn(
     amountIn,
-    `${tokenInAddress}:${tokenOutAddress}:${slippage}`,
+    `${tokenInAddress}:${tokenOutAddress}:${slippage}:${inputsKey}`,
     strategy === "leverageBySize"
   );
 
@@ -78,7 +80,7 @@ export function useExternalSwapOutputRequest({
     stableAmountIn > 0n &&
     slippage !== undefined &&
     gasPrice !== undefined
-      ? `useExternalSwapsQuote:${chainId}:${tokenInAddress}:${tokenOutAddress}:${stableAmountIn}:${slippage}:${receiverAddress}`
+      ? `useExternalSwapsQuote:${chainId}:${tokenInAddress}:${tokenOutAddress}:${stableAmountIn}:${slippage}:${receiverAddress}:${inputsKey}`
       : null;
 
   const debouncedKey = useDebounce(swapKey, 300);
@@ -132,6 +134,7 @@ export function useExternalSwapOutputRequest({
           amountIn: stableAmountIn,
           desiredAmountOut: undefined,
           slippage,
+          inputsKey,
         });
 
         return { ...result, requestKey };

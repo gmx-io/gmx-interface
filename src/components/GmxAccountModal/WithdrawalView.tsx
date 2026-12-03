@@ -56,7 +56,7 @@ import {
   estimateSameChainWithdrawalGas,
   sendSameChainWithdrawalTxn,
 } from "domain/multichain/sendSameChainWithdrawalTxn";
-import { getIsStargateRouteUnavailableError } from "domain/multichain/stargateErrors";
+import { getIsRouteUnavailableError } from "domain/multichain/stargateErrors";
 import { toastCustomOrStargateError } from "domain/multichain/toastCustomOrStargateError";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
 import { BridgeOutParams, SendParam } from "domain/multichain/types";
@@ -751,26 +751,34 @@ export const WithdrawalView = () => {
     decimals: selectedTokenSettlementChainTokenId?.decimals,
   });
 
-  const { isPaused: isSourcePoolPaused, isLoading: isSourcePoolStatusLoading } = useIsStargatePoolPaused({
-    chainId,
-    stargateAddress: isSameChain ? undefined : selectedTokenSettlementChainTokenId?.stargate,
-  });
+  const { isPaused: isSourcePoolPaused, isLoading: isSourcePoolStatusLoading } = useIsStargatePoolPaused(
+    isSameChain ? undefined : selectedTokenSettlementChainTokenId
+  );
 
-  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused({
-    chainId: withdrawalViewChain,
-    stargateAddress:
-      isSameChain || withdrawalViewChain === undefined || unwrappedSelectedTokenAddress === undefined
-        ? undefined
-        : getMappedTokenId(chainId as SettlementChainId, unwrappedSelectedTokenAddress, withdrawalViewChain)?.stargate,
-  });
+  const { isPaused: isDestinationPoolPaused, isLoading: isDestinationPoolStatusLoading } = useIsStargatePoolPaused(
+    isSameChain || withdrawalViewChain === undefined || unwrappedSelectedTokenAddress === undefined
+      ? undefined
+      : getMappedTokenId(chainId as SettlementChainId, unwrappedSelectedTokenAddress, withdrawalViewChain),
+    chainId
+  );
 
   const isRouteUnavailable = useMemo(
     () =>
-      [quoteOftError, probeQuoteOftError, baseNativeFeeError].some(getIsStargateRouteUnavailableError) ||
+      [quoteOftError, probeQuoteOftError, baseNativeFeeError].some((error) =>
+        getIsRouteUnavailableError(error, selectedTokenSettlementChainTokenId)
+      ) ||
       probeQuoteOft?.limit.maxAmountLD === 0n ||
       isSourcePoolPaused ||
       isDestinationPoolPaused,
-    [quoteOftError, probeQuoteOftError, baseNativeFeeError, probeQuoteOft, isSourcePoolPaused, isDestinationPoolPaused]
+    [
+      quoteOftError,
+      probeQuoteOftError,
+      baseNativeFeeError,
+      probeQuoteOft,
+      isSourcePoolPaused,
+      isDestinationPoolPaused,
+      selectedTokenSettlementChainTokenId,
+    ]
   );
 
   const {
@@ -1539,7 +1547,9 @@ export const WithdrawalView = () => {
         return;
       }
 
-      const isValidWithdrawalViewChain = filteredNetworks.map((network) => network.id).includes(withdrawalViewChain);
+      const isValidWithdrawalViewChain = filteredNetworks.some(
+        (network) => network.id === withdrawalViewChain && !network.disabled
+      );
 
       if (isValidWithdrawalViewChain) {
         return;
@@ -1877,9 +1887,15 @@ export const WithdrawalView = () => {
 
       {isRouteUnavailable && (
         <AlertInfoCard type="error" className="mb-16" hideClose>
-          <Trans>
-            Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
-          </Trans>
+          {selectedTokenSettlementChainTokenId?.isStandardOft ? (
+            <Trans>
+              USDT0 isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+            </Trans>
+          ) : (
+            <Trans>
+              Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset.
+            </Trans>
+          )}
         </AlertInfoCard>
       )}
 

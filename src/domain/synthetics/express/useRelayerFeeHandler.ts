@@ -99,6 +99,36 @@ export function getMatchingExpressParamsPromise({
   return Promise.any(matchingSourcePromises).catch(() => undefined);
 }
 
+export type ExpressParamsRequest = {
+  requestedAt: number;
+  chainId: number;
+  account: string;
+  batchParams: BatchOrderTxnParams;
+};
+
+// estimates outlive the form that asked for them; callers that must not use one made for another order read this
+const expressParamsRequests = new WeakMap<ExpressTxnParams, ExpressParamsRequest>();
+
+export function getExpressParamsRequest(expressParams: ExpressTxnParams): ExpressParamsRequest | undefined {
+  return expressParamsRequests.get(expressParams);
+}
+
+function getExpressParamsRequestFromParams(p: {
+  chainId: number;
+  signer: { address: string };
+  orderParams: BatchOrderTxnParams;
+}): ExpressParamsRequest {
+  return { requestedAt: Date.now(), chainId: p.chainId, account: p.signer.address, batchParams: p.orderParams };
+}
+
+function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined, request: ExpressParamsRequest) {
+  if (expressParams) {
+    expressParamsRequests.set(expressParams, request);
+  }
+
+  return expressParams;
+}
+
 export function useExpressOrdersParams({
   orderParams,
   label,
@@ -173,6 +203,8 @@ export function useExpressOrdersParams({
     isLoading: isFastExpressEstimating,
   } = useThrottledAsync(
     async ({ params: p }) => {
+      const request = getExpressParamsRequestFromParams(p);
+
       try {
         const nextApproximateParams = await Promise.race([
           estimateBatchExpressParams({
@@ -191,7 +223,7 @@ export function useExpressOrdersParams({
           }),
         ]);
 
-        return nextApproximateParams;
+        return recordExpressParamsRequest(nextApproximateParams, request);
       } catch (error) {
         // Only log non-timeout errors to reduce log volume
         if (error instanceof Error && error.message !== FAST_EXPRESS_PARAMS_TIMEOUT_ERROR) {
@@ -224,6 +256,7 @@ export function useExpressOrdersParams({
     isAvailable && globalExpressParams && fastExpressParams && provider && signer && !getIsEmptyBatch(orderParams);
   const { data: asyncExpressParams, promise: asyncExpressPromise } = useThrottledAsync(
     async ({ params: p }) => {
+      const request = getExpressParamsRequestFromParams(p);
       const expressParams = estimateBatchExpressParams({
         chainId: p.chainId,
         batchParams: p.orderParams,
@@ -236,7 +269,7 @@ export function useExpressOrdersParams({
         subaccount: p.subaccount,
       });
 
-      return expressParams;
+      return expressParams.then((result) => recordExpressParamsRequest(result, request));
     },
     {
       params: isAsyncEnabled
