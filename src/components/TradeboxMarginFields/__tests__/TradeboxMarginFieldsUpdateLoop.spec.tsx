@@ -25,9 +25,12 @@ vi.mock("../SizeField", () => ({
 type StoreApi = {
   setEthPrice: (price: bigint) => void;
   replayOptionsUpdate: () => void;
+  setToTokenInputValue: (value: string) => void;
+  setIsFieldsMounted: (isMounted: boolean) => void;
 };
 
 let typedSizeUsdWrites = 0;
+let storeTypedSizeUsd: TypedSizeUsd | undefined;
 
 // Like SyntheticsStateContextProvider: the trade box state reaches the fields through use-context-selector one commit
 // after the store renders, and every store render hands out new useSafeState setters.
@@ -40,6 +43,7 @@ function Store({ apiRef, children }: { apiRef: { current?: StoreApi }; children:
     toTokenInputValue: "12.5",
   });
   const [ethPrice, setEthPrice] = useState(2000n);
+  const [isFieldsMounted, setIsFieldsMounted] = useState(true);
   // eslint-disable-next-line react/hook-use-state
   const [, setOptions] = useState({ fallbacks: 0, clicks: 0 });
 
@@ -59,6 +63,8 @@ function Store({ apiRef, children }: { apiRef: { current?: StoreApi }; children:
     [ethPrice]
   );
 
+  storeTypedSizeUsd = typedSizeUsd;
+
   const state = createMockSyntheticsState({
     fromTokenInputValue,
     toTokenInputValue,
@@ -77,9 +83,11 @@ function Store({ apiRef, children }: { apiRef: { current?: StoreApi }; children:
       setOptions((prev) => ({ ...prev, fallbacks: prev.fallbacks + 1 }));
       flushSync(() => setOptions((prev) => ({ ...prev, clicks: prev.clicks + 1 })));
     },
+    setToTokenInputValue,
+    setIsFieldsMounted,
   };
 
-  return <StateCtx.Provider value={state}>{children}</StateCtx.Provider>;
+  return <StateCtx.Provider value={state}>{isFieldsMounted && children}</StateCtx.Provider>;
 }
 
 function TradeBoxFields() {
@@ -154,5 +162,16 @@ describe("TradeboxMarginFields typed USD size sync", () => {
     expect(typedSizeUsdWrites).toBe(1);
     expect(getText("size")).toBe("25000");
     expect(getText("to-value")).toBe("12.49375312");
+  });
+
+  it("clears a kept typed USD size its token amount no longer matches after a remount TRD-284", () => {
+    act(() => {
+      apiRef.current!.setIsFieldsMounted(false);
+      apiRef.current!.setToTokenInputValue("12.4");
+    });
+    act(() => apiRef.current!.setIsFieldsMounted(true));
+
+    expect(storeTypedSizeUsd).toBeUndefined();
+    expect(getText("size")).toBe("24800.00");
   });
 });
