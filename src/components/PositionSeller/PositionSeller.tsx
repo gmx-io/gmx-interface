@@ -1,13 +1,13 @@
 import { Plural, t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useKey, useLatest } from "react-use";
 
 import { ARBITRUM, GMX_ACCOUNT_PSEUDO_CHAIN_ID } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
+import { getNetworkFeatures } from "config/features";
 import { getCollateralCloseDestinationDialogHiddenKey } from "config/localStorage";
-import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { getUsdgConversionTokenAddress } from "config/usdgPools";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -22,6 +22,7 @@ import {
   usePositionSellerLeverageDisabledByCollateral,
 } from "context/SyntheticsStateContext/hooks/positionSellerHooks";
 import {
+  selectAccount,
   selectBlockTimestampData,
   selectClosedMarkets,
   selectMarketsInfoData,
@@ -56,10 +57,11 @@ import {
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { getIsMarketClosed } from "domain/synthetics/markets/utils";
-import { OrderType } from "domain/synthetics/orders";
 import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marginDeposit";
-import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
-import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
+import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
+import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
+import { buildClosePositionOrderBatch } from "domain/synthetics/orders/positionOrderBatches";
+import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import { formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
@@ -78,6 +80,7 @@ import { getIsSwapTooLargeToFill } from "domain/synthetics/usdgPools/usdcConvers
 import { Token } from "domain/tokens";
 import { getApproveButtonText, getGasPaymentTokenApprovalTooltip } from "domain/tokens/gasPaymentTokenApproval";
 import { useTokenApproval } from "domain/tokens/useTokenApproval";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { helperToast } from "lib/helperToast";
@@ -94,25 +97,15 @@ import {
   parseValue,
 } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
-import { useJsonRpcProvider } from "lib/rpc";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
-import useWallet from "lib/wallets/useWallet";
 import { getContract } from "sdk/configs/contracts";
-import { convertTokenAddress, getToken, getTokenVisualMultiplier } from "sdk/configs/tokens";
+import { getNativeToken, getToken, getTokenVisualMultiplier, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 import { DecreasePositionSwapType } from "sdk/utils/orders/types";
-import {
-  BatchOrderTxnParams,
-  buildDecreaseOrderPayload,
-  buildTwapOrdersPayloads,
-  CreateOrderTxnParams,
-  DecreasePositionOrderParams,
-} from "sdk/utils/orderTransactions";
 import { TradeMode } from "sdk/utils/trade";
-import { getIsValidTwapParams } from "sdk/utils/twap";
 
 import { useActiveForm } from "components/ActiveFormScope/ActiveFormScope";
 import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
@@ -162,7 +155,13 @@ const PNL_TOOLTIP_THRESHOLD = expandDecimals(10000, USD_DECIMALS);
 const ORDER_OPTIONS = [{ value: OrderOption.Market }, { value: OrderOption.Twap }];
 
 export function PositionSeller() {
-  const [, setClosingPositionKey] = useClosingPositionKeyState();
+  const { networkId, srcChainId } = useChainId();
+  const account = useSelector(selectAccount);
+  return <PositionSellerForm key={`${networkId}:${srcChainId}:${account}`} />;
+}
+
+function PositionSellerForm() {
+  const [closingPositionKey, setClosingPositionKey] = useClosingPositionKeyState();
 
   const onClose = useCallback(() => {
     setClosingPositionKey(undefined);
@@ -170,9 +169,15 @@ export function PositionSeller() {
   const availableTokensOptions = useSelector(selectTradeboxAvailableTokensOptions);
   const availableReceiveTokens = useSelector(selectPositionSellerAvailableReceiveTokens);
   const tokensData = useTokensData();
-  const { chainId, srcChainId } = useChainId();
-  const { signer, account } = useWallet();
-  const { provider } = useJsonRpcProvider(chainId);
+  const { chainId, srcChainId, networkId } = useChainId();
+  const account = useSelector(selectAccount);
+  const sender = useOrderTxnSender();
+  const { isWalletReady } = sender;
+  const { gmxAccount, tokenApprovals, twap } = getNetworkFeatures(networkId);
+  const orderOptions = useMemo(
+    () => (twap ? ORDER_OPTIONS : ORDER_OPTIONS.filter((o) => o.value !== OrderOption.Twap)),
+    [twap]
+  );
   const { openConnectModal } = useConnectModal();
   const userReferralInfo = useUserReferralInfo();
   const hasOutdatedUi = useHasOutdatedUi();
@@ -184,27 +189,24 @@ export function PositionSeller() {
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const settings = useSettings();
   const { shouldDisableValidationForTesting, expressOrdersEnabled } = settings;
-  useInitCollateralCloseDestination();
+  const isDirectArbitrum = networkId === ARBITRUM && srcChainId === undefined;
+  const canChooseDestination = isDirectArbitrum && expressOrdersEnabled;
   const defaultReceiveToGmxAccount = settings.receiveToGmxAccount ?? false;
   const [chosenReceiveToGmxAccount, setChosenReceiveToGmxAccount] = useState<boolean>();
-  // not saved as the default and opens no prompt: it is not the user's choice
-  const [isGmxAccountPreselected, setIsGmxAccountPreselected] = useState(false);
-  const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? (isGmxAccountPreselected || defaultReceiveToGmxAccount);
-  const effectiveIsReceiveToGmxAccount = isReceiveToGmxAccount && expressOrdersEnabled;
+  const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? defaultReceiveToGmxAccount;
+  const effectiveIsReceiveToGmxAccount = gmxAccount && isReceiveToGmxAccount && expressOrdersEnabled;
+  const isGmxAccount = gmxAccount && (srcChainId !== undefined || effectiveIsReceiveToGmxAccount);
   const [isDestinationDialogVisible, setIsDestinationDialogVisible] = useState(false);
-  const [dialogHidden, setDialogHidden] = useLocalStorageSerializeKey(
-    getCollateralCloseDestinationDialogHiddenKey(chainId, account),
-    false
-  );
+  const [isGmxAccountPreselectPending, setIsGmxAccountPreselectPending] = useState(false);
 
   const handleSetIsReceiveToGmxAccount = useCallback(
     (value: boolean) => {
       setChosenReceiveToGmxAccount(value);
-      if (value !== defaultReceiveToGmxAccount && !dialogHidden) {
+      if (value !== defaultReceiveToGmxAccount) {
         setIsDestinationDialogVisible(true);
       }
     },
-    [defaultReceiveToGmxAccount, dialogHidden]
+    [defaultReceiveToGmxAccount]
   );
 
   const localizedTradeModeLabels = useLocalizedMap(tradeModeLabels);
@@ -214,8 +216,10 @@ export function PositionSeller() {
   const executionFeeBufferBps = useSelector(selectExecutionFeeBufferBps);
 
   const isVisible = Boolean(position);
-
-  const { makeOrderTxnCallback } = useOrderTxnCallbacks();
+  const target = { positionKey: closingPositionKey, orderKey: undefined };
+  const isCurrentTarget = useIsCurrentOrderTxnTarget({ origin: OrderTxnOrigin.Close, target, isOpen: isVisible });
+  const [submittingTarget, setSubmittingTarget] = useState<() => boolean>();
+  const isSubmitting = submittingTarget === isCurrentTarget;
 
   const setDefaultReceiveToken = useSelector(selectPositionSellerSetDefaultReceiveToken);
   const marketDecimals = useSelector(makeSelectMarketPriceDecimals(position?.market.indexTokenAddress));
@@ -224,13 +228,11 @@ export function PositionSeller() {
     allowedSlippage,
     closeUsdInputValue,
     defaultTriggerAcceptablePriceImpactBps,
-    isSubmitting,
     orderOption,
     handleSetOrderOption,
     receiveTokenAddress,
     setCloseUsdInputValue,
     setDefaultTriggerAcceptablePriceImpactBps,
-    setIsSubmitting,
     setReceiveTokenAddress,
     setSelectedTriggerAcceptablePriceImpactBps,
     triggerPriceInputValue,
@@ -290,14 +292,10 @@ export function PositionSeller() {
   useEffect(() => {
     if (!isVisible) {
       setIsDestinationDialogVisible(false);
-      // timeout to not disturb animation
-      setTimeout(() => {
-        resetPositionSeller();
-        closeSizeReset();
-        setIsUsdgChosenInsteadOfUsdc(false);
-        setChosenReceiveToGmxAccount(undefined);
-        setIsGmxAccountPreselected(false);
-      }, 200);
+      setChosenReceiveToGmxAccount(undefined);
+      resetPositionSeller();
+      closeSizeReset();
+      setIsUsdgChosenInsteadOfUsdc(false);
     }
   }, [isVisible, resetPositionSeller, closeSizeReset]);
 
@@ -350,7 +348,7 @@ export function PositionSeller() {
   const { fees, executionFee } = useSelector(selectPositionSellerFees);
 
   const twapRecommendation = getTwapRecommendation({
-    enabled: orderOption !== OrderOption.Twap && Boolean(position),
+    enabled: twap && orderOption !== OrderOption.Twap && Boolean(position),
     sizeDeltaUsd: decreaseAmounts?.sizeDeltaUsd,
     priceImpactPrecise: fees?.decreasePositionPriceImpact?.precisePercentage,
   });
@@ -393,6 +391,13 @@ export function PositionSeller() {
 
   const slippageInputId = useId();
 
+  const isTwapUnavailable = isTwap && !orderOptions.some((option) => option.value === OrderOption.Twap);
+  useEffect(() => {
+    if (isTwapUnavailable) {
+      handleSetOrderOption(OrderOption.Market);
+    }
+  }, [handleSetOrderOption, isTwapUnavailable]);
+
   const splitReceiveSwapProfitFeeWarning = getSplitReceiveSwapProfitFeeWarning({
     shouldShow: !isTwap && isSplitReceiveAvailable && !isReceiveSeparated,
     receiveTokenSymbol: getTokenDisplaySymbol(receiveToken),
@@ -422,136 +427,66 @@ export function PositionSeller() {
     }
   }, [setIsDismissedLatestRef, isVisible, orderOption]);
 
-  const batchParams: BatchOrderTxnParams | undefined = useMemo(() => {
-    const orderType = isTwap ? OrderType.LimitDecrease : OrderType.MarketDecrease;
-
-    const swapPath = swapAmounts?.swapStrategy.swapPathStats?.swapPath || [];
-
-    if (
-      !account ||
-      !tokensData ||
-      !marketsInfoData ||
-      !position ||
-      executionFee?.feeTokenAmount == undefined ||
-      !receiveToken?.address ||
-      receiveUsd === undefined ||
-      decreaseAmounts?.acceptablePrice === undefined ||
-      !signer ||
-      !orderType
-    ) {
+  const swapPath = swapAmounts?.swapStrategy.swapPathStats?.swapPath;
+  const referralCode = userReferralInfo?.referralCodeForTxn;
+  const orderBatch = useMemo(() => {
+    if (!account || !position) return undefined;
+    if (position.marketInfo?.tradeMath !== "gmsol" && (!isWalletReady || !tokensData || !marketsInfoData)) {
       return undefined;
     }
 
-    const decreaseOrderParams: DecreasePositionOrderParams = {
-      receiver: account,
+    return buildClosePositionOrderBatch({
       chainId,
-      executionFeeAmount: executionFee.feeTokenAmount,
-      executionGasLimit: executionFee.gasLimit,
-      referralCode: userReferralInfo?.referralCodeForTxn,
-      allowedSlippage: isMarket ? allowedSlippage : 0,
-      autoCancel: false,
-      uiFeeReceiver: UI_FEE_RECEIVER_ACCOUNT,
-      orderType,
-      marketAddress: position.marketAddress,
-      indexTokenAddress: position.indexToken.address,
-      collateralTokenAddress: position.collateralTokenAddress,
-      collateralDeltaAmount: isTwap ? 0n : decreaseAmounts.collateralDeltaAmount ?? 0n,
-      receiveTokenAddress: receiveToken.address,
-      swapPath,
-      sizeDeltaUsd: decreaseAmounts.sizeDeltaUsd,
-      sizeDeltaInTokens: decreaseAmounts.sizeDeltaInTokens,
-      triggerPrice: undefined,
-      acceptablePrice: decreaseAmounts.acceptablePrice,
-      decreasePositionSwapType: decreaseAmounts.decreaseSwapType,
-      externalSwapQuote: undefined,
-      isLong: position.isLong,
-      minOutputUsd: 0n,
-      validFromTime: 0n,
-    };
-
-    let createOrderParams: CreateOrderTxnParams<DecreasePositionOrderParams>[] = [];
-
-    if (isTwap && getIsValidTwapParams(duration, numberOfParts)) {
-      createOrderParams = buildTwapOrdersPayloads(decreaseOrderParams, { duration, numberOfParts });
-    } else {
-      createOrderParams = [buildDecreaseOrderPayload(decreaseOrderParams)];
-    }
-
-    return {
-      createOrderParams,
-      updateOrderParams: [],
-      cancelOrderParams: marginDepositCancelParams,
-    };
+      account: position.account,
+      position,
+      decreaseAmounts,
+      receiveToken,
+      receiveUsd,
+      swapPath: swapPath ?? [],
+      executionFee,
+      allowedSlippage,
+      isMarket,
+      isTwap,
+      duration,
+      numberOfParts,
+      referralCode,
+      marginDepositCancelParams,
+    });
   }, [
     account,
     allowedSlippage,
     chainId,
-    decreaseAmounts?.acceptablePrice,
-    decreaseAmounts?.collateralDeltaAmount,
-    decreaseAmounts?.decreaseSwapType,
-    decreaseAmounts?.sizeDeltaInTokens,
-    decreaseAmounts?.sizeDeltaUsd,
+    decreaseAmounts,
     duration,
-    executionFee?.feeTokenAmount,
-    executionFee?.gasLimit,
+    executionFee,
     isMarket,
     isTwap,
+    isWalletReady,
     marginDepositCancelParams,
     marketsInfoData,
     numberOfParts,
     position,
-    receiveToken?.address,
+    receiveToken,
     receiveUsd,
-    signer,
-    swapAmounts?.swapStrategy.swapPathStats?.swapPath,
+    referralCode,
+    swapPath,
     tokensData,
-    userReferralInfo?.referralCodeForTxn,
   ]);
+  const batchParams = orderBatch?.evmTxnParams;
 
   const { formId, isActiveForm } = useActiveForm();
 
-  const {
-    expressParams: destinationExpressParams,
-    isLoading: isDestinationExpressLoading,
-    isMultichainSubmitDisabled,
-    expressParamsPromise,
-    fastExpressParams,
-    asyncExpressParams,
-    gasPaymentToken: destinationGasPaymentToken,
-  } = useExpressOrdersParams({
+  const destinationQuote = useExpressOrdersParams({
     label: "Position Seller",
     orderParams: batchParams,
-    isGmxAccount: srcChainId !== undefined || effectiveIsReceiveToGmxAccount,
-    canSwitchGasPaymentToken: isActiveForm,
+    isGmxAccount,
+    canSwitchGasPaymentToken: gmxAccount && isActiveForm,
     gasPaymentTokenFallback: "skipApproval",
   });
 
-  const { shouldPreselect: shouldPreselectGmxAccount, isPending: isGmxAccountPreselectPending } =
-    useShouldPreselectGmxAccountCloseDestination({
-      isVisible,
-      isEnabled:
-        chainId === ARBITRUM &&
-        srcChainId === undefined &&
-        expressOrdersEnabled &&
-        chosenReceiveToGmxAccount === undefined &&
-        !isReceiveToGmxAccount &&
-        batchParams !== undefined,
-      orderParams: batchParams,
-      walletExpressOrdersParams: {
-        expressParams: destinationExpressParams,
-        isLoading: isDestinationExpressLoading,
-        gasPaymentToken: destinationGasPaymentToken,
-      },
-    });
-  // hides the wallet's insufficient-fee error until the GMX Account check settles
-  const expressParams = isGmxAccountPreselectPending ? undefined : destinationExpressParams;
-  const isExpressLoading = isDestinationExpressLoading || isGmxAccountPreselectPending;
-
-  useEffect(() => {
-    if (shouldPreselectGmxAccount) {
-      setIsGmxAccountPreselected(true);
-    }
-  }, [shouldPreselectGmxAccount]);
+  const { isMultichainSubmitDisabled, expressParamsPromise, fastExpressParams, asyncExpressParams } = destinationQuote;
+  const expressParams = isGmxAccountPreselectPending ? undefined : destinationQuote.expressParams;
+  const isExpressLoading = destinationQuote.isLoading || isGmxAccountPreselectPending;
 
   const approvalTokens = useMemo(() => {
     const gasPaymentTokenToApprove = getGasPaymentTokenToApprove(expressParams);
@@ -567,10 +502,10 @@ export function PositionSeller() {
     handleApprove,
   } = useTokenApproval({
     chainId,
-    spenderAddress: getContract(chainId, "SyntheticsRouter"),
+    spenderAddress: tokenApprovals ? getContract(chainId, "SyntheticsRouter") : undefined,
     tokens: approvalTokens,
     allowPermit: permitBlockReason === undefined,
-    skip: srcChainId !== undefined || effectiveIsReceiveToGmxAccount,
+    skip: !tokenApprovals || isGmxAccount,
     metric: {
       flow: "closePosition",
       isExpress: Boolean(expressParams),
@@ -580,7 +515,15 @@ export function PositionSeller() {
     },
   });
 
-  const isAllowanceLoaded = Boolean(batchParams) && isAllowanceLoadedRaw;
+  const isAllowanceLoaded = !tokenApprovals || (Boolean(orderBatch) && isAllowanceLoadedRaw);
+  const buttonOverride = getOrderTxnButtonOverride({
+    sender,
+    origin: OrderTxnOrigin.Close,
+    target,
+    isCurrentTarget,
+    isSubmitting,
+    onChecked: onClose,
+  });
 
   const { error, bannerErrorName, errorDescription } = useMemo(() => {
     if (!position) {
@@ -593,7 +536,7 @@ export function PositionSeller() {
 
     const commonError = getCommonError({
       chainId,
-      isConnected: Boolean(account),
+      isConnected: isWalletReady,
       hasOutdatedUi,
     });
 
@@ -604,8 +547,10 @@ export function PositionSeller() {
 
     const validationResult = takeValidationResult(
       commonError,
+      sender.blockingError,
       multipleWalletExtensionsChainError,
       decreaseError,
+      sender.getOrderBatchError({ orderBatch, isGmxAccount, requiresSettledTradeData: false }),
       expressError
     );
 
@@ -627,21 +572,24 @@ export function PositionSeller() {
 
     return {};
   }, [
-    account,
     chainId,
     decreaseError,
     expressParams,
     hasOutdatedUi,
     isMarketClosed,
+    isGmxAccount,
     isUsdcReceiveUnfillable,
     isSubmitting,
+    isWalletReady,
+    orderBatch,
     position,
     tokensData,
     multipleWalletExtensionsChainError,
+    sender,
   ]);
 
-  async function onSubmit() {
-    if (!account || !signer) {
+  async function submitOrder() {
+    if (!isWalletReady) {
       openConnectModal?.();
       return;
     }
@@ -668,14 +616,13 @@ export function PositionSeller() {
       return;
     }
 
-    const params = batchParams?.createOrderParams[0];
-
     const metricData = initDecreaseOrderMetricData({
       collateralToken: position?.collateralToken,
       decreaseAmounts,
       hasExistingPosition: true,
       executionFee,
-      orderType: params?.orderPayload.orderType,
+      orderType:
+        batchParams?.createOrderParams[0]?.orderPayload.orderType ?? orderBatch?.createOrderParams[0]?.orderType,
       hasReferralCode: Boolean(userReferralInfo?.referralCodeForTxn),
       subaccount: expressParams?.subaccount,
       triggerPrice: undefined,
@@ -696,7 +643,7 @@ export function PositionSeller() {
       fastExpressParams,
       asyncExpressParams,
       expressParams,
-      chainId: srcChainId ?? chainId,
+      chainId: srcChainId ?? networkId,
       isCollateralFromMultichain: srcChainId !== undefined,
       orderPayloads: batchParams?.createOrderParams.map((createOrderParams) => createOrderParams.orderPayload),
     });
@@ -704,16 +651,12 @@ export function PositionSeller() {
     sendOrderSubmittedMetric(metricData.metricId);
 
     if (
-      !batchParams ||
+      !orderBatch ||
+      !sender.getIsOrderBatchSendable(orderBatch) ||
       !tokensData ||
       !marketsInfoData ||
       !position ||
-      executionFee?.feeTokenAmount == undefined ||
-      !receiveToken?.address ||
-      receiveUsd === undefined ||
-      decreaseAmounts?.acceptablePrice === undefined ||
-      !signer ||
-      !provider
+      !receiveToken?.address
     ) {
       helperToast.error(t`Order submission failed`, {
         tradingErrorInfo: {
@@ -726,79 +669,75 @@ export function PositionSeller() {
       return;
     }
 
-    setIsSubmitting(true);
+    setSubmittingTarget(() => isCurrentTarget);
 
-    const fulfilledExpressParams = await expressParamsPromise;
-
-    const isGmxAccount = srcChainId !== undefined || effectiveIsReceiveToGmxAccount;
-
-    if (
-      reportMultichainExpressSubmitError({
-        isGmxAccount,
-        expressParams: fulfilledExpressParams,
-        tokensData,
-        actionName: "Close Position",
-        collateral: position?.collateralToken?.symbol,
-        requestId: metricData.requestId,
-        metricId: metricData.metricId,
-      })
-    ) {
-      setIsSubmitting(false);
-      return;
-    }
-
-    const txnPromise = sendBatchOrderTxn({
-      chainId,
-      signer,
-      provider,
-      batchParams,
-      isGmxAccount,
-      expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
-      simulationParams: shouldDisableValidationForTesting
-        ? undefined
-        : {
-            tokensData,
-            blockTimestampData,
-          },
-      callback: makeOrderTxnCallback({
-        metricId: metricData.metricId,
-        requestId: metricData.requestId,
-        slippageInputId,
-        actionName: "Close Position",
-        collateralSymbol: position?.collateralToken?.symbol,
-        requestedReceiveTokenAddress: isUsdgChosenInsteadOfUsdc ? usdgConversionTokenAddress : receiveToken.address,
-      }),
-    });
-
-    // USDG positions always open on USDG, so a remembered USDC choice would only be dead state
-    const rememberReceiveToken = () => {
-      if (usdgConversionTokenAddress === undefined) {
-        setDefaultReceiveToken(receiveToken.address);
+    let awaitingQuote = true;
+    try {
+      const fulfilledExpressParams = await expressParamsPromise;
+      awaitingQuote = false;
+      // The signing session can change while the quote is pending, even on a pinned account page.
+      if (!isCurrentTarget() || !sender.isWalletOwner(position.account)) {
+        sendTxnValidationErrorMetric(metricData.metricId);
+        return;
       }
-    };
 
-    if (expressParams?.subaccount) {
-      void txnPromise.catch(reportHandledRejection("positionSeller.submit"));
-      onClose();
-      setIsSubmitting(false);
-      rememberReceiveToken();
-      return;
+      if (
+        reportMultichainExpressSubmitError({
+          isGmxAccount,
+          expressParams: fulfilledExpressParams,
+          tokensData,
+          actionName: "Close Position",
+          collateral: position.collateralToken.symbol,
+          requestId: metricData.requestId,
+          metricId: metricData.metricId,
+        })
+      ) {
+        return;
+      }
+
+      const result = await sender.sendOrderTxn({
+        orderBatch,
+        isGmxAccount,
+        expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
+        simulationParams: shouldDisableValidationForTesting ? undefined : { tokensData, blockTimestampData },
+        tokenPermits: undefined,
+        walletCallsBatch: undefined,
+        callback: sender.makeOrderTxnCallback({
+          metricId: metricData.metricId,
+          requestId: metricData.requestId,
+          slippageInputId,
+          actionName: "Close Position",
+          collateralSymbol: position.collateralToken.symbol,
+          requestedReceiveTokenAddress: isUsdgChosenInsteadOfUsdc ? usdgConversionTokenAddress : receiveToken.address,
+        }),
+      });
+
+      if (isCurrentTarget() && getIsOrderBatchSent({ orderBatch, result })) {
+        // USDG positions always open on USDG; only remember a receive choice the next close will use.
+        if (usdgConversionTokenAddress === undefined) setDefaultReceiveToken(receiveToken.address);
+        onClose();
+      }
+    } catch (error) {
+      if (awaitingQuote) sendTxnValidationErrorMetric(metricData.metricId);
+      reportHandledRejection("positionSeller.submit")(error);
+    } finally {
+      setSubmittingTarget((pending) => (pending === isCurrentTarget ? undefined : pending));
     }
-
-    txnPromise.then(onClose, reportHandledRejection("positionSeller.submit")).finally(() => {
-      setIsSubmitting(false);
-      rememberReceiveToken();
-    });
   }
 
   useEffect(
     function initReceiveToken() {
       if (!receiveTokenAddress && position?.collateralToken?.address) {
-        const convertedAddress = convertTokenAddress(chainId, position?.collateralToken.address, "native");
-        setReceiveTokenAddress(convertedAddress);
+        const nativeToken = tokensData?.[NATIVE_TOKEN_ADDRESS] ?? getNativeToken(networkId);
+        const collateralAddress = position.collateralToken.address;
+        setReceiveTokenAddress(
+          nativeToken && getWrappedTokenAddress(nativeToken) === collateralAddress
+            ? nativeToken.address
+            : collateralAddress
+        );
       }
     },
-    [chainId, position?.collateralToken, receiveTokenAddress, setReceiveTokenAddress]
+    [networkId, position?.collateralToken, receiveTokenAddress, setReceiveTokenAddress, tokensData]
   );
 
   useEffect(() => {
@@ -865,12 +804,13 @@ export function PositionSeller() {
               showBalances={false}
               infoTokens={availableTokensOptions?.infoTokens}
               tokenAddress={receiveToken.address}
+              tokenInfo={receiveToken}
               onSelectToken={setReceiveTokenManually}
               tokens={availableReceiveTokens}
               showTokenImgInDropdown={true}
               selectedTokenLabel={
                 <span className="PositionSelector-selected-receive-token inline-flex items-center">
-                  {chainId === ARBITRUM && srcChainId === undefined && expressOrdersEnabled && (
+                  {canChooseDestination && (
                     <TokenIcon
                       className="mr-4"
                       symbol={receiveToken.symbol}
@@ -894,7 +834,7 @@ export function PositionSeller() {
               }
               extendedSortSequence={availableTokensOptions?.sortedLongAndShortTokens}
               topContent={
-                chainId === ARBITRUM && srcChainId === undefined && expressOrdersEnabled ? (
+                canChooseDestination ? (
                   <div className="mb-16">
                     <div className="flex items-center justify-between gap-8">
                       <span className="text-14 text-typography-secondary">
@@ -1015,6 +955,10 @@ export function PositionSeller() {
   );
 
   const buttonState = useMemo(() => {
+    if (buttonOverride) {
+      return { text: buttonOverride.text, disabled: buttonOverride.disabled };
+    }
+
     if (isMarketClosed) {
       return {
         text: t`Market closed`,
@@ -1098,6 +1042,7 @@ export function PositionSeller() {
     isAllowanceLoaded,
     isApproving,
     isExpressLoading,
+    buttonOverride,
     isMarketClosed,
     isMultichainSubmitDisabled,
     localizedTradeModeLabels,
@@ -1110,8 +1055,8 @@ export function PositionSeller() {
   ]);
 
   const latestSubmit = useLatest({
-    onSubmit,
-    error,
+    submitOrder,
+    buttonOverride,
     isButtonDisabled: buttonState.disabled,
     closeUsdInputValue,
     fieldCloseUsdInputValue,
@@ -1125,30 +1070,30 @@ export function PositionSeller() {
     }
   }, [latestSubmit, setCloseUsdInputValue]);
 
-  const handleSubmitClick = useCallback(() => {
-    syncCloseSizeWithField();
+  const handleSubmit = useCallback(async () => {
+    // A check shown at click time must stay a check even if syncing the size would re-render the button.
+    const displayedOverride = latestSubmit.current.buttonOverride;
+    if (!displayedOverride) syncCloseSizeWithField();
 
-    if (!latestSubmit.current.isButtonDisabled) {
-      latestSubmit.current.onSubmit();
+    const current = latestSubmit.current;
+    const override = displayedOverride ?? current.buttonOverride;
+    if (override) {
+      if (!override.disabled) await override.onClick?.();
+      return;
     }
+    if (!current.isButtonDisabled) await current.submitOrder();
   }, [latestSubmit, syncCloseSizeWithField]);
 
   useKey(
     "Enter",
-    () => {
-      if (!isVisible) {
-        return;
-      }
-
-      syncCloseSizeWithField();
-
-      if (!latestSubmit.current.error && !latestSubmit.current.isButtonDisabled) {
-        submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-        latestSubmit.current.onSubmit();
-      }
+    (event) => {
+      if (!isVisible || event.defaultPrevented || event.repeat) return;
+      event.preventDefault();
+      submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      void handleSubmit();
     },
     {},
-    [isVisible, latestSubmit, syncCloseSizeWithField]
+    [isVisible, handleSubmit]
   );
 
   return (
@@ -1180,7 +1125,7 @@ export function PositionSeller() {
               <div className="px-20 pt-16">
                 <Tabs
                   type="inline"
-                  options={ORDER_OPTIONS}
+                  options={orderOptions}
                   selectedValue={orderOption}
                   onChange={handleSetOrderOption}
                   qa="close-order-type"
@@ -1283,7 +1228,7 @@ export function PositionSeller() {
                   expressParams={expressParams}
                   payTokenAddress={undefined}
                   isWrapOrUnwrap={false}
-                  isGmxAccount={srcChainId !== undefined || effectiveIsReceiveToGmxAccount}
+                  isGmxAccount={isGmxAccount}
                   onAfterAction={onClose}
                 />
 
@@ -1347,7 +1292,7 @@ export function PositionSeller() {
                     className="w-full"
                     variant="primary-action"
                     disabled={buttonState.disabled}
-                    onClick={handleSubmitClick}
+                    onClick={handleSubmit}
                     buttonRef={submitButtonRef}
                     qa="confirm-button"
                   >
@@ -1373,9 +1318,7 @@ export function PositionSeller() {
                   triggerPriceInputValue={triggerPriceInputValue}
                   slippageInputId={slippageInputId}
                   gasPaymentParams={getNetworkFeeGasPaymentParams({ expressParams, tokensData })}
-                  feeSource={getNetworkFeeSource({
-                    isGmxAccount: srcChainId !== undefined || effectiveIsReceiveToGmxAccount,
-                  })}
+                  feeSource={getNetworkFeeSource({ isGmxAccount })}
                 />
               </div>
             </>
@@ -1383,12 +1326,63 @@ export function PositionSeller() {
         </div>
       </Modal>
 
-      <MarginDestinationDialog
-        isVisible={isDestinationDialogVisible}
-        setIsVisible={setIsDestinationDialogVisible}
-        chosenReceiveToGmxAccount={isReceiveToGmxAccount}
-        setDialogHidden={setDialogHidden}
-      />
+      {isDirectArbitrum && (
+        <ArbitrumCloseDestination
+          account={account}
+          isVisible={isVisible}
+          isEnabled={
+            canChooseDestination &&
+            chosenReceiveToGmxAccount === undefined &&
+            !isReceiveToGmxAccount &&
+            batchParams !== undefined
+          }
+          orderParams={batchParams}
+          walletExpressOrdersParams={destinationQuote}
+          setDestination={setChosenReceiveToGmxAccount}
+          setPending={setIsGmxAccountPreselectPending}
+          isDialogVisible={isDestinationDialogVisible}
+          setIsDialogVisible={setIsDestinationDialogVisible}
+          isReceiveToGmxAccount={isReceiveToGmxAccount}
+        />
+      )}
     </div>
+  );
+}
+
+function ArbitrumCloseDestination({
+  account,
+  setDestination,
+  setPending,
+  isDialogVisible,
+  setIsDialogVisible,
+  isReceiveToGmxAccount,
+  ...preselectParams
+}: Parameters<typeof useShouldPreselectGmxAccountCloseDestination>[0] & {
+  account: string | undefined;
+  setDestination: (value: boolean) => void;
+  setPending: (pending: boolean) => void;
+  isDialogVisible: boolean;
+  setIsDialogVisible: (visible: boolean) => void;
+  isReceiveToGmxAccount: boolean;
+}) {
+  useInitCollateralCloseDestination();
+  const [dialogHidden, setDialogHidden] = useLocalStorageSerializeKey(
+    getCollateralCloseDestinationDialogHiddenKey(ARBITRUM, account),
+    false
+  );
+  const { shouldPreselect, isPending } = useShouldPreselectGmxAccountCloseDestination(preselectParams);
+
+  useLayoutEffect(() => {
+    setPending(isPending);
+    if (shouldPreselect) setDestination(true);
+  }, [isPending, setPending, setDestination, shouldPreselect]);
+
+  return (
+    <MarginDestinationDialog
+      isVisible={isDialogVisible && !dialogHidden}
+      setIsVisible={setIsDialogVisible}
+      chosenReceiveToGmxAccount={isReceiveToGmxAccount}
+      setDialogHidden={setDialogHidden}
+    />
   );
 }

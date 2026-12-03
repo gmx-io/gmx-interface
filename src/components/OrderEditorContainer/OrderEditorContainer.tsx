@@ -1,30 +1,34 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 import { useEditingOrderState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
-import { usePositionEditorPosition } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
-import { selectOrderEditorOrder } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
-import { useSelector } from "context/SyntheticsStateContext/utils";
+import { selectAccount } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectEditingOrderState,
+  selectOrderEditorOrder,
+} from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
+import { selectPositionEditorPosition } from "context/SyntheticsStateContext/selectors/positionEditorSelectors";
+import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
 
 import { OrderEditor } from "components/OrderEditor/OrderEditor";
 
 export function OrderEditorContainer() {
   const editingOrder = useSelector(selectOrderEditorOrder);
   const [editingOrderState, setEditingOrderState] = useEditingOrderState();
-  const editingPosition = usePositionEditorPosition();
+  const account = useSelector(selectAccount);
+  const calcSelector = useCalcSelector();
+  const orderKey = editingOrderState?.orderKey;
 
-  // modals listen for Escape globally; the position editor can stack on top of this one
-  const isUnderPositionEditor = Boolean(editingPosition);
-
-  const handleClose = useMemo(
-    () => () => {
-      if (isUnderPositionEditor) {
-        return;
-      }
-
-      setEditingOrderState(undefined);
-    },
-    [isUnderPositionEditor, setEditingOrderState]
-  );
+  const handleClose = useCallback(() => {
+    // A check or send can finish after the wallet, edited order, or modal stacked above it has changed.
+    const canClose = calcSelector(
+      (s) =>
+        selectAccount(s) === account &&
+        selectEditingOrderState(s)?.orderKey === orderKey &&
+        !selectPositionEditorPosition(s)
+    );
+    if (!canClose) return;
+    setEditingOrderState(undefined);
+  }, [account, calcSelector, orderKey, setEditingOrderState]);
 
   const handleBack = useMemo(
     () => () => {
@@ -41,6 +45,7 @@ export function OrderEditorContainer() {
 
   return (
     <OrderEditor
+      key={`${account}:${editingOrder.key}`}
       order={editingOrder}
       source={editingOrderState.source}
       onClose={handleClose}

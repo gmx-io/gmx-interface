@@ -5,6 +5,12 @@ import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { calculateDisplayDecimals, formatAmount, formatAmountFree, parseValue } from "lib/numbers";
 import { bigMath } from "sdk/utils/bigmath";
 
+/** Manual text, a live percentage (including Max), or an exact stored order size before editing. */
+export type CloseSizeInputValue =
+  | { kind: "manual"; text: string; inTokens: boolean }
+  | { kind: "percentage"; percent: number }
+  | { kind: "usd"; usd: bigint };
+
 interface UseCloseSizeInputParams {
   positionSizeInUsd: bigint | undefined;
   positionSizeInTokens: bigint | undefined;
@@ -13,6 +19,7 @@ interface UseCloseSizeInputParams {
   initialPercentage?: number;
   forceUsd?: boolean;
   onCloseSizeUsdChange?: (usdString: string) => void;
+  inputState?: { value: CloseSizeInputValue | undefined; onChange: (value: CloseSizeInputValue) => void };
 }
 
 interface UseCloseSizeInputReturn {
@@ -40,18 +47,28 @@ export function useCloseSizeInput({
   initialPercentage,
   forceUsd = false,
   onCloseSizeUsdChange,
+  inputState,
 }: UseCloseSizeInputParams): UseCloseSizeInputReturn {
   const { showCloseSizeInTokens, setShowCloseSizeInTokens: setShowSizeInTokens } = useSettings();
 
   const showSizeInTokens = !forceUsd && showCloseSizeInTokens;
 
-  const [trackedPercentage, setTrackedPercentage] = useState<number | null>(initialPercentage ?? null);
-  const [manualInput, setManualInput] = useState("");
-  // The token-denominated display may be rounded. Keep the stored order size until the user edits it.
-  const [initialSizeUsd, setInitialSizeUsd] = useState<bigint>();
-
   const initialPercentageRef = useRef(initialPercentage);
-  const localDenominationRef = useRef(showSizeInTokens);
+  const [localValue, setLocalValue] = useState<CloseSizeInputValue>();
+  const value = inputState ? inputState.value : localValue;
+  const setValue = inputState?.onChange ?? setLocalValue;
+  const trackedPercentage = value
+    ? value.kind === "percentage"
+      ? value.percent
+      : null
+    : initialPercentageRef.current ?? null;
+  const manualInput = value?.kind === "manual" ? value.text : "";
+  const initialSizeUsd = value?.kind === "usd" ? value.usd : undefined;
+  const localDenominationRef = useRef(value?.kind === "manual" ? value.inTokens : showSizeInTokens);
+  const setManualInput = useCallback(
+    (text: string, inTokens: boolean) => setValue({ kind: "manual", text, inTokens }),
+    [setValue]
+  );
 
   const safeSizeUsd = positionSizeInUsd ?? 0n;
   const safeSizeInTokens = positionSizeInTokens ?? 0n;
@@ -183,33 +200,32 @@ export function useCloseSizeInput({
     onCloseSizeUsdChangeRef.current?.(formatAmountFree(closeSizeUsd, USD_DECIMALS));
   }, [closeSizeUsd]);
 
-  const handleInputChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    setInitialSizeUsd(undefined);
-    setTrackedPercentage(null);
-    setManualInput(e.target.value);
-  }, []);
+  const handleInputChange = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => setManualInput(e.target.value, showSizeInTokens),
+    [setManualInput, showSizeInTokens]
+  );
 
-  const handleSliderChange = useCallback((percent: number) => {
-    setTrackedPercentage(percent);
-  }, []);
+  const handleSliderChange = useCallback((percent: number) => setValue({ kind: "percentage", percent }), [setValue]);
 
   const handleSizeToggle = useCallback(() => {
     const next = !showSizeInTokens;
 
-    if (trackedPercentage === null && safeSizeUsd > 0n && safeSizeInTokens > 0n) {
+    if (initialSizeUsd === undefined && trackedPercentage === null && safeSizeUsd > 0n && safeSizeInTokens > 0n) {
       if (next) {
         const newTokenSize =
           closePercentage >= 100 ? safeSizeInTokens : bigMath.mulDiv(safeSizeInTokens, BigInt(closePercentage), 100n);
-        setManualInput(formatAmount(newTokenSize, indexTokenDecimals, tokenDisplayDecimals));
+        setManualInput(formatAmount(newTokenSize, indexTokenDecimals, tokenDisplayDecimals), true);
       } else {
         const newUsdSize =
           closePercentage >= 100 ? safeSizeUsd : bigMath.mulDiv(safeSizeUsd, BigInt(closePercentage), 100n);
-        setManualInput(formatAmount(newUsdSize, USD_DECIMALS, USD_DISPLAY_DECIMALS));
+        setManualInput(formatAmount(newUsdSize, USD_DECIMALS, USD_DISPLAY_DECIMALS), false);
       }
     }
     localDenominationRef.current = next;
     setShowSizeInTokens(next);
   }, [
+    initialSizeUsd,
+    setManualInput,
     showSizeInTokens,
     trackedPercentage,
     closePercentage,
@@ -228,7 +244,7 @@ export function useCloseSizeInput({
     if (trackedPercentage !== null || !manualInput) return;
 
     if (!canShowSizeInTokens) {
-      setManualInput("");
+      setManualInput("", showSizeInTokens);
       return;
     }
 
@@ -236,16 +252,17 @@ export function useCloseSizeInput({
       const parsedUsd = parseValue(manualInput, USD_DECIMALS);
       if (parsedUsd !== undefined && parsedUsd > 0n) {
         const tokens = bigMath.mulDiv(parsedUsd, safeSizeInTokens, safeSizeUsd);
-        setManualInput(formatAmount(tokens, indexTokenDecimals, tokenDisplayDecimals));
+        setManualInput(formatAmount(tokens, indexTokenDecimals, tokenDisplayDecimals), true);
       }
     } else {
       const parsedTokens = parseValue(manualInput, indexTokenDecimals);
       if (parsedTokens !== undefined && parsedTokens > 0n) {
         const usd = bigMath.mulDiv(parsedTokens, safeSizeUsd, safeSizeInTokens);
-        setManualInput(formatAmount(usd, USD_DECIMALS, USD_DISPLAY_DECIMALS));
+        setManualInput(formatAmount(usd, USD_DECIMALS, USD_DISPLAY_DECIMALS), false);
       }
     }
   }, [
+    setManualInput,
     canShowSizeInTokens,
     showSizeInTokens,
     trackedPercentage,
@@ -256,26 +273,13 @@ export function useCloseSizeInput({
     tokenDisplayDecimals,
   ]);
 
-  const setMaxCloseSize = useCallback(() => {
-    setTrackedPercentage(100);
-  }, []);
-
-  const setFromUsd = useCallback((usd: bigint) => {
-    setInitialSizeUsd(usd);
-    setTrackedPercentage(null);
-    setManualInput("");
-  }, []);
-
+  const setMaxCloseSize = useCallback(() => handleSliderChange(100), [handleSliderChange]);
+  const setFromUsd = useCallback((usd: bigint) => setValue({ kind: "usd", usd }), [setValue]);
   const reset = useCallback(() => {
-    setInitialSizeUsd(undefined);
-    const ip = initialPercentageRef.current;
-    if (ip !== undefined) {
-      setTrackedPercentage(ip);
-    } else {
-      setTrackedPercentage(null);
-      setManualInput("");
-    }
-  }, []);
+    const percent = initialPercentageRef.current;
+    if (percent !== undefined) handleSliderChange(percent);
+    else setManualInput("", localDenominationRef.current);
+  }, [handleSliderChange, setManualInput]);
 
   return {
     closeSizeInput,

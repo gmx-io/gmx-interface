@@ -278,6 +278,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   signer,
   isGmxAccount,
   emptySignature = false,
+  validateBeforeSign,
 }: {
   signer: WalletSigner;
   chainId: ContractsChainId;
@@ -288,6 +289,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   isGmxAccount: boolean;
   subaccount: Subaccount | undefined;
   emptySignature?: boolean;
+  validateBeforeSign?: (internalWalletChainId?: number) => void;
 }): Promise<ExpressTxnData> {
   if (!isEqual(relayParamsPayload.externalCalls, getBatchExternalCalls(batchParams))) {
     throw new Error(EXPRESS_EXTERNAL_CALLS_MISMATCH_ERROR);
@@ -330,6 +332,8 @@ export async function buildAndSignExpressBatchOrderTxn({
       verificationChainId: chainId,
       canSkipEmbeddedWalletConfirmation: getIsBatchPayoutOnlyToAccount(expressBatchParams, signer.address),
       relayParams: relayPayload,
+      validateBeforeSign,
+      validateOnSwitchedChain: validateBeforeSign,
     };
 
     signature = await signTypedData(signatureParams);
