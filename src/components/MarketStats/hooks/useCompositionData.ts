@@ -60,6 +60,7 @@ export function useCompositionData({
         glvInfo: glvOrMarketInfo,
         glvAndMarketsInfoData: glvAndMarketsInfoData,
         marketTokensData,
+        depositPriceType,
       });
     }
 
@@ -71,10 +72,12 @@ const getGlvInfoCompositionData = ({
   glvInfo,
   glvAndMarketsInfoData,
   marketTokensData,
+  depositPriceType,
 }: {
   glvInfo: GlvInfo;
   glvAndMarketsInfoData: GlvAndGmMarketsInfoData;
   marketTokensData: TokensData;
+  depositPriceType: "midPrice" | "maxPrice";
 }): {
   backing: BackingCompositionItem[];
   market: MarketCompositionItem[];
@@ -94,7 +97,14 @@ const getGlvInfoCompositionData = ({
         return {
           type: "market",
           market: marketInfo,
-          tvl: [balanceUsd, getMaxUsdCapUsdInGmGlvMarket(market, token)] as const,
+          tvl: [
+            balanceUsd,
+            getMaxUsdCapUsdInGmGlvMarket({
+              market,
+              gmToken: token,
+              priceType: depositPriceType === "maxPrice" ? "maxPrice" : "minPrice",
+            }),
+          ] as const,
           gmBalanceUsd: balanceUsd,
         };
       }

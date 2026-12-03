@@ -17,7 +17,15 @@ import { U64_MAX } from "sdk/utils/gmsol/units";
 import { TokenData, TokensData } from "../tokens";
 import { convertToTokenAmount, convertToUsd } from "../tokens";
 
-export function getMaxUsdCapUsdInGmGlvMarket(market: GlvMarket, gmToken?: TokenData) {
+export function getMaxUsdCapUsdInGmGlvMarket({
+  market,
+  gmToken,
+  priceType = "minPrice",
+}: {
+  market: GlvMarket;
+  gmToken: TokenData | undefined;
+  priceType?: "minPrice" | "maxPrice";
+}) {
   if (!gmToken) {
     return 0n;
   }
@@ -27,7 +35,7 @@ export function getMaxUsdCapUsdInGmGlvMarket(market: GlvMarket, gmToken?: TokenD
     market.areZeroCapsUnlimited && market.glvMaxMarketTokenBalanceAmount === 0n
       ? U64_MAX
       : market.glvMaxMarketTokenBalanceAmount;
-  const amountCapUsd = convertToUsd(amountCap, gmToken.decimals, gmToken.prices.minPrice) ?? 0n;
+  const amountCapUsd = convertToUsd(amountCap, gmToken.decimals, gmToken.prices[priceType]) ?? 0n;
   return market.areZeroCapsUnlimited && market.maxMarketTokenBalanceUsd === 0n
     ? amountCapUsd
     : bigMath.min(market.maxMarketTokenBalanceUsd, amountCapUsd);

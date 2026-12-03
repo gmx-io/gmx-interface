@@ -145,16 +145,78 @@ it("interprets each Solana zero cap independently without changing EVM semantics
     [0n, 0n, (((1n << 64n) - 1n) * 10n * usd) / lpUnit],
   ] as const) {
     expect(
-      getMaxUsdCapUsdInGmGlvMarket(
-        {
+      getMaxUsdCapUsdInGmGlvMarket({
+        market: {
           ...member,
           areZeroCapsUnlimited: true,
           glvMaxMarketTokenBalanceAmount: amount,
           maxMarketTokenBalanceUsd: value,
         },
-        gm
-      )
+        gmToken: gm,
+      })
     ).toBe(expected);
   }
-  expect(getMaxUsdCapUsdInGmGlvMarket({ ...member, glvMaxMarketTokenBalanceAmount: 2n * lpUnit }, gm)).toBe(0n);
+  expect(
+    getMaxUsdCapUsdInGmGlvMarket({ market: { ...member, glvMaxMarketTokenBalanceAmount: 2n * lpUnit }, gmToken: gm })
+  ).toBe(0n);
+});
+
+it("uses the selected GLV CAP price consistently while retaining EVM and zero-cap policies TRD-116", () => {
+  const first = market(0, 19000n, 1000n);
+  const gm = {
+    ...token(first.marketTokenAddress),
+    totalSupply: 20000n * lpUnit,
+    prices: { minPrice: usd, maxPrice: (101n * usd) / 100n },
+  };
+  const member = {
+    address: gm.address,
+    gmBalance: 9950n * lpUnit,
+    maxMarketTokenBalanceUsd: 0n,
+    glvMaxMarketTokenBalanceAmount: 10000n * lpUnit,
+    areZeroCapsUnlimited: true,
+    isDisabled: false,
+  };
+  const glv = {
+    isGlv: true,
+    isBackingByGmSupply: true,
+    glvTokenAddress: GMSOL_GLVS[0].address,
+    markets: [member],
+  } as GlvInfo;
+  let current!: ReturnType<typeof useCompositionData>;
+  let depositPriceType: "midPrice" | "maxPrice" | undefined = "maxPrice";
+  function Probe() {
+    current = useCompositionData({
+      glvOrMarketInfo: { ...glv },
+      glvAndMarketsInfoData: { [gm.address]: first },
+      marketTokensData: { [gm.address]: gm },
+      depositPriceType,
+    });
+    return <CompositionTable composition={current.market} compositionType="market" />;
+  }
+  const view = render(wrap(<Probe />));
+  expect(current.market[0].tvl[0]).toBe((100495n * usd) / 10n);
+  expect.soft(current.market[0].tvl[1]).toBe(10100n * usd);
+  expect.soft(view.container.textContent?.replace(/\u200a/g, "")).toContain("$10.1k");
+  for (const [amountCap, valueCap, expected] of [
+    [10000n * lpUnit, 10050n * usd, 10050n * usd],
+    [0n, 12000n * usd, 12000n * usd],
+    [0n, 0n, (((1n << 64n) - 1n) * 101n * usd) / (100n * lpUnit)],
+  ] as const) {
+    member.glvMaxMarketTokenBalanceAmount = amountCap;
+    member.maxMarketTokenBalanceUsd = valueCap;
+    view.rerender(wrap(<Probe />));
+    expect.soft(current.market[0].tvl[1]).toBe(expected);
+  }
+  member.glvMaxMarketTokenBalanceAmount = 10000n * lpUnit;
+  member.maxMarketTokenBalanceUsd = 20000n * usd;
+  member.areZeroCapsUnlimited = false;
+  for (const policy of [undefined, "midPrice"] as const) {
+    depositPriceType = policy;
+    view.rerender(wrap(<Probe />));
+    expect(current.market[0].tvl[1]).toBe(10000n * usd);
+  }
+  depositPriceType = "maxPrice";
+  gm.prices = { minPrice: usd, maxPrice: usd };
+  view.rerender(wrap(<Probe />));
+  expect(current.market[0].tvl[1]).toBe(10000n * usd);
 });
