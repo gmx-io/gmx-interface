@@ -58,11 +58,14 @@ export type SetPendingTransactions = Dispatch<SetStateAction<PendingTransaction[
 type PendingTxnsContextType = {
   pendingTxns: PendingTransaction[];
   setPendingTxns: SetPendingTransactions;
+  // a sped-up transaction's hash -> the hash it was mined under
+  repricedTxnHashes: Record<string, string>;
 };
 
 const PendingTxnsContext = createContext<PendingTxnsContextType>({
   pendingTxns: [],
   setPendingTxns: () => null,
+  repricedTxnHashes: {},
 });
 
 export function usePendingTxns() {
@@ -112,6 +115,7 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
   const { networkId } = useChainId();
   const isSolana = isSolanaNetwork(networkId);
   const [pendingTxns, setPendingTxns] = useState<PendingTransaction[]>([]);
+  const [repricedTxnHashes, setRepricedTxnHashes] = useState<Record<string, string>>({});
   const latestPendingTxns = useLatest(pendingTxns);
   const isMounted = useMountedState();
 
@@ -127,6 +131,7 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
       const hash = replacement.transactionReceipt.transactionHash;
       if (replacement.reason === "repriced") {
         pendingTxn.onReplaced?.(hash);
+        setRepricedTxnHashes((old) => ({ ...old, [pendingTxn.hash]: hash }));
         setPendingTxns((txns) => txns.map((txn) => (txn === pendingTxn ? { ...txn, hash } : txn)));
       } else {
         pendingTxn.onError?.();
@@ -139,7 +144,10 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
     [isMounted, latestPendingTxns, setPendingTxns]
   );
 
-  const state = useMemo(() => ({ pendingTxns, setPendingTxns }), [pendingTxns, setPendingTxns]);
+  const state = useMemo(
+    () => ({ pendingTxns, setPendingTxns, repricedTxnHashes }),
+    [pendingTxns, setPendingTxns, repricedTxnHashes]
+  );
 
   return (
     <PendingTxnsContext.Provider value={state}>

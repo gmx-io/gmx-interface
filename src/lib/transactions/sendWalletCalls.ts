@@ -1,4 +1,4 @@
-import { getAccount, getCallsStatus, sendCalls } from "@wagmi/core";
+import { getAccount, getCallsStatus, getConnectorClient } from "@wagmi/core";
 import {
   AtomicityNotSupportedError,
   AtomicReadyWalletRejectedUpgradeError,
@@ -12,6 +12,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
+import { sendCalls } from "viem/actions";
 
 import { getPendingWalletBatchKey } from "config/localStorage";
 import { extendError } from "lib/errors";
@@ -21,7 +22,9 @@ import { metrics, type WalletBatchEvent, type WalletBatchOutcome } from "lib/met
 import { sleep } from "lib/sleep";
 import { disableWalletBatchingForSession, getWalletBatchingSessionKey } from "lib/wallets/walletBatchingSession";
 import { getWagmiConfig } from "lib/wallets/walletConfig";
+import { withNormalizedWalletRequestErrors } from "lib/wallets/walletRequestErrors";
 import { withFallback } from "lib/withFallback";
+import { getViemChain } from "sdk/configs/chains";
 
 export type WalletCall = {
   to: Address;
@@ -92,11 +95,17 @@ export async function sendWalletCalls({
   let id: string;
 
   try {
-    ({ id } = await sendCalls(config, {
+    const client = await getConnectorClient(config, {
       account: account as Address,
-      calls,
+      assertChainId: false,
       chainId: chainId as (typeof config.chains)[number]["id"],
       connector,
+    });
+
+    ({ id } = await sendCalls(withNormalizedWalletRequestErrors(client), {
+      account: account as Address,
+      calls,
+      chain: getViemChain(chainId),
       forceAtomic: true,
     }));
   } catch (error) {

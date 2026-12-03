@@ -494,12 +494,28 @@ const MARKETS_UI_CONFIGS: Record<NetworkId, Record<string, MarketUiConfig>> = {
     "0x2Ce2bc8B0f9d000f359d756a5816C125474Bb39b": {
       enabled: true,
     },
+    // ANT/USD [WETH-USDC]
+    "0x22A6abF42686b8AD6813A509164Cf17969285Bb1": {
+      enabled: true,
+    },
+    // COPPER/USD [WETH-USDC]
+    "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64": {
+      enabled: true,
+    },
     // SPCX/USD [WETH-USDC]
     "0x470128853D74dab7423904a20eA5AA230e9e561B": {
       enabled: true,
     },
+    // PLATINUM/USD [WETH-USDC]
+    "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5": {
+      enabled: true,
+    },
     // QQQ/USD [WETH-USDC]
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f": {
+      enabled: true,
+    },
+    // DRAM/USD [WETH-USDC]
+    "0x058cCD6618211AA4AE566013c044beB8FfF446B6": {
       enabled: true,
     },
     // SPY/USD [WETH-USDC]
@@ -793,8 +809,12 @@ export const DEPOSIT_DISABLED_MARKET_ADDRESSES: Record<number, Set<string>> = {
     "0xda81cdd397210C08cFc567f93982E148A3aac8a6", // WTIOIL/USD
     "0x6F287D071800BfA847B4a7a7104BE33F87Ce9E74", // BRENTOIL/USD
     "0x2Ce2bc8B0f9d000f359d756a5816C125474Bb39b", // NATGAS/USD
+    "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64", // COPPER/USD
     "0x470128853D74dab7423904a20eA5AA230e9e561B", // SPCX/USD
+    "0x22A6abF42686b8AD6813A509164Cf17969285Bb1", // ANT/USD
+    "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5", // PLATINUM/USD
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f", // QQQ/USD
+    "0x058cCD6618211AA4AE566013c044beB8FfF446B6", // DRAM/USD
     "0xcBd4c1b0c89D50793c5A3e8d96d98FcB4f1B1c47", // SPY/USD
   ]),
 };
@@ -803,14 +823,34 @@ export function isDepositDisabledMarket(chainId: number, marketTokenAddress: str
   return DEPOSIT_DISABLED_MARKET_ADDRESSES[chainId]?.has(marketTokenAddress) ?? false;
 }
 
-export const DELISTING_MARKET_ADDRESSES: Record<number, Set<string>> = {};
+// Exit deadlines as the UTC calendar day (unix seconds at 00:00 UTC). The notices show the date only.
+export type DelistingSchedule = {
+  closePositionsBy: number;
+  withdrawLiquidityBy: number;
+};
+
+const utcDay = (year: number, month: number, day: number) => Date.UTC(year, month - 1, day) / 1000;
+
+export const DELISTING_MARKETS: Record<number, Record<string, DelistingSchedule>> = {
+  [ARBITRUM]: {
+    // MET/USD [WBTC-USDC]
+    "0xbA30e198CFFeBEf0A84D6943cC8B2e356E324112": {
+      closePositionsBy: utcDay(2026, 12, 9),
+      withdrawLiquidityBy: utcDay(2026, 12, 16),
+    },
+  },
+};
+
+export function getDelistingSchedule(chainId: number, marketTokenAddress: string): DelistingSchedule | undefined {
+  return DELISTING_MARKETS[chainId]?.[marketTokenAddress];
+}
 
 export function isDelistingMarket(chainId: number, marketTokenAddress: string): boolean {
-  return DELISTING_MARKET_ADDRESSES[chainId]?.has(marketTokenAddress) ?? false;
+  return getDelistingSchedule(chainId, marketTokenAddress) !== undefined;
 }
 
 export function hasDelistingMarkets(chainId: number): boolean {
-  return (DELISTING_MARKET_ADDRESSES[chainId]?.size ?? 0) > 0;
+  return Object.keys(DELISTING_MARKETS[chainId] ?? {}).length > 0;
 }
 
 export const MARKET_CLOSING_DATES: Record<number, Record<string, number>> = {
@@ -847,8 +887,12 @@ export const SHIFT_INTO_DISABLED_MARKET_ADDRESSES: Record<number, Set<string>> =
     "0xda81cdd397210C08cFc567f93982E148A3aac8a6", // WTIOIL/USD
     "0x6F287D071800BfA847B4a7a7104BE33F87Ce9E74", // BRENTOIL/USD
     "0x2Ce2bc8B0f9d000f359d756a5816C125474Bb39b", // NATGAS/USD
+    "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64", // COPPER/USD
     "0x470128853D74dab7423904a20eA5AA230e9e561B", // SPCX/USD
+    "0x22A6abF42686b8AD6813A509164Cf17969285Bb1", // ANT/USD
+    "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5", // PLATINUM/USD
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f", // QQQ/USD
+    "0x058cCD6618211AA4AE566013c044beB8FfF446B6", // DRAM/USD
     "0xcBd4c1b0c89D50793c5A3e8d96d98FcB4f1B1c47", // SPY/USD
   ]),
 };

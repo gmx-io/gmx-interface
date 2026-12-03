@@ -2,14 +2,15 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "
 
 import { USD_DECIMALS } from "config/factors";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
-import { calculateDisplayDecimals, formatAmount, formatAmountFree, parseValue } from "lib/numbers";
+import { calculateDisplayDecimals, expandDecimals, formatAmount, formatAmountFree, parseValue } from "lib/numbers";
+import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
+import type { Token } from "sdk/utils/tokens/types";
 
 interface UseCloseSizeInputParams {
   positionSizeInUsd: bigint | undefined;
   positionSizeInTokens: bigint | undefined;
-  indexTokenDecimals: number;
-  indexTokenSymbol: string;
+  indexToken: Token | undefined;
   initialPercentage?: number;
   forceUsd?: boolean;
   onCloseSizeUsdChange?: (usdString: string) => void;
@@ -20,7 +21,8 @@ interface UseCloseSizeInputReturn {
   closeSizeUsd: bigint;
   closePercentage: number;
   showSizeInTokens: boolean;
-  closeSizeLabel: string;
+  tokenLabel: string;
+  inputDecimals: number;
   formattedMaxCloseSize: string;
   handleInputChange: (e: ChangeEvent<HTMLInputElement>) => void;
   handleSliderChange: (percent: number) => void;
@@ -35,8 +37,7 @@ const USD_DISPLAY_DECIMALS = 2;
 export function useCloseSizeInput({
   positionSizeInUsd,
   positionSizeInTokens,
-  indexTokenDecimals,
-  indexTokenSymbol,
+  indexToken,
   initialPercentage,
   forceUsd = false,
   onCloseSizeUsdChange,
@@ -46,56 +47,37 @@ export function useCloseSizeInput({
   const showSizeInTokens = !forceUsd && showCloseSizeInTokens;
 
   const [trackedPercentage, setTrackedPercentage] = useState<number | null>(initialPercentage ?? null);
-  const [manualInput, setManualInput] = useState("");
+  const [manualInput, setManualInput] = useState<{ value: string; inTokens: boolean }>();
   // The token-denominated display may be rounded. Keep the stored order size until the user edits it.
   const [initialSizeUsd, setInitialSizeUsd] = useState<bigint>();
 
   const initialPercentageRef = useRef(initialPercentage);
-  const localDenominationRef = useRef(showSizeInTokens);
 
   const safeSizeUsd = positionSizeInUsd ?? 0n;
   const safeSizeInTokens = positionSizeInTokens ?? 0n;
   const canShowSizeInTokens = !forceUsd && safeSizeUsd > 0n && safeSizeInTokens > 0n;
 
-  const tokenDisplayDecimals = useMemo(
-    () => calculateDisplayDecimals(safeSizeInTokens, indexTokenDecimals),
-    [safeSizeInTokens, indexTokenDecimals]
+  const tokenDecimals = indexToken?.decimals ?? 18;
+  const multiplier = indexToken?.visualMultiplier ?? 1;
+  const extraDecimals = Math.ceil(Math.log10(multiplier));
+  const marketDecimals = tokenDecimals + extraDecimals;
+  const inputScale = expandDecimals(1, extraDecimals);
+  const inputDecimals = showSizeInTokens ? marketDecimals : USD_DECIMALS;
+  const tokenLabel = indexToken ? `${getTokenVisualMultiplier(indexToken)}${indexToken.symbol}` : "";
+  const toMarketAmount = useCallback(
+    (rawTokens: bigint) => bigMath.mulDiv(rawTokens, inputScale, BigInt(multiplier)),
+    [multiplier, inputScale]
   );
+  const displayDecimals = calculateDisplayDecimals(toMarketAmount(safeSizeInTokens), marketDecimals);
 
-  const closeSizeInput = useMemo(() => {
-    if (trackedPercentage !== null) {
-      if (showSizeInTokens) {
-        const size =
-          trackedPercentage >= 100
-            ? safeSizeInTokens
-            : bigMath.mulDiv(safeSizeInTokens, BigInt(Math.max(0, trackedPercentage)), 100n);
-        return formatAmount(size, indexTokenDecimals, tokenDisplayDecimals);
-      } else {
-        const size =
-          trackedPercentage >= 100
-            ? safeSizeUsd
-            : bigMath.mulDiv(safeSizeUsd, BigInt(Math.max(0, trackedPercentage)), 100n);
-        return formatAmount(size, USD_DECIMALS, USD_DISPLAY_DECIMALS);
-      }
-    }
-    if (initialSizeUsd !== undefined) {
-      if (showSizeInTokens && safeSizeUsd > 0n) {
-        const tokens = bigMath.mulDiv(initialSizeUsd, safeSizeInTokens, safeSizeUsd);
-        return formatAmount(tokens, indexTokenDecimals, tokenDisplayDecimals);
-      }
-      return formatAmountFree(initialSizeUsd, USD_DECIMALS);
-    }
-    return manualInput;
-  }, [
-    initialSizeUsd,
-    trackedPercentage,
-    showSizeInTokens,
-    safeSizeUsd,
-    safeSizeInTokens,
-    indexTokenDecimals,
-    tokenDisplayDecimals,
-    manualInput,
-  ]);
+  const formatTokenSize = useCallback(
+    (rawTokens: bigint) => formatAmount(toMarketAmount(rawTokens), marketDecimals, displayDecimals),
+    [toMarketAmount, marketDecimals, displayDecimals]
+  );
+  const parseTokenSize = useCallback(
+    (input: string) => bigMath.mulDiv(parseValue(input, marketDecimals) ?? 0n, BigInt(multiplier), inputScale),
+    [marketDecimals, multiplier, inputScale]
+  );
 
   const closeSizeUsd = useMemo(() => {
     if (trackedPercentage !== null) {
@@ -104,16 +86,16 @@ export function useCloseSizeInput({
       return bigMath.mulDiv(safeSizeUsd, BigInt(trackedPercentage), 100n);
     }
     if (initialSizeUsd !== undefined) return initialSizeUsd;
-    if (!manualInput) return 0n;
+    if (!manualInput?.value) return 0n;
 
     let result: bigint;
 
-    if (showSizeInTokens) {
-      const parsedTokens = parseValue(manualInput, indexTokenDecimals);
-      if (parsedTokens === undefined || parsedTokens === 0n || safeSizeInTokens === 0n) return 0n;
+    if (manualInput.inTokens) {
+      const parsedTokens = parseTokenSize(manualInput.value);
+      if (!canShowSizeInTokens || parsedTokens === 0n) return 0n;
       result = bigMath.mulDiv(parsedTokens, safeSizeUsd, safeSizeInTokens);
     } else {
-      result = parseValue(manualInput, USD_DECIMALS) ?? 0n;
+      result = parseValue(manualInput.value, USD_DECIMALS) ?? 0n;
     }
 
     // Clamp to max position size to handle display-rounding edge cases.
@@ -124,13 +106,9 @@ export function useCloseSizeInput({
     if (result > safeSizeUsd && safeSizeUsd > 0n) {
       let shouldClamp = false;
 
-      if (showSizeInTokens) {
-        const parsedTokens = parseValue(manualInput, indexTokenDecimals);
-        if (parsedTokens !== undefined) {
-          const formattedMaxTokens = formatAmount(safeSizeInTokens, indexTokenDecimals, tokenDisplayDecimals);
-          const formattedInputTokens = formatAmount(parsedTokens, indexTokenDecimals, tokenDisplayDecimals);
-          shouldClamp = formattedInputTokens === formattedMaxTokens;
-        }
+      if (manualInput.inTokens) {
+        const parsedTokens = parseTokenSize(manualInput.value);
+        shouldClamp = formatTokenSize(parsedTokens) === formatTokenSize(safeSizeInTokens);
       } else {
         const formattedMax = formatAmount(safeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS);
         const formattedResult = formatAmount(result, USD_DECIMALS, USD_DISPLAY_DECIMALS);
@@ -147,35 +125,61 @@ export function useCloseSizeInput({
     initialSizeUsd,
     trackedPercentage,
     manualInput,
-    showSizeInTokens,
     safeSizeUsd,
     safeSizeInTokens,
-    indexTokenDecimals,
-    tokenDisplayDecimals,
+    formatTokenSize,
+    parseTokenSize,
+    canShowSizeInTokens,
+  ]);
+
+  const closeSizeInput = useMemo(() => {
+    if (trackedPercentage !== null) {
+      if (showSizeInTokens) {
+        const size =
+          trackedPercentage >= 100
+            ? safeSizeInTokens
+            : bigMath.mulDiv(safeSizeInTokens, BigInt(Math.max(0, trackedPercentage)), 100n);
+        return formatTokenSize(size);
+      } else {
+        const size =
+          trackedPercentage >= 100
+            ? safeSizeUsd
+            : bigMath.mulDiv(safeSizeUsd, BigInt(Math.max(0, trackedPercentage)), 100n);
+        return formatAmount(size, USD_DECIMALS, USD_DISPLAY_DECIMALS);
+      }
+    }
+    if (manualInput?.inTokens === showSizeInTokens) return manualInput.value;
+    if (initialSizeUsd === undefined && (!manualInput?.value || !canShowSizeInTokens)) return "";
+    if (showSizeInTokens && safeSizeUsd > 0n) {
+      return formatTokenSize(bigMath.mulDiv(closeSizeUsd, safeSizeInTokens, safeSizeUsd));
+    }
+    return initialSizeUsd === undefined
+      ? formatAmount(closeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS)
+      : formatAmountFree(initialSizeUsd, USD_DECIMALS);
+  }, [
+    trackedPercentage,
+    showSizeInTokens,
+    safeSizeInTokens,
+    safeSizeUsd,
+    formatTokenSize,
+    manualInput,
+    initialSizeUsd,
+    canShowSizeInTokens,
+    closeSizeUsd,
   ]);
 
   const closePercentage = useMemo(() => {
     if (trackedPercentage !== null) return trackedPercentage;
-    if (!closeSizeInput) return 0;
-    const maxSize = showSizeInTokens ? safeSizeInTokens : safeSizeUsd;
-    const decimals = showSizeInTokens ? indexTokenDecimals : USD_DECIMALS;
-    const parsed = parseValue(closeSizeInput, decimals);
-    if (parsed === undefined || parsed <= 0n || maxSize <= 0n) return 0;
-
-    const rawPercentage = Number(bigMath.mulDiv(parsed, 100n, maxSize));
-    const clampedPercentage = Math.max(0, rawPercentage);
-
-    return Math.min(100, clampedPercentage);
-  }, [trackedPercentage, closeSizeInput, showSizeInTokens, safeSizeUsd, safeSizeInTokens, indexTokenDecimals]);
-
-  const closeSizeLabel = showSizeInTokens ? indexTokenSymbol : "USD";
+    if (safeSizeUsd <= 0n || closeSizeUsd <= 0n) return 0;
+    return Math.min(100, Number(bigMath.mulDiv(closeSizeUsd, 100n, safeSizeUsd)));
+  }, [trackedPercentage, closeSizeUsd, safeSizeUsd]);
 
   const formattedMaxCloseSize = useMemo(() => {
     if (showSizeInTokens) {
-      return formatAmount(safeSizeInTokens, indexTokenDecimals, tokenDisplayDecimals);
+      return formatTokenSize(safeSizeInTokens);
     }
     return formatAmount(safeSizeUsd, USD_DECIMALS, USD_DISPLAY_DECIMALS);
-  }, [showSizeInTokens, safeSizeUsd, safeSizeInTokens, indexTokenDecimals, tokenDisplayDecimals]);
+  }, [showSizeInTokens, safeSizeUsd, safeSizeInTokens, formatTokenSize]);
 
   const onCloseSizeUsdChangeRef = useRef(onCloseSizeUsdChange);
   onCloseSizeUsdChangeRef.current = onCloseSizeUsdChange;
@@ -183,78 +187,28 @@ export function useCloseSizeInput({
     onCloseSizeUsdChangeRef.current?.(formatAmountFree(closeSizeUsd, USD_DECIMALS));
   }, [closeSizeUsd]);
 
-  const handleInputChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    setInitialSizeUsd(undefined);
-    setTrackedPercentage(null);
-    setManualInput(e.target.value);
-  }, []);
+  const handleInputChange = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      setInitialSizeUsd(undefined);
+      setTrackedPercentage(null);
+      setManualInput({ value: e.target.value, inTokens: showSizeInTokens });
+    },
+    [showSizeInTokens]
+  );
 
   const handleSliderChange = useCallback((percent: number) => {
     setTrackedPercentage(percent);
   }, []);
 
   const handleSizeToggle = useCallback(() => {
-    const next = !showSizeInTokens;
+    setShowSizeInTokens(!showSizeInTokens);
+  }, [setShowSizeInTokens, showSizeInTokens]);
 
-    if (trackedPercentage === null && safeSizeUsd > 0n && safeSizeInTokens > 0n) {
-      if (next) {
-        const newTokenSize =
-          closePercentage >= 100 ? safeSizeInTokens : bigMath.mulDiv(safeSizeInTokens, BigInt(closePercentage), 100n);
-        setManualInput(formatAmount(newTokenSize, indexTokenDecimals, tokenDisplayDecimals));
-      } else {
-        const newUsdSize =
-          closePercentage >= 100 ? safeSizeUsd : bigMath.mulDiv(safeSizeUsd, BigInt(closePercentage), 100n);
-        setManualInput(formatAmount(newUsdSize, USD_DECIMALS, USD_DISPLAY_DECIMALS));
-      }
-    }
-    localDenominationRef.current = next;
-    setShowSizeInTokens(next);
-  }, [
-    showSizeInTokens,
-    trackedPercentage,
-    closePercentage,
-    safeSizeUsd,
-    safeSizeInTokens,
-    indexTokenDecimals,
-    tokenDisplayDecimals,
-    setShowSizeInTokens,
-  ]);
-
-  // Convert manualInput when denomination changes from another hook instance
   useEffect(() => {
-    if (localDenominationRef.current === showSizeInTokens) return;
-    localDenominationRef.current = showSizeInTokens;
-
-    if (trackedPercentage !== null || !manualInput) return;
-
-    if (!canShowSizeInTokens) {
-      setManualInput("");
-      return;
+    if (manualInput?.inTokens && !canShowSizeInTokens) {
+      setManualInput(undefined);
     }
-
-    if (showSizeInTokens) {
-      const parsedUsd = parseValue(manualInput, USD_DECIMALS);
-      if (parsedUsd !== undefined && parsedUsd > 0n) {
-        const tokens = bigMath.mulDiv(parsedUsd, safeSizeInTokens, safeSizeUsd);
-        setManualInput(formatAmount(tokens, indexTokenDecimals, tokenDisplayDecimals));
-      }
-    } else {
-      const parsedTokens = parseValue(manualInput, indexTokenDecimals);
-      if (parsedTokens !== undefined && parsedTokens > 0n) {
-        const usd = bigMath.mulDiv(parsedTokens, safeSizeUsd, safeSizeInTokens);
-        setManualInput(formatAmount(usd, USD_DECIMALS, USD_DISPLAY_DECIMALS));
-      }
-    }
-  }, [
-    canShowSizeInTokens,
-    showSizeInTokens,
-    trackedPercentage,
-    manualInput,
-    safeSizeUsd,
-    safeSizeInTokens,
-    indexTokenDecimals,
-    tokenDisplayDecimals,
-  ]);
+  }, [canShowSizeInTokens, manualInput]);
 
   const setMaxCloseSize = useCallback(() => {
     setTrackedPercentage(100);
@@ -263,7 +217,7 @@ export function useCloseSizeInput({
   const setFromUsd = useCallback((usd: bigint) => {
     setInitialSizeUsd(usd);
     setTrackedPercentage(null);
-    setManualInput("");
+    setManualInput(undefined);
   }, []);
 
   const reset = useCallback(() => {
@@ -273,7 +227,7 @@ export function useCloseSizeInput({
       setTrackedPercentage(ip);
     } else {
       setTrackedPercentage(null);
-      setManualInput("");
+      setManualInput(undefined);
     }
   }, []);
 
@@ -282,7 +236,8 @@ export function useCloseSizeInput({
     closeSizeUsd,
     closePercentage,
     showSizeInTokens,
-    closeSizeLabel,
+    tokenLabel,
+    inputDecimals,
     formattedMaxCloseSize,
     handleInputChange,
     handleSliderChange,
