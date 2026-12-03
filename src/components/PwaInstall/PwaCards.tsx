@@ -261,7 +261,7 @@ export function WelcomeBanner() {
     <PwaFloatingCard qa="pwa-welcome-banner" isSlim>
       <CheckIcon className="size-16 shrink-0 text-green-500" />
       <div className="text-body-medium grow text-typography-primary">
-        <Trans>You're in the GMX app. Everything carried over.</Trans>
+        <Trans>You're in the GMX app. You're all set.</Trans>
       </div>
       <button
         type="button"
