@@ -1,7 +1,8 @@
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import { getKeepLeverageKey } from "config/localStorage";
+import { getSolanaRpcUrl } from "config/rpc";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
@@ -38,6 +39,7 @@ import { GmsolMarketsUnavailableError } from "./markets/gmsolMarketsUnavailable"
 import { GmsolOrderTxnSenderProvider } from "./orderActions/GmsolOrderTxnSenderProvider";
 import { composeGmsolOrdersInfo } from "./orders/composeGmsolOrdersInfo";
 import { GmsolPoolsContext } from "./pools/GmsolPoolsContext";
+import { poolHoldingsSlotTracker } from "./pools/PoolHoldingsSlotTracker";
 import { useGmsolPoolData } from "./pools/useGmsolPoolData";
 import { useGmsolPoolsDetailsState } from "./pools/useGmsolPoolsDetailsState";
 import { resolveGmsolAccountSnapshot } from "./resolveGmsolAccountSnapshot";
@@ -49,6 +51,7 @@ import { useGmsolRawMarketsInfo } from "./useGmsolRawMarketsInfo";
 
 const EMPTY_MARKETS: MarketsResult = {};
 const noopSetGasPaymentTokenReplacement = () => undefined;
+const noopSubscribe = () => () => undefined;
 
 // A failed request or a stale snapshot wins over a coverage gap, so every list reports the same block.
 function getAccountGapError(
@@ -112,7 +115,16 @@ export default function GmsolSyntheticsStateProvider({
   const leaderboard = useLeaderboardState(undefined, false);
   const externalSwapState = useInitExternalSwapState();
 
-  const balances = useGmsolWalletBalances(owner);
+  const rpcUrl = getSolanaRpcUrl();
+  useSyncExternalStore(
+    pageType === "pools" ? poolHoldingsSlotTracker.subscribe : noopSubscribe,
+    poolHoldingsSlotTracker.getVersion
+  );
+  const getMinimumSlot = useCallback(
+    () => (owner ? poolHoldingsSlotTracker.getRequiredSlot(owner, rpcUrl) : 0n),
+    [owner, rpcUrl]
+  );
+  const balances = useGmsolWalletBalances(owner, pageType === "pools" ? getMinimumSlot : undefined);
   const rawMarkets = useGmsolRawMarketsInfo({ enabled: true });
   const tokensDataResult = useGmsolTokensData({
     enabled: true,
@@ -495,10 +507,14 @@ export default function GmsolSyntheticsStateProvider({
   ]);
 
   latestStateRef.current = state;
+  const poolsContext = useMemo(
+    () => ({ ...pools, refreshWalletBalances: balances.refetch }),
+    [pools, balances.refetch]
+  );
 
   return (
     <StateCtx.Provider value={state}>
-      <GmsolPoolsContext.Provider value={pools}>
+      <GmsolPoolsContext.Provider value={poolsContext}>
         <GmsolOrderTxnSenderProvider
           globals={state.globals}
           balances={balances}

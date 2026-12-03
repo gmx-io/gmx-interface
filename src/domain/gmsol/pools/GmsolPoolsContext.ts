@@ -2,7 +2,11 @@ import { createContext, useContext } from "react";
 
 import type { useGmsolPoolData } from "./useGmsolPoolData";
 
-export const GmsolPoolsContext = createContext<ReturnType<typeof useGmsolPoolData> | undefined>(undefined);
+export type GmsolPoolsContextValue = ReturnType<typeof useGmsolPoolData> & {
+  refreshWalletBalances: () => Promise<unknown>;
+};
+
+export const GmsolPoolsContext = createContext<GmsolPoolsContextValue | undefined>(undefined);
 
 export function useGmsolPools() {
   const pools = useContext(GmsolPoolsContext);

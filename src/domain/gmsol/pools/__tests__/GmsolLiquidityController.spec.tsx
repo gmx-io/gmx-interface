@@ -19,12 +19,10 @@ const mocks = vi.hoisted(() => ({
     walletId?: string;
     signTransaction: (() => Promise<Uint8Array>) | undefined;
   },
-  balances: {} as { data?: Record<string, bigint>; error?: Error },
   quote: { quote: undefined as unknown, error: undefined as Error | undefined },
   prepare: vi.fn(),
   submit: vi.fn(),
-  pools: { sdk: {}, glvs: { refetch: vi.fn() }, refetch: vi.fn() },
-  mutate: vi.fn(),
+  pools: { sdk: {}, glvs: { refetch: vi.fn() }, refetch: vi.fn(), refreshWalletBalances: vi.fn() },
   trading: true,
   settings: { savedAllowedSlippage: 30, setSavedAllowedSlippage: vi.fn() },
 }));
@@ -66,11 +64,6 @@ vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () =
 vi.mock("domain/synthetics/markets/glv", () => ({
   isGlvInfo: (value: { isGlv?: boolean } | undefined) => value?.isGlv === true,
 }));
-vi.mock("swr", () => ({ useSWRConfig: () => ({ mutate: mocks.mutate }) }));
-vi.mock("../../useGmsolWalletBalances", async (original) => ({
-  ...(await original<object>()),
-  useGmsolWalletBalances: () => mocks.balances,
-}));
 vi.mock("../../useSolanaTradingEnabled", () => ({
   useSolanaTradingEnabled: () => ({ isSolanaTradingEnabled: mocks.trading }),
 }));
@@ -109,6 +102,10 @@ function Consumer() {
     </GmsolLiquidityController>
   );
 }
+function setCollateralBalance(walletBalance: bigint | undefined) {
+  const tokens = mocks.selectors.selectTokensData as Record<string, { walletBalance: bigint | undefined }>;
+  for (const token of Object.values(tokens)) token.walletBalance = walletBalance;
+}
 const market = GMSOL_MARKETS[0];
 beforeEach(() => {
   vi.resetAllMocks();
@@ -126,9 +123,6 @@ beforeEach(() => {
   setAbFlagEnabled("solanaNetwork", true);
   setIsSolanaNetworkSelected(true);
   solanaActiveSession.publishWallet(mocks.wallet);
-  mocks.balances = {
-    data: { [market.longTokenAddress]: 100n * 10n ** 9n, [market.shortTokenAddress]: 100n * 10n ** 9n },
-  };
   mocks.quote = {
     quote: {
       kind: "deposit",
@@ -389,7 +383,7 @@ it("invalidates a reviewed shift when its target changes and keeps only compatib
 it("requires collateral balances only for deposits while retaining LP withdrawal and shift guards TRD-116", () => {
   const view = render(<Consumer />);
   expect(state.canReview).toBe(true);
-  mocks.balances = { error: new Error("RPC offline") };
+  setCollateralBalance(undefined);
   view.rerender(<Consumer />);
   expect(state.canReview).toBe(false);
   expect(state.error).toBe("Wallet balance is unavailable");
@@ -468,7 +462,7 @@ it("keeps a GM-funded GLV deposit available when only unrelated collateral balan
   expect(state.fields[0].token.address).toBe(market.marketTokenAddress);
   expect(state.fields[0].token.walletBalance).toBe(100000000000n);
   expect(state.canReview).toBe(true);
-  mocks.balances = { error: new Error("Unrelated collateral balance source offline") };
+  setCollateralBalance(undefined);
   view.rerender(<Consumer />);
   expect(state.fields[0].token.address).toBe(market.marketTokenAddress);
   expect(state.fields[0].token.walletBalance).toBe(100000000000n);
@@ -484,7 +478,7 @@ it("keeps a GM-funded GLV deposit available when only unrelated collateral balan
   expect(state.canReview).toBe(false);
   expect(state.error).toBe("Insufficient token balance");
   mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "1";
-  mocks.balances = {};
+  setCollateralBalance(100n * 10n ** 9n);
   view.rerender(<Consumer />);
   expect(state.error).toBeUndefined();
   expect(state.canReview).toBe(true);
@@ -592,8 +586,7 @@ it("isolates LP holdings failures from collateral deposits without weakening pay
   expect.soft(mocks.submit).toHaveBeenCalledOnce();
   const isCurrent = mocks.submit.mock.calls[0]?.[2] as (() => boolean) | undefined;
   for (const failure of ["payment", "valuation", "quote"] as const) {
-    const payment = mocks.balances;
-    if (failure === "payment") mocks.balances = { error: new Error("Payment source unavailable") };
+    if (failure === "payment") setCollateralBalance(undefined);
     if (failure === "valuation") Object.assign(mocks.pools, { marketError: new Error("Pool data unavailable") });
     if (failure === "quote") mocks.quote.error = new Error("Virtual inventories unavailable");
     view.rerender(<Consumer />);
@@ -603,7 +596,7 @@ it("isolates LP holdings failures from collateral deposits without weakening pay
     act(() => state.onReview());
     await waitFor(() => expect(state.busy).toBe(false));
     expect(mocks.prepare).toHaveBeenCalledOnce();
-    mocks.balances = payment;
+    setCollateralBalance(100n * 10n ** 9n);
     Object.assign(mocks.pools, { marketError: undefined });
     mocks.quote.error = undefined;
     view.rerender(<Consumer />);

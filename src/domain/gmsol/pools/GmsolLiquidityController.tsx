@@ -1,9 +1,7 @@
 import { t } from "@lingui/macro";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useSWRConfig } from "swr";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
-import { getSolanaRpcUrl } from "config/rpc";
 import {
   selectPoolsDetailsWithdrawalMarketTokensData,
   selectPoolsDetailsFirstTokenAddress,
@@ -35,7 +33,7 @@ import type {
 import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { getLpDepositSlippageAmount } from "domain/synthetics/markets/lpMinOutput";
 import { Mode, Operation } from "domain/synthetics/markets/types";
-import type { TokenData, TokensData } from "domain/synthetics/tokens";
+import type { TokenData } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
 import { formatAmountFree, parseValue } from "lib/numbers";
 import { solanaActiveSession } from "lib/solana/activeSession";
@@ -44,8 +42,6 @@ import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
 import { useSolanaTradingEnabled } from "../useSolanaTradingEnabled";
-import { poolHoldingsSlotTracker } from "./PoolHoldingsSlotTracker";
-import { getSolanaBalancesKey, useGmsolWalletBalances } from "../useGmsolWalletBalances";
 import { useGmsolPools } from "./GmsolPoolsContext";
 import { WRAPPED_SOL_MINT } from "./liquidityAddresses";
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
@@ -60,30 +56,11 @@ type Prepared = Awaited<ReturnType<typeof prepareGmsolLiquidityTransactions>>;
 
 export default function GmsolLiquidityController({ children }: PoolLiquidityControllerProps) {
   const pools = useGmsolPools();
-  const { mutate } = useSWRConfig();
   const wallet = useSolanaWalletSession();
   const { networkId } = useChainId();
   const [slippage, setSlippage] = useState(() => getLpDepositSlippageAmount(undefined));
   const { isSolanaTradingEnabled } = useSolanaTradingEnabled({ enabled: true });
-  const rawTokens = useSelector(selectTokensData);
-  useSyncExternalStore(poolHoldingsSlotTracker.subscribe, poolHoldingsSlotTracker.getVersion);
-  const getMinimumSlot = useCallback(
-    () => (wallet.address ? poolHoldingsSlotTracker.getRequiredSlot(wallet.address, getSolanaRpcUrl()) : 0n),
-    [wallet.address]
-  );
-  const balances = useGmsolWalletBalances(wallet.address, getMinimumSlot);
-  const { mutate: refreshBalances } = balances;
-  const tokens = useMemo<TokensData | undefined>(
-    () =>
-      rawTokens &&
-      Object.fromEntries(
-        Object.entries(rawTokens).map(([address, token]) => [
-          address,
-          { ...token, walletBalance: balances.error ? undefined : balances.data?.[address] },
-        ])
-      ),
-    [rawTokens, balances.data, balances.error]
-  );
+  const tokens = useSelector(selectTokensData);
   const marketsInfo = useSelector(selectGlvAndMarketsInfoData);
   const depositTokens = useSelector(selectDepositMarketTokensData);
   const withdrawalTokens = useSelector(selectPoolsDetailsWithdrawalMarketTokensData);
@@ -375,13 +352,10 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     setStage("idle");
   }, [intent, session]);
   const refetchPools = pools.refetch;
+  const refreshBalances = pools.refreshWalletBalances;
   const refresh = useCallback(async () => {
-    await Promise.all([
-      refetchPools(),
-      refreshBalances(),
-      ...(wallet.address ? [mutate(getSolanaBalancesKey(networkId, wallet.address))] : []),
-    ]);
-  }, [refetchPools, mutate, wallet.address, networkId, refreshBalances]);
+    await Promise.all([refetchPools(), refreshBalances()]);
+  }, [refetchPools, refreshBalances]);
   useEffect(() => {
     if (wallet.address) liquidityOperations.restore(wallet.address, refresh);
   }, [wallet.address, refresh]);

@@ -5,6 +5,7 @@ import { I18nProvider } from "@lingui/react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { useMemo } from "react";
 import { SWRConfig, mutate } from "swr";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
@@ -44,6 +45,7 @@ const sources = vi.hoisted(() => ({
   sdk: vi.fn(),
   valuationSlot: undefined as bigint | undefined,
   selectors: new Map<unknown, unknown>(),
+  refreshWalletBalances: async () => undefined,
 }));
 vi.mock("../fetchPoolAccounts", () => ({
   fetchGmsolPoolAccounts: async (_addresses: unknown, options: import("lib/solana/rpc").SolanaAccountReadOptions) => {
@@ -121,7 +123,8 @@ const swrConfig = { dedupingInterval: 0, shouldRetryOnError: false };
 async function mount(initialOwner = "owner-a") {
   let current: ReturnType<typeof useGmsolPoolData>;
   function Probe({ owner }: { owner?: string }) {
-    current = useGmsolPoolData({ enabled: true, owner, rawMarketsInfoData, tokensData });
+    const poolData = useGmsolPoolData({ enabled: true, owner, rawMarketsInfoData, tokensData });
+    current = poolData;
     return null;
   }
   const view = (owner?: string) => (
@@ -211,9 +214,11 @@ it("isolates a missing market price while preserving unknown holdings, healthy q
   });
   let current!: ReturnType<typeof useGmsolPoolData>;
   function Probe({ prices, owner }: { prices: TokensData; owner: string | undefined }) {
-    current = useGmsolPoolData({ enabled: true, owner, rawMarketsInfoData: raw, tokensData: prices });
+    const poolData = useGmsolPoolData({ enabled: true, owner, rawMarketsInfoData: raw, tokensData: prices });
+    current = poolData;
+    const context = useMemo(() => ({ ...poolData, refreshWalletBalances: sources.refreshWalletBalances }), [poolData]);
     return (
-      <GmsolPoolsContext.Provider value={current}>
+      <GmsolPoolsContext.Provider value={context}>
         <GmsolPoolsDataProvider>
           <UnavailablePoolHoldings symbol="GM" />
           <UnavailablePoolHoldings symbol="GLV" />
@@ -432,9 +437,16 @@ it("retains GM holdings when API markets omit their valuation and through recove
   );
   let current!: ReturnType<typeof useGmsolPoolData>;
   function Probe({ raw }: { raw: RawMarketsInfoData | undefined }) {
-    current = useGmsolPoolData({ enabled: true, owner: "owner-api-coverage", rawMarketsInfoData: raw, tokensData });
+    const poolData = useGmsolPoolData({
+      enabled: true,
+      owner: "owner-api-coverage",
+      rawMarketsInfoData: raw,
+      tokensData,
+    });
+    current = poolData;
+    const context = useMemo(() => ({ ...poolData, refreshWalletBalances: sources.refreshWalletBalances }), [poolData]);
     return (
-      <GmsolPoolsContext.Provider value={current}>
+      <GmsolPoolsContext.Provider value={context}>
         <GmsolPoolsDataProvider>
           <UnavailablePoolHoldings symbol="GM" />
         </GmsolPoolsDataProvider>
@@ -495,15 +507,17 @@ it("withholds incomplete public TVL without hiding healthy pool data or reacting
     return null;
   };
   function Probe({ incomplete, walletError }: { incomplete: boolean; walletError: boolean }) {
-    current = useGmsolPoolData({
+    const poolData = useGmsolPoolData({
       enabled: true,
       owner: undefined,
       rawMarketsInfoData: incomplete ? ({ [market.marketTokenAddress]: market } as RawMarketsInfoData) : raw,
       tokensData,
     });
+    current = poolData;
     if (walletError) current.balancesError = new Error("Wallet RPC failed");
+    const context = useMemo(() => ({ ...poolData, refreshWalletBalances: sources.refreshWalletBalances }), [poolData]);
     return (
-      <GmsolPoolsContext.Provider value={current}>
+      <GmsolPoolsContext.Provider value={context}>
         <GmsolPoolsDataProvider>
           <Consumer />
         </GmsolPoolsDataProvider>

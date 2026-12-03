@@ -56,3 +56,43 @@ it("revokes spendable balances after manual refresh failure and recovers at the 
   expect(balances.data?.mint).toBe(100n);
   expect(balances.error).toBeUndefined();
 });
+
+it("binds retained pool refreshes to their owner after switching wallets or unmounting TRD-116", async () => {
+  const amounts: Record<string, bigint> = { "refresh-owner-a": 100n, "refresh-owner-b": 200n };
+  vi.mocked(fetchSolanaBalances).mockImplementation(async ({ owner, readOptions }) => {
+    readOptions?.onContext?.({ minSlot: 1000n, maxSlot: 1000n });
+    return { mint: amounts[owner] };
+  });
+  const cache = new Map();
+  const config = { provider: () => cache, dedupingInterval: 2000 };
+  const minimum = () => 100n;
+  let balances!: ReturnType<typeof useGmsolWalletBalances>;
+  function Consumer({ owner }: { owner: string }) {
+    balances = useGmsolWalletBalances(owner, minimum);
+    return null;
+  }
+  const tree = (owner: string, mounted = true) => (
+    <SWRConfig value={config}>{mounted && <Consumer owner={owner} />}</SWRConfig>
+  );
+  const view = render(tree("refresh-owner-a"));
+  await waitFor(() => expect(balances.data?.mint).toBe(100n));
+  const refreshA = balances.refetch;
+  view.rerender(tree("refresh-owner-b"));
+  await waitFor(() => expect(balances.data?.mint).toBe(200n));
+  amounts["refresh-owner-a"] = 90n;
+  amounts["refresh-owner-b"] = 190n;
+  await act(async () => {
+    await refreshA();
+  });
+  expect(balances.data?.mint).toBe(200n);
+  view.rerender(tree("refresh-owner-a"));
+  await waitFor(() => expect(balances.data?.mint).toBe(90n));
+  view.rerender(tree("refresh-owner-a", false));
+  amounts["refresh-owner-a"] = 80n;
+  await act(async () => {
+    await refreshA();
+  });
+  view.rerender(tree("refresh-owner-a"));
+  expect(balances.data?.mint).toBe(80n);
+  view.unmount();
+});
