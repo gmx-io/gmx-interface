@@ -350,3 +350,110 @@ it.each([20, 60, 520])(
     expect(getGmsolLiquiditySubmission(request)).toBeUndefined();
   }
 );
+
+it("observes new keeper outcomes while an older receipt stays missing TRD-116", async () => {
+  vi.useFakeTimers();
+  const validSignature = (n: number) => {
+    const bytes = new Uint8Array(64);
+    new DataView(bytes.buffer).setUint32(0, n, true);
+    return getBase58Decoder().decode(bytes);
+  };
+  const authority = await gmsolLiquidityPda("__event_authority", []);
+  for (const state of [1, 2]) {
+    for (const newerCount of [1, 520]) {
+      const actualRequest = await gmsolLiquidityPda(
+        "deposit",
+        [GMSOL_STORE_ADDRESS, request],
+        new Uint8Array(32).fill(state + (newerCount === 1 ? 10 : 20))
+      );
+      const identity = {
+        owner: request,
+        request: actualRequest,
+        market: GMSOL_MARKETS[0].marketTokenAddress,
+        kind: "deposit" as const,
+      };
+      const creation = validSignature(1);
+      const keeper = validSignature(2);
+      const failedEntries = (offset: number) =>
+        Array.from({ length: newerCount }, (_, i) => ({
+          signature: validSignature(i + offset),
+          err: { InstructionError: [0, "InvalidAccountData"] } as object | null,
+        }));
+      let history = [...failedEntries(3), { signature: creation, err: null }];
+      const readHistory = vi.fn((_: string, options: { before?: string }) => ({
+        send: async () => {
+          const start = options.before ? history.findIndex((entry) => entry.signature === options.before) + 1 : 0;
+          return history.slice(start, start + 20);
+        },
+      }));
+      const readTx = vi.fn((txSignature: string) => ({
+        send: async () =>
+          txSignature === keeper
+            ? {
+                transaction: { message: { accountKeys: [GMSOL_STORE_PROGRAM_ID, authority] } },
+                meta: {
+                  err: null,
+                  innerInstructions: [
+                    {
+                      instructions: [
+                        {
+                          programIdIndex: 0,
+                          accounts: [1],
+                          data: getBase58Decoder().decode(event(identity, state, "", 242)),
+                        },
+                      ],
+                    },
+                  ],
+                },
+              }
+            : newerCount === 1
+              ? null
+              : { meta: null },
+      }));
+      vi.mocked(getSolanaRpc).mockReturnValue({
+        getSignaturesForAddress: readHistory,
+        getTransaction: readTx,
+        getSignatureStatuses: () => ({
+          send: async () => ({ value: [{ slot: 100n, err: null, confirmationStatus: "confirmed" }] }),
+        }),
+      } as unknown as ReturnType<typeof getSolanaRpc>);
+      saveGmsolLiquiditySubmission({
+        owner: request,
+        request: actualRequest,
+        kind: "request",
+        identity,
+        signature: creation,
+        confirmedRequestSlot: "100",
+        confirmedSignatures: [],
+        wrappedLamports: "0",
+      });
+      const runtime = new LiquidityOperations();
+      const refresh = vi.fn().mockResolvedValue(undefined);
+      const check = async () => {
+        readHistory.mockClear();
+        await runtime.check(request);
+        expect(readHistory.mock.calls.length).toBeLessThanOrEqual(25);
+        for (const timer of runtime["timers"].values()) clearTimeout(timer);
+        runtime["timers"].clear();
+      };
+      runtime.restore(request, refresh);
+      await check();
+      await check();
+      expect(readTx.mock.calls.some(([txSignature]) => txSignature === creation)).toBe(true);
+      expect(runtime.get(request).stage).toBe("executionPending");
+      expect(getGmsolLiquiditySubmission(request)?.confirmedRequestSlot).toBe("100");
+      expect(refresh).not.toHaveBeenCalled();
+
+      // The new event can itself be behind more than one bounded history scan.
+      history = [...failedEntries(1000), { signature: keeper, err: null }, ...history];
+      await check();
+      if (newerCount > 500) {
+        expect(runtime.get(request).stage).toBe("executionPending");
+        await check();
+      }
+      expect(runtime.get(request).stage).toBe(state === 1 ? "completed" : "cancelled");
+      expect(getGmsolLiquiditySubmission(request)).toBeUndefined();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    }
+  }
+});

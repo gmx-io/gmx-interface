@@ -101,7 +101,11 @@ export async function fetchGmsolLiquidityRequestOutcome(
           maxSupportedTransactionVersion: 0,
         })
         .send(options());
-      if (!tx?.meta) return { status: "pending" as const, historyComplete: false };
+      if (!tx?.meta) {
+        // A blocked scan must revisit the head so a newer keeper outcome can resolve it.
+        historyCursors.delete(historyKey);
+        return { status: "pending" as const, historyComplete: false };
+      }
       if (tx.meta.err !== null) {
         historyCursors.set(historyKey, entry.signature);
         continue;
