@@ -134,10 +134,40 @@ export class LiquidityOperations {
         this.update(owner, { submission: undefined });
         return;
       }
+      const outcome =
+        before.kind === "request" && before.identity
+          ? await fetchGmsolLiquidityRequestOutcome(before.identity, before.signature)
+          : undefined;
+      const current = getGmsolLiquiditySubmission(owner);
+      if (current?.request !== before.request || current.signature !== before.signature) return;
+      if (outcome && outcome.status !== "pending") {
+        poolHoldingsSlotTracker.requireSlot(owner, outcome.slot, rpcUrl);
+        clearGmsolLiquiditySubmission(owner, before.request);
+        this.update(owner, {
+          stage: outcome.status,
+          terminalSignature: outcome.signature,
+          creationSignature: before.signature,
+          terminalIdentity: before.identity,
+          completedIntent: this.intents.get(owner),
+          error:
+            outcome.status === "cancelled"
+              ? t`Pool transaction cancelled. Please review your balances before retrying.`
+              : undefined,
+        });
+        this.intents.delete(owner);
+        if (solanaActiveSession.getSession()?.owner === owner) {
+          if (outcome.status === "completed") helperToast.success(t`Pool transaction completed`);
+          else helperToast.error(t`Pool transaction cancelled`);
+        }
+        await this.refresh(owner);
+        this.read(owner);
+        return;
+      }
       const result = await reconcileGmsolLiquiditySubmission(owner);
       if (result && "slot" in result && result.slot !== undefined)
         poolHoldingsSlotTracker.requireSlot(owner, result.slot, rpcUrl);
-      if (!result || getGmsolLiquiditySubmission(owner)?.request !== before.request) return;
+      const latest = getGmsolLiquiditySubmission(owner);
+      if (!result || latest?.request !== before.request || latest.signature !== before.signature) return;
       if (result.status === "prepared") this.update(owner, { stage: "prepared" });
       else if (result.status === "failed" || result.status === "expired") {
         if (result.confirmedSignatures.length) {
@@ -163,38 +193,17 @@ export class LiquidityOperations {
         saveGmsolLiquiditySubmission(confirmLiquidityPreparation(result));
         this.update(owner, { stage: "prepared" });
         await this.refresh(owner);
-      } else if (result.identity) {
-        const outcome = await fetchGmsolLiquidityRequestOutcome(result.identity, result.signature);
-        if (getGmsolLiquiditySubmission(owner)?.request !== result.request) return;
-        if (outcome.status === "pending")
-          this.update(owner, {
-            stage: "executionPending",
-            error:
-              outcome.historyComplete === false
-                ? t`Pool transaction history is still synchronizing. Check status again.`
-                : undefined,
-          });
-        else {
-          poolHoldingsSlotTracker.requireSlot(owner, outcome.slot, rpcUrl);
-          clearGmsolLiquiditySubmission(owner, result.request);
-          this.update(owner, {
-            stage: outcome.status,
-            terminalSignature: outcome.signature,
-            creationSignature: result.signature,
-            terminalIdentity: result.identity,
-            completedIntent: this.intents.get(owner),
-            error:
-              outcome.status === "cancelled"
-                ? t`Pool transaction cancelled. Please review your balances before retrying.`
-                : undefined,
-          });
-          this.intents.delete(owner);
-          if (solanaActiveSession.getSession()?.owner === owner) {
-            if (outcome.status === "completed") helperToast.success(t`Pool transaction completed`);
-            else helperToast.error(t`Pool transaction cancelled`);
-          }
-          await this.refresh(owner);
-        }
+      } else if (outcome) {
+        this.update(owner, {
+          stage:
+            result.status === "confirmed" || result.confirmedRequestSlot !== undefined
+              ? "executionPending"
+              : "confirming",
+          error:
+            outcome.historyComplete === false
+              ? t`Pool transaction history is still synchronizing. Check status again.`
+              : undefined,
+        });
       }
       this.read(owner);
     } catch (error) {

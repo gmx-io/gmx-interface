@@ -8,6 +8,8 @@ import {
   getSolanaErrorFromJsonRpcError,
   lamports,
   getTransactionDecoder,
+  getAddressEncoder,
+  getBase58Decoder,
   getCompiledTransactionMessageDecoder,
   getTransactionEncoder,
   signTransaction,
@@ -19,7 +21,7 @@ import { resolve } from "node:path";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
-import { GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
+import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { copySolanaBytes } from "lib/solana/bytes";
@@ -27,6 +29,8 @@ import { copySolanaBytes } from "lib/solana/bytes";
 import { decodeGmsolTransaction } from "../../transactions/validateTransaction";
 import { buildGmsolLiquidityTransactions } from "../buildLiquidityTransactions";
 import liquidityAbi from "../liquidityAbi.json";
+import { gmsolLiquidityPda } from "../liquidityAddresses";
+import lifecycleAbi from "../liquidityLifecycleAbi.json";
 import { LiquidityOperations } from "../liquidityOperations";
 import {
   clearGmsolLiquiditySubmission,
@@ -44,6 +48,7 @@ const mocks = vi.hoisted(() => ({
   genesis: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
   simulationError: null as unknown,
   height: 100n,
+  contextSlot: 200n,
   blockhash: "11111111111111111111111111111111",
   status: { slot: 200n, err: null, confirmationStatus: "confirmed" } as {
     slot: bigint;
@@ -52,13 +57,15 @@ const mocks = vi.hoisted(() => ({
   } | null,
   simulate: vi.fn(),
   send: vi.fn(),
+  history: vi.fn(),
+  transaction: vi.fn(),
 }));
 vi.mock("config/ab", () => ({ getIsSolanaNetworkEnabled: () => mocks.enabled }));
 vi.mock("../../fetchSolanaTradingEnabled", () => ({ fetchSolanaTradingEnabled: async () => mocks.trading }));
 vi.mock("lib/solana/rpc", () => ({
   getSolanaRpc: () => ({
     getGenesisHash: () => ({ send: async () => mocks.genesis }),
-    getEpochInfo: () => ({ send: async () => ({ blockHeight: mocks.height, absoluteSlot: 200n }) }),
+    getEpochInfo: () => ({ send: async () => ({ blockHeight: mocks.height, absoluteSlot: mocks.contextSlot - 1n }) }),
     getLatestBlockhash: () => ({
       send: async () => ({
         context: { slot: 200n },
@@ -76,7 +83,11 @@ vi.mock("lib/solana/rpc", () => ({
       },
     }),
     sendTransaction: (...args: unknown[]) => ({ send: async () => mocks.send(...args) }),
-    getSignatureStatuses: () => ({ send: async () => ({ context: { slot: 200n }, value: [mocks.status] }) }),
+    getSignaturesForAddress: (...args: unknown[]) => ({ send: async () => mocks.history(...args) }),
+    getTransaction: (...args: unknown[]) => ({ send: async () => mocks.transaction(...args) }),
+    getSignatureStatuses: () => ({
+      send: async () => ({ context: { slot: mocks.contextSlot }, value: [mocks.status] }),
+    }),
   }),
 }));
 const sdk = bindings as typeof GmsolSdk & { __wbg_set_wasm: (exports: WebAssembly.Exports) => void };
@@ -97,6 +108,9 @@ beforeEach(async () => {
   mocks.trading = true;
   mocks.simulationError = null;
   mocks.height = 100n;
+  mocks.contextSlot = 200n;
+  mocks.history.mockReset().mockResolvedValue([]);
+  mocks.transaction.mockReset();
   mocks.blockhash = "11111111111111111111111111111111";
   mocks.status = { slot: 200n, err: null, confirmationStatus: "confirmed" };
   mocks.simulate.mockReset();
@@ -242,7 +256,7 @@ it("retains ambiguous broadcasts across a reload and requires finalized expiry p
   const record = getGmsolLiquiditySubmission(signer.address)!;
   expect(record.signature).toBeDefined();
   mocks.status = null;
-  await expect(reconcileGmsolLiquiditySubmission(signer.address)).rejects.toThrow(/pending/);
+  expect((await reconcileGmsolLiquiditySubmission(signer.address))?.status).toBe("pending");
   mocks.height = 151n;
   expect((await reconcileGmsolLiquiditySubmission(signer.address))?.status).toBe("expired");
   expect(getGmsolLiquiditySubmission(signer.address)).toEqual(record);
@@ -517,5 +531,96 @@ it("stops resending for an inactive sending session while retaining pending and 
     expect(runtime.get(signer.address)).toMatchObject({ stage: "executionPending", error: undefined });
     expect(getGmsolLiquiditySubmission(signer.address)?.signature).toBe(signature);
     vi.clearAllTimers();
+  }
+});
+
+it("retains accepted requests and recovers keeper outcomes when creation history disappears TRD-116", async () => {
+  vi.useFakeTimers();
+  setIsSolanaNetworkSelected(true);
+  solanaActiveSession.publishWallet({ address: signer.address, walletId: "test", signTransaction: sign });
+  const keeper = getBase58Decoder().decode(new Uint8Array(64).fill(8));
+  const authority = await gmsolLiquidityPda("__event_authority", []);
+  const encode = (value: string) => Array.from(copySolanaBytes(getAddressEncoder().encode(address(value))));
+  for (const reload of [false, true]) {
+    for (const legacy of [false, true]) {
+      for (const outcome of ["pending", "completed", "cancelled"] as const) {
+        localStorage.clear();
+        vi.clearAllTimers();
+        mocks.height = 100n;
+        mocks.contextSlot = 200n;
+        mocks.status = { slot: 200n, err: null, confirmationStatus: legacy ? "finalized" : "confirmed" };
+        let runtime = new LiquidityOperations();
+        await runtime.submit(plan, "reviewed-intent", () => true);
+        expect(runtime.get(signer.address).stage).toBe("executionPending");
+        const pending = getGmsolLiquiditySubmission(signer.address)!;
+        if (legacy) {
+          const oldRecord = { ...pending };
+          delete oldRecord.version;
+          delete oldRecord.confirmedRequestSlot;
+          saveGmsolLiquiditySubmission(oldRecord);
+        }
+        const identity = pending.identity!;
+        const data = Uint8Array.from([
+          228,
+          69,
+          165,
+          46,
+          81,
+          203,
+          154,
+          29,
+          ...lifecycleAbi[identity.kind].event,
+          ...new Uint8Array(16),
+          14,
+          39,
+          ...new Uint8Array(6),
+          ...encode(GMSOL_STORE_ADDRESS),
+          ...encode(identity.request),
+          ...encode(identity.market),
+          ...encode(identity.owner),
+          outcome === "cancelled" ? 2 : 1,
+          0,
+          0,
+          0,
+          0,
+        ]);
+        mocks.history.mockResolvedValue(outcome === "pending" ? [] : [{ signature: keeper, err: null }]);
+        mocks.transaction.mockResolvedValue({
+          transaction: { message: { accountKeys: [GMSOL_STORE_PROGRAM_ID, authority] } },
+          meta: {
+            err: null,
+            innerInstructions: [
+              {
+                instructions: [
+                  {
+                    programIdIndex: 0,
+                    accounts: [1],
+                    data: getBase58Decoder().decode(data),
+                  },
+                ],
+              },
+            ],
+          },
+        });
+        if (reload) {
+          runtime = new LiquidityOperations();
+          runtime.restore(signer.address, async () => undefined);
+        }
+        mocks.status = null;
+        mocks.height = 9000n;
+        mocks.contextSlot = 10001n;
+        await runtime.check(signer.address);
+        if (outcome === "pending") {
+          expect.soft(runtime.get(signer.address).stage).toBe(legacy ? "confirming" : "executionPending");
+          expect.soft(getGmsolLiquiditySubmission(signer.address)?.signature).toBe(pending.signature);
+          expect.soft(runtime.get(signer.address).error).not.toContain("expired");
+        } else {
+          expect.soft(runtime.get(signer.address).stage).toBe(outcome);
+          expect.soft(runtime.get(signer.address).terminalSignature).toBe(keeper);
+          expect.soft(runtime.get(signer.address).creationSignature).toBe(pending.signature);
+          expect.soft(getGmsolLiquiditySubmission(signer.address)).toBeUndefined();
+        }
+      }
+    }
   }
 });

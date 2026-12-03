@@ -12,6 +12,10 @@ import {
 import type { GmsolLiquidityRequestIdentity } from "./trackLiquidityRequest";
 
 export type GmsolLiquiditySubmission = {
+  // Legacy records do not distinguish unknown broadcasts from confirmed requests.
+  version?: 1;
+  // Observed confirmation, without claiming finality or keeper execution.
+  confirmedRequestSlot?: string;
   identity?: GmsolLiquidityRequestIdentity;
   owner: string;
   request: string;
@@ -24,8 +28,16 @@ export type GmsolLiquiditySubmission = {
 };
 /** Keep confirmed preparation when the next transaction definitely failed or expired. */
 export function toPreparedLiquiditySubmission(record: GmsolLiquiditySubmission): GmsolLiquiditySubmission {
-  const { identity, owner, request, confirmedSignatures, wrappedLamports } = record;
-  return { identity, owner, request, kind: "prepare", confirmedSignatures: [...confirmedSignatures], wrappedLamports };
+  const { version, identity, owner, request, confirmedSignatures, wrappedLamports } = record;
+  return {
+    version,
+    identity,
+    owner,
+    request,
+    kind: "prepare",
+    confirmedSignatures: [...confirmedSignatures],
+    wrappedLamports,
+  };
 }
 
 export function confirmLiquidityPreparation(record: GmsolLiquiditySubmission): GmsolLiquiditySubmission {
@@ -37,6 +49,11 @@ export function confirmLiquidityPreparation(record: GmsolLiquiditySubmission): G
   };
 }
 
+export function confirmLiquidityRequest(record: GmsolLiquiditySubmission, slot: bigint): GmsolLiquiditySubmission {
+  if (record.kind !== "request" || !record.signature) throw new Error("Missing confirmed pool request signature");
+  return { ...record, version: 1, confirmedRequestSlot: slot.toString() };
+}
+
 const key = (owner: string) => `gmsol-pool-submission:${SOLANA_NETWORK_ID}:${owner}`;
 
 // A failed storage read/write must block sending, rather than lose duplicate-submission protection.
@@ -45,6 +62,7 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
   if (!value) return undefined;
   const record = JSON.parse(value) as GmsolLiquiditySubmission;
   if (
+    (record.version !== undefined && record.version !== 1) ||
     record.owner !== owner ||
     typeof record.request !== "string" ||
     !["prepare", "request"].includes(record.kind) ||
@@ -57,10 +75,20 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
   address(record.request);
   for (const confirmed of record.confirmedSignatures) signature(confirmed);
   if (record.signature !== undefined) signature(record.signature);
-  for (const value of [record.wrappedLamports, record.ownWrapLamports, record.lastValidBlockHeight]) {
+  for (const value of [
+    record.wrappedLamports,
+    record.ownWrapLamports,
+    record.lastValidBlockHeight,
+    record.confirmedRequestSlot,
+  ]) {
     if (value !== undefined && (typeof value !== "string" || !/^\d+$/.test(value)))
       throw new Error("Invalid pending pool transaction amount");
   }
+  if (
+    record.confirmedRequestSlot !== undefined &&
+    (record.version !== 1 || record.kind !== "request" || !record.signature)
+  )
+    throw new Error("Invalid confirmed pool request record");
   if (record.kind === "request" && !record.identity) throw new Error("Missing pending pool request identity");
   if (record.identity) {
     const identity = record.identity;
@@ -84,6 +112,8 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
 export function saveGmsolLiquiditySubmission(record: GmsolLiquiditySubmission) {
   // Reconciliation adds a bigint slot; persist only the durable submission contract.
   const {
+    version,
+    confirmedRequestSlot,
     identity,
     owner,
     request,
@@ -95,6 +125,8 @@ export function saveGmsolLiquiditySubmission(record: GmsolLiquiditySubmission) {
     ownWrapLamports,
   } = record;
   const encoded = JSON.stringify({
+    version,
+    confirmedRequestSlot,
     identity,
     owner,
     request,
@@ -124,20 +156,40 @@ export class GmsolLiquidityPendingError extends Error {
   }
 }
 
-/** No status is not proof of expiry until a finalized height and a second history read agree. */
+/** Missing history cannot erase an observed creation or establish what happened to a legacy record. */
 export async function reconcileGmsolLiquiditySubmission(owner: string) {
-  const pending = getGmsolLiquiditySubmission(owner);
+  let pending = getGmsolLiquiditySubmission(owner);
   if (!pending) return undefined;
   if (!pending.signature) return { ...pending, status: "prepared" as const };
   const rpc = getSolanaRpc();
   const status = (await fetchSolanaSignatureStatus({ rpc, signature: signature(pending.signature) })).value[0];
+  const current = getGmsolLiquiditySubmission(owner);
+  if (current?.request !== pending.request || current.signature !== pending.signature) return undefined;
+  if (status && isSolanaStatusConfirmed(status)) {
+    if (status.err === null && pending.kind === "request" && pending.confirmedRequestSlot !== status.slot.toString()) {
+      pending = confirmLiquidityRequest(pending, status.slot);
+      saveGmsolLiquiditySubmission(pending);
+    }
+    return {
+      ...pending,
+      status: status.err === null ? ("confirmed" as const) : ("failed" as const),
+      slot: status.slot,
+    };
+  }
   if (
     !status &&
+    pending.confirmedRequestSlot === undefined &&
+    (pending.kind === "prepare" || pending.version === 1) &&
     pending.lastValidBlockHeight !== undefined &&
     (await isSolanaTransactionExpired(pending.signature, BigInt(pending.lastValidBlockHeight)))
   ) {
     return { ...pending, status: "expired" as const };
   }
-  if (!status || !isSolanaStatusConfirmed(status)) throw new GmsolLiquidityPendingError(pending);
-  return { ...pending, status: status.err === null ? ("confirmed" as const) : ("failed" as const), slot: status.slot };
+  if (pending.kind === "request")
+    return {
+      ...pending,
+      status: "pending" as const,
+      slot: pending.confirmedRequestSlot === undefined ? undefined : BigInt(pending.confirmedRequestSlot),
+    };
+  throw new GmsolLiquidityPendingError(pending);
 }

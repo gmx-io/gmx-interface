@@ -27,6 +27,7 @@ import { fetchSolanaTradingEnabled } from "../fetchSolanaTradingEnabled";
 import {
   clearGmsolLiquiditySubmission,
   confirmLiquidityPreparation,
+  confirmLiquidityRequest,
   toPreparedLiquiditySubmission,
   getGmsolLiquiditySubmission,
   GmsolLiquidityPendingError,
@@ -167,6 +168,7 @@ class GmsolLiquiditySender {
           "Another pool transaction is pending"
         );
         const submission = {
+          version: 1 as const,
           identity,
           owner: plan.owner,
           request: plan.request,
@@ -232,8 +234,10 @@ class GmsolLiquiditySender {
         confirmedSlot = result.slot;
         confirmedSignatures.push(signature);
         wrappedLamports += ownWrapLamports;
-        if (createsRequest)
+        if (createsRequest) {
+          saveGmsolLiquiditySubmission(confirmLiquidityRequest(pending, confirmedSlot));
           return { owner: plan.owner, request: plan.request, signature, slot: confirmedSlot, confirmedSignatures };
+        }
         saveGmsolLiquiditySubmission(confirmLiquidityPreparation(pending));
       }
       throw new Error("Pool request was not submitted");
