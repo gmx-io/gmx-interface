@@ -1,3 +1,4 @@
+import type { UnstakeRequestsData } from "domain/stake/useUnstakeRequests";
 import { bigMath } from "sdk/utils/bigmath";
 import { roundUpDivision } from "sdk/utils/numbers/utils";
 
@@ -26,11 +27,19 @@ export type OrphanVaultData = OrphanVestingData & {
   isOpen: boolean;
   isDepositPaused: boolean;
   isClaimPaused: boolean;
+  isFrozen: boolean;
   freePairAmount: bigint;
   unbackedPairAmount: bigint;
 };
 
-export type OrphanDepositError = "notOpen" | "closed" | "paused" | "enterAmount" | "maxExceeded" | "insufficientStaked";
+export type OrphanDepositError =
+  | "notOpen"
+  | "closed"
+  | "paused"
+  | "frozen"
+  | "enterAmount"
+  | "maxExceeded"
+  | "insufficientStaked";
 
 // vestingInfo is the 12-value layout of RatioVesterReader.getVestingInfo for a single vester
 export function parseOrphanVestingInfo({
@@ -108,8 +117,10 @@ export function getOrphanDepositState({
   now: bigint;
 }): {
   maxDepositAmount: bigint;
+  maxByPairAmount: bigint;
   additionalPairAmount: bigint;
   stakeShortfallAmount: bigint;
+  walletShortfallAmount: bigint;
   error: OrphanDepositError | undefined;
 } {
   const leftAmount = data.eligibleAmount > data.usedAmount ? data.eligibleAmount - data.usedAmount : 0n;
@@ -145,6 +156,8 @@ export function getOrphanDepositState({
     error = "closed";
   } else if (data.isDepositPaused) {
     error = "paused";
+  } else if (data.isFrozen) {
+    error = "frozen";
   } else if (depositAmount === undefined || depositAmount === 0n) {
     error = "enterAmount";
   } else if (depositAmount > walletEsGmxBalance || depositAmount > leftAmount) {
@@ -153,7 +166,150 @@ export function getOrphanDepositState({
     error = "insufficientStaked";
   }
 
-  return { maxDepositAmount, additionalPairAmount, stakeShortfallAmount, error };
+  const walletShortfallAmount = leftAmount > walletEsGmxBalance ? leftAmount - walletEsGmxBalance : 0n;
+
+  return {
+    maxDepositAmount,
+    maxByPairAmount,
+    additionalPairAmount,
+    stakeShortfallAmount,
+    walletShortfallAmount,
+    error,
+  };
+}
+
+export type OrphanUnstakeHint =
+  // request `amount` more and take `pendingAmount` out of the pending requests as esGMX
+  | { type: "unstake"; amount: bigint; pendingAmount: bigint }
+  | { type: "withdrawPending"; amount: bigint }
+  | { type: "stakeGmx" };
+
+// unstaking esGMX burns as much free sbfGMX, so it lets more be vested only while wallet esGMX is the limit, and only
+// until the smaller reserve and the bigger wallet balance meet: (maxByPair - wallet) * ratio / (ratio + 1)
+export function getOrphanWalletShortfallActions({
+  data,
+  walletEsGmxBalance,
+  maxByPairAmount,
+  walletShortfallAmount,
+  unclaimedEsGmxAmount,
+  stakedEsGmxAmount,
+  unstakeRequestsData,
+  now,
+}: {
+  data: OrphanVaultData;
+  walletEsGmxBalance: bigint;
+  maxByPairAmount: bigint;
+  walletShortfallAmount: bigint;
+  unclaimedEsGmxAmount: bigint;
+  stakedEsGmxAmount: bigint;
+  unstakeRequestsData: UnstakeRequestsData | undefined;
+  now: bigint;
+}): { isWalletLimited: boolean; unstakeHint: OrphanUnstakeHint | undefined } {
+  const isWalletLimited = walletShortfallAmount > 0n && walletEsGmxBalance < maxByPairAmount;
+
+  if (walletShortfallAmount === 0n) {
+    return { isWalletLimited, unstakeHint: undefined };
+  }
+
+  if (!isWalletLimited) {
+    return { isWalletLimited, unstakeHint: { type: "stakeGmx" } };
+  }
+
+  if (unstakeRequestsData === undefined) {
+    return { isWalletLimited, unstakeHint: undefined };
+  }
+
+  // claiming esGMX fills the wallet without burning sbfGMX, so the unstake only covers what the claim doesn't
+  const walletAfterClaimAmount = walletEsGmxBalance + unclaimedEsGmxAmount;
+  const balancedAmount =
+    maxByPairAmount > walletAfterClaimAmount
+      ? ((maxByPairAmount - walletAfterClaimAmount) * data.pairRatioFactor) /
+        (data.pairRatioFactor + RATIO_VESTER_PAIR_RATIO_PRECISION)
+      : 0n;
+
+  if (balancedAmount === 0n) {
+    return { isWalletLimited, unstakeHint: { type: "stakeGmx" } };
+  }
+
+  const shortfallAfterClaimAmount =
+    walletShortfallAmount > unclaimedEsGmxAmount ? walletShortfallAmount - unclaimedEsGmxAmount : 0n;
+  // only staked esGMX can come back as esGMX
+  const neededAmount = bigMath.min(balancedAmount, shortfallAfterClaimAmount, data.freePairAmount, stakedEsGmxAmount);
+
+  if (neededAmount === 0n) {
+    return { isWalletLimited, unstakeHint: undefined };
+  }
+
+  const pendingAmount = bigMath.min(neededAmount, unstakeRequestsData.pendingAmount);
+
+  if (pendingAmount === neededAmount) {
+    return { isWalletLimited, unstakeHint: { type: "withdrawPending", amount: neededAmount } };
+  }
+
+  const canRequestUnstake =
+    data.isOpen &&
+    !unstakeRequestsData.isSignalPaused &&
+    unstakeRequestsData.requests.length < unstakeRequestsData.maxRequests &&
+    // a request that matures after the vault closes can't be deposited
+    (data.deactivatedAt === 0n || now + BigInt(unstakeRequestsData.unstakeDelay) < data.deactivatedAt);
+
+  if (!canRequestUnstake) {
+    return { isWalletLimited, unstakeHint: undefined };
+  }
+
+  return { isWalletLimited, unstakeHint: { type: "unstake", amount: neededAmount - pendingAmount, pendingAmount } };
+}
+
+// what handleRewards pays from the Legacy vault; it silently skips a paused claim or a frozen account
+export function getOrphanClaimableGmx(data: OrphanVaultData | undefined) {
+  if (data === undefined || !data.isOpen || data.isClaimPaused || data.isFrozen) {
+    return 0n;
+  }
+
+  return data.claimableAmount;
+}
+
+export type OrphanTransferState = {
+  isTransferPaused: boolean;
+  // the router checks the Legacy vault on transfers only while it is designated
+  isOrphanDesignated: boolean;
+  hasSenderOpenSession: boolean;
+  isSenderFrozen: boolean;
+  // isFreshForTransfer is also false for a frozen receiver, so the frozen flag is read on its own for the label
+  isReceiverFresh: boolean | undefined;
+  isReceiverFrozen: boolean | undefined;
+};
+
+export function getOrphanTransferState({
+  designatedVestersLength,
+  isOrphanDesignated,
+  isTransferDisabled,
+  isProvisioningComplete,
+  hasSenderOpenSession,
+  isSenderFrozen,
+  isReceiverFresh,
+  isReceiverFrozen,
+}: {
+  designatedVestersLength: bigint;
+  isOrphanDesignated: boolean;
+  isTransferDisabled: boolean;
+  isProvisioningComplete: boolean;
+  hasSenderOpenSession: boolean;
+  isSenderFrozen: boolean;
+  isReceiverFresh: boolean | undefined;
+  isReceiverFrozen: boolean | undefined;
+}): OrphanTransferState {
+  // RatioVester.validateTransfersOpen reverts on either
+  const isOrphanTransferClosed = isTransferDisabled || !isProvisioningComplete;
+
+  return {
+    isTransferPaused: designatedVestersLength === 0n || (isOrphanDesignated && isOrphanTransferClosed),
+    isOrphanDesignated,
+    hasSenderOpenSession: isOrphanDesignated && hasSenderOpenSession,
+    isSenderFrozen: isOrphanDesignated && isSenderFrozen,
+    isReceiverFresh: isReceiverFresh === undefined ? undefined : !isOrphanDesignated || isReceiverFresh,
+    isReceiverFrozen: isReceiverFrozen === undefined ? undefined : isOrphanDesignated && isReceiverFrozen,
+  };
 }
 
 // an eligible amount alone is enough, so the Vest entry shows up before the first deposit
