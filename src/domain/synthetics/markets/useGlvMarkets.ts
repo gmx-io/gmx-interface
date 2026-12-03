@@ -1,4 +1,5 @@
 import entries from "lodash/entries";
+import isEqual from "lodash/isEqual";
 import { useMemo } from "react";
 
 import { getContract } from "config/contracts";
@@ -278,7 +279,7 @@ export function useGlvMarketsInfo(
   });
 
   // previous data keeps loaded vaults while a request for a changed set of priced vaults is pending,
-  // but must not show another chain's or account's vaults
+  // but must not show another chain's or account's vaults, or a vault requested with other markets
   const glvsInfo =
     shouldRequest && glvsInfoResponse?.chainId === chainId && glvsInfoResponse.account === account
       ? glvsInfoResponse
@@ -291,9 +292,12 @@ export function useGlvMarketsInfo(
 
     const glvRawData = glvsInfo.data;
     const result: GlvInfoData = {};
-    glvsInfo.glvs.forEach(({ glv, marketAddresses, markets }) => {
+    glvsInfo.glvs.forEach((requestedGlv) => {
+      const { glv, marketAddresses, markets } = requestedGlv;
       const glvPrices = glvRawData[glv.glvToken + "-prices"];
-      if (!glvPrices || !pricedGlvs.some((pricedGlv) => pricedGlv.glv.glvToken === glv.glvToken)) {
+      const pricedGlv = pricedGlvs.find((candidate) => candidate.glv.glvToken === glv.glvToken);
+
+      if (!glvPrices || !isEqual(pricedGlv, requestedGlv)) {
         return;
       }
 

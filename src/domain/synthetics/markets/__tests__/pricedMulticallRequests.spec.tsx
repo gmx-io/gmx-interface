@@ -5,7 +5,7 @@ import { zeroHash } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
-import { GLV_MARKETS } from "config/markets";
+import { GLV_MARKETS, MARKETS } from "config/markets";
 import { BTC_TOKEN, ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import type { ErrorEvent } from "lib/metrics";
 import { emitMetricEvent } from "lib/metrics/emitMetricEvent";
@@ -13,6 +13,8 @@ import { executeMulticall } from "lib/multicall/executeMulticall";
 import { getTokenBySymbol } from "sdk/configs/tokens";
 
 import type { TokensData } from "../../tokens/types";
+import { getMintableInfoGlv } from "../glv";
+import type { MarketsInfoData } from "../types";
 import { useGlvMarketsInfo } from "../useGlvMarkets";
 import { useRpcMarketsInfoRequest } from "../useMarketsInfoRequest/useRpcMarketsInfoRequest";
 
@@ -30,6 +32,7 @@ const ETH_GLV = "0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9";
 const BTC_GLV = "0xdF03EEd325b82bC1d4Db8b49c30ecc9E05104b96";
 const ETH_USD_MARKET = "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336";
 const BTC_USD_MARKET = "0x47c031236e19d024b42f8AE6780E44A573170703";
+const DOGE_USD_MARKET = "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4";
 const WBTC_TOKEN = { ...BTC_TOKEN, ...getTokenBySymbol(ARBITRUM, "BTC", { isSynthetic: false }) };
 const BTC_INDEX_TOKEN = { ...BTC_TOKEN, ...getTokenBySymbol(ARBITRUM, "BTC", { isSynthetic: true }) };
 
@@ -41,6 +44,11 @@ const allTokens: TokensData = {
   [BTC_INDEX_TOKEN.address]: BTC_INDEX_TOKEN,
 };
 
+const DOGE_TOKEN = { ...getTokenBySymbol(ARBITRUM, "DOGE"), prices: USDC_TOKEN.prices };
+const ethDogeUsdcTokens: TokensData = { ...ethUsdcTokens, [DOGE_TOKEN.address]: DOGE_TOKEN };
+const allTokensWithDoge: TokensData = { ...allTokens, [DOGE_TOKEN.address]: DOGE_TOKEN };
+const dogeMarketInfo = { [DOGE_USD_MARKET]: MARKETS[ARBITRUM][DOGE_USD_MARKET] } as unknown as MarketsInfoData;
+
 const POOL_VALUE = 10n ** 36n;
 const ACCOUNT = "0x1111111111111111111111111111111111111111";
 
@@ -50,7 +58,10 @@ function getReturnValues(callKey: string) {
       return [ETH_GLV, BTC_GLV].map((glvToken) => {
         const { longTokenAddress, shortTokenAddress } = GLV_MARKETS[ARBITRUM][glvToken];
 
-        return { glv: { glvToken, longToken: longTokenAddress, shortToken: shortTokenAddress }, markets: [] };
+        return {
+          glv: { glvToken, longToken: longTokenAddress, shortToken: shortTokenAddress },
+          markets: glvToken === ETH_GLV ? [DOGE_USD_MARKET] : [],
+        };
       });
     case "glvTokenPriceMin":
     case "glvTokenPriceMax":
@@ -115,10 +126,18 @@ function withSwr(node: ReactNode) {
 }
 
 let glvResult: ReturnType<typeof useGlvMarketsInfo>;
-function GlvHook({ tokensData, account }: { tokensData: TokensData; account?: string }) {
+function GlvHook({
+  tokensData,
+  marketsInfoData = {},
+  account,
+}: {
+  tokensData: TokensData;
+  marketsInfoData?: MarketsInfoData;
+  account?: string;
+}) {
   glvResult = useGlvMarketsInfo(true, {
     chainId: ARBITRUM,
-    marketsInfoData: {},
+    marketsInfoData,
     tokensData,
     account,
     srcChainId: undefined,
@@ -160,23 +179,12 @@ describe("multicall requests that need token prices", () => {
 
     expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV]);
 
-    const releaseBtcGlv = holdRequestsWith(`${BTC_GLV}-prices`);
     rerender(withSwr(<GlvHook tokensData={allTokens} />));
     await flush();
-
-    expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV]);
-
-    await releaseBtcGlv();
 
     expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV, BTC_GLV]);
     expect(glvResult.glvData![BTC_GLV].poolValueMax).toBe(POOL_VALUE);
     expect(getEmptyRequestErrors()).toEqual([]);
-
-    holdRequestsWith(`${ETH_GLV}-prices`);
-    rerender(withSwr(<GlvHook tokensData={allTokens} account={ACCOUNT} />));
-    await flush();
-
-    expect(glvResult.glvData).toBeUndefined();
   });
 
   it("requests market values once market tokens are priced, without an empty request TRD-294", async () => {
@@ -204,5 +212,39 @@ describe("multicall requests that need token prices", () => {
 
     expect(rpcResult.marketsValuesData?.[BTC_USD_MARKET]?.poolValueMax).toBe(POOL_VALUE);
     expect(getEmptyRequestErrors()).toEqual([]);
+  });
+
+  it("keeps a loaded GLV while another one loads, unless its markets or the account changed TRD-294", async () => {
+    const { rerender } = render(withSwr(<GlvHook tokensData={ethDogeUsdcTokens} marketsInfoData={dogeMarketInfo} />));
+    await flush();
+
+    expect(glvResult.glvData![ETH_GLV].markets.map(({ address }) => address)).toEqual([DOGE_USD_MARKET]);
+
+    const releaseBtcGlv = holdRequestsWith(`${BTC_GLV}-prices`);
+    rerender(withSwr(<GlvHook tokensData={allTokensWithDoge} marketsInfoData={dogeMarketInfo} />));
+    await flush();
+
+    expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV]);
+
+    await releaseBtcGlv();
+
+    expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV, BTC_GLV]);
+
+    const releaseEthGlv = holdRequestsWith(`${ETH_GLV}-prices`);
+    rerender(withSwr(<GlvHook tokensData={allTokens} />));
+    await flush();
+
+    expect(() => Object.values(glvResult.glvData!).map((glv) => getMintableInfoGlv(glv, {}))).not.toThrow();
+    expect(Object.keys(glvResult.glvData!)).toEqual([BTC_GLV]);
+
+    await releaseEthGlv();
+
+    expect(glvResult.glvData![ETH_GLV].markets).toEqual([]);
+
+    holdRequestsWith(`${ETH_GLV}-prices`);
+    rerender(withSwr(<GlvHook tokensData={allTokens} account={ACCOUNT} />));
+    await flush();
+
+    expect(glvResult.glvData).toBeUndefined();
   });
 });
