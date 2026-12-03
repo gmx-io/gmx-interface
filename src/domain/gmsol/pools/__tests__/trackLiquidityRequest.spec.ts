@@ -1,6 +1,7 @@
 import { address, getAddressEncoder, getBase58Decoder } from "@solana/kit";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { getSolanaRpcUrl } from "config/rpc";
 import { getSolanaRpc } from "lib/solana/rpc";
@@ -240,3 +241,107 @@ it("restores confirmed setup without assuming the financial request executed or 
   remounted.acknowledge(request, request);
   expect(getGmsolLiquiditySubmission(request)).toBeUndefined();
 });
+
+it.each([20, 60, 520])(
+  "finds a keeper terminal event with %s newer address-history records and releases pending TRD-116",
+  async (newerCount) => {
+    localStorage.clear();
+    const actualRequest = await gmsolLiquidityPda("deposit", [GMSOL_STORE_ADDRESS, request], new Uint8Array(32));
+    const identity = {
+      owner: request,
+      request: actualRequest,
+      market: GMSOL_MARKETS[0].marketTokenAddress,
+      kind: "deposit" as const,
+    };
+    const authority = await gmsolLiquidityPda("__event_authority", []);
+    const validSignature = (n: number) => {
+      const bytes = new Uint8Array(64);
+      new DataView(bytes.buffer).setUint32(0, n, true);
+      return getBase58Decoder().decode(bytes);
+    };
+    const creation = validSignature(1),
+      keeper = validSignature(2);
+    const newer = Array.from({ length: newerCount }, (_, i) => ({
+      signature: validSignature(i + 3),
+      err: { InstructionError: [0, "InvalidAccountData"] },
+    }));
+    const history = [...newer, { signature: keeper, err: null }, { signature: creation, err: null }];
+    const readHistory = vi.fn((_: string, options: { before?: string }) => ({
+      send: async () => {
+        const start = options.before ? history.findIndex((entry) => entry.signature === options.before) + 1 : 0;
+        return history.slice(start, start + 20);
+      },
+    }));
+    let receiptAvailable = newerCount !== 60;
+    const readTx = vi.fn(() => ({
+      send: async () =>
+        receiptAvailable
+          ? {
+              transaction: { message: { accountKeys: [GMSOL_STORE_PROGRAM_ID, authority] } },
+              meta: {
+                err: null,
+                innerInstructions: [
+                  {
+                    instructions: [
+                      {
+                        programIdIndex: 0,
+                        accounts: [1],
+                        data: getBase58Decoder().decode(event(identity, 1, "", 200)),
+                      },
+                    ],
+                  },
+                ],
+              },
+            }
+          : null,
+    }));
+    vi.mocked(getSolanaRpc).mockReturnValue({
+      getSignatureStatuses: () => ({
+        send: async () => ({ value: [{ err: null, confirmationStatus: "confirmed", slot: 100n }] }),
+      }),
+      getSignaturesForAddress: readHistory,
+      getTransaction: readTx,
+    } as unknown as ReturnType<typeof getSolanaRpc>);
+    saveGmsolLiquiditySubmission({
+      owner: request,
+      request: actualRequest,
+      kind: "request",
+      identity,
+      signature: creation,
+      lastValidBlockHeight: "999",
+      confirmedSignatures: [],
+      wrappedLamports: "0",
+    });
+    const runtime = new LiquidityOperations();
+    runtime.restore(request, async () => undefined);
+    for (const timer of runtime["timers"].values()) clearTimeout(timer);
+    runtime["timers"].clear();
+    await runtime.check(request);
+    for (const timer of runtime["timers"].values()) clearTimeout(timer);
+    runtime["timers"].clear();
+    if (!receiptAvailable) {
+      expect(runtime.get(request).stage).toBe("executionPending");
+      expect(getGmsolLiquiditySubmission(request)?.signature).toBe(creation);
+      receiptAvailable = true;
+      await runtime.check(request);
+      for (const timer of runtime["timers"].values()) clearTimeout(timer);
+      runtime["timers"].clear();
+    }
+    if (newerCount > 500) {
+      expect(runtime.get(request).stage).toBe("executionPending");
+      expect(runtime.get(request).error).toContain("history is still synchronizing");
+      expect(getGmsolLiquiditySubmission(request)?.signature).toBe(creation);
+      expect(readHistory).toHaveBeenCalledTimes(25);
+      // A reload creates another runtime; the next check resumes this bounded scan.
+      const restored = new LiquidityOperations();
+      restored.restore(request, async () => undefined);
+      for (const timer of restored["timers"].values()) clearTimeout(timer);
+      restored["timers"].clear();
+      await restored.check(request);
+      expect(restored.get(request).stage).toBe("completed");
+    }
+    if (newerCount) expect(readHistory.mock.calls.some((call) => Boolean(call[1].before))).toBe(true);
+    if (newerCount <= 500) expect(runtime.get(request).stage).toBe("completed");
+    expect(getGmsolLiquiditySubmission(request)).toBeUndefined();
+  }
+);

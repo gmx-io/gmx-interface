@@ -158,9 +158,16 @@ export class LiquidityOperations {
         this.update(owner, { stage: "prepared" });
         await this.refresh(owner);
       } else if (result.identity) {
-        const outcome = await fetchGmsolLiquidityRequestOutcome(result.identity);
+        const outcome = await fetchGmsolLiquidityRequestOutcome(result.identity, result.signature);
         if (getGmsolLiquiditySubmission(owner)?.request !== result.request) return;
-        if (outcome.status === "pending") this.update(owner, { stage: "executionPending", error: undefined });
+        if (outcome.status === "pending")
+          this.update(owner, {
+            stage: "executionPending",
+            error:
+              outcome.historyComplete === false
+                ? t`Pool transaction history is still synchronizing. Check status again.`
+                : undefined,
+          });
         else {
           poolHoldingsSlotTracker.requireSlot(owner, outcome.slot, rpcUrl);
           clearGmsolLiquiditySubmission(owner, result.request);

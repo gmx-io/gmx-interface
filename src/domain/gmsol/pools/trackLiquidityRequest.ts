@@ -1,6 +1,7 @@
-import { address, getAddressDecoder, getBase58Encoder } from "@solana/kit";
+import { address, signature, getAddressDecoder, getBase58Encoder } from "@solana/kit";
 
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
+import { getSolanaRpcUrl } from "config/rpc";
 import { getSolanaRpc } from "lib/solana/rpc";
 
 import { LiquidityInstructionReader } from "./decodeLiquidityInstruction";
@@ -49,39 +50,97 @@ export function decodeGmsolLiquidityRemovedEvent(data: Uint8Array, expected: Gms
   return { status: state === 1n ? ("completed" as const) : ("cancelled" as const), reason, slot };
 }
 
-export async function fetchGmsolLiquidityRequestOutcome(expected: GmsolLiquidityRequestIdentity) {
-  const rpc = getSolanaRpc();
-  const options = () => ({ abortSignal: AbortSignal.timeout(20_000) });
-  const authority = await gmsolLiquidityPda("__event_authority", []);
-  const signatures = await rpc
-    .getSignaturesForAddress(address(expected.request), { commitment: "confirmed", limit: 20 })
-    .send(options());
-  for (const entry of signatures) {
-    if (entry.err !== null) continue;
-    const tx = await rpc
-      .getTransaction(entry.signature, { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 })
-      .send(options());
-    if (!tx?.meta || tx.meta.err !== null) continue;
-    const accounts = [
-      ...tx.transaction.message.accountKeys,
-      ...(tx.meta.loadedAddresses?.writable ?? []),
-      ...(tx.meta.loadedAddresses?.readonly ?? []),
-    ];
-    for (const group of tx.meta.innerInstructions ?? []) {
-      for (const ix of group.instructions) {
-        if (
-          accounts[ix.programIdIndex] !== GMSOL_STORE_PROGRAM_ID ||
-          ix.accounts.length !== 1 ||
-          accounts[ix.accounts[0]] !== authority
-        )
-          continue;
-        const event = decodeGmsolLiquidityRemovedEvent(
-          Uint8Array.from(getBase58Encoder().encode(ix.data) as unknown as Uint8Array),
-          expected
-        );
-        if (event) return { ...event, signature: entry.signature };
-      }
-    }
+class LiquidityHistoryProgress {
+  private cursors = new Map<string, string>();
+
+  get(key: string) {
+    return this.cursors.get(key);
   }
-  return { status: "pending" as const };
+  set(key: string, signature: string) {
+    this.cursors.set(key, signature);
+  }
+  delete(key: string) {
+    this.cursors.delete(key);
+  }
+}
+const historyCursors = new LiquidityHistoryProgress();
+const HISTORY_PAGE_SIZE = 20;
+const MAX_HISTORY_TRANSACTIONS = 500;
+
+export async function fetchGmsolLiquidityRequestOutcome(
+  expected: GmsolLiquidityRequestIdentity,
+  creationSignature?: string
+) {
+  const rpc = getSolanaRpc();
+  const signal = AbortSignal.timeout(20_000);
+  const options = () => ({ abortSignal: signal });
+  const historyKey = JSON.stringify([getSolanaRpcUrl(), expected, creationSignature]);
+  let before = historyCursors.get(historyKey);
+  const authority = await gmsolLiquidityPda("__event_authority", []);
+  for (let count = 0; count < MAX_HISTORY_TRANSACTIONS; count += HISTORY_PAGE_SIZE) {
+    signal.throwIfAborted();
+    const signatures = await rpc
+      .getSignaturesForAddress(address(expected.request), {
+        commitment: "confirmed",
+        limit: HISTORY_PAGE_SIZE,
+        ...(before ? { before: signature(before) } : {}),
+      })
+      .send(options());
+    let reachedCreation = false;
+    for (const entry of signatures) {
+      if (entry.signature === creationSignature) reachedCreation = true;
+      if (entry.err !== null) {
+        historyCursors.set(historyKey, entry.signature);
+        continue;
+      }
+      const tx = await rpc
+        .getTransaction(entry.signature, {
+          encoding: "json",
+          commitment: "confirmed",
+          maxSupportedTransactionVersion: 0,
+        })
+        .send(options());
+      if (!tx?.meta) return { status: "pending" as const, historyComplete: false };
+      if (tx.meta.err !== null) {
+        historyCursors.set(historyKey, entry.signature);
+        continue;
+      }
+      const accounts = [
+        ...tx.transaction.message.accountKeys,
+        ...(tx.meta.loadedAddresses?.writable ?? []),
+        ...(tx.meta.loadedAddresses?.readonly ?? []),
+      ];
+      for (const group of tx.meta.innerInstructions ?? []) {
+        for (const ix of group.instructions) {
+          if (
+            accounts[ix.programIdIndex] !== GMSOL_STORE_PROGRAM_ID ||
+            ix.accounts.length !== 1 ||
+            accounts[ix.accounts[0]] !== authority
+          )
+            continue;
+          const event = decodeGmsolLiquidityRemovedEvent(
+            Uint8Array.from(getBase58Encoder().encode(ix.data) as unknown as Uint8Array),
+            expected
+          );
+          if (event) {
+            historyCursors.delete(historyKey);
+            return { ...event, signature: entry.signature };
+          }
+        }
+      }
+      historyCursors.set(historyKey, entry.signature);
+      if (reachedCreation) break;
+    }
+    if (reachedCreation || !signatures.length || (!creationSignature && signatures.length < HISTORY_PAGE_SIZE)) {
+      historyCursors.delete(historyKey);
+      return creationSignature && !reachedCreation
+        ? { status: "pending" as const, historyComplete: false }
+        : { status: "pending" as const };
+    }
+    const next = signatures[signatures.length - 1].signature;
+    if (next === before) return { status: "pending" as const, historyComplete: false };
+    before = next;
+    historyCursors.set(historyKey, before);
+  }
+  return { status: "pending" as const, historyComplete: false };
 }

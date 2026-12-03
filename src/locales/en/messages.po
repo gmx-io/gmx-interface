@@ -238,6 +238,10 @@ msgstr "Telegram bot for GMX swap monitoring"
 msgid "No trades during the selected period"
 msgstr "No trades during the selected period"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Deposits are disabled for this pool."
+msgstr "Deposits are disabled for this pool."
+
 #: src/pages/AccountDashboard/dailyAndCumulativePnLDebug.tsx
 msgid "Debug values unavailable"
 msgstr "Debug values unavailable"
@@ -1819,6 +1823,10 @@ msgstr "Use {0} for gas"
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 msgid "Total margin funded"
 msgstr "Total margin funded"
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Some holdings are unavailable for trading. Your wallet and staked balances are shown below."
+msgstr "Some holdings are unavailable for trading. Your wallet and staked balances are shown below."
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient gas payment token balance in your GMX Account to cover network fees. Deposit funds and retry"
@@ -10725,10 +10733,6 @@ msgstr "Ecosystem"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 
-#: src/components/GmList/UnavailablePoolHoldings.tsx
-msgid "Some holdings cannot be valued. Trading is unavailable until pool data recovers."
-msgstr "Some holdings cannot be valued. Trading is unavailable until pool data recovers."
-
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
 msgstr "Next"
@@ -10823,6 +10827,10 @@ msgstr "Show line values in USD"
 #: src/components/TVChart/ChartHeader.tsx
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Market unavailable for trading"
+msgstr "Market unavailable for trading"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{increaseOrDecreaseText}: {0} {longShortText}"
@@ -11678,6 +11686,10 @@ msgstr "All valid codes give you at least a 5% discount. Premium affiliates (Tie
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY SHORT"
 msgstr "LIQUIDITY SHORT"
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction history is still synchronizing. Check status again."
+msgstr "Pool transaction history is still synchronizing. Check status again."
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Meme"
@@ -13707,6 +13719,7 @@ msgstr "{pools} {verb} being delisted. Withdraw your liquidity as deposits are n
 msgid "Status"
 msgstr "Status"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
 #: src/domain/gmsol/pools/GmsolLiquidityController.tsx
 msgid "Wallet balance is unavailable"
 msgstr "Wallet balance is unavailable"

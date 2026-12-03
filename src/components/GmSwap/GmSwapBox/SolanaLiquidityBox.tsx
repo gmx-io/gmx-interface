@@ -1,6 +1,9 @@
 import { Trans } from "@lingui/macro";
 import { lazy, Suspense } from "react";
 
+import { selectPoolsDetailsHasPendingInput } from "context/PoolsDetailsContext/selectors";
+import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useBlockAutoReload } from "lib/pwa/blockAutoReload";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import { Curtain } from "components/TradeBox/Curtain";
@@ -11,6 +14,7 @@ import { PoolLiquidityForm } from "./PoolLiquidityForm";
 const Controller = lazy(() => import("domain/gmsol/pools/GmsolLiquidityController"));
 
 export function SolanaLiquidityBox() {
+  useBlockAutoReload(useSelector(selectPoolsDetailsHasPendingInput));
   const { isDesktop: isInCurtain } = useBreakpoints();
   const header = <GmSwapBoxHeader isInCurtain={isInCurtain} />;
   const form = (
