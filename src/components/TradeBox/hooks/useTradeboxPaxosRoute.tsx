@@ -69,9 +69,11 @@ class PaxosQuoteChangedError extends Error {}
 export type TradeboxPaxosRoute = ReturnType<typeof useTradeboxPaxosRoute>;
 
 export function useTradeboxPaxosRoute({
+  enabled,
   setFromTokenInputValue,
   setFocusedInput,
 }: {
+  enabled: boolean;
   setFromTokenInputValue: (value: string, resetPriceImpactAndSwapSlippage?: boolean) => void;
   setFocusedInput: (input: "from" | "to") => void;
 }) {
@@ -90,7 +92,8 @@ export function useTradeboxPaxosRoute({
     storedAddMarginPositionKey !== undefined && positionsInfoData?.[storedAddMarginPositionKey]
       ? storedAddMarginPositionKey
       : undefined;
-  const { account, signer } = useWallet();
+  const { account: walletAccount, signer } = useWallet();
+  const account = enabled ? walletAccount : undefined;
   const { accountType } = useAccountType();
   const isSmartWallet = accountType === AccountType.SmartAccount;
   const {
@@ -109,7 +112,7 @@ export function useTradeboxPaxosRoute({
 
   const paxosTransitConfig = getPaxosTransitConfig(chainId);
   const api: TransitApi | undefined = isMocked ? mockTransitApi : sdk;
-  const isPaxosPair = direction !== undefined && paxosTransitConfig !== undefined && api !== undefined;
+  const isPaxosPair = enabled && direction !== undefined && paxosTransitConfig !== undefined && api !== undefined;
   const isActive = isPaxosPair && account !== undefined && fromToken !== undefined && toToken !== undefined;
   const isByPay = focusedInput === "from";
   const tokenInAddress = fromToken?.address;
@@ -278,7 +281,7 @@ export function useTradeboxPaxosRoute({
     tokenAddress: fromToken?.address,
     spender: activePaxosQuote?.transaction.to,
     amount: fromTokenAmount,
-    isEnabled: isSmartWallet && step === "idle",
+    isEnabled: enabled && isSmartWallet && step === "idle",
   });
 
   const pendingConversion = useMemo(() => {

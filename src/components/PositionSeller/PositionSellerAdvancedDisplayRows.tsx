@@ -126,7 +126,7 @@ export function PositionSellerAdvancedRows({
         isLong={position.isLong}
         visualMultiplier={position.indexToken.visualMultiplier}
       />
-      <TradeFeesRow {...fees} feesType="decrease" />
+      <TradeFeesRow {...fees} feesType="decrease" tradeMath={position.marketInfo?.tradeMath} />
       <NetworkFeeRow executionFee={executionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
 
       {isTwap ? (

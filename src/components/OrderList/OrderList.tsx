@@ -24,19 +24,18 @@ import {
   isPositionOrder,
   isSwapOrder,
   isTriggerDecreaseOrderType,
-  isTwapOrder,
   sortPositionOrders,
   sortSwapOrders,
 } from "domain/synthetics/orders";
 import { OrderTypeFilterValue } from "domain/synthetics/orders/ordersFilters";
 import { filterOrdersByUiFilters } from "domain/synthetics/orders/useOrders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
-import { helperToast } from "lib/helperToast";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useBreakpoints } from "lib/useBreakpoints";
-import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
+import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { ContractsChainId } from "sdk/configs/chains";
+import { getOrderKeys } from "sdk/utils/orders";
 
 import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
@@ -53,6 +52,7 @@ import { OrderTypeFilter } from "./filters/OrderTypeFilter";
 type Props = {
   hideActions?: boolean;
   setSelectedOrderKeys?: Dispatch<SetStateAction<string[]>>;
+  onDeselectAfterCancel?: () => void;
   selectedOrdersKeys?: string[];
   selectedPositionOrderKey?: string;
   setSelectedPositionOrderKey?: Dispatch<SetStateAction<string | undefined>>;
@@ -67,6 +67,7 @@ type Props = {
 export function OrderList({
   selectedOrdersKeys,
   setSelectedOrderKeys,
+  onDeselectAfterCancel,
   selectedPositionOrderKey,
   setSelectedPositionOrderKey,
   marketsDirectionsFilter,
@@ -145,21 +146,20 @@ export function OrderList({
   }
 
   async function onCancelOrder(order: OrderInfo) {
-    if (hasOutdatedUi) {
-      helperToast.error(getPageOutdatedError());
-      return;
-    }
-
-    const orderKeys = isTwapOrder(order) ? order.orders.map((o) => o.key) : [order.key];
+    const orderKeys = getOrderKeys(order);
     setCancellingOrdersKeys((prev) => [...prev, ...orderKeys]);
 
     try {
-      await sendCancelOrdersTxn({ orders: [order], collateralSymbol: order.initialCollateralToken.symbol }).catch(
-        reportHandledRejection("orderList.cancel")
-      );
+      await sendCancelOrdersTxn({
+        orders: [order],
+        collateralSymbol: order.initialCollateralToken.symbol,
+        blockOutdatedEvmUi: hasOutdatedUi,
+        onDeselect: onDeselectAfterCancel,
+      });
+    } catch (error) {
+      reportHandledRejection("orderList.cancel")(error);
     } finally {
       setCancellingOrdersKeys((prev) => prev.filter((k) => !orderKeys.includes(k)));
-      setSelectedOrderKeys?.(EMPTY_ARRAY);
     }
   }
 

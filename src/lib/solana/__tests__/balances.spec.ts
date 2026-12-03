@@ -24,6 +24,7 @@ const amount = 9007199254740993n;
 const walletTokens = GMSOL_TOKENS;
 const token = walletTokens.find((token) => token.symbol === "WSOL")!;
 const token2022 = GMSOL_TOKENS.find((token) => token.tokenProgram !== SOLANA_TOKEN_PROGRAM_ID)!;
+const wsolAta = "aqxoAhCwpy3oB1BpNw9hL1HdLYLgPpbPjzxDrrQj3Fs";
 
 function tokenAccount(mint = token.address, program: string = token.tokenProgram, size = 165) {
   const bytes = new Uint8Array(size);
@@ -97,27 +98,37 @@ describe("configured Solana balances", () => {
       walletTokens.length - (account.bytes[64] ? 1 : 0)
     );
     expect(calls.flat()[0]).toBe(owner);
-    expect(calls.flat()[walletTokens.indexOf(token) + 1]).toBe("aqxoAhCwpy3oB1BpNw9hL1HdLYLgPpbPjzxDrrQj3Fs");
+    expect(calls.flat()[walletTokens.indexOf(token) + 1]).toBe(wsolAta);
     expect(new Set(calls.flat()).size).toBe(walletTokens.length + 1);
     expect(calls.map((batch) => batch.length)).toEqual([walletTokens.length + 1]);
     expect(Object.keys(balances)).toEqual([GMSOL_NATIVE_TOKEN.address, ...walletTokens.map((token) => token.address)]);
   });
 
-  it.each(["mint", "owner", "program", "state", "size", "rpc", "nativeOwner"])(
-    "rejects invalid %s instead of reporting a partial snapshot",
-    async (failure) => {
-      const account = tokenAccount();
-      if (failure === "mint") account.bytes.fill(0, 0, 32);
-      if (failure === "owner") account.bytes.fill(1, 32, 64);
-      if (failure === "program") account.program = SOLANA_SYSTEM_PROGRAM_ID;
-      if (failure === "state") account.bytes[108] = 0;
-      if (failure === "size") account.bytes = account.bytes.slice(0, 164);
-      mockRpc(account, failure);
-      await expect(fetchSolanaBalances({ owner, tokens: walletTokens })).rejects.toThrow();
-    }
-  );
+  it.each([
+    ["mint", `Invalid Solana token account data: ${wsolAta}`],
+    ["owner", `Invalid Solana token account data: ${wsolAta}`],
+    ["program", `Invalid Solana token program for account: ${wsolAta}`],
+    ["state", `Invalid Solana token account data: ${wsolAta}`],
+    ["size", `Invalid Solana token account size: ${wsolAta}`],
+    ["rpc", undefined],
+    ["nativeOwner", `Invalid Solana wallet account: ${owner}`],
+  ])("rejects invalid %s instead of reporting a partial snapshot", async (failure, message) => {
+    const account = tokenAccount();
+    if (failure === "mint") account.bytes.fill(0, 0, 32);
+    if (failure === "owner") account.bytes.fill(1, 32, 64);
+    if (failure === "program") account.program = SOLANA_SYSTEM_PROGRAM_ID;
+    if (failure === "state") account.bytes[108] = 0;
+    if (failure === "size") account.bytes = account.bytes.slice(0, 164);
+    mockRpc(account, failure);
+    await expect(fetchSolanaBalances({ owner, tokens: walletTokens })).rejects.toThrow(message);
+  });
 
-  it.each(["valid", "account-type", "header", "length"])("validates Token-2022 extensions: %s", (mode) => {
+  it.each([
+    ["valid", undefined],
+    ["account-type", "Invalid Token-2022 account type"],
+    ["header", "Truncated Token-2022 extension header"],
+    ["length", "Truncated Token-2022 extension data"],
+  ])("validates Token-2022 extensions: %s", (mode, message) => {
     const fixture = tokenAccount(token2022.address, token2022.tokenProgram, mode === "header" ? 168 : 170);
     if (mode === "account-type") fixture.bytes[165] = 1;
     if (mode === "header" || mode === "length") fixture.bytes[166] = 1;
@@ -134,7 +145,7 @@ describe("configured Solana balances", () => {
         ata: "A3k6WpTFtWMtFfiNGbAKi3Y3WEELwqMXK6bMLaUaH4j5",
       });
     if (mode === "valid") expect(decode()).toBe(amount);
-    else expect(decode).toThrow();
+    else expect(decode).toThrow(message);
   });
 
   it("reads other balances when an ATA is prefunded but not initialized", async () => {

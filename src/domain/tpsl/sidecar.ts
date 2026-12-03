@@ -4,6 +4,12 @@ import { getIsGmxAccountOrder } from "domain/synthetics/express/feeBalance";
 import type { MarketInfo } from "domain/synthetics/markets";
 import { getMarketIndexName, getMarketPoolName } from "domain/synthetics/markets";
 import { DecreasePositionSwapType, OrderType, PositionOrderInfo } from "domain/synthetics/orders";
+import {
+  OrderBatchEntryList,
+  type OrderBatchEntryRef,
+  type OrderBatchUpdateParams,
+} from "domain/synthetics/orders/orderBatch";
+import { getOrderBatchUpdateInitial } from "domain/synthetics/orders/orderBatchUpdateInitial";
 import type { PositionInfo, PositionInfoLoaded } from "domain/synthetics/positions";
 import { getPendingMockPosition } from "domain/synthetics/positions/usePositions";
 import type { TokenData } from "domain/synthetics/tokens";
@@ -11,14 +17,11 @@ import { getDecreasePositionAmounts } from "domain/synthetics/trade";
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { bigMath } from "sdk/utils/bigmath";
 import {
-  buildDecreaseOrderPayload,
-  buildUpdateOrderPayload,
   CancelOrderTxnParams,
-  CreateOrderTxnParams,
   DecreasePositionOrderParams,
   getCancelOrderParams,
   getOrderPayoutAddresses,
-  UpdateOrderTxnParams,
+  UpdateOrderParams,
 } from "sdk/utils/orderTransactions";
 import { getCollateralAmountInIndexTokens } from "sdk/utils/positions";
 
@@ -112,15 +115,21 @@ export function buildTpSlPositionInfo(p: BuildTpSlPositionInfoParams): PositionI
     return undefined;
   }
 
-  const pending = getPendingMockPosition({
-    isIncrease: p.isIncrease,
-    positionKey: p.positionKey,
-    sizeDeltaUsd,
-    sizeDeltaInTokens,
-    collateralDeltaAmount,
-    updatedAt: Date.now(),
-    updatedAtBlock: 0n,
-  });
+  // A Solana preview has no position account until one is returned by the API.
+  // Keep that identity absent instead of hashing base58 addresses as EVM addresses.
+  const contractKey = p.marketInfo.tradeMath === "gmsol" ? p.existingPosition?.contractKey ?? "" : undefined;
+  const pending = getPendingMockPosition(
+    {
+      isIncrease: p.isIncrease,
+      positionKey: p.positionKey,
+      sizeDeltaUsd,
+      sizeDeltaInTokens,
+      collateralDeltaAmount,
+      updatedAt: Date.now(),
+      updatedAtBlock: 0n,
+    },
+    contractKey
+  );
 
   const indexName = getMarketIndexName(p.marketInfo);
   const poolName = getMarketPoolName(p.marketInfo);
@@ -244,7 +253,7 @@ export type TpSlPayloadEntry = TpSlCreatePayloadEntry & {
   existingFullCloseOrder?: PositionOrderInfo;
 };
 
-export function buildTpSlCreatePayloads(p: {
+type TpSlCreateInputs = {
   autoCancelOrdersLimit: number;
   chainId: number;
   account: string | undefined;
@@ -254,7 +263,11 @@ export function buildTpSlCreatePayloads(p: {
   isLong: boolean | undefined;
   entries: TpSlCreatePayloadEntry[];
   userReferralCode: string | undefined;
-}) {
+};
+
+export function buildTpSlCreateParams(
+  p: TpSlCreateInputs & { tradeMath: MarketInfo["tradeMath"] }
+): DecreasePositionOrderParams[] {
   if (
     !p.account ||
     !p.marketAddress ||
@@ -271,21 +284,30 @@ export function buildTpSlCreatePayloads(p: {
     Boolean(item.amounts)
   );
 
-  return validEntries.map((item, i) => {
+  const isGmsol = p.tradeMath === "gmsol";
+  if (
+    isGmsol &&
+    validEntries.some(
+      ({ amounts }) =>
+        amounts.triggerOrderType !== OrderType.LimitDecrease && amounts.triggerOrderType !== OrderType.StopLossDecrease
+    )
+  )
+    return [];
+  return validEntries.map((item, i): DecreasePositionOrderParams => {
     const amounts = item.amounts;
 
-    return buildDecreaseOrderPayload({
-      chainId: p.chainId as any,
+    return {
+      chainId: p.chainId as DecreasePositionOrderParams["chainId"],
       receiver: account,
       collateralDeltaAmount: amounts.collateralDeltaAmount ?? 0n,
       collateralTokenAddress,
       sizeDeltaUsd: item.sizeDeltaUsd ?? amounts.sizeDeltaUsd,
       sizeDeltaInTokens: amounts.sizeDeltaInTokens,
-      referralCode: p.userReferralCode,
-      uiFeeReceiver: UI_FEE_RECEIVER_ACCOUNT,
+      referralCode: isGmsol ? undefined : p.userReferralCode,
+      uiFeeReceiver: isGmsol ? undefined : UI_FEE_RECEIVER_ACCOUNT,
       allowedSlippage: 0,
       orderType: amounts.triggerOrderType ?? OrderType.LimitDecrease,
-      autoCancel: i < p.autoCancelOrdersLimit,
+      autoCancel: !isGmsol && i < p.autoCancelOrdersLimit,
       swapPath: [],
       externalSwapQuote: undefined,
       marketAddress,
@@ -296,14 +318,14 @@ export function buildTpSlCreatePayloads(p: {
       receiveTokenAddress: collateralTokenAddress,
       minOutputUsd: 0n,
       decreasePositionSwapType: amounts.decreaseSwapType ?? DecreasePositionSwapType.NoSwap,
-      executionFeeAmount: item.executionFeeAmount ?? 0n,
-      executionGasLimit: item.executionGasLimit ?? 0n,
+      executionFeeAmount: isGmsol ? 0n : item.executionFeeAmount ?? 0n,
+      executionGasLimit: isGmsol ? 0n : item.executionGasLimit ?? 0n,
       validFromTime: 0n,
-    });
+    };
   });
 }
 
-export function buildTpSlBatchPayloads(p: {
+export type TpSlBatchInputs = {
   autoCancelOrdersLimit: number;
   chainId: number;
   account: string | undefined;
@@ -316,59 +338,58 @@ export function buildTpSlBatchPayloads(p: {
   isOrdersLoading: boolean;
   entries: TpSlPayloadEntry[];
   userReferralCode: string | undefined;
-}): {
-  createOrderParams: CreateOrderTxnParams<DecreasePositionOrderParams>[];
-  updateOrderParams: UpdateOrderTxnParams[];
-  cancelOrderParams: CancelOrderTxnParams[];
-} {
-  if (p.isGmxAccountPosition === undefined || p.isOrdersLoading) {
-    return { createOrderParams: [], updateOrderParams: [], cancelOrderParams: [] };
+};
+
+export function buildTpSlBatchParams(p: TpSlBatchInputs & { tradeMath: MarketInfo["tradeMath"] }) {
+  const rowEntries: (OrderBatchEntryRef | undefined)[] = new Array(p.entries.length).fill(undefined);
+  const isGmsol = p.tradeMath === "gmsol";
+  if ((!isGmsol && p.isGmxAccountPosition === undefined) || p.isOrdersLoading) {
+    return { createOrderParams: [], updateOrderParams: [], cancelOrderParams: [], rowEntries };
   }
 
-  const updateOrderParams: UpdateOrderTxnParams[] = [];
+  const updateOrderParams: OrderBatchUpdateParams[] = [];
   const cancelOrderParams: CancelOrderTxnParams[] = [];
   const createEntries: TpSlCreatePayloadEntry[] = [];
 
-  for (const entry of p.entries) {
-    const replacesExisting = Boolean(entry.amounts?.isFullClose && entry.existingFullCloseOrder);
-
-    if (replacesExisting && entry.amounts && entry.existingFullCloseOrder) {
+  for (const [index, entry] of p.entries.entries()) {
+    if (!entry.amounts) continue;
+    if (entry.amounts.isFullClose && entry.existingFullCloseOrder) {
       const order = entry.existingFullCloseOrder;
       const nextSwapType = entry.amounts.decreaseSwapType ?? DecreasePositionSwapType.NoSwap;
       const movesPayoutToPositionBalance =
-        getIsGmxAccountOrder(order) !== p.isGmxAccountPosition && p.isGmxAccount === p.isGmxAccountPosition;
+        !isGmsol && getIsGmxAccountOrder(order) !== p.isGmxAccountPosition && p.isGmxAccount === p.isGmxAccountPosition;
 
       // updateOrder before 2.2.1 can't change decreasePositionSwapType, so cancel + recreate when it differs.
       if (nextSwapType === order.decreasePositionSwapType && !movesPayoutToPositionBalance) {
-        updateOrderParams.push(
-          buildUpdateOrderPayload({
-            chainId: p.chainId as any,
-            indexTokenAddress: order.indexToken.address,
-            orderKey: order.key,
-            orderType: order.orderType,
-            sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD,
-            triggerPrice: entry.amounts.triggerPrice ?? 0n,
-            acceptablePrice: entry.amounts.acceptablePrice ?? 0n,
-            minOutputAmount: order.minOutputAmount,
-            autoCancel: order.autoCancel,
-            validFromTime: 0n,
-            decreasePositionSwapType: order.decreasePositionSwapType,
-            executionFeeTopUp: bigMath.max(0n, (entry.executionFeeAmount ?? 0n) - order.executionFee),
-            executionGasLimit: entry.executionGasLimit,
-            ...getOrderPayoutAddresses(order),
-          })
-        );
-        createEntries.push({ ...entry, amounts: undefined });
-      } else {
-        cancelOrderParams.push(...getCancelOrderParams(order));
-        createEntries.push(entry);
+        rowEntries[index] = { list: OrderBatchEntryList.Update, index: updateOrderParams.length };
+        updateOrderParams.push({
+          ...(isGmsol ? { initial: getOrderBatchUpdateInitial(order) } : {}),
+          chainId: p.chainId as UpdateOrderParams["chainId"],
+          indexTokenAddress: order.indexToken.address,
+          orderKey: order.key,
+          orderType: order.orderType,
+          sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+          triggerPrice: entry.amounts.triggerPrice ?? 0n,
+          acceptablePrice: entry.amounts.acceptablePrice ?? 0n,
+          minOutputAmount: order.minOutputAmount,
+          autoCancel: isGmsol ? false : order.autoCancel,
+          validFromTime: 0n,
+          decreasePositionSwapType: order.decreasePositionSwapType,
+          executionFeeTopUp: isGmsol ? 0n : bigMath.max(0n, (entry.executionFeeAmount ?? 0n) - order.executionFee),
+          executionGasLimit: isGmsol ? 0n : entry.executionGasLimit,
+          ...getOrderPayoutAddresses(order),
+        });
+        continue;
       }
-    } else {
-      createEntries.push(entry);
+      cancelOrderParams.push(...getCancelOrderParams(order));
     }
+
+    rowEntries[index] = { list: OrderBatchEntryList.Create, index: createEntries.length };
+    createEntries.push(entry);
   }
 
-  const createOrderParams = buildTpSlCreatePayloads({
+  const createOrderParams = buildTpSlCreateParams({
+    tradeMath: p.tradeMath,
     autoCancelOrdersLimit: p.autoCancelOrdersLimit,
     chainId: p.chainId,
     account: p.account,
@@ -379,6 +400,19 @@ export function buildTpSlBatchPayloads(p: {
     entries: createEntries,
     userReferralCode: p.userReferralCode,
   });
+  if (createOrderParams.length !== createEntries.length) {
+    if (isGmsol) {
+      return {
+        createOrderParams: [],
+        updateOrderParams: [],
+        cancelOrderParams: [],
+        rowEntries: rowEntries.fill(undefined),
+      };
+    }
+    // The EVM encoder historically omits creates when their shared target is missing, but still allows updates.
+    for (const [index, ref] of rowEntries.entries())
+      if (ref?.list === OrderBatchEntryList.Create) rowEntries[index] = undefined;
+  }
 
-  return { createOrderParams, updateOrderParams, cancelOrderParams };
+  return { createOrderParams, updateOrderParams, cancelOrderParams, rowEntries };
 }

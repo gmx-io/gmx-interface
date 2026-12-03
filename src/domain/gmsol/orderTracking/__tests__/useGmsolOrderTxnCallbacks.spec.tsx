@@ -1,0 +1,392 @@
+import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
+import { createSolanaRpcFromTransport, isJsonRpcPayload, type RpcTransport } from "@solana/kit";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
+import { toast, ToastContainer, type ToastTransitionProps } from "react-toastify";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { setAbFlagEnabled } from "config/ab";
+import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
+import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
+import {
+  createPreparedSubmissionError,
+  GmsolSubmissionExpiredError,
+  GmsolTransactionError,
+} from "domain/gmsol/transactions/errors";
+import { gmsolOrderSubmitter } from "domain/gmsol/transactions/GmsolOrderSubmitter";
+import {
+  getPendingGmsolSubmission,
+  setPendingGmsolSubmission,
+  type GmsolSubmissionOrigin,
+} from "domain/gmsol/transactions/pendingSubmission";
+import {
+  checkGmsolOrderTxn,
+  type GmsolOrderTxnCallback,
+  type GmsolOrderTxnCtx,
+  type GmsolTxnConfirmedParams,
+  type GmsolTxnSentParams,
+} from "domain/gmsol/transactions/sendGmsolOrderTxn";
+import { metrics } from "lib/metrics/Metrics";
+import { solanaActiveSession } from "lib/solana/activeSession";
+import { SolanaRpcTracker } from "lib/solana/rpc";
+import { TxnEventBuilder } from "lib/transactions/types";
+import { GmxApiSdk } from "sdk/clients/v2";
+
+import { gmsolOrderNotifications } from "../GmsolOrderNotificationStore";
+import { useGmsolOrderTxnCallbacks } from "../useGmsolOrderTxnCallbacks";
+import * as tracking from "../watchSubmittedOrders";
+import { readFixtureOrderCreation, readFixtureReceipt } from "./orderEventFixtures";
+
+const { receipt: creationReceipt, ...creation } = readFixtureOrderCreation(0);
+const executionReceipt = readFixtureReceipt(1);
+const { receipt: otherCreationReceipt, ...otherCreation } = readFixtureOrderCreation(2);
+const cancellationReceipt = readFixtureReceipt(3);
+const otherSignature = otherCreation.signature;
+
+// The real container delivers onClose synchronously, without relying on a CSS animation in the test DOM.
+function WithoutAnimation({ children, isIn, done }: ToastTransitionProps) {
+  useEffect(() => {
+    if (!isIn) done();
+  }, [done, isIn]);
+  return <>{children}</>;
+}
+
+function mount(onNativePayWrapped?: (origin: GmsolSubmissionOrigin | undefined) => boolean) {
+  let callback!: GmsolOrderTxnCallback;
+  const ids: number[] = [];
+  function Probe() {
+    callback = useGmsolOrderTxnCallbacks({ onNativePayWrapped });
+    useEffect(
+      () =>
+        toast.onChange(({ status, id }) => {
+          if (status === "added" && typeof id === "number") ids.push(id);
+        }),
+      []
+    );
+    return <ToastContainer transition={WithoutAnimation} />;
+  }
+  render(
+    <I18nProvider i18n={i18n}>
+      <GmxSdkProvider>
+        <Probe />
+      </GmxSdkProvider>
+    </I18nProvider>
+  );
+  return {
+    callback,
+    emit: (event: Parameters<GmsolOrderTxnCallback>[0]) => act(() => callback(event)),
+    state: () => gmsolOrderNotifications.getNotification(ids[ids.length - 1]),
+    ids,
+  };
+}
+
+function events({
+  step,
+  ...overrides
+}: Omit<Partial<GmsolOrderTxnCtx>, "step"> & { step?: Partial<GmsolOrderTxnCtx["step"]> } = {}) {
+  return new TxnEventBuilder<GmsolOrderTxnCtx, GmsolTxnSentParams, GmsolTxnConfirmedParams>({
+    batchId: "batch",
+    origin: "tradebox",
+    session: solanaActiveSession.getSession()!,
+    step: { index: 0, count: 1, operation: "create", titles: [], entries: [], trackExecution: true, ...step },
+    transaction: undefined,
+    ...overrides,
+  });
+}
+
+// Only the I/O is replaced. The RPC client, receipt decoder, watcher, account refresh and toast store are real.
+function replayOrderRpc() {
+  const histories = new Map([
+    [creation.orderAddresses[0], [executionReceipt, creationReceipt]],
+    [otherCreation.orderAddresses[0], [cancellationReceipt, otherCreationReceipt]],
+  ]);
+  const receipts = [...histories.values()].flat();
+  const receiptReads: string[] = [];
+  async function transport<T>({ payload, signal }: Parameters<RpcTransport>[0]): Promise<T> {
+    signal?.throwIfAborted();
+    if (!isJsonRpcPayload(payload) || !Array.isArray(payload.params) || !("id" in payload)) {
+      throw new Error("Invalid recorded RPC request");
+    }
+    const { method, params } = payload;
+    let result: unknown;
+    if (method === "getSignatureStatuses" && params[0][0] === creation.signature) {
+      result = {
+        context: { slot: creation.slot },
+        value: [{ slot: creation.slot, confirmationStatus: "confirmed", confirmations: 1, err: null }],
+      };
+    } else if (method === "getSignaturesForAddress") {
+      result = histories
+        .get(params[0])
+        ?.map(({ transaction, slot }) => ({ signature: transaction.signatures[0], slot, err: null }));
+    } else if (method === "getTransaction") {
+      receiptReads.push(params[0]);
+      result = receipts.find(({ transaction }) => transaction.signatures[0] === params[0]);
+    }
+    if (!result) throw new Error(`Unexpected replay request: ${method} ${params[0]}`);
+    return { jsonrpc: "2.0", id: payload.id, result } as T;
+  }
+  vi.spyOn(SolanaRpcTracker.prototype, "getRpc").mockReturnValue(createSolanaRpcFromTransport(transport));
+  return receiptReads;
+}
+
+function observeOrderTracking() {
+  const receiptReads = replayOrderRpc();
+  const watch = vi.spyOn(tracking, "watchSubmittedOrders");
+  const refreshes: [string, number | undefined][] = [];
+  const readAccount = async ({ address, minContextSlot, onResponse }: Parameters<GmxApiSdk["fetchOrders"]>[0]) => {
+    refreshes.push([address, minContextSlot]);
+    onResponse?.({ slot: Number(address === creation.owner ? executionReceipt.slot : cancellationReceipt.slot) });
+    return [];
+  };
+  vi.spyOn(GmxApiSdk.prototype, "fetchOrders").mockImplementation(readAccount);
+  vi.spyOn(GmxApiSdk.prototype, "fetchPositionsInfo").mockImplementation(readAccount);
+  return { watch, refreshes, receiptReads };
+}
+
+beforeEach(() => {
+  i18n.load("en", {});
+  i18n.activate("en");
+  setAbFlagEnabled("solanaNetwork", true);
+  setIsSolanaNetworkSelected(true);
+  solanaActiveSession.publishWallet({ address: creation.owner, signTransaction: undefined });
+});
+afterEach(() => {
+  act(() => solanaActiveSession.publishWallet(undefined));
+  cleanup();
+  setPendingGmsolSubmission(creation.owner, undefined);
+  setIsSolanaNetworkSelected(false);
+  setAbFlagEnabled("solanaNetwork", false);
+  vi.restoreAllMocks();
+});
+
+describe("GMSOL order notifications from transaction events", () => {
+  it.each(["before send", "accepted", "expired"] as const)("keeps only conclusive failure evidence: %s", (stage) => {
+    const { emit, state } = mount();
+    const report = vi.spyOn(metrics, "pushError");
+    const e = events();
+    emit(e.Submitted());
+    if (stage !== "before send") emit(e.Sent({ type: "solana", signature: creation.signature }));
+    expect(state()).toMatchObject({ submission: "sending", signatures: [] });
+    const error = stage === "expired" ? new GmsolSubmissionExpiredError(creation.signature) : new Error(stage);
+    emit(e.Error(error));
+    expect(state()).toMatchObject({
+      submission: stage === "accepted" ? "unknown" : "failed",
+      signatures: stage === "accepted" ? [creation.signature] : [],
+      failure: stage === "expired" ? "expired" : undefined,
+    });
+    expect(report.mock.calls).toEqual([[error, "solana.order"]]);
+  });
+
+  it.each([
+    ["tradebox", 7n, "current", "paySetToWsol"],
+    ["editCollateral", 7n, "current", "prepared"],
+    [undefined, 7n, "current", "prepared"],
+    ["tradebox", 0n, "current", "prepared"],
+    ["tradebox", 7n, "no handler", "prepared"],
+    ["tradebox", 7n, "ended", undefined],
+  ] as const)("routes prepared Pay by record origin: %s, %s, %s", (origin, wrappedLamports, mode, failure) => {
+    const origins: (GmsolSubmissionOrigin | undefined)[] = [];
+    const onWrapped = (recordOrigin: GmsolSubmissionOrigin | undefined) => {
+      origins.push(recordOrigin);
+      return recordOrigin === "tradebox";
+    };
+    const { emit, state, ids } = mount(mode === "no handler" ? undefined : onWrapped);
+    const e = events({ origin });
+    const report = vi.spyOn(metrics, "pushError");
+    emit(e.Submitted());
+    if (mode === "ended") {
+      act(() => solanaActiveSession.publishWallet(undefined));
+      act(() => solanaActiveSession.publishWallet({ address: creation.owner, signTransaction: undefined }));
+      emit(e.Submitted()); // even a late toast opener has the old identity
+    }
+    const error = createPreparedSubmissionError({
+      parentError: new Error("prepared"),
+      confirmedSignatures: [creation.signature],
+      wrappedLamports,
+    });
+    emit(e.Error(error));
+    expect(ids).toHaveLength(1);
+    expect(origins).toEqual(wrappedLamports > 0n && mode === "current" ? [origin] : []);
+    if (mode === "ended") expect(state()).toBeUndefined();
+    else expect(state()).toMatchObject({ submission: "failed", failure, signatures: [creation.signature] });
+    expect(report.mock.calls).toEqual([[error, "solana.order"]]);
+  });
+
+  it("reports a throwing Pay handler separately from the reconciled preparation that called it", async () => {
+    replayOrderRpc();
+    setPendingGmsolSubmission(creation.owner, {
+      signature: creation.signature,
+      orderAddresses: [],
+      operation: "prepare",
+      origin: "tradebox",
+      ownWrapLamports: "7",
+    });
+    const handlerError = new Error("Pay handler failed");
+    const callbackErrors: unknown[] = [];
+    const { callback, state } = mount((origin) => {
+      expect(origin).toBe("tradebox");
+      throw handlerError;
+    });
+    const report = vi.spyOn(metrics, "pushError");
+    await act(async () => {
+      const confirmed = await checkGmsolOrderTxn({
+        origin: "close",
+        target: { positionKey: undefined, orderKey: undefined },
+        acquire: (request) =>
+          gmsolOrderSubmitter.acquire({
+            ...request,
+            onConfirmed: () => {
+              throw new Error("A preparation is not a placed order");
+            },
+          }),
+        callback,
+        onCallbackError: (error) => callbackErrors.push(error),
+      });
+      expect(confirmed).toBe(false);
+    });
+    expect(getPendingGmsolSubmission(creation.owner)).toBeUndefined();
+    expect(state()).toMatchObject({ submission: "failed", failure: "prepared", signatures: [creation.signature] });
+    expect(callbackErrors).toEqual([handlerError]);
+    expect(report.mock.calls).toEqual([[expect.any(GmsolTransactionError), "solana.order"]]);
+  });
+
+  it.each([
+    ["visible", true],
+    ["dismissed", true],
+    ["visible", false],
+    ["dismissed", false],
+    ["later unknown", true],
+  ] as const)("consumes a terminal step once: %s, trackExecution=%s", async (outcome, trackExecution) => {
+    const { watch, refreshes, receiptReads } = observeOrderTracking();
+    const report = vi.spyOn(metrics, "pushError");
+    const { emit, state, ids } = mount();
+    const first = events({ transaction: { index: 0, count: 2 }, step: { trackExecution } });
+    const last = events({ transaction: { index: 1, count: 2 }, step: { trackExecution } });
+    emit(first.Submitted());
+    const firstSignature = outcome === "later unknown" ? creation.signature : otherSignature;
+    emit(first.Sent({ type: "solana", signature: firstSignature }));
+    emit(
+      first.Confirmed({
+        signature: firstSignature,
+        slot: creation.slot,
+        trackingRequest: outcome === "later unknown" ? creation : undefined,
+      })
+    );
+    expect(state()).toMatchObject({ submission: "sending", isTracking: false });
+    if (outcome === "dismissed") act(() => toast.dismiss(ids[0]));
+    const confirmed = last.Confirmed({ ...creation, trackingRequest: creation });
+    let financialError: GmsolTransactionError | undefined;
+    if (outcome === "later unknown") {
+      emit(last.Sent({ type: "solana", signature: otherSignature }));
+      financialError = new GmsolTransactionError({
+        parentError: new Error("confirmation timed out"),
+        errorContext: "pending",
+        confirmedSignatures: [creation.signature],
+        submittedSignatures: [creation.signature, otherSignature],
+        pendingSignature: otherSignature,
+        failedSignature: undefined,
+        wrappedLamports: 0n,
+        trackingRequests: [{ ...creation, owner: "other-owner" }, { ...creation, signature: otherSignature }, creation],
+      });
+      emit(last.Error(financialError));
+    } else {
+      emit(last.Sent({ type: "solana", signature: creation.signature }));
+      emit(confirmed);
+    }
+    emit(confirmed);
+    emit(last.Error(new Error("Already terminal")));
+    expect(watch).toHaveBeenCalledTimes(trackExecution ? 1 : 0);
+    expect(report.mock.calls).toEqual(financialError ? [[financialError, "solana.order"]] : []);
+    if (trackExecution) {
+      const floor = Number(executionReceipt.slot);
+      await waitFor(() =>
+        expect(refreshes).toEqual([
+          [creation.owner, floor],
+          [creation.owner, floor],
+        ])
+      );
+      expect(receiptReads).toEqual([creation.signature, executionReceipt.transaction.signatures[0]]);
+    } else {
+      expect(receiptReads).toEqual([]);
+      expect(refreshes).toEqual([]);
+    }
+    expect(ids).toHaveLength(1);
+    if (outcome === "dismissed") {
+      expect(state()).toBeUndefined();
+    } else {
+      expect(state()).toMatchObject({
+        execution: trackExecution ? "executed" : "unresolved",
+        executionSignature: trackExecution ? executionReceipt.transaction.signatures[0] : undefined,
+        submission: outcome === "later unknown" ? "unknown" : "submitted",
+        signatures: [firstSignature, outcome === "later unknown" ? otherSignature : creation.signature],
+      });
+    }
+  });
+
+  it("tracks distinct steps and batches and a second wallet's order, even when its step ID is reused", async () => {
+    const { watch } = observeOrderTracking();
+    const report = vi.spyOn(metrics, "pushError");
+    const { emit, state, ids } = mount();
+    const first = events({ batchId: "A", step: { index: 0, count: 2 } });
+    const second = events({ batchId: "A", step: { index: 1, count: 2 } });
+    const anotherBatch = events({ batchId: "B" });
+    for (const step of [first, second, anotherBatch]) {
+      emit(step.Submitted());
+      emit(step.Confirmed({ ...creation, trackingRequest: creation }));
+      await waitFor(() => expect(state()).toMatchObject({ execution: "executed", isTracking: false }));
+    }
+    act(() => solanaActiveSession.publishWallet({ address: otherCreation.owner, signTransaction: undefined }));
+    const next = events({ batchId: "A" });
+    emit(next.Submitted());
+    emit(first.Confirmed({ ...creation, trackingRequest: creation }));
+    emit(first.Error(new Error("Old completed session")));
+    expect(state()).toMatchObject({ submission: "sending" });
+    emit(next.Confirmed({ ...otherCreation, trackingRequest: otherCreation }));
+    await waitFor(() => expect(state()).toMatchObject({ execution: "cancelled", isTracking: false }));
+    expect(watch.mock.calls.map(([{ requests }]) => requests)).toEqual([
+      [creation],
+      [creation],
+      [creation],
+      [otherCreation],
+    ]);
+    expect(report).not.toHaveBeenCalled();
+    expect(ids).toHaveLength(4);
+  });
+
+  it.each(["confirmed", "error"] as const)("only consumes the first stale terminal after dismissal: %s", (first) => {
+    const { watch, receiptReads, refreshes } = observeOrderTracking();
+    const report = vi.spyOn(metrics, "pushError");
+    const wrapped: (GmsolSubmissionOrigin | undefined)[] = [];
+    const { emit, state, ids } = mount((origin) => {
+      wrapped.push(origin);
+      return true;
+    });
+    const old = events();
+    emit(old.Submitted());
+    act(() => toast.dismiss(ids[0]));
+    act(() => solanaActiveSession.publishWallet(undefined));
+    act(() => solanaActiveSession.publishWallet({ address: creation.owner, signTransaction: undefined }));
+    const current = events({ step: { trackExecution: false } });
+    emit(current.Submitted());
+    const confirmed = old.Confirmed({ ...creation, trackingRequest: creation });
+    const error = createPreparedSubmissionError({
+      parentError: new Error("Old account preparation confirmed"),
+      confirmedSignatures: [creation.signature],
+      wrappedLamports: 7n,
+    });
+    if (first === "confirmed") emit(confirmed);
+    emit(old.Error(error));
+    emit(confirmed);
+    emit(old.Error(new Error("Already terminal")));
+    expect(state()).toMatchObject({ submission: "sending" });
+    emit(current.Confirmed({ ...creation, trackingRequest: creation }));
+    expect(state()).toMatchObject({ submission: "submitted", signatures: [creation.signature] });
+    expect(report.mock.calls).toEqual(first === "error" ? [[error, "solana.order"]] : []);
+    expect(watch).not.toHaveBeenCalled();
+    expect(receiptReads).toEqual([]);
+    expect(refreshes).toEqual([]);
+    expect(wrapped).toEqual([]);
+    expect(ids).toHaveLength(2);
+  });
+});
