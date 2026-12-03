@@ -36,10 +36,6 @@ msgstr "지갑이 연결되지 않음"
 msgid "No rewards selected"
 msgstr "선택된 보상 없음"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Pear Protocol"
-msgstr "Pear Protocol"
-
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -84,11 +80,6 @@ msgstr "입금 요청"
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Sign each transaction on-chain using your own RPC, typically provided by your wallet.<0/><1/>Gas payments in {nativeTokenSymbol}."
 msgstr "일반적으로 지갑에서 제공하는 자체 RPC를 사용하여 각 트랜잭션을 온체인에서 서명합니다.<0/><1/>Gas 수수료는 {nativeTokenSymbol}로 지불합니다."
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Automatically compounds your GMX rewards without manual claiming"
-msgstr "수동 수령 없이 GMX 보상을 자동으로 재투자합니다"
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Swap tokens in evenly distributed parts over a specified time"
@@ -173,10 +164,6 @@ msgstr "이 네트워크의 지갑 자금은 {settlementChainName} 거래를 위
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Rebates earned as an affiliate"
 msgstr "제휴 파트너로서 적립한 리베이트"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "BonsaiDAO"
-msgstr "BonsaiDAO"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Approval signed"
@@ -322,10 +309,6 @@ msgstr "Oracle Keeper 이벤트"
 msgid "<0>One-Click Trading is not available for smart wallets</0><1/><2>Deactivate One-Click Trading</2>"
 msgstr "<0>One-Click Trading은 스마트 지갑에서 사용할 수 없습니다</0><1/><2>One-Click Trading 비활성화</2>"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "RabbitHole"
-msgstr "RabbitHole"
-
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Quote is unavailable"
 msgstr "견적을 사용할 수 없습니다"
@@ -440,10 +423,6 @@ msgstr "지정가"
 msgid "Volume"
 msgstr "거래량"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Telegram bot"
-msgstr "Telegram 봇"
-
 #: src/components/TradeHistory/keys.ts
 msgid "Cancel Limit Swap"
 msgstr "Limit Swap 취소됨"
@@ -531,6 +510,10 @@ msgstr "GLV란 무엇인가요?"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Limit Swap: {fromSymbol} to {toSymbol}"
 msgstr "Limit Swap 수정: {fromSymbol}에서 {toSymbol}(으)로"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Foxify"
+msgstr "Foxify"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Expired Market Increase"
@@ -1338,10 +1321,6 @@ msgstr "최대 네트워크 수수료 버퍼 정밀도는 0.01%입니다"
 msgid "{ordersCount, plural, one {# pending order will stop filling soon.} other {# pending orders will stop filling soon.}}"
 msgstr "{ordersCount, plural, other {대기 중인 주문 #개가 곧 체결되지 않게 됩니다.}}"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "DeltaPrime"
-msgstr "DeltaPrime"
-
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Estimate your income"
 msgstr "예상 수익 확인하기"
@@ -1423,6 +1402,10 @@ msgstr "담보로 {collateralSymbol}이(가) 필요합니다."
 msgid "{0} <0/><1> to </1>{1} <2/>"
 msgstr "{0} <0/><1> → </1>{1} <2/>"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "GMX discussion in Chinese"
+msgstr "중국어로 진행하는 GMX 토론"
+
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
@@ -1444,14 +1427,6 @@ msgstr "익절매 수정: {suffix}"
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not load open positions"
 msgstr "오픈 포지션을 불러오지 못했습니다"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield Yak Swap"
-msgstr "Yield Yak Swap"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Vaultka"
-msgstr "Vaultka"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
@@ -1631,10 +1606,6 @@ msgstr "예상 가격 영향 리베이트"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Vest the esGMX you held at the snapshot. Each esGMX reserves {pairRatio} staked GMX or esGMX and vests over {vestingDays} days."
 msgstr "스냅샷 시점에 보유한 esGMX를 베스팅하세요. esGMX 1개당 스테이킹된 GMX 또는 esGMX {pairRatio}개가 예약되며 {vestingDays}일에 걸쳐 베스팅됩니다."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Decentralized yield products"
-msgstr "탈중앙화 수익률 상품"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "{tokenOutSymbol} received"
@@ -1941,10 +1912,6 @@ msgstr "총 거래 수"
 msgid "No pools found"
 msgstr "풀을 찾을 수 없습니다"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Beefy"
-msgstr "Beefy"
-
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "{gmOrGlvLabel} bought successfully, but the bridge to {0} failed. Your funds are safe in your GMX Account. Retry the bridge or go to the {indexName} pool to withdraw your {gmOrGlvLabel} tokens."
 msgstr "{gmOrGlvLabel} 구매에 성공했지만 {0}(으)로의 브릿지에 실패했습니다. 자금은 GMX Account에 안전하게 보관되어 있습니다. 브릿지를 다시 시도하거나 {indexName} 풀로 이동하여 {gmOrGlvLabel} 토큰을 출금하십시오."
@@ -1972,6 +1939,10 @@ msgstr "비활성화 중..."
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total pending claimable"
 msgstr "청구 가능 대기 총액"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Perps aggregator"
+msgstr "무기한 선물 애그리게이터"
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Not yet"
@@ -2118,10 +2089,6 @@ msgstr "CSV"
 #: src/components/Referrals/traders/faq.tsx
 msgid "How is my fee discount applied?"
 msgstr "수수료 할인은 어떻게 적용됩니까?"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Onchain quests and rewards"
-msgstr "온체인 퀘스트 및 보상"
 
 #: src/pages/Dashboard/DashboardV2.tsx
 msgid "Tokens"
@@ -2600,14 +2567,6 @@ msgstr "모든 {marketTypeLabel} 검색"
 msgid "Insufficient {tokenSymbol} in GMX Account"
 msgstr "GMX Account의 {tokenSymbol}이(가) 부족합니다"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Decentralized trading protocol"
-msgstr "탈중앙화 거래 프로토콜"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Symbiosis"
-msgstr "Symbiosis"
-
 #: src/components/Referrals/shared/cards/ReferralsDocsCard.tsx
 msgid "How it works"
 msgstr "운영 방식"
@@ -3075,10 +3034,6 @@ msgstr "APR은 매주 수요일에 수집된 수수료를 기반으로 업데이
 msgid "Referrals tier"
 msgstr "리퍼럴 등급"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield optimizer on Avalanche"
-msgstr "Avalanche 수익률 최적화 도구"
-
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 msgid "Withdrew {0} from {positionText}"
 msgstr "{positionText}에서 {0} 인출"
@@ -3104,6 +3059,10 @@ msgstr "GM: {indexName}"
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short Stop Market"
 msgstr "{typeString} 숏 스톱 마켓"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "GMX Main Telegram Group"
+msgstr "GMX 메인 텔레그램 그룹"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Update Stop-Loss"
@@ -3191,7 +3150,6 @@ msgid "No results found"
 msgstr "결과 없음"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GM tokens and borrow against them"
 msgstr "GM 토큰을 대여하고 이를 담보로 차입합니다"
 
@@ -3271,6 +3229,10 @@ msgstr "롱 미결제약정 준비금 비율"
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
 msgstr "레이어 2"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Mobile perps trading"
+msgstr "모바일 무기한 선물 거래"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size. It needs an external route, which isn't available with One-Click Trading. Disable One-Click Trading to proceed."
@@ -3524,6 +3486,10 @@ msgstr "변경 사항이 반영되기까지 몇 분이 소요될 수 있습니�
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
 msgid "Excludes incentives"
 msgstr "인센티브 제외"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "GMX Chinese Community Group"
+msgstr "GMX 중국어 커뮤니티 그룹"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buying {symbol}..."
@@ -3935,10 +3901,6 @@ msgstr "익절매 / 손절매"
 msgid "Paid into the {tokenSymbol} price every 4 hours. Nothing to claim."
 msgstr "4시간마다 {tokenSymbol} 가격에 반영됩니다. 수령할 필요가 없습니다."
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Yield trading"
-msgstr "수익률 트레이딩"
-
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
 msgstr "스테이킹하여 보상 및 거버넌스 권리 획득"
@@ -4035,10 +3997,6 @@ msgstr "{offerAmount}을(를) {0}(으)로 변환 중"
 #: src/pages/Announcements/AnnouncementCard.tsx
 msgid "Update"
 msgstr "업데이트"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "DODO"
-msgstr "DODO"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
@@ -4430,10 +4388,6 @@ msgstr "브라우저가 이 사이트의 알림을 차단하고 있습니다"
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show error boundary debug trigger"
 msgstr "에러 바운더리 디버그 트리거 표시"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Autocompound"
-msgstr "자동 재투자"
 
 #: src/components/TVChart/Chart.tsx
 msgid "Market graph"
@@ -4944,10 +4898,6 @@ msgstr "입금을 찾을 수 없습니다. 이미 실행되었거나 취소되�
 msgid "Insufficient GM pool liquidity"
 msgstr "GM 풀 유동성 부족"
 
-#: landing/src/pages/Home/FaqSection/FaqSection.tsx
-msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, and Beefy. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-msgstr "<0>네, GMX를 기반으로 개발하거나 DeFi 앱에 통합하는 것을 권장합니다. GMX는 완전한 조합성을 갖추고 있으며 Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, Beefy 등 생태계 전반의 수백 개 프로토콜과 이미 통합되어 있습니다. GMX 스마트 컨트랙트와 직접 상호작용하거나 제공되는 API 및 SDK를 사용하여 거래, 유동성 또는 데이터 흐름에 연결할 수 있습니다. 시작하려면 <1>GMX 개발자 문서</1>를 확인하십시오.</0>"
-
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
 msgid "Referral terms"
@@ -5038,10 +4988,6 @@ msgstr "<0>아닙니다. 고객의 자금이 GMX가 통제하는 계정에 보�
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Converting USDC to USDG..."
 msgstr "USDC를 USDG로 변환 중..."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Copin"
-msgstr "Copin"
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Set short Stop Market @ {formattedPrice}"
@@ -5900,10 +5846,6 @@ msgstr "부분 티커 트리거"
 msgid "<0>Buying {0}{1}<1>{poolName}</1></0> <2>with {tokensText}</2>"
 msgstr "<0>{0}{1}<1>{poolName}</1> 구매 중</0> <2>{tokensText}(으)로 결제</2>"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Pairs trading"
-msgstr "페어 트레이딩"
-
 #: src/pages/RpcDebug/parts.tsx
 msgid "Loading markets data..."
 msgstr "마켓 데이터 로딩 중..."
@@ -5935,6 +5877,10 @@ msgstr "포트폴리오"
 #: src/domain/synthetics/positions/utils.ts
 msgid "stop market"
 msgstr "스탑 마켓"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "GMX Unofficial Trading Chat"
+msgstr "GMX 비공식 트레이딩 채팅방"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
@@ -6462,7 +6408,6 @@ msgid "Current tier:"
 msgstr "현재 등급:"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GLV or GM tokens and borrow against them"
 msgstr "GLV 또는 GM 토큰을 대여하고 이를 담보로 차입합니다"
 
@@ -6482,10 +6427,6 @@ msgstr "프로토콜 바이백으로 스테이킹에 지급된 GMX입니다. 베
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Opening..."
 msgstr "여는 중..."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "DeFi margin protocol"
-msgstr "DeFi 증거금 프로토콜"
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Fee"
@@ -7065,6 +7006,11 @@ msgstr "유효하지 않은 트랜잭션"
 msgid "Insufficient liquidity in {0} pool. Select a different pool."
 msgstr "{0} 풀의 유동성이 부족합니다. 다른 풀을 선택하십시오."
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Funded trading"
+msgstr "지원받은 자금으로 거래"
+
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Enable token permits regardless of UI flags"
 msgstr "UI 플래그와 관계없이 토큰 허가 활성화"
@@ -7611,10 +7557,6 @@ msgstr "One-Click Trading을 사용하려면 현재 네트워크에 대한 일�
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Your funds are safe in LayerZero on the destination chain. Retry the receive transaction in LayerZero Scan or contact support."
 msgstr "자금은 목적지 체인의 LayerZero에 안전하게 보관되어 있습니다. LayerZero Scan에서 수신 트랜잭션을 재시도하거나 지원팀에 문의하십시오."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Umami DAO"
-msgstr "Umami DAO"
 
 #: src/pages/Dashboard/GmxCard.tsx
 msgid "Staked on Avalanche"
@@ -8192,10 +8134,6 @@ msgstr "이탈"
 msgid "Delegate"
 msgstr "위임"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Harmonix"
-msgstr "Harmonix"
-
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Unstaking takes {0} days. You can withdraw this amount as GMX or esGMX from {1}. Until then it stays staked but stops counting toward Staking Power. You can cancel the request at any time."
 msgstr "언스테이킹에는 {0}일이 걸립니다. 이 수량은 {1}부터 GMX 또는 esGMX로 출금할 수 있습니다. 그때까지 스테이킹 상태로 유지되지만 스테이킹 파워에는 반영되지 않습니다. 요청은 언제든지 취소할 수 있습니다."
@@ -8216,10 +8154,6 @@ msgstr "간략 정보"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "LIQ."
 msgstr "유동성."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "GLP and GMX autocompounding vaults"
-msgstr "GLP 및 GMX 자동 재투자 볼트"
 
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
@@ -8516,10 +8450,6 @@ msgstr "8시간"
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "TP price"
 msgstr "TP 가격"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "ParaSwap"
-msgstr "ParaSwap"
 
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "Limit, Stop Market and TP/SL orders can still be created, but execute only after the market reopens."
@@ -8883,11 +8813,6 @@ msgstr "먼저 지갑에서 USDC를 USDG로 변환한 다음 구매를 확인합
 #: src/pages/Earn/EarnAdditionalOpportunitiesPage.tsx
 msgid "No opportunities match your holdings"
 msgstr "보유 자산과 일치하는 기회가 없습니다"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Lend your tokens or borrow against them"
-msgstr "토큰을 대여하거나 담보로 차입하십시오"
 
 #: src/components/AppHeader/AppHeaderLogo.tsx
 #: src/components/SideNav/SideNav.tsx
@@ -9401,10 +9326,6 @@ msgstr "수수료 차감 전 실현 손익(PnL)"
 msgid "24H%"
 msgstr "24시간 %"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Perpie"
-msgstr "Perpie"
-
 #: landing/src/pages/Home/SponsorsSection/SponsorsSection.tsx
 msgid "Supported by"
 msgstr "지원 파트너"
@@ -9859,10 +9780,6 @@ msgstr "RPC 엔드포인트"
 msgid "No, keep {currentLabel} as default"
 msgstr "아니요, {currentLabel}을(를) 기본값으로 유지합니다"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield Yak optimizer"
-msgstr "Yield Yak optimizer"
-
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainWarning.tsx
 msgid "Staking only available on {chainNames} or {lastChainName}. Switch networks to continue."
 msgstr "스테이킹은 {chainNames} 또는 {lastChainName}에서만 가능합니다. 계속하려면 네트워크를 전환하십시오."
@@ -10013,8 +9930,6 @@ msgstr "{transactionsCount, plural, other {전체 포지션 (트랜잭션 #건)}
 msgid "Sell {gmOrGlvLabel} failed."
 msgstr "{gmOrGlvLabel} 판매에 실패했습니다."
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-#: src/pages/Ecosystem/ecosystemConstants.tsx
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 #: src/pages/Ecosystem/ecosystemConstants.tsx
@@ -10271,10 +10186,6 @@ msgstr "GMX V2 트레이더 리더보드"
 msgid "TOTAL REBATES"
 msgstr "총 리베이트"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Single-sided liquidity vaults with active hedging and rebalancing to minimize impermanent loss"
-msgstr "비영구적 손실을 최소화하기 위해 능동적 헤징 및 리밸런싱을 수행하는 단일 자산 유동성 볼트"
-
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set trigger price below liquidation price"
 msgstr "조건가를 청산가보다 낮게 설정하십시오"
@@ -10321,6 +10232,10 @@ msgstr "미결제약정"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Begin transfer"
 msgstr "전송 시작"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Denaria"
+msgstr "Denaria"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min funding factor (short)"
@@ -10839,10 +10754,6 @@ msgstr "사용 자본 = max(오픈 포지션 담보 합계 - 실현 손익(PnL) 
 msgid "Express relayer is temporarily unavailable. Try again shortly"
 msgstr "Express 릴레이어를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하십시오"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "D2.Finance"
-msgstr "D2.Finance"
-
 #: src/pages/DebugOracleKeeper/parts.tsx
 msgid "Trigger tickers failure"
 msgstr "티커 실패 트리거"
@@ -10973,10 +10884,6 @@ msgstr "{token} 숏 포지션은 {poolName} 풀에 있으며, 이 풀은 새로�
 msgid "Switch to {0} pool"
 msgstr "{0} 풀로 전환"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Explore, analyze, and copy on-chain traders"
-msgstr "온체인 트레이더 탐색, 분석 및 카피 트레이딩"
-
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "{addressLabel} on {networkLabel}"
 msgstr "{networkLabel}의 {addressLabel}"
@@ -11038,10 +10945,6 @@ msgstr "잔여 증거금 전송 대상"
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} up to the caps below"
 msgstr "아래 한도까지 {0}(으)로 GM을 구매할 수 있습니다"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Protocol analytics"
-msgstr "프로토콜 분석"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
@@ -11575,10 +11478,6 @@ msgstr "GMX 구매"
 msgid "Copy error"
 msgstr "오류 복사"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Saulius GMX analytics"
-msgstr "Saulius GMX analytics"
-
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Add RPC"
 msgstr "RPC 추가"
@@ -11909,6 +11808,10 @@ msgstr "API는 개방되어 있으며 수익은 실질적입니다.<0/>통합을
 msgid "Deposit {glvOrGm}: {0}"
 msgstr "{glvOrGm} 입금: {0}"
 
+#: landing/src/pages/Home/FaqSection/FaqSection.tsx
+msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
+msgstr "<0>네, GMX를 기반으로 개발하거나 DeFi 앱에 통합하는 것을 권장합니다. GMX는 완전한 조합성을 갖추고 있으며 Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound 등 생태계 전반의 수백 개 프로토콜과 이미 통합되어 있습니다. GMX 스마트 컨트랙트와 직접 상호작용하거나 제공되는 API 및 SDK를 사용하여 거래, 유동성 또는 데이터 흐름에 연결할 수 있습니다. 시작하려면 <1>GMX 개발자 문서</1>를 확인하십시오.</0>"
+
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "Force external swaps"
 msgstr "외부 스왑 강제"
@@ -12100,6 +12003,10 @@ msgstr "최소 증거금: {0}"
 #: src/domain/synthetics/positions/utils.ts
 msgid "Stop Market"
 msgstr "스탑 마켓"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Community discussion about trading"
+msgstr "트레이딩에 관한 커뮤니티 토론"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 msgid "Total <0/>"
@@ -12313,6 +12220,10 @@ msgstr "TVL에는 스테이킹된 GMX, GM 풀 및 포지션 담보가 포함됩�
 msgid "Venus"
 msgstr "Venus"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Bitcoin market intelligence"
+msgstr "비트코인 시장 분석"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet"
 msgstr "이 수량은 아직 출금할 수 없습니다"
@@ -12352,12 +12263,6 @@ msgstr "입금이 제출되었습니다"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removal failed"
 msgstr "제거 실패"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield vaults"
-msgstr "수익률 볼트"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Using a referral code gives you a 5-10% discount on trading fees for every trade you make. It costs you nothing and the savings add up quickly."
@@ -12467,10 +12372,6 @@ msgstr "{nativeTokenSymbol} APR"
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "What happens after I create my code?"
 msgstr "코드를 생성하면 어떻게 됩니까?"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Option-based vaults"
-msgstr "옵션 기반 볼트"
 
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Time limit"
@@ -12653,6 +12554,10 @@ msgstr "지갑이 메시지에 서명할 수 없습니다"
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "· {0} pending"
 msgstr "· {0} 대기 중"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Blockhive"
+msgstr "Blockhive"
 
 #: src/pages/Announcements/Announcements.tsx
 msgid "Updates"
@@ -13224,10 +13129,6 @@ msgstr "스테이킹된 GMX와 esGMX는 {chainName}에서만 집계됩니다. GM
 msgid "Yes, set {chosenLabel} as default"
 msgstr "예, {chosenLabel}을(를) 기본값으로 설정합니다"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Stabilize Protocol"
-msgstr "Stabilize Protocol"
-
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
 msgstr ""
@@ -13530,6 +13431,10 @@ msgstr "예상 절감액 확인하기"
 msgid "Re-sign"
 msgstr "재서명"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "General GMX discussion"
+msgstr "GMX 전반에 관한 토론"
+
 #: src/domain/multichain/useMultichainFundingToast.tsx
 msgid "Depositing to GMX Account..."
 msgstr "GMX Account에 입금 중..."
@@ -13707,6 +13612,10 @@ msgstr "{0} 허가 서명 오류: {1}"
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "{0} on its way from Paxos. It arrives in your wallet in a separate step, sometimes in parts."
 msgstr "Paxos에서 {0} 전송 중입니다. 별도 단계로 지갑에 도착하며, 나누어 도착할 수 있습니다."
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Velora"
+msgstr "Velora"
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
@@ -13993,6 +13902,10 @@ msgstr "각 네트워크에서 코드를 입력해야 합니까?"
 msgid "Update default destination"
 msgstr "기본 수령처 업데이트"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Doji"
+msgstr "Doji"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max open interest exceeded"
 msgstr "최대 미결제약정을 초과했습니다"
@@ -14042,10 +13955,6 @@ msgstr "{tokenInSymbol}을(를) {tokenOutSymbol}(으)로 변환 중..."
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max deposit limit reached: {maxPoolUsdText}"
 msgstr "최대 입금 한도에 도달했습니다: {maxPoolUsdText}"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield optimizations"
-msgstr "수익률 최적화"
 
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 #: landing/src/pages/TraderAffiliateProgram/TraderAffiliateProgram.tsx
@@ -14202,10 +14111,6 @@ msgstr "트랜잭션이 취소되었습니다"
 msgid "Request Market Decrease"
 msgstr "Market Decrease 요청"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Delta neutral vaults"
-msgstr "델타 중립 볼트"
-
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Sending shift request..."
 msgstr "시프트 요청을 전송하는 중..."
@@ -14255,6 +14160,10 @@ msgstr "자산 총 가치"
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "<0>Switch to {0} pool</0> for potentially lower price impact"
 msgstr "<0>{0} 풀로 전환</0>하면 가격 영향을 줄일 수 있습니다"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Verus"
+msgstr "Verus"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 msgid "Buy on other platforms"
