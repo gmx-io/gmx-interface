@@ -36,10 +36,6 @@ msgstr "Monedero no conectado"
 msgid "No rewards selected"
 msgstr "No hay recompensas seleccionadas"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Pear Protocol"
-msgstr "Pear Protocol"
-
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -84,11 +80,6 @@ msgstr "Solicitud de depósito"
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Sign each transaction on-chain using your own RPC, typically provided by your wallet.<0/><1/>Gas payments in {nativeTokenSymbol}."
 msgstr "Firme cada transacción en cadena utilizando su propio RPC, normalmente proporcionado por su monedero.<0/><1/>Pagos de Gas en {nativeTokenSymbol}."
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Automatically compounds your GMX rewards without manual claiming"
-msgstr "Reinvierte automáticamente sus recompensas de GMX sin necesidad de reclamar manualmente"
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Swap tokens in evenly distributed parts over a specified time"
@@ -172,10 +163,6 @@ msgstr "Los fondos del monedero en esta red pueden depositarse en GMX Account pa
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Rebates earned as an affiliate"
 msgstr "Reembolsos obtenidos como afiliado"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "BonsaiDAO"
-msgstr "BonsaiDAO"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Approval signed"
@@ -330,10 +317,6 @@ msgstr "Eventos del Oracle keeper"
 msgid "<0>One-Click Trading is not available for smart wallets</0><1/><2>Deactivate One-Click Trading</2>"
 msgstr "<0>One-Click Trading no está disponible para monederos inteligentes</0><1/><2>Desactivar One-Click Trading</2>"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "RabbitHole"
-msgstr "RabbitHole"
-
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Quote is unavailable"
 msgstr "La cotización no está disponible"
@@ -451,10 +434,6 @@ msgstr "A un precio"
 msgid "Volume"
 msgstr "Volumen"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Telegram bot"
-msgstr "Bot de Telegram"
-
 #: src/components/TradeHistory/keys.ts
 msgid "Cancel Limit Swap"
 msgstr "Limit Swap cancelado"
@@ -547,6 +526,10 @@ msgstr "¿Qué es GLV?"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Limit Swap: {fromSymbol} to {toSymbol}"
 msgstr "Editar Limit Swap: {fromSymbol} a {toSymbol}"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Foxify"
+msgstr "Foxify"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Expired Market Increase"
@@ -795,6 +778,7 @@ msgstr "Convertir {tokenInSymbol} a {tokenOutSymbol}"
 msgid "Max slippage precision is 0.01%"
 msgstr "La precisión máxima de deslizamiento es del 0,01%"
 
+#: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Join"
 msgstr "Unirse"
@@ -1384,10 +1368,6 @@ msgstr "La precisión máxima del buffer de comisión de red es 0,01 %"
 msgid "{ordersCount, plural, one {# pending order will stop filling soon.} other {# pending orders will stop filling soon.}}"
 msgstr "{ordersCount, plural, one {# orden pendiente dejará de ejecutarse pronto.} other {# órdenes pendientes dejarán de ejecutarse pronto.}}"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "DeltaPrime"
-msgstr "DeltaPrime"
-
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Year"
@@ -1482,6 +1462,10 @@ msgstr "{collateralSymbol} es necesario como garantía."
 msgid "{0} <0/><1> to </1>{1} <2/>"
 msgstr "{0} <0/><1> a </1>{1} <2/>"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "GMX discussion in Chinese"
+msgstr "Conversaciones sobre GMX en chino"
+
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
@@ -1503,14 +1487,6 @@ msgstr "Editar Take-Profit: {suffix}"
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not load open positions"
 msgstr "No se pudieron cargar las posiciones abiertas"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield Yak Swap"
-msgstr "Yield Yak Swap"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Vaultka"
-msgstr "Vaultka"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
@@ -1702,10 +1678,6 @@ msgstr "Reembolso estimado por impacto"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Vest the esGMX you held at the snapshot. Each esGMX reserves {pairRatio} staked GMX or esGMX and vests over {vestingDays} days."
 msgstr "Consolide los esGMX que tenía en el momento de la instantánea. Cada esGMX reserva {pairRatio} GMX o esGMX en staking y se consolida durante {vestingDays} días."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Decentralized yield products"
-msgstr "Productos de rendimiento descentralizados"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "{tokenOutSymbol} received"
@@ -2032,10 +2004,6 @@ msgstr "Operaciones totales"
 msgid "No pools found"
 msgstr "No se han encontrado pools"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Beefy"
-msgstr "Beefy"
-
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "{gmOrGlvLabel} bought successfully, but the bridge to {0} failed. Your funds are safe in your GMX Account. Retry the bridge or go to the {indexName} pool to withdraw your {gmOrGlvLabel} tokens."
 msgstr "{gmOrGlvLabel} comprado correctamente, pero el puente a {0} ha fallado. Sus fondos están seguros en su GMX Account. Reintente el puente o vaya al pool {indexName} para retirar sus tokens {gmOrGlvLabel}."
@@ -2068,6 +2036,10 @@ msgstr "Desactivando..."
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total pending claimable"
 msgstr "Total pendiente de reclamar"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Perps aggregator"
+msgstr "Agregador de futuros perpetuos"
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Not yet"
@@ -2220,10 +2192,6 @@ msgstr "CSV"
 #: src/components/Referrals/traders/faq.tsx
 msgid "How is my fee discount applied?"
 msgstr "¿Cómo se aplica mi descuento en las comisiones?"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Onchain quests and rewards"
-msgstr "Misiones y recompensas onchain"
 
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Action(s)"
@@ -2719,14 +2687,6 @@ msgstr "Buscar en todos los {marketTypeLabel}"
 msgid "Insufficient {tokenSymbol} in GMX Account"
 msgstr "{tokenSymbol} insuficiente en GMX Account"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Decentralized trading protocol"
-msgstr "Protocolo de negociación descentralizado"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Symbiosis"
-msgstr "Symbiosis"
-
 #: src/components/Referrals/shared/cards/ReferralsDocsCard.tsx
 msgid "How it works"
 msgstr "Cómo funciona"
@@ -3212,10 +3172,6 @@ msgstr "Los APR se actualizan semanalmente los miércoles en función de las com
 msgid "Referrals tier"
 msgstr "Nivel de referidos"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield optimizer on Avalanche"
-msgstr "Optimizador de rendimiento en Avalanche"
-
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 msgid "Withdrew {0} from {positionText}"
 msgstr "Se ha retirado {0} de {positionText}"
@@ -3241,6 +3197,10 @@ msgstr "GM: {indexName}"
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short Stop Market"
 msgstr "{typeString} Stop Market en corto"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "GMX Main Telegram Group"
+msgstr "Grupo principal de GMX en Telegram"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Update Stop-Loss"
@@ -3325,7 +3285,6 @@ msgid "No results found"
 msgstr "No se encontraron resultados"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GM tokens and borrow against them"
 msgstr "Preste tokens GM y solicite préstamos con ellos como garantía"
 
@@ -3405,6 +3364,10 @@ msgstr "Factor de reserva de interés abierto para largos"
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
 msgstr "Capa 2"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Mobile perps trading"
+msgstr "Trading de futuros perpetuos desde el móvil"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size. It needs an external route, which isn't available with One-Click Trading. Disable One-Click Trading to proceed."
@@ -3657,6 +3620,10 @@ msgstr "Los cambios pueden tardar unos minutos en aparecer"
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
 msgid "Excludes incentives"
 msgstr "Excluye incentivos"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "GMX Chinese Community Group"
+msgstr "Grupo de la comunidad china de GMX"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buying {symbol}..."
@@ -4072,10 +4039,6 @@ msgstr "Se abona en el precio de {tokenSymbol} cada 4 horas. No hay nada que rec
 msgid "The 11 GMX treasury wallets on Arbitrum and Avalanche, the GMX buyback wallet among them. Tokens at the oracle price, GM and GLV tokens at pool value, plus Uniswap V3 and Venus positions. MegaETH and Pendle positions are not included."
 msgstr "Los 11 monederos de la tesorería de GMX en Arbitrum y Avalanche, entre ellos el monedero de recompra de GMX. Tokens al precio del Oracle, tokens GM y GLV al valor del pool, más las posiciones en Uniswap V3 y Venus. No se incluyen las posiciones en MegaETH y Pendle."
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Yield trading"
-msgstr "Operaciones de rendimiento"
-
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Stake for rewards and governance rights"
 msgstr "Stakee para obtener recompensas y derechos de gobernanza"
@@ -4168,10 +4131,6 @@ msgstr "Convirtiendo {offerAmount} a {0}"
 #: src/pages/Announcements/AnnouncementCard.tsx
 msgid "Update"
 msgstr "Actualizar"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "DODO"
-msgstr "DODO"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
@@ -4582,10 +4541,6 @@ msgstr "El navegador bloquea las notificaciones de este sitio"
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show error boundary debug trigger"
 msgstr "Mostrar activador de depuración de error boundary"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Autocompound"
-msgstr "Reinversión automática"
 
 #: src/components/TVChart/Chart.tsx
 msgid "Market graph"
@@ -5123,10 +5078,6 @@ msgstr "Depósito no encontrado. Puede haberse ejecutado o cancelado."
 msgid "Insufficient GM pool liquidity"
 msgstr "Liquidez insuficiente en el pool de GM"
 
-#: landing/src/pages/Home/FaqSection/FaqSection.tsx
-msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, and Beefy. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
-msgstr "<0>Sí, le animamos a desarrollar sobre GMX o a integrarlo en su app DeFi. GMX es totalmente componible y ya está integrado con cientos de protocolos del ecosistema, incluidos nombres destacados como Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound y Beefy. Puede interactuar directamente con los smart contracts de GMX o utilizar las API y los SDK disponibles para conectarse a flujos de trading, liquidez o datos. Consulte la <1>documentación para desarrolladores de GMX</1> para empezar.</0>"
-
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
 msgid "Referral terms"
@@ -5222,10 +5173,6 @@ msgstr "Rango de fechas"
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Converting USDC to USDG..."
 msgstr "Convirtiendo USDC a USDG..."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Copin"
-msgstr "Copin"
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Set short Stop Market @ {formattedPrice}"
@@ -6106,10 +6053,6 @@ msgstr "Activar tickers parciales"
 msgid "<0>Buying {0}{1}<1>{poolName}</1></0> <2>with {tokensText}</2>"
 msgstr "<0>Comprando {0}{1}<1>{poolName}</1></0> <2>con {tokensText}</2>"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Pairs trading"
-msgstr "Operativa de pares"
-
 #: src/pages/RpcDebug/parts.tsx
 msgid "Loading markets data..."
 msgstr "Cargando datos de mercados..."
@@ -6145,6 +6088,10 @@ msgstr "Cartera"
 #: src/domain/synthetics/positions/utils.ts
 msgid "stop market"
 msgstr "stop de mercado"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "GMX Unofficial Trading Chat"
+msgstr "Chat no oficial de trading de GMX"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
@@ -6603,6 +6550,7 @@ msgstr "Stop Market actualizado"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeBox/TradeBox.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "USD"
@@ -6694,7 +6642,6 @@ msgid "As of {ownDay} (UTC)"
 msgstr "A fecha de {ownDay} (UTC)"
 
 #: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
 msgid "Lend GLV or GM tokens and borrow against them"
 msgstr "Preste tokens GLV o GM y solicite préstamos con ellos como garantía"
 
@@ -6714,10 +6661,6 @@ msgstr "GMX pagado a su posición stakeada mediante las recompras del protocolo.
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Opening..."
 msgstr "Abriendo..."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "DeFi margin protocol"
-msgstr "Protocolo de margen DeFi"
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Fee"
@@ -7320,6 +7263,11 @@ msgstr "Transacción no válida"
 msgid "Insufficient liquidity in {0} pool. Select a different pool."
 msgstr "Liquidez insuficiente en el pool {0}. Seleccione un pool diferente."
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Funded trading"
+msgstr "Trading con capital financiado"
+
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Enable token permits regardless of UI flags"
 msgstr "Activar permisos de token independientemente de los flags de UI"
@@ -7888,10 +7836,6 @@ msgstr "One-Click Trading necesita una firma única para la red actual. Las apro
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Your funds are safe in LayerZero on the destination chain. Retry the receive transaction in LayerZero Scan or contact support."
 msgstr "Sus fondos están seguros en LayerZero en la cadena de destino. Reintente la transacción de recepción en LayerZero Scan o contacte con soporte."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Umami DAO"
-msgstr "Umami DAO"
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgid "Pending"
@@ -8490,10 +8434,6 @@ msgstr "Perdidos"
 msgid "Delegate"
 msgstr "Delegar"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Harmonix"
-msgstr "Harmonix"
-
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Unstaking takes {0} days. You can withdraw this amount as GMX or esGMX from {1}. Until then it stays staked but stops counting toward Staking Power. You can cancel the request at any time."
 msgstr "Unstakear tarda {0} días. Puede retirar este importe como GMX o esGMX a partir del {1}. Hasta entonces, permanece en staking pero deja de contar para el poder de staking. Puede cancelar la solicitud en cualquier momento."
@@ -8514,10 +8454,6 @@ msgstr "Menos información"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "LIQ."
 msgstr "LIQ."
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "GLP and GMX autocompounding vaults"
-msgstr "Vaults de reinversión automática de GLP y GMX"
 
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
@@ -8817,10 +8753,6 @@ msgstr "8h"
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "TP price"
 msgstr "Precio TP"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "ParaSwap"
-msgstr "ParaSwap"
 
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "Limit, Stop Market and TP/SL orders can still be created, but execute only after the market reopens."
@@ -9213,11 +9145,6 @@ msgstr "Primero convierte USDC a USDG en su monedero y luego confirma la compra.
 #: src/pages/Earn/EarnAdditionalOpportunitiesPage.tsx
 msgid "No opportunities match your holdings"
 msgstr "Ninguna oportunidad coincide con sus tenencias"
-
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Lend your tokens or borrow against them"
-msgstr "Preste sus tokens o pida prestado con ellos como garantía"
 
 #: src/components/AppHeader/AppHeaderLogo.tsx
 #: src/components/SideNav/SideNav.tsx
@@ -9746,10 +9673,6 @@ msgstr "PnL realizado antes de comisiones"
 msgid "24H%"
 msgstr "24H%"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Perpie"
-msgstr "Perpie"
-
 #: landing/src/pages/Home/SponsorsSection/SponsorsSection.tsx
 msgid "Supported by"
 msgstr "Con el respaldo de"
@@ -10227,10 +10150,6 @@ msgstr "Puntos de conexión RPC"
 msgid "No, keep {currentLabel} as default"
 msgstr "No, mantener {currentLabel} como predeterminado"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield Yak optimizer"
-msgstr "Optimizador de Yield Yak"
-
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainWarning.tsx
 msgid "Staking only available on {chainNames} or {lastChainName}. Switch networks to continue."
 msgstr "El staking solo está disponible en {chainNames} o {lastChainName}. Cambie de red para continuar."
@@ -10382,8 +10301,6 @@ msgstr "{transactionsCount, plural, one {Posición completa (# transacción)} ot
 msgid "Sell {gmOrGlvLabel} failed."
 msgstr "Error al vender {gmOrGlvLabel}."
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-#: src/pages/Ecosystem/ecosystemConstants.tsx
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 #: src/pages/Ecosystem/ecosystemConstants.tsx
@@ -10650,10 +10567,6 @@ msgstr "Tabla de clasificación para operadores en GMX V2"
 msgid "TOTAL REBATES"
 msgstr "REEMBOLSOS TOTALES"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Single-sided liquidity vaults with active hedging and rebalancing to minimize impermanent loss"
-msgstr "Vaults de liquidez unilateral con cobertura activa y reequilibrio para minimizar la pérdida impermanente"
-
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set trigger price below liquidation price"
 msgstr "Establezca el precio de activación por debajo del precio de liquidación"
@@ -10704,6 +10617,10 @@ msgstr "INTERÉS ABIERTO"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Begin transfer"
 msgstr "Iniciar transferencia"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Denaria"
+msgstr "Denaria"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min funding factor (short)"
@@ -11235,10 +11152,6 @@ msgstr "Capital usado = max(suma de la garantía de las posiciones abiertas - Pn
 msgid "Express relayer is temporarily unavailable. Try again shortly"
 msgstr "El relayer de Express no está disponible temporalmente. Inténtelo de nuevo en breve"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "D2.Finance"
-msgstr "D2.Finance"
-
 #: src/pages/DebugOracleKeeper/parts.tsx
 msgid "Trigger tickers failure"
 msgstr "Provocar fallo de tickers"
@@ -11369,10 +11282,6 @@ msgstr "Su posición corta en {token} está en el pool {poolName}, que está cer
 msgid "Switch to {0} pool"
 msgstr "Cambiar al pool {0}"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Explore, analyze, and copy on-chain traders"
-msgstr "Explore, analice y copie a traders on-chain"
-
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "{addressLabel} on {networkLabel}"
 msgstr "{addressLabel} en {networkLabel}"
@@ -11443,10 +11352,6 @@ msgstr "Comprar GM con {0} hasta los límites indicados a continuación"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "30D"
 msgstr "30D"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Protocol analytics"
-msgstr "Análisis de datos del protocolo"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
@@ -11994,10 +11899,6 @@ msgstr "Comprar GMX"
 msgid "Copy error"
 msgstr "Copiar error"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Saulius GMX analytics"
-msgstr "Saulius GMX analytics"
-
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Add RPC"
 msgstr "Añadir RPC"
@@ -12347,6 +12248,10 @@ msgstr "La API está abierta y los beneficios económicos son reales.<0/>Lance u
 msgid "Deposit {glvOrGm}: {0}"
 msgstr "Depositar {glvOrGm}: {0}"
 
+#: landing/src/pages/Home/FaqSection/FaqSection.tsx
+msgid "<0>Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable and already integrated with hundreds of protocols across the ecosystem, including notable names like Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or data flows. Check out the <1>GMX Developer Docs</1> to get started.</0>"
+msgstr "<0>Sí, le animamos a desarrollar sobre GMX o a integrarlo en su app DeFi. GMX es totalmente componible y ya está integrado con cientos de protocolos del ecosistema, incluidos nombres destacados como Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra y Compound. Puede interactuar directamente con los smart contracts de GMX o utilizar las API y los SDK disponibles para conectarse a flujos de trading, liquidez o datos. Consulte la <1>documentación para desarrolladores de GMX</1> para empezar.</0>"
+
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "Force external swaps"
 msgstr "Forzar intercambios externos"
@@ -12537,6 +12442,10 @@ msgstr "Margen mín.: {0}"
 #: src/domain/synthetics/positions/utils.ts
 msgid "Stop Market"
 msgstr "Stop de mercado"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Community discussion about trading"
+msgstr "Conversaciones de la comunidad sobre trading"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 msgid "Total <0/>"
@@ -12758,6 +12667,10 @@ msgstr "PRECIO DE LIQUIDACIÓN"
 msgid "Venus"
 msgstr "Venus"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Bitcoin market intelligence"
+msgstr "Análisis del mercado de Bitcoin"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet"
 msgstr "Este importe aún no está listo para retirar"
@@ -12797,12 +12710,6 @@ msgstr "Depósito enviado"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removal failed"
 msgstr "Error al eliminar"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield vaults"
-msgstr "Vaults de rendimiento"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Using a referral code gives you a 5-10% discount on trading fees for every trade you make. It costs you nothing and the savings add up quickly."
@@ -12908,10 +12815,6 @@ msgstr "APR de {nativeTokenSymbol}"
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "What happens after I create my code?"
 msgstr "¿Qué ocurre después de crear mi código?"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Option-based vaults"
-msgstr "Vaults basados en opciones"
 
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Time limit"
@@ -13101,6 +13004,10 @@ msgstr "El monedero no puede firmar mensajes"
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "· {0} pending"
 msgstr "· {0} pendiente"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Blockhive"
+msgstr "Blockhive"
 
 #: src/pages/Announcements/Announcements.tsx
 msgid "Updates"
@@ -13692,10 +13599,6 @@ msgstr "El GMX y el esGMX en staking solo se cuentan en {chainName}. GM y GLV se
 msgid "Yes, set {chosenLabel} as default"
 msgstr "Sí, establecer {chosenLabel} como predeterminado"
 
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Stabilize Protocol"
-msgstr "Stabilize Protocol"
-
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
 msgstr ""
@@ -14006,6 +13909,10 @@ msgstr "Calcule su ahorro"
 msgid "Re-sign"
 msgstr "Volver a firmar"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "General GMX discussion"
+msgstr "Conversaciones generales sobre GMX"
+
 #: src/domain/multichain/useMultichainFundingToast.tsx
 msgid "Depositing to GMX Account..."
 msgstr "Depositando en GMX Account..."
@@ -14195,6 +14102,10 @@ msgstr "Error al firmar el permiso para {0}: {1}"
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "{0} on its way from Paxos. It arrives in your wallet in a separate step, sometimes in parts."
 msgstr "{0} en camino desde Paxos. Llega a tu billetera en un paso separado, a veces en partes."
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Velora"
+msgstr "Velora"
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
@@ -14501,6 +14412,10 @@ msgstr "¿Debo introducir un código en cada red?"
 msgid "Update default destination"
 msgstr "Actualizar destino predeterminado"
 
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Doji"
+msgstr "Doji"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max open interest exceeded"
 msgstr "Interés abierto máximo excedido"
@@ -14550,10 +14465,6 @@ msgstr "Convirtiendo {tokenInSymbol} en {tokenOutSymbol}..."
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max deposit limit reached: {maxPoolUsdText}"
 msgstr "Límite máximo de depósito alcanzado: {maxPoolUsdText}"
-
-#: src/pages/Ecosystem/ecosystemConstants.tsx
-msgid "Yield optimizations"
-msgstr "Optimizaciones de rendimiento"
 
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 #: landing/src/pages/TraderAffiliateProgram/TraderAffiliateProgram.tsx
@@ -14718,10 +14629,6 @@ msgstr "Transacción cancelada"
 msgid "Request Market Decrease"
 msgstr "Solicitud de Market Decrease"
 
-#: src/components/Earn/AdditionalOpportunities/useOpportunities.tsx
-msgid "Delta neutral vaults"
-msgstr "Vaults delta neutral"
-
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Sending shift request..."
 msgstr "Enviando solicitud de cambio..."
@@ -14771,6 +14678,10 @@ msgstr "Valor total de los activos"
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "<0>Switch to {0} pool</0> for potentially lower price impact"
 msgstr "<0>Cambiar al pool {0}</0> para un impacto en el precio potencialmente menor"
+
+#: src/pages/Ecosystem/ecosystemConstants.tsx
+msgid "Verus"
+msgstr "Verus"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 msgid "Buy on other platforms"
