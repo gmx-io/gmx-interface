@@ -12,8 +12,8 @@ import {
 import type { GmsolLiquidityRequestIdentity } from "./trackLiquidityRequest";
 
 export type GmsolLiquiditySubmission = {
-  // Legacy records do not distinguish unknown broadcasts from confirmed requests.
-  version?: 1;
+  // Slot before broadcast bounds the period in which missing recent status can establish expiry.
+  broadcastSlot?: string;
   // Observed confirmation, without claiming finality or keeper execution.
   confirmedRequestSlot?: string;
   identity?: GmsolLiquidityRequestIdentity;
@@ -28,9 +28,8 @@ export type GmsolLiquiditySubmission = {
 };
 /** Keep confirmed preparation when the next transaction definitely failed or expired. */
 export function toPreparedLiquiditySubmission(record: GmsolLiquiditySubmission): GmsolLiquiditySubmission {
-  const { version, identity, owner, request, confirmedSignatures, wrappedLamports } = record;
+  const { identity, owner, request, confirmedSignatures, wrappedLamports } = record;
   return {
-    version,
     identity,
     owner,
     request,
@@ -51,7 +50,7 @@ export function confirmLiquidityPreparation(record: GmsolLiquiditySubmission): G
 
 export function confirmLiquidityRequest(record: GmsolLiquiditySubmission, slot: bigint): GmsolLiquiditySubmission {
   if (record.kind !== "request" || !record.signature) throw new Error("Missing confirmed pool request signature");
-  return { ...record, version: 1, confirmedRequestSlot: slot.toString() };
+  return { ...record, confirmedRequestSlot: slot.toString() };
 }
 
 const key = (owner: string) => `gmsol-pool-submission:${SOLANA_NETWORK_ID}:${owner}`;
@@ -62,7 +61,6 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
   if (!value) return undefined;
   const record = JSON.parse(value) as GmsolLiquiditySubmission;
   if (
-    (record.version !== undefined && record.version !== 1) ||
     record.owner !== owner ||
     typeof record.request !== "string" ||
     !["prepare", "request"].includes(record.kind) ||
@@ -80,14 +78,12 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
     record.ownWrapLamports,
     record.lastValidBlockHeight,
     record.confirmedRequestSlot,
+    record.broadcastSlot,
   ]) {
     if (value !== undefined && (typeof value !== "string" || !/^\d+$/.test(value)))
       throw new Error("Invalid pending pool transaction amount");
   }
-  if (
-    record.confirmedRequestSlot !== undefined &&
-    (record.version !== 1 || record.kind !== "request" || !record.signature)
-  )
+  if (record.confirmedRequestSlot !== undefined && (record.kind !== "request" || !record.signature))
     throw new Error("Invalid confirmed pool request record");
   if (record.kind === "request" && !record.identity) throw new Error("Missing pending pool request identity");
   if (record.identity) {
@@ -112,7 +108,7 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
 export function saveGmsolLiquiditySubmission(record: GmsolLiquiditySubmission) {
   // Reconciliation adds a bigint slot; persist only the durable submission contract.
   const {
-    version,
+    broadcastSlot,
     confirmedRequestSlot,
     identity,
     owner,
@@ -125,7 +121,7 @@ export function saveGmsolLiquiditySubmission(record: GmsolLiquiditySubmission) {
     ownWrapLamports,
   } = record;
   const encoded = JSON.stringify({
-    version,
+    broadcastSlot,
     confirmedRequestSlot,
     identity,
     owner,
@@ -179,9 +175,14 @@ export async function reconcileGmsolLiquiditySubmission(owner: string) {
   if (
     !status &&
     pending.confirmedRequestSlot === undefined &&
-    (pending.kind === "prepare" || pending.version === 1) &&
+    (pending.kind === "prepare" || pending.broadcastSlot !== undefined) &&
     pending.lastValidBlockHeight !== undefined &&
-    (await isSolanaTransactionExpired(pending.signature, BigInt(pending.lastValidBlockHeight)))
+    (await isSolanaTransactionExpired({
+      signature: pending.signature,
+      lastValidBlockHeight: BigInt(pending.lastValidBlockHeight),
+      broadcastSlot:
+        pending.kind === "request" && pending.broadcastSlot !== undefined ? BigInt(pending.broadcastSlot) : undefined,
+    }))
   ) {
     return { ...pending, status: "expired" as const };
   }

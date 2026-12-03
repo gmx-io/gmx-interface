@@ -10,16 +10,20 @@ const signature = getBase58Decoder().decode(new Uint8Array(64).fill(7));
 const seen = { err: null, confirmationStatus: "processed", slot: 15n };
 
 it.each([
-  ["not expired inside its lifetime", 11n, null, 20n, false],
-  ["expired when missing after its lifetime ended at a finalized block", 10n, null, 20n, true],
-  ["not expired when seen after its lifetime ended", 10n, seen, 20n, false],
-  ["not expired when missing on a node behind the finalized slot", 10n, null, 19n, false],
-  ["expired when missing with no recorded lifetime", undefined, null, 20n, true],
-  ["not expired when seen with no recorded lifetime", undefined, seen, 20n, false],
-] as const)("%s", async (_, lastValidBlockHeight, status, contextSlot, expired) => {
+  ["not expired inside its lifetime", 11n, null, 20n, false, undefined],
+  ["expired when missing after its lifetime ended at a finalized block", 10n, null, 20n, true, undefined],
+  ["not expired when seen after its lifetime ended", 10n, seen, 20n, false, undefined],
+  ["not expired when missing on a node behind the finalized slot", 10n, null, 19n, false, undefined],
+  ["expired when missing with no recorded lifetime", undefined, null, 20n, true, undefined],
+  ["not expired when seen with no recorded lifetime", undefined, seen, 20n, false, undefined],
+  ["expired within the recent status cache", 10n, null, 299n, true, 0n],
+  ["unknown at the recent status cache boundary", 10n, null, 300n, false, 0n],
+  ["unknown beyond the recent status cache", 10n, null, 301n, false, 0n],
+  ["unknown when the status node is behind the broadcast slot", 10n, null, 20n, false, 21n],
+] as const)("%s", async (_, lastValidBlockHeight, status, contextSlot, expired, broadcastSlot) => {
   rpc.getEpochInfo.mockReturnValue({ send: async () => ({ blockHeight: 11n, absoluteSlot: 20n }) });
   rpc.getSignatureStatuses.mockReturnValue({ send: async () => ({ context: { slot: contextSlot }, value: [status] }) });
-  expect(await isSolanaTransactionExpired(signature, lastValidBlockHeight)).toBe(expired);
+  expect(await isSolanaTransactionExpired({ signature, lastValidBlockHeight, broadcastSlot })).toBe(expired);
 });
 
 it("never reads an RPC failure as expiry", async () => {
@@ -29,5 +33,5 @@ it("never reads an RPC failure as expiry", async () => {
       throw new Error("429 Too Many Requests");
     },
   });
-  await expect(isSolanaTransactionExpired(signature, 10n)).rejects.toThrow("429");
+  await expect(isSolanaTransactionExpired({ signature, lastValidBlockHeight: 10n })).rejects.toThrow("429");
 });

@@ -542,7 +542,8 @@ it("retains accepted requests and recovers keeper outcomes when creation history
   const authority = await gmsolLiquidityPda("__event_authority", []);
   const encode = (value: string) => Array.from(copySolanaBytes(getAddressEncoder().encode(address(value))));
   for (const reload of [false, true]) {
-    for (const legacy of [false, true]) {
+    for (const recordState of ["current", "legacy", "confirmationWriteFailed"] as const) {
+      const legacy = recordState !== "current";
       for (const outcome of ["pending", "completed", "cancelled"] as const) {
         localStorage.clear();
         vi.clearAllTimers();
@@ -550,12 +551,28 @@ it("retains accepted requests and recovers keeper outcomes when creation history
         mocks.contextSlot = 200n;
         mocks.status = { slot: 200n, err: null, confirmationStatus: legacy ? "finalized" : "confirmed" };
         let runtime = new LiquidityOperations();
-        await runtime.submit(plan, "reviewed-intent", () => true);
-        expect(runtime.get(signer.address).stage).toBe("executionPending");
+        const setItem = localStorage.setItem.bind(localStorage);
+        const storage = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
+          if (
+            recordState === "confirmationWriteFailed" &&
+            key.startsWith("gmsol-pool-submission:") &&
+            JSON.parse(value).confirmedRequestSlot !== undefined
+          )
+            throw new Error("Storage full");
+          setItem(key, value);
+        });
+        try {
+          await runtime.submit(plan, "reviewed-intent", () => true);
+        } finally {
+          storage.mockRestore();
+        }
+        expect(runtime.get(signer.address).stage).toBe(
+          recordState === "confirmationWriteFailed" ? "confirming" : "executionPending"
+        );
         const pending = getGmsolLiquiditySubmission(signer.address)!;
-        if (legacy) {
+        if (recordState === "legacy") {
           const oldRecord = { ...pending };
-          delete oldRecord.version;
+          delete oldRecord.broadcastSlot;
           delete oldRecord.confirmedRequestSlot;
           saveGmsolLiquiditySubmission(oldRecord);
         }

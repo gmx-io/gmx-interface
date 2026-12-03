@@ -120,7 +120,7 @@ export async function waitForSolanaConfirmation({
           return { status: "confirmed", slot: status.slot };
         }
       }
-      if (!status && (await isSolanaTransactionExpired(signature, lastValidBlockHeight).catch(() => false))) {
+      if (!status && (await isSolanaTransactionExpired({ signature, lastValidBlockHeight }).catch(() => false))) {
         return { status: "expired" };
       }
       if (Date.now() >= deadline) return { status: "timedOut" };

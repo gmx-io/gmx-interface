@@ -13,8 +13,19 @@ export function isSolanaStatusConfirmed(status: { confirmationStatus: Commitment
   return status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized";
 }
 
-// A landed transaction is visible at any slot after it; an expired blockhash at a finalized block means it never will.
-export async function isSolanaTransactionExpired(signature: string, lastValidBlockHeight: bigint | undefined) {
+// Agave status_cache retains MAX_RECENT_BLOCKHASHES=300 rooted slots (solana-clock).
+const RECENT_SIGNATURE_STATUS_SLOTS = 300n;
+
+// Beyond the recent cache, missing archival history cannot establish non-inclusion.
+export async function isSolanaTransactionExpired({
+  signature,
+  lastValidBlockHeight,
+  broadcastSlot,
+}: {
+  signature: string;
+  lastValidBlockHeight: bigint | undefined;
+  broadcastSlot?: bigint;
+}) {
   const rpc = getSolanaRpc();
   const finalized = await rpc
     .getEpochInfo({ commitment: "finalized" })
@@ -24,5 +35,10 @@ export async function isSolanaTransactionExpired(signature: string, lastValidBlo
     context,
     value: [status],
   } = await fetchSolanaSignatureStatus({ rpc, signature: toSignature(signature) });
-  return status === null && context.slot >= finalized.absoluteSlot;
+  return (
+    status === null &&
+    context.slot >= finalized.absoluteSlot &&
+    (broadcastSlot === undefined ||
+      (context.slot >= broadcastSlot && context.slot - broadcastSlot < RECENT_SIGNATURE_STATUS_SLOTS))
+  );
 }

@@ -168,7 +168,7 @@ class GmsolLiquiditySender {
           "Another pool transaction is pending"
         );
         const submission = {
-          version: 1 as const,
+          broadcastSlot: confirmedSlot.toString(),
           identity,
           owner: plan.owner,
           request: plan.request,

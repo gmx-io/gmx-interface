@@ -105,7 +105,7 @@ export async function reconcileGmsolSubmission(
       pending.lastValidBlockHeight === undefined ? undefined : BigInt(pending.lastValidBlockHeight);
     preparation = parsePreparation(pending);
     ownWrapLamports = parseOwnWrapLamports(pending);
-    if (!status && (await isSolanaTransactionExpired(pending.signature, lastValidBlockHeight))) {
+    if (!status && (await isSolanaTransactionExpired({ signature: pending.signature, lastValidBlockHeight }))) {
       return { ...pending, preparation, ownWrapLamports, expired: true as const };
     }
   } catch (parentError) {
