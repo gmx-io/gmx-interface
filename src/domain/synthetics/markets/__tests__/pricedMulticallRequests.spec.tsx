@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ARBITRUM } from "config/chains";
 import { GLV_MARKETS } from "config/markets";
 import { BTC_TOKEN, ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import type { ErrorEvent } from "lib/metrics";
 import { emitMetricEvent } from "lib/metrics/emitMetricEvent";
 import { executeMulticall } from "lib/multicall/executeMulticall";
 import { getTokenBySymbol } from "sdk/configs/tokens";
@@ -79,7 +80,9 @@ async function respond(_chainId: number, request: Record<string, { calls: Record
 function getEmptyRequestErrors() {
   return vi
     .mocked(emitMetricEvent)
-    .mock.calls.filter(([event]) => String(event.data?.errorMessage).includes("Multicall request is empty"));
+    .mock.calls.filter(([{ data }]) =>
+      (data as ErrorEvent["data"]).errorMessage?.includes("Multicall request is empty")
+    );
 }
 
 async function flush() {
