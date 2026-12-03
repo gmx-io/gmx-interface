@@ -4512,10 +4512,6 @@ msgstr "아직 청구하지 않은 청구 가능 금액은 포함되지 않습�
 msgid "Swap tokens at the current market price"
 msgstr "현재 시장 가격으로 토큰을 스왑합니다"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total since the first day (right axis)."
-msgstr "대표 수치는 가장 최근에 마감된 UTC 일자({latestDay})의 모든 체인 무기한 선물 및 스왑 거래량입니다. 막대는 같은 거래량을 UTC 일 기준으로 집계해 선택한 주기별로 보여 주며, 라인은 첫날부터의 누적 합계입니다(오른쪽 축)."
-
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "마케팅 키트 + 공동 마케팅"
@@ -9541,6 +9537,10 @@ msgstr "네트워크를 Arbitrum으로 전환한 후 지갑을 연결하세요"
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
 msgstr "{BLOCKCHAIN_COUNT}개 블록체인에서"
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
+msgstr "대표 수치는 가장 최근에 마감된 UTC 일자({latestDay})의 모든 체인 무기한 선물 및 스왑 거래량입니다. 막대는 같은 거래량을 UTC 일 기준으로 집계해 선택한 주기별로 보여 주며, 라인은 2023년 7월부터의 GMX V2 및 Solana 누적 합계입니다(오른쪽 축). 아래 전체 기간 합계에는 GMX V1도 포함됩니다."
 
 #: src/components/TradeBox/TradeBox.tsx
 msgid "Off-hours risk: when this market moves to off-hours mode, this position may be close to liquidation. Consider lowering leverage or adding margin."

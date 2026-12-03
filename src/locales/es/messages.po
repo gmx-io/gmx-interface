@@ -4512,10 +4512,6 @@ msgstr "Los importes reclamables pendientes no están incluidos"
 msgid "Swap tokens at the current market price"
 msgstr "Intercambiar tokens al precio de mercado actual"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total since the first day (right axis)."
-msgstr "La cifra principal es el último día UTC completo ({latestDay}): perpetuos e intercambios en todas las redes. Las barras muestran ese mismo volumen por día UTC, agrupado según el intervalo seleccionado; la línea es el total acumulado desde el primer día (eje derecho)."
-
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "Kit de marketing + co-marketing"
@@ -9541,6 +9537,10 @@ msgstr "Cambie la red a Arbitrum y luego conecte un monedero"
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
 msgstr "desde {BLOCKCHAIN_COUNT} blockchains"
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
+msgstr "La cifra principal es el último día UTC completo ({latestDay}): perpetuos e intercambios en todas las redes. Las barras muestran ese mismo volumen por día UTC, agrupado según el intervalo seleccionado; la línea es el total acumulado de GMX V2 y Solana desde julio de 2023 (eje derecho). El total de todo el tiempo, más abajo, también incluye GMX V1."
 
 #: src/components/TradeBox/TradeBox.tsx
 msgid "Off-hours risk: when this market moves to off-hours mode, this position may be close to liquidation. Consider lowering leverage or adding margin."

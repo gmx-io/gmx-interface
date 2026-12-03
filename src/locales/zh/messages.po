@@ -4512,10 +4512,6 @@ msgstr "未领取的可申领金额未包含在内"
 msgid "Swap tokens at the current market price"
 msgstr "以当前市场价格兑换代币"
 
-#: src/pages/Stats/StatsOverview.tsx
-msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total since the first day (right axis)."
-msgstr "主数值为最近一个完整 UTC 日（{latestDay}）的交易量：所有链上的永续合约和兑换。柱状图为同口径交易量，按 UTC 日统计并按所选时间间隔汇总；折线为自首日起的累计总量（右轴）。"
-
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "营销工具包 + 联合营销"
@@ -9541,6 +9537,10 @@ msgstr "将网络切换到 Arbitrum，然后连接钱包"
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
 msgstr "来自 {BLOCKCHAIN_COUNT} 个区块链"
+
+#: src/pages/Stats/StatsOverview.tsx
+msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
+msgstr "主数值为最近一个完整 UTC 日（{latestDay}）的交易量：所有链上的永续合约和兑换。柱状图为同口径交易量，按 UTC 日统计并按所选时间间隔汇总；折线为 GMX V2 和 Solana 自 2023 年 7 月起的累计总量（右轴）。下方“所有时间”的总计还包含 GMX V1。"
 
 #: src/components/TradeBox/TradeBox.tsx
 msgid "Off-hours risk: when this market moves to off-hours mode, this position may be close to liquidation. Consider lowering leverage or adding margin."

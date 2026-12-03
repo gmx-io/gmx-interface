@@ -15,6 +15,7 @@ import {
 } from "recharts";
 
 import { USD_DECIMALS } from "config/factors";
+import { useProtocolStatsSummary } from "domain/protocolStats/useProtocolStatsSummary";
 import {
   addArrays,
   aggregate,
@@ -27,8 +28,7 @@ import {
   sumOf,
 } from "domain/stats/statsPage/dailySeries";
 import type { TradingSummary } from "domain/stats/statsPage/statsPageData";
-import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
-import { useTotalVolume } from "domain/stats/useTotalVolume";
+import { STATS_PAGE_SWR_OPTIONS, useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
 import { type DateRange, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate } from "lib/dates";
 import { bigintToNumber } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
@@ -233,7 +233,7 @@ function VolumeHeroCard({ summary }: { summary: TradingSummary | undefined }) {
         <InfoTitle
           heading
           title={t`Volume`}
-          note={t`The headline is the latest full UTC day (${latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total since the first day (right axis).`}
+          note={t`The headline is the latest full UTC day (${latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1.`}
           className={SMALL_CARD_TITLE}
         />
         <div className="flex flex-wrap items-center gap-8">
@@ -463,18 +463,7 @@ export function SectionHeading({ children }: { children: ReactNode }) {
   return <h2 className="text-h3 mb-4 mt-12 text-typography-primary max-lg:mb-0 max-lg:mt-4">{children}</h2>;
 }
 
-/**
- * The sum of a document's series, from its first day, plus a total from outside the stats API (0 for none): a dash
- * until the document and that total are both there.
- */
-function totalOf(data: { series: Record<string, DailyValues> } | undefined, unit: Unit, plus: number | undefined) {
-  if (!data || plus === undefined) return undefined;
-  return formatCompact(
-    Object.values(data.series).reduce((sum, values) => sum + sumOf(values), plus),
-    unit,
-    2
-  );
-}
+const formatUsdTotal = (value: string) => formatCompact(bigintToNumber(BigInt(value), USD_DECIMALS), "usd", 2);
 
 function totalsItems(users: string | undefined, volume: string | undefined, fees: string | undefined): StatItem[] {
   return [
@@ -485,21 +474,21 @@ function totalsItems(users: string | undefined, volume: string | undefined, fees
 }
 
 /**
- * All-time totals, each summed from its own document of the stats API: GMX V2 since July 2023, and Solana. Total
- * volume adds GMX V1 on Arbitrum and Avalanche, read from the V1 servers like the previous Stats page did; the stats
- * API has no GMX V1, so users and fees start in July 2023.
+ * All-time totals of GMX V1 and V2 on every EVM chain and of Solana, from the GMX API's protocol summary: the stats
+ * API starts with GMX V2 in July 2023. Users are wallets with any trade, swap or liquidity action, counted once per
+ * network and version, as on the previous Stats page; volume is perps and swaps, without liquidity deposits and
+ * withdrawals. The summary leaves a source it has no data from out of its sums, so the totals then show a dash.
  */
 function TotalsRow() {
-  const users = useStatsPageChart("new-traders");
-  const volume = useStatsPageChart("total-volume");
-  const fees = useStatsPageChart("fees");
-  const v1Volume = useTotalVolume().data?.total;
+  const { data } = useProtocolStatsSummary(undefined, STATS_PAGE_SWR_OPTIONS);
+  const totals = data && data.meta.sources.every((source) => source.health !== "missing") ? data.totals : undefined;
+  const users = totals?.users.all ?? undefined;
   return (
     <StatRow
       items={totalsItems(
-        totalOf(users.data, "count", 0),
-        totalOf(volume.data, "usd", v1Volume === undefined ? undefined : bigintToNumber(v1Volume, USD_DECIMALS)),
-        totalOf(fees.data, "usd", 0)
+        users === undefined ? undefined : formatCompact(users, "count", 2),
+        totals ? formatUsdTotal(totals.volume.total) : undefined,
+        totals ? formatUsdTotal(totals.fees.total) : undefined
       )}
     />
   );
