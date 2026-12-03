@@ -3213,9 +3213,9 @@ msgid "A standard approval transaction is required to continue"
 msgstr "需要标准授权交易才能继续"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
-msgid "Not enough SOL for network fees, keeper fees and account rent"
-msgstr ""
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Insufficient SOL in your wallet for gas."
+msgstr "您的钱包中没有足够的 SOL 来支付 Gas 费。"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."

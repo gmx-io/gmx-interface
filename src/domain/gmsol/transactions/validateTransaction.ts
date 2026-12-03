@@ -52,6 +52,7 @@ import {
   createEmptyGmsolCreatedAccounts,
   getGmsolPositionPreparationCost,
   type GmsolCreatedAccounts,
+  type GmsolAccountPreparation,
 } from "./solReserve";
 import type { GmsolCreateOrder, GmsolOrderAccounts, GmsolTransactionLifetime, GmsolTransactionPlan } from "./types";
 
@@ -284,14 +285,19 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
   );
   const expectedWrap = wrapped === undefined ? nativePayment : nativePayment > wrapped ? nativePayment - wrapped : 0n;
 
-  const transactionCosts: { keeperLamports: bigint; wrapLamports: bigint; createdAccounts: GmsolCreatedAccounts }[] =
-    [];
+  const transactionCosts: {
+    keeperLamports: bigint;
+    wrapLamports: bigint;
+    createdAccounts: GmsolCreatedAccounts;
+    preparations: GmsolAccountPreparation[];
+  }[] = [];
   for (const [transactionIndex, { message }] of transactions.entries()) {
     const preparingAtomicOrder =
       action.type === "create" && action.atomic && transactionIndex < transactions.length - 1;
     const startingKeeper = keeperLamports;
     const startingWrap = wrapLamports;
     const createdAccounts = createEmptyGmsolCreatedAccounts();
+    const preparations: GmsolAccountPreparation[] = [];
     let computeLimitSeen = false;
     let computePriceSeen = false;
     for (const ix of message.instructions) {
@@ -351,6 +357,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           "Invalid ATA setup"
         );
         createdAccounts.tokenAccount++;
+        preparations.push({ address: accounts[SOLANA_ATA_CREATE_ACCOUNTS.tokenAccount], kind: "tokenAccount" });
       } else if (ix.programAddress === SOLANA_SYSTEM_PROGRAM_ID) {
         requireGmsol(
           reader.uint(4) === BigInt(SOLANA_SYSTEM_TRANSFER_INSTRUCTION) &&
@@ -382,6 +389,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           requireGmsol(action.type === "create", "Unexpected user preparation");
           assertAccounts(a, { owner, store: GMSOL_STORE_ADDRESS, user, system_program: SOLANA_SYSTEM_PROGRAM_ID });
           createdAccounts.user++;
+          preparations.push({ address: a.user, kind: "user" });
         } else if (decoded.name === "prepare_position") {
           requireGmsol(action.type === "create", "Unexpected position preparation");
           // An atomic batch starts with the only increase. Deposits must never recreate their target.
@@ -394,6 +402,11 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           const preparation = getGmsolPositionPreparationCost(
             order.market.longTokenAddress === order.market.shortTokenAddress
           );
+          preparations.push({
+            address: a.position,
+            kind: "position",
+            isPureMarket: order.market.longTokenAddress === order.market.shortTokenAddress,
+          });
           keeperLamports += preparation.keeperLamports;
           for (const account of Object.keys(createdAccounts) as (keyof GmsolCreatedAccounts)[]) {
             createdAccounts[account] += preparation.createdAccounts[account];
@@ -490,6 +503,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
       keeperLamports: keeperLamports - startingKeeper,
       wrapLamports: wrapLamports - startingWrap,
       createdAccounts,
+      preparations,
     });
   }
   requireGmsol(

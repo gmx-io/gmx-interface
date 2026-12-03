@@ -10,12 +10,13 @@ import { bigMath } from "sdk/utils/bigmath";
 export const GMSOL_EXECUTION_LAMPORTS = 300_000n;
 // The validator rejects a higher compute unit price.
 export const GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 1_000_000n;
-// One signature, the only signer the validator allows, plus the full compute limit at the highest price it accepts.
+export const GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 50_000n;
+// The pinned builder fixes the unit price; bound its limit, not the validator's separate safety ceiling.
 const MAX_NETWORK_FEE_LAMPORTS =
   SOLANA_LAMPORTS_PER_SIGNATURE +
   bigMath.mulDiv(
     SOLANA_MAX_COMPUTE_UNITS,
-    GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
+    GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
     SOLANA_MICRO_LAMPORTS_PER_LAMPORT,
     true
   );
@@ -33,6 +34,12 @@ export const GMSOL_RENT_ACCOUNT_SIZES = {
 export type GmsolRentAccount = keyof typeof GMSOL_RENT_ACCOUNT_SIZES;
 export type GmsolRentExemptMinimums = Record<GmsolRentAccount, bigint>;
 export type GmsolCreatedAccounts = Record<Exclude<GmsolRentAccount, "wallet">, number>;
+
+export type GmsolAccountPreparation = {
+  address: string;
+  kind: "tokenAccount" | "user" | "position";
+  isPureMarket?: boolean;
+};
 
 export type GmsolTransactionSolCost = {
   networkFee: bigint;
@@ -58,20 +65,29 @@ export function getGmsolIncreaseSolCosts({
   orderCount,
   isPureMarket,
   hasPosition,
+  hasUser = false,
+  missingWalletTokenAccounts,
 }: {
   orderCount: number;
   isPureMarket: boolean;
   hasPosition: boolean;
+  hasUser?: boolean;
+  missingWalletTokenAccounts?: number;
 }): GmsolTransactionSolCost[] {
   const preparation = getGmsolPositionPreparationCost(isPureMarket);
-  const prepared = hasPosition ? createEmptyGmsolCreatedAccounts() : { ...preparation.createdAccounts, user: 1 };
+  const prepared = hasPosition
+    ? createEmptyGmsolCreatedAccounts()
+    : { ...preparation.createdAccounts, user: hasUser ? 0 : 1 };
   const costs: GmsolTransactionSolCost = {
     networkFee: MAX_NETWORK_FEE_LAMPORTS,
     keeperLamports: BigInt(orderCount) * GMSOL_EXECUTION_LAMPORTS + (hasPosition ? 0n : preparation.keeperLamports),
     wrapLamports: 0n,
     createdAccounts: {
-      // The wallet's pool token accounts, then per order its pay or output escrow and both pool token escrows.
-      tokenAccount: (isPureMarket ? 1 : 2) + 3 * orderCount + prepared.tokenAccount,
+      // Pay/output is a pool mint. Equal mint escrows are one ATA, including pure markets.
+      tokenAccount:
+        (missingWalletTokenAccounts ?? (isPureMarket ? 1 : 2)) +
+        (isPureMarket ? 1 : 2) * orderCount +
+        prepared.tokenAccount,
       user: prepared.user,
       position: prepared.position,
       order: orderCount + prepared.order,

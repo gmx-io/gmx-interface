@@ -232,6 +232,7 @@ class GmsolOrderNotificationStore {
       failure.submission = "unknown";
       failure.signatures = [...step.confirmedSignatures, sent];
       failure.failure = undefined;
+      failure.insufficientSol = false;
     }
     try {
       if (failure.failure === "prepared" && sendError && sendError.wrappedLamports > 0n && onPrepared?.()) {
@@ -261,7 +262,9 @@ class GmsolOrderNotificationStore {
     signatures: readonly string[];
     trackingRequests: readonly GmsolOrderTrackingRequest[] | undefined;
     toastId: number | undefined;
-    failure: Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "debug"> | undefined;
+    failure:
+      | Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "insufficientSol" | "debug">
+      | undefined;
   }) {
     if (!solanaActiveSession.getIsCurrent(session)) return;
     const { owner } = session;

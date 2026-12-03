@@ -9,6 +9,7 @@ import {
   isSolanaStatusConfirmed,
   isSolanaTransactionExpired,
 } from "lib/solana/transactionExpiry";
+import { fetchSolanaTransactionFailure } from "lib/solana/transactionFailure";
 import { Storage } from "lib/storage/Storage";
 
 import { GmsolPendingSubmissionError } from "./errors";
@@ -120,6 +121,10 @@ export async function reconcileGmsolSubmission(
     ownWrapLamports,
     expired: false as const,
     failed: status.err !== null,
+    failure:
+      status.err === null
+        ? undefined
+        : await fetchSolanaTransactionFailure(getSolanaRpc(), solanaSignature(pending.signature), status.err),
     slot: status.slot,
   };
 }

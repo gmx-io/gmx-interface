@@ -106,6 +106,11 @@ export function SolanaOrderStatusNotification({
             />
           )}
           {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
+          {index === 0 && state.insufficientSol && state.failure !== "insufficientSol" && (
+            <div className="mt-8 break-words text-typography-secondary">
+              <Trans>Insufficient SOL in your wallet for gas.</Trans>
+            </div>
+          )}
           {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}
         </StatusNotification>
       ))}
@@ -135,7 +140,7 @@ function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {
     case "rejected":
       return <Trans>Transaction canceled</Trans>;
     case "insufficientSol":
-      return <Trans>Not enough SOL for network fees, keeper fees and account rent</Trans>;
+      return <Trans>Insufficient SOL in your wallet for gas.</Trans>;
     case undefined:
       return undefined;
     default:

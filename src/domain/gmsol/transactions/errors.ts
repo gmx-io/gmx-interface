@@ -1,11 +1,15 @@
 import type { ErrorLike, OrderErrorContext } from "lib/errors";
+import { isSolanaInsufficientFunds, type SolanaTransactionFailure } from "lib/solana/transactionFailure";
 
 import type { GmsolOrderTrackingRequest } from "./sendOrderTransactions";
 
 export class GmsolInsufficientSolError extends Error {
   readonly errorContext = "simulation";
 
-  constructor() {
+  constructor(
+    readonly parentError?: ErrorLike,
+    readonly transactionFailure?: SolanaTransactionFailure
+  ) {
     super("Insufficient SOL for network and keeper fees, rent and wrapping");
     this.name = "GmsolInsufficientSolError";
   }
@@ -99,4 +103,8 @@ export function createPreparedSubmissionError({
     trackingRequests: [],
     wrappedLamports,
   });
+}
+
+export function getGmsolTransactionFailure(failure: SolanaTransactionFailure, fallback: Error) {
+  return isSolanaInsufficientFunds(failure) ? new GmsolInsufficientSolError(fallback, failure) : fallback;
 }

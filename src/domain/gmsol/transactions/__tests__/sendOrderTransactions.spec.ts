@@ -15,7 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock }
 
 import { setAbFlagEnabled } from "config/ab";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
-import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
+import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID, SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { classifyOrderFailure } from "domain/gmsol/orderTracking/classifyOrderFailure";
@@ -163,6 +163,10 @@ describe("sendOrderTransactions", () => {
     const respond = (result: unknown) => vi.fn(() => ({ send: async () => result }));
     transport.rpc = {
       getFeeForMessage: respond({ value: 5000n }),
+      getMultipleAccounts: vi.fn((keys: string[]) => ({
+        send: async () => ({ context: { slot: 1n }, value: keys.map(() => null) }),
+      })),
+      getTransaction: respond(null),
       getMinimumBalanceForRentExemption: vi.fn((size: bigint) => ({ send: async () => rentFor(size) })),
       simulateTransaction: respond({
         context: { slot: 1n },
@@ -293,6 +297,32 @@ describe("sendOrderTransactions", () => {
       }
     );
 
+    it.each([false, true])(
+      "does not reserve a prepared ATA twice at the exact remaining balance (one short=%s)",
+      async (short) => {
+        const { plan, sign } = await splitSendFixture();
+        const setup = decodeGmsolTransaction(plan.groups[0][0], plan).message.instructions;
+        const ata = setup.find((ix) => ix.programAddress === SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID)!;
+        const orders = decodeGmsolTransaction(plan.groups[1][0], plan).message.instructions;
+        plan.groups[1][0] = encode(plan, [ata, ...orders]);
+        // The setup already pays this ATA. Only an order, keeper, actual message fee and wallet floor remain.
+        const remaining = rentFor(2472n) + 300000n + 5000n + rentFor(0n);
+        transport.rpc.simulateTransaction
+          .mockReturnValueOnce({
+            send: async () => ({
+              context: { slot: 5n },
+              value: { err: null, accounts: [{ lamports: remaining - (short ? 1n : 0n) }] },
+            }),
+          })
+          .mockReturnValue(simulated({ err: null, accounts: [{ lamports: rentFor(0n) }] }));
+        const sending = send(plan, { signTransaction: sign });
+        if (short) await expect(sending).rejects.toMatchObject({ parentError: { name: "GmsolInsufficientSolError" } });
+        else expect((await sending).signatures).toHaveLength(2);
+        expect(sign).toHaveBeenCalledTimes(short ? 0 : 2);
+        expect(transport.rpc.getMultipleAccounts.mock.calls[0][1]).toMatchObject({ minContextSlot: 5n });
+      }
+    );
+
     it.each([
       ["simulation", 'Solana simulation failed: {"InstructionError":[0,"Custom"]}', []],
       ["funds", "Insufficient SOL for network and keeper fees, rent and wrapping", []],
@@ -414,6 +444,73 @@ describe("sendOrderTransactions", () => {
         });
       return { plan, fresh, stored, sign, submit };
     }
+
+    it.each(["simulation", "preflight", "confirmation"] as const)(
+      "preserves prepared WSOL and SOL failure through recovery after %s",
+      async (stage) => {
+        const { plan, sign } = await nativeSendFixture();
+        if (stage === "simulation") {
+          transport.rpc.simulateTransaction
+            .mockReturnValueOnce(simulated({ err: null, accounts: [{ lamports: 990000000n }] }))
+            .mockReturnValue(simulated({ err: "InsufficientFundsForFee", logs: [] }));
+        } else if (stage === "preflight") {
+          transport.rpc.sendTransaction
+            .mockImplementationOnce((wire: string) => ({ send: async () => signatureOfWire(wire) }))
+            .mockReturnValue({
+              send: async () => {
+                throw getSolanaErrorFromJsonRpcError({
+                  code: -32002,
+                  message: "Transaction simulation failed",
+                  data: { err: "InsufficientFundsForFee", logs: [] },
+                });
+              },
+            });
+        } else {
+          transport.rpc.getSignatureStatuses
+            .mockReturnValueOnce({ send: async () => ({ value: [confirmed] }) })
+            .mockReturnValue({ send: async () => ({ value: [{ ...confirmed, err: "InsufficientFundsForFee" }] }) });
+        }
+        const error = await send(plan, { origin: "tradebox", signTransaction: sign }).catch((error) => error);
+        expect(error).toBeInstanceOf(GmsolTransactionError);
+        expect(error.confirmedSignatures).toHaveLength(1);
+        expect(error.wrappedLamports).toBe(3_000_000n);
+        expect(classifyOrderFailure(error, true)).toMatchObject({
+          submission: "failed",
+          failure: "paySetToWsol",
+          insufficientSol: true,
+        });
+        expect(sign).toHaveBeenCalledTimes(stage === "simulation" ? 1 : 2);
+        expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+        if (stage === "confirmation") {
+          setPendingGmsolSubmission(owner, {
+            origin: "tradebox",
+            signature: error.failedSignature,
+            operation: "create",
+            orderAddresses: [],
+            confirmedSignatures: [...error.confirmedSignatures],
+            wrappedLamports: error.wrappedLamports.toString(),
+          });
+          setIsSolanaNetworkSelected(true);
+          solanaActiveSession.publishWallet({ address: owner, signTransaction: sign });
+          const lease = gmsolOrderSubmitter.acquire({ owner, holder: "check", onConfirmed: async () => undefined })!;
+          try {
+            const recovered = await lease.checkPending().catch((error) => error);
+            expect(classifyOrderFailure(recovered, true)).toMatchObject({
+              submission: "failed",
+              failure: "paySetToWsol",
+              insufficientSol: true,
+              signatures: [error.failedSignature],
+            });
+            expect(recovered.wrappedLamports).toBe(3_000_000n);
+            expect(sign).toHaveBeenCalledTimes(2);
+          } finally {
+            lease.release();
+            solanaActiveSession.publishWallet(undefined);
+            setIsSolanaNetworkSelected(false);
+          }
+        }
+      }
+    );
 
     it.each([
       ["stale", 0, () => transport.balances.mockResolvedValue(wsol(5_000_000n))],
@@ -842,6 +939,76 @@ describe("sendOrderTransactions", () => {
   });
 
   describe("broadcast and reconciliation", () => {
+    it.each([
+      "InsufficientFundsForFee",
+      { InsufficientFundsForRent: { account_index: 0 } },
+      { InstructionError: [1, { Custom: 1 }] },
+    ])("attributes a confirmed SOL failure and its pending recovery: %j", async (err) => {
+      const { plan, sign } = await sendFixture();
+      transport.rpc.getSignatureStatuses.mockReturnValue({ send: async () => ({ value: [{ ...confirmed, err }] }) });
+      transport.rpc.getTransaction.mockReturnValue({
+        send: async () => ({
+          meta: {
+            logMessages: [
+              "Program 11111111111111111111111111111111 invoke [2]",
+              "Transfer: insufficient lamports 1, need 2",
+              "Program 11111111111111111111111111111111 failed: custom program error: 0x1",
+            ],
+          },
+        }),
+      });
+      const error = await send(plan, { signTransaction: sign }).catch((error) => error);
+      expect(classifyOrderFailure(error, false)).toMatchObject({
+        submission: "failed",
+        failure: "insufficientSol",
+        insufficientSol: true,
+      });
+      expect(error.failedSignature).toBeDefined();
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+      setPendingGmsolSubmission(owner, {
+        signature: error.failedSignature,
+        orderAddresses: [],
+        operation: "create",
+        origin: "tradebox",
+      });
+      setIsSolanaNetworkSelected(true);
+      solanaActiveSession.publishWallet({ address: owner, signTransaction: sign });
+      const submission = gmsolOrderSubmitter.acquire({ owner, holder: "check", onConfirmed: async () => undefined })!;
+      try {
+        const recovered = await submission.checkPending().catch((error) => error);
+        expect(classifyOrderFailure(recovered, false)).toMatchObject({
+          submission: "failed",
+          failure: "insufficientSol",
+          signatures: [error.failedSignature],
+        });
+        expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+      } finally {
+        submission.release();
+        solanaActiveSession.publishWallet(undefined);
+        setIsSolanaNetworkSelected(false);
+      }
+    });
+
+    it("keeps a known failed signature when transaction diagnostics are unavailable", async () => {
+      const { plan } = await sendFixture();
+      transport.rpc.getSignatureStatuses.mockReturnValue({
+        send: async () => ({ value: [{ ...confirmed, err: { InstructionError: [1, { Custom: 1 }] } }] }),
+      });
+      transport.rpc.getTransaction.mockReturnValue({
+        send: async () => {
+          throw new Error("history unavailable");
+        },
+      });
+      const error = await send(plan).catch((error) => error);
+      expect(classifyOrderFailure(error, false)).toMatchObject({
+        submission: "failed",
+        failure: undefined,
+        insufficientSol: false,
+      });
+      expect(error.failedSignature).toBeDefined();
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
     async function expectDefinitiveSendRejection(replaced: boolean) {
       const { plan, sign } = await sendFixture();
       const rejection = getSolanaErrorFromJsonRpcError({
@@ -863,7 +1030,7 @@ describe("sendOrderTransactions", () => {
       }));
       const attempt = () => send(plan, { signTransaction: sign });
       await expect(attempt()).rejects.toMatchObject({
-        parentError: rejection,
+        parentError: { name: "GmsolInsufficientSolError", parentError: rejection },
         errorContext: "sending",
         pendingSignature: undefined,
         submittedSignatures: [],

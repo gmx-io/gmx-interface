@@ -3213,8 +3213,8 @@ msgid "A standard approval transaction is required to continue"
 msgstr ""
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
-msgid "Not enough SOL for network fees, keeper fees and account rent"
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Insufficient SOL in your wallet for gas."
 msgstr ""
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx

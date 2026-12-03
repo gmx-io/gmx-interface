@@ -10,7 +10,10 @@ import { SolanaWalletPromptTimeoutError } from "lib/solana/sendSignedTransaction
 
 import type { SolanaOrderNotificationState } from "./types";
 
-type OrderFailureState = Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "debug">;
+type OrderFailureState = Pick<
+  SolanaOrderNotificationState,
+  "submission" | "signatures" | "failure" | "insufficientSol" | "debug"
+>;
 
 export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): OrderFailureState {
   const sendError = error instanceof GmsolTransactionError ? error : undefined;
@@ -26,6 +29,7 @@ export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): O
     submission: ambiguous ? "unknown" : "failed",
     signatures: failed ? [failed] : pending && !signatures.includes(pending) ? [...signatures, pending] : signatures,
     failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError, isPaySetToWsol),
+    insufficientSol: !ambiguous && cause instanceof GmsolInsufficientSolError,
     debug: parsed?.errorMessage,
   };
 }
