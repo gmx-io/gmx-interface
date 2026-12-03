@@ -12879,6 +12879,10 @@ msgstr "Bei den Take-Profit- und Stop-Loss-Preisen würde die verbleibende Posit
 msgid "Repeat transaction"
 msgstr "Transaktion wiederholen"
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Allow buying GM in GLV-only markets"
+msgstr "GM-Käufe auf reinen GLV-Märkten erlauben"
+
 #: src/components/OldSubaccountWithdraw/OldSubaccountWithdraw.tsx
 msgid "Withdrawn {balanceFormatted} to main account"
 msgstr "{balanceFormatted} auf das Hauptkonto abgehoben"
