@@ -10,11 +10,18 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { getSolanaRpcUrl } from "config/rpc";
+import { usePoolsData } from "context/PoolsDetailsContext/PoolsDataContext";
+import {
+  selectMarketsInfoData,
+  selectMarketsInfoError,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import type { RawMarketsInfoData } from "sdk/utils/markets/types";
 import type { TokensData } from "sdk/utils/tokens/types";
 
 import { UnavailablePoolHoldings } from "components/GmList/UnavailablePoolHoldings";
 
+import { GmsolMarketsUnavailableError } from "../../markets/gmsolMarketsUnavailable";
 import { decodeGmsolGlv } from "../decodeGlv";
 import type { GmsolPoolHoldings } from "../fetchPoolHoldings";
 import { GmsolPoolsContext } from "../GmsolPoolsContext";
@@ -26,7 +33,7 @@ import fixture from "./fixtures/glvValuation.json";
 
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useSelector: () => undefined,
+  useSelector: (selector: unknown) => sources.selectors.get(selector),
 }));
 vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () => ({ address: "owner-a" }) }));
 
@@ -36,6 +43,7 @@ const sources = vi.hoisted(() => ({
   holdings: vi.fn(),
   sdk: vi.fn(),
   valuationSlot: undefined as bigint | undefined,
+  selectors: new Map<unknown, unknown>(),
 }));
 vi.mock("../fetchPoolAccounts", () => ({
   fetchGmsolPoolAccounts: async (_addresses: unknown, options: import("lib/solana/rpc").SolanaAccountReadOptions) => {
@@ -90,6 +98,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   sources.valuationSlot = undefined;
+  sources.selectors.clear();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(fixture.now);
   sources.sdk.mockResolvedValue(sdk);
@@ -466,5 +475,72 @@ it("retains GM holdings when API markets omit their valuation and through recove
     rendered.rerender(view(complete));
     await waitFor(() => expect(current.withdrawalMarketTokensData?.[mint]?.walletBalance).toBe(walletBalance));
     expect(screen.queryByText(mint)).toBeNull();
+  }
+});
+
+it("withholds incomplete public TVL without hiding healthy pool data or reacting to wallet errors TRD-116", async () => {
+  const other = GMSOL_MARKETS.find(
+    (entry) => entry !== market && fixture.constituents.some((pool) => pool.address === entry.marketTokenAddress)
+  )!;
+  const raw = { ...rawMarketsInfoData, [other.marketTokenAddress]: other } as RawMarketsInfoData;
+  const usd = 10n ** 30n;
+  const first = { ...createMockMarketInfo(), ...market, poolValueMax: 100n * usd };
+  const second = { ...createMockMarketInfo(), ...other, poolValueMax: 900n * usd };
+  const complete = { [first.marketTokenAddress]: first, [second.marketTokenAddress]: second };
+  const partial = { [first.marketTokenAddress]: first };
+  let current!: ReturnType<typeof useGmsolPoolData>;
+  let total: bigint | undefined;
+  const Consumer = () => {
+    total = usePoolsData().tvl;
+    return null;
+  };
+  function Probe({ incomplete, walletError }: { incomplete: boolean; walletError: boolean }) {
+    current = useGmsolPoolData({
+      enabled: true,
+      owner: undefined,
+      rawMarketsInfoData: incomplete ? ({ [market.marketTokenAddress]: market } as RawMarketsInfoData) : raw,
+      tokensData,
+    });
+    if (walletError) current.balancesError = new Error("Wallet RPC failed");
+    return (
+      <GmsolPoolsContext.Provider value={current}>
+        <GmsolPoolsDataProvider>
+          <Consumer />
+        </GmsolPoolsDataProvider>
+      </GmsolPoolsContext.Provider>
+    );
+  }
+  const view = render(
+    <SWRConfig value={swrConfig}>
+      <Probe incomplete={false} walletError={false} />
+    </SWRConfig>
+  );
+  for (const [data, error, expected, incomplete, walletError] of [
+    [complete, undefined, 1000n * usd, false, false],
+    [partial, new GmsolMarketsUnavailableError("coverage", [other.marketTokenAddress]), undefined, true, false],
+    [complete, new GmsolMarketsUnavailableError("request"), undefined, false, false],
+    [complete, new GmsolMarketsUnavailableError("stale"), undefined, false, false],
+    [
+      { ...complete, [second.marketTokenAddress]: { ...second, isDisabled: true } },
+      undefined,
+      100n * usd,
+      false,
+      false,
+    ],
+    [complete, undefined, 1000n * usd, false, true],
+    [complete, undefined, 1000n * usd, false, false],
+  ] as const) {
+    sources.selectors.set(selectMarketsInfoData, data);
+    sources.selectors.set(selectMarketsInfoError, error);
+    view.rerender(
+      <SWRConfig value={swrConfig}>
+        <Probe incomplete={incomplete} walletError={walletError} />
+      </SWRConfig>
+    );
+    await waitFor(() =>
+      expect(current.depositMarketTokensData?.[market.marketTokenAddress]?.prices.minPrice).toBeGreaterThan(0n)
+    );
+    expect(Object.keys(current.marketErrors ?? {})).toHaveLength(0);
+    expect.soft(total, error?.message ?? "complete markets").toBe(expected);
   }
 });

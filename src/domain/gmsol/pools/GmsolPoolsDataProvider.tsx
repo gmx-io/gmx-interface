@@ -68,7 +68,7 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
       setTimeRange,
       // GLV's constituent GM liquidity is already included in TVL.
       tvl:
-        markets && pools.depositMarketTokensData && !Object.keys(pools.marketErrors ?? {}).length
+        markets && !marketsError && pools.depositMarketTokensData && !Object.keys(pools.marketErrors ?? {}).length
           ? Object.values(markets)
               .filter((market) => !market.isDisabled)
               .reduce((total, market) => total + market.poolValueMax, 0n)
