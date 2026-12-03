@@ -46,7 +46,10 @@ vi.mock("../fetchPoolAccounts", () => ({
   },
 }));
 vi.mock("../fetchGlvAccounts", () => ({ fetchGmsolGlvAccounts: () => sources.glvs() }));
-vi.mock("../fetchPoolHoldings", () => ({ fetchGmsolPoolHoldings: () => sources.holdings() }));
+vi.mock("../fetchPoolHoldings", () => ({
+  fetchGmsolPoolHoldings: (input: Parameters<typeof import("../fetchPoolHoldings").fetchGmsolPoolHoldings>[0]) =>
+    sources.holdings(input),
+}));
 vi.mock("../../loadGmsolSdk", () => ({ loadGmsolSdk: () => sources.sdk() }));
 
 const sdk = bindings as typeof GmsolSdk & { __wbg_set_wasm: (exports: WebAssembly.Exports) => void };
@@ -391,4 +394,77 @@ it("revokes valuation after a late pre-execution snapshot while preserving curre
   });
   expect(probe.get().depositMarketTokensData?.[market.marketTokenAddress]?.totalSupply).toBe(supply);
   expect(probe.get().isStale).toBe(false);
+});
+
+it("retains GM holdings when API markets omit their valuation and through recovery TRD-116", async () => {
+  const other = GMSOL_MARKETS.find(
+    (entry) =>
+      entry.marketTokenAddress !== market.marketTokenAddress &&
+      fixture.constituents.some((pool) => pool.address === entry.marketTokenAddress)
+  )!;
+  const complete = { ...rawMarketsInfoData, [other.marketTokenAddress]: other } as RawMarketsInfoData;
+  const mint = market.marketTokenAddress;
+  let walletBalance = 1500000000n;
+  sources.holdings.mockImplementation(
+    async ({ tokens }: Parameters<typeof import("../fetchPoolHoldings").fetchGmsolPoolHoldings>[0]) => ({
+      minSlot: 1n,
+      maxSlot: 1n,
+      tokens: Object.fromEntries(
+        tokens.map(({ address }) => [
+          address,
+          {
+            walletBalance: address === mint ? walletBalance : 0n,
+            stakedBalance: address === mint ? 1688520428n : 0n,
+            balance: address === mint ? walletBalance + 1688520428n : 0n,
+          },
+        ])
+      ),
+    })
+  );
+  let current!: ReturnType<typeof useGmsolPoolData>;
+  function Probe({ raw }: { raw: RawMarketsInfoData | undefined }) {
+    current = useGmsolPoolData({ enabled: true, owner: "owner-api-coverage", rawMarketsInfoData: raw, tokensData });
+    return (
+      <GmsolPoolsContext.Provider value={current}>
+        <GmsolPoolsDataProvider>
+          <UnavailablePoolHoldings symbol="GM" />
+        </GmsolPoolsDataProvider>
+      </GmsolPoolsContext.Provider>
+    );
+  }
+  i18n.loadAndActivate({ locale: "en", messages: {} });
+  const view = (raw: RawMarketsInfoData | undefined) => (
+    <I18nProvider i18n={i18n}>
+      <SWRConfig value={swrConfig}>
+        <Probe raw={raw} />
+      </SWRConfig>
+    </I18nProvider>
+  );
+  const rendered = render(view(undefined));
+  await waitFor(() => expect(current.progressiveDepositMarketTokensData?.[mint]?.walletBalance).toBe(walletBalance));
+  expect(screen.queryByText(mint)).not.toBeNull();
+  expect(current.depositMarketTokensData?.[mint]).toBeUndefined();
+  rendered.rerender(view(complete));
+  await waitFor(() => expect(current.withdrawalMarketTokensData?.[mint]?.walletBalance).toBe(walletBalance));
+  for (const raw of [{ [other.marketTokenAddress]: other } as RawMarketsInfoData, undefined]) {
+    rendered.rerender(view(raw));
+    if (raw)
+      await waitFor(() =>
+        expect(current.depositMarketTokensData?.[other.marketTokenAddress]?.prices.minPrice).toBeGreaterThan(0n)
+      );
+    expect
+      .soft(current.progressiveDepositMarketTokensData?.[mint])
+      .toMatchObject({ walletBalance, stakedBalance: 1688520428n });
+    expect.soft(screen.queryByText(mint)).not.toBeNull();
+    expect(current.depositMarketTokensData?.[mint]).toBeUndefined();
+    expect(current.progressiveDepositMarketTokensData?.[mint]?.prices).toBeUndefined();
+    walletBalance -= 100000000n;
+    await act(async () => {
+      await current.refetch();
+    });
+    expect.soft(current.progressiveDepositMarketTokensData?.[mint]?.walletBalance).toBe(walletBalance);
+    rendered.rerender(view(complete));
+    await waitFor(() => expect(current.withdrawalMarketTokensData?.[mint]?.walletBalance).toBe(walletBalance));
+    expect(screen.queryByText(mint)).toBeNull();
+  }
 });

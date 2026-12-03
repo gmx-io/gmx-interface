@@ -3,6 +3,7 @@ import useSWR from "swr";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { GMSOL_GLVS } from "config/gmsol/glvs";
+import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { SOLANA_TOKEN_2022_PROGRAM_ID } from "config/gmsol/program";
 import { getSolanaRpcUrl } from "config/rpc";
 import { SolanaAccountSnapshotTracker } from "lib/solana/accountSnapshot";
@@ -22,6 +23,11 @@ import { poolHoldingsSlotTracker } from "./PoolHoldingsSlotTracker";
 import { getGmsolListedMarketAddresses } from "../markets/composeGmsolMarkets";
 
 const snapshots = new SolanaAccountSnapshotTracker();
+// Holdings discovery must survive API valuation gaps, including on the first load.
+const balanceTokens = [
+  ...getGmsolPoolBalanceTokens(GMSOL_MARKETS.map((market) => market.marketTokenAddress)),
+  ...GMSOL_GLVS.map((glv) => ({ address: glv.address, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }) as const),
+];
 
 // One holdings snapshot feeds GM and GLV consumers. Neither list rows nor transaction
 // forms own another staking query, and unknown balances never become spendable zeros.
@@ -37,7 +43,7 @@ export function useGmsolPoolData({
   tokensData: TokensData | undefined;
 }) {
   const addressList = rawMarketsInfoData ? getGmsolListedMarketAddresses(rawMarketsInfoData).join(",") : undefined;
-  const addresses = useMemo(() => addressList?.split(","), [addressList]);
+  const addresses = useMemo(() => (addressList ? addressList.split(",") : undefined), [addressList]);
   const rpcUrl = getSolanaRpcUrl();
   useSyncExternalStore(poolHoldingsSlotTracker.subscribe, poolHoldingsSlotTracker.getVersion);
   const scope = useMemo(() => [SOLANA_NETWORK_ID, rpcUrl, addressList], [rpcUrl, addressList]);
@@ -67,13 +73,6 @@ export function useGmsolPoolData({
       return { error: asError(error) };
     }
   }, [snapshotScope, getMinimumSlot, addresses]);
-  const balanceTokens = useMemo(
-    () => [
-      ...getGmsolPoolBalanceTokens(addresses ?? []),
-      ...GMSOL_GLVS.map((glv) => ({ address: glv.address, tokenProgram: SOLANA_TOKEN_2022_PROGRAM_ID }) as const),
-    ],
-    [addresses]
-  );
   const config = { refreshInterval: FREQUENT_UPDATE_INTERVAL, maxAgeMs: FREQUENT_UPDATE_INTERVAL + API_STALE_MS };
   const sdk = useSWR(enabled ? ["gmsolPoolSdk", SOLANA_NETWORK_ID] : null, loadGmsolSdk);
   const accounts = useSWRWithFreshness(enabled && addresses ? accountKey : null, readAccounts, config);
@@ -85,15 +84,15 @@ export function useGmsolPoolData({
     enabled && !slotError && !accountsBehindSlot && !accounts.freshness.isStale && !accountError
       ? accounts.data?.snapshot?.data
       : undefined;
-  const holdingsKey = useMemo(() => ["gmsolPoolHoldings", ...scope, owner], [scope, owner]);
+  const holdingsKey = useMemo(() => ["gmsolPoolHoldings", SOLANA_NETWORK_ID, rpcUrl, owner], [rpcUrl, owner]);
   const readHoldings = useCallback(
     () =>
       poolHoldingsSlotTracker.read(owner!, rpcUrl, (minContextSlot) =>
         fetchGmsolPoolHoldings({ owner: owner!, minContextSlot, tokens: balanceTokens })
       ),
-    [owner, rpcUrl, balanceTokens]
+    [owner, rpcUrl]
   );
-  const holdings = useSWRWithFreshness(enabled && addresses && owner ? holdingsKey : null, readHoldings, {
+  const holdings = useSWRWithFreshness(enabled && owner ? holdingsKey : null, readHoldings, {
     ...config,
     keepPreviousData: false,
   });
@@ -187,17 +186,17 @@ export function useGmsolPoolData({
     sdk.error ??
     (accounts.freshness.isStale ? new Error("Solana pool data is stale") : undefined);
   const refetch = useCallback(async () => {
-    if (!enabled || !addresses) return;
+    if (!enabled) return;
     // Bind refreshes to this owner/key, even if a pending request finishes after a wallet switch or unmount.
-    const nextAccounts = readAccounts();
+    const nextAccounts = addresses ? readAccounts() : undefined;
     const results = await Promise.allSettled([
-      mutateSWRWithFreshness(accountKey, nextAccounts),
+      ...(nextAccounts ? [mutateSWRWithFreshness(accountKey, nextAccounts)] : []),
       ...(owner ? [mutateSWRWithFreshness(holdingsKey, readHoldings())] : []),
     ]);
     const failed = results.find((result) => result.status === "rejected");
     if (failed?.status === "rejected") throw failed.reason;
     const accountResult = await nextAccounts;
-    if (accountResult.error) throw accountResult.error;
+    if (accountResult?.error) throw accountResult.error;
   }, [enabled, addresses, accountKey, readAccounts, owner, holdingsKey, readHoldings]);
 
   return {

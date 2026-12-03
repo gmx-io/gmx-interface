@@ -210,7 +210,9 @@ export function GmList({
       Object.values(progressiveMarketTokensData ?? {}).some(
         (token) =>
           token.symbol === "GM" &&
-          (!token.prices || token.walletBalance === undefined || token.stakedBalance === undefined)
+          (token.walletBalance === undefined ||
+            token.stakedBalance === undefined ||
+            (!token.prices && (token.walletBalance > 0n || token.stakedBalance > 0n)))
       )
     )
       return;
