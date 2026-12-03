@@ -4,6 +4,7 @@ import { Component, ErrorInfo, ReactNode, useCallback, useLayoutEffect, useMemo,
 import { createPortal } from "react-dom";
 
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import { reportAppLoadErrorNow } from "lib/appStartup";
 import { metrics } from "lib/metrics";
 
 import Button from "components/Button/Button";
@@ -163,6 +164,11 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     // eslint-disable-next-line no-console
     console.error("ErrorBoundary caught error", error, info);
     metrics.pushError(error, `ErrorBoundary.${this.props.id}`);
+
+    // A crash on the first render happens before metrics starts sending, so its queued report would never leave
+    if (!metrics.fetcher) {
+      reportAppLoadErrorNow(`ErrorBoundary.${this.props.id}`, error);
+    }
   }
 
   handleReload = () => {

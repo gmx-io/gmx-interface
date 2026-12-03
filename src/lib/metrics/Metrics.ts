@@ -20,6 +20,7 @@ import {
   METRIC_EVENT_DISPATCH_NAME,
   METRIC_TIMING_DISPATCH_NAME,
 } from "./emitMetricEvent";
+import { getErrorReportFields } from "./errorReportFields";
 import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
 import { scrubPersonalData } from "./scrubPersonalData";
@@ -133,23 +134,28 @@ class Metrics {
     this.repeatedEventsReporter.onEvent(repeatKey, payload);
   };
 
-  createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => ({
-    isDev: isDevelopment(),
-    host: window.location.host,
-    url: scrubPersonalData(window.location.href),
-    event: event,
-    version: getAppVersion(),
-    isError: Boolean(isError),
-    time,
-    isMissedGlobalMetricData: !this.getIsGlobalPropsInited(),
-    customFields: {
-      ...(data ? this.serializeCustomFields(data) : {}),
-      ...this.globalMetricData,
-      wallets: this.wallets,
-      sessionId: getRawSessionId(),
-      uiTimestamp: Date.now(),
-    },
-  });
+  createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => {
+    const fields = data ? this.serializeCustomFields(data) : {};
+
+    return {
+      isDev: isDevelopment(),
+      host: window.location.host,
+      url: scrubPersonalData(window.location.href),
+      event: event,
+      version: getAppVersion(),
+      isError: Boolean(isError),
+      time,
+      isMissedGlobalMetricData: !this.getIsGlobalPropsInited(),
+      customFields: {
+        ...fields,
+        ...(isError ? getErrorReportFields(event, fields) : {}),
+        ...this.globalMetricData,
+        wallets: this.wallets,
+        sessionId: getRawSessionId(),
+        uiTimestamp: Date.now(),
+      },
+    };
+  };
 
   queueEventPayload = (payload: EventPayload) => {
     _debugMetrics?.logEvent(payload);

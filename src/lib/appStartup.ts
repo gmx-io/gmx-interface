@@ -1,4 +1,11 @@
 import { reportStartupError } from "lib/metrics/startupErrors";
+import { getIsReloadingFromNetwork } from "lib/pwa/recoveryNavigation";
+
+declare global {
+  interface Window {
+    __reportAppLoadError?: (source: string, message: string) => void;
+  }
+}
 
 export function completeAppStartup() {
   document.getElementById("app-splash")?.remove();
@@ -18,5 +25,17 @@ export function showAppLoadError(error: unknown) {
   if (message) {
     message.textContent = "Something went wrong";
   }
-  reportStartupError(error, "app.startup");
+  // A recovery reload of a stale build throws on its way out; the user never sees this screen
+  if (getIsReloadingFromNetwork()) {
+    return;
+  }
+
+  if (!reportStartupError(error, "app.startup")) {
+    reportAppLoadErrorNow("app.startup", error);
+  }
+}
+
+/** Sends the report straight from the page script in index.html, for when the app's metrics never started */
+export function reportAppLoadErrorNow(source: string, error: unknown) {
+  window.__reportAppLoadError?.(source, error instanceof Error ? `${error.name}: ${error.message}` : String(error));
 }

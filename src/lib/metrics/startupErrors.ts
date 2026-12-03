@@ -34,11 +34,12 @@ function persistStartupErrors() {
   }
 }
 
+/** Returns true when the error went to metrics now, false when it waits for a later load that starts metrics */
 export function reportStartupError(error: unknown, source: string) {
   if (reporter) {
     try {
       reporter(error instanceof Error ? error : new Error(String(error)), source);
-      return;
+      return true;
     } catch {
       // Preserve the error until reporting is available again.
     }
@@ -52,6 +53,8 @@ export function reportStartupError(error: unknown, source: string) {
   pendingErrors = pendingErrors.slice(-MAX_STARTUP_ERRORS);
 
   persistStartupErrors();
+
+  return false;
 }
 
 export function setStartupErrorReporter(reportError: (error: Error, source: string) => void) {
