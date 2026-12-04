@@ -36,10 +36,13 @@ export function getGmsolLiquidityDisplay({
     const feeValues = fees.map(({ token, amount }) => convertToUsd(amount, token.decimals, getMidPrice(token.prices)));
     if (feeValues.length > 0 && feeValues.every((value) => value !== undefined)) {
       const protocolFee = getFeeItem(-feeValues.reduce<bigint>((sum, value) => sum + value!, 0n), basisUsd);
+      // Price impact is signed; the unit converter accepts unsigned magnitudes.
+      const impactUsd20 = quote.displayPriceImpactUsd20;
+      const impactUsd = impactUsd20 < 0n ? -gmsolUsdToAppUsd(-impactUsd20) : gmsolUsdToAppUsd(impactUsd20);
       logicalFees = {
         swapFee: operation === Operation.Shift ? undefined : protocolFee,
         shiftFee: operation === Operation.Shift ? protocolFee : undefined,
-        swapPriceImpact: getFeeItem(gmsolUsdToAppUsd(quote.displayPriceImpactUsd20), basisUsd),
+        swapPriceImpact: getFeeItem(impactUsd, basisUsd),
         totalFees: getTotalFeeItem([protocolFee]),
       };
     }
