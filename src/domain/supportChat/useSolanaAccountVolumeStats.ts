@@ -1,6 +1,9 @@
 import useSWR from "swr";
 
+import { getIsSolanaNetworkEnabled } from "config/ab";
+import { isSolanaNetwork } from "config/chains";
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
+import { useChainId } from "lib/chains";
 import { getTimePeriodsInSeconds } from "lib/dates";
 import { GMSOL_PRECISION_SCALE } from "sdk/utils/gmsol";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
@@ -32,7 +35,8 @@ const volumeRecordsQuery = /* GraphQL */ `
 
 export type SolanaAccountVolumeStats = {
   totalVolume: bigint;
-  last30DaysVolume: bigint;
+  /** Undefined when the window holds more records than the page limit. */
+  last30DaysVolume: bigint | undefined;
 };
 
 // The Solana SQD stores USD with 20 decimals (GMSOL_PRECISION); the support attributes use GMX's 30.
@@ -40,7 +44,7 @@ function toGmxUsd(gmsolUsd: string | bigint): bigint {
   return BigInt(gmsolUsd) * GMSOL_PRECISION_SCALE;
 }
 
-async function fetchSolanaAccountVolumeStats(
+export async function fetchSolanaAccountVolumeStats(
   owner: string,
   fromSeconds: number
 ): Promise<SolanaAccountVolumeStats> {
@@ -55,7 +59,8 @@ async function fetchSolanaAccountVolumeStats(
   let last30DaysVolume = 0n;
   for (let page = 0; ; page++) {
     if (page >= MAX_PAGES) {
-      throw new Error("Solana 30d volume exceeds the page limit");
+      // The total is still exact; only the 30d sum would be undercounted.
+      return { totalVolume, last30DaysVolume: undefined };
     }
 
     const res = await graphqlFetcher<{ volumeRecords: Array<{ volume: string }> }>(
@@ -81,9 +86,12 @@ async function fetchSolanaAccountVolumeStats(
 }
 
 /** Same 30-day window as the EVM account stats. Fetched once per account: attributes are not refreshed continuously. */
-export function useSolanaAccountVolumeStats(owner: string | undefined) {
+export function useSolanaAccountVolumeStats(owner: string | undefined, { enabled }: { enabled: boolean }) {
+  const { networkId } = useChainId();
+  const isActive = enabled && getIsSolanaNetworkEnabled() && isSolanaNetwork(networkId) && Boolean(owner);
+
   const { data, error, isLoading } = useSWR<SolanaAccountVolumeStats>(
-    owner ? ["supportChatSolanaVolumeStats", owner] : null,
+    isActive ? ["supportChatSolanaVolumeStats", owner] : null,
     {
       fetcher: () => fetchSolanaAccountVolumeStats(owner!, getTimePeriodsInSeconds().month[0]),
       refreshInterval: 0,
