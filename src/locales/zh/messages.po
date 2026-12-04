@@ -13659,6 +13659,10 @@ msgstr "在止盈和止损价格下，剩余仓位将超过最大杠杆，订单
 msgid "Repeat transaction"
 msgstr "重复交易"
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Allow buying GM in GLV-only markets"
+msgstr "允许在 GLV 专属市场购买 GM"
+
 #: src/components/OldSubaccountWithdraw/OldSubaccountWithdraw.tsx
 msgid "Withdrawn {balanceFormatted} to main account"
 msgstr "已提取 {balanceFormatted} 至主账户"

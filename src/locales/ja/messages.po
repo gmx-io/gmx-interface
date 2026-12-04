@@ -13659,6 +13659,10 @@ msgstr "テイクプロフィット価格とストップロス価格では残り
 msgid "Repeat transaction"
 msgstr "トランザクションを再実行"
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Allow buying GM in GLV-only markets"
+msgstr "GLV 専用市場での GM の購入を許可する"
+
 #: src/components/OldSubaccountWithdraw/OldSubaccountWithdraw.tsx
 msgid "Withdrawn {balanceFormatted} to main account"
 msgstr "{balanceFormatted}をメインアカウントに出金しました"

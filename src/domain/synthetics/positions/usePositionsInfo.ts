@@ -228,6 +228,7 @@ export function usePositionsInfoRequest(
           pendingFundingFeesUsd: convertToUsd(position.fundingFeeAmount, decimals, prices.minPrice)!,
           minCollateralUsd,
           userReferralInfo: userReferralInfo ?? undefined,
+          cappedPnlHistory: position,
         });
         if (liquidationPrice !== position.liquidationPrice) {
           result[key] = { ...position, liquidationPrice };

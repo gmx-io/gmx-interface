@@ -134,8 +134,13 @@ import { useUpdateInputAmounts } from "./useUpdateInputAmounts";
 import { useUpdateTokens } from "./useUpdateTokens";
 
 export function GmSwapBoxDepositWithdrawal() {
-  const { shouldDisableValidationForTesting, expressOrdersEnabled, setExpressOrdersEnabled, setIsSettingsVisible } =
-    useSettings();
+  const {
+    allowGlvOnlyGmDeposits,
+    shouldDisableValidationForTesting,
+    expressOrdersEnabled,
+    setExpressOrdersEnabled,
+    setIsSettingsVisible,
+  } = useSettings();
   const { chainId, srcChainId } = useChainId();
 
   const gasLimits = useGasLimits(chainId);
@@ -278,16 +283,21 @@ export function GmSwapBoxDepositWithdrawal() {
     transitFeesUsd: transitState.isTransitRoute ? transitState.transitFeesUsd : undefined,
   });
 
+  const allowGmDepositForTesting = allowGlvOnlyGmDeposits && !glvInfo;
   const { shouldShowWarning, shouldShowWarningForExecutionFee, shouldShowWarningForPosition } = useGmWarningState({
     logicalFees,
     isOperationDisabled:
       isDirectDepositBlocked ||
-      (isDeposit && marketInfo !== undefined && isDepositDisabledMarket(chainId, marketInfo.marketTokenAddress)),
+      (isDeposit &&
+        !allowGmDepositForTesting &&
+        marketInfo !== undefined &&
+        isDepositDisabledMarket(chainId, marketInfo.marketTokenAddress)),
   });
 
   const shouldShowAvalancheGmxAccountWarning = paySource === "gmxAccount" && chainId === AVALANCHE && isDeposit;
 
   const gmSwapSubmitState = useGmSwapSubmitState({
+    allowGmDepositForTesting,
     logicalFees,
     technicalFees,
     technicalFeesError,
