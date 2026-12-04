@@ -1,12 +1,11 @@
 import { Trans, t } from "@lingui/macro";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMedia } from "react-use";
 import { isAddress } from "viem";
 
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import type { PnlSummaryBucketLabel } from "domain/synthetics/accountStats/usePnlSummaryData";
 import { useChainId } from "lib/chains";
-import { toCalendarDateByUtcDay } from "lib/dates";
 
 import AddressView from "components/AddressView/AddressView";
 import AppPageLayout from "components/AppPageLayout/AppPageLayout";
@@ -16,48 +15,27 @@ import PageTitle from "components/PageTitle/PageTitle";
 import { DailyAndCumulativePnL } from "./DailyAndCumulativePnL";
 import { GeneralPerformanceDetails } from "./GeneralPerformanceDetails";
 import { HistoricalLists } from "./HistoricalLists";
+import { getActivePnlSummaryBucket, getPnlSummaryBucketDateRange } from "./pnlSummaryBuckets";
 import { usePageParams } from "./usePageParams";
 import { VersionNetworkSwitcherRow } from "./VersionNetworkSwitcherRow";
 
 type DashboardDateRange = [Date | undefined, Date | undefined];
 
-function getBucketDateRange(bucketLabel: PnlSummaryBucketLabel): DashboardDateRange {
-  const now = new Date();
-  const today = toCalendarDateByUtcDay(now);
-
-  const getPastDate = (days: number) => {
-    const date = new Date(today);
-    date.setDate(date.getDate() - days);
-    return date;
-  };
-
-  switch (bucketLabel) {
-    case "today":
-      return [today, today];
-    case "yesterday": {
-      const yesterday = getPastDate(1);
-      return [yesterday, yesterday];
-    }
-    case "week":
-      return [getPastDate(7), today];
-    case "month":
-      return [getPastDate(30), today];
-    case "year":
-      return [new Date(now.getUTCFullYear(), 0, 1), today];
-    case "all":
-    default:
-      return [undefined, undefined];
-  }
-}
-
 export function AccountDashboard() {
   const { chainId: initialChainId } = useChainId();
   const isMobile = useMedia("(max-width: 600px)");
   const [dashboardDateRange, setDashboardDateRange] = useState<DashboardDateRange>([undefined, undefined]);
+  const [clickedBucketLabel, setClickedBucketLabel] = useState<PnlSummaryBucketLabel>();
 
   const handleSummaryBucketClick = useCallback((bucketLabel: PnlSummaryBucketLabel) => {
-    setDashboardDateRange(getBucketDateRange(bucketLabel));
+    setClickedBucketLabel(bucketLabel);
+    setDashboardDateRange(getPnlSummaryBucketDateRange(bucketLabel));
   }, []);
+
+  const activeBucketLabel = useMemo(
+    () => getActivePnlSummaryBucket(dashboardDateRange, clickedBucketLabel),
+    [dashboardDateRange, clickedBucketLabel]
+  );
 
   const { chainId, version, account } = usePageParams(initialChainId);
 
@@ -91,19 +69,19 @@ export function AccountDashboard() {
             </>
           }
         />
-
         {version === 2 && (
           <SyntheticsStateContextProvider overrideChainId={chainId} pageType="accounts" skipLocalReferralCode={false}>
             <div className="flex flex-col gap-8">
-              <div className="flex flex-row flex-wrap gap-8">
-                <div className="max-w-full grow *:size-full">
+              <div className="flex flex-col gap-8 xl:flex-row xl:flex-wrap">
+                <div className="min-w-0 *:size-full xl:min-w-max xl:grow xl:basis-[calc(50%-4px)]">
                   <GeneralPerformanceDetails
                     chainId={chainId}
                     account={account}
                     onBucketClick={handleSummaryBucketClick}
+                    activeBucketLabel={activeBucketLabel}
                   />
                 </div>
-                <div className="grow *:size-full">
+                <div className="min-w-0 *:size-full xl:min-h-[400px] xl:grow xl:basis-[calc(50%-4px)]">
                   <DailyAndCumulativePnL
                     chainId={chainId}
                     account={account}
