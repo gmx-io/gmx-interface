@@ -239,7 +239,7 @@ export function OrderList({
 
       {!isContainerSmall && (
         <TableScrollFadeContainer disableScrollFade={orders.length === 0} className="flex grow flex-col bg-slate-900">
-          <Table className="!w-[max(100%,650px)] table-fixed">
+          <Table className="!w-[max(100%,670px)] table-fixed">
             <thead>
               <TableTheadTr>
                 {!hideActions && (
@@ -258,16 +258,17 @@ export function OrderList({
                     onChange={setMarketsDirectionsFilter}
                   />
                 </TableTh>
-                <TableTh className="w-[11%]">
+                <TableTh className="w-[12.5%]">
                   <OrderTypeFilter value={orderTypesFilter} onChange={setOrderTypesFilter} />
                 </TableTh>
                 <TableTh className="w-[15%]">
                   <Trans>SIZE</Trans>
                 </TableTh>
-                <TableTh className="w-[20%]">
+                <TableTh className="w-[19.5%]">
                   <Trans>TRIGGER PRICE</Trans>
                 </TableTh>
-                <TableTh className="w-[17%]">
+                {/* Without the actions column, MARK PRICE is the last column and its wider end padding needs more room */}
+                <TableTh className={hideActions ? "w-[17%]" : "w-[14%]"}>
                   <Trans>MARK PRICE</Trans>
                 </TableTh>
 
