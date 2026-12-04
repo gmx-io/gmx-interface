@@ -22,6 +22,9 @@ export const SWAP_GRAPH_MAX_MARKETS_PER_TOKEN = 5;
 
 export const UI_MAX_LEVERAGE_BY_MARKET: Record<string, number> = {
   "0x22A6abF42686b8AD6813A509164Cf17969285Bb1": 10,
+  "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64": 15,
+  "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5": 15,
+  "0x058cCD6618211AA4AE566013c044beB8FfF446B6": 10,
   "0x5175E48c9616490852896D8b2e8E643b74eE48C4": 10,
   "0x470128853D74dab7423904a20eA5AA230e9e561B": 10,
 };
@@ -991,6 +994,14 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
       listingDate: new Date("2026-11-30"),
     },
+    // COPPER/USD [WETH-USDC]
+    "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64": {
+      marketTokenAddress: "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64",
+      indexTokenAddress: "0xdC7331555ec6d5c8Bc1513B8A0127b9e9a44924D",
+      longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+      shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      listingDate: new Date("2026-12-03"),
+    },
     // SPCX/USD [WETH-USDC]
     "0x470128853D74dab7423904a20eA5AA230e9e561B": {
       marketTokenAddress: "0x470128853D74dab7423904a20eA5AA230e9e561B",
@@ -998,6 +1009,14 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
       listingDate: new Date("2026-06-08"),
+    },
+    // PLATINUM/USD [WETH-USDC]
+    "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5": {
+      marketTokenAddress: "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5",
+      indexTokenAddress: "0x928760f117B0b741568f4B59153561076374a35c",
+      longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+      shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      listingDate: new Date("2026-12-03"),
     },
     // PALLADIUM/USD [WETH-USDC]
     "0x5e356C86B5A649312933C54077009D301912734B": {
@@ -1030,6 +1049,14 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
       listingDate: new Date("2026-08-21"),
+    },
+    // DRAM/USD [WETH-USDC]
+    "0x058cCD6618211AA4AE566013c044beB8FfF446B6": {
+      marketTokenAddress: "0x058cCD6618211AA4AE566013c044beB8FfF446B6",
+      indexTokenAddress: "0xde4A2957Bc56508B702685d41d98356235B62da6",
+      longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+      shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      listingDate: new Date("2026-12-03"),
     },
     // SPY/USD [WETH-USDC]
     "0xcBd4c1b0c89D50793c5A3e8d96d98FcB4f1B1c47": {

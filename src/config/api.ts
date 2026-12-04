@@ -42,6 +42,13 @@ export function isUiApiSupported(networkId: NetworkId) {
   return isApiSupported(networkId, getUiNetworkApiEnvironment(networkId));
 }
 
+// The Stats page's documents (the `stats` app of gmx-apps), one per chart; open to any origin, no auth
+const STATS_PAGE_API_URL = "https://stats.apps.gmxinfra.io";
+
+export function getStatsPageApiUrl() {
+  return STATS_PAGE_API_URL;
+}
+
 export function getUiStatsApiUrl() {
   if (isDevelopment()) {
     const url = localStorage.getItem(STATS_API_URL_KEY);

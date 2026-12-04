@@ -6,6 +6,7 @@ import { Config, useAccount, useConnectorClient } from "wagmi";
 import { UncheckedJsonRpcSigner } from "lib/rpc/UncheckedJsonRpcSigner";
 
 import { WalletSigner } from ".";
+import { normalizeWalletRequestError } from "./walletRequestErrors";
 
 export function clientToSigner(
   client: Client<Transport, Chain, Account>,
@@ -21,11 +22,16 @@ export function clientToSigner(
 
   const provider = new ethers.BrowserProvider(
     {
-      request: (args) => {
+      request: async (args) => {
         if (args.method === "eth_sendTransaction" || args.method === "eth_signTypedData_v4") {
           validateBeforeRequest?.();
         }
-        return transport.request(args);
+
+        try {
+          return await transport.request(args);
+        } catch (error) {
+          throw normalizeWalletRequestError(error);
+        }
       },
     },
     network

@@ -8,12 +8,14 @@ import { test } from "../fixtures/browser";
 import { readObject, readRegressionGlvs } from "../fixtures/deploymentConfig";
 import { displayedNumber } from "../fixtures/displayedNumber";
 import { configuredMarkets, marketLabel } from "../fixtures/marketConfig";
-import { watchMarketsApi } from "../fixtures/marketData";
+import { factor, watchMarketsApi } from "../fixtures/marketData";
 
 type ApyResponse = Record<"markets" | "glvs", Record<string, { baseApy: number }>>;
 
 // Trader PnL can take a nearly empty pool below zero: the list then prices its GM at $1 and its performance has no bound.
 const MIN_TVL_FOR_PERFORMANCE_BOUND = 10_000;
+// UNI/USD [WETH-USDC]: gmx-api returns annualized performance no GM price path can give.
+const TRD_172_MARKET = "0xD8471b9Ea126272E6d32B5e4782Ed76DB7E554a4";
 
 function poolTable(page: Page, type: "GM" | "GLV") {
   return page.getByRole("table").filter({
@@ -173,8 +175,8 @@ test(
     await expect(poolRows(page, "GM").first()).toBeVisible();
     await expect.poll(() => api.config?.length ?? 0).toBeGreaterThan(0);
     const disabled = new Set(api.config!.filter((market) => market.isDisabled).map((m) => m.marketTokenAddress));
-    const sdkMarkets = MARKETS[chainId as keyof typeof MARKETS];
-    const expected = enabledUiMarkets(chainId).filter((address) => sdkMarkets[address] && !disabled.has(address));
+    const configured = new Set(configuredMarkets(chainId).map((market) => market.marketTokenAddress));
+    const expected = enabledUiMarkets(chainId).filter((address) => configured.has(address) && !disabled.has(address));
     // Rows re-sort while pool data loads, so a pass that skipped markets between pages is repeated.
     await expect(async () => {
       const shown = new Set<string>();
@@ -318,9 +320,12 @@ for (const type of ["GM", "GLV"] as const) {
     await expect(rows.first().getByRole("cell").nth(1)).toContainText("$", { timeout: 30_000 });
     const listed: string[] = [];
     const gmFeeApys: number[] = [];
+    const trd172: string[] = [];
     await forEachPoolPage(page, type, async () => {
+      let pageTrd172: string[] = [];
       await expect
         .poll(async () => {
+          pageTrd172 = [];
           const apy = apys.get("90d")![type === "GM" ? "markets" : "glvs"];
           const cells = await rows.evaluateAll((elements) =>
             elements.map((row) => ({
@@ -355,20 +360,27 @@ for (const type of ["GM", "GLV"] as const) {
                 : labels?.hasLidoApr
                   ? /^[\d,.]+%$/.test(apyText)
                   : Math.abs(displayedNumber(apyText) - expectedApy * 100) <= 0.006;
+            // The app shows N/A for a pool without performance data for the period.
+            const performanceProblem =
+              !["-", "N/A"].includes(performance) &&
+              !(Math.abs(displayedNumber(performance)) < performanceBound) &&
+              `performance ${performance}`;
             const problems = [
               JSON.stringify(shown) !== JSON.stringify(expected) && `label ${JSON.stringify(shown)}`,
               !(tvlUsd > 0) && `tvl ${tvl[0]}`,
               !(supply >= 0 && new RegExp(`${type}\\)$`).test(tvl[1] ?? "")) && `supply ${tvl[1]}`,
               !apyOk && `apy ${apyText} vs ${expectedApy * 100}`,
-              // The app shows N/A for a pool without performance data for the period.
-              !["-", "N/A"].includes(performance) &&
-                !(Math.abs(displayedNumber(performance)) < performanceBound) &&
-                `performance ${performance}`,
+              performanceProblem,
             ].filter(Boolean);
+            if (address === TRD_172_MARKET && problems.length === 1 && performanceProblem) {
+              pageTrd172.push(`${address}: ${performanceProblem}`);
+              return [];
+            }
             return problems.length ? [`${address}: ${problems.join(", ")}`] : [];
           });
         })
         .toEqual([]);
+      trd172.push(...pageTrd172);
       if (type === "GM") {
         gmFeeApys.push(...(await rows.locator("td:nth-child(4)").allInnerTexts()).map(displayedNumber));
         return;
@@ -387,6 +399,9 @@ for (const type of ["GM", "GLV"] as const) {
     const median = known[Math.floor(known.length / 2)];
     expect(median).toBeGreaterThan(0.1);
     expect(median).toBeLessThan(100);
+    // Declared after every other check so that only TRD-172 can be the expected failure.
+    test.fail(trd172.length > 0, "TRD-172: /pools shows an impossible annualized performance for UNI/USD [WETH-USDC]");
+    expect(trd172).toEqual([]);
   });
 }
 
@@ -453,3 +468,30 @@ test("13.08 partial (Earn no longer lists pool APRs): only incentivized pools sh
   expect(bonusChecked, "no incentivized pool on the first page").toBeGreaterThan(0);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+test(
+  "2.30 partial (Stats shows end-of-day GM pool value for EVM and Solana, not per network): Pools TVL equals the pool values the app received",
+  { tag: "@avalanche" },
+  async ({ page, chainId }) => {
+    const api = watchMarketsApi(page, chainId);
+    await page.goto("/pools");
+    const tvl = page.getByText("TVL in vaults and pools", { exact: true }).locator("xpath=preceding-sibling::*[1]");
+    await expect(tvl).toHaveText(/\$\s*[\d,]{7,}/, { timeout: 45_000 });
+    await expect
+      .poll(async () => {
+        if (!api.config || !api.values) return false;
+        // The app sums only enabled markets from its own market config, not every market the API lists.
+        const configured = Object.keys(MARKETS[chainId as 42161]);
+        const enabled = new Set(
+          api.config
+            .filter((m) => !m.isDisabled && configured.includes(m.marketTokenAddress))
+            .map((m) => m.marketTokenAddress)
+        );
+        const expected = api.values
+          .filter((v) => enabled.has(v.marketTokenAddress))
+          .reduce((sum, v) => sum + factor(v.poolValueMax), 0);
+        return Math.abs(displayedNumber(await tvl.innerText()) / expected - 1) < 0.001;
+      })
+      .toBe(true);
+  }
+);

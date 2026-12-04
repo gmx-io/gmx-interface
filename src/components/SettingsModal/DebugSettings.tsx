@@ -48,6 +48,10 @@ export function DebugSettings({ isSettingsVisible }: DebugSettingsProps) {
           <Trans>Disable share modal PnL check</Trans>
         </ToggleSwitch>
 
+        <ToggleSwitch isChecked={settings.allowGlvOnlyGmDeposits} setIsChecked={settings.setAllowGlvOnlyGmDeposits}>
+          <Trans>Allow buying GM in GLV-only markets</Trans>
+        </ToggleSwitch>
+
         <ToggleSwitch
           isChecked={settings.isTokenPermitsQaOverrideEnabled}
           setIsChecked={settings.setIsTokenPermitsQaOverrideEnabled}

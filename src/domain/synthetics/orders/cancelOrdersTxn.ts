@@ -30,18 +30,31 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
     })
   );
 
-  const count = p.orders.length;
+  if (multicall.length === 0) {
+    return undefined;
+  }
 
-  const ordersText = plural(count, {
-    one: "Order",
-    other: "# Orders",
-  });
+  const ordersText = getOrdersText(p.orders.length);
 
   return callContract(chainId, router, "multicall", [multicall], {
     sentMsg: t`Canceling ${ordersText}...`,
     successMsg: t`${ordersText} canceled`,
-    failMsg: t`${ordersText} cancellation failed`,
     setPendingTxns: p.setPendingTxns,
     detailsMsg: p.detailsMsg,
+    // the caller decides how a failure is shown
+    hideErrorMsg: true,
+  });
+}
+
+export function getCancelOrdersFailMsg(count: number) {
+  const ordersText = getOrdersText(count);
+
+  return t`${ordersText} cancellation failed`;
+}
+
+function getOrdersText(count: number) {
+  return plural(count, {
+    one: "Order",
+    other: "# Orders",
   });
 }

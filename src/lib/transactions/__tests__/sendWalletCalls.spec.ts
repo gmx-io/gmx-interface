@@ -1,11 +1,14 @@
+import { createWalletClient, custom } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WALLET_BATCH_CONFIRMED_LATE_ERROR, WALLET_BATCH_PENDING_ERROR } from "lib/errors/customErrors";
 import { getIsWalletBatchingDisabledForSession, getWalletBatchingSessionKey } from "lib/wallets/walletBatchingSession";
+import { getViemChain } from "sdk/configs/chains";
 
 import { assertNoPendingWalletBatch, sendWalletCalls, type WalletCallsBatch } from "../sendWalletCalls";
 
 const mocks = vi.hoisted(() => ({
+  getConnectorClient: vi.fn(),
   sendCalls: vi.fn(),
   getCallsStatus: vi.fn(),
   pushEvent: vi.fn(),
@@ -15,8 +18,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@wagmi/core", () => ({
   getAccount: () => ({ connector: { uid: "connector", id: mocks.connectorId } }),
-  sendCalls: mocks.sendCalls,
+  getConnectorClient: mocks.getConnectorClient,
   getCallsStatus: mocks.getCallsStatus,
+}));
+vi.mock("viem/actions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("viem/actions")>()),
+  sendCalls: mocks.sendCalls,
 }));
 // waiting for the status only moves a fake clock, so the timeout runs out instantly
 vi.mock("lib/sleep", () => ({
@@ -70,6 +77,7 @@ describe("sendWalletCalls", () => {
     mocks.now = 0;
     mocks.connectorId = "io.metamask";
     vi.spyOn(Date, "now").mockImplementation(() => mocks.now);
+    mocks.getConnectorClient.mockResolvedValue({ transport: { request: vi.fn() } });
     mocks.sendCalls.mockResolvedValue({ id: "bundle" });
     mocks.getCallsStatus.mockResolvedValue({
       status: "success",
@@ -84,13 +92,42 @@ describe("sendWalletCalls", () => {
 
     await expect(send(account, { onOutcome })).resolves.toEqual({ transactionHash: "0xhash" });
 
+    expect(mocks.getConnectorClient).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ account, assertChainId: false, chainId: CHAIN_ID })
+    );
     expect(mocks.sendCalls).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ account, calls: [APPROVE, ACTION], chainId: CHAIN_ID, forceAtomic: true })
+      expect.objectContaining({ account, calls: [APPROVE, ACTION], forceAtomic: true })
     );
     expect(getOutcomes()).toEqual(["sent", "confirmed"]);
     expect(onOutcome.mock.calls.map(([outcome]) => outcome)).toEqual(["sent", "confirmed"]);
     expect(getIsDisabled(account)).toBe(false);
+  });
+
+  it("reports a batch the wallet rejects with null as Unknown error, not as a crash TRD-33", async () => {
+    const account = nextAccount();
+    const { sendCalls } = await vi.importActual<typeof import("viem/actions")>("viem/actions");
+    mocks.sendCalls.mockImplementation(sendCalls);
+    mocks.getConnectorClient.mockResolvedValue(
+      createWalletClient({
+        account: account as `0x${string}`,
+        chain: getViemChain(CHAIN_ID),
+        transport: custom(
+          {
+            request: async () => {
+              throw null;
+            },
+          },
+          { retryCount: 0 }
+        ),
+      })
+    );
+
+    const error = await send(account).catch((e) => e);
+
+    expect(error.message).toContain("Details: Unknown error");
+    expect(getOutcomes()).toEqual(["failed"]);
   });
 
   it.each([

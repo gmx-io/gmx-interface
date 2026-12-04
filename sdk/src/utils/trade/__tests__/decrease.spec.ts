@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { USD_DECIMALS } from "configs/factors";
 import { mockMarginCheckMarketInfo, mockTokensData } from "test/mock";
+import { bigMath } from "utils/bigmath";
 import { expandDecimals } from "utils/numbers";
 import { DecreasePositionSwapType } from "utils/orders/types";
 import { PositionInfoLoaded } from "utils/positions/types";
@@ -45,9 +46,11 @@ it("values a partial close using remaining pending impact and market balance aft
     pendingImpactAmount: -10_000_000n,
   };
 
-  for (const [longInterest, expectedPrice] of [
-    [0, 23_480],
-    [40_000, 23_300],
+  // the contract values the remaining -0.05 BTC of pending impact at the liquidation price, so the price solves
+  // collateral + size + exit impact - fees - threshold (59 700 or 59 250) = (2.5 BTC + 0.05 BTC) * price
+  for (const [longInterest, valueAtLiquidationUsd] of [
+    [0, 59_700],
+    [40_000, 59_250],
   ]) {
     const marketInfo = mockMarginCheckMarketInfo(tokensData, {
       useV221LiquidationImpact: true,
@@ -76,7 +79,8 @@ it("values a partial close using remaining pending impact and market balance aft
       minCollateralUsd: usd(1),
       userReferralInfo: undefined,
     });
-    expect(preview.nextLiqPrice).toBe(usd(expectedPrice));
+    const expectedPrice = (usd(valueAtLiquidationUsd) * 100n) / 255n;
+    expect(bigMath.abs(preview.nextLiqPrice! - expectedPrice) * 10n ** 9n).toBeLessThanOrEqual(expectedPrice);
   }
 });
 
