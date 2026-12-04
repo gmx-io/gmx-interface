@@ -60,7 +60,7 @@ const LIFECYCLE_ROWS_QUERY = gql(`
     tradeActions(
       chainId: $chainId
       where: { positionLifecycleId_eq: $positionLifecycleId, eventName_eq: "OrderExecuted" }
-      orderBy: [timestamp_ASC, id_ASC]
+      orderBy: [timestamp_ASC, blockNumber_ASC, logIndex_ASC]
       limit: $limit
       offset: $offset
     ) {
@@ -74,7 +74,7 @@ const LIFECYCLE_ROWS_COUNT_QUERY = gql`
     tradeActionsConnection(
       chainId: $chainId
       where: { positionLifecycleId_eq: $positionLifecycleId, eventName_eq: "OrderExecuted" }
-      orderBy: [timestamp_ASC, id_ASC]
+      orderBy: [timestamp_ASC, blockNumber_ASC, logIndex_ASC]
     ) {
       totalCount
     }

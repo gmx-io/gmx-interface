@@ -30,7 +30,7 @@ describe("fetchTwapGroupExecutedActions", () => {
     expect(body).toContain('account_eq:"0xAccount"');
     expect(body).toContain('twapGroupId_in:["group-1"]');
     expect(body).toContain('eventName_eq:"OrderExecuted"');
-    expect(body).toContain("orderBy: [timestamp_ASC, id_ASC]");
+    expect(body).toContain("orderBy: [timestamp_ASC, blockNumber_ASC, logIndex_ASC]");
     expect(body).toContain("chainId: 42161,");
   });
 
