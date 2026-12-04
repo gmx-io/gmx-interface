@@ -29,7 +29,7 @@ type ReferralsGraphqlResponse = {
     tokens: string[];
     amounts: string[];
     amountsInUsd: string[];
-    timestamp: string;
+    timestamp: number;
     transactionHash: Hash;
     id: string;
   }[];
@@ -51,18 +51,25 @@ type ReferralsGraphqlResponse = {
     v1Data: { volume: string; discountUsd: string };
     v2Data: { volume: string; discountUsd: string };
   } | null;
-  affiliateTierInfo: { tierId: number; id: string; discountShare: string } | null;
+  affiliateTierInfo: { tierId: string; id: string; discountShare: string } | null;
 };
 
 type AffiliateStatRow = ReferralsGraphqlResponse["affiliateStats"][number];
 
+// Envio stores some receivers and code owners checksummed and some lowercase, so both spellings are matched;
+// ids break ties the way the referrals subgraph did
 const REFERRALS_GQL = /* GraphQL */ `
-  query referralData($typeIds: [String!]!, $account: String!, $referralTotalStatsId: String!) {
-    distributions(
-      first: 1000
-      orderBy: timestamp
-      orderDirection: desc
-      where: { receiver: $account, typeId_in: $typeIds }
+  query referralData(
+    $chainId: Int!
+    $typeIds: [numeric!]!
+    $account: String!
+    $accountSpellings: [String!]!
+    $referralTotalStatsId: String!
+  ) {
+    distributions: Distribution(
+      limit: 1000
+      order_by: [{ timestamp: desc }, { id: desc }]
+      where: { chainId: { _eq: $chainId }, receiver: { _in: $accountSpellings }, typeId: { _in: $typeIds } }
     ) {
       receiver
       typeId
@@ -75,11 +82,10 @@ const REFERRALS_GQL = /* GraphQL */ `
       timestamp
       id
     }
-    affiliateStats: affiliateStats(
-      first: 1000
-      orderBy: volume
-      orderDirection: desc
-      where: { period: total, affiliate: $account }
+    affiliateStats: AffiliateStat(
+      limit: 1000
+      order_by: [{ volume: desc }, { id: desc }]
+      where: { chainId: { _eq: $chainId }, period: { _eq: "total" }, affiliate: { _eq: $account } }
     ) {
       referralCode
       trades
@@ -99,10 +105,14 @@ const REFERRALS_GQL = /* GraphQL */ `
         discountUsd
       }
     }
-    referralCodes(first: 1000, where: { owner: $account }) {
+    referralCodes: ReferralCodeOwner(
+      limit: 1000
+      order_by: { id: asc }
+      where: { chainId: { _eq: $chainId }, owner: { _in: $accountSpellings } }
+    ) {
       code
     }
-    referralTotalStats: referralStat(id: $referralTotalStatsId) {
+    referralTotalStats: ReferralStat_by_pk(id: $referralTotalStatsId, chainId: $chainId) {
       volume
       discountUsd
       v1Data {
@@ -114,7 +124,7 @@ const REFERRALS_GQL = /* GraphQL */ `
         discountUsd
       }
     }
-    affiliateTierInfo: affiliate(id: $account) {
+    affiliateTierInfo: Affiliate_by_pk(id: $account, chainId: $chainId) {
       tierId
       id
       discountShare
@@ -204,14 +214,16 @@ function reduceAffiliateStatsToTotal(affiliateStats: AffiliateStatRow[]): Affili
 }
 
 async function fetchChainReferralData(chainId: number, account: string): Promise<ReferralsStats> {
-  const referralsUrl = getIndexerUrl(chainId, "referrals");
-  if (!referralsUrl) {
-    throw new Error(`Referrals URL not found for chain ${chainId}`);
+  const envioUrl = getIndexerUrl(chainId);
+  if (!envioUrl) {
+    throw new Error(`Envio URL not found for chain ${chainId}`);
   }
 
-  const res = await graphqlFetcher<ReferralsGraphqlResponse>(referralsUrl, REFERRALS_GQL, {
+  const res = await graphqlFetcher<ReferralsGraphqlResponse>(envioUrl, REFERRALS_GQL, {
+    chainId,
     typeIds: Object.values(RebateDistributionType),
     account: account.toLowerCase(),
+    accountSpellings: [account.toLowerCase(), getAddress(account)],
     referralTotalStatsId: `total:0:${account.toLowerCase()}`,
   });
 
@@ -230,7 +242,7 @@ async function fetchChainReferralData(chainId: number, account: string): Promise
       tokens: d.tokens.map((token) => getAddress(token)),
       amounts: d.amounts.map(BigInt),
       amountsInUsd: d.amountsInUsd.map(BigInt),
-      timestamp: parseInt(d.timestamp),
+      timestamp: d.timestamp,
       transactionHash: d.transactionHash,
       id: d.id,
     };
@@ -298,7 +310,7 @@ async function fetchChainReferralData(chainId: number, account: string): Promise
     affiliateTierInfo: res.affiliateTierInfo
       ? {
           id: res.affiliateTierInfo.id,
-          tierId: res.affiliateTierInfo.tierId,
+          tierId: Number(res.affiliateTierInfo.tierId),
           discountShare: BigInt(res.affiliateTierInfo.discountShare),
         }
       : undefined,

@@ -1,10 +1,13 @@
 import { useMemo } from "react";
 import useSWR from "swr";
 
+import { getUiApiCacheKey } from "config/api";
+import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { defined } from "lib/guards";
 import { parseValue, PRECISION_DECIMALS } from "lib/numbers";
-import { PerformancePeriod, PerformanceSnapshotsResponse, useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
-import { ContractsChainId } from "sdk/configs/chains";
+import type { ContractsChainId } from "sdk/configs/chains";
+import type { PerformanceSnapshots } from "sdk/utils/performance/types";
+import type { ApiParameterPeriod } from "sdk/utils/rates/types";
 
 export type PerformanceSnapshot = {
   performance: bigint;
@@ -21,18 +24,14 @@ export function usePerformanceSnapshots({
   address,
 }: {
   chainId: number;
-  period: PerformancePeriod;
+  period: ApiParameterPeriod;
   address?: string;
 }) {
-  const oracleKeeperFetcher = useOracleKeeperFetcher(chainId as ContractsChainId);
+  const sdk = useGmxSdk(chainId as ContractsChainId);
 
-  const { data, error, isLoading } = useSWR<PerformanceSnapshotsResponse>(
-    ["usePerformanceSnapshots", chainId, period, address],
-    {
-      fetcher: async () => {
-        return oracleKeeperFetcher.fetchPerformanceSnapshots(period, address);
-      },
-    }
+  const { data, error, isLoading } = useSWR<PerformanceSnapshots[]>(
+    sdk ? ["usePerformanceSnapshots", getUiApiCacheKey(chainId as ContractsChainId), period, address] : null,
+    () => sdk!.fetchPerformanceSnapshots({ period, address })
   );
 
   const performanceSnapshots = useMemo(() => {

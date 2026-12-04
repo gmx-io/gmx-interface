@@ -2,13 +2,15 @@ import { gql } from "@apollo/client";
 import { useMemo } from "react";
 import useSWR from "swr";
 
+import { getUiApiCacheKey } from "config/api";
 import { getServerUrl } from "config/backend";
 import type { ContractsChainId } from "config/chains";
-import { getSubsquidGraphClient } from "lib/indexers";
-import { PerformanceInfo, useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
+import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { mergeFreshness, useSWRWithFreshness, type Freshness } from "lib/useSWRWithFreshness";
 import { MarketInfo } from "sdk/codegen/subsquid";
 import { ARBITRUM, AVALANCHE } from "sdk/configs/chainIds";
+import type { PerformanceAnnualized } from "sdk/utils/performance/types";
 
 type UsdByChain = Record<number, bigint>;
 
@@ -67,8 +69,8 @@ export function usePoolsData(): Partial<PoolsData> {
       return null;
     }
     const result: {
-      arbitrum: Record<string, PerformanceInfo & { performanceApy: number }>;
-      avalanche: Record<string, PerformanceInfo & { performanceApy: number }>;
+      arbitrum: Record<string, PerformanceAnnualized & { performanceApy: number }>;
+      avalanche: Record<string, PerformanceAnnualized & { performanceApy: number }>;
     } = {
       arbitrum: {},
       avalanche: {},
@@ -135,41 +137,40 @@ export function usePoolsData(): Partial<PoolsData> {
   return result;
 }
 
-function useApysByChainId(chainId: number) {
-  const fetcher = useOracleKeeperFetcher(chainId as ContractsChainId);
-  return useSWR(["apys", chainId], async () => {
-    const res = await fetcher.fetchApys("90d");
-    return res;
-  });
+function useApysByChainId(chainId: ContractsChainId) {
+  const sdk = useGmxSdk(chainId);
+  return useSWR(sdk ? ["apys", getUiApiCacheKey(chainId)] : null, () => sdk!.fetchApy({ period: "90d" }));
 }
 
-const marketInfoQuery = {
-  query: gql`
-    query MarketInfos {
-      marketInfos(orderBy: poolValue_DESC, where: { isDisabled_eq: false }, limit: 1000) {
-        poolValue
-        longOpenInterestUsd
-        shortOpenInterestUsd
-        id
-      }
-      platformStats(limit: 1) {
-        depositedUsers
-      }
+const marketInfoQuery = gql`
+  query MarketInfos($chainId: Int!) {
+    marketInfos: MarketInfo(
+      where: { chainId: { _eq: $chainId }, isDisabled: { _eq: false } }
+      order_by: { poolValue: desc }
+      limit: 1000
+    ) {
+      poolValue
+      longOpenInterestUsd
+      shortOpenInterestUsd
+      id
     }
-  `,
-};
+    platformStats: PlatformStats_by_pk(id: "total", chainId: $chainId) {
+      depositedUsers
+    }
+  }
+`;
 
 function useMarketInfos() {
-  const arbitrumClient = getSubsquidGraphClient(ARBITRUM)!;
-  const avalancheClient = getSubsquidGraphClient(AVALANCHE)!;
+  const arbitrumClient = getEvmEnvioGraphClient(ARBITRUM)!;
+  const avalancheClient = getEvmEnvioGraphClient(AVALANCHE)!;
   return useSWRWithFreshness(["marketInfos"], async () => {
-    const arbitrumReq = arbitrumClient?.query(marketInfoQuery);
-    const avalancheReq = avalancheClient?.query(marketInfoQuery);
+    const arbitrumReq = arbitrumClient?.query({ query: marketInfoQuery, variables: { chainId: ARBITRUM } });
+    const avalancheReq = avalancheClient?.query({ query: marketInfoQuery, variables: { chainId: AVALANCHE } });
     const [arbitrumRes, avalancheRes] = await Promise.all([arbitrumReq, avalancheReq]);
     const arbitrumMarketInfos = arbitrumRes.data?.marketInfos;
     const avalancheMarketInfos = avalancheRes.data?.marketInfos;
-    const arbitrumPlatformStats = arbitrumRes.data?.platformStats[0];
-    const avalanchePlatformStats = avalancheRes.data?.platformStats[0];
+    const arbitrumPlatformStats = arbitrumRes.data?.platformStats;
+    const avalanchePlatformStats = avalancheRes.data?.platformStats;
     let totalLiquidity = 0n;
     const openInterestByChain: UsdByChain = { [ARBITRUM]: 0n, [AVALANCHE]: 0n };
     const sortedAggregatedMarketInfos: (MarketInfo & { chainId: number })[] = [];
@@ -203,12 +204,11 @@ function useMarketInfos() {
   });
 }
 
-function usePerformanceByChainId(chainId: number) {
-  const fetcher = useOracleKeeperFetcher(chainId as ContractsChainId);
-  return useSWR(["performance", chainId], async () => {
-    const res = await fetcher.fetchPerformanceAnnualized("90d");
-    return res;
-  });
+function usePerformanceByChainId(chainId: ContractsChainId) {
+  const sdk = useGmxSdk(chainId);
+  return useSWR(sdk ? ["performance", getUiApiCacheKey(chainId)] : null, () =>
+    sdk!.fetchPerformanceAnnualized({ period: "90d" })
+  );
 }
 
 function usePositionStats() {

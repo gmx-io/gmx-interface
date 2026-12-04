@@ -31,8 +31,8 @@ test("4.58 4.60 live GMX Account: funding history search opens actual transfer d
       isExecutionError: boolean | null;
     }[];
   }>(
-    "query($account:String) { multichainFunding(where:{account:$account}) { id token sentTxn sentTimestamp sourceChainId settlementChainId sentAmount operation isExecutionError } }",
-    { account: liveAccount.account }
+    "query($chainId: Int!, $account: String) { multichainFunding(chainId: $chainId, where: {account: $account}) { id token sentTxn sentTimestamp sourceChainId settlementChainId sentAmount operation isExecutionError } }",
+    { chainId: liveAccounts.chainId, account: liveAccount.account }
   );
   const transfer = result.multichainFunding
     .filter((item) => getAddress(item.token) === liveAccount.financial!.token)

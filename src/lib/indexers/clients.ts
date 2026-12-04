@@ -4,85 +4,47 @@ import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 
 import { createClient } from "./utils";
 
-const arbitrumReferralsGraphClient = createClient(ARBITRUM, "referrals");
-
-const avalancheReferralsGraphClient = createClient(AVALANCHE, "referrals");
-const avalancheFujiReferralsGraphClient = createClient(AVALANCHE_FUJI, "referrals");
-const megaethReferralsGraphClient = createClient(MEGAETH, "referrals");
-
-const arbitrumSyntheticsStatsClient = createClient(ARBITRUM, "syntheticsStats");
-const avalancheSyntheticsStatsClient = createClient(AVALANCHE, "syntheticsStats");
-const avalancheFujiSyntheticsStatsClient = createClient(AVALANCHE_FUJI, "syntheticsStats");
-const megaethSyntheticsStatsClient = createClient(MEGAETH, "syntheticsStats");
-const arbitrumSubsquidClient = createClient(ARBITRUM, "subsquid");
-const avalancheSubsquidClient = createClient(AVALANCHE, "subsquid");
-const avalancheFujiSubsquidClient = createClient(AVALANCHE_FUJI, "subsquid");
-const arbitrumSepoliaSubsquidClient = createClient(ARBITRUM_SEPOLIA, "subsquid");
-const megaethSubsquidClient = createClient(MEGAETH, "subsquid");
+const arbitrumEnvioClient = createClient(ARBITRUM);
+const avalancheEnvioClient = createClient(AVALANCHE);
+const avalancheFujiEnvioClient = createClient(AVALANCHE_FUJI);
+const arbitrumSepoliaEnvioClient = createClient(ARBITRUM_SEPOLIA);
+const megaethEnvioClient = createClient(MEGAETH);
 export const REFERRAL_SUPPORTED_CHAIN_IDS = isDevelopment()
   ? [ARBITRUM, AVALANCHE, MEGAETH, AVALANCHE_FUJI]
   : [ARBITRUM, AVALANCHE, MEGAETH];
 
-export function getSyntheticsGraphClient(chainId: number) {
-  if (chainId === ARBITRUM) {
-    return arbitrumSyntheticsStatsClient;
-  }
-
-  if (chainId === AVALANCHE) {
-    return avalancheSyntheticsStatsClient;
-  }
-
-  if (chainId === AVALANCHE_FUJI) {
-    return avalancheFujiSyntheticsStatsClient;
-  }
-
-  if (chainId === MEGAETH) {
-    return megaethSyntheticsStatsClient;
-  }
-
-  return null;
-}
-
-export function getSubsquidGraphClient(chainId: number) {
-  // The client was built with the real URL. chainId stays Arbitrum on Solana, so refuse it here.
+/**
+ * The Envio client for what the squid used to serve: trade history, positions, account stats, markets.
+ * chainId stays Arbitrum while Solana is selected, so refuse it then: the client was built with the real URL.
+ */
+export function getEvmEnvioGraphClient(chainId: number) {
   if (getIsSolanaNetworkSelected()) {
     return null;
   }
 
+  return getEnvioGraphClient(chainId);
+}
+
+export function getEnvioGraphClient(chainId: number) {
   if (chainId === ARBITRUM) {
-    return arbitrumSubsquidClient;
+    return arbitrumEnvioClient;
   }
 
   if (chainId === AVALANCHE) {
-    return avalancheSubsquidClient;
+    return avalancheEnvioClient;
   }
 
   if (chainId === AVALANCHE_FUJI) {
-    return avalancheFujiSubsquidClient;
+    return avalancheFujiEnvioClient;
   }
 
   if (chainId === ARBITRUM_SEPOLIA) {
-    return arbitrumSepoliaSubsquidClient;
+    return arbitrumSepoliaEnvioClient;
   }
 
   if (chainId === MEGAETH) {
-    return megaethSubsquidClient;
+    return megaethEnvioClient;
   }
 
   return null;
-}
-
-export function getReferralsGraphClient(chainId: number) {
-  if (chainId === ARBITRUM) {
-    return arbitrumReferralsGraphClient;
-  } else if (chainId === AVALANCHE) {
-    return avalancheReferralsGraphClient;
-  } else if (chainId === AVALANCHE_FUJI) {
-    return avalancheFujiReferralsGraphClient;
-  } else if (chainId === MEGAETH) {
-    return megaethReferralsGraphClient;
-  } else if (chainId === ARBITRUM_SEPOLIA) {
-    return null;
-  }
-  throw new Error(`Unsupported chain ${chainId}`);
 }

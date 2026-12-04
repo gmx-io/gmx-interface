@@ -4,14 +4,14 @@ import useSWR from "swr";
 
 import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { OrderType, isIncreaseOrderType } from "domain/synthetics/orders";
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 import type { ClaimAction, Order, SwapInfo, TradeAction as SubsquidTradeAction } from "sdk/codegen/subsquid";
 import { isPositionTradeAction, type PositionTradeAction } from "sdk/utils/tradeHistory/types";
 
 import { processRawTradeActions } from "./processTradeActions";
 import { TRADE_ACTION_FIELDS } from "./useTradeHistory";
 
-/** Subsquid caps the response node count; keep a page well below it for the ~30 selected fields. */
+/** Keep a page well below the response size limit for the ~50 selected fields. */
 const LIFECYCLE_PAGE_SIZE = 300;
 const LIFECYCLE_MAX_PAGES = 10;
 export const LIFECYCLE_MAX_ROWS = LIFECYCLE_PAGE_SIZE * LIFECYCLE_MAX_PAGES;
@@ -56,10 +56,11 @@ type RawLifecycleSettlementData = {
 };
 
 const LIFECYCLE_ROWS_QUERY = gql(`
-  query LifecycleTradeActions($positionLifecycleId: String!, $limit: Int!, $offset: Int!) {
+  query LifecycleTradeActions($chainId: Int!, $positionLifecycleId: String!, $limit: Int!, $offset: Int!) {
     tradeActions(
+      chainId: $chainId
       where: { positionLifecycleId_eq: $positionLifecycleId, eventName_eq: "OrderExecuted" }
-      orderBy: [timestamp_ASC, id_ASC]
+      orderBy: [timestamp_ASC, blockNumber_ASC, logIndex_ASC]
       limit: $limit
       offset: $offset
     ) {
@@ -69,10 +70,11 @@ const LIFECYCLE_ROWS_QUERY = gql(`
 `);
 
 const LIFECYCLE_ROWS_COUNT_QUERY = gql`
-  query LifecycleTradeActionsCount($positionLifecycleId: String!) {
+  query LifecycleTradeActionsCount($chainId: Int!, $positionLifecycleId: String!) {
     tradeActionsConnection(
+      chainId: $chainId
       where: { positionLifecycleId_eq: $positionLifecycleId, eventName_eq: "OrderExecuted" }
-      orderBy: [timestamp_ASC, id_ASC]
+      orderBy: [timestamp_ASC, blockNumber_ASC, logIndex_ASC]
     ) {
       totalCount
     }
@@ -80,8 +82,8 @@ const LIFECYCLE_ROWS_COUNT_QUERY = gql`
 `;
 
 const LIFECYCLE_ORDERS_QUERY = gql`
-  query LifecycleOrders($orderKeys: [String!]!) {
-    orders(where: { id_in: $orderKeys }, limit: ${LIFECYCLE_ID_IN_LIMIT}) {
+  query LifecycleOrders($chainId: Int!, $orderKeys: [String!]!) {
+    orders: Order(where: { chainId: { _eq: $chainId }, id: { _in: $orderKeys } }, limit: ${LIFECYCLE_ID_IN_LIMIT}) {
       id
       initialCollateralTokenAddress
       initialCollateralDeltaAmount
@@ -91,8 +93,8 @@ const LIFECYCLE_ORDERS_QUERY = gql`
 `;
 
 const LIFECYCLE_SWAP_INFOS_QUERY = gql`
-  query LifecycleSwapInfos($swapInfoIds: [String!]!) {
-    swapInfos(where: { id_in: $swapInfoIds }, limit: ${LIFECYCLE_ID_IN_LIMIT}) {
+  query LifecycleSwapInfos($chainId: Int!, $swapInfoIds: [String!]!) {
+    swapInfos: SwapInfo(where: { chainId: { _eq: $chainId }, id: { _in: $swapInfoIds } }, limit: ${LIFECYCLE_ID_IN_LIMIT}) {
       id
       orderKey
       marketAddress
@@ -107,15 +109,21 @@ const LIFECYCLE_SWAP_INFOS_QUERY = gql`
 `;
 
 const LIFECYCLE_SETTLE_FUNDING_QUERY = gql`
-  query LifecycleSettleFundingClaims($account: String!, $fromTimestamp: Int!, $toTimestamp: Int!, $limit: Int!) {
-    claimActions(
+  query LifecycleSettleFundingClaims(
+    $chainId: Int!
+    $account: String!
+    $fromTimestamp: Int!
+    $toTimestamp: Int!
+    $limit: Int!
+  ) {
+    claimActions: ClaimAction(
       where: {
-        eventName_eq: SettleFundingFeeExecuted
-        account_eq: $account
-        timestamp_gte: $fromTimestamp
-        timestamp_lte: $toTimestamp
+        chainId: { _eq: $chainId }
+        eventName: { _eq: "SettleFundingFeeExecuted" }
+        account: { _eq: $account }
+        timestamp: { _gte: $fromTimestamp, _lte: $toTimestamp }
       }
-      orderBy: [timestamp_ASC, id_ASC]
+      order_by: [{ timestamp: asc }, { id: asc }]
       limit: $limit
     ) {
       marketAddresses
@@ -140,10 +148,11 @@ export function getSwapLegId(orderKey: string, marketAddress: string): string {
 }
 
 export async function fetchSwapLegs(
-  client: NonNullable<ReturnType<typeof getSubsquidGraphClient>>,
+  client: NonNullable<ReturnType<typeof getEvmEnvioGraphClient>>,
+  chainId: number,
   swapInfoIds: string[]
 ): Promise<LifecycleSwapLeg[]> {
-  const result = await client.query({ query: LIFECYCLE_SWAP_INFOS_QUERY, variables: { swapInfoIds } });
+  const result = await client.query({ query: LIFECYCLE_SWAP_INFOS_QUERY, variables: { chainId, swapInfoIds } });
   const rawSwapInfos = (result.data?.swapInfos ?? []) as SwapInfo[];
 
   return rawSwapInfos.map((swapInfo) => ({
@@ -167,7 +176,7 @@ export async function fetchLifecycleSettlementData({
   account: string;
   positionLifecycleId: string;
 }): Promise<RawLifecycleSettlementData | undefined> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
 
   if (!client) {
     return undefined;
@@ -177,6 +186,7 @@ export async function fetchLifecycleSettlementData({
     const result = await client.query({
       query: LIFECYCLE_ROWS_QUERY,
       variables: {
+        chainId,
         positionLifecycleId,
         limit: LIFECYCLE_PAGE_SIZE,
         offset: pageIndex * LIFECYCLE_PAGE_SIZE,
@@ -188,7 +198,7 @@ export async function fetchLifecycleSettlementData({
 
   const [firstPage, countResult] = await Promise.all([
     queryPage(0),
-    client.query({ query: LIFECYCLE_ROWS_COUNT_QUERY, variables: { positionLifecycleId } }),
+    client.query({ query: LIFECYCLE_ROWS_COUNT_QUERY, variables: { chainId, positionLifecycleId } }),
   ]);
 
   const totalCount = (countResult.data?.tradeActionsConnection?.totalCount as number | undefined) ?? firstPage.length;
@@ -232,11 +242,11 @@ export async function fetchLifecycleSettlementData({
   const toTimestamp = sortedRows[sortedRows.length - 1].timestamp;
 
   const [ordersResult, swapLegs, claimsResult] = await Promise.all([
-    client.query({ query: LIFECYCLE_ORDERS_QUERY, variables: { orderKeys } }),
-    swapInfoIds.length > 0 ? fetchSwapLegs(client, swapInfoIds) : [],
+    client.query({ query: LIFECYCLE_ORDERS_QUERY, variables: { chainId, orderKeys } }),
+    swapInfoIds.length > 0 ? fetchSwapLegs(client, chainId, swapInfoIds) : [],
     client.query({
       query: LIFECYCLE_SETTLE_FUNDING_QUERY,
-      variables: { account, fromTimestamp, toTimestamp, limit: CLAIM_PROBE_LIMIT },
+      variables: { chainId, account, fromTimestamp, toTimestamp, limit: CLAIM_PROBE_LIMIT },
     }),
   ]);
 

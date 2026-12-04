@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("lib/indexers", () => ({
-  getReferralsGraphClient: () => ({ query: mocks.query }),
+  getEnvioGraphClient: () => ({ query: mocks.query }),
+  REFERRAL_SUPPORTED_CHAIN_IDS: [42161],
 }));
 
 type HookResult = ReturnType<typeof useAffiliateCodes>;
@@ -30,7 +31,7 @@ function Harness({
   return null;
 }
 
-function setup(enabled = true, account = "0x123") {
+function setup(enabled = true, account = "0x1640e916e10610Ba39aAC5Cd8a08acF3cCae1A4c") {
   let result!: HookResult;
   render(<Harness account={account} enabled={enabled} onResult={(nextResult) => (result = nextResult)} />);
   return () => result;
@@ -50,7 +51,7 @@ describe("useAffiliateCodes", () => {
     expect(getResult()).toEqual({ code: null, success: false });
   });
 
-  it("queries owned codes case-insensitively without changing the account casing", async () => {
+  it("matches the affiliate lowercase and the code owner in either spelling", async () => {
     const account = "0x1640e916e10610Ba39aAC5Cd8a08acF3cCae1A4c";
     const ownedCode = encodeReferralCode("H4X");
     mocks.query.mockResolvedValue({
@@ -66,9 +67,13 @@ describe("useAffiliateCodes", () => {
 
     const queryOptions = mocks.query.mock.calls[0][0];
     const queryText = print(queryOptions.query);
-    expect(queryText).toContain("affiliate_contains_nocase: $account");
-    expect(queryText).toContain("owner_contains_nocase: $account");
-    expect(queryOptions.variables).toEqual({ account });
+    expect(queryText).toContain("affiliate: {_eq: $account}");
+    expect(queryText).toContain("owner: {_in: $accountSpellings}");
+    expect(queryOptions.variables).toEqual({
+      chainId: ARBITRUM,
+      account: account.toLowerCase(),
+      accountSpellings: [account.toLowerCase(), account],
+    });
   });
 
   it("selects the highest-volume code the user still owns", async () => {

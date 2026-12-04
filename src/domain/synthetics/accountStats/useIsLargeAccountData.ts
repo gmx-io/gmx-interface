@@ -3,7 +3,7 @@ import useSWR from "swr";
 
 import { ARBITRUM, AVALANCHE } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
-import { getIndexerUrl } from "config/indexers";
+import { getEvmEnvioUrl } from "config/indexers";
 import { getTimePeriodsInSeconds } from "lib/dates";
 import { expandDecimals } from "lib/numbers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
@@ -14,17 +14,23 @@ const LARGE_ACCOUNT_CHAINS = [ARBITRUM, AVALANCHE];
 const TIME_PERIODS = getTimePeriodsInSeconds();
 
 const accountVolumeStatsQuery = /* GraphQL */ `
-  query AccountVolumeStats($account: String!, $from14: Int, $to14: Int, $from30: Int, $to30: Int) {
-    total: accountStatById(id: $account) {
+  query AccountVolumeStats($chainId: Int!, $account: String!, $from14: Int, $to14: Int, $from30: Int, $to30: Int) {
+    total: AccountStat(where: { chainId: { _eq: $chainId }, id: { _eq: $account } }) {
       volume
     }
-    monthly: periodAccountVolume(where: { account: $account }) {
+    monthly: periodAccountVolume(chainId: $chainId, where: { account: $account }) {
       maxDailyVolume
     }
-    periodAccountStats14Days: periodAccountStats(where: { id_eq: $account, from: $from14, to: $to14 }) {
+    periodAccountStats14Days: periodAccountStats(
+      chainId: $chainId
+      where: { id_eq: $account, from: $from14, to: $to14 }
+    ) {
       volume
     }
-    periodAccountStats30Days: periodAccountStats(where: { id_eq: $account, from: $from30, to: $to30 }) {
+    periodAccountStats30Days: periodAccountStats(
+      chainId: $chainId
+      where: { id_eq: $account, from: $from30, to: $to30 }
+    ) {
       volume
     }
   }
@@ -67,7 +73,7 @@ export function useIsLargeAccountVolumeStats(params: { account?: string }) {
       const [from30, to30] = TIME_PERIODS.month;
 
       const chainPromises = LARGE_ACCOUNT_CHAINS.map(async (chainId) => {
-        const url = getIndexerUrl(chainId, "subsquid");
+        const url = getEvmEnvioUrl(chainId);
         if (!url) {
           return {
             totalVolume: 0n,
@@ -78,13 +84,13 @@ export function useIsLargeAccountVolumeStats(params: { account?: string }) {
         }
 
         const res = await graphqlFetcher<{
-          total: { volume: string };
+          total: Array<{ volume: string }>;
           monthly: { maxDailyVolume: string };
           periodAccountStats14Days: Array<{ volume: string }>;
           periodAccountStats30Days: Array<{ volume: string }>;
-        }>(url, accountVolumeStatsQuery, { account, from14, to14, from30, to30 });
+        }>(url, accountVolumeStatsQuery, { chainId, account, from14, to14, from30, to30 });
 
-        const totalVolume = BigInt(res?.total?.volume ?? 0);
+        const totalVolume = BigInt(res?.total?.[0]?.volume ?? 0);
         const monthly = res?.monthly;
         const last30DaysVolume = BigInt(res?.periodAccountStats30Days?.[0]?.volume ?? 0);
         const last14DaysVolume = BigInt(res?.periodAccountStats14Days?.[0]?.volume ?? 0);
