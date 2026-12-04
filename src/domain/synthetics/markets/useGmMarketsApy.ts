@@ -1,7 +1,9 @@
 import { useCallback, useMemo } from "react";
 import useSWR from "swr";
 
-import { getEvmEnvioUrl } from "config/indexers";
+import { getUiApiCacheKey } from "config/api";
+import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
+import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { selectAccount } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useLidoStakeApr } from "domain/stake/useLidoStakeApr";
@@ -10,11 +12,11 @@ import { GM_DECIMALS } from "lib/legacy";
 import { MulticallRequestConfig, useMulticall } from "lib/multicall";
 import { BN_ZERO, expandDecimals, numberToBigint, PRECISION } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
-import { ApyPeriod, useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
 import type { ContractsChainId, SourceChainId } from "sdk/configs/chains";
 import { getTokenBySymbolSafe } from "sdk/configs/tokens";
 import { isSameAddress } from "sdk/utils/address";
 import { bigMath } from "sdk/utils/bigmath";
+import type { ApiParameterPeriod } from "sdk/utils/rates/types";
 
 import { isGlvEnabled, isGlvInfo } from "./glv";
 import { GlvAndGmMarketsInfoData, MarketTokensAPRData } from "./types";
@@ -238,7 +240,7 @@ function useIncentivesBonusApr(
 export function useGmMarketsApy(
   chainId: ContractsChainId,
   srcChainId: SourceChainId | undefined,
-  { period }: { period: ApyPeriod } | undefined = { period: "total" }
+  { period }: { period: ApiParameterPeriod } | undefined = { period: "total" }
 ): GmGlvTokensAPRResult {
   const { marketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: false, withGlv: false });
   const { tokensData } = useTokensDataRequest(chainId, srcChainId);
@@ -261,21 +263,19 @@ export function useGmMarketsApy(
 
   const marketAddresses = useMarketAddresses(marketsInfoData);
 
-  // the APYs come from the keeper; the indexer URL only gates the chains that have one (none on Solana)
-  const indexerUrl = getEvmEnvioUrl(chainId);
+  const sdk = useGmxSdk(chainId);
 
+  // chainId stays Arbitrum while Solana is selected, and the EVM pools' APYs are not shown there
   const key =
-    marketAddresses.length && marketTokensData && indexerUrl
-      ? marketAddresses.concat("apr-subsquid", period).join(",")
+    marketAddresses.length && marketTokensData && sdk && !getIsSolanaNetworkSelected()
+      ? marketAddresses.concat("apy", getUiApiCacheKey(chainId), period).join(",")
       : null;
 
   const lidoApr = useLidoStakeApr();
 
-  const oracleKeeperFetcher = useOracleKeeperFetcher(chainId);
-
   const { data, isLoading } = useSWR(key, {
     fetcher: async (): Promise<SwrResult> => {
-      const apys = await oracleKeeperFetcher.fetchApys(period);
+      const apys = await sdk!.fetchApy({ period });
       const wstEthToken = getTokenBySymbolSafe(chainId, "wstETH");
 
       const marketsTokensLidoAprData = marketAddresses.reduce((acc, marketAddress) => {
