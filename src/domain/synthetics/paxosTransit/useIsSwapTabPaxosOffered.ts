@@ -19,7 +19,7 @@ import { usePaxosTransitDebugSettings } from "./usePaxosTransitDebugSettings";
 import { useTransitMinOrderSizes } from "./useTransitMinOrderSizes";
 
 const FEE_TIER_REFRESH_INTERVAL = 60_000;
-const QUOTE_REFRESH_INTERVAL = 30_000;
+const PRICE_REFRESH_INTERVAL = 30_000;
 const AMOUNT_DEBOUNCE_MS = 500;
 
 type SwapTabPaxosOffer = { isOffered: boolean; minimumText: string | undefined; isWalletOnly: boolean };
@@ -30,7 +30,7 @@ export function getTradeboxPaxosFeeTierKey(chainId: number, account: string, isM
   return ["tradeboxPaxosFeeTier", chainId, account, isMocked];
 }
 
-export function getTradeboxPaxosQuoteKey(p: {
+export function getTradeboxPaxosPriceKey(p: {
   route: PaxosSwapRoute;
   chainId: number;
   account: string | undefined;
@@ -40,7 +40,7 @@ export function getTradeboxPaxosQuoteKey(p: {
   isMocked: boolean;
 }) {
   return [
-    "tradeboxPaxosQuote",
+    "tradeboxPaxosPrice",
     p.route,
     p.chainId,
     p.account,
@@ -125,32 +125,32 @@ export function useIsSwapTabPaxosOffered({
 
   // the Swap tab offers the standard route to non-whitelisted traders only when it pays out more than instant
   const isStandardQuoteCompared = routeStates?.paxosStandard.status === "quote" && !isWhitelisted && !isStandardForced;
-  // quotes follow the amount once typing stops, as on the Swap tab, so both share the cached quote
+  // prices follow the amount once typing stops, as on the Swap tab, so both share the cached price
   const lastSettledOfferRef = useRef<SwapTabPaxosOffer>(UNRESOLVED_OFFER);
-  const quoteAmount: bigint | undefined = useDebounce(amount, AMOUNT_DEBOUNCE_MS);
-  const { data: standardQuote, isLoading: isStandardQuoteLoading } = useSWR(
-    isStandardQuoteCompared && quoteAmount !== undefined
-      ? getTradeboxPaxosQuoteKey({
+  const priceAmount: bigint | undefined = useDebounce(amount, AMOUNT_DEBOUNCE_MS);
+  const { data: standardPrice, isLoading: isStandardPriceLoading } = useSWR(
+    isStandardQuoteCompared && priceAmount !== undefined
+      ? getTradeboxPaxosPriceKey({
           route: "paxosStandard",
           chainId,
           account,
           tokenInAddress: paxosTransitConfig?.usdcAddress,
           tokenOutAddress: paxosTransitConfig?.usdgAddress,
-          amount: quoteAmount,
+          amount: priceAmount,
           isMocked,
         })
       : null,
     () =>
-      api!.fetchTransitQuote({
+      api!.fetchTransitPrice({
         userAddress: account!,
         offerAsset: paxosTransitConfig!.usdcAddress,
         wantAsset: paxosTransitConfig!.usdgAddress,
-        offerAmount: quoteAmount!,
+        offerAmount: priceAmount!,
         sourceChainId: chainId,
         destinationChainId: chainId,
         feeTier: "standardFee",
       }),
-    { refreshInterval: QUOTE_REFRESH_INTERVAL, onErrorRetry: retryAtRefreshCadence }
+    { refreshInterval: PRICE_REFRESH_INTERVAL, onErrorRetry: retryAtRefreshCadence }
   );
 
   if (!routeStates || amount === undefined || amountUsd === undefined || thresholdUsd === undefined) {
@@ -158,16 +158,16 @@ export function useIsSwapTabPaxosOffered({
     return UNRESOLVED_OFFER;
   }
 
-  // a quote for another amount, or one still loading, can't tell whether the Swap tab offers this amount yet,
+  // a price for another amount, or one still loading, can't tell whether the Swap tab offers this amount yet,
   // so the last settled answer holds and the link doesn't blink while the trader types
-  if (isStandardQuoteCompared && (quoteAmount !== amount || isStandardQuoteLoading)) {
+  if (isStandardQuoteCompared && (priceAmount !== amount || isStandardPriceLoading)) {
     return lastSettledOfferRef.current;
   }
 
   const offer = getSwapTabPaxosOffer({
     routeStates,
-    // like the Swap tab, a refresh that fails keeps the last quote, and a first fetch that fails leaves none
-    standardQuoteAmountOut: isStandardQuoteCompared ? standardQuote?.amountOut : undefined,
+    // like the Swap tab, a refresh that fails keeps the last price, and a first fetch that fails leaves none
+    standardQuoteAmountOut: isStandardQuoteCompared ? standardPrice?.amountOut : undefined,
     isStandardQuoteCompared,
     instantAmountOut,
     isPaidOutsideWallet,
