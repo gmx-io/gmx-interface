@@ -168,7 +168,7 @@ export function useMulticall<
         // eslint-disable-next-line no-console
         console.error(`Multicall request failed: ${name}`, e);
         e.message = `Multicall request failed: ${name} ${e.message}`;
-        const stack: string = e.stack;
+        const stack: string | undefined = e.stack;
 
         emitMetricEvent<ErrorEvent>({
           event: "error",
@@ -178,7 +178,8 @@ export function useMulticall<
             errorName: e.name,
             errorMessage: e.message,
             errorStack: stack,
-            errorStackHash: cryptoJs.SHA256(scrubPersonalData(stack)).toString(cryptoJs.enc.Hex),
+            errorStackHash:
+              stack === undefined ? undefined : cryptoJs.SHA256(scrubPersonalData(stack)).toString(cryptoJs.enc.Hex),
             isUserError: false,
             isUserRejectedError: false,
           },

@@ -10,6 +10,7 @@ const HEX_VALUE_REGEX = /0[xX]((?:(?!0[xX])[0-9a-fA-F])+)/g;
 const ADDRESS_HEX_LENGTH = 40;
 const HASH_HEX_LENGTH = 64;
 const ABI_WORD_HEX_LENGTH = 64;
+const ABI_WORD_PADDING = "00000000";
 // Selectors and small numbers stay; longer hex may be the start of an address cut by an earlier length limit
 const MAX_KEPT_HEX_LENGTH = 8;
 const SELECTOR_HEX_LENGTH = 8;
@@ -82,8 +83,11 @@ function scrubHexValue(value: string, hex: string) {
     return "<hash>";
   }
 
-  // Calldata keeps its function selector. Signatures and packed data, which may start with a wallet, have another length
-  const isCalldata = (hex.length - SELECTOR_HEX_LENGTH) % ABI_WORD_HEX_LENGTH === 0;
+  // Calldata keeps its function selector: whole ABI words follow it, and the first one starts with zero padding.
+  // Signatures and packed data, which may start with a wallet, have another shape
+  const isCalldata =
+    (hex.length - SELECTOR_HEX_LENGTH) % ABI_WORD_HEX_LENGTH === 0 &&
+    hex.startsWith(ABI_WORD_PADDING, SELECTOR_HEX_LENGTH);
 
   return isCalldata ? `${value.slice(0, 2 + SELECTOR_HEX_LENGTH)}<data>` : "<data>";
 }

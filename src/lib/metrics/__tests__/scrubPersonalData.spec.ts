@@ -12,6 +12,7 @@ const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 // Written unchecksummed in the contracts config
 const AVALANCHE_REFERRAL_STORAGE = "0x827ED045002eCdAbEb6e2b0d1604cf5fC3d322F8";
 const MULTICALL3 = "0xca11bde05977b3631167028862be2a173976ca11";
+const STARGATE_USDC_POOL = "0xe8CDF27AcD73a434D661C84887215F7598e7d0d3";
 const TX_HASH = "0x8a3c9f6d2b1e4f5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f901a2b3c4";
 const TRANSFER_CALLDATA = `0xa9059cbb000000000000000000000000${WALLET.slice(2)}0000000000000000000000000000000000000000000000000de0b6b3a7640000`;
 const SIGNATURE = `0x${"7e".repeat(65)}`;
@@ -47,12 +48,13 @@ describe("scrubPersonalData", () => {
     ["uppercase prefix", `0X${WALLET.slice(2)}0X${USDC.slice(2)}`, `<address>0X${USDC.slice(2)}`],
     ["signature", `signature ${SIGNATURE}`, "signature <data>"],
     ["packed data that starts with a wallet", `${WALLET}${"0".repeat(63)}1`, "<data>"],
+    ["packed data shaped like calldata", `${WALLET}${"0".repeat(31)}1`, "<data>"],
     ["cut-off address", `${WALLET.slice(0, 12)}`, "<data>"],
     ["shortest masked value", "0x123456789", "<data>"],
     [
-      "source-chain token, unchecksummed config entry and Multicall3",
-      `${BASE_USDC} ${AVALANCHE_REFERRAL_STORAGE} ${MULTICALL3}`,
-      `${BASE_USDC} ${AVALANCHE_REFERRAL_STORAGE} ${MULTICALL3}`,
+      "source-chain token, Stargate pool, unchecksummed config entry and Multicall3",
+      `${BASE_USDC} ${STARGATE_USDC_POOL} ${AVALANCHE_REFERRAL_STORAGE} ${MULTICALL3}`,
+      `${BASE_USDC} ${STARGATE_USDC_POOL} ${AVALANCHE_REFERRAL_STORAGE} ${MULTICALL3}`,
     ],
     [
       "selector and bare build hash",
@@ -65,6 +67,7 @@ describe("scrubPersonalData", () => {
 
   it("scrubs nested report data and keeps other values", () => {
     const shared = { account: WALLET };
+    const nest = (depth: number, leaf: unknown): unknown => (depth ? { next: nest(depth - 1, leaf) } : leaf);
 
     expect(
       scrubPersonalData({
@@ -86,6 +89,7 @@ describe("scrubPersonalData", () => {
           },
         }),
         capabilities: { delegateAddress: DELEGATE },
+        deep: nest(8, WALLET),
         isUserError: false,
       })
     ).toEqual({
@@ -97,6 +101,7 @@ describe("scrubPersonalData", () => {
       json: "<address>",
       broken: "<unreadable>",
       capabilities: { delegateAddress: DELEGATE },
+      deep: nest(7, "<too deep>"),
       isUserError: false,
     });
   });
