@@ -4,12 +4,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { setAbFlagEnabled } from "config/ab";
 import {
   GMSOL_STORE_PROGRAM_ID,
+  SOLANA_COMPUTE_BUDGET_PROGRAM_ID,
   SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID as ASSOCIATED_TOKEN_PROGRAM,
   SOLANA_SYSTEM_PROGRAM_ID,
   SOLANA_TOKEN_PROGRAM_ID,
 } from "config/gmsol/program";
 import { makePosition, sol, wsol } from "domain/gmsol/orderActions/__tests__/orderBatchScenario";
 import { buildGmsolDepositAction } from "domain/gmsol/orderActions/buildOrderActions";
+import { copySolanaBytes } from "lib/solana/bytes";
 import { mockMarginCheckMarketInfo, mockTokensData } from "sdk/test/mock";
 import { getAcceptablePriceInfo } from "sdk/utils/prices";
 
@@ -35,6 +37,29 @@ describe("buildOrderTransactions", () => {
   beforeAll(initializeGmsolWasm);
   beforeEach(() => setAbFlagEnabled("solanaNetwork", true));
   afterEach(() => setAbFlagEnabled("solanaNetwork", false));
+
+  it.each([false, true])(
+    "keeps the Max fee ceiling aligned with the pinned builder price (atomic=%s)",
+    async (atomic) => {
+      const orders = atomic
+        ? [
+            order("MarketIncrease", true, solMarket),
+            order("LimitDecrease", true, solMarket),
+            order("StopLossDecrease", true, solMarket),
+          ]
+        : [order()];
+      const plan = await build(orders, atomic, await frozenTables(solMarket));
+      const prices = instructionsOf(plan)
+        .flat()
+        .filter((ix) => ix.programAddress === SOLANA_COMPUTE_BUDGET_PROGRAM_ID && ix.data?.[0] === 3);
+      expect(prices.length).toBeGreaterThan(0);
+      for (const ix of prices) {
+        const bytes = copySolanaBytes(ix.data!);
+        // The shipped WASM and atomic recompilation both request 50,000 micro-lamports/CU, not the validator's 1M cap.
+        expect(new DataView(bytes.buffer).getBigUint64(1, true)).toBe(50_000n);
+      }
+    }
+  );
 
   describe("create order encoding", () => {
     it.each([

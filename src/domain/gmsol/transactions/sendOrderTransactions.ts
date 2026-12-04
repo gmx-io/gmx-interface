@@ -32,7 +32,9 @@ import {
   withSolanaWalletPromptTimeout,
   type SolanaConfirmation,
 } from "lib/solana/sendSignedTransaction";
+import { bigMath } from "sdk/utils/bigmath";
 
+import { getGmsolRemainingSolCosts } from "./accountPreparationCosts";
 import { buildGmsolOrderTransactions } from "./buildOrderTransactions";
 import { decodeGmsolStoreInstruction } from "./decodeInstruction";
 import {
@@ -41,6 +43,7 @@ import {
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
   hasOnlyPreparationConfirmed,
+  getGmsolTransactionFailure,
 } from "./errors";
 import { fetchGmsolLookupTables } from "./lookupTables";
 import { isGmsolMarketKind } from "./orderKinds";
@@ -111,14 +114,8 @@ const getTransactionMessageBase64 = (bytes: Uint8Array) =>
 // The runtime refuses a fee or rent the wallet cannot pay, and the System program logs a transfer it cannot fund.
 function requireGmsolSimulationSuccess({ err, logs }: { err: SolanaTransactionError | null; logs: string[] | null }) {
   if (err === null) return;
-  if (
-    err === "InsufficientFundsForFee" ||
-    (typeof err === "object" && "InsufficientFundsForRent" in err) ||
-    logs?.some((line) => line.includes("Transfer: insufficient lamports"))
-  ) {
-    throw new GmsolInsufficientSolError();
-  }
-  throw new Error(`Solana simulation failed: ${JSON.stringify(err)}`);
+  const diagnostic = JSON.stringify(err, (_, value) => (typeof value === "bigint" ? value.toString() : value));
+  throw getGmsolTransactionFailure({ error: err, logs }, new Error(`Solana simulation failed: ${diagnostic}`));
 }
 
 /** Real RPC simulation, including the wallet's post-creation SOL balance; never prompts a wallet. */
@@ -181,16 +178,28 @@ async function checkGmsolTransactionBeforeSignature({
   requireGmsolSimulationSuccess(simulation.value);
   const postWallet = simulation.value.accounts?.[0];
   requireGmsol(postWallet, "Simulation did not return the wallet balance");
-  const reserve = getGmsolSolReserve(
-    later.map((_, offset) => ({ ...transactionCosts[index + 1 + offset], networkFee: fees[offset + 1] })),
-    rent
-  );
-  if (postWallet.lamports < reserve) throw new GmsolInsufficientSolError();
+  const simulatedSlot = bigMath.max(simulation.context.slot, minContextSlot ?? 0n);
+  const remaining = await getGmsolRemainingSolCosts({
+    costs: transactionCosts,
+    currentIndex: index,
+    minContextSlot: simulatedSlot,
+    rent,
+  });
+  const reserve =
+    getGmsolSolReserve(
+      remaining.costs.map((cost, offset) => ({
+        ...cost,
+        networkFee: fees[offset + 1],
+      })),
+      rent
+    ) - remaining.rentCredit;
+  if (postWallet.lamports < reserve) {
+    throw new GmsolInsufficientSolError({
+      budget: { simulatedWalletBalance: postWallet.lamports, requiredReserve: reserve },
+    });
+  }
   return {
-    minContextSlot:
-      minContextSlot !== undefined && minContextSlot > simulation.context.slot
-        ? minContextSlot
-        : simulation.context.slot,
+    minContextSlot: simulatedSlot,
     networkFee: fees[0],
     simulatedWalletBalance: postWallet.lamports,
     wrapLamports,
@@ -471,6 +480,9 @@ async function broadcastGmsolTransaction({
       clearPendingGmsolSubmission(owner, expectedSignature);
       progress.pendingSignature = undefined;
     }
+    if (!ambiguousSend && getIsSolanaPreflightFailure(error)) {
+      throw getGmsolTransactionFailure({ error: error.cause, logs: error.context.logs ?? null }, error);
+    }
     throw error;
   }
 }
@@ -495,7 +507,7 @@ function settleGmsolConfirmation({
     progress.failedSignature = sent;
     progress.pendingSignature = undefined;
     clearPendingGmsolSubmission(plan.owner, sent);
-    throw new Error(`Solana transaction failed: ${sent}`);
+    throw getGmsolTransactionFailure(confirmation, new Error(`Solana transaction failed: ${sent}`));
   }
   if (confirmation.status === "expired") {
     clearPendingGmsolSubmission(plan.owner, sent);

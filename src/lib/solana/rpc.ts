@@ -143,12 +143,14 @@ export function fetchSolanaTransaction({
   signature,
   signal,
   timeoutMs,
+  rpc = getSolanaRpc(),
 }: {
   signature: string;
   signal: AbortSignal;
   timeoutMs?: number;
+  rpc?: SolanaRpc;
 }) {
-  return getSolanaRpc()
+  return rpc
     .getTransaction(toSignature(signature), {
       encoding: "json",
       commitment: "confirmed",

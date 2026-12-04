@@ -1,8 +1,9 @@
-import { extendError, type OrderErrorContext } from "lib/errors";
+import type { OrderErrorContext } from "lib/errors";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 
 import {
   createPreparedSubmissionError,
+  getGmsolTransactionFailure,
   GmsolPendingSubmissionError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
@@ -203,20 +204,17 @@ async function checkPendingGmsolSubmission({
         })
       : expired;
   }
-  if (previous.failed || previous.operation === "prepare") clearPendingGmsolSubmission(owner, previous.signature);
-  if (previous.failed) {
-    const failureError = extendError(
-      new Error("The previous transaction failed. Review the order before submitting again."),
-      { errorContext: "minting" }
-    );
-    throw preparation
-      ? createPreparedSubmissionError({
-          parentError: failureError,
-          confirmedSignatures: preparation.signatures,
-          failedSignature: previous.signature,
-          wrappedLamports: preparation.wrappedLamports,
-        })
-      : failureError;
+  if (previous.failure || previous.operation === "prepare") clearPendingGmsolSubmission(owner, previous.signature);
+  if (previous.failure) {
+    throw createPreparedSubmissionError({
+      parentError: getGmsolTransactionFailure(
+        previous.failure,
+        new Error("The previous transaction failed. Review the order before submitting again.")
+      ),
+      confirmedSignatures: preparation?.signatures ?? [],
+      failedSignature: previous.signature,
+      wrappedLamports: preparation?.wrappedLamports ?? 0n,
+    });
   }
   if (previous.operation === "prepare") {
     throw createPreparedSubmissionError({

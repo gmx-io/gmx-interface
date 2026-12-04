@@ -30,6 +30,7 @@ import {
   getGmsolSolReserve,
   type GmsolRentExemptMinimums,
 } from "domain/gmsol/transactions/solReserve";
+import { fetchGmsolUserExists, getGmsolUserAccountKey } from "domain/gmsol/transactions/userAccount";
 import { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { getSolanaBalancesKey } from "domain/gmsol/useGmsolWalletBalances";
 import { useSolanaTradingEnabled } from "domain/gmsol/useSolanaTradingEnabled";
@@ -47,7 +48,6 @@ import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { retryAtRefreshCadence } from "lib/useSWRWithFreshness";
 import { getUnsupportedSolanaSignerMessage, useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
-import { getPositionKey, type PositionsInfoData } from "sdk/utils/positions";
 
 import {
   buildGmsolOrderSteps,
@@ -63,7 +63,12 @@ type OrderGlobals = Pick<
   Globals,
   "marketsInfo" | "positionsInfo" | "ordersInfo" | "closedMarkets" | "feeDiscountFactor" | "feeDiscountError"
 > & { tokensDataResult: Pick<Globals["tokensDataResult"], "tokensData"> };
-type Balances = { data: SolanaBalances | undefined; isLoading: boolean; error: Error | undefined };
+type Balances = {
+  data: SolanaBalances | undefined;
+  initializedTokenMints: readonly string[] | undefined;
+  isLoading: boolean;
+  error: Error | undefined;
+};
 
 const reportCallbackError = reportHandledRejection("solana.orderCallback");
 
@@ -82,18 +87,9 @@ function blocksMarket(error: Error | undefined, marketAddress: string | undefine
   );
 }
 
-function getIncreaseFeeReserve({
-  rent,
-  ...costs
-}: Parameters<typeof getGmsolIncreaseSolCosts>[0] & { rent: GmsolRentExemptMinimums | undefined }) {
-  return rent === undefined ? undefined : getGmsolSolReserve(getGmsolIncreaseSolCosts(costs), rent);
-}
-
 function getPlanError({
   plan,
   orderBatch,
-  session,
-  positionsInfoData,
   balance,
   rent,
   rentError,
@@ -101,8 +97,6 @@ function getPlanError({
 }: {
   plan: GmsolOrderStepsResult;
   orderBatch: OrderBatch;
-  session: ActiveSolanaSession;
-  positionsInfoData: PositionsInfoData | undefined;
   balance: bigint | undefined;
   rent: GmsolRentExemptMinimums | undefined;
   rentError: unknown;
@@ -123,18 +117,7 @@ function getPlanError({
     if (balanceError) return t`Unable to load trading data`;
     if (rent === undefined || balance === undefined) return t`Loading...`;
   }
-  if (balance === undefined) return undefined;
-  const { market, collateralToken, isLong, collateralDeltaAmount } = primary;
-  const positionKey = getPositionKey(session.owner, market.marketTokenAddress, collateralToken, isLong);
-  const reserve = getIncreaseFeeReserve({
-    rent,
-    hasPosition: positionsInfoData?.[positionKey] !== undefined,
-    isPureMarket: market.longTokenAddress === market.shortTokenAddress,
-    orderCount: action.orders.length,
-  });
-  if (reserve !== undefined && collateralDeltaAmount + reserve > balance) {
-    return t`Not enough SOL for network fees, keeper fees and account rent`;
-  }
+  // The Max reserve is an upper bound. Only the actual message simulation may reject its funding.
   return undefined;
 }
 
@@ -176,7 +159,10 @@ export function GmsolOrderTxnSenderProvider({
         owner,
         holder,
         onConfirmed: async ({ owner, slot }) => {
-          const balances = mutate(getSolanaBalancesKey(SOLANA_NETWORK_ID, owner));
+          const balances = Promise.all([
+            mutate(getSolanaBalancesKey(SOLANA_NETWORK_ID, owner)),
+            mutate(getGmsolUserAccountKey(owner)),
+          ]);
           // A check needs only the owner. Its result keeps refresh failures separate from confirmation.
           if (!sdk) {
             await balances;
@@ -194,6 +180,12 @@ export function GmsolOrderTxnSenderProvider({
   const rent = useSWR(
     hasSigningWallet ? ["gmsolRentExemptMinimums"] : null,
     () => fetchSolanaRentExemptMinimums(GMSOL_RENT_ACCOUNT_SIZES),
+    { onErrorRetry: retryAtRefreshCadence }
+  );
+
+  const userAccount = useSWR(
+    hasSigningWallet && wallet.address ? getGmsolUserAccountKey(wallet.address) : null,
+    ([, owner]) => fetchGmsolUserExists(owner),
     { onErrorRetry: retryAtRefreshCadence }
   );
 
@@ -361,8 +353,6 @@ export function GmsolOrderTxnSenderProvider({
       const error = getPlanError({
         plan,
         orderBatch,
-        session,
-        positionsInfoData,
         balance,
         rent: rentData,
         rentError,
@@ -552,15 +542,30 @@ export function GmsolOrderTxnSenderProvider({
         if (!orderBatch || !isWalletReady || !owner || solanaActiveSession.getSession()?.owner !== owner) return false;
         return Boolean(hasPendingSubmission || solanaActiveSession.getSigner() || getPendingGmsolSubmission(owner));
       },
-      getNativeFeeReserve: ({ marketInfo, hasPosition, sidecarEntries }) => ({
-        amount: getIncreaseFeeReserve({
-          rent: rentData,
-          orderCount: sidecarEntries.reduce((count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count), 1),
-          isPureMarket: marketInfo !== undefined && marketInfo.longTokenAddress === marketInfo.shortTokenAddress,
-          hasPosition,
-        }),
-        isUnavailable: rentError !== undefined,
-      }),
+      getNativeFeeReserve: ({ marketInfo, hasPosition, sidecarEntries }) => {
+        const tokenMints = balances.error ? undefined : balances.initializedTokenMints;
+        const hasUser = userAccount.error ? undefined : userAccount.data;
+        const mints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
+        return {
+          amount:
+            rentData && tokenMints && hasUser !== undefined
+              ? getGmsolSolReserve(
+                  getGmsolIncreaseSolCosts({
+                    hasUser,
+                    missingWalletTokenAccounts: mints && [...mints].filter((mint) => !tokenMints.includes(mint)).length,
+                    orderCount: sidecarEntries.reduce(
+                      (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
+                      1
+                    ),
+                    isPureMarket: mints?.size === 1,
+                    hasPosition,
+                  }),
+                  rentData
+                )
+              : undefined,
+          isUnavailable: rentError !== undefined || balances.error !== undefined || userAccount.error !== undefined,
+        };
+      },
       registerNativePayWrapped,
       makeOrderTxnCallback: ({ metricId }) => ({
         network: "solana",
@@ -583,6 +588,10 @@ export function GmsolOrderTxnSenderProvider({
       registerNativePayWrapped,
       rentData,
       rentError,
+      balances.initializedTokenMints,
+      balances.error,
+      userAccount.data,
+      userAccount.error,
       sendOrderTxn,
     ]
   );

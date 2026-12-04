@@ -140,7 +140,12 @@ type ProviderState = Pick<
   ComponentProps<typeof GmsolOrderTxnSenderProvider>,
   "globals" | "balances" | "selectedMarketAddress"
 >;
-const loadingBalances: ProviderState["balances"] = { data: undefined, error: undefined, isLoading: true };
+const loadingBalances: ProviderState["balances"] = {
+  data: undefined,
+  initializedTokenMints: undefined,
+  error: undefined,
+  isLoading: true,
+};
 
 function TradeboxPay({ setPay }: { setPay: (address: string) => void }) {
   const sender = useContext(SolanaOrderTxnSenderContext)!;
@@ -171,6 +176,7 @@ function mount({
   withSigner = false,
   rentLoaded = false,
   rentError,
+  preparedWallet,
   tradeboxIsMarket = false,
   walletOwner = owner,
   setPay,
@@ -182,6 +188,7 @@ function mount({
   withSigner?: boolean;
   rentLoaded?: boolean;
   rentError?: Error;
+  preparedWallet?: { hasUser: boolean; tokenMints: string[] };
   tradeboxIsMarket?: boolean;
   walletOwner?: string;
   setPay?: (address: string) => void;
@@ -198,6 +205,7 @@ function mount({
   solanaActiveSession.publishWallet(wallet);
   const fallback = {
     [unstable_serialize(["solanaTrading", ARBITRUM])]: withSigner,
+    [unstable_serialize(["gmsolUserAccount", walletOwner])]: preparedWallet?.hasUser ?? false,
     [unstable_serialize(["gmsolRentExemptMinimums"])]: rentLoaded
       ? { wallet: 890_880n, tokenAccount: 2_039_280n, user: 4_510_080n, position: 5_623_680n, order: 18_100_000n }
       : undefined,
@@ -207,6 +215,7 @@ function mount({
     fallback,
     revalidateOnMount: false,
   };
+  const walletBalances = { ...loadingBalances, initializedTokenMints: preparedWallet?.tokenMints ?? [] };
   const wrapper = ({ children }: PropsWithChildren) => (
     <I18nProvider i18n={i18n}>
       <SWRConfig value={swrConfig}>
@@ -214,7 +223,7 @@ function mount({
           <SolanaWalletSessionContext.Provider value={wallet}>
             <GmsolOrderTxnSenderProvider
               globals={globals}
-              balances={loadingBalances}
+              balances={walletBalances}
               selectedMarketAddress={undefined}
               tradeboxIsMarket={tradeboxIsMarket}
               {...state}
@@ -323,7 +332,7 @@ describe("Solana order sender contract", () => {
             ordersInfo: { isLoading: false },
             feeDiscountFactor: 0n,
           },
-          balances: { data: {}, isLoading: false, error: undefined },
+          balances: { initializedTokenMints: [], data: {}, isLoading: false, error: undefined },
           selectedMarketAddress: market,
         },
       });
@@ -342,7 +351,12 @@ describe("Solana order sender contract", () => {
     const cached = { ordersInfoData: {}, isLoading: false };
     const state: ProviderState = {
       globals: { ...globals, ordersInfo: cached },
-      balances: { data: undefined, error: new Error("Unrelated balance read"), isLoading: true },
+      balances: {
+        initializedTokenMints: [],
+        data: undefined,
+        error: new Error("Unrelated balance read"),
+        isLoading: true,
+      },
       selectedMarketAddress: otherMarket,
     };
     const view = mount({ state });
@@ -411,7 +425,7 @@ describe("Solana order sender contract", () => {
           positionsInfo: { positionsInfoData: { [p.key]: p }, isLoading: false },
           ordersInfo: { ordersInfoData: orders, isLoading: false },
         },
-        balances: { data: undefined, error: undefined, isLoading: true },
+        balances: { initializedTokenMints: [], data: undefined, error: undefined, isLoading: true },
         selectedMarketAddress: otherMarket,
       };
       const view = mount({ state, withSigner: true });
@@ -531,7 +545,12 @@ describe("Solana order sender contract", () => {
     const cancel = buildCancelOrdersBatch({ orders: [orders[key]], isEvm: false });
     const state: ProviderState = {
       globals: { ...globals, marketsInfo: { marketsInfoData, isLoading: false }, tokensDataResult: { tokensData } },
-      balances: { data: undefined, error: new Error("Unrelated balance read"), isLoading: true },
+      balances: {
+        initializedTokenMints: [],
+        data: undefined,
+        error: new Error("Unrelated balance read"),
+        isLoading: true,
+      },
       selectedMarketAddress: undefined,
     };
     const view = mount({ state, withSigner: true });
@@ -849,7 +868,12 @@ describe("Solana order sender contract", () => {
           feeDiscountFactor: 0n,
         },
         selectedMarketAddress: position.marketAddress,
-        balances: { data: { [sol.address]: 10_000_000_000n }, isLoading: false, error: undefined },
+        balances: {
+          initializedTokenMints: [],
+          data: { [sol.address]: 10_000_000_000n },
+          isLoading: false,
+          error: undefined,
+        },
       };
       const oldPay = vi.fn();
       const nextPay = vi.fn();
@@ -1201,21 +1225,40 @@ describe("Solana order sender contract", () => {
     const params = { marketInfo: undefined, hasPosition: true, sidecarEntries: [cleared] };
     expect(mount().result.current.getNativeFeeReserve(params)).toEqual({ amount: undefined, isUnavailable: false });
     const sender = mount({ withSigner: true, rentLoaded: true }).result.current;
-    // With an existing position: one transaction and five token accounts; with a TP, two transactions and eight accounts.
-    expect(sender.getNativeFeeReserve(params)?.amount).toBe(30_892_280n);
-    expect(sender.getNativeFeeReserve({ ...params, sidecarEntries: [cleared, active] })?.amount).toBe(56_815_120n);
+    // With an existing position: one transaction and four token accounts; with a TP, two transactions and six accounts.
+    expect(sender.getNativeFeeReserve(params)?.amount).toBe(27_523_000n);
+    expect(sender.getNativeFeeReserve({ ...params, sidecarEntries: [cleared, active] })?.amount).toBe(50_076_560n);
   });
 
-  it("keeps the existing-position reserve for SOL deposits without deducting it from WSOL", () => {
+  it("uses initialized wallet accounts in the same Max quote used by TradeBox and collateral deposits", () => {
+    const marketInfo = Object.values(marketsInfoData)[0];
+    const params = { marketInfo, hasPosition: false, sidecarEntries: [] };
+    const missing = mount({ withSigner: true, rentLoaded: true });
+    const missingReserve = missing.result.current.getNativeFeeReserve(params)!.amount!;
+    missing.unmount();
+    const prepared = mount({
+      withSigner: true,
+      rentLoaded: true,
+      preparedWallet: { hasUser: true, tokenMints: [marketInfo.longTokenAddress, marketInfo.shortTokenAddress] },
+    });
+    const existingReserve = prepared.result.current.getNativeFeeReserve(params)!.amount!;
+    const mintCount = marketInfo.longTokenAddress === marketInfo.shortTokenAddress ? 1n : 2n;
+    expect(missingReserve - existingReserve).toBe(4_510_080n + mintCount * 2_039_280n);
+    expect(prepared.result.current.getNativeFeeReserve({ ...params, hasPosition: true })!.amount!).toBeLessThan(
+      existingReserve
+    );
+  });
+
+  it("does not use a conservative Max estimate to veto a native deposit", () => {
     const position = makePosition();
     const payment = 100_000_000n;
-    const required = payment + 30_892_280n;
+    const required = payment + 27_523_000n;
     for (const [payToken, balance, rentLoaded, rentError, message] of [
       [sol, required, false, undefined, "Loading..."],
       [sol, required, true, new Error("rent read failed"), "Network fee unavailable"],
-      [sol, required - 1n, true, undefined, "Not enough SOL for network fees, keeper fees and account rent"],
+      [sol, required - 1n, true, undefined, undefined],
       [sol, required, true, undefined, undefined],
-      [wsol, 30_892_280n, true, undefined, undefined],
+      [wsol, 27_523_000n, true, undefined, undefined],
     ] as const) {
       const { result, unmount } = mount({
         rentLoaded,
@@ -1230,7 +1273,12 @@ describe("Solana order sender contract", () => {
             tokensDataResult: { tokensData },
           },
           selectedMarketAddress: position.marketAddress,
-          balances: { data: { [sol.address]: balance, [wsol.address]: payment }, isLoading: false, error: undefined },
+          balances: {
+            initializedTokenMints: [],
+            data: { [sol.address]: balance, [wsol.address]: payment },
+            isLoading: false,
+            error: undefined,
+          },
         },
       });
       const orderBatch = buildEditCollateralOrderBatch({
@@ -1257,7 +1305,7 @@ describe("Solana order sender contract", () => {
     }
   });
 
-  it("cannot fund a native order's last lamport of rent with wrapped SOL", () => {
+  it("defers native funding validation to the actual plan even when the wallet holds WSOL", () => {
     const wrapped = GMSOL_NATIVE_TOKEN.wrappedAddress;
     const market = GMSOL_MARKETS.find(
       (item) => item.longTokenAddress === wrapped && item.shortTokenAddress === wrapped
@@ -1309,12 +1357,11 @@ describe("Solana order sender contract", () => {
       cancelOrderParams: [],
       evmTxnParams: undefined,
     };
-    // A new position in a pure market reserves wallet + 5 token accounts + user + position + 2 orders,
-    // one maximum transaction fee and two keeper fees. Wrapped SOL is not part of this balance.
-    const required = payment + 59_426_040n;
+    // Existing WSOL may fund collateral; only the real message can determine the SOL required for fees.
     for (const [balance, message] of [
-      [required - 1n, "Not enough SOL for network fees, keeper fees and account rent"],
-      [required, undefined],
+      [0n, undefined],
+      [payment - 1n, undefined],
+      [payment, undefined],
     ] as const) {
       const { result, unmount } = mount({
         withSigner: true,
@@ -1330,6 +1377,7 @@ describe("Solana order sender contract", () => {
             feeDiscountError: undefined,
           },
           balances: {
+            initializedTokenMints: [],
             data: { [GMSOL_NATIVE_TOKEN.address]: balance, [wrapped]: 10_000_000_000n },
             isLoading: false,
             error: undefined,
