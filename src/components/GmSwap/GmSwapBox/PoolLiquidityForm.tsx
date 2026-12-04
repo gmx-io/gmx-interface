@@ -1,12 +1,17 @@
 import { msg, t, Trans } from "@lingui/macro";
 import { useMemo } from "react";
 
+import cx from "classnames";
+
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import type { PoolLiquidityFormState } from "domain/gmsol/pools/poolLiquidityForm";
+import { WALLET_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
+import { getGlvOrMarketAddress } from "domain/synthetics/markets";
+import { convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import { useLocalizedMap } from "lib/i18n";
-import { formatAmount } from "lib/numbers";
+import { formatAmount, formatAmountFree } from "lib/numbers";
 
 import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
@@ -14,10 +19,19 @@ import BuyInputSection from "components/BuyInputSection/BuyInputSection";
 import Checkbox from "components/Checkbox/Checkbox";
 import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import ExchangeInfoRow from "components/ExchangeInfoRow/ExchangeInfoRow";
+import { PoolSelector } from "components/MarketSelector/PoolSelector";
+import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
+import { UsdValue } from "components/NumericValue/UsdValue";
 import Modal from "components/Modal/Modal";
 import Tabs from "components/Tabs/Tabs";
 import TokenWithIcon from "components/TokenIcon/TokenWithIcon";
 import TokenSelector from "components/TokenSelector/TokenSelector";
+
+import { InfoRows } from "./GmDepositWithdrawalBox/InfoRows";
+import { GmSwapBoxContent } from "./GmSwapBoxContent";
+import { GmSwapBoxPoolRowContent } from "./GmSwapBoxPoolRow";
+import { GmSwapWarningsRow } from "./GmSwapWarningsRow";
+import { SelectedPool } from "./SelectedPool";
 
 const MODE_LABELS = { [Mode.Single]: msg`Single`, [Mode.Pair]: msg`Pair` };
 
@@ -67,135 +81,261 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
       : state.stage === "confirming"
         ? t`Confirming...`
         : t`Preparing transaction...`
-    : isShift
-      ? t`Shift GM`
-      : isDeposit
-        ? t`Buy ${state.isGlv ? "GLV" : "GM"}`
-        : t`Sell ${state.isGlv ? "GLV" : "GM"}`;
+    : !state.hasAmount
+      ? t`Enter an amount`
+      : isShift
+        ? t`Shift GM`
+        : isDeposit
+          ? t`Buy ${state.isGlv ? "GLV" : "GM"}`
+          : t`Sell ${state.isGlv ? "GLV" : "GM"}`;
+  const receiveOutputs = state.receiveTokens.map(
+    (token) =>
+      state.outputs.find((output) => output.token.address === token.address) ?? {
+        token,
+        amount: undefined,
+        minimum: undefined,
+      }
+  );
+  const poolLabel = (tokenAddress: string) => {
+    const info =
+      tokenAddress === getGlvOrMarketAddressSafe(state.poolInfo)
+        ? state.poolInfo
+        : tokenAddress === getGlvOrMarketAddressSafe(state.receivePoolInfo)
+          ? state.receivePoolInfo
+          : undefined;
+    return info ? (
+      <SelectedPool selectedGlvOrMarketAddress={tokenAddress} glvAndMarketsInfoData={{ [tokenAddress]: info }} />
+    ) : undefined;
+  };
+  const networkFeeUsd =
+    state.funding && state.nativeToken
+      ? convertToUsd(state.funding.networkFee, state.nativeToken.decimals, getMidPrice(state.nativeToken.prices))
+      : undefined;
+  const nativeTokenSymbol = "SOL";
+  const slippageRow = (
+    <ExchangeInfoRow label={<Trans>Slippage tolerance</Trans>}>
+      <DropdownSelector
+        slim
+        disabled={state.busy}
+        value={state.slippageBps}
+        button={<span>{state.slippageBps / 100}%</span>}
+        item={({ option }) => <span>{option / 100}%</span>}
+        options={slippageOptions}
+        onChange={state.onSlippageChange}
+      />
+    </ExchangeInfoRow>
+  );
+  const warnings = (
+    <GmSwapWarningsRow
+      shouldShowWarning={state.highPriceImpact || state.highNetworkFee}
+      shouldShowWarningForPosition={state.highPriceImpact}
+      shouldShowWarningForExecutionFee={state.highNetworkFee}
+      isSpotOnlyMarket={state.poolInfo && "isSpotOnly" in state.poolInfo ? state.poolInfo.isSpotOnly : undefined}
+      bannerErrorContent={state.error}
+    />
+  );
   return (
-    <div
-      className="flex flex-col gap-16 rounded-b-8 border border-slate-800 bg-slate-900 p-16"
-      data-qa="pool-liquidity-form"
-    >
-      {isShift && <ExchangeInfoRow label={<Trans>From GM pool</Trans>}>{state.sourceMarketName}</ExchangeInfoRow>}
-      {state.markets.length > 0 && (
-        <div className="flex items-center justify-between gap-8">
-          <span>{isShift ? <Trans>To GM pool</Trans> : <Trans>GM pool</Trans>}</span>
-          <DropdownSelector
-            slim
-            disabled={state.busy}
-            value={state.selectedMarket}
-            options={state.markets}
-            itemKey={(market) => market.address}
-            item={({ option }) => <span>{option.label}</span>}
-            button={<span>{state.markets.find((market) => market.address === state.selectedMarket)?.label}</span>}
-            onChange={state.onMarketChange}
-          />
-        </div>
-      )}
-      {isDeposit && (
-        <Tabs
-          type="inline"
-          selectedValue={state.mode}
-          onChange={state.busy ? undefined : state.onModeChange}
-          options={modeOptions}
-        />
-      )}
-      {state.fields.map((field) => (
-        <BuyInputSection
-          key={field.key}
-          topLeftLabel={t`Pay`}
-          inputValue={field.value}
-          onInputValueChange={(event) => field.onChange?.(event.target.value)}
-          maxDecimals={field.token.decimals}
-          isDisabled={state.busy}
-          topRightLabel={t`Balance`}
-          topRightValue={
-            <span>{formatAmount(field.token.walletBalance, field.token.decimals, field.token.decimals, true)}</span>
-          }
-          onClickMax={state.busy ? undefined : field.onMax}
-          qa={`pool-${field.key}`}
-        >
-          {field.options && field.options.length > 1 ? (
-            <TokenSelector
-              chainId={SOLANA_NETWORK_ID}
-              tokenAddress={field.token.address}
-              tokenInfo={field.token}
-              tokens={field.options.map((token) => ({ ...token, isMarketToken: false }))}
-              showBalances={false}
-              showSymbolImage
-              onSelectToken={(token) => {
-                if (!state.busy) field.onTokenChange?.(token.address);
-              }}
-            />
+    <div className="flex flex-col gap-8" data-qa="pool-liquidity-form">
+      <GmSwapBoxContent
+        submitButton={
+          !state.connected ? (
+            <Button variant="primary-action" className="w-full" onClick={openConnectModal} disabled={state.restoring}>
+              {state.restoring ? <Trans>Restoring wallet...</Trans> : <Trans>Connect wallet</Trans>}
+            </Button>
           ) : (
-            <TokenWithIcon symbol={field.token.symbol} displaySize={24} />
-          )}
-        </BuyInputSection>
-      ))}
-      {state.receiveNativeSol !== undefined && (
-        <Checkbox
-          isChecked={state.receiveNativeSol}
-          disabled={state.busy}
-          setIsChecked={state.onReceiveNativeSolChange}
-        >
-          <Trans>Receive native SOL</Trans>
-        </Checkbox>
-      )}
-      <div className="flex flex-col gap-8">
-        {amounts}
-        <ExchangeInfoRow label={<Trans>Slippage tolerance</Trans>}>
-          <DropdownSelector
-            slim
-            disabled={state.busy}
-            value={state.slippageBps}
-            button={<span>{state.slippageBps / 100}%</span>}
-            item={({ option }) => <span>{option / 100}%</span>}
-            options={slippageOptions}
-            onChange={state.onSlippageChange}
+            <Button
+              variant="primary-action"
+              className="w-full"
+              onClick={state.onReview}
+              disabled={state.busy || !state.canReview}
+              qa="pool-review"
+            >
+              {buttonLabel}
+            </Button>
+          )
+        }
+      >
+        {isDeposit && (
+          <Tabs
+            type="inline"
+            selectedValue={state.mode}
+            onChange={state.busy ? undefined : state.onModeChange}
+            options={modeOptions}
           />
-        </ExchangeInfoRow>
-      </div>
-      {state.error && <AlertInfo type="warning">{state.error}</AlertInfo>}
-      {state.stage === "executionPending" && (
-        <AlertInfo type="info">
-          <Trans>Pool request confirmed. Waiting for execution.</Trans>
-        </AlertInfo>
-      )}
-      {state.recoveryWrappedLamports !== undefined && (
-        <AlertInfo type="warning">
-          <Trans>Account setup completed. Review your balances before retrying.</Trans>
-          {state.recoveryWrappedLamports > 0n && (
-            <div>
-              <Trans>{formatAmount(state.recoveryWrappedLamports, 9, 6)} SOL was wrapped to WSOL.</Trans>
-            </div>
+        )}
+        <div className="flex flex-col gap-4">
+          <div>
+            {state.fields.map((field, index) => (
+              <div key={field.key} className={index > 0 ? "border-t-1/2 border-slate-600" : undefined}>
+                <BuyInputSection
+                  topLeftLabel={t`Pay`}
+                  inputValue={field.value}
+                  onInputValueChange={(event) => field.onChange?.(event.target.value)}
+                  maxDecimals={field.token.decimals}
+                  isDisabled={state.busy}
+                  bottomLeftValue={<UsdValue usd={field.usd} />}
+                  bottomRightLabel={t`Balance`}
+                  bottomRightValue={formatAmount(field.token.walletBalance, field.token.decimals, 4, true)}
+                  onClickMax={state.busy ? undefined : field.onMax}
+                  className={cx({ "rounded-b-0": index < state.fields.length - 1, "rounded-t-0": index > 0 })}
+                  qa={`pool-${field.key}`}
+                >
+                  {field.options && field.options.length > 1 ? (
+                    <TokenSelector
+                      chainId={SOLANA_NETWORK_ID}
+                      tokenAddress={field.token.address}
+                      tokenInfo={field.token}
+                      tokens={field.options.map((token) => ({ ...token, isMarketToken: false }))}
+                      showBalances={false}
+                      showSymbolImage
+                      onSelectToken={(token) => {
+                        if (!state.busy) field.onTokenChange?.(token.address);
+                      }}
+                    />
+                  ) : (
+                    poolLabel(field.token.address) ?? (
+                      <div className="selected-token">
+                        <TokenWithIcon symbol={field.token.symbol} displaySize={20} />
+                      </div>
+                    )
+                  )}
+                </BuyInputSection>
+              </div>
+            ))}
+          </div>
+          <div>
+            {receiveOutputs.map((output, index) => (
+              <div key={output.token.address} className={index > 0 ? "border-t-1/2 border-slate-600" : undefined}>
+                <BuyInputSection
+                  topLeftLabel={t`Receive`}
+                  inputValue={output.amount === undefined ? "" : formatAmountFree(output.amount, output.token.decimals)}
+                  readOnly
+                  placeholder={state.hasAmount ? "..." : "0.0"}
+                  bottomLeftValue={
+                    <UsdValue usd={convertToUsd(output.amount, output.token.decimals, output.token.prices.maxPrice)} />
+                  }
+                  bottomRightLabel={t`Balance`}
+                  bottomRightValue={formatAmount(output.token.walletBalance, output.token.decimals, 4, true)}
+                  className={cx({ "rounded-b-0": index < receiveOutputs.length - 1, "rounded-t-0": index > 0 })}
+                  qa={`pool-receive-${index}`}
+                >
+                  {poolLabel(output.token.address) ?? (
+                    <div className="selected-token">
+                      <TokenWithIcon symbol={output.token.symbol} displaySize={20} />
+                    </div>
+                  )}
+                </BuyInputSection>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-14">
+          {isShift && (
+            <GmSwapBoxPoolRowContent label={<Trans>From GM pool</Trans>}>
+              <SelectedPool
+                selectedGlvOrMarketAddress={getGlvOrMarketAddressSafe(state.poolInfo)}
+                glvAndMarketsInfoData={
+                  state.poolInfo ? { [getGlvOrMarketAddress(state.poolInfo)]: state.poolInfo } : {}
+                }
+              />
+            </GmSwapBoxPoolRowContent>
           )}
-        </AlertInfo>
-      )}
-      {state.onAcknowledgePreparation && (
-        <Button variant="secondary" onClick={state.onAcknowledgePreparation} disabled={state.busy}>
-          <Trans>Review balances and start again</Trans>
-        </Button>
-      )}
-      {state.onCheckStatus && (
-        <Button variant="secondary" onClick={state.onCheckStatus} disabled={state.busy}>
-          <Trans>Check transaction status</Trans>
-        </Button>
-      )}
-      {!state.connected ? (
-        <Button variant="primary-action" onClick={openConnectModal} disabled={state.restoring}>
-          {state.restoring ? <Trans>Restoring wallet...</Trans> : <Trans>Connect wallet</Trans>}
-        </Button>
-      ) : (
-        <Button
-          variant="primary-action"
-          onClick={state.onReview}
-          disabled={state.busy || !state.canReview}
-          qa="pool-review"
-        >
-          {buttonLabel}
-        </Button>
-      )}
+          <GmSwapBoxPoolRowContent label={isShift ? <Trans>To GM pool</Trans> : <Trans>Pool</Trans>}>
+            {state.poolMarkets.length > 0 ? (
+              <PoolSelector
+                chainId={SOLANA_NETWORK_ID}
+                label={t`Pool`}
+                selectedMarketAddress={state.selectedMarket}
+                markets={state.poolMarkets}
+                marketTokensData={state.marketTokensData}
+                isSideMenu
+                showAllPools
+                showBalances
+                withFilters={false}
+                favoriteKey="gm-pool-selector"
+                getMarketState={() => ({ disabled: state.busy })}
+                onSelectMarket={(market) => {
+                  if (!state.busy) state.onMarketChange(getGlvOrMarketAddress(market));
+                }}
+              />
+            ) : (
+              "..."
+            )}
+          </GmSwapBoxPoolRowContent>
+          {state.receiveNativeSol !== undefined && (
+            <Checkbox
+              isChecked={state.receiveNativeSol}
+              disabled={state.busy}
+              setIsChecked={state.onReceiveNativeSolChange}
+            >
+              <Trans>Receive native SOL</Trans>
+            </Checkbox>
+          )}
+          {warnings}
+          {state.stage === "executionPending" && (
+            <AlertInfo type="info">
+              <Trans>Pool request confirmed. Waiting for execution.</Trans>
+            </AlertInfo>
+          )}
+          {state.recoveryWrappedLamports !== undefined && (
+            <AlertInfo type="warning">
+              <Trans>Account setup completed. Review your balances before retrying.</Trans>
+              {state.recoveryWrappedLamports > 0n && (
+                <div>
+                  <Trans>{formatAmount(state.recoveryWrappedLamports, 9, 6)} SOL was wrapped to WSOL.</Trans>
+                </div>
+              )}
+            </AlertInfo>
+          )}
+          {state.onAcknowledgePreparation && (
+            <Button variant="secondary" onClick={state.onAcknowledgePreparation} disabled={state.busy}>
+              <Trans>Review balances and start again</Trans>
+            </Button>
+          )}
+          {state.onCheckStatus && (
+            <Button variant="secondary" onClick={state.onCheckStatus} disabled={state.busy}>
+              <Trans>Check transaction status</Trans>
+            </Button>
+          )}
+        </div>
+      </GmSwapBoxContent>
+      <InfoRows
+        isDeposit={isDeposit}
+        operation={state.operation}
+        fees={state.logicalFees}
+        feesUnavailable={!state.logicalFees}
+        isLoading={state.isQuoteLoading}
+        networkFee={undefined}
+        networkFeeContent={
+          state.funding && (
+            <NetworkFeeValue
+              amount={state.funding.networkFee}
+              usd={networkFeeUsd}
+              decimals={9}
+              symbol={nativeTokenSymbol}
+              source={WALLET_NETWORK_FEE_SOURCE}
+              isExpress={false}
+              tooltipContent={t`Wallet transactions pay gas in ${nativeTokenSymbol} from your Wallet`}
+            />
+          )
+        }
+        executionDetails={
+          <>
+            {slippageRow}
+            {state.outputs.map((output) => (
+              <ExchangeInfoRow key={output.token.address} label={<Trans>Min. receive {output.token.symbol}</Trans>}>
+                {formatAmount(output.minimum, output.token.decimals, output.token.decimals, true)}
+              </ExchangeInfoRow>
+            ))}
+            <ExchangeInfoRow label={<Trans>Execution fee</Trans>}>
+              {state.funding ? `${formatAmount(state.funding.executionLamports, 9, 9)} SOL` : "..."}
+            </ExchangeInfoRow>
+            <ExchangeInfoRow label={<Trans>Account rent</Trans>}>
+              {state.funding ? `${formatAmount(state.funding.rentLamports, 9, 9)} SOL` : "..."}
+            </ExchangeInfoRow>
+          </>
+        }
+      />
       <Modal
         isVisible={state.stage === "review" || (state.busy && Boolean(state.funding))}
         setIsVisible={(visible) => {
@@ -234,7 +374,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           <AlertInfo type="info">
             <Trans>The request must be executed before the tokens are received.</Trans>
           </AlertInfo>
-          {state.error && <AlertInfo type="warning">{state.error}</AlertInfo>}
+          {warnings}
           <Button variant="primary-action" onClick={state.onConfirm} disabled={state.busy || !state.canReview}>
             {buttonLabel}
           </Button>
@@ -242,4 +382,8 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
       </Modal>
     </div>
   );
+}
+
+function getGlvOrMarketAddressSafe(info: PoolLiquidityFormState["poolInfo"]) {
+  return info ? getGlvOrMarketAddress(info) : undefined;
 }

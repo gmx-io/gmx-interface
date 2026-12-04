@@ -1,6 +1,8 @@
 import { t } from "@lingui/macro";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import { getExcessiveExecutionFee } from "config/chains";
+import { USD_DECIMALS } from "config/factors";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import {
   selectPoolsDetailsWithdrawalMarketTokensData,
@@ -18,6 +20,7 @@ import {
   selectPoolsDetailsSetMode,
   selectPoolsDetailsSelectedMarketAddressForGlv,
   selectPoolsDetailsSetSelectedMarketAddressForGlv,
+  selectPoolsDetailsSetGlvOrMarketAddress,
 } from "context/PoolsDetailsContext/selectors";
 import {
   selectTokensData,
@@ -30,12 +33,14 @@ import type {
   PoolLiquidityField,
   PoolLiquidityFormState,
 } from "domain/gmsol/pools/poolLiquidityForm";
+import { getMarketIndexName } from "domain/synthetics/markets";
+import { convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { getLpDepositSlippageAmount } from "domain/synthetics/markets/lpMinOutput";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import type { TokenData } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
-import { formatAmountFree, parseValue } from "lib/numbers";
+import { expandDecimals, formatAmountFree, parseValue } from "lib/numbers";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
@@ -46,6 +51,7 @@ import { useGmsolPools } from "./GmsolPoolsContext";
 import { WRAPPED_SOL_MINT } from "./liquidityAddresses";
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
 import { getGmsolDepositAmounts, getGmsolLiquidityQuoteAmounts } from "./liquidityFormAmounts";
+import { getGmsolLiquidityDisplay } from "./liquidityDisplay";
 import { liquidityOperations } from "./liquidityOperations";
 import { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
 import { getGmsolShiftTargets } from "./shiftMarkets";
@@ -83,6 +89,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const setLpValue = useSelector(selectPoolsDetailsSetMarketOrGlvTokenInputValue);
   const selectedMarket = useSelector(selectPoolsDetailsSelectedMarketAddressForGlv);
   const setMarket = useSelector(selectPoolsDetailsSetSelectedMarketAddressForGlv);
+  const setPool = useSelector(selectPoolsDetailsSetGlvOrMarketAddress);
   useEffect(() => {
     setFirstValue("");
     setSecondValue("");
@@ -393,6 +400,38 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     toToken,
     receiveNativeSol,
   });
+  const display = getGmsolLiquidityDisplay({ fields, fees, quote, operation });
+  const receiveTokens =
+    operation === Operation.Deposit
+      ? [lp]
+      : operation === Operation.Shift
+        ? [toToken]
+        : [
+            ...new Map(
+              [long, short]
+                .filter((token): token is TokenData => Boolean(token))
+                .map((token) => {
+                  const received = receiveNativeSol && token.address === WRAPPED_SOL_MINT && native ? native : token;
+                  return [received.address, received] as const;
+                })
+            ).values(),
+          ];
+  const poolMarkets =
+    operation === Operation.Shift
+      ? shiftTargets.map((entry) => marketsInfo?.[entry.marketTokenAddress])
+      : isGlv
+        ? eligible.map((entry) => marketsInfo?.[entry.address])
+        : Object.values(marketsInfo ?? {}).filter(
+            (entry) => !isGlvInfo(entry) && poolInfo && getMarketIndexName(entry) === getMarketIndexName(poolInfo)
+          );
+  const networkCostUsd =
+    native && review
+      ? convertToUsd(
+          review.funding.networkFee + review.funding.executionLamports,
+          native.decimals,
+          getMidPrice(native.prices)
+        )
+      : undefined;
   const handleReview = () =>
     void run(async () => {
       if (!pools.sdk || !preview.quote || !quoteReady || !wallet.address || !session || submission || balanceError)
@@ -469,7 +508,20 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       setSecondValue("");
     },
     isGlv,
-    fields,
+    fields: display.fields,
+    receiveTokens: receiveTokens.filter((token): token is TokenData => Boolean(token)),
+    poolInfo,
+    receivePoolInfo: operation === Operation.Shift && toMarketAddress ? marketsInfo?.[toMarketAddress] : poolInfo,
+    poolMarkets: poolMarkets.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
+    marketTokensData: operation === Operation.Deposit ? depositTokens : withdrawalTokens,
+    logicalFees: display.logicalFees,
+    isQuoteLoading: preview.isLoading && !review,
+    hasAmount: fields.some((entry) => (parseValue(entry.value || "0", entry.token.decimals) ?? 0n) > 0n),
+    highPriceImpact: display.highPriceImpact,
+    highNetworkFee:
+      networkCostUsd !== undefined &&
+      networkCostUsd >= expandDecimals(getExcessiveExecutionFee(networkId), USD_DECIMALS),
+    nativeToken: native,
     outputs,
     fees,
     slippageBps: slippage,
@@ -488,7 +540,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     selectedMarket: (operation === Operation.Shift ? toMarketAddress : marketAddress) ?? "",
     onMarketChange: (next) => {
       if (operation === Operation.Shift) setShiftTarget(next);
-      else setMarket(next);
+      else if (isGlv) setMarket(next);
+      else setPool(next);
       setFirstValue("");
       setSecondValue("");
       setLpValue("");

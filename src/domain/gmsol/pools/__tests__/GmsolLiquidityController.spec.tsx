@@ -44,6 +44,7 @@ vi.mock("context/PoolsDetailsContext/selectors", () =>
       "selectPoolsDetailsSetMode",
       "selectPoolsDetailsSelectedMarketAddressForGlv",
       "selectPoolsDetailsSetSelectedMarketAddressForGlv",
+      "selectPoolsDetailsSetGlvOrMarketAddress",
     ].map((key) => [key, key])
   )
 );
@@ -138,7 +139,12 @@ beforeEach(() => {
       [market.longTokenAddress]: token(market.longTokenAddress, "LONG"),
       [market.shortTokenAddress]: token(market.shortTokenAddress, "SHORT"),
     },
-    selectGlvAndMarketsInfoData: { [market.marketTokenAddress]: { marketTokenAddress: market.marketTokenAddress } },
+    selectGlvAndMarketsInfoData: {
+      [market.marketTokenAddress]: {
+        marketTokenAddress: market.marketTokenAddress,
+        indexToken: token(market.indexTokenAddress, "INDEX"),
+      },
+    },
     selectDepositMarketTokensData: { [market.marketTokenAddress]: token(market.marketTokenAddress, "GM") },
     selectPoolsDetailsWithdrawalMarketTokensData: {
       [market.marketTokenAddress]: token(market.marketTokenAddress, "GM"),
@@ -158,6 +164,7 @@ beforeEach(() => {
     "selectPoolsDetailsSetMarketOrGlvTokenInputValue",
     "selectPoolsDetailsSetMode",
     "selectPoolsDetailsSetSelectedMarketAddressForGlv",
+    "selectPoolsDetailsSetGlvOrMarketAddress",
   ])
     if (mocks.selectors[key] === undefined) mocks.selectors[key] = vi.fn();
 });

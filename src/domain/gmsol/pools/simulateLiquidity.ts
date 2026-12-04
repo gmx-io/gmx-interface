@@ -15,6 +15,7 @@ import { U64_MAX } from "sdk/utils/gmsol/units";
 import { createGmsolPoolSimulator, type GmsolPoolSimulatorInput } from "./createPoolSimulator";
 import { getGmsolGlvConstituentValuationData } from "./decodeGlv";
 import { decodeGmsolDepositReport, decodeGmsolWithdrawalReport } from "./decodeLiquidityReport";
+import { getGmsolDepositDisplayImpact } from "./liquidityPriceImpact";
 import { getGmsolShiftTargets } from "./shiftMarkets";
 
 export type GmsolLiquidityInput = {
@@ -37,6 +38,7 @@ type QuoteDetails = {
   longTokenFee: bigint;
   shortTokenFee: bigint;
   priceImpactUsd20: bigint | undefined;
+  displayPriceImpactUsd20?: bigint;
 };
 export type GmsolLiquidityQuote = QuoteDetails &
   (
@@ -106,6 +108,8 @@ export function simulateGmsolLiquidity(
     glvs: glv ? [glv] : [],
     marketAddresses: input.operation === "shift" ? [input.marketAddress, input.toMarketAddress] : [input.marketAddress],
   });
+  const displayImpact = (report: string, address: string) =>
+    getGmsolDepositDisplayImpact(report, sources.pools.marketAccounts[address], sources.pools.mints[address].supply);
   try {
     if (input.operation === "shift") {
       const params: CreateShiftParamsJs = {
@@ -128,6 +132,7 @@ export function simulateGmsolLiquidity(
           longTokenFee: deposit.longTokenFee + withdrawal.longTokenFee,
           shortTokenFee: deposit.shortTokenFee + withdrawal.shortTokenFee,
           priceImpactUsd20: deposit.priceImpactUsd20,
+          displayPriceImpactUsd20: displayImpact(output.deposit_report(), input.toMarketAddress),
         };
       } finally {
         output.free();
@@ -184,6 +189,7 @@ export function simulateGmsolLiquidity(
             longOutputAmount: 0n,
             shortOutputAmount: 0n,
             ...fees,
+            displayPriceImpactUsd20: report ? displayImpact(report, input.marketAddress) : 0n,
           };
         } finally {
           output.free();
@@ -201,6 +207,7 @@ export function simulateGmsolLiquidity(
           longOutputAmount: 0n,
           shortOutputAmount: 0n,
           ...report,
+          displayPriceImpactUsd20: displayImpact(output.report(), input.marketAddress),
         };
       } finally {
         output.free();
@@ -233,6 +240,7 @@ export function simulateGmsolLiquidity(
           longTokenFee: fees.longTokenFee,
           shortTokenFee: fees.shortTokenFee,
           priceImpactUsd20: undefined,
+          displayPriceImpactUsd20: 0n,
         };
       } finally {
         output.free();
@@ -258,6 +266,7 @@ export function simulateGmsolLiquidity(
         longTokenFee: fees.longTokenFee,
         shortTokenFee: fees.shortTokenFee,
         priceImpactUsd20: undefined,
+        displayPriceImpactUsd20: 0n,
       };
     } finally {
       output.free();

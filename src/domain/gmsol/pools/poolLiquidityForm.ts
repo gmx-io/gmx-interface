@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
+import type { GlvOrMarketInfo } from "domain/synthetics/markets";
+import type { GmSwapFees } from "domain/synthetics/trade";
 import type { Mode, Operation } from "domain/synthetics/markets/types";
-import type { TokenData } from "domain/synthetics/tokens";
+import type { TokenData, TokensData } from "domain/synthetics/tokens";
 
 import type { LiquidityOperation } from "./liquidityOperations";
 
@@ -9,6 +11,7 @@ export type PoolLiquidityField = {
   key: string;
   token: TokenData;
   value: string;
+  usd?: bigint;
   options?: TokenData[];
   onChange?: (value: string) => void;
   onTokenChange?: (address: string) => void;
@@ -21,6 +24,17 @@ export type PoolLiquidityFormState = {
   onModeChange: (mode: Mode) => void;
   isGlv: boolean;
   fields: PoolLiquidityField[];
+  receiveTokens: TokenData[];
+  poolInfo?: GlvOrMarketInfo;
+  receivePoolInfo?: GlvOrMarketInfo;
+  poolMarkets: GlvOrMarketInfo[];
+  marketTokensData?: TokensData;
+  logicalFees?: GmSwapFees;
+  isQuoteLoading?: boolean;
+  hasAmount: boolean;
+  highPriceImpact: boolean;
+  highNetworkFee: boolean;
+  nativeToken?: TokenData;
   outputs: { token: TokenData; amount: bigint | undefined; minimum: bigint | undefined }[];
   fees: { token: TokenData; amount: bigint }[];
   slippageBps: number;
