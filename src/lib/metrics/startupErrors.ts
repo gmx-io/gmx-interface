@@ -1,32 +1,49 @@
 import { getSessionStorage } from "lib/pwa/sessionStorage";
+import { getAppVersion } from "lib/version";
 
 const STARTUP_ERRORS_KEY = "gmx-startup-errors";
 const MAX_STARTUP_ERRORS = 10;
 
 type StartupErrorFields = { name?: string; message: string; stack?: string };
-type StartupError = StartupErrorFields & { source: string };
+type StartupError = StartupErrorFields & {
+  source: string;
+  id?: string;
+  version?: string;
+  time?: number;
+  // index.html keeps the kind and fingerprint it sent its own reports with
+  fields?: Record<string, unknown>;
+};
+type StartupErrorReporter = (error: Error, source: string, fields?: Record<string, unknown>) => void;
+
+// Only for when session storage is unavailable: index.html writes the stored list too, so it is read on every change
+let memoryErrors: StartupError[] = [];
+let reporter: StartupErrorReporter | undefined;
 
 function readStartupErrors(): StartupError[] {
+  const storage = getSessionStorage();
+  if (!storage) {
+    return memoryErrors;
+  }
+
   try {
-    const errors: unknown = JSON.parse(getSessionStorage()?.getItem(STARTUP_ERRORS_KEY) ?? "[]");
+    const errors: unknown = JSON.parse(storage.getItem(STARTUP_ERRORS_KEY) ?? "[]");
     return Array.isArray(errors)
       ? errors
           .filter((error) => typeof error?.message === "string" && typeof error?.source === "string")
           .slice(-MAX_STARTUP_ERRORS)
       : [];
   } catch {
-    return [];
+    return memoryErrors;
   }
 }
 
-let pendingErrors = readStartupErrors();
-let reporter: ((error: Error, source: string) => void) | undefined;
+function updateStartupErrors(update: (errors: StartupError[]) => StartupError[]) {
+  memoryErrors = update(readStartupErrors()).slice(-MAX_STARTUP_ERRORS);
 
-function persistStartupErrors() {
   try {
     const storage = getSessionStorage();
-    if (pendingErrors.length) {
-      storage?.setItem(STARTUP_ERRORS_KEY, JSON.stringify(pendingErrors));
+    if (memoryErrors.length) {
+      storage?.setItem(STARTUP_ERRORS_KEY, JSON.stringify(memoryErrors));
     } else {
       storage?.removeItem(STARTUP_ERRORS_KEY);
     }
@@ -56,35 +73,42 @@ export function reportStartupError(error: unknown, source: string): (() => void)
     }
   }
 
-  const pending: StartupError = { ...getStartupErrorFields(error), source };
-  pendingErrors.push(pending);
-  pendingErrors = pendingErrors.slice(-MAX_STARTUP_ERRORS);
-
-  persistStartupErrors();
-
-  return () => {
-    pendingErrors = pendingErrors.filter((queued) => queued !== pending);
-    persistStartupErrors();
+  const pending: StartupError = {
+    ...getStartupErrorFields(error),
+    source,
+    id: `${Date.now()}-${Math.random()}`,
+    version: getAppVersion(),
+    time: Date.now(),
   };
+  updateStartupErrors((errors) => [...errors, pending]);
+
+  return () => updateStartupErrors((errors) => errors.filter((queued) => queued.id !== pending.id));
 }
 
-export function setStartupErrorReporter(reportError: (error: Error, source: string) => void) {
+export function setStartupErrorReporter(reportError: StartupErrorReporter) {
   reporter = reportError;
-  pendingErrors = pendingErrors.filter((pending) => {
-    const error = new Error(pending.message);
-    // Same name as a direct report of this error, so both get one fingerprint
-    if (typeof pending.name === "string") {
-      error.name = pending.name;
-    }
-    if (typeof pending.stack === "string") {
-      error.stack = pending.stack;
-    }
-    try {
-      reportError(error, pending.source);
-      return false;
-    } catch {
-      return true;
-    }
-  });
-  persistStartupErrors();
+  updateStartupErrors((errors) =>
+    errors.filter((pending) => {
+      const error = new Error(pending.message);
+      // Same name as a direct report of this error, so both get one fingerprint
+      if (typeof pending.name === "string") {
+        error.name = pending.name;
+      }
+      if (typeof pending.stack === "string") {
+        error.stack = pending.stack;
+      }
+      try {
+        // Marked with the load it happened in, so a count can tell it from the direct report of the same error
+        reportError(error, pending.source, {
+          ...pending.fields,
+          isReplayed: true,
+          errorVersion: pending.version,
+          errorTime: pending.time,
+        });
+        return false;
+      } catch {
+        return true;
+      }
+    })
+  );
 }

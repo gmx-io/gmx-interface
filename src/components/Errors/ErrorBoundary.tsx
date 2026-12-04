@@ -167,7 +167,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
     // The app boundary unmounts the routes that start metrics, so its crash before they started goes out from
     // index.html. Inner boundaries keep the routes, and metrics sends their report once it starts
-    if (this.props.variant === "app" && !metrics.fetcher) {
+    if (this.props.variant === "app") {
       reportAppLoadError(source, error);
     } else {
       metrics.pushError(error, source);

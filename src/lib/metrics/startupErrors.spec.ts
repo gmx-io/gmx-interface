@@ -20,7 +20,8 @@ describe("startup error reporting", () => {
     setStartupErrorReporter(report);
     expect(report).toHaveBeenCalledWith(
       expect.objectContaining({ message: "TypeError: Import failed" }),
-      "app.startup"
+      "app.startup",
+      expect.objectContaining({ isReplayed: true })
     );
 
     vi.resetModules();
@@ -36,6 +37,21 @@ describe("startup error reporting", () => {
     setStartupErrorReporter(report);
     reportStartupError(error, "pwa.preloadError");
     expect(report).toHaveBeenCalledWith(error, "pwa.preloadError");
+  });
+
+  it("sends a copy index.html kept after this module loaded", async () => {
+    const { setStartupErrorReporter } = await import("./startupErrors");
+    sessionStorage.setItem(
+      "gmx-startup-errors",
+      JSON.stringify([{ id: "page", name: "Error", message: "Failed to load", source: "app.scriptLoad" }])
+    );
+    const report = vi.fn();
+    setStartupErrorReporter(report);
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Failed to load" }),
+      "app.scriptLoad",
+      expect.anything()
+    );
   });
 
   it("keeps errors in memory when session storage is unavailable", async () => {

@@ -1,6 +1,8 @@
 import { TxErrorType } from "sdk/utils/errors/transactionsErrors";
 
-export type ErrorKind = "user" | "wallet" | "network" | "rpc" | "contract" | "extension" | "app";
+const ERROR_KINDS = ["user", "wallet", "network", "rpc", "contract", "extension", "app"] as const;
+
+export type ErrorKind = (typeof ERROR_KINDS)[number];
 
 export type ErrorReportFields = {
   errorKind: ErrorKind;
@@ -11,7 +13,6 @@ type ReportedErrorData = {
   errorSource?: unknown;
   errorName?: unknown;
   errorMessage?: unknown;
-  errorGroup?: unknown;
   errorStack?: unknown;
   errorContext?: unknown;
   isUserError?: unknown;
@@ -19,6 +20,8 @@ type ReportedErrorData = {
   txErrorType?: unknown;
   reason?: unknown;
   metricType?: unknown;
+  errorKind?: unknown;
+  errorFingerprint?: unknown;
 };
 
 const EXTENSION_STACK_REGEX = /(?:chrome|moz|safari|safari-web)-extension:\/\/|user-script:/;
@@ -34,7 +37,7 @@ const WALLET_ERROR_NAMES = [
 ];
 // Includes WalletConnect and injected-provider internals that throw inside our handlers
 const WALLET_MESSAGE_REGEX =
-  /failed to connect to metamask|provider is disconnected|proposal expired|generic_connect_wallet_error|attempting to switch chain|setdefaultchain|getprovider|selectedaddress/i;
+  /failed to connect to metamask|provider is disconnected|proposal expired|generic_connect_wallet_error|attempting to switch chain|setdefaultchain|getprovider|selectedaddress|call connect\(\) before request/i;
 // Privy's connector code throws on an injected provider it can't use; method names survive minification
 const WALLET_STACK_REGEX = /\b(?:setWalletProvider|createEthereumWalletConnector)\b/;
 // Reverts caused by the user's own balance
@@ -53,8 +56,6 @@ const OWN_MULTICALL_MESSAGES = ["Multicall request is empty", "Multicall respons
 const OWN_MULTICALL_SOURCES = ["multicall.request", "multicall.parse"];
 // What executeMulticall throws when the call fails; some request builders call it themselves
 const MULTICALL_CALL_FAILURE_REGEX = /^(?:Multicall failed|Response error|executeMulticall \S+ request failed)/;
-// index.html reports these without the app's code, so the page sets their kind and fingerprint on every path
-const PAGE_REPORT_KINDS: Partial<Record<string, ErrorKind>> = { "app.scriptLoad": "network", "app.beforeStart": "app" };
 // Selectors and small numbers stay, as in the scrubber; bare hex needs a letter, so long decimals stay numbers
 // Scrubbed calldata comes first, so it matches the raw calldata a direct report hashes
 const FINGERPRINT_HEX_REGEX =
@@ -67,6 +68,10 @@ const MINIFIED_NAME_REGEX =
 // Safari's "Can't find variable: X"
 const MINIFIED_VARIABLE_REGEX = /(variable: )[a-zA-Z_$][\w$]{0,2}\b/g;
 const MAX_FINGERPRINT_MESSAGE_LENGTH = 300;
+
+function getIsErrorKind(value: unknown): value is ErrorKind {
+  return ERROR_KINDS.some((kind) => kind === value);
+}
 
 function getText(value: unknown) {
   return typeof value === "string" ? value : "";
@@ -174,7 +179,7 @@ function normalizeMessage(message: string) {
       .replace(MINIFIED_NAME_REGEX, "$1<id>")
       .replace(MINIFIED_VARIABLE_REGEX, "$1<id>")
       // Keeps error codes such as React's #185 and short hex such as selectors, drops amounts and ids
-      .replace(/#\d+|0[xX][0-9a-fA-F]+|\d+/g, (match) => (/^\d+$/.test(match) ? "N" : match))
+      .replace(/#\d+|0[xX](?:(?!0[xX])[0-9a-fA-F])+|\d+/g, (match) => (/^\d+$/.test(match) ? "N" : match))
       .replace(/\s+/g, " ")
       .slice(0, MAX_FINGERPRINT_MESSAGE_LENGTH)
   );
@@ -199,27 +204,30 @@ function hashText(text: string) {
 
 /** Has no imports beyond the SDK's error types, so the startup code can classify a failed load too */
 export function getErrorReportFields(event: string, data: ReportedErrorData): ErrorReportFields {
-  const source = getText(data.errorSource);
-  const pageKind = PAGE_REPORT_KINDS[source];
-
-  if (pageKind) {
-    return { errorKind: pageKind, errorFingerprint: `${source}:${getText(data.errorGroup)}` };
+  // index.html keeps its own reports with the kind and fingerprint it sent them with
+  if (getIsErrorKind(data.errorKind) && typeof data.errorFingerprint === "string") {
+    return { errorKind: data.errorKind, errorFingerprint: data.errorFingerprint };
   }
 
+  const source = getText(data.errorSource);
   const name = getText(data.errorName);
-  const message = getText(data.errorMessage);
   // Startup errors kept for a later load carry their name in the message; reported live they don't
-  const unprefixedMessage = name && message.startsWith(`${name}: `) ? message.slice(name.length + 2) : message;
+  let unprefixedMessage = getText(data.errorMessage);
+  while (name && unprefixedMessage.startsWith(`${name}: `)) {
+    unprefixedMessage = unprefixedMessage.slice(name.length + 2);
+  }
   const fingerprintSource = [
     event,
     source,
     name,
     getText(data.contractError),
+    // Keeps a keeper cancel apart from a user cancel of the same order
+    getText(data.reason),
     normalizeMessage(unprefixedMessage),
   ].join("|");
 
   return {
-    errorKind: getErrorKind(event, data),
+    errorKind: getErrorKind(event, { ...data, errorMessage: unprefixedMessage }),
     errorFingerprint: hashText(fingerprintSource),
   };
 }

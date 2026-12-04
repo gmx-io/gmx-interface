@@ -148,8 +148,9 @@ class Metrics {
       isMissedGlobalMetricData: !this.getIsGlobalPropsInited(),
       customFields: {
         ...fields,
+        // From the raw data, so the fingerprint doesn't depend on where a cut fell
         ...(isError
-          ? { ...getErrorReportFields(event, fields), page: scrubPersonalData(window.location.pathname) }
+          ? { ...getErrorReportFields(event, data ?? {}), page: scrubPersonalData(window.location.pathname) }
           : {}),
         ...this.globalMetricData,
         wallets: this.wallets,
@@ -207,7 +208,7 @@ class Metrics {
     _debugMetrics?.logTiming(payload);
   }
 
-  pushError = (error: ErrorLike | string, errorSource: string) => {
+  pushError = (error: ErrorLike | string, errorSource: string, fields?: object) => {
     const errorData = parseError(error);
 
     if (!errorData) {
@@ -220,6 +221,7 @@ class Metrics {
       data: {
         ...errorData,
         errorSource,
+        ...fields,
       },
     };
 

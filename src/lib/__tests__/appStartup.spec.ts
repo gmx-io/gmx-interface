@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { cwd } from "node:process";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AB_FLAG_STORAGE_KEY, PRODUCTION_PREVIEW_KEY, SELECTED_NETWORK_LOCAL_STORAGE_KEY } from "config/localStorage";
 import { ARBITRUM } from "sdk/configs/chains";
 import { getOracleKeeperFallbackUrls, getOracleKeeperUrl } from "sdk/configs/oracleKeeper";
 
@@ -58,11 +59,12 @@ beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   window.history.pushState({}, "", `/traders/${WALLET}${OTHER_WALLET}`);
+  // As the page leaves it until the app renders
+  window.__appErrorsBeforeStart = [];
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.doUnmock("lib/pwa/recoveryNavigation");
   vi.restoreAllMocks();
   vi.useRealTimers();
   window.history.pushState({}, "", "/");
@@ -73,6 +75,7 @@ describe("app load failure report", () => {
     ["answers 200", [new Response(null, { status: 200 })], [KEEPER], 0],
     ["answers 500", [500, 500, 500].map((status) => new Response(null, { status })), [KEEPER, ...FALLBACK_KEEPERS], 1],
     ["refuses with 400", [new Response(null, { status: 400 })], [KEEPER], 1],
+    ["limits the rate", [429, 200].map((status) => new Response(null, { status })), [KEEPER, FALLBACK_KEEPERS[0]], 0],
     [
       "is unreachable",
       [new TypeError("Failed to fetch"), new Response(null, { status: 200 })],
@@ -101,6 +104,8 @@ describe("app load failure report", () => {
       "extension",
     ],
     ["a thrown string", `Invalid calldata ${CALLDATA}`, "app"],
+    // Metrics cuts a message at 500 characters
+    ["a long message", createError(Array.from({ length: 200 }, (_, i) => i + 1000).join(" ")), "app"],
   ])(
     "gives %s one kind and fingerprint, sent directly, replayed or sent by running metrics",
     async (_, error, kind) => {
@@ -124,50 +129,91 @@ describe("app load failure report", () => {
 
   it("sends masked addresses, the app's context and no user agent", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
-    localStorage.setItem("production-preview", "1");
-    localStorage.setItem("SELECTED_NETWORK", "42161");
-    localStorage.setItem("ab-flags", JSON.stringify({ abSdk3: { enabled: true } }));
+    localStorage.setItem(PRODUCTION_PREVIEW_KEY, "1");
+    localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, "8453");
+    localStorage.setItem(AB_FLAG_STORAGE_KEY, JSON.stringify({ abSdk3: { enabled: true } }));
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     );
     const { showAppLoadError } = await import("lib/appStartup");
 
     // Unmasked, the stack would be cut at 300 characters 6 hex digits into the wallet
-    showAppLoadError(createError(`Bad call ${CALLDATA} ${"x".repeat(133)}${WALLET}`));
+    showAppLoadError(
+      createError(`Bad call ${CALLDATA} ${"x".repeat(133)}${WALLET} packed ${WALLET}${"0".repeat(31)}1`)
+    );
     await flush();
     const [payload] = getSent();
 
-    expect(payload).toMatchObject({ isDev: false, url: "http://localhost:3000/traders/<address><address>" });
+    expect(payload).toMatchObject({
+      isDev: false,
+      url: "http://localhost:3000/traders/<address><address>",
+      version: "%VITE_APP_VERSION%",
+    });
     expect(payload.customFields).toMatchObject({
+      errorSource: "app.startup",
       errorName: "TypeError",
       errorMessage: expect.stringContaining("Bad call 0xa9059cbb<data>"),
-      errorStackGroup: expect.stringContaining("x<hex>\n"),
+      errorGroup: `TypeError: Bad call <hex> ${"x".repeat(24)}`,
+      errorStackGroup: expect.stringContaining("x<hex> packed <hex>\n"),
       page: "/traders/<address><address>",
-      networkId: 42161,
+      selectedNetworkId: 8453,
       abFlags: { abSdk3: true },
       browserName: "Chrome",
-      browserVersion: "131",
+      browserVersion: "131.0.0.0",
       platform: "desktop",
     });
     expect(payload.customFields).not.toHaveProperty("userAgent");
     expect(JSON.stringify(payload)).not.toMatch(NO_WALLET);
   });
 
-  it("only keeps the error during a recovery reload, which leaves for a fresh load", async () => {
-    vi.doMock("lib/pwa/recoveryNavigation", () => ({ getIsReloadingFromNetwork: () => true }));
+  it.each([
+    [
+      "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.2903.86",
+      "Microsoft Edge",
+      "desktop",
+    ],
+    [
+      "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36",
+      "Samsung Internet for Android",
+      "mobile",
+    ],
+    ["Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", "Chrome", "tablet"],
+    [
+      "Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Version/17.4 Mobile/15E148 Safari/604.1",
+      "Safari",
+      "tablet",
+    ],
+  ])("names the browser of %s", async (userAgent, browserName, platform) => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
     const { showAppLoadError } = await import("lib/appStartup");
 
-    showAppLoadError(createError("Failed to fetch dynamically imported module"));
+    showAppLoadError(createError("Load failed"));
     await flush();
 
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(getKept()).toHaveLength(1);
+    expect(getSent()[0].customFields).toMatchObject({ browserName, platform });
+  });
+
+  it("sends the report when cookies and site storage are blocked", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    for (const storage of ["localStorage", "sessionStorage"] as const) {
+      vi.spyOn(window, storage, "get").mockImplementation(() => {
+        throw new DOMException("Storage denied", "SecurityError");
+      });
+    }
+    const { showAppLoadError } = await import("lib/appStartup");
+
+    showAppLoadError(createError("null is not an object (evaluating 'localStorage.getItem')"));
+    await flush();
+
+    expect(getSent()).toHaveLength(1);
   });
 
   // Metrics starts in an effect that runs after the first render's crash
   it.each([
     ["app", false, 1, 0],
     ["page", false, 0, 1],
+    ["block", false, 0, 1],
     ["app", true, 0, 1],
   ] as const)(
     "sends a %s boundary crash with metrics started: %s directly %i and through metrics %i time(s)",
@@ -176,7 +222,9 @@ describe("app load failure report", () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined);
       const { metrics } = await import("lib/metrics");
       const { default: ErrorBoundary } = await import("components/Errors/ErrorBoundary");
-      Object.assign(metrics, { fetcher: isMetricsStarted ? {} : undefined });
+      if (isMetricsStarted) {
+        (await import("lib/metrics/startupErrors")).setStartupErrorReporter(metrics.pushError);
+      }
       const queued = metrics.queue.length;
 
       new ErrorBoundary({ id: "Page", variant, children: null }).componentDidCatch(createError(`${variant} crashed`), {
@@ -184,16 +232,27 @@ describe("app load failure report", () => {
       });
       await flush();
 
-      expect(getSent()).toHaveLength(directReports);
+      expect(getSent().map(({ customFields }) => customFields.errorSource)).toEqual(
+        directReports ? ["ErrorBoundary.Page"] : []
+      );
       expect(metrics.queue.length - queued).toBe(metricsReports);
     }
   );
 
+  it("sends errors from before the start directly when the app boundary crashed before metrics started", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    window.__appErrorsBeforeStart = [createError("Ue is not defined")];
+    const { completeAppStartup } = await import("lib/appStartup");
+
+    completeAppStartup();
+    await flush();
+
+    expect(getSent().map(({ customFields }) => customFields.errorSource)).toEqual(["globalError"]);
+  });
+
   it("reports what happens before the app starts from the page, or hands it to the app once it renders", async () => {
     vi.useFakeTimers();
-    fetchMock
-      .mockResolvedValueOnce(new Response(null, { status: 200 }))
-      .mockResolvedValue(new Response(null, { status: 503 }));
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
     const fail = (filename: string, message = "Ue is not defined") =>
       window.dispatchEvent(new ErrorEvent("error", { message, filename, error: createError(message, filename) }));
     const ownScript = `${window.location.origin}/assets/index-AbCd1234.js`;
@@ -209,46 +268,59 @@ describe("app load failure report", () => {
     (await import("lib/metrics/startupErrors")).setStartupErrorReporter(handedToApp);
     completeAppStartup();
     fail(ownScript, "after start");
+    expect(window.__appErrorsBeforeStart).toBeUndefined();
 
     expect(handedToApp.mock.calls.map(([error, source]) => [error.message, source])).toEqual([
       ["Ue is not defined", "globalError"],
       ["Ue is not defined", "globalError"],
     ]);
 
-    // A load that never renders sends them itself, once per message and at most 3
+    // A load that never renders sends them itself: after 60 seconds, keeping a copy until a send succeeds
     window.__appErrorsBeforeStart = [];
-    ["n is not defined", "n is not defined", "e is not defined", "t is not defined", "r is not defined"].forEach(
-      (message) => fail(ownScript, message)
-    );
+    fail(ownScript, "Cannot read properties of undefined (reading 'marketsInfoData')");
+    await vi.runAllTimersAsync();
+    expect(window.__appErrorsBeforeStart).toBeUndefined();
+    // The main script failing, also kept
     document.body.insertAdjacentHTML(
       "beforeend",
       '<main id="app-loading" hidden></main><script type="module"></script>'
     );
     document.querySelector("script[type=module]")?.dispatchEvent(new Event("error"));
-    await vi.runAllTimersAsync();
     document.querySelector("script[type=module]")?.remove();
     document.getElementById("app-loading")?.remove();
+    // Or when the page closes, with no copy, since the step that would drop it doesn't outlive the page.
+    // It keeps at most 3 errors and sends at most 3 reports per page
+    window.__appErrorsBeforeStart = [];
+    ["e is not defined", "t is not defined", "r is not defined", "s is not defined"].forEach((message) =>
+      fail(ownScript, message)
+    );
+    expect(window.__appErrorsBeforeStart).toHaveLength(3);
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.runAllTimersAsync();
 
     const sent = getSent().filter(({ target }) => target === KEEPER);
     expect(sent.map(({ customFields }) => [customFields.errorSource, customFields.errorKind])).toEqual([
+      ["app.beforeStart", "app"],
       ["app.scriptLoad", "network"],
       ["app.beforeStart", "app"],
-      ["app.beforeStart", "app"],
     ]);
-    expect(sent[1].customFields).toMatchObject({
+    expect(sent[0].customFields).toMatchObject({
       errorName: "TypeError",
       errorStack: expect.stringContaining("index-AbCd1234.js"),
-      errorFingerprint: "app.beforeStart:TypeError: n is not defined",
+      errorFingerprint: "app.beforeStart:TypeError: Cannot read properties of undefined (re",
     });
-    // The main script's report got a 200; the others got 503 and wait for the next load, which gives them the same
-    // kind and fingerprint
+    // The next load sends the kept copies with the same kind and fingerprint, marked as replayed
     const replayed = await startNextLoad();
-    expect(
-      replayed.map(({ errorSource, errorKind, errorFingerprint }) => [errorSource, errorKind, errorFingerprint])
-    ).toEqual(
-      sent
-        .slice(1)
-        .map(({ customFields }) => [customFields.errorSource, customFields.errorKind, customFields.errorFingerprint])
+    expect(replayed).toEqual(
+      sent.slice(0, 2).map(({ customFields }) =>
+        expect.objectContaining({
+          errorSource: customFields.errorSource,
+          errorKind: customFields.errorKind,
+          errorFingerprint: customFields.errorFingerprint,
+          isReplayed: true,
+          errorVersion: "%VITE_APP_VERSION%",
+        })
+      )
     );
   });
 });

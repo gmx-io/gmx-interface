@@ -14,6 +14,8 @@ describe("getErrorReportFields", () => {
     ["increasePosition.rejected", { errorMessage: "User denied transaction signature" }, "user"],
     ["error", { errorSource: "connectModal.connectOrCreateWallet", errorMessage: "exited_auth_flow" }, "user"],
     ["support.debugLog", NEUTRAL, "user"],
+    ["error", { errorName: "Error", errorMessage: "Error: exited_auth_flow" }, "user"],
+    ["error", { ...NEUTRAL, errorKind: "network", errorFingerprint: "app.scriptLoad:Failed to load" }, "network"],
     ["error", { ...NEUTRAL, contractError: "InsufficientMultichainBalance" }, "user"],
     ["limitOrder.failed", { errorContext: "execution", reason: "USER_INITIATED_CANCEL" }, "user"],
     [
@@ -36,6 +38,7 @@ describe("getErrorReportFields", () => {
       "network",
     ],
     ["error", { ...NEUTRAL, errorName: "SwitchChainError" }, "wallet"],
+    ["error", { errorName: "Error", errorMessage: "Please call connect() before request()" }, "wallet"],
     [
       "error",
       { ...TYPE_ERROR, errorMessage: "s.on is not a function", errorStack: "at Y9.setWalletProvider (a.js:1:2)" },
@@ -61,11 +64,6 @@ describe("getErrorReportFields", () => {
       "rpc",
     ],
     ["error", { ...NEUTRAL, errorSource: "multicall.request", errorMessage: `${MULTICALL} Multicall failed` }, "rpc"],
-    [
-      "error",
-      { errorSource: "app.scriptLoad", errorMessage: "Failed to load https://app.gmx.io/assets/a.js" },
-      "network",
-    ],
     ["error", { ...TYPE_ERROR, errorMessage: "Load failed" }, "network"],
     ["error", { errorName: "AbortError", errorMessage: "Unknown error" }, "network"],
     ["error", { errorName: "Error", errorMessage: "Request timed out" }, "network"],
@@ -126,6 +124,13 @@ describe("getErrorReportFields", () => {
       [fingerprint("(reading 'map')"), fingerprint("(reading 'sub')")],
       [fingerprint("data.map is not a function"), fingerprint("list.map is not a function")],
       [fingerprint("Map is not defined"), fingerprint("Ue is not defined")],
+      [fingerprint("Bad call 0x12ab34cd0xa9059cbb"), fingerprint("Bad call 0x12ab34cd0xa9051cbb")],
+      [
+        getErrorReportFields("limitOrder.failed", { errorContext: "execution", reason: "USER_INITIATED_CANCEL" })
+          .errorFingerprint,
+        getErrorReportFields("limitOrder.failed", { errorContext: "execution", reason: "AUTO_CANCEL" })
+          .errorFingerprint,
+      ],
       [
         getErrorReportFields("error", { contractError: "OrderNotFulfillableAtAcceptablePrice" }).errorFingerprint,
         getErrorReportFields("error", { contractError: "LiquidatablePosition" }).errorFingerprint,
@@ -135,6 +140,11 @@ describe("getErrorReportFields", () => {
     for (const [first, second] of same) {
       expect(fingerprint(first)).toBe(fingerprint(second));
     }
+    expect(fingerprint("Error: Error: boom")).toBe(fingerprint("boom"));
+    expect(getErrorReportFields("error", { errorKind: "network", errorFingerprint: "app.scriptLoad:x" })).toEqual({
+      errorKind: "network",
+      errorFingerprint: "app.scriptLoad:x",
+    });
     // A startup error kept for a later load has its name in the message; sent by running metrics it doesn't
     expect(fingerprint("TypeError: x is null", undefined, "TypeError")).toBe(
       fingerprint("x is null", undefined, "TypeError")

@@ -26,10 +26,10 @@ export function completeAppStartup() {
     loadingScreen.hidden = true;
   }
 
-  // Metrics runs now and reports them like any later uncaught error
+  // Metrics reports them like any later uncaught error; if the app boundary crashed first, they go out from index.html
   const errorsBeforeStart = window.__appErrorsBeforeStart ?? [];
   window.__appErrorsBeforeStart = undefined;
-  errorsBeforeStart.forEach((error) => reportStartupError(error, "globalError"));
+  errorsBeforeStart.forEach((error) => reportAppLoadError("globalError", error));
 }
 
 export function showAppLoadError(error: unknown) {
