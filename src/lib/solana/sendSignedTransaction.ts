@@ -11,7 +11,7 @@ import { sleepWithSignal } from "lib/sleep";
 import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
 import type { SolanaRpc } from "./rpc";
 import { fetchSolanaSignatureStatus, isSolanaStatusConfirmed, isSolanaTransactionExpired } from "./transactionExpiry";
-import { fetchSolanaTransactionFailure, type SolanaTransactionFailure } from "./transactionFailure";
+import { fetchSolanaTransactionLogs, type SolanaTransactionFailure } from "./transactionFailure";
 
 // Bound the wallet prompt separately; block height, not elapsed time, determines blockhash expiry.
 const WALLET_PROMPT_TIMEOUT_MS = 120_000;
@@ -125,7 +125,7 @@ export async function waitForSolanaConfirmation({
     fetchTradingEnabled,
   });
 
-  async function poll(): Promise<SolanaConfirmation> {
+  async function poll(): Promise<SolanaConfirmation | { status: "failed"; error: unknown }> {
     while (isWaiting()) {
       // A failed poll proves nothing about the transaction.
       const status = await fetchSolanaSignatureStatus({
@@ -140,7 +140,7 @@ export async function waitForSolanaConfirmation({
       if (status && isSolanaStatusConfirmed(status)) {
         return status.err === null
           ? { status: "confirmed", slot: status.slot }
-          : { status: "failed", error: status.err, logs: null };
+          : { status: "failed", error: status.err };
       }
       if (!status) {
         const expired = await isSolanaTransactionExpired(
@@ -156,16 +156,16 @@ export async function waitForSolanaConfirmation({
     return { status: "timedOut" };
   }
 
+  let confirmation;
   try {
-    const confirmation = await Promise.race([
+    confirmation = await Promise.race([
       sleepWithSignal(CONFIRM_TIMEOUT_MS, lifetime.signal).then(() => ({ status: "timedOut" }) as const),
       poll(),
     ]);
-    lifetime.abort();
-    return confirmation.status === "failed"
-      ? { ...confirmation, ...(await fetchSolanaTransactionFailure(rpc, signature, confirmation.error)) }
-      : confirmation;
   } finally {
     lifetime.abort();
   }
+  return confirmation.status === "failed"
+    ? { ...confirmation, logs: await fetchSolanaTransactionLogs({ rpc, signature, error: confirmation.error }) }
+    : confirmation;
 }

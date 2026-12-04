@@ -84,7 +84,7 @@ const idleGlobals = {
   feeDiscountFactor: undefined,
   feeDiscountError: undefined,
 };
-const idleBalances = { data: undefined, error: undefined, isLoading: false };
+const idleBalances = { initializedTokenMints: undefined, data: undefined, error: undefined, isLoading: false };
 
 function SenderProbe({ children, ...props }: Partial<ComponentProps<typeof GmsolOrderTxnSenderProvider>>) {
   return (

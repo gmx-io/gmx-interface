@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GMSOL_STORE_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
+import { GMSOL_STORE_PROGRAM_ID, SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 
 import { getGmsolRemainingSolCosts } from "../accountPreparationCosts";
 import { getGmsolSolReserve, type GmsolAccountPreparation } from "../solReserve";
@@ -17,60 +17,73 @@ const cost = (preparations: GmsolAccountPreparation[]) => ({
   createdAccounts: { tokenAccount: 3, user: 1, position: 1, order: 2 },
   preparations,
 });
-const quote = async (costs: ReturnType<typeof cost>[], index: number) =>
-  getGmsolSolReserve(
-    (await getGmsolRemainingSolCosts(costs, index, 42n)).map((item) => ({ ...item, networkFee: 5000n })),
-    rent
+const quote = async (costs: ReturnType<typeof cost>[], index: number) => {
+  const remaining = await getGmsolRemainingSolCosts({ costs, currentIndex: index, minContextSlot: 42n, rent });
+  return (
+    getGmsolSolReserve(
+      remaining.costs.map((item) => ({ ...item, networkFee: 5000n })),
+      rent
+    ) - remaining.rentCredit
   );
+};
 beforeEach(() => rpc.getMultipleAccounts.mockReset());
 
 describe("remaining SOL preparation reserve", () => {
-  it("does not charge existing token/user/position preparation, including the position-cut escrow and keeper", async () => {
-    rpc.getMultipleAccounts.mockReturnValue({
-      send: async () => ({
-        value: [
-          { owner: SOLANA_TOKEN_PROGRAM_ID, space: 165n },
-          { owner: GMSOL_STORE_PROGRAM_ID, space: 520n },
-          { owner: GMSOL_STORE_PROGRAM_ID, space: 680n },
+  it("charges unique missing preparation, preserving order/keeper/wrap costs and the wallet floor", async () => {
+    const existing = [
+      { owner: SOLANA_TOKEN_PROGRAM_ID, space: 165n },
+      { owner: GMSOL_STORE_PROGRAM_ID, space: 520n },
+      { owner: GMSOL_STORE_PROGRAM_ID, space: 680n },
+    ];
+    for (const [costs, accounts, expected] of [
+      [[cost([]), cost([token, user, position])], existing, 21_335_260n],
+      [[cost([]), cost([token]), cost([token])], [null], 104_965_000n],
+      [[cost([token]), cost([token])], [null], 51_908_300n],
+      [
+        [cost([]), cost([token, user])],
+        [
+          { owner: SOLANA_SYSTEM_PROGRAM_ID, space: 0n, lamports: 0n, data: ["", "base64"] },
+          { owner: GMSOL_STORE_PROGRAM_ID, space: 1n },
         ],
-      }),
-    });
-    // One actual order, one escrow, one keeper, the remaining wrap and real message fee, plus wallet floor.
-    expect(await quote([cost([]), cost([token, user, position])], 0)).toBe(21_335_260n);
+        53_947_580n,
+      ],
+      [[cost([]), cost([token])], [{ owner: SOLANA_SYSTEM_PROGRAM_ID, space: 1n, lamports: 650240n }], 53_947_580n],
+      [[cost([])], [], 890_880n],
+    ] as const) {
+      rpc.getMultipleAccounts.mockReturnValue({ send: async () => ({ value: accounts }) });
+      expect(await quote([...costs], 0)).toBe(expected);
+    }
     expect(rpc.getMultipleAccounts.mock.calls[0][1]).toMatchObject({ minContextSlot: 42n, commitment: "confirmed" });
   });
 
-  it("counts each missing ATA once even when later transactions repeat preparation", async () => {
-    rpc.getMultipleAccounts.mockReturnValue({ send: async () => ({ value: [null] }) });
-    // Two transaction costs each contain three token accounts; the repeated idempotent ATA costs rent only once.
-    expect(await quote([cost([]), cost([token]), cost([token])], 0)).toBe(104_965_000n);
+  it("credits prefunded empty ATA rent once, capped at the ATA rent TRD-158", async () => {
+    for (const [lamports, executable, space, data, credit] of [
+      [650240n, false, 0n, "", 650240n],
+      [rent.tokenAccount + 1n, false, 0n, "", rent.tokenAccount],
+      [650240n, true, 0n, "", 0n],
+      [650240n, false, 1n, "AA==", 0n],
+    ] as const) {
+      rpc.getMultipleAccounts.mockReturnValue({
+        send: async () => ({
+          value: [{ owner: SOLANA_SYSTEM_PROGRAM_ID, lamports, executable, space, data: [data, "base64"] }],
+        }),
+      });
+      expect(await quote([cost([]), cost([token]), cost([token])], 0)).toBe(104_965_000n - credit);
+      expect(await quote([cost([token]), cost([token])], 0)).toBe(51_908_300n);
+    }
   });
 
-  it("does not reserve an ATA again after the current successful simulation prepared it", async () => {
-    rpc.getMultipleAccounts.mockReturnValue({ send: async () => ({ value: [null] }) });
-    expect(await quote([cost([token]), cost([token])], 0)).toBe(51_908_300n);
-  });
-
-  it("keeps a full reserve for uninitialized or unrelated accounts", async () => {
-    rpc.getMultipleAccounts.mockReturnValue({
-      send: async () => ({
-        value: [
-          { owner: "11111111111111111111111111111111", space: 0n },
-          { owner: GMSOL_STORE_PROGRAM_ID, space: 1n },
-        ],
-      }),
-    });
-    expect(await quote([cost([]), cost([token, user])], 0)).toBe(53_947_580n);
-  });
-
-  it("does not turn an unavailable account read into zero rent", async () => {
-    rpc.getMultipleAccounts.mockReturnValue({
-      send: async () => {
+  it("does not turn unavailable or incomplete reads into zero rent", async () => {
+    for (const read of [
+      async () => {
         throw new Error("RPC unavailable");
       },
-    });
-    await expect(quote([cost([]), cost([token])], 0)).rejects.toThrow("RPC unavailable");
-    rpc.getMultipleAccounts.mockReturnValue({ send: async () => ({ value: [] }) });
-    await expect(quote([cost([]), cost([token])], 0)).rejects.toThrow("Incomplete preparation account read");
+      async () => ({ value: [] }),
+    ]) {
+      rpc.getMultipleAccounts.mockReturnValue({ send: read });
+      await expect(quote([cost([]), cost([token])], 0)).rejects.toThrow(
+        /RPC unavailable|Incomplete preparation account read/
+      );
+    }
   });
 });

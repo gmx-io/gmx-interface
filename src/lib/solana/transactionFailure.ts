@@ -5,8 +5,10 @@ import {
   type Signature,
 } from "@solana/kit";
 
+import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
+
 import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
-import type { SolanaRpc } from "./rpc";
+import { fetchSolanaTransaction, type SolanaRpc } from "./rpc";
 
 export type SolanaTransactionFailure = { error: unknown; logs: readonly string[] | null };
 
@@ -27,10 +29,7 @@ export function isSolanaInsufficientFunds({ error, logs }: SolanaTransactionFail
       if (!stack.length) insufficientTransfer = false;
       stack.push(invoked[1]);
     }
-    if (
-      stack[stack.length - 1] === "11111111111111111111111111111111" &&
-      /^Transfer: insufficient lamports/.test(line)
-    ) {
+    if (stack[stack.length - 1] === SOLANA_SYSTEM_PROGRAM_ID && /^Transfer: insufficient lamports/.test(line)) {
       insufficientTransfer = true;
     }
     const completed = /^Program (\w+) (success|failed:)/.exec(line);
@@ -44,21 +43,25 @@ export function isSolanaInsufficientFunds({ error, logs }: SolanaTransactionFail
 }
 
 /** Status owns the failed verdict; unavailable diagnostics must never turn it back into unknown. */
-export async function fetchSolanaTransactionFailure(rpc: SolanaRpc, signature: Signature, error: unknown) {
-  let logs: readonly string[] | null = null;
-  if (!isSolanaInsufficientFunds({ error, logs })) {
-    try {
-      logs = await rpc
-        .getTransaction(signature, {
-          commitment: "confirmed",
-          maxSupportedTransactionVersion: 0,
-          encoding: "json",
-        })
-        .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) })
-        .then((transaction) => transaction?.meta?.logMessages ?? null);
-    } catch {
-      // Confirmation remains authoritative even when transaction history is unavailable.
-    }
+export async function fetchSolanaTransactionLogs({
+  rpc,
+  signature,
+  error,
+}: {
+  rpc: SolanaRpc;
+  signature: Signature;
+  error: unknown;
+}) {
+  if (isSolanaInsufficientFunds({ error, logs: null })) return null;
+  try {
+    const transaction = await fetchSolanaTransaction({
+      rpc,
+      signature,
+      signal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS),
+    });
+    return transaction?.meta?.logMessages ?? null;
+  } catch {
+    // Confirmation remains authoritative even when transaction history is unavailable.
+    return null;
   }
-  return { error, logs };
 }

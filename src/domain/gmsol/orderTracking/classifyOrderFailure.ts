@@ -30,7 +30,10 @@ export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): O
     signatures: failed ? [failed] : pending && !signatures.includes(pending) ? [...signatures, pending] : signatures,
     failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError, isPaySetToWsol),
     insufficientSol: !ambiguous && cause instanceof GmsolInsufficientSolError,
-    debug: parsed?.errorMessage,
+    debug:
+      cause instanceof GmsolInsufficientSolError && cause.data
+        ? `${parsed?.errorMessage}\n${cause.data.solana}`
+        : parsed?.errorMessage,
   };
 }
 
@@ -51,7 +54,6 @@ function getFailure(
   }
   if (cause instanceof GmsolSubmissionExpiredError) return "expired";
   if (cause instanceof SolanaWalletPromptTimeoutError) return "walletTimeout";
-  if (cause instanceof GmsolInsufficientSolError) return "insufficientSol";
   if (isUserRejected) return "rejected";
   return undefined;
 }

@@ -64,13 +64,20 @@ export async function getSolanaAssociatedTokenAddress({
   return ata;
 }
 
-export async function fetchSolanaBalances({
+export async function fetchSolanaBalances(params: {
+  owner: string;
+  tokens: readonly SolanaBalanceToken[];
+}): Promise<SolanaBalances> {
+  return (await fetchSolanaWalletState(params)).balances;
+}
+
+export async function fetchSolanaWalletState({
   owner,
   tokens,
 }: {
   owner: string;
   tokens: readonly SolanaBalanceToken[];
-}): Promise<SolanaBalances> {
+}) {
   const ownerAddress = address(owner);
   const tokenAccounts = await Promise.all(
     tokens.map(async (token) => {
@@ -91,6 +98,7 @@ export async function fetchSolanaBalances({
   }
   const balances: SolanaBalances = { [NATIVE_TOKEN_ADDRESS]: nativeAccount?.lamports ?? 0n };
 
+  const initializedTokenMints: string[] = [];
   tokenAccounts.forEach(({ token, ata }, index) => {
     const account = accounts[index];
     if (!account || (account.owner === SOLANA_SYSTEM_PROGRAM_ID && !account.executable && account.data[0] === "")) {
@@ -98,8 +106,9 @@ export async function fetchSolanaBalances({
       return;
     }
     balances[token.address] = decodeSolanaTokenBalance({ account, token, owner: ownerAddress, ata });
+    initializedTokenMints.push(token.address);
   });
-  return balances;
+  return { balances, initializedTokenMints };
 }
 
 export function decodeSolanaTokenBalance({

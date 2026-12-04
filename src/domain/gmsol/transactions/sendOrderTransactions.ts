@@ -32,6 +32,7 @@ import {
   withSolanaWalletPromptTimeout,
   type SolanaConfirmation,
 } from "lib/solana/sendSignedTransaction";
+import { bigMath } from "sdk/utils/bigmath";
 
 import { getGmsolRemainingSolCosts } from "./accountPreparationCosts";
 import { buildGmsolOrderTransactions } from "./buildOrderTransactions";
@@ -177,22 +178,28 @@ async function checkGmsolTransactionBeforeSignature({
   requireGmsolSimulationSuccess(simulation.value);
   const postWallet = simulation.value.accounts?.[0];
   requireGmsol(postWallet, "Simulation did not return the wallet balance");
-  const reserve = getGmsolSolReserve(
-    (
-      await getGmsolRemainingSolCosts(
-        transactionCosts,
-        index,
-        simulation.context.slot > (minContextSlot ?? 0n) ? simulation.context.slot : minContextSlot
-      )
-    ).map((cost, offset) => ({ ...cost, networkFee: fees[offset + 1] })),
-    rent
-  );
-  if (postWallet.lamports < reserve) throw new GmsolInsufficientSolError();
+  const simulatedSlot = bigMath.max(simulation.context.slot, minContextSlot ?? 0n);
+  const remaining = await getGmsolRemainingSolCosts({
+    costs: transactionCosts,
+    currentIndex: index,
+    minContextSlot: simulatedSlot,
+    rent,
+  });
+  const reserve =
+    getGmsolSolReserve(
+      remaining.costs.map((cost, offset) => ({
+        ...cost,
+        networkFee: fees[offset + 1],
+      })),
+      rent
+    ) - remaining.rentCredit;
+  if (postWallet.lamports < reserve) {
+    throw new GmsolInsufficientSolError({
+      budget: { simulatedWalletBalance: postWallet.lamports, requiredReserve: reserve },
+    });
+  }
   return {
-    minContextSlot:
-      minContextSlot !== undefined && minContextSlot > simulation.context.slot
-        ? minContextSlot
-        : simulation.context.slot,
+    minContextSlot: simulatedSlot,
     networkFee: fees[0],
     simulatedWalletBalance: postWallet.lamports,
     wrapLamports,

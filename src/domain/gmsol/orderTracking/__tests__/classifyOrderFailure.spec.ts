@@ -63,8 +63,10 @@ describe("Solana order failure classification", () => {
       "insufficient SOL",
       sent(new GmsolInsufficientSolError(), { errorContext: "simulation" }),
       "failed",
-      "insufficientSol",
+      undefined,
       [],
+      false,
+      true,
     ],
     [
       "an on-chain failure",
@@ -127,26 +129,43 @@ describe("Solana order failure classification", () => {
       ["setup"],
       false,
     ],
-  ] as const)("classifies %s", (_, error, submission, failure, signatures, isPaySetToWsol = false) => {
-    const state = classifyOrderFailure(error, isPaySetToWsol);
-    expect([state.submission, state.failure, state.signatures]).toEqual([submission, failure, signatures]);
-  });
-  it.each([false, true])("keeps SOL failure alongside preparation recovery (Pay switched=%s)", (switched) => {
-    const error = sent(new GmsolInsufficientSolError(), { ...setup, wrappedLamports: 3_000_000n });
-    expect(classifyOrderFailure(error, switched)).toMatchObject({
-      submission: "failed",
-      insufficientSol: true,
-      failure: switched ? "paySetToWsol" : "prepared",
-      signatures: ["setup"],
-    });
-  });
-
-  it("never labels an ambiguous send as definitively short of SOL", () => {
-    const error = sent(new GmsolInsufficientSolError(), { ...setup, pendingSignature: "orders" });
-    expect(classifyOrderFailure(error, false)).toMatchObject({
-      submission: "unknown",
-      failure: undefined,
-      insufficientSol: false,
-    });
-  });
+    [
+      "SOL failure after setup",
+      sent(new GmsolInsufficientSolError(), { ...setup, wrappedLamports: 3_000_000n }),
+      "failed",
+      "prepared",
+      ["setup"],
+      false,
+      true,
+    ],
+    [
+      "SOL failure after switching Pay",
+      sent(new GmsolInsufficientSolError(), { ...setup, wrappedLamports: 3_000_000n }),
+      "failed",
+      "paySetToWsol",
+      ["setup"],
+      true,
+      true,
+    ],
+    [
+      "ambiguous SOL failure",
+      sent(new GmsolInsufficientSolError(), { ...setup, pendingSignature: "orders" }),
+      "unknown",
+      undefined,
+      ["setup", "orders"],
+      false,
+      false,
+    ],
+  ] as const)(
+    "classifies %s",
+    (_, error, submission, failure, signatures, isPaySetToWsol = false, insufficientSol = false) => {
+      const state = classifyOrderFailure(error, isPaySetToWsol);
+      expect([state.submission, state.failure, state.signatures, state.insufficientSol]).toEqual([
+        submission,
+        failure,
+        signatures,
+        insufficientSol,
+      ]);
+    }
+  );
 });

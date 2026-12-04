@@ -133,6 +133,7 @@ class GmsolOrderNotificationStore {
       cancelledBy: undefined,
       executionSignature: undefined,
       failure: undefined,
+      insufficientSol: false,
       debug: undefined,
     };
     this.notifications.set(toastId, { session, state, stepKey });

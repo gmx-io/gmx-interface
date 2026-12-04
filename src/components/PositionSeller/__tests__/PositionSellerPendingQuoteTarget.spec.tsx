@@ -167,7 +167,7 @@ const base = createMockSyntheticsState({
     [NATIVE_ETH_TOKEN.address]: NATIVE_ETH_TOKEN,
   },
 });
-const loadingBalances = { data: undefined, isLoading: true, error: undefined };
+const loadingBalances = { initializedTokenMints: undefined, data: undefined, isLoading: true, error: undefined };
 function offlineTradingConfig(enabled: boolean) {
   return {
     provider: () => new Map(),

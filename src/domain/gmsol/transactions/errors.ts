@@ -3,15 +3,44 @@ import { isSolanaInsufficientFunds, type SolanaTransactionFailure } from "lib/so
 
 import type { GmsolOrderTrackingRequest } from "./sendOrderTransactions";
 
+const MAX_SOLANA_DIAGNOSTIC_LENGTH = 8192;
+
 export class GmsolInsufficientSolError extends Error {
   readonly errorContext = "simulation";
+  readonly parentError: ErrorLike | undefined;
+  readonly data: { solana: string } | undefined;
 
-  constructor(
-    readonly parentError?: ErrorLike,
-    readonly transactionFailure?: SolanaTransactionFailure
-  ) {
+  constructor({
+    parentError,
+    transactionFailure,
+    budget,
+  }: {
+    parentError?: ErrorLike;
+    transactionFailure?: SolanaTransactionFailure;
+    budget?: { simulatedWalletBalance: bigint; requiredReserve: bigint };
+  } = {}) {
     super("Insufficient SOL for network and keeper fees, rent and wrapping");
     this.name = "GmsolInsufficientSolError";
+    this.parentError = parentError;
+    if (parentError || transactionFailure || budget) {
+      // The shared parser consumes data at this depth. Keep diagnostics bounded and bigint/cycle safe.
+      const seen = new WeakSet<object>();
+      this.data = {
+        solana: JSON.stringify(
+          { message: parentError?.message, code: parentError?.code, ...transactionFailure, ...budget },
+          (_, value) => {
+            if (typeof value === "bigint") return value.toString();
+            if (value && typeof value === "object") {
+              if (seen.has(value)) return "[Circular]";
+              seen.add(value);
+            }
+            if (value instanceof Error)
+              return { ...value, name: value.name, message: value.message, cause: value.cause };
+            return value;
+          }
+        ).slice(0, MAX_SOLANA_DIAGNOSTIC_LENGTH),
+      };
+    }
   }
 }
 
@@ -106,5 +135,7 @@ export function createPreparedSubmissionError({
 }
 
 export function getGmsolTransactionFailure(failure: SolanaTransactionFailure, fallback: Error) {
-  return isSolanaInsufficientFunds(failure) ? new GmsolInsufficientSolError(fallback, failure) : fallback;
+  return isSolanaInsufficientFunds(failure)
+    ? new GmsolInsufficientSolError({ parentError: fallback, transactionFailure: failure })
+    : fallback;
 }

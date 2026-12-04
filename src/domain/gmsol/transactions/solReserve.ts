@@ -35,11 +35,9 @@ export type GmsolRentAccount = keyof typeof GMSOL_RENT_ACCOUNT_SIZES;
 export type GmsolRentExemptMinimums = Record<GmsolRentAccount, bigint>;
 export type GmsolCreatedAccounts = Record<Exclude<GmsolRentAccount, "wallet">, number>;
 
-export type GmsolAccountPreparation = {
-  address: string;
-  kind: "tokenAccount" | "user" | "position";
-  isPureMarket?: boolean;
-};
+export type GmsolAccountPreparation =
+  | { address: string; kind: "tokenAccount" | "user" }
+  | { address: string; kind: "position"; isPureMarket: boolean };
 
 export type GmsolTransactionSolCost = {
   networkFee: bigint;
@@ -61,18 +59,25 @@ export function getGmsolPositionPreparationCost(isPureMarket: boolean) {
   };
 }
 
+export function getGmsolAccountPreparationCost(item: GmsolAccountPreparation) {
+  return item.kind === "position"
+    ? getGmsolPositionPreparationCost(item.isPureMarket)
+    : { keeperLamports: 0n, createdAccounts: { ...createEmptyGmsolCreatedAccounts(), [item.kind]: 1 } };
+}
+
 export function getGmsolIncreaseSolCosts({
   orderCount,
   isPureMarket,
   hasPosition,
-  hasUser = false,
+  hasUser,
   missingWalletTokenAccounts,
 }: {
   orderCount: number;
   isPureMarket: boolean;
   hasPosition: boolean;
-  hasUser?: boolean;
-  missingWalletTokenAccounts?: number;
+  hasUser: boolean;
+  // Unknown without a market: both pool mints.
+  missingWalletTokenAccounts: number | undefined;
 }): GmsolTransactionSolCost[] {
   const preparation = getGmsolPositionPreparationCost(isPureMarket);
   const prepared = hasPosition

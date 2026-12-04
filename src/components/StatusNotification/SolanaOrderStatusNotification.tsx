@@ -106,7 +106,7 @@ export function SolanaOrderStatusNotification({
             />
           )}
           {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
-          {index === 0 && state.insufficientSol && state.failure !== "insufficientSol" && (
+          {index === 0 && state.insufficientSol && (
             <div className="mt-8 break-words text-typography-secondary">
               <Trans>Insufficient SOL in your wallet for gas.</Trans>
             </div>
@@ -139,8 +139,6 @@ function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {
       return <Trans>The wallet request timed out. Nothing was sent.</Trans>;
     case "rejected":
       return <Trans>Transaction canceled</Trans>;
-    case "insufficientSol":
-      return <Trans>Insufficient SOL in your wallet for gas.</Trans>;
     case undefined:
       return undefined;
     default:

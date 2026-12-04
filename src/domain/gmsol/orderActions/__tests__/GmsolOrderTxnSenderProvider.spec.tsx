@@ -140,7 +140,12 @@ type ProviderState = Pick<
   ComponentProps<typeof GmsolOrderTxnSenderProvider>,
   "globals" | "balances" | "selectedMarketAddress"
 >;
-const loadingBalances: ProviderState["balances"] = { data: undefined, error: undefined, isLoading: true };
+const loadingBalances: ProviderState["balances"] = {
+  data: undefined,
+  initializedTokenMints: undefined,
+  error: undefined,
+  isLoading: true,
+};
 
 function TradeboxPay({ setPay }: { setPay: (address: string) => void }) {
   const sender = useContext(SolanaOrderTxnSenderContext)!;
@@ -200,9 +205,7 @@ function mount({
   solanaActiveSession.publishWallet(wallet);
   const fallback = {
     [unstable_serialize(["solanaTrading", ARBITRUM])]: withSigner,
-    [unstable_serialize(["gmsolPreparedWalletAccounts", walletOwner])]: rentLoaded
-      ? preparedWallet ?? { hasUser: false, tokenMints: [] }
-      : undefined,
+    [unstable_serialize(["gmsolUserAccount", walletOwner])]: preparedWallet?.hasUser ?? false,
     [unstable_serialize(["gmsolRentExemptMinimums"])]: rentLoaded
       ? { wallet: 890_880n, tokenAccount: 2_039_280n, user: 4_510_080n, position: 5_623_680n, order: 18_100_000n }
       : undefined,
@@ -212,6 +215,7 @@ function mount({
     fallback,
     revalidateOnMount: false,
   };
+  const walletBalances = { ...loadingBalances, initializedTokenMints: preparedWallet?.tokenMints ?? [] };
   const wrapper = ({ children }: PropsWithChildren) => (
     <I18nProvider i18n={i18n}>
       <SWRConfig value={swrConfig}>
@@ -219,7 +223,7 @@ function mount({
           <SolanaWalletSessionContext.Provider value={wallet}>
             <GmsolOrderTxnSenderProvider
               globals={globals}
-              balances={loadingBalances}
+              balances={walletBalances}
               selectedMarketAddress={undefined}
               tradeboxIsMarket={tradeboxIsMarket}
               {...state}
@@ -328,7 +332,7 @@ describe("Solana order sender contract", () => {
             ordersInfo: { isLoading: false },
             feeDiscountFactor: 0n,
           },
-          balances: { data: {}, isLoading: false, error: undefined },
+          balances: { initializedTokenMints: [], data: {}, isLoading: false, error: undefined },
           selectedMarketAddress: market,
         },
       });
@@ -347,7 +351,12 @@ describe("Solana order sender contract", () => {
     const cached = { ordersInfoData: {}, isLoading: false };
     const state: ProviderState = {
       globals: { ...globals, ordersInfo: cached },
-      balances: { data: undefined, error: new Error("Unrelated balance read"), isLoading: true },
+      balances: {
+        initializedTokenMints: [],
+        data: undefined,
+        error: new Error("Unrelated balance read"),
+        isLoading: true,
+      },
       selectedMarketAddress: otherMarket,
     };
     const view = mount({ state });
@@ -416,7 +425,7 @@ describe("Solana order sender contract", () => {
           positionsInfo: { positionsInfoData: { [p.key]: p }, isLoading: false },
           ordersInfo: { ordersInfoData: orders, isLoading: false },
         },
-        balances: { data: undefined, error: undefined, isLoading: true },
+        balances: { initializedTokenMints: [], data: undefined, error: undefined, isLoading: true },
         selectedMarketAddress: otherMarket,
       };
       const view = mount({ state, withSigner: true });
@@ -536,7 +545,12 @@ describe("Solana order sender contract", () => {
     const cancel = buildCancelOrdersBatch({ orders: [orders[key]], isEvm: false });
     const state: ProviderState = {
       globals: { ...globals, marketsInfo: { marketsInfoData, isLoading: false }, tokensDataResult: { tokensData } },
-      balances: { data: undefined, error: new Error("Unrelated balance read"), isLoading: true },
+      balances: {
+        initializedTokenMints: [],
+        data: undefined,
+        error: new Error("Unrelated balance read"),
+        isLoading: true,
+      },
       selectedMarketAddress: undefined,
     };
     const view = mount({ state, withSigner: true });
@@ -854,7 +868,12 @@ describe("Solana order sender contract", () => {
           feeDiscountFactor: 0n,
         },
         selectedMarketAddress: position.marketAddress,
-        balances: { data: { [sol.address]: 10_000_000_000n }, isLoading: false, error: undefined },
+        balances: {
+          initializedTokenMints: [],
+          data: { [sol.address]: 10_000_000_000n },
+          isLoading: false,
+          error: undefined,
+        },
       };
       const oldPay = vi.fn();
       const nextPay = vi.fn();
@@ -1254,7 +1273,12 @@ describe("Solana order sender contract", () => {
             tokensDataResult: { tokensData },
           },
           selectedMarketAddress: position.marketAddress,
-          balances: { data: { [sol.address]: balance, [wsol.address]: payment }, isLoading: false, error: undefined },
+          balances: {
+            initializedTokenMints: [],
+            data: { [sol.address]: balance, [wsol.address]: payment },
+            isLoading: false,
+            error: undefined,
+          },
         },
       });
       const orderBatch = buildEditCollateralOrderBatch({
@@ -1353,6 +1377,7 @@ describe("Solana order sender contract", () => {
             feeDiscountError: undefined,
           },
           balances: {
+            initializedTokenMints: [],
             data: { [GMSOL_NATIVE_TOKEN.address]: balance, [wrapped]: 10_000_000_000n },
             isLoading: false,
             error: undefined,

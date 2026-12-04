@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { SOLANA_SYSTEM_PROGRAM_ID as system, SOLANA_TOKEN_PROGRAM_ID as token } from "config/gmsol/program";
+
 import { isSolanaInsufficientFunds } from "../transactionFailure";
 
-const system = "11111111111111111111111111111111";
-const token = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const custom = { InstructionError: [1, { Custom: 1 }] };
 
 describe("Solana insufficient-funds attribution", () => {
