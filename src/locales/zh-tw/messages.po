@@ -13399,6 +13399,10 @@ msgstr "在止盈和止損價格下，剩餘倉位將超過最大槓桿，訂單
 msgid "Repeat transaction"
 msgstr "重複交易"
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Allow buying GM in GLV-only markets"
+msgstr "允許在 GLV 專屬市場購買 GM"
+
 #: src/components/OldSubaccountWithdraw/OldSubaccountWithdraw.tsx
 msgid "Withdrawn {balanceFormatted} to main account"
 msgstr "已提取 {balanceFormatted} 至主帳戶"

@@ -13,20 +13,29 @@ import {
   getCappedPoolPnl,
   getMarketIndexName,
   getMarketPoolName,
+  getMarketDivisor,
   getMaxAllowedLeverage,
   getOpenInterestUsd,
   getPoolUsdWithoutPnl,
   getPositiveMarketPnl,
   getMarketPnl,
+  getPriceForPnl,
 } from "utils/markets";
 import { Market, MarketInfo } from "utils/markets/types";
-import { applyFactor, expandDecimals, FLOAT_PRECISION_SQRT, getBasisPoints, PRECISION } from "utils/numbers";
+import {
+  applyFactor,
+  expandDecimals,
+  FLOAT_PRECISION_SQRT,
+  getBasisPoints,
+  PRECISION,
+  USD_DECIMALS,
+} from "utils/numbers";
 import { getAcceptablePriceInfo, getMarkPrice } from "utils/prices";
 import { UserReferralInfo } from "utils/referrals/types";
 import { convertToTokenAmount, convertToUsd, getIsEquivalentTokens, getIsTokenTrackingPrice } from "utils/tokens";
 import { Token, TokenData } from "utils/tokens/types";
 
-import { Position, PositionInfo, PositionInfoLoaded } from "./types";
+import { Position, PositionCappedPnlHistory, PositionInfo, PositionInfoLoaded } from "./types";
 
 export function getPositionKey(account: string, marketAddress: string, collateralAddress: string, isLong: boolean) {
   return `${account}:${marketAddress}:${collateralAddress}:${isLong}`;
@@ -48,28 +57,53 @@ export function getEntryPrice(p: { sizeInUsd: bigint; sizeInTokens: bigint; inde
   return bigMath.mulDiv(sizeInUsd, expandDecimals(1, indexToken.decimals), sizeInTokens);
 }
 
-export function getPositionPnlUsd(p: {
+type PositionPnlParams = {
   marketInfo: MarketInfo;
   sizeInUsd: bigint;
   sizeInTokens: bigint;
   markPrice: bigint;
   isLong: boolean;
-}) {
+  cappedPnlHistory?: PositionCappedPnlHistory;
+};
+
+export function getPositionPnlUsd(p: PositionPnlParams) {
+  return getCappedPositionPnl(p).pnlUsd;
+}
+
+function getCappedPositionPnl(p: PositionPnlParams): { pnlUsd: bigint; isCapped: boolean; isInProfit: boolean } {
   const { marketInfo, sizeInUsd, sizeInTokens, markPrice, isLong } = p;
 
   const positionValueUsd = getPositionValueUsd({ indexToken: marketInfo.indexToken, sizeInTokens, markPrice });
 
-  let totalPnl = isLong ? positionValueUsd - sizeInUsd : sizeInUsd - positionValueUsd;
+  const uncappedPnl = isLong ? positionValueUsd - sizeInUsd : sizeInUsd - positionValueUsd;
+  let totalPnl = uncappedPnl;
 
   if (totalPnl <= 0) {
-    return totalPnl;
+    return { pnlUsd: totalPnl, isCapped: false, isInProfit: false };
   }
 
+  const history = marketInfo.tradeMath === "gmsol" ? undefined : p.cappedPnlHistory;
+  const realizedPnlUsd = history?.realizedPnlUsd ?? 0n;
+  const realizedUncappedPnlUsd = history?.realizedUncappedPnlUsd ?? 0n;
+  const cappedPnlPoolTokenAmount = history?.cappedPnlPoolTokenAmount ?? 0n;
+
+  // 2.2.1 rebuilds the pool as it was before this position's capped closes, so splitting a close can't refresh the cap
   const poolPnl =
-    marketInfo.tradeMath === "gmsol"
+    (marketInfo.tradeMath === "gmsol"
       ? getMarketPnl(marketInfo, isLong, false)
-      : getPositiveMarketPnl(marketInfo, isLong, false);
-  const poolUsd = getPoolUsdWithoutPnl(marketInfo, isLong, "minPrice");
+      : getPositiveMarketPnl(marketInfo, isLong, false)) +
+    bigMath.max(realizedUncappedPnlUsd - realizedPnlUsd, 0n) +
+    bigMath.max(realizedPnlUsd, 0n);
+  let poolUsd = getPoolUsdWithoutPnl(marketInfo, isLong, "minPrice");
+
+  if (cappedPnlPoolTokenAmount > 0n) {
+    const pnlToken = isLong ? marketInfo.longToken : marketInfo.shortToken;
+    poolUsd += convertToUsd(
+      cappedPnlPoolTokenAmount / getMarketDivisor(marketInfo),
+      pnlToken.decimals,
+      pnlToken.prices.minPrice
+    )!;
+  }
 
   const cappedPnl = getCappedPoolPnl({
     marketInfo,
@@ -78,14 +112,32 @@ export function getPositionPnlUsd(p: {
     isLong,
   });
 
-  if (cappedPnl !== poolPnl && (cappedPnl > 0 || marketInfo.tradeMath === "gmsol") && poolPnl > 0) {
-    totalPnl = bigMath.mulDiv(totalPnl, cappedPnl, poolPnl);
-    if (marketInfo.tradeMath === "gmsol") {
-      totalPnl = getGmsolUsdAmount(totalPnl);
-    }
+  if (cappedPnl === poolPnl || (cappedPnl <= 0 && marketInfo.tradeMath !== "gmsol") || poolPnl <= 0) {
+    return { pnlUsd: totalPnl, isCapped: false, isInProfit: true };
   }
 
-  return totalPnl;
+  totalPnl = bigMath.mulDiv(totalPnl, cappedPnl, poolPnl);
+  if (marketInfo.tradeMath === "gmsol") {
+    return { pnlUsd: getGmsolUsdAmount(totalPnl), isCapped: true, isInProfit: true };
+  }
+
+  const allowancePerPrice = history?.cappedPnlAllowancePerPrice ?? 0n;
+  const pnlToken = isLong ? marketInfo.longToken : marketInfo.shortToken;
+  if (allowancePerPrice === 0n || pnlToken.prices.minPrice === 0n) {
+    return { pnlUsd: totalPnl, isCapped: true, isInProfit: true };
+  }
+
+  // PositionUtils._boundHistoricalCappedPnl: earlier capped closes keep the cap ratio they settled at
+  const historicalAllowanceUsd = bigMath.min(
+    bigMath.mulDiv(allowancePerPrice, pnlToken.prices.minPrice, expandDecimals(1, USD_DECIMALS + pnlToken.decimals)),
+    realizedUncappedPnlUsd
+  );
+
+  return {
+    pnlUsd: bigMath.clamp(historicalAllowanceUsd + totalPnl - realizedPnlUsd, 0n, uncappedPnl),
+    isCapped: true,
+    isInProfit: true,
+  };
 }
 
 export function getPositionValueUsd(p: { indexToken: Token; sizeInTokens: bigint; markPrice: bigint }) {
@@ -281,14 +333,20 @@ export function getTokenAtIndexPrice<T extends TokenData>(p: {
   indexToken: TokenData;
   indexPrice: bigint;
   isLong: boolean;
+  /** Move every token that follows the index token by the same ratio and keep its spread, as the liquidation price does */
+  keepSpread?: boolean;
 }): T {
-  const { token, collateralToken, indexToken, indexPrice, isLong } = p;
+  const { token, collateralToken, indexToken, indexPrice, isLong, keepSpread } = p;
+  const isEquivalent = getIsEquivalentTokens(token, indexToken);
 
-  if (getIsEquivalentTokens(token, indexToken)) {
+  if (isEquivalent && !keepSpread) {
     return { ...token, prices: { minPrice: indexPrice, maxPrice: indexPrice } };
   }
 
-  if (token.address !== collateralToken.address || !getIsTokenTrackingPrice(token, indexToken)) {
+  if (
+    (!isEquivalent && !getIsTokenTrackingPrice(token, indexToken)) ||
+    (!keepSpread && token.address !== collateralToken.address)
+  ) {
     return token;
   }
 
@@ -316,7 +374,7 @@ export function getCollateralPriceAtIndexPrice(p: {
   return getTokenAtIndexPrice({ ...p, token: p.collateralToken }).prices.minPrice;
 }
 
-export function getLiquidationPrice(p: {
+type LiquidationPriceParams = {
   sizeInUsd: bigint;
   sizeInTokens: bigint;
   collateralAmount: bigint;
@@ -332,28 +390,11 @@ export function getLiquidationPrice(p: {
   useMaxPriceImpact?: boolean;
   userReferralInfo: UserReferralInfo | undefined;
   feeDiscountFactor?: bigint;
-}) {
-  const {
-    sizeInUsd,
-    sizeInTokens,
-    collateralUsd,
-    collateralAmount,
-    marketInfo,
-    collateralToken,
-    pendingFundingFeesUsd,
-    pendingBorrowingFeesUsd,
-    pendingImpactAmount,
-    minCollateralUsd,
-    isLong,
-    userReferralInfo,
-    useMaxPriceImpact,
-  } = p;
+  cappedPnlHistory?: PositionCappedPnlHistory;
+};
 
-  if (sizeInUsd <= 0 || sizeInTokens <= 0) {
-    return undefined;
-  }
-
-  const { indexToken } = marketInfo;
+function getLiquidationCloseCosts(p: LiquidationPriceParams) {
+  const { marketInfo, sizeInUsd, sizeInTokens, pendingImpactAmount, isLong, useMaxPriceImpact } = p;
 
   const { priceImpactDeltaUsd, balanceWasImproved } = getLiquidationPriceImpact({
     marketInfo,
@@ -374,25 +415,431 @@ export function getLiquidationPrice(p: {
     marketInfo,
     sizeInUsd,
     useImprovedFee,
-    userReferralInfo,
+    p.userReferralInfo,
     undefined,
     undefined,
     p.feeDiscountFactor
   ).positionFeeUsd;
-  const totalPendingFeesUsd = getPositionPendingFeesUsd({ pendingFundingFeesUsd, pendingBorrowingFeesUsd });
+
+  return { priceImpactDeltaUsd, closingFeeUsd };
+}
+
+/** PositionUtils.isPositionLiquidatable's remaining collateral once the close mark price is `indexPrice` */
+function getRemainingCollateralUsdAtIndexPrice(p: LiquidationPriceParams, indexPrice: bigint) {
+  const { marketInfo, collateralToken, sizeInUsd, sizeInTokens, isLong } = p;
+  const { indexToken } = marketInfo;
+  const atIndexPrice = <T extends TokenData>(token: T): T =>
+    getTokenAtIndexPrice({ token, collateralToken, indexToken, indexPrice, isLong, keepSpread: true });
+  const marketInfoAtPrice = {
+    ...marketInfo,
+    indexToken: atIndexPrice(indexToken),
+    longToken: atIndexPrice(marketInfo.longToken),
+    shortToken: atIndexPrice(marketInfo.shortToken),
+  };
+
+  const { priceImpactDeltaUsd, closingFeeUsd } = getLiquidationCloseCosts({ ...p, marketInfo: marketInfoAtPrice });
+  const { pnlUsd, isCapped, isInProfit } = getCappedPositionPnl({
+    marketInfo: marketInfoAtPrice,
+    sizeInUsd,
+    sizeInTokens,
+    markPrice: getPriceForPnl(marketInfoAtPrice.indexToken.prices, isLong, false),
+    isLong,
+    cappedPnlHistory: p.cappedPnlHistory,
+  });
+
+  let collateralNetOfFundingUsd = p.collateralUsd - p.pendingFundingFeesUsd;
+
+  if (getIsEquivalentTokens(collateralToken, indexToken) || getIsTokenTrackingPrice(collateralToken, indexToken)) {
+    // funding is charged in collateral tokens, so it moves with the index price like the collateral
+    const fundingFeeAmount =
+      p.fundingFeeAmount ??
+      (p.pendingFundingFeesUsd === 0n
+        ? 0n
+        : convertToTokenAmount(p.pendingFundingFeesUsd, collateralToken.decimals, collateralToken.prices.minPrice)!);
+    const netCollateralAmount = p.collateralAmount - fundingFeeAmount;
+
+    collateralNetOfFundingUsd = getIsEquivalentTokens(collateralToken, indexToken)
+      ? convertToUsd(
+          getCollateralAmountInIndexTokens({
+            collateralToken,
+            indexToken,
+            collateralAmount: netCollateralAmount,
+            isLong,
+          })!,
+          indexToken.decimals,
+          marketInfoAtPrice.indexToken.prices.minPrice
+        )!
+      : convertToUsd(netCollateralAmount, collateralToken.decimals, atIndexPrice(collateralToken).prices.minPrice)!;
+  }
+
+  return {
+    remainingCollateralUsd:
+      collateralNetOfFundingUsd + pnlUsd + priceImpactDeltaUsd - p.pendingBorrowingFeesUsd - closingFeeUsd,
+    isPnlCapped: isCapped,
+    isInProfit,
+  };
+}
+
+// 0.00001 bps, far below what a price display shows
+const LIQUIDATION_PRICE_PRECISION = 10n ** 9n;
+// the first step away from the mark is 0.1% of it, every next one doubles
+const LIQUIDATION_SCAN_FIRST_STEP_DIVISOR = 1000n;
+const MAX_LIQUIDATION_SCAN_STEPS = 24n;
+const MAX_LIQUIDATION_REFINE_STEPS = 64;
+const MAX_LIQUIDATION_DIP_STEPS = 64;
+
+// steps inside a scan segment where the trader pnl cap binds: they keep the chords short where the exit impact on token
+// open interest or a capped-close history bends the margin away from convex
+const LIQUIDATION_SEGMENT_STEPS = 8n;
+
+const getIsBetween = (price: bigint, a: bigint, b: bigint) => (price >= a && price <= b) || (price >= b && price <= a);
+
+type LiquidationMargin = { price: bigint; marginUsd: bigint; isPnlCapped: boolean; isInProfit: boolean };
+
+type LiquidationSearch = {
+  getMargin: (price: bigint) => LiquidationMargin;
+  getIsFlipped: (margin: LiquidationMargin) => boolean;
+  /** Changes where the margin can jump */
+  getJumpRegime: (margin: LiquidationMargin) => string;
+  /** How far from the mark a price is, in the direction of the search */
+  getDistance: (price: bigint) => bigint;
+  getPriceAt: (distance: bigint) => bigint;
+  /** The margin, below 0 where the check flips */
+  getSignedMarginUsd: (margin: LiquidationMargin) => bigint;
+  dipSteps: number;
+};
+
+const getIsNarrow = (from: LiquidationMargin, to: LiquidationMargin) =>
+  bigMath.abs(to.price - from.price) * LIQUIDATION_PRICE_PRECISION <= to.price;
+
+/**
+ * The points after `from` up to `to`, in search order. A jump of the margin between them is narrowed down and both
+ * sides are returned
+ */
+function* walkBetween(
+  from: LiquidationMargin,
+  to: LiquidationMargin,
+  s: LiquidationSearch
+): Generator<LiquidationMargin> {
+  if (s.getJumpRegime(from) === s.getJumpRegime(to) || getIsNarrow(from, to)) {
+    yield to;
+    return;
+  }
+
+  const middle = s.getMargin((from.price + to.price) / 2n);
+
+  yield* walkBetween(from, middle, s);
+  yield* walkBetween(middle, to, s);
+}
+
+/** The scan from the mark: 0.1% of it, every next step doubles, with sub-steps where the cap binds */
+function* walkFromMark(mark: LiquidationMargin, isStepDown: boolean, s: LiquidationSearch) {
+  let near = mark;
+
+  for (let step = 0n; step < MAX_LIQUIDATION_SCAN_STEPS; step++) {
+    const stepFactor = LIQUIDATION_SCAN_FIRST_STEP_DIVISOR + (1n << step);
+    const price = isStepDown
+      ? bigMath.mulDiv(mark.price, LIQUIDATION_SCAN_FIRST_STEP_DIVISOR, stepFactor)
+      : bigMath.mulDiv(mark.price, stepFactor, LIQUIDATION_SCAN_FIRST_STEP_DIVISOR);
+
+    if (price <= 0n) {
+      return;
+    }
+
+    const point = s.getMargin(price);
+    const segmentSteps = near.isPnlCapped || point.isPnlCapped ? LIQUIDATION_SEGMENT_STEPS : 1n;
+    let previous = near;
+
+    for (let segmentStep = 1n; segmentStep <= segmentSteps; segmentStep++) {
+      const next =
+        segmentStep === segmentSteps
+          ? point
+          : s.getMargin(near.price + ((price - near.price) * segmentStep) / segmentSteps);
+
+      yield* walkBetween(previous, next, s);
+      previous = next;
+    }
+
+    near = point;
+  }
+}
+
+/**
+ * The distances from the mark between `b` and `c`, two points short of the flip, where the margin could reach it.
+ * Without a capped-close history the capped pnl is (linear × linear) / linear in the price and the rest of the margin
+ * is linear in it, but for the exit impact on token open interest. So where the cap binds, and where it doesn't, the
+ * margin is convex or concave: a convex margin stays above the chords before `b` and after `c` extended into the
+ * interval, a concave one never dips between its ends. Where the cap starts binding the margin is continuous with a
+ * concave kink, so each side stays above its own chord. `a` and `d` are the points around them
+ */
+function getDipRange(
+  s: LiquidationSearch,
+  a: LiquidationMargin | undefined,
+  b: LiquidationMargin,
+  c: LiquidationMargin,
+  d: LiquidationMargin | undefined
+): [bigint, bigint] | undefined {
+  const [distanceB, distanceC] = [s.getDistance(b.price), s.getDistance(c.price)];
+  const [marginB, marginC] = [s.getSignedMarginUsd(b), s.getSignedMarginUsd(c)];
+  // where each chord reaches the flip, rounded toward the other end; undefined when it turns away from it
+  let leftReach: bigint | undefined = distanceB;
+  let rightReach: bigint | undefined = distanceC;
+
+  if (a !== undefined && a.isPnlCapped === b.isPnlCapped) {
+    const marginA = s.getSignedMarginUsd(a);
+
+    leftReach =
+      marginA > marginB
+        ? distanceB + bigMath.mulDiv(marginB, distanceB - s.getDistance(a.price), marginA - marginB)
+        : undefined;
+  }
+
+  if (d !== undefined && d.isPnlCapped === c.isPnlCapped) {
+    const marginD = s.getSignedMarginUsd(d);
+
+    rightReach =
+      marginD > marginC
+        ? distanceC - bigMath.mulDiv(marginC, s.getDistance(d.price) - distanceC, marginD - marginC)
+        : undefined;
+  }
+
+  if (b.isPnlCapped === c.isPnlCapped) {
+    return leftReach !== undefined && rightReach !== undefined && leftReach < rightReach
+      ? [leftReach, rightReach]
+      : undefined;
+  }
+
+  return (leftReach !== undefined && leftReach < distanceC) || (rightReach !== undefined && rightReach > distanceB)
+    ? [distanceB, distanceC]
+    : undefined;
+}
+
+/** The first flip between `b`, short of it, and `c`, past it, with the point before it */
+function findFirstFlip(
+  s: LiquidationSearch,
+  a: LiquidationMargin | undefined,
+  b: LiquidationMargin,
+  c: LiquidationMargin
+): [LiquidationMargin, LiquidationMargin] {
+  // with the cap binding at both or at neither, the margin is convex or concave and crosses once between them
+  if (b.isPnlCapped === c.isPnlCapped || getIsNarrow(b, c)) {
+    return [b, c];
+  }
+
+  const middle = s.getMargin((b.price + c.price) / 2n);
+
+  if (s.getIsFlipped(middle)) {
+    return findFirstFlip(s, a, b, middle);
+  }
+
+  return findDipBetween(s, a, b, middle, c) ?? findFirstFlip(s, b, middle, c);
+}
+
+/** A flip between `b` and `c`, two points short of it, inside the range from `getDipRange`, with the point before it */
+function findDipBetween(
+  s: LiquidationSearch,
+  a: LiquidationMargin | undefined,
+  b: LiquidationMargin,
+  c: LiquidationMargin,
+  d: LiquidationMargin | undefined
+): [LiquidationMargin, LiquidationMargin] | undefined {
+  const range = getDipRange(s, a, b, c, d);
+
+  if (range === undefined || getIsNarrow(b, c) || s.dipSteps >= MAX_LIQUIDATION_DIP_STEPS) {
+    return undefined;
+  }
+
+  s.dipSteps++;
+  const middle = s.getMargin(s.getPriceAt((range[0] + range[1]) / 2n));
+
+  if (s.getIsFlipped(middle)) {
+    return findFirstFlip(s, a, b, middle);
+  }
+
+  // the margin jumps between them, the chords don't hold across: walk through as the scan does
+  if (s.getJumpRegime(middle) !== s.getJumpRegime(b) || s.getJumpRegime(middle) !== s.getJumpRegime(c)) {
+    let previous = b;
+
+    for (const end of [middle, c]) {
+      for (const point of walkBetween(previous, end, s)) {
+        if (s.getIsFlipped(point)) {
+          return findFirstFlip(s, undefined, previous, point);
+        }
+
+        previous = point;
+      }
+    }
+
+    return undefined;
+  }
+
+  return findDipBetween(s, a, b, middle, c) ?? findDipBetween(s, b, middle, c, d);
+}
+
+/**
+ * The price where the contract's liquidation check flips nearest to the mark: as the mark moves against a healthy
+ * position, or toward safety for one the contract already liquidates. The trader pnl cap can turn the margin
+ * negative and back, so the search steps out from the mark instead of starting at the estimate, and checks the
+ * margin between its points
+ */
+function solveLiquidationPrice(p: {
+  estimate: bigint | undefined;
+  markPrice: bigint;
+  isLong: boolean;
+  hasCappedPnlHistory: boolean;
+  getMargin: (price: bigint) => LiquidationMargin;
+}): bigint | undefined {
+  const { estimate, markPrice, isLong, hasCappedPnlHistory, getMargin } = p;
+  const getMarginUsd = (price: bigint) => getMargin(price).marginUsd;
+  const getIsPastMark = (price: bigint | undefined) =>
+    price !== undefined && (isLong ? price > markPrice : price < markPrice);
+  const mark = getMargin(markPrice);
+  const isLiquidatedAtMark = mark.marginUsd < 0n;
+  // a long is liquidated as the price falls, a short as it rises
+  const isStepDown = isLong !== isLiquidatedAtMark;
+  const s: LiquidationSearch = {
+    getMargin,
+    getIsFlipped: ({ marginUsd }) => marginUsd < 0n !== isLiquidatedAtMark,
+    // with a capped-close history the margin jumps where the cap starts or stops binding and where the profit starts
+    getJumpRegime: ({ isPnlCapped, isInProfit }) => (hasCappedPnlHistory ? `${isPnlCapped} ${isInProfit}` : ""),
+    getDistance: (price) => (isStepDown ? markPrice - price : price - markPrice),
+    getPriceAt: (distance) => (isStepDown ? markPrice - distance : markPrice + distance),
+    getSignedMarginUsd: ({ marginUsd }) => (isLiquidatedAtMark ? -marginUsd : marginUsd),
+    dipSteps: 0,
+  };
+  let bracket: [LiquidationMargin, LiquidationMargin] | undefined;
+  // the last points of the scan, the newest last
+  let [first, second, last]: [LiquidationMargin | undefined, LiquidationMargin | undefined, LiquidationMargin] = [
+    undefined,
+    undefined,
+    mark,
+  ];
+
+  for (const next of walkFromMark(mark, isStepDown, s)) {
+    bracket =
+      (second && findDipBetween(s, first, second, last, next)) ||
+      (s.getIsFlipped(next) ? findFirstFlip(s, second, last, next) : undefined);
+
+    if (bracket) {
+      break;
+    }
+
+    [first, second, last] = [second, last, next];
+  }
+
+  if (!bracket && second) {
+    bracket = findDipBetween(s, first, second, last, undefined);
+  }
+
+  const priceJustPastMark = isLong ? markPrice + 1n : markPrice - 1n;
+
+  // no flip in reach: keep the estimate only on the side of the mark the contract agrees with
+  if (bracket === undefined) {
+    if (getIsPastMark(estimate) === isLiquidatedAtMark) {
+      return estimate;
+    }
+
+    return isLiquidatedAtMark ? priceJustPastMark : undefined;
+  }
+
+  const [safe, liquidated] = isLiquidatedAtMark ? [bracket[1], bracket[0]] : bracket;
+  let safePrice = safe.price;
+  let liquidatedPrice = liquidated.price;
+  const { marginUsd: safeMarginUsd } = safe;
+  const { marginUsd: liquidatedMarginUsd } = liquidated;
+
+  // secant steps kept inside the bracket, a bisection when one leaves it or two stop halving it. Once a step is tiny,
+  // a probe just across the point closes the bracket
+  let previousPrice = liquidatedPrice;
+  let previousMarginUsd = liquidatedMarginUsd;
+  let halvedWidth = bigMath.abs(liquidatedPrice - safePrice);
+  let stepsWithoutHalving = 0;
+  let price: bigint =
+    estimate !== undefined && getIsBetween(estimate, safePrice, liquidatedPrice)
+      ? estimate
+      : safePrice + bigMath.mulDiv(safeMarginUsd, liquidatedPrice - safePrice, safeMarginUsd - liquidatedMarginUsd);
+
+  for (let step = 0; step < MAX_LIQUIDATION_REFINE_STEPS; step++) {
+    const width = bigMath.abs(liquidatedPrice - safePrice);
+
+    if (width * LIQUIDATION_PRICE_PRECISION <= liquidatedPrice) {
+      break;
+    }
+
+    if (stepsWithoutHalving >= 2 || price === safePrice || price === liquidatedPrice) {
+      price = (safePrice + liquidatedPrice) / 2n;
+    } else if (!getIsBetween(price, safePrice, liquidatedPrice)) {
+      price = (safePrice + liquidatedPrice) / 2n;
+    }
+
+    const marginUsd = getMarginUsd(price);
+
+    if (marginUsd < 0n) {
+      liquidatedPrice = price;
+    } else {
+      safePrice = price;
+    }
+
+    const nextWidth = bigMath.abs(liquidatedPrice - safePrice);
+
+    if (nextWidth * 2n <= halvedWidth) {
+      halvedWidth = nextWidth;
+      stepsWithoutHalving = 0;
+    } else {
+      stepsWithoutHalving++;
+    }
+
+    const stepSize = bigMath.abs(price - previousPrice);
+    const probeOffset = bigMath.max(price / (2n * LIQUIDATION_PRICE_PRECISION), 1n);
+    const otherEnd = marginUsd < 0n ? safePrice : liquidatedPrice;
+    const nextPrice =
+      stepSize * LIQUIDATION_PRICE_PRECISION <= price * 1000n
+        ? otherEnd > price
+          ? price + probeOffset
+          : price - probeOffset
+        : marginUsd === previousMarginUsd
+          ? (safePrice + liquidatedPrice) / 2n
+          : price - bigMath.mulDiv(marginUsd, price - previousPrice, marginUsd - previousMarginUsd);
+
+    previousPrice = price;
+    previousMarginUsd = marginUsd;
+    price = nextPrice;
+  }
+
+  const liquidationPrice =
+    estimate !== undefined && getIsBetween(estimate, safePrice, liquidatedPrice) ? estimate : liquidatedPrice;
+
+  return isLiquidatedAtMark && !getIsPastMark(liquidationPrice) ? priceJustPastMark : liquidationPrice;
+}
+
+/**
+ * The closed-form liquidation price with today's price impact and the pnl in full: the search's seed, and the result
+ * for GMX Solana. Undefined when the formula has no answer, e.g. a short's index-token collateral covering exactly its
+ * size in tokens, which doesn't mean the contract can't liquidate the position
+ */
+function getLiquidationPriceEstimate(
+  p: LiquidationPriceParams,
+  costs: {
+    liquidationCollateralUsd: bigint;
+    priceImpactDeltaUsd: bigint;
+    closingFeeUsd: bigint;
+    totalPendingFeesUsd: bigint;
+  }
+): bigint | undefined {
+  const {
+    sizeInUsd,
+    sizeInTokens,
+    collateralUsd,
+    collateralAmount,
+    marketInfo,
+    collateralToken,
+    pendingFundingFeesUsd,
+    pendingBorrowingFeesUsd,
+    isLong,
+  } = p;
+  const { liquidationCollateralUsd, priceImpactDeltaUsd, closingFeeUsd, totalPendingFeesUsd } = costs;
+  const { indexToken } = marketInfo;
   const totalFeesUsd = totalPendingFeesUsd + closingFeeUsd;
-
-  const effectiveMinCollateralUsd =
-    marketInfo.tradeMath === "gmsol" ? marketInfo.minCollateralUsd ?? minCollateralUsd : minCollateralUsd;
-  let liquidationCollateralUsd = applyFactor(sizeInUsd, marketInfo.minCollateralFactorForLiquidation);
-  if (marketInfo.tradeMath === "gmsol") {
-    liquidationCollateralUsd = getGmsolUsdAmount(liquidationCollateralUsd);
-  }
-  if (liquidationCollateralUsd < effectiveMinCollateralUsd) {
-    liquidationCollateralUsd = effectiveMinCollateralUsd;
-  }
-
-  let liquidationPrice: bigint;
 
   if (marketInfo.tradeMath === "gmsol" && getIsEquivalentTokens(collateralToken, indexToken)) {
     const fundingAmount =
@@ -413,7 +860,7 @@ export function getLiquidationPrice(p: {
     const numerator = isLong
       ? sizeInUsd + liquidationCollateralUsd + surchargeUsd
       : sizeInUsd - liquidationCollateralUsd - surchargeUsd;
-    liquidationPrice = bigMath.mulDiv(numerator, expandDecimals(1, indexToken.decimals), denominator);
+    return bigMath.mulDiv(numerator, expandDecimals(1, indexToken.decimals), denominator);
   } else if (getIsEquivalentTokens(collateralToken, indexToken)) {
     const fundingFeeAmount =
       p.fundingFeeAmount ??
@@ -441,7 +888,7 @@ export function getLiquidationPrice(p: {
       ? sizeInUsd + liquidationCollateralUsd - priceImpactDeltaUsd + fixedFeesUsd
       : sizeInUsd - liquidationCollateralUsd + priceImpactDeltaUsd - fixedFeesUsd;
 
-    liquidationPrice = bigMath.mulDiv(numerator, expandDecimals(1, indexToken.decimals), denominator);
+    return bigMath.mulDiv(numerator, expandDecimals(1, indexToken.decimals), denominator);
   } else if (getIsTokenTrackingPrice(collateralToken, indexToken)) {
     const indexPrice = getMarkPrice({ prices: indexToken.prices, isIncrease: false, isLong });
     const positionValueUsd = convertToUsd(sizeInTokens, indexToken.decimals, indexPrice)!;
@@ -460,7 +907,7 @@ export function getLiquidationPrice(p: {
       ? sizeInUsd + liquidationCollateralUsd - priceImpactDeltaUsd + fixedFeesUsd
       : sizeInUsd - liquidationCollateralUsd + priceImpactDeltaUsd - fixedFeesUsd;
 
-    liquidationPrice = bigMath.mulDiv(indexPrice, numerator, denominator);
+    return bigMath.mulDiv(indexPrice, numerator, denominator);
   } else {
     if (sizeInTokens == 0n) {
       return undefined;
@@ -468,22 +915,78 @@ export function getLiquidationPrice(p: {
 
     const remainingCollateralUsd = collateralUsd + priceImpactDeltaUsd - totalPendingFeesUsd - closingFeeUsd;
 
-    if (isLong) {
-      liquidationPrice =
-        ((liquidationCollateralUsd - remainingCollateralUsd + sizeInUsd) / sizeInTokens) *
-        expandDecimals(1, indexToken.decimals);
-    } else {
-      liquidationPrice =
-        ((liquidationCollateralUsd - remainingCollateralUsd - sizeInUsd) / -sizeInTokens) *
-        expandDecimals(1, indexToken.decimals);
-    }
+    return isLong
+      ? ((liquidationCollateralUsd - remainingCollateralUsd + sizeInUsd) / sizeInTokens) *
+          expandDecimals(1, indexToken.decimals)
+      : ((liquidationCollateralUsd - remainingCollateralUsd - sizeInUsd) / -sizeInTokens) *
+          expandDecimals(1, indexToken.decimals);
   }
+}
 
-  if (liquidationPrice <= 0) {
+export function getLiquidationPrice(p: LiquidationPriceParams) {
+  const {
+    sizeInUsd,
+    sizeInTokens,
+    marketInfo,
+    collateralToken,
+    pendingFundingFeesUsd,
+    pendingBorrowingFeesUsd,
+    minCollateralUsd,
+    isLong,
+  } = p;
+
+  if (sizeInUsd <= 0 || sizeInTokens <= 0) {
     return undefined;
   }
 
-  return liquidationPrice;
+  const { indexToken } = marketInfo;
+
+  const { priceImpactDeltaUsd, closingFeeUsd } = getLiquidationCloseCosts(p);
+  const totalPendingFeesUsd = getPositionPendingFeesUsd({ pendingFundingFeesUsd, pendingBorrowingFeesUsd });
+
+  const effectiveMinCollateralUsd =
+    marketInfo.tradeMath === "gmsol" ? marketInfo.minCollateralUsd ?? minCollateralUsd : minCollateralUsd;
+  let liquidationCollateralUsd = applyFactor(sizeInUsd, marketInfo.minCollateralFactorForLiquidation);
+  if (marketInfo.tradeMath === "gmsol") {
+    liquidationCollateralUsd = getGmsolUsdAmount(liquidationCollateralUsd);
+  }
+  if (liquidationCollateralUsd < effectiveMinCollateralUsd) {
+    liquidationCollateralUsd = effectiveMinCollateralUsd;
+  }
+
+  const liquidationPrice = getLiquidationPriceEstimate(p, {
+    liquidationCollateralUsd,
+    priceImpactDeltaUsd,
+    closingFeeUsd,
+    totalPendingFeesUsd,
+  });
+  const estimate = liquidationPrice !== undefined && liquidationPrice > 0n ? liquidationPrice : undefined;
+  const markPrice = getMarkPrice({ prices: indexToken.prices, isIncrease: false, isLong });
+
+  if (marketInfo.tradeMath === "gmsol" || markPrice <= 0n || collateralToken.prices.minPrice <= 0n) {
+    return estimate;
+  }
+
+  // the estimate above takes the impact at today's prices and the pnl in full, the contract takes the impact, the
+  // trader pnl cap and the collateral's min price at the liquidation price itself
+  const history = p.cappedPnlHistory;
+
+  return solveLiquidationPrice({
+    estimate,
+    markPrice,
+    isLong,
+    hasCappedPnlHistory: [
+      history?.realizedPnlUsd,
+      history?.realizedUncappedPnlUsd,
+      history?.cappedPnlPoolTokenAmount,
+      history?.cappedPnlAllowancePerPrice,
+    ].some((value) => value !== undefined && value !== 0n),
+    getMargin: (price) => {
+      const { remainingCollateralUsd, isPnlCapped, isInProfit } = getRemainingCollateralUsdAtIndexPrice(p, price);
+
+      return { price, marginUsd: remainingCollateralUsd - liquidationCollateralUsd, isPnlCapped, isInProfit };
+    },
+  });
 }
 
 export function getMinCollateralUsdForLiquidationPrice(p: {
@@ -876,6 +1379,7 @@ export function getPositionInfo(p: {
     sizeInTokens: position.sizeInTokens,
     markPrice,
     isLong: position.isLong,
+    cappedPnlHistory: position,
   });
 
   const pnlPercentage = collateralUsd !== 0n ? getBasisPoints(pnl, collateralUsd) : 0n;
@@ -999,6 +1503,7 @@ export function getPositionInfo(p: {
     pendingFundingFeesUsd,
     fundingFeeAmount: position.fundingFeeAmount,
     isLong: position.isLong,
+    cappedPnlHistory: position,
   });
 
   const indexName = getMarketIndexName({ indexToken, isSpotOnly: false });

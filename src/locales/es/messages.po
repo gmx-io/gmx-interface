@@ -13399,6 +13399,10 @@ msgstr "A los precios de Take-Profit y Stop-Loss, la posición restante exceder�
 msgid "Repeat transaction"
 msgstr "Repetir transacción"
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Allow buying GM in GLV-only markets"
+msgstr "Permitir la compra de GM en mercados exclusivos de GLV"
+
 #: src/components/OldSubaccountWithdraw/OldSubaccountWithdraw.tsx
 msgid "Withdrawn {balanceFormatted} to main account"
 msgstr "{balanceFormatted} retirados a la cuenta principal"

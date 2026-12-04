@@ -1204,6 +1204,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
           sizeInTokens: nextSizeInTokens,
           markPrice: indexPrice,
           isLong,
+          cappedPnlHistory: existingPosition,
         })
       : undefined;
 
@@ -1238,6 +1239,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
     isLong: isLong,
     userReferralInfo,
     feeDiscountFactor,
+    cappedPnlHistory: existingPosition,
   });
 
   let nextPendingImpactDeltaUsd =
