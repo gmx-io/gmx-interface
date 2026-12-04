@@ -1,5 +1,6 @@
 import {
   address,
+  createSolanaRpcFromTransport,
   getBase58Decoder,
   getBase64Encoder,
   getCompiledTransactionMessageDecoder,
@@ -193,6 +194,46 @@ describe("sendOrderTransactions", () => {
   });
 
   describe("preparation and preflight", () => {
+    it("preserves simulation failures decoded by Kit when their numeric fields become bigint TRD-158", async () => {
+      const { plan, sign } = await sendFixture();
+      for (const insufficientSol of [true, false]) {
+        const rpc = createSolanaRpcFromTransport(
+          async <TResponse>() =>
+            ({
+              jsonrpc: "2.0",
+              id: "simulation",
+              result: {
+                context: { slot: 1 },
+                value: {
+                  err: { InstructionError: [6, { Custom: 1 }] },
+                  logs: insufficientSol
+                    ? [
+                        "Program 11111111111111111111111111111111 invoke [1]",
+                        "Transfer: insufficient lamports 244837829, need 250000000",
+                        "Program 11111111111111111111111111111111 failed: custom program error: 0x1",
+                      ]
+                    : [],
+                },
+              },
+            }) as TResponse
+        );
+        transport.rpc.simulateTransaction.mockImplementation(rpc.simulateTransaction);
+        const error = await send(plan, { signTransaction: sign }).catch((error) => error);
+        expect(classifyOrderFailure(error, false)).toMatchObject({
+          submission: "failed",
+          signatures: [],
+          insufficientSol,
+          failure: insufficientSol ? "insufficientSol" : undefined,
+        });
+        if (!insufficientSol) {
+          expect(error.message).toBe('Solana simulation failed: {"InstructionError":["6",{"Custom":"1"}]}');
+        }
+      }
+      expect(sign).not.toHaveBeenCalled();
+      expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
     it.each([
       [false, 0n, 0],
       [true, 0n, 1],

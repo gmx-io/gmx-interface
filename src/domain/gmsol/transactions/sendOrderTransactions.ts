@@ -113,7 +113,8 @@ const getTransactionMessageBase64 = (bytes: Uint8Array) =>
 // The runtime refuses a fee or rent the wallet cannot pay, and the System program logs a transfer it cannot fund.
 function requireGmsolSimulationSuccess({ err, logs }: { err: SolanaTransactionError | null; logs: string[] | null }) {
   if (err === null) return;
-  throw getGmsolTransactionFailure({ error: err, logs }, new Error(`Solana simulation failed: ${JSON.stringify(err)}`));
+  const diagnostic = JSON.stringify(err, (_, value) => (typeof value === "bigint" ? value.toString() : value));
+  throw getGmsolTransactionFailure({ error: err, logs }, new Error(`Solana simulation failed: ${diagnostic}`));
 }
 
 /** Real RPC simulation, including the wallet's post-creation SOL balance; never prompts a wallet. */
