@@ -73,7 +73,7 @@ function recordPerformance(page: Page) {
   const received = new Map<string, Record<string, string>>();
   page.on("response", async (response) => {
     const url = new URL(response.url());
-    if (!response.ok() || url.pathname !== "/performance/annualized" || url.searchParams.get("address")) return;
+    if (!response.ok() || url.pathname !== "/v1/performance/annualized" || url.searchParams.get("address")) return;
     const json = await response.json().catch(() => undefined);
     if (!Array.isArray(json)) return;
     received.set(
