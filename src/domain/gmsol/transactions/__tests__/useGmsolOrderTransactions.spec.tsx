@@ -459,7 +459,8 @@ describe("settling an earlier order", () => {
         expect(classifyOrderFailure(outcome, false), label).toMatchObject({
           submission: "failed",
           failure: undefined,
-          signatures: [],
+          signatures: [signature],
+          insufficientSol: false,
         });
       } else {
         expect(outcome, label).toEqual(expected);
