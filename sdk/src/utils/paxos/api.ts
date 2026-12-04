@@ -7,6 +7,8 @@ import type {
   TransitOrder,
   TransitOrdersParams,
   TransitOrdersResponse,
+  TransitPrice,
+  TransitPriceParams,
   TransitQuote,
   TransitQuoteParams,
   TransitRoute,
@@ -76,6 +78,21 @@ export async function fetchApiTransitQuote(ctx: { api: IHttp }, params: TransitQ
   return parseQuote(raw);
 }
 
+export async function fetchApiTransitPrice(ctx: { api: IHttp }, params: TransitPriceParams): Promise<TransitPrice> {
+  const raw: any = await ctx.api.fetchJson("/v1/paxos/transit/orders/price", {
+    query: {
+      userAddress: params.userAddress,
+      offerAsset: params.offerAsset,
+      wantAsset: params.wantAsset,
+      offerAmount: params.offerAmount.toString(),
+      sourceChainId: params.sourceChainId,
+      destinationChainId: params.destinationChainId,
+      feeTier: params.feeTier,
+    },
+  });
+  return parsePrice(raw);
+}
+
 export async function fetchApiTransitOrder(ctx: { api: IHttp }, params: { orderId: string }): Promise<TransitOrder> {
   const raw: any = await ctx.api.fetchJson(`/v1/paxos/transit/orders/${encodeURIComponent(params.orderId)}`);
   return parseOrder(raw.order);
@@ -121,6 +138,12 @@ function parseQuote(raw: any): TransitQuote {
       functionName: raw.transaction.functionName,
       args: raw.transaction.args,
     },
+    ...parsePrice(raw),
+  };
+}
+
+function parsePrice(raw: any): TransitPrice {
+  return {
     amountOut: BigInt(raw.amountOut),
     protocolFee: BigInt(raw.protocolFee),
     fillCostFee: BigInt(raw.fillCostFee),

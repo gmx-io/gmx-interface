@@ -143,6 +143,7 @@ export function usePositionEditorData({ operation }: Options) {
       pendingBorrowingFeesUsd: 0n,
       isLong: position.isLong,
       minCollateralUsd,
+      cappedPnlHistory: position,
     });
 
     return {

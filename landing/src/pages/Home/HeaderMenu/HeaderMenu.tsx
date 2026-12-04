@@ -79,9 +79,9 @@ export function HeaderMenu() {
             </p>
             <div className="flex flex-row gap-20">
               {SOCIAL_LINKS.map((link) => (
-                <button key={link.name} onClick={link.onClick}>
+                <a key={link.name} href={link.link} target="_blank" rel="noopener noreferrer" aria-label={link.name}>
                   <link.IconComponent className="size-20" />
-                </button>
+                </a>
               ))}
             </div>
           </div>

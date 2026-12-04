@@ -232,10 +232,10 @@ describe("getExternalSwapRequestKey", () => {
     ).toEqual(toKey);
   });
 
-  it("produces distinct structural keys for distinct slippage values", () => {
+  it("produces keys that don't match for distinct slippage values", () => {
     const a = getExternalSwapRequestKey({ ...base, slippage: 50 });
     const b = getExternalSwapRequestKey({ ...base, slippage: 100 });
-    expect(a!.structuralKey).not.toEqual(b!.structuralKey);
+    expect(externalSwapRequestKeysMatch(a, b)).toBe(false);
   });
 
   it("produces distinct structural keys for distinct token pairs", () => {

@@ -101,6 +101,7 @@ export const CLOSING_POOLS_LP_NOTICE_DISMISSED_KEY = "closing-pools-lp-notice-di
 const DEBUG_MULTICALL_BATCHING_KEY = "debug-multicall-batching";
 // older builds set it on any permit error and never cleared it
 export const LEGACY_PERMITS_DISABLED_KEY = "permits-disabled";
+export const DEBUG_ALLOW_GLV_ONLY_GM_DEPOSITS_KEY = "debug-allow-glv-only-gm-deposits";
 export const DEBUG_TOKEN_PERMITS_ENABLED_KEY = "debug-token-permits-enabled";
 export const DEBUG_WALLET_BATCHING_ENABLED_KEY = "debug-wallet-batching-enabled";
 
@@ -117,6 +118,8 @@ export const TRADEBOX_SIZE_DENOMINATION_KEY = "tradebox-size-denomination";
 export const CLOSE_SIZE_DENOMINATION_KEY = "close-size-in-tokens";
 
 export const CHART_LINES_SIZE_DENOMINATION_KEY = "chart-lines-size-in-tokens";
+
+export const CHART_HEIGHT_KEY = "chart-height";
 
 export const CONFIRM_ORDER_SIGNATURES_KEY = "confirm-order-signatures";
 
