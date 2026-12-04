@@ -81,7 +81,10 @@ export const GmTokensBalanceInfo = ({
       <MultichainBalanceTooltip multichainBalances={multichainBalances} symbol={symbol} decimals={token?.decimals} />
     );
   }, [hasChainBalances, balanceUsd, multichainBalances, symbol, token?.decimals]);
-  const hasStakedBreakdown = token?.stakedBalance !== undefined && token.walletBalance !== undefined;
+  const hasStakedBreakdown =
+    token?.stakedBalance !== undefined &&
+    token.walletBalance !== undefined &&
+    (token.walletBalance > 0n || token.stakedBalance > 0n);
   const hasEarnedFees = earnedTotal !== undefined || earnedRecently !== undefined;
   const hasEstimated365dFees = earnedExpected365d !== undefined && earnedExpected365d > 0n;
   const shouldShowFeesLoading = !isGlv && isUserEarningsLoading && balance !== 0n;
