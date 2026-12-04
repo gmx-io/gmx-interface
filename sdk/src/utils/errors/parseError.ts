@@ -105,7 +105,7 @@ const URL_REGEXP =
 
 // Addresses, hashes and calldata differ per user: they would split one error into many groups and leak into them.
 // The match stops before a following "0x", so the second of two glued values is replaced too.
-const HEX_VALUE_REGEXP = /0x(?:(?!0x)[0-9a-fA-F]){9,}/g;
+const HEX_VALUE_REGEXP = /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}/g;
 const HEX_VALUE_PLACEHOLDER = "<hex>";
 
 const MAX_ERRORS_DEPTH = 1;
