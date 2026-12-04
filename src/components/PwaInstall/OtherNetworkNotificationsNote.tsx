@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/macro";
 import cx from "classnames";
 
-import { ARBITRUM, getChainName } from "config/chains";
+import { ARBITRUM, getChainName, type NetworkId } from "config/chains";
 
 import BellIcon from "img/ic_bell.svg?react";
 
@@ -10,27 +10,28 @@ import { usePwaState } from "./pwaStore";
 
 /**
  * Notifications cover Arbitrum only. On the trade page, when they're on and the person looks at their positions on
- * another network, one line above the list says those positions get none. The notifications state is a placeholder:
- * the build task reads it from the Notifications tab's state.
+ * another network, one line above the list says those positions get none. It reads the selected network, not the EVM
+ * chainId, which stays on Arbitrum while Solana is selected. The notifications state is a placeholder: the build task
+ * reads it from the Notifications tab's state.
  */
 export function OtherNetworkNotificationsNote({
-  chainId,
+  networkId,
   hasPositions,
   isMobile,
 }: {
-  chainId: number;
+  networkId: NetworkId;
   hasPositions: boolean;
   isMobile: boolean;
 }) {
   const { notifications } = usePwaState();
 
-  const isVisible = notifications === "on" && chainId !== ARBITRUM && hasPositions;
+  const isVisible = notifications === "on" && networkId !== ARBITRUM && hasPositions;
 
   if (!getIsPwaInstallUiEnabled() || !isVisible) {
     return null;
   }
 
-  const name = getChainName(chainId) as string | undefined;
+  const name = getChainName(networkId) as string | undefined;
   const chainName = name && name !== "Unknown" ? name : "";
 
   // On phones and tablets the positions are separate cards, so the note is its own rounded block with the card gap.

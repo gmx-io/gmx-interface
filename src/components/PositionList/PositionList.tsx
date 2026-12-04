@@ -16,6 +16,7 @@ import { PositionInfo } from "domain/synthetics/positions";
 import type { PositionsLifecycleFees } from "domain/synthetics/positions/lifetimeFees";
 import { usePositionsLifecycleFees } from "domain/synthetics/positions/usePositionsLifecycleFees";
 import { TradeMode } from "domain/synthetics/trade";
+import { useChainId } from "lib/chains";
 import { getByKey } from "lib/objects";
 import { userAnalytics } from "lib/userAnalytics";
 import { SharePositionClickEvent } from "lib/userAnalytics/types";
@@ -60,6 +61,8 @@ export function PositionList(p: Props) {
   } = p;
   const positionsInfoData = usePositionsInfoData();
   const chainId = useSelector(selectChainId);
+  // The Arbitrum-only notifications note needs the selected network: chainId stays on Arbitrum while Solana is selected.
+  const { networkId } = useChainId();
   const showPnlAfterFees = useSelector(selectShowPnlAfterFees);
   const [isPositionShareModalOpen, setIsPositionShareModalOpen] = useState(false);
   const [positionToShareKey, setPositionToShareKey] = useState<string>();
@@ -116,7 +119,7 @@ export function PositionList(p: Props) {
         </AlertInfo>
       )}
       {p.showOtherNetworkNotificationsNote ? (
-        <OtherNetworkNotificationsNote chainId={chainId} hasPositions={positions.length > 0} isMobile={isMobile} />
+        <OtherNetworkNotificationsNote networkId={networkId} hasPositions={positions.length > 0} isMobile={isMobile} />
       ) : null}
       {isMobile && (
         <>
