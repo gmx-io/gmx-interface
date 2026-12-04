@@ -103,8 +103,9 @@ export type ErrorData = {
 const URL_REGEXP =
   /((?:http[s]?:\/\/.)?(?:www\.)?[-a-zA-Z0-9@%._\\+~#=]{2,256}\.[a-z]{2,6}\b(?::\d+)?)(?:[-a-zA-Z0-9@:%_\\+.~#?&\\/\\/=]*)/gi;
 
-// Addresses, hashes and calldata differ per user: they would split one error into many groups and leak into them
-const HEX_VALUE_REGEXP = /0x[0-9a-fA-F]{9,}/g;
+// Addresses, hashes and calldata differ per user: they would split one error into many groups and leak into them.
+// The match stops before a following "0x", so the second of two glued values is replaced too.
+const HEX_VALUE_REGEXP = /0x(?:(?!0x)[0-9a-fA-F]){9,}/g;
 const HEX_VALUE_PLACEHOLDER = "<hex>";
 
 const MAX_ERRORS_DEPTH = 1;
