@@ -34,27 +34,34 @@ function persistStartupErrors() {
   }
 }
 
-/** Returns true when the error went to metrics now, false when it waits for a later load that starts metrics */
-export function reportStartupError(error: unknown, source: string) {
+/**
+ * Sends the error to metrics now, or queues it for a later load that starts metrics.
+ * A queued error comes with a callback that drops it, for when it got reported another way.
+ */
+export function reportStartupError(error: unknown, source: string): (() => void) | undefined {
   if (reporter) {
     try {
       reporter(error instanceof Error ? error : new Error(String(error)), source);
-      return true;
+      return undefined;
     } catch {
       // Preserve the error until reporting is available again.
     }
   }
 
-  pendingErrors.push({
+  const pending: StartupError = {
     message: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
     stack: error instanceof Error ? error.stack : undefined,
     source,
-  });
+  };
+  pendingErrors.push(pending);
   pendingErrors = pendingErrors.slice(-MAX_STARTUP_ERRORS);
 
   persistStartupErrors();
 
-  return false;
+  return () => {
+    pendingErrors = pendingErrors.filter((queued) => queued !== pending);
+    persistStartupErrors();
+  };
 }
 
 export function setStartupErrorReporter(reportError: (error: Error, source: string) => void) {

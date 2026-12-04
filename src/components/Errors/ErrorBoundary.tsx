@@ -167,7 +167,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
     // A crash on the first render happens before metrics starts sending, so its queued report would never leave
     if (!metrics.fetcher) {
-      reportAppLoadErrorNow(`ErrorBoundary.${this.props.id}`, error);
+      void reportAppLoadErrorNow(`ErrorBoundary.${this.props.id}`, error);
     }
   }
 

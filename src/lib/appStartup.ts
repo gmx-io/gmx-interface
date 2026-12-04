@@ -3,7 +3,7 @@ import { getIsReloadingFromNetwork } from "lib/pwa/recoveryNavigation";
 
 declare global {
   interface Window {
-    __reportAppLoadError?: (source: string, message: string) => void;
+    __reportAppLoadError?: (source: string, message: string) => Promise<boolean>;
   }
 }
 
@@ -30,12 +30,21 @@ export function showAppLoadError(error: unknown) {
     return;
   }
 
-  if (!reportStartupError(error, "app.startup")) {
-    reportAppLoadErrorNow("app.startup", error);
+  const discardQueuedCopy = reportStartupError(error, "app.startup");
+
+  // Without this, a later load in the same tab would report the error a second time
+  if (discardQueuedCopy) {
+    void reportAppLoadErrorNow("app.startup", error).then((isSent) => {
+      if (isSent) {
+        discardQueuedCopy();
+      }
+    });
   }
 }
 
 /** Sends the report straight from the page script in index.html, for when the app's metrics never started */
-export function reportAppLoadErrorNow(source: string, error: unknown) {
-  window.__reportAppLoadError?.(source, error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+export function reportAppLoadErrorNow(source: string, error: unknown): Promise<boolean> {
+  const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+
+  return window.__reportAppLoadError?.(source, message) ?? Promise.resolve(false);
 }

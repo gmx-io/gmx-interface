@@ -285,7 +285,8 @@
       window.__reportAppLoadError = function (source, message) {
         try {
           var scrub = function (text) {
-            return String(text).replace(/0x[0-9a-fA-F]{9,}/g, function (hex) {
+            // Stops before a following "0x", so the second of two glued values is masked too
+            return String(text).replace(/0x(?:(?!0x)[0-9a-fA-F]){9,}/g, function (hex) {
               return hex.length === 42 ? "<address>" : hex.length === 66 ? "<hash>" : "<data>";
             });
           };
@@ -311,13 +312,21 @@
               uiTimestamp: Date.now(),
             },
           };
-          fetch("https://arbitrum-api.gmxinfra.io/report/ui/batch_report", {
+          return fetch("https://arbitrum-api.gmxinfra.io/report/ui/batch_report", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ items: [{ type: "event", payload: payload }] }),
             keepalive: true,
-          }).catch(function () {});
-        } catch (e) {}
+          })
+            .then(function (res) {
+              return res.ok;
+            })
+            .catch(function () {
+              return false;
+            });
+        } catch (e) {
+          return Promise.resolve(false);
+        }
       };
       window.addEventListener(
         "error",

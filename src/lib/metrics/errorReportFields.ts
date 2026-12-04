@@ -118,7 +118,7 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
 function normalizeMessage(message: string) {
   return (
     message
-      .replace(/0x[0-9a-fA-F]+|<address>|<hash>|<data>|\b[0-9a-fA-F]{16,}\b/g, "<hex>")
+      .replace(/0x(?:(?!0x)[0-9a-fA-F])+|<address>|<hash>|<data>|\b[0-9a-fA-F]{16,}\b/g, "<hex>")
       // Vite file hashes change with every build
       .replace(/-[\w-]{8}\.(js|css)\b/g, "-<build>.$1")
       .replace(/https?:\/\/[^\s"'`)]+/g, "<url>")
