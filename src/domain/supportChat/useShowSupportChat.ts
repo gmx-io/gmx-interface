@@ -7,13 +7,23 @@ import { SUPPORT_CHAT_LAST_CONNECTED_STATE_KEY } from "config/localStorage";
 import { useChainId } from "lib/chains";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import useSearchParams from "lib/useSearchParams";
+import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
 
 import { SUPPORT_CHAT_OPENED_WITHOUT_WALLET_SESSION_KEY } from "./constants";
 
 export function useShowSupportChat() {
-  const { isConnected } = useAccount();
-  const isWalletInitializing = useIsWalletInitializing();
+  const { networkId } = useChainId();
+  const isSolana = isSolanaNetwork(networkId);
+
+  const { isConnected: isEvmConnected } = useAccount();
+  const isEvmWalletInitializing = useIsWalletInitializing();
+  const solanaSession = useSolanaWalletSession();
+
+  // The wallet state of the selected network decides: a Solana-only session has no wagmi account.
+  const isConnected = isSolana ? Boolean(solanaSession.address) : isEvmConnected;
+  const isWalletInitializing = isSolana ? solanaSession.isRestoring : isEvmWalletInitializing;
+
   const [lastConnectedState, setLastConnectedState] = useLocalStorageSerializeKey<boolean>(
     SUPPORT_CHAT_LAST_CONNECTED_STATE_KEY,
     false
@@ -28,12 +38,7 @@ export function useShowSupportChat() {
 
   const showWhileConnecting = isWalletInitializing && lastConnectedState;
 
-  // Hidden on Solana until the chat supports Solana wallets and the SOLANA environment (TRD-151).
-  const { networkId } = useChainId();
-  const isSupportChatAvailable = !isSolanaNetwork(networkId);
-
-  const shouldShowSupportChat =
-    isSupportChatAvailable && (isConnected || showWhileConnecting || wasOpenedWithoutWallet);
+  const shouldShowSupportChat = isConnected || showWhileConnecting || wasOpenedWithoutWallet;
 
   useEffect(() => {
     if (shouldOpenChatOnBoot) {
@@ -56,5 +61,6 @@ export function useShowSupportChat() {
   return {
     shouldShowSupportChat,
     shouldOpenChatOnBoot,
+    isSolana,
   };
 }
