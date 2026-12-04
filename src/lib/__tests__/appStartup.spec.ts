@@ -1,8 +1,10 @@
+import Bowser from "bowser";
 import { readFileSync } from "node:fs";
 import { cwd } from "node:process";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AB_FLAG_STORAGE_KEY, PRODUCTION_PREVIEW_KEY, SELECTED_NETWORK_LOCAL_STORAGE_KEY } from "config/localStorage";
+import { SESSION_ID_KEY } from "lib/userAnalytics/sessionId";
 import { ARBITRUM } from "sdk/configs/chains";
 import { getOracleKeeperFallbackUrls, getOracleKeeperUrl } from "sdk/configs/oracleKeeper";
 
@@ -104,6 +106,7 @@ describe("app load failure report", () => {
       "extension",
     ],
     ["a thrown string", `Invalid calldata ${CALLDATA}`, "app"],
+    ["a thrown object", { code: -1, message: "Something odd happened" }, "app"],
     // Metrics cuts a message at 500 characters
     ["a long message", createError(Array.from({ length: 200 }, (_, i) => i + 1000).join(" ")), "app"],
   ])(
@@ -132,6 +135,7 @@ describe("app load failure report", () => {
     localStorage.setItem(PRODUCTION_PREVIEW_KEY, "1");
     localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, "8453");
     localStorage.setItem(AB_FLAG_STORAGE_KEY, JSON.stringify({ abSdk3: { enabled: true } }));
+    localStorage.setItem(SESSION_ID_KEY, "session-1");
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     );
@@ -151,6 +155,8 @@ describe("app load failure report", () => {
     });
     expect(payload.customFields).toMatchObject({
       errorSource: "app.startup",
+      reportId: expect.any(String),
+      sessionId: "session-1",
       errorName: "TypeError",
       errorMessage: expect.stringContaining("Bad call 0xa9059cbb<data>"),
       errorGroup: `TypeError: Bad call <hex> ${"x".repeat(24)}`,
@@ -183,7 +189,7 @@ describe("app load failure report", () => {
       "Safari",
       "tablet",
     ],
-  ])("names the browser of %s", async (userAgent, browserName, platform) => {
+  ])("names the browser of %s as the app's parser does", async (userAgent, browserName, platform) => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
     const { showAppLoadError } = await import("lib/appStartup");
@@ -191,7 +197,13 @@ describe("app load failure report", () => {
     showAppLoadError(createError("Load failed"));
     await flush();
 
-    expect(getSent()[0].customFields).toMatchObject({ browserName, platform });
+    const parsed = Bowser.parse(userAgent);
+    expect([parsed.browser.name, parsed.platform.type]).toEqual([browserName, platform]);
+    expect(getSent()[0].customFields).toMatchObject({
+      browserName,
+      browserVersion: parsed.browser.version,
+      platform,
+    });
   });
 
   it("sends the report when cookies and site storage are blocked", async () => {
@@ -272,7 +284,6 @@ describe("app load failure report", () => {
 
     expect(handedToApp.mock.calls.map(([error, source]) => [error.message, source])).toEqual([
       ["Ue is not defined", "globalError"],
-      ["Ue is not defined", "globalError"],
     ]);
 
     // A load that never renders sends them itself: after 60 seconds, keeping a copy until a send succeeds
@@ -288,13 +299,16 @@ describe("app load failure report", () => {
     document.querySelector("script[type=module]")?.dispatchEvent(new Event("error"));
     document.querySelector("script[type=module]")?.remove();
     document.getElementById("app-loading")?.remove();
-    // Or when the page closes, with no copy, since the step that would drop it doesn't outlive the page.
-    // It keeps at most 3 errors and sends at most 3 reports per page
+    // Or when the page closes. It keeps 3 different errors and sends at most 3 reports per page
     window.__appErrorsBeforeStart = [];
-    ["e is not defined", "t is not defined", "r is not defined", "s is not defined"].forEach((message) =>
-      fail(ownScript, message)
+    ["e is not defined", "e is not defined", "t is not defined", "r is not defined", "s is not defined"].forEach(
+      (message) => fail(ownScript, message)
     );
-    expect(window.__appErrorsBeforeStart).toHaveLength(3);
+    expect(window.__appErrorsBeforeStart?.map((error) => (error instanceof Error ? error.message : error))).toEqual([
+      "e is not defined",
+      "t is not defined",
+      "r is not defined",
+    ]);
     window.dispatchEvent(new Event("pagehide"));
     await vi.runAllTimersAsync();
 
@@ -309,16 +323,18 @@ describe("app load failure report", () => {
       errorStack: expect.stringContaining("index-AbCd1234.js"),
       errorFingerprint: "app.beforeStart:TypeError: Cannot read properties of undefined (re",
     });
-    // The next load sends the kept copies with the same kind and fingerprint, marked as replayed
+    // The next load sends the kept copies with the same kind, fingerprint and reportId, marked as replayed
     const replayed = await startNextLoad();
     expect(replayed).toEqual(
-      sent.slice(0, 2).map(({ customFields }) =>
+      sent.map(({ customFields }) =>
         expect.objectContaining({
           errorSource: customFields.errorSource,
           errorKind: customFields.errorKind,
           errorFingerprint: customFields.errorFingerprint,
+          reportId: customFields.reportId,
           isReplayed: true,
           errorVersion: "%VITE_APP_VERSION%",
+          errorTime: expect.any(Number),
         })
       )
     );

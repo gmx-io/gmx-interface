@@ -4,6 +4,8 @@ import { getIsReloadingFromNetwork } from "lib/pwa/recoveryNavigation";
 
 type AppLoadErrorReport = {
   source: string;
+  // Also on the copy a later load may send, so a count can skip it if both arrive
+  reportId: string;
   name?: string;
   message: string;
   stack?: string;
@@ -57,10 +59,10 @@ export function showAppLoadError(error: unknown) {
  * A queued copy waits for the next load until that send succeeds, so a reload mid-send can't lose it.
  */
 export function reportAppLoadError(source: string, error: unknown) {
-  const discardQueuedCopy = reportStartupError(error, source);
+  const queuedCopy = reportStartupError(error, source);
 
   // Metrics already runs and has sent it
-  if (!discardQueuedCopy) {
+  if (!queuedCopy) {
     return;
   }
 
@@ -71,11 +73,19 @@ export function reportAppLoadError(source: string, error: unknown) {
     errorMessage: message,
     errorStack: stack,
   });
-  const report = { source, name, message, stack, kind: errorKind, fingerprint: errorFingerprint };
+  const report = {
+    source,
+    reportId: queuedCopy.reportId,
+    name,
+    message,
+    stack,
+    kind: errorKind,
+    fingerprint: errorFingerprint,
+  };
 
   void (window.__reportAppLoadError?.(report) ?? Promise.resolve(false)).then((isSent) => {
     if (isSent) {
-      discardQueuedCopy();
+      queuedCopy.discard();
     }
   });
 }

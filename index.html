@@ -367,6 +367,7 @@
               version: "%VITE_APP_VERSION%",
               customFields: {
                 errorSource: report.source,
+                reportId: report.reportId,
                 errorName: report.name,
                 errorMessage: scrub(report.message).slice(0, 500),
                 errorGroup: group(report.message, 50),
@@ -426,16 +427,20 @@
           } catch (e) {}
         };
         var reportedFromPage = [];
-        // Without the app's code: the source and the error group are the fingerprint. The app's next load in this tab
-        // sends the kept copy, with the same kind and fingerprint, if this send fails. Not when the page is closing:
-        // the send outlives the page, but the step that drops the copy doesn't
-        var reportFromPage = function (source, kind, error, isPageClosing) {
-          var message = error instanceof Error ? error.name + ": " + error.message : String(error);
+        var getErrorKey = function (error) {
+          return error instanceof Error ? error.name + ": " + error.message : String(error);
+        };
+        // Without the app's code: the source and the error group are the fingerprint. A copy is kept with the same
+        // reportId until the keeper takes the report, and the app's next load in this tab sends it. If the page
+        // closes or the app starts during the send, both can arrive, and the reportId tells them apart
+        var reportFromPage = function (source, kind, error) {
+          var message = getErrorKey(error);
           var key = source + "|" + message;
           if (reportedFromPage.length >= MAX_PAGE_REPORTS || reportedFromPage.indexOf(key) !== -1) return;
           reportedFromPage.push(key);
           var report = {
             source: source,
+            reportId: key + "|" + Date.now(),
             name: error instanceof Error ? error.name : "Error",
             message: message,
             stack: error && error.stack,
@@ -443,7 +448,7 @@
             fingerprint: source + ":" + group(message, 50),
           };
           var kept = {
-            id: key + "|" + Date.now(),
+            id: report.reportId,
             name: report.name,
             message: message,
             stack: report.stack,
@@ -452,11 +457,9 @@
             time: Date.now(),
             fields: { errorKind: kind, errorFingerprint: report.fingerprint },
           };
-          if (!isPageClosing) {
-            updateKeptErrors(function (errors) {
-              return errors.concat([kept]);
-            });
-          }
+          updateKeptErrors(function (errors) {
+            return errors.concat([kept]);
+          });
           window.__reportAppLoadError(report).then(function (isSent) {
             if (isSent) {
               updateKeptErrors(function (errors) {
@@ -471,11 +474,11 @@
         // src/lib/appStartup.ts takes these once the app renders; until then the app's own handler isn't set up
         window.__appErrorsBeforeStart = [];
         var startTimer;
-        var reportErrorsBeforeStart = function (event) {
+        var reportErrorsBeforeStart = function () {
           var errors = window.__appErrorsBeforeStart;
           window.__appErrorsBeforeStart = undefined;
           (errors || []).forEach(function (error) {
-            reportFromPage("app.beforeStart", "app", error, Boolean(event && event.type === "pagehide"));
+            reportFromPage("app.beforeStart", "app", error);
           });
         };
         window.addEventListener("pagehide", reportErrorsBeforeStart);
@@ -492,8 +495,12 @@
               window.__appErrorsBeforeStart &&
               (file.indexOf(location.origin + "/assets/") === 0 || file.indexOf(location.origin + "/src/") === 0)
             ) {
-              if (window.__appErrorsBeforeStart.length < MAX_PAGE_REPORTS) {
-                window.__appErrorsBeforeStart.push(event.error || event.message);
+              var error = event.error || event.message;
+              var isKnown = window.__appErrorsBeforeStart.some(function (known) {
+                return getErrorKey(known) === getErrorKey(error);
+              });
+              if (!isKnown && window.__appErrorsBeforeStart.length < MAX_PAGE_REPORTS) {
+                window.__appErrorsBeforeStart.push(error);
               }
               startTimer = startTimer || setTimeout(reportErrorsBeforeStart, START_TIMEOUT_MS);
             }

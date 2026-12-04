@@ -22,6 +22,7 @@ type ReportedErrorData = {
   metricType?: unknown;
   errorKind?: unknown;
   errorFingerprint?: unknown;
+  isReplayed?: unknown;
 };
 
 const EXTENSION_STACK_REGEX = /(?:chrome|moz|safari|safari-web)-extension:\/\/|user-script:/;
@@ -204,8 +205,8 @@ function hashText(text: string) {
 
 /** Has no imports beyond the SDK's error types, so the startup code can classify a failed load too */
 export function getErrorReportFields(event: string, data: ReportedErrorData): ErrorReportFields {
-  // index.html keeps its own reports with the kind and fingerprint it sent them with
-  if (getIsErrorKind(data.errorKind) && typeof data.errorFingerprint === "string") {
+  // A copy index.html kept is replayed with the kind and fingerprint it was sent with
+  if (data.isReplayed === true && getIsErrorKind(data.errorKind) && typeof data.errorFingerprint === "string") {
     return { errorKind: data.errorKind, errorFingerprint: data.errorFingerprint };
   }
 

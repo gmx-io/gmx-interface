@@ -21,7 +21,7 @@ describe("startup error reporting", () => {
     expect(report).toHaveBeenCalledWith(
       expect.objectContaining({ message: "TypeError: Import failed" }),
       "app.startup",
-      expect.objectContaining({ isReplayed: true })
+      expect.objectContaining({ isReplayed: true, reportId: expect.any(String), errorTime: expect.any(Number) })
     );
 
     vi.resetModules();
@@ -52,6 +52,35 @@ describe("startup error reporting", () => {
       "app.scriptLoad",
       expect.anything()
     );
+  });
+
+  it("drops only its own copy, even for errors queued in the same millisecond", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1);
+    const { reportStartupError, setStartupErrorReporter } = await import("./startupErrors");
+    const first = reportStartupError(new Error("first"), "app.startup");
+    reportStartupError(new Error("second"), "app.startup");
+    first?.discard();
+    const report = vi.fn();
+    setStartupErrorReporter(report);
+    expect(report.mock.calls.map(([error]) => error.message)).toEqual(["Error: second"]);
+  });
+
+  it("keeps errors in memory when session storage can't be written", async () => {
+    vi.doMock("lib/pwa/sessionStorage", () => ({
+      getSessionStorage: () => ({
+        getItem: () => null,
+        setItem: () => {
+          throw new DOMException("Storage full", "QuotaExceededError");
+        },
+        removeItem: () => undefined,
+      }),
+    }));
+    const { reportStartupError, setStartupErrorReporter } = await import("./startupErrors");
+    vi.doUnmock("lib/pwa/sessionStorage");
+    reportStartupError(new Error("Import failed"), "app.i18n");
+    const report = vi.fn();
+    setStartupErrorReporter(report);
+    expect(report).toHaveBeenCalledOnce();
   });
 
   it("keeps errors in memory when session storage is unavailable", async () => {

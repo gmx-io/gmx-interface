@@ -15,7 +15,9 @@ describe("getErrorReportFields", () => {
     ["error", { errorSource: "connectModal.connectOrCreateWallet", errorMessage: "exited_auth_flow" }, "user"],
     ["support.debugLog", NEUTRAL, "user"],
     ["error", { errorName: "Error", errorMessage: "Error: exited_auth_flow" }, "user"],
-    ["error", { ...NEUTRAL, errorKind: "network", errorFingerprint: "app.scriptLoad:Failed to load" }, "network"],
+    ["error", { ...NEUTRAL, isReplayed: true, errorKind: "network", errorFingerprint: "app.scriptLoad:x" }, "network"],
+    ["error", { ...NEUTRAL, isReplayed: true, errorKind: "unknown", errorFingerprint: "app.scriptLoad:x" }, "app"],
+    ["error", { ...NEUTRAL, errorKind: "network", errorFingerprint: "app.scriptLoad:x" }, "app"],
     ["error", { ...NEUTRAL, contractError: "InsufficientMultichainBalance" }, "user"],
     ["limitOrder.failed", { errorContext: "execution", reason: "USER_INITIATED_CANCEL" }, "user"],
     [
@@ -141,7 +143,9 @@ describe("getErrorReportFields", () => {
       expect(fingerprint(first)).toBe(fingerprint(second));
     }
     expect(fingerprint("Error: Error: boom")).toBe(fingerprint("boom"));
-    expect(getErrorReportFields("error", { errorKind: "network", errorFingerprint: "app.scriptLoad:x" })).toEqual({
+    expect(
+      getErrorReportFields("error", { isReplayed: true, errorKind: "network", errorFingerprint: "app.scriptLoad:x" })
+    ).toEqual({
       errorKind: "network",
       errorFingerprint: "app.scriptLoad:x",
     });
