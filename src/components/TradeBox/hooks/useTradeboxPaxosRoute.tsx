@@ -278,7 +278,7 @@ export function useTradeboxPaxosRoute({
     tokenAddress: fromToken?.address,
     spender: paxosTransitConfig?.stationAddress,
     amount: fromTokenAmount,
-    isEnabled: isSmartWallet && step === "idle",
+    isEnabled: isSmartWallet && step === "idle" && activePaxosRoute !== undefined,
   });
 
   const pendingConversion = useMemo(() => {
