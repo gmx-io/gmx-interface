@@ -53,7 +53,6 @@ export function composeGmsolGlvs({
         shortToken,
         isSameCollaterals: glv.longTokenAddress === glv.shortTokenAddress,
         isSpotOnly: false,
-        name: glv.name,
         data: glv.data,
         isGlv: true,
         isBackingByGmSupply: true,
