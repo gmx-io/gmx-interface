@@ -411,8 +411,10 @@ export async function fetchRawTradeActions({
   // the Envio resolvers serve every chain from one endpoint
   const whereClause = `chainId: ${chainId}, where: ${filtersStr}`;
 
+  // blockNumber and logIndex keep the actions of one transaction in on-chain order; the id ends with the log
+  // index as text, so ordering by id puts ":4" after ":35"
   const connectionQuery = includeTotalCount
-    ? `tradeActionsConnection(orderBy: [timestamp_DESC, id_DESC], ${whereClause}) {
+    ? `tradeActionsConnection(orderBy: [timestamp_DESC, blockNumber_DESC, logIndex_DESC], ${whereClause}) {
           totalCount
         }`
     : "";
@@ -423,7 +425,7 @@ export async function fetchRawTradeActions({
         tradeActions(
             offset: ${offset},
             limit: ${limit},
-            orderBy: [timestamp_DESC, id_DESC],
+            orderBy: [timestamp_DESC, blockNumber_DESC, logIndex_DESC],
             ${whereClause}
         ) {
             ${TRADE_ACTION_FIELDS}
@@ -482,7 +484,7 @@ export async function fetchTwapGroupExecutedActions({
             chainId: ${chainId},
             offset: ${offset},
             limit: ${limit},
-            orderBy: [timestamp_ASC, id_ASC],
+            orderBy: [timestamp_ASC, blockNumber_ASC, logIndex_ASC],
             where: ${filtersStr}
         ) {
             id
