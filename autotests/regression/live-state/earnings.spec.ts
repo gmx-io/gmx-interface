@@ -27,7 +27,12 @@ function recordEarnings(page: Page, profile: "gm" | "glv", liveAccount: LiveAcco
     } else {
       if (response.url() !== liveAccounts.endpoint || response.request().method() !== "POST") return;
       const body = response.request().postDataJSON();
-      if (!body?.query?.includes("glvUserEarnings(account:") || body?.variables?.account !== liveAccount.account)
+      // every mainnet shares the Envio endpoint, so the resolver's chainId variable picks this chain's response
+      if (
+        !body?.query?.includes("glvUserEarnings(") ||
+        body?.variables?.chainId !== liveAccounts.chainId ||
+        body?.variables?.account !== liveAccount.account
+      )
         return;
     }
     void response.json().then(
