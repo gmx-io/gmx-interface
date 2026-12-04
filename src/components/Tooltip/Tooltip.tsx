@@ -730,6 +730,7 @@ export default function Tooltip<T extends ElementType>({
         {...containerProps}
         className={cx("Tooltip", className, handleClassName)}
         ref={setReference}
+        data-tooltip-open={visible ? "" : undefined}
         {...referenceProps}
       >
         {handle ?? children}
@@ -745,6 +746,7 @@ export default function Tooltip<T extends ElementType>({
         className={cx("Tooltip-handle group", handleClassName)}
         style={handleStyle}
         tabIndex={tabIndex}
+        data-tooltip-open={visible ? "" : undefined}
         {...disabledHandleProps}
         {...referenceProps}
       >
