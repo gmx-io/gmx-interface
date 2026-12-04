@@ -11,8 +11,10 @@ import {
   selectExternalSwapIsLoading,
   selectTradeboxFocusedInput,
   selectTradeboxFromToken,
+  selectTradeboxFromTokenAddress,
   selectTradeboxFromTokenAmount,
   selectTradeboxSelectSwapToToken,
+  selectTradeboxToTokenAddress,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import {
   selectTradeboxInstantSwapAmountOut,
@@ -79,6 +81,8 @@ export function useTradeboxPaxosRoute({
   const direction = useSelector(selectTradeboxPaxosDirection);
   const fromToken = useSelector(selectTradeboxFromToken);
   const toToken = useSelector(selectTradeboxSelectSwapToToken);
+  const selectedFromTokenAddress = useSelector(selectTradeboxFromTokenAddress);
+  const selectedToTokenAddress = useSelector(selectTradeboxToTokenAddress);
   const fromTokenAmount = useSelector(selectTradeboxFromTokenAmount);
   const focusedInput = useSelector(selectTradeboxFocusedInput);
   const instantAmountOut = useSelector(selectTradeboxInstantSwapAmountOut);
@@ -249,17 +253,23 @@ export function useTradeboxPaxosRoute({
     function resetPreferenceForNewPair() {
       setPreference("auto");
     },
-    [tokenInAddress, tokenOutAddress]
+    [selectedFromTokenAddress, selectedToTokenAddress]
   );
 
   useEffect(
     function resetPreferenceWhenPaxosIsNotOffered() {
       // only the trader or a new pair drops a zero-fee pick, so Auto never moves it to a fee route
-      if (!routes.isPaxosOffered && !routes.isAutoPending && preference !== "auto" && preference !== "paxosZeroFee") {
+      if (
+        isActive &&
+        !routes.isPaxosOffered &&
+        !routes.isAutoPending &&
+        preference !== "auto" &&
+        preference !== "paxosZeroFee"
+      ) {
         setPreference("auto");
       }
     },
-    [preference, routes.isAutoPending, routes.isPaxosOffered]
+    [isActive, preference, routes.isAutoPending, routes.isPaxosOffered]
   );
 
   const activeRoute = routes.activeRoute;
