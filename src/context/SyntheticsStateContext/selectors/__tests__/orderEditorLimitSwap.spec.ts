@@ -154,7 +154,10 @@ describe("limit swap order editor", () => {
       // the limit moves to the mark, below 1 GMX per AVAX after the prices crossed
       {
         order: placed,
-        first: { triggerRatioInputValue: selectOrderEditorMarkRatioInputValue(opened), selectedAllowedSwapSlippageBps: 0n },
+        first: {
+          triggerRatioInputValue: selectOrderEditorMarkRatioInputValue(opened),
+          selectedAllowedSwapSlippageBps: 0n,
+        },
         signedTrigger: "1.0199999999",
         firstFloor: "980.3921569",
         second: 50n,
