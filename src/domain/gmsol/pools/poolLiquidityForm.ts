@@ -37,8 +37,6 @@ export type PoolLiquidityFormState = {
   error?: string;
   canReview: boolean;
   stage: LiquidityOperation["stage"] | "preparing" | "review";
-  signature?: string;
-  creationSignature?: string;
   recoveryWrappedLamports?: bigint;
   funding?: {
     networkFee: bigint;

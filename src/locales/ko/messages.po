@@ -766,10 +766,6 @@ msgstr "GM 잔액 부족"
 msgid "Express fees are paid in your Wallet gas payment token. Change it in Settings."
 msgstr "Express 수수료는 지갑의 Gas 결제 토큰으로 지불됩니다. 설정에서 변경할 수 있습니다."
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Liquidity request was cancelled."
-msgstr ""
-
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Swap Market"
 msgstr "Swap Market"
@@ -2543,6 +2539,7 @@ msgid "Taking longer than usual. Standard-fee conversions can take up to an hour
 msgstr "평소보다 오래 걸리고 있습니다. 표준 수수료 변환은 최대 1시간이 걸리며 나누어 도착할 수 있습니다."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending buy request..."
 msgstr "구매 요청을 전송하는 중..."
 
@@ -2703,6 +2700,7 @@ msgstr "수수료 차감 전 기초 미실현 손익(PnL)"
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift GM"
 msgstr "GM 이동"
 
@@ -2821,6 +2819,7 @@ msgid "Bridge out failed"
 msgstr "브릿지 아웃 실패"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending sell request..."
 msgstr "판매 요청을 전송하는 중..."
 
@@ -2905,6 +2904,7 @@ msgid "Max network fee buffer"
 msgstr "최대 네트워크 수수료 버퍼"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift order cancelled"
 msgstr "시프트 주문이 취소되었습니다"
 
@@ -3324,6 +3324,7 @@ msgstr "언스테이킹 요청"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 #: src/pages/Dashboard/GmCard.tsx
 msgid "Buy GM"
 msgstr "GM 구매"
@@ -3639,10 +3640,6 @@ msgstr "선택한 기간 동안 거래 내역이 없습니다"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Connect Wallet"
-msgstr ""
-
-#: src/domain/gmsol/pools/liquidityOperations.ts
-msgid "Pool transaction cancelled"
 msgstr ""
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
@@ -4191,6 +4188,7 @@ msgid "Update 1CT settings"
 msgstr "1CT 설정 업데이트"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift order executed"
 msgstr "Shift 주문이 체결되었습니다"
 
@@ -6553,6 +6551,7 @@ msgid "Help us improve GMX for liquidity providers. For security, we won't conta
 msgstr "유동성 공급자를 위한 GMX 개선에 참여해 주십시오. 보안을 위해 GMX에서 먼저 연락하지 않습니다. 공식 Telegram 계정에 \"I'm a Liquidity Provider\"라고 보내 주십시오:"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift request sent"
 msgstr "전환 요청이 전송되었습니다"
 
@@ -6793,6 +6792,7 @@ msgstr "새 TWAP 주문 마감"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy GLV"
 msgstr "GLV 구매"
 
@@ -8346,6 +8346,7 @@ msgstr "베스팅"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy order cancelled"
 msgstr "구매 주문 취소됨"
 
@@ -8598,6 +8599,7 @@ msgstr "추천"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling sell request..."
 msgstr "판매 요청을 처리하는 중..."
 
@@ -8631,6 +8633,7 @@ msgid "You have the maximum number of unstake requests. Withdraw or cancel one t
 msgstr "언스테이킹 요청이 최대치입니다. 새 요청을 하려면 한 건을 출금하거나 취소하세요."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell order executed"
 msgstr "판매 주문이 체결되었습니다"
 
@@ -9451,6 +9454,7 @@ msgid "Increase the max network fee buffer {bufferText} in {settingsLink}"
 msgstr "{settingsLink}에서 최대 네트워크 수수료 버퍼를 {bufferText} 높이십시오"
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell GLV"
 msgstr "GLV 판매"
 
@@ -9928,7 +9932,6 @@ msgstr ""
 msgid "Claim rebates"
 msgstr "리베이트 수령"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/lib/tenderly.tsx
 #: src/lib/tenderly.tsx
 msgid "View transaction"
@@ -10443,6 +10446,7 @@ msgstr "손절매 실행"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy order executed"
 msgstr "구매 주문이 체결되었습니다"
 
@@ -11031,6 +11035,7 @@ msgstr "티커 실패 트리거"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling buy request..."
 msgstr "구매 요청을 실행하는 중..."
 
@@ -11270,10 +11275,6 @@ msgstr "신규 등급:"
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "Market delistings"
 msgstr "마켓 상장 폐지"
-
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "View cancellation transaction"
-msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
@@ -11572,6 +11573,7 @@ msgstr "추천 코드 편집"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell request sent"
 msgstr "판매 요청이 전송되었습니다"
 
@@ -12096,6 +12098,7 @@ msgstr "스테이킹 중..."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy request sent"
 msgstr "구매 요청 전송됨"
 
@@ -12462,6 +12465,7 @@ msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLim
 msgstr "금액이 입금 한도 미만입니다. <0>{lowerLimitFormatted}</0>보다 큰 금액을 입력하십시오."
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell GM"
 msgstr "GM 판매"
 
@@ -12832,6 +12836,7 @@ msgid "Two revenue streams."
 msgstr "두 가지 수익원."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling shift request..."
 msgstr "시프트 요청을 실행하는 중..."
 
@@ -13354,10 +13359,6 @@ msgstr "Telegram으로 메시지 보내기"
 msgid "Topics"
 msgstr "토픽"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Liquidity operation completed."
-msgstr ""
-
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Is this the right fit?"
 msgstr "이 프로그램이 적합합니까?"
@@ -13375,10 +13376,6 @@ msgstr "{expiryDate}에 만료됨"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Updating order..."
 msgstr "주문 업데이트 중..."
-
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "View execution transaction"
-msgstr ""
 
 #: src/components/Stake/GMXAprTooltip.tsx
 msgid "Escrowed GMX APR"
@@ -13625,10 +13622,6 @@ msgstr "전송 내역"
 msgid "Cancel order"
 msgstr "주문 취소"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "View request transaction"
-msgstr ""
-
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "Current impact: {0}. Use -0.30% or more for better order execution."
 msgstr "현재 영향: {0}. 더 나은 주문 체결을 위해 -0.30% 이상을 사용하십시오."
@@ -13832,6 +13825,7 @@ msgstr "GLP에서 GM으로 전환 에어드롭"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell order cancelled"
 msgstr "판매 주문이 취소되었습니다"
 
@@ -13891,10 +13885,6 @@ msgstr "수령 매개변수를 사용할 수 없습니다. 몇 초 후 다시 �
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. <0>Convert with Paxos first</0> in the Swap tab: a one-time conversion, 2 to 10 min or longer. Trades paid in USDG need no conversion."
 msgstr "지금은 즉시 변환할 수 있는 금액이 없습니다. 스왑 탭에서 <0>먼저 Paxos로 변환</0>하세요. 1회성 변환으로 2~10분 이상 걸립니다. USDG로 지불하는 거래는 변환이 필요 없습니다."
-
-#: src/domain/gmsol/pools/liquidityOperations.ts
-msgid "Pool transaction completed"
-msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Unstake request failed"
@@ -14403,6 +14393,7 @@ msgid "Lent position impact pool amount"
 msgstr "포지션 영향 풀 대출 금액"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Order request failed"
 msgstr ""
 
@@ -14484,6 +14475,7 @@ msgid "Delta neutral vaults"
 msgstr "델타 중립 볼트"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending shift request..."
 msgstr "시프트 요청을 전송하는 중..."
 

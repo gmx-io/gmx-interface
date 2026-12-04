@@ -766,10 +766,6 @@ msgstr "Solde GM insuffisant"
 msgid "Express fees are paid in your Wallet gas payment token. Change it in Settings."
 msgstr "Les frais Express sont payés avec le jeton de paiement du Gas de votre Portefeuille. Modifiez-le dans les Paramètres."
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Liquidity request was cancelled."
-msgstr ""
-
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "Swap Market"
 msgstr "Swap Market"
@@ -2543,6 +2539,7 @@ msgid "Taking longer than usual. Standard-fee conversions can take up to an hour
 msgstr "Cela prend plus de temps que d'habitude. Les conversions aux frais standard peuvent prendre jusqu'à une heure et arriver en plusieurs fois."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending buy request..."
 msgstr "Envoi de la demande d'achat…"
 
@@ -2703,6 +2700,7 @@ msgstr "PnL non réalisé de départ avant frais"
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift GM"
 msgstr "Déplacer GM"
 
@@ -2821,6 +2819,7 @@ msgid "Bridge out failed"
 msgstr "Échec du bridge sortant"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending sell request..."
 msgstr "Envoi de la demande de vente…"
 
@@ -2905,6 +2904,7 @@ msgid "Max network fee buffer"
 msgstr "Marge sur les frais de réseau maximaux"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift order cancelled"
 msgstr "Ordre de shift annulé"
 
@@ -3324,6 +3324,7 @@ msgstr "Demandes d’unstaking"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 #: src/pages/Dashboard/GmCard.tsx
 msgid "Buy GM"
 msgstr "Acheter GM"
@@ -3639,10 +3640,6 @@ msgstr "Vous n'avez pas effectué de transactions durant la période sélectionn
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Connect Wallet"
-msgstr ""
-
-#: src/domain/gmsol/pools/liquidityOperations.ts
-msgid "Pool transaction cancelled"
 msgstr ""
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
@@ -4191,6 +4188,7 @@ msgid "Update 1CT settings"
 msgstr "Mise à jour des paramètres 1CT"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift order executed"
 msgstr "Ordre de transfert GM exécuté"
 
@@ -6553,6 +6551,7 @@ msgid "Help us improve GMX for liquidity providers. For security, we won't conta
 msgstr "Aidez-nous à améliorer GMX pour les fournisseurs de liquidité. Pour votre sécurité, nous ne vous contacterons pas en premier. Envoyez \"I'm a Liquidity Provider\" à notre compte Telegram officiel :"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift request sent"
 msgstr "Demande de transfert envoyée"
 
@@ -6793,6 +6792,7 @@ msgstr "Fermé aux nouveaux ordres TWAP"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy GLV"
 msgstr "Acheter GLV"
 
@@ -8346,6 +8346,7 @@ msgstr "Acquisition progressive"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy order cancelled"
 msgstr "Ordre d'achat annulé"
 
@@ -8598,6 +8599,7 @@ msgstr "Parrainages"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling sell request..."
 msgstr "Exécution de la demande de vente…"
 
@@ -8631,6 +8633,7 @@ msgid "You have the maximum number of unstake requests. Withdraw or cancel one t
 msgstr "Vous avez atteint le nombre maximal de demandes d’unstaking. Retirez ou annulez-en une pour créer une nouvelle demande."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell order executed"
 msgstr "Ordre de vente exécuté"
 
@@ -9451,6 +9454,7 @@ msgid "Increase the max network fee buffer {bufferText} in {settingsLink}"
 msgstr "Augmentez le tampon maximal des frais de réseau {bufferText} dans {settingsLink}"
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell GLV"
 msgstr "Vendre GLV"
 
@@ -9928,7 +9932,6 @@ msgstr ""
 msgid "Claim rebates"
 msgstr "Récupérer les rétrocommissions"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/lib/tenderly.tsx
 #: src/lib/tenderly.tsx
 msgid "View transaction"
@@ -10443,6 +10446,7 @@ msgstr "Exécuter Stop-Loss"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy order executed"
 msgstr "Ordre d'achat exécuté"
 
@@ -11031,6 +11035,7 @@ msgstr "Forcer l'échec des tickers"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling buy request..."
 msgstr "Exécution de la demande d'achat…"
 
@@ -11270,10 +11275,6 @@ msgstr "Nouveau palier :"
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "Market delistings"
 msgstr "Retrait de marchés"
-
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "View cancellation transaction"
-msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
@@ -11572,6 +11573,7 @@ msgstr "Modifier le code de parrainage"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell request sent"
 msgstr "Demande de vente envoyée"
 
@@ -12096,6 +12098,7 @@ msgstr "Staking en cours..."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy request sent"
 msgstr "Demande d'achat envoyée"
 
@@ -12462,6 +12465,7 @@ msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLim
 msgstr "Le montant est inférieur à la limite de dépôt. Essayez un montant supérieur à <0>{lowerLimitFormatted}</0>."
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell GM"
 msgstr "Vendre GM"
 
@@ -12832,6 +12836,7 @@ msgid "Two revenue streams."
 msgstr "Deux sources de revenus."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling shift request..."
 msgstr "Exécution de la demande de shift..."
 
@@ -13354,10 +13359,6 @@ msgstr "Écrivez-nous sur Telegram"
 msgid "Topics"
 msgstr "Topics"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Liquidity operation completed."
-msgstr ""
-
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Is this the right fit?"
 msgstr "Ce programme vous correspond-il ?"
@@ -13375,10 +13376,6 @@ msgstr "Expirée le {expiryDate}"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Updating order..."
 msgstr "Mise à jour de l'ordre…"
-
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "View execution transaction"
-msgstr ""
 
 #: src/components/Stake/GMXAprTooltip.tsx
 msgid "Escrowed GMX APR"
@@ -13625,10 +13622,6 @@ msgstr "Historique des transferts"
 msgid "Cancel order"
 msgstr "Annuler l'ordre"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "View request transaction"
-msgstr ""
-
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "Current impact: {0}. Use -0.30% or more for better order execution."
 msgstr "Impact actuel : {0}. Utilisez -0,30 % ou plus pour une meilleure exécution de l'ordre."
@@ -13832,6 +13825,7 @@ msgstr "Airdrop GLP vers GM"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell order cancelled"
 msgstr "Ordre de vente annulé"
 
@@ -13891,10 +13885,6 @@ msgstr "Paramètres de récupération indisponibles. Réessayez dans quelques se
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. <0>Convert with Paxos first</0> in the Swap tab: a one-time conversion, 2 to 10 min or longer. Trades paid in USDG need no conversion."
 msgstr "Rien ne peut être converti instantanément pour le moment. <0>Convertissez d'abord avec Paxos</0> dans l'onglet Swap : une conversion unique, de 2 à 10 min ou plus. Les trades payés en USDG ne nécessitent aucune conversion."
-
-#: src/domain/gmsol/pools/liquidityOperations.ts
-msgid "Pool transaction completed"
-msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Unstake request failed"
@@ -14403,6 +14393,7 @@ msgid "Lent position impact pool amount"
 msgstr "Montant prêté du pool d'impact sur le prix des positions"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Order request failed"
 msgstr ""
 
@@ -14484,6 +14475,7 @@ msgid "Delta neutral vaults"
 msgstr "Vaults delta neutre"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending shift request..."
 msgstr "Envoi de la demande de transfert…"
 

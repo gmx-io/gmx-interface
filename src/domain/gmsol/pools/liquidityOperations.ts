@@ -2,12 +2,12 @@ import { t } from "@lingui/macro";
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { getSolanaRpcUrl } from "config/rpc";
-import { helperToast } from "lib/helperToast";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
 
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
 import { GmsolLiquidityError } from "./liquidityErrors";
+import { showGmsolLiquidityNotification } from "./liquidityNotifications";
 import {
   clearGmsolLiquiditySubmission,
   confirmLiquidityPreparation,
@@ -61,6 +61,10 @@ export class LiquidityOperations {
   private checking = new Set<string>();
   private refreshers = new Map<string, () => Promise<unknown>>();
   private intents = new Map<string, string>();
+  private notifications = new Map<
+    string,
+    { request: string; session: NonNullable<ReturnType<typeof solanaActiveSession.getSession>> }
+  >();
 
   get(owner: string | undefined) {
     return owner ? this.operations.get(owner) ?? EMPTY : EMPTY;
@@ -86,6 +90,19 @@ export class LiquidityOperations {
   read(owner: string) {
     const submission = getGmsolLiquiditySubmission(owner);
     this.update(owner, { submission });
+    const session = solanaActiveSession.getSession();
+    const notification = this.notifications.get(owner);
+    if (
+      getIsSolanaNetworkEnabled() &&
+      session?.owner === owner &&
+      submission?.kind === "request" &&
+      submission.signature &&
+      submission.identity &&
+      (notification?.request !== submission.request || notification.session !== session)
+    ) {
+      this.notifications.set(owner, { request: submission.request, session });
+      showGmsolLiquidityNotification({ operations: this, identity: submission.identity, session });
+    }
     return submission;
   }
   restore(owner: string, refresh: () => Promise<unknown>) {
@@ -155,10 +172,6 @@ export class LiquidityOperations {
               : undefined,
         });
         this.intents.delete(owner);
-        if (solanaActiveSession.getSession()?.owner === owner) {
-          if (outcome.status === "completed") helperToast.success(t`Pool transaction completed`);
-          else helperToast.error(t`Pool transaction cancelled`);
-        }
         await this.refresh(owner);
         this.read(owner);
         return;

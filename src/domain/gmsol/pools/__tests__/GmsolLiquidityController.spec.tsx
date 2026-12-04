@@ -283,8 +283,6 @@ it("keeps terminal results on their GM or GLV pool while preserving wallet-wide 
     };
     view.rerender(<Consumer />);
     expect(state.stage).toBe(stage);
-    expect(state.signature).toBe("signature");
-    expect(state.creationSignature).toBe("creation");
 
     currentOperation = {
       ...currentOperation,
@@ -292,14 +290,10 @@ it("keeps terminal results on their GM or GLV pool while preserving wallet-wide 
     };
     view.rerender(<Consumer />);
     expect(state.stage).toBe("idle");
-    expect(state.signature).toBeUndefined();
-    expect(state.creationSignature).toBeUndefined();
     expect(state.error).toBeUndefined();
     mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = "other-glv";
     view.rerender(<Consumer />);
     expect(state.stage).toBe(stage);
-    expect(state.signature).toBe("signature");
-    expect(state.creationSignature).toBe("creation");
     mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = market.marketTokenAddress;
   }
   currentOperation = {
@@ -319,8 +313,6 @@ it("keeps terminal results on their GM or GLV pool while preserving wallet-wide 
   };
   view.rerender(<Consumer />);
   expect(state.stage).toBe("executionPending");
-  expect(state.signature).toBe("pending-signature");
-  expect(state.creationSignature).toBeUndefined();
   expect(state.onCheckStatus).toBeDefined();
   expect(state.canReview).toBe(false);
 });

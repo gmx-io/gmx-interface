@@ -7,7 +7,6 @@ import type { PoolLiquidityFormState } from "domain/gmsol/pools/poolLiquidityFor
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import { useLocalizedMap } from "lib/i18n";
 import { formatAmount } from "lib/numbers";
-import { getExplorerUrl } from "sdk/configs/chains";
 
 import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
@@ -163,16 +162,6 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           <Trans>Pool request confirmed. Waiting for execution.</Trans>
         </AlertInfo>
       )}
-      {state.stage === "completed" && (
-        <AlertInfo type="info">
-          <Trans>Liquidity operation completed.</Trans>
-        </AlertInfo>
-      )}
-      {state.stage === "cancelled" && (
-        <AlertInfo type="warning">
-          <Trans>Liquidity request was cancelled.</Trans>
-        </AlertInfo>
-      )}
       {state.recoveryWrappedLamports !== undefined && (
         <AlertInfo type="warning">
           <Trans>Account setup completed. Review your balances before retrying.</Trans>
@@ -191,22 +180,6 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
       {state.onCheckStatus && (
         <Button variant="secondary" onClick={state.onCheckStatus} disabled={state.busy}>
           <Trans>Check transaction status</Trans>
-        </Button>
-      )}
-      {state.signature && (
-        <Button variant="link" to={`${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${state.signature}`} newTab>
-          {state.stage === "completed" ? (
-            <Trans>View execution transaction</Trans>
-          ) : state.stage === "cancelled" ? (
-            <Trans>View cancellation transaction</Trans>
-          ) : (
-            <Trans>View transaction</Trans>
-          )}
-        </Button>
-      )}
-      {state.creationSignature && (
-        <Button variant="link" to={`${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${state.creationSignature}`} newTab>
-          <Trans>View request transaction</Trans>
         </Button>
       )}
       {!state.connected ? (

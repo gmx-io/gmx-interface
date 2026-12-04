@@ -506,8 +506,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       quoteReady && !balanceError && wallet.address && wallet.signTransaction && !submission && !sharedBusy && !busy
     ),
     stage: displayStage,
-    signature: submission?.signature ?? (isUnrelatedTerminal || review ? undefined : operationState.terminalSignature),
-    creationSignature: submission || isUnrelatedTerminal || review ? undefined : operationState.creationSignature,
     recoveryWrappedLamports: submission && !submission.signature ? BigInt(submission.wrappedLamports) : undefined,
     funding: review?.funding,
     onReview: handleReview,
