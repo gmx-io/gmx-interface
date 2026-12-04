@@ -6,13 +6,16 @@ import { getMultichainTokenGroups } from "sdk/configs/multichainTokens";
 import { TOKENS } from "sdk/configs/tokens";
 
 // Stops before a following "0x", so two glued values are both caught
-const HEX_VALUE_REGEX = /0x((?:(?!0x)[0-9a-fA-F])+)/g;
+const HEX_VALUE_REGEX = /0[xX]((?:(?!0[xX])[0-9a-fA-F])+)/g;
 const ADDRESS_HEX_LENGTH = 40;
 const HASH_HEX_LENGTH = 64;
+const ABI_WORD_HEX_LENGTH = 64;
 // Selectors and small numbers stay; longer hex may be the start of an address cut by an earlier length limit
 const MAX_KEPT_HEX_LENGTH = 8;
 const SELECTOR_HEX_LENGTH = 8;
 const MAX_DEPTH = 8;
+// An EIP-7702 delegate is contract code shared by many wallets, and the metric exists to name it
+const PUBLIC_ADDRESS_KEYS = ["delegateAddress"];
 // Same on every chain; importing it from config/multichain would pull the Stargate SDK into metrics
 const MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11";
 
@@ -66,26 +69,47 @@ function getIsKnownAddress(address: string) {
   return known.has(address) || (isAddress(address, { strict: false }) && known.has(getAddress(address)));
 }
 
-function scrubHexValue(hex: string) {
+function scrubHexValue(value: string, hex: string) {
   if (hex.length <= MAX_KEPT_HEX_LENGTH) {
-    return `0x${hex}`;
+    return value;
   }
 
   if (hex.length === ADDRESS_HEX_LENGTH) {
-    const address = `0x${hex}`;
-    return getIsKnownAddress(address) ? address : "<address>";
+    return getIsKnownAddress(`0x${hex}`) ? value : "<address>";
   }
 
   if (hex.length === HASH_HEX_LENGTH) {
     return "<hash>";
   }
 
-  // Calldata keeps its function selector
-  return hex.length > HASH_HEX_LENGTH ? `0x${hex.slice(0, SELECTOR_HEX_LENGTH)}<data>` : "<data>";
+  // Calldata keeps its function selector. Signatures and packed data, which may start with a wallet, have another length
+  const isCalldata = (hex.length - SELECTOR_HEX_LENGTH) % ABI_WORD_HEX_LENGTH === 0;
+
+  return isCalldata ? `${value.slice(0, 2 + SELECTOR_HEX_LENGTH)}<data>` : "<data>";
 }
 
 function scrubText(text: string) {
-  return text.replace(HEX_VALUE_REGEX, (_, hex: string) => scrubHexValue(hex));
+  return text.replace(HEX_VALUE_REGEX, (value: string, hex: string) => scrubHexValue(value, hex));
+}
+
+function getIsPublicAddress(key: string, value: unknown) {
+  return PUBLIC_ADDRESS_KEYS.includes(key) && typeof value === "string" && isAddress(value, { strict: false });
+}
+
+function scrubEntries(value: object, itemDepth: number, ancestors: Set<object>): [string, unknown][] {
+  const usedKeys = new Set<string>();
+
+  return Object.entries(value).map(([key, item]) => {
+    // A wallet can be a key too; numbering keeps two keys that both became <address> apart
+    const scrubbedKey = scrubText(key);
+    let uniqueKey = scrubbedKey;
+    for (let index = 2; usedKeys.has(uniqueKey); index++) {
+      uniqueKey = `${scrubbedKey} #${index}`;
+    }
+    usedKeys.add(uniqueKey);
+
+    return [uniqueKey, getIsPublicAddress(key, item) ? item : scrubValue(item, itemDepth, ancestors)];
+  });
 }
 
 function scrubValue(value: unknown, depth: number, ancestors: Set<object>): unknown {
@@ -119,20 +143,7 @@ function scrubValue(value: unknown, depth: number, ancestors: Set<object>): unkn
       return scrubValue(value.toJSON(), depth + 1, ancestors);
     }
 
-    const usedKeys = new Set<string>();
-    const entries = Object.entries(value).map(([key, item]) => {
-      // A wallet can be a key too; numbering keeps two keys that both became <address> apart
-      const scrubbedKey = scrubText(key);
-      let uniqueKey = scrubbedKey;
-      for (let index = 2; usedKeys.has(uniqueKey); index++) {
-        uniqueKey = `${scrubbedKey} #${index}`;
-      }
-      usedKeys.add(uniqueKey);
-
-      return [uniqueKey, scrubValue(item, depth + 1, ancestors)];
-    });
-
-    return Object.fromEntries(entries);
+    return Object.fromEntries(scrubEntries(value, depth + 1, ancestors));
   } catch {
     // A throwing getter or toJSON must not break the caller that reports an error
     return "<unreadable>";
@@ -144,7 +155,16 @@ function scrubValue(value: unknown, depth: number, ancestors: Set<object>): unkn
 /**
  * Replaces wallet addresses, tx hashes, signatures and calldata in a UI report.
  * Token, market and contract addresses from the configs stay readable.
+ * Objects come back as plain data, the way JSON.stringify would send them.
  */
-export function scrubPersonalData<T>(value: T): T {
-  return scrubValue(value, 0, new Set()) as T;
+export function scrubPersonalData(value: string): string;
+export function scrubPersonalData(value: string | undefined): string | undefined;
+export function scrubPersonalData(value: unknown): unknown;
+export function scrubPersonalData(value: unknown): unknown {
+  return scrubValue(value, 0, new Set());
+}
+
+/** The fields of a report object, keys included, scrubbed one by one */
+export function scrubPersonalDataFields(fields: object): [string, unknown][] {
+  return scrubEntries(fields, 0, new Set([fields]));
 }

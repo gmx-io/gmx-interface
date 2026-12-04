@@ -14,6 +14,9 @@ const AVALANCHE_REFERRAL_STORAGE = "0x827ED045002eCdAbEb6e2b0d1604cf5fC3d322F8";
 const MULTICALL3 = "0xca11bde05977b3631167028862be2a173976ca11";
 const TX_HASH = "0x8a3c9f6d2b1e4f5a6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f901a2b3c4";
 const TRANSFER_CALLDATA = `0xa9059cbb000000000000000000000000${WALLET.slice(2)}0000000000000000000000000000000000000000000000000de0b6b3a7640000`;
+const SIGNATURE = `0x${"7e".repeat(65)}`;
+// MetaMask's EIP-7702 delegate
+const DELEGATE = "0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B";
 
 describe("scrubPersonalData", () => {
   it.each([
@@ -41,7 +44,11 @@ describe("scrubPersonalData", () => {
     ["tx hash", `Transaction ${TX_HASH} reverted`, "Transaction <hash> reverted"],
     ["url-encoded quote before an address", `q=%22${WALLET}%22`, "q=%22<address>%22"],
     ["glued values", `${WALLET}${USDC}`, `<address>${USDC}`],
+    ["uppercase prefix", `0X${WALLET.slice(2)}0X${USDC.slice(2)}`, `<address>0X${USDC.slice(2)}`],
+    ["signature", `signature ${SIGNATURE}`, "signature <data>"],
+    ["packed data that starts with a wallet", `${WALLET}${"0".repeat(63)}1`, "<data>"],
     ["cut-off address", `${WALLET.slice(0, 12)}`, "<data>"],
+    ["shortest masked value", "0x123456789", "<data>"],
     [
       "source-chain token, unchecksummed config entry and Multicall3",
       `${BASE_USDC} ${AVALANCHE_REFERRAL_STORAGE} ${MULTICALL3}`,
@@ -57,6 +64,8 @@ describe("scrubPersonalData", () => {
   });
 
   it("scrubs nested report data and keeps other values", () => {
+    const shared = { account: WALLET };
+
     expect(
       scrubPersonalData({
         errorSource: "signing.chainSwapRestore",
@@ -68,6 +77,15 @@ describe("scrubPersonalData", () => {
         },
         contractErrorArgs: [WALLET, USDC],
         cause: Object.assign(new Error("Execution reverted"), { details: `from ${WALLET}` }),
+        request: { from: shared, to: shared },
+        json: { toJSON: () => WALLET },
+        broken: Object.defineProperty({}, "account", {
+          enumerable: true,
+          get: () => {
+            throw new Error("Not readable");
+          },
+        }),
+        capabilities: { delegateAddress: DELEGATE },
         isUserError: false,
       })
     ).toEqual({
@@ -75,19 +93,35 @@ describe("scrubPersonalData", () => {
       data: { chainId: 42161, address: "<address>", "<address>": "balance", "<address> #2": "allowance" },
       contractErrorArgs: ["<address>", USDC],
       cause: { details: "from <address>" },
+      request: { from: { account: "<address>" }, to: { account: "<address>" } },
+      json: "<address>",
+      broken: "<unreadable>",
+      capabilities: { delegateAddress: DELEGATE },
       isUserError: false,
     });
   });
 
-  it("keeps the wallet out of every field of a reported error", () => {
+  it("keeps the wallet out of every field of a report", () => {
+    window.history.pushState({}, "", `/traders/${WALLET}`);
     metrics.pushError(new Error(`Invalid account ${WALLET}${OTHER_WALLET}`), "scrubPersonalData.spec");
+    const errorPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
+    metrics.pushEvent({
+      event: "scrubPersonalData.spec",
+      isError: false,
+      // The second field is longer than the 500-character cut and ends with the wallet
+      data: { [WALLET]: "balance", note: `${"x".repeat(490)}${WALLET}` },
+    });
+    metrics.pushCounter<{ event: "scrubPersonalData.spec" }>("scrubPersonalData.spec");
+    metrics.pushTiming<{ event: "scrubPersonalData.spec" }>("scrubPersonalData.spec", 1);
+    window.history.pushState({}, "", "/");
 
-    const payload = metrics.queue.findLast((item) => item.type === "event")?.payload;
-
-    expect(payload?.customFields).toMatchObject({
+    expect(errorPayload?.customFields).toMatchObject({
       errorMessage: "Invalid account <address><address>",
       errorGroup: "Invalid account <hex><hex>",
+      errorStackGroup: expect.stringContaining("Invalid account <hex><hex>"),
     });
-    expect(JSON.stringify(payload)).not.toMatch(new RegExp(`${WALLET.slice(2)}|${OTHER_WALLET.slice(-12)}`, "i"));
+    expect(JSON.stringify(metrics.queue.slice(-4))).not.toMatch(
+      new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i")
+    );
   });
 });

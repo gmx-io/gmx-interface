@@ -22,7 +22,7 @@ import {
 } from "./emitMetricEvent";
 import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
-import { scrubPersonalData } from "./scrubPersonalData";
+import { scrubPersonalData, scrubPersonalDataFields } from "./scrubPersonalData";
 import { getStorageItem, setStorageItem } from "./storage";
 import { ErrorEvent, GlobalMetricData, LongTaskTiming } from "./types";
 
@@ -499,8 +499,9 @@ class Metrics {
   };
 
   serializeCustomFields = (fields: object) => {
+    // Scrubbed before the cut, so a cut can't leave part of an address behind
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return Object.entries(fields).reduce((acc: Record<string, any>, [key, value]) => {
+    return scrubPersonalDataFields(fields).reduce((acc: Record<string, any>, [key, value]) => {
       if (BANNED_CUSTOM_FIELDS.includes(key)) {
         return acc;
       }
@@ -508,9 +509,6 @@ class Metrics {
       if (typeof value === "bigint") {
         value = value.toString();
       }
-
-      // Before the cut, so a cut can't leave part of an address behind
-      value = scrubPersonalData(value);
 
       const charLimit = key === "errorStack" ? 2000 : 500;
       if (typeof value === "string" && value.length > charLimit) {
