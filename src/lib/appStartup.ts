@@ -1,9 +1,12 @@
-import { reportStartupError } from "lib/metrics/startupErrors";
+import { getErrorReportFields } from "lib/metrics/errorReportFields";
+import { getHasStartupErrorReporter, getStartupErrorFields, reportStartupError } from "lib/metrics/startupErrors";
 import { getIsReloadingFromNetwork } from "lib/pwa/recoveryNavigation";
+
+type AppLoadErrorDetails = { name?: string; stack?: string; kind: string; fingerprint: string };
 
 declare global {
   interface Window {
-    __reportAppLoadError?: (source: string, message: string) => Promise<boolean>;
+    __reportAppLoadError?: (source: string, message: string, details?: AppLoadErrorDetails) => Promise<boolean>;
   }
 }
 
@@ -25,26 +28,35 @@ export function showAppLoadError(error: unknown) {
   if (message) {
     message.textContent = "Something went wrong";
   }
-  // A recovery reload of a stale build throws on its way out; the user never sees this screen
-  if (getIsReloadingFromNetwork()) {
+
+  // Metrics sends it if it already runs; a recovery reload is leaving for a fresh load, which sends the queued copy
+  if (getHasStartupErrorReporter() || getIsReloadingFromNetwork()) {
+    reportStartupError(error, "app.startup");
     return;
   }
 
-  const discardQueuedCopy = reportStartupError(error, "app.startup");
-
-  // Without this, a later load in the same tab would report the error a second time
-  if (discardQueuedCopy) {
-    void reportAppLoadErrorNow("app.startup", error).then((isSent) => {
-      if (isSent) {
-        discardQueuedCopy();
-      }
-    });
-  }
+  // Queued only when the direct report fails, so a later load in this tab can't send it again
+  void reportAppLoadErrorNow("app.startup", getStartupErrorFields(error)).then((isSent) => {
+    if (!isSent) {
+      reportStartupError(error, "app.startup");
+    }
+  });
 }
 
 /** Sends the report straight from the page script in index.html, for when the app's metrics never started */
-export function reportAppLoadErrorNow(source: string, error: unknown): Promise<boolean> {
-  const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+export function reportAppLoadErrorNow(
+  source: string,
+  { name, message, stack }: { name?: string; message: string; stack?: string }
+): Promise<boolean> {
+  const { errorKind, errorFingerprint } = getErrorReportFields("error", {
+    errorSource: source,
+    errorName: name,
+    errorMessage: message,
+    errorStack: stack,
+  });
 
-  return window.__reportAppLoadError?.(source, message) ?? Promise.resolve(false);
+  return (
+    window.__reportAppLoadError?.(source, message, { name, stack, kind: errorKind, fingerprint: errorFingerprint }) ??
+    Promise.resolve(false)
+  );
 }

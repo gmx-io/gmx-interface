@@ -148,7 +148,9 @@ class Metrics {
       isMissedGlobalMetricData: !this.getIsGlobalPropsInited(),
       customFields: {
         ...fields,
-        ...(isError ? getErrorReportFields(event, fields) : {}),
+        ...(isError
+          ? { ...getErrorReportFields(event, fields), page: scrubPersonalData(window.location.pathname) }
+          : {}),
         ...this.globalMetricData,
         wallets: this.wallets,
         sessionId: getRawSessionId(),

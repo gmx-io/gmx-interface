@@ -111,6 +111,7 @@ describe("scrubPersonalData", () => {
       // The second field is longer than the 500-character cut and ends with the wallet
       data: { [WALLET]: "balance", note: `${"x".repeat(490)}${WALLET}` },
     });
+    const eventPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
     metrics.pushCounter<{ event: "scrubPersonalData.spec" }>("scrubPersonalData.spec");
     metrics.pushTiming<{ event: "scrubPersonalData.spec" }>("scrubPersonalData.spec", 1);
     window.history.pushState({}, "", "/");
@@ -119,7 +120,11 @@ describe("scrubPersonalData", () => {
       errorMessage: "Invalid account <address><address>",
       errorGroup: "Invalid account <hex><hex>",
       errorStackGroup: expect.stringContaining("Invalid account <hex><hex>"),
+      errorKind: "app",
+      errorFingerprint: expect.any(String),
+      page: "/traders/<address>",
     });
+    expect(eventPayload?.customFields).not.toHaveProperty("errorKind");
     expect(JSON.stringify(metrics.queue.slice(-4))).not.toMatch(
       new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i")
     );

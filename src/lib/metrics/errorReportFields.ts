@@ -1,11 +1,10 @@
-import { scrubPersonalData } from "./scrubPersonalData";
+import { TxErrorType } from "sdk/utils/errors/transactionsErrors";
 
 export type ErrorKind = "user" | "wallet" | "network" | "rpc" | "contract" | "extension" | "app";
 
 export type ErrorReportFields = {
   errorKind: ErrorKind;
   errorFingerprint: string;
-  page: string;
 };
 
 type ReportedErrorData = {
@@ -18,6 +17,7 @@ type ReportedErrorData = {
   contractError?: unknown;
   txErrorType?: unknown;
   reason?: unknown;
+  metricType?: unknown;
 };
 
 const EXTENSION_STACK_REGEX = /(?:chrome|moz|safari|safari-web)-extension:\/\//;
@@ -32,14 +32,31 @@ const WALLET_ERROR_NAMES = [
 // Includes WalletConnect and injected-provider internals that throw inside our handlers
 const WALLET_MESSAGE_REGEX =
   /failed to connect to metamask|provider is disconnected|proposal expired|generic_connect_wallet_error|attempting to switch chain|setdefaultchain|getprovider|selectedaddress/i;
+// Privy's connector code throws on an injected provider it can't use; method names survive minification
+const WALLET_STACK_REGEX = /\b(?:setWalletProvider|createEthereumWalletConnector)\b/;
+// Reverts caused by the user's own balance
+const USER_CONTRACT_ERRORS = ["InsufficientMultichainBalance"];
 const RPC_MESSAGE_REGEX =
   /compute units|request limit exceeded|rate limit|too many requests|header not found|internal json-rpc|rpc error|server response 5\d\d|http request failed|took too long to respond|nonce too low|historical state|missing trie node/i;
-const FETCH_FAILURE_REGEX =
-  /failed to fetch|load failed|networkerror|network request failed|network connection was lost|signal is aborted|timed out|timeout|dynamically imported module|importing a module script failed/i;
+// What browsers throw when a request or a lazy chunk doesn't load
+const LOAD_FAILURE_REGEX =
+  /failed to fetch|load failed|networkerror|network request failed|network connection was lost|dynamically imported module|importing a module script failed/i;
+const TIMEOUT_REGEX = /signal is aborted|timed out|timeout/i;
 const CONTRACT_MESSAGE_REGEX = /execution reverted|reverted with|revert/i;
 // useMulticall prefixes every failure, including exceptions thrown by our own parsing code
 const MULTICALL_PREFIX_REGEX = /^Multicall request failed: \S+ /;
 const OWN_MULTICALL_MESSAGES = ["Multicall request is empty", "Multicall response is empty"];
+// Set by useMulticall when our code failed before or after the RPC call
+const OWN_MULTICALL_SOURCES = ["multicall.request", "multicall.parse"];
+// Selectors and small numbers stay, as in the scrubber; bare hex needs a letter, so long decimals stay numbers
+const FINGERPRINT_HEX_REGEX =
+  /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}|<address>|<hash>|<data>|\b(?=\d*[a-fA-F])[0-9a-fA-F]{16,}\b/g;
+// Minified names of up to three characters differ between builds: before a property or an index,
+// and in the engines' "is not a function", "is undefined" and "before initialization" messages
+const MINIFIED_NAME_REGEX =
+  /(^|[^\w$.])[a-zA-Z_$][\w$]{0,2}(?=\.[a-zA-Z_$]|\[|' before initialization| is not (?:a function|defined|iterable|a constructor|an object)\b| is (?:undefined|null)\b)/g;
+// Safari's "Can't find variable: X"
+const MINIFIED_VARIABLE_REGEX = /(variable: )[a-zA-Z_$][\w$]{0,2}\b/g;
 const MAX_FINGERPRINT_MESSAGE_LENGTH = 300;
 
 function getText(value: unknown) {
@@ -50,25 +67,29 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
   const source = getText(data.errorSource);
   const name = getText(data.errorName);
   const message = getText(data.errorMessage);
+  const stack = getText(data.errorStack);
   const isMulticallError = MULTICALL_PREFIX_REGEX.test(message);
   const detail = message.replace(MULTICALL_PREFIX_REGEX, "");
 
   if (
     data.isUserError === true ||
     event.endsWith(".rejected") ||
+    // A support request, not an error: the error it mentions was reported on its own
+    event.startsWith("support.") ||
     data.reason === "USER_INITIATED_CANCEL" ||
+    USER_CONTRACT_ERRORS.includes(getText(data.contractError)) ||
     // Privy reports a closed login window as an error
     message === "exited_auth_flow"
   ) {
     return "user";
   }
 
-  if (EXTENSION_STACK_REGEX.test(getText(data.errorStack))) {
+  if (EXTENSION_STACK_REGEX.test(stack)) {
     return "extension";
   }
 
   // An order cancelled at execution was rejected by the contract, not by our code
-  if (data.contractError || data.errorContext === "execution" || data.txErrorType === "SLIPPAGE") {
+  if (data.contractError || data.errorContext === "execution" || data.txErrorType === TxErrorType.Slippage) {
     return "contract";
   }
 
@@ -76,31 +97,41 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
     event === "tokenPermit" ||
     source.startsWith("connectModal.") ||
     WALLET_ERROR_NAMES.includes(name) ||
-    WALLET_MESSAGE_REGEX.test(message)
+    WALLET_MESSAGE_REGEX.test(message) ||
+    WALLET_STACK_REGEX.test(stack)
   ) {
     return "wallet";
+  }
+
+  // A bug in our code stays ours even when its message mentions a timeout or a request,
+  // and a stalled multicall worker is ours too, not the RPC's
+  if ((CODE_ERROR_NAMES.includes(name) && !LOAD_FAILURE_REGEX.test(detail)) || data.metricType === "workerTimeout") {
+    return "app";
+  }
+
+  if (
+    data.txErrorType === TxErrorType.RpcError ||
+    event.startsWith("multicall.") ||
+    event === "viemWsClient.error" ||
+    // viem wraps a failed RPC call, so its details may read like a network failure
+    name === "HttpRequestError" ||
+    RPC_MESSAGE_REGEX.test(detail)
+  ) {
+    return "rpc";
   }
 
   if (
     event.endsWith(".timeout") ||
     name === "AbortError" ||
     name === "TimeoutError" ||
-    FETCH_FAILURE_REGEX.test(detail)
+    LOAD_FAILURE_REGEX.test(detail) ||
+    TIMEOUT_REGEX.test(detail)
   ) {
-    return isMulticallError || event.startsWith("multicall.") ? "rpc" : "network";
-  }
-
-  if (
-    data.txErrorType === "RPC_ERROR" ||
-    event.startsWith("multicall.") ||
-    event === "viemWsClient.error" ||
-    RPC_MESSAGE_REGEX.test(detail)
-  ) {
-    return "rpc";
+    return isMulticallError ? "rpc" : "network";
   }
 
   if (isMulticallError) {
-    return CODE_ERROR_NAMES.includes(name) || OWN_MULTICALL_MESSAGES.includes(detail) ? "app" : "rpc";
+    return OWN_MULTICALL_MESSAGES.includes(detail) || OWN_MULTICALL_SOURCES.includes(source) ? "app" : "rpc";
   }
 
   if (!CODE_ERROR_NAMES.includes(name) && CONTRACT_MESSAGE_REGEX.test(message)) {
@@ -108,7 +139,7 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
   }
 
   // Data loads such as candlesDisplay.failed report no error details at all
-  if (!message && !name && data.errorContext === undefined) {
+  if (event.endsWith(".failed") && !message && !name && data.errorContext === undefined) {
     return "network";
   }
 
@@ -118,14 +149,14 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
 function normalizeMessage(message: string) {
   return (
     message
-      .replace(/0x(?:(?!0x)[0-9a-fA-F])+|<address>|<hash>|<data>|\b[0-9a-fA-F]{16,}\b/g, "<hex>")
+      .replace(FINGERPRINT_HEX_REGEX, "<hex>")
       // Vite file hashes change with every build
       .replace(/-[\w-]{8}\.(js|css)\b/g, "-<build>.$1")
       .replace(/https?:\/\/[^\s"'`)]+/g, "<url>")
-      // Minified one- and two-letter names differ between builds and browsers
-      .replace(/\b[a-zA-Z_$][\w$]?\.(?=[a-zA-Z_$])/g, "<id>.")
-      // Keeps error codes such as React's #185 apart, drops amounts and ids
-      .replace(/(#?)\d+/g, (match, hash: string) => (hash ? match : "N"))
+      .replace(MINIFIED_NAME_REGEX, "$1<id>")
+      .replace(MINIFIED_VARIABLE_REGEX, "$1<id>")
+      // Keeps error codes such as React's #185 and short hex such as selectors, drops amounts and ids
+      .replace(/#\d+|0[xX][0-9a-fA-F]+|\d+/g, (match) => (/^\d+$/.test(match) ? "N" : match))
       .replace(/\s+/g, " ")
       .slice(0, MAX_FINGERPRINT_MESSAGE_LENGTH)
   );
@@ -148,17 +179,18 @@ function hashText(text: string) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
+/** Has no imports beyond the SDK's error types, so the startup code can classify a failed load too */
 export function getErrorReportFields(event: string, data: ReportedErrorData): ErrorReportFields {
   const fingerprintSource = [
     event,
     getText(data.errorSource),
     getText(data.errorName),
+    getText(data.contractError),
     normalizeMessage(getText(data.errorMessage)),
   ].join("|");
 
   return {
     errorKind: getErrorKind(event, data),
     errorFingerprint: hashText(fingerprintSource),
-    page: scrubPersonalData(window.location.pathname),
   };
 }

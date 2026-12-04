@@ -165,8 +165,9 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
     console.error("ErrorBoundary caught error", error, info);
     metrics.pushError(error, `ErrorBoundary.${this.props.id}`);
 
-    // A crash on the first render happens before metrics starts sending, so its queued report would never leave
-    if (!metrics.fetcher) {
+    // The app boundary unmounts the routes that start metrics, so a crash before they started is never sent.
+    // Inner boundaries keep the routes, and metrics sends their queued report once it starts
+    if (this.props.variant === "app" && !metrics.fetcher) {
       void reportAppLoadErrorNow(`ErrorBoundary.${this.props.id}`, error);
     }
   }

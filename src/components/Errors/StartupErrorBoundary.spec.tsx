@@ -5,7 +5,10 @@ import { completeAppStartup } from "lib/appStartup";
 
 import StartupErrorBoundary from "./StartupErrorBoundary";
 
-vi.mock("lib/metrics/startupErrors", () => ({ reportStartupError: vi.fn() }));
+vi.mock("lib/metrics/startupErrors", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("lib/metrics/startupErrors")>()),
+  reportStartupError: vi.fn(),
+}));
 
 afterEach(() => {
   cleanup();

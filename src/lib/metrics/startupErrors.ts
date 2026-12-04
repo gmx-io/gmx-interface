@@ -3,7 +3,8 @@ import { getSessionStorage } from "lib/pwa/sessionStorage";
 const STARTUP_ERRORS_KEY = "gmx-startup-errors";
 const MAX_STARTUP_ERRORS = 10;
 
-type StartupError = { message: string; stack?: string; source: string };
+type StartupErrorFields = { name?: string; message: string; stack?: string };
+type StartupError = StartupErrorFields & { source: string };
 
 function readStartupErrors(): StartupError[] {
   try {
@@ -34,40 +35,41 @@ function persistStartupErrors() {
   }
 }
 
-/**
- * Sends the error to metrics now, or queues it for a later load that starts metrics.
- * A queued error comes with a callback that drops it, for when it got reported another way.
- */
-export function reportStartupError(error: unknown, source: string): (() => void) | undefined {
+/** How a startup error is reported, on a later load and in a direct report alike */
+export function getStartupErrorFields(error: unknown): StartupErrorFields {
+  return error instanceof Error
+    ? { name: error.name, message: `${error.name}: ${error.message}`, stack: error.stack }
+    : { message: String(error) };
+}
+
+export function getHasStartupErrorReporter() {
+  return reporter !== undefined;
+}
+
+export function reportStartupError(error: unknown, source: string) {
   if (reporter) {
     try {
       reporter(error instanceof Error ? error : new Error(String(error)), source);
-      return undefined;
+      return;
     } catch {
       // Preserve the error until reporting is available again.
     }
   }
 
-  const pending: StartupError = {
-    message: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-    stack: error instanceof Error ? error.stack : undefined,
-    source,
-  };
-  pendingErrors.push(pending);
+  pendingErrors.push({ ...getStartupErrorFields(error), source });
   pendingErrors = pendingErrors.slice(-MAX_STARTUP_ERRORS);
 
   persistStartupErrors();
-
-  return () => {
-    pendingErrors = pendingErrors.filter((queued) => queued !== pending);
-    persistStartupErrors();
-  };
 }
 
 export function setStartupErrorReporter(reportError: (error: Error, source: string) => void) {
   reporter = reportError;
   pendingErrors = pendingErrors.filter((pending) => {
     const error = new Error(pending.message);
+    // Same name as a direct report of this error, so both get one fingerprint
+    if (typeof pending.name === "string") {
+      error.name = pending.name;
+    }
     if (typeof pending.stack === "string") {
       error.stack = pending.stack;
     }
