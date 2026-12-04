@@ -1036,6 +1036,7 @@ function getTokenBalanceByPaySource(
 }
 
 export function getGmSwapError(p: {
+  allowGmDepositForTesting?: boolean;
   isDeposit: boolean;
   marketInfo: MarketInfo | undefined;
   marketToken: TokenData | undefined;
@@ -1100,7 +1101,7 @@ export function getGmSwapError(p: {
     return { buttonErrorMessage: t`Loading...` };
   }
 
-  if (isDeposit && isDepositDisabledMarket(chainId, marketInfo.marketTokenAddress)) {
+  if (isDeposit && !p.allowGmDepositForTesting && isDepositDisabledMarket(chainId, marketInfo.marketTokenAddress)) {
     return { buttonErrorMessage: t`Buying GM unavailable` };
   }
 

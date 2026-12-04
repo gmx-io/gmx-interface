@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getContract } from "config/contracts";
 import { isShiftIntoDisabledMarket } from "config/static/markets";
 import { usePoolsDetailsFirstTokenAddress } from "context/PoolsDetailsContext/hooks";
+import { selectPoolsDetailsWithdrawalMarketTokensData } from "context/PoolsDetailsContext/selectors/baseSelectors";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useTokensData, useUiFeeFactor } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import {
@@ -78,6 +79,7 @@ export function GmShiftBox({
   const srcChainId = useSelector(selectSrcChainId);
   const whitelistsResult = useSelector(selectAccountWhitelistsResult);
   const { marketTokensData: depositMarketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: true });
+  const withdrawalMarketTokensData = useSelector(selectPoolsDetailsWithdrawalMarketTokensData);
   const { marketsInfo: sortedMarketsInfoByIndexToken } = useSortedPoolsWithIndexToken(
     glvAndMarketsInfoData,
     depositMarketTokensData
@@ -100,7 +102,8 @@ export function GmShiftBox({
 
     return market;
   }, [selectedGlvOrMarketAddress, glvAndMarketsInfoData]);
-  const selectedToken = getByKey(depositMarketTokensData, selectedGlvOrMarketAddress);
+  // the shift withdraws the source GM, so it is priced with the withdrawal pnl cap
+  const selectedToken = getByKey(withdrawalMarketTokensData, selectedGlvOrMarketAddress);
   const toMarketInfo = useMemo(() => {
     const market = getByKey(glvAndMarketsInfoData, toMarketAddress);
 

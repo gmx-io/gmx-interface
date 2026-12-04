@@ -539,3 +539,32 @@ describe("getPriceImpactForDeposit", () => {
     ).toEqual({ priceImpactDeltaUsd: expected, balanceWasImproved });
   });
 });
+
+describe("getPriceImpactForSwap", () => {
+  it("skips the virtual inventory when the pool impact is exactly 0 like the contract TRD-244", () => {
+    const baseMarket = makePriceImpactMarket();
+    const { longToken, shortToken } = baseMarket;
+    // a long-heavy pool without positive impact and a short-heavy virtual inventory
+    const marketInfo = {
+      ...baseMarket,
+      longPoolAmount: usdToToken(2_000_000, longToken),
+      shortPoolAmount: usdToToken(1_000_000, shortToken),
+      virtualPoolAmountForLongToken: usdToToken(1_000_000, longToken),
+      virtualPoolAmountForShortToken: usdToToken(2_000_000, shortToken),
+      swapImpactFactorPositive: 0n,
+      swapImpactFactorNegative: 10n ** 19n,
+      swapImpactExponentFactor: toFactor("200%"),
+    };
+    const virtualInventoryOnly = {
+      ...marketInfo,
+      longPoolAmount: marketInfo.virtualPoolAmountForLongToken,
+      shortPoolAmount: marketInfo.virtualPoolAmountForShortToken,
+      virtualPoolAmountForLongToken: 0n,
+    };
+    const swapShortToLong = (market: MarketInfo) =>
+      getPriceImpactForSwap(market, shortToken, longToken, 100_000n * dollar, -100_000n * dollar);
+
+    expect(swapShortToLong(virtualInventoryOnly).priceImpactDeltaUsd).toBeLessThan(0n);
+    expect(swapShortToLong(marketInfo)).toEqual({ priceImpactDeltaUsd: 0n, balanceWasImproved: true });
+  });
+});
