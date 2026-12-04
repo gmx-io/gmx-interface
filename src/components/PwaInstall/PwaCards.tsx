@@ -59,7 +59,11 @@ export function InstallCard({ platform }: { platform: PwaPlatform }) {
 export function CopyLinkCard({ onClose }: { onClose: () => void }) {
   const [copyState, copyToClipboard] = useCopyToClipboard();
   const link = window.location.href;
-  const isCopied = copyState.value === link && !copyState.error;
+  // "Link copied" only when the browser copied it by itself. When copying failed or fell back to the browser's own
+  // copy prompt (which can be cancelled), the link is shown to copy by hand instead.
+  const isCopyTried = copyState.value === link;
+  const isCopied = isCopyTried && !copyState.error && copyState.noUserInteraction;
+  const isManualCopyNeeded = Boolean(copyState.error) || (isCopyTried && !copyState.noUserInteraction);
   const isAndroid = getIsAndroidUserAgent();
 
   return (
@@ -78,7 +82,7 @@ export function CopyLinkCard({ onClose }: { onClose: () => void }) {
         }
         onClose={onClose}
       />
-      {copyState.error ? (
+      {isManualCopyNeeded ? (
         <div className="text-body-small select-all break-all rounded-8 bg-slate-700 px-12 py-8 text-typography-primary">
           {link}
         </div>
