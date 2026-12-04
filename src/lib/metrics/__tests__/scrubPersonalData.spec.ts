@@ -4,6 +4,7 @@ import { metrics } from "../Metrics";
 import { scrubPersonalData } from "../scrubPersonalData";
 
 const WALLET = "0x9f3A2b6C4D5e6F708192A3b4C5d6E7f8091a2B3c";
+const OTHER_WALLET = "0x1111111111111111111111111111111111111abc";
 const BTC_USD_MARKET = "0x47c031236e19d024b42f8AE6780E44A573170703";
 const USDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
 const USDC_UNCHECKSUMMED = "0xaf88d065e77c8cc2239327c5edb3a432268e5831";
@@ -59,14 +60,19 @@ describe("scrubPersonalData", () => {
     expect(
       scrubPersonalData({
         errorSource: "signing.chainSwapRestore",
-        data: { chainId: 42161, address: WALLET },
+        data: {
+          chainId: 42161,
+          address: WALLET,
+          [WALLET]: "balance",
+          [OTHER_WALLET]: "allowance",
+        },
         contractErrorArgs: [WALLET, USDC],
         cause: Object.assign(new Error("Execution reverted"), { details: `from ${WALLET}` }),
         isUserError: false,
       })
     ).toEqual({
       errorSource: "signing.chainSwapRestore",
-      data: { chainId: 42161, address: "<address>" },
+      data: { chainId: 42161, address: "<address>", "<address>": "balance", "<address> #2": "allowance" },
       contractErrorArgs: ["<address>", USDC],
       cause: { details: "from <address>" },
       isUserError: false,
@@ -74,14 +80,14 @@ describe("scrubPersonalData", () => {
   });
 
   it("keeps the wallet out of every field of a reported error", () => {
-    metrics.pushError(new Error(`Invalid account ${WALLET}`), "scrubPersonalData.spec");
+    metrics.pushError(new Error(`Invalid account ${WALLET}${OTHER_WALLET}`), "scrubPersonalData.spec");
 
     const payload = metrics.queue.findLast((item) => item.type === "event")?.payload;
 
     expect(payload?.customFields).toMatchObject({
-      errorMessage: "Invalid account <address>",
-      errorGroup: "Invalid account <hex>",
+      errorMessage: "Invalid account <address><address>",
+      errorGroup: "Invalid account <hex><hex>",
     });
-    expect(JSON.stringify(payload)).not.toMatch(new RegExp(WALLET.slice(2), "i"));
+    expect(JSON.stringify(payload)).not.toMatch(new RegExp(`${WALLET.slice(2)}|${OTHER_WALLET.slice(-12)}`, "i"));
   });
 });

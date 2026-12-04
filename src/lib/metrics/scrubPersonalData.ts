@@ -119,9 +119,20 @@ function scrubValue(value: unknown, depth: number, ancestors: Set<object>): unkn
       return scrubValue(value.toJSON(), depth + 1, ancestors);
     }
 
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, scrubValue(item, depth + 1, ancestors)])
-    );
+    const usedKeys = new Set<string>();
+    const entries = Object.entries(value).map(([key, item]) => {
+      // A wallet can be a key too; numbering keeps two keys that both became <address> apart
+      const scrubbedKey = scrubText(key);
+      let uniqueKey = scrubbedKey;
+      for (let index = 2; usedKeys.has(uniqueKey); index++) {
+        uniqueKey = `${scrubbedKey} #${index}`;
+      }
+      usedKeys.add(uniqueKey);
+
+      return [uniqueKey, scrubValue(item, depth + 1, ancestors)];
+    });
+
+    return Object.fromEntries(entries);
   } catch {
     // A throwing getter or toJSON must not break the caller that reports an error
     return "<unreadable>";
