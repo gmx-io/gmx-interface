@@ -59,6 +59,7 @@ export function getPositionOffHoursLiqRisk(p: {
     pendingImpactAmount: position.pendingImpactAmount,
     isLong: position.isLong,
     userReferralInfo,
+    cappedPnlHistory: position,
   });
 
   return { showWarning: true, offHoursLiqPrice };

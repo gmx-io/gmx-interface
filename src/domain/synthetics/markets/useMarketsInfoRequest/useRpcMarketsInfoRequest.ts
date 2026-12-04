@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from "react";
 
 import { useMarkets } from "domain/synthetics/markets/useMarkets";
-import { getMarketDivisor } from "domain/synthetics/markets/utils";
+import { getContractMarketPrices, getMarketDivisor } from "domain/synthetics/markets/utils";
 import type { TokensData } from "domain/synthetics/tokens";
 import { FreshnessMetricId } from "lib/metrics";
 import { freshnessMetrics } from "lib/metrics/reportFreshnessMetric";
 import { useMulticall } from "lib/multicall";
+import { getByKey } from "lib/objects";
 import { CONFIG_UPDATE_INTERVAL, FREQUENT_MULTICALL_REFRESH_INTERVAL } from "lib/timeConstants";
 import type { ContractsChainId } from "sdk/configs/chains";
 import {
@@ -74,8 +75,24 @@ function useMarketsValuesRequest({
   marketsConfigsData: ReturnType<typeof parseMarketsConfigsResponse> | undefined;
   tokensData: TokensData | undefined;
 }) {
+  const pricedMarketsAddresses = useMemo(() => {
+    if (isDependenciesLoading || !tokensData) {
+      return undefined;
+    }
+
+    return marketsAddresses?.filter((marketAddress) => {
+      const market = getByKey(marketsData, marketAddress);
+
+      return (
+        market &&
+        getByKey(marketsConfigsData, marketAddress)?.virtualIndexTokenId &&
+        getContractMarketPrices(tokensData, market)
+      );
+    });
+  }, [isDependenciesLoading, marketsAddresses, marketsData, marketsConfigsData, tokensData]);
+
   const { data: marketsValuesData } = useMulticall(chainId, `useMarketsValuesRequest`, {
-    key: !isDependenciesLoading && marketsAddresses?.length && marketsAddresses.length > 0 ? marketsAddresses : null,
+    key: pricedMarketsAddresses?.length ? pricedMarketsAddresses : null,
 
     refreshInterval: FREQUENT_MULTICALL_REFRESH_INTERVAL,
     clearUnusedKeys: true,
@@ -83,7 +100,7 @@ function useMarketsValuesRequest({
 
     request: () =>
       buildMarketsValuesRequest(chainId, {
-        marketsAddresses,
+        marketsAddresses: pricedMarketsAddresses,
         marketsData,
         marketsConfigsData,
         tokensData,

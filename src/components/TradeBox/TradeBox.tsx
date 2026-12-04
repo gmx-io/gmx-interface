@@ -82,7 +82,7 @@ import {
 } from "domain/synthetics/fees/networkFeeSource";
 import { getExpressExecutionFeeAmount, getExpressGasPrice } from "domain/synthetics/fees/utils/executionFee";
 import { getMarketIndexName, MarketInfo, OFF_HOURS_DOCS_URL } from "domain/synthetics/markets";
-import { formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
+import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import { convertToUsd, getBalanceByBalanceType, TokenBalanceType } from "domain/synthetics/tokens";
 import { getTwapRecommendation } from "domain/synthetics/trade/twapRecommendation";
 import { useCloseSizeInput } from "domain/synthetics/trade/useCloseSizeInput";
@@ -105,7 +105,6 @@ import {
   formatDeltaUsd,
   formatDeltaUsdParts,
   formatPercentage,
-  formatTokenAmount,
   formatTokenAmountWithUsdParts,
   formatUsd,
   numberParts,
@@ -309,11 +308,11 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
   const showIncreaseFreshPositionWarning = useSelector(selectTradeboxIncreaseFreshPositionWarning);
   const increaseMaxLeverageAlert = useSelector(selectTradeboxIncreaseMaxLeverageAlert);
 
+  const closeIndexToken = selectedPosition?.indexToken ?? toToken;
   const closeSizeHook = useCloseSizeInput({
     positionSizeInUsd: selectedPosition?.sizeInUsd,
     positionSizeInTokens: selectedPosition?.sizeInTokens,
-    indexTokenDecimals: toToken?.decimals ?? 18,
-    indexTokenSymbol: toToken?.symbol ?? "",
+    indexToken: closeIndexToken,
     onCloseSizeUsdChange: setCloseSizeInputValue,
   });
 
@@ -1169,18 +1168,12 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
       }
     };
 
-    const closeAlternateValue = (() => {
-      if (closeDisplayMode === "token") {
-        return <UsdValue usd={closeSizeHook.closeSizeUsd} />;
-      }
-      if (!selectedPosition || !toToken || selectedPosition.sizeInUsd === 0n) {
-        return "0";
-      }
-      const closeSizeInTokens =
-        (closeSizeHook.closeSizeUsd * selectedPosition.sizeInTokens) / selectedPosition.sizeInUsd;
-      const visualMultiplier = BigInt(toToken.visualMultiplier ?? 1);
-      return formatTokenAmount(closeSizeInTokens / visualMultiplier, toToken.decimals, toToken.symbol);
-    })();
+    const closeAlternateValue =
+      closeDisplayMode === "token" ? (
+        <UsdValue usd={closeSizeHook.closeSizeUsd} />
+      ) : (
+        formatCloseSizeInTokens(selectedPosition, closeSizeHook.closeSizeUsd)
+      );
 
     return (
       <>
@@ -1190,7 +1183,8 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
           onInputValueChange={closeSizeHook.handleInputChange}
           displayMode={closeDisplayMode}
           onDisplayModeChange={handleCloseDisplayModeChange}
-          tokenSymbol={toToken?.symbol}
+          tokenSymbol={closeIndexToken?.symbol}
+          tokenLabel={closeSizeHook.tokenLabel}
           alternateValue={closeAlternateValue}
           rightHeadline={
             selectedPosition?.sizeInUsd ? (
@@ -1207,7 +1201,7 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
             ) : undefined
           }
           qa="close"
-          maxDecimals={closeSizeHook.showSizeInTokens ? toToken?.decimals ?? 18 : USD_DECIMALS}
+          maxDecimals={closeSizeHook.inputDecimals}
         />
         {selectedPosition && selectedPosition.sizeInUsd > 0n && (
           <MarginPercentageSlider value={closeSizeHook.closePercentage} onChange={closeSizeHook.handleSliderChange} />
