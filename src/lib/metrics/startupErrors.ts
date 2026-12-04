@@ -39,27 +39,33 @@ function persistStartupErrors() {
 export function getStartupErrorFields(error: unknown): StartupErrorFields {
   return error instanceof Error
     ? { name: error.name, message: `${error.name}: ${error.message}`, stack: error.stack }
-    : { message: String(error) };
+    : { name: "Error", message: String(error) };
 }
 
-export function getHasStartupErrorReporter() {
-  return reporter !== undefined;
-}
-
-export function reportStartupError(error: unknown, source: string) {
+/**
+ * Sends the error to metrics now, or queues it for a later load that starts metrics.
+ * A queued error comes with a callback that drops it, for when it got reported another way.
+ */
+export function reportStartupError(error: unknown, source: string): (() => void) | undefined {
   if (reporter) {
     try {
       reporter(error instanceof Error ? error : new Error(String(error)), source);
-      return;
+      return undefined;
     } catch {
       // Preserve the error until reporting is available again.
     }
   }
 
-  pendingErrors.push({ ...getStartupErrorFields(error), source });
+  const pending: StartupError = { ...getStartupErrorFields(error), source };
+  pendingErrors.push(pending);
   pendingErrors = pendingErrors.slice(-MAX_STARTUP_ERRORS);
 
   persistStartupErrors();
+
+  return () => {
+    pendingErrors = pendingErrors.filter((queued) => queued !== pending);
+    persistStartupErrors();
+  };
 }
 
 export function setStartupErrorReporter(reportError: (error: Error, source: string) => void) {

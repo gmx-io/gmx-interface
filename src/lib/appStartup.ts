@@ -1,12 +1,21 @@
-import { getErrorReportFields } from "lib/metrics/errorReportFields";
-import { getHasStartupErrorReporter, getStartupErrorFields, reportStartupError } from "lib/metrics/startupErrors";
+import { type ErrorKind, getErrorReportFields } from "lib/metrics/errorReportFields";
+import { getStartupErrorFields, reportStartupError } from "lib/metrics/startupErrors";
 import { getIsReloadingFromNetwork } from "lib/pwa/recoveryNavigation";
 
-type AppLoadErrorDetails = { name?: string; stack?: string; kind: string; fingerprint: string };
+type AppLoadErrorReport = {
+  source: string;
+  name?: string;
+  message: string;
+  stack?: string;
+  kind: ErrorKind;
+  fingerprint: string;
+};
 
 declare global {
   interface Window {
-    __reportAppLoadError?: (source: string, message: string, details?: AppLoadErrorDetails) => Promise<boolean>;
+    __reportAppLoadError?: (report: AppLoadErrorReport) => Promise<boolean>;
+    // Errors our scripts threw before the app rendered, collected by index.html
+    __appErrorsBeforeStart?: unknown[];
   }
 }
 
@@ -16,6 +25,11 @@ export function completeAppStartup() {
   if (loadingScreen) {
     loadingScreen.hidden = true;
   }
+
+  // Metrics runs now and reports them like any later uncaught error
+  const errorsBeforeStart = window.__appErrorsBeforeStart ?? [];
+  window.__appErrorsBeforeStart = undefined;
+  errorsBeforeStart.forEach((error) => reportStartupError(error, "globalError"));
 }
 
 export function showAppLoadError(error: unknown) {
@@ -29,34 +43,39 @@ export function showAppLoadError(error: unknown) {
     message.textContent = "Something went wrong";
   }
 
-  // Metrics sends it if it already runs; a recovery reload is leaving for a fresh load, which sends the queued copy
-  if (getHasStartupErrorReporter() || getIsReloadingFromNetwork()) {
+  // A recovery reload is leaving for a fresh load, which sends the queued copy
+  if (getIsReloadingFromNetwork()) {
     reportStartupError(error, "app.startup");
     return;
   }
 
-  // Queued only when the direct report fails, so a later load in this tab can't send it again
-  void reportAppLoadErrorNow("app.startup", getStartupErrorFields(error)).then((isSent) => {
-    if (!isSent) {
-      reportStartupError(error, "app.startup");
-    }
-  });
+  reportAppLoadError("app.startup", error);
 }
 
-/** Sends the report straight from the page script in index.html, for when the app's metrics never started */
-export function reportAppLoadErrorNow(
-  source: string,
-  { name, message, stack }: { name?: string; message: string; stack?: string }
-): Promise<boolean> {
+/**
+ * For an error that stops the app before its metrics run: sends it straight from index.html.
+ * A queued copy waits for the next load until that send succeeds, so a reload mid-send can't lose it.
+ */
+export function reportAppLoadError(source: string, error: unknown) {
+  const discardQueuedCopy = reportStartupError(error, source);
+
+  // Metrics already runs and has sent it
+  if (!discardQueuedCopy) {
+    return;
+  }
+
+  const { name, message, stack } = getStartupErrorFields(error);
   const { errorKind, errorFingerprint } = getErrorReportFields("error", {
     errorSource: source,
     errorName: name,
     errorMessage: message,
     errorStack: stack,
   });
+  const report = { source, name, message, stack, kind: errorKind, fingerprint: errorFingerprint };
 
-  return (
-    window.__reportAppLoadError?.(source, message, { name, stack, kind: errorKind, fingerprint: errorFingerprint }) ??
-    Promise.resolve(false)
-  );
+  void (window.__reportAppLoadError?.(report) ?? Promise.resolve(false)).then((isSent) => {
+    if (isSent) {
+      discardQueuedCopy();
+    }
+  });
 }

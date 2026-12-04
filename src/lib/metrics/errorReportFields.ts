@@ -11,6 +11,7 @@ type ReportedErrorData = {
   errorSource?: unknown;
   errorName?: unknown;
   errorMessage?: unknown;
+  errorGroup?: unknown;
   errorStack?: unknown;
   errorContext?: unknown;
   isUserError?: unknown;
@@ -20,7 +21,9 @@ type ReportedErrorData = {
   metricType?: unknown;
 };
 
-const EXTENSION_STACK_REGEX = /(?:chrome|moz|safari|safari-web)-extension:\/\//;
+const EXTENSION_STACK_REGEX = /(?:chrome|moz|safari|safari-web)-extension:\/\/|user-script:/;
+// Firefox on iOS runs its own scripts in the page
+const INJECTED_SCRIPT_REGEX = /__firefox__/;
 const CODE_ERROR_NAMES = ["TypeError", "ReferenceError", "RangeError", "SyntaxError"];
 const WALLET_ERROR_NAMES = [
   "SwitchChainError",
@@ -48,13 +51,19 @@ const MULTICALL_PREFIX_REGEX = /^Multicall request failed: \S+ /;
 const OWN_MULTICALL_MESSAGES = ["Multicall request is empty", "Multicall response is empty"];
 // Set by useMulticall when our code failed before or after the RPC call
 const OWN_MULTICALL_SOURCES = ["multicall.request", "multicall.parse"];
+// What executeMulticall throws when the call fails; some request builders call it themselves
+const MULTICALL_CALL_FAILURE_REGEX = /^(?:Multicall failed|Response error|executeMulticall \S+ request failed)/;
+// index.html reports these without the app's code, so the page sets their kind and fingerprint on every path
+const PAGE_REPORT_KINDS: Partial<Record<string, ErrorKind>> = { "app.scriptLoad": "network", "app.beforeStart": "app" };
 // Selectors and small numbers stay, as in the scrubber; bare hex needs a letter, so long decimals stay numbers
+// Scrubbed calldata comes first, so it matches the raw calldata a direct report hashes
 const FINGERPRINT_HEX_REGEX =
-  /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}|<address>|<hash>|<data>|\b(?=\d*[a-fA-F])[0-9a-fA-F]{16,}\b/g;
-// Minified names of up to three characters differ between builds: before a property or an index,
-// and in the engines' "is not a function", "is undefined" and "before initialization" messages
+  /0[xX][0-9a-fA-F]{0,8}<data>|0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}|<address>|<hash>|<data>|\b(?=\d*[a-fA-F])[0-9a-fA-F]{16,}\b/g;
+// Minified names of up to three characters differ between builds: before a property, an index or a call,
+// and in the engines' "is not a function", "is undefined" and "before initialization" messages.
+// Built-in globals of that length stay
 const MINIFIED_NAME_REGEX =
-  /(^|[^\w$.])[a-zA-Z_$][\w$]{0,2}(?=\.[a-zA-Z_$]|\[|' before initialization| is not (?:a function|defined|iterable|a constructor|an object)\b| is (?:undefined|null)\b)/g;
+  /(^|[^\w$.])(?!(?:Map|Set|URL)\b)[a-zA-Z_$][\w$]{0,2}(?=\.[a-zA-Z_$]|\[|\(|' (?:is|as it is) (?:undefined|null)\b|' before initialization| is not (?:a function|defined|iterable|a constructor|an object)\b| is (?:undefined|null)\b| cannot be invoked)/g;
 // Safari's "Can't find variable: X"
 const MINIFIED_VARIABLE_REGEX = /(variable: )[a-zA-Z_$][\w$]{0,2}\b/g;
 const MAX_FINGERPRINT_MESSAGE_LENGTH = 300;
@@ -84,7 +93,7 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
     return "user";
   }
 
-  if (EXTENSION_STACK_REGEX.test(stack)) {
+  if (EXTENSION_STACK_REGEX.test(stack) || INJECTED_SCRIPT_REGEX.test(message)) {
     return "extension";
   }
 
@@ -93,20 +102,25 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
     return "contract";
   }
 
-  if (
-    event === "tokenPermit" ||
-    source.startsWith("connectModal.") ||
-    WALLET_ERROR_NAMES.includes(name) ||
-    WALLET_MESSAGE_REGEX.test(message) ||
-    WALLET_STACK_REGEX.test(stack)
-  ) {
+  // The relayer failed the task without a revert we could decode
+  if (data.errorContext === "relayer") {
+    return "rpc";
+  }
+
+  if (WALLET_ERROR_NAMES.includes(name) || WALLET_MESSAGE_REGEX.test(message) || WALLET_STACK_REGEX.test(stack)) {
     return "wallet";
   }
 
-  // A bug in our code stays ours even when its message mentions a timeout or a request,
-  // and a stalled multicall worker is ours too, not the RPC's
-  if ((CODE_ERROR_NAMES.includes(name) && !LOAD_FAILURE_REGEX.test(detail)) || data.metricType === "workerTimeout") {
+  const isLoadFailure = LOAD_FAILURE_REGEX.test(detail);
+
+  // A bug in our code stays ours even when its message mentions a timeout or a request, or it happened in a wallet
+  // flow; a stalled multicall worker is ours too, not the RPC's
+  if ((CODE_ERROR_NAMES.includes(name) && !isLoadFailure) || data.metricType === "workerTimeout") {
     return "app";
+  }
+
+  if (!isLoadFailure && (event === "tokenPermit" || source.startsWith("connectModal."))) {
+    return "wallet";
   }
 
   if (
@@ -124,18 +138,22 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
     event.endsWith(".timeout") ||
     name === "AbortError" ||
     name === "TimeoutError" ||
-    LOAD_FAILURE_REGEX.test(detail) ||
+    isLoadFailure ||
     TIMEOUT_REGEX.test(detail)
   ) {
     return isMulticallError ? "rpc" : "network";
   }
 
-  if (isMulticallError) {
-    return OWN_MULTICALL_MESSAGES.includes(detail) || OWN_MULTICALL_SOURCES.includes(source) ? "app" : "rpc";
+  if (CONTRACT_MESSAGE_REGEX.test(detail)) {
+    return "contract";
   }
 
-  if (!CODE_ERROR_NAMES.includes(name) && CONTRACT_MESSAGE_REGEX.test(message)) {
-    return "contract";
+  if (isMulticallError) {
+    const isOwnFailure =
+      OWN_MULTICALL_MESSAGES.includes(detail) ||
+      (OWN_MULTICALL_SOURCES.includes(source) && !MULTICALL_CALL_FAILURE_REGEX.test(detail));
+
+    return isOwnFailure ? "app" : "rpc";
   }
 
   // Data loads such as candlesDisplay.failed report no error details at all
@@ -181,12 +199,23 @@ function hashText(text: string) {
 
 /** Has no imports beyond the SDK's error types, so the startup code can classify a failed load too */
 export function getErrorReportFields(event: string, data: ReportedErrorData): ErrorReportFields {
+  const source = getText(data.errorSource);
+  const pageKind = PAGE_REPORT_KINDS[source];
+
+  if (pageKind) {
+    return { errorKind: pageKind, errorFingerprint: `${source}:${getText(data.errorGroup)}` };
+  }
+
+  const name = getText(data.errorName);
+  const message = getText(data.errorMessage);
+  // Startup errors kept for a later load carry their name in the message; reported live they don't
+  const unprefixedMessage = name && message.startsWith(`${name}: `) ? message.slice(name.length + 2) : message;
   const fingerprintSource = [
     event,
-    getText(data.errorSource),
-    getText(data.errorName),
+    source,
+    name,
     getText(data.contractError),
-    normalizeMessage(getText(data.errorMessage)),
+    normalizeMessage(unprefixedMessage),
   ].join("|");
 
   return {

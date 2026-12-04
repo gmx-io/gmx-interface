@@ -22,7 +22,19 @@ describe("getErrorReportFields", () => {
       "extension",
     ],
     ["error", { ...NEUTRAL, errorStack: "@moz-extension://abc/inpage.js:1:1" }, "extension"],
+    ["error", { ...NEUTRAL, errorStack: "_emit@user-script:7:207:36" }, "extension"],
+    [
+      "error",
+      { ...TYPE_ERROR, errorMessage: "undefined is not an object (evaluating 'window.__firefox__.reader')" },
+      "extension",
+    ],
     ["error", { ...NEUTRAL, errorSource: "connectModal.connectWallet" }, "wallet"],
+    ["error", { ...TYPE_ERROR, errorSource: "connectModal.switchNetwork", errorMessage: "e is undefined" }, "app"],
+    [
+      "error",
+      { ...TYPE_ERROR, errorSource: "connectModal.rememberPickedEvmConnector", errorMessage: "Load failed" },
+      "network",
+    ],
     ["error", { ...NEUTRAL, errorName: "SwitchChainError" }, "wallet"],
     [
       "error",
@@ -43,6 +55,17 @@ describe("getErrorReportFields", () => {
     ["error", { errorName: "HttpRequestError", errorMessage: "Details: Failed to fetch" }, "rpc"],
     ["error", { ...NEUTRAL, errorMessage: `${MULTICALL} Unknown error` }, "rpc"],
     ["increasePosition.failed", { errorContext: "simulation", errorMessage: "server response 503" }, "rpc"],
+    [
+      "increasePosition.failed",
+      { errorContext: "relayer", errorMessage: "Relay task cancelled, unknown reason" },
+      "rpc",
+    ],
+    ["error", { ...NEUTRAL, errorSource: "multicall.request", errorMessage: `${MULTICALL} Multicall failed` }, "rpc"],
+    [
+      "error",
+      { errorSource: "app.scriptLoad", errorMessage: "Failed to load https://app.gmx.io/assets/a.js" },
+      "network",
+    ],
     ["error", { ...TYPE_ERROR, errorMessage: "Load failed" }, "network"],
     ["error", { errorName: "AbortError", errorMessage: "Unknown error" }, "network"],
     ["error", { errorName: "Error", errorMessage: "Request timed out" }, "network"],
@@ -51,6 +74,11 @@ describe("getErrorReportFields", () => {
     ["error", { errorName: "Error", errorMessage: "execution reverted" }, "contract"],
     ["increasePosition.failed", { contractError: "LiquidatablePosition", errorMessage: "min collateral" }, "contract"],
     ["limitOrder.failed", { ...NEUTRAL, txErrorType: "SLIPPAGE" }, "contract"],
+    [
+      "error",
+      { errorMessage: `${MULTICALL} Response error reader: positions_0: The contract function reverted.` },
+      "contract",
+    ],
     ["limitOrder.failed", { errorContext: "execution", reason: "OrderNotFulfillableAtAcceptablePrice" }, "contract"],
     ["error", {}, "app"],
     ["error", { errorSource: "globalError", errorMessage: "Minified React error #185" }, "app"],
@@ -78,6 +106,15 @@ describe("getErrorReportFields", () => {
       ["Can't find variable: Ue", "Can't find variable: Qe"],
       ["undefined is not an object (evaluating 'n[0]')", "undefined is not an object (evaluating 'r[0]')"],
       ["Session 9f3a2b6c4d5e6f708192a3b4c5d6e7f8 expired", "Session 1b2c3d4e5f60718293a4b5c6d7e8f901 expired"],
+      ["Bad value 0x123456789", "Bad value 0xabcdef123"],
+      [`Bad call ${WALLET}0X1111111111111111111111111111111111111abc`, "Bad call <address><address>"],
+      [`Bad call 0xa9059cbb${"0".repeat(63)}1`, "Bad call 0xa9059cbb<data>"],
+      ["e is not a function. (In 'e(t)', 'e' is undefined)", "n is not a function. (In 'n(t)', 'n' is undefined)"],
+      [
+        "Cannot destructure property 'x' of 'e' as it is undefined.",
+        "Cannot destructure property 'x' of 'Ue' as it is undefined.",
+      ],
+      ["Class constructor e cannot be invoked without 'new'", "Class constructor Qe cannot be invoked without 'new'"],
     ];
     const different = [
       [fingerprint("Insufficient balance"), fingerprint("Insufficient allowance")],
@@ -87,6 +124,8 @@ describe("getErrorReportFields", () => {
       [fingerprint("Minified React error #185"), fingerprint("Minified React error #310")],
       [fingerprint("reverted with signature 0x12ab34cd"), fingerprint("reverted with signature 0x56ab78cd")],
       [fingerprint("(reading 'map')"), fingerprint("(reading 'sub')")],
+      [fingerprint("data.map is not a function"), fingerprint("list.map is not a function")],
+      [fingerprint("Map is not defined"), fingerprint("Ue is not defined")],
       [
         getErrorReportFields("error", { contractError: "OrderNotFulfillableAtAcceptablePrice" }).errorFingerprint,
         getErrorReportFields("error", { contractError: "LiquidatablePosition" }).errorFingerprint,
@@ -96,6 +135,10 @@ describe("getErrorReportFields", () => {
     for (const [first, second] of same) {
       expect(fingerprint(first)).toBe(fingerprint(second));
     }
+    // A startup error kept for a later load has its name in the message; sent by running metrics it doesn't
+    expect(fingerprint("TypeError: x is null", undefined, "TypeError")).toBe(
+      fingerprint("x is null", undefined, "TypeError")
+    );
     for (const [first, second] of different) {
       expect(first).not.toBe(second);
     }

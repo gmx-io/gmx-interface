@@ -280,104 +280,218 @@
       <button type="button" onclick="window.location.reload()">Reload page</button>
     </main>
     <script>
-      // Reports an app that failed to start straight to the keeper: the app's own metrics never loaded.
-      // src/lib/appStartup.ts passes the kind and fingerprint the app computed. The hex rules follow
-      // src/lib/metrics/scrubPersonalData.ts and parseError, since neither is loaded here.
-      window.__reportAppLoadError = function (source, message, details) {
-        try {
-          details = details || {};
-          // Stops before a following "0x", so the second of two glued values is masked too
-          var hexRegex = /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}/g;
-          var scrub = function (text) {
-            return String(text).replace(hexRegex, function (hex) {
-              return hex.length === 42 ? "<address>" : hex.length === 66 ? "<hash>" : "<data>";
-            });
-          };
-          var group = function (text) {
-            return String(text)
-              .replace(hexRegex, "<hex>")
-              .replace(/(https?:\/\/[^\/\s"'`)]+)[^\s"'`)]*/g, "$1")
-              .replace(/\d+/g, "XXX");
-          };
-          var sessionId = null;
-          var isProductionPreview = false;
+      // Reports a failed start straight to the keeper, for when the app's metrics never run. The payload follows
+      // Metrics.createEventPayload; src/lib/appStartup.ts passes the kind and fingerprint the app computed.
+      // Hex is masked by the rules of src/lib/metrics/scrubPersonalData.ts and parseError, which aren't loaded here.
+      (function () {
+        var STARTUP_ERRORS_KEY = "gmx-startup-errors";
+        var MAX_PAGE_REPORTS = 3;
+        // Long enough for a slow phone to render the app
+        var START_TIMEOUT_MS = 60000;
+        var hexRegex = /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}/g;
+        var scrub = function (text) {
+          return String(text).replace(hexRegex, function (hex) {
+            if (hex.length === 42) return "<address>";
+            if (hex.length === 66) return "<hash>";
+            var isCalldata = (hex.length - 10) % 64 === 0 && hex.slice(10, 18) === "00000000";
+            return isCalldata ? hex.slice(0, 10) + "<data>" : "<data>";
+          });
+        };
+        var group = function (text, length) {
+          return String(text)
+            .replace(hexRegex, "<hex>")
+            .slice(0, 300)
+            .replace(/(https?:\/\/[^\/\s"'`)]+)[^\s"'`)]*/g, "$1")
+            .replace(/\d+/g, "XXX")
+            .slice(0, length);
+        };
+        var readStorage = function (storage, key) {
           try {
-            sessionId = localStorage.getItem("sessionId");
-            isProductionPreview = Boolean(localStorage.getItem("production-preview"));
-          } catch (e) {}
-          var payload = {
-            event: "error",
-            isError: true,
-            isDev: location.host.indexOf("gmx.io") === -1 && !isProductionPreview,
-            host: location.host,
-            url: scrub(location.href),
-            version: "%VITE_APP_VERSION%",
-            customFields: {
-              errorSource: source,
-              errorName: details.name,
-              errorMessage: scrub(message).slice(0, 500),
-              errorGroup: group(message).slice(0, 50),
-              errorStack: details.stack ? scrub(details.stack).slice(0, 2000) : undefined,
-              errorStackGroup: details.stack ? group(String(details.stack).slice(0, 300)) : undefined,
-              // Without the app's classifier the source is the fingerprint
-              errorKind: details.kind || "app",
-              errorFingerprint: details.fingerprint || source,
-              page: scrub(location.pathname),
-              userAgent: navigator.userAgent,
-              sessionId: sessionId,
-              uiTimestamp: Date.now(),
-            },
-          };
-          var body = JSON.stringify({ items: [{ type: "event", payload: payload }] });
-          var hosts = [
-            "https://arbitrum-api.gmxinfra.io",
-            "https://arbitrum-api-fallback.gmxinfra.io",
-            "https://arbitrum-api-fallback.gmxinfra2.io",
-          ];
-          var send = function (i) {
-            if (i >= hosts.length) return Promise.resolve(false);
-            var opts = { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true };
-            try {
-              if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
-                opts.signal = AbortSignal.timeout(10000);
-              }
-            } catch (e) {}
-            return fetch(hosts[i] + "/report/ui/batch_report", opts)
-              .then(function (res) {
-                // A report the keeper refused would be refused by the fallbacks too
-                return res.ok || (res.status >= 500 && send(i + 1));
-              })
-              .catch(function () {
-                return send(i + 1);
-              });
-          };
-          return send(0);
-        } catch (e) {
-          return Promise.resolve(false);
-        }
-      };
-      window.addEventListener(
-        "error",
-        function (event) {
-          if (event.target instanceof HTMLScriptElement && event.target.type === "module") {
-            document.getElementById("app-splash")?.remove();
-            document.getElementById("app-loading").hidden = false;
-            window.__reportAppLoadError("app.scriptLoad", "Failed to load " + event.target.src, { kind: "network" });
-          } else if (
-            event instanceof ErrorEvent &&
-            document.getElementById("app-splash") &&
-            String(event.filename).indexOf(location.origin + "/") === 0
-          ) {
-            // Our script threw before the app rendered, for example an entry module while it runs:
-            // the app's own error handler isn't set up yet
-            window.__reportAppLoadError("app.beforeStart", event.message, {
-              name: event.error && event.error.name,
-              stack: event.error && event.error.stack,
-            });
+            return storage.getItem(key);
+          } catch (e) {
+            return null;
           }
-        },
-        true
-      );
+        };
+        var getAbFlags = function () {
+          try {
+            var stored = JSON.parse(readStorage(localStorage, "ab-flags") || "{}");
+            var flags = {};
+            Object.keys(stored).forEach(function (flag) {
+              flags[flag] = Boolean(stored[flag] && stored[flag].enabled);
+            });
+            return flags;
+          } catch (e) {
+            return undefined;
+          }
+        };
+        // The browser family, major version and device type only: with the full user agent, the IP behind the
+        // keeper's userHash could be brute-forced
+        var getBrowser = function () {
+          var userAgent = navigator.userAgent;
+          var families = [
+            ["Microsoft Edge", /Edg(?:A|iOS)?\/(\d+)/],
+            ["Opera", /OPR\/(\d+)/],
+            ["Samsung Internet for Android", /SamsungBrowser\/(\d+)/],
+            ["Firefox", /(?:Firefox|FxiOS)\/(\d+)/],
+            ["Chrome", /(?:Chrome|CriOS)\/(\d+)/],
+            ["Safari", /Version\/(\d+)[\s\S]*Safari\//],
+          ];
+          var browser = {
+            platform: /iPad|Tablet/.test(userAgent)
+              ? "tablet"
+              : /Mobi|Android|iPhone/.test(userAgent)
+                ? "mobile"
+                : "desktop",
+          };
+          for (var i = 0; i < families.length; i++) {
+            var match = userAgent.match(families[i][1]);
+            if (match) {
+              browser.name = families[i][0];
+              browser.version = match[1];
+              break;
+            }
+          }
+          return browser;
+        };
+
+        window.__reportAppLoadError = function (report) {
+          try {
+            var browser = getBrowser();
+            var payload = {
+              event: "error",
+              isError: true,
+              isDev: location.host.indexOf("gmx.io") === -1 && !readStorage(localStorage, "production-preview"),
+              host: location.host,
+              url: scrub(location.href),
+              version: "%VITE_APP_VERSION%",
+              customFields: {
+                errorSource: report.source,
+                errorName: report.name,
+                errorMessage: scrub(report.message).slice(0, 500),
+                errorGroup: group(report.message, 50),
+                errorStack: report.stack ? scrub(report.stack).slice(0, 2000) : undefined,
+                errorStackGroup: report.stack ? group(report.stack, 300) : undefined,
+                errorKind: report.kind,
+                errorFingerprint: report.fingerprint,
+                page: scrub(location.pathname),
+                networkId: Number(readStorage(localStorage, "SELECTED_NETWORK")) || undefined,
+                abFlags: getAbFlags(),
+                browserName: browser.name,
+                browserVersion: browser.version,
+                platform: browser.platform,
+                sessionId: readStorage(localStorage, "sessionId"),
+                uiTimestamp: Date.now(),
+              },
+            };
+            var body = JSON.stringify({ items: [{ type: "event", payload: payload }] });
+            var hosts = [
+              "https://arbitrum-api.gmxinfra.io",
+              "https://arbitrum-api-fallback.gmxinfra.io",
+              "https://arbitrum-api-fallback.gmxinfra2.io",
+            ];
+            var send = function (i) {
+              if (i >= hosts.length) return Promise.resolve(false);
+              var opts = {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: body,
+                keepalive: true,
+              };
+              try {
+                if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
+                  opts.signal = AbortSignal.timeout(10000);
+                }
+              } catch (e) {}
+              return fetch(hosts[i] + "/report/ui/batch_report", opts)
+                .then(function (res) {
+                  // A report the keeper refused would be refused by the fallbacks too
+                  return res.ok || (res.status >= 500 && send(i + 1));
+                })
+                .catch(function () {
+                  return send(i + 1);
+                });
+            };
+            return send(0);
+          } catch (e) {
+            return Promise.resolve(false);
+          }
+        };
+
+        var updateKeptErrors = function (update) {
+          try {
+            var kept = JSON.parse(readStorage(sessionStorage, STARTUP_ERRORS_KEY) || "[]");
+            sessionStorage.setItem(STARTUP_ERRORS_KEY, JSON.stringify(update(kept).slice(-10)));
+          } catch (e) {}
+        };
+        var reportedFromPage = [];
+        // Without the app's code: the source and the error group are the fingerprint, and the app's next load in this
+        // tab sends the kept copy if this send fails
+        var reportFromPage = function (source, kind, error) {
+          var message = error instanceof Error ? error.name + ": " + error.message : String(error);
+          var key = source + "|" + message;
+          if (reportedFromPage.length >= MAX_PAGE_REPORTS || reportedFromPage.indexOf(key) !== -1) return;
+          reportedFromPage.push(key);
+          var kept = {
+            id: key + "|" + Date.now(),
+            name: error instanceof Error ? error.name : "Error",
+            message: message,
+            stack: error && error.stack,
+            source: source,
+          };
+          updateKeptErrors(function (errors) {
+            return errors.concat([kept]);
+          });
+          window
+            .__reportAppLoadError({
+              source: source,
+              name: kept.name,
+              message: message,
+              stack: kept.stack,
+              kind: kind,
+              fingerprint: source + ":" + group(message, 50),
+            })
+            .then(function (isSent) {
+              if (isSent) {
+                updateKeptErrors(function (errors) {
+                  return errors.filter(function (error) {
+                    return error.id !== kept.id;
+                  });
+                });
+              }
+            });
+        };
+
+        // src/lib/appStartup.ts takes these once the app renders; until then the app's own handler isn't set up
+        window.__appErrorsBeforeStart = [];
+        var startTimer;
+        var reportErrorsBeforeStart = function () {
+          var errors = window.__appErrorsBeforeStart;
+          window.__appErrorsBeforeStart = undefined;
+          (errors || []).forEach(function (error) {
+            reportFromPage("app.beforeStart", "app", error);
+          });
+        };
+        window.addEventListener("pagehide", reportErrorsBeforeStart);
+        window.addEventListener(
+          "error",
+          function (event) {
+            var file = String(event.filename);
+            if (event.target instanceof HTMLScriptElement && event.target.type === "module") {
+              document.getElementById("app-splash")?.remove();
+              document.getElementById("app-loading").hidden = false;
+              reportFromPage("app.scriptLoad", "network", "Failed to load " + event.target.src);
+            } else if (
+              event instanceof ErrorEvent &&
+              window.__appErrorsBeforeStart &&
+              (file.indexOf(location.origin + "/assets/") === 0 || file.indexOf(location.origin + "/src/") === 0)
+            ) {
+              window.__appErrorsBeforeStart.push(event.error || event.message);
+              startTimer = startTimer || setTimeout(reportErrorsBeforeStart, START_TIMEOUT_MS);
+            }
+          },
+          true
+        );
+      })();
     </script>
     <div id="root">
       <div id="static-copy">
