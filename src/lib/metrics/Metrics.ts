@@ -24,7 +24,7 @@ import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
 import { scrubPersonalData, scrubPersonalDataFields } from "./scrubPersonalData";
 import { getStorageItem, setStorageItem } from "./storage";
-import { ErrorEvent, GlobalMetricData, LongTaskTiming } from "./types";
+import { ErrorEvent, GlobalMetricData, LongTaskTiming, WalletCapabilitiesEvent } from "./types";
 
 export type MetricEventParams = {
   event: string;
@@ -41,7 +41,11 @@ const MAX_BATCH_LENGTH = 100;
 const BATCH_INTERVAL_MS = 3000;
 const BANNED_CUSTOM_FIELDS = ["metricId"];
 // An EIP-7702 delegate is contract code shared by many wallets, and this event exists to name it
-const PUBLIC_ADDRESS_FIELDS: Partial<Record<string, string[]>> = { "wallet.capabilities": ["delegateAddress"] };
+const PUBLIC_ADDRESS_FIELDS: Partial<Record<string, string[]>> = {
+  ["wallet.capabilities" satisfies WalletCapabilitiesEvent["event"]]: [
+    "delegateAddress" satisfies keyof WalletCapabilitiesEvent["data"],
+  ],
+};
 const BAD_REQUEST_ERROR = "BadRequest";
 const REPEAT_FOLDED_EVENTS = ["error", "multicall.timeout", "multicall.error"];
 
