@@ -1,5 +1,6 @@
-import { getAddress, isAddress, zeroAddress } from "viem";
+import { getAddress, isAddress, toFunctionSelector, zeroAddress } from "viem";
 
+import { abis } from "sdk/abis";
 import { CONTRACTS } from "sdk/configs/contracts";
 import { GLV_MARKETS, MARKETS } from "sdk/configs/markets";
 import { getMultichainTokenGroups } from "sdk/configs/multichainTokens";
@@ -15,12 +16,11 @@ const ABI_WORD_PADDING = "00000000";
 const MAX_KEPT_HEX_LENGTH = 8;
 const SELECTOR_HEX_LENGTH = 8;
 const MAX_DEPTH = 8;
-// An EIP-7702 delegate is contract code shared by many wallets, and the metric exists to name it
-const PUBLIC_ADDRESS_KEYS = ["delegateAddress"];
 // Same on every chain; importing it from config/multichain would pull the Stargate SDK into metrics
 const MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11";
 
 let knownAddresses: Set<string> | undefined;
+let knownSelectors: Set<string> | undefined;
 
 function getKnownAddresses() {
   if (!knownAddresses) {
@@ -70,6 +70,31 @@ function getIsKnownAddress(address: string) {
   return known.has(address) || (isAddress(address, { strict: false }) && known.has(getAddress(address)));
 }
 
+type AbiParameterLike = { readonly type: string; readonly components?: readonly AbiParameterLike[] };
+
+// Tuples are written out by their components in a function signature
+function getSignatureType({ type, components }: AbiParameterLike): string {
+  return type.startsWith("tuple") ? `(${(components ?? []).map(getSignatureType).join(",")})${type.slice(5)}` : type;
+}
+
+// Metrics already loads every ABI to decode contract errors
+function getKnownSelectors() {
+  if (!knownSelectors) {
+    // Contract versions repeat most functions, so each signature is hashed once
+    const signatures = new Set<string>();
+    for (const abi of Object.values(abis)) {
+      for (const item of abi) {
+        if (item.type === "function") {
+          signatures.add(`${item.name}(${item.inputs.map(getSignatureType).join(",")})`);
+        }
+      }
+    }
+    knownSelectors = new Set(Array.from(signatures, (signature) => toFunctionSelector(signature).slice(2)));
+  }
+
+  return knownSelectors;
+}
+
 function scrubHexValue(value: string, hex: string) {
   if (hex.length <= MAX_KEPT_HEX_LENGTH) {
     return value;
@@ -83,11 +108,12 @@ function scrubHexValue(value: string, hex: string) {
     return "<hash>";
   }
 
-  // Calldata keeps its function selector: whole ABI words follow it, and the first one starts with zero padding.
-  // Signatures and packed data, which may start with a wallet, have another shape
+  // Calldata keeps its function selector: whole ABI words follow it, and either the selector is one of our ABIs'
+  // or the first word starts with zero padding. Signatures and packed data, which may start with a wallet, don't
   const isCalldata =
     (hex.length - SELECTOR_HEX_LENGTH) % ABI_WORD_HEX_LENGTH === 0 &&
-    hex.startsWith(ABI_WORD_PADDING, SELECTOR_HEX_LENGTH);
+    (hex.startsWith(ABI_WORD_PADDING, SELECTOR_HEX_LENGTH) ||
+      getKnownSelectors().has(hex.slice(0, SELECTOR_HEX_LENGTH).toLowerCase()));
 
   return isCalldata ? `${value.slice(0, 2 + SELECTOR_HEX_LENGTH)}<data>` : "<data>";
 }
@@ -96,11 +122,12 @@ function scrubText(text: string) {
   return text.replace(HEX_VALUE_REGEX, (value: string, hex: string) => scrubHexValue(value, hex));
 }
 
-function getIsPublicAddress(key: string, value: unknown) {
-  return PUBLIC_ADDRESS_KEYS.includes(key) && typeof value === "string" && isAddress(value, { strict: false });
-}
-
-function scrubEntries(value: object, itemDepth: number, ancestors: Set<object>): [string, unknown][] {
+function scrubEntries(
+  value: object,
+  itemDepth: number,
+  ancestors: Set<object>,
+  publicAddressKeys: string[] = []
+): [string, unknown][] {
   const usedKeys = new Set<string>();
 
   return Object.entries(value).map(([key, item]) => {
@@ -112,7 +139,10 @@ function scrubEntries(value: object, itemDepth: number, ancestors: Set<object>):
     }
     usedKeys.add(uniqueKey);
 
-    return [uniqueKey, getIsPublicAddress(key, item) ? item : scrubValue(item, itemDepth, ancestors)];
+    const isPublicAddress =
+      publicAddressKeys.includes(key) && typeof item === "string" && isAddress(item, { strict: false });
+
+    return [uniqueKey, isPublicAddress ? item : scrubValue(item, itemDepth, ancestors)];
   });
 }
 
@@ -168,7 +198,10 @@ export function scrubPersonalData(value: unknown): unknown {
   return scrubValue(value, 0, new Set());
 }
 
-/** The fields of a report object, keys included, scrubbed one by one */
-export function scrubPersonalDataFields(fields: object): [string, unknown][] {
-  return scrubEntries(fields, 0, new Set([fields]));
+/**
+ * The fields of a report object, keys included, scrubbed one by one.
+ * A top-level field named in publicAddressKeys keeps its address
+ */
+export function scrubPersonalDataFields(fields: object, publicAddressKeys?: string[]): [string, unknown][] {
+  return scrubEntries(fields, 0, new Set([fields]), publicAddressKeys);
 }
