@@ -291,6 +291,8 @@ describe("app load failure report", () => {
       "Can't find variable: Ue",
       "Unable to preload /assets/bootstrap-LEdHmadw.css from https://app.gmx.io/x",
       `Bad value 0x123456789 at 0x7489ec23 for ${WALLET}: Minified React error #185, 1250 < 3000`,
+      "Map.get is not a function\n  and  t is undefined",
+      `build 5bd436f97e61f01bdc6ac724ef813dd4dbbe0adb ${"x".repeat(300)}`,
     ];
 
     for (const message of messages) {
