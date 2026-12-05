@@ -862,6 +862,7 @@ export function getMinCollateralUsdForLeverage(position: PositionInfoLoaded, ope
 }
 
 export function getMinRequiredCollateralUsdForPosition(p: {
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   position: PositionInfoLoaded;
   minCollateralUsd: bigint | undefined;
@@ -886,6 +887,7 @@ export function getMinRequiredCollateralUsdForPosition(p: {
     marketInfo: position.marketInfo,
     pendingImpactAmount: position.pendingImpactAmount,
     minCollateralUsd: minCollateralUsd ?? 0n,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
     pnl: position.pnl,
     isLong: position.isLong,
@@ -925,6 +927,7 @@ export function getMaxWithdrawAmount(p: {
       : suppliedMinCollateralUsd;
 
   const minRequiredCollateralUsd = getMinRequiredCollateralUsdForPosition({
+    proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
     position,
     minCollateralUsd,
@@ -1270,8 +1273,21 @@ function applyAcceptablePrice(p: {
     isSetAcceptablePriceImpactEnabled,
   } = p;
 
+  // an EVM trigger executes at its trigger price, so the contract values the close and pending impact there; gmsol
+  // already prices its index token there
+  const impactMarketInfo =
+    isTrigger && marketInfo.tradeMath !== "gmsol"
+      ? {
+          ...marketInfo,
+          indexToken: {
+            ...marketInfo.indexToken,
+            prices: { minPrice: values.indexPrice, maxPrice: values.indexPrice },
+          },
+        }
+      : marketInfo;
+
   const acceptablePriceInfo = getAcceptablePriceInfo({
-    marketInfo,
+    marketInfo: impactMarketInfo,
     isIncrease: false,
     isLimit: marketInfo.tradeMath === "gmsol" && isTrigger,
     isLong,
@@ -1285,18 +1301,6 @@ function applyAcceptablePrice(p: {
   values.acceptablePrice = acceptablePriceInfo.acceptablePrice;
   values.acceptablePriceDeltaBps = acceptablePriceInfo.acceptablePriceDeltaBps;
   values.balanceWasImproved = acceptablePriceInfo.balanceWasImproved;
-
-  // an EVM trigger realizes the pending impact at its execution price, gmsol already prices its index token there
-  const impactMarketInfo =
-    isTrigger && marketInfo.tradeMath !== "gmsol"
-      ? {
-          ...marketInfo,
-          indexToken: {
-            ...marketInfo.indexToken,
-            prices: { minPrice: values.indexPrice, maxPrice: values.indexPrice },
-          },
-        }
-      : marketInfo;
 
   const totalImpactValues = getNetPriceImpactDeltaUsdForDecrease({
     marketInfo: impactMarketInfo,
@@ -1323,7 +1327,7 @@ function applyAcceptablePrice(p: {
         sizeDeltaUsd: values.sizeDeltaUsd,
         priceImpactDeltaUsd: values.closePriceImpactDeltaUsd,
         acceptablePriceImpactBuffer: acceptablePriceImpactBuffer || DEFAULT_ACCEPTABLE_PRICE_IMPACT_BUFFER,
-        executionPrice: marketInfo.tradeMath === "gmsol" ? acceptablePriceInfo.acceptablePrice : undefined,
+        executionPrice: acceptablePriceInfo.acceptablePrice,
       });
 
       if (maxNegativePriceImpactBps === undefined) {
@@ -1411,6 +1415,7 @@ export function getNextPositionValuesForDecreaseTrade(p: {
   isLong: boolean;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   priceImpactDiffUsd?: bigint;
   /** the collateral price at execution, the current min price by default */
@@ -1522,6 +1527,7 @@ export function getNextPositionValuesForDecreaseTrade(p: {
     collateralAmount: nextCollateralAmount,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
     pendingImpactAmount: nextPendingImpactAmount,
     pendingBorrowingFeesUsd: 0n, // deducted on order
