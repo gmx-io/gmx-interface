@@ -54,6 +54,9 @@ describe("scrubPersonalData", () => {
     ],
     // ExchangeRouter.createOrder takes a tuple: the selector comes from its expanded signature, in any case
     ["selector of a tuple function", `0xF59C48EB${TX_HASH.slice(2)}`, "0xF59C48EB<data>"],
+    // GlvRouter.simulateExecuteGlvDeposit takes a tuple array
+    ["selector of a tuple array function", `0x0db48e41${TX_HASH.slice(2)}`, "0x0db48e41<data>"],
+    ["known selector without whole ABI words", `0x7489ec23${"ab".repeat(20)}`, "<data>"],
     ["packed data that starts with a wallet", `${WALLET}${"0".repeat(63)}1`, "<data>"],
     ["packed data shaped like calldata", `${WALLET}${"0".repeat(31)}1`, "<data>"],
     ["cut-off address", `${WALLET.slice(0, 12)}`, "<data>"],
@@ -133,6 +136,8 @@ describe("scrubPersonalData", () => {
       data: { delegateAddress: DELEGATE, error: { delegateAddress: WALLET } },
     });
     const capabilitiesPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
+    // Only an address
+    metrics.pushEvent({ event: "wallet.capabilities", isError: false, data: { delegateAddress: `${WALLET} (7702)` } });
     window.history.pushState({}, "", "/");
 
     expect(errorPayload?.customFields).toMatchObject({
@@ -148,7 +153,7 @@ describe("scrubPersonalData", () => {
       delegateAddress: DELEGATE,
       error: { delegateAddress: "<address>" },
     });
-    expect(JSON.stringify(metrics.queue.slice(-5))).not.toMatch(
+    expect(JSON.stringify(metrics.queue.slice(-6))).not.toMatch(
       new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i")
     );
   });
