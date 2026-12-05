@@ -1,3 +1,5 @@
+import { bigMath } from "utils/bigmath";
+import { BASIS_POINTS_DIVISOR_BIGINT } from "utils/numbers";
 import { periodToSeconds } from "utils/time";
 import { Token } from "utils/tokens/types";
 
@@ -13,6 +15,25 @@ export const DEFAULT_PERMIT_DEADLINE_DURATION = periodToSeconds(1, "1h");
 export const DEFAULT_EXPRESS_ORDER_DEADLINE_DURATION = periodToSeconds(1, "1h");
 
 export const EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS = 1000;
+
+// the execution fee is fixed at signing, and in fee spikes the gas price jumped several times before the relayer
+// sent the order; the extra gas price is capped so that at an already high gas price the prepaid fee stays close to usual
+const EXPRESS_GAS_SPIKE_BUFFER: Partial<Record<number, { bps: bigint; maxGasPrice: bigint }>> = {
+  [ARBITRUM]: { bps: 20000n, maxGasPrice: 200_000_000n },
+};
+
+export function getExpressExtraExecutionFeeBufferBps(chainId: number, gasPrice: bigint): bigint {
+  const minBps = BigInt(EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS);
+  const spikeBuffer = EXPRESS_GAS_SPIKE_BUFFER[chainId];
+
+  if (!spikeBuffer || gasPrice === 0n) {
+    return minBps;
+  }
+
+  const cappedBps = bigMath.mulDiv(spikeBuffer.maxGasPrice, BASIS_POINTS_DIVISOR_BIGINT, gasPrice);
+
+  return bigMath.clamp(cappedBps, minBps, spikeBuffer.bps);
+}
 
 const GAS_PAYMENT_TOKENS: Record<ContractsChainId, string[]> = {
   [ARBITRUM]: [

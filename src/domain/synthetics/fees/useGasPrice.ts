@@ -4,7 +4,7 @@ import { ContractsChainId, getExecutionFeeConfig } from "config/chains";
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { getProvider } from "lib/rpc";
-import { EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS } from "sdk/configs/express";
+import { getExpressExtraExecutionFeeBufferBps } from "sdk/configs/express";
 
 import {
   estimateExecutionGasPrice,
@@ -13,11 +13,16 @@ import {
   getMaxPriorityFeePerGas,
 } from "./utils/executionFee";
 
-export function useGasPrice(chainId: number | undefined) {
+type GasPriceData = {
+  gasPrice: bigint;
+  expressExtraBufferBps: bigint;
+};
+
+function useGasPriceData(chainId: number | undefined) {
   const settings = useSettings();
 
   const queryCondition = chainId !== undefined && !getIsSolanaNetworkSelected();
-  const { data: gasPrice } = useSWR<bigint | undefined>(
+  const { data } = useSWR<GasPriceData | undefined>(
     queryCondition ? ["gasPrice", chainId, settings.executionFeeBufferBps] : null,
     {
       refreshInterval: 2000,
@@ -26,7 +31,7 @@ export function useGasPrice(chainId: number | undefined) {
           return undefined;
         }
 
-        return new Promise<bigint | undefined>(async (resolve, reject) => {
+        return new Promise<GasPriceData | undefined>(async (resolve, reject) => {
           const provider = getProvider(undefined, chainId);
 
           if (!provider) {
@@ -39,18 +44,21 @@ export function useGasPrice(chainId: number | undefined) {
               ? await provider.getFeeData()
               : { gasPrice: BigInt(await provider.send("eth_gasPrice", [])), maxPriorityFeePerGas: undefined };
 
+            const rawGasPrice = feeData.gasPrice ?? 0n;
+            const expressExtraBufferBps = getExpressExtraExecutionFeeBufferBps(chainId, rawGasPrice);
+
             const bufferBps =
               (settings.executionFeeBufferBps ?? 0) +
-              (settings.expressOrdersEnabled ? EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS : 0);
+              (settings.expressOrdersEnabled ? Number(expressExtraBufferBps) : 0);
 
             const gasPrice = estimateExecutionGasPrice({
-              rawGasPrice: feeData.gasPrice ?? 0n,
+              rawGasPrice,
               maxPriorityFeePerGas: getMaxPriorityFeePerGas(chainId, feeData?.maxPriorityFeePerGas),
               bufferBps: getExecutionFeeBufferBps(chainId, bufferBps),
               premium: getExecutionFeeGasPricePremium(chainId, false),
             });
 
-            resolve(gasPrice);
+            resolve({ gasPrice, expressExtraBufferBps });
           } catch (e) {
             // eslint-disable-next-line no-console
             console.error(e);
@@ -61,5 +69,15 @@ export function useGasPrice(chainId: number | undefined) {
     }
   );
 
+  return data;
+}
+
+export function useGasPrice(chainId: number | undefined) {
+  const gasPrice = useGasPriceData(chainId)?.gasPrice;
+
   return gasPrice === undefined ? undefined : BigInt(gasPrice);
+}
+
+export function useExpressExtraExecutionFeeBufferBps(chainId: number | undefined) {
+  return useGasPriceData(chainId)?.expressExtraBufferBps;
 }

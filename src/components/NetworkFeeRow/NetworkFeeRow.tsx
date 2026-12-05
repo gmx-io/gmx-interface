@@ -5,6 +5,7 @@ import { BASIS_POINTS_DIVISOR, BASIS_POINTS_DIVISOR_BIGINT } from "config/factor
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { useExecutionFeeBufferBps } from "context/SyntheticsStateContext/hooks/settingsHooks";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { GasPaymentParams } from "domain/synthetics/express";
 import { getExecutionFeeWarning, type ExecutionFee } from "domain/synthetics/fees";
@@ -13,6 +14,7 @@ import {
   WALLET_NETWORK_FEE_SOURCE,
   type NetworkFeeSource,
 } from "domain/synthetics/fees/networkFeeSource";
+import { useExpressExtraExecutionFeeBufferBps } from "domain/synthetics/fees/useGasPrice";
 import { getPriorityFeeAllowanceAmount } from "domain/synthetics/fees/utils/executionFee";
 import { convertToTokenAmount, convertToUsd } from "domain/synthetics/tokens";
 import { TokenBalanceType, TokenData } from "domain/tokens";
@@ -59,9 +61,18 @@ export function NetworkFeeRow({
   isAdditionOrdersMsg,
   rowPadding = false,
 }: Props) {
-  const executionFeeBufferBps = useExecutionFeeBufferBps();
+  const settingsExecutionFeeBufferBps = useExecutionFeeBufferBps();
   const tokensData = useTokensData();
   const chainId = useSelector(selectChainId);
+  const expressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
+  const expressExtraBufferBps = useExpressExtraExecutionFeeBufferBps(chainId);
+
+  // the gas price carries the express buffer too, and it is refunded like the rest
+  const executionFeeBufferBps =
+    settingsExecutionFeeBufferBps === undefined || (expressOrdersEnabled && expressExtraBufferBps === undefined)
+      ? undefined
+      : settingsExecutionFeeBufferBps + (expressOrdersEnabled ? Number(expressExtraBufferBps) : 0);
+
   const gasPaymentToken = getByKey(tokensData, gasPaymentParams?.gasPaymentTokenAddress);
   const executionFeeToken = executionFee
     ? getByKey(tokensData, convertTokenAddress(chainId, executionFee.feeToken.address, "native"))
