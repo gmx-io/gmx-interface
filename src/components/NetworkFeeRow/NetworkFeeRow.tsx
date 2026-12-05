@@ -4,7 +4,10 @@ import { ReactNode, useMemo } from "react";
 import { BASIS_POINTS_DIVISOR, BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { useExecutionFeeBufferBps } from "context/SyntheticsStateContext/hooks/settingsHooks";
-import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectChainId,
+  selectExpressExtraExecutionFeeBufferBps,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { GasPaymentParams } from "domain/synthetics/express";
@@ -14,7 +17,6 @@ import {
   WALLET_NETWORK_FEE_SOURCE,
   type NetworkFeeSource,
 } from "domain/synthetics/fees/networkFeeSource";
-import { useExpressExtraExecutionFeeBufferBps } from "domain/synthetics/fees/useGasPrice";
 import { getPriorityFeeAllowanceAmount } from "domain/synthetics/fees/utils/executionFee";
 import { convertToTokenAmount, convertToUsd } from "domain/synthetics/tokens";
 import { TokenBalanceType, TokenData } from "domain/tokens";
@@ -65,7 +67,7 @@ export function NetworkFeeRow({
   const tokensData = useTokensData();
   const chainId = useSelector(selectChainId);
   const expressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
-  const expressExtraBufferBps = useExpressExtraExecutionFeeBufferBps(chainId);
+  const expressExtraBufferBps = useSelector(selectExpressExtraExecutionFeeBufferBps);
 
   // the gas price carries the express buffer too, and it is refunded like the rest
   const executionFeeBufferBps =

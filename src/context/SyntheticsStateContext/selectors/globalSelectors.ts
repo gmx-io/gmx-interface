@@ -104,6 +104,8 @@ export const selectSetIsCandlesLoaded = (s: SyntheticsState) => s.globals.setIsC
 
 export const selectGasLimits = (s: SyntheticsState) => s.globals.gasLimits;
 export const selectGasPrice = (s: SyntheticsState) => s.globals.gasPrice;
+export const selectExpressExtraExecutionFeeBufferBps = (s: SyntheticsState) =>
+  s.globals.expressExtraExecutionFeeBufferBps;
 
 export const selectKeepLeverage = (s: SyntheticsState) => s.globals.keepLeverage ?? true;
 

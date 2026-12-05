@@ -29,6 +29,7 @@ import { ExternalSwapState } from "domain/synthetics/externalSwaps/types";
 import { useInitExternalSwapState } from "domain/synthetics/externalSwaps/useInitExternalSwapState";
 import { FeaturesSettings, useEnabledFeaturesRequest } from "domain/synthetics/features/useDisabledFeatures";
 import { L1ExpressOrderGasReference, useGasLimits, useGasPrice } from "domain/synthetics/fees";
+import { useExpressExtraExecutionFeeBufferBps } from "domain/synthetics/fees/useGasPrice";
 import { useProDiscountFactorRequest } from "domain/synthetics/fees/useProDiscountFactor";
 import { RebateInfoItem, useRebatesInfoRequest } from "domain/synthetics/fees/useRebatesInfo";
 import { useSwapFeeReceiverFactorRequest } from "domain/synthetics/fees/useSwapFeeReceiverFactor";
@@ -158,6 +159,7 @@ export type SyntheticsState = {
 
     gasLimits: ReturnType<typeof useGasLimits>;
     gasPrice: ReturnType<typeof useGasPrice>;
+    expressExtraExecutionFeeBufferBps: ReturnType<typeof useExpressExtraExecutionFeeBufferBps>;
 
     lastWeekAccountStats?: PeriodAccountStats;
     lastMonthAccountStats?: PeriodAccountStats;
@@ -397,6 +399,7 @@ export function SyntheticsStateContextProvider({
 
   const gasLimits = useGasLimits(chainId);
   const gasPrice = useGasPrice(chainId);
+  const expressExtraExecutionFeeBufferBps = useExpressExtraExecutionFeeBufferBps(chainId);
   const l1ExpressOrderGasReference = useL1ExpressOrderGasReference();
 
   const [keepLeverage, setKeepLeverage] = useLocalStorageSerializeKey(getKeepLeverageKey(networkId), true);
@@ -476,6 +479,7 @@ export function SyntheticsStateContextProvider({
 
         gasLimits,
         gasPrice,
+        expressExtraExecutionFeeBufferBps,
 
         keepLeverage,
         setKeepLeverage,
@@ -534,6 +538,7 @@ export function SyntheticsStateContextProvider({
     gasPaymentTokenReplacements,
     setGasPaymentTokenReplacement,
     gasPrice,
+    expressExtraExecutionFeeBufferBps,
     glvInfo,
     isCandlesLoaded,
     isFirstOrder,
