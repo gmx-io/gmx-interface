@@ -426,11 +426,31 @@
             sessionStorage.setItem(STARTUP_ERRORS_KEY, JSON.stringify(update(kept).slice(-10)));
           } catch (e) {}
         };
+        // A copy of normalizeMessage in src/lib/metrics/errorReportFields.ts: hex, build hashes, URLs, minified names
+        // and numbers change between users and builds
+        var minifiedNameRegex =
+          /(^|[^\w$.])(?!(?:Map|Set|URL)\b)[a-zA-Z_$][\w$]{0,2}(?=\.[a-zA-Z_$]|\[|\(|' (?:is|as it is) (?:undefined|null)\b|' before initialization| is not (?:a function|defined|iterable|a constructor|an object)\b| is (?:undefined|null)\b| cannot be invoked)/g;
+        var normalizeMessage = function (message) {
+          return String(message)
+            .replace(
+              /0[xX][0-9a-fA-F]{0,8}<data>|0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}|<address>|<hash>|<data>|\b(?=\d*[a-fA-F])[0-9a-fA-F]{16,}\b/g,
+              "<hex>"
+            )
+            .replace(/-[\w-]{8}\.(js|css)\b/g, "-<build>.$1")
+            .replace(/https?:\/\/[^\s"'`)]+/g, "<url>")
+            .replace(minifiedNameRegex, "$1<id>")
+            .replace(/(variable: )[a-zA-Z_$][\w$]{0,2}\b/g, "$1<id>")
+            .replace(/#\d+|0[xX](?:(?!0[xX])[0-9a-fA-F])+|\d+/g, function (match) {
+              return /^\d+$/.test(match) ? "N" : match;
+            })
+            .replace(/\s+/g, " ")
+            .slice(0, 300);
+        };
         var reportedFromPage = [];
         var getErrorKey = function (error) {
           return error instanceof Error ? error.name + ": " + error.message : String(error);
         };
-        // Without the app's code: the source and the error group are the fingerprint. A copy is kept with the same
+        // Without the app's code: the source and the normalized message are the fingerprint. A copy is kept with the same
         // reportId until the keeper takes the report, and the app's next load in this tab sends it. If the page
         // closes or the app starts during the send, both can arrive, and the reportId tells them apart
         var reportFromPage = function (source, kind, error) {
@@ -440,12 +460,13 @@
           reportedFromPage.push(key);
           var report = {
             source: source,
-            reportId: key + "|" + Date.now(),
+            // Opaque: the message may hold a wallet address
+            reportId: Date.now() + "-" + Math.random(),
             name: error instanceof Error ? error.name : "Error",
             message: message,
             stack: error && error.stack,
             kind: kind,
-            fingerprint: source + ":" + group(message, 50),
+            fingerprint: source + ":" + normalizeMessage(message),
           };
           var kept = {
             id: report.reportId,

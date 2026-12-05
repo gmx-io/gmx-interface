@@ -170,7 +170,8 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
   return "app";
 }
 
-function normalizeMessage(message: string) {
+/** index.html copies these rules for the reports it sends without the app's code */
+export function normalizeMessage(message: string) {
   return (
     message
       .replace(FINGERPRINT_HEX_REGEX, "<hex>")

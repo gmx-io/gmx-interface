@@ -4,6 +4,7 @@ import { cwd } from "node:process";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AB_FLAG_STORAGE_KEY, PRODUCTION_PREVIEW_KEY, SELECTED_NETWORK_LOCAL_STORAGE_KEY } from "config/localStorage";
+import { normalizeMessage } from "lib/metrics/errorReportFields";
 import { SESSION_ID_KEY } from "lib/userAnalytics/sessionId";
 import { ARBITRUM } from "sdk/configs/chains";
 import { getOracleKeeperFallbackUrls, getOracleKeeperUrl } from "sdk/configs/oracleKeeper";
@@ -262,6 +263,42 @@ describe("app load failure report", () => {
     expect(getSent().map(({ customFields }) => customFields.errorSource)).toEqual(["globalError"]);
   });
 
+  it("fingerprints what the page sends by itself like the app does", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    const ownScript = `${window.location.origin}/assets/index-AbCd1234.js`;
+    // Each page sends at most 3 reports, so every message gets a page of its own
+    const getPageFingerprint = (message: string) => {
+      const listeners: Record<string, (event: Event) => void> = {};
+      const page = {
+        addEventListener: (type: string, listener: (event: Event) => void) => {
+          listeners[type] = listener;
+        },
+        localStorage,
+        sessionStorage,
+      };
+      new Function("window", REPORTER_SCRIPT)(page);
+      fetchMock.mockClear();
+      listeners.error(
+        new ErrorEvent("error", { message, filename: ownScript, error: createError(message, ownScript) })
+      );
+      listeners.pagehide(new Event("pagehide"));
+      return getSent()[0].customFields.errorFingerprint;
+    };
+    const messages = [
+      "i.initialize is not a function",
+      "n.initialize is not a function",
+      "Cannot access 'JXt' before initialization",
+      "Can't find variable: Ue",
+      "Unable to preload /assets/bootstrap-LEdHmadw.css from https://app.gmx.io/x",
+      `Bad value 0x123456789 at 0x7489ec23 for ${WALLET}: Minified React error #185, 1250 < 3000`,
+    ];
+
+    for (const message of messages) {
+      expect(getPageFingerprint(message)).toBe(`app.beforeStart:${normalizeMessage(`TypeError: ${message}`)}`);
+    }
+    expect(getPageFingerprint(messages[0])).toBe(getPageFingerprint(messages[1]));
+  });
+
   it("reports what happens before the app starts from the page, or hands it to the app once it renders", async () => {
     vi.useFakeTimers();
     fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
@@ -301,11 +338,15 @@ describe("app load failure report", () => {
     document.getElementById("app-loading")?.remove();
     // Or when the page closes. It keeps 3 different errors and sends at most 3 reports per page
     window.__appErrorsBeforeStart = [];
-    ["e is not defined", "e is not defined", "t is not defined", "r is not defined", "s is not defined"].forEach(
-      (message) => fail(ownScript, message)
-    );
+    [
+      `e is not defined ${WALLET}`,
+      `e is not defined ${WALLET}`,
+      "t is not defined",
+      "r is not defined",
+      "s is not defined",
+    ].forEach((message) => fail(ownScript, message));
     expect(window.__appErrorsBeforeStart?.map((error) => (error instanceof Error ? error.message : error))).toEqual([
-      "e is not defined",
+      `e is not defined ${WALLET}`,
       "t is not defined",
       "r is not defined",
     ]);
@@ -318,10 +359,15 @@ describe("app load failure report", () => {
       ["app.scriptLoad", "network"],
       ["app.beforeStart", "app"],
     ]);
+    // The report id is opaque, so the wallet in the message reaches no field
+    expect(sent.map(({ customFields }) => customFields.reportId)).toEqual(
+      Array(3).fill(expect.stringMatching(/^\d+-0\.\d+$/))
+    );
+    expect(JSON.stringify(sent)).not.toMatch(NO_WALLET);
     expect(sent[0].customFields).toMatchObject({
       errorName: "TypeError",
       errorStack: expect.stringContaining("index-AbCd1234.js"),
-      errorFingerprint: "app.beforeStart:TypeError: Cannot read properties of undefined (re",
+      errorFingerprint: "app.beforeStart:TypeError: Cannot read properties of undefined (reading 'marketsInfoData')",
     });
     // The next load sends the kept copies with the same kind, fingerprint and reportId, marked as replayed
     const replayed = await startNextLoad();
