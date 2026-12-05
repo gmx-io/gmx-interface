@@ -361,7 +361,6 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
 
         gasLimits: undefined,
         gasPrice: undefined,
-        expressExtraExecutionFeeBufferBps: undefined,
 
         keepLeverage,
         setKeepLeverage,

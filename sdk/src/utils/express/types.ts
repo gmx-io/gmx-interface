@@ -48,6 +48,8 @@ export type GasPaymentParams = {
   gasPaymentTokenAmount: bigint;
   totalRelayerFeeTokenAmount: bigint;
   gasPaymentTokenAsCollateralAmount: bigint;
+  // in the relayer fee token; refunded after execution
+  executionFeeSpikeBufferAmount?: bigint;
 };
 
 export type GasPaymentValidations = {

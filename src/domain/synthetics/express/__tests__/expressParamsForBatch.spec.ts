@@ -86,6 +86,7 @@ function makeExpressParams(estimatedBatch: BatchOrderTxnParams): ExpressTxnParam
       tokenPermits: [],
     }),
     gasPaymentParams: { relayerFeeTokenAddress: WETH.address, relayerFeeAmount: expandDecimals(1, 14) },
+    gasPrice: 26000000n,
   } as ExpressTxnParams;
 }
 
@@ -107,6 +108,7 @@ describe("Express params estimated for another order TRD-39", () => {
       const txn = buildAndSignExpressBatchOrderTxn({
         chainId: ARBITRUM,
         batchParams: batch,
+        expressGasPrice: expressParams.gasPrice,
         relayParamsPayload: expressParams.relayParamsPayload,
         relayerFeeTokenAddress: expressParams.gasPaymentParams.relayerFeeTokenAddress,
         relayerFeeAmount: expressParams.gasPaymentParams.relayerFeeAmount,

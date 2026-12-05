@@ -4,11 +4,7 @@ import { ReactNode, useMemo } from "react";
 import { BASIS_POINTS_DIVISOR, BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { useExecutionFeeBufferBps } from "context/SyntheticsStateContext/hooks/settingsHooks";
-import {
-  selectChainId,
-  selectExpressExtraExecutionFeeBufferBps,
-} from "context/SyntheticsStateContext/selectors/globalSelectors";
-import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
+import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { GasPaymentParams } from "domain/synthetics/express";
 import { getExecutionFeeWarning, type ExecutionFee } from "domain/synthetics/fees";
@@ -63,18 +59,9 @@ export function NetworkFeeRow({
   isAdditionOrdersMsg,
   rowPadding = false,
 }: Props) {
-  const settingsExecutionFeeBufferBps = useExecutionFeeBufferBps();
+  const executionFeeBufferBps = useExecutionFeeBufferBps();
   const tokensData = useTokensData();
   const chainId = useSelector(selectChainId);
-  const expressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
-  const expressExtraBufferBps = useSelector(selectExpressExtraExecutionFeeBufferBps);
-
-  // the gas price carries the express buffer too, and it is refunded like the rest
-  const executionFeeBufferBps =
-    settingsExecutionFeeBufferBps === undefined || (expressOrdersEnabled && expressExtraBufferBps === undefined)
-      ? undefined
-      : settingsExecutionFeeBufferBps + (expressOrdersEnabled ? Number(expressExtraBufferBps) : 0);
-
   const gasPaymentToken = getByKey(tokensData, gasPaymentParams?.gasPaymentTokenAddress);
   const executionFeeToken = executionFee
     ? getByKey(tokensData, convertTokenAddress(chainId, executionFee.feeToken.address, "native"))
@@ -106,6 +93,12 @@ export function NetworkFeeRow({
         gasPaymentToken.prices.minPrice
       )!;
       isExpress = true;
+      allowanceUsd =
+        convertToUsd(
+          gasPaymentParams.executionFeeSpikeBufferAmount ?? 0n,
+          gasPaymentParams.relayFeeToken.decimals,
+          gasPaymentParams.relayFeeToken.prices.minPrice
+        ) ?? 0n;
     } else if (executionFee && executionFeeToken) {
       feeUsd = executionFee.feeUsd;
       feeAmount = executionFee.feeTokenAmount;

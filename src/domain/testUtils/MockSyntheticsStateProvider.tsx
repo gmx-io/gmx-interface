@@ -19,7 +19,6 @@ import { usePositionEditorState } from "domain/synthetics/trade/usePositionEdito
 import { usePositionSellerState } from "domain/synthetics/trade/usePositionSellerState";
 import { useTradeboxState } from "domain/synthetics/trade/useTradeboxState";
 import useWallet from "lib/wallets/useWallet";
-import { EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS } from "sdk/configs/express";
 import type { L1ExpressOrderGasReference } from "sdk/utils/fees/types";
 
 import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE, MOCK_POSITIONS_CONSTANTS } from "./mockChainData";
@@ -155,7 +154,6 @@ export function MockSyntheticsStateProvider({
 
         gasLimits: MOCK_GAS_LIMITS,
         gasPrice: MOCK_GAS_PRICE,
-        expressExtraExecutionFeeBufferBps: BigInt(EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS),
 
         lastWeekAccountStats: undefined,
         lastMonthAccountStats: undefined,
