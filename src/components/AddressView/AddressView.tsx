@@ -22,6 +22,8 @@ type AddressViewProps = {
   maxLength?: number;
   noLink?: boolean;
   big?: boolean;
+  /** The network the trader page opens on. Without it, the page opens on the app's current network. */
+  chainId?: number;
 };
 
 export default function AddressView({
@@ -33,6 +35,7 @@ export default function AddressView({
   maxLength,
   noLink,
   big,
+  chainId,
 }: AddressViewProps) {
   const { account } = useWallet();
   const strLength = (breakpoint && lengths[breakpoint]) ?? maxLength;
@@ -82,7 +85,7 @@ export default function AddressView({
   }
 
   return (
-    <Link target="_blank" className="AddressView" to={buildAccountDashboardUrl(address as Address, undefined, 2)}>
+    <Link target="_blank" className="AddressView" to={buildAccountDashboardUrl(address as Address, chainId, 2)}>
       {avatarUrl ? (
         <span className="AddressView-ens-avatar" style={style} />
       ) : (

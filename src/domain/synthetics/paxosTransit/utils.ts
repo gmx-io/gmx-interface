@@ -58,6 +58,10 @@ export function getIsZeroFeeRejection(error: unknown): boolean {
   return error instanceof HttpError && (error.statusCode === 403 || error.statusCode === 409);
 }
 
+export function getIsTooManyOpenQuotesError(error: unknown): boolean {
+  return error instanceof HttpError && error.code === "TRANSIT_TOO_MANY_OPEN_QUOTES";
+}
+
 export function getShouldUseTransit(p: {
   amountUsd: bigint;
   isWhitelisted: boolean;

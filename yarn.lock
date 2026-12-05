@@ -13102,7 +13102,6 @@ __metadata:
     framer-motion: "npm:12.35.2"
     graphql: "npm:15.8.0"
     happy-dom: "npm:21.0.4"
-    hex-to-rgba: "npm:2.0.1"
     html-to-image: "npm:1.11.13"
     husky: "npm:7.0.4"
     immer: "npm:10.1.1"
@@ -13342,13 +13341,6 @@ __metadata:
   version: 5.0.0
   resolution: "help-me@npm:5.0.0"
   checksum: 10/5f99bd91dae93d02867175c3856c561d7e3a24f16999b08f5fc79689044b938d7ed58457f4d8c8744c01403e6e0470b7896baa344d112b2355842fd935a75d69
-  languageName: node
-  linkType: hard
-
-"hex-to-rgba@npm:2.0.1":
-  version: 2.0.1
-  resolution: "hex-to-rgba@npm:2.0.1"
-  checksum: 10/ceaaa5646a4e451471ced178357794de4d1c0206d2bb661a61b041258c5d79bdeb7975fc0f26d0ea77f8e367a2d6684206beabea9e4fe91adfd3103f034cd075
   languageName: node
   linkType: hard
 

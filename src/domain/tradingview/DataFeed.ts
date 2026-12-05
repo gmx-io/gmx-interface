@@ -31,11 +31,14 @@ import {
   LoadingSuccessEvent,
   metrics,
 } from "lib/metrics";
+import { DeferredLoadFailure, deferLoadFailure } from "lib/metrics/deferLoadFailure";
 import { freshnessMetrics } from "lib/metrics/reportFreshnessMetric";
+import type { FailedDataSource } from "lib/metrics/types";
 import { calculateDisplayDecimals } from "lib/numbers";
 import { OracleFetcher } from "lib/oracleKeeperFetcher/types";
 import { PauseableInterval } from "lib/PauseableInterval";
 import { sleep } from "lib/sleep";
+import { getUrlHost } from "lib/url";
 import { watchPageHidden } from "lib/watchPageHidden";
 import type { OhlcvCandle, StreamCandlePeriod, Subscription } from "sdk/clients/v2";
 import {
@@ -46,11 +49,12 @@ import {
 } from "sdk/configs/tokens";
 
 // The chart only reads candles; on Solana an adapter maps the chart symbol to its Arbitrum token.
-export type CandlesFetcher = Pick<OracleFetcher, "fetchOracleCandles">;
+export type CandlesFetcher = Pick<OracleFetcher, "fetchOracleCandles"> & Partial<Pick<OracleFetcher, "url">>;
 
 let metricsRequestId: string | undefined = undefined;
 let metricsIsFirstLoadTime = true;
 let metricsIsFirstDrawTime = true;
+const pendingCandlesDisplayFailures = new Set<DeferredLoadFailure>();
 
 const V2_UPDATE_INTERVAL = 1000;
 
@@ -216,6 +220,7 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
 
     const token = getTokenBySymbol(this.chainId, symbolInfo.name);
     const isStable = token.isStable;
+    const failedDataSource = getCandlesFailedDataSource(this.oracleFetcher);
 
     let bars: FromOldToNewArray<Bar> = [];
     try {
@@ -227,7 +232,7 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
       }
     } catch (e) {
       onError(String(e));
-      onCandlesDisplayFailed(isFirstDraw);
+      onCandlesDisplayFailed(isFirstDraw, failedDataSource);
       return;
     }
 
@@ -245,8 +250,12 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
     onResult(barsToReturn, { noData: offset + countBack >= 10_000 || barsToReturn.length < countBack });
 
     if (isFirstDraw && barsToReturn.length === 0) {
-      onCandlesDisplayFailed(true);
+      onCandlesDisplayFailed(true, failedDataSource);
       return;
+    }
+
+    if (barsToReturn.length > 0) {
+      resolvePendingCandlesDisplayFailures();
     }
 
     if (isFirstDraw) {
@@ -320,6 +329,8 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
         console.error(e);
         return lastReturnedValue;
       }
+
+      if (this.isDestroyed) return lastReturnedValue;
 
       let newLastReturnedValue: Bar | undefined = lastReturnedValue;
 
@@ -450,7 +461,7 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
 
   prefetchBars(symbol: string, resolution: ResolutionString): void {
     const prefetchKey = `${symbol}-${resolution}`;
-    if (prefetchKey in this.prefetchedBarsPromises) {
+    if (!metricsIsFirstLoadTime || prefetchKey in this.prefetchedBarsPromises) {
       return;
     }
 
@@ -559,16 +570,31 @@ export class DataFeed extends EventTarget implements IBasicDataFeed {
   }
 }
 
-function onCandlesDisplayFailed(isFirstTimeLoad: boolean) {
-  metrics.pushEvent<LoadingFailedEvent>({
-    event: "candlesDisplay.failed",
-    isError: true,
-    time: metrics.getTime("candlesDisplay", true),
-    data: {
-      requestId: metricsRequestId!,
-      isFirstTimeLoad,
+function getCandlesFailedDataSource(candlesFetcher: CandlesFetcher): FailedDataSource {
+  return { id: "oracleCandles", host: getUrlHost(candlesFetcher.url) };
+}
+
+function resolvePendingCandlesDisplayFailures() {
+  Array.from(pendingCandlesDisplayFailures).forEach((pendingFailure) => pendingFailure.onLoaded());
+}
+
+function onCandlesDisplayFailed(isFirstTimeLoad: boolean, failedDataSource: FailedDataSource) {
+  const pendingFailure = deferLoadFailure(
+    {
+      event: "candlesDisplay.failed",
+      isError: true,
+      time: metrics.getTime("candlesDisplay", true),
+      data: {
+        requestId: metricsRequestId!,
+        isFirstTimeLoad,
+        failedSource: failedDataSource.id,
+        failedHost: failedDataSource.host,
+      },
     },
-  });
+    () => pendingCandlesDisplayFailures.delete(pendingFailure)
+  );
+
+  pendingCandlesDisplayFailures.add(pendingFailure);
 }
 
 function onCandlesLoadFailed(ex: any, isPrefetch: boolean) {
