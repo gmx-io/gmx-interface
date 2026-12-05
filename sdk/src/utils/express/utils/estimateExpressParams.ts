@@ -363,14 +363,14 @@ export async function estimateExpressParams({
     return undefined;
   }
 
+  const spikeBufferGasPrice = getExpressExecutionFeeSpikeBufferGasPrice(chainId, gasPrice);
+  const executionFeeSpikeBufferAmount = spikeBufferGasPrice * executionGasLimit;
+
   return {
     chainId,
     subaccount,
     relayParamsPayload: finalRelayParams,
-    gasPaymentParams: {
-      ...finalRelayFeeParams.gasPaymentParams,
-      executionFeeSpikeBufferAmount: getExpressExecutionFeeSpikeBufferGasPrice(chainId, gasPrice) * executionGasLimit,
-    },
+    gasPaymentParams: { ...finalRelayFeeParams.gasPaymentParams, executionFeeSpikeBufferAmount },
     executionFeeAmount,
     executionGasLimit,
     estimationMethod: estimationMethod ?? "approximate",

@@ -71,10 +71,9 @@ export function getExpressExecutionFeeSpikeBufferGasPrice(chainId: number, expre
     return 0n;
   }
 
-  return bigMath.min(
-    bigMath.mulDiv(expressGasPrice, spikeBuffer.bps, BASIS_POINTS_DIVISOR_BIGINT),
-    spikeBuffer.maxExtraGasPrice
-  );
+  const uncappedSpikeBufferGasPrice = bigMath.mulDiv(expressGasPrice, spikeBuffer.bps, BASIS_POINTS_DIVISOR_BIGINT);
+
+  return bigMath.min(uncappedSpikeBufferGasPrice, spikeBuffer.maxExtraGasPrice);
 }
 
 export function estimateRelayerGasLimit({

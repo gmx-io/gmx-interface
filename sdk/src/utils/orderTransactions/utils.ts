@@ -620,9 +620,10 @@ export function getExpressBatchOrderParams(
       };
     }),
     createOrderParams: batchParams.createOrderParams.map((co) => {
-      const delta =
-        spikeBufferGasPrice * co.params.executionGasLimit -
-        bigMath.min(allowance * co.params.executionGasLimit, co.orderPayload.numbers.executionFee);
+      const executionGasLimit = co.params.executionGasLimit;
+      const spikeBufferFee = spikeBufferGasPrice * executionGasLimit;
+      const allowanceFee = bigMath.min(allowance * executionGasLimit, co.orderPayload.numbers.executionFee);
+      const delta = spikeBufferFee - allowanceFee;
 
       if (delta === 0n) {
         return co;
