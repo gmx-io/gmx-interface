@@ -41,6 +41,8 @@ const MAX_QUEUE_LENGTH = 500;
 const MAX_BATCH_LENGTH = 100;
 const BATCH_INTERVAL_MS = 3000;
 const BANNED_CUSTOM_FIELDS = ["metricId"];
+// An EIP-7702 delegate is contract code shared by many wallets, and this event exists to name it
+const PUBLIC_ADDRESS_FIELDS: Partial<Record<string, string[]>> = { "wallet.capabilities": ["delegateAddress"] };
 const BAD_REQUEST_ERROR = "BadRequest";
 const REPEAT_FOLDED_EVENTS = ["error", "multicall.timeout", "multicall.error"];
 
@@ -135,7 +137,7 @@ class Metrics {
   };
 
   createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => {
-    const fields = data ? this.serializeCustomFields(data) : {};
+    const fields = data ? this.serializeCustomFields(data, PUBLIC_ADDRESS_FIELDS[event]) : {};
 
     return {
       isDev: isDevelopment(),
@@ -508,10 +510,10 @@ class Metrics {
     return result;
   };
 
-  serializeCustomFields = (fields: object) => {
+  serializeCustomFields = (fields: object, publicAddressKeys?: string[]) => {
     // Scrubbed before the cut, so a cut can't leave part of an address behind
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return scrubPersonalDataFields(fields).reduce((acc: Record<string, any>, [key, value]) => {
+    return scrubPersonalDataFields(fields, publicAddressKeys).reduce((acc: Record<string, any>, [key, value]) => {
       if (BANNED_CUSTOM_FIELDS.includes(key)) {
         return acc;
       }

@@ -47,6 +47,13 @@ describe("scrubPersonalData", () => {
     ["glued values", `${WALLET}${USDC}`, `<address>${USDC}`],
     ["uppercase prefix", `0X${WALLET.slice(2)}0X${USDC.slice(2)}`, `<address>0X${USDC.slice(2)}`],
     ["signature", `signature ${SIGNATURE}`, "signature <data>"],
+    [
+      "calldata to our contracts keeps its selector",
+      `cancelOrder 0x7489ec23${TX_HASH.slice(2)}`,
+      "cancelOrder 0x7489ec23<data>",
+    ],
+    // ExchangeRouter.createOrder takes a tuple: the selector comes from its expanded signature, in any case
+    ["selector of a tuple function", `0xF59C48EB${TX_HASH.slice(2)}`, "0xF59C48EB<data>"],
     ["packed data that starts with a wallet", `${WALLET}${"0".repeat(63)}1`, "<data>"],
     ["packed data shaped like calldata", `${WALLET}${"0".repeat(31)}1`, "<data>"],
     ["cut-off address", `${WALLET.slice(0, 12)}`, "<data>"],
@@ -100,7 +107,7 @@ describe("scrubPersonalData", () => {
       request: { from: { account: "<address>" }, to: { account: "<address>" } },
       json: "<address>",
       broken: "<unreadable>",
-      capabilities: { delegateAddress: DELEGATE },
+      capabilities: { delegateAddress: "<address>" },
       deep: nest(7, "<too deep>"),
       isUserError: false,
     });
@@ -114,11 +121,18 @@ describe("scrubPersonalData", () => {
       event: "scrubPersonalData.spec",
       isError: false,
       // The second field is longer than the 500-character cut and ends with the wallet
-      data: { [WALLET]: "balance", note: `${"x".repeat(490)}${WALLET}` },
+      data: { [WALLET]: "balance", note: `${"x".repeat(490)}${WALLET}`, delegateAddress: WALLET },
     });
     const eventPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
     metrics.pushCounter<{ event: "scrubPersonalData.spec" }>("scrubPersonalData.spec");
     metrics.pushTiming<{ event: "scrubPersonalData.spec" }>("scrubPersonalData.spec", 1);
+    // Only the top-level delegate of this event keeps its address
+    metrics.pushEvent({
+      event: "wallet.capabilities",
+      isError: false,
+      data: { delegateAddress: DELEGATE, error: { delegateAddress: WALLET } },
+    });
+    const capabilitiesPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
     window.history.pushState({}, "", "/");
 
     expect(errorPayload?.customFields).toMatchObject({
@@ -130,7 +144,11 @@ describe("scrubPersonalData", () => {
       page: "/traders/<address>",
     });
     expect(eventPayload?.customFields).not.toHaveProperty("errorKind");
-    expect(JSON.stringify(metrics.queue.slice(-4))).not.toMatch(
+    expect(capabilitiesPayload?.customFields).toMatchObject({
+      delegateAddress: DELEGATE,
+      error: { delegateAddress: "<address>" },
+    });
+    expect(JSON.stringify(metrics.queue.slice(-5))).not.toMatch(
       new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i")
     );
   });
