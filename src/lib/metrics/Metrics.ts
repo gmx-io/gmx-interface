@@ -20,6 +20,7 @@ import {
   METRIC_EVENT_DISPATCH_NAME,
   METRIC_TIMING_DISPATCH_NAME,
 } from "./emitMetricEvent";
+import { getErrorReportFields } from "./errorReportFields";
 import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
 import { scrubPersonalData, scrubPersonalDataFields } from "./scrubPersonalData";
@@ -139,23 +140,31 @@ class Metrics {
     this.repeatedEventsReporter.onEvent(repeatKey, payload);
   };
 
-  createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => ({
-    isDev: isDevelopment(),
-    host: window.location.host,
-    url: scrubPersonalData(window.location.href),
-    event: event,
-    version: getAppVersion(),
-    isError: Boolean(isError),
-    time,
-    isMissedGlobalMetricData: !this.getIsGlobalPropsInited(),
-    customFields: {
-      ...(data ? this.serializeCustomFields(data, PUBLIC_ADDRESS_FIELDS[event]) : {}),
-      ...this.globalMetricData,
-      wallets: this.wallets,
-      sessionId: getRawSessionId(),
-      uiTimestamp: Date.now(),
-    },
-  });
+  createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => {
+    const fields = data ? this.serializeCustomFields(data, PUBLIC_ADDRESS_FIELDS[event]) : {};
+
+    return {
+      isDev: isDevelopment(),
+      host: window.location.host,
+      url: scrubPersonalData(window.location.href),
+      event: event,
+      version: getAppVersion(),
+      isError: Boolean(isError),
+      time,
+      isMissedGlobalMetricData: !this.getIsGlobalPropsInited(),
+      customFields: {
+        ...fields,
+        // From the raw data, so the fingerprint doesn't depend on where a cut fell
+        ...(isError
+          ? { ...getErrorReportFields(event, data ?? {}), page: scrubPersonalData(window.location.pathname) }
+          : {}),
+        ...this.globalMetricData,
+        wallets: this.wallets,
+        sessionId: getRawSessionId(),
+        uiTimestamp: Date.now(),
+      },
+    };
+  };
 
   queueEventPayload = (payload: EventPayload) => {
     _debugMetrics?.logEvent(payload);
@@ -205,7 +214,7 @@ class Metrics {
     _debugMetrics?.logTiming(payload);
   }
 
-  pushError = (error: ErrorLike | string, errorSource: string) => {
+  pushError = (error: ErrorLike | string, errorSource: string, fields?: object) => {
     const errorData = parseError(error);
 
     if (!errorData) {
@@ -218,6 +227,7 @@ class Metrics {
       data: {
         ...errorData,
         errorSource,
+        ...fields,
       },
     };
 

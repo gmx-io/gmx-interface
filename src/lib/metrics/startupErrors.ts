@@ -1,72 +1,136 @@
 import { getSessionStorage } from "lib/pwa/sessionStorage";
+import { getAppVersion } from "lib/version";
+import type { ErrorLike } from "sdk/utils/errors";
 
 const STARTUP_ERRORS_KEY = "gmx-startup-errors";
 const MAX_STARTUP_ERRORS = 10;
 
-type StartupError = { message: string; stack?: string; source: string };
+type StartupErrorFields = { name?: string; message: string; stack?: string };
+type StartupError = StartupErrorFields & {
+  source: string;
+  id?: string;
+  version?: string;
+  time?: number;
+  // index.html keeps the kind and fingerprint it sent its own reports with
+  fields?: Record<string, unknown>;
+};
+type StartupErrorReporter = (error: ErrorLike | string, source: string, fields?: Record<string, unknown>) => void;
+type QueuedStartupError = { reportId: string; discard: () => void };
+
+// Only for when session storage can't be used: index.html writes the stored list too, so it is read on every change
+let memoryErrors: StartupError[] = [];
+let isStorageWritable = true;
+let reporter: StartupErrorReporter | undefined;
 
 function readStartupErrors(): StartupError[] {
+  const storage = getSessionStorage();
+  if (!storage || !isStorageWritable) {
+    return memoryErrors;
+  }
+
   try {
-    const errors: unknown = JSON.parse(getSessionStorage()?.getItem(STARTUP_ERRORS_KEY) ?? "[]");
+    const errors: unknown = JSON.parse(storage.getItem(STARTUP_ERRORS_KEY) ?? "[]");
     return Array.isArray(errors)
       ? errors
           .filter((error) => typeof error?.message === "string" && typeof error?.source === "string")
           .slice(-MAX_STARTUP_ERRORS)
       : [];
   } catch {
-    return [];
+    return memoryErrors;
   }
 }
 
-let pendingErrors = readStartupErrors();
-let reporter: ((error: Error, source: string) => void) | undefined;
+function updateStartupErrors(update: (errors: StartupError[]) => StartupError[]) {
+  memoryErrors = update(readStartupErrors()).slice(-MAX_STARTUP_ERRORS);
 
-function persistStartupErrors() {
   try {
     const storage = getSessionStorage();
-    if (pendingErrors.length) {
-      storage?.setItem(STARTUP_ERRORS_KEY, JSON.stringify(pendingErrors));
+    if (memoryErrors.length) {
+      storage?.setItem(STARTUP_ERRORS_KEY, JSON.stringify(memoryErrors));
     } else {
       storage?.removeItem(STARTUP_ERRORS_KEY);
     }
   } catch {
     // Keep errors in memory when storage is unavailable.
+    isStorageWritable = false;
   }
 }
 
-export function reportStartupError(error: unknown, source: string) {
+/** How a startup error is reported, on a later load and in a direct report alike */
+export function getStartupErrorFields(error: unknown): StartupErrorFields {
+  if (error instanceof Error) {
+    return { name: error.name, message: `${error.name}: ${error.message}`, stack: error.stack };
+  }
+
+  // A thrown object such as a wallet's { code, message } keeps its message; metrics reads it the same way
+  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+    const name = "name" in error && typeof error.name === "string" ? error.name : "";
+    return { name, message: name ? `${name}: ${error.message}` : error.message };
+  }
+
+  return { name: "Error", message: String(error) };
+}
+
+function toReportedValue(error: unknown): ErrorLike {
+  return typeof error === "object" && error !== null ? error : new Error(String(error));
+}
+
+/**
+ * Sends the error to metrics now, or queues it for a later load that starts metrics.
+ * A queued error comes with a callback that drops it, for when it got reported another way.
+ */
+export function reportStartupError(error: unknown, source: string): QueuedStartupError | undefined {
   if (reporter) {
     try {
-      reporter(error instanceof Error ? error : new Error(String(error)), source);
-      return;
+      reporter(toReportedValue(error), source);
+      return undefined;
     } catch {
       // Preserve the error until reporting is available again.
     }
   }
 
-  pendingErrors.push({
-    message: error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-    stack: error instanceof Error ? error.stack : undefined,
+  const reportId = `${Date.now()}-${Math.random()}`;
+  const pending: StartupError = {
+    ...getStartupErrorFields(error),
     source,
-  });
-  pendingErrors = pendingErrors.slice(-MAX_STARTUP_ERRORS);
+    id: reportId,
+    version: getAppVersion(),
+    time: Date.now(),
+  };
+  updateStartupErrors((errors) => [...errors, pending]);
 
-  persistStartupErrors();
+  return {
+    reportId,
+    discard: () => updateStartupErrors((errors) => errors.filter((queued) => queued.id !== reportId)),
+  };
 }
 
-export function setStartupErrorReporter(reportError: (error: Error, source: string) => void) {
+export function setStartupErrorReporter(reportError: StartupErrorReporter) {
   reporter = reportError;
-  pendingErrors = pendingErrors.filter((pending) => {
-    const error = new Error(pending.message);
-    if (typeof pending.stack === "string") {
-      error.stack = pending.stack;
-    }
-    try {
-      reportError(error, pending.source);
-      return false;
-    } catch {
-      return true;
-    }
-  });
-  persistStartupErrors();
+  updateStartupErrors((errors) =>
+    errors.filter((pending) => {
+      const error = new Error(pending.message);
+      // Same name as a direct report of this error, so both get one fingerprint
+      if (typeof pending.name === "string") {
+        error.name = pending.name;
+      }
+      if (typeof pending.stack === "string") {
+        error.stack = pending.stack;
+      }
+      try {
+        // A copy can still be sent after its direct report got through, when the page closed or the app started
+        // during the send: the shared reportId lets a count skip it
+        reportError(error, pending.source, {
+          ...pending.fields,
+          reportId: pending.id,
+          isReplayed: true,
+          errorVersion: pending.version,
+          errorTime: pending.time,
+        });
+        return false;
+      } catch {
+        return true;
+      }
+    })
+  );
 }

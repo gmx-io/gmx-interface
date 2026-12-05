@@ -126,6 +126,7 @@ describe("scrubPersonalData", () => {
       // The second field is longer than the 500-character cut and ends with the wallet
       data: { [WALLET]: "balance", note: `${"x".repeat(490)}${WALLET}`, delegateAddress: WALLET },
     });
+    const eventPayload = metrics.queue.findLast((item) => item.type === "event")?.payload;
     metrics.pushCounter<{ event: "scrubPersonalData.spec" }>("scrubPersonalData.spec");
     metrics.pushTiming<{ event: "scrubPersonalData.spec" }>("scrubPersonalData.spec", 1);
     // Only the top-level delegate of this event keeps its address
@@ -143,7 +144,11 @@ describe("scrubPersonalData", () => {
       errorMessage: "Invalid account <address><address>",
       errorGroup: "Invalid account <hex><hex>",
       errorStackGroup: expect.stringContaining("Invalid account <hex><hex>"),
+      errorKind: "app",
+      errorFingerprint: expect.any(String),
+      page: "/traders/<address>",
     });
+    expect(eventPayload?.customFields).not.toHaveProperty("errorKind");
     expect(capabilitiesPayload?.customFields).toMatchObject({
       delegateAddress: DELEGATE,
       error: { delegateAddress: "<address>" },

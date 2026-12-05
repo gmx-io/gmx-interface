@@ -71,6 +71,8 @@ export function useMulticall<
     ...swrOpts,
     fetcher: async () => {
       performance.mark(`multicall-${name}-start`);
+      // Errors outside the RPC call are our own code's
+      let stage: "request" | "execute" | "parse" = "request";
       try {
         let request: TConfig;
         {
@@ -129,6 +131,7 @@ export function useMulticall<
             startTime = Date.now();
           });
 
+          stage = "execute";
           responseOrFailure = await Promise.race([
             sleep(EXECUTE_MULTICALL_TIMEOUT).then(() => Promise.reject(new Error("executeMulticall timeout"))),
             executeMulticall(chainId!, request, priority, name, params.disableBatching),
@@ -154,6 +157,7 @@ export function useMulticall<
           throw new Error(`Multicall response is empty`);
         }
 
+        stage = "parse";
         // prettier-ignore
         const result = typeof params.parseResponse === "function"
             ? params.parseResponse(response, chainId!, params.key as CacheKey)
@@ -170,6 +174,7 @@ export function useMulticall<
           event: "error",
           isError: true,
           data: {
+            errorSource: stage === "execute" ? undefined : `multicall.${stage}`,
             errorName: e.name,
             errorMessage: e.message,
             errorStack: stack,
