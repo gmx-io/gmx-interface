@@ -232,65 +232,92 @@ describe("getExpressBatchOrderParams", () => {
   // 0.056 gwei × gas limit: the wallet budget with the 0.03 gwei allowance
   const executionFee = 56000000n * executionGasLimit;
   const payAmount = 500000000n;
+  const expressGasPrice = 26000000n;
 
-  function makeBatch(): BatchOrderTxnParams {
+  function makeOrder(orderExecutionGasLimit = executionGasLimit): BatchOrderTxnParams["createOrderParams"][number] {
+    const orderExecutionFee = 56000000n * orderExecutionGasLimit;
+
     return {
-      createOrderParams: [
-        {
-          params: { executionGasLimit, executionFeeAmount: executionFee } as any,
-          orderPayload: { numbers: { executionFee, sizeDeltaUsd: 1n } } as any,
-          tokenTransfersParams: {
-            value: executionFee,
-            tokenTransfers: [
-              { tokenAddress: NATIVE_TOKEN_ADDRESS, destination: orderVault, amount: executionFee },
-              { tokenAddress: usdc, destination: orderVault, amount: payAmount },
-            ],
-          } as any,
-        },
-      ],
-      updateOrderParams: [],
-      cancelOrderParams: [],
+      params: { executionGasLimit: orderExecutionGasLimit, executionFeeAmount: orderExecutionFee } as any,
+      orderPayload: { numbers: { executionFee: orderExecutionFee, sizeDeltaUsd: 1n } } as any,
+      tokenTransfersParams: {
+        value: orderExecutionFee,
+        tokenTransfers: [
+          { tokenAddress: NATIVE_TOKEN_ADDRESS, destination: orderVault, amount: orderExecutionFee },
+          { tokenAddress: usdc, destination: orderVault, amount: payAmount },
+        ],
+      } as any,
     };
   }
 
-  it("takes the allowance out of every order, its native transfer and the value", () => {
-    const expressBatch = getExpressBatchOrderParams(ARBITRUM, makeBatch());
-    const [order] = expressBatch.createOrderParams;
-    const expectedFee = 26000000n * executionGasLimit;
+  function makeBatch(): BatchOrderTxnParams {
+    return { createOrderParams: [makeOrder()], updateOrderParams: [], cancelOrderParams: [] };
+  }
 
-    expect(order.params.executionFeeAmount).toBe(expectedFee);
-    expect(order.orderPayload.numbers.executionFee).toBe(expectedFee);
-    expect(order.tokenTransfersParams?.value).toBe(expectedFee);
-    expect(order.tokenTransfersParams?.tokenTransfers).toEqual([
-      { tokenAddress: NATIVE_TOKEN_ADDRESS, destination: orderVault, amount: expectedFee },
-      { tokenAddress: usdc, destination: orderVault, amount: payAmount },
-    ]);
+  it.each([
+    { name: "the allowance alone", expressGasPrice: 0n, spikeBufferGasPrice: 0n },
+    { name: "with +135% of the express gas price", expressGasPrice, spikeBufferGasPrice: 35100000n },
+    {
+      name: "with the spike buffer capped at +0.2 gwei",
+      expressGasPrice: 1000000000n,
+      spikeBufferGasPrice: 200000000n,
+    },
+  ])(
+    "changes the fee of every order, its native transfer and the value: $name",
+    ({ expressGasPrice, spikeBufferGasPrice }) => {
+      const [order] = getExpressBatchOrderParams(ARBITRUM, makeBatch(), expressGasPrice).createOrderParams;
+      const expectedFee = (26000000n + spikeBufferGasPrice) * executionGasLimit;
+
+      expect(order.params.executionFeeAmount).toBe(expectedFee);
+      expect(order.orderPayload.numbers.executionFee).toBe(expectedFee);
+      expect(order.tokenTransfersParams?.value).toBe(expectedFee);
+      expect(order.tokenTransfersParams?.tokenTransfers).toEqual([
+        { tokenAddress: NATIVE_TOKEN_ADDRESS, destination: orderVault, amount: expectedFee },
+        { tokenAddress: usdc, destination: orderVault, amount: payAmount },
+      ]);
+    }
+  );
+
+  it("adds the spike buffer for each order's own gas limit", () => {
+    const batch: BatchOrderTxnParams = {
+      createOrderParams: [makeOrder(3000000n), makeOrder(1000000n)],
+      updateOrderParams: [],
+      cancelOrderParams: [],
+    };
+    const getTotalFee = (gasPrice: bigint) =>
+      getExpressBatchOrderParams(ARBITRUM, batch, gasPrice).createOrderParams.reduce(
+        (total, order) => total + order.orderPayload.numbers.executionFee,
+        0n
+      );
+
+    expect(getTotalFee(expressGasPrice) - getTotalFee(0n)).toBe(35100000n * 4000000n);
   });
 
   it("leaves the original batch untouched", () => {
     const batch = makeBatch();
-    getExpressBatchOrderParams(ARBITRUM, batch);
+    getExpressBatchOrderParams(ARBITRUM, batch, expressGasPrice);
 
     expect(batch.createOrderParams[0].orderPayload.numbers.executionFee).toBe(executionFee);
     expect(batch.createOrderParams[0].tokenTransfersParams?.value).toBe(executionFee);
   });
 
-  it("is a no-op where there is no allowance", () => {
+  it("is a no-op where there is no allowance and no spike buffer", () => {
     const batch = makeBatch();
 
-    expect(getExpressBatchOrderParams(AVALANCHE, batch)).toBe(batch);
+    expect(getExpressBatchOrderParams(AVALANCHE, batch, expressGasPrice)).toBe(batch);
   });
 
   it("leaves an order without a gas limit as it is", () => {
     const batch = makeBatch();
     batch.createOrderParams[0].params.executionGasLimit = 0n;
 
-    expect(getExpressBatchOrderParams(ARBITRUM, batch).createOrderParams[0].orderPayload.numbers.executionFee).toBe(
-      executionFee
-    );
+    expect(
+      getExpressBatchOrderParams(ARBITRUM, batch, expressGasPrice).createOrderParams[0].orderPayload.numbers
+        .executionFee
+    ).toBe(executionFee);
   });
 
-  it("takes the allowance out of an update top-up, but not below zero", () => {
+  it("takes the allowance out of an update top-up, but not below zero, and adds no spike buffer", () => {
     const makeUpdate = (executionFeeTopUp: bigint, executionGasLimit: bigint | undefined) =>
       ({
         params: { executionFeeTopUp, executionGasLimit } as any,
@@ -306,7 +333,7 @@ describe("getExpressBatchOrderParams", () => {
       cancelOrderParams: [],
     };
 
-    const [covered, small, unknown] = getExpressBatchOrderParams(ARBITRUM, batch).updateOrderParams;
+    const [covered, small, unknown] = getExpressBatchOrderParams(ARBITRUM, batch, expressGasPrice).updateOrderParams;
 
     // 0.03 gwei × 3M gas = 0.00009 ETH comes out of the top-up
     expect(covered.updatePayload.executionFeeTopUp).toBe(0n);

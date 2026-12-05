@@ -14,6 +14,7 @@ import { getContract, isContractsV2_2_1 } from "configs/contracts";
 import { convertTokenAddress, getToken, getWrappedToken, NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { isSameAddress } from "utils/address";
 import { bigMath } from "utils/bigmath";
+import { getExpressExecutionFeeSpikeBufferGasPrice } from "utils/fees/executionFee";
 import { ExecutionFee } from "utils/fees/types";
 import { expandDecimals, MaxUint256, USD_DECIMALS } from "utils/numbers";
 import { getByKey } from "utils/objects";
@@ -587,14 +588,17 @@ export function getBatchExecutionFeeEstimates(batchParams: BatchOrderTxnParams):
   }));
 }
 
-// Expects wallet-priced params: apply once, right before estimating or signing for the relay
+// Expects wallet-priced params: apply once, right before estimating or signing for the relay,
+// with the same expressGasPrice for both, or the signed fees won't match the gas payment
 export function getExpressBatchOrderParams(
   chainId: ContractsChainId,
-  batchParams: BatchOrderTxnParams
+  batchParams: BatchOrderTxnParams,
+  expressGasPrice: bigint
 ): BatchOrderTxnParams {
   const allowance = getExecutionFeePriorityFeeAllowance(chainId);
+  const spikeBufferGasPrice = getExpressExecutionFeeSpikeBufferGasPrice(chainId, expressGasPrice);
 
-  if (allowance === 0n) {
+  if (allowance === 0n && spikeBufferGasPrice === 0n) {
     return batchParams;
   }
 
@@ -616,26 +620,32 @@ export function getExpressBatchOrderParams(
       };
     }),
     createOrderParams: batchParams.createOrderParams.map((co) => {
-      const delta = bigMath.min(allowance * co.params.executionGasLimit, co.orderPayload.numbers.executionFee);
+      const executionGasLimit = co.params.executionGasLimit;
+      const spikeBufferAmount = spikeBufferGasPrice * executionGasLimit;
+      const allowanceAmount = bigMath.min(allowance * executionGasLimit, co.orderPayload.numbers.executionFee);
+      const executionFeeChange = spikeBufferAmount - allowanceAmount;
 
-      if (delta === 0n) {
+      if (executionFeeChange === 0n) {
         return co;
       }
 
       return {
         ...co,
-        params: { ...co.params, executionFeeAmount: co.params.executionFeeAmount - delta },
+        params: { ...co.params, executionFeeAmount: co.params.executionFeeAmount + executionFeeChange },
         orderPayload: {
           ...co.orderPayload,
-          numbers: { ...co.orderPayload.numbers, executionFee: co.orderPayload.numbers.executionFee - delta },
+          numbers: {
+            ...co.orderPayload.numbers,
+            executionFee: co.orderPayload.numbers.executionFee + executionFeeChange,
+          },
         },
         tokenTransfersParams: co.tokenTransfersParams
           ? {
               ...co.tokenTransfersParams,
-              value: co.tokenTransfersParams.value - delta,
+              value: co.tokenTransfersParams.value + executionFeeChange,
               tokenTransfers: co.tokenTransfersParams.tokenTransfers.map((transfer) =>
                 transfer.tokenAddress === NATIVE_TOKEN_ADDRESS && transfer.destination === orderVaultAddress
-                  ? { ...transfer, amount: transfer.amount - delta }
+                  ? { ...transfer, amount: transfer.amount + executionFeeChange }
                   : transfer
               ),
             }

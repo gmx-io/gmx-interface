@@ -41,6 +41,7 @@ import {
   getBridgeOutTypedData,
   getReferralCodeTypedData,
 } from "sdk/utils/express";
+import { getExpressExecutionFeeSpikeBufferGasPrice } from "sdk/utils/fees/executionFee";
 import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
 import {
   BatchOrderTxnParams,
@@ -89,6 +90,7 @@ export async function estimateBatchExpressParams({
   const transactionParams = getBatchExpressEstimatorParams({
     signer,
     batchParams,
+    expressGasPrice: globalExpressParams.gasPrice,
     gasLimits: globalExpressParams.gasLimits,
     gasPaymentToken: globalExpressParams.gasPaymentToken,
     chainId,
@@ -144,6 +146,7 @@ export async function estimateWithApproximateFallback(
 function getBatchExpressEstimatorParams({
   signer,
   batchParams,
+  expressGasPrice,
   gasLimits,
   gasPaymentToken,
   chainId,
@@ -153,6 +156,7 @@ function getBatchExpressEstimatorParams({
 }: {
   signer: WalletSigner;
   batchParams: BatchOrderTxnParams;
+  expressGasPrice: bigint;
   gasLimits: GasLimitsConfig;
   gasPaymentToken: TokenData;
   isGmxAccount: boolean;
@@ -163,7 +167,7 @@ function getBatchExpressEstimatorParams({
   const payAmounts = getBatchTotalPayCollateralAmount(batchParams);
   const gasPaymentTokenAsCollateralAmount = getByKey(payAmounts, gasPaymentToken.address) ?? 0n;
   const executionFeeAmount = getBatchTotalExecutionFee({
-    batchParams: getExpressBatchOrderParams(chainId, batchParams),
+    batchParams: getExpressBatchOrderParams(chainId, batchParams, expressGasPrice),
     chainId,
     tokensData,
     allowEmptyBatch: estimationMethod === "approximate",
@@ -192,6 +196,7 @@ function getBatchExpressEstimatorParams({
       txnData: await buildAndSignExpressBatchOrderTxn({
         chainId,
         batchParams,
+        expressGasPrice,
         relayParamsPayload: relayParams,
         relayerFeeTokenAddress: gasPaymentParams.relayerFeeTokenAddress,
         relayerFeeAmount: gasPaymentParams.relayerFeeAmount,
@@ -203,11 +208,15 @@ function getBatchExpressEstimatorParams({
     };
   };
 
+  const spikeBufferGasPrice = getExpressExecutionFeeSpikeBufferGasPrice(chainId, expressGasPrice);
+  const executionFeeSpikeBufferAmount = spikeBufferGasPrice * executionFeeAmount.gasLimit;
+
   return {
     account: signer.address,
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount: executionFeeAmount.feeTokenAmount,
     executionGasLimit: executionFeeAmount.gasLimit,
+    executionFeeSpikeBufferAmount,
     transactionPayloadGasLimit,
     transactionExternalCalls,
     subaccountActions,
@@ -271,6 +280,7 @@ export {
 export async function buildAndSignExpressBatchOrderTxn({
   chainId,
   batchParams,
+  expressGasPrice,
   relayParamsPayload,
   relayerFeeTokenAddress,
   relayerFeeAmount,
@@ -282,6 +292,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   signer: WalletSigner;
   chainId: ContractsChainId;
   batchParams: BatchOrderTxnParams;
+  expressGasPrice: bigint;
   relayerFeeTokenAddress: string;
   relayerFeeAmount: bigint;
   relayParamsPayload: RawRelayParamsPayload;
@@ -297,7 +308,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   const crossChainId = isGmxAccount ? await getMultichainInfoFromSigner(signer, chainId) : undefined;
   const effectiveSrcChainId = isGmxAccount ? crossChainId ?? chainId : undefined;
   const relayRouterAddress = getOrderRelayRouterAddress(chainId, subaccount !== undefined, isGmxAccount);
-  const expressBatchParams = getExpressBatchOrderParams(chainId, batchParams);
+  const expressBatchParams = getExpressBatchOrderParams(chainId, batchParams, expressGasPrice);
 
   const relayPayload: RelayParamsPayload = {
     ...(relayParamsPayload as RelayParamsPayload),
