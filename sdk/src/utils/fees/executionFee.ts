@@ -64,7 +64,7 @@ export function getExecutionFee(
   };
 }
 
-export function getExpressExecutionFeeSpikeGasPrice(chainId: number, expressGasPrice: bigint): bigint {
+export function getExpressExecutionFeeSpikeBufferGasPrice(chainId: number, expressGasPrice: bigint): bigint {
   const spikeBuffer = getExpressExecutionFeeSpikeBuffer(chainId);
 
   if (!spikeBuffer) {

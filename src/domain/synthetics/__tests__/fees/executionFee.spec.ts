@@ -232,8 +232,7 @@ describe("getExpressBatchOrderParams", () => {
   // 0.056 gwei × gas limit: the wallet budget with the 0.03 gwei allowance
   const executionFee = 56000000n * executionGasLimit;
   const payAmount = 500000000n;
-  // no spike buffer, to check the allowance alone
-  const zeroGasPrice = 0n;
+  const noSpikeBufferGasPrice = 0n;
 
   function makeBatch(): BatchOrderTxnParams {
     return {
@@ -256,7 +255,7 @@ describe("getExpressBatchOrderParams", () => {
   }
 
   it("takes the allowance out of every order, its native transfer and the value", () => {
-    const expressBatch = getExpressBatchOrderParams(ARBITRUM, makeBatch(), zeroGasPrice);
+    const expressBatch = getExpressBatchOrderParams(ARBITRUM, makeBatch(), noSpikeBufferGasPrice);
     const [order] = expressBatch.createOrderParams;
     const expectedFee = 26000000n * executionGasLimit;
 
@@ -271,14 +270,13 @@ describe("getExpressBatchOrderParams", () => {
 
   it("leaves the original batch untouched", () => {
     const batch = makeBatch();
-    getExpressBatchOrderParams(ARBITRUM, batch, zeroGasPrice);
+    getExpressBatchOrderParams(ARBITRUM, batch, noSpikeBufferGasPrice);
 
     expect(batch.createOrderParams[0].orderPayload.numbers.executionFee).toBe(executionFee);
     expect(batch.createOrderParams[0].tokenTransfersParams?.value).toBe(executionFee);
   });
 
   it.each([
-    // 0.026 gwei × 135% = 0.0351 gwei on top of the 0.026 gwei express fee
     { name: "+135% of the express gas price", expressGasPrice: 26000000n, expectedGasPrice: 61100000n },
     { name: "at most +0.2 gwei", expressGasPrice: 1000000000n, expectedGasPrice: 226000000n },
   ])(

@@ -14,10 +14,9 @@ export const DEFAULT_EXPRESS_ORDER_DEADLINE_DURATION = periodToSeconds(1, "1h");
 
 export const EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS = 1000;
 
-// the execution fee is fixed at signing, and in gas spikes the gas price rose several-fold before the relayer sent
-// the order; the cap keeps the prepaid fee near usual when gas is already high, the unused part is refunded
+// the signed execution fee must cover the gas price when the relayer sends the order, which can be several times higher
 const EXPRESS_EXECUTION_FEE_SPIKE_BUFFERS: Partial<Record<number, { bps: bigint; maxExtraGasPrice: bigint }>> = {
-  [ARBITRUM]: { bps: 13500n, maxExtraGasPrice: 200_000_000n }, // +135% of the express gas price, at most +0.2 gwei
+  [ARBITRUM]: { bps: 13500n, maxExtraGasPrice: 200_000_000n }, // +135%, at most +0.2 gwei
 };
 
 export function getExpressExecutionFeeSpikeBuffer(chainId: number) {

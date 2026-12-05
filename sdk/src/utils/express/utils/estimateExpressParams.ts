@@ -8,7 +8,7 @@ import { type ErrorLike, extendError, isIgnoredEstimateGasError } from "utils/er
 import {
   approximateL1GasBuffer,
   estimateRelayerGasLimit,
-  getExpressExecutionFeeSpikeGasPrice,
+  getExpressExecutionFeeSpikeBufferGasPrice,
 } from "utils/fees/executionFee";
 import { applyGasLimitBuffer } from "utils/gas/applyBuffer";
 import type { IMetrics } from "utils/metrics";
@@ -369,7 +369,7 @@ export async function estimateExpressParams({
     relayParamsPayload: finalRelayParams,
     gasPaymentParams: {
       ...finalRelayFeeParams.gasPaymentParams,
-      executionFeeSpikeBufferAmount: getExpressExecutionFeeSpikeGasPrice(chainId, gasPrice) * executionGasLimit,
+      executionFeeSpikeBufferAmount: getExpressExecutionFeeSpikeBufferGasPrice(chainId, gasPrice) * executionGasLimit,
     },
     executionFeeAmount,
     executionGasLimit,
