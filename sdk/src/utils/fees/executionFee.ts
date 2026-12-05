@@ -64,7 +64,7 @@ export function getExecutionFee(
   };
 }
 
-export function getExpressExecutionFeeSpikeBufferGasPrice(chainId: number, expressGasPrice: bigint): bigint {
+export function getExpressExecutionFeeSpikeBufferGasPrice(chainId: ContractsChainId, expressGasPrice: bigint): bigint {
   const spikeBuffer = getExpressExecutionFeeSpikeBuffer(chainId);
 
   if (!spikeBuffer) {
@@ -73,7 +73,7 @@ export function getExpressExecutionFeeSpikeBufferGasPrice(chainId: number, expre
 
   const uncappedSpikeBufferGasPrice = bigMath.mulDiv(expressGasPrice, spikeBuffer.bps, BASIS_POINTS_DIVISOR_BIGINT);
 
-  return bigMath.min(uncappedSpikeBufferGasPrice, spikeBuffer.maxExtraGasPrice);
+  return bigMath.min(uncappedSpikeBufferGasPrice, spikeBuffer.maxGasPrice);
 }
 
 export function estimateRelayerGasLimit({

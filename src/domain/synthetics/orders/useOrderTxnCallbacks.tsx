@@ -43,6 +43,7 @@ import { getByKey } from "lib/objects";
 import { TradingActionName } from "lib/tradingErrorTracker";
 import { TxnEvent, TxnEventName } from "lib/transactions";
 import { useBlockNumber } from "lib/useBlockNumber";
+import { getExpressExecutionFeeSpikeBufferGasPrice } from "sdk/utils/fees/executionFee";
 import { isIncreaseOrderType, isMarketOrderType, isSwapOrderType, isTriggerDecreaseOrderType } from "sdk/utils/orders";
 import { OrderInfo, OrdersInfoData } from "sdk/utils/orders/types";
 import {
@@ -237,6 +238,7 @@ export function useOrderTxnCallbacks() {
             estimatedOrders: getBatchExecutionFeeEstimates(
               getExpressBatchOrderParams(chainId, e.data.batchParams, expressParams.gasPrice)
             ),
+            spikeBufferGasPrice: getExpressExecutionFeeSpikeBufferGasPrice(chainId, expressParams.gasPrice),
             metricId: ctx.metricId,
             createdAt,
             taskId: undefined,

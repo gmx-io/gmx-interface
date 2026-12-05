@@ -41,6 +41,7 @@ import {
   getBridgeOutTypedData,
   getReferralCodeTypedData,
 } from "sdk/utils/express";
+import { getExpressExecutionFeeSpikeBufferGasPrice } from "sdk/utils/fees/executionFee";
 import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
 import {
   BatchOrderTxnParams,
@@ -207,11 +208,15 @@ function getBatchExpressEstimatorParams({
     };
   };
 
+  const spikeBufferGasPrice = getExpressExecutionFeeSpikeBufferGasPrice(chainId, expressGasPrice);
+  const executionFeeSpikeBufferAmount = spikeBufferGasPrice * executionFeeAmount.gasLimit;
+
   return {
     account: signer.address,
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount: executionFeeAmount.feeTokenAmount,
     executionGasLimit: executionFeeAmount.gasLimit,
+    executionFeeSpikeBufferAmount,
     transactionPayloadGasLimit,
     transactionExternalCalls,
     subaccountActions,

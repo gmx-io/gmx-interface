@@ -82,7 +82,7 @@ export function NetworkFeeRow({
     let feeAmount: bigint;
     let feeToken: TokenData;
     let isExpress: boolean;
-    let allowanceUsd = 0n;
+    let fullyRefundedUsd = 0n;
 
     if (gasPaymentToken && gasPaymentParams?.gasPaymentTokenAmount !== undefined) {
       feeToken = gasPaymentToken;
@@ -100,7 +100,7 @@ export function NetworkFeeRow({
         relayFeeToken.decimals,
         relayFeeToken.prices.minPrice
       );
-      allowanceUsd = spikeBufferUsd ?? 0n;
+      fullyRefundedUsd = spikeBufferUsd ?? 0n;
     } else if (executionFee && executionFeeToken) {
       feeUsd = executionFee.feeUsd;
       feeAmount = executionFee.feeTokenAmount;
@@ -108,7 +108,7 @@ export function NetworkFeeRow({
       isExpress = false;
 
       if (feeAmount > 0n) {
-        allowanceUsd = bigMath.mulDiv(feeUsd, getPriorityFeeAllowanceAmount(chainId, executionFee), feeAmount);
+        fullyRefundedUsd = bigMath.mulDiv(feeUsd, getPriorityFeeAllowanceAmount(chainId, executionFee), feeAmount);
       }
     } else {
       return undefined;
@@ -119,7 +119,7 @@ export function NetworkFeeRow({
       feeAmount,
       feeToken,
       isExpress,
-      allowanceUsd,
+      fullyRefundedUsd,
     };
   }, [chainId, executionFee, executionFeeToken, gasPaymentToken, gasPaymentParams]);
 
@@ -148,7 +148,7 @@ export function NetworkFeeRow({
       estimatedRefundUsd = undefined;
     } else {
       const feeUsBeforeBuffer = bigMath.mulDiv(
-        networkFee.feeUsd - networkFee.allowanceUsd,
+        networkFee.feeUsd - networkFee.fullyRefundedUsd,
         BASIS_POINTS_DIVISOR_BIGINT,
         BigInt(BASIS_POINTS_DIVISOR + executionFeeBufferBps)
       );

@@ -621,28 +621,31 @@ export function getExpressBatchOrderParams(
     }),
     createOrderParams: batchParams.createOrderParams.map((co) => {
       const executionGasLimit = co.params.executionGasLimit;
-      const spikeBufferFee = spikeBufferGasPrice * executionGasLimit;
-      const allowanceFee = bigMath.min(allowance * executionGasLimit, co.orderPayload.numbers.executionFee);
-      const delta = spikeBufferFee - allowanceFee;
+      const spikeBufferAmount = spikeBufferGasPrice * executionGasLimit;
+      const allowanceAmount = bigMath.min(allowance * executionGasLimit, co.orderPayload.numbers.executionFee);
+      const executionFeeChange = spikeBufferAmount - allowanceAmount;
 
-      if (delta === 0n) {
+      if (executionFeeChange === 0n) {
         return co;
       }
 
       return {
         ...co,
-        params: { ...co.params, executionFeeAmount: co.params.executionFeeAmount + delta },
+        params: { ...co.params, executionFeeAmount: co.params.executionFeeAmount + executionFeeChange },
         orderPayload: {
           ...co.orderPayload,
-          numbers: { ...co.orderPayload.numbers, executionFee: co.orderPayload.numbers.executionFee + delta },
+          numbers: {
+            ...co.orderPayload.numbers,
+            executionFee: co.orderPayload.numbers.executionFee + executionFeeChange,
+          },
         },
         tokenTransfersParams: co.tokenTransfersParams
           ? {
               ...co.tokenTransfersParams,
-              value: co.tokenTransfersParams.value + delta,
+              value: co.tokenTransfersParams.value + executionFeeChange,
               tokenTransfers: co.tokenTransfersParams.tokenTransfers.map((transfer) =>
                 transfer.tokenAddress === NATIVE_TOKEN_ADDRESS && transfer.destination === orderVaultAddress
-                  ? { ...transfer, amount: transfer.amount + delta }
+                  ? { ...transfer, amount: transfer.amount + executionFeeChange }
                   : transfer
               ),
             }

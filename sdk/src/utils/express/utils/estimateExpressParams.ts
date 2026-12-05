@@ -5,11 +5,7 @@ import { BASIS_POINTS_DIVISOR_BIGINT } from "configs/factors";
 import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { bigMath } from "utils/bigmath";
 import { type ErrorLike, extendError, isIgnoredEstimateGasError } from "utils/errors";
-import {
-  approximateL1GasBuffer,
-  estimateRelayerGasLimit,
-  getExpressExecutionFeeSpikeBufferGasPrice,
-} from "utils/fees/executionFee";
+import { approximateL1GasBuffer, estimateRelayerGasLimit } from "utils/fees/executionFee";
 import { applyGasLimitBuffer } from "utils/gas/applyBuffer";
 import type { IMetrics } from "utils/metrics";
 import { noopMetrics } from "utils/metrics";
@@ -155,6 +151,7 @@ export async function estimateExpressParams({
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount,
     executionGasLimit,
+    executionFeeSpikeBufferAmount,
     transactionPayloadGasLimit,
     transactionExternalCalls,
     subaccountActions,
@@ -362,9 +359,6 @@ export async function estimateExpressParams({
     }
     return undefined;
   }
-
-  const spikeBufferGasPrice = getExpressExecutionFeeSpikeBufferGasPrice(chainId, gasPrice);
-  const executionFeeSpikeBufferAmount = spikeBufferGasPrice * executionGasLimit;
 
   return {
     chainId,
