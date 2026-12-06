@@ -9,18 +9,29 @@ export function relativeDiff(actual: number, expected: number) {
   return Math.abs(actual / expected - 1);
 }
 
-// USD price per token from the latest /prices/tickers response the page received.
+// USD price per token from the latest tickers response the page received: the keeper's /prices/tickers list
+// (price per smallest unit) or the API's /v1/prices/tickers object (price per token, keyed by address).
 export function watchTickerPrices(page: Page, chainId: number) {
-  let tickers: { tokenSymbol: string; minPrice: string; maxPrice: string }[] = [];
+  let readPrice: (symbol: string, side: "minPrice" | "maxPrice") => number = () => NaN;
   page.on("response", async (response) => {
     if (!/\/prices\/tickers$/.test(new URL(response.url()).pathname) || !response.ok()) return;
-    tickers = await response.json().catch(() => tickers);
+    const body = await response.json().catch(() => undefined);
+    if (Array.isArray(body)) {
+      const tickers: { tokenSymbol: string; minPrice: string; maxPrice: string }[] = body;
+      readPrice = (symbol, side) => {
+        const ticker = tickers.find((t) => t.tokenSymbol === symbol);
+        return ticker ? Number(ticker[side]) / 10 ** (30 - getTokenBySymbol(chainId, symbol).decimals) : NaN;
+      };
+    } else if (body?.prices) {
+      const prices: Record<string, { minPrice: string; maxPrice: string }> = body.prices;
+      readPrice = (symbol, side) => {
+        const ticker = prices[getTokenBySymbol(chainId, symbol).address];
+        return ticker ? Number(ticker[side]) / 1e30 : NaN;
+      };
+    }
   });
   // NaN until the first response arrives, so expect.poll keeps retrying.
-  return (symbol: string, side: "minPrice" | "maxPrice") => {
-    const ticker = tickers.find((t) => t.tokenSymbol === symbol);
-    return ticker ? Number(ticker[side]) / 10 ** (30 - getTokenBySymbol(chainId, symbol).decimals) : NaN;
-  };
+  return (symbol: string, side: "minPrice" | "maxPrice") => readPrice(symbol, side);
 }
 
 export function usdText(section: Locator) {

@@ -5,6 +5,7 @@ import { getToken } from "../../../sdk/src/configs/tokens";
 import { formatAmount, formatDeltaUsd, formatUsd } from "../../../sdk/src/utils/numbers/utils";
 import { test } from "../fixtures/liveWallet";
 import type { LiveAccount } from "../fixtures/liveAccounts";
+import { recordLiquidationPriceInputs } from "../fixtures/liquidationPrice";
 import { infoRow, inputNumber } from "../fixtures/trade";
 import { configureClassicTrading } from "../fixtures/tradingForms";
 import { displayedNumber } from "../fixtures/displayedNumber";
@@ -20,7 +21,6 @@ type ApiPosition = {
   collateralUsd: string;
   entryPrice?: string | null;
   markPrice: string;
-  liquidationPrice?: string | null;
   pnl: string;
   pnlPercentage: string;
   pendingBorrowingFeesUsd: string;
@@ -271,10 +271,11 @@ test.describe("Keep leverage", () => {
 });
 
 test(
-  "5.21 8.03 22.13 live position: size, margin, entry, mark, liquidation price and leverage match the positions response",
+  "5.21 8.03 22.13 live position: size, margin, entry, mark and leverage match the positions response, and the liquidation price matches the SDK formula",
   { tag: "@avalanche" },
-  async ({ page, liveAccount, liveWallet, chainId }, testInfo) => {
+  async ({ page, liveAccount, liveAccounts, liveWallet, chainId }, testInfo) => {
     const snapshots = recordPositions(page, liveAccount.account);
+    const liquidationPrices = await recordLiquidationPriceInputs(page, liveAccounts, liveAccount.account);
     await liveWallet.connect(page);
     const cells = positionRow(page, liveAccount).getByRole("cell");
     await expect(cells.nth(5)).toContainText("$", { timeout: 45_000 });
@@ -301,6 +302,8 @@ test(
           const displayDecimals = shown.mark.split(".")[1]?.length ?? 0;
           const price = (value: string | null | undefined, maxThreshold?: string) =>
             value ? text(formatUsd(BigInt(value), { displayDecimals, visualMultiplier, maxThreshold })) : "NA";
+          const liquidationPricesOf = liquidationPrices();
+          let mismatch: unknown = shown;
           for (const snapshot of [...snapshots].reverse()) {
             const p = snapshot.find((item) => item.contractKey === liveAccount.key);
             if (!p) continue;
@@ -309,15 +312,22 @@ test(
               margin: text(formatUsd(BigInt(p.remainingCollateralUsd))),
               entry: price(p.entryPrice),
               mark: price(p.markPrice),
-              liquidation: price(p.liquidationPrice, "1000000"),
+              liquidation: shown.liquidation,
               leverage: leverage(p),
             };
-            if (JSON.stringify(expected) === JSON.stringify(shown)) {
-              evidence = { shown, position: p, responses: snapshots.length };
+            if (JSON.stringify(expected) !== JSON.stringify(shown)) continue;
+            // Any state of the markets and prices the page received in the last seconds can be on screen. Without a
+            // liquidation price the cell shows "NA", or "..." when it has a tooltip.
+            const liquidations = liquidationPricesOf(p).flatMap((value) =>
+              value === undefined || value < 0n ? ["NA", "..."] : [price(value.toString(), "1000000")]
+            );
+            if (liquidations.includes(shown.liquidation)) {
+              evidence = { shown, liquidations, position: p, responses: snapshots.length };
               return true;
             }
+            mismatch = { shown, liquidations };
           }
-          return shown;
+          return mismatch;
         },
         { timeout: 45_000 }
       )
