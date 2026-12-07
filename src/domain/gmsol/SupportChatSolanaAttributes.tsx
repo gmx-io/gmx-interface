@@ -1,73 +1,52 @@
 import { update } from "@intercom/messenger-js-sdk";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { getChainName, SOLANA_NETWORK_ID } from "config/chains";
-import { USD_DECIMALS } from "config/factors";
-import { getTraderTier } from "domain/supportChat/getTraderTier";
+import { getSolanaSupportChatAttributes } from "domain/supportChat/getSolanaSupportChatAttributes";
 import { useShowSupportChat } from "domain/supportChat/useShowSupportChat";
 import { useSolanaAccountVolumeStats } from "domain/supportChat/useSolanaAccountVolumeStats";
 import { getIntercomBootId, subscribeIntercomBoot } from "domain/supportChat/useSupportChat";
-import { formatAmountForMetrics } from "lib/metrics";
 import { tradingErrorTracker } from "lib/tradingErrorTracker";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
 import { useGmsolWalletAssets } from "./useGmsolWalletAssets";
 
-const SOLANA_ATTRIBUTE_KEYS = ["Total Volume", "Last 30d Volume", "Wallet Portfolio USD", "Tier"] as const;
+const CLEARED_SOLANA_ATTRIBUTES = getSolanaSupportChatAttributes({
+  totalVolume: undefined,
+  last30DaysVolume: undefined,
+  walletPortfolioUsd: undefined,
+});
 
-// Intercom clears a custom attribute set to null, so another wallet's values never outlive its session.
-const CLEARED_SOLANA_ATTRIBUTES = Object.fromEntries(SOLANA_ATTRIBUTE_KEYS.map((key) => [key, null]));
+type SentAttributes = { account: string; bootId: number; isComplete: boolean };
 
 /**
  * Volume and wallet portfolio attributes on Solana. Mounted on Solana only. There is no GMX Account dimension.
- * Unavailable data is left out of the update instead of being reported as zero.
+ * Sent once per boot and account like on EVM, plus one resend if an input that was unavailable at the first send
+ * becomes available. The inputs are read only until that complete send, so nothing polls for the rest of the session.
  */
 export default function SupportChatSolanaAttributes() {
   const { shouldShowSupportChat } = useShowSupportChat();
   const { address, walletId } = useSolanaWalletSession();
-  const { data: volumeStats, error: volumeStatsError } = useSolanaAccountVolumeStats(address);
-  const { totalUsd: walletPortfolioUsd, isLoading: isWalletAssetsLoading } = useGmsolWalletAssets(address);
   const intercomBootId = useSyncExternalStore(subscribeIntercomBoot, getIntercomBootId);
-  const sent = useRef<{ account: string; bootId: number } | undefined>(undefined);
+  const sent = useRef<SentAttributes | undefined>(undefined);
+  const [completedKey, setCompletedKey] = useState<string | undefined>(undefined);
 
-  const isVolumeSettled = volumeStats !== undefined || volumeStatsError !== undefined;
-  const isSettled = Boolean(address) && isVolumeSettled && !isWalletAssetsLoading;
+  const sendKey =
+    shouldShowSupportChat && address && intercomBootId !== undefined ? `${intercomBootId}:${address}` : undefined;
+  const isReading = sendKey !== undefined && sendKey !== completedKey;
 
-  const customUserAttributes = useMemo(() => {
-    if (!isSettled) {
-      return undefined;
-    }
+  const { data: volumeStats, error: volumeStatsError } = useSolanaAccountVolumeStats(address, {
+    enabled: isReading,
+  });
+  const { totalUsd: walletPortfolioUsd, isLoading: isWalletAssetsLoading } = useGmsolWalletAssets(
+    isReading ? address : undefined
+  );
 
-    const attributes: Record<string, string | number> = { "Active Network": getChainName(SOLANA_NETWORK_ID) };
-
-    if (volumeStats) {
-      attributes["Total Volume"] = formatAmountForMetrics(volumeStats.totalVolume, USD_DECIMALS, "toSecondOrderInt")!;
-      attributes["Last 30d Volume"] = formatAmountForMetrics(
-        volumeStats.last30DaysVolume,
-        USD_DECIMALS,
-        "toSecondOrderInt"
-      )!;
-    }
-
-    if (walletPortfolioUsd !== undefined) {
-      attributes["Wallet Portfolio USD"] = formatAmountForMetrics(
-        walletPortfolioUsd,
-        USD_DECIMALS,
-        "toSecondOrderInt"
-      )!;
-    }
-
-    // Missing inputs count as zero in the tier rules, so a tier is only sent when every Solana input is known.
-    if (volumeStats && walletPortfolioUsd !== undefined) {
-      attributes.Tier = getTraderTier({
-        volume30d: volumeStats.last30DaysVolume,
-        volumeLifetime: volumeStats.totalVolume,
-        walletPortfolio: walletPortfolioUsd,
-      });
-    }
-
-    return attributes;
-  }, [isSettled, volumeStats, walletPortfolioUsd]);
+  const isSettled =
+    isReading && (volumeStats !== undefined || volumeStatsError !== undefined) && !isWalletAssetsLoading;
+  const isComplete = volumeStats !== undefined && walletPortfolioUsd !== undefined;
+  const totalVolume = volumeStats?.totalVolume;
+  const last30DaysVolume = volumeStats?.last30DaysVolume;
 
   useEffect(() => {
     const bootId = getIntercomBootId();
@@ -80,19 +59,35 @@ export default function SupportChatSolanaAttributes() {
     if (previous && previous.bootId === bootId && previous.account !== address) {
       update(CLEARED_SOLANA_ATTRIBUTES);
       sent.current = undefined;
+      // The cleared contact needs the previous account's attributes again if it comes back in this boot.
+      setCompletedKey(undefined);
     }
 
-    if (!address || !customUserAttributes) {
+    if (!address || !isSettled) {
       return;
     }
 
-    if (sent.current?.account === address && sent.current.bootId === bootId) {
+    const current = sent.current;
+    if (current?.account === address && current.bootId === bootId && (current.isComplete || !isComplete)) {
       return;
     }
 
-    sent.current = { account: address, bootId };
-    update(customUserAttributes);
-  }, [shouldShowSupportChat, customUserAttributes, address, intercomBootId]);
+    sent.current = { account: address, bootId, isComplete };
+    update(getSolanaSupportChatAttributes({ totalVolume, last30DaysVolume, walletPortfolioUsd }));
+
+    if (isComplete) {
+      setCompletedKey(`${bootId}:${address}`);
+    }
+  }, [
+    shouldShowSupportChat,
+    address,
+    intercomBootId,
+    isSettled,
+    isComplete,
+    totalVolume,
+    last30DaysVolume,
+    walletPortfolioUsd,
+  ]);
 
   useEffect(() => {
     tradingErrorTracker.setSupportChatContext({
