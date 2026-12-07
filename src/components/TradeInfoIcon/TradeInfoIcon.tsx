@@ -44,7 +44,8 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
             <Trans>
               {getTradeTypeLabel(TradeMode.Limit, tradePlace)} a long position when the price is below the trigger
               price.
-            </Trans>
+            </Trans>{" "}
+            <Trans>Newly created limit orders may not execute immediately.</Trans>
           </TooltipTitledText>
         ) : null}
         {isTradeBox ? (
@@ -52,7 +53,8 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
             <Trans>
               {getTradeTypeLabel(TradeMode.StopMarket, tradePlace)} a long position when the price is above the trigger
               price.
-            </Trans>
+            </Trans>{" "}
+            <Trans>Newly created stop market orders may not execute immediately.</Trans>
           </TooltipTitledText>
         ) : null}
         <TooltipTitledText title={<Trans>{typeString} Long TWAP</Trans>}>
@@ -74,7 +76,8 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
             <Trans>
               {getTradeTypeLabel(TradeMode.Limit, tradePlace)} a short position when the price is above the trigger
               price.
-            </Trans>
+            </Trans>{" "}
+            <Trans>Newly created limit orders may not execute immediately.</Trans>
           </TooltipTitledText>
         ) : null}
         {isTradeBox ? (
@@ -82,7 +85,8 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
             <Trans>
               {getTradeTypeLabel(TradeMode.StopMarket, tradePlace)} a short position when the price is below the trigger
               price.
-            </Trans>
+            </Trans>{" "}
+            <Trans>Newly created stop market orders may not execute immediately.</Trans>
           </TooltipTitledText>
         ) : null}
         <TooltipTitledText title={<Trans>{typeString} Short TWAP</Trans>}>
