@@ -27,7 +27,7 @@ export type AccountPnlHistoryPoint = {
 export type PnlHistoricalData = FromOldToNewArray<AccountPnlHistoryPoint>;
 
 const PROD_QUERY = gql`
-  query AccountHistoricalPnlResolver($chainId: Int, $account: String!, $from: Int, $to: Int) {
+  query AccountHistoricalPnlResolver($chainId: Int!, $account: String!, $from: Int, $to: Int) {
     accountPnlHistoryStats(chainId: $chainId, account: $account, from: $from, to: $to) {
       cumulativePnl
       pnl

@@ -164,7 +164,7 @@ export function DebugLegend({ lastPoint }: { lastPoint?: AccountPnlHistoryPoint 
 }
 
 export const DEV_QUERY_WITH_TO = gql`
-  query AccountHistoricalPnlResolver($chainId: Int, $account: String!, $from: Int, $to: Int) {
+  query AccountHistoricalPnlResolver($chainId: Int!, $account: String!, $from: Int, $to: Int) {
     accountPnlHistoryStats(chainId: $chainId, account: $account, from: $from, to: $to) {
       cumulativePnl
       cumulativeRealizedFees

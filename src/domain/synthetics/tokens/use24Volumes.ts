@@ -15,7 +15,7 @@ import { getByKey } from "sdk/utils/objects";
 type PositionVolumeInfosResponse = Record<Address, bigint>;
 
 const MARKET_VOLUMES_QUERY = gql`
-  query PositionsVolume($chainId: Int) {
+  query PositionsVolume($chainId: Int!) {
     positionsVolume(chainId: $chainId, where: { period: "1d" }) {
       volume
       market

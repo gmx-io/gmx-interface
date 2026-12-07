@@ -14,8 +14,8 @@ export const REFERRAL_SUPPORTED_CHAIN_IDS = isDevelopment()
   : [ARBITRUM, AVALANCHE, MEGAETH];
 
 /**
- * The Envio client for what the squid used to serve: trade history, positions, account stats, markets.
- * chainId stays Arbitrum while Solana is selected, so refuse it then: the client was built with the real URL.
+ * The Envio client for data of the selected network (trading, positions, account stats). Null while Solana is
+ * selected: chainId then stays Arbitrum, and this data comes from Solana's own sources.
  */
 export function getEvmEnvioGraphClient(chainId: number) {
   if (getIsSolanaNetworkSelected()) {
@@ -25,6 +25,10 @@ export function getEvmEnvioGraphClient(chainId: number) {
   return getEnvioGraphClient(chainId);
 }
 
+/**
+ * The Envio client of a chain whatever network is selected: for EVM data that Solana has no counterpart of (stats
+ * totals, referrals across chains). Data of the selected network goes through getEvmEnvioGraphClient.
+ */
 export function getEnvioGraphClient(chainId: number) {
   if (chainId === ARBITRUM) {
     return arbitrumEnvioClient;

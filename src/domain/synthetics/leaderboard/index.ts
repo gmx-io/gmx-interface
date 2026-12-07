@@ -152,7 +152,7 @@ const fetchAccounts = async (
 
   const allAccounts = await client.query<LeaderboardAccountsJson>({
     query: gql`
-      query PeriodAccountStats($chainId: Int, $requiredMaxCapital: String, $from: Int, $to: Int, $account: String) {
+      query PeriodAccountStats($chainId: Int!, $requiredMaxCapital: String, $from: Int, $to: Int, $account: String) {
         all: periodAccountStats(
           chainId: $chainId
           limit: 100000
