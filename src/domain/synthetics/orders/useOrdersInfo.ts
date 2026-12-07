@@ -20,6 +20,8 @@ import { setOrderInfoTitle } from "./utils";
 export type AggregatedOrdersDataResult = {
   isSyncing?: boolean;
   ordersInfoData?: OrdersInfoData;
+  // Solana account mutations can use only rows enriched from a successful read, never retained display data.
+  freshOrdersInfoData?: OrdersInfoData;
   count?: number;
   isLoading: boolean;
   // Set when the Solana orders read failed. Cached orders may still be present; they are not a confirmed fresh read.

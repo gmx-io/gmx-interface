@@ -23,6 +23,7 @@ import {
   OrderTxnOrigin,
   type OrderBatch,
   type OrderBatchEntryRef,
+  type OrderBatchUpdateParams,
 } from "domain/synthetics/orders/orderBatch";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, isFullClosePositionOrder } from "domain/tpsl/utils";
@@ -55,6 +56,8 @@ export type GmsolOrderStepsInput = {
   positionsInfoData: PositionsInfoData | undefined;
   // Current account snapshot, enriched by composeGmsolOrdersInfo/getOrderInfo. Never the component's captured order.
   ordersInfoData: OrdersInfoData | undefined;
+  // When the display snapshot contains retained rows, only the fresh subset can authorize their mutation.
+  freshOrdersInfoData?: OrdersInfoData;
   closedMarkets: ClosedMarkets | undefined;
 };
 
@@ -66,6 +69,7 @@ export type GmsolOrderStepRefusalReason =
   | "fields"
   | "unsupportedKind"
   | "staleOrder"
+  | "orderDataUnavailable"
   | "orderChanged"
   | "callback"
   | "order"
@@ -165,6 +169,14 @@ function getListedToken(tokens: TokensData, address: string, reason: "receive" |
   return token;
 }
 
+export function requiresGmsolUpdatePosition(update: OrderBatchUpdateParams) {
+  return (
+    (update.orderType === OrderType.LimitDecrease || update.orderType === OrderType.StopLossDecrease) &&
+    update.sizeDeltaUsd !== FULL_POSITION_CLOSE_SIZE_DELTA_USD &&
+    update.sizeDeltaUsd !== update.initial?.sizeDeltaUsd
+  );
+}
+
 function buildExistingStep(input: GmsolOrderStepsInput, entry: OrderBatchEntryRef): GmsolOrderStep {
   const { orderBatch, session, ordersInfoData } = input;
   requireInput(session?.owner, "session");
@@ -173,6 +185,7 @@ function buildExistingStep(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
   const params = isCancel ? orderBatch.cancelOrderParams[entry.index] : orderBatch.updateOrderParams[entry.index];
   const order = ordersInfoData[params.orderKey];
   requireInput(order && order.key === params.orderKey, "staleOrder");
+  requireInput(!input.freshOrdersInfoData || input.freshOrdersInfoData[params.orderKey], "orderDataUnavailable");
   requireInput(!order.isTwap && order.solana?.orderAccount && order.solana.escrowTokens, "order");
   requireInput(order.solana.actionState === "pending", "staleOrder");
   requireInput(order.solana.callback === undefined, "callback");
@@ -248,11 +261,7 @@ function buildExistingStep(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
         (update.sizeDeltaUsd > 0n && update.sizeDeltaUsd < FULL_POSITION_CLOSE_SIZE_DELTA_USD),
       "amounts"
     );
-    if (
-      !keepSize &&
-      update.sizeDeltaUsd !== current.sizeDeltaUsd &&
-      (current.orderType === OrderType.LimitDecrease || current.orderType === OrderType.StopLossDecrease)
-    ) {
+    if (requiresGmsolUpdatePosition(update)) {
       requireInput(input.positionsInfoData, "loading");
       const position = findPosition({
         positions: input.positionsInfoData,
@@ -588,6 +597,11 @@ function snapshotResult(value: GmsolOrderStepsResult): GmsolOrderStepsResult {
 }
 
 export function buildGmsolOrderSteps(input: GmsolOrderStepsInput): GmsolOrderStepsResult {
+  return snapshotResult(previewGmsolOrderSteps(input));
+}
+
+/** Synchronous validation only: title data still references the current store snapshot. */
+export function previewGmsolOrderSteps(input: GmsolOrderStepsInput): GmsolOrderStepsResult {
   const { orderBatch: batch } = input;
   const entries = getOrderBatchEntryRefs(batch);
   const steps: GmsolOrderStep[] = [];
@@ -595,9 +609,11 @@ export function buildGmsolOrderSteps(input: GmsolOrderStepsInput): GmsolOrderSte
   const creates = batch.createOrderParams.length;
   const updates = batch.updateOrderParams.length;
   const cancels = batch.cancelOrderParams.length;
-  if (!entries.length) return snapshotResult({ steps, refusals });
-  const refusedBatch = (error: unknown) =>
-    snapshotResult({ steps: [], refusals: entries.map((entry) => getRefusal(input, entry, error)) });
+  if (!entries.length) return { steps, refusals };
+  const refusedBatch = (error: unknown) => ({
+    steps: [],
+    refusals: entries.map((entry) => getRefusal(input, entry, error)),
+  });
   const partialCancel = batch.origin === OrderTxnOrigin.Cancel && !creates && !updates;
   try {
     requireInput(batch.evmTxnParams === undefined, "fields");
@@ -618,7 +634,7 @@ export function buildGmsolOrderSteps(input: GmsolOrderStepsInput): GmsolOrderSte
       case OrderTxnOrigin.Tradebox:
         requireInput(creates && !updates && !cancels, "tpslEdit");
         if ("payTokenAddress" in batch.createOrderParams[0]) {
-          return snapshotResult({ steps: [buildTradeboxIncrease(input, entries)], refusals });
+          return { steps: [buildTradeboxIncrease(input, entries)], refusals };
         }
         requireInput(creates === 1, "tpsl");
         requireInput(batch.target.positionKey, "position");
@@ -652,10 +668,10 @@ export function buildGmsolOrderSteps(input: GmsolOrderStepsInput): GmsolOrderSte
   }
   if (batch.origin === OrderTxnOrigin.Triggers) {
     try {
-      return snapshotResult({ steps: pairTriggerSteps(input, steps), refusals });
+      return { steps: pairTriggerSteps(input, steps), refusals };
     } catch (error) {
       return refusedBatch(error);
     }
   }
-  return snapshotResult({ steps, refusals });
+  return { steps, refusals };
 }

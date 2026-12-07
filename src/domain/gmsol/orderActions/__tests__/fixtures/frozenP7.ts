@@ -166,6 +166,7 @@ const orders = {
     collateralDeltaAmount: 100_000_000n,
     payToken: pool.longTokenAddress,
     payWithNativeSol: true,
+    unwrapNative: true, // Intentional change from legacy: cancelled native deposits refund SOL.
   }),
   withdrawLongSol: order("MarketDecrease", 0n, 100_876_846_054_744_300_000_000_000_000_000n, {
     collateralDeltaAmount: 100_000_000n,
@@ -195,6 +196,7 @@ const orders = {
     collateralDeltaAmount: 100_000_000n,
     payToken: pool.longTokenAddress,
     payWithNativeSol: true,
+    unwrapNative: true,
   }),
   withdrawShortSol: order("MarketDecrease", 0n, 101_898_997_528_639_650_000_000_000_000_000n, {
     isLong: false,
@@ -285,6 +287,7 @@ const titles = {
     initialCollateralDeltaAmount: 100_000_000n,
     marketInfo: marketInfo,
     initialCollateralToken: sol,
+    shouldUnwrapNativeToken: true,
   }),
   withdrawLongSol: title("create", 4, 0n, {
     initialCollateralDeltaAmount: 100_000_000n,
@@ -308,6 +311,7 @@ const titles = {
     initialCollateralDeltaAmount: 100_000_000n,
     marketInfo: marketInfo,
     initialCollateralToken: sol,
+    shouldUnwrapNativeToken: true,
   }),
   withdrawShortSol: title("create", 4, 0n, {
     isLong: false,

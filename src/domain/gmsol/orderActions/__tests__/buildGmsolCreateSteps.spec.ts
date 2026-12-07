@@ -119,7 +119,7 @@ describe("order batch -> canonical Solana create steps (P7)", () => {
                 sizeDeltaUsd: 0n,
                 collateralDeltaAmount: amount,
                 payWithNativeSol: isDeposit && selectedCollateralToken === sol,
-                unwrapNative: !isDeposit && selectedCollateralToken === sol,
+                unwrapNative: selectedCollateralToken === sol,
               },
             ],
           });
@@ -154,6 +154,50 @@ describe("order batch -> canonical Solana create steps (P7)", () => {
     }
   });
 
+  it.each([true, false])("preserves market slippage and refunds only native SOL payment (long=%s)", (isLong) => {
+    const position = makePosition(isLong);
+    const trigger = { ...decrease(position, 30n * usd, OrderType.StopLossDecrease), collateralDeltaAmount: 4_900_000n };
+    for (const payToken of [sol, wsol]) {
+      const batch = tradeboxForm(position, false, payToken).batch([sidecar(trigger)])!;
+      const primary = batch.createOrderParams[0];
+      if (!("acceptablePrice" in primary)) throw Error("Expected a position increase");
+      primary.acceptablePrice = 2_000n * usd;
+      const result = mapBatch(batch, position);
+      expect(result.steps[0].action).toMatchObject({
+        atomic: true,
+        orders: [
+          {
+            kind: "MarketIncrease",
+            isLong,
+            acceptablePrice: (isLong ? 2_010n : 1_990n) * usd,
+            payToken: wsol.address,
+            payWithNativeSol: payToken === sol,
+            unwrapNative: payToken === sol,
+          },
+          {
+            kind: "StopLossDecrease",
+            isLong,
+            acceptablePrice: trigger.acceptablePrice,
+            collateralDeltaAmount: 4_900_000n,
+            payToken: undefined,
+            payWithNativeSol: false,
+            unwrapNative: false,
+          },
+        ],
+      });
+    }
+  });
+
+  it("refuses an explicit limit sidecar instead of discarding a submitted child", () => {
+    const rows = [sidecar(decrease(position, 30n * usd, OrderType.StopLossDecrease))];
+    const limit = tradeboxForm(position, true).batch(rows)!;
+    const market = tradeboxForm(position, false).batch(rows)!;
+    limit.createOrderParams.push(market.createOrderParams[1]);
+    const result = mapBatch(limit, position);
+    expect(result.steps).toEqual([]);
+    expect(result.refusals.map(({ reason }) => reason)).toEqual(["tpsl", "tpsl"]);
+  });
+
   it("keeps [increase, SL, TP] as one atomic intent with original entries; never rescues valid children of a refused increase", () => {
     const { batch: build } = tradeboxForm(position, false);
     const rows = [
@@ -161,21 +205,28 @@ describe("order batch -> canonical Solana create steps (P7)", () => {
       sidecar(decrease(position, 68n * usd, OrderType.LimitDecrease)),
     ];
     const batch = build(rows)!;
-    const result = mapBatch(batch, position);
+    const editableMarket = { ...marketInfo, indexToken: { ...marketInfo.indexToken } };
+    const result = buildGmsolOrderSteps({
+      orderBatch: batch,
+      session: { owner },
+      marketsInfoData: { [position.marketAddress]: editableMarket },
+      tokensData,
+      positionsInfoData: { [position.key]: position },
+      ordersInfoData: {},
+      closedMarkets: undefined,
+    });
     const entries = [0, 1, 2].map((index) => ({ list: List.Create, index }));
+    // Neither a later store update nor an edit to the draft can alter the submitted intent or its titles.
+    editableMarket.indexToken.symbol = "changed";
+    Object.assign(batch.createOrderParams[0], { payTokenAmount: 0n });
     expect(result).toStrictEqual({ refusals: [], steps: [frozenP7.group.atomic] });
     expect(result.steps[0].action).toMatchObject({
       atomic: true,
       orders: [{ kind: "MarketIncrease" }, { kind: "StopLossDecrease" }, { kind: "LimitDecrease" }],
     });
-    Object.assign(batch.createOrderParams[0], { payTokenAmount: 0n });
     const invalid = mapBatch(batch, position);
     expect(invalid.steps).toEqual([]);
     expect(invalid.refusals.map((failure) => failure.entry)).toEqual(entries);
-    // The returned intent, status and index are not live views of callers' mutable arrays or the position store.
-    expect(Object.isFrozen(result.steps[0].action)).toBe(true);
-    expect(Object.isFrozen(result.steps[0].entries[1])).toBe(true);
-    expect(Object.isFrozen(marketInfo)).toBe(false);
     expect(build([{ ...rows[0], price: { ...rows[0].price, error: "invalid visible row" } }])).toBeUndefined();
     expect(build([{ ...rows[0], txnType: "update" }])).toBeUndefined();
     expect(build([{ ...rows[0], txnType: "cancel" }])).toBeUndefined();

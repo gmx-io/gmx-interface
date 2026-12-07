@@ -200,7 +200,8 @@ export async function sendGmsolOrderTxn(
   params: SubmitParams & {
     steps: readonly GmsolOrderStep[];
     entryCount: number;
-    canSend: () => boolean;
+    canSend: (step?: GmsolOrderStep) => boolean;
+    shouldSkipStep?: (step: GmsolOrderStep) => boolean;
   }
 ): Promise<GmsolOrderTxnResult> {
   const { origin, target, steps, entryCount, legacyTrackExecution } = params;
@@ -222,7 +223,7 @@ export async function sendGmsolOrderTxn(
       return result();
     }
     for (const [index, step] of steps.entries()) {
-      if (!params.canSend() || !lease.isActive()) break;
+      if (!params.canSend(step) || !lease.isActive()) break;
       const intervening = getPendingGmsolSubmission(session.owner);
       if (intervening) {
         await checkRecord({
@@ -236,6 +237,7 @@ export async function sendGmsolOrderTxn(
         });
         break;
       }
+      if (params.shouldSkipStep?.(step)) continue;
       const ctx: GmsolOrderTxnCtx = {
         batchId,
         session,

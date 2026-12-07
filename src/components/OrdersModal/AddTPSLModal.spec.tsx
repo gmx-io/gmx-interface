@@ -410,6 +410,63 @@ describe("Add TP/SL submission", () => {
     }
   });
 
+  it("only sends positive custom sizes and preserves Max and the default full close", async () => {
+    boundary.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const { view } = open();
+    const submit = async () => {
+      await act(async () => {
+        fireEvent.submit(view.getByDisplayValue(tpPriceInput).closest("form")!);
+      });
+    };
+    const expectSizes = (size: bigint) => {
+      const { orderBatch } = boundary.send.mock.lastCall![0];
+      const sizes = orderBatch.createOrderParams.map((order) => ("sizeDeltaUsd" in order ? order.sizeDeltaUsd : null));
+      expect(sizes).toEqual([size, size]);
+    };
+    await submit();
+    expectSizes(FULL_POSITION_CLOSE_SIZE_DELTA_USD);
+
+    fireEvent.click(view.getByText("Edit TP/SL size").nextElementSibling!.firstElementChild!);
+    const input = view.container.querySelector<HTMLInputElement>('[data-qa="close-size-input"]')!;
+    const setSize = (value: string) => fireEvent.change(input, { target: { value } });
+    for (const edit of [() => setSize("0"), () => setSize(""), () => fireEvent.mouseDown(view.getByText("0%"))]) {
+      setSize("50");
+      edit();
+      await submit();
+      expect(boundary.send).toHaveBeenCalledTimes(1);
+      expect(view.getByRole("button", { name: "Enter an amount" }).hasAttribute("disabled")).toBe(true);
+    }
+
+    setSize("50");
+    await submit();
+    expect(boundary.send).toHaveBeenCalledTimes(2);
+    expectSizes(50n * solana.usd);
+    fireEvent.click(view.getByRole("button", { name: /^Max:/ }));
+    await submit();
+    expect(boundary.send).toHaveBeenCalledTimes(3);
+    expectSizes(FULL_POSITION_CLOSE_SIZE_DELTA_USD);
+  });
+
+  it("locks the current draft until a partial confirmation finishes and unlocks the unconfirmed row", async () => {
+    const response = Promise.withResolvers<OrderTxnResult>();
+    boundary.send.mockReturnValueOnce(response.promise);
+    const { view } = open();
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: /^TP\/SL:/ }));
+    });
+    expect(boundary.send).toHaveBeenCalledOnce();
+    expect(view.getByDisplayValue(tpPriceInput).closest("fieldset[disabled], :disabled")).not.toBeNull();
+    expect(view.getByDisplayValue(slPriceInput).closest("fieldset[disabled], :disabled")).not.toBeNull();
+    await act(async () => {
+      response.resolve({ sentEntries: [C0], wait: vi.fn() });
+    });
+    expect(view.queryByDisplayValue(tpPriceInput)).toBeNull();
+    const remaining = view.getByDisplayValue(slPriceInput);
+    expect(remaining.closest("fieldset[disabled], :disabled")).toBeNull();
+    fireEvent.change(remaining, { target: { value: "80" } });
+    expect(view.getByDisplayValue("80")).toBeTruthy();
+  });
+
   it.each(["click", "form submit"])(
     'a stale "Check transaction status" %s never submits the new prices',
     async (event) => {

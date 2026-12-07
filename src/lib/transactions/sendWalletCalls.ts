@@ -1,4 +1,4 @@
-import { getAccount, getCallsStatus, sendCalls } from "@wagmi/core";
+import { getAccount, getCallsStatus, getConnectorClient } from "@wagmi/core";
 import {
   AtomicityNotSupportedError,
   AtomicReadyWalletRejectedUpgradeError,
@@ -12,16 +12,20 @@ import {
   type Address,
   type Hex,
 } from "viem";
+import { sendCalls } from "viem/actions";
 
 import { getPendingWalletBatchKey } from "config/localStorage";
 import { extendError } from "lib/errors";
 import { WALLET_BATCH_CONFIRMED_LATE_ERROR, WALLET_BATCH_PENDING_ERROR } from "lib/errors/customErrors";
+import { isTransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { readLocalStorageItem, removeLocalStorageItem, writeLocalStorageItem } from "lib/localStorage";
 import { metrics, type WalletBatchEvent, type WalletBatchOutcome } from "lib/metrics";
 import { sleep } from "lib/sleep";
 import { disableWalletBatchingForSession, getWalletBatchingSessionKey } from "lib/wallets/walletBatchingSession";
 import { getWagmiConfig } from "lib/wallets/walletConfig";
+import { withNormalizedWalletRequestErrors } from "lib/wallets/walletRequestErrors";
 import { withFallback } from "lib/withFallback";
+import { getViemChain } from "sdk/configs/chains";
 
 export type WalletCall = {
   to: Address;
@@ -68,11 +72,13 @@ export async function sendWalletCalls({
   account,
   calls,
   batch,
+  validateBeforeSend,
 }: {
   chainId: number;
   account: string;
   calls: WalletCall[];
   batch: WalletCallsBatch;
+  validateBeforeSend?: () => void;
 }): Promise<{ transactionHash: Hex }> {
   const config = getWagmiConfig();
   const { connector } = getAccount(config);
@@ -92,14 +98,22 @@ export async function sendWalletCalls({
   let id: string;
 
   try {
-    ({ id } = await sendCalls(config, {
+    const client = await getConnectorClient(config, {
       account: account as Address,
-      calls,
+      assertChainId: false,
       chainId: chainId as (typeof config.chains)[number]["id"],
       connector,
+    });
+
+    validateBeforeSend?.();
+    ({ id } = await sendCalls(withNormalizedWalletRequestErrors(client), {
+      account: account as Address,
+      calls,
+      chain: getViemChain(chainId),
       forceAtomic: true,
     }));
   } catch (error) {
+    if (isTransactionCancelledError(error)) throw error;
     report(getSendFailureOutcome(error), error);
 
     // whatever went wrong, the next attempt goes through the step-by-step flow instead of the same prompt

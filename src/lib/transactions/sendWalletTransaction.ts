@@ -100,6 +100,7 @@ export async function sendWalletTransaction({
         account: from,
         calls: [...walletCallsBatch.calls, { to: to as Address, data: callData as Hex, value }],
         batch: walletCallsBatch,
+        validateBeforeSend,
       });
 
       callback?.(eventBuilder.Sent({ type: "wallet", transactionHash }));
@@ -109,17 +110,7 @@ export async function sendWalletTransaction({
 
     const gasLimitPromise = gasLimit
       ? Promise.resolve(gasLimit)
-      : isAddress(from) && isAddress(to) && isHex(callData)
-        ? getPublicClientWithRpc(chainId)
-            .estimateGas({
-              account: from,
-              to,
-              data: callData,
-              value,
-            })
-            .then(applyGasLimitBuffer)
-            .catch(() => undefined)
-        : Promise.resolve(undefined);
+      : estimateWalletTransactionGasLimit({ chainId, from, to, callData, value }).catch(() => undefined);
 
     const provider = getProvider(undefined, chainId);
     const gasPriceDataPromise = gasPriceData
@@ -188,4 +179,26 @@ function makeWalletTxnResultWaiter(chainId: number, hash: `0x${string}`): () => 
       status: receipt.status === "success" ? "success" : "failed",
     };
   };
+}
+
+export function estimateWalletTransactionGasLimit({
+  chainId,
+  from,
+  to,
+  callData,
+  value,
+}: {
+  chainId: number;
+  from: string;
+  to: string;
+  callData: string;
+  value: bigint | undefined;
+}): Promise<bigint | undefined> {
+  if (!isAddress(from) || !isAddress(to) || !isHex(callData)) {
+    return Promise.resolve(undefined);
+  }
+
+  return getPublicClientWithRpc(chainId)
+    .estimateGas({ account: from, to, data: callData, value })
+    .then(applyGasLimitBuffer);
 }

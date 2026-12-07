@@ -31,9 +31,10 @@ export type GlvInfo = {
   shortTokenAddress: string;
   isSameCollaterals: boolean;
   isSpotOnly: boolean;
-  name: string;
+  name: string | undefined;
   longToken: TokenData;
   shortToken: TokenData;
+  marketAddresses: string[];
   markets: GlvMarket[];
   isBackingByGmSupply?: boolean;
   shiftLastExecutedAt: bigint;

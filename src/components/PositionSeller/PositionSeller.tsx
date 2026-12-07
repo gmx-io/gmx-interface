@@ -1,6 +1,6 @@
 import { Plural, t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useKey, useLatest } from "react-use";
 
@@ -62,7 +62,7 @@ import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/or
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildClosePositionOrderBatch } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
-import { formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
+import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
   getIsSplitReceiveAvailable,
@@ -88,20 +88,13 @@ import { useLocalizedMap } from "lib/i18n";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { initDecreaseOrderMetricData, sendOrderSubmittedMetric, sendTxnValidationErrorMetric } from "lib/metrics/utils";
-import {
-  expandDecimals,
-  formatAmountFree,
-  formatDeltaUsdParts,
-  formatPercentage,
-  formatTokenAmount,
-  parseValue,
-} from "lib/numbers";
+import { expandDecimals, formatAmountFree, formatDeltaUsdParts, formatPercentage, parseValue } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
 import { getContract } from "sdk/configs/contracts";
-import { getNativeToken, getToken, getTokenVisualMultiplier, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
+import { getNativeToken, getToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 import { DecreasePositionSwapType } from "sdk/utils/orders/types";
@@ -140,6 +133,7 @@ import SpinnerIcon from "img/ic_spinner.svg?react";
 
 import { MarginDestinationDialog } from "./MarginDestinationDialog";
 import { PositionSellerAdvancedRows } from "./PositionSellerAdvancedDisplayRows";
+import { useShouldPreselectGmxAccountCloseDestination } from "./useShouldPreselectGmxAccountCloseDestination";
 import { HighPriceImpactOrFeesWarningCard } from "../HighPriceImpactOrFeesWarningCard/HighPriceImpactOrFeesWarningCard";
 import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 import { getSplitReceiveSwapProfitFeeWarning } from "./SplitReceiveSwapProfitFeeWarning";
@@ -154,6 +148,12 @@ const PNL_TOOLTIP_THRESHOLD = expandDecimals(10000, USD_DECIMALS);
 const ORDER_OPTIONS = [{ value: OrderOption.Market }, { value: OrderOption.Twap }];
 
 export function PositionSeller() {
+  const { networkId, srcChainId } = useChainId();
+  const account = useSelector(selectAccount);
+  return <PositionSellerForm key={`${networkId}:${srcChainId}:${account}`} />;
+}
+
+function PositionSellerForm() {
   const [closingPositionKey, setClosingPositionKey] = useClosingPositionKeyState();
 
   const onClose = useCallback(() => {
@@ -166,7 +166,7 @@ export function PositionSeller() {
   const account = useSelector(selectAccount);
   const sender = useOrderTxnSender();
   const { isWalletReady } = sender;
-  const { tokenApprovals, twap } = getNetworkFeatures(networkId);
+  const { gmxAccount, tokenApprovals, twap } = getNetworkFeatures(networkId);
   const orderOptions = useMemo(
     () => (twap ? ORDER_OPTIONS : ORDER_OPTIONS.filter((o) => o.value !== OrderOption.Twap)),
     [twap]
@@ -182,26 +182,24 @@ export function PositionSeller() {
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const settings = useSettings();
   const { shouldDisableValidationForTesting, expressOrdersEnabled } = settings;
-  useInitCollateralCloseDestination();
+  const isDirectArbitrum = networkId === ARBITRUM && srcChainId === undefined;
+  const canChooseDestination = isDirectArbitrum && expressOrdersEnabled;
   const defaultReceiveToGmxAccount = settings.receiveToGmxAccount ?? false;
   const [chosenReceiveToGmxAccount, setChosenReceiveToGmxAccount] = useState<boolean>();
   const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? defaultReceiveToGmxAccount;
-  const effectiveIsReceiveToGmxAccount = isReceiveToGmxAccount && expressOrdersEnabled;
-  const isGmxAccount = srcChainId !== undefined || effectiveIsReceiveToGmxAccount;
+  const effectiveIsReceiveToGmxAccount = gmxAccount && isReceiveToGmxAccount && expressOrdersEnabled;
+  const isGmxAccount = gmxAccount && (srcChainId !== undefined || effectiveIsReceiveToGmxAccount);
   const [isDestinationDialogVisible, setIsDestinationDialogVisible] = useState(false);
-  const [dialogHidden, setDialogHidden] = useLocalStorageSerializeKey(
-    getCollateralCloseDestinationDialogHiddenKey(chainId, account),
-    false
-  );
+  const [isGmxAccountPreselectPending, setIsGmxAccountPreselectPending] = useState(false);
 
   const handleSetIsReceiveToGmxAccount = useCallback(
     (value: boolean) => {
       setChosenReceiveToGmxAccount(value);
-      if (value !== defaultReceiveToGmxAccount && !dialogHidden) {
+      if (value !== defaultReceiveToGmxAccount) {
         setIsDestinationDialogVisible(true);
       }
     },
-    [defaultReceiveToGmxAccount, dialogHidden]
+    [defaultReceiveToGmxAccount]
   );
 
   const localizedTradeModeLabels = useLocalizedMap(tradeModeLabels);
@@ -245,8 +243,7 @@ export function PositionSeller() {
   const closeSize = useCloseSizeInput({
     positionSizeInUsd: position?.sizeInUsd,
     positionSizeInTokens: position?.sizeInTokens,
-    indexTokenDecimals: position?.indexToken?.decimals ?? 18,
-    indexTokenSymbol: position?.indexToken?.symbol ?? "",
+    indexToken: toToken,
     initialPercentage: 100,
   });
 
@@ -287,13 +284,10 @@ export function PositionSeller() {
   useEffect(() => {
     if (!isVisible) {
       setIsDestinationDialogVisible(false);
-      // timeout to not disturb animation
-      setTimeout(() => {
-        resetPositionSeller();
-        closeSizeReset();
-        setIsUsdgChosenInsteadOfUsdc(false);
-        setChosenReceiveToGmxAccount(undefined);
-      }, 200);
+      setChosenReceiveToGmxAccount(undefined);
+      resetPositionSeller();
+      closeSizeReset();
+      setIsUsdgChosenInsteadOfUsdc(false);
     }
   }, [isVisible, resetPositionSeller, closeSizeReset]);
 
@@ -474,20 +468,17 @@ export function PositionSeller() {
 
   const { formId, isActiveForm } = useActiveForm();
 
-  const {
-    expressParams,
-    isLoading: isExpressLoading,
-    isMultichainSubmitDisabled,
-    expressParamsPromise,
-    fastExpressParams,
-    asyncExpressParams,
-  } = useExpressOrdersParams({
+  const destinationQuote = useExpressOrdersParams({
     label: "Position Seller",
     orderParams: batchParams,
     isGmxAccount,
-    canSwitchGasPaymentToken: isActiveForm,
+    canSwitchGasPaymentToken: gmxAccount && isActiveForm,
     gasPaymentTokenFallback: "skipApproval",
   });
+
+  const { isMultichainSubmitDisabled, expressParamsPromise, fastExpressParams, asyncExpressParams } = destinationQuote;
+  const expressParams = isGmxAccountPreselectPending ? undefined : destinationQuote.expressParams;
+  const isExpressLoading = destinationQuote.isLoading || isGmxAccountPreselectPending;
 
   const approvalTokens = useMemo(() => {
     const gasPaymentTokenToApprove = getGasPaymentTokenToApprove(expressParams);
@@ -811,7 +802,7 @@ export function PositionSeller() {
               showTokenImgInDropdown={true}
               selectedTokenLabel={
                 <span className="PositionSelector-selected-receive-token inline-flex items-center">
-                  {chainId === ARBITRUM && srcChainId === undefined && expressOrdersEnabled && (
+                  {canChooseDestination && (
                     <TokenIcon
                       className="mr-4"
                       symbol={receiveToken.symbol}
@@ -835,7 +826,7 @@ export function PositionSeller() {
               }
               extendedSortSequence={availableTokensOptions?.sortedLongAndShortTokens}
               topContent={
-                chainId === ARBITRUM && srcChainId === undefined && expressOrdersEnabled ? (
+                canChooseDestination ? (
                   <div className="mb-16">
                     <div className="flex items-center justify-between gap-8">
                       <span className="text-14 text-typography-secondary">
@@ -1106,7 +1097,7 @@ export function PositionSeller() {
         label={(() => {
           if (!position) return t`Close`;
           const directionLabel = position.isLong ? t`Long` : t`Short`;
-          const tokenLabel = `${position.indexToken ? getTokenVisualMultiplier(position.indexToken) : ""}${position.indexToken?.symbol ?? ""}/USD`;
+          const tokenLabel = `${closeSize.tokenLabel}/USD`;
           const isFullClose = decreaseAmounts?.isFullClose ?? false;
           const actionLabel = isFullClose ? t`close` : t`decrease`;
           const isMarketMode = tradeMode === TradeMode.Market;
@@ -1144,16 +1135,15 @@ export function PositionSeller() {
                         closeSize.handleSizeToggle();
                       }
                     }}
-                    tokenSymbol={position?.indexToken?.symbol}
-                    alternateValue={(() => {
-                      if (closeSize.showSizeInTokens) {
-                        return <UsdValue usd={closeSize.closeSizeUsd} />;
-                      }
-                      if (!position || !toToken || position.sizeInUsd === 0n) return "0";
-                      const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
-                      const visualMultiplier = BigInt(toToken.visualMultiplier ?? 1);
-                      return formatTokenAmount(closeSizeInTokens / visualMultiplier, toToken.decimals, toToken.symbol);
-                    })()}
+                    tokenSymbol={toToken?.symbol}
+                    tokenLabel={closeSize.tokenLabel}
+                    alternateValue={
+                      closeSize.showSizeInTokens ? (
+                        <UsdValue usd={closeSize.closeSizeUsd} />
+                      ) : (
+                        formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
+                      )
+                    }
                     rightHeadline={
                       <button
                         type="button"
@@ -1167,7 +1157,7 @@ export function PositionSeller() {
                       </button>
                     }
                     qa="amount-input"
-                    maxDecimals={closeSize.showSizeInTokens ? position?.indexToken?.decimals ?? 18 : USD_DECIMALS}
+                    maxDecimals={closeSize.inputDecimals}
                   />
                   <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
                 </div>
@@ -1229,7 +1219,7 @@ export function PositionSeller() {
                   expressParams={expressParams}
                   payTokenAddress={undefined}
                   isWrapOrUnwrap={false}
-                  isGmxAccount={srcChainId !== undefined || effectiveIsReceiveToGmxAccount}
+                  isGmxAccount={isGmxAccount}
                   onAfterAction={onClose}
                 />
 
@@ -1327,12 +1317,63 @@ export function PositionSeller() {
         </div>
       </Modal>
 
-      <MarginDestinationDialog
-        isVisible={isDestinationDialogVisible}
-        setIsVisible={setIsDestinationDialogVisible}
-        chosenReceiveToGmxAccount={isReceiveToGmxAccount}
-        setDialogHidden={setDialogHidden}
-      />
+      {isDirectArbitrum && (
+        <ArbitrumCloseDestination
+          account={account}
+          isVisible={isVisible}
+          isEnabled={
+            canChooseDestination &&
+            chosenReceiveToGmxAccount === undefined &&
+            !isReceiveToGmxAccount &&
+            batchParams !== undefined
+          }
+          orderParams={batchParams}
+          walletExpressOrdersParams={destinationQuote}
+          setDestination={setChosenReceiveToGmxAccount}
+          setPending={setIsGmxAccountPreselectPending}
+          isDialogVisible={isDestinationDialogVisible}
+          setIsDialogVisible={setIsDestinationDialogVisible}
+          isReceiveToGmxAccount={isReceiveToGmxAccount}
+        />
+      )}
     </div>
+  );
+}
+
+function ArbitrumCloseDestination({
+  account,
+  setDestination,
+  setPending,
+  isDialogVisible,
+  setIsDialogVisible,
+  isReceiveToGmxAccount,
+  ...preselectParams
+}: Parameters<typeof useShouldPreselectGmxAccountCloseDestination>[0] & {
+  account: string | undefined;
+  setDestination: (value: boolean) => void;
+  setPending: (pending: boolean) => void;
+  isDialogVisible: boolean;
+  setIsDialogVisible: (visible: boolean) => void;
+  isReceiveToGmxAccount: boolean;
+}) {
+  useInitCollateralCloseDestination();
+  const [dialogHidden, setDialogHidden] = useLocalStorageSerializeKey(
+    getCollateralCloseDestinationDialogHiddenKey(ARBITRUM, account),
+    false
+  );
+  const { shouldPreselect, isPending } = useShouldPreselectGmxAccountCloseDestination(preselectParams);
+
+  useLayoutEffect(() => {
+    setPending(isPending);
+    if (shouldPreselect) setDestination(true);
+  }, [isPending, setPending, setDestination, shouldPreselect]);
+
+  return (
+    <MarginDestinationDialog
+      isVisible={isDialogVisible && !dialogHidden}
+      setIsVisible={setIsDialogVisible}
+      chosenReceiveToGmxAccount={isReceiveToGmxAccount}
+      setDialogHidden={setDialogHidden}
+    />
   );
 }

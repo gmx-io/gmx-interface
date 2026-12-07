@@ -1,7 +1,7 @@
 import { getBase58Decoder } from "@solana/kit";
 import { expect, it, vi } from "vitest";
 
-import { isSolanaTransactionExpired } from "../transactionExpiry";
+import { fetchSolanaTransactionExpiry, isSolanaTransactionExpired } from "../transactionExpiry";
 
 const rpc = vi.hoisted(() => ({ getEpochInfo: vi.fn(), getSignatureStatuses: vi.fn() }));
 vi.mock("lib/solana/rpc", () => ({ getSolanaRpc: () => rpc }));
@@ -14,7 +14,7 @@ it.each([
   ["expired when missing after its lifetime ended at a finalized block", 10n, null, 20n, true, undefined],
   ["not expired when seen after its lifetime ended", 10n, seen, 20n, false, undefined],
   ["not expired when missing on a node behind the finalized slot", 10n, null, 19n, false, undefined],
-  ["expired when missing with no recorded lifetime", undefined, null, 20n, true, undefined],
+  ["not expired when missing with no recorded lifetime", undefined, null, 20n, false, undefined],
   ["not expired when seen with no recorded lifetime", undefined, seen, 20n, false, undefined],
   ["expired within the recent status cache", 10n, null, 299n, true, 0n],
   ["unknown at the recent status cache boundary", 10n, null, 300n, false, 0n],
@@ -34,4 +34,31 @@ it("never reads an RPC failure as expiry", async () => {
     },
   });
   await expect(isSolanaTransactionExpired({ signature, lastValidBlockHeight: 10n })).rejects.toThrow("429");
+});
+
+it("does not establish expiry from a check aborted before or during its RPC reads TRD-116", async () => {
+  for (const abortAt of ["before", "epoch", "status"] as const) {
+    const lifetime = new AbortController();
+    if (abortAt === "before") lifetime.abort();
+    rpc.getEpochInfo.mockReturnValue({
+      send: async () => {
+        if (abortAt === "epoch") lifetime.abort();
+        return { blockHeight: 11n, absoluteSlot: 20n };
+      },
+    });
+    rpc.getSignatureStatuses.mockReturnValue({
+      send: async () => {
+        if (abortAt === "status") lifetime.abort();
+        return { context: { slot: 20n }, value: [null] };
+      },
+    });
+    expect(
+      await fetchSolanaTransactionExpiry({
+        signature,
+        lastValidBlockHeight: 10n,
+        abortSignal: lifetime.signal,
+      }),
+      abortAt
+    ).toEqual({ status: "pending" });
+  }
 });

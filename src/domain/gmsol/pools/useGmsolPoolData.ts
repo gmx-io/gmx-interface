@@ -214,6 +214,7 @@ export function useGmsolPoolData({
     glvInfo: {
       glvs: current?.glvs.map((glv) => ({
         glv: { glvToken: glv.address, longToken: glv.longTokenAddress, shortToken: glv.shortTokenAddress },
+        marketAddresses: glv.markets.map((market) => market.address),
         markets: glv.markets.map((market) => market.address),
       })),
       glvData: data.glvData,

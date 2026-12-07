@@ -7,7 +7,7 @@ import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { fetchSolanaTransaction, SolanaRpcForbiddenError } from "lib/solana/rpc";
 
 import { getCreatedOrderActions } from "./getCreatedOrderActions";
-import { readOrderLifecycle } from "./readOrderLifecycle";
+import { readOrderLifecycle, type ConfirmedOrderEvidence } from "./readOrderLifecycle";
 import type { OrderLifecycleResult, TrackedOrder } from "./reduceOrderLifecycle";
 
 const IDENTIFICATION_MAX_AGE_MS = 60_000;
@@ -29,17 +29,21 @@ export async function watchSubmittedOrders({
   const recovered = await Promise.all(requests.map((request) => identifyCreatedOrders(request, signal))).catch(
     endOnForbidden
   );
-  if (signal.aborted || !recovered || recovered.some((value) => value === undefined)) return;
-  const actions = new Map(
-    recovered
-      .flatMap((value) => value ?? [])
-      .map((action) => [`${action.creationSignature}:${action.orderAddress}`, action] as const)
-  );
-  const marketOrders = [...actions.values()].filter((order) => isGmsolMarketKind(order.kind));
+  if (signal.aborted || !recovered) return;
+  const marketOrders = new Map<string, { action: TrackedOrder; evidence: ConfirmedOrderEvidence }>();
+  for (const creation of recovered) {
+    if (!creation) return;
+    for (const action of creation.orders) {
+      if (isGmsolMarketKind(action.kind)) {
+        marketOrders.set(`${action.creationSignature}:${action.orderAddress}`, { action, evidence: creation.evidence });
+      }
+    }
+  }
   // The entry flow creates one primary order with optional triggers. Never report an entire batch
   // filled from one member when a future consumer submits multiple primary market orders.
-  if (marketOrders.length !== 1) return;
-  return pollOrderOutcome(marketOrders[0], signal).catch(endOnForbidden);
+  if (marketOrders.size !== 1) return;
+  const [{ action, evidence }] = marketOrders.values();
+  return pollOrderOutcome(action, evidence, signal).catch(endOnForbidden);
 }
 
 function waitForTrackingRetry(signal: AbortSignal) {
@@ -66,10 +70,11 @@ async function identifyCreatedOrders(request: GmsolOrderTrackingRequest, signal:
   }
 }
 
-async function pollOrderOutcome(action: TrackedOrder, signal: AbortSignal) {
+async function pollOrderOutcome(action: TrackedOrder, creation: ConfirmedOrderEvidence, signal: AbortSignal) {
+  const confirmedEvidence = new Map([[creation.signature, creation]]);
   const deadline = Date.now() + MAX_TRACKING_AGE_MS;
   while (!signal.aborted && getIsSolanaNetworkEnabled()) {
-    const result = await readOrderLifecycle({ action, signal });
+    const result = await readOrderLifecycle({ action, confirmedEvidence, signal });
     if (signal.aborted || !getIsSolanaNetworkEnabled()) return;
     if (result.execution === "executed" || result.execution === "cancelled") return result;
     if (Date.now() >= deadline) return;

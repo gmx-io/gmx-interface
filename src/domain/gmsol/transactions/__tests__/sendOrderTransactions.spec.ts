@@ -21,6 +21,7 @@ import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { classifyOrderFailure } from "domain/gmsol/orderTracking/classifyOrderFailure";
 import { getGmsolPda } from "domain/gmsol/transactions/addresses";
 import { buildGmsolOrderTransactions } from "domain/gmsol/transactions/buildOrderTransactions";
+import { decodeGmsolStoreInstruction } from "domain/gmsol/transactions/decodeInstruction";
 import {
   GmsolPendingSubmissionError,
   GmsolSubmissionExpiredError,
@@ -138,8 +139,8 @@ async function nativeSendFixture() {
   return { plan, sign: vi.fn(signTransactionBytes) };
 }
 
-function mockFreshBlockhash() {
-  const fresh = { recentBlockhash: other, lastValidBlockHeight: refreshedLastValidBlockHeight };
+function mockFreshBlockhash(recentBlockhash: string = other) {
+  const fresh = { recentBlockhash, lastValidBlockHeight: refreshedLastValidBlockHeight };
   transport.rpc.getLatestBlockhash.mockReturnValue({
     send: async () => ({
       context: { slot: 2n },
@@ -188,6 +189,44 @@ describe("sendOrderTransactions", () => {
   });
 
   describe("preparation and preflight", () => {
+    it.each([
+      [false, 0n, 0],
+      [true, 0n, 1],
+      [false, 10n ** 31n, 1],
+    ] as const)(
+      "requires an existing position before prompting a collateral deposit (exists=%s, size=%s)",
+      async (positionExists, sizeDeltaUsd, prompts) => {
+        const input = { ...order("MarketIncrease"), sizeDeltaUsd };
+        const plan = await build([input]);
+        transport.tables = emptyLookupTables();
+        plan.lookupTables = transport.tables;
+        const position = await getGmsolPda(
+          "position",
+          [GMSOL_STORE_ADDRESS, owner, input.market.marketTokenAddress, input.collateralToken],
+          [Uint8Array.of(1)]
+        );
+        // Model the pinned AccountLoader constraint on the actual WASM wire message, not the action object.
+        transport.rpc.simulateTransaction.mockImplementation((wire: string) => {
+          const positions = new Set(positionExists ? [position.toString()] : []);
+          const bytes = copySolanaBytes(getBase64Encoder().encode(wire));
+          for (const [i, ix] of decodeGmsolTransaction(bytes, plan).message.instructions.entries()) {
+            const decoded = decodeGmsolStoreInstruction(ix);
+            if (decoded?.name === "prepare_position") positions.add(decoded.accounts.position);
+            if (decoded?.name === "create_order_v2" && !positions.has(decoded.accounts.position)) {
+              return simulated({ err: { InstructionError: [i, "IncorrectProgramId"] } });
+            }
+          }
+          return simulated({ err: null, accounts: [{ lamports: 990000000n }] });
+        });
+        const sign = vi.fn().mockRejectedValue(new Error("Stop at the wallet prompt"));
+        await expect(send(plan, { signTransaction: sign })).rejects.toThrow(
+          prompts ? "Stop at the wallet prompt" : "Solana simulation failed"
+        );
+        expect(sign).toHaveBeenCalledTimes(prompts);
+        expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+      }
+    );
+
     it("snapshots order intent before asynchronous RPC preparation FESOL-56", async () => {
       const input = order();
       let resolveBlockhash!: (value: unknown) => void;
@@ -300,7 +339,12 @@ describe("sendOrderTransactions", () => {
       "does not broadcast after rejection, wallet changes, expiry or an invalid signature FESOL-56: %s",
       async (failure, message, prompts) => {
         const { plan, sign } = await sendFixture();
-        if (failure === "fee") transport.rpc.getFeeForMessage.mockReturnValue({ send: async () => ({ value: null }) });
+        if (failure === "fee") {
+          // A fee from an earlier attempt must not authorize this prompt.
+          transport.flags.mockResolvedValueOnce(false);
+          await expect(send(plan, { signTransaction: sign })).rejects.toThrow("Solana trading is disabled");
+          transport.rpc.getFeeForMessage.mockReturnValue({ send: async () => ({ value: null }) });
+        }
         let connected: string | undefined = owner;
         if (failure === "reject") sign.mockRejectedValueOnce(new Error("User rejected signature"));
         if (failure === "wallet")
@@ -631,20 +675,51 @@ describe("sendOrderTransactions", () => {
       expect(transport.rpc.getSignatureStatuses).toHaveBeenCalledTimes(polls.length);
     });
 
-    it("keeps the signature to reconcile when no status arrives within 90 s TRD-72", async () => {
-      const { sending, phases, isSettled } = await startPolling([]);
-      await vi.advanceTimersByTimeAsync(89_000);
-      expect(isSettled()).toBe(false);
-      await vi.advanceTimersByTimeAsync(2_000);
-      const { error } = await sending;
-      expect(phases).toEqual(["simulated", "sending", "sent"]);
-      expect(error?.message).toContain("before retrying");
-      expect(error?.errorContext).toBe("pending");
-      expect(getPendingGmsolSubmission(owner)).toMatchObject({
-        signature: error?.pendingSignature,
-        lastValidBlockHeight: "1",
-      });
-    });
+    it.each(["status", "finalized height", "second history lookup"])(
+      "retains the signature at 90 s even with a delayed %s TRD-72",
+      async (stage) => {
+        const { sending, phases, isSettled } = await startPolling([]);
+        await vi.advanceTimersByTimeAsync(88_000);
+        let signal: AbortSignal | undefined;
+        const delayed = {
+          send: async ({ abortSignal }: { abortSignal: AbortSignal }) => {
+            signal = abortSignal;
+            await sleep(5_000);
+            return stage === "finalized height"
+              ? { blockHeight: 2n, absoluteSlot: 3n }
+              : { context: { slot: 3n }, value: [confirmed] };
+          },
+        };
+        if (stage === "finalized height") {
+          transport.rpc.getEpochInfo.mockReturnValueOnce(delayed);
+        } else {
+          if (stage === "second history lookup") {
+            transport.rpc.getSignatureStatuses.mockReturnValueOnce({
+              send: async () => ({ context: { slot: 3n }, value: [null] }),
+            });
+            transport.rpc.getEpochInfo.mockReturnValueOnce({
+              send: async () => ({ blockHeight: 2n, absoluteSlot: 3n }),
+            });
+          }
+          transport.rpc.getSignatureStatuses.mockReturnValueOnce(delayed);
+        }
+        await vi.advanceTimersByTimeAsync(1_999);
+        expect(isSettled()).toBe(false);
+        expect(signal?.aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(isSettled()).toBe(true);
+        expect(signal?.aborted).toBe(true);
+        const { error } = await sending;
+        expect(phases).toEqual(["simulated", "sending", "sent"]);
+        expect(error?.message).toContain("before retrying");
+        expect(error?.errorContext).toBe("pending");
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(getPendingGmsolSubmission(owner)).toMatchObject({
+          signature: error?.pendingSignature,
+          lastValidBlockHeight: "1",
+        });
+      }
+    );
 
     it("clears an unseen signature only after its blockhash provably expires TRD-72", async () => {
       const { sending, phases } = await startPolling([], 2n);
@@ -655,6 +730,44 @@ describe("sendOrderTransactions", () => {
       expect(error?.errorContext).toBe("pending");
       expect([error?.pendingSignature, error?.submittedSignatures]).toEqual([undefined, []]);
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
+    it("confirms the original signature without resending after trading is disabled TRD-72", async () => {
+      const { sending } = await startPolling([processed, processed, processed, confirmed]);
+      transport.flags.mockResolvedValue(false);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect((await sending).result?.signatures).toHaveLength(1);
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not resend when a slow flag read finishes after confirmation TRD-72", async () => {
+      const { sending } = await startPolling([processed, processed, processed, processed, processed, confirmed]);
+      transport.flags.mockClear().mockImplementation(async () => {
+        await sleep(4_000);
+        return true;
+      });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect((await sending).result?.signatures).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(1);
+      expect(transport.flags).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps polling with only one outstanding rebroadcast and cancels it on confirmation TRD-72", async () => {
+      const { sending } = await startPolling([processed, processed, processed, processed, processed, confirmed]);
+      const signals: AbortSignal[] = [];
+      transport.rpc.sendTransaction.mockImplementation((wire: string) => ({
+        send: async ({ abortSignal }: { abortSignal: AbortSignal }) => {
+          signals.push(abortSignal);
+          await sleep(6_000);
+          return signatureOfWire(wire);
+        },
+      }));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect((await sending).result?.signatures).toHaveLength(1);
+      expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(2);
     });
 
     it.each([
@@ -714,7 +827,13 @@ describe("sendOrderTransactions", () => {
         ).toEqual(offsets);
         expect(new Set(sends.map(({ wire }) => wire)).size).toBe(1);
         expect(sends.map(({ config }) => config)).toEqual([
-          { encoding: "base64", skipPreflight: false, preflightCommitment: "confirmed", maxRetries: 0n },
+          {
+            encoding: "base64",
+            skipPreflight: false,
+            preflightCommitment: "confirmed",
+            minContextSlot: 1n,
+            maxRetries: 0n,
+          },
           ...offsets.slice(1).map(() => ({ encoding: "base64", skipPreflight: true, maxRetries: 0n })),
         ]);
         expect(pendingAtPolls, resend).toEqual(Array(polls.length).fill(signatures[0]));
@@ -912,6 +1031,28 @@ describe("sendOrderTransactions", () => {
       expect(getPendingGmsolSubmission(owner)).toEqual(retained);
     });
 
+    it("keeps a missing legacy signature pending until it confirms without signing again", async () => {
+      const { retained, sign, attempt } = await retainBroadcast();
+      const legacy = { ...retained, origin: retained.origin, lastValidBlockHeight: undefined };
+      setPendingGmsolSubmission(owner, legacy);
+      transport.rpc.getSignatureStatuses.mockReturnValue({
+        send: async () => ({ context: { slot: 2n }, value: [null] }),
+      });
+      await expect(reconcileGmsolSubmission(owner)).rejects.toMatchObject({ pendingSignature: retained.signature });
+      await expect(attempt()).rejects.toThrow("before retrying");
+      transport.rpc.getSignatureStatuses.mockReturnValue({
+        send: async () => ({ context: { slot: confirmed.slot }, value: [confirmed] }),
+      });
+      await expect(reconcileGmsolSubmission(owner)).resolves.toMatchObject({
+        signature: retained.signature,
+        expired: false,
+        failed: false,
+        slot: confirmed.slot,
+      });
+      expect(sign).toHaveBeenCalledTimes(1);
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(1);
+    });
+
     it("observes the record actually reconciled before RPC, and none when the record is gone", async () => {
       const old = {
         signature: foreignSignature,
@@ -996,9 +1137,6 @@ describe("sendOrderTransactions", () => {
       wallet: { switchAfter: (reads: number) => void; switchNow: () => void };
     };
 
-    const lifetimeOfMessage = (message: string) =>
-      getCompiledTransactionMessageDecoder().decode(getBase64Encoder().encode(message)).lifetimeToken;
-
     function answerAfter({ mock, calls, next }: { mock: Mock; calls: number; next: () => unknown }) {
       const current = mock.getMockImplementation() as (...args: unknown[]) => unknown;
       let count = 0;
@@ -1046,6 +1184,82 @@ describe("sendOrderTransactions", () => {
       ];
       return signTransactionBytes(encode(group, instructions));
     }
+
+    const slotLag = () =>
+      getSolanaErrorFromJsonRpcError({ code: -32016, message: "Minimum context slot has not been reached" });
+
+    it("finishes a split order on caught-up nodes without another wallet prompt", async () => {
+      const { plan, sign } = await splitSendFixture();
+      mockFreshBlockhash();
+      sign
+        .mockImplementationOnce(signTransactionBytes)
+        .mockImplementationOnce((bytes) => signWithAssertions(plan, bytes));
+      function atSlot<T>(slot: bigint, floor: bigint | undefined, result: T) {
+        return {
+          send: async () => {
+            if (floor !== undefined && slot < floor) throw slotLag();
+            return result;
+          },
+        };
+      }
+      const heights = [1n, 1n, 2n, 3n, 4n]; // The fourth read follows the order prompt.
+      transport.rpc.getBlockHeight.mockImplementation(({ minContextSlot }) =>
+        atSlot(heights.shift()!, minContextSlot, 1n)
+      );
+      const simulationSlots = [1n, 4n, 3n, 5n]; // Only the order has signed Lighthouse assertions.
+      transport.rpc.simulateTransaction.mockImplementation((_, { minContextSlot, sigVerify }) => {
+        const slot = simulationSlots.shift()!;
+        return atSlot(slot, minContextSlot, {
+          context: { slot },
+          value: { err: sigVerify && slot < 4n ? "BlockhashNotFound" : null, accounts: [{ lamports: 990000000n }] },
+        });
+      });
+      const sendSlots = [1n, 4n, 5n];
+      transport.rpc.sendTransaction.mockImplementation((wire, { minContextSlot }) =>
+        atSlot(sendSlots.shift()!, minContextSlot, signatureOfWire(wire))
+      );
+
+      const { signatures } = await send(plan, { signTransaction: sign });
+      const wires = transport.rpc.sendTransaction.mock.calls.map(([wire]) => wire);
+      expect(signatures).toEqual([signatureOfWire(wires[0]), signatureOfWire(wires[1])]);
+      expect(wires).toEqual([wires[0], wires[1], wires[1]]);
+      expect(heights).toEqual([]);
+      expect(sign).toHaveBeenCalledTimes(2);
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
+    it.each(["disabled", "unreadable", "switched", "timed out", "ambiguous"] as const)(
+      "preserves only a possibly broadcast signature when admission after a lag rejection is %s",
+      async (outcome) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        const { plan, sign } = await sendFixture();
+        let connected = owner;
+        transport.rpc.sendTransaction
+          .mockImplementationOnce(() => ({
+            send: async () => {
+              transport.flags.mockImplementation(async () => {
+                if (outcome === "unreadable") throw new Error("Flag unavailable");
+                if (outcome === "switched") connected = other;
+                if (outcome === "timed out") vi.setSystemTime(Date.now() + 60_000);
+                return outcome !== "disabled";
+              });
+              throw slotLag();
+            },
+          }))
+          .mockReturnValue({ send: async () => Promise.reject(new Error("RPC timeout")) });
+
+        const error = await send(plan, { getWalletAddress: () => connected, signTransaction: sign }).catch(
+          (e: unknown) => e
+        );
+        const sends = transport.rpc.sendTransaction.mock.calls.map(([wire]) => signatureOfWire(wire));
+        const pending = outcome === "ambiguous" ? sends[0] : undefined;
+        expect(error).toBeInstanceOf(GmsolTransactionError);
+        expect(error).toMatchObject({ pendingSignature: pending });
+        expect(getPendingGmsolSubmission(owner)?.signature).toBe(pending);
+        expect(sends).toEqual(outcome === "ambiguous" ? [sends[0], sends[0]] : [sends[0]]);
+        expect(sign).toHaveBeenCalledTimes(1);
+      }
+    );
 
     const planShapes: Record<
       PlanShape,
@@ -1193,9 +1407,10 @@ describe("sendOrderTransactions", () => {
         "Cannot estimate network fees for this blockhash",
         0,
         ({ at }) => {
-          const refusedBlockhash = at === 0 ? lifetime.recentBlockhash : other;
-          transport.rpc.getFeeForMessage.mockImplementation((message: string) => ({
-            send: async () => ({ value: lifetimeOfMessage(message) === refusedBlockhash ? null : 5000n }),
+          // A refresh can return the same hash; the order fee must still satisfy the setup's confirmation slot.
+          mockFreshBlockhash(lifetime.recentBlockhash);
+          transport.rpc.getFeeForMessage.mockImplementation((_, { minContextSlot }) => ({
+            send: async () => ({ value: at === 0 || minContextSlot === confirmed.slot ? null : 5000n }),
           }));
         },
         bothShapes,

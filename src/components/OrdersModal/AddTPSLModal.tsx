@@ -56,6 +56,7 @@ import { buildTriggerOrdersBatch } from "domain/synthetics/orders/positionOrderB
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import {
   PositionInfo,
+  formatCloseSizeInTokens,
   formatLeverage,
   formatLeverageParts,
   formatLiquidationPriceParts,
@@ -87,6 +88,7 @@ import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { buildTpSlInputPositionData, getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+  getIsTpSlCostUnpayable,
   getTpSlRemainingPositionWarning,
   isFullClosePositionOrder,
   isTriggerBeyondLiquidation,
@@ -100,11 +102,9 @@ import {
   calculateDisplayDecimals,
   formatDeltaUsdParts,
   formatPercentage,
-  formatTokenAmount,
   formatUsdParts,
   parseValue,
 } from "lib/numbers";
-import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getCappedPriceImpactPercentageFromFees } from "sdk/utils/fees";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
@@ -252,25 +252,16 @@ export function AddTPSLModal({
     [slPriceEntry.value]
   );
 
-  const indexTokenDecimals = indexToken?.decimals ?? 18;
-
   const closeSize = useCloseSizeInput({
     positionSizeInUsd: position.sizeInUsd,
     positionSizeInTokens: position.sizeInTokens,
-    indexTokenDecimals,
-    indexTokenSymbol: indexToken.symbol,
+    indexToken,
     initialPercentage: 100,
   });
 
   const { closeSizeInput, closePercentage } = closeSize;
 
-  const closeSizeUsd = useMemo(() => {
-    if (!editTPSLSize || closePercentage >= 100) {
-      return position.sizeInUsd;
-    }
-
-    return closeSize.closeSizeUsd > 0n ? closeSize.closeSizeUsd : position.sizeInUsd;
-  }, [editTPSLSize, closePercentage, closeSize.closeSizeUsd, position.sizeInUsd]);
+  const closeSizeUsd = editTPSLSize ? closeSize.closeSizeUsd : position.sizeInUsd;
 
   const sizeUsdEntry = useMemo(() => getDefaultEntryField(USD_DECIMALS, { value: closeSizeUsd }), [closeSizeUsd]);
 
@@ -306,7 +297,7 @@ export function AddTPSLModal({
       forceDecreaseSwapType: DecreasePositionSwapType | undefined;
       isKeepLeverage?: boolean;
     }): DecreasePositionAmounts | undefined => {
-      if (triggerPrice === undefined || !getIsPositionInfoLoaded(position)) {
+      if (closeSizeUsd <= 0n || triggerPrice === undefined || !getIsPositionInfoLoaded(position)) {
         return undefined;
       }
       return getTpSlDecreaseAmounts({
@@ -503,6 +494,8 @@ export function AddTPSLModal({
         minCollateralUsd,
         userReferralInfo,
         feeDiscountFactor,
+        priceImpactDiffUsd: decreaseAmounts.priceImpactDiffUsd,
+        collateralPrice: decreaseAmounts.collateralPrice,
       });
     },
     [
@@ -812,11 +805,13 @@ export function AddTPSLModal({
     );
   }, [positionOrders, position.sizeInUsd]);
 
-  const isGmxAccount = getIsPositionActionGmxAccount({
-    srcChainId,
-    isExpressEnabled: expressOrdersEnabled,
-    positionLastSrcChainId: position.lastSrcChainId,
-  });
+  const isGmxAccount =
+    features.gmxAccount &&
+    getIsPositionActionGmxAccount({
+      srcChainId,
+      isExpressEnabled: expressOrdersEnabled,
+      positionLastSrcChainId: position.lastSrcChainId,
+    });
   const isPositionBalanceLoading =
     features.gmxAccount && isSettlementChain(chainId) && position.lastSrcChainId === undefined;
   const isGmxAccountPosition = isPositionBalanceLoading ? undefined : getIsGmxAccountPosition(position.lastSrcChainId);
@@ -927,7 +922,7 @@ export function AddTPSLModal({
     orderParams: batchParams,
     label: "Add TP/SL",
     isGmxAccount,
-    canSwitchGasPaymentToken: isActiveForm,
+    canSwitchGasPaymentToken: features.gmxAccount && isActiveForm,
     gasPaymentTokenFallback: "approvedToken",
   });
 
@@ -943,11 +938,11 @@ export function AddTPSLModal({
     if (sender.blockingError.buttonErrorMessage) return sender.blockingError.buttonErrorMessage;
     if (triggerOrdersError) return triggerOrdersError;
     if (isOrdersLoading) return t`Loading...`;
-    if (!tpPriceInput && !slPriceInput) {
+    if ((!tpPriceInput && !slPriceInput) || closeSizeUsd <= 0n) {
       return t`Enter an amount`;
     }
     if (editTPSLSize && closeSizeInput) {
-      const decimals = closeSize.showSizeInTokens ? indexTokenDecimals : USD_DECIMALS;
+      const decimals = closeSize.inputDecimals;
       const parsedInput = parseValue(closeSizeInput, decimals);
       const parsedMax = parseValue(closeSize.formattedMaxCloseSize, decimals);
       if (parsedInput !== undefined && parsedMax !== undefined && parsedInput > parsedMax) {
@@ -960,6 +955,9 @@ export function AddTPSLModal({
     if (slPriceError && slPriceInput) {
       return slPriceError;
     }
+    if (getIsTpSlCostUnpayable(tpDecreaseAmounts) || getIsTpSlCostUnpayable(slDecreaseAmounts)) {
+      return t`Insufficient collateral to cover order costs`;
+    }
     if (!orderBatch?.createOrderParams.length && !orderBatch?.updateOrderParams.length) {
       return t`Unable to calculate order`;
     }
@@ -969,13 +967,15 @@ export function AddTPSLModal({
     slPriceInput,
     tpPriceError,
     slPriceError,
+    tpDecreaseAmounts,
+    slDecreaseAmounts,
     orderBatch,
     isGmxAccount,
     editTPSLSize,
+    closeSizeUsd,
     closeSizeInput,
-    closeSize.showSizeInTokens,
+    closeSize.inputDecimals,
     closeSize.formattedMaxCloseSize,
-    indexTokenDecimals,
     sender,
     isOrdersLoading,
     triggerOrdersError,
@@ -1016,7 +1016,7 @@ export function AddTPSLModal({
   const isFullClose = closeSizeUsd >= position.sizeInUsd || position.sizeInUsd - closeSizeUsd < DUST_USD;
   const actionLabel = isFullClose ? t`Close` : t`Decrease`;
   const directionLabel = position.isLong ? t`Long` : t`Short`;
-  const marketPairLabel = `${getTokenVisualMultiplier(indexToken)}${indexToken.symbol}/USD`;
+  const marketPairLabel = `${closeSize.tokenLabel}/USD`;
   const hasTP = Boolean(tpPriceInput);
   const hasSL = Boolean(slPriceInput);
   const modePrefix = hasTP && hasSL ? "TP/SL" : hasTP ? "TP" : hasSL ? "SL" : "TP/SL";
@@ -1240,89 +1240,91 @@ export function AddTPSLModal({
       contentPadding={false}
     >
       <form className="flex max-w-[464px] flex-col gap-16 px-20 py-16 max-md:max-w-none" onSubmit={handleSubmit}>
-        <div className="flex flex-col gap-4">
-          <TPSLInputRow
-            key={tpRowKey}
-            type="takeProfit"
-            priceValue={tpPriceInput}
-            onPriceChange={handleTpPriceChange}
-            positionData={tpPositionData}
-            priceError={tpPriceError}
-            priceWarning={tpPriceWarning}
-            variant="full"
-            defaultDisplayMode="percentage"
-            estimatedPnl={tpEstimatedPnl}
-          />
-        </div>
-
-        <div className="flex flex-col gap-4">
-          <TPSLInputRow
-            key={slRowKey}
-            type="stopLoss"
-            priceValue={slPriceInput}
-            onPriceChange={handleSlPriceChange}
-            positionData={slPositionData}
-            priceError={slPriceError}
-            priceWarning={slPriceWarning}
-            variant="full"
-            defaultDisplayMode="percentage"
-            estimatedPnl={slEstimatedPnl}
-          />
-        </div>
-
-        <div className="flex flex-col gap-8">
-          <ToggleSwitch isChecked={keepLeverage} setIsChecked={setKeepLeverage}>
-            <Trans>Keep leverage at {currentLeverage}</Trans>
-          </ToggleSwitch>
-          <ToggleSwitch isChecked={editTPSLSize} setIsChecked={handleEditTPSLSizeToggle}>
-            <Trans>Edit TP/SL size</Trans>
-          </ToggleSwitch>
-          {isSplitReceiveAvailable && (
-            <ToggleSwitch isChecked={isReceiveSeparated} setIsChecked={setIsReceiveSeparated}>
-              <SplitReceiveTokensLabel profitToken={position.pnlToken} collateralToken={position.collateralToken} />
-            </ToggleSwitch>
-          )}
-        </div>
-
-        {editTPSLSize && (
-          <div className="flex flex-col gap-12">
-            <TradeInputField
-              label={t`Close`}
-              inputValue={closeSizeInput}
-              onInputValueChange={closeSize.handleInputChange}
-              displayMode={closeSize.showSizeInTokens ? ("token" as DisplayMode) : ("usd" as DisplayMode)}
-              onDisplayModeChange={(mode: DisplayMode) => {
-                if ((mode === "token") !== closeSize.showSizeInTokens) {
-                  closeSize.handleSizeToggle();
-                }
-              }}
-              tokenSymbol={indexToken.symbol}
-              alternateValue={(() => {
-                if (closeSize.showSizeInTokens) {
-                  return <UsdValue usd={closeSize.closeSizeUsd} />;
-                }
-                if (position.sizeInUsd === 0n) return "0";
-                const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
-                const vm = BigInt(indexToken.visualMultiplier ?? 1);
-                return formatTokenAmount(closeSizeInTokens / vm, indexToken.decimals, indexToken.symbol);
-              })()}
-              rightHeadline={
-                <button
-                  type="button"
-                  className="flex items-center gap-4 text-typography-secondary hover:text-typography-primary"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeSize.setMaxCloseSize();
-                  }}
-                >
-                  {t`Max:`} <span className="numbers">{closeSize.formattedMaxCloseSize}</span>
-                </button>
-              }
-              qa="close-size"
+        <fieldset className="contents" disabled={isSubmitting} {...(isSubmitting && { inert: "" })}>
+          <div className="flex flex-col gap-4">
+            <TPSLInputRow
+              key={tpRowKey}
+              type="takeProfit"
+              priceValue={tpPriceInput}
+              onPriceChange={handleTpPriceChange}
+              positionData={tpPositionData}
+              priceError={tpPriceError}
+              priceWarning={tpPriceWarning}
+              variant="full"
+              defaultDisplayMode="percentage"
+              estimatedPnl={tpEstimatedPnl}
             />
-            <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
           </div>
-        )}
+
+          <div className="flex flex-col gap-4">
+            <TPSLInputRow
+              key={slRowKey}
+              type="stopLoss"
+              priceValue={slPriceInput}
+              onPriceChange={handleSlPriceChange}
+              positionData={slPositionData}
+              priceError={slPriceError}
+              priceWarning={slPriceWarning}
+              variant="full"
+              defaultDisplayMode="percentage"
+              estimatedPnl={slEstimatedPnl}
+            />
+          </div>
+
+          <div className="flex flex-col gap-8">
+            <ToggleSwitch isChecked={keepLeverage} setIsChecked={setKeepLeverage}>
+              <Trans>Keep leverage at {currentLeverage}</Trans>
+            </ToggleSwitch>
+            <ToggleSwitch isChecked={editTPSLSize} setIsChecked={handleEditTPSLSizeToggle}>
+              <Trans>Edit TP/SL size</Trans>
+            </ToggleSwitch>
+            {isSplitReceiveAvailable && (
+              <ToggleSwitch isChecked={isReceiveSeparated} setIsChecked={setIsReceiveSeparated}>
+                <SplitReceiveTokensLabel profitToken={position.pnlToken} collateralToken={position.collateralToken} />
+              </ToggleSwitch>
+            )}
+          </div>
+
+          {editTPSLSize && (
+            <div className="flex flex-col gap-12">
+              <TradeInputField
+                label={t`Close`}
+                inputValue={closeSizeInput}
+                onInputValueChange={closeSize.handleInputChange}
+                displayMode={closeSize.showSizeInTokens ? ("token" as DisplayMode) : ("usd" as DisplayMode)}
+                onDisplayModeChange={(mode: DisplayMode) => {
+                  if ((mode === "token") !== closeSize.showSizeInTokens) {
+                    closeSize.handleSizeToggle();
+                  }
+                }}
+                tokenSymbol={indexToken.symbol}
+                tokenLabel={closeSize.tokenLabel}
+                alternateValue={
+                  closeSize.showSizeInTokens ? (
+                    <UsdValue usd={closeSize.closeSizeUsd} />
+                  ) : (
+                    formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
+                  )
+                }
+                rightHeadline={
+                  <button
+                    type="button"
+                    className="flex items-center gap-4 text-typography-secondary hover:text-typography-primary"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeSize.setMaxCloseSize();
+                    }}
+                  >
+                    {t`Max:`} <span className="numbers">{closeSize.formattedMaxCloseSize}</span>
+                  </button>
+                }
+                maxDecimals={closeSize.inputDecimals}
+                qa="close-size"
+              />
+              <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
+            </div>
+          )}
+        </fieldset>
 
         {isGmxAccountExpressUnavailable && (
           <AlertInfoCard type="error" hideClose>
@@ -1464,7 +1466,13 @@ export function AddTPSLModal({
           contentClassName="flex flex-col gap-10"
           wrapped
         >
-          <ExitPriceRow price={activeTriggerPrice} isLong={isLong} isSwap={false} fees={activeFees} />
+          <ExitPriceRow
+            price={activeTriggerPrice}
+            isLong={isLong}
+            isSwap={false}
+            fees={activeFees}
+            visualMultiplier={visualMultiplier}
+          />
           <TradeFeesRow {...(activeFees || {})} feesType="decrease" tradeMath={marketInfo?.tradeMath} />
           <NetworkFeeRow
             executionFee={isGmxAccountExpressUnavailable ? undefined : totalExecutionFee}

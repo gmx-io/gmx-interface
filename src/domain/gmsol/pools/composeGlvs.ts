@@ -36,6 +36,8 @@ export function composeGmsolGlvs({
       if (minPrice <= 0n || maxPrice < minPrice) throw new Error("Invalid Solana GLV token price");
       result[glv.address] = {
         glvTokenAddress: glv.address,
+        name: undefined,
+        marketAddresses: glv.markets.map((market) => market.address),
         glvToken: {
           name: glv.name,
           symbol: "GLV",

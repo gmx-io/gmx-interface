@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { getBase58Decoder } from "@solana/kit";
-import { act, cleanup, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { useContext, useLayoutEffect, useState, type ComponentProps, type PropsWithChildren } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +15,7 @@ import { GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY } from "config/localStorage
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import { GmsolMarketsUnavailableError } from "domain/gmsol/markets/gmsolMarketsUnavailable";
+import { composeGmsolOrdersInfo, getGmsolOrdersInfoResult } from "domain/gmsol/orders/composeGmsolOrdersInfo";
 import { gmsolOrderNotifications } from "domain/gmsol/orderTracking/GmsolOrderNotificationStore";
 import { buildGmsolTokensData } from "domain/gmsol/tokens/buildGmsolTokensData";
 import { GmsolTransactionError } from "domain/gmsol/transactions/errors";
@@ -32,10 +33,17 @@ import {
   type OrderTxnTarget,
 } from "domain/synthetics/orders/orderBatch";
 import { getOrderTxnButtonOverride, type OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
+import {
+  buildCancelOrdersBatch,
+  buildClosePositionOrderBatch,
+  buildEditCollateralOrderBatch,
+} from "domain/synthetics/orders/positionOrderBatches";
 import type { SidecarOrderEntry } from "domain/synthetics/sidecarOrders/types";
 import { getDefaultEntry } from "domain/synthetics/sidecarOrders/utils";
 import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
+import { helperToast } from "lib/helperToast";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { Storage } from "lib/storage/Storage";
 import { TxnEventName } from "lib/transactions/types";
@@ -47,11 +55,13 @@ import { useTradeboxNativePayWrapped } from "components/TradeBox/hooks/useTradeb
 
 import { GmsolOrderTxnSenderProvider } from "../GmsolOrderTxnSenderProvider";
 import {
+  common,
   decrease,
   loadOrders,
   makeApiOrder,
   makePosition,
   makeTriggers,
+  makeUpdate,
   marketsInfoData,
   owner,
   sidecar,
@@ -160,6 +170,7 @@ function mount({
   isRestoring = false,
   withSigner = false,
   rentLoaded = false,
+  rentError,
   tradeboxIsMarket = false,
   walletOwner = owner,
   setPay,
@@ -170,6 +181,7 @@ function mount({
   isRestoring?: boolean;
   withSigner?: boolean;
   rentLoaded?: boolean;
+  rentError?: Error;
   tradeboxIsMarket?: boolean;
   walletOwner?: string;
   setPay?: (address: string) => void;
@@ -190,7 +202,11 @@ function mount({
       ? { wallet: 890_880n, tokenAccount: 2_039_280n, user: 4_510_080n, position: 5_623_680n, order: 18_100_000n }
       : undefined,
   };
-  const swrConfig = { provider: () => new Map(), fallback, revalidateOnMount: false };
+  const swrConfig = {
+    provider: () => new Map(rentError ? [[unstable_serialize(["gmsolRentExemptMinimums"]), { error: rentError }]] : []),
+    fallback,
+    revalidateOnMount: false,
+  };
   const wrapper = ({ children }: PropsWithChildren) => (
     <I18nProvider i18n={i18n}>
       <SWRConfig value={swrConfig}>
@@ -349,14 +365,18 @@ describe("Solana order sender contract", () => {
       [cached, false, undefined],
     ];
     for (const [ordersInfo, isSyncing, expected] of rows) {
-      state.globals = { ...state.globals, ordersInfo, positionsInfo: { isLoading: false, isSyncing } };
+      state.globals = {
+        ...state.globals,
+        ordersInfo,
+        positionsInfo: { positionsInfoData: {}, isLoading: false, isSyncing },
+      };
       view.rerender();
       expect(view.result.current.getTriggerOrdersError(market)).toBe(expected);
       expect(retained.getTriggerOrdersError(market)).toBe(expected);
     }
   });
 
-  it.each(["before", "between", "unrelated"])(
+  it.each(["before", "between", "unrelated", "first updated", "second updated", "unmounted"])(
     "rechecks an update-only trigger batch's own market on every lease step (%s)",
     async (when) => {
       const p = makePosition();
@@ -379,6 +399,9 @@ describe("Solana order sender contract", () => {
       ]);
       expect(triggers.createOrderParams).toHaveLength(0);
       expect(triggers.updateOrderParams).toHaveLength(2);
+      // TP still sends first. The runner must revalidate the SL's entry index, not its execution index.
+      if (when === "second updated") triggers.updateOrderParams.reverse();
+      const errorToast = vi.spyOn(helperToast, "error");
       const otherMarket = GMSOL_MARKETS.find((item) => item.marketTokenAddress !== p.marketAddress)!.marketTokenAddress;
       const state: ProviderState = {
         globals: {
@@ -428,13 +451,34 @@ describe("Solana order sender contract", () => {
         gap(p.marketAddress);
         store({ origin: "triggers", ...triggers.target });
       }
+      if (when === "first updated" || when === "second updated") {
+        const key = when === "first updated" ? tpKey : slKey;
+        const changed = loadOrders(
+          makeApiOrder(key, {
+            orderType: orders[key].orderType,
+            triggerPrice: ((when === "first updated" ? 125n : 77n) * usd) / 10n ** BigInt(p.indexToken.decimals),
+          })
+        );
+        state.globals = {
+          ...state.globals,
+          ordersInfo: { ordersInfoData: { ...orders, ...changed }, isLoading: false },
+        };
+        view.rerender();
+      }
+      if (when === "unmounted") view.unmount();
       await act(async () => {
         first.resolve(completed);
         await sending;
       });
-      const count = when === "before" ? 0 : when === "between" ? 1 : 2;
+      const count = when === "before" ? 0 : when === "unrelated" || when === "first updated" ? 2 : 1;
+      if (when === "second updated") {
+        expect(errorToast).toHaveBeenCalledWith("The order changed. Review it again before submitting.");
+      }
       expect((await sending).sentEntries).toEqual(
-        Array.from({ length: count }, (_, index) => ({ list: OrderBatchEntryList.Update, index }))
+        Array.from({ length: count }, (_, index) => ({
+          list: OrderBatchEntryList.Update,
+          index: when === "second updated" ? 1 - index : index,
+        }))
       );
       expect(lease).toHaveBeenCalledTimes(count ? 1 : 0);
       expect(submit).toHaveBeenCalledTimes(count);
@@ -453,10 +497,211 @@ describe("Solana order sender contract", () => {
     }
   );
 
+  it("uses only the account snapshots needed by each action and resumes when the failing source recovers", async () => {
+    const p = makePosition();
+    const key = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
+    const orders = loadOrders(makeApiOrder(key));
+    const form = { ...common, position: p, account: owner, executionFee: undefined, userReferralCode: undefined };
+    const trigger = makeTriggers(p, [
+      { amounts: decrease(p, p.sizeInUsd, OrderType.LimitDecrease), sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD },
+    ]).orderBatch;
+    const close = buildClosePositionOrderBatch({
+      ...form,
+      decreaseAmounts: decrease(p, p.sizeInUsd),
+      receiveToken: wsol,
+      receiveUsd: undefined,
+      swapPath: [],
+      isMarket: true,
+      isTwap: false,
+      duration: { hours: 0, minutes: 0 },
+      numberOfParts: 0,
+      marginDepositCancelParams: [],
+    })!;
+    const collateral = buildEditCollateralOrderBatch({
+      ...form,
+      isDeposit: false,
+      selectedCollateralToken: wsol,
+      markPrice: p.markPrice,
+      receiveUsd: undefined,
+      depositSwapAmounts: undefined,
+      collateralDeltaAmount: 100_000_000n,
+    })!;
+    const priceEdit = makeUpdate(orders[key], { triggerPrice: 125n * usd, acceptablePrice: 124n * usd });
+    const sizeEdit = makeUpdate(orders[key], { sizeDeltaUsd: p.sizeInUsd / 2n });
+    const cancel = buildCancelOrdersBatch({ orders: [orders[key]], isEvm: false });
+    const state: ProviderState = {
+      globals: { ...globals, marketsInfo: { marketsInfoData, isLoading: false }, tokensDataResult: { tokensData } },
+      balances: { data: undefined, error: new Error("Unrelated balance read"), isLoading: true },
+      selectedMarketAddress: undefined,
+    };
+    const view = mount({ state, withSigner: true });
+    const send = view.result.current.sendOrderTxn;
+    const completed = { signatures: [], slot: 1n, refreshErrors: [], trackingRequests: [] };
+    const submit = vi.fn<GmsolOrderSubmission["submit"]>().mockResolvedValue(completed);
+    const acquire = gmsolOrderSubmitter.acquire.bind(gmsolOrderSubmitter);
+    vi.spyOn(gmsolOrderSubmitter, "acquire").mockImplementation((params) => {
+      const lease = acquire(params);
+      return lease && { ...lease, submit };
+    });
+    for (const failed of ["positions", "orders", "none"]) {
+      state.globals = {
+        ...state.globals,
+        positionsInfo: {
+          positionsInfoData: { [p.key]: failed === "none" ? { ...p, sizeInUsd: 240n * usd } : p },
+          isLoading: false,
+          error: failed === "positions" ? new Error("Positions") : undefined,
+        },
+        ordersInfo: {
+          ordersInfoData: orders,
+          freshOrdersInfoData: failed === "orders" ? undefined : orders,
+          isLoading: false,
+          error: failed === "orders" ? new Error("Orders") : undefined,
+        },
+      };
+      view.rerender();
+      for (const [batch, requiresPositions, requiresOrders] of [
+        [trigger, true, true],
+        [close, true, false],
+        [collateral, true, false],
+        [sizeEdit, true, true],
+        [priceEdit, false, true],
+        [cancel, false, true],
+      ] as const) {
+        const blocked = (failed === "positions" && requiresPositions) || (failed === "orders" && requiresOrders);
+        const eligibility = view.result.current.getOrderBatchError({
+          orderBatch: batch,
+          isGmxAccount: false,
+          requiresSettledTradeData: false,
+        });
+        expect(eligibility, `${batch.origin} / ${failed}`).toEqual(
+          blocked ? { phase: "prerequisite", buttonErrorMessage: "Unable to load trading data" } : {}
+        );
+        submit.mockClear();
+        await act(async () => {
+          const result = await send({
+            ...request,
+            orderBatch: batch,
+            callback: { network: "solana", callback: vi.fn() },
+          });
+          expect(result.sentEntries, `${batch.origin} / ${failed}`).toHaveLength(blocked ? 0 : 1);
+        });
+        expect(submit).toHaveBeenCalledTimes(blocked ? 0 : 1);
+        if (failed === "none" && batch === trigger) {
+          expect(submit.mock.calls[0][0]).toMatchObject({ type: "create", orders: [{ sizeDeltaUsd: 240n * usd }] });
+        }
+      }
+    }
+  });
+
+  it.each(["before", "between", "account failure"])(
+    "cancels fresh swaps around a position whose market enrichment expires (%s)",
+    async (when) => {
+      const keys = [
+        "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR",
+        "CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8",
+        "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+      ];
+      // Even if all three share a market, both empty-path swaps can be enriched with token prices alone.
+      const api = keys.map((key, index) =>
+        makeApiOrder(key, { orderType: index === 1 ? OrderType.LimitDecrease : OrderType.LimitSwap })
+      );
+      const healthy = composeGmsolOrdersInfo(api, { marketsInfoData, tokensData, previousData: undefined });
+      const batch = buildCancelOrdersBatch({ orders: keys.map((key) => healthy.data[key]), isEvm: false });
+      const marketFailure = new GmsolMarketsUnavailableError("stale");
+      const getGlobals = (expired: boolean): ProviderState["globals"] => ({
+        ...globals,
+        marketsInfo: {
+          isLoading: false,
+          marketsInfoData: expired ? undefined : marketsInfoData,
+          error: expired ? marketFailure : undefined,
+        },
+        tokensDataResult: { tokensData },
+        ordersInfo: getGmsolOrdersInfoResult({
+          composed: expired
+            ? composeGmsolOrdersInfo(api, { marketsInfoData: {}, tokensData, previousData: healthy.data })
+            : healthy,
+          cached: healthy.data,
+          isSyncing: false,
+          requestError: expired && when === "account failure" ? new Error("Account refresh failed") : undefined,
+          marketsUnavailable: expired ? marketFailure : undefined,
+        }),
+      });
+      const state: ProviderState = {
+        globals: getGlobals(when === "before"),
+        balances: loadingBalances,
+        selectedMarketAddress: undefined,
+      };
+      const view = mount({ state, withSigner: true });
+      const completed = { signatures: [], slot: 1n, refreshErrors: [], trackingRequests: [] };
+      const first = Promise.withResolvers<typeof completed>();
+      const submit = vi
+        .fn<GmsolOrderSubmission["submit"]>()
+        .mockResolvedValue(completed)
+        .mockReturnValueOnce(first.promise);
+      const acquire = gmsolOrderSubmitter.acquire.bind(gmsolOrderSubmitter);
+      vi.spyOn(gmsolOrderSubmitter, "acquire").mockImplementation((params) => {
+        const lease = acquire(params);
+        return lease && { ...lease, submit };
+      });
+      const notice = vi.spyOn(helperToast, "error");
+      if (when === "before") {
+        const single = buildCancelOrdersBatch({ orders: [healthy.data[keys[0]]], isEvm: false });
+        expect(
+          view.result.current.getOrderBatchError({
+            orderBatch: single,
+            isGmxAccount: false,
+            requiresSettledTradeData: false,
+          })
+        ).toEqual({});
+      }
+      let sending!: ReturnType<OrderTxnSender["sendOrderTxn"]>;
+      act(() => {
+        sending = view.result.current.sendOrderTxn({
+          ...request,
+          orderBatch: batch,
+          callback: { network: "solana", callback: vi.fn() },
+        });
+      });
+      expect(submit).toHaveBeenCalledOnce();
+      if (when !== "before") {
+        state.globals = getGlobals(true);
+        view.rerender();
+      }
+      await act(async () => {
+        first.resolve(completed);
+        await sending;
+      });
+      const sent = when === "account failure" ? [0] : [0, 2];
+      expect((await sending).sentEntries).toEqual(sent.map((index) => ({ list: OrderBatchEntryList.Cancel, index })));
+      expect(submit.mock.calls.map(([action]) => action.type === "cancel" && action.order.address)).toEqual(
+        sent.map((index) => keys[index])
+      );
+      if (when === "account failure") {
+        expect(notice).toHaveBeenCalledWith("Unable to load trading data");
+      } else {
+        const content = notice.mock.lastCall?.[0];
+        if (typeof content === "function") throw new Error("Expected a cancellation notice");
+        const { getByText } = render(<>{content}</>);
+        expect(getByText("2 Orders canceled")).toBeTruthy();
+        expect(getByText(/Not sent: .*Unable to load trading data/)).toBeTruthy();
+      }
+    }
+  );
+
+  it("explains the signing requirement and refuses a new order before acquiring a submission", async () => {
+    const acquire = vi.spyOn(gmsolOrderSubmitter, "acquire");
+    const sender = mount().result.current;
+    expect(sender.blockingError.buttonErrorMessage).toBe(
+      "Switch to a wallet that can sign Solana v0 transactions without sending them"
+    );
+    expect(sender.getIsOrderBatchSendable(orderBatch)).toBe(false);
+    expect((await sender.sendOrderTxn(request)).sentEntries).toEqual([]);
+    expect(acquire).not.toHaveBeenCalled();
+  });
+
   it("closes only the confirmed record's origin and keys, keeping legacy origins and missing keys checkable with just the owner", async () => {
     store({});
     const sender = mount().result.current;
-    expect(sender.blockingError.buttonErrorMessage).toBe("Solana trading is unavailable");
     expect(solanaActiveSession.getSigner()).toBeUndefined();
     expect(sender.isWalletOwner(owner)).toBe(false);
     expect(sender.getIsOrderBatchSendable(orderBatch)).toBe(true);
@@ -955,10 +1200,61 @@ describe("Solana order sender contract", () => {
     const active = { ...cleared, price: { ...cleared.price, value: 120n * 10n ** 30n } };
     const params = { marketInfo: undefined, hasPosition: true, sidecarEntries: [cleared] };
     expect(mount().result.current.getNativeFeeReserve(params)).toEqual({ amount: undefined, isUnavailable: false });
-    const sender = mount({ rentLoaded: true }).result.current;
+    const sender = mount({ withSigner: true, rentLoaded: true }).result.current;
     // With an existing position: one transaction and five token accounts; with a TP, two transactions and eight accounts.
     expect(sender.getNativeFeeReserve(params)?.amount).toBe(30_892_280n);
     expect(sender.getNativeFeeReserve({ ...params, sidecarEntries: [cleared, active] })?.amount).toBe(56_815_120n);
+  });
+
+  it("keeps the existing-position reserve for SOL deposits without deducting it from WSOL", () => {
+    const position = makePosition();
+    const payment = 100_000_000n;
+    const required = payment + 30_892_280n;
+    for (const [payToken, balance, rentLoaded, rentError, message] of [
+      [sol, required, false, undefined, "Loading..."],
+      [sol, required, true, new Error("rent read failed"), "Network fee unavailable"],
+      [sol, required - 1n, true, undefined, "Not enough SOL for network fees, keeper fees and account rent"],
+      [sol, required, true, undefined, undefined],
+      [wsol, 30_892_280n, true, undefined, undefined],
+    ] as const) {
+      const { result, unmount } = mount({
+        rentLoaded,
+        rentError,
+        withSigner: true,
+        state: {
+          globals: {
+            ...globals,
+            marketsInfo: { marketsInfoData, isLoading: false },
+            positionsInfo: { positionsInfoData: { [position.key]: position }, isLoading: false },
+            ordersInfo: { ordersInfoData: {}, isLoading: false },
+            tokensDataResult: { tokensData },
+          },
+          selectedMarketAddress: position.marketAddress,
+          balances: { data: { [sol.address]: balance, [wsol.address]: payment }, isLoading: false, error: undefined },
+        },
+      });
+      const orderBatch = buildEditCollateralOrderBatch({
+        chainId: ARBITRUM,
+        account: owner,
+        position,
+        selectedCollateralToken: payToken,
+        collateralDeltaAmount: payment,
+        isDeposit: true,
+        depositSwapAmounts: undefined,
+        receiveUsd: undefined,
+        markPrice: position.markPrice,
+        executionFee: undefined,
+        allowedSlippage: 50,
+        referralCode: undefined,
+      });
+      const error = result.current.getOrderBatchError({
+        orderBatch,
+        isGmxAccount: false,
+        requiresSettledTradeData: false,
+      });
+      expect(error.buttonErrorMessage).toBe(message);
+      unmount();
+    }
   });
 
   it("cannot fund a native order's last lamport of rent with wrapped SOL", () => {

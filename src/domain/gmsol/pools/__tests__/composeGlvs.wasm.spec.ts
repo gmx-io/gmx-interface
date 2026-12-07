@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { getGlvDisplayName, getIsPoolClosed } from "domain/synthetics/markets/utils";
 import type { TokensData } from "sdk/utils/tokens/types";
 
 import { decodeGmsolTransaction } from "../../transactions/validateTransaction";
@@ -123,6 +124,10 @@ it("values real GLV accounts with all constituent prices registered and matches 
     expect(value.glvToken.decimals).toBe(9);
     expect(value.glvToken.totalSupply).toBe(glv.supply);
     expect(value.glvToken.walletBalance).toBeUndefined();
+    expect(getGlvDisplayName(value)).toBe("GLV");
+    expect(value.marketAddresses).toEqual(glv.markets.map((market) => market.address));
+    expect(getIsPoolClosed({}, value)).toBe(false);
+    expect(getIsPoolClosed({ [glv.markets[0].address]: true }, value)).toBe(true);
     for (const maximize of [false, true]) {
       let total = 0n;
       let roundingBound = 0n;

@@ -7,6 +7,7 @@ import { ContractsChainId } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getNetworkFeatures } from "config/features";
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
+import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useChainId } from "lib/chains";
 import { AccountDashboard } from "pages/AccountDashboard/AccountDashboard";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
@@ -250,7 +251,9 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/trade/:tradeType?">
         <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="trade">
-          <SyntheticsPage openSettings={openSettings} />
+          <EvmOrderTxnSenderProvider>
+            <SyntheticsPage openSettings={openSettings} />
+          </EvmOrderTxnSenderProvider>
         </SyntheticsStateContextProvider>
       </Route>
       <Route exact path="/jobs">

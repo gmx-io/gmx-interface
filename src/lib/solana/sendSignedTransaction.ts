@@ -5,13 +5,14 @@ import {
   type Signature,
 } from "@solana/kit";
 
-import { sleep } from "lib/sleep";
+import { createAnySignal } from "lib/abortSignalHelpers";
+import { sleepWithSignal } from "lib/sleep";
 
 import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
 import type { SolanaRpc } from "./rpc";
 import { fetchSolanaSignatureStatus, isSolanaStatusConfirmed, isSolanaTransactionExpired } from "./transactionExpiry";
 
-// A blockhash lives 150 blocks, so a signature given after this could no longer land.
+// Bound the wallet prompt separately; block height, not elapsed time, determines blockhash expiry.
 const WALLET_PROMPT_TIMEOUT_MS = 120_000;
 const CONFIRM_TIMEOUT_MS = 90_000;
 const CONFIRM_POLL_INTERVAL_MS = 1_000;
@@ -38,24 +39,30 @@ export function broadcastSolanaTransaction({
   rpc,
   wire,
   minContextSlot,
+  abortSignal,
 }: {
   rpc: SolanaRpc;
   wire: Base64EncodedWireTransaction;
-  minContextSlot?: bigint;
+  minContextSlot: bigint;
+  abortSignal: AbortSignal;
 }) {
   return rpc
     .sendTransaction(wire, {
       encoding: "base64",
       skipPreflight: false,
       preflightCommitment: "confirmed",
+      minContextSlot,
       maxRetries: 0n,
-      ...(minContextSlot === undefined ? {} : { minContextSlot }),
     })
-    .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
+    .send({ abortSignal });
 }
 
 export function getIsSolanaPreflightFailure(error: unknown) {
   return isSolanaError(error, SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE);
+}
+
+function confirmationRpcSignal(signal: AbortSignal) {
+  return createAnySignal([signal, AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS)]);
 }
 
 // Same bytes keep one signature, so at most one copy lands; a rejected copy says nothing about an earlier one.
@@ -63,19 +70,25 @@ async function resendSolanaTransaction({
   rpc,
   wire,
   shouldResend,
+  fetchTradingEnabled,
+  signal,
 }: {
   rpc: SolanaRpc;
   wire: Base64EncodedWireTransaction;
   shouldResend: () => boolean;
+  fetchTradingEnabled: () => Promise<boolean>;
+  signal: AbortSignal;
 }) {
   const resend = async () =>
     rpc
       .sendTransaction(wire, { encoding: "base64", skipPreflight: true, maxRetries: 0n })
-      .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
-  for (;;) {
-    await sleep(RESEND_INTERVAL_MS);
+      .send({ abortSignal: confirmationRpcSignal(signal) });
+  while (!signal.aborted) {
+    await sleepWithSignal(RESEND_INTERVAL_MS, signal).catch(() => undefined);
     if (!shouldResend()) return;
-    void resend().catch(() => undefined);
+    // Fail closed on an unavailable flag. The independent status poll still owns the original signature.
+    if (!(await fetchTradingEnabled().catch(() => false)) || !shouldResend()) return;
+    await resend().catch(() => undefined);
   }
 }
 
@@ -91,42 +104,61 @@ export async function waitForSolanaConfirmation({
   signature,
   lastValidBlockHeight,
   shouldResend,
+  fetchTradingEnabled,
 }: {
   rpc: SolanaRpc;
   wire: Base64EncodedWireTransaction;
   signature: Signature;
   lastValidBlockHeight: bigint;
   shouldResend: () => boolean;
+  fetchTradingEnabled: () => Promise<boolean>;
 }): Promise<SolanaConfirmation> {
   const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
-  let isWaiting = true;
+  const lifetime = new AbortController();
+  const isWaiting = () => !lifetime.signal.aborted && Date.now() < deadline;
   void resendSolanaTransaction({
     rpc,
     wire,
-    shouldResend: () => isWaiting && Date.now() < deadline && shouldResend(),
+    shouldResend: () => isWaiting() && shouldResend(),
+    signal: lifetime.signal,
+    fetchTradingEnabled,
   });
-  try {
-    for (;;) {
-      // A failed poll proves nothing about the transaction, so it counts as no status until the deadline.
-      const status = await fetchSolanaSignatureStatus({ rpc, signature }).then(
+
+  async function poll(): Promise<SolanaConfirmation> {
+    while (isWaiting()) {
+      // A failed poll proves nothing about the transaction.
+      const status = await fetchSolanaSignatureStatus({
+        rpc,
+        signature,
+        abortSignal: confirmationRpcSignal(lifetime.signal),
+      }).then(
         ({ value }) => value[0],
         () => null
       );
-      if (status) {
-        if (status.err !== null && isSolanaStatusConfirmed(status)) {
-          return { status: "failed" };
-        }
-        if (isSolanaStatusConfirmed(status)) {
-          return { status: "confirmed", slot: status.slot };
-        }
+      if (!isWaiting()) break;
+      if (status && isSolanaStatusConfirmed(status)) {
+        return status.err === null ? { status: "confirmed", slot: status.slot } : { status: "failed" };
       }
-      if (!status && (await isSolanaTransactionExpired({ signature, lastValidBlockHeight }).catch(() => false))) {
-        return { status: "expired" };
+      if (!status) {
+        const expired = await isSolanaTransactionExpired({
+          signature,
+          lastValidBlockHeight,
+          abortSignal: confirmationRpcSignal(lifetime.signal),
+        }).catch(() => false);
+        if (!isWaiting()) break;
+        if (expired) return { status: "expired" };
       }
-      if (Date.now() >= deadline) return { status: "timedOut" };
-      await sleep(CONFIRM_POLL_INTERVAL_MS);
+      await sleepWithSignal(CONFIRM_POLL_INTERVAL_MS, lifetime.signal);
     }
+    return { status: "timedOut" };
+  }
+
+  try {
+    return await Promise.race([
+      sleepWithSignal(CONFIRM_TIMEOUT_MS, lifetime.signal).then(() => ({ status: "timedOut" }) as const),
+      poll(),
+    ]);
   } finally {
-    isWaiting = false;
+    lifetime.abort();
   }
 }

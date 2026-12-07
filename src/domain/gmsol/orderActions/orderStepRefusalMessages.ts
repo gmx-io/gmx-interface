@@ -14,6 +14,8 @@ export function getGmsolOrderStepRefusalMessage(reason: GmsolOrderStepRefusalRea
       return t`Market closed`;
     case "staleOrder":
       return t`This order is no longer open`;
+    case "orderDataUnavailable":
+      return t`Unable to load trading data`;
     case "orderChanged":
       return t`The order changed. Review it again before submitting.`;
     case "callback":

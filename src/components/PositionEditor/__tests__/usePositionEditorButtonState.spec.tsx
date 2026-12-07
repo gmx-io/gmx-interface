@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { act, cleanup } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { zeroAddress, zeroHash } from "viem";
@@ -27,7 +27,14 @@ import { getBatchExternalCalls } from "sdk/utils/orderTransactions";
 import { getPositionKey } from "sdk/utils/positions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
+import { PositionEditor } from "../PositionEditor";
 import { usePositionEditorButtonState } from "../usePositionEditorButtonState";
+
+vi.mock("domain/synthetics/paxosTransit/useIsSwapTabPaxosOffered", () => ({
+  useIsSwapTabPaxosOffered: () => ({ isOffered: false }),
+}));
+vi.mock("components/TradeBox/ExpressTradingWarningCard", () => ({ ExpressTradingWarningCard: () => null }));
+vi.mock("../PositionEditorAdvancedRows", () => ({ PositionEditorAdvancedRows: () => null }));
 
 const io = vi.hoisted(() => ({
   network: undefined as NetworkId | undefined,
@@ -68,6 +75,7 @@ vi.mock("domain/synthetics/orders/useOrderTxnSender", async (original) => ({
         : activeOwner.toLowerCase() === account.toLowerCase();
     },
     getOrderBatchError: () => ({}),
+    getNativeFeeReserve: () => ({ amount: 30_892_280n, isUnavailable: false }),
     getIsOrderBatchSendable: (batch: OrderBatch | undefined) => Boolean(batch && io.sendable),
     makeOrderTxnCallback: io.callback,
     sendOrderTxn: io.send,
@@ -186,7 +194,7 @@ beforeAll(async () => {
   solana = await loadSolanaFixture();
 });
 
-function mount(operation: Operation, useNative = false, viewedAccount?: string) {
+function mount(operation: Operation, useNative = false, viewedAccount?: string, showEditor = false) {
   const isGmsol = io.network === SOLANA_NETWORK_ID;
   const position = isGmsol ? solana.position : evmPosition;
   const state = createMockSyntheticsState({
@@ -195,11 +203,13 @@ function mount(operation: Operation, useNative = false, viewedAccount?: string) 
     account: viewedAccount ?? position.account,
     tokensData: isGmsol ? solana.tokens : evmTokens,
   });
+  state.tokenPermitsState = { ...state.tokenPermitsState, tokenPermits: [] };
   if (!isGmsol) {
     state.globals.gasLimits = MOCK_GAS_LIMITS;
     state.globals.gasPrice = MOCK_GAS_PRICE;
   }
   const close = vi.fn();
+  const setAmount = vi.fn();
   state.positionEditor = {
     ...state.positionEditor,
     operation,
@@ -209,6 +219,7 @@ function mount(operation: Operation, useNative = false, viewedAccount?: string) 
     isCollateralTokenFromGmxAccount: false,
     collateralInputValue: isGmsol ? "0.01" : "1",
     setEditingPositionKey: close,
+    setCollateralInputValue: setAmount,
   };
   const view = renderHookProbe(
     () => usePositionEditorButtonState(operation, false),
@@ -216,7 +227,10 @@ function mount(operation: Operation, useNative = false, viewedAccount?: string) 
     ({ children }: { children?: ReactNode }) => (
       <MemoryRouter>
         <I18nProvider i18n={i18n}>
-          <StateCtx.Provider value={state}>{children}</StateCtx.Provider>
+          <StateCtx.Provider value={state}>
+            {children}
+            {showEditor && <PositionEditor />}
+          </StateCtx.Provider>
         </I18nProvider>
       </MemoryRouter>
     )
@@ -224,6 +238,7 @@ function mount(operation: Operation, useNative = false, viewedAccount?: string) 
   return {
     ...view,
     close,
+    setAmount,
     position,
     submit: () =>
       act(async () => {
@@ -354,6 +369,22 @@ describe("Edit collateral submission", () => {
     expect(io.init).not.toHaveBeenCalled();
     expect(io.send).not.toHaveBeenCalled();
     expect(view.close).not.toHaveBeenCalled();
+  });
+
+  it("reserves SOL for native deposits but leaves WSOL and Arbitrum USDC available", () => {
+    for (const [network, useNative, half, max] of [
+      [SOLANA_NETWORK_ID, true, "0.48455386", "0.96910772"],
+      [SOLANA_NETWORK_ID, false, "0.5", "1"],
+      [ARBITRUM, false, "5000", "10000"],
+    ] as const) {
+      io.network = network;
+      const view = mount(Operation.Deposit, useNative, undefined, true);
+      fireEvent.mouseDown(screen.getByText("50%"));
+      expect(view.setAmount).toHaveBeenLastCalledWith(half);
+      fireEvent.click(screen.getByText("Max", { exact: true }));
+      expect(view.setAmount).toHaveBeenLastCalledWith(max);
+      view.unmount();
+    }
   });
 
   it.each([Operation.Deposit, Operation.Withdraw])(

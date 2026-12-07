@@ -183,7 +183,12 @@ class GmsolLiquiditySender {
         onProgress?.({ stage: "confirming", signature });
         const wire = getBase64EncodedWireTransaction(signed);
         const broadcast = async () => {
-          const sent = await broadcastSolanaTransaction({ rpc, wire, minContextSlot: confirmedSlot });
+          const sent = await broadcastSolanaTransaction({
+            rpc,
+            wire,
+            minContextSlot: confirmedSlot,
+            abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS),
+          });
           requireLiquidity(sent === signature, "RPC returned an unexpected pool transaction signature");
         };
         try {
@@ -204,6 +209,7 @@ class GmsolLiquiditySender {
           wire,
           signature,
           lastValidBlockHeight: plan.lastValidBlockHeight,
+          fetchTradingEnabled: fetchSolanaTradingEnabled,
           shouldResend: () => {
             try {
               if (!getIsSolanaNetworkEnabled() || !isCurrentSession()) return false;

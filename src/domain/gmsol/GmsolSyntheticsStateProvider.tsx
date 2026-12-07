@@ -35,9 +35,9 @@ import { getGmsolOracleSymbol } from "./gmsolOracleUtils";
 import { preloadGmsolSdk } from "./loadGmsolSdk";
 import { composeGmsolMarkets } from "./markets/composeGmsolMarkets";
 import { fetchGmsol24hVolumes } from "./markets/fetchGmsol24hVolumes";
-import { GmsolMarketsUnavailableError } from "./markets/gmsolMarketsUnavailable";
+import { getAccountGapError, GmsolMarketsUnavailableError } from "./markets/gmsolMarketsUnavailable";
 import { GmsolOrderTxnSenderProvider } from "./orderActions/GmsolOrderTxnSenderProvider";
-import { composeGmsolOrdersInfo } from "./orders/composeGmsolOrdersInfo";
+import { composeGmsolOrdersInfo, getGmsolOrdersInfoResult } from "./orders/composeGmsolOrdersInfo";
 import { GmsolPoolsContext } from "./pools/GmsolPoolsContext";
 import { poolHoldingsSlotTracker } from "./pools/PoolHoldingsSlotTracker";
 import { useGmsolPoolData } from "./pools/useGmsolPoolData";
@@ -52,18 +52,6 @@ import { useGmsolRawMarketsInfo } from "./useGmsolRawMarketsInfo";
 const EMPTY_MARKETS: MarketsResult = {};
 const noopSetGasPaymentTokenReplacement = () => undefined;
 const noopSubscribe = () => () => undefined;
-
-// A failed request or a stale snapshot wins over a coverage gap, so every list reports the same block.
-function getAccountGapError(
-  uncoveredMarketAddresses: string[],
-  marketsUnavailable: GmsolMarketsUnavailableError | undefined
-) {
-  if (uncoveredMarketAddresses.length === 0) return undefined;
-
-  return marketsUnavailable && marketsUnavailable.reason !== "coverage"
-    ? marketsUnavailable
-    : new GmsolMarketsUnavailableError("coverage", uncoveredMarketAddresses);
-}
 
 function composePositions({
   positions,
@@ -314,29 +302,14 @@ export default function GmsolSyntheticsStateProvider({
       return { isLoading: false };
     }
 
-    const cachedOrders = lastOrdersRef.current?.owner === owner ? lastOrdersRef.current.data : undefined;
-    const ordersInfoData = composedOrders?.data ?? (isMarketsBlocked ? cachedOrders : undefined);
-
-    if (ordersInfoData) {
-      return {
-        isSyncing: ordersRequest.isSyncing,
-        ordersInfoData,
-        count: Object.keys(ordersInfoData).length,
-        isLoading: false,
-        error:
-          ordersRequest.error ??
-          (composedOrders
-            ? getAccountGapError(composedOrders.uncoveredMarketAddresses, marketsUnavailable)
-            : marketsUnavailable),
-      };
-    }
-
-    if (ordersRequest.error || isMarketsBlocked) {
-      return { isLoading: false, error: ordersRequest.error ?? marketsUnavailable };
-    }
-
-    return { isLoading: true };
-  }, [owner, composedOrders, ordersRequest.error, ordersRequest.isSyncing, isMarketsBlocked, marketsUnavailable]);
+    return getGmsolOrdersInfoResult({
+      composed: composedOrders,
+      cached: lastOrdersRef.current?.owner === owner ? lastOrdersRef.current.data : undefined,
+      requestError: ordersRequest.error,
+      isSyncing: ordersRequest.isSyncing,
+      marketsUnavailable,
+    });
+  }, [owner, composedOrders, ordersRequest.error, ordersRequest.isSyncing, marketsUnavailable]);
 
   const positionsInfoData = positionsInfo.positionsInfoData;
 

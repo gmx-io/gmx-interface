@@ -16,7 +16,7 @@ export function getCreatedOrderActions({
   receipt: unknown;
   owner: string;
   orderAddresses: readonly string[];
-}): TrackedOrder[] {
+}) {
   const decoded = decodeOrderEvents({ network: "solana-mainnet", signature, slot, receipt });
   if (decoded.status !== "decoded") throw new Error("Order creation evidence is unavailable");
   const expected = new Set(orderAddresses);
@@ -53,5 +53,5 @@ export function getCreatedOrderActions({
     });
   }
   if (orders.length !== expected.size) throw new Error("Order creation events are incomplete");
-  return orders;
+  return { orders, evidence: decoded };
 }

@@ -12,7 +12,7 @@ import { decodeSolanaTokenBalance, isSolanaEmptyAccount, TOKEN_ACCOUNT_SIZE } fr
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { verifySolanaMainnet } from "lib/solana/mainnet";
 import { retryUntilSolanaSlotReached } from "lib/solana/minContextSlot";
-import { fetchSolanaMessageFee, fetchSolanaRentExemptMinimums } from "lib/solana/networkCosts";
+import { fetchSolanaRentExemptMinimums, SolanaMessageFeeCache } from "lib/solana/networkCosts";
 import { getSolanaRpc } from "lib/solana/rpc";
 
 import { buildGmsolLiquidityTransactions } from "./buildLiquidityTransactions";
@@ -75,6 +75,7 @@ export async function prepareGmsolLiquidityTransactions({
       type: "token" as const,
     })),
   ];
+  const messageFees = new SolanaMessageFeeCache();
   const [accounts, rents, fees] = await Promise.all([
     retryUntilSolanaSlotReached(() =>
       rpc
@@ -99,7 +100,7 @@ export async function prepareGmsolLiquidityTransactions({
     ),
     Promise.all(
       validated.transactions.map(async ({ tx }) => {
-        const fee = await fetchSolanaMessageFee(
+        const fee = await messageFees.fetch(
           getBase64Decoder().decode(tx.messageBytes) as TransactionMessageBytesBase64,
           latest.context.slot
         );

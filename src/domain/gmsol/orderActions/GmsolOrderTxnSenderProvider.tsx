@@ -1,4 +1,5 @@
 import { plural, t } from "@lingui/macro";
+import isEqual from "lodash/isEqual";
 import noop from "lodash/noop";
 import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useLatest } from "react-use";
@@ -21,6 +22,7 @@ import {
   checkGmsolOrderTxn,
   getUnsentGmsolOrderTxnResult,
   sendGmsolOrderTxn,
+  type GmsolOrderStep,
 } from "domain/gmsol/transactions/sendGmsolOrderTxn";
 import {
   GMSOL_RENT_ACCOUNT_SIZES,
@@ -43,11 +45,17 @@ import type { SolanaBalances } from "lib/solana/balances";
 import { fetchSolanaRentExemptMinimums } from "lib/solana/networkCosts";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { retryAtRefreshCadence } from "lib/useSWRWithFreshness";
-import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
+import { getUnsupportedSolanaSignerMessage, useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { getPositionKey, type PositionsInfoData } from "sdk/utils/positions";
 
-import { buildGmsolOrderSteps, type GmsolOrderStepRefusal, type GmsolOrderStepsResult } from "./buildGmsolOrderSteps";
+import {
+  buildGmsolOrderSteps,
+  previewGmsolOrderSteps,
+  requiresGmsolUpdatePosition,
+  type GmsolOrderStepRefusal,
+  type GmsolOrderStepsResult,
+} from "./buildGmsolOrderSteps";
 import { getGmsolOrderStepRefusalMessage } from "./orderStepRefusalMessages";
 
 type Globals = SyntheticsState["globals"];
@@ -88,6 +96,8 @@ function getPlanError({
   positionsInfoData,
   balance,
   rent,
+  rentError,
+  balanceError,
 }: {
   plan: GmsolOrderStepsResult;
   orderBatch: OrderBatch;
@@ -95,6 +105,8 @@ function getPlanError({
   positionsInfoData: PositionsInfoData | undefined;
   balance: bigint | undefined;
   rent: GmsolRentExemptMinimums | undefined;
+  rentError: unknown;
+  balanceError: unknown;
 }) {
   const refusal = plan.refusals[0];
   if (refusal && (orderBatch.origin !== OrderTxnOrigin.Cancel || !plan.steps.length)) {
@@ -103,9 +115,15 @@ function getPlanError({
   if (!plan.steps.length) return t`Unable to prepare order`;
 
   const action = plan.steps[0].action;
-  if (orderBatch.origin !== OrderTxnOrigin.Tradebox || action.type !== "create") return undefined;
+  if (action.type !== "create") return undefined;
   const primary = action.orders[0];
-  if (!primary?.payWithNativeSol || balance === undefined) return undefined;
+  if (!primary?.payWithNativeSol) return undefined;
+  if (orderBatch.origin === OrderTxnOrigin.EditCollateral) {
+    if (rentError) return t`Network fee unavailable`;
+    if (balanceError) return t`Unable to load trading data`;
+    if (rent === undefined || balance === undefined) return t`Loading...`;
+  }
+  if (balance === undefined) return undefined;
   const { market, collateralToken, isLong, collateralDeltaAmount } = primary;
   const positionKey = getPositionKey(session.owner, market.marketTokenAddress, collateralToken, isLong);
   const reserve = getIncreaseFeeReserve({
@@ -170,10 +188,11 @@ export function GmsolOrderTxnSenderProvider({
     },
     [sdk, wallet.address]
   );
-  const trading = useSolanaTradingEnabled({ enabled: Boolean(wallet.address) });
+  const hasSigningWallet = Boolean(wallet.address && wallet.signTransaction);
+  const trading = useSolanaTradingEnabled({ enabled: hasSigningWallet });
   const hasOutdatedUi = useHasOutdatedUi();
   const rent = useSWR(
-    wallet.address ? ["gmsolRentExemptMinimums"] : null,
+    hasSigningWallet ? ["gmsolRentExemptMinimums"] : null,
     () => fetchSolanaRentExemptMinimums(GMSOL_RENT_ACCOUNT_SIZES),
     { onErrorRetry: retryAtRefreshCadence }
   );
@@ -182,7 +201,8 @@ export function GmsolOrderTxnSenderProvider({
   if (hasOutdatedUi) readinessError = t`Page outdated. Refresh`;
   else if (wallet.isRestoring) readinessError = t`Connecting wallet...`;
   else if (wallet.address) {
-    if (trading.isLoading) readinessError = t`Loading...`;
+    if (!hasSigningWallet) readinessError = getUnsupportedSolanaSignerMessage();
+    else if (trading.isLoading) readinessError = t`Loading...`;
     else if (!trading.isSolanaTradingEnabled) readinessError = t`Solana trading is unavailable`;
   }
 
@@ -264,50 +284,111 @@ export function GmsolOrderTxnSenderProvider({
       selectedMarketAddress,
     ]
   );
-  const isWaitingForTriggerOrders =
-    !ordersInfoData || ordersInfo.isLoading || ordersInfo.isSyncing || positionsInfo.isSyncing;
-  const getTriggerOrdersError = useCallback(
-    (marketAddress: string) => {
-      if (blocksMarket(ordersInfo.error, marketAddress)) return t`Unable to load trading data`;
-      return isWaitingForTriggerOrders ? t`Loading...` : undefined;
+  const waitingForPositions = !positionsInfoData || positionsInfo.isLoading || positionsInfo.isSyncing;
+  const waitingForOrders = !ordersInfoData || ordersInfo.isLoading || ordersInfo.isSyncing;
+  const getAccountDataError = useCallback(
+    (marketAddress: string | undefined, source: "positions" | "orders" | "both") => {
+      const positions = source !== "orders";
+      const orders = source !== "positions";
+      if (
+        (positions && blocksMarket(positionsInfo.error, marketAddress)) ||
+        (orders && blocksMarket(ordersInfo.error, marketAddress))
+      ) {
+        return t`Unable to load trading data`;
+      }
+      if ((positions && waitingForPositions) || (orders && waitingForOrders)) return t`Loading...`;
+      return undefined;
     },
-    [isWaitingForTriggerOrders, ordersInfo.error]
+    [ordersInfo.error, positionsInfo.error, waitingForOrders, waitingForPositions]
   );
   const getOrderDataError = useCallback(
     (orderBatch: OrderBatch | undefined, requiresSettledTradeData: boolean) => {
-      if (orderBatch?.origin === OrderTxnOrigin.Triggers) {
-        // An update-only trigger batch has no create entry. Resolve its own position, never the TradeBox selection.
-        const key = orderBatch.target.positionKey;
-        const position = key ? positionsInfoData?.[key] : undefined;
-        if (!position || position.account !== owner) return getGmsolOrderStepRefusalMessage("position");
-        return getTriggerOrdersError(position.marketAddress);
+      switch (orderBatch?.origin) {
+        case OrderTxnOrigin.Triggers: {
+          const key = orderBatch.target.positionKey;
+          const position = key ? positionsInfoData?.[key] : undefined;
+          return (
+            getAccountDataError(position?.marketAddress, "both") ??
+            (!position || position.account !== owner ? getGmsolOrderStepRefusalMessage("position") : undefined)
+          );
+        }
+        case OrderTxnOrigin.Close:
+        case OrderTxnOrigin.EditCollateral: {
+          const primary = orderBatch.createOrderParams[0];
+          return getAccountDataError(
+            primary && "marketAddress" in primary ? primary.marketAddress : undefined,
+            "positions"
+          );
+        }
+        case OrderTxnOrigin.Update: {
+          const update = orderBatch.updateOrderParams[0];
+          return getAccountDataError(
+            update && ordersInfoData?.[update.orderKey]?.marketAddress,
+            update && requiresGmsolUpdatePosition(update) ? "both" : "orders"
+          );
+        }
+        case OrderTxnOrigin.Cancel:
+          // A failed account read blocks the batch. A failed enrichment may still leave fresh, cancelable rows.
+          if (!ordersInfo.freshOrdersInfoData && ordersInfo.error) return t`Unable to load trading data`;
+          return !ordersInfo.freshOrdersInfoData || waitingForOrders ? t`Loading...` : undefined;
+        default:
+          return requiresSettledTradeData ? getTradeDataError(orderBatch) : undefined;
       }
-      return requiresSettledTradeData ? getTradeDataError(orderBatch) : undefined;
     },
-    [getTradeDataError, getTriggerOrdersError, owner, positionsInfoData]
+    [
+      getAccountDataError,
+      getTradeDataError,
+      ordersInfo.error,
+      ordersInfo.freshOrdersInfoData,
+      ordersInfoData,
+      owner,
+      positionsInfoData,
+      waitingForOrders,
+    ]
   );
   const prepare = useCallback(
-    (orderBatch: OrderBatch, session: ActiveSolanaSession) => {
-      const plan = buildGmsolOrderSteps({
+    (orderBatch: OrderBatch, session: ActiveSolanaSession, buildPlan = buildGmsolOrderSteps) => {
+      const plan = buildPlan({
         orderBatch,
         session,
         marketsInfoData,
         positionsInfoData,
         ordersInfoData,
+        freshOrdersInfoData: ordersInfo.freshOrdersInfoData,
         tokensData,
         closedMarkets,
       });
-      const error = getPlanError({ plan, orderBatch, session, positionsInfoData, balance, rent: rentData });
+      const error = getPlanError({
+        plan,
+        orderBatch,
+        session,
+        positionsInfoData,
+        balance,
+        rent: rentData,
+        rentError,
+        balanceError: balances.error,
+      });
       return { plan, error };
     },
-    [balance, closedMarkets, marketsInfoData, ordersInfoData, positionsInfoData, rentData, tokensData]
+    [
+      balance,
+      balances.error,
+      closedMarkets,
+      marketsInfoData,
+      ordersInfoData,
+      positionsInfoData,
+      rentData,
+      rentError,
+      tokensData,
+      ordersInfo.freshOrdersInfoData,
+    ]
   );
   const current = useLatest({
     owner,
     readinessError,
     prepare,
     getOrderDataError,
-    getTriggerOrdersError,
+    getAccountDataError,
     tradeboxIsMarket,
   });
 
@@ -331,6 +412,18 @@ export function GmsolOrderTxnSenderProvider({
         : Promise.resolve(false),
     [getSubmission, owner]
   );
+  const isWalletReady = Boolean(owner && !wallet.isRestoring);
+  const signer = wallet.signTransaction;
+  const authority = useMemo(
+    () => ({ session: activeSession, signer, owner, ready: isWalletReady, retired: false }),
+    [activeSession, isWalletReady, owner, signer]
+  );
+  useLayoutEffect(() => {
+    authority.retired = false;
+    return () => {
+      authority.retired = true;
+    };
+  }, [authority]);
   const sendOrderTxn = useCallback<OrderTxnSender["sendOrderTxn"]>(
     async ({ orderBatch, isGmxAccount, tokenPermits, walletCallsBatch, callback }) => {
       if (callback?.network === "evm") throw new Error("Order callback belongs to another network");
@@ -350,52 +443,80 @@ export function GmsolOrderTxnSenderProvider({
         await checkGmsolOrderTxn(submission);
         return getUnsentGmsolOrderTxnResult();
       }
-      const canSend = () => {
-        if (!solanaActiveSession.getIsCurrent(session) || current.current.owner !== session.owner) return false;
-        const error =
-          current.current.readinessError ??
-          current.current.getOrderDataError(orderBatch, origin === OrderTxnOrigin.Tradebox);
+      const canSend = (step?: GmsolOrderStep) => {
+        const latest = current.current;
+        if (
+          authority.retired ||
+          authority.session !== session ||
+          !solanaActiveSession.getIsCurrent(session) ||
+          latest.owner !== session.owner
+        ) {
+          return false;
+        }
+        let error = latest.readinessError ?? latest.getOrderDataError(orderBatch, origin === OrderTxnOrigin.Tradebox);
+        if (!error && step?.action.type === "update") {
+          // Revalidate this entry, not earlier confirmed changes that are now expected to differ.
+          const update = orderBatch.updateOrderParams[step.entries[0].index];
+          const intent = { ...orderBatch, updateOrderParams: [update], createOrderParams: [], cancelOrderParams: [] };
+          const checked = latest.prepare(intent, session, previewGmsolOrderSteps);
+          error = checked.error;
+          if (!error && !isEqual(checked.plan.steps[0]?.action, step.action)) {
+            error = getGmsolOrderStepRefusalMessage("orderChanged");
+          }
+        }
         if (error) helperToast.error(error);
         return !error;
       };
       if (!canSend()) return getUnsentGmsolOrderTxnResult();
       const { plan, error } = current.current.prepare(orderBatch, session);
       const { steps, refusals } = plan;
-      const skippedCancels = origin === OrderTxnOrigin.Cancel && refusals.length > 0;
       if (error) {
-        if (skippedCancels) showSkippedOrders(refusals, 0);
+        if (origin === OrderTxnOrigin.Cancel && refusals.length) showSkippedOrders(refusals, 0);
         else helperToast.error(error);
         return getUnsentGmsolOrderTxnResult();
       }
+      // Revalidate the original intent after each wallet prompt, never a later mutation of the form's params.
+      if (orderBatch.updateOrderParams.length || origin === OrderTxnOrigin.Cancel) {
+        orderBatch = structuredClone(orderBatch);
+      }
+      const skippedCancels = origin === OrderTxnOrigin.Cancel ? [...refusals] : undefined;
+      const shouldSkipStep =
+        skippedCancels &&
+        ((step: GmsolOrderStep) => {
+          const [entry] = step.entries;
+          const cancel = orderBatch.cancelOrderParams[entry.index];
+          const { plan: checked } = current.current.prepare(
+            { ...orderBatch, cancelOrderParams: [cancel] },
+            session,
+            previewGmsolOrderSteps
+          );
+          const refusal = checked.refusals[0];
+          if (!refusal && isEqual(checked.steps[0]?.action, step.action)) return false;
+          skippedCancels.push({
+            entry,
+            orderKey: cancel.orderKey,
+            title: step.titles[0],
+            reason: refusal?.reason ?? "orderChanged",
+          });
+          return true;
+        });
 
       const entryCount =
         orderBatch.createOrderParams.length + orderBatch.updateOrderParams.length + orderBatch.cancelOrderParams.length;
-      const result = await sendGmsolOrderTxn({ ...submission, steps, entryCount, canSend });
+      const result = await sendGmsolOrderTxn({ ...submission, steps, entryCount, canSend, shouldSkipStep });
       // A failure or reconciliation has its own toast. Name skipped cancels last only after all sendable ones confirmed.
       if (
-        skippedCancels &&
+        skippedCancels?.length &&
         solanaActiveSession.getIsCurrent(session) &&
-        result.sentEntries.length === entryCount - refusals.length
+        result.sentEntries.length === entryCount - skippedCancels.length
       ) {
-        showSkippedOrders(refusals, result.sentEntries.length);
+        showSkippedOrders(skippedCancels, result.sentEntries.length);
       }
       return result;
     },
-    [current, getSubmission, hasPendingSubmission, owner]
+    [authority, current, getSubmission, hasPendingSubmission, owner]
   );
 
-  const isWalletReady = Boolean(owner && !wallet.isRestoring);
-  const signer = wallet.signTransaction;
-  const authority = useMemo(
-    () => ({ session: activeSession, signer, owner, ready: isWalletReady, retired: false }),
-    [activeSession, isWalletReady, owner, signer]
-  );
-  useLayoutEffect(() => {
-    authority.retired = false;
-    return () => {
-      authority.retired = true;
-    };
-  }, [authority]);
   const sender = useMemo(
     (): OrderTxnSender => ({
       isWalletReady,
@@ -414,7 +535,7 @@ export function GmsolOrderTxnSenderProvider({
       busyReason: holder === "send" ? t`Another order request is in progress. Check your wallet` : undefined,
       pendingSubmission:
         hasPendingSubmission || holder === "check" ? { isChecking: holder === "check", check } : undefined,
-      getTriggerOrdersError: (marketAddress) => current.current.getTriggerOrdersError(marketAddress),
+      getTriggerOrdersError: (marketAddress) => current.current.getAccountDataError(marketAddress, "both"),
       getOrderBatchError: ({ orderBatch, isGmxAccount, requiresSettledTradeData }) => {
         if (isGmxAccount)
           return { phase: "prerequisite", buttonErrorMessage: t`Select wallet balance to trade on Solana` };
@@ -424,7 +545,7 @@ export function GmsolOrderTxnSenderProvider({
         if (!session || session.owner !== owner || !orderBatch) {
           return { buttonErrorMessage: t`Unable to prepare order` };
         }
-        const { error } = prepare(orderBatch, session);
+        const { error } = prepare(orderBatch, session, previewGmsolOrderSteps);
         return error ? { buttonErrorMessage: error } : {};
       },
       getIsOrderBatchSendable: (orderBatch) => {

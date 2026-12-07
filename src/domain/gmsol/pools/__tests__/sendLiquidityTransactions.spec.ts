@@ -507,7 +507,8 @@ it("retains actual confirmed preparation through later failures and reload witho
 it("stops resending for an inactive sending session while retaining pending and late confirmation TRD-116", async () => {
   vi.useFakeTimers();
   const other = await generateKeyPairSigner();
-  for (const cause of ["wallet", "network", "flag", "intent", "unchanged"] as const) {
+  for (const cause of ["wallet", "network", "flag", "trading", "intent", "unchanged"] as const) {
+    mocks.trading = true;
     localStorage.clear();
     mocks.enabled = true;
     mocks.send.mockClear();
@@ -523,6 +524,7 @@ it("stops resending for an inactive sending session while retaining pending and 
       solanaActiveSession.publishWallet({ address: other.address, walletId: "other", signTransaction: sign });
     if (cause === "network") setIsSolanaNetworkSelected(false);
     if (cause === "flag") mocks.enabled = false;
+    if (cause === "trading") mocks.trading = false;
     if (cause === "intent") intentCurrent = false;
     await vi.advanceTimersByTimeAsync(5000);
     expect.soft(mocks.send.mock.calls.length, cause).toBe(cause === "intent" || cause === "unchanged" ? 3 : 1);

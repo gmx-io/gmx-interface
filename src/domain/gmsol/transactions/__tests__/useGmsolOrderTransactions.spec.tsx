@@ -406,6 +406,34 @@ describe("reconciling a stored record", () => {
       );
     }
   );
+
+  it.each([
+    ["create", confirmed, { signatures: [orders] }],
+    ["prepare", confirmed, { confirmedSignatures: [orders] }],
+    ["create", failed, { errorContext: "minting" }],
+  ] as const)("keeps another tab's checkpoint after checking %s: row %#", async (operation, status, expected) => {
+    render(
+      <GmxSdkProvider>
+        <Probe />
+      </GmxSdkProvider>
+    );
+    setPendingGmsolSubmission("owner", { signature: orders, operation, orderAddresses: [], origin: undefined });
+    mocks.status.mockReturnValue(status);
+    const submission = state.acquire({ owner: "owner", holder: "check" })!;
+    const check = submission.checkPending();
+    const replacement = {
+      signature: setup,
+      operation: "cancel",
+      orderAddresses: [],
+      origin: "cancel",
+    } satisfies PendingGmsolSubmission;
+    setPendingGmsolSubmission("owner", replacement);
+    const outcome = await check.catch((error: unknown) => error);
+    act(() => submission.release());
+
+    expect(outcome).toMatchObject(expected);
+    expect(getPendingGmsolSubmission("owner")).toEqual(replacement);
+  });
 });
 
 describe("settling an earlier order", () => {

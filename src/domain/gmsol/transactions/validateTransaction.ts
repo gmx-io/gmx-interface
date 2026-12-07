@@ -182,6 +182,28 @@ function assertCreateParams(
   }
 }
 
+export async function assertGmsolPositionPreparation(
+  decoded: { name: string; reader: SolanaInstructionReader; accounts: Record<string, string> },
+  order: GmsolCreateOrder,
+  owner: string
+) {
+  requireGmsol(decoded.name === "prepare_position", "Expected position preparation");
+  assertCreateParams(readCreateOrderParams(decoded.reader), order, true);
+  decoded.reader.end();
+  assertAccounts(decoded.accounts, {
+    owner,
+    store: GMSOL_STORE_ADDRESS,
+    market: await getGmsolMarketAddress(order.market.marketTokenAddress),
+    position: await getGmsolPositionAddress({
+      owner,
+      marketToken: order.market.marketTokenAddress,
+      collateralToken: order.collateralToken,
+      isLong: order.isLong,
+    }),
+    system_program: SOLANA_SYSTEM_PROGRAM_ID,
+  });
+}
+
 export function assertGmsolOrderOwner(order: GmsolOrderAccounts, owner: string) {
   requireGmsol(
     order.owner === owner && order.receiver === owner && order.rentReceiver === owner,
@@ -194,6 +216,15 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
   requireGmsol(plan.groups.length > 0 && plan.groups.every((group) => group.length > 0), "Empty transaction plan");
   requireGmsol(plan.groups.flat().length <= GMSOL_MAX_TRANSACTIONS_PER_ACTION, "Too many transactions in one action");
   const action = plan.action;
+  if (
+    action.type === "create" &&
+    action.orders.some((order) => order.kind === "MarketIncrease" && order.sizeDeltaUsd === 0n)
+  ) {
+    requireGmsol(
+      action.orders.length === 1 && plan.groups.length === 1 && plan.groups[0].length === 1,
+      "A collateral deposit must check the existing position in its only transaction"
+    );
+  }
   const owner = address(plan.owner);
   const program = GMSOL_STORE_PROGRAM_ID;
   const user = await getGmsolUserAddress(owner);
@@ -353,27 +384,13 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           createdAccounts.user++;
         } else if (decoded.name === "prepare_position") {
           requireGmsol(action.type === "create", "Unexpected position preparation");
-          const params = readCreateOrderParams(r);
-          const order = action.orders.find(
-            (order) =>
-              isGmsolIncreaseKind(order.kind) &&
-              GMSOL_POSITION_ORDER_KIND_IDS[order.kind] === params.kind &&
-              order.isLong === params.isLong
+          // An atomic batch starts with the only increase. Deposits must never recreate their target.
+          const order = action.orders[0];
+          requireGmsol(
+            order && isGmsolIncreaseKind(order.kind) && order.sizeDeltaUsd > 0n,
+            "Unexpected prepared position"
           );
-          requireGmsol(order, "Unexpected prepared position");
-          assertCreateParams(params, order, true);
-          assertAccounts(a, {
-            owner,
-            store: GMSOL_STORE_ADDRESS,
-            market: await getGmsolMarketAddress(order.market.marketTokenAddress),
-            position: await getGmsolPositionAddress({
-              owner,
-              marketToken: order.market.marketTokenAddress,
-              collateralToken: order.collateralToken,
-              isLong: order.isLong,
-            }),
-            system_program: SOLANA_SYSTEM_PROGRAM_ID,
-          });
+          await assertGmsolPositionPreparation(decoded, order, owner);
           const preparation = getGmsolPositionPreparationCost(
             order.market.longTokenAddress === order.market.shortTokenAddress
           );
