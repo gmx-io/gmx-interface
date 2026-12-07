@@ -81,7 +81,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
       if (field === "sizeUsd") {
         if (nextField) {
           sizeUsd = getDefaultEntryField(USD_DECIMALS, nextField);
-        } else if (prefix !== "limit" && entry.order && !entry.txnType && totalPositionSizeUsd !== undefined) {
+        } else if (prefix !== "limit" && entry.order && totalPositionSizeUsd !== undefined) {
           sizeUsd = getDefaultEntryField(USD_DECIMALS, {
             value: bigMath.min(entry.order.sizeDeltaUsd, totalPositionSizeUsd),
           });
@@ -182,7 +182,7 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
 
           entry.txnType = entry.order ? "update" : "create";
 
-          if (enablePercentage) {
+          if (enablePercentage && field !== "price") {
             if (entry.mode === "fitPercentage" && field !== "percentage") {
               entry.mode = "fitPercentage";
             } else {
