@@ -3212,11 +3212,6 @@ msgstr ""
 msgid "A standard approval transaction is required to continue"
 msgstr ""
 
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-msgid "Insufficient SOL in your wallet for gas."
-msgstr ""
-
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
 msgstr ""
@@ -11434,6 +11429,7 @@ msgstr ""
 msgid "Sell request sent"
 msgstr ""
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr ""

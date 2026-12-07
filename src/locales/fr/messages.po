@@ -3212,11 +3212,6 @@ msgstr "Seules les positions dont le capital utilisé dépasse {0} sont classée
 msgid "A standard approval transaction is required to continue"
 msgstr "Une transaction d'approbation standard est requise pour continuer"
 
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-msgid "Insufficient SOL in your wallet for gas."
-msgstr "Votre portefeuille ne contient pas assez de SOL pour payer le gas."
-
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
 msgstr "Réduisez l'effet de levier pour respecter le maximum autorisé."
@@ -11434,6 +11429,7 @@ msgstr "Modifier le code de parrainage"
 msgid "Sell request sent"
 msgstr "Demande de vente envoyée"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "{tokenSymbol} insuffisant dans votre portefeuille pour le gas."

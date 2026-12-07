@@ -3212,11 +3212,6 @@ msgstr "사용 자본이 {0}을(를) 초과하는 포지션만 순위에 포함�
 msgid "A standard approval transaction is required to continue"
 msgstr "계속하려면 표준 승인 트랜잭션이 필요합니다"
 
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-msgid "Insufficient SOL in your wallet for gas."
-msgstr "지갑에 가스비를 지불할 SOL이 부족합니다."
-
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
 msgstr "허용된 최대 레버리지에 맞게 레버리지를 줄이십시오."
@@ -11434,6 +11429,7 @@ msgstr "추천 코드 편집"
 msgid "Sell request sent"
 msgstr "판매 요청이 전송되었습니다"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "지갑에 Gas용 {tokenSymbol}이(가) 부족합니다."

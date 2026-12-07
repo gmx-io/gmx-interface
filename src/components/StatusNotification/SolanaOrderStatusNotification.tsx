@@ -79,6 +79,7 @@ export function SolanaOrderStatusNotification({
   const titles = state.orders.length
     ? state.orders.map((order) => getOrderStatusTitle(order))
     : [t`Previous order request`];
+  const tokenSymbol = "SOL";
   return (
     <div className="StatusNotification-list">
       {titles.map((title, index) => (
@@ -108,7 +109,7 @@ export function SolanaOrderStatusNotification({
           {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
           {index === 0 && state.insufficientSol && (
             <div className="mt-8 break-words text-typography-secondary">
-              <Trans>Insufficient SOL in your wallet for gas.</Trans>
+              <Trans>Insufficient {tokenSymbol} in your wallet for gas.</Trans>
             </div>
           )}
           {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}

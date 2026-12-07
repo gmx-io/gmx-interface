@@ -3212,11 +3212,6 @@ msgstr "Only positions with over {0} in capital used are ranked.<0/><1/>The capi
 msgid "A standard approval transaction is required to continue"
 msgstr "A standard approval transaction is required to continue"
 
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-msgid "Insufficient SOL in your wallet for gas."
-msgstr "Insufficient SOL in your wallet for gas."
-
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
 msgstr "Decrease leverage to match the max allowed leverage."
@@ -11434,6 +11429,7 @@ msgstr "Edit referral code"
 msgid "Sell request sent"
 msgstr "Sell request sent"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Insufficient {tokenSymbol} in your wallet for gas."
