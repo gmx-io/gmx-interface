@@ -6910,6 +6910,10 @@ msgstr "Some TWAP parts failed to execute and are frozen. They stay open and may
 msgid "{positionTitle} orders"
 msgstr "{positionTitle} orders"
 
+#: src/components/TradeBox/TradeBoxRows/TPSLRows.tsx
+msgid "Newly created TP/SL orders may not execute immediately."
+msgstr "Newly created TP/SL orders may not execute immediately."
+
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Your {walletName} is not available on {0}</0><1/><2>Add {1} to your {walletName}, then reconnect and try again</2>"
 msgstr "<0>Your {walletName} is not available on {0}</0><1/><2>Add {1} to your {walletName}, then reconnect and try again</2>"
@@ -7761,6 +7765,11 @@ msgstr "Create Limit"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "{period} (partial)"
 msgstr "{period} (partial)"
+
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created stop market orders may not execute immediately."
+msgstr "Newly created stop market orders may not execute immediately."
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -9138,6 +9147,11 @@ msgstr "TP/SL orders exceed the position"
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "pay"
 msgstr "pay"
+
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created limit orders may not execute immediately."
+msgstr "Newly created limit orders may not execute immediately."
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting with Paxos, usually 2–10 min..."
