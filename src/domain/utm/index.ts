@@ -12,7 +12,7 @@ type UtmParams = {
   utmString?: string;
 };
 
-const UTM_KEYS = ["source", "medium", "campaign", "term", "content"] as const;
+export const UTM_KEYS = ["source", "medium", "campaign", "term", "content"] as const;
 const MAX_UTM_VALUE_LENGTH = 50;
 
 function writeStoredUtmParams(params: UtmParams) {

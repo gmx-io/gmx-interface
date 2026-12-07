@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { UTM_PARAMS_KEY } from "config/localStorage";
 import type { UserAnalyticsEventItem } from "lib/oracleKeeperFetcher";
 
 import { userAnalytics } from "../UserAnalytics";
@@ -13,6 +14,7 @@ vi.mock("../../metrics/Metrics", () => ({
 describe("UserAnalytics", () => {
   afterEach(() => {
     vi.useRealTimers();
+    localStorage.clear();
   });
 
   it("sends the events from before the common params once, also when the analytics request fails TRD-164", async () => {
@@ -31,5 +33,23 @@ describe("UserAnalytics", () => {
     expect(
       sendBatchItems.mock.calls[0][0].map((item: UserAnalyticsEventItem) => item.payload.customFields.action)
     ).toEqual(["DailyState", "Tap"]);
+  });
+
+  it("forwards stored campaign tags as single values that cannot add a referral code TRD-308", () => {
+    localStorage.setItem(
+      UTM_PARAMS_KEY,
+      JSON.stringify({
+        campaign: "spring&ref=ATTACKER",
+        content: "x#/trade?ref=ATTACKER",
+        utmString: "utm_campaign=spring&ref=ATTACKER&utm_content=x#/trade?ref=ATTACKER",
+      })
+    );
+
+    const url = new URL(`https://app.gmx.io/trade?${userAnalytics.getSessionForwardParams()}&ref=SHARECODE`);
+
+    expect(url.hash).toBe("");
+    expect(url.searchParams.getAll("ref")).toEqual(["SHARECODE"]);
+    expect(url.searchParams.get("utm_campaign")).toBe("spring&ref=ATTACKER");
+    expect(url.searchParams.get("utm_content")).toBe("x#/trade?ref=ATTACKER");
   });
 });
