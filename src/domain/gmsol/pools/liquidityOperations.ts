@@ -242,13 +242,16 @@ export class LiquidityOperations {
       this.read(owner);
       return true;
     } catch (error) {
-      // A check for an older request must not overwrite a newer request's state with its error.
-      const current = this.get(owner).submission;
-      if (
-        getSolanaRpcUrl() !== rpcUrl ||
-        (before && (current?.request !== before.request || current.signature !== before.signature))
-      )
+      // Storage may have changed in another tab before this runtime reads it.
+      if (getSolanaRpcUrl() !== rpcUrl) return false;
+      let current: GmsolLiquiditySubmission | undefined;
+      try {
+        current = getGmsolLiquiditySubmission(owner);
+      } catch (storageError) {
+        this.setGlobalError(owner, getGmsolLiquidityErrorMessage(storageError));
         return false;
+      }
+      if (before && (current?.request !== before.request || current.signature !== before.signature)) return false;
       if (error instanceof GmsolLiquidityPendingError) this.update(owner, { stage: "confirming", error: undefined });
       else this.setGlobalError(owner, getGmsolLiquidityErrorMessage(error));
       return false;

@@ -791,8 +791,11 @@ it("isolates unknown dismissal from late checks and replacement requests TRD-116
       solanaActiveSession.publishWallet({ address: signer.address, walletId: "changed", signTransaction: sign });
     else {
       saveGmsolLiquiditySubmission(replacement);
-      runtime.read(signer.address);
-      runtime.update(signer.address, { stage: "confirming", error: undefined });
+      // A different tab can replace storage before this runtime observes it.
+      if (resolution === "return") {
+        runtime.read(signer.address);
+        runtime.update(signer.address, { stage: "confirming", error: undefined });
+      }
     }
     release();
     await checking;
