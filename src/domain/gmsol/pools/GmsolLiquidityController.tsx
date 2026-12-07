@@ -34,10 +34,10 @@ import type {
   PoolLiquidityFormState,
 } from "domain/gmsol/pools/poolLiquidityForm";
 import { getMarketIndexName } from "domain/synthetics/markets";
-import { convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { getLpDepositSlippageAmount } from "domain/synthetics/markets/lpMinOutput";
 import { Mode, Operation } from "domain/synthetics/markets/types";
+import { convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import type { TokenData } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
 import { expandDecimals, formatAmountFree, parseValue } from "lib/numbers";
@@ -49,9 +49,9 @@ import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { useSolanaTradingEnabled } from "../useSolanaTradingEnabled";
 import { useGmsolPools } from "./GmsolPoolsContext";
 import { WRAPPED_SOL_MINT } from "./liquidityAddresses";
+import { getGmsolLiquidityDisplay } from "./liquidityDisplay";
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
 import { getGmsolDepositAmounts, getGmsolLiquidityQuoteAmounts } from "./liquidityFormAmounts";
-import { getGmsolLiquidityDisplay } from "./liquidityDisplay";
 import { liquidityOperations } from "./liquidityOperations";
 import { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
 import { getGmsolShiftTargets } from "./shiftMarkets";
@@ -347,7 +347,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     ((operationState.failedIntent !== undefined && operationState.failedIntent !== intent) ||
       (operationState.terminalIdentity !== undefined &&
         (operationState.terminalIdentity.glv ?? operationState.terminalIdentity.market) !== poolAddress));
-  const operationStage = isUnrelatedTerminal || isUnrelatedFailure ? "idle" : operationState.stage;
+  const operationStage =
+    isUnrelatedTerminal || isUnrelatedFailure || operationState.stage === "dismissed" ? "idle" : operationState.stage;
   const operationError =
     isUnrelatedTerminal || isUnrelatedFailure || (review && !submission && !operationState.busy)
       ? undefined
@@ -358,6 +359,12 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     setError(undefined);
     setStage("idle");
   }, [intent, session]);
+  useEffect(() => {
+    if (submission || operationState.stage === "dismissed") {
+      setPrepared(undefined);
+      setStage("idle");
+    }
+  }, [submission, operationState.stage]);
   const refetchPools = pools.refetch;
   const refreshBalances = pools.refreshWalletBalances;
   const refresh = useCallback(async () => {
@@ -434,7 +441,16 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       : undefined;
   const handleReview = () =>
     void run(async () => {
-      if (!pools.sdk || !preview.quote || !quoteReady || !wallet.address || !session || submission || balanceError)
+      if (
+        !pools.sdk ||
+        !preview.quote ||
+        !quoteReady ||
+        !wallet.address ||
+        !session ||
+        submission ||
+        operationState.busy ||
+        balanceError
+      )
         return;
       const snapshotIntent = intent;
       const snapshotSession = session;
@@ -444,7 +460,16 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         quote: preview.quote,
         owner: wallet.address,
       });
-      if (!mounted.current || latest.current.intent !== snapshotIntent || latest.current.session !== snapshotSession)
+      const currentOperation = liquidityOperations.get(wallet.address);
+      if (
+        !mounted.current ||
+        latest.current.intent !== snapshotIntent ||
+        latest.current.session !== snapshotSession ||
+        !latest.current.ready ||
+        currentOperation.busy ||
+        currentOperation.submission ||
+        currentOperation.terminalIdentity?.request !== operationState.terminalIdentity?.request
+      )
         return;
       setPrepared({ plan: next, intent: snapshotIntent, session: snapshotSession });
       setStage("review");
@@ -456,7 +481,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     }
   };
   const handleConfirm = () => {
-    if (!review || !latest.current.ready) return;
+    if (!review || !latest.current.ready || submission || operationState.busy) return;
     const currentIntent = intent;
     const confirmedSession = session;
     void liquidityOperations.submit(
@@ -479,6 +504,18 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     setError(undefined);
     setStage("idle");
   };
+  const handleDismissUnknown = () =>
+    void run(async () => {
+      if (!submission || !session) return;
+      if (!(await liquidityOperations.dismissUnknown({ submission, session }))) return;
+      if (!mounted.current || latest.current.intent !== intent || latest.current.session !== session) return;
+      setPrepared(undefined);
+      setFirstValue("");
+      setSecondValue("");
+      setLpValue("");
+      setError(undefined);
+      setStage("idle");
+    });
   const displayError =
     (!isSolanaTradingEnabled ? t`Solana trading is unavailable` : undefined) ??
     error ??
@@ -556,7 +593,14 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     busy: busy || operationState.busy || sharedBusy,
     error: displayError,
     canReview: Boolean(
-      quoteReady && !balanceError && wallet.address && wallet.signTransaction && !submission && !sharedBusy && !busy
+      quoteReady &&
+        !balanceError &&
+        wallet.address &&
+        wallet.signTransaction &&
+        !submission &&
+        !operationState.busy &&
+        !sharedBusy &&
+        !busy
     ),
     stage: displayStage,
     recoveryWrappedLamports: submission && !submission.signature ? BigInt(submission.wrappedLamports) : undefined,
@@ -564,6 +608,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     onReview: handleReview,
     onCloseReview: handleCloseReview,
     onConfirm: handleConfirm,
+    unknownSignature: operationStage === "unknown" ? submission?.signature : undefined,
+    onDismissUnknown: operationStage === "unknown" && submission?.signature ? handleDismissUnknown : undefined,
     onCheckStatus: submission && wallet.address ? () => void liquidityOperations.check(wallet.address!) : undefined,
     onAcknowledgePreparation: submission && !submission.signature ? handleAcknowledgePreparation : undefined,
   });

@@ -57,6 +57,7 @@ const mocks = vi.hoisted(() => ({
   } | null,
   simulate: vi.fn(),
   send: vi.fn(),
+  statuses: vi.fn(),
   history: vi.fn(),
   transaction: vi.fn(),
 }));
@@ -86,7 +87,7 @@ vi.mock("lib/solana/rpc", () => ({
     getSignaturesForAddress: (...args: unknown[]) => ({ send: async () => mocks.history(...args) }),
     getTransaction: (...args: unknown[]) => ({ send: async () => mocks.transaction(...args) }),
     getSignatureStatuses: () => ({
-      send: async () => ({ context: { slot: mocks.contextSlot }, value: [mocks.status] }),
+      send: async () => mocks.statuses(),
     }),
   }),
 }));
@@ -110,6 +111,9 @@ beforeEach(async () => {
   mocks.height = 100n;
   mocks.contextSlot = 200n;
   mocks.history.mockReset().mockResolvedValue([]);
+  mocks.statuses
+    .mockReset()
+    .mockImplementation(async () => ({ context: { slot: mocks.contextSlot }, value: [mocks.status] }));
   mocks.transaction.mockReset();
   mocks.blockhash = "11111111111111111111111111111111";
   mocks.status = { slot: 200n, err: null, confirmationStatus: "confirmed" };
@@ -628,9 +632,9 @@ it("retains accepted requests and recovers keeper outcomes when creation history
         mocks.contextSlot = 10001n;
         await runtime.check(signer.address);
         if (outcome === "pending") {
-          expect.soft(runtime.get(signer.address).stage).toBe(legacy ? "confirming" : "executionPending");
+          expect.soft(runtime.get(signer.address).stage).toBe(legacy ? "unknown" : "executionPending");
           expect.soft(getGmsolLiquiditySubmission(signer.address)?.signature).toBe(pending.signature);
-          expect.soft(runtime.get(signer.address).error).not.toContain("expired");
+          expect.soft(runtime.get(signer.address).error ?? "").not.toContain("expired");
         } else {
           expect.soft(runtime.get(signer.address).stage).toBe(outcome);
           expect.soft(runtime.get(signer.address).terminalSignature).toBe(keeper);
@@ -639,5 +643,163 @@ it("retains accepted requests and recovers keeper outcomes when creation history
         }
       }
     }
+  }
+});
+
+it("releases an unknown request only after explicit confirmation and does not restore its lock TRD-116", async () => {
+  vi.useFakeTimers();
+  setIsSolanaNetworkSelected(true);
+  solanaActiveSession.publishWallet({ address: signer.address, walletId: "test", signTransaction: sign });
+  mocks.status = null;
+  const runtime = new LiquidityOperations();
+  const sending = runtime.submit(plan, "original-intent", () => true);
+  await vi.waitFor(() => expect(mocks.send).toHaveBeenCalled());
+  await vi.advanceTimersByTimeAsync(130000);
+  await sending;
+  const broadcasts = mocks.send.mock.calls.length;
+  const pending = getGmsolLiquiditySubmission(signer.address)!;
+  expect(pending.signature).toBeDefined();
+  mocks.height = 9000n;
+  mocks.contextSlot = 10001n;
+  const recovered = new LiquidityOperations();
+  const refresh = vi.fn(async () => undefined);
+  recovered.restore(signer.address, refresh);
+  await recovered.check(signer.address);
+  expect(recovered.get(signer.address).stage).toBe("unknown");
+  expect(getGmsolLiquiditySubmission(signer.address)?.signature).toBe(pending.signature);
+  expect(await recovered.dismissUnknown({ submission: pending, session: solanaActiveSession.getSession()! })).toBe(
+    true
+  );
+  expect(getGmsolLiquiditySubmission(signer.address)).toBeUndefined();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  const checks = mocks.history.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(mocks.history).toHaveBeenCalledTimes(checks);
+  expect(recovered.get(signer.address)).toMatchObject({ stage: "dismissed", submission: undefined });
+  const reloaded = new LiquidityOperations();
+  reloaded.restore(signer.address, refresh);
+  expect(reloaded.get(signer.address)).toMatchObject({ stage: "idle", submission: undefined });
+  expect(mocks.send).toHaveBeenCalledTimes(broadcasts);
+});
+
+it("keeps confirmation, expiry, storage and session evidence authoritative when dismissing TRD-116", async () => {
+  vi.useFakeTimers();
+  await send();
+  const original = getGmsolLiquiditySubmission(signer.address)!;
+  const { confirmedRequestSlot: _confirmed, ...unconfirmed } = original;
+  for (const scenario of [
+    "legacy",
+    "valid",
+    "processed",
+    "confirmed",
+    "confirmedDuringCheck",
+    "expired",
+    "behind",
+    "rpcFailure",
+    "removeFailure",
+    "session",
+    "flag",
+  ] as const) {
+    vi.clearAllTimers();
+    localStorage.clear();
+    mocks.enabled = true;
+    mocks.height = scenario === "valid" ? 100n : 9000n;
+    mocks.contextSlot = scenario === "expired" ? 250n : scenario === "behind" ? 100n : 10001n;
+    mocks.status =
+      scenario === "processed"
+        ? { slot: 200n, err: null, confirmationStatus: "processed" }
+        : scenario === "confirmed"
+          ? { slot: 200n, err: null, confirmationStatus: "confirmed" }
+          : null;
+    mocks.history.mockReset().mockResolvedValue([]);
+    const record = {
+      ...unconfirmed,
+      ...(scenario === "legacy" ? { lastValidBlockHeight: undefined, broadcastSlot: undefined } : {}),
+    };
+    saveGmsolLiquiditySubmission(record);
+    setIsSolanaNetworkSelected(true);
+    solanaActiveSession.publishWallet({ address: signer.address, walletId: scenario, signTransaction: sign });
+    const session = solanaActiveSession.getSession()!;
+    const runtime = new LiquidityOperations();
+    runtime.restore(signer.address, async () => undefined);
+    if (scenario === "rpcFailure") mocks.history.mockRejectedValue(new Error("RPC unavailable"));
+    if (scenario === "confirmedDuringCheck") {
+      mocks.statuses
+        .mockResolvedValueOnce({ context: { slot: mocks.contextSlot }, value: [null] })
+        .mockResolvedValueOnce({
+          context: { slot: mocks.contextSlot },
+          value: [{ slot: 210n, err: null, confirmationStatus: "confirmed" }],
+        });
+    }
+    await runtime.check(signer.address);
+    if (scenario === "session")
+      solanaActiveSession.publishWallet({ address: signer.address, walletId: "changed", signTransaction: sign });
+    if (scenario === "flag") mocks.enabled = false;
+    const removal = vi.spyOn(localStorage, "removeItem");
+    if (scenario === "removeFailure") removal.mockImplementation(() => undefined);
+    try {
+      const dismiss = runtime.dismissUnknown({ submission: record, session });
+      if (scenario === "removeFailure")
+        await expect(dismiss).rejects.toThrow("Unable to clear pending pool transaction");
+      else expect(await dismiss, scenario).toBe(scenario === "legacy");
+      const current = getGmsolLiquiditySubmission(signer.address);
+      expect(Boolean(current), scenario).toBe(scenario !== "legacy" && scenario !== "expired");
+      if (scenario === "confirmed" || scenario === "confirmedDuringCheck") {
+        expect(runtime.get(signer.address).stage, scenario).toBe("executionPending");
+        expect(current?.confirmedRequestSlot).toBeDefined();
+      }
+    } finally {
+      removal.mockRestore();
+    }
+  }
+});
+
+it("isolates unknown dismissal from late checks and replacement requests TRD-116", async () => {
+  vi.useFakeTimers();
+  await send();
+  const { confirmedRequestSlot: _confirmed, ...record } = getGmsolLiquiditySubmission(signer.address)!;
+  mocks.height = 9000n;
+  mocks.contextSlot = 10001n;
+  mocks.status = null;
+  setIsSolanaNetworkSelected(true);
+  solanaActiveSession.publishWallet({ address: signer.address, walletId: "test", signTransaction: sign });
+  const session = solanaActiveSession.getSession()!;
+  for (const resolution of ["return", "throw", "switchSession"] as const) {
+    vi.clearAllTimers();
+    saveGmsolLiquiditySubmission(record);
+    mocks.history.mockReset().mockResolvedValue([]);
+    const runtime = new LiquidityOperations();
+    runtime.restore(signer.address, async () => undefined);
+    await runtime.check(signer.address);
+    expect(runtime.get(signer.address).stage).toBe("unknown");
+    let release!: () => void;
+    mocks.history.mockImplementationOnce(
+      () =>
+        new Promise<unknown[]>((resolve, reject) => {
+          release = () => (resolution === "throw" ? reject(new Error("Old RPC failed")) : resolve([]));
+        })
+    );
+    const checking = runtime.check(signer.address);
+    const dismissal = runtime.dismissUnknown({ submission: record, session });
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    const replacement = {
+      ...record,
+      request: GMSOL_STORE_ADDRESS,
+      identity: { ...record.identity!, request: GMSOL_STORE_ADDRESS },
+    };
+    if (resolution === "switchSession")
+      solanaActiveSession.publishWallet({ address: signer.address, walletId: "changed", signTransaction: sign });
+    else {
+      saveGmsolLiquiditySubmission(replacement);
+      runtime.read(signer.address);
+      runtime.update(signer.address, { stage: "confirming", error: undefined });
+    }
+    release();
+    await checking;
+    expect(await dismissal).toBe(false);
+    expect(getGmsolLiquiditySubmission(signer.address)?.request).toBe(
+      resolution === "switchSession" ? record.request : replacement.request
+    );
+    expect(runtime.get(signer.address).error).toBeUndefined();
   }
 });

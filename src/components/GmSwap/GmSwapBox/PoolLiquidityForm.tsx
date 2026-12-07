@@ -1,15 +1,14 @@
 import { msg, t, Trans } from "@lingui/macro";
-import { useMemo } from "react";
-
 import cx from "classnames";
+import { useMemo, useState } from "react";
 
-import { SOLANA_NETWORK_ID } from "config/chains";
+import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import type { PoolLiquidityFormState } from "domain/gmsol/pools/poolLiquidityForm";
 import { WALLET_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { getGlvOrMarketAddress } from "domain/synthetics/markets";
-import { convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import { Mode, Operation } from "domain/synthetics/markets/types";
+import { convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import { useLocalizedMap } from "lib/i18n";
 import { formatAmount, formatAmountFree } from "lib/numbers";
 
@@ -19,10 +18,11 @@ import BuyInputSection from "components/BuyInputSection/BuyInputSection";
 import Checkbox from "components/Checkbox/Checkbox";
 import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import ExchangeInfoRow from "components/ExchangeInfoRow/ExchangeInfoRow";
+import ExternalLink from "components/ExternalLink/ExternalLink";
 import { PoolSelector } from "components/MarketSelector/PoolSelector";
+import Modal from "components/Modal/Modal";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
-import Modal from "components/Modal/Modal";
 import Tabs from "components/Tabs/Tabs";
 import TokenWithIcon from "components/TokenIcon/TokenWithIcon";
 import TokenSelector from "components/TokenSelector/TokenSelector";
@@ -37,6 +37,12 @@ const MODE_LABELS = { [Mode.Single]: msg`Single`, [Mode.Pair]: msg`Pair` };
 
 export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) {
   const { openConnectModal } = useConnectModal();
+  const [dismissal, setDismissal] = useState<{ signature: string; confirm: () => void }>();
+  const unknownTransactionLink = state.unknownSignature ? (
+    <ExternalLink href={`${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${state.unknownSignature}`}>
+      <Trans>View transaction</Trans>
+    </ExternalLink>
+  ) : undefined;
   const isDeposit = state.operation === Operation.Deposit;
   const labels = useLocalizedMap(MODE_LABELS);
   const modeOptions = useMemo(
@@ -277,6 +283,23 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
               <Trans>Pool request confirmed. Waiting for execution.</Trans>
             </AlertInfo>
           )}
+          {state.unknownSignature && (
+            <AlertInfo type="warning">
+              <Trans>
+                Pool transaction result is unknown. Check the transaction before submitting another request.
+              </Trans>
+              <div>{unknownTransactionLink}</div>
+            </AlertInfo>
+          )}
+          {state.onDismissUnknown && state.unknownSignature && (
+            <Button
+              variant="secondary"
+              disabled={state.busy}
+              onClick={() => setDismissal({ signature: state.unknownSignature!, confirm: state.onDismissUnknown! })}
+            >
+              <Trans>Stop tracking transaction</Trans>
+            </Button>
+          )}
           {state.recoveryWrappedLamports !== undefined && (
             <AlertInfo type="warning">
               <Trans>Account setup completed. Review your balances before retrying.</Trans>
@@ -336,6 +359,28 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           </>
         }
       />
+      <Modal
+        isVisible={Boolean(dismissal && dismissal.signature === state.unknownSignature)}
+        setIsVisible={(visible) => {
+          if (!visible && !state.busy) setDismissal(undefined);
+        }}
+        label={t`Stop tracking transaction`}
+      >
+        <div className="flex flex-col gap-16">
+          <AlertInfo type="warning">
+            <Trans>
+              Stopping local tracking does not cancel the transaction. The original request may have executed or may
+              complete later. Submitting again could repeat the operation. Check the transaction and your balances
+              first.
+            </Trans>
+          </AlertInfo>
+          {unknownTransactionLink}
+          {state.error && <AlertInfo type="warning">{state.error}</AlertInfo>}
+          <Button variant="primary-action" disabled={state.busy} onClick={dismissal?.confirm}>
+            <Trans>Stop tracking and unlock Pools</Trans>
+          </Button>
+        </div>
+      </Modal>
       <Modal
         isVisible={state.stage === "review" || (state.busy && Boolean(state.funding))}
         setIsVisible={(visible) => {

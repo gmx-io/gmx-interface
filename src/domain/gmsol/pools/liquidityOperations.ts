@@ -2,7 +2,7 @@ import { t } from "@lingui/macro";
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { getSolanaRpcUrl } from "config/rpc";
-import { solanaActiveSession } from "lib/solana/activeSession";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
 
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
@@ -28,6 +28,8 @@ type Stage =
   | "simulating"
   | "signing"
   | "confirming"
+  | "unknown"
+  | "dismissed"
   | "executionPending"
   | "completed"
   | "cancelled"
@@ -58,7 +60,7 @@ export class LiquidityOperations {
   private operations = new Map<string, LiquidityOperation>();
   private listeners = new Set<() => void>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
-  private checking = new Set<string>();
+  private checking = new Map<string, Promise<boolean>>();
   private refreshers = new Map<string, () => Promise<unknown>>();
   private intents = new Map<string, string>();
   private notifications = new Map<
@@ -137,26 +139,37 @@ export class LiquidityOperations {
       this.setGlobalError(owner, t`Pool balances could not be refreshed. Please refresh the page.`);
     }
   }
-  async check(owner: string) {
-    if (this.checking.has(owner) || this.get(owner).busy) return;
+  check(owner: string): Promise<boolean> {
+    const current = this.checking.get(owner);
+    if (current) return current;
+    const checking = this.checkPending(owner).finally(() => {
+      this.checking.delete(owner);
+      if (this.get(owner).submission?.signature) this.schedule(owner);
+    });
+    this.checking.set(owner, checking);
+    return checking;
+  }
+  private async checkPending(owner: string): Promise<boolean> {
+    if (this.get(owner).busy) return false;
     if (!getIsSolanaNetworkEnabled() || document.visibilityState === "hidden") {
       this.schedule(owner);
-      return;
+      return false;
     }
-    this.checking.add(owner);
     const rpcUrl = getSolanaRpcUrl();
+    let before: GmsolLiquiditySubmission | undefined;
     try {
-      const before = getGmsolLiquiditySubmission(owner);
+      before = getGmsolLiquiditySubmission(owner);
       if (!before) {
         this.update(owner, { submission: undefined });
-        return;
+        return false;
       }
       const outcome =
         before.kind === "request" && before.identity
           ? await fetchGmsolLiquidityRequestOutcome(before.identity, before.signature)
           : undefined;
       const current = getGmsolLiquiditySubmission(owner);
-      if (current?.request !== before.request || current.signature !== before.signature) return;
+      if (current?.request !== before.request || current.signature !== before.signature || getSolanaRpcUrl() !== rpcUrl)
+        return false;
       if (outcome && outcome.status !== "pending") {
         poolHoldingsSlotTracker.requireSlot(owner, outcome.slot, rpcUrl);
         clearGmsolLiquiditySubmission(owner, before.request);
@@ -174,13 +187,19 @@ export class LiquidityOperations {
         this.intents.delete(owner);
         await this.refresh(owner);
         this.read(owner);
-        return;
+        return true;
       }
       const result = await reconcileGmsolLiquiditySubmission(owner);
-      if (result && "slot" in result && result.slot !== undefined)
-        poolHoldingsSlotTracker.requireSlot(owner, result.slot, rpcUrl);
       const latest = getGmsolLiquiditySubmission(owner);
-      if (!result || latest?.request !== before.request || latest.signature !== before.signature) return;
+      if (
+        !result ||
+        latest?.request !== before.request ||
+        latest.signature !== before.signature ||
+        getSolanaRpcUrl() !== rpcUrl
+      )
+        return false;
+      if ("slot" in result && result.slot !== undefined)
+        poolHoldingsSlotTracker.requireSlot(owner, result.slot, rpcUrl);
       if (result.status === "prepared") this.update(owner, { stage: "prepared" });
       else if (result.status === "failed" || result.status === "expired") {
         if (result.confirmedSignatures.length) {
@@ -202,6 +221,8 @@ export class LiquidityOperations {
               : t`Pool transaction expired before it landed`,
         });
         await this.refresh(owner);
+      } else if (result.status === "unknown") {
+        this.update(owner, { stage: "unknown", error: undefined });
       } else if (result.kind === "prepare") {
         saveGmsolLiquiditySubmission(confirmLiquidityPreparation(result));
         this.update(owner, { stage: "prepared" });
@@ -219,13 +240,63 @@ export class LiquidityOperations {
         });
       }
       this.read(owner);
+      return true;
     } catch (error) {
+      // A check for an older request must not overwrite a newer request's state with its error.
+      const current = this.get(owner).submission;
+      if (
+        getSolanaRpcUrl() !== rpcUrl ||
+        (before && (current?.request !== before.request || current.signature !== before.signature))
+      )
+        return false;
       if (error instanceof GmsolLiquidityPendingError) this.update(owner, { stage: "confirming", error: undefined });
       else this.setGlobalError(owner, getGmsolLiquidityErrorMessage(error));
-    } finally {
-      this.checking.delete(owner);
-      if (this.get(owner).submission?.signature) this.schedule(owner);
+      return false;
     }
+  }
+  async dismissUnknown({
+    submission,
+    session,
+  }: {
+    submission: GmsolLiquiditySubmission;
+    session: ActiveSolanaSession;
+  }) {
+    const owner = submission.owner;
+    if (
+      !getIsSolanaNetworkEnabled() ||
+      !solanaActiveSession.getIsCurrent(session) ||
+      session.owner !== owner ||
+      this.get(owner).busy
+    )
+      return false;
+    if (!(await this.check(owner))) return false;
+    const current = getGmsolLiquiditySubmission(owner);
+    if (
+      !getIsSolanaNetworkEnabled() ||
+      !solanaActiveSession.getIsCurrent(session) ||
+      this.get(owner).busy ||
+      this.get(owner).stage !== "unknown" ||
+      current?.request !== submission.request ||
+      current.signature !== submission.signature
+    )
+      return false;
+    clearGmsolLiquiditySubmission(owner, submission.request);
+    const timer = this.timers.get(owner);
+    if (timer !== undefined) clearTimeout(timer);
+    this.timers.delete(owner);
+    this.intents.delete(owner);
+    this.update(owner, {
+      ...EMPTY,
+      busy: true,
+      stage: "dismissed",
+      terminalIdentity: submission.identity,
+      creationSignature: submission.signature,
+      terminalSignature: undefined,
+      failedIntent: undefined,
+    });
+    await this.refresh(owner);
+    this.update(owner, { busy: false });
+    return true;
   }
   async submit(
     plan: Awaited<ReturnType<typeof prepareGmsolLiquidityTransactions>>,

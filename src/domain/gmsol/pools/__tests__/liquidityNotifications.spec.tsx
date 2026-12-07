@@ -93,6 +93,13 @@ it("keeps request and keeper links in the shared notification across recovery ou
     expect(view.container.querySelector("a")?.href).toBe(txUrl(signature));
     expect(view.container.textContent).not.toContain("Old request error");
     const pending = getGmsolLiquiditySubmission(owner)!;
+    act(() => runtime.update(owner, { stage: "unknown" }));
+    expect(view.container.textContent).toContain("Pool transaction result is unknown");
+    expect(view.container.querySelectorAll(".spin")).toHaveLength(0);
+    expect(view.container.querySelector("a")?.href).toBe(txUrl(signature));
+    act(() => runtime.update(owner, { stage: "dismissed", terminalIdentity: identity, creationSignature: signature }));
+    expect(view.container.textContent).toContain("Local tracking stopped. This does not cancel the transaction.");
+    expect(getGmsolLiquiditySubmission(owner)?.signature).toBe(signature);
     act(() =>
       runtime.update(owner, { submission: { ...pending, confirmedRequestSlot: "100" }, stage: "executionPending" })
     );

@@ -207,24 +207,38 @@ it("does not submit when a funding failure is corrected and preview is retried T
   expect(mocks.submit).not.toHaveBeenCalled();
 });
 
-it.each(["amount", "connector"])("refuses confirmation after the reviewed %s changes TRD-116", async (change) => {
-  mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
-  const view = render(<Consumer />);
-  act(() => state.onReview());
-  await waitFor(() => expect(state.stage).toBe("review"));
-  act(() => {
-    if (change === "amount") mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "2";
-    else {
-      mocks.wallet = { ...mocks.wallet, walletId: "Solflare" };
-      solanaActiveSession.publishWallet(mocks.wallet);
-    }
-    view.rerender(<Consumer />);
-  });
-  expect(state.funding).toBeUndefined();
-  expect(state.stage).toBe("idle");
-  act(() => state.onConfirm());
-  expect(mocks.submit).not.toHaveBeenCalled();
-});
+it.each(["amount", "connector", "dismissal"])(
+  "refuses confirmation after the reviewed %s changes TRD-116",
+  async (change) => {
+    mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
+    const view = render(<Consumer />);
+    act(() => state.onReview());
+    await waitFor(() => expect(state.stage).toBe("review"));
+    act(() => {
+      if (change === "amount") mocks.selectors.selectPoolsDetailsFirstTokenInputValue = "2";
+      else if (change === "dismissal") {
+        currentOperation = {
+          ...EMPTY_OPERATION,
+          stage: "dismissed",
+          terminalIdentity: {
+            owner: "owner",
+            request: "dismissed-request",
+            kind: "deposit",
+            market: market.marketTokenAddress,
+          },
+        };
+      } else {
+        mocks.wallet = { ...mocks.wallet, walletId: "Solflare" };
+        solanaActiveSession.publishWallet(mocks.wallet);
+      }
+      view.rerender(<Consumer />);
+    });
+    expect(state.funding).toBeUndefined();
+    expect(state.stage).toBe("idle");
+    act(() => state.onConfirm());
+    expect(mocks.submit).not.toHaveBeenCalled();
+  }
+);
 
 it("does not carry a previous wallet rejection into a successfully prepared review TRD-116", async () => {
   currentOperation = { ...EMPTY_OPERATION, stage: "failed", error: "Transaction cancelled in wallet." };
@@ -411,7 +425,11 @@ it("revokes existing review and deposit eligibility when the pool becomes disabl
   act(() => state.onReview());
   await waitFor(() => expect(state.stage).toBe("review"));
   mocks.selectors.selectGlvAndMarketsInfoData = {
-    [market.marketTokenAddress]: { marketTokenAddress: market.marketTokenAddress, isDisabled: true },
+    [market.marketTokenAddress]: {
+      marketTokenAddress: market.marketTokenAddress,
+      isDisabled: true,
+      indexToken: { symbol: "SOL" },
+    },
   };
   view.rerender(<Consumer />);
   expect(state.canReview).toBe(false);

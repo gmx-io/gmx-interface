@@ -1,4 +1,4 @@
-import { t } from "@lingui/macro";
+import { t, Trans } from "@lingui/macro";
 import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "react-toastify";
 
@@ -46,6 +46,8 @@ export function showGmsolLiquidityNotification({
     const isTerminalRequest = state.terminalIdentity?.request === identity.request;
     const isCompleted = isTerminalRequest && state.stage === "completed";
     const isCancelled = isTerminalRequest && state.stage === "cancelled";
+    const isDismissed = isTerminalRequest && state.stage === "dismissed";
+    const isUnknown = state.stage === "unknown" || isDismissed;
     const hasError = isCancelled || (isTerminalRequest && state.stage === "failed") || state.stage === "prepared";
     const error = state.terminalIdentity && !isTerminalRequest ? undefined : state.error;
     useToastAutoClose(isCompleted, toastId);
@@ -105,16 +107,27 @@ export function showGmsolLiquidityNotification({
         }
       >
         <TransactionStatus
-          status={isConfirmed ? "success" : hasError ? "error" : "loading"}
-          text={hasError && !isConfirmed ? error ?? t`Order request failed` : sendingText}
+          status={isUnknown ? "muted" : isConfirmed ? "success" : hasError ? "error" : "loading"}
+          text={
+            isUnknown
+              ? t`Pool transaction result is unknown`
+              : hasError && !isConfirmed
+                ? error ?? t`Order request failed`
+                : sendingText
+          }
           txnUrl={txUrl(creationSignature)}
         />
-        {(!hasError || isConfirmed) && (
+        {!isUnknown && (!hasError || isConfirmed) && (
           <TransactionStatus
             status={isCompleted ? "success" : hasError ? "error" : isConfirmed ? "loading" : "muted"}
             text={executionText}
             txnUrl={txUrl(isTerminalRequest ? state.terminalSignature : undefined)}
           />
+        )}
+        {isDismissed && (
+          <div className="mt-8 text-typography-secondary">
+            <Trans>Local tracking stopped. This does not cancel the transaction.</Trans>
+          </div>
         )}
         {error && (!hasError || isConfirmed) && (
           <div className="mt-8 break-words text-typography-secondary">{error}</div>

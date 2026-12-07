@@ -4,7 +4,7 @@ import { address, signature } from "@solana/kit";
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { getSolanaRpc } from "lib/solana/rpc";
 import {
-  isSolanaTransactionExpired,
+  fetchSolanaTransactionExpiry,
   isSolanaStatusConfirmed,
   fetchSolanaSignatureStatus,
 } from "lib/solana/transactionExpiry";
@@ -138,7 +138,10 @@ export function saveGmsolLiquiditySubmission(record: GmsolLiquiditySubmission) {
 }
 
 export function clearGmsolLiquiditySubmission(owner: string, request: string) {
-  if (getGmsolLiquiditySubmission(owner)?.request === request) localStorage.removeItem(key(owner));
+  if (getGmsolLiquiditySubmission(owner)?.request === request) {
+    localStorage.removeItem(key(owner));
+    if (localStorage.getItem(key(owner)) !== null) throw new Error("Unable to clear pending pool transaction");
+  }
 }
 
 export class GmsolLiquidityPendingError extends Error {
@@ -158,7 +161,24 @@ export async function reconcileGmsolLiquiditySubmission(owner: string) {
   if (!pending) return undefined;
   if (!pending.signature) return { ...pending, status: "prepared" as const };
   const rpc = getSolanaRpc();
-  const status = (await fetchSolanaSignatureStatus({ rpc, signature: signature(pending.signature) })).value[0];
+  let status = (await fetchSolanaSignatureStatus({ rpc, signature: signature(pending.signature) })).value[0];
+  let unresolved: "pending" | "unknown" | "expired" = "pending";
+  if (!status && pending.confirmedRequestSlot === undefined) {
+    if (pending.kind === "request" && pending.lastValidBlockHeight === undefined) unresolved = "unknown";
+    else if (pending.lastValidBlockHeight !== undefined) {
+      const expiry = await fetchSolanaTransactionExpiry({
+        signature: pending.signature,
+        lastValidBlockHeight: BigInt(pending.lastValidBlockHeight),
+        broadcastSlot:
+          pending.kind === "request" && pending.broadcastSlot !== undefined ? BigInt(pending.broadcastSlot) : undefined,
+      });
+      if (expiry.status === "observed") status = expiry.signatureStatus;
+      else unresolved = expiry.status;
+      // A legacy request has no recent-cache boundary to prove non-inclusion.
+      if (pending.kind === "request" && pending.broadcastSlot === undefined && unresolved === "expired")
+        unresolved = "unknown";
+    }
+  }
   const current = getGmsolLiquiditySubmission(owner);
   if (current?.request !== pending.request || current.signature !== pending.signature) return undefined;
   if (status && isSolanaStatusConfirmed(status)) {
@@ -172,24 +192,11 @@ export async function reconcileGmsolLiquiditySubmission(owner: string) {
       slot: status.slot,
     };
   }
-  if (
-    !status &&
-    pending.confirmedRequestSlot === undefined &&
-    (pending.kind === "prepare" || pending.broadcastSlot !== undefined) &&
-    pending.lastValidBlockHeight !== undefined &&
-    (await isSolanaTransactionExpired({
-      signature: pending.signature,
-      lastValidBlockHeight: BigInt(pending.lastValidBlockHeight),
-      broadcastSlot:
-        pending.kind === "request" && pending.broadcastSlot !== undefined ? BigInt(pending.broadcastSlot) : undefined,
-    }))
-  ) {
-    return { ...pending, status: "expired" as const };
-  }
+  if (unresolved === "expired") return { ...pending, status: "expired" as const };
   if (pending.kind === "request")
     return {
       ...pending,
-      status: "pending" as const,
+      status: unresolved === "unknown" ? ("unknown" as const) : ("pending" as const),
       slot: pending.confirmedRequestSlot === undefined ? undefined : BigInt(pending.confirmedRequestSlot),
     };
   throw new GmsolLiquidityPendingError(pending);

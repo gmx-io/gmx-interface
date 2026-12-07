@@ -17,7 +17,7 @@ export function isSolanaStatusConfirmed(status: { confirmationStatus: Commitment
 const RECENT_SIGNATURE_STATUS_SLOTS = 300n;
 
 // Beyond the recent cache, missing archival history cannot establish non-inclusion.
-export async function isSolanaTransactionExpired({
+export async function fetchSolanaTransactionExpiry({
   signature,
   lastValidBlockHeight,
   broadcastSlot,
@@ -30,15 +30,20 @@ export async function isSolanaTransactionExpired({
   const finalized = await rpc
     .getEpochInfo({ commitment: "finalized" })
     .send({ abortSignal: AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
-  if (lastValidBlockHeight !== undefined && finalized.blockHeight <= lastValidBlockHeight) return false;
+  if (lastValidBlockHeight !== undefined && finalized.blockHeight <= lastValidBlockHeight)
+    return { status: "pending" as const };
   const {
     context,
     value: [status],
   } = await fetchSolanaSignatureStatus({ rpc, signature: toSignature(signature) });
-  return (
-    status === null &&
-    context.slot >= finalized.absoluteSlot &&
-    (broadcastSlot === undefined ||
-      (context.slot >= broadcastSlot && context.slot - broadcastSlot < RECENT_SIGNATURE_STATUS_SLOTS))
-  );
+  if (status !== null) return { status: "observed" as const, signatureStatus: status };
+  if (context.slot < finalized.absoluteSlot || (broadcastSlot !== undefined && context.slot < broadcastSlot))
+    return { status: "pending" as const };
+  if (broadcastSlot !== undefined && context.slot - broadcastSlot >= RECENT_SIGNATURE_STATUS_SLOTS)
+    return { status: "unknown" as const };
+  return { status: "expired" as const };
+}
+
+export async function isSolanaTransactionExpired(options: Parameters<typeof fetchSolanaTransactionExpiry>[0]) {
+  return (await fetchSolanaTransactionExpiry(options)).status === "expired";
 }

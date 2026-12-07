@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 import type { GlvOrMarketInfo } from "domain/synthetics/markets";
-import type { GmSwapFees } from "domain/synthetics/trade";
 import type { Mode, Operation } from "domain/synthetics/markets/types";
 import type { TokenData, TokensData } from "domain/synthetics/tokens";
+import type { GmSwapFees } from "domain/synthetics/trade";
 
 import type { LiquidityOperation } from "./liquidityOperations";
 
@@ -62,6 +62,8 @@ export type PoolLiquidityFormState = {
   onReview: () => void;
   onConfirm: () => void;
   onCloseReview: () => void;
+  unknownSignature?: string;
+  onDismissUnknown?: () => void;
   onCheckStatus?: () => void;
   onAcknowledgePreparation?: () => void;
 };
