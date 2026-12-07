@@ -16,6 +16,7 @@ import {
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
+import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
 import type { OrderErrorContext } from "lib/errors";
@@ -174,11 +175,42 @@ async function checkGmsolTransactionBeforeSignature({
     fees.every((fee): fee is bigint => fee !== null),
     "Cannot estimate network fees for this blockhash"
   );
+  const simulatedSlot = bigMath.max(simulation.context.slot, minContextSlot ?? 0n);
+  if (fees[0] > 0n && (simulation.value.err === "InvalidAccountForFee" || simulation.value.err === "AccountNotFound")) {
+    let unfundedPayer = false;
+    try {
+      const { value } = await retryUntilSolanaSlotReached(() =>
+        rpc
+          .getMultipleAccounts([address(plan.owner)], {
+            encoding: "base64",
+            commitment: "confirmed",
+            minContextSlot: simulatedSlot,
+          })
+          .send(createRpcRequestOptions())
+      );
+      const payer = value[0];
+      // These errors also describe invalid payers. Only a fresh, complete zero-SOL read proves a shortfall.
+      unfundedPayer =
+        value.length === 1 &&
+        (payer === null ||
+          (payer?.owner === SOLANA_SYSTEM_PROGRAM_ID &&
+            payer.executable === false &&
+            payer.space === 0n &&
+            payer.data[0] === "" &&
+            payer.lamports === 0n));
+    } catch {
+      // Failed diagnostic reads must preserve the original simulation failure.
+    }
+    if (unfundedPayer) {
+      throw new GmsolInsufficientSolError({
+        transactionFailure: { error: simulation.value.err, logs: simulation.value.logs },
+      });
+    }
+  }
   // The simulated balance is after this transaction's fee, rent and transfers; later ones can only be estimated.
   requireGmsolSimulationSuccess(simulation.value);
   const postWallet = simulation.value.accounts?.[0];
   requireGmsol(postWallet, "Simulation did not return the wallet balance");
-  const simulatedSlot = bigMath.max(simulation.context.slot, minContextSlot ?? 0n);
   const remaining = await getGmsolRemainingSolCosts({
     costs: transactionCosts,
     currentIndex: index,

@@ -16,7 +16,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock }
 
 import { setAbFlagEnabled } from "config/ab";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
-import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID, SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID } from "config/gmsol/program";
+import {
+  GMSOL_STORE_ADDRESS,
+  GMSOL_STORE_PROGRAM_ID,
+  SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID,
+  SOLANA_SYSTEM_PROGRAM_ID,
+} from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { classifyOrderFailure } from "domain/gmsol/orderTracking/classifyOrderFailure";
@@ -197,6 +202,71 @@ describe("sendOrderTransactions", () => {
   });
 
   describe("preparation and preflight", () => {
+    it("requires fresh zero-SOL payer evidence for ambiguous simulation failures TRD-158", async () => {
+      const { plan, sign } = await sendFixture();
+      plan.blockhashSlot = 2n;
+      plan.confirmedSlot = 4n;
+      const emptySystem = {
+        owner: SOLANA_SYSTEM_PROGRAM_ID,
+        executable: false,
+        space: 0n,
+        data: ["", "base64"],
+        lamports: 0n,
+      };
+      const cases = [
+        { err: "InvalidAccountForFee", accounts: [null], insufficientSol: true },
+        { err: "AccountNotFound", accounts: [null], insufficientSol: true },
+        { err: "InvalidAccountForFee", accounts: [emptySystem], insufficientSol: true },
+        { err: "InvalidAccountForFee", accounts: [{ ...emptySystem, owner: GMSOL_STORE_PROGRAM_ID }] },
+        { err: "InvalidAccountForFee", accounts: [{ ...emptySystem, lamports: 1n }] },
+        { err: "InvalidAccountForFee", accounts: [{ ...emptySystem, executable: true }] },
+        { err: "InvalidAccountForFee", accounts: [{ ...emptySystem, space: 1n, data: ["AA==", "base64"] }] },
+        { err: "InvalidAccountForFee", accounts: [] },
+        { err: "InvalidAccountForFee", accounts: [null], readFails: true },
+        { err: "InvalidAccountForFee", accounts: [null], fee: 0n },
+        { err: "InsufficientFundsForFee", accounts: [], insufficientSol: true, noRead: true },
+        { err: "InvalidProgramForExecution", accounts: [null], noRead: true },
+      ];
+      for (const { err, accounts, insufficientSol = false, readFails, fee = 5000n, noRead } of cases) {
+        transport.rpc.simulateTransaction.mockReturnValue({
+          send: async () => ({ context: { slot: 5n }, value: { err, logs: ["simulation diagnostic"] } }),
+        });
+        transport.rpc.getFeeForMessage.mockReturnValue({ send: async () => ({ value: fee }) });
+        transport.rpc.getMultipleAccounts.mockReset().mockReturnValue({
+          send: async () => {
+            if (readFails) throw new Error("RPC unavailable");
+            return { context: { slot: 5n }, value: accounts };
+          },
+        });
+        const error = await send(plan, { signTransaction: sign }).catch((error) => error);
+        expect(classifyOrderFailure(error, false), `${err}: ${accounts.length} accounts`).toMatchObject({
+          submission: "failed",
+          signatures: [],
+          insufficientSol,
+          failure: undefined,
+        });
+        if (insufficientSol) {
+          const diagnostic = JSON.stringify(parseError(error));
+          expect(diagnostic).toContain(err);
+          expect(diagnostic).toContain("simulation diagnostic");
+        } else {
+          expect(error.message).toBe(`Solana simulation failed: "${err}"`);
+        }
+        if (noRead || fee === 0n) {
+          expect(transport.rpc.getMultipleAccounts).not.toHaveBeenCalled();
+        } else {
+          expect(transport.rpc.getMultipleAccounts).toHaveBeenCalledExactlyOnceWith([owner], {
+            encoding: "base64",
+            commitment: "confirmed",
+            minContextSlot: 5n,
+          });
+        }
+      }
+      expect(sign).not.toHaveBeenCalled();
+      expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
     it("preserves simulation failures decoded by Kit when their numeric fields become bigint TRD-158", async () => {
       const { plan, sign } = await sendFixture();
       for (const insufficientSol of [true, false]) {
