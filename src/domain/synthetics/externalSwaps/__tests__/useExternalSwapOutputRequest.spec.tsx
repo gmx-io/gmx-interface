@@ -123,7 +123,8 @@ describe("useExternalSwapOutputRequest", () => {
 
     expect(latest().quote?.txnData.data).toBe("0xcalldata");
     expect(latest().requestKey).toEqual({
-      structuralKey: `${WETH.address}:${USDC.address}:byFromValue:100`,
+      structuralKey: `${WETH.address}:${USDC.address}:byFromValue`,
+      slippage: 100,
       amount: 1_000_000_000n,
       strategy: "byFromValue",
     });

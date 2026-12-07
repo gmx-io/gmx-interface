@@ -9,6 +9,7 @@ import {
   calculateDisplayDecimals,
   expandDecimals,
   formatAmount,
+  formatTokenAmount,
   formatUsdParts,
   formatUsdPriceParts,
   joinNumberParts,
@@ -16,6 +17,7 @@ import {
   NumberPart,
   numberParts,
 } from "lib/numbers";
+import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getLiquidationPriceImpactDeltaUsd, getPositionKey } from "sdk/utils/positions";
 
@@ -47,6 +49,10 @@ export function parseContractPositionInfo(positionInfo: ContractPositionInfo): P
     claimableLongTokenAmount: fees.funding.claimableLongTokenAmount,
     claimableShortTokenAmount: fees.funding.claimableShortTokenAmount,
     pendingImpactAmount: numbers.pendingImpactAmount,
+    realizedUncappedPnlUsd: numbers.realizedUncappedPnlUsd,
+    realizedPnlUsd: numbers.realizedPnlUsd,
+    cappedPnlPoolTokenAmount: numbers.cappedPnlPoolTokenAmount,
+    cappedPnlAllowancePerPrice: numbers.cappedPnlAllowancePerPrice,
     pnl: basePnlUsd,
     positionFeeAmount: fees.positionFeeAmount,
     traderDiscountAmount: fees.referral.traderDiscountAmount,
@@ -60,6 +66,19 @@ export function getPositionPendingFeesUsd(p: { pendingFundingFeesUsd: bigint; pe
   const { pendingFundingFeesUsd, pendingBorrowingFeesUsd } = p;
 
   return pendingBorrowingFeesUsd + pendingFundingFeesUsd;
+}
+
+export function formatCloseSizeInTokens(
+  position: Pick<PositionInfo, "sizeInTokens" | "sizeInUsd" | "indexToken"> | undefined,
+  closeSizeUsd: bigint
+) {
+  if (!position || position.sizeInUsd === 0n) return "0";
+
+  const { indexToken, sizeInUsd, sizeInTokens } = position;
+  const multiplier = BigInt(indexToken.visualMultiplier ?? 1);
+  const displayAmount = bigMath.mulDiv(closeSizeUsd, sizeInTokens, sizeInUsd * multiplier);
+  const displaySymbol = `${getTokenVisualMultiplier(indexToken)}${indexToken.symbol}`;
+  return formatTokenAmount(displayAmount, indexToken.decimals, displaySymbol);
 }
 
 export type FormatLiquidationPriceOptions = { displayDecimals?: number; visualMultiplier?: number };

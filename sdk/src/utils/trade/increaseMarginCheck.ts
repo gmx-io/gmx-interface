@@ -10,6 +10,7 @@ import { getMarketInfoWithOpenInterestDelta, getOpenInterestUsd, getPriceForPnl 
 import { MarketInfo } from "utils/markets/types";
 import { applyFactor } from "utils/numbers";
 import { getLiquidationPriceImpact, getPositionPnlUsd, getTokenAtIndexPrice } from "utils/positions";
+import type { PositionCappedPnlHistory } from "utils/positions/types";
 import { UserReferralInfo } from "utils/referrals/types";
 import { convertToTokenAmount, convertToTokenAmountForIncrease, convertToUsd } from "utils/tokens";
 import { TokenData } from "utils/tokens/types";
@@ -52,6 +53,7 @@ export type PositionMarginStateParams = {
   proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   shouldValidateMinCollateralUsd?: boolean;
+  cappedPnlHistory?: PositionCappedPnlHistory;
 };
 
 /**
@@ -88,6 +90,7 @@ export function getResultingPositionMarginState(p: PositionMarginStateParams): P
     sizeInTokens,
     markPrice: getPriceForPnl(indexToken.prices, isLong, false),
     isLong,
+    cappedPnlHistory: p.cappedPnlHistory,
   });
 
   const collateralUsd = convertToUsd(collateralAmount, collateralToken.decimals, collateralToken.prices.minPrice)!;
@@ -172,7 +175,7 @@ export function getResultingPositionMarginState(p: PositionMarginStateParams): P
   return { ...state, isLiquidatable: false, reason: undefined };
 }
 
-export type IncreasePositionState = {
+export type IncreasePositionState = PositionCappedPnlHistory & {
   sizeInUsd: bigint;
   sizeInTokens: bigint;
   collateralAmount: bigint;
@@ -359,6 +362,11 @@ export function getIncreaseResultingPositionState(
   }
 
   const position: IncreasePositionState = {
+    // an increase keeps the capped-close history
+    realizedUncappedPnlUsd: existingPosition?.realizedUncappedPnlUsd,
+    realizedPnlUsd: existingPosition?.realizedPnlUsd,
+    cappedPnlPoolTokenAmount: existingPosition?.cappedPnlPoolTokenAmount,
+    cappedPnlAllowancePerPrice: existingPosition?.cappedPnlAllowancePerPrice,
     sizeInUsd: nextSizeInUsd,
     sizeInTokens: nextSizeInTokens,
     collateralAmount: nextCollateralAmountClamped,
@@ -388,6 +396,7 @@ export function getIncreaseResultingPositionState(
     userReferralInfo,
     proDiscountFactor,
     feeDiscountFactor,
+    cappedPnlHistory: position,
   });
 
   return { marginState, position, marketInfo: nextMarketInfo };

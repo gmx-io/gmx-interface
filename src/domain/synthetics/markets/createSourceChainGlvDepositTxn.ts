@@ -105,7 +105,7 @@ export async function createSourceChainGlvDepositTxn({
     amountLD,
     composeGas: ensuredFees.txnEstimatedComposeGas,
     isToGmx: true,
-    isManualGas: params.isMarketTokenDeposit ? true : false,
+    isManualGas: true,
     action,
     nativeDropAmount: relayParams.fee.feeAmount,
   });
@@ -121,7 +121,7 @@ export async function createSourceChainGlvDepositTxn({
     signer,
     callData: encodeFunctionData({
       abi: abis.IStargate,
-      functionName: params.isMarketTokenDeposit ? "send" : "sendToken",
+      functionName: "send",
       args: [sendParams, quoteFromNativeFee(ensuredFees.txnEstimatedNativeFee), params.addresses.receiver],
     }),
     value,

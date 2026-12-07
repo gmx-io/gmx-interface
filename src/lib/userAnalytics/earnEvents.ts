@@ -38,14 +38,7 @@ export type EarnPagePortfolioItemClickEvent = {
   };
 };
 
-export type EarnPageOpportunitiesAnalyticsFilter =
-  | "ForMe"
-  | "All"
-  | "LendingAndBorrowing"
-  | "Looping"
-  | "DeltaNeutralVaults"
-  | "Autocompound"
-  | "YieldTrading";
+export type EarnPageOpportunitiesAnalyticsFilter = "ForMe" | "All" | "LendingAndBorrowing" | "Looping";
 
 export type EarnPageOpportunitiesFilterAppliedEvent = {
   event: "EarnPageAction";

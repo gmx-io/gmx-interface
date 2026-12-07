@@ -9,6 +9,7 @@ import { GMSOL_PRECISION_SCALE, getGmsolUsdAmount } from "sdk/utils/gmsol";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { applyFactor } from "sdk/utils/numbers";
 import { getCollateralPriceAtIndexPrice, getLiquidationPrice } from "sdk/utils/positions";
+import type { PositionCappedPnlHistory } from "sdk/utils/positions/types";
 import type { UserReferralInfo } from "sdk/utils/referrals/types";
 import { convertToTokenAmount, convertToUsd } from "sdk/utils/tokens";
 import type { TokenData } from "sdk/utils/tokens/types";
@@ -37,7 +38,7 @@ export type CalcMaxSizeDeltaParams = {
   isLong: boolean;
   longLiquidity: bigint | undefined;
   shortLiquidity: bigint | undefined;
-  existingPosition?: {
+  existingPosition?: PositionCappedPnlHistory & {
     sizeInUsd: bigint;
     collateralUsd: bigint;
     pendingBorrowingFeesUsd: bigint;
@@ -125,7 +126,7 @@ function capSizeDeltaByResultingPositionMargin({
       return sizeDeltaUsdBound;
     }
 
-    resultingExistingPosition = { sizeInUsd, sizeInTokens, collateralAmount, pendingImpactAmount };
+    resultingExistingPosition = { ...existingPosition, sizeInUsd, sizeInTokens, collateralAmount, pendingImpactAmount };
   }
 
   const isSizeDeltaValid = (sizeDeltaUsd: bigint): boolean => {
@@ -221,6 +222,7 @@ function capSizeDeltaByResultingPositionMargin({
         isLong,
         userReferralInfo: params.userReferralInfo,
         feeDiscountFactor: params.feeDiscountFactor,
+        cappedPnlHistory: existingPosition,
       });
 
       if (getIsPositionLiquidatableAtPrice({ liqPrice: nextLiqPrice, price: markPrice, isLong })) {

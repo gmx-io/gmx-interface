@@ -486,7 +486,7 @@ export function SyntheticsPage(p: Props) {
       {isTablet ? <ChartHeader /> : null}
       <div className="flex gap-8 pt-0 max-lg:flex-col lg:grow">
         <div className="Exchange-left flex grow flex-col gap-8">
-          <Chart onOpenChartTPSLModal={onOpenChartTPSLModal} />
+          <Chart onOpenChartTPSLModal={onOpenChartTPSLModal} isResizable={!isTablet} />
           {!isTablet && (
             <div className="flex grow flex-col overflow-hidden rounded-8" data-qa="trade-table-large">
               <Tabs
@@ -583,7 +583,7 @@ export function SyntheticsPage(p: Props) {
                 selectedValue={listSection}
                 onChange={handleTabChange}
                 type="block"
-                className={cx("w-[max(100%,420px)] rounded-t-8 bg-slate-900", {
+                className={cx("w-[max(100%,420px)] min-w-min rounded-t-8 bg-slate-900", {
                   "mb-8 rounded-b-8": [ListSection.Positions, ListSection.Orders].includes(listSection as ListSection),
                 })}
                 regularOptionClassname={cx({
