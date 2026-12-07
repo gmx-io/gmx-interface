@@ -91,7 +91,7 @@ export function getEmptyPnlSummaryData(): PnlSummaryData {
 }
 
 const QUERY = gql`
-  query AccountHistoricalPnlResolver($chainId: Int, $account: String!, $rankMaxCapitalGte: String) {
+  query AccountHistoricalPnlResolver($chainId: Int!, $account: String!, $rankMaxCapitalGte: String) {
     accountPnlSummaryStats(chainId: $chainId, account: $account, rankMaxCapitalGte: $rankMaxCapitalGte) {
       bucketLabel
       losses

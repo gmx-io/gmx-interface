@@ -12,7 +12,7 @@ import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
 
 const query = /* gql */ `
-query ($chainId: Int, $account: String, $guid: String) {
+query ($chainId: Int!, $account: String, $guid: String) {
   multichainFunding(chainId: $chainId, where: {account: $account, id: $guid}) {
     id
     step

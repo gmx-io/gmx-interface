@@ -181,7 +181,7 @@ describe("fetchLifecycleSettlementData", () => {
     mockClient(
       defaultHandlers([buildRawRow()], {
         LifecycleSettleFundingClaims: () => ({
-          claimActions: [{ marketAddresses: [SWAP_MARKET, MARKET], isLongOrders: [true, true] }],
+          claimActions: [{ marketAddresses: [SWAP_MARKET, MARKET], isLongOrders: ["true", "true"] }],
         }),
       })
     );
@@ -193,7 +193,7 @@ describe("fetchLifecycleSettlementData", () => {
     mockClient(
       defaultHandlers([buildRawRow()], {
         LifecycleSettleFundingClaims: () => ({
-          claimActions: [{ marketAddresses: [MARKET, SWAP_MARKET], isLongOrders: [false, true] }],
+          claimActions: [{ marketAddresses: [MARKET, SWAP_MARKET], isLongOrders: ["false", "true"] }],
         }),
       })
     );

@@ -36,6 +36,8 @@ export type RawClaimAction = {
   timestamp: number;
 };
 
+type EnvioClaimAction = Omit<RawClaimAction, "isLongOrders"> & { isLongOrders?: string[] };
+
 export type RawClaimActionsResult = {
   claimActions: RawClaimAction[];
   totalCount?: number;
@@ -203,7 +205,7 @@ export async function fetchRawClaimActions({
   });
 
   return {
-    claimActions: ((data.claimActions ?? []) as RawClaimAction[]).map((action) => ({
+    claimActions: ((data.claimActions ?? []) as EnvioClaimAction[]).map((action) => ({
       ...action,
       isLongOrders: parseIsLongOrders(action.isLongOrders),
     })),
@@ -292,9 +294,9 @@ export function buildClaimActionsWhere({
   return { _and: conditions };
 }
 
-/** Envio stores isLongOrders as "true" / "false" strings (its codegen has no [Boolean!]!); the squid as booleans. */
-export function parseIsLongOrders(values: readonly (boolean | string)[] | undefined): boolean[] | undefined {
-  return values?.map((value) => value === true || value === "true");
+/** Envio stores isLongOrders as "true" / "false" strings: its codegen has no [Boolean!]!. */
+export function parseIsLongOrders(values: readonly string[] | undefined): boolean[] | undefined {
+  return values?.map((value) => value === "true");
 }
 
 function createClaimCollateralAction(

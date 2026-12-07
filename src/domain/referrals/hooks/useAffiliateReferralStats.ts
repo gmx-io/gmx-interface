@@ -63,7 +63,7 @@ function toOptionalNumber(value: unknown): number | undefined {
 }
 
 const AFFILIATE_STATS_QUERY = /* GraphQL */ `
-  query AffiliateStats($chainId: Int, $where: AffiliateStatsWhereInput) {
+  query AffiliateStats($chainId: Int!, $where: AffiliateStatsWhereInput) {
     affiliateStats(chainId: $chainId, where: $where) {
       affiliate
       from

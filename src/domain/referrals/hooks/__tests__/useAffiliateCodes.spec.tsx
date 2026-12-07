@@ -1,5 +1,6 @@
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { print } from "graphql";
+import { getAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
@@ -9,10 +10,11 @@ import { useAffiliateCodes } from "../index";
 
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
+  isSolanaSelected: false,
 }));
 
 vi.mock("lib/indexers", () => ({
-  getEnvioGraphClient: () => ({ query: mocks.query }),
+  getEvmEnvioGraphClient: () => (mocks.isSolanaSelected ? null : { query: mocks.query }),
   REFERRAL_SUPPORTED_CHAIN_IDS: [42161],
 }));
 
@@ -40,6 +42,7 @@ function setup(enabled = true, account = "0x1640e916e10610Ba39aAC5Cd8a08acF3cCae
 describe("useAffiliateCodes", () => {
   beforeEach(() => {
     mocks.query.mockReset();
+    mocks.isSolanaSelected = false;
   });
 
   afterEach(cleanup);
@@ -51,8 +54,23 @@ describe("useAffiliateCodes", () => {
     expect(getResult()).toEqual({ code: null, success: false });
   });
 
+  it("does not query the EVM indexer while Solana is selected", () => {
+    mocks.isSolanaSelected = true;
+    const getResult = setup();
+
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(getResult()).toEqual({ code: null, success: false });
+  });
+
+  it("does not query or throw for a Solana account", () => {
+    const getResult = setup(true, "7QUkPkUeA4fBy2nTsBkX9gb7aMq1hZL3VhXX1ikMTiJF");
+
+    expect(mocks.query).not.toHaveBeenCalled();
+    expect(getResult()).toEqual({ code: null, success: false });
+  });
+
   it("matches the affiliate lowercase and the code owner in either spelling", async () => {
-    const account = "0x1640e916e10610Ba39aAC5Cd8a08acF3cCae1A4c";
+    const account = "0x1640e916e10610ba39aac5cd8a08acf3ccae1a4c";
     const ownedCode = encodeReferralCode("H4X");
     mocks.query.mockResolvedValue({
       data: {
@@ -71,8 +89,8 @@ describe("useAffiliateCodes", () => {
     expect(queryText).toContain("owner: {_in: $accountSpellings}");
     expect(queryOptions.variables).toEqual({
       chainId: ARBITRUM,
-      account: account.toLowerCase(),
-      accountSpellings: [account.toLowerCase(), account],
+      account,
+      accountSpellings: [account, getAddress(account)],
     });
   });
 

@@ -8,7 +8,7 @@ import { REFERRAL_CODE_KEY } from "config/localStorage";
 import { isProtocolReferralCode } from "domain/referrals/utils/referralCode";
 import { callContract } from "lib/contracts";
 import { helperToast } from "lib/helperToast";
-import { getEnvioGraphClient, REFERRAL_SUPPORTED_CHAIN_IDS } from "lib/indexers";
+import { getEvmEnvioGraphClient, REFERRAL_SUPPORTED_CHAIN_IDS } from "lib/indexers";
 import { isAddressZero, isHashZero } from "lib/legacy";
 import { useMulticall } from "lib/multicall/useMulticall";
 import { basisPointsToFloat } from "lib/numbers";
@@ -452,10 +452,11 @@ export function useAffiliateCodes(chainId: ContractsChainId, account: string | u
   useEffect(() => {
     setAffiliateCodes({ code: null, success: false });
 
-    if (!chainId || !account || !enabled) return;
+    // while Solana is selected the account is a Solana address
+    if (!chainId || !account || !enabled || !isAddress(account, { strict: false })) return;
 
     // referral codes are only looked up on the chains the referrals subgraph covered
-    const client = REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId) ? getEnvioGraphClient(chainId) : null;
+    const client = REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId) ? getEvmEnvioGraphClient(chainId) : null;
     if (!client) return;
 
     let cancelled = false;

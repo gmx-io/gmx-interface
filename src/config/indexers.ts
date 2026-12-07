@@ -18,7 +18,11 @@ const INDEXER_URLS: Partial<Record<ContractsChainId, string>> = {
   [MEGAETH]: ENVIO_URL,
 };
 
-// Clients are constructed once from this. The Solana gate lives in getEvmEnvioUrl and getEvmEnvioGraphClient.
+/**
+ * The indexer URL of a chain whatever network is selected: for EVM data that Solana has no counterpart of (stats
+ * totals, referrals across chains). Data of the selected network goes through getEvmEnvioUrl. The Envio clients are
+ * built from this once at startup, so it cannot hold the Solana check itself.
+ */
 export function getIndexerUrl(chainId: number): string | undefined {
   if (isDevelopment()) {
     const url = localStorage.getItem(getIndexerUrlKey(chainId, "envio"));
@@ -32,8 +36,10 @@ export function getIndexerUrl(chainId: number): string | undefined {
   return INDEXER_URLS[chainId as ContractsChainId];
 }
 
-// The Envio URL for what the squid used to serve. chainId is still Arbitrum while Solana is selected, so this is the
-// gate for those fetches.
+/**
+ * The indexer URL for data of the selected network (trading, positions, account stats). Undefined while Solana is
+ * selected: chainId then stays Arbitrum, and this data comes from Solana's own sources.
+ */
 export function getEvmEnvioUrl(chainId: number): string | undefined {
   if (getIsSolanaNetworkSelected()) {
     return undefined;

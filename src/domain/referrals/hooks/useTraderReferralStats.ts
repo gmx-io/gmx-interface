@@ -28,7 +28,7 @@ export type TraderReferralStats = {
 };
 
 const TRADER_REFERRAL_STATS_QUERY = /* GraphQL */ `
-  query TraderReferralStats($chainId: Int, $where: TraderReferralStatsWhereInput) {
+  query TraderReferralStats($chainId: Int!, $where: TraderReferralStatsWhereInput) {
     traderReferralStats(chainId: $chainId, where: $where) {
       trader
       from

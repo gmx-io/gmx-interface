@@ -36,7 +36,7 @@ export function usePeriodAccountStats(
         const client = getEvmEnvioGraphClient(chainId);
         const res = await client?.query({
           query: gql`
-            query PeriodAccountStats($chainId: Int, $account: String!, $from: Int, $to: Int) {
+            query PeriodAccountStats($chainId: Int!, $account: String!, $from: Int, $to: Int) {
               periodAccountStats(chainId: $chainId, where: { id_eq: $account, from: $from, to: $to }) {
                 closedCount
                 cumsumCollateral

@@ -3,9 +3,10 @@ import { useMemo } from "react";
 import useSWR from "swr";
 
 import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { parseIsLongOrders } from "domain/synthetics/claimHistory/useClaimHistory";
 import { OrderType, isIncreaseOrderType } from "domain/synthetics/orders";
 import { getEvmEnvioGraphClient } from "lib/indexers/clients";
-import type { ClaimAction, Order, SwapInfo, TradeAction as SubsquidTradeAction } from "sdk/codegen/subsquid";
+import type { Order, SwapInfo, TradeAction as SubsquidTradeAction } from "sdk/codegen/subsquid";
 import { isPositionTradeAction, type PositionTradeAction } from "sdk/utils/tradeHistory/types";
 
 import { processRawTradeActions } from "./processTradeActions";
@@ -251,17 +252,18 @@ export async function fetchLifecycleSettlementData({
   ]);
 
   const rawOrders = (ordersResult.data?.orders ?? []) as Order[];
-  const rawClaims = (claimsResult.data?.claimActions ?? []) as ClaimAction[];
+  const rawClaims = (claimsResult.data?.claimActions ?? []) as { marketAddresses: string[]; isLongOrders: string[] }[];
 
   const marketDirections = new Set(sortedRows.map((row) => `${row.marketAddress}:${row.isLong}`));
   // `amounts` / `tokenPrices` are known to desync from the other arrays — only pair markets with directions.
   const hasFundingSettlement =
     rawClaims.length >= CLAIM_PROBE_LIMIT ||
-    rawClaims.some((claim) =>
-      claim.marketAddresses.some((marketAddress, index) =>
-        marketDirections.has(`${marketAddress}:${claim.isLongOrders[index]}`)
-      )
-    );
+    rawClaims.some((claim) => {
+      const isLongOrders = parseIsLongOrders(claim.isLongOrders) ?? [];
+      return claim.marketAddresses.some((marketAddress, index) =>
+        marketDirections.has(`${marketAddress}:${isLongOrders[index]}`)
+      );
+    });
 
   return {
     rawRows: sortedRows,

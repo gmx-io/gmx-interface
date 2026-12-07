@@ -26,7 +26,7 @@ export type GlvUserEarningsData = {
   allGlvs: { total: bigint; recent: bigint; expected365d: bigint };
 };
 
-const GLV_USER_EARNINGS_QUERY = `query ($chainId: Int, $account: String!) {
+const GLV_USER_EARNINGS_QUERY = `query ($chainId: Int!, $account: String!) {
   glvUserEarnings(chainId: $chainId, account: $account) {
     glvAddress
     lifetimeFeeUsd

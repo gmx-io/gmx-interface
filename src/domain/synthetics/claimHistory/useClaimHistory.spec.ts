@@ -8,10 +8,6 @@ describe("parseIsLongOrders", () => {
     expect(parseIsLongOrders(["true", "false"])).toEqual([true, false]);
   });
 
-  it("keeps the squid's booleans", () => {
-    expect(parseIsLongOrders([true, false])).toEqual([true, false]);
-  });
-
   it("leaves an unselected field undefined", () => {
     expect(parseIsLongOrders(undefined)).toBeUndefined();
   });

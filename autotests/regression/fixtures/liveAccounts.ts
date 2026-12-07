@@ -77,6 +77,9 @@ export type Distribution = {
 const DISTRIBUTIONS_QUERY =
   'query RegressionDistributions($chainId: Int!, $account: String!) { distributions: Distribution(order_by: {timestamp: desc}, where: {chainId: {_eq: $chainId}, receiver: {_eq: $account}, typeId: {_nin: ["1", "1000", "2"]}}, limit: 1000) { id typeId amounts amountsInUsd tokens timestamp transactionHash } }';
 
+// Envio stores some code owners lowercase and some checksummed, so they are matched in both spellings, as the app does.
+const ownerSpellings = (account: Address) => [account.toLowerCase(), getAddress(account)];
+
 // Same lookup order as the Distributions tab: GM market, then token, then configured GLV.
 export function distributionToken(chainId: LiveChain, address: string) {
   const token = getAddress(address);
@@ -350,8 +353,8 @@ export class LiveAccounts {
         referralCodeOwners: { id: Hex }[];
         affiliateStats: { summary: { volumeUsd: string } } | null;
       }>(
-        "query RegressionAffiliate($chainId: Int!, $owner: String!, $where: AffiliateStatsWhereInput) { referralCodeOwners: ReferralCodeOwner(limit: 51, where: {chainId: {_eq: $chainId}, owner: {_eq: $owner}}) { id } affiliateStats(chainId: $chainId, where: $where) { summary { volumeUsd } } }",
-        { chainId: this.chainId, owner: row.account, where: { affiliate: row.account, from: 0 } }
+        "query RegressionAffiliate($chainId: Int!, $owners: [String!]!, $where: AffiliateStatsWhereInput) { referralCodeOwners: ReferralCodeOwner(limit: 51, where: {chainId: {_eq: $chainId}, owner: {_in: $owners}}) { id } affiliateStats(chainId: $chainId, where: $where) { summary { volumeUsd } } }",
+        { chainId: this.chainId, owners: ownerSpellings(row.account), where: { affiliate: row.account, from: 0 } }
       );
       const codes = result.referralCodeOwners;
       // The spec walks all codes on one 50-row page.
@@ -441,8 +444,8 @@ export class LiveAccounts {
       if (!/^[A-Za-z0-9_-]{1,32}$/.test(hexToString(row.code!, { size: 32 }))) return;
       // Envio exposes no aggregate here: one row past the bound is enough to reject the account.
       const codes = await this.query<{ referralCodeOwners: { id: string }[] }>(
-        "query RegressionReferralSize($chainId: Int!, $owner: String!) { referralCodeOwners: ReferralCodeOwner(limit: 401, where: {chainId: {_eq: $chainId}, owner: {_eq: $owner}}) { id } }",
-        { chainId: this.chainId, owner: row.account }
+        "query RegressionReferralSize($chainId: Int!, $owners: [String!]!) { referralCodeOwners: ReferralCodeOwner(limit: 401, where: {chainId: {_eq: $chainId}, owner: {_in: $owners}}) { id } }",
+        { chainId: this.chainId, owners: ownerSpellings(row.account) }
       );
       const referralCodeCount = codes.referralCodeOwners.length;
       if (referralCodeCount < 1 || referralCodeCount > 400) return;
