@@ -13,12 +13,13 @@ import {
   selectRawSubaccountForSettlementChainAction,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import type { TokenData } from "domain/tokens";
+import { type TokenData, TokenBalanceType } from "domain/tokens";
 import { useChainId } from "lib/chains";
 import { FAST_EXPRESS_PARAMS_TIMEOUT_ERROR } from "lib/errors/customErrors";
 import { throttleLog } from "lib/logging";
 import { metrics } from "lib/metrics";
 import { roundBigIntToDecimals } from "lib/numbers";
+import { EMPTY_OBJECT } from "lib/objects";
 import { useJsonRpcProvider } from "lib/rpc";
 import { sleep } from "lib/sleep";
 import { usePrevious } from "lib/usePrevious";
@@ -39,6 +40,7 @@ import {
 import { ExpressTxnParams } from ".";
 import { estimateBatchExpressParams } from "./expressOrderUtils";
 import type { GasPaymentTokenFallback } from "./gasPaymentTokenFallback";
+import { getPossiblyInsufficientPayTokens } from "./insufficientPayTokens";
 import { type PayTokenFeeToken, useGasPaymentTokenFallback } from "./useGasPaymentTokenFallback";
 import { useGasPaymentTokenUnavailableToast } from "./useGasPaymentTokenUnavailableToast";
 import { useSwitchGasPaymentTokenIfRequiredFromExpressParams } from "./useSwitchGasPaymentTokenIfRequired";
@@ -252,8 +254,23 @@ export function useExpressOrdersParams({
     }
   );
 
+  const isPayAmountAboveBalance =
+    getPossiblyInsufficientPayTokens({
+      payAmounts,
+      tokensData: globalExpressParams?.tokensData,
+      optimisticUpdates: EMPTY_OBJECT,
+      websocketUpdates: EMPTY_OBJECT,
+      balanceType: isGmxAccount ? TokenBalanceType.GmxAccount : TokenBalanceType.Wallet,
+    }).length > 0;
+
   const isAsyncEnabled =
-    isAvailable && globalExpressParams && fastExpressParams && provider && signer && !getIsEmptyBatch(orderParams);
+    isAvailable &&
+    globalExpressParams &&
+    fastExpressParams &&
+    provider &&
+    signer &&
+    !getIsEmptyBatch(orderParams) &&
+    !isPayAmountAboveBalance;
   const { data: asyncExpressParams, promise: asyncExpressPromise } = useThrottledAsync(
     async ({ params: p }) => {
       const request = getExpressParamsRequestFromParams(p);
@@ -284,6 +301,7 @@ export function useExpressOrdersParams({
           }
         : undefined,
       forceRecalculate,
+      resetWithoutParams: true,
       throttleMs: 5000,
       leading: true,
       trailing: false,

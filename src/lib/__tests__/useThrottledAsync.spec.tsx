@@ -56,6 +56,35 @@ describe("useThrottledAsync", () => {
       }
     }
   );
+
+  it("drops the result and the estimate in flight once params go away with resetWithoutParams TRD-337", async () => {
+    let resolveInFlight: (value: string) => void = () => undefined;
+    const estimator = vi.fn(({ params }: { params: { x: number } }) =>
+      params === firstParams
+        ? Promise.resolve("first estimate")
+        : new Promise<string>((resolve) => {
+            resolveInFlight = resolve;
+          })
+    );
+    let state: AsyncResult<string> | undefined;
+
+    function TestComponent({ params }: { params: { x: number } | undefined }) {
+      state = useThrottledAsync(estimator, { params, throttleMs: 5000, resetWithoutParams: true });
+      return null;
+    }
+
+    const view = render(<TestComponent params={firstParams} />);
+    await advance(20);
+    expect(state?.data).toBe("first estimate");
+
+    await advance(5000);
+    view.rerender(<TestComponent params={nextParams} />);
+    view.rerender(<TestComponent params={undefined} />);
+    await act(async () => resolveInFlight("next estimate"));
+
+    expect(estimator).toHaveBeenCalledTimes(2);
+    expect(state?.data).toBeUndefined();
+  });
 });
 
 const firstParams = { x: 1 };
