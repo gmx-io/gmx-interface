@@ -85,7 +85,7 @@ describe("Solana order failure classification", () => {
       }),
       "failed",
       "prepared",
-      ["orders"],
+      ["setup", "orders"],
     ],
     [
       "an ambiguous broadcast",
