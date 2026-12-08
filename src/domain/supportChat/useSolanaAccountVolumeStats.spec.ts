@@ -1,43 +1,44 @@
 import useSWR from "swr";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getIsSolanaNetworkEnabled, setAbFlagEnabled } from "config/ab";
+import { SOLANA_NETWORK_ID } from "config/chains";
 import { GMSOL_PRECISION_SCALE } from "sdk/utils/gmsol";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
 
-import { useSolanaAccountVolumeStats } from "./useSolanaAccountVolumeStats";
+import { fetchSolanaAccountVolumeStats, useSolanaAccountVolumeStats } from "./useSolanaAccountVolumeStats";
 
 vi.mock("swr", () => ({ default: vi.fn() }));
 vi.mock("sdk/utils/graphqlFetcher", () => ({ default: vi.fn() }));
-vi.mock("lib/dates", () => ({ getTimePeriodsInSeconds: () => ({ month: [1000, 2000] }) }));
+vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: SOLANA_NETWORK_ID }) }));
 
 const OWNER = "SoLaNaOwnerAddress";
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 50;
+const originalSolanaNetworkEnabled = getIsSolanaNetworkEnabled();
 
 function records(count: number, volume = "1") {
   return Array.from({ length: count }, () => ({ volume }));
 }
 
-function useCapturedFetcher() {
-  vi.mocked(useSWR).mockReturnValue({ data: undefined, error: undefined, isLoading: false } as any);
-  useSolanaAccountVolumeStats(OWNER);
-  const config = vi.mocked(useSWR).mock.lastCall?.[1] as unknown as { fetcher: () => Promise<any> };
-  return config.fetcher;
-}
-
 beforeEach(() => {
   vi.mocked(graphqlFetcher).mockReset();
   vi.mocked(useSWR).mockReset();
+  setAbFlagEnabled("solanaNetwork", true);
+});
+
+afterEach(() => {
+  setAbFlagEnabled("solanaNetwork", originalSolanaNetworkEnabled);
 });
 
 describe("useSolanaAccountVolumeStats", () => {
   it("does not fetch without an owner and fetches once per account otherwise", () => {
     vi.mocked(useSWR).mockReturnValue({ data: undefined, error: undefined, isLoading: false } as any);
 
-    useSolanaAccountVolumeStats(undefined);
+    useSolanaAccountVolumeStats(undefined, { enabled: true });
     expect(vi.mocked(useSWR).mock.lastCall?.[0]).toBeNull();
 
-    useSolanaAccountVolumeStats(OWNER);
+    useSolanaAccountVolumeStats(OWNER, { enabled: true });
     const [key, config] = vi.mocked(useSWR).mock.lastCall as unknown as [unknown, Record<string, unknown>];
     expect(key).toEqual(["supportChatSolanaVolumeStats", OWNER]);
     expect(config).toMatchObject({
@@ -53,7 +54,7 @@ describe("useSolanaAccountVolumeStats", () => {
       .mockResolvedValueOnce({ users: [{ volume: "5" }] })
       .mockResolvedValueOnce({ volumeRecords: [{ volume: "2" }, { volume: "3" }] });
 
-    const result = await useCapturedFetcher()();
+    const result = await fetchSolanaAccountVolumeStats(OWNER, 1000);
 
     expect(result).toEqual({
       totalVolume: 5n * GMSOL_PRECISION_SCALE,
@@ -69,11 +70,12 @@ describe("useSolanaAccountVolumeStats", () => {
   });
 
   it("treats an owner without a user row as zero total volume", async () => {
-    vi.mocked(graphqlFetcher)
-      .mockResolvedValueOnce({ users: [] })
-      .mockResolvedValueOnce({ volumeRecords: [] });
+    vi.mocked(graphqlFetcher).mockResolvedValueOnce({ users: [] }).mockResolvedValueOnce({ volumeRecords: [] });
 
-    await expect(useCapturedFetcher()()).resolves.toEqual({ totalVolume: 0n, last30DaysVolume: 0n });
+    await expect(fetchSolanaAccountVolumeStats(OWNER, 1000)).resolves.toEqual({
+      totalVolume: 0n,
+      last30DaysVolume: 0n,
+    });
   });
 
   it("pages through full pages until a short page", async () => {
@@ -82,21 +84,27 @@ describe("useSolanaAccountVolumeStats", () => {
       .mockResolvedValueOnce({ volumeRecords: records(PAGE_SIZE) })
       .mockResolvedValueOnce({ volumeRecords: records(1) });
 
-    const result = await useCapturedFetcher()();
+    const result = await fetchSolanaAccountVolumeStats(OWNER, 1000);
 
     expect(result.last30DaysVolume).toBe(BigInt(PAGE_SIZE + 1) * GMSOL_PRECISION_SCALE);
-    const offsets = vi.mocked(graphqlFetcher).mock.calls.slice(1).map((call) => (call[2] as any).offset);
+    const offsets = vi
+      .mocked(graphqlFetcher)
+      .mock.calls.slice(1)
+      .map((call) => (call[2] as any).offset);
     expect(offsets).toEqual([0, PAGE_SIZE]);
   });
 
-  it("throws instead of undercounting when the window exceeds the page limit", async () => {
+  it("keeps total volume and leaves 30d volume unknown when the window exceeds the page limit", async () => {
     vi.mocked(graphqlFetcher).mockImplementation(async (_url, query) =>
       String(query).includes("SolanaAccountTotalVolume")
         ? { users: [{ volume: "1" }] }
         : { volumeRecords: records(PAGE_SIZE) }
     );
 
-    await expect(useCapturedFetcher()()).rejects.toThrow("Solana 30d volume exceeds the page limit");
+    await expect(fetchSolanaAccountVolumeStats(OWNER, 1000)).resolves.toEqual({
+      totalVolume: GMSOL_PRECISION_SCALE,
+      last30DaysVolume: undefined,
+    });
     // one total-volume query plus MAX_PAGES record pages
     expect(graphqlFetcher).toHaveBeenCalledTimes(1 + MAX_PAGES);
   });
@@ -106,6 +114,6 @@ describe("useSolanaAccountVolumeStats", () => {
       .mockResolvedValueOnce({ users: [{ volume: "1" }] })
       .mockResolvedValueOnce({});
 
-    await expect(useCapturedFetcher()()).rejects.toThrow("Missing Solana volume records");
+    await expect(fetchSolanaAccountVolumeStats(OWNER, 1000)).rejects.toThrow("Missing Solana volume records");
   });
 });
