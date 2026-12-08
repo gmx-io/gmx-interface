@@ -57,6 +57,6 @@ export function usePerformanceSnapshots({
   return {
     performanceSnapshots,
     error,
-    isLoading,
+    isLoading: isLoading && !error,
   };
 }

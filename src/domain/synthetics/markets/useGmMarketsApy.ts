@@ -32,6 +32,7 @@ type GmGlvTokensAPRResult = {
   marketsTokensApyData?: MarketTokensAPRData;
   avgMarketsApy?: bigint;
   isLoading: boolean;
+  error: unknown;
 };
 
 type SwrResult = {
@@ -272,7 +273,7 @@ export function useGmMarketsApy(
 
   const oracleKeeperFetcher = useOracleKeeperFetcher(chainId);
 
-  const { data, isLoading } = useSWR(key, {
+  const { data, isLoading, error } = useSWR(key, {
     fetcher: async (): Promise<SwrResult> => {
       const apys = await oracleKeeperFetcher.fetchApys(period);
       const wstEthToken = getTokenBySymbolSafe(chainId, "wstETH");
@@ -352,5 +353,6 @@ export function useGmMarketsApy(
     avgMarketsApy: data?.avgMarketsApy,
     marketsTokensApyData: data?.marketsTokensApyData,
     isLoading,
+    error,
   };
 }

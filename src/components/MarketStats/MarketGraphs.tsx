@@ -2,7 +2,8 @@ import { MessageDescriptor } from "@lingui/core";
 import { msg, t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { format } from "date-fns/format";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useMemo, useState } from "react";
+import Skeleton from "react-loading-skeleton";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { USD_DECIMALS } from "config/factors";
@@ -28,10 +29,10 @@ import {
   PRECISION_DECIMALS,
 } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
-import { usePrevious } from "lib/usePrevious";
 import { usePoolsIsMobilePage } from "pages/Pools/usePoolsIsMobilePage";
 import { AprSnapshot, Price as PriceSnapshot } from "sdk/codegen/subsquid";
 
+import Loader from "components/Loader/Loader";
 import { NumericText } from "components/NumericValue/NumericValue";
 import Tabs from "components/Tabs/Tabs";
 
@@ -40,6 +41,8 @@ import type { MarketGraphYAxisDomain } from "./marketGraphUtils";
 import { FeeApyLabel } from "../GmList/FeeApyLabel";
 import { PerformanceLabel } from "../GmList/PerformanceLabel";
 import { PoolsTabs } from "../PoolsTabs/PoolsTabs";
+
+import "react-loading-skeleton/dist/skeleton.css";
 
 const MARKET_GRAPHS_TYPES = ["performance", "price", "feeApr"] as const;
 
@@ -95,33 +98,38 @@ export function MarketGraphs({
 }) {
   const [marketGraphType, setMarketGraphType] = useState<MarketGraphType>(MARKET_GRAPHS_TYPES[0]);
 
-  const address = isGlvInfo(glvOrMarketInfo) ? glvOrMarketInfo.glvTokenAddress : glvOrMarketInfo.marketTokenAddress;
+  const isGlv = isGlvInfo(glvOrMarketInfo);
+  const address = isGlv ? glvOrMarketInfo.glvTokenAddress : glvOrMarketInfo.marketTokenAddress;
 
   const { chainId, srcChainId } = useChainId();
 
-  const { marketsTokensApyData, glvApyInfoData } = useGmMarketsApy(chainId, srcChainId, { period: timeRange });
+  const {
+    marketsTokensApyData,
+    glvApyInfoData,
+    error: apyError,
+  } = useGmMarketsApy(chainId, srcChainId, { period: timeRange });
 
   const { marketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: true, withGlv: true });
 
-  const { performance } = usePerformanceAnnualized({
+  const { performance, isLoading: isPerformanceLoading } = usePerformanceAnnualized({
     chainId,
     period: timeRange,
     address,
   });
 
-  const { performanceSnapshots } = usePerformanceSnapshots({
+  const { performanceSnapshots, isLoading: isPerformanceSnapshotsLoading } = usePerformanceSnapshots({
     chainId,
     period: timeRange,
     address,
   });
 
-  const priceSnapshots = usePriceSnapshots({
+  const { priceSnapshots, isLoading: isPriceSnapshotsLoading } = usePriceSnapshots({
     chainId,
     period: convertPoolsTimeRangeToPeriod(timeRange),
     marketOrGlvTokenAddress: address,
   });
 
-  const { aprSnapshots } = useAprSnapshots({
+  const { aprSnapshots, isLoading: isAprSnapshotsLoading } = useAprSnapshots({
     chainId,
     period: convertPoolsTimeRangeToPeriod(timeRange),
     tokenAddresses: [address],
@@ -129,9 +137,25 @@ export function MarketGraphs({
 
   const aprSnapshotsByAddress = aprSnapshots?.[address] ?? EMPTY_ARRAY;
 
-  const marketToken = isGlvInfo(glvOrMarketInfo) ? glvOrMarketInfo.glvToken : getByKey(marketTokensData, address);
+  const marketToken = isGlv ? glvOrMarketInfo.glvToken : getByKey(marketTokensData, address);
   // wait for the token too, otherwise an invalid-price pool flashes its broken values while loading
-  const isGraphHidden = marketToken === undefined || getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken);
+  const isMarketTokenLoading = !isGlv && marketTokensData === undefined;
+  const isGraphHidden =
+    !isMarketTokenLoading && (marketToken === undefined || getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken));
+
+  const isApyLoading = (isGlv ? glvApyInfoData : marketsTokensApyData) === undefined && apyError === undefined;
+
+  const isValueLoadingByType: Record<MarketGraphType, boolean> = {
+    performance: isPerformanceLoading,
+    price: marketTokensData === undefined,
+    feeApr: isApyLoading,
+  };
+
+  const isChartLoadingByType: Record<MarketGraphType, boolean> = {
+    performance: isPerformanceSnapshotsLoading,
+    price: isPriceSnapshotsLoading,
+    feeApr: isAprSnapshotsLoading,
+  };
 
   const isMobile = usePoolsIsMobilePage();
 
@@ -195,6 +219,7 @@ export function MarketGraphs({
                       marketTokensData,
                     })
               }
+              isLoading={!isGraphHidden && (isMarketTokenLoading || isValueLoadingByType[marketGraphType])}
               label={graphTitleLabelMap[marketGraphType]}
               valueClassName={cx("normal-nums", {
                 "text-green-300": !isGraphHidden && marketGraphType === "performance" && performance[address] > 0n,
@@ -208,6 +233,7 @@ export function MarketGraphs({
             marketGraphType={marketGraphType}
             aprSnapshots={aprSnapshotsByAddress}
             isChartHidden={isGraphHidden}
+            isLoading={isMarketTokenLoading || isChartLoadingByType[marketGraphType]}
           />
         </div>
       </div>
@@ -230,6 +256,8 @@ const DOT_PROPS = {
 };
 
 const GRAPH_MARGIN = { top: 5, right: 16, bottom: 0, left: 0 };
+
+const MIN_GRAPH_POINTS = 2;
 
 type GraphData = {
   value: number;
@@ -288,12 +316,14 @@ const GraphChart = ({
   marketGraphType,
   aprSnapshots,
   isChartHidden,
+  isLoading,
 }: {
   performanceSnapshots: PerformanceSnapshot[];
   priceSnapshots: PriceSnapshot[];
   marketGraphType: MarketGraphType;
   aprSnapshots: AprSnapshot[];
   isChartHidden: boolean;
+  isLoading: boolean;
 }) => {
   const performanceData = useMemo(
     () =>
@@ -334,7 +364,13 @@ const GraphChart = ({
 
   const isMobile = usePoolsIsMobilePage();
 
-  const [data, setData] = useState<GraphData[]>([]);
+  const dataMap: Record<MarketGraphType, GraphData[]> = {
+    performance: performanceData,
+    price: priceData,
+    feeApr: apyData,
+  };
+  const data = dataMap[marketGraphType];
+
   const yAxisDomain = useMemo(
     () => (marketGraphType === "price" ? getPriceGraphYAxisDomain(data) : undefined),
     [data, marketGraphType]
@@ -344,30 +380,16 @@ const GraphChart = ({
     [marketGraphType, yAxisDomain]
   );
 
-  const prevMarketGraphType = usePrevious(marketGraphType);
-
-  useEffect(() => {
-    const dataMap = {
-      performance: performanceData,
-      price: priceData,
-      feeApr: apyData,
-    };
-
-    if (
-      prevMarketGraphType !== marketGraphType ||
-      dataMap[marketGraphType].length > 0 ||
-      (marketGraphType === "price" && priceSnapshots.length > 0)
-    ) {
-      setData(dataMap[marketGraphType]);
-    }
-  }, [performanceData, priceData, priceSnapshots.length, apyData, marketGraphType, prevMarketGraphType]);
-
-  if (isChartHidden || data.length === 0) {
+  if (isChartHidden || isLoading || data.length < MIN_GRAPH_POINTS) {
     return (
       <div className={cx("flex items-center justify-center", { "h-[260px]": isMobile, "h-[300px]": !isMobile })}>
-        <p className="text-body-medium text-typography-secondary">
-          <Trans>Not enough data yet</Trans>
-        </p>
+        {!isChartHidden && isLoading ? (
+          <Loader />
+        ) : (
+          <p className="text-body-medium text-typography-secondary">
+            <Trans>Not enough data yet</Trans>
+          </p>
+        )}
       </div>
     );
   }
@@ -445,16 +467,24 @@ const GraphTooltip = ({ active, payload, formatValue }: any) => {
 
 const GraphValue = ({
   value,
+  isLoading,
   label,
   valueClassName,
 }: {
   value: string | NumberPart[] | undefined;
+  isLoading: boolean;
   label: ReactNode;
   valueClassName?: string;
 }) => {
   return (
     <div className="flex items-center gap-8">
-      <NumericText text={value ?? "N/A"} className={cx("text-h2", valueClassName)} />
+      {isLoading ? (
+        <span className="text-h2">
+          <Skeleton width={80} baseColor="#B4BBFF1A" highlightColor="#B4BBFF1A" inline />
+        </span>
+      ) : (
+        <NumericText text={value ?? "N/A"} className={cx("text-h2", valueClassName)} />
+      )}
       <span className="text-body-small text-typography-secondary">{label}</span>
     </div>
   );
