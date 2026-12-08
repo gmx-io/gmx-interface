@@ -986,6 +986,14 @@
       "aboveOptimalUsageBorrowingFactorLong": "0xbfc90a0f92fdbe56aefb90ccd5108b5606c3b323a9a8d69a016a6c8a94e388db",
       "aboveOptimalUsageBorrowingFactorShort": "0x636f23f93f01697a8e8d3370bf747c403394019959409c49f90fd11678f2a0ae"
     },
+    "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64": {
+      "optimalUsageFactorLong": "0x8283429a7287d7141b7b1c7be8a036d005c61cbc86508a426b114f2e3e500faf",
+      "optimalUsageFactorShort": "0xcbfdd0e238e23a789e88087a96e735ac661574f00c66b07edc5d96d6ecf55e33",
+      "baseBorrowingFactorLong": "0xe9dbae5ac522c786e88d88bbf7c8cab3723d9629b3cfecafbdcd63ea126c6874",
+      "baseBorrowingFactorShort": "0x0c8d9d414aa6d0eb87bc38d5f8c9b1f2619576b2e4091d993e4ef7e08bf8d084",
+      "aboveOptimalUsageBorrowingFactorLong": "0x53952e1eb87c6288073da7f035874460a8e52a375e7a058c34241d920a38456e",
+      "aboveOptimalUsageBorrowingFactorShort": "0x28a1f2ff688b3f7cc53e3f7967ef22a2817c1d3158000399ab4df6250204a7ca"
+    },
     "0x470128853D74dab7423904a20eA5AA230e9e561B": {
       "optimalUsageFactorLong": "0xea04ac5384e4e3d5ba65acf6c8e6d030d7363b1a23b8c11bb58ae3ac16f4d6ef",
       "optimalUsageFactorShort": "0xf5ee87e53fffcadf24faa470f02b3bb0330cd9831045be7607787069de177b1b",
@@ -994,6 +1002,14 @@
       "aboveOptimalUsageBorrowingFactorLong": "0x7e034f066736dca0c85aaf2dfb4c64048d34fce3c932085d783794ba2024df9d",
       "aboveOptimalUsageBorrowingFactorShort": "0xbc8b7b4174c18250b8cbe2bc9b23b678695089afbe2cf61ed4b90643cefc050e"
     },
+    "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5": {
+      "optimalUsageFactorLong": "0xe0accb0dea7a453004668a47abb1a19f3a3fdaff99cdd3eaed583d1abb3cf742",
+      "optimalUsageFactorShort": "0x5c756574594d8a9f4a0418835aa73d6ca11a35590b9574f04e9939c99fd2d8b8",
+      "baseBorrowingFactorLong": "0x4ba9ca3feaf24061096c77e06b015a1274298c049c3b6086f6d359a8ae117b29",
+      "baseBorrowingFactorShort": "0xf2c99b986b6838c37f076150edf6b0f56c66a40d943df68cb98fb804cec91e00",
+      "aboveOptimalUsageBorrowingFactorLong": "0xfa09d78ef89c6a59adfb432289907638885476a135509650fc08338ba8cf29c7",
+      "aboveOptimalUsageBorrowingFactorShort": "0x6cbd4f7a7256a5d9d536baa1cb61ab3d793a29c2b5d332b478b242834617b1d8"
+    },
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f": {
       "optimalUsageFactorLong": "0x00abb59b34b998f13f7f2096ca92a249f3481be4fb03a256c16aafef03ab0500",
       "optimalUsageFactorShort": "0xa9c965a86a17c259d43baa8e002fc748edcb648136d59914b6ea79f8f56f9d5b",
@@ -1001,6 +1017,14 @@
       "baseBorrowingFactorShort": "0x821f23cd4c269efa9f3e60f580a7b206745640b91e25a39d2fd08c214910c51a",
       "aboveOptimalUsageBorrowingFactorLong": "0x15b5d66d3f0b54a90d4692d9588c610cbbb6115b58433c32fea006187baf8463",
       "aboveOptimalUsageBorrowingFactorShort": "0x89c234febd22acc64b7aa71b095310b1f135556c44af6a7aefb81faf1525e4e7"
+    },
+    "0x058cCD6618211AA4AE566013c044beB8FfF446B6": {
+      "optimalUsageFactorLong": "0xf6e6573f9f5c1d70832485ff1e3bde6f483f09a9512beb368215b2b4e1527a75",
+      "optimalUsageFactorShort": "0xba3277160b2bfa6c9d2f0cd3593db6ee20368032340fbcda75c000a405845192",
+      "baseBorrowingFactorLong": "0xb22cfedc95f2944ef0be0c6bb791d2ee15ff149bbde7fe14284b14d0df4321b8",
+      "baseBorrowingFactorShort": "0xe6755278fc34a2a5706e97e350262647bb0dab1697ad28dbe21a5e711cd56ee1",
+      "aboveOptimalUsageBorrowingFactorLong": "0x72d77a9c478babd77f62766697e7178922c73a68eea18f8d6b85da59fa068031",
+      "aboveOptimalUsageBorrowingFactorShort": "0x3df8b72d0ed567e1e445a93df3884ed737cd643cb677c0b681c85f32da67fce2"
     },
     "0xcBd4c1b0c89D50793c5A3e8d96d98FcB4f1B1c47": {
       "optimalUsageFactorLong": "0x41c6ebae17f74a8e02e1eeaa7a2717f75de692bbfbda2723bf62dc9af9b68a36",
@@ -1129,6 +1153,70 @@
       "baseBorrowingFactorShort": "0x3601d0da5192d89990825d0260dd8bec08ca42b03c0ea872dac90e9ba74271ab",
       "aboveOptimalUsageBorrowingFactorLong": "0x1a7791ea8765099e298f627cf375cc0b23c1b2fd8e53f4a7d7f683787f8df0fd",
       "aboveOptimalUsageBorrowingFactorShort": "0xed4d0dbc3e71d0c179f8bf3374f283fcb04a3c42dcf1bcf873ff835a52251d17"
+    },
+    "0xfd950d54eE93365A9D2135D0EE15C6DA96df3763": {
+      "optimalUsageFactorLong": "0x96481f9ab5ee772b5d76667a8d171e590265927d51012bf18b62cbe956ff52c8",
+      "optimalUsageFactorShort": "0x8a35f374afd447be9b54daab62775fe9b66e8312d5d656fb418fd951bab40af4",
+      "baseBorrowingFactorLong": "0xb4dcf942a6ff7b6a863af223dce8e2703d63a16e106ce9e87b360867c06943fc",
+      "baseBorrowingFactorShort": "0xc1243557fe17e077fa3d3541157d3cfdc064cdb81c4c009830cb6689e0155a0b",
+      "aboveOptimalUsageBorrowingFactorLong": "0x77168cd3c54e76b922dc1396a5bed0a87ef700e9b400df5faaac85626e17aab1",
+      "aboveOptimalUsageBorrowingFactorShort": "0x14010ee2378f4877b0b95a933a149e8dc86d63d4b89fe18aeed9a1212ce0a6c0"
+    },
+    "0x97A44C5E42B3F1BE02fA2599307E6E0Bf7F1e53f": {
+      "optimalUsageFactorLong": "0xac688d48830f83621de2d71516582e46bc8cf8b91ce9ddf0acd0bb64f9900b5d",
+      "optimalUsageFactorShort": "0xd5fb6e2d78d40640474f7c4054b2663dbfda8622fad39f59cbbc1ad897372fff",
+      "baseBorrowingFactorLong": "0x96ee934dd4f2662eeed5ce43fedc677716d58454f75ecb798cc3a0f4fabdd06d",
+      "baseBorrowingFactorShort": "0x5ed507fa883cbdb81e5c55fedf9eeee8ecb6f60df90f97e6d434d79ae36df7e4",
+      "aboveOptimalUsageBorrowingFactorLong": "0xae0b834820cdcbfabe76e09bf1b57a538723866e59fea901634f46a4dbe93747",
+      "aboveOptimalUsageBorrowingFactorShort": "0x0797707f525b98aa48f698a783e01a15d88aed386e5612a07e5cb66a2a72a38f"
+    },
+    "0x3Cb978ed69Cdefe7725aaE139821c66E666fD46f": {
+      "optimalUsageFactorLong": "0xe3e272f52f0ccfc8c91f51b4eb9f19306dc2004aa4ea7755721060ba35ddbe5f",
+      "optimalUsageFactorShort": "0x1cdc3e3ba2eecb5781deff918c8491fa695fc8a00db40b0e261e51a28fa1fab0",
+      "baseBorrowingFactorLong": "0x8f9f3e638b82ff06ae17f7ba0ced62d11df1b1906f791a2082ff0d35d322f1d8",
+      "baseBorrowingFactorShort": "0x5b48f09ce02028483b1b601aac9bdd1cf5488c52be76bbeb47e8b4ef8d1fae3b",
+      "aboveOptimalUsageBorrowingFactorLong": "0xf5a0462b56a6662086b08e87a2677cdb80b37a023d081c2ec86d0b78522cf7db",
+      "aboveOptimalUsageBorrowingFactorShort": "0x7e1a6a3593f21aacd28d6c181022763cdcdc1cf4fe82b7cc7120538d6191eb73"
+    },
+    "0xdeD69a489C4DBc31552a1f8A4139F811E50B651C": {
+      "optimalUsageFactorLong": "0xb97c505081c9853fe68f396e7ab7ed562e0ef7f1186ce15da1cb1ecca85f92f0",
+      "optimalUsageFactorShort": "0x46c704e49ce050eb4b6df673993f4c260d389c222a97e395b68cba3fb49db4db",
+      "baseBorrowingFactorLong": "0x5160bf8bdbe335107a355bd0279c7c1b9cdc4c4bf32d821a405a4c765c20ab21",
+      "baseBorrowingFactorShort": "0x89b4fd1a12fe46b394dae69ec67e2ab81c2275016c26b5ba15061ef73183d9f9",
+      "aboveOptimalUsageBorrowingFactorLong": "0x83c53d3daf4c32368540b34799935b6c018f481eb2893a87730ba87e4a009d01",
+      "aboveOptimalUsageBorrowingFactorShort": "0xc318be78a67919a3db1c9b58d907ae60fb1e9bfc2447e46c3867bd685f315316"
+    },
+    "0x7CCdb2Bc172f3634960a4c40f00c0b3eD3C59833": {
+      "optimalUsageFactorLong": "0x1b85cc2720dc441c64944085e628322092ca39d424aa0e592913cea959cabca2",
+      "optimalUsageFactorShort": "0x422a95f9dde7928424c6caa77b7fc3fb1672cb1828c247e9c4d152d657c5019b",
+      "baseBorrowingFactorLong": "0xac514db414810f07b8cae03439c421816ef801bad4d11e63cf68ac3a1aefef97",
+      "baseBorrowingFactorShort": "0x5a61ed84bf43bc930aa1941045367c50337abc22ee3d9408be392e0b62d147ca",
+      "aboveOptimalUsageBorrowingFactorLong": "0x7838d83ec5e353aedffaa88073f10a6e8c9a19fb618e102e4d4cc643a2c2472d",
+      "aboveOptimalUsageBorrowingFactorShort": "0xa72b15165e5d7e905551f2519d428bd0c6e3a0d620feff80ab0cf590b8e72950"
+    },
+    "0x43D8b1F6fb3654a1BeE3686024b2E12202B6F377": {
+      "optimalUsageFactorLong": "0x83636944bb09f547c10358e00e6fd9bc7cd735ab1185abbd0f127260ac89c0ef",
+      "optimalUsageFactorShort": "0x0a2f68d551797cbbe2bc7644f5cf1b7f9f3d7dc1147a1036afefa6676394f0af",
+      "baseBorrowingFactorLong": "0xa61cc03cfc8a09f83ea885a472c4ad2de48bb62cd1d03464bd246dcca541c554",
+      "baseBorrowingFactorShort": "0x316344d7cb5a6aebe023cd9555bc09d414467c202b6d84737d6bd7e461ae4387",
+      "aboveOptimalUsageBorrowingFactorLong": "0x831d464a916af61196a1145b5e4e0932b8d9b7bba668aa8eb0d1a713332e8264",
+      "aboveOptimalUsageBorrowingFactorShort": "0x57396dafd06d9268106d52c238e7f32fd18a0be6facda54d6512bbbbbc03d06d"
+    },
+    "0x512F7fEFa7547A2A192e0892161966C0dB24a2AF": {
+      "optimalUsageFactorLong": "0x15824e7ead52bfa23eb68a38d49bb108c517b94a4af429aac585a96727a51bbf",
+      "optimalUsageFactorShort": "0x568df71d9015f44a834eb3d5ffea4174644917a66f7c25d0c13f3e3c5677344e",
+      "baseBorrowingFactorLong": "0x80f9033c44df945f8feae41eb832a521e6074a2e6ba99ab30f7a18d2a9958e07",
+      "baseBorrowingFactorShort": "0xf17d7561c17f35651fcb96ac220328a4c30a0ec8bff861bc07749bb2c16169d9",
+      "aboveOptimalUsageBorrowingFactorLong": "0x5eb3d6ad8a77ee86feefc1fdeb0806cd505f5d5360107e7c84b80cea7dda1500",
+      "aboveOptimalUsageBorrowingFactorShort": "0x0183aa77d8520d6bf9e65b5d72b26ea03a81301072b74bc307c6321eaece6e41"
+    },
+    "0x8E1d6F8580eABa8ecbBdC4EB630b143759B06ED8": {
+      "optimalUsageFactorLong": "0x880df6f1edc5d5098a18e186e125ac54a426fdf9c988a0710333c3f0297fdb9b",
+      "optimalUsageFactorShort": "0x0f7dfd0d05c366789be319142b650627f973ec706f58c8eebedd1e85e7d5938d",
+      "baseBorrowingFactorLong": "0xa94b1b1dc32c6c4169e46d4763f6f0ee2e1a603a6a291e1267e1c36376543910",
+      "baseBorrowingFactorShort": "0x58de30e68f8cebb003397ef78698bb17e0b7b362d81ff4f02eeae0383c77d148",
+      "aboveOptimalUsageBorrowingFactorLong": "0x9a9a4f0fca2c669335dea20dc3611fd4ff22f7eba076c7bf2c49786d2988b14e",
+      "aboveOptimalUsageBorrowingFactorShort": "0xc88dff51c70794a2b588372fd9404ac4520b33537b2fb61cbe06f24a78754691"
     }
   },
   "43113": {

@@ -12,6 +12,7 @@ import {
   CLOSE_SIZE_DENOMINATION_KEY,
   CONFIRM_ORDER_SIGNATURES_KEY,
   DEBUG_CLOSED_MARKETS_KEY,
+  DEBUG_ALLOW_GLV_ONLY_GM_DEPOSITS_KEY,
   DEBUG_ERROR_BOUNDARY_KEY,
   DEBUG_SWAP_MARKETS_CONFIG_KEY,
   DEBUG_TOKEN_PERMITS_ENABLED_KEY,
@@ -89,6 +90,8 @@ export type SettingsContextType = {
   setShouldDisableValidationForTesting: (val: boolean) => void;
   shouldDisableShareModalPnlCheck: boolean;
   setShouldDisableShareModalPnlCheck: (val: boolean) => void;
+  allowGlvOnlyGmDeposits: boolean;
+  setAllowGlvOnlyGmDeposits: (val: boolean) => void;
   isTokenPermitsQaOverrideEnabled: boolean;
   setIsTokenPermitsQaOverrideEnabled: (val: boolean) => void;
   isWalletBatchingQaOverrideEnabled: boolean;
@@ -305,6 +308,15 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     setSavedShouldDisableShareModalPnlCheck = noop;
   }
 
+  let [allowGlvOnlyGmDeposits, setAllowGlvOnlyGmDeposits] = useLocalStorageSerializeKey(
+    [chainId, DEBUG_ALLOW_GLV_ONLY_GM_DEPOSITS_KEY],
+    false
+  );
+  if (!isDevelopment()) {
+    allowGlvOnlyGmDeposits = false;
+    setAllowGlvOnlyGmDeposits = noop;
+  }
+
   let [savedIsTokenPermitsQaOverrideEnabled, setSavedIsTokenPermitsQaOverrideEnabled] = useLocalStorageSerializeKey(
     [chainId, DEBUG_TOKEN_PERMITS_ENABLED_KEY],
     false
@@ -428,6 +440,8 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
       setShouldDisableValidationForTesting: setSavedShouldDisableValidationForTesting,
       shouldDisableShareModalPnlCheck: savedShouldDisableShareModalPnlCheck!,
       setShouldDisableShareModalPnlCheck: setSavedShouldDisableShareModalPnlCheck,
+      allowGlvOnlyGmDeposits: allowGlvOnlyGmDeposits!,
+      setAllowGlvOnlyGmDeposits,
       isTokenPermitsQaOverrideEnabled: savedIsTokenPermitsQaOverrideEnabled!,
       setIsTokenPermitsQaOverrideEnabled: setSavedIsTokenPermitsQaOverrideEnabled,
       isWalletBatchingQaOverrideEnabled: savedIsWalletBatchingQaOverrideEnabled!,
@@ -517,6 +531,8 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     setSavedShouldDisableValidationForTesting,
     savedShouldDisableShareModalPnlCheck,
     setSavedShouldDisableShareModalPnlCheck,
+    allowGlvOnlyGmDeposits,
+    setAllowGlvOnlyGmDeposits,
     savedIsTokenPermitsQaOverrideEnabled,
     setSavedIsTokenPermitsQaOverrideEnabled,
     savedIsWalletBatchingQaOverrideEnabled,

@@ -22,6 +22,9 @@ export const SWAP_GRAPH_MAX_MARKETS_PER_TOKEN = 5;
 
 export const UI_MAX_LEVERAGE_BY_MARKET: Record<string, number> = {
   "0x22A6abF42686b8AD6813A509164Cf17969285Bb1": 10,
+  "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64": 15,
+  "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5": 15,
+  "0x058cCD6618211AA4AE566013c044beB8FfF446B6": 10,
   "0x470128853D74dab7423904a20eA5AA230e9e561B": 10,
 };
 
@@ -990,6 +993,14 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
       listingDate: new Date("2026-11-30"),
     },
+    // COPPER/USD [WETH-USDC]
+    "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64": {
+      marketTokenAddress: "0xAE75DCecd9b17c5cB5Fb4198487bc3469D8eDa64",
+      indexTokenAddress: "0xdC7331555ec6d5c8Bc1513B8A0127b9e9a44924D",
+      longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+      shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      listingDate: new Date("2026-12-03"),
+    },
     // SPCX/USD [WETH-USDC]
     "0x470128853D74dab7423904a20eA5AA230e9e561B": {
       marketTokenAddress: "0x470128853D74dab7423904a20eA5AA230e9e561B",
@@ -998,6 +1009,14 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
       listingDate: new Date("2026-06-08"),
     },
+    // PLATINUM/USD [WETH-USDC]
+    "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5": {
+      marketTokenAddress: "0xFd4a6992662E7D2c2920F2eE89dccd3672FB07B5",
+      indexTokenAddress: "0x928760f117B0b741568f4B59153561076374a35c",
+      longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+      shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      listingDate: new Date("2026-12-03"),
+    },
     // QQQ/USD [WETH-USDC]
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f": {
       marketTokenAddress: "0x1C132E43029efCd57435eE79ceA98006C6227A6f",
@@ -1005,6 +1024,14 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
       listingDate: new Date("2026-08-21"),
+    },
+    // DRAM/USD [WETH-USDC]
+    "0x058cCD6618211AA4AE566013c044beB8FfF446B6": {
+      marketTokenAddress: "0x058cCD6618211AA4AE566013c044beB8FfF446B6",
+      indexTokenAddress: "0xde4A2957Bc56508B702685d41d98356235B62da6",
+      longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+      shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+      listingDate: new Date("2026-12-03"),
     },
     // SPY/USD [WETH-USDC]
     "0xcBd4c1b0c89D50793c5A3e8d96d98FcB4f1B1c47": {
@@ -1133,6 +1160,70 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
       shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
       listingDate: new Date("2026-11-19"),
+    },
+    // UNI/USD [USDG-USDG]
+    "0xfd950d54eE93365A9D2135D0EE15C6DA96df3763": {
+      marketTokenAddress: "0xfd950d54eE93365A9D2135D0EE15C6DA96df3763",
+      indexTokenAddress: "0xFa7F8980b0f1E64A2062791cc3b0871572f1F7f0",
+      longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      listingDate: new Date("2026-12-04"),
+    },
+    // ENA/USD [USDG-USDG]
+    "0x97A44C5E42B3F1BE02fA2599307E6E0Bf7F1e53f": {
+      marketTokenAddress: "0x97A44C5E42B3F1BE02fA2599307E6E0Bf7F1e53f",
+      indexTokenAddress: "0xfe1Aac2CD9C5cC77b58EeCfE75981866ed0c8b7a",
+      longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      listingDate: new Date("2026-12-04"),
+    },
+    // ADA/USD [USDG-USDG]
+    "0x3Cb978ed69Cdefe7725aaE139821c66E666fD46f": {
+      marketTokenAddress: "0x3Cb978ed69Cdefe7725aaE139821c66E666fD46f",
+      indexTokenAddress: "0x53186c8419BEB83fE4Da74F7875041a1287337ED",
+      longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      listingDate: new Date("2026-12-04"),
+    },
+    // PUMP/USD [USDG-USDG]
+    "0xdeD69a489C4DBc31552a1f8A4139F811E50B651C": {
+      marketTokenAddress: "0xdeD69a489C4DBc31552a1f8A4139F811E50B651C",
+      indexTokenAddress: "0x9c060B2fA953b5f69879a8B7B81f62BFfEF360be",
+      longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      listingDate: new Date("2026-12-04"),
+    },
+    // AVAX/USD [USDG-USDG]
+    "0x7CCdb2Bc172f3634960a4c40f00c0b3eD3C59833": {
+      marketTokenAddress: "0x7CCdb2Bc172f3634960a4c40f00c0b3eD3C59833",
+      indexTokenAddress: "0x565609fAF65B92F7be02468acF86f8979423e514",
+      longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      listingDate: new Date("2026-12-04"),
+    },
+    // AAVE/USD [USDG-USDG]
+    "0x43D8b1F6fb3654a1BeE3686024b2E12202B6F377": {
+      marketTokenAddress: "0x43D8b1F6fb3654a1BeE3686024b2E12202B6F377",
+      indexTokenAddress: "0xba5DdD1f9d7F570dc94a51479a000E3BCE967196",
+      longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      listingDate: new Date("2026-12-04"),
+    },
+    // ARB/USD [USDG-USDG]
+    "0x512F7fEFa7547A2A192e0892161966C0dB24a2AF": {
+      marketTokenAddress: "0x512F7fEFa7547A2A192e0892161966C0dB24a2AF",
+      indexTokenAddress: "0x912CE59144191C1204E64559FE8253a0e49E6548",
+      longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      listingDate: new Date("2026-12-04"),
+    },
+    // VVV/USD [USDG-USDG]
+    "0x8E1d6F8580eABa8ecbBdC4EB630b143759B06ED8": {
+      marketTokenAddress: "0x8E1d6F8580eABa8ecbBdC4EB630b143759B06ED8",
+      indexTokenAddress: "0xB79Eb5BA64A167676694bB41bc1640F95d309a2F",
+      longTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      shortTokenAddress: "0x004B506865409877C9fA29bfb1ebA929984B9bbC",
+      listingDate: new Date("2026-12-04"),
     },
   },
   [AVALANCHE]: {

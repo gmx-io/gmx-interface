@@ -431,7 +431,7 @@ export class GmxApp extends BasePage {
 
   tradeLink = this.locator("trade");
 
-  dashboardPage = this.locator("dashboard-page");
+  statsPage = this.locator("stats-page");
   earnPage = this.locator("earn-page");
   leaderboardPage = this.locator("leaderboard-page");
   ecosystemPage = this.locator("ecosystem-page");

@@ -156,26 +156,48 @@ export function useTradeboxState(
     return saved;
   });
 
+  // The next state is computed here rather than in a state updater: React can run an updater again on a later render,
+  // and a history.replace in it re-rendered the router until React's update depth limit.
+  const pendingStoredOptionsRef = useRef(storedOptions);
+
+  // A setter kept by an async callback can run after unmount and must not write storage or navigate. Starts true:
+  // child effects (useTradeParamsProcessor) call the setters before this hook's own effects run.
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const setStoredOptionsOnChain = useCallback(
     (args: SetStateAction<StoredTradeOptions>) => {
-      setStoredOptionsWithoutFallbacks((oldState) => {
-        const newState = normalizeTradeOptions(networkId, typeof args === "function" ? args(oldState) : args, oldState);
+      if (!isMountedRef.current) {
+        return;
+      }
 
-        if (isEqual(oldState, newState)) {
-          return oldState;
-        }
+      const oldState = pendingStoredOptionsRef.current;
+      const newState = normalizeTradeOptions(networkId, typeof args === "function" ? args(oldState) : args, oldState);
 
-        writeStoredTradeOptions(networkId, newState);
+      if (isEqual(oldState, newState)) {
+        return;
+      }
 
-        if (latestEnabled.current && newState.tradeType !== oldState.tradeType) {
-          latestHistory.current.replace({
-            pathname: `/trade/${newState.tradeType.toLowerCase()}`,
-            // The search still carries deep link params here, they are applied once markets load.
-            search: latestHistory.current.location.search,
-          });
-        }
-        return newState;
-      });
+      pendingStoredOptionsRef.current = newState;
+      setStoredOptionsWithoutFallbacks(newState);
+      writeStoredTradeOptions(networkId, newState);
+
+      const pathname = `/trade/${newState.tradeType.toLowerCase()}`;
+      const currentHistory = latestHistory.current;
+
+      if (
+        latestEnabled.current &&
+        newState.tradeType !== oldState.tradeType &&
+        currentHistory.location.pathname !== pathname
+      ) {
+        // The search still carries deep link params here, they are applied once markets load.
+        currentHistory.replace({ pathname, search: currentHistory.location.search });
+      }
     },
     [latestEnabled, latestHistory, networkId]
   );
