@@ -24,6 +24,7 @@ import {
 } from "context/PoolsDetailsContext/selectors";
 import {
   selectChainId,
+  selectMarketsInfoData,
   selectSwapFeeReceiverFactor,
   selectUiFeeFactor,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -160,6 +161,9 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       glvTokenAmount,
       glvToken,
       findSwapPath: withdrawalFindSwapPath,
+      chainId,
+      marketsInfoData: q(selectMarketsInfoData),
+      swapFeeReceiverFactor,
       wrappedReceiveTokenAddress: receiveTokenAddress,
       receiveToken: collateralSwapTokens?.token,
       receiveTokenAmount: firstTokenAmount,
@@ -193,7 +197,7 @@ export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector(
       collateralToken.decimals,
       collateralToken.prices.minPrice
     )!;
-    findSwapPath = q(makeSelectFindSwapPath(collateralToken.address, token.address, SwapPricingType.Withdrawal));
+    findSwapPath = q(makeSelectFindSwapPath(collateralToken.address, token.address, SwapPricingType.Swap));
   }
 
   if (usdIn <= 0n) {

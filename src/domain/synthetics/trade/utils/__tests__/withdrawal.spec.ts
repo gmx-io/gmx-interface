@@ -5,10 +5,13 @@ import { describe, expect, it } from "vitest";
 import { GlvInfo, MarketInfo } from "domain/synthetics/markets";
 import { TokenData } from "domain/synthetics/tokens";
 import { ERC20Address } from "domain/tokens";
+import { ARBITRUM } from "sdk/configs/chains";
+import { bigMath } from "sdk/utils/bigmath";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { getSwapPathStats } from "sdk/utils/swap/swapStats";
 import { FindSwapPath } from "sdk/utils/trade/types";
 
+import { getGmSwapError } from "../validation";
 import { getWithdrawalAmounts } from "../withdrawal";
 import { MARKET_INFO_FIXTURE } from "./fixtures";
 
@@ -187,5 +190,149 @@ describe("getWithdrawalAmounts matches the contract withdrawal", () => {
 
     // the $998 long half withdrawn at the WETH max price
     expect(amounts.longTokenSwapPathStats?.swapSteps[0].amountIn).toBe(parseUnits("998", 18) / 3000n);
+  });
+});
+
+describe("getWithdrawalAmounts into one token", () => {
+  const WETH: TokenData = {
+    ...MARKET_INFO_FIXTURE.longToken,
+    decimals: 18,
+    prices: { minPrice: parseUnits("3000", 30), maxPrice: parseUnits("3000", 30) },
+  };
+  const USDC: TokenData = {
+    ...MARKET_INFO_FIXTURE.shortToken,
+    address: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    decimals: 6,
+    prices: { minPrice: parseUnits("1", 30), maxPrice: parseUnits("1", 30) },
+  };
+  // $300k of WETH and $100k of USDC, no withdrawal fee, a swap impact of 1e-7 * diff^2
+  const marketInfo: MarketInfo = {
+    ...MARKET_INFO_FIXTURE,
+    longToken: WETH,
+    shortToken: USDC,
+    shortTokenAddress: USDC.address,
+    longPoolAmount: parseUnits("100", 18),
+    shortPoolAmount: parseUnits("100000", 6),
+    poolValueMax: parseUnits("400000", 30),
+    longInterestUsd: 0n,
+    shortInterestUsd: 0n,
+    longInterestInTokens: 0n,
+    shortInterestInTokens: 0n,
+    swapImpactFactorPositive: parseUnits("0.0000001", 30),
+    swapImpactFactorNegative: parseUnits("0.0000001", 30),
+    swapImpactExponentFactor: parseUnits("2", 30),
+    swapImpactPoolAmountLong: parseUnits("10", 18),
+    virtualPoolAmountForLongToken: 0n,
+    virtualPoolAmountForShortToken: 0n,
+    swapFeeFactorForBalanceWasImproved: parseUnits("0.0005", 30),
+    swapFeeFactorForBalanceWasNotImproved: parseUnits("0.0007", 30),
+    withdrawalFeeFactorBalanceWasImproved: 0n,
+    withdrawalFeeFactorBalanceWasNotImproved: 0n,
+  };
+  const marketsInfoData = { [marketInfo.marketTokenAddress]: marketInfo };
+  const marketToken: TokenData = {
+    ...USDG_MARKET_TOKEN,
+    address: marketInfo.marketTokenAddress,
+    prices: { minPrice: parseUnits("2", 30), maxPrice: parseUnits("2", 30) },
+    totalSupply: parseUnits("200000", 18),
+  };
+  const glvToken: TokenData = {
+    ...marketToken,
+    symbol: "GLV",
+    address: "0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9",
+    prices: { minPrice: parseUnits("1.25", 30), maxPrice: parseUnits("1.26", 30) },
+  };
+  const getParams = (receiveToken: TokenData) => ({
+    ...BASE_PARAMS,
+    marketInfo,
+    marketToken,
+    chainId: ARBITRUM,
+    marketsInfoData,
+    findSwapPath: ((usdIn) =>
+      getSwapPathStats({
+        marketsInfoData,
+        swapPath: [marketInfo.marketTokenAddress],
+        initialCollateralAddress: receiveToken === WETH ? USDC.address : WETH.address,
+        wrappedNativeTokenAddress: WETH.address,
+        usdIn,
+        shouldUnwrapNativeToken: false,
+        shouldApplyPriceImpact: true,
+        swapPricingType: SwapPricingType.Swap,
+      })) as FindSwapPath,
+    wrappedReceiveTokenAddress: receiveToken.address as ERC20Address,
+    receiveToken,
+  });
+
+  it("prices the swap with the swap fee on the pool after the withdrawal TRD-255", () => {
+    const amounts = getWithdrawalAmounts({
+      ...getParams(WETH),
+      marketTokenAmount: parseUnits("50000", 18),
+      strategy: "byMarketToken",
+    });
+
+    // $100k withdraws 25 WETH and $25k, the pool keeps 75 WETH and $75k, the swap moves its diff from $150k to $100k:
+    // 25 WETH + ($25,000 - $12.50 swap fee + 1e-7 * (150k^2 - 100k^2) = $1,250 impact) / $3,000,
+    // up to the few wei the contract's fixed-point power takes off the impact
+    expect(bigMath.abs(amounts.longTokenAmount - parseUnits("33.745833333333333333", 18))).toBeLessThan(1000n);
+  });
+
+  it.each([
+    { name: "WETH with a positive impact", receiveToken: WETH, receive: "33.745833333333333333", pay: "50000" },
+    { name: "USDC with a negative impact", receiveToken: USDC, receive: "60000" },
+    { name: "WETH for GLV", receiveToken: WETH, receive: "10", isGlv: true },
+    // the most is at $100k, where the swap of 25 WETH empties the USDC left after the withdrawal:
+    // $25,000 + $75,000 - $52.50 swap fee - 1e-7 * (300k^2 - 150k^2) = $6,750 impact
+    { name: "more USDC than the pool pays out", receiveToken: USDC, receive: "100000", maxReceive: "93197.5" },
+  ])("quotes $name from Receive with the GM that pays it out TRD-255", (c) => {
+    const isLong = c.receiveToken === WETH;
+    const receiveAmount = parseUnits(c.receive, c.receiveToken.decimals);
+    const params = { ...getParams(c.receiveToken), ...(c.isGlv ? { glvInfo: {} as GlvInfo, glvToken } : {}) };
+    const quote = getWithdrawalAmounts({
+      ...params,
+      longTokenAmount: isLong ? receiveAmount : 0n,
+      shortTokenAmount: isLong ? 0n : receiveAmount,
+      strategy: isLong ? "byLongCollateral" : "byShortCollateral",
+    });
+    const payAmount = c.isGlv ? quote.glvTokenAmount : quote.marketTokenAmount;
+    const sell = (amount: bigint) =>
+      getWithdrawalAmounts({ ...params, marketTokenAmount: amount, glvTokenAmount: amount, strategy: "byMarketToken" });
+    const quotedReceiveAmount = isLong ? quote.longTokenAmount : quote.shortTokenAmount;
+    const validationError = getGmSwapError({
+      ...quote,
+      isDeposit: false,
+      marketInfo,
+      marketToken: { ...marketToken, balance: parseUnits("1000000", 18) },
+      glvInfo: undefined,
+      glvToken: undefined,
+      payLongToken: undefined,
+      payShortToken: undefined,
+      initialShortTokenAmount: undefined,
+      longTokenLiquidityUsd: parseUnits("1000000", 30),
+      shortTokenLiquidityUsd: parseUnits("1000000", 30),
+      fees: undefined,
+      priceImpactUsd: undefined,
+      paySource: "settlementChain",
+      isPair: false,
+      chainId: ARBITRUM,
+      typedReceiveAmount: receiveAmount,
+      withdrawalReceiveToken: c.receiveToken,
+    }).buttonErrorMessage;
+
+    expect(sell(payAmount)).toEqual(quote);
+
+    if (c.maxReceive === undefined) {
+      expect(quotedReceiveAmount).toBeGreaterThanOrEqual(receiveAmount);
+      expect(quotedReceiveAmount - receiveAmount).toBeLessThanOrEqual(receiveAmount / 1_000_000n);
+      expect(validationError).not.toMatch(/^Max receivable/);
+    } else {
+      const maxReceiveAmount = parseUnits(c.maxReceive, c.receiveToken.decimals);
+
+      expect(bigMath.abs(quotedReceiveAmount - maxReceiveAmount)).toBeLessThan(maxReceiveAmount / 1_000_000n);
+      expect(validationError).toMatch(/^Max receivable ≈ 93,197\.\d+\s*USDC$/);
+    }
+
+    if (c.pay !== undefined) {
+      expect(bigMath.abs(payAmount - parseUnits(c.pay, 18))).toBeLessThan(parseUnits(c.pay, 18) / 1_000_000n);
+    }
   });
 });

@@ -1064,8 +1064,9 @@ export function getGmSwapError(p: {
   chainId: ContractsChainId;
   srcChainId?: SourceChainId | undefined;
   directDepositAccess?: DirectDepositAccess;
-  /** Receive amount typed in when the deposit is quoted from Receive */
+  /** Receive amount typed in when the deposit or the Single sell is quoted from Receive */
   typedReceiveAmount?: bigint;
+  withdrawalReceiveToken?: TokenData;
 }): ValidationResult {
   const {
     isDeposit,
@@ -1095,6 +1096,7 @@ export function getGmSwapError(p: {
     srcChainId,
     directDepositAccess,
     typedReceiveAmount,
+    withdrawalReceiveToken,
   } = p;
 
   if (!marketInfo || !marketToken) {
@@ -1223,10 +1225,12 @@ export function getGmSwapError(p: {
     return { buttonErrorMessage: t`Enter an amount` };
   }
 
-  if (isDeposit && typedReceiveAmount !== undefined) {
-    // The quote reports what the pay mints when no pay amount reaches the typed Receive amount
-    const receiveToken = glvInfo ? glvToken : marketToken;
-    const quotedReceiveAmount = (glvInfo ? glvTokenAmount : marketTokenAmount) ?? 0n;
+  if (typedReceiveAmount !== undefined) {
+    // The quote reports what the pay gets when no pay amount reaches the typed Receive amount
+    const receiveToken = isDeposit ? (glvInfo ? glvToken : marketToken) : withdrawalReceiveToken;
+    const quotedReceiveAmount = isDeposit
+      ? (glvInfo ? glvTokenAmount : marketTokenAmount) ?? 0n
+      : (withdrawalReceiveToken?.address === marketInfo.longTokenAddress ? longTokenAmount : shortTokenAmount) ?? 0n;
 
     if (receiveToken && quotedReceiveAmount < typedReceiveAmount) {
       const maxReceiveText = formatBalanceAmount(quotedReceiveAmount, receiveToken.decimals, receiveToken.symbol);
