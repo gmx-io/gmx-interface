@@ -8624,6 +8624,11 @@ msgstr "面向特定 GMX 市场的流动性池，提供单一资产和原生资�
 msgid "If you continue, you will lose {0} in rewards"
 msgstr "如果继续，您将损失价值 {0} 的奖励"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
+#: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
+msgid "Too many pending Paxos quotes. Try again in a few minutes."
+msgstr "待处理的 Paxos 报价过多。请几分钟后重试。"
+
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Prices, markets, positions, orders — one call away"
 msgstr "价格、市场、仓位、订单——一次调用即可获取"
