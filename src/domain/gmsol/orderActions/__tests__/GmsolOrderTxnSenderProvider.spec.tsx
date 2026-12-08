@@ -176,6 +176,7 @@ function mount({
   withSigner = false,
   rentLoaded = false,
   rentError,
+  userAccount,
   preparedWallet,
   tradeboxIsMarket = false,
   walletOwner = owner,
@@ -188,6 +189,7 @@ function mount({
   withSigner?: boolean;
   rentLoaded?: boolean;
   rentError?: Error;
+  userAccount?: "loading" | Error;
   preparedWallet?: { hasUser: boolean; tokenMints: string[] };
   tradeboxIsMarket?: boolean;
   walletOwner?: string;
@@ -205,13 +207,19 @@ function mount({
   solanaActiveSession.publishWallet(wallet);
   const fallback = {
     [unstable_serialize(["solanaTrading", ARBITRUM])]: withSigner,
-    [unstable_serialize(["gmsolUserAccount", walletOwner])]: preparedWallet?.hasUser ?? false,
+    [unstable_serialize(["gmsolUserAccount", walletOwner])]: userAccount ? undefined : preparedWallet?.hasUser ?? false,
     [unstable_serialize(["gmsolRentExemptMinimums"])]: rentLoaded
       ? { wallet: 890_880n, tokenAccount: 2_039_280n, user: 4_510_080n, position: 5_623_680n, order: 18_100_000n }
       : undefined,
   };
   const swrConfig = {
-    provider: () => new Map(rentError ? [[unstable_serialize(["gmsolRentExemptMinimums"]), { error: rentError }]] : []),
+    provider: () =>
+      new Map<string, { error: Error }>([
+        ...(rentError ? [[unstable_serialize(["gmsolRentExemptMinimums"]), { error: rentError }] as const] : []),
+        ...(userAccount instanceof Error
+          ? [[unstable_serialize(["gmsolUserAccount", walletOwner]), { error: userAccount }] as const]
+          : []),
+      ]),
     fallback,
     revalidateOnMount: false,
   };
@@ -1247,6 +1255,44 @@ describe("Solana order sender contract", () => {
     expect(prepared.result.current.getNativeFeeReserve({ ...params, hasPosition: true })!.amount!).toBeLessThan(
       existingReserve
     );
+  });
+
+  it("ignores irrelevant user-account reads for existing-position Max but keeps required data gates", () => {
+    const marketInfo = Object.values(marketsInfoData)[0];
+    const params = { marketInfo, hasPosition: true, sidecarEntries: [] };
+    for (const userAccount of [undefined, "loading", new Error("User lookup failed")] as const) {
+      const view = mount({
+        withSigner: true,
+        rentLoaded: true,
+        userAccount,
+        preparedWallet: { hasUser: true, tokenMints: [marketInfo.longTokenAddress, marketInfo.shortTokenAddress] },
+      });
+      expect(view.result.current.getNativeFeeReserve(params)).toEqual({ amount: 23_444_440n, isUnavailable: false });
+      if (userAccount)
+        expect(view.result.current.getNativeFeeReserve({ ...params, hasPosition: false })).toEqual({
+          amount: undefined,
+          isUnavailable: userAccount instanceof Error,
+        });
+      view.unmount();
+    }
+    for (const failed of ["rent", "balances"] as const) {
+      const view = mount({
+        withSigner: true,
+        rentLoaded: true,
+        userAccount: "loading",
+        rentError: failed === "rent" ? new Error("Rent unavailable") : undefined,
+        state:
+          failed === "balances"
+            ? {
+                globals,
+                selectedMarketAddress: undefined,
+                balances: { ...loadingBalances, error: new Error("Balances unavailable") },
+              }
+            : undefined,
+      });
+      expect(view.result.current.getNativeFeeReserve(params)?.isUnavailable).toBe(true);
+      view.unmount();
+    }
   });
 
   it("does not use a conservative Max estimate to veto a native deposit", () => {

@@ -544,7 +544,7 @@ export function GmsolOrderTxnSenderProvider({
       },
       getNativeFeeReserve: ({ marketInfo, hasPosition, sidecarEntries }) => {
         const tokenMints = balances.error ? undefined : balances.initializedTokenMints;
-        const hasUser = userAccount.error ? undefined : userAccount.data;
+        const hasUser = hasPosition ? true : userAccount.error ? undefined : userAccount.data;
         const mints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
         return {
           amount:
@@ -563,7 +563,10 @@ export function GmsolOrderTxnSenderProvider({
                   rentData
                 )
               : undefined,
-          isUnavailable: rentError !== undefined || balances.error !== undefined || userAccount.error !== undefined,
+          isUnavailable:
+            rentError !== undefined ||
+            balances.error !== undefined ||
+            (!hasPosition && userAccount.error !== undefined),
         };
       },
       registerNativePayWrapped,
