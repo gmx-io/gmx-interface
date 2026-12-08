@@ -544,14 +544,15 @@ export function GmsolOrderTxnSenderProvider({
       },
       getNativeFeeReserve: ({ marketInfo, hasPosition, sidecarEntries }) => {
         const tokenMints = balances.error ? undefined : balances.initializedTokenMints;
-        const hasUser = hasPosition ? true : userAccount.error ? undefined : userAccount.data;
+        const needsUserAccountLookup = !hasPosition;
+        const hasUser = userAccount.error ? undefined : userAccount.data;
         const mints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
         return {
           amount:
-            rentData && tokenMints && hasUser !== undefined
+            rentData && tokenMints && (!needsUserAccountLookup || hasUser !== undefined)
               ? getGmsolSolReserve(
                   getGmsolIncreaseSolCosts({
-                    hasUser,
+                    hasUser: hasUser === true,
                     missingWalletTokenAccounts: mints && [...mints].filter((mint) => !tokenMints.includes(mint)).length,
                     orderCount: sidecarEntries.reduce(
                       (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
@@ -566,7 +567,7 @@ export function GmsolOrderTxnSenderProvider({
           isUnavailable:
             rentError !== undefined ||
             balances.error !== undefined ||
-            (!hasPosition && userAccount.error !== undefined),
+            (needsUserAccountLookup && userAccount.error !== undefined),
         };
       },
       registerNativePayWrapped,
