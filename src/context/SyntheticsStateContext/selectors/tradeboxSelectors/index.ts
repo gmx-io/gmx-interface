@@ -38,6 +38,7 @@ import {
 import { PreferredTradeTypePickStrategy, chooseSuitableMarket } from "domain/synthetics/markets/chooseSuitableMarket";
 import { DecreasePositionSwapType, isLimitOrderType, isSwapOrderType } from "domain/synthetics/orders";
 import { isTradeboxOffHoursLiqRisk } from "domain/synthetics/positions";
+import { isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import {
   TokenData,
   TokensRatio,
@@ -2193,6 +2194,24 @@ export const selectTradeboxFromToken = createSelector((q): TokenData | undefined
   }
 
   return token;
+});
+
+/** Only an atomic native increase consumes existing wrapped collateral before wrapping the shortfall. */
+export const selectTradeboxReusableWrappedTokenBalance = createSelector((q): bigint => {
+  const token = q(selectTradeboxFromToken);
+  const { isIncrease, isMarket } = q(selectTradeboxTradeFlags);
+  if (
+    q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol" ||
+    !token?.isNative ||
+    q(selectTradeboxIsFromTokenGmxAccount) ||
+    !isIncrease ||
+    !isMarket ||
+    !q(selectTradeboxIsTPSLEnabled) ||
+    ![...q(selectTradeboxSlEntries), ...q(selectTradeboxTpEntries)].some(isActiveAttachedTrigger)
+  )
+    return 0n;
+
+  return q(selectTokensData)?.[getWrappedTokenAddress(token)]?.walletBalance ?? 0n;
 });
 
 const selectTradeboxSwapToTokenAddress = createSelector((q) => {
