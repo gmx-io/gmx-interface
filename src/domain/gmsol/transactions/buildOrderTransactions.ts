@@ -36,6 +36,7 @@ import {
 import { compactCreateOrderData, decodeGmsolStoreInstruction, type GmsolInstructionName } from "./decodeInstruction";
 import { toGmsolOrderParams, toGmsolUpdateParams } from "./orderInputs";
 import { isGmsolIncreaseKind, isGmsolTriggerKind } from "./orderKinds";
+import { GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS } from "./solReserve";
 import type { GmsolCreateOrder, GmsolOrderAction, GmsolTransactionPlan } from "./types";
 import {
   assertGmsolOrderOwner,
@@ -51,8 +52,6 @@ type GroupOptions = {
   common: Pick<CreateOrderOptions, "payer" | "recent_blockhash" | "program" | "transaction_group">;
 };
 type AtomicInstruction = Instruction & { storeInstructionName: GmsolInstructionName | undefined };
-
-const GMSOL_WASM_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 50_000n;
 
 function assertOwner(action: Exclude<GmsolOrderAction, { type: "create" }>, owner: string) {
   assertGmsolOrderOwner(action.order, owner);
@@ -437,7 +436,7 @@ function compileGmsolInstructions({
         { programAddress: address(SOLANA_COMPUTE_BUDGET_PROGRAM_ID), data: encodeComputeUnitLimit(units) },
         {
           programAddress: address(SOLANA_COMPUTE_BUDGET_PROGRAM_ID),
-          data: encodeComputeUnitPrice(GMSOL_WASM_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS),
+          data: encodeComputeUnitPrice(GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS),
         },
         ...instructions,
       ],

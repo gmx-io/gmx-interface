@@ -84,7 +84,7 @@ const idleGlobals = {
   feeDiscountFactor: undefined,
   feeDiscountError: undefined,
 };
-const idleBalances = { data: undefined, error: undefined, isLoading: false };
+const idleBalances = { initializedTokenMints: undefined, data: undefined, error: undefined, isLoading: false };
 
 function SenderProbe({ children, ...props }: Partial<ComponentProps<typeof GmsolOrderTxnSenderProvider>>) {
   return (
@@ -459,7 +459,8 @@ describe("settling an earlier order", () => {
         expect(classifyOrderFailure(outcome, false), label).toMatchObject({
           submission: "failed",
           failure: undefined,
-          signatures: [],
+          signatures: [signature],
+          insufficientSol: false,
         });
       } else {
         expect(outcome, label).toEqual(expected);

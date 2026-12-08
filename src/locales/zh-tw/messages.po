@@ -3351,11 +3351,6 @@ msgstr "僅已用資本超過 {0} 的倉位會列入排名。<0/><1/>已用資�
 msgid "A standard approval transaction is required to continue"
 msgstr "需要標準授權交易才能繼續"
 
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
-msgid "Not enough SOL for network fees, keeper fees and account rent"
-msgstr ""
-
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
 msgstr "降低槓桿以符合最大允許槓桿。"
@@ -11855,6 +11850,7 @@ msgstr "編輯推薦碼"
 msgid "Sell request sent"
 msgstr "賣出請求已發送"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "您錢包中用於 Gas 的 {tokenSymbol} 不足。"

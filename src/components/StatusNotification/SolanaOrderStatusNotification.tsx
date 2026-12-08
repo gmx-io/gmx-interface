@@ -74,11 +74,11 @@ export function SolanaOrderStatusNotification({
     ) : state.execution === "cancelled" ? (
       <Trans>The order could not be executed</Trans>
     ) : undefined);
-  const signature = state.signatures[state.signatures.length - 1];
-  const txUrl = (value: string | undefined) => (value ? `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${value}` : undefined);
+  const getTransactionUrl = (signature: string) => `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${signature}`;
   const titles = state.orders.length
     ? state.orders.map((order) => getOrderStatusTitle(order))
     : [t`Previous order request`];
+  const tokenSymbol = "SOL";
   return (
     <div className="StatusNotification-list">
       {titles.map((title, index) => (
@@ -86,7 +86,7 @@ export function SolanaOrderStatusNotification({
           <TransactionStatus
             status={sendingStatus}
             text={sendingText}
-            txnUrl={index === 0 ? txUrl(signature) : undefined}
+            txnUrls={index === 0 ? state.signatures.map(getTransactionUrl) : undefined}
           />
           {index === 0 && state.trackExecution && state.submission === "submitted" && (
             <TransactionStatus
@@ -102,10 +102,15 @@ export function SolanaOrderStatusNotification({
                   <Trans>Fulfilling order request...</Trans>
                 )
               }
-              txnUrl={txUrl(state.executionSignature)}
+              txnUrl={state.executionSignature ? getTransactionUrl(state.executionSignature) : undefined}
             />
           )}
           {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
+          {index === 0 && state.insufficientSol && (
+            <div className="mt-8 break-words text-typography-secondary">
+              <Trans>Insufficient {tokenSymbol} in your wallet for gas.</Trans>
+            </div>
+          )}
           {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}
         </StatusNotification>
       ))}
@@ -134,8 +139,6 @@ function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {
       return <Trans>The wallet request timed out. Nothing was sent.</Trans>;
     case "rejected":
       return <Trans>Transaction canceled</Trans>;
-    case "insufficientSol":
-      return <Trans>Not enough SOL for network fees, keeper fees and account rent</Trans>;
     case undefined:
       return undefined;
     default:

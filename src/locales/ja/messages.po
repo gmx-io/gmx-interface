@@ -3351,11 +3351,6 @@ msgstr "使用資本が{0}を超えるポジションのみがランキング対
 msgid "A standard approval transaction is required to continue"
 msgstr "続行するには標準の承認トランザクションが必要です"
 
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
-msgid "Not enough SOL for network fees, keeper fees and account rent"
-msgstr ""
-
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
 msgstr "レバレッジを許容される最大レバレッジまで下げてください。"
@@ -11855,6 +11850,7 @@ msgstr "リファラルコードを編集"
 msgid "Sell request sent"
 msgstr "売却リクエストが送信されました"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Gas用の{tokenSymbol}がウォレットに不足しています。"

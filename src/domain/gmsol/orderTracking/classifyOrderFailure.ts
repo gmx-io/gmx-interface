@@ -10,7 +10,10 @@ import { SolanaWalletPromptTimeoutError } from "lib/solana/sendSignedTransaction
 
 import type { SolanaOrderNotificationState } from "./types";
 
-type OrderFailureState = Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "debug">;
+type OrderFailureState = Pick<
+  SolanaOrderNotificationState,
+  "submission" | "signatures" | "failure" | "insufficientSol" | "debug"
+>;
 
 export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): OrderFailureState {
   const sendError = error instanceof GmsolTransactionError ? error : undefined;
@@ -24,9 +27,13 @@ export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): O
   const parsed = parseError(cause as ErrorLike);
   return {
     submission: ambiguous ? "unknown" : "failed",
-    signatures: failed ? [failed] : pending && !signatures.includes(pending) ? [...signatures, pending] : signatures,
+    signatures: [...new Set([...confirmed, ...signatures, ...(failed ? [failed] : pending ? [pending] : [])])],
     failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError, isPaySetToWsol),
-    debug: parsed?.errorMessage,
+    insufficientSol: !ambiguous && cause instanceof GmsolInsufficientSolError,
+    debug:
+      cause instanceof GmsolInsufficientSolError && cause.data
+        ? `${parsed?.errorMessage}\n${cause.data.solana}`
+        : parsed?.errorMessage,
   };
 }
 
@@ -47,7 +54,6 @@ function getFailure(
   }
   if (cause instanceof GmsolSubmissionExpiredError) return "expired";
   if (cause instanceof SolanaWalletPromptTimeoutError) return "walletTimeout";
-  if (cause instanceof GmsolInsufficientSolError) return "insufficientSol";
   if (isUserRejected) return "rejected";
   return undefined;
 }

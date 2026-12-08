@@ -3351,11 +3351,6 @@ msgstr "Nur Positionen mit mehr als {0} eingesetztem Kapital werden in die Rangl
 msgid "A standard approval transaction is required to continue"
 msgstr "Zum Fortfahren ist eine Standard-Genehmigungstransaktion erforderlich"
 
-#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
-#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
-msgid "Not enough SOL for network fees, keeper fees and account rent"
-msgstr ""
-
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Decrease leverage to match the max allowed leverage."
 msgstr "Verringern Sie den Hebel auf den maximal zulässigen Hebel."
@@ -11855,6 +11850,7 @@ msgstr "Empfehlungscode bearbeiten"
 msgid "Sell request sent"
 msgstr "Verkaufsanfrage gesendet"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Nicht genügend {tokenSymbol} in Ihrer Wallet für Gas."

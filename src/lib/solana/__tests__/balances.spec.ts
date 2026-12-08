@@ -6,7 +6,7 @@ import { SOLANA_SYSTEM_PROGRAM_ID, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { getRpcProviders } from "config/rpc";
 
-import { decodeSolanaTokenBalance, fetchSolanaBalances } from "../balances";
+import { decodeSolanaTokenBalance, fetchSolanaBalances, fetchSolanaWalletState } from "../balances";
 import { fetchSolanaAccounts, getSolanaRpcTracker } from "../rpc";
 
 const nativeAbort = vi.hoisted(() => {
@@ -91,7 +91,8 @@ describe("configured Solana balances", () => {
     { ...tokenAccount(), bytes: tokenAccount().bytes.map((byte, i) => (i >= 64 && i < 72 ? 0 : byte)) },
   ])("keeps raw precision, native SOL and all configured ATAs", async (account) => {
     const calls = mockRpc(account);
-    const balances = await fetchSolanaBalances({ owner, tokens: walletTokens });
+    const { balances, initializedTokenMints } = await fetchSolanaWalletState({ owner, tokens: walletTokens });
+    expect(initializedTokenMints).toEqual([token.address]);
     expect(balances[GMSOL_NATIVE_TOKEN.address]).toBe(1234n);
     expect(balances[token.address]).toBe(new DataView(account.bytes.buffer).getBigUint64(64, true));
     expect(Object.values(balances).filter((balance) => balance === 0n)).toHaveLength(
