@@ -779,6 +779,7 @@ function calcMarginDepositProjections(p: {
   triggerPrice: bigint | undefined;
   minCollateralUsd: bigint | undefined;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   isPnlInLeverage: boolean;
 }) {
@@ -794,6 +795,7 @@ function calcMarginDepositProjections(p: {
     triggerPrice,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
     pendingFeesUsd: position.pendingBorrowingFeesUsd + position.pendingFundingFeesUsd,
     isPnlInLeverage,
@@ -809,6 +811,7 @@ export const selectOrderEditorMarginDepositProjections = createSelector((q) => {
     triggerPrice: q(selectOrderEditorTriggerPrice),
     minCollateralUsd: q(makeSelectPositionConstants(order?.marketAddress)).minCollateralUsd,
     userReferralInfo: q(selectUserReferralInfo),
+    proDiscountFactor: q(selectProDiscountFactor),
     feeDiscountFactor: q(selectFeeDiscountFactor),
     isPnlInLeverage: q(selectIsPnlInLeverage),
   });
@@ -823,6 +826,7 @@ const makeSelectOrderEditorMarginDepositProjections = createSelectorFactory((ord
       triggerPrice,
       minCollateralUsd: q(makeSelectPositionConstants(order?.marketAddress)).minCollateralUsd,
       userReferralInfo: q(selectUserReferralInfo),
+      proDiscountFactor: q(selectProDiscountFactor),
       feeDiscountFactor: q(selectFeeDiscountFactor),
       isPnlInLeverage: q(selectIsPnlInLeverage),
     });

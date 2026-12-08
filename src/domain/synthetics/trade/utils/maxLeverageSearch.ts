@@ -64,6 +64,7 @@ export function evaluateLeverageStep(
     positionPriceImpactDeltaUsd: increaseAmounts.positionPriceImpactDeltaUsd,
     userReferralInfo,
     collateralPrice: increaseAmounts.collateralPrice,
+    proDiscountFactor: increaseParams.proDiscountFactor,
     feeDiscountFactor: increaseParams.feeDiscountFactor,
   });
 

@@ -493,6 +493,7 @@ export function AddTPSLModal({
         isLong,
         minCollateralUsd,
         userReferralInfo,
+        proDiscountFactor,
         feeDiscountFactor,
         priceImpactDiffUsd: decreaseAmounts.priceImpactDiffUsd,
         collateralPrice: decreaseAmounts.collateralPrice,
@@ -505,6 +506,7 @@ export function AddTPSLModal({
       minCollateralUsd,
       position,
       userReferralInfo,
+      proDiscountFactor,
       feeDiscountFactor,
       isPnlInLeverage,
     ]
@@ -1469,8 +1471,9 @@ export function AddTPSLModal({
           <ExitPriceRow
             price={activeTriggerPrice}
             isLong={isLong}
-            isSwap={false}
             fees={activeFees}
+            sizeDeltaInTokens={activeDecreaseAmounts?.sizeDeltaInTokens}
+            indexTokenDecimals={marketInfo?.indexToken.decimals}
             visualMultiplier={visualMultiplier}
           />
           <TradeFeesRow {...(activeFees || {})} feesType="decrease" tradeMath={marketInfo?.tradeMath} />

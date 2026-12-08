@@ -42,6 +42,7 @@ function openPosition(
   const sizeInUsd = collateralInUsd * BigInt(leverage);
 
   return getPositionInfo({
+    proDiscountFactor: undefined,
     position: {
       key,
       contractKey: key,
