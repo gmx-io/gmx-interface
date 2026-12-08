@@ -280,16 +280,255 @@
       <button type="button" onclick="window.location.reload()">Reload page</button>
     </main>
     <script>
-      window.addEventListener(
-        "error",
-        function (event) {
-          if (event.target instanceof HTMLScriptElement && event.target.type === "module") {
-            document.getElementById("app-splash")?.remove();
-            document.getElementById("app-loading").hidden = false;
+      // Reports a failed start straight to the keeper, for when the app's metrics never run. The payload follows
+      // Metrics.createEventPayload; src/lib/appStartup.ts passes the kind and fingerprint the app computed.
+      // Hex is masked by the rules of src/lib/metrics/scrubPersonalData.ts and parseError, which aren't loaded here.
+      (function () {
+        var STARTUP_ERRORS_KEY = "gmx-startup-errors";
+        var MAX_PAGE_REPORTS = 3;
+        // Long enough for a slow phone to render the app
+        var START_TIMEOUT_MS = 60000;
+        var hexRegex = /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}/g;
+        var scrub = function (text) {
+          return String(text).replace(hexRegex, function (hex) {
+            if (hex.length === 42) return "<address>";
+            if (hex.length === 66) return "<hash>";
+            var isCalldata = (hex.length - 10) % 64 === 0 && hex.slice(10, 18) === "00000000";
+            return isCalldata ? hex.slice(0, 10) + "<data>" : "<data>";
+          });
+        };
+        var group = function (text, length) {
+          return String(text)
+            .replace(hexRegex, "<hex>")
+            .slice(0, 300)
+            .replace(/(https?:\/\/[^\/\s"'`)]+)[^\s"'`)]*/g, "$1")
+            .replace(/\d+/g, "XXX")
+            .slice(0, length);
+        };
+        // Looked up inside the try: with cookies blocked, even reading window.localStorage throws
+        var readStorage = function (storageName, key) {
+          try {
+            return window[storageName].getItem(key);
+          } catch (e) {
+            return null;
           }
-        },
-        true
-      );
+        };
+        var getAbFlags = function () {
+          try {
+            var stored = JSON.parse(readStorage("localStorage", "ab-flags") || "{}");
+            var flags = {};
+            Object.keys(stored).forEach(function (flag) {
+              flags[flag] = Boolean(stored[flag] && stored[flag].enabled);
+            });
+            return flags;
+          } catch (e) {
+            return undefined;
+          }
+        };
+        // The browser fields the app's metrics send, read the way the app's parser does for common browsers.
+        // Not the raw user agent, which the app doesn't send either
+        var getBrowser = function () {
+          var userAgent = navigator.userAgent;
+          var families = [
+            ["Microsoft Edge", /Edg(?:A|iOS)?\/([\d.]+)/],
+            ["Opera", /OPR\/([\d.]+)/],
+            ["Samsung Internet for Android", /SamsungBrowser\/([\d.]+)/],
+            ["Firefox", /(?:Firefox|FxiOS)\/([\d.]+)/],
+            ["Chrome", /(?:Chrome|CriOS)\/([\d.]+)/],
+            ["Safari", /Version\/([\d.]+)[\s\S]*Safari\//],
+          ];
+          var browser = {
+            platform: /iPad|Tablet|Android(?![\s\S]*Mobile)/.test(userAgent)
+              ? "tablet"
+              : /Mobi|Android|iPhone/.test(userAgent)
+                ? "mobile"
+                : "desktop",
+          };
+          for (var i = 0; i < families.length; i++) {
+            var match = userAgent.match(families[i][1]);
+            if (match) {
+              browser.name = families[i][0];
+              browser.version = match[1];
+              break;
+            }
+          }
+          return browser;
+        };
+
+        window.__reportAppLoadError = function (report) {
+          try {
+            var browser = getBrowser();
+            var payload = {
+              event: "error",
+              isError: true,
+              isDev: location.host.indexOf("gmx.io") === -1 && !readStorage("localStorage", "production-preview"),
+              host: location.host,
+              url: scrub(location.href),
+              version: "%VITE_APP_VERSION%",
+              customFields: {
+                errorSource: report.source,
+                reportId: report.reportId,
+                errorName: report.name,
+                errorMessage: scrub(report.message).slice(0, 500),
+                errorGroup: group(report.message, 50),
+                errorStack: report.stack ? scrub(report.stack).slice(0, 2000) : undefined,
+                errorStackGroup: report.stack ? group(report.stack, 300) : undefined,
+                errorKind: report.kind,
+                errorFingerprint: report.fingerprint,
+                page: scrub(location.pathname),
+                // The network the user picked, which can be a source chain; the app's networkId is the settlement chain
+                selectedNetworkId: Number(readStorage("localStorage", "SELECTED_NETWORK")) || undefined,
+                abFlags: getAbFlags(),
+                browserName: browser.name,
+                browserVersion: browser.version,
+                platform: browser.platform,
+                sessionId: readStorage("localStorage", "sessionId"),
+                uiTimestamp: Date.now(),
+              },
+            };
+            var body = JSON.stringify({ items: [{ type: "event", payload: payload }] });
+            var hosts = [
+              "https://arbitrum-api.gmxinfra.io",
+              "https://arbitrum-api-fallback.gmxinfra.io",
+              "https://arbitrum-api-fallback.gmxinfra2.io",
+            ];
+            var send = function (i) {
+              if (i >= hosts.length) return Promise.resolve(false);
+              var opts = {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: body,
+                keepalive: true,
+              };
+              try {
+                if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
+                  opts.signal = AbortSignal.timeout(10000);
+                }
+              } catch (e) {}
+              return fetch(hosts[i] + "/report/ui/batch_report", opts)
+                .then(function (res) {
+                  // A report the keeper refused would be refused by the fallbacks too; each host limits its own rate
+                  return res.ok || ((res.status >= 500 || res.status === 429) && send(i + 1));
+                })
+                .catch(function () {
+                  return send(i + 1);
+                });
+            };
+            return send(0);
+          } catch (e) {
+            return Promise.resolve(false);
+          }
+        };
+
+        var updateKeptErrors = function (update) {
+          try {
+            var kept = JSON.parse(readStorage("sessionStorage", STARTUP_ERRORS_KEY) || "[]");
+            sessionStorage.setItem(STARTUP_ERRORS_KEY, JSON.stringify(update(kept).slice(-10)));
+          } catch (e) {}
+        };
+        // A copy of normalizeMessage in src/lib/metrics/errorReportFields.ts: hex, build hashes, URLs, minified names
+        // and numbers change between users and builds
+        var minifiedNameRegex =
+          /(^|[^\w$.])(?!(?:Map|Set|URL)\b)[a-zA-Z_$][\w$]{0,2}(?=\.[a-zA-Z_$]|\[|\(|' (?:is|as it is) (?:undefined|null)\b|' before initialization| is not (?:a function|defined|iterable|a constructor|an object)\b| is (?:undefined|null)\b| cannot be invoked)/g;
+        var normalizeMessage = function (message) {
+          return String(message)
+            .replace(
+              /0[xX][0-9a-fA-F]{0,8}<data>|0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}|<address>|<hash>|<data>|\b(?=\d*[a-fA-F])[0-9a-fA-F]{16,}\b/g,
+              "<hex>"
+            )
+            .replace(/-[\w-]{8}\.(js|css)\b/g, "-<build>.$1")
+            .replace(/https?:\/\/[^\s"'`)]+/g, "<url>")
+            .replace(minifiedNameRegex, "$1<id>")
+            .replace(/(variable: )[a-zA-Z_$][\w$]{0,2}\b/g, "$1<id>")
+            .replace(/#\d+|0[xX](?:(?!0[xX])[0-9a-fA-F])+|\d+/g, function (match) {
+              return /^\d+$/.test(match) ? "N" : match;
+            })
+            .replace(/\s+/g, " ")
+            .slice(0, 300);
+        };
+        var reportedFromPage = [];
+        var getErrorKey = function (error) {
+          return error instanceof Error ? error.name + ": " + error.message : String(error);
+        };
+        // Without the app's code: the source and the normalized message are the fingerprint. A copy is kept with the same
+        // reportId until the keeper takes the report, and the app's next load in this tab sends it. If the page
+        // closes or the app starts during the send, both can arrive, and the reportId tells them apart
+        var reportFromPage = function (source, kind, error) {
+          var message = getErrorKey(error);
+          var key = source + "|" + message;
+          if (reportedFromPage.length >= MAX_PAGE_REPORTS || reportedFromPage.indexOf(key) !== -1) return;
+          reportedFromPage.push(key);
+          var report = {
+            source: source,
+            // Opaque: the message may hold a wallet address
+            reportId: Date.now() + "-" + Math.random(),
+            name: error instanceof Error ? error.name : "Error",
+            message: message,
+            stack: error && error.stack,
+            kind: kind,
+            fingerprint: source + ":" + normalizeMessage(message),
+          };
+          var kept = {
+            id: report.reportId,
+            name: report.name,
+            message: message,
+            stack: report.stack,
+            source: source,
+            version: "%VITE_APP_VERSION%",
+            time: Date.now(),
+            fields: { errorKind: kind, errorFingerprint: report.fingerprint },
+          };
+          updateKeptErrors(function (errors) {
+            return errors.concat([kept]);
+          });
+          window.__reportAppLoadError(report).then(function (isSent) {
+            if (isSent) {
+              updateKeptErrors(function (errors) {
+                return errors.filter(function (error) {
+                  return error.id !== kept.id;
+                });
+              });
+            }
+          });
+        };
+
+        // src/lib/appStartup.ts takes these once the app renders; until then the app's own handler isn't set up
+        window.__appErrorsBeforeStart = [];
+        var startTimer;
+        var reportErrorsBeforeStart = function () {
+          var errors = window.__appErrorsBeforeStart;
+          window.__appErrorsBeforeStart = undefined;
+          (errors || []).forEach(function (error) {
+            reportFromPage("app.beforeStart", "app", error);
+          });
+        };
+        window.addEventListener("pagehide", reportErrorsBeforeStart);
+        window.addEventListener(
+          "error",
+          function (event) {
+            var file = String(event.filename);
+            if (event.target instanceof HTMLScriptElement && event.target.type === "module") {
+              document.getElementById("app-splash")?.remove();
+              document.getElementById("app-loading").hidden = false;
+              reportFromPage("app.scriptLoad", "network", "Failed to load " + event.target.src);
+            } else if (
+              event instanceof ErrorEvent &&
+              window.__appErrorsBeforeStart &&
+              (file.indexOf(location.origin + "/assets/") === 0 || file.indexOf(location.origin + "/src/") === 0)
+            ) {
+              var error = event.error || event.message;
+              var isKnown = window.__appErrorsBeforeStart.some(function (known) {
+                return getErrorKey(known) === getErrorKey(error);
+              });
+              if (!isKnown && window.__appErrorsBeforeStart.length < MAX_PAGE_REPORTS) {
+                window.__appErrorsBeforeStart.push(error);
+              }
+              startTimer = startTimer || setTimeout(reportErrorsBeforeStart, START_TIMEOUT_MS);
+            }
+          },
+          true
+        );
+      })();
     </script>
     <div id="root">
       <div id="static-copy">
