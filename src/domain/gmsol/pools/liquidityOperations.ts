@@ -33,6 +33,7 @@ type Stage =
   | "executionPending"
   | "completed"
   | "cancelled"
+  // Recovery only: older clients could confirm setup separately from the request.
   | "prepared"
   | "failed";
 export type LiquidityOperation = {
@@ -202,7 +203,7 @@ export class LiquidityOperations {
         poolHoldingsSlotTracker.requireSlot(owner, result.slot, rpcUrl);
       if (result.status === "prepared") this.update(owner, { stage: "prepared" });
       else if (result.status === "failed" || result.status === "expired") {
-        if (result.confirmedSignatures.length) {
+        if (result.confirmedSignatures?.length) {
           saveGmsolLiquiditySubmission(toPreparedLiquiditySubmission(result));
           this.update(owner, { stage: "prepared" });
         } else {

@@ -58,7 +58,12 @@ export async function prepareGmsolLiquidityTransactions({
     recentBlockhash: latest.value.blockhash,
     lastValidBlockHeight: latest.value.lastValidBlockHeight,
     blockhashSlot: latest.context.slot,
-    groups: buildGmsolLiquidityTransactions({ sdk, quote: snapshot, owner, recentBlockhash: latest.value.blockhash }),
+    transaction: buildGmsolLiquidityTransactions({
+      sdk,
+      quote: snapshot,
+      owner,
+      recentBlockhash: latest.value.blockhash,
+    }),
   };
   const validated = await validateGmsolLiquidityPlan(plan);
   const fundingAccounts = [
@@ -76,7 +81,7 @@ export async function prepareGmsolLiquidityTransactions({
     })),
   ];
   const messageFees = new SolanaMessageFeeCache();
-  const [accounts, rents, fees] = await Promise.all([
+  const [accounts, rents, networkFee] = await Promise.all([
     retryUntilSolanaSlotReached(() =>
       rpc
         .getMultipleAccounts(
@@ -98,40 +103,24 @@ export async function prepareGmsolLiquidityTransactions({
     fetchSolanaRentExemptMinimums(
       Object.fromEntries([["wallet", 0], ...fundingAccounts.map(({ size }) => [String(size), size])])
     ),
-    Promise.all(
-      validated.transactions.map(async ({ tx }) => {
-        const fee = await messageFees.fetch(
-          getBase64Decoder().decode(tx.messageBytes) as TransactionMessageBytesBase64,
-          latest.context.slot
-        );
-        if (fee === null) throw new GmsolLiquidityError("expired", "Solana liquidity blockhash expired");
-        return fee;
-      })
+    messageFees.fetch(
+      getBase64Decoder().decode(validated.transaction.tx.messageBytes) as TransactionMessageBytesBase64,
+      latest.context.slot
     ),
   ]);
+  if (networkFee === null) throw new GmsolLiquidityError("expired", "Solana liquidity blockhash expired");
   const wallet = accounts[0];
   requireLiquidity(
     wallet && !wallet.executable && wallet.owner === SOLANA_SYSTEM_PROGRAM_ID,
     "Solana liquidity wallet account is unavailable"
   );
   const walletRent = rents.wallet;
-  const { transactions } = validated;
-  const transactionCosts: bigint[] = [...fees];
   let rentLamports = 0n;
   fundingAccounts.forEach((funding, index) => {
     const account = accounts[index + 1];
     if (!account || isSolanaEmptyAccount(account)) {
       const required = rents[funding.size];
       const missingRent = required > (account?.lamports ?? 0n) ? required - (account?.lamports ?? 0n) : 0n;
-      const firstUse = transactions.findIndex((transaction) =>
-        funding.type === "token"
-          ? transaction.tokenAccounts.includes(funding.address)
-          : funding.type === "user"
-            ? transaction.preparedUser === funding.address
-            : transaction.createsRequest
-      );
-      requireLiquidity(firstUse >= 0, "Missing pool funding instruction");
-      transactionCosts[firstUse] += missingRent;
       rentLamports += missingRent;
       return;
     }
@@ -175,11 +164,6 @@ export async function prepareGmsolLiquidityTransactions({
     if (balance < spend.amount)
       throw new GmsolLiquidityError("insufficientToken", "Insufficient token balance for Solana liquidity request");
   }
-  for (const [index, transaction] of transactions.entries()) {
-    transactionCosts[index] +=
-      transaction.wrapLamports + (transaction.createsRequest ? validated.executionLamports : 0n);
-  }
-  const networkFee = fees.reduce((total, fee) => total + fee, 0n);
   const requiredLamports =
     walletRent + rentLamports + networkFee + validated.executionLamports + validated.wrapLamports;
   if (wallet.lamports < requiredLamports) throw new GmsolInsufficientSolError();
@@ -194,7 +178,6 @@ export async function prepareGmsolLiquidityTransactions({
       executionLamports: validated.executionLamports,
       wrapLamports: validated.wrapLamports,
       requiredLamports,
-      transactionCosts,
     },
   };
 }

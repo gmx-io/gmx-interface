@@ -197,12 +197,12 @@ it.each([false, true])(
       owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
       recentBlockhash: "11111111111111111111111111111111",
     });
-    expect(unsigned.flat().length).toBeGreaterThan(0);
+    expect(unsigned.length).toBeLessThanOrEqual(1232);
     await validateGmsolLiquidityPlan({
       owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
       recentBlockhash: "11111111111111111111111111111111",
       quote: deposit,
-      groups: unsigned,
+      transaction: unsigned,
     });
     const withdrawal = simulateGmsolLiquidity(sources, {
       marketAddress,
@@ -216,7 +216,7 @@ it.each([false, true])(
     if (withdrawal.kind !== "withdrawal" && withdrawal.kind !== "glvWithdrawal") throw new Error("Expected withdrawal");
     expect(withdrawal.params.min_long_receive_amount).toBe((withdrawal.longOutputAmount * 99n) / 100n);
     expect(withdrawal.params.min_short_receive_amount).toBe((withdrawal.shortOutputAmount * 99n) / 100n);
-    const withdrawalGroups = buildGmsolLiquidityTransactions({
+    const withdrawalTransaction = buildGmsolLiquidityTransactions({
       sdk,
       quote: withdrawal,
       owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
@@ -226,7 +226,7 @@ it.each([false, true])(
       owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
       recentBlockhash: "11111111111111111111111111111111",
       quote: withdrawal,
-      groups: withdrawalGroups,
+      transaction: withdrawalTransaction,
     });
   }
 );
@@ -246,23 +246,54 @@ it("validates liquidity request amounts and membership before running the SDK", 
   expect(() => simulateGmsolLiquidity(sources, { ...request, glvAddress: "unknown" })).toThrow(/GLV is unavailable/);
 });
 
+it.each(["empty", "emptyGroup", "multipleGroups", "multipleTransactions"])(
+  "rejects unsupported SDK transaction output before funding or signing: %s",
+  async (shape) => {
+    const sources = input();
+    const quote = simulateGmsolLiquidity(sources, {
+      operation: "deposit",
+      marketAddress: sources.glvs[0].markets.find((market) => market.isDepositAllowed)!.address,
+      longAmount: 0n,
+      shortAmount: 1000000n,
+      slippageBps: 100n,
+    });
+    const args = { sdk, quote, owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN" };
+    const free = vi.fn();
+    const transaction = buildGmsolLiquidityTransactions({
+      ...args,
+      recentBlockhash: "11111111111111111111111111111111",
+    });
+    const groups =
+      shape === "empty"
+        ? []
+        : shape === "emptyGroup"
+          ? [[]]
+          : shape === "multipleGroups"
+            ? [[transaction], [transaction]]
+            : [[transaction, transaction]];
+    const unsupportedSdk = {
+      ...sdk,
+      create_deposits: () => ({ serialize: () => groups, free }),
+    } as unknown as typeof GmsolSdk;
+    await expect(prepareGmsolLiquidityTransactions({ ...args, sdk: unsupportedSdk })).rejects.toThrow(
+      "Expected exactly one Solana liquidity transaction"
+    );
+    expect(free).toHaveBeenCalledOnce();
+  }
+);
+
 function mutateRequest(plan: GmsolLiquidityPlan, mutate: (ix: Instruction) => Instruction): GmsolLiquidityPlan {
-  const groups = plan.groups.map((group) =>
-    group.map((bytes) => {
-      const decoded = decodeGmsolTransaction(Uint8Array.from(bytes), {
-        ...plan,
-        lookupTables: {},
-        lastValidBlockHeight: 0n,
-      });
-      const instructions = (decoded.message.instructions as readonly Instruction[]).map((ix) => {
-        if (ix.programAddress !== "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo" || ix.data?.length === 8) return ix;
-        return mutate(ix);
-      });
-      const transaction = compileTransaction({ ...decoded.message, instructions });
-      return Array.from(getTransactionEncoder().encode(transaction) as unknown as Uint8Array);
-    })
-  );
-  return { ...plan, groups };
+  const decoded = decodeGmsolTransaction(Uint8Array.from(plan.transaction), {
+    ...plan,
+    lookupTables: {},
+    lastValidBlockHeight: 0n,
+  });
+  const instructions = (decoded.message.instructions as readonly Instruction[]).map((ix) => {
+    if (ix.programAddress !== "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo" || ix.data?.length === 8) return ix;
+    return mutate(ix);
+  });
+  const transaction = compileTransaction({ ...decoded.message, instructions });
+  return { ...plan, transaction: Array.from(getTransactionEncoder().encode(transaction) as unknown as Uint8Array) };
 }
 
 it("rejects altered amounts, receivers, blockhashes and extra liquidity requests from real SDK transactions", async () => {
@@ -281,7 +312,7 @@ it("rejects altered amounts, receivers, blockhashes and extra liquidity requests
     owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
     recentBlockhash: "11111111111111111111111111111111",
   };
-  const plan: GmsolLiquidityPlan = { ...base, groups: buildGmsolLiquidityTransactions(base) };
+  const plan: GmsolLiquidityPlan = { ...base, transaction: buildGmsolLiquidityTransactions(base) };
   await validateGmsolLiquidityPlan(plan);
   await expect(validateGmsolLiquidityPlan({ ...plan, owner: marketAddress })).rejects.toThrow(/fee payer/);
   await expect(validateGmsolLiquidityPlan({ ...plan, recentBlockhash: marketAddress })).rejects.toThrow(/blockhash/);
@@ -298,7 +329,7 @@ it("rejects altered amounts, receivers, blockhashes and extra liquidity requests
     ),
   }));
   await expect(validateGmsolLiquidityPlan(changedReceiver)).rejects.toThrow(/receiver/);
-  const decoded = decodeGmsolTransaction(Uint8Array.from(plan.groups[0][0]), {
+  const decoded = decodeGmsolTransaction(Uint8Array.from(plan.transaction), {
     ...plan,
     lookupTables: {},
     lastValidBlockHeight: 0n,
@@ -317,16 +348,22 @@ it("rejects altered amounts, receivers, blockhashes and extra liquidity requests
   });
   const extraPlan = {
     ...plan,
-    groups: plan.groups.map((group, index) =>
-      index === 0
-        ? [Array.from(getTransactionEncoder().encode(transferred) as unknown as Uint8Array), ...group.slice(1)]
-        : group
-    ),
+    transaction: Array.from(getTransactionEncoder().encode(transferred) as unknown as Uint8Array),
   };
   await expect(validateGmsolLiquidityPlan(extraPlan)).rejects.toThrow(/SOL transfer/);
-  const duplicate = { ...plan, groups: [...plan.groups, ...plan.groups] };
-  await expect(validateGmsolLiquidityPlan(duplicate)).rejects.toThrow(/exactly one/);
-  await expect(validateGmsolLiquidityPlan({ ...plan, groups: [] })).rejects.toThrow(/Empty/);
+  const request = decoded.message.instructions.find(
+    (ix) => ix.programAddress === "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo" && ix.data?.length !== 8
+  )!;
+  const duplicate = compileTransaction({
+    ...decoded.message,
+    instructions: [...decoded.message.instructions, request],
+  });
+  await expect(
+    validateGmsolLiquidityPlan({
+      ...plan,
+      transaction: Array.from(getTransactionEncoder().encode(duplicate) as unknown as Uint8Array),
+    })
+  ).rejects.toThrow(/exactly one/);
 });
 
 it("validates native SOL wrapping against the requested collateral amount", async () => {
@@ -351,17 +388,20 @@ it("validates native SOL wrapping against the requested collateral amount", asyn
     recentBlockhash: "11111111111111111111111111111111",
   };
   expect(
-    (await validateGmsolLiquidityPlan({ ...base, groups: buildGmsolLiquidityTransactions(base) })).wrapLamports
+    (await validateGmsolLiquidityPlan({ ...base, transaction: buildGmsolLiquidityTransactions(base) })).wrapLamports
   ).toBe(1000000000n);
   const wrapped = { ...base, quote: { ...quote, payWithNativeSol: false } };
-  const validated = await validateGmsolLiquidityPlan({ ...wrapped, groups: buildGmsolLiquidityTransactions(wrapped) });
+  const validated = await validateGmsolLiquidityPlan({
+    ...wrapped,
+    transaction: buildGmsolLiquidityTransactions(wrapped),
+  });
   expect(validated.wrapLamports).toBe(0n);
   expect(validated.tokenSpends).toEqual([
     expect.objectContaining({ mint: market.longTokenAddress, amount: 1000000000n }),
   ]);
 });
 
-it.each(["deposit", "shift"] as const)(
+it.each(["deposit", "nativeDeposit", "shift"] as const)(
   "requires enough native SOL for network fees, keeper execution, new accounts and retained wallet rent: %s",
   async (operation) => {
     const sources = input();
@@ -369,8 +409,9 @@ it.each(["deposit", "shift"] as const)(
     const quote = simulateGmsolLiquidity(sources, {
       operation: "deposit",
       marketAddress,
-      longAmount: 0n,
-      shortAmount: 1000000n,
+      longAmount: operation === "nativeDeposit" ? 1000000n : 0n,
+      shortAmount: operation === "nativeDeposit" ? 0n : 1000000n,
+      payWithNativeSol: operation === "nativeDeposit",
       slippageBps: 100n,
     });
     const shiftTarget = getGmsolShiftTargets(marketAddress).find(
@@ -390,7 +431,7 @@ it.each(["deposit", "shift"] as const)(
     const planned = await validateGmsolLiquidityPlan({
       ...args,
       recentBlockhash: "11111111111111111111111111111111",
-      groups: buildGmsolLiquidityTransactions({ ...args, recentBlockhash: "11111111111111111111111111111111" }),
+      transaction: buildGmsolLiquidityTransactions({ ...args, recentBlockhash: "11111111111111111111111111111111" }),
     });
     for (const spend of planned.tokenSpends) {
       const bytes = new Uint8Array(165);
@@ -408,7 +449,11 @@ it.each(["deposit", "shift"] as const)(
     rpcSources.balance = 1000000000n;
     const prepared = await prepareGmsolLiquidityTransactions(args);
     expect(prepared.funding.requiredLamports).toBe(
-      prepared.funding.walletRent + prepared.funding.rentLamports + prepared.funding.networkFee + 200000n
+      prepared.funding.walletRent +
+        prepared.funding.rentLamports +
+        5000n +
+        200000n +
+        (operation === "nativeDeposit" ? 1000000n : 0n)
     );
     expect(prepared.funding.rentLamports).toBeGreaterThan(0n);
     rpcSources.balance = prepared.funding.requiredLamports;
@@ -418,7 +463,9 @@ it.each(["deposit", "shift"] as const)(
     rpcSources.balance = 1000000000n;
     const fundedTokens = rpcSources.tokens;
     rpcSources.tokens = {};
-    await expect(prepareGmsolLiquidityTransactions(args)).rejects.toThrow(/token balance/);
+    if (planned.tokenSpends.length)
+      await expect(prepareGmsolLiquidityTransactions(args)).rejects.toThrow(/token balance/);
+    else await expect(prepareGmsolLiquidityTransactions(args)).resolves.toBeDefined();
     rpcSources.tokens = fundedTokens;
     rpcSources.fee = null;
     await expect(prepareGmsolLiquidityTransactions(args)).rejects.toThrow(/blockhash expired/);
@@ -457,7 +504,7 @@ it.each([0, 1])(
         owner: "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
         recentBlockhash: "11111111111111111111111111111111",
       };
-      const plan = { ...base, groups: buildGmsolLiquidityTransactions(base) };
+      const plan = { ...base, transaction: buildGmsolLiquidityTransactions(base) };
       const validated = await validateGmsolLiquidityPlan(plan);
       expect(validated.tokenSpends).toEqual([expect.objectContaining({ mint: from, amount: request.tokenAmount })]);
       expect(validated.executionLamports).toBe(200000n);

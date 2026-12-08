@@ -603,7 +603,10 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         !busy
     ),
     stage: displayStage,
-    recoveryWrappedLamports: submission && !submission.signature ? BigInt(submission.wrappedLamports) : undefined,
+    recoveryWrappedLamports:
+      submission?.wrappedLamports !== undefined && !submission.signature
+        ? BigInt(submission.wrappedLamports)
+        : undefined,
     funding: review?.funding,
     onReview: handleReview,
     onCloseReview: handleCloseReview,

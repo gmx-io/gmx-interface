@@ -14,7 +14,6 @@ import {
   getTransactionEncoder,
   signTransaction,
   type KeyPairSigner,
-  type Instruction,
 } from "@solana/kit";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -28,7 +27,6 @@ import { copySolanaBytes } from "lib/solana/bytes";
 
 import { decodeGmsolTransaction } from "../../transactions/validateTransaction";
 import { buildGmsolLiquidityTransactions } from "../buildLiquidityTransactions";
-import liquidityAbi from "../liquidityAbi.json";
 import { gmsolLiquidityPda } from "../liquidityAddresses";
 import lifecycleAbi from "../liquidityLifecycleAbi.json";
 import { LiquidityOperations } from "../liquidityOperations";
@@ -47,6 +45,7 @@ const mocks = vi.hoisted(() => ({
   trading: true,
   genesis: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
   simulationError: null as unknown,
+  simulationLamports: 10000000n,
   height: 100n,
   contextSlot: 200n,
   blockhash: "11111111111111111111111111111111",
@@ -80,7 +79,10 @@ vi.mock("lib/solana/rpc", () => ({
     simulateTransaction: (...args: unknown[]) => ({
       send: async () => {
         mocks.simulate(...args);
-        return { context: { slot: 200n }, value: { err: mocks.simulationError, accounts: [{ lamports: 10000000n }] } };
+        return {
+          context: { slot: 200n },
+          value: { err: mocks.simulationError, accounts: [{ lamports: mocks.simulationLamports }] },
+        };
       },
     }),
     sendTransaction: (...args: unknown[]) => ({ send: async () => mocks.send(...args) }),
@@ -108,6 +110,7 @@ beforeEach(async () => {
   mocks.genesis = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
   mocks.trading = true;
   mocks.simulationError = null;
+  mocks.simulationLamports = 10000000n;
   mocks.height = 100n;
   mocks.contextSlot = 200n;
   mocks.history.mockReset().mockResolvedValue([]);
@@ -145,12 +148,12 @@ beforeEach(async () => {
       priceImpactUsd20: 0n,
     },
   };
-  const groups = buildGmsolLiquidityTransactions({ ...base, sdk });
-  const validated = await validateGmsolLiquidityPlan({ ...base, groups });
+  const transaction = buildGmsolLiquidityTransactions({ ...base, sdk });
+  const validated = await validateGmsolLiquidityPlan({ ...base, transaction });
   plan = {
     ...base,
     lookupTables: {},
-    groups,
+    transaction,
     request: validated.request,
     lastValidBlockHeight: 150n,
     blockhashSlot: 100n,
@@ -162,7 +165,6 @@ beforeEach(async () => {
       executionLamports: 200000n,
       wrapLamports: 100000n,
       requiredLamports: 316000n,
-      transactionCosts: groups.flat().map(() => 1000n),
     },
   };
   localStorage.clear();
@@ -192,10 +194,12 @@ it("validates and simulates actual signed SDK liquidity transactions, retaining 
   const stages: string[] = [];
   const result = await send({ onProgress: (progress) => stages.push(progress.stage) });
   expect(result.request).toBe(plan.request);
-  expect(mocks.send).toHaveBeenCalledTimes(plan.groups.flat().length);
-  expect(mocks.simulate.mock.calls.map((call) => call[1].sigVerify)).toEqual(
-    plan.groups.flat().flatMap(() => [false, true])
-  );
+  expect(mocks.send).toHaveBeenCalledOnce();
+  expect(mocks.simulate.mock.calls.map((call) => call[1].sigVerify)).toEqual([false, true]);
+  const retained = getGmsolLiquiditySubmission(signer.address)!;
+  expect(retained.confirmedSignatures).toBeUndefined();
+  expect(retained.wrappedLamports).toBeUndefined();
+  expect(retained.ownWrapLamports).toBeUndefined();
   expect(stages).toContain("confirming");
   expect(getGmsolLiquiditySubmission(signer.address)).toMatchObject({
     request: plan.request,
@@ -213,6 +217,9 @@ it("never prompts or broadcasts when simulation, balance, blockhash, kill switch
   mocks.simulationError = "InsufficientFundsForFee";
   await expect(send({ signTransaction: prompt })).rejects.toThrow(/simulation/);
   mocks.simulationError = null;
+  mocks.simulationLamports = 999n;
+  await expect(send({ signTransaction: prompt })).rejects.toThrow(/Insufficient SOL/);
+  mocks.simulationLamports = 10000000n;
   mocks.height = 151n;
   await expect(send({ signTransaction: prompt })).rejects.toThrow(/expired/);
   mocks.height = 100n;
@@ -243,6 +250,14 @@ it("handles wallet rejection and a wallet/session change during signing without 
       },
     })
   ).rejects.toThrow(/changed/);
+  await expect(
+    send({
+      signTransaction: async (bytes) => {
+        mocks.simulationLamports = 999n;
+        return sign(bytes);
+      },
+    })
+  ).rejects.toThrow(/Insufficient SOL/);
   expect(mocks.send).not.toHaveBeenCalled();
   expect(getGmsolLiquiditySubmission(signer.address)).toBeUndefined();
 });
@@ -365,20 +380,19 @@ it("persists both GM markets for shift recovery and blocks a duplicate request a
     priceImpactUsd20: 0n,
   };
   const base = { owner: signer.address, recentBlockhash: plan.recentBlockhash, quote };
-  const groups = buildGmsolLiquidityTransactions({ ...base, sdk });
-  const validated = await validateGmsolLiquidityPlan({ ...base, groups });
+  const transaction = buildGmsolLiquidityTransactions({ ...base, sdk });
+  const validated = await validateGmsolLiquidityPlan({ ...base, transaction });
   plan = {
     ...plan,
     ...base,
-    groups,
+    transaction,
     request: validated.request,
-    funding: { ...plan.funding, wrapLamports: 0n, transactionCosts: groups.flat().map(() => 1000n) },
+    funding: { ...plan.funding, wrapLamports: 0n },
   };
   const result = await send();
   expect(getGmsolLiquiditySubmission(signer.address)).toMatchObject({
     kind: "request",
     signature: result.signature,
-    wrappedLamports: "0",
     identity: {
       kind: "shift",
       market: from.marketTokenAddress,
@@ -389,120 +403,79 @@ it("persists both GM markets for shift recovery and blocks a duplicate request a
   await expect(send()).rejects.toThrow(/pending/);
 });
 
-it("retains actual confirmed preparation through later failures and reload without double counting wrapped SOL TRD-116", async () => {
-  const original = await validateGmsolLiquidityPlan(plan);
-  const instructions: readonly Instruction[] = original.transactions.flatMap(({ message }) => message.instructions);
-  const request = instructions.find(
-    (ix) =>
-      ix.programAddress === GMSOL_STORE_PROGRAM_ID &&
-      liquidityAbi.create_deposit.discriminator.every((byte, index) => ix.data?.[index] === byte)
-  )!;
-  const encode = (instructions: readonly Instruction[]) =>
-    Array.from(
-      copySolanaBytes(
-        getTransactionEncoder().encode(compileTransaction({ ...original.transactions[0].message, instructions }))
-      )
-    );
-  // Split real SDK instructions to exercise a separately confirmed preparation.
-  plan.groups = [[encode(instructions.filter((ix) => ix !== request)), encode([request])]];
-  plan.funding.transactionCosts = [1000n, 201000n];
-  for (const failure of [
-    "rejection",
-    "onChain",
-    "preflight",
-    "expired",
-    "storeRequest",
-    "storePreparation",
-    "storeDowngrade",
-  ]) {
-    localStorage.clear();
-    mocks.status = { slot: 200n, err: null, confirmationStatus: "confirmed" };
-    mocks.height = 100n;
-    mocks.send.mockImplementation(() => getGmsolLiquiditySubmission(signer.address)!.signature);
-    let prompts = 0;
-    const setItem = localStorage.setItem.bind(localStorage);
-    const storage = vi.spyOn(localStorage, "setItem").mockImplementation((key, value) => {
-      if (key.startsWith("gmsol-pool-submission:")) {
-        const record = JSON.parse(value);
-        if (
-          (failure === "storeRequest" && record.kind === "request") ||
-          (failure === "storePreparation" && record.kind === "prepare" && !record.signature) ||
-          (failure === "storeDowngrade" && prompts === 2 && record.kind === "prepare" && !record.signature)
-        )
-          throw new Error("Storage full");
+it.each(["onChain", "preflight", "expired"])(
+  "clears a definitely unsuccessful atomic request without retaining preparation: %s",
+  async (failure) => {
+    mocks.send.mockImplementationOnce(() => {
+      const record = getGmsolLiquiditySubmission(signer.address)!;
+      expect(record.kind).toBe("request");
+      expect(record.confirmedSignatures).toBeUndefined();
+      expect(record.wrappedLamports).toBeUndefined();
+      if (failure === "preflight")
+        throw getSolanaErrorFromJsonRpcError({
+          code: -32002,
+          message: "Transaction simulation failed",
+          data: { err: "InvalidArgument", logs: [] },
+        });
+      if (failure === "onChain")
+        mocks.status = {
+          slot: 240n,
+          err: { InstructionError: [0, "InvalidArgument"] },
+          confirmationStatus: "confirmed",
+        };
+      if (failure === "expired") {
+        mocks.status = null;
+        mocks.height = 151n;
       }
-      setItem(key, value);
+      return record.signature;
     });
-    try {
-      await expect(
-        send({
-          signTransaction: async (bytes) => {
-            prompts++;
-            if (prompts === 2) {
-              if (failure === "rejection") throw new Error("User rejected the request.");
-              if (failure === "preflight")
-                mocks.send.mockImplementationOnce(() => {
-                  throw getSolanaErrorFromJsonRpcError({
-                    code: -32002,
-                    message: "Transaction simulation failed",
-                    data: { err: "InvalidArgument", logs: [] },
-                  });
-                });
-              if (failure === "expired")
-                mocks.send.mockImplementationOnce(() => {
-                  mocks.status = null;
-                  mocks.height = 151n;
-                  return getGmsolLiquiditySubmission(signer.address)!.signature;
-                });
-              if (failure === "onChain" || failure === "storeDowngrade")
-                mocks.status = {
-                  slot: 240n,
-                  err: { InstructionError: [0, "InvalidArgument"] },
-                  confirmationStatus: "confirmed",
-                };
-            }
-            return sign(bytes);
-          },
-        })
-      ).rejects.toThrow(
-        failure === "rejection"
-          ? /rejected/
-          : failure === "onChain"
-            ? /failed on chain/
-            : failure === "preflight"
-              ? /simulation failed/
-              : failure === "expired"
-                ? /expired/
-                : /Storage full/
-      );
-    } finally {
-      storage.mockRestore();
-    }
-    const retained = getGmsolLiquiditySubmission(signer.address)!;
-    expect(retained.request).toBe(plan.request);
-    if (failure === "storePreparation") {
-      expect(retained.signature).toBeDefined();
-      expect(retained.confirmedSignatures).toEqual([]);
-    } else expect(retained.confirmedSignatures).toHaveLength(1);
-    const reloaded = new LiquidityOperations();
-    reloaded.restore(signer.address, async () => undefined);
-    await reloaded.check(signer.address);
-    for (const timer of reloaded["timers"].values()) clearTimeout(timer);
-    reloaded["timers"].clear();
-    const prepared = getGmsolLiquiditySubmission(signer.address)!;
-    expect(reloaded.get(signer.address).stage).toBe("prepared");
-    expect(prepared).toMatchObject({ kind: "prepare", wrappedLamports: "100000" });
-    expect(prepared.confirmedSignatures).toHaveLength(1);
-    expect(prepared.signature).toBeUndefined();
-    expect(prepared.ownWrapLamports).toBeUndefined();
-    expect(prepared.lastValidBlockHeight).toBeUndefined();
-    await reloaded.check(signer.address);
-    expect(getGmsolLiquiditySubmission(signer.address)).toEqual(prepared);
-    await expect(send()).rejects.toThrow(/setup completed/);
-    reloaded.acknowledge(signer.address, plan.request);
+    const prompt = vi.fn(sign);
+    await expect(send({ signTransaction: prompt })).rejects.toThrow(
+      failure === "onChain" ? /failed on chain/ : failure === "preflight" ? /simulation failed/ : /expired/
+    );
+    expect(prompt).toHaveBeenCalledOnce();
     expect(getGmsolLiquiditySubmission(signer.address)).toBeUndefined();
   }
-});
+);
+
+it.each(["failed", "expired"])(
+  "recovers a legacy request's confirmed preparation after reload: %s",
+  async (failure) => {
+    await send();
+    const record = getGmsolLiquiditySubmission(signer.address)!;
+    const previous = getBase58Decoder().decode(new Uint8Array(64).fill(7));
+    saveGmsolLiquiditySubmission({
+      ...record,
+      confirmedRequestSlot: undefined,
+      confirmedSignatures: [previous],
+      wrappedLamports: "100000",
+      ownWrapLamports: "0",
+    });
+    mocks.status =
+      failure === "failed"
+        ? { slot: 240n, err: { InstructionError: [0, "InvalidArgument"] }, confirmationStatus: "confirmed" }
+        : null;
+    mocks.height = failure === "expired" ? 151n : 100n;
+    const reloaded = new LiquidityOperations();
+    reloaded.restore(signer.address, async () => undefined);
+    try {
+      await reloaded.check(signer.address);
+      const prepared = getGmsolLiquiditySubmission(signer.address)!;
+      expect(reloaded.get(signer.address).stage).toBe("prepared");
+      expect(prepared).toMatchObject({ kind: "prepare", wrappedLamports: "100000", confirmedSignatures: [previous] });
+      expect(prepared.signature).toBeUndefined();
+      expect(prepared.ownWrapLamports).toBeUndefined();
+      await reloaded.check(signer.address);
+      expect(getGmsolLiquiditySubmission(signer.address)).toEqual(prepared);
+      await expect(send()).rejects.toThrow(/setup completed/);
+      reloaded.acknowledge(signer.address, plan.request);
+      expect(getGmsolLiquiditySubmission(signer.address)).toBeUndefined();
+    } finally {
+      for (const timer of reloaded["timers"].values()) clearTimeout(timer);
+      reloaded["timers"].clear();
+    }
+  }
+);
 
 it("stops resending for an inactive sending session while retaining pending and late confirmation TRD-116", async () => {
   vi.useFakeTimers();

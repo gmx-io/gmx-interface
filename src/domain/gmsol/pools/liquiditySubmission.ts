@@ -22,18 +22,20 @@ export type GmsolLiquiditySubmission = {
   kind: "prepare" | "request";
   signature?: string;
   lastValidBlockHeight?: string;
-  confirmedSignatures: string[];
-  wrappedLamports: string;
+  // Legacy multi-transaction preparation. New requests only persist their own signature.
+  confirmedSignatures?: string[];
+  wrappedLamports?: string;
   ownWrapLamports?: string;
 };
-/** Keep confirmed preparation when the next transaction definitely failed or expired. */
-export function toPreparedLiquiditySubmission(record: GmsolLiquiditySubmission): GmsolLiquiditySubmission {
+/** Recover legacy preparation when its later request definitely failed or expired. */
+export function toPreparedLiquiditySubmission(record: GmsolLiquiditySubmission) {
   const { identity, owner, request, confirmedSignatures, wrappedLamports } = record;
+  if (!confirmedSignatures || wrappedLamports === undefined) throw new Error("Missing legacy pool preparation");
   return {
     identity,
     owner,
     request,
-    kind: "prepare",
+    kind: "prepare" as const,
     confirmedSignatures: [...confirmedSignatures],
     wrappedLamports,
   };
@@ -41,10 +43,11 @@ export function toPreparedLiquiditySubmission(record: GmsolLiquiditySubmission):
 
 export function confirmLiquidityPreparation(record: GmsolLiquiditySubmission): GmsolLiquiditySubmission {
   if (!record.signature) throw new Error("Missing confirmed pool preparation signature");
+  const prepared = toPreparedLiquiditySubmission(record);
   return {
-    ...toPreparedLiquiditySubmission(record),
-    confirmedSignatures: [...record.confirmedSignatures, record.signature],
-    wrappedLamports: (BigInt(record.wrappedLamports) + BigInt(record.ownWrapLamports ?? "0")).toString(),
+    ...prepared,
+    confirmedSignatures: [...prepared.confirmedSignatures, record.signature],
+    wrappedLamports: (BigInt(prepared.wrappedLamports) + BigInt(record.ownWrapLamports ?? "0")).toString(),
   };
 }
 
@@ -64,14 +67,13 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
     record.owner !== owner ||
     typeof record.request !== "string" ||
     !["prepare", "request"].includes(record.kind) ||
-    !Array.isArray(record.confirmedSignatures) ||
-    typeof record.wrappedLamports !== "string" ||
-    BigInt(record.wrappedLamports) < 0n
+    ((record.kind === "prepare" || record.confirmedSignatures !== undefined || record.wrappedLamports !== undefined) &&
+      (!Array.isArray(record.confirmedSignatures) || typeof record.wrappedLamports !== "string"))
   )
     throw new Error("Invalid pending pool transaction record");
   address(record.owner);
   address(record.request);
-  for (const confirmed of record.confirmedSignatures) signature(confirmed);
+  for (const confirmed of record.confirmedSignatures ?? []) signature(confirmed);
   if (record.signature !== undefined) signature(record.signature);
   for (const value of [
     record.wrappedLamports,
@@ -85,7 +87,8 @@ export function getGmsolLiquiditySubmission(owner: string): GmsolLiquiditySubmis
   }
   if (record.confirmedRequestSlot !== undefined && (record.kind !== "request" || !record.signature))
     throw new Error("Invalid confirmed pool request record");
-  if (record.kind === "request" && !record.identity) throw new Error("Missing pending pool request identity");
+  if (record.kind === "request" && (!record.identity || !record.signature))
+    throw new Error("Missing pending pool request identity or signature");
   if (record.identity) {
     const identity = record.identity;
     if (

@@ -60,7 +60,11 @@ export function buildGmsolLiquidityTransactions({
     }
   }
   try {
-    return transactions.serialize();
+    const groups = transactions.serialize();
+    // Account preparation and request creation must remain atomic.
+    if (groups.length !== 1 || groups[0].length !== 1)
+      throw new Error("Expected exactly one Solana liquidity transaction");
+    return groups[0][0];
   } finally {
     transactions.free();
   }
