@@ -7,6 +7,9 @@ import {
   getSignatureFromTransaction,
   getTransactionDecoder,
   getTransactionEncoder,
+  isSolanaError,
+  SOLANA_ERROR__TRANSACTION_ERROR__ACCOUNT_NOT_FOUND,
+  SOLANA_ERROR__TRANSACTION_ERROR__INVALID_ACCOUNT_FOR_FEE,
   verifySignature,
   type Base64EncodedWireTransaction,
   type TransactionError as SolanaTransactionError,
@@ -33,6 +36,7 @@ import {
   withSolanaWalletPromptTimeout,
   type SolanaConfirmation,
 } from "lib/solana/sendSignedTransaction";
+import type { SolanaTransactionFailure } from "lib/solana/transactionFailure";
 import { bigMath } from "sdk/utils/bigmath";
 
 import { getGmsolRemainingSolCosts } from "./accountPreparationCosts";
@@ -119,6 +123,58 @@ function requireGmsolSimulationSuccess({ err, logs }: { err: SolanaTransactionEr
   throw getGmsolTransactionFailure({ error: err, logs }, new Error(`Solana simulation failed: ${diagnostic}`));
 }
 
+/** Missing/invalid payers are SOL failures only with a fee and fresh evidence of an unfunded wallet. */
+async function requireGmsolFundedPayer({
+  failure,
+  rpc,
+  owner,
+  minContextSlot,
+  message,
+  messageFees,
+}: {
+  failure: SolanaTransactionFailure;
+  rpc: SolanaRpc;
+  owner: string;
+  minContextSlot: bigint;
+  message: TransactionMessageBytesBase64;
+  messageFees: SolanaMessageFeeCache;
+}) {
+  const { error } = failure;
+  if (
+    error !== "AccountNotFound" &&
+    error !== "InvalidAccountForFee" &&
+    !isSolanaError(error, SOLANA_ERROR__TRANSACTION_ERROR__ACCOUNT_NOT_FOUND) &&
+    !isSolanaError(error, SOLANA_ERROR__TRANSACTION_ERROR__INVALID_ACCOUNT_FOR_FEE)
+  )
+    return;
+  let unfundedPayer = false;
+  try {
+    const fee = await messageFees.fetch(message, minContextSlot);
+    if (fee === null || fee === 0n) return;
+    const { value } = await retryUntilSolanaSlotReached(() =>
+      rpc
+        .getMultipleAccounts([address(owner)], {
+          encoding: "base64",
+          commitment: "confirmed",
+          minContextSlot,
+        })
+        .send(createRpcRequestOptions())
+    );
+    const payer = value[0];
+    unfundedPayer =
+      value.length === 1 &&
+      (payer === null ||
+        (payer?.owner === SOLANA_SYSTEM_PROGRAM_ID &&
+          payer.executable === false &&
+          payer.space === 0n &&
+          payer.data[0] === "" &&
+          payer.lamports === 0n));
+  } catch {
+    // Diagnostic reads cannot replace the original failure when the payer cannot be verified.
+  }
+  if (unfundedPayer) throw new GmsolInsufficientSolError({ transactionFailure: failure });
+}
+
 /** Real RPC simulation, including the wallet's post-creation SOL balance; never prompts a wallet. */
 async function checkGmsolTransactionBeforeSignature({
   plan,
@@ -176,37 +232,14 @@ async function checkGmsolTransactionBeforeSignature({
     "Cannot estimate network fees for this blockhash"
   );
   const simulatedSlot = bigMath.max(simulation.context.slot, minContextSlot ?? 0n);
-  if (fees[0] > 0n && (simulation.value.err === "InvalidAccountForFee" || simulation.value.err === "AccountNotFound")) {
-    let unfundedPayer = false;
-    try {
-      const { value } = await retryUntilSolanaSlotReached(() =>
-        rpc
-          .getMultipleAccounts([address(plan.owner)], {
-            encoding: "base64",
-            commitment: "confirmed",
-            minContextSlot: simulatedSlot,
-          })
-          .send(createRpcRequestOptions())
-      );
-      const payer = value[0];
-      // These errors also describe invalid payers. Only a fresh, complete zero-SOL read proves a shortfall.
-      unfundedPayer =
-        value.length === 1 &&
-        (payer === null ||
-          (payer?.owner === SOLANA_SYSTEM_PROGRAM_ID &&
-            payer.executable === false &&
-            payer.space === 0n &&
-            payer.data[0] === "" &&
-            payer.lamports === 0n));
-    } catch {
-      // Failed diagnostic reads must preserve the original simulation failure.
-    }
-    if (unfundedPayer) {
-      throw new GmsolInsufficientSolError({
-        transactionFailure: { error: simulation.value.err, logs: simulation.value.logs },
-      });
-    }
-  }
+  await requireGmsolFundedPayer({
+    failure: { error: simulation.value.err, logs: simulation.value.logs },
+    rpc,
+    owner: plan.owner,
+    minContextSlot: simulatedSlot,
+    message: getTransactionMessageBase64(bytes),
+    messageFees,
+  });
   // The simulated balance is after this transaction's fee, rent and transfers; later ones can only be estimated.
   requireGmsolSimulationSuccess(simulation.value);
   const postWallet = simulation.value.accounts?.[0];
@@ -467,6 +500,8 @@ async function broadcastGmsolTransaction({
   progress,
   getWalletAddress,
   recordSubmission,
+  message,
+  messageFees,
 }: {
   rpc: SolanaRpc;
   wire: Base64EncodedWireTransaction;
@@ -476,6 +511,8 @@ async function broadcastGmsolTransaction({
   progress: GmsolSendProgress;
   getWalletAddress: GmsolSendParams["getWalletAddress"];
   recordSubmission: () => string[];
+  message: TransactionMessageBytesBase64;
+  messageFees: SolanaMessageFeeCache;
 }) {
   const deadline = Date.now() + SOLANA_RPC_TIMEOUT_MS;
   const { abortSignal } = createRpcRequestOptions();
@@ -513,6 +550,14 @@ async function broadcastGmsolTransaction({
       progress.pendingSignature = undefined;
     }
     if (!ambiguousSend && getIsSolanaPreflightFailure(error)) {
+      await requireGmsolFundedPayer({
+        failure: { error: error.cause, logs: error.context.logs ?? null },
+        rpc,
+        owner,
+        minContextSlot,
+        message,
+        messageFees,
+      });
       throw getGmsolTransactionFailure({ error: error.cause, logs: error.context.logs ?? null }, error);
     }
     throw error;
@@ -660,6 +705,14 @@ export async function sendGmsolOrderTransactions({
               .send(options),
           options.abortSignal
         );
+        await requireGmsolFundedPayer({
+          failure: { error: simulation.value.err, logs: simulation.value.logs },
+          rpc,
+          owner: plan.owner,
+          minContextSlot: bigMath.max(minContextSlot, simulation.context.slot),
+          message: getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64,
+          messageFees,
+        });
         requireGmsolSimulationSuccess(simulation.value);
         if (simulation.context.slot > minContextSlot) minContextSlot = simulation.context.slot;
       }
@@ -670,6 +723,8 @@ export async function sendGmsolOrderTransactions({
         wire,
         minContextSlot,
         owner: plan.owner,
+        message: getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64,
+        messageFees,
         expectedSignature,
         progress,
         getWalletAddress,

@@ -267,6 +267,88 @@ describe("sendOrderTransactions", () => {
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     });
 
+    it("checks zero-SOL payer evidence after signing without changing definitive rejection recovery TRD-158", async () => {
+      for (const stage of ["simulation", "preflight"] as const) {
+        for (const err of ["AccountNotFound", "InvalidAccountForFee"] as const) {
+          for (const payer of ["missing", "empty", "invalid", "unavailable", "no-fee"] as const) {
+            const { plan, sign } = await sendFixture();
+            plan.blockhashSlot = 2n;
+            plan.confirmedSlot = 4n;
+            transport.rpc.getFeeForMessage.mockReturnValue({
+              send: async () => ({ value: payer === "no-fee" ? 0n : 5000n }),
+            });
+            transport.rpc.getMultipleAccounts.mockReset().mockReturnValue({
+              send: async () => {
+                if (payer === "unavailable") throw new Error("RPC unavailable");
+                return {
+                  context: { slot: 7n },
+                  value: [
+                    payer === "missing"
+                      ? null
+                      : {
+                          owner: payer === "invalid" ? GMSOL_STORE_PROGRAM_ID : SOLANA_SYSTEM_PROGRAM_ID,
+                          executable: false,
+                          space: 0n,
+                          data: ["", "base64"],
+                          lamports: 0n,
+                        },
+                  ],
+                };
+              },
+            });
+            transport.rpc.simulateTransaction.mockReset().mockReturnValue({
+              send: async () => ({
+                context: { slot: 5n },
+                value: { err: null, accounts: [{ lamports: 990000000n }] },
+              }),
+            });
+            transport.rpc.sendTransaction.mockReset().mockReturnValue({
+              send: async () => {
+                throw getSolanaErrorFromJsonRpcError({
+                  code: -32002,
+                  message: "Transaction simulation failed",
+                  data: { err, logs: ["post-signature diagnostic"] },
+                });
+              },
+            });
+            if (stage === "simulation") {
+              sign.mockImplementation(async () =>
+                signTransactionBytes(copySolanaBytes(getTransactionEncoder().encode(walletMessage(plan, (ix) => ix))))
+              );
+              transport.rpc.simulateTransaction
+                .mockReturnValueOnce({
+                  send: async () => ({
+                    context: { slot: 5n },
+                    value: { err: null, accounts: [{ lamports: 990000000n }] },
+                  }),
+                })
+                .mockReturnValue({
+                  send: async () => ({ context: { slot: 7n }, value: { err, logs: ["post-signature diagnostic"] } }),
+                });
+            }
+            const error = await send(plan, { signTransaction: sign }).catch((error) => error);
+            const insufficientSol = payer === "missing" || payer === "empty";
+            expect(classifyOrderFailure(error, false), `${stage}/${err}/${payer}`).toMatchObject({
+              submission: "failed",
+              signatures: [],
+              insufficientSol,
+            });
+            expect(sign).toHaveBeenCalledTimes(1);
+            expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+            if (stage === "simulation") expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+            if (payer === "no-fee") expect(transport.rpc.getMultipleAccounts).not.toHaveBeenCalled();
+            else
+              expect(transport.rpc.getMultipleAccounts).toHaveBeenCalledExactlyOnceWith([owner], {
+                encoding: "base64",
+                commitment: "confirmed",
+                minContextSlot: stage === "simulation" ? 7n : 5n,
+              });
+            if (insufficientSol) expect(JSON.stringify(parseError(error))).toContain("post-signature diagnostic");
+          }
+        }
+      }
+    });
+
     it("preserves simulation failures decoded by Kit when their numeric fields become bigint TRD-158", async () => {
       const { plan, sign } = await sendFixture();
       for (const insufficientSol of [true, false]) {
@@ -901,7 +983,12 @@ describe("sendOrderTransactions", () => {
             value: { err: null, accounts: [{ lamports: 990000000n }] },
           }),
         })
-        .mockReturnValueOnce({ send: async () => ({ value: { err: { InstructionError: [0, "Custom"] } } }) });
+        .mockReturnValueOnce({
+          send: async () => ({
+            context: { slot: 1n },
+            value: { err: { InstructionError: [0, "Custom"] }, logs: null },
+          }),
+        });
       const sending = send(plan, { signTransaction: async () => signedBytes });
       await expect(sending).rejects.toThrow("Solana simulation failed");
       await expect(sending).rejects.toMatchObject({ errorContext: "simulation" });
@@ -1775,7 +1862,12 @@ describe("sendOrderTransactions", () => {
           answerAfter({
             mock: transport.rpc.simulateTransaction,
             calls: at + 1,
-            next: () => ({ send: async () => ({ value: { err: { InstructionError: [0, "Custom"] } } }) }),
+            next: () => ({
+              send: async () => ({
+                context: { slot: 1n },
+                value: { err: { InstructionError: [0, "Custom"] }, logs: null },
+              }),
+            }),
           });
         },
         bothShapes,
