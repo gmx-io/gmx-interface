@@ -12,6 +12,8 @@ export type PoolsData = ReturnType<typeof usePoolsTimeRange> & {
   performance: ReturnType<typeof usePerformanceAnnualized>;
   snapshots: ReturnType<typeof usePerformanceSnapshots>;
   earnings: ReturnType<typeof useUserEarnings>;
+  timeRangeOptions?: readonly ReturnType<typeof usePoolsTimeRange>["timeRange"][];
+  estimatedFees?: { byMarketAddress: Record<string, bigint>; total: bigint | undefined };
   tvl: bigint | undefined;
   error?: Error;
   unavailableHoldings?: ProgressiveTokenData[];

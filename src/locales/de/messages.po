@@ -343,6 +343,7 @@ msgid "Failed Limit"
 msgstr "Limit fehlgeschlagen"
 
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Performance"
 msgstr "Wertentwicklung"
 
@@ -3819,7 +3820,6 @@ msgid "Preparing export…"
 msgstr "Export wird vorbereitet…"
 
 #: src/components/MarketStats/MarketGraphs.tsx
-#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Current price"
 msgstr "Aktueller Preis"
 
@@ -4259,6 +4259,10 @@ msgstr "Design"
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max leverage exceeded"
 msgstr "Maximaler Hebel überschritten"
+
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Each point is a rolling 7-day Fee APR. The date range selects historical points."
+msgstr ""
 
 #: src/components/ClaimModal/ClaimModal.tsx
 msgid "Claiming funding fees failed"
@@ -5191,6 +5195,10 @@ msgstr "Ihre vorherige Transaktion wurde ausgeführt. Prüfen Sie Ihre Positione
 msgid "Partial TP"
 msgstr "Teilweiser TP"
 
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Pool history is unavailable. Please try again."
+msgstr ""
+
 #: landing/src/pages/Builders/HeroSection/HeroSection.tsx
 msgid "Builder Program"
 msgstr "Builder Program"
@@ -5267,6 +5275,7 @@ msgid "Connected to {sourceChainName}"
 msgstr "Verbunden mit {sourceChainName}"
 
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Fee APR"
 msgstr "Gebühren-APR"
 
@@ -7618,10 +7627,6 @@ msgstr "Doku"
 msgid "The request was sent, but its result could not be confirmed. It may have gone through — retry to check and finish the deactivation"
 msgstr "Die Anfrage wurde gesendet, aber ihr Ergebnis konnte nicht bestätigt werden. Sie wurde möglicherweise bereits verarbeitet — versuchen Sie es erneut, um den Status zu prüfen und die Deaktivierung abzuschließen"
 
-#: src/components/MarketStats/SolanaPoolGraphs.tsx
-msgid "No price history in this period."
-msgstr ""
-
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Account transfers are paused. Try again later."
 msgstr "Kontoübertragungen sind pausiert. Versuchen Sie es später erneut."
@@ -8998,6 +9003,7 @@ msgstr "Auslösepreis für die Order"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TVChart/Chart.tsx
 #: src/pages/Dashboard/GmxCard.tsx
@@ -10022,6 +10028,10 @@ msgstr "Nicht genügend {fromSymbol} in Ihrer Wallet für Gebühren. Zahlungstok
 msgid "Receive to wallet"
 msgstr "Auf Wallet empfangen"
 
+#: src/components/GmList/FeeApyLabel.tsx
+msgid "Based on the last 7 days of pool fees. Available with the 7d range."
+msgstr ""
+
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx
 msgid "24h low"
@@ -10865,6 +10875,7 @@ msgstr "Einstellungen speichern"
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
+#: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 7d"
 msgstr "Letzte 7 Tage"
 
@@ -12880,6 +12891,10 @@ msgstr "Der Absender hat alle Token aus dem GLP Vesting Vault abgehoben"
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
 msgstr "GM erzielt Gebühren aus einem Markt. GLV hält mehrere GM Token und gewichtet diese automatisch über verwandte Märkte neu. Beide reinvestieren Erträge automatisch. Wählen Sie GM für ein Engagement in einem einzelnen Markt oder GLV zur Diversifizierung über mehrere Pools."
 
+#: src/components/GmList/FeeApyLabel.tsx
+msgid "Fee APY (7d)"
+msgstr ""
+
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr "Offene Orders konnten nicht geladen werden"
@@ -13743,6 +13758,10 @@ msgstr "Dieser Markt ist deaktiviert. Wenden Sie sich an den Support, um Ihre ve
 msgid "Received at close"
 msgstr "Eingang beim Schließen"
 
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Not enough data"
+msgstr ""
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Token permit testing"
 msgstr "Token-Permit-Tests"
@@ -13766,10 +13785,6 @@ msgstr "Ungültiger Liquidationspreis"
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Specify network: arbitrum, avalanche, fuji, megaeth, arbitrum-sepolia"
 msgstr "Netzwerk angeben: arbitrum, avalanche, fuji, megaeth, arbitrum-sepolia"
-
-#: src/components/MarketStats/SolanaPoolGraphs.tsx
-msgid "Price history is unavailable. Please try again."
-msgstr ""
 
 #: src/components/TradeHistory/PositionLifecycleFilterHeader.tsx
 msgid "{count, plural, one {# action in this lifecycle} other {# actions in this lifecycle}}"

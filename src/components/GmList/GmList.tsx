@@ -88,7 +88,7 @@ export function GmList({
   const whitelistsResult = useSelector(selectAccountWhitelistsResult);
   const usdgBoostAprResult = useSelector(selectUsdgBoostAprResult);
 
-  const { earnings, isWalletConnected: active } = usePoolsData();
+  const { earnings, estimatedFees, isWalletConnected: active } = usePoolsData();
   const {
     userEarnings,
     isLoading: isUserEarningsLoading,
@@ -247,6 +247,7 @@ export function GmList({
           isFavorite={favoriteTokens.includes(token.address)}
           onFavoriteClick={toggleFavoriteToken}
           userEarnings={userEarnings}
+          estimated365dFees={estimatedFees?.byMarketAddress[token.address]}
           isUserEarningsLoading={isUserEarningsLoading}
           isUserEarningsUnavailable={isUserEarningsUnavailable}
           isEstimated365dFeesLoading={isEstimated365dFeesLoading}
@@ -358,6 +359,7 @@ export function GmList({
                           balanceLabel={isSolanaNetwork(networkId) ? t`Total balance` : undefined}
                           balanceUsd={userTotalGmInfo?.balanceUsd}
                           userEarnings={userEarnings}
+                          estimated365dFees={estimatedFees?.total}
                           isUserEarningsLoading={isUserEarningsLoading}
                           isUserEarningsUnavailable={isUserEarningsUnavailable}
                           isEstimated365dFeesLoading={isEstimated365dFeesLoading}

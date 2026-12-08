@@ -343,6 +343,7 @@ msgid "Failed Limit"
 msgstr "限價單失敗"
 
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Performance"
 msgstr "績效"
 
@@ -3819,7 +3820,6 @@ msgid "Preparing export…"
 msgstr "正在準備匯出…"
 
 #: src/components/MarketStats/MarketGraphs.tsx
-#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Current price"
 msgstr "當前價格"
 
@@ -4259,6 +4259,10 @@ msgstr "主題"
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max leverage exceeded"
 msgstr "超過最大槓桿"
+
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Each point is a rolling 7-day Fee APR. The date range selects historical points."
+msgstr ""
 
 #: src/components/ClaimModal/ClaimModal.tsx
 msgid "Claiming funding fees failed"
@@ -5191,6 +5195,10 @@ msgstr "您先前的交易已完成。再次送出前，請檢查您的倉位、
 msgid "Partial TP"
 msgstr "部分停利 (TP)"
 
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Pool history is unavailable. Please try again."
+msgstr ""
+
 #: landing/src/pages/Builders/HeroSection/HeroSection.tsx
 msgid "Builder Program"
 msgstr "建構者計畫"
@@ -5267,6 +5275,7 @@ msgid "Connected to {sourceChainName}"
 msgstr "已連接至 {sourceChainName}"
 
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Fee APR"
 msgstr "費用 APR"
 
@@ -7618,10 +7627,6 @@ msgstr "文件"
 msgid "The request was sent, but its result could not be confirmed. It may have gone through — retry to check and finish the deactivation"
 msgstr "請求已送出，但無法確認其結果。它可能已經完成 — 請重試以檢查並完成停用"
 
-#: src/components/MarketStats/SolanaPoolGraphs.tsx
-msgid "No price history in this period."
-msgstr ""
-
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Account transfers are paused. Try again later."
 msgstr "帳戶轉帳已暫停。請稍後再試。"
@@ -8998,6 +9003,7 @@ msgstr "訂單的觸發價格"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TVChart/Chart.tsx
 #: src/pages/Dashboard/GmxCard.tsx
@@ -10022,6 +10028,10 @@ msgstr "您錢包中用於支付費用的 {fromSymbol} 不足。Gas 支付代幣
 msgid "Receive to wallet"
 msgstr "接收至錢包"
 
+#: src/components/GmList/FeeApyLabel.tsx
+msgid "Based on the last 7 days of pool fees. Available with the 7d range."
+msgstr ""
+
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx
 msgid "24h low"
@@ -10865,6 +10875,7 @@ msgstr "儲存設定"
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
+#: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 7d"
 msgstr "近 7 天"
 
@@ -12880,6 +12891,10 @@ msgstr "傳送方已從 GLP 歸屬期金庫提領所有代幣"
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
 msgstr "GM 從單一市場賺取手續費。GLV 持有多種 GM 代幣，並在相關市場間自動再平衡。兩者的收益均自動複利。選擇 GM 獲取單一市場曝險，或選擇 GLV 分散投資於多個池。"
 
+#: src/components/GmList/FeeApyLabel.tsx
+msgid "Fee APY (7d)"
+msgstr ""
+
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr "無法載入未結訂單"
@@ -13743,6 +13758,10 @@ msgstr "此市場已停用。請聯絡支援團隊以領取剩餘的資金費用
 msgid "Received at close"
 msgstr "平倉時收到"
 
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Not enough data"
+msgstr ""
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Token permit testing"
 msgstr "代幣許可測試"
@@ -13766,10 +13785,6 @@ msgstr "無效的清算價格"
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Specify network: arbitrum, avalanche, fuji, megaeth, arbitrum-sepolia"
 msgstr "指定網路：arbitrum、avalanche、fuji、megaeth、arbitrum-sepolia"
-
-#: src/components/MarketStats/SolanaPoolGraphs.tsx
-msgid "Price history is unavailable. Please try again."
-msgstr ""
 
 #: src/components/TradeHistory/PositionLifecycleFilterHeader.tsx
 msgid "{count, plural, one {# action in this lifecycle} other {# actions in this lifecycle}}"

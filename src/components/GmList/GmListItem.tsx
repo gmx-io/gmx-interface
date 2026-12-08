@@ -78,6 +78,7 @@ export function GmListItem({
   performanceLoading,
   performanceSnapshots,
   userEarnings = null,
+  estimated365dFees,
   isUserEarningsLoading = false,
   isUserEarningsUnavailable = false,
   isEstimated365dFeesLoading = false,
@@ -97,6 +98,7 @@ export function GmListItem({
   performance: PerformanceData | undefined;
   performanceSnapshots: PerformanceSnapshotsData | undefined;
   userEarnings?: UserEarningsData | null;
+  estimated365dFees?: bigint;
   isUserEarningsLoading?: boolean;
   isUserEarningsUnavailable?: boolean;
   isEstimated365dFeesLoading?: boolean;
@@ -249,7 +251,7 @@ export function GmListItem({
                 daysConsidered={daysConsidered}
                 earnedRecently={marketEarnings?.recent}
                 earnedTotal={marketEarnings?.total}
-                earnedExpected365d={marketEarnings?.expected365d}
+                earnedExpected365d={estimated365dFees ?? marketEarnings?.expected365d}
                 isGlv={isGlv}
                 singleLine={true}
                 multichainBalances={multichainMarketTokenBalances}
@@ -379,7 +381,7 @@ export function GmListItem({
           daysConsidered={daysConsidered}
           earnedRecently={marketEarnings?.recent}
           earnedTotal={marketEarnings?.total}
-          earnedExpected365d={marketEarnings?.expected365d}
+          earnedExpected365d={estimated365dFees ?? marketEarnings?.expected365d}
           multichainBalances={multichainMarketTokenBalances}
           isGlv={isGlv}
           isMultichainBalancesLoading={isMultichainBalancesLoading}

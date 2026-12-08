@@ -74,7 +74,7 @@ export function PoolsContent() {
             "ml-auto mt-auto": !isMobile,
           })}
         >
-          <PoolsTimeRangeFilter timeRange={timeRange} setTimeRange={setTimeRange} />
+          <PoolsTimeRangeFilter timeRange={timeRange} setTimeRange={setTimeRange} options={data.timeRangeOptions} />
         </div>
       </div>
 

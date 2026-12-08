@@ -8,14 +8,19 @@ import {
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { usePoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
+import { POOLS_TIME_RANGE_OPTIONS, type PoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
+import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
+import { estimateGmsolPoolFees } from "./estimatePoolFees";
 import { getGmsolGlvMintable } from "./getGlvMintable";
 import { getGmsolPoolSellable } from "./getPoolSellable";
 import { useGmsolPools } from "./GmsolPoolsContext";
+import { useGmsolPoolFeeMetrics } from "./useGmsolPoolFeeMetrics";
 
-// Deferred metrics belong to TRD-269. They are unknown, never EVM values or zeros.
+const TIME_RANGES = ["7d", ...POOLS_TIME_RANGE_OPTIONS] as const;
+
+// Historical owner earnings and benchmark performance still need verified source contracts.
 const deferred = {
   apy: { isLoading: false },
   performance: { performance: {}, error: undefined, isLoading: false },
@@ -31,7 +36,13 @@ const deferred = {
 
 export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
   const pools = useGmsolPools();
-  const { timeRange, setTimeRange } = usePoolsTimeRange();
+  const [storedTimeRange, setTimeRange] = useLocalStorageSerializeKey<PoolsTimeRange>("solana-pools-time-range", "7d");
+  const timeRange = storedTimeRange && TIME_RANGES.some((range) => range === storedTimeRange) ? storedTimeRange : "7d";
+  const fees = useGmsolPoolFeeMetrics();
+  const estimatedFees = useMemo(
+    () => estimateGmsolPoolFees(pools.progressiveDepositMarketTokensData, fees.marketsTokensApyData),
+    [pools.progressiveDepositMarketTokensData, fees.marketsTokensApyData]
+  );
   const markets = useSelector(selectMarketsInfoData);
   const marketsError = useSelector(selectMarketsInfoError);
   const tokensData = useSelector(selectTokensData);
@@ -64,6 +75,14 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
   const value = useMemo((): PoolsData => {
     const base = {
       ...deferred,
+      apy: timeRange === "7d" ? fees : { isLoading: false },
+      earnings: {
+        ...deferred.earnings,
+        isEstimated365dFeesLoading: fees.isLoading || pools.isBalancesLoading,
+        isEstimated365dFeesUnavailable: estimatedFees.total === undefined,
+      },
+      estimatedFees: address ? estimatedFees : undefined,
+      timeRangeOptions: TIME_RANGES,
       timeRange,
       setTimeRange,
       // GLV's constituent GM liquidity is already included in TVL.
@@ -89,6 +108,6 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
       mintable: mintable.value,
       error: base.error ?? sellable.error ?? mintable.error,
     };
-  }, [pools, markets, marketsError, address, timeRange, setTimeRange, sellable, mintable]);
+  }, [pools, markets, marketsError, address, timeRange, setTimeRange, sellable, mintable, fees, estimatedFees]);
   return <PoolsDataProvider value={value}>{children}</PoolsDataProvider>;
 }
