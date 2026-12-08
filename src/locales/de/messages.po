@@ -6097,6 +6097,10 @@ msgstr "Inoffizieller GMX-Trading-Chat"
 msgid "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
 msgstr "Kauf von {gmOrGlvLabel} fehlgeschlagen. Ihre Mittel sind sicher in Ihrem GMX Account. Wechseln Sie zur Abwicklungskette und gehen Sie zum {indexName}-Pool, um Ihre {gmOrGlvLabel}-Token zu kaufen."
 
+#: src/components/SettingsModal/TradingSettings.tsx
+msgid "Express needs {gasPaymentTokensText} in your Wallet. Wrap {nativeTokenSymbol} to {wrappedNativeTokenSymbol}, or swap or bridge one of them."
+msgstr "Express benötigt {gasPaymentTokensText} in Ihrer Wallet. Wrappen Sie {nativeTokenSymbol} zu {wrappedNativeTokenSymbol} oder tauschen oder bridgen Sie einen davon."
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Pending GMX approval..."
 msgstr "GMX-Genehmigung ausstehend..."
@@ -7836,6 +7840,10 @@ msgstr "One-Click Trading benötigt eine einmalige Signatur für das aktuelle Ne
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Your funds are safe in LayerZero on the destination chain. Retry the receive transaction in LayerZero Scan or contact support."
 msgstr "Ihre Mittel sind sicher in LayerZero auf der Zielchain. Versuchen Sie die Empfangstransaktion in LayerZero Scan erneut oder kontaktieren Sie den Support."
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Enable <0>Express Trading</0> in settings for better reliability.<1/><2/>Or try again in a few minutes."
+msgstr "Aktivieren Sie <0>Express Trading</0> in den Einstellungen für bessere Zuverlässigkeit.<1/><2/>Oder versuchen Sie es in ein paar Minuten erneut."
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgid "Pending"
@@ -14279,6 +14287,10 @@ msgstr "{label}"
 #: src/domain/synthetics/positions/utils.ts
 msgid "trigger"
 msgstr "Trigger"
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Try again in a few minutes."
+msgstr "Versuchen Sie es in ein paar Minuten erneut."
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Insufficient liquidity in the WETH-USDC pool. Select a different pool."

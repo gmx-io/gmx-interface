@@ -6097,6 +6097,10 @@ msgstr "Неофициальный торговый чат GMX"
 msgid "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
 msgstr "Покупка {gmOrGlvLabel} не удалась. Ваши средства в безопасности в вашем GMX Account. Переключитесь на сеть расчёта и перейдите в пул {indexName}, чтобы купить токены {gmOrGlvLabel}."
 
+#: src/components/SettingsModal/TradingSettings.tsx
+msgid "Express needs {gasPaymentTokensText} in your Wallet. Wrap {nativeTokenSymbol} to {wrappedNativeTokenSymbol}, or swap or bridge one of them."
+msgstr "Для Express нужны {gasPaymentTokensText} в вашем Кошельке. Оберните {nativeTokenSymbol} в {wrappedNativeTokenSymbol} либо обменяйте или переведите через мост один из них."
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Pending GMX approval..."
 msgstr "Ожидание одобрения GMX..."
@@ -7836,6 +7840,10 @@ msgstr "Для One-Click Trading требуется однократная по�
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Your funds are safe in LayerZero on the destination chain. Retry the receive transaction in LayerZero Scan or contact support."
 msgstr "Ваши средства в безопасности в LayerZero в целевой сети. Повторите транзакцию получения в LayerZero Scan или обратитесь в службу поддержки."
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Enable <0>Express Trading</0> in settings for better reliability.<1/><2/>Or try again in a few minutes."
+msgstr "Включите <0>Express Trading</0> в настройках для повышения надёжности.<1/><2/>Или попробуйте снова через несколько минут."
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgid "Pending"
@@ -14279,6 +14287,10 @@ msgstr "{label}"
 #: src/domain/synthetics/positions/utils.ts
 msgid "trigger"
 msgstr "триггер"
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Try again in a few minutes."
+msgstr "Попробуйте снова через несколько минут."
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Insufficient liquidity in the WETH-USDC pool. Select a different pool."

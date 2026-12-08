@@ -395,6 +395,7 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     gasLimit: bigint | undefined;
     executionFeeBufferBps: number;
     expressOrdersEnabled: boolean;
+    isExpress?: boolean;
   }) =>
     renderText(
       getInsufficientExecutionFeeToastContent({
@@ -402,7 +403,7 @@ describe("getInsufficientExecutionFeeToastContent", () => {
         executionFee: p.executionFee,
         chainId: ARBITRUM,
         executionFeeBufferBps: p.executionFeeBufferBps,
-        isExpress: false,
+        isExpress: p.isExpress ?? false,
         estimatedExecutionFee: p.gasLimit === undefined ? undefined : p.executionFee,
         estimatedExecutionGasLimit: p.gasLimit,
         txUrl: undefined,
@@ -447,5 +448,42 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     });
 
     expect(text).toContain("Increase the max network fee buffer in settings");
+  });
+
+  // reverted Arbitrum fork transactions; the relay row reuses the second one
+  it.each([
+    {
+      name: "Express off, suggests Express or a retry",
+      minExecutionFee: 2148933256218000n,
+      executionFee: 232398813083400n,
+      gasLimit: 4130991n,
+      expressOrdersEnabled: false,
+      shows: "Or try again in a few minutes.",
+      hides: "buffer to",
+    },
+    {
+      name: "Express on and the order sent as a Classic transaction, suggests a retry",
+      minExecutionFee: 2842467472194000n,
+      executionFee: 318438451071600n,
+      gasLimit: 5464203n,
+      expressOrdersEnabled: true,
+      shows: "Try again in a few minutes.",
+      hides: "Express Trading",
+    },
+    {
+      name: "Express relay failure, keeps the buffer hint",
+      minExecutionFee: 2842467472194000n,
+      executionFee: 318438451071600n,
+      gasLimit: 5464203n,
+      expressOrdersEnabled: true,
+      isExpress: true,
+      shows: "buffer to",
+      hides: "Try again",
+    },
+  ])("a buffer above the settings limit: $name TRD-334", ({ shows, hides, ...p }) => {
+    const text = renderToast({ ...p, executionFeeBufferBps: 3000 });
+
+    expect(text).toContain(shows);
+    expect(text).not.toContain(hides);
   });
 });

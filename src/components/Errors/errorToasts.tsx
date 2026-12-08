@@ -3,6 +3,7 @@ import { Signer } from "ethers";
 import { ReactNode } from "react";
 
 import { ContractsChainId, getChainName } from "config/chains";
+import { MAX_EXECUTION_FEE_BUFFER_BPS } from "config/factors";
 import { SAFE_MULTICHAIN_DOCS_URL } from "config/links";
 import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -748,13 +749,16 @@ export function getInsufficientExecutionFeeToastContent({
   const bufferText =
     requiredBufferBps !== undefined ? t`to ${formatPercentage(requiredBufferBps, { displayDecimals: 0 })} ` : "";
 
+  const isRequiredBufferAboveSettingsLimit =
+    !isExpress && requiredBufferBps !== undefined && requiredBufferBps > BigInt(MAX_EXECUTION_FEE_BUFFER_BPS);
+
   const settingsLink = (
     <div className="inline-block cursor-pointer underline" onClick={() => setIsSettingsVisible(true)}>
       <Trans>settings</Trans>
     </div>
   );
 
-  const suggestText = shouldOfferExpress ? (
+  const bufferSuggestText = shouldOfferExpress ? (
     <Trans>
       Enable{" "}
       <span className="inline-block cursor-pointer underline" onClick={() => setIsSettingsVisible(true)}>
@@ -770,6 +774,23 @@ export function getInsufficientExecutionFeeToastContent({
       Increase the max network fee buffer {bufferText} in {settingsLink}
     </Trans>
   );
+
+  const retrySuggestText = shouldOfferExpress ? (
+    <Trans>
+      Enable{" "}
+      <span className="inline-block cursor-pointer underline" onClick={() => setIsSettingsVisible(true)}>
+        Express Trading
+      </span>{" "}
+      in settings for better reliability.
+      <br />
+      <br />
+      Or try again in a few minutes.
+    </Trans>
+  ) : (
+    <Trans>Try again in a few minutes.</Trans>
+  );
+
+  const suggestText = isRequiredBufferAboveSettingsLimit ? retrySuggestText : bufferSuggestText;
 
   return (
     <div>
