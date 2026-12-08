@@ -149,11 +149,11 @@ it("uses reusable WSOL for atomic collateral validation and Max while reserving 
     marketInfo: solanaMarketInfo,
     tokensData: solanaTokens,
   } = await import("domain/gmsol/orderActions/__tests__/orderBatchScenario");
-  for (const scenario of ["atomic", "plain", "limit", "evm", "cleared", "disabled", "no-fees"] as const) {
+  for (const scenario of ["atomic", "plain", "limit", "evm", "cleared", "disabled", "no-fees", "fee-only"] as const) {
     const native = {
       ...sol,
-      balance: scenario === "no-fees" ? 0n : 200_000_000n,
-      walletBalance: scenario === "no-fees" ? 0n : 200_000_000n,
+      balance: scenario === "no-fees" ? 0n : scenario === "fee-only" ? 50_000_000n : 200_000_000n,
+      walletBalance: scenario === "no-fees" ? 0n : scenario === "fee-only" ? 50_000_000n : 200_000_000n,
     };
     const wrapped = { ...wsol, balance: 1_000_000_000n, walletBalance: 1_000_000_000n };
     const entry = {
@@ -177,7 +177,7 @@ it("uses reusable WSOL for atomic collateral validation and Max while reserving 
     } as unknown as SyntheticsState;
     // Limit orders cannot attach TP/SL, so their user setting is irrelevant to funding.
     const additionalTokenBalance = selectTradeboxReusableWrappedTokenBalance(state);
-    const reusable = scenario === "atomic" || scenario === "no-fees";
+    const reusable = scenario === "atomic" || scenario === "no-fees" || scenario === "fee-only";
     expect(additionalTokenBalance, scenario).toBe(reusable ? 1_000_000_000n : 0n);
     const validation = getIncreaseError({
       ...baseIncreaseParams,
@@ -199,7 +199,7 @@ it("uses reusable WSOL for atomic collateral validation and Max while reserving 
       isFeeUpperBound: true,
     });
     expect(max.maxAvailableAmount, scenario).toBe(
-      scenario === "no-fees" ? 0n : reusable ? 1_150_000_000n : 150_000_000n
+      scenario === "no-fees" ? 0n : scenario === "fee-only" ? 1_000_000_000n : reusable ? 1_150_000_000n : 150_000_000n
     );
     expect(max.isInsufficientForFee, scenario).toBe(scenario === "no-fees");
   }

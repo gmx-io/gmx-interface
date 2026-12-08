@@ -705,6 +705,7 @@ describe("sendOrderTransactions", () => {
           "Program 11111111111111111111111111111111 failed: custom program error: 0x1",
         ];
         transport.rpc.getTransaction.mockReturnValue({ send: async () => ({ meta: { logMessages: logs } }) });
+        let checkpoint: ReturnType<typeof getPendingGmsolSubmission>;
         if (stage === "simulation") {
           transport.rpc.simulateTransaction
             .mockReturnValueOnce(simulated({ err: null, accounts: [{ lamports: 990000000n }] }))
@@ -724,7 +725,12 @@ describe("sendOrderTransactions", () => {
         } else {
           transport.rpc.getSignatureStatuses
             .mockReturnValueOnce({ send: async () => ({ value: [confirmed] }) })
-            .mockReturnValue({ send: async () => ({ value: [{ ...confirmed, err }] }) });
+            .mockReturnValue({
+              send: async () => {
+                if (!checkpoint) checkpoint = structuredClone(getPendingGmsolSubmission(owner));
+                return { value: [{ ...confirmed, err }] };
+              },
+            });
         }
         const error = await send(plan, { origin: "tradebox", signTransaction: sign }).catch((error) => error);
         expect(error).toBeInstanceOf(GmsolTransactionError);
@@ -742,14 +748,10 @@ describe("sendOrderTransactions", () => {
         expect(sign).toHaveBeenCalledTimes(stage === "simulation" ? 1 : 2);
         expect(getPendingGmsolSubmission(owner)).toBeUndefined();
         if (stage === "confirmation") {
-          setPendingGmsolSubmission(owner, {
-            origin: "tradebox",
-            signature: error.failedSignature,
-            operation: "create",
-            orderAddresses: [],
-            confirmedSignatures: [...error.confirmedSignatures],
-            wrappedLamports: error.wrappedLamports.toString(),
-          });
+          expect(checkpoint?.confirmedSignatures).toEqual(error.confirmedSignatures);
+          expect(checkpoint?.signature).toBe(error.failedSignature);
+          // Restore the actual sender-written checkpoint, rather than inventing a recovery shape.
+          setPendingGmsolSubmission(owner, checkpoint && { ...checkpoint, origin: checkpoint.origin });
           setIsSolanaNetworkSelected(true);
           solanaActiveSession.publishWallet({ address: owner, signTransaction: sign });
           const lease = gmsolOrderSubmitter.acquire({ owner, holder: "check", onConfirmed: async () => undefined })!;
