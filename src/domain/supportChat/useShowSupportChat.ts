@@ -36,7 +36,7 @@ export function useShowSupportChat() {
     shouldOpenChatOnBoot
   );
 
-  const showWhileConnecting = isWalletInitializing && lastConnectedState;
+  const showWhileConnecting = isSolana ? solanaSession.isRestoring : isEvmWalletInitializing && lastConnectedState;
 
   const shouldShowSupportChat = isConnected || showWhileConnecting || wasOpenedWithoutWallet;
 

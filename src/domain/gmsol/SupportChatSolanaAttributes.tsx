@@ -17,7 +17,9 @@ const CLEARED_SOLANA_ATTRIBUTES = getSolanaSupportChatAttributes({
   walletPortfolioUsd: undefined,
 });
 
-type SentAttributes = { account: string; bootId: number; isComplete: boolean };
+type SentAttributes = { account: string | undefined; bootId: number; isComplete: boolean };
+
+let nextVolumeSessionId = 0;
 
 /**
  * Volume and wallet portfolio attributes on Solana. Mounted on Solana only. There is no GMX Account dimension.
@@ -33,10 +35,18 @@ export default function SupportChatSolanaAttributes() {
 
   const sendKey =
     shouldShowSupportChat && address && intercomBootId !== undefined ? `${intercomBootId}:${address}` : undefined;
+  const lastSendKey = useRef<string | undefined>(undefined);
+  const volumeSessionId = useRef<number | undefined>(undefined);
+  if (sendKey !== lastSendKey.current) {
+    lastSendKey.current = sendKey;
+    volumeSessionId.current = sendKey === undefined ? undefined : ++nextVolumeSessionId;
+  }
+
   const isReading = sendKey !== undefined && sendKey !== completedKey;
 
   const { data: volumeStats, error: volumeStatsError } = useSolanaAccountVolumeStats(address, {
     enabled: isReading,
+    sessionKey: volumeSessionId.current,
   });
   const { totalUsd: walletPortfolioUsd, isLoading: isWalletAssetsLoading } = useGmsolWalletAssets(
     isReading ? address : undefined
@@ -56,14 +66,28 @@ export default function SupportChatSolanaAttributes() {
     }
 
     const previous = sent.current;
-    if (previous && previous.bootId === bootId && previous.account !== address) {
+    if (!address) {
+      if (previous?.bootId === bootId && previous.account === undefined) {
+        return;
+      }
+
       update(CLEARED_SOLANA_ATTRIBUTES);
-      sent.current = undefined;
+      sent.current = { account: undefined, bootId, isComplete: true };
+      if (previous?.account !== undefined) {
+        // The cleared contact needs the previous account's attributes again if it comes back in this boot.
+        setCompletedKey(undefined);
+      }
+      return;
+    }
+
+    if (previous && previous.bootId === bootId && previous.account !== undefined && previous.account !== address) {
+      update(CLEARED_SOLANA_ATTRIBUTES);
+      sent.current = { account: undefined, bootId, isComplete: true };
       // The cleared contact needs the previous account's attributes again if it comes back in this boot.
       setCompletedKey(undefined);
     }
 
-    if (!address || !isSettled) {
+    if (!isSettled) {
       return;
     }
 

@@ -75,6 +75,13 @@ describe("useShowSupportChat on EVM", () => {
     expect(result.current.shouldShowSupportChat).toBe(true);
   });
 
+  it("hides the chat while the EVM wallet initializes after a disconnected session", () => {
+    mocks.isEvmWalletInitializing = true;
+    mocks.lastConnectedState = false;
+    const { result } = renderHook(() => useShowSupportChat());
+    expect(result.current.shouldShowSupportChat).toBe(false);
+  });
+
   it("remembers the connected state once the wallet is initialized", () => {
     mocks.isEvmConnected = true;
     renderHook(() => useShowSupportChat());
@@ -102,9 +109,9 @@ describe("useShowSupportChat on Solana", () => {
     expect(result.current.shouldShowSupportChat).toBe(false);
   });
 
-  it("keeps the chat visible while the Solana session restores after a connected session", () => {
+  it("keeps the chat visible while a remembered Solana wallet restores even after a disconnected EVM session", () => {
     mocks.solanaSession = { address: undefined, isRestoring: true };
-    mocks.lastConnectedState = true;
+    mocks.lastConnectedState = false;
     const { result } = renderHook(() => useShowSupportChat());
     expect(result.current.shouldShowSupportChat).toBe(true);
     expect(mocks.setLastConnectedState).not.toHaveBeenCalled();

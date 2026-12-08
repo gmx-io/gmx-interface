@@ -40,8 +40,16 @@ export type SolanaAccountVolumeStats = {
 };
 
 // The Solana SQD stores USD with 20 decimals (GMSOL_PRECISION); the support attributes use GMX's 30.
-function toGmxUsd(gmsolUsd: string | bigint): bigint {
-  return BigInt(gmsolUsd) * GMSOL_PRECISION_SCALE;
+function parseGmsolUsd(value: unknown): bigint {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) {
+    throw new Error("Invalid Solana volume value");
+  }
+
+  return BigInt(value);
+}
+
+function toGmxUsd(gmsolUsd: bigint): bigint {
+  return gmsolUsd * GMSOL_PRECISION_SCALE;
 }
 
 export async function fetchSolanaAccountVolumeStats(
@@ -50,11 +58,19 @@ export async function fetchSolanaAccountVolumeStats(
 ): Promise<SolanaAccountVolumeStats> {
   const from = new Date(fromSeconds * 1000).toISOString();
 
-  const totalRes = await graphqlFetcher<{ users: Array<{ volume: string }> }>(GMSOL_GRAPHQL_URL, totalVolumeQuery, {
-    owner,
-  });
+  const totalRes = await graphqlFetcher<{ users?: Array<{ volume?: string }> | null } | null>(
+    GMSOL_GRAPHQL_URL,
+    totalVolumeQuery,
+    {
+      owner,
+    }
+  );
+  const users = totalRes?.users;
+  if (!Array.isArray(users)) {
+    throw new Error("Missing Solana user volume");
+  }
   // An owner without a user row has never traded.
-  const totalVolume = toGmxUsd(totalRes?.users?.[0]?.volume ?? "0");
+  const totalVolume = users.length === 0 ? 0n : toGmxUsd(parseGmsolUsd(users[0]?.volume));
 
   let last30DaysVolume = 0n;
   for (let page = 0; ; page++) {
@@ -63,18 +79,18 @@ export async function fetchSolanaAccountVolumeStats(
       return { totalVolume, last30DaysVolume: undefined };
     }
 
-    const res = await graphqlFetcher<{ volumeRecords: Array<{ volume: string }> }>(
+    const res = await graphqlFetcher<{ volumeRecords?: Array<{ volume?: string }> | null } | null>(
       GMSOL_GRAPHQL_URL,
       volumeRecordsQuery,
       { owner, from, offset: page * PAGE_SIZE, limit: PAGE_SIZE }
     );
     const records = res?.volumeRecords;
-    if (!records) {
+    if (!Array.isArray(records)) {
       throw new Error("Missing Solana volume records");
     }
 
     for (const record of records) {
-      last30DaysVolume += BigInt(record.volume);
+      last30DaysVolume += parseGmsolUsd(record?.volume);
     }
 
     if (records.length < PAGE_SIZE) {
@@ -85,13 +101,17 @@ export async function fetchSolanaAccountVolumeStats(
   return { totalVolume, last30DaysVolume: toGmxUsd(last30DaysVolume) };
 }
 
-/** Same 30-day window as the EVM account stats. Fetched once per account: attributes are not refreshed continuously. */
-export function useSolanaAccountVolumeStats(owner: string | undefined, { enabled }: { enabled: boolean }) {
+/** Same 30-day window as the EVM account stats. Fetched once per chat session: attributes are not refreshed continuously. */
+export function useSolanaAccountVolumeStats(
+  owner: string | undefined,
+  { enabled, sessionKey }: { enabled: boolean; sessionKey: string | number | undefined }
+) {
   const { networkId } = useChainId();
-  const isActive = enabled && getIsSolanaNetworkEnabled() && isSolanaNetwork(networkId) && Boolean(owner);
+  const isActive =
+    enabled && getIsSolanaNetworkEnabled() && isSolanaNetwork(networkId) && Boolean(owner) && sessionKey !== undefined;
 
   const { data, error, isLoading } = useSWR<SolanaAccountVolumeStats>(
-    isActive ? ["supportChatSolanaVolumeStats", owner] : null,
+    isActive ? ["supportChatSolanaVolumeStats", owner, sessionKey] : null,
     {
       fetcher: () => fetchSolanaAccountVolumeStats(owner!, getTimePeriodsInSeconds().month[0]),
       refreshInterval: 0,
