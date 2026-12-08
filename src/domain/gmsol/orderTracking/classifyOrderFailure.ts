@@ -27,7 +27,7 @@ export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): O
   const parsed = parseError(cause as ErrorLike);
   return {
     submission: ambiguous ? "unknown" : "failed",
-    signatures: failed ? [failed] : pending && !signatures.includes(pending) ? [...signatures, pending] : signatures,
+    signatures: [...new Set([...confirmed, ...signatures, ...(failed ? [failed] : pending ? [pending] : [])])],
     failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError, isPaySetToWsol),
     insufficientSol: !ambiguous && cause instanceof GmsolInsufficientSolError,
     debug:

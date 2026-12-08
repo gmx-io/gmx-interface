@@ -759,7 +759,7 @@ describe("sendOrderTransactions", () => {
               submission: "failed",
               failure: "paySetToWsol",
               insufficientSol: true,
-              signatures: [error.failedSignature],
+              signatures: [...error.confirmedSignatures, error.failedSignature],
             });
             expect(recovered.wrappedLamports).toBe(3_000_000n);
             expect(sign).toHaveBeenCalledTimes(2);
@@ -1245,7 +1245,7 @@ describe("sendOrderTransactions", () => {
           submission: "failed",
           failure: undefined,
           insufficientSol: true,
-          signatures: [error.failedSignature],
+          signatures: [...error.confirmedSignatures, error.failedSignature],
         });
         expect(getPendingGmsolSubmission(owner)).toBeUndefined();
       } finally {

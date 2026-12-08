@@ -7,6 +7,7 @@ import type { SolanaOrderNotificationState } from "domain/gmsol/orderTracking/ty
 import { getOrderStatusTitle } from "domain/synthetics/orders/getOrderStatusTitle";
 import { mustNeverExist } from "lib/types";
 
+import ExternalLink from "components/ExternalLink/ExternalLink";
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
 import { TransactionStatus, type TransactionStatusType } from "components/TransactionStatus/TransactionStatus";
 
@@ -87,7 +88,7 @@ export function SolanaOrderStatusNotification({
           <TransactionStatus
             status={sendingStatus}
             text={sendingText}
-            txnUrl={index === 0 ? txUrl(signature) : undefined}
+            txnUrl={index === 0 && state.signatures.length === 1 ? txUrl(signature) : undefined}
           />
           {index === 0 && state.trackExecution && state.submission === "submitted" && (
             <TransactionStatus
@@ -105,6 +106,15 @@ export function SolanaOrderStatusNotification({
               }
               txnUrl={txUrl(state.executionSignature)}
             />
+          )}
+          {index === 0 && state.signatures.length > 1 && (
+            <div className="flex justify-end gap-10">
+              {state.signatures.map((value) => (
+                <ExternalLink key={value} href={txUrl(value)!}>
+                  <Trans>View</Trans>
+                </ExternalLink>
+              ))}
+            </div>
           )}
           {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
           {index === 0 && state.insufficientSol && (
