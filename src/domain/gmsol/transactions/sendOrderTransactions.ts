@@ -124,7 +124,7 @@ function requireGmsolSimulationSuccess({ err, logs }: { err: SolanaTransactionEr
 }
 
 /** Missing/invalid payers are SOL failures only with a fee and fresh evidence of an unfunded wallet. */
-async function requireGmsolFundedPayer({
+async function throwIfGmsolPayerHasNoSol({
   failure,
   rpc,
   owner,
@@ -232,7 +232,7 @@ async function checkGmsolTransactionBeforeSignature({
     "Cannot estimate network fees for this blockhash"
   );
   const simulatedSlot = bigMath.max(simulation.context.slot, minContextSlot ?? 0n);
-  await requireGmsolFundedPayer({
+  await throwIfGmsolPayerHasNoSol({
     failure: { error: simulation.value.err, logs: simulation.value.logs },
     rpc,
     owner: plan.owner,
@@ -550,7 +550,7 @@ async function broadcastGmsolTransaction({
       progress.pendingSignature = undefined;
     }
     if (!ambiguousSend && getIsSolanaPreflightFailure(error)) {
-      await requireGmsolFundedPayer({
+      await throwIfGmsolPayerHasNoSol({
         failure: { error: error.cause, logs: error.context.logs ?? null },
         rpc,
         owner,
@@ -705,7 +705,7 @@ export async function sendGmsolOrderTransactions({
               .send(options),
           options.abortSignal
         );
-        await requireGmsolFundedPayer({
+        await throwIfGmsolPayerHasNoSol({
           failure: { error: simulation.value.err, logs: simulation.value.logs },
           rpc,
           owner: plan.owner,
