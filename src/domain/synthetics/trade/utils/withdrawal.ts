@@ -2,9 +2,10 @@ import { getSwapFee } from "domain/synthetics/fees";
 import { GlvInfo, MarketInfo, MarketsInfoData } from "domain/synthetics/markets";
 import { TokenData, convertToTokenAmount, convertToUsd } from "domain/synthetics/tokens";
 import { ERC20Address } from "domain/tokens";
-import { applyFactor, roundUpDivision } from "lib/numbers";
+import { PRECISION, applyFactor, roundUpDivision } from "lib/numbers";
 import { getWrappedToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
+import { getMarketPnl, getPoolUsdWithoutPnl } from "sdk/utils/markets";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { getSwapPathStats } from "sdk/utils/swap/swapStats";
 import { FindSwapPath, SwapPathStats, WithdrawalAmounts } from "sdk/utils/trade/types";
@@ -500,6 +501,39 @@ function getMarketInfoAfterWithdrawal(
     virtualPoolAmountForLongToken: bigMath.max(marketInfo.virtualPoolAmountForLongToken - longPoolDecrease, 0n),
     virtualPoolAmountForShortToken: bigMath.max(marketInfo.virtualPoolAmountForShortToken - shortPoolDecrease, 0n),
   };
+}
+
+export function getWithdrawalPnlFactorExceededToken(p: {
+  marketInfo: MarketInfo;
+  marketTokenUsd: bigint;
+  swapFeeReceiverFactor: bigint;
+}): TokenData | undefined {
+  const { longPoolDecreaseUsd, shortPoolDecreaseUsd } = getWithdrawalOutputs(p);
+  const marketInfoAfterWithdrawal = getMarketInfoAfterWithdrawal(
+    p.marketInfo,
+    longPoolDecreaseUsd,
+    shortPoolDecreaseUsd
+  );
+
+  if (getIsWithdrawalPnlFactorExceeded(marketInfoAfterWithdrawal, true)) {
+    return p.marketInfo.longToken;
+  }
+
+  if (getIsWithdrawalPnlFactorExceeded(marketInfoAfterWithdrawal, false)) {
+    return p.marketInfo.shortToken;
+  }
+
+  return undefined;
+}
+
+function getIsWithdrawalPnlFactorExceeded(marketInfo: MarketInfo, isLong: boolean) {
+  const poolUsd = getPoolUsdWithoutPnl(marketInfo, isLong, "minPrice");
+  const pnl = getMarketPnl(marketInfo, isLong, false);
+  const maxPnlFactor = isLong ? marketInfo.maxPnlFactorForWithdrawalsLong : marketInfo.maxPnlFactorForWithdrawalsShort;
+
+  return (
+    maxPnlFactor !== undefined && poolUsd > 0n && pnl > 0n && bigMath.mulDiv(pnl, PRECISION, poolUsd) > maxPnlFactor
+  );
 }
 
 // getSwapStats turns usdIn back into tokens at the min price

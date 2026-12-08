@@ -360,6 +360,21 @@ describe("getWithdrawalAmounts into one token", () => {
       receive: "120",
       expected: "Insufficient WETH liquidity",
     },
+    {
+      name: "leaves the longs' profit above the withdrawal cap",
+      route: "other",
+      pay: "30000",
+      longInterestUsd: "120000",
+      maxPnlFactorLong: "0.2",
+      expected: "Insufficient WETH liquidity",
+    },
+    {
+      name: "leaves the longs' profit under the withdrawal cap",
+      route: "other",
+      pay: "30000",
+      longInterestUsd: "120000",
+      expected: undefined,
+    },
     { name: "has no route and swaps through the sold pool", route: "none", pay: "10000", expected: undefined },
     {
       name: "has no route and empties the sold pool",
@@ -380,11 +395,12 @@ describe("getWithdrawalAmounts into one token", () => {
       ...marketInfo,
       indexToken: WETH,
       longInterestInTokens: parseUnits("60", 18),
-      longInterestUsd: parseUnits("180000", 30),
+      longInterestUsd: parseUnits(c.longInterestUsd ?? "180000", 30),
       shortInterestInTokens: parseUnits(c.shortReservedUsd ?? "0", 18) / 3000n,
       shortInterestUsd: parseUnits(c.shortReservedUsd ?? "0", 30),
       reserveFactorLong: parseUnits("1", 30),
       reserveFactorShort: parseUnits("1", 30),
+      maxPnlFactorForWithdrawalsLong: parseUnits(c.maxPnlFactorLong ?? "0.9", 30),
       isDisabled: c.isDisabled ?? false,
     };
     const otherMarket: MarketInfo = {

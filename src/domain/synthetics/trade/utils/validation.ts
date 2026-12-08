@@ -79,7 +79,7 @@ import {
 } from "sdk/utils/trade/types";
 
 import { getIsPositionLiquidatableAtPrice } from "./warnings";
-import { getWithdrawalPoolDecreaseAmounts } from "./withdrawal";
+import { getWithdrawalPnlFactorExceededToken, getWithdrawalPoolDecreaseAmounts } from "./withdrawal";
 import { getMaxUsdBuyableAmountInMarketWithGm, getSellableInfoGlvInMarket, isGlvInfo } from "../../markets/glv";
 
 export enum ValidationButtonTooltipName {
@@ -1391,6 +1391,16 @@ function getWithdrawalLiquidityError({
 
   if (shortTokenPoolOutUsd > (shortTokenLiquidityUsd ?? 0n)) {
     return { buttonErrorMessage: t`Insufficient ${marketInfo.shortToken.symbol} liquidity` };
+  }
+
+  const pnlFactorExceededToken = getWithdrawalPnlFactorExceededToken({
+    marketInfo,
+    marketTokenUsd: marketTokenUsd ?? 0n,
+    swapFeeReceiverFactor: swapFeeReceiverFactor ?? 0n,
+  });
+
+  if (pnlFactorExceededToken) {
+    return { buttonErrorMessage: t`Insufficient ${pnlFactorExceededToken.symbol} liquidity` };
   }
 
   const isLongReceived = withdrawalReceiveToken?.address === marketInfo.longTokenAddress;
