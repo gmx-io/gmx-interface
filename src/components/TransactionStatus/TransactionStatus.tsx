@@ -17,12 +17,15 @@ type Props = {
   text: ReactNode;
   txnHash?: string;
   txnUrl?: string;
+  txnUrls?: string[];
 };
 
-export function TransactionStatus({ status, text, txnHash, txnUrl }: Props) {
+export function TransactionStatus({ status, text, txnHash, txnUrl, txnUrls }: Props) {
   const { chainId } = useChainId();
 
   const txnLink = txnUrl ?? (txnHash ? `${getExplorerUrl(chainId)}tx/${txnHash}` : undefined);
+
+  const txnLinks = txnUrls ?? (txnLink ? [txnLink] : []);
 
   return (
     <div className="text-body-small flex w-full items-center justify-between gap-8 py-2 text-14">
@@ -33,11 +36,13 @@ export function TransactionStatus({ status, text, txnHash, txnUrl }: Props) {
         {status === "muted" && <div className="size-15 shrink-0" aria-hidden />}
         <div>{text}</div>
       </div>
-      {txnLink && (
-        <div className="flex flex-shrink-0 items-center justify-center">
-          <ExternalLink href={txnLink}>
-            <Trans>View</Trans>
-          </ExternalLink>
+      {txnLinks.length > 0 && (
+        <div className="flex flex-shrink-0 items-center justify-center gap-10">
+          {txnLinks.map((link) => (
+            <ExternalLink key={link} href={link}>
+              <Trans>View</Trans>
+            </ExternalLink>
+          ))}
         </div>
       )}
     </div>

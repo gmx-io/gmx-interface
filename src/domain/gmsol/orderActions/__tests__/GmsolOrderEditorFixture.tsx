@@ -39,7 +39,7 @@ type Outgoing =
 const orderKey = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
 const position = makePosition();
 const positions = { [position.key]: position };
-const balances = { data: undefined, isLoading: false, error: undefined };
+const balances = { initializedTokenMints: undefined, data: undefined, isLoading: false, error: undefined };
 const offlineSWR = {
   provider: () => new Map(),
   fallback: { [unstable_serialize(["solanaTrading", ARBITRUM])]: true },

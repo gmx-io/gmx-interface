@@ -5,10 +5,14 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
-import { SOLANA_NETWORK_ID } from "config/chains";
+import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
-import { createPreparedSubmissionError } from "domain/gmsol/transactions/errors";
+import {
+  createPreparedSubmissionError,
+  GmsolInsufficientSolError,
+  GmsolTransactionError,
+} from "domain/gmsol/transactions/errors";
 import type {
   GmsolOrderTxnCallback,
   GmsolOrderTxnCtx,
@@ -126,6 +130,48 @@ const executed = {
 };
 
 describe("Solana order notification lifecycle", () => {
+  it.each([true, false])("shows SOL insufficiency together with preparation recovery (Pay switched=%s)", (switched) => {
+    fakes.switchPay.mockReturnValueOnce(switched);
+    const view = mount();
+    const flow = events(`prepared-sol-${switched}`);
+    act(() => view.callback(flow.step.Submitted()));
+    const failure = createPreparedSubmissionError({
+      parentError: new GmsolInsufficientSolError(),
+      confirmedSignatures: ["setup"],
+      wrappedLamports: 3000000n,
+    });
+    act(() => view.callback(flow.step.Error(failure)));
+    const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+    expect(toast.container.textContent).toContain("Insufficient SOL in your wallet for gas.");
+    expect(toast.container.textContent).toContain(switched ? "Pay is set to WSOL" : "any wrapped SOL is now WSOL");
+    expect(fakes.switchPay).toHaveBeenCalledWith("tradebox");
+  });
+
+  it("retains preparation and failed-order explorer links after recovery", () => {
+    const view = mount();
+    const flow = events("recovered-preparation");
+    act(() => view.callback(flow.step.Submitted()));
+    // Recovery knows the confirmed preparation separately from the latest submitted transaction.
+    const failure = new GmsolTransactionError({
+      parentError: new GmsolInsufficientSolError(),
+      errorContext: "minting",
+      submittedSignatures: ["failed-order"],
+      pendingSignature: undefined,
+      failedSignature: "failed-order",
+      confirmedSignatures: ["setup"],
+      trackingRequests: [],
+      wrappedLamports: 3_000_000n,
+    });
+    act(() => view.callback(flow.step.Error(failure)));
+    const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+    expect([...toast.container.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+      `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/setup`,
+      `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/failed-order`,
+    ]);
+    expect(toast.container.textContent).toContain("Insufficient SOL in your wallet for gas.");
+    expect(toast.container.textContent).toContain("Pay is set to WSOL");
+  });
+
   it.each(["wallet", "network", "dismiss", "unmount"] as const)(
     "ends tracking on a wallet or network change, even one switched back, and never reopens a toast: %s",
     async (close) => {
