@@ -8,6 +8,8 @@ import {
   MAX_AUTO_CANCEL_ORDERS_KEY,
   MIN_COLLATERAL_USD_KEY,
   MIN_POSITION_SIZE_USD_KEY,
+  proDiscountFactorKey,
+  proTraderTierKey,
   uiFeeFactorKey,
 } from "configs/dataStore";
 import { getContractMarketPrices } from "utils/markets";
@@ -466,6 +468,33 @@ export class Positions extends Module {
     };
   }
 
+  async getProDiscountFactor(): Promise<bigint> {
+    if (!this.account) {
+      return 0n;
+    }
+
+    const dataStoreAddress = getContract(this.chainId, "DataStore");
+    const readUint = (key: string) =>
+      this.sdk
+        .executeMulticall({
+          dataStore: {
+            contractAddress: dataStoreAddress,
+            abiId: "DataStore",
+            calls: { value: { methodName: "getUint", params: [key] } },
+          },
+        })
+        .then((res) => res.data.dataStore.value.returnValues[0] as bigint);
+
+    try {
+      const proTier = await readUint(proTraderTierKey(this.account));
+
+      return proTier > 0n ? await readUint(proDiscountFactorKey(proTier)) : 0n;
+    } catch {
+      // as the app does, a failed read leaves the fees without the pro discount
+      return 0n;
+    }
+  }
+
   async getPositionsInfo(p: {
     marketsInfoData: MarketsInfoData;
     tokensData: TokensData;
@@ -477,8 +506,11 @@ export class Positions extends Module {
       tokensData: p.tokensData,
     });
     const { minCollateralUsd } = await this.getPositionsConstants();
-    const uiFeeFactor = await this.getUiFeeFactorRequest();
-    const userReferralInfo = await this.getUserReferralInfo();
+    const [uiFeeFactor, userReferralInfo, proDiscountFactor] = await Promise.all([
+      this.getUiFeeFactorRequest(),
+      this.getUserReferralInfo(),
+      this.getProDiscountFactor(),
+    ]);
 
     if (!positionsData || minCollateralUsd === undefined) {
       return {};
@@ -497,6 +529,7 @@ export class Positions extends Module {
         marketInfo,
         minCollateralUsd,
         userReferralInfo,
+        proDiscountFactor,
         showPnlInLeverage,
         uiFeeFactor,
       });

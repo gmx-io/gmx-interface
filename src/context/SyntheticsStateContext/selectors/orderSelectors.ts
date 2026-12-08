@@ -114,6 +114,7 @@ export const makeSelectOrderIncreaseNextPositionValues = createSelectorFactory(
         minCollateralUsd,
         userReferralInfo: q(selectUserReferralInfo),
         isPnlInLeverage,
+        proDiscountFactor: q(selectProDiscountFactor),
         feeDiscountFactor: q(selectFeeDiscountFactor),
       });
     }),
@@ -278,6 +279,7 @@ export const makeSelectOrderErrorByOrderKey = createSelectorFactory(
         nextPositionValues,
         minCollateralUsd,
         userReferralInfo,
+        proDiscountFactor: q(selectProDiscountFactor),
         feeDiscountFactor: q(selectFeeDiscountFactor),
         resultingPositionMarginState,
         closingPool: q(makeSelectOrderClosingPool(orderId)),
