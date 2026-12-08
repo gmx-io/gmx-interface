@@ -3,15 +3,20 @@ import { zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { ARBITRUM, SOURCE_BASE_MAINNET } from "config/chains";
+import { selectTradeboxReusableWrappedTokenBalance } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { ExpressTxnParams } from "domain/synthetics/express";
 import { getSourceChainNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { getPoolTokenMinOutput } from "domain/synthetics/markets/lpMinOutput";
+import { getDefaultEntry } from "domain/synthetics/sidecarOrders/utils";
 import { mockExternalSwapQuote } from "domain/synthetics/testUtils/mocks";
 import type { TokenData } from "domain/synthetics/tokens";
 import type { DirectDepositAccess } from "domain/synthetics/whitelists/utils";
+import { getMaxAvailableTokenAmount } from "domain/tokens/useMaxAvailableAmount";
 import { expandDecimals, formatUsd } from "lib/numbers";
 import { mockMarketsInfoData, mockTokensData } from "sdk/test/mock";
 import { PositionMarginFailureReason, PositionMarginState } from "sdk/utils/trade/increaseMarginCheck";
+import { TradeMode, TradeType } from "sdk/utils/trade/types";
 import { TriggerThresholdType } from "sdk/utils/trade/types";
 
 import {
@@ -136,6 +141,69 @@ const baseIncreaseParams = {
   resultingPositionMarginState: undefined,
   isResultingPositionCheckBlocking: false,
 };
+
+it("uses reusable WSOL for atomic collateral validation and Max while reserving fees from native SOL", async () => {
+  const {
+    sol,
+    wsol,
+    marketInfo: solanaMarketInfo,
+    tokensData: solanaTokens,
+  } = await import("domain/gmsol/orderActions/__tests__/orderBatchScenario");
+  for (const scenario of ["atomic", "plain", "limit", "evm", "cleared", "disabled", "no-fees"] as const) {
+    const native = {
+      ...sol,
+      balance: scenario === "no-fees" ? 0n : 200_000_000n,
+      walletBalance: scenario === "no-fees" ? 0n : 200_000_000n,
+    };
+    const wrapped = { ...wsol, balance: 1_000_000_000n, walletBalance: 1_000_000_000n };
+    const entry = {
+      ...getDefaultEntry("stopLoss"),
+      txnType: "create" as const,
+      price: { value: scenario === "cleared" ? null : 100n, error: undefined },
+    };
+    const state = {
+      globals: {
+        tokensDataResult: { tokensData: { ...solanaTokens, [native.address]: native, [wrapped.address]: wrapped } },
+      },
+      tradebox: {
+        fromTokenAddress: native.address,
+        isFromTokenGmxAccount: false,
+        tradeType: TradeType.Long,
+        tradeMode: scenario === "limit" ? TradeMode.Limit : TradeMode.Market,
+        marketInfo: scenario === "evm" ? marketInfo : solanaMarketInfo,
+        advancedOptions: { limitOrTPSL: scenario !== "disabled" },
+        sidecarOrders: { slEntries: scenario === "plain" ? [] : [entry], tpEntries: [] },
+      },
+    } as unknown as SyntheticsState;
+    // Limit orders cannot attach TP/SL, so their user setting is irrelevant to funding.
+    const additionalTokenBalance = selectTradeboxReusableWrappedTokenBalance(state);
+    const reusable = scenario === "atomic" || scenario === "no-fees";
+    expect(additionalTokenBalance, scenario).toBe(reusable ? 1_000_000_000n : 0n);
+    const validation = getIncreaseError({
+      ...baseIncreaseParams,
+      initialCollateralToken: native,
+      initialCollateralAmount: 500_000_000n,
+      additionalCollateralBalance: additionalTokenBalance,
+      targetCollateralToken: wrapped,
+    });
+    expect(validation.buttonErrorMessage === "Insufficient SOL balance", scenario).toBe(!reusable);
+    const max = getMaxAvailableTokenAmount({
+      chainId: ARBITRUM,
+      fromTokenAddress: native.address,
+      fromTokenBalance: native.balance,
+      additionalTokenBalance,
+      feeToken: native,
+      feeTokenAmount: 50_000_000n,
+      fallbackFeeTokenAmount: undefined,
+      reserveToken: undefined,
+      isFeeUpperBound: true,
+    });
+    expect(max.maxAvailableAmount, scenario).toBe(
+      scenario === "no-fees" ? 0n : reusable ? 1_150_000_000n : 150_000_000n
+    );
+    expect(max.isInsufficientForFee, scenario).toBe(scenario === "no-fees");
+  }
+});
 
 describe("getIncreaseError — isExternalSwapLoading gate", () => {
   it("returns 'No swap path found' when neither internal nor external swap is available", () => {

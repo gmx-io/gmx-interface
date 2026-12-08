@@ -41,6 +41,7 @@ import {
   selectTradeboxFees,
   selectTradeboxFormState,
   selectTradeboxFromToken,
+  selectTradeboxReusableWrappedTokenBalance,
   selectTradeboxHasPendingInput,
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxIsWrapOrUnwrap,
@@ -296,6 +297,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   );
 
   const fromToken = useSelector(selectTradeboxFromToken);
+  const additionalTokenBalance = useSelector(selectTradeboxReusableWrappedTokenBalance);
   useTradeboxNativePayWrapped({
     register: sender.registerNativePayWrapped,
     isIncrease,
@@ -667,6 +669,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   } = useMaxAvailableAmount({
     fromToken,
     fromTokenBalance,
+    additionalTokenBalance,
     fromTokenAmount,
     isLoading: isPaxosRouteActive ? false : isMaxAmountLoading,
     feeToken: isPaxosRouteActive ? undefined : gasPaymentTokenForMax,
