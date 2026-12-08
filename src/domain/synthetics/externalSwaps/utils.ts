@@ -4,17 +4,21 @@ import { getExternalAggregatorSwapUrlFromAddresses } from "config/links";
 import { UserReferralInfo } from "domain/referrals";
 import { applyFactor } from "lib/numbers";
 import { getFeeItem, getPositionFee } from "sdk/utils/fees";
+import { getPriceImpactForPosition } from "sdk/utils/fees/priceImpact";
 import { MarketInfo, MarketsInfoData } from "sdk/utils/markets/types";
 import { PositionInfo } from "sdk/utils/positions/types";
 import { SwapStrategyForSwapOrders } from "sdk/utils/swap/types";
 import { convertToTokenAmount, convertToUsd } from "sdk/utils/tokens";
 import { TokenData } from "sdk/utils/tokens/types";
+import { convertToTokenAmountForIncrease } from "sdk/utils/tokens/utils";
 import {
   ExternalSwapAggregator,
   ExternalSwapCalculationStrategy,
   ExternalSwapInputs,
   ExternalSwapQuote,
+  IncreasePositionAmounts,
   SwapAmounts,
+  SwapPathStats,
 } from "sdk/utils/trade/types";
 import { mustNeverExist } from "sdk/utils/types";
 
@@ -57,9 +61,7 @@ export function getExternalSwapInputsByFromValue({
     allowSameTokenSwap: false,
   });
 
-  const internalSwapTotalFeesDeltaUsd = swapAmounts.swapStrategy.swapPathStats
-    ? swapAmounts.swapStrategy.swapPathStats.totalFeesDeltaUsd
-    : undefined;
+  const internalSwapTotalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats);
 
   const internalSwapTotalFeeItem = getFeeItem(internalSwapTotalFeesDeltaUsd, swapAmounts.usdIn);
 
@@ -106,9 +108,7 @@ export function getExternalSwapInputsByToValue({
     allowSameTokenSwap: false,
   });
 
-  const internalSwapTotalFeesDeltaUsd = swapAmounts.swapStrategy.swapPathStats
-    ? swapAmounts.swapStrategy.swapPathStats.totalFeesDeltaUsd
-    : undefined;
+  const internalSwapTotalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats);
 
   const internalSwapTotalFeeItem = getFeeItem(internalSwapTotalFeesDeltaUsd, swapAmounts.usdIn);
 
@@ -138,10 +138,12 @@ export function getExternalSwapInputsByLeverageSize({
   findSwapPath,
   uiFeeFactor,
   triggerPrice,
+  limitOrderType,
   existingPosition,
   leverage,
   isLong,
   userReferralInfo,
+  proDiscountFactor,
   feeDiscountFactor,
   marketsInfoData,
   chainId,
@@ -152,11 +154,13 @@ export function getExternalSwapInputsByLeverageSize({
   indexTokenAmount: bigint;
   uiFeeFactor: bigint;
   triggerPrice?: bigint;
+  limitOrderType?: IncreasePositionAmounts["limitOrderType"];
   existingPosition?: PositionInfo;
   leverage: bigint;
   isLong: boolean;
   findSwapPath: FindSwapPath;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   marketsInfoData: MarketsInfoData | undefined;
   chainId: number;
@@ -166,18 +170,27 @@ export function getExternalSwapInputsByLeverageSize({
     indexToken: marketInfo.indexToken,
     initialCollateralToken: tokenIn,
     collateralToken,
+    limitOrderType,
     isLong,
   });
 
   const sizeDeltaUsd = convertToUsd(indexTokenAmount, marketInfo.indexToken.decimals, prices.indexPrice)!;
+  const { balanceWasImproved } = getPriceImpactForPosition(marketInfo, sizeDeltaUsd, isLong, {
+    sizeDeltaInTokens: convertToTokenAmountForIncrease(
+      sizeDeltaUsd,
+      marketInfo.indexToken.decimals,
+      prices.indexPrice,
+      isLong
+    )!,
+  });
 
   const positionFeeInfo = getPositionFee(
     marketInfo,
     sizeDeltaUsd,
-    false,
+    balanceWasImproved,
     userReferralInfo,
     undefined,
-    undefined,
+    proDiscountFactor,
     feeDiscountFactor
   );
 
@@ -191,7 +204,9 @@ export function getExternalSwapInputsByLeverageSize({
     collateralPrice: prices.collateralPrice,
     uiFeeFactor,
     positionFeeUsd,
-    fundingFeeUsd: existingPosition?.pendingFundingFeesUsd || 0n,
+    fundingFeeUsd: existingPosition
+      ? convertToUsd(existingPosition.fundingFeeAmount, collateralToken.decimals, prices.collateralPrice)!
+      : 0n,
     borrowingFeeUsd: existingPosition?.pendingBorrowingFeesUsd || 0n,
     uiFeeUsd,
     swapUiFeeUsd: 0n,
@@ -214,9 +229,7 @@ export function getExternalSwapInputsByLeverageSize({
     allowSameTokenSwap: false,
   });
 
-  const internalSwapTotalFeesDeltaUsd = swapAmounts.swapStrategy.swapPathStats
-    ? swapAmounts.swapStrategy.swapPathStats.totalFeesDeltaUsd
-    : undefined;
+  const internalSwapTotalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats);
 
   const internalSwapTotalFeeItem = getFeeItem(internalSwapTotalFeesDeltaUsd, swapAmounts.usdIn);
 
@@ -231,6 +244,19 @@ export function getExternalSwapInputsByLeverageSize({
     internalSwapTotalFeesDeltaUsd,
     internalSwapAmounts: swapAmounts,
   };
+}
+
+/**
+ * The internal route's usdOut - usdIn, like the external quote's oracle fees: totalFeesDeltaUsd plus what a token in
+ * the middle of the route loses to its spread between two markets
+ */
+export function getInternalSwapFeesDeltaUsd(swapPathStats: SwapPathStats | undefined): bigint | undefined {
+  if (!swapPathStats) return undefined;
+
+  const { swapSteps, totalFeesDeltaUsd } = swapPathStats;
+  const middleSpreadUsd = swapSteps.slice(1).reduce((total, step, i) => total + swapSteps[i].usdOut - step.usdIn, 0n);
+
+  return totalFeesDeltaUsd - middleSpreadUsd;
 }
 
 export function isInternalSwapBetterByFeeRate(params: {
@@ -276,13 +302,16 @@ export function getExternalSwapRequestKey(params: {
   amountIn: bigint | undefined;
   desiredAmountOut: bigint | undefined;
   slippage: number | undefined;
+  inputsKey?: string;
 }): ExternalSwapRequestKey | undefined {
-  const { fromTokenAddress, toTokenAddress, strategy, amountIn, desiredAmountOut, slippage } = params;
+  const { fromTokenAddress, toTokenAddress, strategy, amountIn, desiredAmountOut, slippage, inputsKey } = params;
   if (!fromTokenAddress || !toTokenAddress || !strategy || slippage === undefined) return undefined;
   const amount = strategy === "byToValue" ? desiredAmountOut : amountIn;
   if (amount === undefined || amount <= 0n) return undefined;
   return {
-    structuralKey: `${fromTokenAddress}:${toTokenAddress}:${strategy}:${slippage}`,
+    structuralKey: `${fromTokenAddress}:${toTokenAddress}:${strategy}`,
+    slippage,
+    inputsKey,
     amount,
     strategy,
   };
@@ -303,7 +332,7 @@ export function externalSwapRequestKeysMatch(
   b: ExternalSwapRequestKey | undefined
 ): boolean {
   if (!a || !b) return false;
-  if (a.structuralKey !== b.structuralKey) return false;
+  if (a.structuralKey !== b.structuralKey || a.slippage !== b.slippage || a.inputsKey !== b.inputsKey) return false;
 
   return a.strategy === "leverageBySize" ? isAmountWithinKeyTolerance(a.amount, b.amount) : a.amount === b.amount;
 }

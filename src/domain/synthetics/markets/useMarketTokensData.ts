@@ -70,7 +70,7 @@ export function useMarketTokensDataRequest(
   const isDataLoaded = tokensData && marketsAddresses?.length && isGlvTokensLoaded;
 
   const { data: marketTokensData } = useMulticall(chainId, "useMarketTokensData", {
-    key: isDataLoaded && enabled ? [account, marketsAddresses.join("-")] : undefined,
+    key: isDataLoaded && enabled ? [account, marketsAddresses.join("-"), isDeposit] : undefined,
 
     refreshInterval: FREQUENT_MULTICALL_REFRESH_INTERVAL,
     clearUnusedKeys: true,

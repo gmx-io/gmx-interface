@@ -17,6 +17,7 @@ import {
   getExternalSwapInputsByLeverageSize,
   getExternalSwapInputsByToValue,
   getExternalSwapRequestKey,
+  getInternalSwapFeesDeltaUsd,
   inflateAmountForSlippage,
   isInternalSwapBetterByFeeRate,
   overrideQuoteWithOraclePrices,
@@ -70,9 +71,9 @@ import { bigMath } from "sdk/utils/bigmath";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
 import { getOrderPositionKey } from "sdk/utils/orders";
 import { ExternalSwapStrategy } from "sdk/utils/swap/types";
-import { convertToTokenAmount, getIsEquivalentTokens } from "sdk/utils/tokens";
+import { getIsEquivalentTokens } from "sdk/utils/tokens";
 import { TokenBalanceType } from "sdk/utils/tokens/types";
-import { createTradeFlags } from "sdk/utils/trade";
+import { createTradeFlags, getLimitOrderTypeByTradeMode } from "sdk/utils/trade";
 import {
   getTwapIncreasePartsGrossCollateralUsd,
   type TwapIncreaseSequenceParams,
@@ -100,6 +101,7 @@ import {
   selectTokensData,
   selectUiFeeFactor,
   selectFeeDiscountFactor,
+  selectProDiscountFactor,
   selectUserReferralInfo,
 } from "../globalSelectors";
 import {
@@ -175,6 +177,19 @@ export const selectExternalSwapInputs = createSelector((q) => {
 export const selectExternalSwapRequestResult = (s: SyntheticsState) => s.externalSwap.requestResult;
 export const selectSetExternalSwapRequestResult = (s: SyntheticsState) => s.externalSwap.setRequestResult;
 
+// User edits must refetch the quote: the request amount tolerance only absorbs price ticks.
+// The typed USD size is used because its token amount follows the mark price on market orders.
+export const selectExternalSwapRequestInputsKey = createSelector((q) => {
+  if (q(selectExternalSwapInputs)?.strategy !== "leverageBySize") return undefined;
+
+  const { isLimit, isLong } = q(selectTradeboxTradeFlags);
+  const typedSizeUsd = q(selectTradeboxTypedSizeUsd);
+  const size = typedSizeUsd ? `usd:${typedSizeUsd.sizeInputValue}` : `tokens:${q(selectTradeboxToTokenInputValue)}`;
+  const trigger = isLimit ? q(selectTradeboxTriggerPriceInputValue) : "";
+
+  return `${q(selectTradeboxMarketAddress)}:${isLong}:${trigger}:${size}:${q(selectTradeboxLeverage)}`;
+});
+
 const selectCurrentExternalSwapRequestKey = createSelector((q) => {
   const inputs = q(selectExternalSwapInputs);
   if (!inputs) return undefined;
@@ -189,6 +204,7 @@ const selectCurrentExternalSwapRequestKey = createSelector((q) => {
     amountIn: inputs.amountIn,
     desiredAmountOut: inputs.desiredAmountOut,
     slippage: q(selectTradeboxAllowedSlippage),
+    inputsKey: q(selectExternalSwapRequestInputsKey),
   });
 });
 
@@ -209,15 +225,29 @@ export const selectShouldForceExternalSwap = (s: SyntheticsState) => s.externalS
 export const selectSetShouldForceExternalSwap = (s: SyntheticsState) => s.externalSwap.setShouldForceExternalSwap;
 
 export const selectIsWaitingForExternalSwapQuote = createSelector((q) => {
-  if (q(selectExternalSwapDesirability) !== "required") return false;
-
   const externalSwapInputs = q(selectExternalSwapInputs);
   if (!externalSwapInputs || externalSwapInputs.amountIn <= 0n) return false;
 
-  return q(selectExternalSwapIsLoading);
+  if (!q(selectExternalSwapIsLoading)) return false;
+  if (q(selectExternalSwapDesirability) === "required") return true;
+
+  // an edit made the quote in use stale: wait for its refetch instead of submitting the internal route meanwhile
+  const storedKey = q(selectExternalSwapRequestResult)?.key;
+  const currentKey = q(selectCurrentExternalSwapRequestKey);
+  const isEdited = storedKey?.inputsKey !== currentKey?.inputsKey || storedKey?.slippage !== currentKey?.slippage;
+  return isEdited && q(selectStoredExternalSwapQuote) !== undefined;
 });
 
 export const selectExternalSwapQuote = createSelector((q) => {
+  const result = q(selectExternalSwapRequestResult);
+  if (!externalSwapRequestKeysMatch(result?.key, q(selectCurrentExternalSwapRequestKey))) return undefined;
+
+  return q(selectStoredExternalSwapQuote);
+});
+
+// The stored quote for the current token pair and strategy, valued at the current prices,
+// when it would be chosen over the internal swap. It may have been requested for other inputs.
+const selectStoredExternalSwapQuote = createSelector((q) => {
   const inputs = q(selectExternalSwapInputs);
   const result = q(selectExternalSwapRequestResult);
   const currentKey = q(selectCurrentExternalSwapRequestKey);
@@ -236,7 +266,7 @@ export const selectExternalSwapQuote = createSelector((q) => {
   if (!inputs || !tokenIn || !tokenOut) return undefined;
   if (
     result?.status !== "success" ||
-    !externalSwapRequestKeysMatch(result.key, currentKey) ||
+    result.key.structuralKey !== currentKey?.structuralKey ||
     result.quote.amountIn === 0n
   )
     return undefined;
@@ -246,18 +276,13 @@ export const selectExternalSwapQuote = createSelector((q) => {
   }
 
   const baseOutput = result.quote;
-  let amountIn = baseOutput.amountIn;
+  const amountIn = baseOutput.amountIn;
   const priceIn = tokenIn.prices.minPrice > 0n ? tokenIn.prices.minPrice : baseOutput.priceIn ?? 0n;
-  let usdIn = convertToUsd(amountIn, tokenIn.decimals, priceIn)!;
+  const usdIn = convertToUsd(amountIn, tokenIn.decimals, priceIn)!;
 
   const amountOut = baseOutput.amountOut;
   const priceOut = tokenOut.prices.maxPrice > 0n ? tokenOut.prices.maxPrice : baseOutput.priceOut ?? 0n;
   const usdOut = convertToUsd(amountOut, tokenOut.decimals, priceOut)!;
-
-  if (inputs?.strategy === "leverageBySize") {
-    usdIn = bigMath.mulDiv(usdIn, inputs.usdOut, usdOut);
-    amountIn = convertToTokenAmount(usdIn, tokenIn.decimals, priceIn)!;
-  }
 
   const feesUsd = usdIn - usdOut;
 
@@ -500,7 +525,7 @@ const selectExternalSwapInputsByLeverageSize = createSelector((q) => {
   const leverage = q(selectTradeboxLeverage);
   const uiFeeFactor = q(selectUiFeeFactor);
 
-  const existingPosition = q(selectTradeboxExistingPosition);
+  const existingPosition = q(selectTradeboxExistingPositionForPreview);
 
   const findSwapPath = q(selectTradeboxFindSwapPath);
 
@@ -516,10 +541,12 @@ const selectExternalSwapInputsByLeverageSize = createSelector((q) => {
     findSwapPath,
     uiFeeFactor,
     triggerPrice,
+    limitOrderType: getLimitOrderTypeByTradeMode(tradeMode),
     existingPosition,
     leverage,
     isLong: tradeFlags.isLong,
     userReferralInfo,
+    proDiscountFactor: q(selectProDiscountFactor),
     feeDiscountFactor: q(selectFeeDiscountFactor),
     chainId,
     marketsInfoData,
@@ -565,6 +592,7 @@ export const selectTradeboxSwapTokens = createSelector((q) => {
 export const selectTradeboxFromTokenInputValue = (s: SyntheticsState) => s.tradebox.fromTokenInputValue;
 const selectTradeboxSetFromTokenInputValue = (s: SyntheticsState) => s.tradebox.setFromTokenInputValue;
 export const selectTradeboxToTokenInputValue = (s: SyntheticsState) => s.tradebox.toTokenInputValue;
+const selectTradeboxTypedSizeUsd = (s: SyntheticsState) => s.tradebox.typedSizeUsd;
 const selectTradeboxSetToTokenInputValue = (s: SyntheticsState) => s.tradebox.setToTokenInputValue;
 export const selectTradeboxStage = (s: SyntheticsState) => s.tradebox.stage;
 export const selectTradeboxFocusedInput = (s: SyntheticsState) => s.tradebox.focusedInput;
@@ -1073,7 +1101,7 @@ export const selectTradeboxSwapAmounts = createSelector((q) => {
     // Fee-rate (fee / usdIn) comparison — the "to" direction inflates amountOut by slippage,
     // so absolute fee comparison would bias toward the smaller swap. Normalizing by usdIn fixes that.
     const isInternalSwapBetter = isInternalSwapBetterByFeeRate({
-      internalFeesDeltaUsd: swapAmounts.swapStrategy.swapPathStats?.totalFeesDeltaUsd,
+      internalFeesDeltaUsd: getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats),
       internalUsdIn: swapAmounts.usdIn,
       internalAmountOut: swapAmounts.amountOut,
       internalSwapType: swapAmounts.swapStrategy.type,
@@ -1212,7 +1240,7 @@ export const selectSwapDebugComparison = createSelector((q) => {
     toTokenAmount,
   });
 
-  const internalFeesDeltaUsd = internalSwap.swapStrategy.swapPathStats?.totalFeesDeltaUsd;
+  const internalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(internalSwap.swapStrategy.swapPathStats);
   const internalUsdIn = internalSwap.usdIn;
 
   let oracleUsdIn: bigint | undefined;
@@ -2174,13 +2202,6 @@ const selectTradeboxIsNeedSwap = createSelector((q) => {
   const swapToToken = q(selectTradeboxSelectSwapToToken);
 
   return fromToken && swapToToken && !getIsEquivalentTokens(fromToken, swapToToken);
-});
-
-const selectTradeboxExistingPosition = createSelector((q) => {
-  const selectedPositionKey = q(selectTradeboxSelectedPositionKey);
-  const positionsInfoData = q(selectPositionsInfoData);
-
-  return getByKey(positionsInfoData, selectedPositionKey);
 });
 
 export const selectTradeboxCloseSizeUsd = createSelector((q) => {
