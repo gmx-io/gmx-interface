@@ -142,6 +142,7 @@ export const useBestGmPoolAddressForGlv = ({
         srcChainId,
         isMarketTokenDeposit,
         typedReceiveAmount: isDeposit && focusedInput === "market" ? glvTokenAmount : undefined,
+        swapFeeReceiverFactor,
       });
       const error = errorResult.buttonErrorMessage;
 

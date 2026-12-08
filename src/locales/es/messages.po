@@ -7692,6 +7692,7 @@ msgstr "La orden excede el apalancamiento máximo. Reduzca el tamaño."
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient {0} liquidity"
 msgstr "Liquidez de {0} insuficiente"
 

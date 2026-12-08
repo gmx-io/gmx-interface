@@ -263,7 +263,7 @@ export function useUpdateInputAmounts() {
           updateTokenInputForMatch({
             token: secondToken,
             tokenWrappedAddress: secondTokenWrappedAddress,
-            longTokenAddress,
+            longTokenAddress: undefined,
             shortTokenAddress,
             amounts,
             setInputValue: setSecondTokenInputValue,
@@ -273,7 +273,7 @@ export function useUpdateInputAmounts() {
             token: firstToken,
             tokenWrappedAddress: firstTokenWrappedAddress,
             longTokenAddress,
-            shortTokenAddress,
+            shortTokenAddress: undefined,
             amounts,
             setInputValue: setFirstTokenInputValue,
           });

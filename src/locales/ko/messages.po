@@ -7692,6 +7692,7 @@ msgstr "주문이 최대 레버리지를 초과합니다. 주문 크기를 줄�
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient {0} liquidity"
 msgstr "{0} 유동성 부족"
 

@@ -7692,6 +7692,7 @@ msgstr "注文が最大レバレッジを超えています。サイズを減ら
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient {0} liquidity"
 msgstr "{0}の流動性が不足しています"
 
