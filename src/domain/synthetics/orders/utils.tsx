@@ -18,6 +18,7 @@ import {
   isTwapPositionOrder,
   isTwapSwapOrder,
 } from "sdk/utils/orders";
+import type { CreateOrderTxnParams, DecreasePositionOrderParams } from "sdk/utils/orderTransactions";
 import { getIncreaseEvaluationIndexPrice } from "sdk/utils/prices";
 import type { UserReferralInfo } from "sdk/utils/referrals/types";
 import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
@@ -690,9 +691,35 @@ function getTokenIndex(token: Token, referenceArray: string[]): number {
   );
 }
 
-// TWAP close parts are not auto-cancel orders: left after a full close, they execute against the next position
+// TWAP close parts left after a full close execute against the next position
 export function getTwapCloseOrders(positionOrders: OrderInfo[]): OrderInfo[] {
   return positionOrders.filter((order) => isTwapPositionOrder(order) && isDecreaseOrderType(order.orderType));
+}
+
+// auto-cancel parts are cancelled on chain only if the close executes, so a failed close keeps them
+export function getTwapClosePartsWithoutAutoCancel(twapCloseOrders: OrderInfo[]): OrderInfo[] {
+  return twapCloseOrders
+    .flatMap((order) => (isTwapOrder(order) ? order.orders : [order]))
+    .filter((part) => !part.autoCancel);
+}
+
+// The contract cancels auto-cancel orders when any order closes their position, TP/SL and liquidation included.
+// Parts execute in order, so the last ones outlive an early close and take the free auto-cancel slots.
+export function withTwapCloseAutoCancel<T extends CreateOrderTxnParams<DecreasePositionOrderParams>>(
+  parts: T[],
+  autoCancelOrdersLimit: number
+): T[] {
+  const firstAutoCancelIndex = parts.length - Math.min(Math.max(autoCancelOrdersLimit, 0), parts.length);
+
+  return parts.map((part, index) =>
+    index < firstAutoCancelIndex
+      ? part
+      : {
+          ...part,
+          params: { ...part.params, autoCancel: true },
+          orderPayload: { ...part.orderPayload, autoCancel: true },
+        }
+  );
 }
 
 export function sortPositionOrders(

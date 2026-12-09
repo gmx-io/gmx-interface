@@ -99,6 +99,15 @@ export function getOrderKeys(order: OrderInfo) {
   return isTwapOrder(order) ? order.orders.map((o) => o.key) : [order.key];
 }
 
+// each auto-cancel part of a TWAP order takes its own slot in the position's auto-cancel list
+export function getAutoCancelOrdersCount(orders: OrderInfo[]) {
+  return orders.reduce(
+    (count, order) =>
+      count + (isTwapOrder(order) ? order.orders.filter((part) => part.autoCancel).length : order.autoCancel ? 1 : 0),
+    0
+  );
+}
+
 export function getOrderInfo(p: {
   marketsInfoData: MarketsInfoData;
   tokensData: TokensData;

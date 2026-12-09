@@ -1,5 +1,6 @@
 import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { createSelector } from "context/SyntheticsStateContext/utils";
+import { getAutoCancelOrdersCount } from "sdk/utils/orders";
 import { OrderType } from "sdk/utils/orders/types";
 import {
   buildDecreaseOrderPayload,
@@ -207,9 +208,8 @@ const selectTradeboxDecreaseOrderParams = createSelector((q) => {
     return undefined;
   }
 
-  const existingAutoCancelOrders = positionOrders.filter((order) => order.autoCancel);
   const allowedAutoCancelOrdersNumber = isAutoCancelTPSLEnabled ? Number(maxAutoCancelOrders) : 0;
-  const autoCancelOrdersLimit = allowedAutoCancelOrdersNumber - existingAutoCancelOrders.length;
+  const autoCancelOrdersLimit = allowedAutoCancelOrdersNumber - getAutoCancelOrdersCount(positionOrders);
 
   const decreaseOrderParams: DecreasePositionOrderParams = {
     ...commonParams,

@@ -60,7 +60,11 @@ import { OrderType } from "domain/synthetics/orders";
 import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marginDeposit";
 import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
-import { getTwapCloseOrders } from "domain/synthetics/orders/utils";
+import {
+  getTwapCloseOrders,
+  getTwapClosePartsWithoutAutoCancel,
+  withTwapCloseAutoCancel,
+} from "domain/synthetics/orders/utils";
 import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
@@ -71,6 +75,7 @@ import { getTwapRecommendation } from "domain/synthetics/trade/twapRecommendatio
 import { TradeType } from "domain/synthetics/trade/types";
 import { useCloseSizeInput } from "domain/synthetics/trade/useCloseSizeInput";
 import { useDebugExecutionPrice } from "domain/synthetics/trade/useExecutionPrice";
+import { useMaxAutoCancelOrdersState } from "domain/synthetics/trade/useMaxAutoCancelOrdersState";
 import { ORDER_OPTION_TO_TRADE_MODE, OrderOption } from "domain/synthetics/trade/usePositionSellerState";
 import { usePriceImpactWarningState } from "domain/synthetics/trade/usePriceImpactWarningState";
 import { getCommonError, getExpressError, takeValidationResult } from "domain/synthetics/trade/utils/validation";
@@ -308,6 +313,8 @@ export function PositionSeller() {
     () => (isMarket && decreaseAmounts?.isFullClose ? getTwapCloseOrders(positionOrders) : EMPTY_ARRAY),
     [isMarket, decreaseAmounts?.isFullClose, positionOrders]
   );
+  const twapClosePartsToCancel = useMemo(() => getTwapClosePartsWithoutAutoCancel(twapCloseOrders), [twapCloseOrders]);
+  const { autoCancelOrdersLimit } = useMaxAutoCancelOrdersState({ positionKey: position?.key });
 
   useDebugExecutionPrice(chainId, {
     skip: true,
@@ -471,7 +478,10 @@ export function PositionSeller() {
     let createOrderParams: CreateOrderTxnParams<DecreasePositionOrderParams>[] = [];
 
     if (isTwap && getIsValidTwapParams(duration, numberOfParts)) {
-      createOrderParams = buildTwapOrdersPayloads(decreaseOrderParams, { duration, numberOfParts });
+      createOrderParams = withTwapCloseAutoCancel(
+        buildTwapOrdersPayloads(decreaseOrderParams, { duration, numberOfParts }),
+        autoCancelOrdersLimit
+      );
     } else {
       createOrderParams = [buildDecreaseOrderPayload(decreaseOrderParams)];
     }
@@ -479,7 +489,7 @@ export function PositionSeller() {
     return {
       createOrderParams,
       updateOrderParams: [],
-      cancelOrderParams: [...marginDepositCancelParams, ...twapCloseOrders.flatMap(getCancelOrderParams)],
+      cancelOrderParams: [...marginDepositCancelParams, ...twapClosePartsToCancel.flatMap(getCancelOrderParams)],
     };
   }, [
     account,
@@ -496,7 +506,8 @@ export function PositionSeller() {
     isMarket,
     isTwap,
     marginDepositCancelParams,
-    twapCloseOrders,
+    twapClosePartsToCancel,
+    autoCancelOrdersLimit,
     marketsInfoData,
     numberOfParts,
     position,

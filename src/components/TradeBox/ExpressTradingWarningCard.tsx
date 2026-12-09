@@ -31,6 +31,7 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { ExpressTxnParams } from "domain/synthetics/express";
 import { getExternalSwapGasTokenCandidate } from "domain/synthetics/externalSwaps/useAutoSwitchGasTokenForRequiredExternalSwap";
 import { getExternalAggregatorSwapUrl } from "domain/synthetics/externalSwaps/utils";
+import type { SubaccountLimits } from "domain/synthetics/subaccount/utils";
 import { useChainId } from "lib/chains";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { getByKey } from "lib/objects";
@@ -99,18 +100,29 @@ export function ExpressTradingWarningCard({
     setIsVisible(false);
   }, [setWrapOrUnwrapWarningHidden]);
 
-  const handleUpdateSubaccountSettings = useCallback(() => {
-    updateSubaccountSettings({
-      nextRemainigActions: BigInt(DEFAULT_ONE_CLICK_SESSION_MAX_ACTIONS),
-      nextRemainingSeconds: BigInt(DEFAULT_ONE_CLICK_SESSION_DURATION),
-      nextIsGmxAccount: isGmxAccount,
-    }).then((success) => {
-      if (success) {
-        onAfterAction?.();
-        setIsVisible(false);
-      }
-    });
-  }, [updateSubaccountSettings, isGmxAccount, onAfterAction]);
+  const enableSubaccount = useCallback(
+    (limits: SubaccountLimits | undefined) => {
+      updateSubaccountSettings({
+        nextRemainigActions: limits?.remainingActions ?? BigInt(DEFAULT_ONE_CLICK_SESSION_MAX_ACTIONS),
+        nextRemainingSeconds: limits?.remainingSeconds ?? BigInt(DEFAULT_ONE_CLICK_SESSION_DURATION),
+        nextIsGmxAccount: isGmxAccount,
+      }).then((success) => {
+        if (success) {
+          onAfterAction?.();
+          setIsVisible(false);
+        }
+      });
+    },
+    [updateSubaccountSettings, isGmxAccount, onAfterAction]
+  );
+
+  const handleUpdateSubaccountSettings = useCallback(() => enableSubaccount(undefined), [enableSubaccount]);
+
+  // with a legacy key there is no session, so One-Click settings keep the chosen limits for the next one
+  const handleEnableInsteadOfLegacySubaccount = useCallback(
+    () => enableSubaccount(subaccountContext.initialSettings),
+    [enableSubaccount, subaccountContext.initialSettings]
+  );
 
   const handleResignSubaccountApproval = useCallback(() => {
     updateSubaccountSettings({ nextIsGmxAccount: isGmxAccount }).then((success) => {
@@ -304,7 +316,7 @@ export function ExpressTradingWarningCard({
       </Trans>
     );
   } else if (shouldShowLegacySubaccountWarning) {
-    onClick = handleUpdateSubaccountSettings;
+    onClick = handleEnableInsteadOfLegacySubaccount;
     onCloseClick = dismissLegacySubaccountWarning;
     icon = OneClickIcon;
     color = "blue";

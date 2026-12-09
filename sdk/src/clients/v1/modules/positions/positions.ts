@@ -14,6 +14,7 @@ import { getContractMarketPrices } from "utils/markets";
 import { ContractMarketPrices, MarketsData, MarketsInfoData } from "utils/markets/types";
 import { basisPointsToFloat } from "utils/numbers";
 import { getByKey } from "utils/objects";
+import { getAutoCancelOrdersCount } from "utils/orders";
 import { OrderInfo } from "utils/orders/types";
 import { getPositionInfo, getPositionKey } from "utils/positions";
 import { Position, PositionsData, PositionsInfoData } from "utils/positions/types";
@@ -267,7 +268,6 @@ export class Positions extends Module {
   }) {
     const constants = await this.getPositionsConstants();
     const maxAutoCancelOrders = constants.maxAutoCancelOrders;
-    const existingAutoCancelOrders = positionOrders.filter((order) => order.autoCancel);
 
     let warning = false;
     let autoCancelOrdersLimit = 0;
@@ -280,7 +280,7 @@ export class Positions extends Module {
     }
 
     const allowedAutoCancelOrders = Number(maxAutoCancelOrders) - 1;
-    autoCancelOrdersLimit = allowedAutoCancelOrders - existingAutoCancelOrders.length;
+    autoCancelOrdersLimit = allowedAutoCancelOrders - getAutoCancelOrdersCount(positionOrders);
     const canAddAutoCancelOrder = autoCancelOrdersLimit - draftOrdersCount > 0;
 
     if (!canAddAutoCancelOrder) {

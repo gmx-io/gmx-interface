@@ -14,6 +14,7 @@ import { SetAutoCloseOrdersAction } from "lib/metrics";
 import { emitMetricCounter } from "lib/metrics/emitMetricEvent";
 import useSearchParams from "lib/useSearchParams";
 import useWallet from "lib/wallets/useWallet";
+import { getAutoCancelOrdersCount } from "sdk/utils/orders";
 
 import { setAutoCancelOrdersTxn } from "./setAutoCancelOrdersTxn";
 
@@ -56,7 +57,7 @@ export function useSetOrdersAutoCancelByQueryParams() {
       let totalUpdatableOrdersCount = 0;
 
       const ordersToAutoCancel = Object.values(groupedOrders).reduce((acc, orders) => {
-        const existingAutoCancelCount = orders.filter((order) => order.autoCancel).length;
+        const existingAutoCancelCount = getAutoCancelOrdersCount(orders);
         const availableSlots = Math.max(0, allowedAutoCancelOrders - existingAutoCancelCount);
 
         const ordersPossibleToUpdate = orders.filter((order) => !order.autoCancel);

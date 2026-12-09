@@ -29,7 +29,7 @@ vi.mock("lib/wallets/walletConfig", () => ({
 
 import { fetchOrphanedTriggerOrdersToCancel } from "../orphanedTriggerOrders";
 
-const ACCOUNT = "0xc5D70274c31b82f9240ee6288c2Df5e371A732F3";
+const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 const ETH_USD_MARKET = "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336";
 const USDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
 const WETH = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1";
@@ -117,6 +117,27 @@ describe("orphanedTriggerOrders", () => {
       name: "another entry order of the position keeps them",
       list: [limit, limit2, tp, sl],
       cancel: [limit],
+      sent: ["limit"],
+    },
+    {
+      name: "another entry the list still shows after its cancel does not keep them",
+      list: [limit, limit2, tp, sl],
+      cancel: [limit2],
+      onChain: ["limit2", "tp", "sl"],
+      sent: ["limit2", "tp", "sl"],
+    },
+    {
+      name: "a TWAP increase whose parts are all gone on chain does not keep them",
+      list: [limit, order("twap", OrderType.LimitIncrease, { twapParts: ["part-1", "part-2"] }), tp, sl],
+      cancel: [limit],
+      onChain: ["limit", "tp", "sl"],
+      sent: ["limit", "tp", "sl"],
+    },
+    {
+      name: "a TWAP increase with one part left on chain keeps them",
+      list: [limit, order("twap", OrderType.LimitIncrease, { twapParts: ["part-1", "part-2"] }), tp, sl],
+      cancel: [limit],
+      onChain: ["limit", "part-2", "tp", "sl"],
       sent: ["limit"],
     },
     {
