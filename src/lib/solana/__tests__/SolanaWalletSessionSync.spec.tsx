@@ -45,9 +45,9 @@ afterEach(() => {
 });
 it("does not republish the session when Privy recreates its signing callback FESOL-56", () => {
   const onChange = vi.fn();
-  const view = render(<SolanaWalletSessionSync walletId={undefined} onChange={onChange} />);
+  const view = render(<SolanaWalletSessionSync externalWalletId={undefined} onChange={onChange} />);
   expect(onChange).toHaveBeenCalledTimes(1);
-  view.rerender(<SolanaWalletSessionSync walletId={undefined} onChange={onChange} />);
+  view.rerender(<SolanaWalletSessionSync externalWalletId={undefined} onChange={onChange} />);
   expect(onChange).toHaveBeenCalledTimes(1);
 });
 
@@ -64,7 +64,7 @@ it.each([
     const wallet = connected(name, method, versions, accountMethod, chain);
     state.wallets = [wallet];
     const onChange = vi.fn<(update: SolanaWalletList) => void>();
-    render(<SolanaWalletSessionSync walletId={name} onChange={onChange} />);
+    render(<SolanaWalletSessionSync externalWalletId={name} onChange={onChange} />);
     const result = onChange.mock.lastCall![0].wallets[0];
     expect(result.address).toBe("selected");
     if (!supported) {

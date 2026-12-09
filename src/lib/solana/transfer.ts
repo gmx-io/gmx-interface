@@ -31,10 +31,7 @@ import { copySolanaBytes, isSameSolanaBytes } from "./bytes";
 import { LIGHTHOUSE_PROGRAM, validateSolanaLighthouseInstruction } from "./lighthouse";
 import { fetchSolanaAccounts, getSolanaRpc } from "./rpc";
 import { getIsSolanaPreflightFailure, withSolanaWalletPromptTimeout } from "./sendSignedTransaction";
-import {
-  fetchSolanaSignatureStatus,
-  isSolanaStatusConfirmed,
-} from "./transactionExpiry";
+import { fetchSolanaSignatureStatus, isSolanaStatusConfirmed } from "./transactionExpiry";
 import {
   formatSolanaSimulationError,
   isSolanaInsufficientFunds,
@@ -54,6 +51,10 @@ const MESSAGE_ERROR = "Wallet returned a different transaction message";
 // Generous limit for the first simulation; the sent transfer uses what it consumed plus a margin.
 const SIMULATION_COMPUTE_UNIT_LIMIT = 200_000;
 const MIN_COMPUTE_UNIT_LIMIT = 1_000;
+const RESEND_INTERVAL_MS = 2_000;
+// A blockhash lives about 150 blocks (~60-90 s); resending past that window cannot land.
+const RESEND_WINDOW_MS = 120_000;
+export const SOLANA_TRANSFER_RESEND_INTERVAL_MS = RESEND_INTERVAL_MS;
 
 /** An account's data arrives as base64; its decoded size is what the rent exemption is keyed on. */
 function getBase64ByteLength(value: string) {
@@ -352,7 +353,10 @@ export function validateSolanaSignedTransfer({
   const added = after.staticAccounts.filter((key) => !before.staticAccounts.includes(key));
   if (before.staticAccounts.some((key) => !after.staticAccounts.includes(key))) reject("changed the accounts");
   if (added.length > 1) reject("changed the accounts");
-  if (added.length === 1 && (added[0] !== LIGHTHOUSE_PROGRAM || after.staticAccounts.indexOf(added[0]) < writableCount)) {
+  if (
+    added.length === 1 &&
+    (added[0] !== LIGHTHOUSE_PROGRAM || after.staticAccounts.indexOf(added[0]) < writableCount)
+  ) {
     reject("changed the accounts");
   }
   const beforeWritable = before.staticAccounts.slice(0, beforeWritableCount);
@@ -397,7 +401,8 @@ export function validateSolanaSignedTransfer({
     if (
       expectedAccounts.length !== signedAccounts.length ||
       !expectedAccounts.every(
-        (accountIndex, position) => before.staticAccounts[accountIndex] === after.staticAccounts[signedAccounts[position]]
+        (accountIndex, position) =>
+          before.staticAccounts[accountIndex] === after.staticAccounts[signedAccounts[position]]
       ) ||
       !isSameSolanaBytes(expectedData, signedData)
     ) {
@@ -411,17 +416,45 @@ export function validateSolanaSignedTransfer({
 }
 
 /** Signs the reviewed plan with the selected wallet and broadcasts it; the caller tracks the signature. */
+/**
+ * Rebroadcasts the same signed bytes until the caller sees a final status or the deadline passes. RPCs and leaders
+ * drop transactions under load, and a send with `maxRetries: 0` is never retried by the RPC itself. The bytes carry one
+ * signature, so at most one copy lands.
+ */
+export async function resendSolanaTransfer({
+  wire,
+  isPending,
+  deadline,
+}: {
+  wire: ReturnType<typeof getBase64EncodedWireTransaction>;
+  isPending: () => boolean;
+  deadline: number;
+}) {
+  const rpc = getSolanaRpc();
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, RESEND_INTERVAL_MS));
+    if (Date.now() > deadline || !isPending() || !getIsSolanaNetworkEnabled()) return;
+    void rpc
+      .sendTransaction(wire, { encoding: "base64", skipPreflight: true, maxRetries: 0n })
+      .send(rpcOptions())
+      .catch(() => undefined);
+  }
+}
+
 export async function sendSolanaTransfer({
   plan,
   getWalletAddress,
   signTransaction,
   onBeforeBroadcast,
+  isPending,
 }: {
   plan: SolanaTransferPlan;
   getWalletAddress: () => string | undefined;
   signTransaction: (bytes: Uint8Array) => Promise<Uint8Array>;
   // Persists the signature before it can land, so a reload during the broadcast still tracks it.
   onBeforeBroadcast: (signature: string) => void;
+  // True until the tracker sees a final status; the signed bytes are resent meanwhile.
+  isPending: () => boolean;
 }): Promise<{ signature: string }> {
   if (!getIsSolanaNetworkEnabled()) throw new SolanaTransferError("Solana network is disabled");
   if (getWalletAddress() !== plan.owner) throw new SolanaTransferError("Connected Solana wallet changed");
@@ -445,14 +478,18 @@ export async function sendSolanaTransfer({
   }
   const signature = getSignatureFromTransaction(signed);
   await assertNotExpired();
+  if (getWalletAddress() !== plan.owner) throw new SolanaTransferError("Connected Solana wallet changed");
   onBeforeBroadcast(signature);
+  const wire = getBase64EncodedWireTransaction(signed);
+  const startResending = () => void resendSolanaTransfer({ wire, isPending, deadline: Date.now() + RESEND_WINDOW_MS });
   let sent: string;
   try {
     sent = await rpc
-      .sendTransaction(getBase64EncodedWireTransaction(signed), {
+      .sendTransaction(wire, {
         encoding: "base64",
         skipPreflight: false,
         preflightCommitment: "confirmed",
+        maxRetries: 0n,
       })
       .send(rpcOptions());
   } catch (error) {
@@ -472,8 +509,10 @@ export async function sendSolanaTransfer({
         }));
       throw new SolanaTransferError(shortOfSol ? "Insufficient SOL in your wallet for gas" : errorMessage(error));
     }
+    startResending();
     throw new SolanaTransferError(errorMessage(error), signature);
   }
+  startResending();
   if (sent !== signature) throw new SolanaTransferError("RPC returned an unexpected transaction signature", signature);
   return { signature: sent };
 }

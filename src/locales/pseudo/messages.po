@@ -1479,6 +1479,10 @@ msgstr ""
 msgid "to {0}"
 msgstr ""
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with email"
+msgstr ""
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Seamless trading with Express reliability"
 msgstr ""
@@ -2970,6 +2974,11 @@ msgstr ""
 #: src/components/TradeHistory/TradeHistoryRow/utils/swap.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/swap.ts
 msgid "Execution price for the order"
+msgstr ""
+
+#: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
+#: src/components/GmxAccountModal/MainView.tsx
+msgid "Change wallet"
 msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
@@ -7053,6 +7062,10 @@ msgstr ""
 msgid "Net value"
 msgstr ""
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with X"
+msgstr ""
+
 #: src/pages/Stats/statsTabs.ts
 msgid "Cash and stable pools"
 msgstr ""
@@ -7431,6 +7444,10 @@ msgstr ""
 
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainWarning.tsx
 msgid "Staking only available on {chainNames}. Switch networks to continue."
+msgstr ""
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Embedded wallet"
 msgstr ""
 
 #: src/components/SettingsModal/DebugSettings.tsx
@@ -8675,6 +8692,10 @@ msgstr ""
 msgid "Support"
 msgstr ""
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with passkey"
+msgstr ""
+
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 #: src/components/Referrals/shared/charts/GmxBarChart.tsx
 msgid "Lost"
@@ -9123,6 +9144,10 @@ msgstr ""
 msgid "DeFi portfolio tracker"
 msgstr ""
 
+#: src/context/ConnectModalContext/ConnectModalContext.tsx
+msgid "Could not connect wallet. Please try again."
+msgstr ""
+
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -9247,6 +9272,10 @@ msgstr ""
 
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "On USDG pools, Stop Market orders hold USDG. Your USDC converts first, then you sign the order."
+msgstr ""
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with Discord"
 msgstr ""
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
@@ -12895,6 +12924,10 @@ msgstr ""
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "30d daily avg"
+msgstr ""
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with Google"
 msgstr ""
 
 #: src/components/TVChartContainer/StaticLine.tsx

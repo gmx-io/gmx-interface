@@ -2,17 +2,21 @@ import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useCallback } from "react";
 import { useDisconnect } from "wagmi";
 
+import { getIsSolanaNetworkEnabled } from "config/ab";
 import { SHOULD_EAGER_CONNECT_LOCALSTORAGE_KEY, CURRENT_PROVIDER_LOCALSTORAGE_KEY } from "config/localStorage";
 import { useGmxAccountModalOpen } from "context/GmxAccountContext/hooks";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import { metrics } from "lib/metrics";
 import { userAnalytics } from "lib/userAnalytics";
 import { DisconnectWalletEvent } from "lib/userAnalytics/types";
+import { saveEvmWalletSelection } from "lib/wallets/evmWalletSelection";
 import { disconnectPrivyWalletsFromWagmi } from "lib/wallets/privyWagmi";
+import { logoutPrivyIfNoEmbeddedWallets } from "lib/wallets/privyWalletLogout";
 
 export function useDisconnectAndClose() {
   const { setIsSettingsVisible } = useSettings();
   const [, setIsVisible] = useGmxAccountModalOpen();
-  const { logout } = usePrivy();
+  const { authenticated, user, logout } = usePrivy();
   const { wallets } = useWallets();
   const { disconnectAsync } = useDisconnect();
 
@@ -28,6 +32,16 @@ export function useDisconnectAndClose() {
     localStorage.removeItem(CURRENT_PROVIDER_LOCALSTORAGE_KEY);
 
     try {
+      if (getIsSolanaNetworkEnabled()) {
+        saveEvmWalletSelection(false);
+        if (authenticated || user) {
+          await logoutPrivyIfNoEmbeddedWallets(logout)?.catch((error) => {
+            metrics.pushError(error, "disconnectWallet.logout");
+          });
+        }
+        return;
+      }
+
       // Mark Privy-backed wagmi connectors disconnected before and after provider disconnects:
       // injected wallets can mutate wagmi storage while their disconnect handlers run.
       await disconnectPrivyWalletsFromWagmi(wallets);
@@ -42,7 +56,7 @@ export function useDisconnectAndClose() {
       setIsVisible(false);
       setIsSettingsVisible(false);
     }
-  }, [disconnectAsync, logout, setIsVisible, setIsSettingsVisible, wallets]);
+  }, [authenticated, disconnectAsync, logout, setIsVisible, setIsSettingsVisible, user, wallets]);
 
   return handleDisconnect;
 }

@@ -41,11 +41,11 @@ import type { OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import { helperToast } from "lib/helperToast";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
-import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import type { SolanaBalances } from "lib/solana/balances";
 import { fetchSolanaRentExemptMinimums } from "lib/solana/networkCosts";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { retryAtRefreshCadence } from "lib/useSWRWithFreshness";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 import { getUnsupportedSolanaSignerMessage, useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 

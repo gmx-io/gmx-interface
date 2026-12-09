@@ -11,7 +11,7 @@ import { gmsolOrderSubmitter } from "domain/gmsol/transactions/GmsolOrderSubmitt
 import { CtAppProviders } from "domain/testUtils/CtAppProviders";
 import { mockWagmiConfig, noop } from "domain/testUtils/mockSyntheticsState";
 import { MockSyntheticsStateProvider } from "domain/testUtils/MockSyntheticsStateProvider";
-import { solanaActiveSession } from "lib/solana/activeSession";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { SolanaWalletSessionContext } from "lib/wallets/solanaWalletSession";
 
 import {
@@ -79,6 +79,8 @@ export default function GmsolOrderEditorFixture({
       address: owner,
       isRestoring: false,
       disconnect: undefined,
+      wallets: [],
+      ready: false,
       rememberConnectedWallet: noop,
       signTransaction: async () => {
         setSignRequests((count) => count + 1);

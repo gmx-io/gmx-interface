@@ -1,20 +1,29 @@
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import type { SolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
-type PublishedWallet = Pick<SolanaWalletSession, "address" | "signTransaction" | "signAllTransactions">;
+type PublishedWallet = Pick<SolanaWalletSession, "address" | "signTransaction" | "signAllTransactions" | "selection">;
 
 export type ActiveSolanaSession = { readonly owner: string };
 
+// Lives outside lib/solana so EVM wallet code (Privy logout) can read the selection without loading Solana chunks.
 class SolanaActiveSession {
   private wallet: PublishedWallet | undefined;
   private isSolanaSelected = false;
   private session: ActiveSolanaSession | undefined;
   private readonly listeners = new Set<() => void>();
+  private stopWatchingNetwork: (() => void) | undefined;
 
   publishWallet(next: PublishedWallet | undefined) {
-    const isOwnerChanged = next?.address !== this.wallet?.address;
+    const isWalletChanged = next?.address !== this.wallet?.address || next?.selection !== this.wallet?.selection;
+    // The listener only runs while a wallet is published, so importing this module has no side effects.
+    if (next?.address && !this.stopWatchingNetwork) {
+      this.stopWatchingNetwork = this.watchNetworkChange();
+    } else if (!next?.address && this.stopWatchingNetwork) {
+      this.stopWatchingNetwork();
+      this.stopWatchingNetwork = undefined;
+    }
     this.wallet = next;
-    if (isOwnerChanged) this.renewSession();
+    if (isWalletChanged) this.renewSession();
   }
 
   // A new object on every owner or network change makes a switch away and back observable to an ongoing flow.
@@ -36,8 +45,12 @@ class SolanaActiveSession {
     return this.wallet?.signAllTransactions;
   }
 
-  getIsCurrent(session: ActiveSolanaSession) {
-    return this.getSession() === session;
+  getConnectedSelection() {
+    return this.wallet?.selection;
+  }
+
+  getIsCurrent(session: ActiveSolanaSession | undefined) {
+    return session !== undefined && this.getSession() === session;
   }
 
   subscribe(listener: () => void) {
@@ -61,4 +74,3 @@ class SolanaActiveSession {
 }
 
 export const solanaActiveSession = new SolanaActiveSession();
-solanaActiveSession.watchNetworkChange();

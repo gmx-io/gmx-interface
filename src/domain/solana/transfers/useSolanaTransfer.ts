@@ -7,6 +7,7 @@ import { isSolanaNetwork } from "config/chains";
 import { useChainId } from "lib/chains";
 import { TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { retryAtRefreshCadence } from "lib/useSWRWithFreshness";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
 import { solanaTransferStore, subscribeSolanaTransfers } from "./solanaTransferStore";
@@ -88,7 +89,12 @@ export function useSolanaTransferQuote({
       };
     },
     // A failed quote retries at the refresh cadence, so one RPC error does not block Send until an input changes.
-    { keepPreviousData: false, refreshInterval: QUOTE_REFRESH_MS, onErrorRetry: retryAtRefreshCadence, dedupingInterval: 1_000 }
+    {
+      keepPreviousData: false,
+      refreshInterval: QUOTE_REFRESH_MS,
+      onErrorRetry: retryAtRefreshCadence,
+      dedupingInterval: 1_000,
+    }
   );
 
   return { quote: key ? data : undefined, isLoading: Boolean(key) && isLoading, error: key ? error : undefined };
@@ -121,7 +127,15 @@ export function useSolanaTransferSender() {
     }): Promise<SolanaTransferRecord> => {
       const owner = current.current.wallet.address;
       const signTransaction = current.current.wallet.signTransaction;
-      if (!getIsSolanaNetworkEnabled() || !isSolanaNetwork(current.current.networkId) || !owner || !signTransaction) {
+      // The session token changes with the owner or the network, so a switch away and back still ends this send.
+      const session = solanaActiveSession.getSession();
+      if (
+        !getIsSolanaNetworkEnabled() ||
+        !isSolanaNetwork(current.current.networkId) ||
+        !owner ||
+        !signTransaction ||
+        session?.owner !== owner
+      ) {
         throw new Error(t`Connect a Solana wallet before sending`);
       }
       if (inFlight.current) throw new Error(t`A transfer is already being sent`);
@@ -170,22 +184,23 @@ export function useSolanaTransferSender() {
         lastValidBlockHeight = plan.lastValidBlockHeight;
         const { signature } = await sendSolanaTransfer({
           plan,
-          getWalletAddress: () => current.current.wallet.address,
+          getWalletAddress: () => (solanaActiveSession.getIsCurrent(session) ? owner : undefined),
           signTransaction: async (bytes) => {
             // A closed form never prompts the wallet for the transfer it showed.
             if (!mounted.current) throw new Error(t`The send form was closed before signing`);
-            const session = current.current.wallet;
-            if (session.address !== owner || !session.signTransaction) {
+            if (!solanaActiveSession.getIsCurrent(session)) {
               throw new Error(t`Connected Solana wallet changed`);
             }
             try {
-              return await session.signTransaction(bytes);
+              return await signTransaction(bytes);
             } catch (error) {
               // A declined prompt is a cancellation, not a failed transfer.
               if (isSolanaWalletRejection(error)) throw new TransactionCancelledError();
               throw error;
             }
           },
+          // The signed bytes keep being resent until the tracker resolves this transfer.
+          isPending: () => solanaTransferStore.get(owner)?.status === "submitted",
           // Stored before the broadcast: a reload while it is in flight keeps the pending lock and its tracking.
           onBeforeBroadcast: (signature) =>
             solanaTransferStore.submitted(owner, toSubmittedRecord(signature, plan.lastValidBlockHeight)),

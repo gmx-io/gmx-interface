@@ -4,8 +4,8 @@ import { SOLANA_NETWORK_ID } from "config/chains";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import type { GmsolSubmissionOrigin } from "domain/gmsol/transactions/pendingSubmission";
 import type { GmsolOrderTxnCallback } from "domain/gmsol/transactions/sendGmsolOrderTxn";
-import { solanaActiveSession } from "lib/solana/activeSession";
 import { TxnEventName } from "lib/transactions/types";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 
 import { gmsolOrderNotifications } from "./GmsolOrderNotificationStore";
 
