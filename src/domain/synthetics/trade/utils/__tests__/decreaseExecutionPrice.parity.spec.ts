@@ -7,6 +7,7 @@ import type { MarketInfo } from "sdk/utils/markets/types";
 import { PRECISION } from "sdk/utils/numbers";
 import { getExecutionPriceForDecrease } from "sdk/utils/positions/utils";
 import { getMarkPrice } from "sdk/utils/prices";
+import { convertToUsd } from "sdk/utils/tokens/utils";
 import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
 
 type DecreaseCase = ParityPosition & { sizeDeltaUsd: bigint };
@@ -62,11 +63,12 @@ function getAppDecrease({ market, testCase: { position, sizeDeltaUsd } }: Decrea
 
 const bpsOfSizeDelta = { bpsOf: ({ testCase }: DecreaseInput) => testCase.sizeDeltaUsd };
 
-// (x * y) % z is negative for a negative x, so the round up never applies
-const mulDivRoundingIssue = {
-  reason:
-    "bigMath.mulDiv ignores roundUpMagnitude for negative values, the proportional pending impact is one index token unit short",
-  appliesTo: isPartialCloseWithNegativePendingImpact,
+// bigMath.mulDiv ignores roundUpMagnitude for negative values: (x * y) % z is negative for a negative x, so the round
+// up never applies and the proportional pending impact is one index token unit short
+const bpsOfSizeDeltaWithinIndexTokenUnit = {
+  ...bpsOfSizeDelta,
+  toleranceUnits: ({ market: { indexToken } }: DecreaseInput) =>
+    convertToUsd(1n, indexToken.decimals, indexToken.prices.maxPrice)!,
 };
 
 parity("getExecutionPriceForDecrease <-> Reader.getExecutionPrice, decrease", {
@@ -103,20 +105,9 @@ parity("getExecutionPriceForDecrease <-> Reader.getExecutionPrice, decrease", {
   },
   fields: {
     priceImpactUsd: bpsOfSizeDelta,
-    priceImpactDiffUsd: {
-      ...bpsOfSizeDelta,
-      knownIssues: [{ ...mulDivRoundingIssue, scenario: SMALL_NEGATIVE_IMPACT_CAP_SCENARIO }],
-    },
-    executionPrice: {
-      knownIssues: [
-        {
-          reason:
-            "we shift the index price by impact / size of itself, the contract by impact / size of the position's entry price",
-          appliesTo: (_input, app) => app.totalImpactUsd !== 0n,
-        },
-      ],
-    },
-    totalImpactUsd: { ...bpsOfSizeDelta, knownIssues: [mulDivRoundingIssue] },
+    priceImpactDiffUsd: bpsOfSizeDeltaWithinIndexTokenUnit,
+    executionPrice: {},
+    totalImpactUsd: bpsOfSizeDeltaWithinIndexTokenUnit,
     balanceWasImproved: {},
   },
   requiredCases: [

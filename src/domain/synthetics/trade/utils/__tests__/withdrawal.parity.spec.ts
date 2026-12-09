@@ -13,7 +13,6 @@ import {
   UI_FEE_RECEIVER,
   UI_FEE_SCENARIO,
 } from "domain/testUtils/parity/scenarios";
-import { bigMath } from "sdk/utils/bigmath";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { getContractMarketPrices } from "sdk/utils/markets/utils";
 import { SwapPricingType } from "sdk/utils/orders/types";
@@ -65,16 +64,9 @@ function getAppWithdrawalAmounts({ market, testCase }: WithdrawalInput) {
   return { longTokenAmount, shortTokenAmount };
 }
 
-const gmPriceIssue = {
-  reason: "marketTokenAmountToUsd prices GM at poolValueMax, the contract at the minimized pool value",
-  appliesTo: ({ market }: WithdrawalInput) => market.poolValueMax !== market.poolValueMin,
-};
-
-const feeRoundingReason =
-  "we take the fees on the USD output and round once, the contract floors the output and each fee to token units";
-
-// the output, the withdrawal fee and the ui fee are each off by less than one token unit
-const isFeeRounding = (app: bigint, contract: bigint) => bigMath.abs(app - contract) <= 3n;
+// the app takes the fees on the USD output and rounds once, the contract floors the output, the withdrawal fee and the
+// ui fee to token units
+const FEE_ROUNDING_UNITS = 3n;
 
 parity("getWithdrawalAmounts <-> Reader.getWithdrawalAmountOut", {
   markets: (market) => !market.isDisabled && market.poolValueMax > usd(10_000),
@@ -93,32 +85,8 @@ parity("getWithdrawalAmounts <-> Reader.getWithdrawalAmountOut", {
     return { longTokenAmount, shortTokenAmount };
   },
   fields: {
-    longTokenAmount: {
-      knownIssues: [
-        gmPriceIssue,
-        {
-          reason: feeRoundingReason,
-          occasional: true,
-          appliesTo: (_input, app, contract) => isFeeRounding(app.longTokenAmount, contract.longTokenAmount),
-        },
-        {
-          reason:
-            "getWithdrawalAmounts takes the long token ui fee from marketTokenUsd instead of longTokenUsd, so the long side also pays the short side's ui fee",
-          scenario: UI_FEE_SCENARIO,
-          appliesTo: ({ testCase }) => testCase.uiFeeFactor > 0n,
-        },
-      ],
-    },
-    shortTokenAmount: {
-      knownIssues: [
-        gmPriceIssue,
-        {
-          reason: feeRoundingReason,
-          occasional: true,
-          appliesTo: (_input, app, contract) => isFeeRounding(app.shortTokenAmount, contract.shortTokenAmount),
-        },
-      ],
-    },
+    longTokenAmount: { toleranceUnits: FEE_ROUNDING_UNITS },
+    shortTokenAmount: { toleranceUnits: FEE_ROUNDING_UNITS },
   },
   requiredCases: [
     {
