@@ -1,9 +1,15 @@
 import type { OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
 import type { OrderTxnType } from "sdk/utils/orders/types";
 
+export type SolanaOrderNotificationStepState = {
+  submission: "sending" | "submitted" | "failed" | "unknown";
+  signature?: string;
+};
+
 export type SolanaOrderNotificationState = {
   operation: OrderTxnType | "prepare";
   orders: readonly OrderStatusTitleData[];
+  stepStates?: readonly SolanaOrderNotificationStepState[];
   submission: "sending" | "submitted" | "failed" | "unknown";
   signatures: readonly string[];
   trackExecution: boolean;

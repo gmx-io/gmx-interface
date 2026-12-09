@@ -307,7 +307,7 @@ async function refreshGmsolGroupLifetimes(plan: GmsolTransactionPlan, fromGroup:
   }
 }
 
-async function signGmsolPlanTransaction({
+async function prepareGmsolPlanTransaction({
   plan,
   messageFees,
   groupIndex,
@@ -316,7 +316,6 @@ async function signGmsolPlanTransaction({
   progress,
   transaction,
   onProgress,
-  signTransaction,
 }: Pick<GmsolSendParams, "onProgress"> & {
   plan: GmsolTransactionPlan;
   messageFees: SolanaMessageFeeCache;
@@ -325,7 +324,6 @@ async function signGmsolPlanTransaction({
   progress: GmsolSendProgress;
   transaction: GmsolTransactionProgress["transaction"];
   getWalletAddress: () => string | undefined;
-  signTransaction: (bytes: Uint8Array) => Promise<Uint8Array>;
 }) {
   const bytes = plan.groups[groupIndex][index];
   const groupPlan = { ...plan, ...getGmsolGroupLifetime(plan, groupIndex) };
@@ -339,16 +337,66 @@ async function signGmsolPlanTransaction({
   );
   progress.errorContext = "sending";
   onProgress?.({ type: "sending", transaction });
-  const signedBytes = await withSolanaWalletPromptTimeout(signTransaction(bytes.slice()));
+  return { bytes, groupPlan, wrapLamports, minContextSlot };
+}
+
+async function prepareDeferredGmsolPlanTransaction({
+  plan,
+  groupIndex,
+  index,
+  getWalletAddress,
+  progress,
+  transaction,
+  onProgress,
+}: Pick<GmsolSendParams, "onProgress"> & {
+  plan: GmsolTransactionPlan;
+  groupIndex: number;
+  index: number;
+  progress: GmsolSendProgress;
+  transaction: GmsolTransactionProgress["transaction"];
+  getWalletAddress: () => string | undefined;
+}): Promise<PreparedGmsolPlanTransaction> {
+  const bytes = plan.groups[groupIndex][index];
+  const groupPlan = { ...plan, ...getGmsolGroupLifetime(plan, groupIndex) };
+  requireGmsol(getWalletAddress() === plan.owner, "Connected Solana wallet changed");
+  const { transactionCosts } = await validateGmsolTransactionPlan(plan);
+  const flatIndex = plan.groups.slice(0, groupIndex).reduce((sum, group) => sum + group.length, 0) + index;
+  const { wrapLamports } = transactionCosts[flatIndex];
+  const minContextSlot =
+    (groupPlan.blockhashSlot === undefined ||
+    (plan.confirmedSlot !== undefined && plan.confirmedSlot > groupPlan.blockhashSlot)
+      ? plan.confirmedSlot
+      : groupPlan.blockhashSlot) ?? 0n;
+  onProgress?.({ type: "simulated", transaction });
+  requireGmsol(await fetchSolanaTradingEnabled(), "Solana trading is disabled");
+  requireGmsol(
+    getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
+    "Solana session changed before signing"
+  );
+  progress.errorContext = "sending";
+  onProgress?.({ type: "sending", transaction });
+  return { bytes, groupPlan, wrapLamports, minContextSlot };
+}
+
+type PreparedGmsolPlanTransaction = Awaited<ReturnType<typeof prepareGmsolPlanTransaction>>;
+
+async function verifyGmsolSignedTransaction({
+  prepared,
+  signedBytes,
+}: {
+  prepared: PreparedGmsolPlanTransaction;
+  signedBytes: Uint8Array;
+}) {
+  const { bytes, groupPlan, wrapLamports, minContextSlot } = prepared;
   const { transaction: signed, hasAssertions } = validateGmsolWalletTransaction({
     originalBytes: bytes,
     signedBytes,
     plan: groupPlan,
   });
-  const signature = signed.signatures[address(plan.owner)];
+  const signature = signed.signatures[address(groupPlan.owner)];
   requireGmsol(
     signature &&
-      (await verifySignature(await getPublicKeyFromAddress(address(plan.owner)), signature, signed.messageBytes)),
+      (await verifySignature(await getPublicKeyFromAddress(address(groupPlan.owner)), signature, signed.messageBytes)),
     "Invalid wallet signature"
   );
   const options = createRpcRequestOptions();
@@ -358,6 +406,19 @@ async function signGmsolPlanTransaction({
   );
   if (blockHeight > groupPlan.lastValidBlockHeight) throw new GmsolSignatureExpiredError();
   return { bytes, groupPlan, wrapLamports, minContextSlot, signed, hasAssertions };
+}
+
+type VerifiedGmsolPlanTransaction = Awaited<ReturnType<typeof verifyGmsolSignedTransaction>>;
+
+async function signGmsolPlanTransaction({
+  signTransaction,
+  ...params
+}: Parameters<typeof prepareGmsolPlanTransaction>[0] & {
+  signTransaction: (bytes: Uint8Array) => Promise<Uint8Array>;
+}) {
+  const prepared = await prepareGmsolPlanTransaction(params);
+  const signedBytes = await withSolanaWalletPromptTimeout(signTransaction(prepared.bytes.slice()));
+  return verifyGmsolSignedTransaction({ prepared, signedBytes });
 }
 
 export type GmsolOrderTrackingRequest = {
@@ -400,6 +461,7 @@ type GmsolSendParams = {
   onProgress?: (progress: GmsolTransactionProgress) => void;
   getWalletAddress: () => string | undefined;
   signTransaction: (bytes: Uint8Array) => Promise<Uint8Array>;
+  signAllTransactions?: (transactions: Uint8Array[]) => Promise<Uint8Array[]>;
   onConfirmed: (result: { signature: string; slot: bigint; owner: string }) => Promise<void>;
 };
 
@@ -621,6 +683,137 @@ function notifyGmsolConfirmation({
     });
 }
 
+async function broadcastAndConfirmAttempt({
+  plan,
+  origin,
+  positionKey,
+  orderKey,
+  attempt,
+  messageFees,
+  progress,
+  transaction,
+  emitProgress,
+  getWalletAddress,
+  onConfirmed,
+  refreshes,
+}: {
+  plan: GmsolTransactionPlan;
+  origin: GmsolSubmissionOrigin | undefined;
+  positionKey: string | undefined;
+  orderKey: string | undefined;
+  attempt: VerifiedGmsolPlanTransaction;
+  messageFees: SolanaMessageFeeCache;
+  progress: GmsolSendProgress;
+  transaction: GmsolTransactionProgress["transaction"];
+  emitProgress: GmsolSendParams["onProgress"];
+  getWalletAddress: GmsolSendParams["getWalletAddress"];
+  onConfirmed: GmsolSendParams["onConfirmed"];
+  refreshes: Promise<void>[];
+}) {
+  const { groupPlan, wrapLamports, signed, hasAssertions } = attempt;
+  const rpc = getSolanaRpc();
+  const wire = getBase64EncodedWireTransaction(signed);
+  let minContextSlot = attempt.minContextSlot;
+  progress.errorContext = "simulation";
+  if (wrapLamports > 0n && plan.wrappedSolBalance !== undefined) await assertWrappedSolUnchanged(plan);
+  if (hasAssertions) {
+    const options = createRpcRequestOptions();
+    const simulation = await retryUntilSolanaSlotReached(
+      () =>
+        rpc
+          .simulateTransaction(wire, {
+            encoding: "base64",
+            commitment: "confirmed",
+            minContextSlot,
+            sigVerify: true,
+            replaceRecentBlockhash: false,
+          })
+          .send(options),
+      options.abortSignal
+    );
+    await throwIfGmsolPayerHasNoSol({
+      failure: { error: simulation.value.err, logs: simulation.value.logs },
+      rpc,
+      owner: plan.owner,
+      minContextSlot: bigMath.max(minContextSlot, simulation.context.slot),
+      message: getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64,
+      messageFees,
+    });
+    requireGmsolSimulationSuccess(simulation.value);
+    if (simulation.context.slot > minContextSlot) minContextSlot = simulation.context.slot;
+  }
+  progress.errorContext = "sending";
+  const expectedSignature = getSignatureFromTransaction(signed);
+  const { sent, orderAddresses } = await broadcastGmsolTransaction({
+    rpc,
+    wire,
+    minContextSlot,
+    owner: plan.owner,
+    message: getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64,
+    messageFees,
+    expectedSignature,
+    progress,
+    getWalletAddress,
+    recordSubmission: () =>
+      recordGmsolSubmission({ plan, origin, positionKey, orderKey, progress, expectedSignature, attempt }),
+  });
+  requireGmsol(sent === expectedSignature, "RPC returned an unexpected transaction signature");
+  progress.signatures.push(sent);
+  progress.errorContext = "pending";
+  emitProgress?.({ type: "sent", transaction, signature: sent });
+  const confirmation = await waitForSolanaConfirmation({
+    rpc,
+    wire,
+    signature: sent,
+    lastValidBlockHeight: groupPlan.lastValidBlockHeight,
+    shouldResend: () => getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
+    fetchTradingEnabled: fetchSolanaTradingEnabled,
+  });
+  const trackingRequest = settleGmsolConfirmation({
+    plan,
+    progress,
+    confirmation,
+    sent,
+    wrapLamports,
+    orderAddresses,
+  });
+  emitProgress?.({ type: "confirmed", transaction, signature: sent, slot: progress.slot, trackingRequest });
+  // Not awaited here: the next wallet prompt must not wait for the account refresh.
+  refreshes.push(
+    notifyGmsolConfirmation({
+      progress,
+      signature: sent,
+      owner: plan.owner,
+      onConfirmed,
+    })
+  );
+  return { signature: sent, slot: progress.slot, trackingRequest };
+}
+
+async function signPreparedBatch({
+  prepared,
+  signTransaction,
+  signAllTransactions,
+}: {
+  prepared: PreparedGmsolPlanTransaction[];
+  signTransaction: GmsolSendParams["signTransaction"];
+  signAllTransactions?: GmsolSendParams["signAllTransactions"];
+}): Promise<Uint8Array[]> {
+  if (!prepared.length) return [];
+  if (signAllTransactions && prepared.length > 1) {
+    const signed = await withSolanaWalletPromptTimeout(
+      signAllTransactions(prepared.map((item) => item.bytes.slice()))
+    );
+    requireGmsol(signed.length === prepared.length, "Wallet returned an unexpected number of signed transactions");
+    return signed;
+  }
+  const signed: Uint8Array[] = [];
+  for (const item of prepared) {
+    signed.push(await withSolanaWalletPromptTimeout(signTransaction(item.bytes.slice())));
+  }
+  return signed;
+}
+
 export async function sendGmsolOrderTransactions({
   plan: input,
   origin,
@@ -628,6 +821,7 @@ export async function sendGmsolOrderTransactions({
   onProgress,
   getWalletAddress,
   signTransaction,
+  signAllTransactions,
   onConfirmed,
 }: GmsolSendParams): Promise<GmsolSendResult> {
   const plan = structuredClone(input);
@@ -654,99 +848,92 @@ export async function sendGmsolOrderTransactions({
     const transactionRefs = plan.groups.flatMap((group, groupIndex) =>
       group.map((_, index) => ({ groupIndex, index }))
     );
-    for (const [transactionIndex, { groupIndex, index }] of transactionRefs.entries()) {
-      progress.errorContext = "simulation";
-      // A later group's prompt starts after an earlier prompt and confirmation, so it gets a blockhash of its own.
-      if (groupIndex > 0 && index === 0) await refreshGmsolGroupLifetimes(plan, groupIndex);
-      const transaction = { index: transactionIndex, count: transactionRefs.length };
-      const attempt = await signGmsolPlanTransaction({
-        plan,
-        messageFees,
-        groupIndex,
-        index,
-        progress,
-        transaction,
-        onProgress: emitProgress,
-        getWalletAddress,
-        signTransaction,
-      });
-      const { groupPlan, wrapLamports, signed, hasAssertions } = attempt;
-      const rpc = getSolanaRpc();
-      const wire = getBase64EncodedWireTransaction(signed);
-      let minContextSlot = attempt.minContextSlot;
-      progress.errorContext = "simulation";
-      if (wrapLamports > 0n && plan.wrappedSolBalance !== undefined) await assertWrappedSolUnchanged(plan);
-      if (hasAssertions) {
-        const options = createRpcRequestOptions();
-        const simulation = await retryUntilSolanaSlotReached(
-          () =>
-            rpc
-              .simulateTransaction(wire, {
-                encoding: "base64",
-                commitment: "confirmed",
-                minContextSlot,
-                sigVerify: true,
-                replaceRecentBlockhash: false,
+    if (signAllTransactions && transactionRefs.length > 1) {
+      const prepared: PreparedGmsolPlanTransaction[] = [];
+      for (const [transactionIndex, { groupIndex, index }] of transactionRefs.entries()) {
+        progress.errorContext = "simulation";
+        const transaction = { index: transactionIndex, count: transactionRefs.length };
+        prepared.push(
+          groupIndex === 0
+            ? await prepareGmsolPlanTransaction({
+                plan,
+                messageFees,
+                groupIndex,
+                index,
+                progress,
+                transaction,
+                onProgress: emitProgress,
+                getWalletAddress,
               })
-              .send(options),
-          options.abortSignal
+            : await prepareDeferredGmsolPlanTransaction({
+                plan,
+                groupIndex,
+                index,
+                progress,
+                transaction,
+                onProgress: emitProgress,
+                getWalletAddress,
+              })
         );
-        await throwIfGmsolPayerHasNoSol({
-          failure: { error: simulation.value.err, logs: simulation.value.logs },
-          rpc,
-          owner: plan.owner,
-          minContextSlot: bigMath.max(minContextSlot, simulation.context.slot),
-          message: getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64,
-          messageFees,
-        });
-        requireGmsolSimulationSuccess(simulation.value);
-        if (simulation.context.slot > minContextSlot) minContextSlot = simulation.context.slot;
       }
-      progress.errorContext = "sending";
-      const expectedSignature = getSignatureFromTransaction(signed);
-      const { sent, orderAddresses } = await broadcastGmsolTransaction({
-        rpc,
-        wire,
-        minContextSlot,
-        owner: plan.owner,
-        message: getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64,
-        messageFees,
-        expectedSignature,
-        progress,
-        getWalletAddress,
-        recordSubmission: () =>
-          recordGmsolSubmission({ plan, origin, positionKey, orderKey, progress, expectedSignature, attempt }),
-      });
-      requireGmsol(sent === expectedSignature, "RPC returned an unexpected transaction signature");
-      progress.signatures.push(sent);
-      progress.errorContext = "pending";
-      emitProgress?.({ type: "sent", transaction, signature: sent });
-      const confirmation = await waitForSolanaConfirmation({
-        rpc,
-        wire,
-        signature: sent,
-        lastValidBlockHeight: groupPlan.lastValidBlockHeight,
-        shouldResend: () => getIsSolanaNetworkEnabled() && getWalletAddress() === plan.owner,
-        fetchTradingEnabled: fetchSolanaTradingEnabled,
-      });
-      const trackingRequest = settleGmsolConfirmation({
-        plan,
-        progress,
-        confirmation,
-        sent,
-        wrapLamports,
-        orderAddresses,
-      });
-      emitProgress?.({ type: "confirmed", transaction, signature: sent, slot: progress.slot, trackingRequest });
-      // Not awaited here: the next wallet prompt must not wait for the account refresh.
-      refreshes.push(
-        notifyGmsolConfirmation({
+      const signedBatch = await signPreparedBatch({ prepared, signTransaction, signAllTransactions });
+      for (const [transactionIndex, { groupIndex }] of transactionRefs.entries()) {
+        const transaction = { index: transactionIndex, count: transactionRefs.length };
+        const attempt = await verifyGmsolSignedTransaction({
+          prepared: prepared[transactionIndex],
+          signedBytes: signedBatch[transactionIndex],
+        });
+        if (groupIndex > 0) {
+          // Now that earlier groups confirmed on-chain, run full simulation/balance checks before broadcasting.
+          await checkGmsolTransactionBeforeSignature({ plan, bytes: attempt.bytes, messageFees });
+        }
+        await broadcastAndConfirmAttempt({
+          plan,
+          origin,
+          positionKey,
+          orderKey,
+          attempt,
+          messageFees,
           progress,
-          signature: sent,
-          owner: plan.owner,
+          transaction,
+          emitProgress,
+          getWalletAddress,
           onConfirmed,
-        })
-      );
+          refreshes,
+        });
+      }
+    } else {
+      for (const [transactionIndex, { groupIndex, index }] of transactionRefs.entries()) {
+        progress.errorContext = "simulation";
+        // A later group's prompt starts after an earlier prompt and confirmation, so it gets a blockhash of its own.
+        if (groupIndex > 0 && index === 0) await refreshGmsolGroupLifetimes(plan, groupIndex);
+        const transaction = { index: transactionIndex, count: transactionRefs.length };
+        const attempt = await signGmsolPlanTransaction({
+          plan,
+          messageFees,
+          groupIndex,
+          index,
+          progress,
+          transaction,
+          onProgress: emitProgress,
+          getWalletAddress,
+          signTransaction,
+        });
+        await broadcastAndConfirmAttempt({
+          plan,
+          origin,
+          positionKey,
+          orderKey,
+          attempt,
+          messageFees,
+          progress,
+          transaction,
+          emitProgress,
+          getWalletAddress,
+          onConfirmed,
+          refreshes,
+        });
+      }
     }
   } catch (parentError) {
     throw new GmsolTransactionError({
@@ -765,4 +952,126 @@ export async function sendGmsolOrderTransactions({
   }
   const { signatures, slot, refreshErrors, trackingRequests } = progress;
   return { signatures, slot, refreshErrors, trackingRequests };
+}
+
+export type GmsolPlanBatchItem = {
+  plan: GmsolTransactionPlan;
+  origin: GmsolSubmissionOrigin | undefined;
+  target?: GmsolSubmissionTarget;
+  onProgress?: (progress: GmsolTransactionProgress) => void;
+  onBroadcastStart?: () => void;
+};
+
+export type GmsolPlanBatchResult = {
+  results: GmsolSendResult[];
+  failedIndex: number | undefined;
+  error: GmsolTransactionError | undefined;
+};
+
+export async function sendGmsolOrderPlanBatch({
+  items,
+  getWalletAddress,
+  signTransaction,
+  signAllTransactions,
+  onConfirmed,
+}: {
+  items: GmsolPlanBatchItem[];
+  getWalletAddress: GmsolSendParams["getWalletAddress"];
+  signTransaction: GmsolSendParams["signTransaction"];
+  signAllTransactions?: GmsolSendParams["signAllTransactions"];
+  onConfirmed: GmsolSendParams["onConfirmed"];
+}): Promise<GmsolPlanBatchResult> {
+  if (!items.length) return { results: [], failedIndex: undefined, error: undefined };
+  const plans = items.map((item) => structuredClone(item.plan));
+  const owner = plans[0].owner;
+  const progress: GmsolSendProgress = {
+    errorContext: "sending",
+    signatures: [],
+    confirmedSignatures: [],
+    failedSignature: undefined,
+    refreshErrors: [],
+    trackingRequests: [],
+    slot: 0n,
+    wrappedLamports: 0n,
+    pendingSignature: undefined,
+  };
+  const refreshes: Promise<void>[] = [];
+  const results: GmsolSendResult[] = [];
+  let activeIndex: number | undefined;
+  try {
+    requireNoPendingGmsolSubmission(owner, progress);
+    progress.errorContext = "simulation";
+    const liveTables = await fetchGmsolLookupTables();
+    const messageFees = new SolanaMessageFeeCache();
+    const prepared: PreparedGmsolPlanTransaction[] = [];
+    for (const [itemIndex, plan] of plans.entries()) {
+      requireGmsol(plan.owner === owner, "Batch order owner mismatch");
+      requireGmsol(plan.groups.length === 1 && plan.groups[0].length === 1, "Batch signing requires single-transaction plans");
+      requireMatchingLookupTables(plan, liveTables);
+      const emitProgress = getProgressObserver(items[itemIndex].onProgress, progress.refreshErrors);
+      prepared.push(
+        await prepareGmsolPlanTransaction({
+          plan,
+          messageFees,
+          groupIndex: 0,
+          index: 0,
+          progress,
+          transaction: { index: 0, count: 1 },
+          onProgress: emitProgress,
+          getWalletAddress,
+        })
+      );
+    }
+    for (const item of items) {
+      item.onBroadcastStart?.();
+    }
+    const signedBatch = await signPreparedBatch({ prepared, signTransaction, signAllTransactions });
+    const verified: VerifiedGmsolPlanTransaction[] = [];
+    for (const [itemIndex, preparedItem] of prepared.entries()) {
+      verified.push(
+        await verifyGmsolSignedTransaction({ prepared: preparedItem, signedBytes: signedBatch[itemIndex] })
+      );
+    }
+    for (const [itemIndex, attempt] of verified.entries()) {
+      activeIndex = itemIndex;
+      const item = items[itemIndex];
+      const plan = plans[itemIndex];
+      const emitProgress = getProgressObserver(item.onProgress, progress.refreshErrors);
+      const { signature, slot, trackingRequest } = await broadcastAndConfirmAttempt({
+        plan,
+        origin: item.origin,
+        positionKey: item.target?.positionKey,
+        orderKey: item.target?.orderKey,
+        attempt,
+        messageFees,
+        progress,
+        transaction: { index: 0, count: 1 },
+        emitProgress,
+        getWalletAddress,
+        onConfirmed,
+        refreshes,
+      });
+      results.push({
+        signatures: [signature],
+        slot,
+        refreshErrors: progress.refreshErrors,
+        trackingRequests: trackingRequest ? [trackingRequest] : [],
+      });
+    }
+    return { results, failedIndex: undefined, error: undefined };
+  } catch (parentError) {
+    const error = new GmsolTransactionError({
+      parentError,
+      errorContext: progress.errorContext,
+      submittedSignatures: progress.signatures,
+      pendingSignature: progress.pendingSignature,
+      failedSignature: progress.failedSignature,
+      confirmedSignatures: progress.confirmedSignatures,
+      trackingRequests: progress.trackingRequests,
+      wrappedLamports: progress.wrappedLamports,
+    });
+    return { results, failedIndex: activeIndex ?? 0, error };
+  } finally {
+    await Promise.all(refreshes);
+  }
 }

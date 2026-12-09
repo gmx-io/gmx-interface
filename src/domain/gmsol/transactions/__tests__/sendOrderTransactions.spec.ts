@@ -45,6 +45,7 @@ import {
 } from "domain/gmsol/transactions/pendingSubmission";
 import {
   prepareGmsolOrderTransactions,
+  sendGmsolOrderPlanBatch,
   sendGmsolOrderTransactions,
   type GmsolTransactionProgress,
 } from "domain/gmsol/transactions/sendOrderTransactions";
@@ -2189,5 +2190,88 @@ describe("sendOrderTransactions", () => {
         expect(getPendingGmsolSubmission(owner)).toBeUndefined();
       }
     );
+
+    it("signs multiple independent TP/SL plans with one batch wallet prompt before broadcasting sequentially", async () => {
+      const tables = await frozenTables();
+      transport.tables = tables;
+      const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+      const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+      mockFreshBlockhash();
+      let nextSlot = 2n;
+      transport.rpc.getSignatureStatuses.mockImplementation(() => {
+        const slot = nextSlot++;
+        return { send: async () => ({ context: { slot }, value: [{ ...confirmed, slot }] }) };
+      });
+      const sign = vi.fn(signTransactionBytes);
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+      const broadcastStarts: number[] = [];
+
+      const batchResult = await sendGmsolOrderPlanBatch({
+        items: [
+          {
+            plan: tpPlan,
+            origin: "triggers",
+            onBroadcastStart: () => broadcastStarts.push(0),
+          },
+          {
+            plan: slPlan,
+            origin: "triggers",
+            onBroadcastStart: () => broadcastStarts.push(1),
+          },
+        ],
+        getWalletAddress: () => owner,
+        signTransaction: sign,
+        signAllTransactions: signAll,
+        onConfirmed: async () => undefined,
+      });
+
+      expect(batchResult.error).toBeUndefined();
+      expect(batchResult.failedIndex).toBeUndefined();
+      expect(batchResult.results).toHaveLength(2);
+      expect(signAll).toHaveBeenCalledTimes(1);
+      expect(signAll.mock.calls[0][0]).toHaveLength(2);
+      expect(sign).not.toHaveBeenCalled();
+      expect(broadcastStarts).toEqual([0, 1]);
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(2);
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
+    it("signs a split atomic increase with TP/SL across multiple groups in one batch prompt when signAllTransactions is available", async () => {
+      const tables = await frozenTables(solMarket);
+      transport.tables = tables;
+      const plan = await build(
+        [
+          order("MarketIncrease", true, solMarket),
+          order("LimitDecrease", true, solMarket),
+          order("StopLossDecrease", true, solMarket),
+        ],
+        true,
+        tables
+      );
+      expect(plan.groups.length).toBeGreaterThan(1);
+      mockFreshBlockhash();
+      let nextSlot = 2n;
+      transport.rpc.getSignatureStatuses.mockImplementation(() => {
+        const slot = nextSlot++;
+        return { send: async () => ({ context: { slot }, value: [{ ...confirmed, slot }] }) };
+      });
+      const sign = vi.fn(signTransactionBytes);
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+
+      const result = await sendGmsolOrderTransactions({
+        plan,
+        origin: "tradebox",
+        getWalletAddress: () => owner,
+        signTransaction: sign,
+        signAllTransactions: signAll,
+        onConfirmed: async () => undefined,
+      });
+
+      expect(signAll).toHaveBeenCalledTimes(1);
+      expect(signAll.mock.calls[0][0]).toHaveLength(2);
+      expect(sign).not.toHaveBeenCalled();
+      expect(result.signatures).toHaveLength(2);
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
   });
 });

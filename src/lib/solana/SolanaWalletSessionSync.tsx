@@ -11,14 +11,19 @@ import { getUnsupportedSolanaSignerMessage, type SolanaWalletList } from "lib/wa
 const chain = "solana:mainnet";
 const signFeature = "solana:signTransaction";
 
-function canSignV0(wallet: ConnectedStandardSolanaWallet) {
+function getSignV0Feature(wallet: ConnectedStandardSolanaWallet) {
   const standard = wallet.standardWallet;
   const feature = standard.features[signFeature];
   if (typeof feature?.signTransaction !== "function" || !feature.supportedTransactionVersions?.includes(0))
-    return false;
+    return undefined;
   // Privy wraps each account separately, including its embedded wallet. Wallet-wide support is not sufficient.
   const account = standard.accounts.find((account) => account.address === wallet.address);
-  return Boolean(account?.features.includes(signFeature) && account.chains.includes(chain));
+  if (!account?.features.includes(signFeature) || !account.chains.includes(chain)) return undefined;
+  return { feature, account };
+}
+
+function canSignV0(wallet: ConnectedStandardSolanaWallet) {
+  return Boolean(getSignV0Feature(wallet));
 }
 
 export default function SolanaWalletSessionSync({
@@ -48,6 +53,25 @@ export default function SolanaWalletSessionSync({
               if (!canSignV0(wallet)) throw new Error(getUnsupportedSolanaSignerMessage());
               const result = await signTransactionRef.current({ transaction, wallet, chain });
               return result.signedTransaction;
+            }
+          : undefined,
+        signAllTransactions: canSignV0(wallet)
+          ? async (transactions) => {
+              if (!transactions.length) return [];
+              if (transactions.length === 1) {
+                if (!canSignV0(wallet)) throw new Error(getUnsupportedSolanaSignerMessage());
+                const result = await signTransactionRef.current({ transaction: transactions[0], wallet, chain });
+                return [result.signedTransaction];
+              }
+              const signable = getSignV0Feature(wallet);
+              if (!signable) throw new Error(getUnsupportedSolanaSignerMessage());
+              const results = await signable.feature.signTransaction(
+                ...transactions.map((transaction) => ({ account: signable.account, transaction, chain: chain as `${string}:${string}` }))
+              );
+              if (results.length !== transactions.length) {
+                throw new Error(getUnsupportedSolanaSignerMessage());
+              }
+              return results.map((item) => item.signedTransaction);
             }
           : undefined,
         // TokenPocket's Solana provider has no standard:disconnect; calling disconnect() throws and

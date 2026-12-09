@@ -68,6 +68,7 @@ export default function SolanaWalletSessionState({
       disconnect,
       isRestoring: Boolean(walletId) && !wallet && !restoreTimedOut,
       signTransaction: wallet?.signTransaction,
+      signAllTransactions: wallet?.signAllTransactions,
       rememberConnectedWallet,
     }),
     [disconnect, rememberConnectedWallet, restoreTimedOut, wallet, walletId]

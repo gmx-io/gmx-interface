@@ -26,7 +26,7 @@ export class SolanaWalletPromptTimeoutError extends Error {
   }
 }
 
-export function withSolanaWalletPromptTimeout(prompt: Promise<Uint8Array>) {
+export function withSolanaWalletPromptTimeout<T>(prompt: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
     prompt,

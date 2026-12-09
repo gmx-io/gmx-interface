@@ -36,6 +36,10 @@ export type GmsolOrderTxnCtx = {
     titles: OrderStatusTitleData[];
     entries: OrderBatchEntryRef[];
     trackExecution: boolean;
+    batch?: {
+      titles: readonly OrderStatusTitleData[];
+      trackExecution: boolean;
+    };
   };
   transaction: { index: number; count: number } | undefined;
 };
@@ -196,6 +200,88 @@ export async function checkGmsolOrderTxn(params: SubmitParams): Promise<boolean>
   }
 }
 
+function createStepCtx({
+  batchId,
+  session,
+  origin,
+  step,
+  index,
+  count,
+  batch,
+}: {
+  batchId: string;
+  session: ActiveSolanaSession;
+  origin: GmsolSubmissionOrigin;
+  step: GmsolOrderStep;
+  index: number;
+  count: number;
+  batch?: GmsolOrderTxnCtx["step"]["batch"];
+}): GmsolOrderTxnCtx {
+  return {
+    batchId,
+    session,
+    origin,
+    step: {
+      index,
+      count,
+      operation: step.action.type,
+      titles: step.titles,
+      entries: step.entries,
+      trackExecution: step.trackExecution,
+      batch,
+    },
+    transaction: undefined,
+  };
+}
+
+function createStepProgressObserver({
+  ctx,
+  emit,
+  onSent,
+}: {
+  ctx: GmsolOrderTxnCtx;
+  emit: Emit;
+  onSent: (signature: string) => void;
+}) {
+  let transaction: GmsolOrderTxnCtx["transaction"];
+  let submitted = false;
+  const ensureSubmitted = () => {
+    if (submitted) return;
+    submitted = true;
+    emit(events(ctx).Submitted());
+  };
+  const onProgress = (progress: GmsolTransactionProgress) => {
+    transaction = progress.transaction;
+    const builder = events({ ...ctx, transaction });
+    switch (progress.type) {
+      case "simulated":
+        return emit(builder.Simulated());
+      case "sending":
+        return emit(builder.Sending());
+      case "sent":
+        onSent(progress.signature);
+        return emit(builder.Sent({ type: "solana", signature: progress.signature }));
+      case "confirmed":
+        // The following transaction can fail while refreshing its blockhash, before its first progress event.
+        if (transaction.index + 1 < transaction.count) {
+          transaction = { index: transaction.index + 1, count: transaction.count };
+        }
+        return emit(
+          builder.Confirmed({
+            signature: progress.signature,
+            slot: progress.slot,
+            trackingRequest: progress.trackingRequest,
+          })
+        );
+    }
+  };
+  const emitError = (error: Parameters<ReturnType<typeof events>["Error"]>[0]) => {
+    ensureSubmitted();
+    emit(events({ ...ctx, transaction }).Error(error));
+  };
+  return { ensureSubmitted, onProgress, emitError };
+}
+
 export async function sendGmsolOrderTxn(
   params: SubmitParams & {
     steps: readonly GmsolOrderStep[];
@@ -222,6 +308,66 @@ export async function sendGmsolOrderTxn(
       await checkRecord({ lease, record, session, batchId, step: { index: 0, count: 1 }, legacyTrackExecution, emit });
       return result();
     }
+    if (steps.length > 1 && lease.submitBatch && solanaActiveSession.getBatchSigner()) {
+      const executableSteps = steps.filter(
+        (step) => params.canSend(step) && lease.isActive() && !params.shouldSkipStep?.(step)
+      );
+      if (executableSteps.length > 1) {
+        const batchSummary: NonNullable<GmsolOrderTxnCtx["step"]["batch"]> = {
+          titles: executableSteps.flatMap((step) => step.titles),
+          trackExecution: executableSteps.some((step) => step.trackExecution),
+        };
+        const observers = executableSteps.map((step, index) => {
+          const ctx = createStepCtx({
+            batchId,
+            session,
+            origin,
+            step,
+            index,
+            count: executableSteps.length,
+            batch: batchSummary,
+          });
+          return {
+            step,
+            ...createStepProgressObserver({
+              ctx,
+              emit,
+              onSent: (signature) => {
+                lastSignature = signature;
+              },
+            }),
+          };
+        });
+        try {
+          const batchResult = await lease.submitBatch(
+            observers.map(({ step, ensureSubmitted, onProgress }) => ({
+              action: step.action,
+              options: {
+                origin,
+                target,
+                onBroadcastStart: ensureSubmitted,
+                onProgress,
+              },
+            }))
+          );
+          if (batchResult !== undefined) {
+            for (let i = 0; i < batchResult.results.length; i++) {
+              sentEntries.push(...executableSteps[i].entries);
+            }
+            if (batchResult.error !== undefined) {
+              const startIndex = batchResult.results.length;
+              for (let i = startIndex; i < observers.length; i++) {
+                observers[i].emitError(batchResult.error);
+              }
+            }
+            return result();
+          }
+        } catch (error) {
+          observers[0].emitError(error);
+          return result();
+        }
+      }
+    }
     for (const [index, step] of steps.entries()) {
       if (!params.canSend(step) || !lease.isActive()) break;
       const intervening = getPendingGmsolSubmission(session.owner);
@@ -238,52 +384,20 @@ export async function sendGmsolOrderTxn(
         break;
       }
       if (params.shouldSkipStep?.(step)) continue;
-      const ctx: GmsolOrderTxnCtx = {
-        batchId,
-        session,
-        origin,
-        step: {
-          index,
-          count: steps.length,
-          operation: step.action.type,
-          titles: step.titles,
-          entries: step.entries,
-          trackExecution: step.trackExecution,
+      const ctx = createStepCtx({ batchId, session, origin, step, index, count: steps.length });
+      const observer = createStepProgressObserver({
+        ctx,
+        emit,
+        onSent: (signature) => {
+          lastSignature = signature;
         },
-        transaction: undefined,
-      };
-      emit(events(ctx).Submitted());
-      let transaction: GmsolOrderTxnCtx["transaction"];
-      const onProgress = (progress: GmsolTransactionProgress) => {
-        transaction = progress.transaction;
-        const builder = events({ ...ctx, transaction });
-        switch (progress.type) {
-          case "simulated":
-            return emit(builder.Simulated());
-          case "sending":
-            return emit(builder.Sending());
-          case "sent":
-            lastSignature = progress.signature;
-            return emit(builder.Sent({ type: "solana", signature: progress.signature }));
-          case "confirmed":
-            // The following transaction can fail while refreshing its blockhash, before its first progress event.
-            if (transaction.index + 1 < transaction.count) {
-              transaction = { index: transaction.index + 1, count: transaction.count };
-            }
-            return emit(
-              builder.Confirmed({
-                signature: progress.signature,
-                slot: progress.slot,
-                trackingRequest: progress.trackingRequest,
-              })
-            );
-        }
-      };
+      });
+      observer.ensureSubmitted();
       try {
-        await lease.submit(step.action, { origin, target, onProgress });
+        await lease.submit(step.action, { origin, target, onProgress: observer.onProgress });
         sentEntries.push(...step.entries);
       } catch (error) {
-        emit(events({ ...ctx, transaction }).Error(error));
+        observer.emitError(error);
         break;
       }
     }

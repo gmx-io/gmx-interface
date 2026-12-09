@@ -18,7 +18,10 @@ import {
 } from "./pendingSubmission";
 import {
   prepareGmsolOrderTransactions,
+  sendGmsolOrderPlanBatch,
   sendGmsolOrderTransactions,
+  type GmsolPlanBatchItem,
+  type GmsolPlanBatchResult,
   type GmsolSendResult,
   type GmsolTransactionProgress,
 } from "./sendOrderTransactions";
@@ -32,6 +35,7 @@ type SubmitOptions = {
   origin: GmsolSubmissionOrigin | undefined;
   target?: GmsolSubmissionTarget;
   onProgress?: (progress: GmsolTransactionProgress) => void;
+  onBroadcastStart?: () => void;
 };
 type OnConfirmed = (confirmation: { owner: string; slot: number }) => Promise<void>;
 type SubmissionContext = { session: ActiveSolanaSession; onConfirmed: OnConfirmed };
@@ -41,6 +45,9 @@ export type GmsolOrderSubmission = {
   owner: string;
   isActive: () => boolean;
   submit: (action: GmsolOrderAction, options?: SubmitOptions) => Promise<GmsolSendResult>;
+  submitBatch?: (
+    items: Array<{ action: GmsolOrderAction; options?: SubmitOptions }>
+  ) => Promise<GmsolPlanBatchResult | undefined>;
   checkPending: (options?: CheckPendingOptions) => Promise<GmsolSendResult>;
   release: () => void;
 };
@@ -112,6 +119,10 @@ class GmsolOrderSubmitter {
         startOperation("send");
         return sendGmsolOrder({ session, action, options, onConfirmed });
       },
+      submitBatch: async (items) => {
+        startOperation("send");
+        return sendGmsolOrderBatch({ session, items, onConfirmed });
+      },
       checkPending: async (options) => {
         startOperation("check");
         return checkPendingGmsolSubmission({ session, options, onConfirmed });
@@ -176,6 +187,76 @@ async function sendGmsolOrder({
       const signTransaction = solanaActiveSession.getSigner();
       requireGmsol(isActive() && signTransaction, "Connected Solana wallet changed");
       return signTransaction(bytes);
+    },
+    signAllTransactions: solanaActiveSession.getBatchSigner()
+      ? async (transactions) => {
+          const signAllTransactions = solanaActiveSession.getBatchSigner();
+          requireGmsol(isActive() && signAllTransactions, "Connected Solana wallet changed");
+          return signAllTransactions(transactions);
+        }
+      : undefined,
+    onConfirmed: async ({ slot }) => onConfirmed({ owner, slot: getGmsolApiSlot(slot) }),
+  });
+}
+
+async function sendGmsolOrderBatch({
+  session,
+  items,
+  onConfirmed,
+}: SubmissionContext & {
+  items: Array<{ action: GmsolOrderAction; options?: SubmitOptions }>;
+}): Promise<GmsolPlanBatchResult | undefined> {
+  const { owner } = session;
+  const isActive = () => solanaActiveSession.getIsCurrent(session);
+  const pending = getPendingGmsolSubmission(owner);
+  if (pending) throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature });
+  const batchSigner = solanaActiveSession.getBatchSigner();
+  if (!batchSigner || items.length <= 1) return undefined;
+
+  const preparedItems: GmsolPlanBatchItem[] = [];
+  let errorContext: OrderErrorContext = "simulation";
+  try {
+    for (const { action, options } of items) {
+      const plan = await prepareGmsolOrderTransactions({ owner, action });
+      if (plan.groups.length !== 1 || plan.groups[0].length !== 1) return undefined;
+      preparedItems.push({
+        plan,
+        origin: options?.origin,
+        target: options?.target && {
+          positionKey: options.target.positionKey,
+          orderKey: options.target.orderKey,
+        },
+        onProgress: options?.onProgress,
+        onBroadcastStart: options?.onBroadcastStart,
+      });
+    }
+    errorContext = "sending";
+    requireGmsol(isActive(), "Solana order session changed before signing");
+  } catch (parentError) {
+    throw new GmsolTransactionError({
+      parentError,
+      errorContext,
+      submittedSignatures: [],
+      pendingSignature: undefined,
+      failedSignature: undefined,
+      confirmedSignatures: [],
+      trackingRequests: [],
+      wrappedLamports: 0n,
+    });
+  }
+
+  return sendGmsolOrderPlanBatch({
+    items: preparedItems,
+    getWalletAddress: () => (isActive() ? owner : undefined),
+    signTransaction: async (bytes) => {
+      const signTransaction = solanaActiveSession.getSigner();
+      requireGmsol(isActive() && signTransaction, "Connected Solana wallet changed");
+      return signTransaction(bytes);
+    },
+    signAllTransactions: async (transactions) => {
+      const signAllTransactions = solanaActiveSession.getBatchSigner();
+      requireGmsol(isActive() && signAllTransactions, "Connected Solana wallet changed");
+      return signAllTransactions(transactions);
     },
     onConfirmed: async ({ slot }) => onConfirmed({ owner, slot: getGmsolApiSlot(slot) }),
   });
