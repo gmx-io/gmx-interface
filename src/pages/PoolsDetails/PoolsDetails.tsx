@@ -64,7 +64,7 @@ export function PoolsDetailsContent({
   graphs?: ReactNode;
   isPoolAddress?: (address: string) => boolean;
 }) {
-  const { error } = usePoolsData();
+  const { error, detailsDisplaySnapshot } = usePoolsData();
   const networkId = useSelector(selectNetworkId);
   const chainId = useSelector(selectChainId);
   const depositMarketTokensData = useSelector(selectDepositMarketTokensData);
@@ -84,12 +84,15 @@ export function PoolsDetailsContent({
       : isMarketTokenAddress(chainId, requestedMarketAddress) || isGlvAddress(chainId, requestedMarketAddress));
 
   const marketToken = getTokenData(depositMarketTokensData, glvOrMarketAddress);
+  const displayMarketToken = marketToken ?? getTokenData(detailsDisplaySnapshot?.deposit, glvOrMarketAddress);
+  const displayMarketInfo =
+    glvOrMarketInfo ?? (glvOrMarketAddress ? detailsDisplaySnapshot?.glvData[glvOrMarketAddress] : undefined);
   const launchBoost = useUsdgLaunchBoost(glvOrMarketInfo);
 
   const { backing: backingComposition, market: marketComposition } = useCompositionData({
-    glvOrMarketInfo: glvOrMarketInfo,
-    glvAndMarketsInfoData: glvAndMarketsInfoData,
-    marketTokensData: depositMarketTokensData,
+    glvOrMarketInfo: displayMarketInfo,
+    glvAndMarketsInfoData,
+    marketTokensData: depositMarketTokensData ?? detailsDisplaySnapshot?.deposit,
     depositPriceType: isSolanaNetwork(networkId) ? "maxPrice" : "midPrice",
   });
 
@@ -110,7 +113,7 @@ export function PoolsDetailsContent({
       </BreadcrumbItem>
 
       <BreadcrumbItem active>
-        {isGlvInfo(glvOrMarketInfo) ? <Trans>GLV vaults</Trans> : <Trans>GM pools</Trans>}
+        {isGlvInfo(displayMarketInfo) ? <Trans>GLV vaults</Trans> : <Trans>GM pools</Trans>}
       </BreadcrumbItem>
     </Breadcrumbs>
   );
@@ -128,23 +131,26 @@ export function PoolsDetailsContent({
         </AlertInfo>
       )}
       <div className={cx("flex flex-col gap-8")}>
-        {glvOrMarketInfo ? (
+        {displayMarketInfo ? (
           <>
-            <PoolsDetailsHeader glvOrMarketInfo={glvOrMarketInfo} marketToken={marketToken} launchBoost={launchBoost} />
+            <PoolsDetailsHeader
+              glvOrMarketInfo={displayMarketInfo}
+              marketToken={displayMarketToken}
+              launchBoost={launchBoost}
+            />
 
             {isInCurtain && launchBoost && <UsdgLaunchBoostCard launchBoost={launchBoost} />}
 
             <div className={cx("flex justify-between gap-8", { "flex-wrap": isInCurtain })}>
               <div className="flex grow flex-col gap-8">
                 <ErrorBoundary id="PoolsDetails-MarketGraphs" variant="block" wrapperClassName="rounded-t-8">
-                  {graphs ??
-                    (glvOrMarketInfo && (
-                      <MarketGraphs
-                        glvOrMarketInfo={glvOrMarketInfo}
-                        timeRange={timeRange}
-                        setTimeRange={setTimeRange}
-                      />
-                    ))}
+                  {graphs ?? (
+                    <MarketGraphs
+                      glvOrMarketInfo={displayMarketInfo}
+                      timeRange={timeRange}
+                      setTimeRange={setTimeRange}
+                    />
+                  )}
                 </ErrorBoundary>
 
                 <ErrorBoundary id="PoolsDetails-MarketComposition" variant="block" wrapperClassName="rounded-t-8">
@@ -166,7 +172,7 @@ export function PoolsDetailsContent({
                 </ErrorBoundary>
                 <PoolsDetailsCard title={<Trans>About</Trans>}>
                   <PoolsDetailsAbout
-                    glvOrMarketInfo={glvOrMarketInfo}
+                    glvOrMarketInfo={displayMarketInfo}
                     marketToken={marketToken}
                     marketsInfoData={glvAndMarketsInfoData}
                     marketTokensData={depositMarketTokensData}

@@ -410,6 +410,11 @@ it("revokes valuation after a late pre-execution snapshot while preserving curre
   expect(probe.get().syncingPoolAddresses?.has(market.marketTokenAddress)).toBe(true);
   expect(probe.get().poolAccounts).toBeUndefined();
   expect(probe.get().depositMarketTokensData).toBeUndefined();
+  expect(probe.get().error).toBeUndefined();
+  expect(probe.get().detailsDisplaySnapshot?.deposit[market.marketTokenAddress]).toMatchObject({
+    totalSupply: supply,
+  });
+  expect(probe.get().detailsDisplaySnapshot?.deposit[market.marketTokenAddress]?.walletBalance).toBeUndefined();
   sources.valuationSlot = 100n;
   sources.holdings.mockResolvedValue({ ...holdings(90n, 0n), minSlot: 300n, maxSlot: 300n });
   await act(async () => {
@@ -417,6 +422,8 @@ it("revokes valuation after a late pre-execution snapshot while preserving curre
   });
   expect(probe.get().depositMarketTokensData).toBeUndefined();
   expect(probe.get().isStale).toBe(true);
+  expect(probe.get().error?.message).toMatch(/required slot/);
+  expect(probe.get().detailsDisplaySnapshot).toBeUndefined();
   expect(probe.get().progressiveDepositMarketTokensData?.[market.marketTokenAddress]?.walletBalance).toBe(90n);
   sources.valuationSlot = 301n;
   await act(async () => {
@@ -424,6 +431,7 @@ it("revokes valuation after a late pre-execution snapshot while preserving curre
   });
   expect(probe.get().depositMarketTokensData?.[market.marketTokenAddress]?.totalSupply).toBe(supply);
   expect(probe.get().syncingPoolAddresses).toBeUndefined();
+  expect(probe.get().detailsDisplaySnapshot).toBeUndefined();
   expect(probe.get().isStale).toBe(false);
 });
 

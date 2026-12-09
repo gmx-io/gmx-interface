@@ -2,7 +2,10 @@ import { msg, t, Trans } from "@lingui/macro";
 import { useMemo, useState } from "react";
 
 import { usePoolsData } from "context/PoolsDetailsContext/PoolsDataContext";
-import { selectPoolsDetailsGlvOrMarketInfo } from "context/PoolsDetailsContext/selectors";
+import {
+  selectPoolsDetailsGlvOrMarketAddress,
+  selectPoolsDetailsGlvOrMarketInfo,
+} from "context/PoolsDetailsContext/selectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useSolanaGlvPriceSnapshots } from "domain/solana/useSolanaGlvPriceSnapshots";
 import { useSolanaPoolAprHistory } from "domain/solana/useSolanaPoolAprHistory";
@@ -23,10 +26,12 @@ import { GraphChart, type MarketGraphType } from "./MarketGraphs";
 const GRAPH_LABELS = { performance: msg`Performance`, price: msg`Price`, feeApr: msg`Fee APR` };
 
 export function SolanaPoolGraphs() {
-  const pool = useSelector(selectPoolsDetailsGlvOrMarketInfo);
+  const selectedAddress = useSelector(selectPoolsDetailsGlvOrMarketAddress);
+  const currentPool = useSelector(selectPoolsDetailsGlvOrMarketInfo);
+  const { timeRange, setTimeRange, timeRangeOptions, detailsDisplaySnapshot } = usePoolsData();
+  const pool = currentPool ?? (selectedAddress ? detailsDisplaySnapshot?.glvData[selectedAddress] : undefined);
   const isGlv = isGlvInfo(pool);
   const address = isGlv ? pool.glvTokenAddress : pool?.marketTokenAddress;
-  const { timeRange, setTimeRange, timeRangeOptions } = usePoolsData();
   const [graphType, setGraphType] = useState<MarketGraphType>("feeApr");
   const period = convertPoolsTimeRangeToPeriod(timeRange);
   const glvPrices = useSolanaGlvPriceSnapshots(

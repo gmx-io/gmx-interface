@@ -216,7 +216,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                   topLeftLabel={t`Receive`}
                   inputValue={output.amount === undefined ? "" : formatAmountFree(output.amount, output.token.decimals)}
                   readOnly
-                  placeholder={state.hasAmount ? "..." : "0.0"}
+                  placeholder={state.hasAmount || state.isPoolAccountsSyncing ? "..." : "0.0"}
                   bottomLeftValue={
                     <UsdValue usd={convertToUsd(output.amount, output.token.decimals, output.token.prices?.maxPrice)} />
                   }

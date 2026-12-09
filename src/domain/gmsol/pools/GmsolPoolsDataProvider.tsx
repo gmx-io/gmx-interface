@@ -85,6 +85,7 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
       timeRangeOptions: TIME_RANGES,
       timeRange,
       syncingPoolAddresses: pools.syncingPoolAddresses,
+      detailsDisplaySnapshot: pools.detailsDisplaySnapshot,
       setTimeRange,
       // GLV's constituent GM liquidity is already included in TVL.
       tvl:

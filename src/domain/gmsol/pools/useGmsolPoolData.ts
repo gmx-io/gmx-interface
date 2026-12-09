@@ -151,7 +151,7 @@ export function useGmsolPoolData({
       return { error: error instanceof Error ? error : new Error(String(error)) };
     }
   }, [enabled, accountData, sdk.data, rawMarketsInfoData, tokensData]);
-  // Keep only the layout identities from the previous snapshot while the slot floor catches up.
+  // Keep the previous public valuation available to the details page while the slot floor catches up.
   const syncingPoolAddresses = useMemo(
     () =>
       accountsBehindSlot && composedSnapshot.data ? new Set(Object.keys(composedSnapshot.data.deposit)) : undefined,
@@ -192,8 +192,7 @@ export function useGmsolPoolData({
   }, [composed.data, balances, current?.glvs, rawMarketsInfoData]);
   const error =
     slotError ??
-    (accountsBehindSlot ? new Error("Solana pool accounts are synchronizing") : undefined) ??
-    composed.error ??
+    composedSnapshot.error ??
     accountError ??
     sdk.error ??
     (accounts.freshness.isStale ? new Error("Solana pool data is stale") : undefined);
@@ -215,6 +214,10 @@ export function useGmsolPoolData({
     sdk: enabled ? sdk.data : undefined,
     poolAccounts: current?.pools,
     syncingPoolAddresses,
+    detailsDisplaySnapshot:
+      syncingPoolAddresses && composedSnapshot.data
+        ? { deposit: composedSnapshot.data.deposit, glvData: composedSnapshot.data.glvData }
+        : undefined,
     glvAccounts: current?.glvs,
     progressiveDepositMarketTokensData: enabled ? data.progressive : undefined,
     knownHoldingAddresses: [...knownHoldings.current.addresses],
