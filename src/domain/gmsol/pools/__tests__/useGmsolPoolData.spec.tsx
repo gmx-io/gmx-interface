@@ -407,6 +407,9 @@ it("revokes valuation after a late pre-execution snapshot while preserving curre
   );
   const supply = probe.get().depositMarketTokensData?.[market.marketTokenAddress]?.totalSupply;
   act(() => poolHoldingsSlotTracker.requireSlot(owner, 300n, getSolanaRpcUrl()));
+  expect(probe.get().syncingPoolAddresses?.has(market.marketTokenAddress)).toBe(true);
+  expect(probe.get().poolAccounts).toBeUndefined();
+  expect(probe.get().depositMarketTokensData).toBeUndefined();
   sources.valuationSlot = 100n;
   sources.holdings.mockResolvedValue({ ...holdings(90n, 0n), minSlot: 300n, maxSlot: 300n });
   await act(async () => {
@@ -420,6 +423,7 @@ it("revokes valuation after a late pre-execution snapshot while preserving curre
     await probe.get().refetch();
   });
   expect(probe.get().depositMarketTokensData?.[market.marketTokenAddress]?.totalSupply).toBe(supply);
+  expect(probe.get().syncingPoolAddresses).toBeUndefined();
   expect(probe.get().isStale).toBe(false);
 });
 

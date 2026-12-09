@@ -43,6 +43,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
       <Trans>View transaction</Trans>
     </ExternalLink>
   ) : undefined;
+  const isFormDisabled = state.busy || state.isPoolAccountsSyncing;
   const isDeposit = state.operation === Operation.Deposit;
   const labels = useLocalizedMap(MODE_LABELS);
   const modeOptions = useMemo(
@@ -164,7 +165,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           <Tabs
             type="inline"
             selectedValue={state.mode}
-            onChange={state.busy ? undefined : state.onModeChange}
+            onChange={isFormDisabled ? undefined : state.onModeChange}
             options={modeOptions}
           />
         )}
@@ -177,11 +178,11 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                   inputValue={field.value}
                   onInputValueChange={(event) => field.onChange?.(event.target.value)}
                   maxDecimals={field.token.decimals}
-                  isDisabled={state.busy}
+                  isDisabled={isFormDisabled}
                   bottomLeftValue={<UsdValue usd={field.usd} />}
                   bottomRightLabel={t`Balance`}
                   bottomRightValue={formatAmount(field.token.walletBalance, field.token.decimals, 4, true)}
-                  onClickMax={state.busy ? undefined : field.onMax}
+                  onClickMax={isFormDisabled ? undefined : field.onMax}
                   className={cx({ "rounded-b-0": index < state.fields.length - 1, "rounded-t-0": index > 0 })}
                   qa={`pool-${field.key}`}
                 >
@@ -194,7 +195,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                       showBalances={false}
                       showSymbolImage
                       onSelectToken={(token) => {
-                        if (!state.busy) field.onTokenChange?.(token.address);
+                        if (!isFormDisabled) field.onTokenChange?.(token.address);
                       }}
                     />
                   ) : (
@@ -217,7 +218,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                   readOnly
                   placeholder={state.hasAmount ? "..." : "0.0"}
                   bottomLeftValue={
-                    <UsdValue usd={convertToUsd(output.amount, output.token.decimals, output.token.prices.maxPrice)} />
+                    <UsdValue usd={convertToUsd(output.amount, output.token.decimals, output.token.prices?.maxPrice)} />
                   }
                   bottomRightLabel={t`Balance`}
                   bottomRightValue={formatAmount(output.token.walletBalance, output.token.decimals, 4, true)}
@@ -258,9 +259,9 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                 showBalances
                 withFilters={false}
                 favoriteKey="gm-pool-selector"
-                getMarketState={() => ({ disabled: state.busy })}
+                getMarketState={() => ({ disabled: isFormDisabled })}
                 onSelectMarket={(market) => {
-                  if (!state.busy) state.onMarketChange(getGlvOrMarketAddress(market));
+                  if (!isFormDisabled) state.onMarketChange(getGlvOrMarketAddress(market));
                 }}
               />
             ) : (
@@ -270,7 +271,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           {state.receiveNativeSol !== undefined && (
             <Checkbox
               isChecked={state.receiveNativeSol}
-              disabled={state.busy}
+              disabled={isFormDisabled}
               setIsChecked={state.onReceiveNativeSolChange}
             >
               <Trans>Receive native SOL</Trans>

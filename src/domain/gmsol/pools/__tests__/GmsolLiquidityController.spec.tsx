@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
     glvs: { refetch: vi.fn() },
     refetch: vi.fn(),
     refreshWalletBalances: vi.fn(),
+    syncingPoolAddresses: undefined as ReadonlySet<string> | undefined,
+    progressiveDepositMarketTokensData: undefined as Record<string, unknown> | undefined,
     isBalancesLoading: false,
     balancesError: undefined as Error | undefined,
   },
@@ -124,6 +126,8 @@ beforeEach(() => {
     glvAccounts: undefined,
     isBalancesLoading: false,
     balancesError: undefined,
+    syncingPoolAddresses: undefined,
+    progressiveDepositMarketTokensData: undefined,
   });
   const token = (address: string, symbol: string) => ({
     address,
@@ -460,6 +464,34 @@ it("keeps the submitted request in view while balances change, then validates on
   tokens[market.marketTokenAddress].walletBalance = 0n;
   view.rerender(<Consumer />);
   expect(state).toMatchObject({ canReview: false, error: "Insufficient token balance", isBalanceSyncing: false });
+});
+
+it("keeps Buy and Sell token rows mounted while the pool snapshot catches up", () => {
+  const mint = market.marketTokenAddress;
+  const view = render(<Consumer />);
+  expect(state.receiveTokens[0]?.address).toBe(mint);
+  const token = state.receiveTokens[0];
+  mocks.pools.syncingPoolAddresses = new Set([mint]);
+  mocks.pools.progressiveDepositMarketTokensData = { [mint]: token };
+  mocks.selectors.selectDepositMarketTokensData = undefined;
+  mocks.selectors.selectPoolsDetailsWithdrawalMarketTokensData = undefined;
+
+  view.rerender(<Consumer />);
+  expect(state).toMatchObject({ isPoolAccountsSyncing: true, canReview: false });
+  expect(state.receiveTokens).toEqual([{ address: mint, name: token.name, symbol: "GM", decimals: 9 }]);
+  expect(state.outputs).toEqual([]);
+
+  mocks.selectors.selectPoolsDetailsOperation = Operation.Withdrawal;
+  view.rerender(<Consumer />);
+  expect(state.fields).toEqual([{ key: "lp", token: state.fields[0].token, value: "" }]);
+  expect(state.fields[0].token).toEqual({ address: mint, name: token.name, symbol: "GM", decimals: 9 });
+  expect(state.canReview).toBe(false);
+
+  mocks.pools.syncingPoolAddresses = undefined;
+  mocks.selectors.selectPoolsDetailsWithdrawalMarketTokensData = { [mint]: token };
+  view.rerender(<Consumer />);
+  expect(state.fields[0].token.walletBalance).toBe(token.walletBalance);
+  expect(state.isPoolAccountsSyncing).toBe(false);
 });
 
 it("requires collateral balances only for deposits while retaining LP withdrawal and shift guards TRD-116", () => {

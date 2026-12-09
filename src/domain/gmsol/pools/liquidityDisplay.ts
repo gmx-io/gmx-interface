@@ -25,7 +25,7 @@ export function getGmsolLiquidityDisplay({
     usd: convertToUsd(
       parseValue(field.value || "0", field.token.decimals),
       field.token.decimals,
-      field.token.prices.minPrice
+      field.token.prices?.minPrice
     ),
   }));
   const basisUsd = displayFields.every((field) => field.usd !== undefined)

@@ -17,6 +17,7 @@ export type PoolsData = ReturnType<typeof usePoolsTimeRange> & {
   tvl: bigint | undefined;
   error?: Error;
   unavailableHoldings?: ProgressiveTokenData[];
+  syncingPoolAddresses?: ReadonlySet<string>;
   isWalletConnected: boolean;
   // Network adapters may supply protocol-specific capacity calculations.
   sellable?: Record<string, { totalAmount: bigint; totalUsd: bigint }>;
