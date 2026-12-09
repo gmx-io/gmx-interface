@@ -22,7 +22,14 @@ const mocks = vi.hoisted(() => ({
   quote: { quote: undefined as unknown, error: undefined as Error | undefined },
   prepare: vi.fn(),
   submit: vi.fn(),
-  pools: { sdk: {}, glvs: { refetch: vi.fn() }, refetch: vi.fn(), refreshWalletBalances: vi.fn() },
+  pools: {
+    sdk: {},
+    glvs: { refetch: vi.fn() },
+    refetch: vi.fn(),
+    refreshWalletBalances: vi.fn(),
+    isBalancesLoading: false,
+    balancesError: undefined as Error | undefined,
+  },
   trading: true,
   settings: { savedAllowedSlippage: 30, setSavedAllowedSlippage: vi.fn() },
 }));
@@ -112,7 +119,12 @@ beforeEach(() => {
   vi.resetAllMocks();
   currentOperation = EMPTY_OPERATION;
   mocks.trading = true;
-  Object.assign(mocks.pools, { isStale: false, glvAccounts: undefined });
+  Object.assign(mocks.pools, {
+    isStale: false,
+    glvAccounts: undefined,
+    isBalancesLoading: false,
+    balancesError: undefined,
+  });
   const token = (address: string, symbol: string) => ({
     address,
     symbol,
@@ -391,6 +403,57 @@ it("invalidates a reviewed shift when its target changes and keeps only compatib
   view.rerender(<Consumer />);
   expect(state.canReview).toBe(false);
   expect(state.error).toBe("Insufficient token balance");
+});
+
+it("keeps the submitted request in view while balances change, then validates only a new draft", () => {
+  const view = render(<Consumer />);
+  expect(state.canReview).toBe(true);
+  currentOperation = {
+    ...EMPTY_OPERATION,
+    stage: "executionPending",
+    submission: {
+      owner: "owner",
+      request: "request",
+      kind: "request",
+      signature: "signature",
+      confirmedSignatures: [],
+      wrappedLamports: "0",
+    },
+  };
+  setCollateralBalance(0n);
+  view.rerender(<Consumer />);
+  expect(state).toMatchObject({ stage: "executionPending", canReview: false, error: undefined });
+  expect(state.onCheckStatus).toBeDefined();
+
+  mocks.selectors.selectPoolsDetailsOperation = Operation.Withdrawal;
+  mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "1";
+  const tokens = mocks.selectors.selectPoolsDetailsWithdrawalMarketTokensData as Record<
+    string,
+    { walletBalance: bigint | undefined }
+  >;
+  tokens[market.marketTokenAddress].walletBalance = undefined;
+  mocks.pools.isBalancesLoading = true;
+  view.rerender(<Consumer />);
+  expect(state).toMatchObject({ stage: "executionPending", canReview: false, error: undefined });
+
+  currentOperation = EMPTY_OPERATION;
+  mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "";
+  view.rerender(<Consumer />);
+  expect(state).toMatchObject({ hasAmount: false, canReview: false, error: undefined, isBalanceSyncing: true });
+
+  mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "1";
+  view.rerender(<Consumer />);
+  expect(state).toMatchObject({ canReview: false, error: undefined, isBalanceSyncing: true });
+
+  mocks.pools.balancesError = new Error("RPC unavailable");
+  view.rerender(<Consumer />);
+  expect(state).toMatchObject({ canReview: false, error: "Wallet balance is unavailable", isBalanceSyncing: false });
+
+  mocks.pools.balancesError = undefined;
+  mocks.pools.isBalancesLoading = false;
+  tokens[market.marketTokenAddress].walletBalance = 0n;
+  view.rerender(<Consumer />);
+  expect(state).toMatchObject({ canReview: false, error: "Insufficient token balance", isBalanceSyncing: false });
 });
 
 it("requires collateral balances only for deposits while retaining LP withdrawal and shift guards TRD-116", () => {

@@ -316,17 +316,24 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     if (mode === Mode.Pair && short && long?.address !== short.address)
       fields.push(field("second", short, secondValue, setSecondValue));
   } else if (lp) fields.push(field("lp", lp, lpValue, setLpValue));
-  const balanceError = !wallet.address
-    ? undefined
-    : fields.some((entry) => entry.token.walletBalance === undefined)
-      ? t`Wallet balance is unavailable`
-      : fields.some(
-            (entry) => (parseValue(entry.value || "0", entry.token.decimals) ?? 0n) > (entry.token.walletBalance ?? 0n)
-          )
-        ? t`Insufficient token balance`
-        : undefined;
+  const hasAmount = fields.some((entry) => (parseValue(entry.value || "0", entry.token.decimals) ?? 0n) > 0n);
+  const hasUnavailableBalance =
+    Boolean(wallet.address) && fields.some((entry) => entry.token.walletBalance === undefined);
+  const isBalanceSyncing = hasUnavailableBalance && pools.isBalancesLoading && !pools.balancesError;
+  const balanceError =
+    !wallet.address || !hasAmount
+      ? undefined
+      : hasUnavailableBalance
+        ? t`Wallet balance is unavailable`
+        : fields.some(
+              (entry) =>
+                (parseValue(entry.value || "0", entry.token.decimals) ?? 0n) > (entry.token.walletBalance ?? 0n)
+            )
+          ? t`Insufficient token balance`
+          : undefined;
   const quoteReady = Boolean(
     isSolanaTradingEnabled &&
+      hasAmount &&
       preview.quote &&
       !disabledDeposit &&
       !preview.error &&
@@ -516,6 +523,15 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       setError(undefined);
       setStage("idle");
     });
+  // Balance refresh can run before the submitted amount is cleared in the completion effect.
+  const isTrackingRequest = Boolean(submission || operationState.busy || operationState.completedIntent === intent);
+  const draftError =
+    hasAmount && !isTrackingRequest && !isBalanceSyncing
+      ? balanceError ??
+        (preview.error || pools.marketError
+          ? t`Pool quote is unavailable. Please refresh pool data and try again.`
+          : undefined)
+      : undefined;
   const displayError =
     (!isSolanaTradingEnabled ? t`Solana trading is unavailable` : undefined) ??
     error ??
@@ -523,11 +539,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       ? t`No compatible GM pools are available for this shift.`
       : undefined) ??
     (disabledDeposit ? t`Deposits are disabled for this pool.` : undefined) ??
-    balanceError ??
-    (preview.error || pools.marketError
-      ? t`Pool quote is unavailable. Please refresh pool data and try again.`
-      : undefined) ??
-    operationError;
+    operationError ??
+    draftError;
   const displayStage =
     stage === "review" && review
       ? "review"
@@ -552,10 +565,12 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     poolMarkets: poolMarkets.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
     marketTokensData: operation === Operation.Deposit ? depositTokens : withdrawalTokens,
     logicalFees: display.logicalFees,
-    isQuoteLoading: preview.isLoading && !review,
-    hasAmount: fields.some((entry) => (parseValue(entry.value || "0", entry.token.decimals) ?? 0n) > 0n),
-    highPriceImpact: display.highPriceImpact,
+    isQuoteLoading: preview.isLoading && !review && !isTrackingRequest,
+    isBalanceSyncing: isBalanceSyncing && !isTrackingRequest,
+    hasAmount,
+    highPriceImpact: !isTrackingRequest && display.highPriceImpact,
     highNetworkFee:
+      !isTrackingRequest &&
       networkCostUsd !== undefined &&
       networkCostUsd >= expandDecimals(getExcessiveExecutionFee(networkId), USD_DECIMALS),
     nativeToken: native,
@@ -597,8 +612,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         !balanceError &&
         wallet.address &&
         wallet.signTransaction &&
-        !submission &&
-        !operationState.busy &&
+        !isTrackingRequest &&
         !sharedBusy &&
         !busy
     ),

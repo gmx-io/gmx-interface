@@ -31,6 +31,7 @@ export type PoolLiquidityFormState = {
   marketTokensData?: TokensData;
   logicalFees?: GmSwapFees;
   isQuoteLoading?: boolean;
+  isBalanceSyncing?: boolean;
   hasAmount: boolean;
   highPriceImpact: boolean;
   highNetworkFee: boolean;
