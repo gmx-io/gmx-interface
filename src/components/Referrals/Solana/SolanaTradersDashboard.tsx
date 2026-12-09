@@ -1,10 +1,8 @@
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { useMemo } from "react";
-import { useCopyToClipboard } from "react-use";
 
 import { useTimeRange } from "domain/synthetics/markets/useTimeRange";
-import { helperToast } from "lib/helperToast";
 
 import { Faq } from "components/Faq/Faq";
 import { UsdValue } from "components/NumericValue/UsdValue";
@@ -22,6 +20,7 @@ import {
   type SolanaReferralsData,
 } from "./solanaReferralsTypes";
 import { buildSolanaTraderStats } from "./solanaTraderStats";
+import { useCopyWithFallback } from "./useCopyWithFallback";
 
 export function SolanaTradersDashboard({
   data,
@@ -32,7 +31,7 @@ export function SolanaTradersDashboard({
   appliedCode: string;
   hasOwnAffiliateCode: boolean;
 }) {
-  const [, copyToClipboard] = useCopyToClipboard();
+  const copy = useCopyWithFallback();
   // The whole trading fee discount (referral combined with VIP), at least the 10% referral part
   const discountPercent = Math.max(SOLANA_TRADER_DISCOUNT_PERCENT, data.tradingFeeDiscountPercent ?? 0);
   const discountLabel = `${Number(discountPercent.toFixed(2))}%`;
@@ -124,10 +123,13 @@ export function SolanaTradersDashboard({
               type="button"
               className="flex min-w-0 items-center gap-4 text-left text-typography-primary"
               aria-label={t`Copy referral link ${appliedCode}`}
-              onClick={() => {
-                copyToClipboard(getSolanaReferralLink(appliedCode));
-                helperToast.success(t`Referral link copied to clipboard`);
-              }}
+              onClick={() =>
+                copy(
+                  getSolanaReferralLink(appliedCode),
+                  t`Referral link copied to clipboard`,
+                  <Trans>Select and copy the referral link</Trans>
+                )
+              }
             >
               <span className="truncate text-24 font-medium">{appliedCode}</span>
               <CopyStrokeIcon className="size-20 shrink-0 text-typography-secondary" />

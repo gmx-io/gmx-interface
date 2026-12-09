@@ -1727,6 +1727,10 @@ msgstr "奖励"
 msgid "<0>Yes — the two programs stack. You can trade on your discounted tier while also earning affiliate rebates from anyone you refer.</0>"
 msgstr "<0>是的——这两个计划可以叠加。您可以按折扣等级交易，同时通过您推荐的任何人赚取联盟返佣。</0>"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Select and copy the referral code"
+msgstr ""
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "This browser can't show notifications. Open GMX in your phone's or computer's browser."
 msgstr "此浏览器无法显示通知。请在手机或电脑的浏览器中打开 GMX。"
@@ -6191,6 +6195,11 @@ msgstr "测试"
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Code not found"
 msgstr "未找到推荐码"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "Select and copy the referral link"
+msgstr ""
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Inactive"

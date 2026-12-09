@@ -2,11 +2,9 @@ import { msg, Plural, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useCopyToClipboard } from "react-use";
 
 import type { TimeRangeInfo } from "domain/synthetics/markets/useTimeRange";
 import { formatDate, formatTimeAgo, SECONDS_IN_DAY } from "lib/dates";
-import { helperToast } from "lib/helperToast";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { useBreakpoints } from "lib/useBreakpoints";
 
@@ -38,6 +36,7 @@ import {
   type SolanaReferee,
   type SolanaReferralActivity,
 } from "./solanaReferralsTypes";
+import { useCopyWithFallback } from "./useCopyWithFallback";
 
 enum ActivityTab {
   RecentActivity = "recentActivity",
@@ -92,13 +91,8 @@ export function SolanaAffiliateDashboard({
 }
 
 function InviteCard({ code, onShare }: { code: string; onShare: () => void }) {
-  const [, copyToClipboard] = useCopyToClipboard();
+  const copy = useCopyWithFallback();
   const referralLink = getSolanaReferralLink(code);
-
-  const copyLink = () => {
-    copyToClipboard(referralLink);
-    helperToast.success(t`Referral link copied to clipboard`);
-  };
 
   return (
     <div className="flex flex-col gap-16 rounded-8 bg-slate-900 p-adaptive">
@@ -119,10 +113,9 @@ function InviteCard({ code, onShare }: { code: string; onShare: () => void }) {
             type="button"
             className="flex max-w-full items-center gap-4 text-typography-primary"
             aria-label={t`Copy referral code ${code}`}
-            onClick={() => {
-              copyToClipboard(code);
-              helperToast.success(t`Referral code copied to clipboard`);
-            }}
+            onClick={() =>
+              copy(code, t`Referral code copied to clipboard`, <Trans>Select and copy the referral code</Trans>)
+            }
           >
             <span className="truncate text-24 font-medium">{code}</span>
             <CopyStrokeIcon className="size-20 shrink-0 text-typography-secondary" />
@@ -134,7 +127,13 @@ function InviteCard({ code, onShare }: { code: string; onShare: () => void }) {
           <span className="truncate text-typography-secondary">{referralLink}</span>
         </div>
         <div className="flex shrink-0 gap-8">
-          <Button variant="secondary" className="gap-4 max-md:grow" onClick={copyLink}>
+          <Button
+            variant="secondary"
+            className="gap-4 max-md:grow"
+            onClick={() =>
+              copy(referralLink, t`Referral link copied to clipboard`, <Trans>Select and copy the referral link</Trans>)
+            }
+          >
             <Trans>Copy link</Trans>
             <CopyStrokeIcon className="size-16" />
           </Button>

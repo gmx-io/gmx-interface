@@ -1727,6 +1727,10 @@ msgstr "보상"
 msgid "<0>Yes — the two programs stack. You can trade on your discounted tier while also earning affiliate rebates from anyone you refer.</0>"
 msgstr "<0>네, 두 프로그램은 함께 적용됩니다. 할인된 등급으로 거래하면서 추천한 사람으로부터 제휴 리베이트도 받을 수 있습니다.</0>"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Select and copy the referral code"
+msgstr ""
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "This browser can't show notifications. Open GMX in your phone's or computer's browser."
 msgstr "이 브라우저에서는 알림을 표시할 수 없습니다. 휴대폰이나 컴퓨터의 브라우저에서 GMX를 여세요."
@@ -6191,6 +6195,11 @@ msgstr "테스트"
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Code not found"
 msgstr "코드를 찾을 수 없습니다"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "Select and copy the referral link"
+msgstr ""
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Inactive"

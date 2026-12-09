@@ -1727,6 +1727,10 @@ msgstr "Belohnungen"
 msgid "<0>Yes — the two programs stack. You can trade on your discounted tier while also earning affiliate rebates from anyone you refer.</0>"
 msgstr "<0>Ja — die beiden Programme lassen sich kombinieren. Sie können weiterhin zu den Konditionen Ihrer vergünstigten Stufe handeln und gleichzeitig Affiliate-Rabatte für jeden verdienen, den Sie werben.</0>"
 
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+msgid "Select and copy the referral code"
+msgstr ""
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "This browser can't show notifications. Open GMX in your phone's or computer's browser."
 msgstr "Dieser Browser kann keine Benachrichtigungen anzeigen. Öffnen Sie GMX im Browser Ihres Telefons oder Computers."
@@ -6191,6 +6195,11 @@ msgstr "Test"
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Code not found"
 msgstr "Code nicht gefunden"
+
+#: src/components/Referrals/Solana/SolanaAffiliateDashboard.tsx
+#: src/components/Referrals/Solana/SolanaTradersDashboard.tsx
+msgid "Select and copy the referral link"
+msgstr ""
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Inactive"
