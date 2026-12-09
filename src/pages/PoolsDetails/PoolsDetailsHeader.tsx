@@ -108,7 +108,13 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, launchBoost }
 
   const totalBalance = multichainMarketTokenBalances?.totalBalance;
   const marketBalanceUsd = multichainMarketTokenBalances?.totalBalanceUsd;
-  const hasGmBalance = !isGlv && typeof totalBalance === "bigint" && totalBalance > 0n;
+  const isBalanceSyncing = Boolean(
+    marketToken?.address && data.isWalletConnected && data.syncingPoolAddresses?.has(marketToken.address)
+  );
+  const hasGmBalance =
+    !isGlv &&
+    ((typeof totalBalance === "bigint" && totalBalance > 0n) ||
+      (isBalanceSyncing && data.unavailableHoldings?.some((token) => token.address === marketToken?.address)));
   const shouldShowEarningsFallback =
     !marketEarnings && hasGmBalance && (isUserEarningsLoading || isUserEarningsUnavailable);
   const shouldShowEarningsHeader = !isGlv && (marketEarnings || shouldShowEarningsFallback || hasBalanceOutsideWallet);
@@ -206,6 +212,9 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, launchBoost }
                       )
                     }
                   />
+                )}
+                {isBalanceSyncing && totalBalance === undefined && (
+                  <PoolsDetailsMarketAmount label={<Trans>Balance</Trans>} value={<UsdValue usd={undefined} />} />
                 )}
                 {typeof totalBalance === "bigint" && typeof marketToken?.decimals === "number" && (
                   <PoolsDetailsMarketAmount

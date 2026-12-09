@@ -1,7 +1,10 @@
 import { t, Trans } from "@lingui/macro";
 
 import { usePoolsData } from "context/PoolsDetailsContext/PoolsDataContext";
-import { selectPoolsDetailsGlvOrMarketInfo } from "context/PoolsDetailsContext/selectors";
+import {
+  selectPoolsDetailsGlvOrMarketAddress,
+  selectPoolsDetailsGlvOrMarketInfo,
+} from "context/PoolsDetailsContext/selectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useSolanaGlvPriceSnapshots } from "domain/solana/useSolanaGlvPriceSnapshots";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
@@ -15,9 +18,11 @@ import { PoolsTabs } from "components/PoolsTabs/PoolsTabs";
 import { GraphChart } from "./MarketGraphs";
 
 export function SolanaPoolGraphs() {
-  const pool = useSelector(selectPoolsDetailsGlvOrMarketInfo);
+  const address = useSelector(selectPoolsDetailsGlvOrMarketAddress);
+  const currentPool = useSelector(selectPoolsDetailsGlvOrMarketInfo);
+  const { timeRange, setTimeRange, detailsDisplaySnapshot } = usePoolsData();
+  const pool = currentPool ?? (address ? detailsDisplaySnapshot?.glvData[address] : undefined);
   const glv = isGlvInfo(pool) ? pool : undefined;
-  const { timeRange, setTimeRange } = usePoolsData();
   const period = convertPoolsTimeRangeToPeriod(timeRange);
   const { data, error, isLoading } = useSolanaGlvPriceSnapshots(
     glv?.glvTokenAddress,
