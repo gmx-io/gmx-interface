@@ -25,6 +25,7 @@ import {
   selectBlockTimestampData,
   selectClosedMarkets,
   selectMarketsInfoData,
+  selectMaxAutoCancelOrders,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import {
@@ -62,6 +63,7 @@ import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
 import {
   getTwapCloseOrders,
+  getTwapCloseAutoCancelSlots,
   getTwapClosePartsWithoutAutoCancel,
   withTwapCloseAutoCancel,
 } from "domain/synthetics/orders/utils";
@@ -75,7 +77,6 @@ import { getTwapRecommendation } from "domain/synthetics/trade/twapRecommendatio
 import { TradeType } from "domain/synthetics/trade/types";
 import { useCloseSizeInput } from "domain/synthetics/trade/useCloseSizeInput";
 import { useDebugExecutionPrice } from "domain/synthetics/trade/useExecutionPrice";
-import { useMaxAutoCancelOrdersState } from "domain/synthetics/trade/useMaxAutoCancelOrdersState";
 import { ORDER_OPTION_TO_TRADE_MODE, OrderOption } from "domain/synthetics/trade/usePositionSellerState";
 import { usePriceImpactWarningState } from "domain/synthetics/trade/usePriceImpactWarningState";
 import { getCommonError, getExpressError, takeValidationResult } from "domain/synthetics/trade/utils/validation";
@@ -314,7 +315,12 @@ export function PositionSeller() {
     [isMarket, decreaseAmounts?.isFullClose, positionOrders]
   );
   const twapClosePartsToCancel = useMemo(() => getTwapClosePartsWithoutAutoCancel(twapCloseOrders), [twapCloseOrders]);
-  const { autoCancelOrdersLimit } = useMaxAutoCancelOrdersState({ positionKey: position?.key });
+  const maxAutoCancelOrders = useSelector(selectMaxAutoCancelOrders);
+  // the Auto-cancel TP/SL setting covers TP/SL only: parts left after the position closes have nothing to close
+  const twapCloseAutoCancelSlots = useMemo(
+    () => getTwapCloseAutoCancelSlots(positionOrders, maxAutoCancelOrders),
+    [positionOrders, maxAutoCancelOrders]
+  );
 
   useDebugExecutionPrice(chainId, {
     skip: true,
@@ -480,7 +486,7 @@ export function PositionSeller() {
     if (isTwap && getIsValidTwapParams(duration, numberOfParts)) {
       createOrderParams = withTwapCloseAutoCancel(
         buildTwapOrdersPayloads(decreaseOrderParams, { duration, numberOfParts }),
-        autoCancelOrdersLimit
+        twapCloseAutoCancelSlots
       );
     } else {
       createOrderParams = [buildDecreaseOrderPayload(decreaseOrderParams)];
@@ -507,7 +513,7 @@ export function PositionSeller() {
     isTwap,
     marginDepositCancelParams,
     twapClosePartsToCancel,
-    autoCancelOrdersLimit,
+    twapCloseAutoCancelSlots,
     marketsInfoData,
     numberOfParts,
     position,

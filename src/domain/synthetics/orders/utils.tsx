@@ -5,6 +5,7 @@ import { Token } from "domain/tokens";
 import { formatPercentage } from "lib/numbers";
 import { getWrappedToken } from "sdk/configs/tokens";
 import {
+  getAutoCancelOrdersCount,
   isDecreaseOrderType,
   isIncreaseOrderType,
   isLimitOrderType,
@@ -703,13 +704,28 @@ export function getTwapClosePartsWithoutAutoCancel(twapCloseOrders: OrderInfo[])
     .filter((part) => !part.autoCancel);
 }
 
+// Free slots of the position's auto-cancel list for TWAP close parts. A TP or an SL closes the whole position,
+// so a slot stays free for each of them the position has no auto-cancel order of yet.
+export function getTwapCloseAutoCancelSlots(positionOrders: OrderInfo[], maxAutoCancelOrders: bigint | undefined) {
+  if (maxAutoCancelOrders === undefined) {
+    return 0;
+  }
+
+  const hasAutoCancelOrder = (orderType: OrderType) =>
+    positionOrders.some((order) => !isTwapOrder(order) && order.orderType === orderType && order.autoCancel);
+  const tpSlSlots =
+    Number(!hasAutoCancelOrder(OrderType.LimitDecrease)) + Number(!hasAutoCancelOrder(OrderType.StopLossDecrease));
+
+  return Math.max(Number(maxAutoCancelOrders) - getAutoCancelOrdersCount(positionOrders) - tpSlSlots, 0);
+}
+
 // The contract cancels auto-cancel orders when any order closes their position, TP/SL and liquidation included.
 // Parts execute in order, so the last ones outlive an early close and take the free auto-cancel slots.
 export function withTwapCloseAutoCancel<T extends CreateOrderTxnParams<DecreasePositionOrderParams>>(
   parts: T[],
-  autoCancelOrdersLimit: number
+  autoCancelSlots: number
 ): T[] {
-  const firstAutoCancelIndex = parts.length - Math.min(Math.max(autoCancelOrdersLimit, 0), parts.length);
+  const firstAutoCancelIndex = parts.length - Math.min(Math.max(autoCancelSlots, 0), parts.length);
 
   return parts.map((part, index) =>
     index < firstAutoCancelIndex

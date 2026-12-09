@@ -99,11 +99,12 @@ export function getOrderKeys(order: OrderInfo) {
   return isTwapOrder(order) ? order.orders.map((o) => o.key) : [order.key];
 }
 
-// each auto-cancel part of a TWAP order takes its own slot in the position's auto-cancel list
+// the contract lists only LimitDecrease and StopLossDecrease orders for auto-cancel, each TWAP part in its own slot
 export function getAutoCancelOrdersCount(orders: OrderInfo[]) {
+  const takesSlot = (order: OrderInfo) => order.autoCancel && isTriggerDecreaseOrderType(order.orderType);
+
   return orders.reduce(
-    (count, order) =>
-      count + (isTwapOrder(order) ? order.orders.filter((part) => part.autoCancel).length : order.autoCancel ? 1 : 0),
+    (count, order) => count + (isTwapOrder(order) ? order.orders.filter(takesSlot).length : takesSlot(order) ? 1 : 0),
     0
   );
 }
