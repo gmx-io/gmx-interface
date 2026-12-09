@@ -47,11 +47,12 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
   const isDeposit = state.operation === Operation.Deposit;
   const labels = useLocalizedMap(MODE_LABELS);
   const modeOptions = useMemo(
-    () => [
-      { value: Mode.Single, label: labels[Mode.Single] },
-      { value: Mode.Pair, label: labels[Mode.Pair] },
-    ],
-    [labels]
+    () =>
+      (state.supportsPair ? [Mode.Single, Mode.Pair] : [Mode.Single]).map((mode) => ({
+        value: mode,
+        label: labels[mode],
+      })),
+    [labels, state.supportsPair]
   );
   const slippageOptions = useMemo(
     () => [...new Set([25, 50, 100, 200, state.slippageBps])].sort((a, b) => a - b),
@@ -161,7 +162,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           )
         }
       >
-        {isDeposit && state.supportsPair && (
+        {isDeposit && (
           <Tabs
             type="inline"
             selectedValue={state.mode}
