@@ -166,6 +166,12 @@ describe("orphanedTriggerOrders", () => {
       sent: ["limit", "tp", "sl"],
     },
     {
+      name: "a market increase with another collateral opens another position",
+      list: [limit, order("market-weth", OrderType.MarketIncrease, { collateral: WETH }), tp, sl],
+      cancel: [limit],
+      sent: ["limit", "tp", "sl"],
+    },
+    {
       name: "a margin deposit can't open the position",
       list: [limit, order("deposit", OrderType.LimitIncrease, { sizeDeltaUsd: 0n }), tp, sl],
       cancel: [limit],

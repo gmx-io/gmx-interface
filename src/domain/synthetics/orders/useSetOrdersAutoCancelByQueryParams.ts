@@ -60,7 +60,8 @@ export function useSetOrdersAutoCancelByQueryParams() {
         const existingAutoCancelCount = getAutoCancelOrdersCount(orders);
         const availableSlots = Math.max(0, allowedAutoCancelOrders - existingAutoCancelCount);
 
-        const ordersPossibleToUpdate = orders.filter((order) => !order.autoCancel);
+        // a TWAP is listed as one order under its group key, which updateOrder can't take
+        const ordersPossibleToUpdate = orders.filter((order) => !order.isTwap && !order.autoCancel);
         const ordersToBeUpdated = ordersPossibleToUpdate.slice(0, availableSlots);
 
         totalUpdatableOrdersCount += ordersPossibleToUpdate.length;

@@ -42,12 +42,9 @@ export function getTriggerOrdersOrphanedByCancel({
       continue;
     }
 
-    const { account, marketAddress, isLong, targetCollateralToken } = cancelledOrder as PositionOrderInfo;
-    const collateralAddress =
-      targetCollateralToken.isNative && targetCollateralToken.wrappedAddress
-        ? targetCollateralToken.wrappedAddress
-        : targetCollateralToken.address;
-    const positionKey = getPositionKey(account, marketAddress, collateralAddress, isLong);
+    const { account, marketAddress, isLong } = cancelledOrder as PositionOrderInfo;
+    const collateralAddress = getEntryCollateralAddress(cancelledOrder as PositionOrderInfo);
+    const positionKey = getEntryPositionKey(cancelledOrder as PositionOrderInfo);
 
     if (orphanedByPosition.has(positionKey)) {
       continue;
@@ -58,8 +55,9 @@ export function getTriggerOrdersOrphanedByCancel({
     ) as PositionOrderInfo[];
 
     if (orders.length > 0) {
+      // not isOrderForPosition: it skips the collateral of market orders
       const entryOrderKeys = remainingOrders
-        .filter((order) => canOpenPosition(order) && isOrderForPosition(order, positionKey))
+        .filter((order) => canOpenPosition(order) && getEntryPositionKey(order as PositionOrderInfo) === positionKey)
         .flatMap(getOrderKeys);
 
       orphanedByPosition.set(positionKey, {
@@ -74,6 +72,16 @@ export function getTriggerOrdersOrphanedByCancel({
   }
 
   return [...orphanedByPosition.values()];
+}
+
+function getEntryCollateralAddress({ targetCollateralToken }: PositionOrderInfo) {
+  return targetCollateralToken.isNative && targetCollateralToken.wrappedAddress
+    ? targetCollateralToken.wrappedAddress
+    : targetCollateralToken.address;
+}
+
+function getEntryPositionKey(order: PositionOrderInfo) {
+  return getPositionKey(order.account, order.marketAddress, getEntryCollateralAddress(order), order.isLong);
 }
 
 // The orders list lags behind the chain: it leaves orders out (a new order until the next update, a market order for

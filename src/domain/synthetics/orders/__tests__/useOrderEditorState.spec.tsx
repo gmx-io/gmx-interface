@@ -11,6 +11,7 @@ vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
   useSettings: () => settings,
 }));
 
+import { formatTriggerPriceInputValue, getStoredTriggerPrice } from "../triggerPriceInput";
 import { useOrderEditorState, type OrderEditorState } from "../useOrderEditorState";
 
 // the field shows 1968.38 for the stored 1968.384 trigger, the acceptable price is 5 % below it
@@ -124,7 +125,7 @@ describe("order editor acceptable price after an edit", () => {
   // a max the contract stores comes back multiplied by 10^decimals
   const storedMax = parseContractPrice(MaxUint256, 18);
 
-  type EditedOrder = { orderType: OrderType; isLong: boolean; trigger: number; stored: bigint };
+  type EditedOrder = { orderType: OrderType; isLong: boolean; trigger: number | bigint; stored: bigint };
 
   function edit(
     { orderType, isLong, trigger, stored }: EditedOrder,
@@ -135,7 +136,7 @@ describe("order editor acceptable price after an edit", () => {
       key: "edited",
       isLong,
       orderType,
-      triggerPrice: usd(trigger),
+      triggerPrice: typeof trigger === "bigint" ? trigger : usd(trigger),
       acceptablePrice: stored,
       sizeDeltaUsd: usd(10_000),
       indexToken: { decimals: 18, visualMultiplier: 1 },
@@ -259,6 +260,17 @@ describe("order editor acceptable price after an edit", () => {
       expect(edit(limitIncrease, "3000", 50n)).toBe(signed);
     }
   );
+
+  it("a size-only edit keeps a trigger stored with more decimals than the field shows", () => {
+    const trigger = expandDecimals(3000004, 27);
+    const limitIncrease = { orderType: OrderType.LimitIncrease, isLong: true, trigger, stored: usd(3009) };
+    const field = formatTriggerPriceInputValue(trigger, 1);
+
+    expect(field).toBe("3000.00");
+    expect(edit(limitIncrease, field)).toBe(usd(3009));
+    const stored = { orderType: OrderType.LimitIncrease, triggerPrice: trigger, indexToken: { visualMultiplier: 1 } };
+    expect(getStoredTriggerPrice(stored as unknown as PositionOrderInfo, field)).toBe(trigger);
+  });
 
   // the stop-loss of a real Arbitrum position moved 8 % down; on a fork the keeper executed it at $1,511.93
   it("signs a moved stop-loss bound the keeper can execute", () => {
