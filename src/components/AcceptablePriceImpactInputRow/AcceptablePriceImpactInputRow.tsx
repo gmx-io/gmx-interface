@@ -1,7 +1,8 @@
 import { Trans, t } from "@lingui/macro";
 import { memo, useCallback, useMemo } from "react";
 
-import { HIGH_ACCEPTABLE_POSITION_IMPACT_BPS } from "config/factors";
+import { DEFAULT_ACCEPTABLE_PRICE_IMPACT_BUFFER, HIGH_ACCEPTABLE_POSITION_IMPACT_BPS } from "config/factors";
+import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { formatPercentage } from "lib/numbers";
 import { bigMath } from "sdk/utils/bigmath";
 
@@ -43,26 +44,39 @@ function AcceptablePriceImpactInputRowImpl({
     recommendedAcceptablePriceImpactBps !== undefined ? Number(recommendedAcceptablePriceImpactBps) : undefined;
   const initialValue = initialPriceImpactFeeBps !== undefined ? Number(initialPriceImpactFeeBps) : undefined;
   const value = acceptablePriceImpactBps !== undefined ? Number(acceptablePriceImpactBps) : undefined;
+  const { savedAcceptablePriceImpactBuffer } = useSettings();
+
+  // the recommended value is the move to the contract's execution price, rounded up, plus the buffer, so a negative
+  // impact is shown as that move rather than as a share of the size
+  const currentImpactBps = useMemo(() => {
+    if (priceImpactFeeBps === undefined || priceImpactFeeBps >= 0 || recommendedValue === undefined) {
+      return priceImpactFeeBps;
+    }
+
+    const buffer = savedAcceptablePriceImpactBuffer || DEFAULT_ACCEPTABLE_PRICE_IMPACT_BUFFER;
+
+    return -BigInt(Math.max(recommendedValue - buffer, 0));
+  }, [priceImpactFeeBps, recommendedValue, savedAcceptablePriceImpactBuffer]);
 
   // if current price impact is 0.01%, the message will be shown
   // only if acceptable price impact is set to more than 0.51%
   const highValue = useMemo(() => {
-    if (priceImpactFeeBps === undefined) {
+    if (currentImpactBps === undefined) {
       return undefined;
     }
 
-    if (priceImpactFeeBps <= 0) {
-      return HIGH_ACCEPTABLE_POSITION_IMPACT_BPS + Number(bigMath.abs(priceImpactFeeBps));
+    if (currentImpactBps <= 0) {
+      return HIGH_ACCEPTABLE_POSITION_IMPACT_BPS + Number(bigMath.abs(currentImpactBps));
     } else {
       return HIGH_ACCEPTABLE_POSITION_IMPACT_BPS;
     }
-  }, [priceImpactFeeBps]);
+  }, [currentImpactBps]);
 
   const handleRecommendedValueClick = useCallback(() => {
     setValue(recommendedValue);
   }, [recommendedValue, setValue]);
 
-  if (notAvailable || recommendedValue === undefined || initialValue === undefined || priceImpactFeeBps === undefined) {
+  if (notAvailable || recommendedValue === undefined || initialValue === undefined || currentImpactBps === undefined) {
     return (
       <SyntheticsInfoRow label={t`Acceptable price impact`}>
         <Trans>N/A</Trans>
@@ -80,10 +94,10 @@ function AcceptablePriceImpactInputRowImpl({
   );
 
   const lowValueWarningText =
-    priceImpactFeeBps >= 0 ? (
+    currentImpactBps >= 0 ? (
       <p>
         <Trans>
-          Current impact: {formatPercentage(priceImpactFeeBps, { signed: true })}. Use -0.30% or more for better order
+          Current impact: {formatPercentage(currentImpactBps, { signed: true })}. Use -0.30% or more for better order
           execution.
         </Trans>
         <br />
@@ -93,7 +107,7 @@ function AcceptablePriceImpactInputRowImpl({
     ) : (
       <p>
         <Trans>
-          Current impact: {formatPercentage(priceImpactFeeBps, { signed: true })}. Add a 0.30% buffer for better order
+          Current impact: {formatPercentage(currentImpactBps, { signed: true })}. Add a 0.30% buffer for better order
           execution.
         </Trans>
         <br />
@@ -105,7 +119,7 @@ function AcceptablePriceImpactInputRowImpl({
   const highValueWarningText = (
     <p>
       <Trans>
-        High acceptable price impact set. Current impact: {formatPercentage(priceImpactFeeBps, { signed: true })}.
+        High acceptable price impact set. Current impact: {formatPercentage(currentImpactBps, { signed: true })}.
       </Trans>
       <br />
       <br />

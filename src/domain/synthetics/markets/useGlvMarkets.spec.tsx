@@ -19,7 +19,6 @@ vi.mock("../tokens/useTokenRecentPricesData", () => ({ useTokenRecentPricesReque
 const ETH_GLV = "0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9";
 const USDG_GLV = "0x4Cd5A94a30876320ac65F2e192493EE476f13866";
 const USDG_TOKEN = { ...getTokenBySymbol(ARBITRUM, "USDG"), prices: USDC_TOKEN.prices };
-const emptyTokens: TokensData = {};
 const tokensWithoutUsdg = { [ETH_ADDRESS]: ETH_TOKEN, [USDC_ADDRESS]: USDC_TOKEN };
 const tokensWithUsdg = { ...tokensWithoutUsdg, [USDG_TOKEN.address]: USDG_TOKEN };
 
@@ -65,7 +64,15 @@ describe("useGlvMarketsInfo", () => {
   beforeEach(() => {
     rawData = mockGlvResponse(ETH_GLV);
     vi.mocked(useMulticall).mockImplementation(((_chainId: number, name: string) => ({
-      data: name === "useGlvTokenMarkets" ? glvs : rawData,
+      data:
+        name === "useGlvTokenMarkets"
+          ? glvs
+          : {
+              chainId: ARBITRUM,
+              account: undefined,
+              glvs: glvs.map(({ glv, markets }) => ({ glv, marketAddresses: markets, markets })),
+              data: rawData,
+            },
       isLoading: false,
       error: undefined,
       mutate: vi.fn(),
@@ -97,7 +104,7 @@ describe("useGlvMarketsInfo", () => {
 
   it("returns no vaults when all vaults were omitted from the multicall", () => {
     rawData = {};
-    render(<TestComponent tokensData={emptyTokens} />);
+    render(<TestComponent tokensData={tokensWithUsdg} />);
 
     expect(result.glvData).toEqual({});
   });

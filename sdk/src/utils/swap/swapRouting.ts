@@ -5,14 +5,15 @@ import { estimateOrderOraclePriceCount, getExecutionFee } from "utils/fees";
 import { getNaiveEstimatedGasBySwapCount } from "utils/fees/getNaiveEstimatedGasBySwapCount";
 import { GmsolPriceImpactError } from "utils/fees/priceImpact";
 import { GasLimitsConfig } from "utils/fees/types";
-import { getAvailableUsdLiquidityForCollateral, getTokenPoolType } from "utils/markets";
-import { MarketsInfoData } from "utils/markets/types";
+import { getAvailableUsdLiquidityForCollateral, getOppositeCollateral, getTokenPoolType } from "utils/markets";
+import { MarketInfo, MarketsInfoData } from "utils/markets/types";
 import { PRECISION, PRECISION_DECIMALS, bigintToNumber } from "utils/numbers";
 import { getByKey } from "utils/objects";
 import { SwapPricingType } from "utils/orders/types";
 import { MarketsGraph } from "utils/swap/buildMarketsAdjacencyGraph";
 import { DEFAULT_NAIVE_TOP_PATHS_COUNT } from "utils/swap/constants";
 import { MARKETS_ADJACENCY_GRAPH, REACHABLE_TOKENS, TOKEN_SWAP_PATHS } from "utils/swap/preparedSwapData";
+import { convertToUsd } from "utils/tokens";
 import { TokensData } from "utils/tokens/types";
 import {
   MarketEdge,
@@ -24,6 +25,13 @@ import {
 } from "utils/trade/types";
 
 import { getSwapStats } from "./swapStats";
+
+// The next market takes the tokens out at their min price, as in getSwapPathStats, so a middle token's spread counts
+function getUsdOutAtMinPrice(marketInfo: MarketInfo, tokenInAddress: string, amountOut: bigint) {
+  const tokenOut = getOppositeCollateral(marketInfo, tokenInAddress)!;
+
+  return convertToUsd(amountOut, tokenOut.decimals, tokenOut.prices.minPrice)!;
+}
 
 export const createSwapEstimator = (
   marketsInfoData: MarketsInfoData,
@@ -59,7 +67,7 @@ export const createSwapEstimator = (
     }
 
     return {
-      usdOut,
+      usdOut: getUsdOutAtMinPrice(marketInfo, e.from, swapStats.amountOut),
     };
   };
 };
@@ -115,7 +123,8 @@ export const createNaiveSwapEstimator = (
       return { swapYield: 0 };
     }
 
-    const swapYield = bigintToNumber((usdOut * PRECISION) / usdIn, PRECISION_DECIMALS);
+    const usdOutAtMinPrice = getUsdOutAtMinPrice(marketInfo, e.from, swapStats.amountOut);
+    const swapYield = bigintToNumber((usdOutAtMinPrice * PRECISION) / usdIn, PRECISION_DECIMALS);
 
     return { swapYield };
   };

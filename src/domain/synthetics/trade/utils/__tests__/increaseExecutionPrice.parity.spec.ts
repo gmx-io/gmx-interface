@@ -72,15 +72,7 @@ parity("getExecutionPriceForIncrease <-> Reader.getExecutionPrice, increase", {
   },
   fields: {
     priceImpactUsd: { bpsOf: ({ testCase }) => testCase.sizeDeltaUsd },
-    executionPrice: {
-      knownIssues: [
-        {
-          reason:
-            "we shift the index price linearly by impact / size, the contract divides the size by the tokens after impact and converts a negative impact at the min price",
-          appliesTo: (_input, app) => app.priceImpactUsd !== 0n,
-        },
-      ],
-    },
+    executionPrice: {},
   },
   requiredCases: [
     { name: "a balance improving increase", when: (_, app) => app.priceImpactUsd > 0n },

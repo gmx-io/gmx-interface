@@ -1,5 +1,5 @@
 import { chainId, dataStoreAddress, getMarketProps, ParityContext, readReader } from "domain/testUtils/parity/context";
-import { parity, ParityInput } from "domain/testUtils/parity/parity";
+import { knownIssues, parity, ParityInput } from "domain/testUtils/parity/parity";
 import {
   loadUiFeeFactor,
   marketConfigs,
@@ -23,7 +23,7 @@ import type { MarketInfo } from "sdk/utils/markets/types";
 import { getContractMarketPrices } from "sdk/utils/markets/utils";
 import { expandDecimals } from "sdk/utils/numbers";
 import { SwapPricingType } from "sdk/utils/orders/types";
-import { getIsMaxPnlFactorExceededForSwap, getSwapPathStats } from "sdk/utils/swap/swapStats";
+import { getSwapPathStats } from "sdk/utils/swap/swapStats";
 import { getSwapAmountsByFromValue } from "sdk/utils/swap/swapValues";
 
 type SwapAmountsCase = SwapCase & { uiFeeFactor: bigint };
@@ -46,14 +46,23 @@ async function swapAmountsCases(market: MarketInfo, ctx: ParityContext): Promise
   return swapCases(market, ctx).map((testCase) => ({ ...testCase, uiFeeFactor }));
 }
 
+// a missing cap skips the max pnl check
+const getMarketWithoutMaxPnlCheck = (market: MarketInfo): MarketInfo => ({
+  ...market,
+  maxPnlFactorForWithdrawalsLong: undefined,
+  maxPnlFactorForWithdrawalsShort: undefined,
+});
+
 // A one market swap path, as findSwapPath gives it for this market
-function getAppSwapAmounts(input: SwapAmountsInput) {
-  const { ctx, market, testCase } = input;
+function getAppSwapAmounts(input: SwapAmountsInput, isFixed: (fix: "maxPnlCheck") => boolean) {
+  const { ctx, testCase } = input;
+  const market = isFixed("maxPnlCheck") ? getMarketWithoutMaxPnlCheck(input.market) : input.market;
+  const marketsInfoData = { ...ctx.marketsInfoData, [market.marketTokenAddress]: market };
   const [tokenIn, tokenOut] = getSwapTokens(input);
   const wrappedNativeTokenAddress = getWrappedToken(chainId).address;
   const findSwapPath = (usdIn: bigint) =>
     getSwapPathStats({
-      marketsInfoData: ctx.marketsInfoData,
+      marketsInfoData,
       swapPath: [market.marketTokenAddress],
       initialCollateralAddress: tokenIn.address,
       wrappedNativeTokenAddress,
@@ -69,7 +78,7 @@ function getAppSwapAmounts(input: SwapAmountsInput) {
     amountIn: testCase.amountIn,
     isLimit: false,
     uiFeeFactor: testCase.uiFeeFactor,
-    marketsInfoData: ctx.marketsInfoData,
+    marketsInfoData,
     chainId,
     externalSwapQuoteParams: undefined,
     findSwapPath,
@@ -87,33 +96,26 @@ function isPositiveImpactCapped(input: SwapAmountsInput) {
   );
 }
 
-const hasSpread = (input: SwapAmountsInput) =>
-  getSwapTokens(input).some(({ prices }) => prices.minPrice !== prices.maxPrice);
-
-// the fee and the impact are each off by less than one token in unit, the output by less than one token out unit
-function isRoundingDifference(input: SwapAmountsInput, app: bigint, contract: bigint) {
+// getSwapStats works in USD and rounds once, the contract rounds the fee and the impact to token-in units and the
+// output to token-out units: each of the first two is off by less than one token in unit, the output by less than one
+// token out unit
+function getRoundingUnits(input: SwapAmountsInput) {
   const [tokenIn, tokenOut] = getSwapTokens(input);
   const tokenInUnitInTokenOut = bigMath.divRoundUp(
     tokenIn.prices.maxPrice * expandDecimals(1, tokenOut.decimals),
     tokenOut.prices.minPrice * expandDecimals(1, tokenIn.decimals)
   );
 
-  return bigMath.abs(app - contract) <= 2n * tokenInUnitInTokenOut + 1n;
+  return 2n * tokenInUnitInTokenOut + 1n;
 }
 
-const isRefusedPastMaxPnl = (input: SwapAmountsInput, amountOut: bigint) =>
-  amountOut === 0n &&
-  getIsMaxPnlFactorExceededForSwap({
-    marketInfo: input.market,
-    isLong: input.testCase.isLongIn,
-    usdIn: getSwapUsdIn(input),
-  });
+const isNotFixed = () => false;
 
 parity("getSwapAmountsByFromValue <-> Reader.getSwapAmountOut, one market", {
   markets: isSwapMarket,
   cases: swapAmountsCases,
   scenarios: [UI_FEE_SCENARIO, EMPTY_LONG_TOKEN_SWAP_IMPACT_POOLS_SCENARIO, MID_PRICES_SCENARIO],
-  app: (input) => ({ amountOut: getAppSwapAmounts(input).amountOut }),
+  app: (input) => ({ amountOut: getAppSwapAmounts(input, isNotFixed).amountOut }),
   contract: async (input) => {
     const { ctx, market, testCase } = input;
     const [tokenIn] = getSwapTokens(input);
@@ -132,23 +134,19 @@ parity("getSwapAmountsByFromValue <-> Reader.getSwapAmountOut, one market", {
   },
   fields: {
     amountOut: {
-      knownIssues: [
-        {
-          reason:
-            "getSwapStats measures the impact on usdIn at the min price, the contract on amountIn at the mid price",
-          appliesTo: hasSpread,
-        },
-        {
-          reason:
-            "getSwapStats works in USD and rounds once, the contract rounds the fee and the impact to token-in units and the output to token-out units",
-          appliesTo: (input, app, contract) => isRoundingDifference(input, app.amountOut, contract.amountOut),
-        },
-        {
-          reason:
-            "the app refuses a swap past the max pnl factor, Reader.getSwapAmountOut quotes it without the check the swap itself makes",
-          appliesTo: (input, app) => isRefusedPastMaxPnl(input, app.amountOut),
-        },
-      ],
+      // getSwapStats measures the impact on usdIn at the min price, the contract on amountIn at the mid price
+      toleranceBps: 0.1,
+      toleranceUnits: getRoundingUnits,
+      knownIssues: knownIssues(
+        [
+          {
+            fix: "maxPnlCheck",
+            reason:
+              "the app refuses a swap past the max pnl factor, Reader.getSwapAmountOut quotes it without the check the swap itself makes",
+          },
+        ],
+        (input: SwapAmountsInput, isFixed) => getAppSwapAmounts(input, isFixed).amountOut
+      ),
     },
   },
   requiredCases: [

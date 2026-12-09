@@ -1,3 +1,5 @@
+import type { SWRConfiguration } from "swr";
+
 import { getUiStatsApiUrl } from "config/api";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 import {
@@ -16,13 +18,16 @@ import type {
 
 export type ProtocolStatsSummaryResult = SWRWithFreshnessResult<ProtocolStatsSummaryResponse>;
 
-export function useProtocolStatsSummary(params?: ProtocolStatsFilterParams): ProtocolStatsSummaryResult {
+export function useProtocolStatsSummary(
+  params?: ProtocolStatsFilterParams,
+  config?: Pick<SWRConfiguration, "refreshInterval" | "revalidateOnFocus" | "revalidateIfStale">
+): ProtocolStatsSummaryResult {
   const apiUrl = getUiStatsApiUrl();
 
   return useSWRWithFreshness(
     apiUrl ? ["protocolStatsSummary", apiUrl, params?.networks, params?.versions] : null,
     async () => fetchApiProtocolStatsSummary({ api: new HttpClient(apiUrl!) }, params),
-    { refreshInterval: CONFIG_UPDATE_INTERVAL }
+    { refreshInterval: CONFIG_UPDATE_INTERVAL, ...config }
   );
 }
 

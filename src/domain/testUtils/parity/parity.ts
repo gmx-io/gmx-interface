@@ -12,27 +12,43 @@ export type ParityInput<Case> = { ctx: ParityContext; market: MarketInfo; testCa
 
 type Value = bigint | boolean | undefined;
 
-type KnownIssue<Case, Out> = {
-  reason: string;
-  /** Only in this scenario, on live state and in every scenario by default */
-  scenario?: Scenario;
-  /**
-   * The differing cases this issue explains. A case that differs and matches no issue fails the field, and an issue that
-   * matches no differing case in any state fails as fixed. Without it the issue explains every case, and the field is
-   * not checked in its states
-   */
-  appliesTo?: (input: ParityInput<Case>, app: Out, contract: Out) => boolean;
-  /** A rounding difference a run may not reach: it explains cases, but need not explain one */
-  occasional?: boolean;
+type KnownIssues<Case> = {
+  reasons: string[];
+  explain: (input: ParityInput<Case>) => { withAllFixes: Value; withNoFixes: Value; reasons: string[] };
 };
 
-type Field<Case, Out> = {
+/**
+ * A field's known issues as a model of the field where each issue can be fixed. A differing case is explained when the
+ * model with every fix matches the contract, the model with no fix matches the app, and the issue's fix changes the
+ * model. A differing case explained by no issue fails the field, and an issue that explains no case fails as fixed
+ */
+export function knownIssues<Case, Fix extends string>(
+  issues: { fix: Fix; reason: string }[],
+  model: (input: ParityInput<Case>, isFixed: (fix: Fix) => boolean) => Value
+): KnownIssues<Case> {
+  return {
+    reasons: issues.map((issue) => issue.reason),
+    explain: (input) => {
+      const withAllFixes = model(input, () => true);
+      const withNoFixes = model(input, () => false);
+      const reasons = issues
+        .filter((issue) => model(input, (fix) => fix !== issue.fix) !== withAllFixes)
+        .map((issue) => issue.reason);
+
+      return { withAllFixes, withNoFixes, reasons };
+    },
+  };
+}
+
+type Field<Case> = {
   /** What a bigint difference is measured against, the contract value by default */
   bpsOf?: (input: ParityInput<Case>) => bigint;
   /** The bigint difference allowed, 0.001 bps by default */
   toleranceBps?: number | ((input: ParityInput<Case>) => number);
-  /** Why the field differs from the contract */
-  knownIssues?: KnownIssue<Case, Out>[];
+  /** A bigint difference allowed in the field's own units: the size of the rounding steps only the contract makes */
+  toleranceUnits?: bigint | ((input: ParityInput<Case>) => bigint);
+  /** Why the field differs from the contract, only in the cases the issues explain */
+  knownIssues?: KnownIssues<Case>;
 };
 
 type ParitySpec<Case extends { label: string }, Out extends Record<string, Value>> = {
@@ -41,7 +57,7 @@ type ParitySpec<Case extends { label: string }, Out extends Record<string, Value
   app: (input: ParityInput<Case>) => Out | Promise<Out>;
   contract: (input: ParityInput<Case>) => Promise<Out>;
   /** Two bigints compare by their difference in bps, anything else must be equal */
-  fields: { [K in keyof Out]: Field<Case, Out> };
+  fields: { [K in keyof Out]: Field<Case> };
   /**
    * Situations the chain state or a scenario must produce at least once. The cases only aim at them, so without this
    * a pair would pass silently when, say, no deposit on this block has positive impact or a scenario didn't apply
@@ -58,9 +74,6 @@ type ParitySpec<Case extends { label: string }, Out extends Record<string, Value
 
 // The code a run measures, "-dirty" when it has uncommitted changes
 const codeVersion = execFileSync("git", ["describe", "--always", "--dirty"], { encoding: "utf8" }).trim();
-
-const getKnownIssues = <Case, Out>(field: Field<Case, Out>, state: string) =>
-  (field.knownIssues ?? []).filter((issue) => issue.scenario === undefined || issue.scenario.name === state);
 
 type Row = {
   state: string;
@@ -89,7 +102,7 @@ const formatValue = (value: Value) => (value === undefined ? "none" : String(val
 
 const formatRow = (row: Row) => `${row.market} / ${row.case}: ${row.failure}`;
 
-function compareField<Case, Out>(field: Field<Case, Out>, input: ParityInput<Case>, app: Value, contract: Value) {
+function compareField<Case>(field: Field<Case>, input: ParityInput<Case>, app: Value, contract: Value) {
   if (typeof app === "bigint" && typeof contract === "bigint") {
     const base = field.bpsOf ? field.bpsOf(input) : contract;
     const diffBps = toBps(app - contract, base);
@@ -98,7 +111,11 @@ function compareField<Case, Out>(field: Field<Case, Out>, input: ParityInput<Cas
         ? field.toleranceBps(input)
         : field.toleranceBps ?? DEFAULT_TOLERANCE_BPS;
 
-    return Math.abs(diffBps) <= toleranceBps ? { diffBps } : { diffBps, failure: `${diffBps} bps` };
+    const toleranceUnits =
+      typeof field.toleranceUnits === "function" ? field.toleranceUnits(input) : field.toleranceUnits ?? 0n;
+    const isWithinTolerance = Math.abs(diffBps) <= toleranceBps || bigMath.abs(app - contract) <= toleranceUnits;
+
+    return isWithinTolerance ? { diffBps } : { diffBps, failure: `${diffBps} bps` };
   }
 
   if (app === contract) {
@@ -106,6 +123,20 @@ function compareField<Case, Out>(field: Field<Case, Out>, input: ParityInput<Cas
   }
 
   return { diffBps: Infinity, failure: `the app says ${formatValue(app)}, the contract says ${formatValue(contract)}` };
+}
+
+function getExplainingIssues<Case>(
+  field: Field<Case>,
+  knownIssues: KnownIssues<Case>,
+  input: ParityInput<Case>,
+  app: Value,
+  contract: Value
+) {
+  const { withAllFixes, withNoFixes, reasons } = knownIssues.explain(input);
+  const fixedMatchesContract = !compareField(field, input, withAllFixes, contract).failure;
+  const appMatchesUnfixed = !compareField(field, input, app, withNoFixes).failure;
+
+  return fixedMatchesContract && appMatchesUnfixed ? reasons : [];
 }
 
 async function compareCase<Case extends { label: string }, Out extends Record<string, Value>>(
@@ -121,11 +152,10 @@ async function compareCase<Case extends { label: string }, Out extends Record<st
     const rows = fieldNames.map((field) => {
       const config = spec.fields[field];
       const comparison = compareField(config, input, app[field], contract[field]);
-      const knownIssues = comparison.failure
-        ? getKnownIssues(config, input.ctx.state)
-            .filter((issue) => issue.appliesTo?.(input, app, contract) ?? true)
-            .map((issue) => issue.reason)
-        : undefined;
+      const knownIssues =
+        comparison.failure && config.knownIssues
+          ? getExplainingIssues(config, config.knownIssues, input, app[field], contract[field])
+          : undefined;
 
       return { ...row, field, ...comparison, knownIssues };
     });
@@ -201,10 +231,10 @@ async function runPair<Case extends { label: string }, Out extends Record<string
         );
       }
 
-      getKnownIssues(config, state).forEach((issue) => {
-        const count = failures.filter((row) => row.knownIssues?.includes(issue.reason)).length;
+      config.knownIssues?.reasons.forEach((reason) => {
+        const count = failures.filter((row) => row.knownIssues?.includes(reason)).length;
 
-        console.log(`${state} / ${field}: known issue in ${count} cases: ${issue.reason}`);
+        console.log(`${state} / ${field}: known issue in ${count} cases: ${reason}`);
       });
     })
   );
@@ -236,16 +266,11 @@ export function parity<Case extends { label: string }, Out extends Record<string
 
     states.forEach((state) =>
       Object.entries(spec.fields).forEach(([field, config]) => {
-        const knownIssues = getKnownIssues(config, state);
         const getFailures = () =>
           result.rows.filter((row) => row.state === state && row.field === field && row.failure);
 
-        if (knownIssues.length === 0) {
+        if (!config.knownIssues) {
           it(`${state} / ${field} matches the contract`, () => expect(getFailures().map(formatRow)).toEqual([]));
-        } else if (knownIssues.some((issue) => !issue.appliesTo)) {
-          it.fails(`${state} / ${field} differs: known issues, not checked`, () =>
-            expect(getFailures().map(formatRow)).toEqual([])
-          );
         } else {
           it(`${state} / ${field} matches the contract apart from its known issues`, () => {
             const unexplained = getFailures().filter((row) => row.knownIssues!.length === 0);
@@ -256,19 +281,14 @@ export function parity<Case extends { label: string }, Out extends Record<string
       })
     );
 
-    // in any state: a scenario may be there to keep an issue out
-    Object.entries(spec.fields).forEach(([field, config]) =>
-      (config.knownIssues ?? [])
-        .filter((issue) => issue.appliesTo && !issue.occasional)
-        .forEach((issue) =>
-          it(`${field} still has the known issue: ${issue.reason}`, () => {
-            const explained = result.rows.filter(
-              (row) => row.field === field && row.knownIssues?.includes(issue.reason)
-            );
+    // in any state and field: an issue may show only in a scenario, or flip one field only near a threshold
+    const reasons = new Set(Object.values(spec.fields).flatMap((config) => config.knownIssues?.reasons ?? []));
+    reasons.forEach((reason) =>
+      it(`still has the known issue: ${reason}`, () => {
+        const explained = result.rows.filter((row) => row.knownIssues?.includes(reason));
 
-            expect(explained.length).toBeGreaterThan(0);
-          })
-        )
+        expect(explained.length).toBeGreaterThan(0);
+      })
     );
 
     it("the contract reverts on no case", () => expect(result.reverts).toEqual([]));

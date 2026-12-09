@@ -148,8 +148,21 @@ async function createParityContext(scenario: Scenario | undefined): Promise<Pari
   const { timestamp: blockTimestamp } = await client.getBlock({ blockNumber });
   const sdk = new GmxSdk({ ...arbitrumSdkConfig, account: undefined, rpcUrl: PARITY_RPC_URL, publicClient: client });
 
-  // The SDK keeps one Multicall per chain, made with the first GmxSdk, so its client would skip the scenario overrides
-  sdk.executeMulticall = (request): Promise<any> => new Multicall(sdk).call(request, MAX_TIMEOUT);
+  // The SDK keeps one Multicall per chain, made with the first GmxSdk, so its client would skip the scenario overrides.
+  // It also logs a failed call and returns the rest, so a market that fails to load would drop out of every pair
+  sdk.executeMulticall = async (request): Promise<any> => {
+    const result = await new Multicall(sdk).call(request, MAX_TIMEOUT);
+
+    if (!result.success) {
+      const failedCalls = Object.entries(result.errors).flatMap(([contractKey, calls]) =>
+        Object.keys(calls ?? {}).map((callKey) => `${contractKey}.${callKey}`)
+      );
+
+      throw new Error(`Multicall failed: ${failedCalls.join(", ")}`);
+    }
+
+    return result;
+  };
 
   if (scenario?.tickers) {
     const { tickers } = scenario;

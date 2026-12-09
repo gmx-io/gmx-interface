@@ -7,6 +7,7 @@ import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selec
 import {
   selectExternalSwapInputs,
   selectExternalSwapQuote,
+  selectExternalSwapRequestInputsKey,
   selectExternalSwapRequestResult,
   selectSetExternalSwapRequestResult,
   selectSetShouldFallbackToInternalSwap,
@@ -42,6 +43,7 @@ export function useExternalSwapHandler() {
   const swapToToken = useSelector(selectTradeboxSelectSwapToToken);
 
   const externalSwapInputs = useSelector(selectExternalSwapInputs);
+  const inputsKey = useSelector(selectExternalSwapRequestInputsKey);
   const shouldDebugValues = useShowDebugValues();
 
   const externalSwapQuote = useSelector(selectExternalSwapQuote);
@@ -72,6 +74,7 @@ export function useExternalSwapHandler() {
     slippage,
     gasPrice,
     strategy: externalSwapInputs?.strategy,
+    inputsKey,
     enabled: enabled && !isByToValue,
   });
 
@@ -133,6 +136,7 @@ export function useExternalSwapHandler() {
         amountIn: externalSwapInputs.amountIn,
         desiredAmountOut: externalSwapInputs.desiredAmountOut,
         slippage,
+        inputsKey,
       });
       if (!key) return;
 
@@ -163,6 +167,7 @@ export function useExternalSwapHandler() {
       swapToToken?.address,
       externalSwapInputs,
       slippage,
+      inputsKey,
       quote,
       quoteRequestKey,
       requestError,
