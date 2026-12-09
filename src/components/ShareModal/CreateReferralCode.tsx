@@ -321,7 +321,7 @@ function CreateReferralCodeMultichain({ onSuccess }: Props) {
           signer,
           callData: encodeFunctionData({
             abi: abis.IStargate,
-            functionName: "sendToken",
+            functionName: "send",
             args: [sendParams, quoteFromNativeFee(quoteResult.data.nativeFee), account],
           }),
           value,

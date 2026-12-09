@@ -16,8 +16,17 @@ type Result = {
 // Runs at the app shell for the connected wallet, so the exit warnings appear on every page and never
 // duplicate (a single instance), regardless of which SyntheticsStateContextProvider is mounted.
 export function useDelistingExitAnnouncements(): Result {
-  const { account, isLoading, positionMarkets, positionNames, positionCount, liquidityMarkets, liquidityNames } =
-    useDelistingExposure();
+  const {
+    account,
+    isLoading,
+    positionMarkets,
+    positionNames,
+    positionCount,
+    liquidityMarkets,
+    liquidityNames,
+    positionDeadline,
+    liquidityDeadline,
+  } = useDelistingExposure();
 
   const [, forceRerender] = useReducer((count: number) => count + 1, 0);
 
@@ -33,6 +42,8 @@ export function useDelistingExitAnnouncements(): Result {
         positionCount,
         liquidityMarkets,
         liquidityNames,
+        positionDeadline,
+        liquidityDeadline,
         now: Date.now(),
       })
     : [];

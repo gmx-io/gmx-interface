@@ -28,7 +28,17 @@ export type Position = {
   data: string;
   tradeId?: bigint;
   updatedAtSlot?: bigint;
+  /** Contracts 2.2.1 record these on a decrease that closes while the trader pnl cap binds */
+  realizedUncappedPnlUsd?: bigint;
+  realizedPnlUsd?: bigint;
+  cappedPnlPoolTokenAmount?: bigint;
+  cappedPnlAllowancePerPrice?: bigint;
 };
+
+export type PositionCappedPnlHistory = Pick<
+  Position,
+  "realizedUncappedPnlUsd" | "realizedPnlUsd" | "cappedPnlPoolTokenAmount" | "cappedPnlAllowancePerPrice"
+>;
 
 export type PositionInfo = Position & {
   marketInfo: MarketInfo | undefined;

@@ -23,6 +23,7 @@ import {
 } from "context/SyntheticsStateContext/hooks/positionSellerHooks";
 import {
   selectBlockTimestampData,
+  selectClosedMarkets,
   selectMarketsInfoData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
@@ -54,11 +55,12 @@ import {
   reportMultichainExpressSubmitError,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
+import { getIsMarketClosed } from "domain/synthetics/markets/utils";
 import { OrderType } from "domain/synthetics/orders";
 import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marginDeposit";
 import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
-import { formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
+import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
   getIsSplitReceiveAvailable,
@@ -83,14 +85,7 @@ import { useLocalizedMap } from "lib/i18n";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { initDecreaseOrderMetricData, sendOrderSubmittedMetric, sendTxnValidationErrorMetric } from "lib/metrics/utils";
-import {
-  expandDecimals,
-  formatAmountFree,
-  formatDeltaUsdParts,
-  formatPercentage,
-  formatTokenAmount,
-  parseValue,
-} from "lib/numbers";
+import { expandDecimals, formatAmountFree, formatDeltaUsdParts, formatPercentage, parseValue } from "lib/numbers";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useJsonRpcProvider } from "lib/rpc";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
@@ -98,7 +93,7 @@ import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
 import useWallet from "lib/wallets/useWallet";
 import { getContract } from "sdk/configs/contracts";
-import { convertTokenAddress, getToken, getTokenVisualMultiplier } from "sdk/configs/tokens";
+import { convertTokenAddress, getToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 import { DecreasePositionSwapType } from "sdk/utils/orders/types";
@@ -145,6 +140,7 @@ import SpinnerIcon from "img/ic_spinner.svg?react";
 
 import { MarginDestinationDialog } from "./MarginDestinationDialog";
 import { PositionSellerAdvancedRows } from "./PositionSellerAdvancedDisplayRows";
+import { useShouldPreselectGmxAccountCloseDestination } from "./useShouldPreselectGmxAccountCloseDestination";
 import { HighPriceImpactOrFeesWarningCard } from "../HighPriceImpactOrFeesWarningCard/HighPriceImpactOrFeesWarningCard";
 import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 import { getSplitReceiveSwapProfitFeeWarning } from "./SplitReceiveSwapProfitFeeWarning";
@@ -175,6 +171,8 @@ export function PositionSeller() {
   const hasOutdatedUi = useHasOutdatedUi();
   const multipleWalletExtensionsChainError = useMultipleWalletExtensionsChainError();
   const position = useSelector(selectPositionSellerPosition);
+  const closedMarkets = useSelector(selectClosedMarkets);
+  const isMarketClosed = getIsMarketClosed(closedMarkets, position?.marketAddress);
   const toToken = position?.indexToken;
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const settings = useSettings();
@@ -182,7 +180,9 @@ export function PositionSeller() {
   useInitCollateralCloseDestination();
   const defaultReceiveToGmxAccount = settings.receiveToGmxAccount ?? false;
   const [chosenReceiveToGmxAccount, setChosenReceiveToGmxAccount] = useState<boolean>();
-  const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? defaultReceiveToGmxAccount;
+  // not saved as the default and opens no prompt: it is not the user's choice
+  const [isGmxAccountPreselected, setIsGmxAccountPreselected] = useState(false);
+  const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? (isGmxAccountPreselected || defaultReceiveToGmxAccount);
   const effectiveIsReceiveToGmxAccount = isReceiveToGmxAccount && expressOrdersEnabled;
   const [isDestinationDialogVisible, setIsDestinationDialogVisible] = useState(false);
   const [dialogHidden, setDialogHidden] = useLocalStorageSerializeKey(
@@ -241,8 +241,7 @@ export function PositionSeller() {
   const closeSize = useCloseSizeInput({
     positionSizeInUsd: position?.sizeInUsd,
     positionSizeInTokens: position?.sizeInTokens,
-    indexTokenDecimals: position?.indexToken?.decimals ?? 18,
-    indexTokenSymbol: position?.indexToken?.symbol ?? "",
+    indexToken: toToken,
     initialPercentage: 100,
   });
 
@@ -289,6 +288,7 @@ export function PositionSeller() {
         closeSizeReset();
         setIsUsdgChosenInsteadOfUsdc(false);
         setChosenReceiveToGmxAccount(undefined);
+        setIsGmxAccountPreselected(false);
       }, 200);
     }
   }, [isVisible, resetPositionSeller, closeSizeReset]);
@@ -503,12 +503,13 @@ export function PositionSeller() {
   const { formId, isActiveForm } = useActiveForm();
 
   const {
-    expressParams,
-    isLoading: isExpressLoading,
+    expressParams: destinationExpressParams,
+    isLoading: isDestinationExpressLoading,
     isMultichainSubmitDisabled,
     expressParamsPromise,
     fastExpressParams,
     asyncExpressParams,
+    gasPaymentToken: destinationGasPaymentToken,
   } = useExpressOrdersParams({
     label: "Position Seller",
     orderParams: batchParams,
@@ -516,6 +517,33 @@ export function PositionSeller() {
     canSwitchGasPaymentToken: isActiveForm,
     gasPaymentTokenFallback: "skipApproval",
   });
+
+  const { shouldPreselect: shouldPreselectGmxAccount, isPending: isGmxAccountPreselectPending } =
+    useShouldPreselectGmxAccountCloseDestination({
+      isVisible,
+      isEnabled:
+        chainId === ARBITRUM &&
+        srcChainId === undefined &&
+        expressOrdersEnabled &&
+        chosenReceiveToGmxAccount === undefined &&
+        !isReceiveToGmxAccount &&
+        batchParams !== undefined,
+      orderParams: batchParams,
+      walletExpressOrdersParams: {
+        expressParams: destinationExpressParams,
+        isLoading: isDestinationExpressLoading,
+        gasPaymentToken: destinationGasPaymentToken,
+      },
+    });
+  // hides the wallet's insufficient-fee error until the GMX Account check settles
+  const expressParams = isGmxAccountPreselectPending ? undefined : destinationExpressParams;
+  const isExpressLoading = isDestinationExpressLoading || isGmxAccountPreselectPending;
+
+  useEffect(() => {
+    if (shouldPreselectGmxAccount) {
+      setIsGmxAccountPreselected(true);
+    }
+  }, [shouldPreselectGmxAccount]);
 
   const approvalTokens = useMemo(() => {
     const gasPaymentTokenToApprove = getGasPaymentTokenToApprove(expressParams);
@@ -549,6 +577,10 @@ export function PositionSeller() {
   const { error, bannerErrorName, errorDescription } = useMemo(() => {
     if (!position) {
       return {};
+    }
+
+    if (isMarketClosed) {
+      return { error: t`Market closed` };
     }
 
     const commonError = getCommonError({
@@ -592,6 +624,7 @@ export function PositionSeller() {
     decreaseError,
     expressParams,
     hasOutdatedUi,
+    isMarketClosed,
     isUsdcReceiveUnfillable,
     isSubmitting,
     position,
@@ -974,6 +1007,13 @@ export function PositionSeller() {
   );
 
   const buttonState = useMemo(() => {
+    if (isMarketClosed) {
+      return {
+        text: t`Market closed`,
+        disabled: !shouldDisableValidationForTesting,
+      };
+    }
+
     if (!isAllowanceLoaded) {
       return {
         text: t`Loading...`,
@@ -1050,6 +1090,7 @@ export function PositionSeller() {
     isAllowanceLoaded,
     isApproving,
     isExpressLoading,
+    isMarketClosed,
     isMultichainSubmitDisabled,
     localizedTradeModeLabels,
     localizedTradeTypeLabels,
@@ -1093,7 +1134,7 @@ export function PositionSeller() {
 
       syncCloseSizeWithField();
 
-      if (!latestSubmit.current.error) {
+      if (!latestSubmit.current.error && !latestSubmit.current.isButtonDisabled) {
         submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
         latestSubmit.current.onSubmit();
       }
@@ -1111,7 +1152,7 @@ export function PositionSeller() {
         label={(() => {
           if (!position) return t`Close`;
           const directionLabel = position.isLong ? t`Long` : t`Short`;
-          const tokenLabel = `${position.indexToken ? getTokenVisualMultiplier(position.indexToken) : ""}${position.indexToken?.symbol ?? ""}/USD`;
+          const tokenLabel = `${closeSize.tokenLabel}/USD`;
           const isFullClose = decreaseAmounts?.isFullClose ?? false;
           const actionLabel = isFullClose ? t`close` : t`decrease`;
           const isMarketMode = tradeMode === TradeMode.Market;
@@ -1149,16 +1190,15 @@ export function PositionSeller() {
                         closeSize.handleSizeToggle();
                       }
                     }}
-                    tokenSymbol={position?.indexToken?.symbol}
-                    alternateValue={(() => {
-                      if (closeSize.showSizeInTokens) {
-                        return <UsdValue usd={closeSize.closeSizeUsd} />;
-                      }
-                      if (!position || !toToken || position.sizeInUsd === 0n) return "0";
-                      const closeSizeInTokens = (closeSize.closeSizeUsd * position.sizeInTokens) / position.sizeInUsd;
-                      const visualMultiplier = BigInt(toToken.visualMultiplier ?? 1);
-                      return formatTokenAmount(closeSizeInTokens / visualMultiplier, toToken.decimals, toToken.symbol);
-                    })()}
+                    tokenSymbol={toToken?.symbol}
+                    tokenLabel={closeSize.tokenLabel}
+                    alternateValue={
+                      closeSize.showSizeInTokens ? (
+                        <UsdValue usd={closeSize.closeSizeUsd} />
+                      ) : (
+                        formatCloseSizeInTokens(position, closeSize.closeSizeUsd)
+                      )
+                    }
                     rightHeadline={
                       <button
                         type="button"
@@ -1172,7 +1212,7 @@ export function PositionSeller() {
                       </button>
                     }
                     qa="amount-input"
-                    maxDecimals={closeSize.showSizeInTokens ? position?.indexToken?.decimals ?? 18 : USD_DECIMALS}
+                    maxDecimals={closeSize.inputDecimals}
                   />
                   <MarginPercentageSlider value={closePercentage} onChange={closeSize.handleSliderChange} />
                 </div>
@@ -1275,7 +1315,7 @@ export function PositionSeller() {
                   </AlertInfoCard>
                 )}
 
-                {twapRecommendation && !isTwapBannerDismissed && (
+                {twapRecommendation && !isTwapBannerDismissed && !isMarketClosed && (
                   <ColorfulBanner color="blue" icon={InfoCircleIcon} onClose={() => setIsTwapBannerDismissed(true)}>
                     <div className="flex flex-col gap-8">
                       <span>

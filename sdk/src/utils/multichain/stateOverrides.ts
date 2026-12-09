@@ -1,4 +1,16 @@
-import type { Hex } from "viem";
+import {
+  encodeAbiParameters,
+  isAddressEqual,
+  keccak256,
+  maxUint256,
+  toHex,
+  zeroHash,
+  type Address,
+  type Hex,
+  type StateOverride,
+} from "viem";
+
+import { ARBITRUM } from "configs/chainIds";
 
 /**
  * Compiled bytecode for MockUnlimitedToken — used as ERC20 code override during
@@ -13,3 +25,40 @@ export const OVERRIDE_ERC20_BYTECODE: Hex =
  * Random storage slot used as a no-op state diff target (forces the runtime to load the override code).
  */
 export const RANDOM_SLOT = "0x23995301f0ea59f7cace2ae906341fc4662f3f5d23f124431ee3520d1070148c";
+
+// The USDT0 OFT burns and mints through the Arbitrum USDT0 token itself, which the mock doesn't implement, so that
+// token keeps its code and only its holders' balances are set (OpenZeppelin v4 ERC20Upgradeable `_balances`)
+const BALANCES_SLOT_TOKENS: Partial<Record<number, { address: Address; balancesSlot: bigint }[]>> = {
+  [ARBITRUM]: [{ address: "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9", balancesSlot: 51n }],
+};
+
+const SIMULATED_TOKEN_BALANCE = maxUint256 / 100n;
+
+/** The mock code gives every account an unlimited balance and allowance; a token that keeps its code gives only `holders` a balance */
+export function getUnlimitedTokenStateOverride(
+  chainId: number,
+  tokenAddress: string,
+  holders: string[]
+): StateOverride[number] {
+  const balancesSlot = BALANCES_SLOT_TOKENS[chainId]?.find((token) =>
+    isAddressEqual(token.address, tokenAddress as Address)
+  )?.balancesSlot;
+
+  if (balancesSlot === undefined) {
+    return {
+      address: tokenAddress as Address,
+      code: OVERRIDE_ERC20_BYTECODE,
+      state: [{ slot: RANDOM_SLOT, value: zeroHash }],
+    };
+  }
+
+  return {
+    address: tokenAddress as Address,
+    stateDiff: holders.map((holder) => ({
+      slot: keccak256(
+        encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [holder as Address, balancesSlot])
+      ),
+      value: toHex(SIMULATED_TOKEN_BALANCE, { size: 32 }),
+    })),
+  };
+}

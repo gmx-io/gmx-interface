@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 
 import { getTokenBySymbol } from "../../../sdk/src/configs/tokens";
 import { test } from "../fixtures/browser";
+import { selectNetwork } from "../fixtures/network";
 
 test("13.01 13.13 Discover cards open the GMX buy modal with this chain's GMX venues and the GM/GLV pool list", async ({
   page,
@@ -47,11 +48,15 @@ test("13.01 13.13 Discover cards open the GMX buy modal with this chain's GMX ve
   }
 });
 
-test("13.07 opportunity category shows exactly the cards tagged with it and survives reload", async ({ page }) => {
+test("13.07 opportunity category shows exactly the cards tagged with it and survives reload", async ({
+  page,
+  chainId,
+}) => {
   await page.goto("/earn/additional_opportunities/all");
+  if (chainId !== 42161) await selectNetwork(page, "Arbitrum");
   const names = page.getByRole("heading", { level: 3 });
   await expect(names.first()).toBeVisible();
-  const category = "Lending and borrowing";
+  const category = "Looping";
   // Each card's header row lists its category badges.
   const tagged = await names.evaluateAll(
     (headings, label) =>
@@ -66,9 +71,9 @@ test("13.07 opportunity category shows exactly the cards tagged with it and surv
   expect(tagged.length).toBeGreaterThan(0);
   expect(tagged.length).toBeLessThan(await names.count());
   await page.getByRole("button", { name: category, exact: true }).click();
-  await expect(page).toHaveURL(/additional_opportunities\/lending-and-borrowing$/);
+  await expect(page).toHaveURL(/additional_opportunities\/looping$/);
   await expect(names).toHaveText(tagged);
   await page.reload();
-  await expect(page).toHaveURL(/additional_opportunities\/lending-and-borrowing$/);
+  await expect(page).toHaveURL(/additional_opportunities\/looping$/);
   await expect(names).toHaveText(tagged);
 });
