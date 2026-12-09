@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAbFlagEnabled } from "config/ab";
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
+import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import {
   createPreparedSubmissionError,
@@ -130,6 +131,30 @@ const executed = {
 };
 
 describe("Solana order notification lifecycle", () => {
+  it("closes an unresolved notification after tracking ends without reporting a fill TRD-72", async () => {
+    vi.useFakeTimers();
+    try {
+      const view = mount();
+      const flow = events("tracking-ended");
+      act(() => view.callback(flow.step.Submitted()));
+      act(() => view.callback(flow.transaction.Confirmed({ signature: "creation", slot: 1n, trackingRequest })));
+      const { content, options } = latestToast();
+      const notification = render(<I18nProvider i18n={i18n}>{content as ReactElement}</I18nProvider>);
+      fakes.dismiss.mockClear();
+      await act(async () => vi.advanceTimersByTimeAsync(TOAST_AUTO_CLOSE_TIME));
+      expect(fakes.dismiss).not.toHaveBeenCalled();
+      await act(async () => fakes.watching!.finish());
+      expect(notification.container.textContent).toContain("Order outcome not confirmed");
+      expect(notification.container.textContent).not.toContain("Order filled");
+      expect(notification.container.querySelector("a")?.href).toContain("creation");
+      await act(async () => vi.advanceTimersByTimeAsync(TOAST_AUTO_CLOSE_TIME));
+      expect(fakes.dismiss).toHaveBeenCalledWith(options.toastId);
+      expect(fakes.refresh).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([true, false])("shows SOL insufficiency together with preparation recovery (Pay switched=%s)", (switched) => {
     fakes.switchPay.mockReturnValueOnce(switched);
     const view = mount();

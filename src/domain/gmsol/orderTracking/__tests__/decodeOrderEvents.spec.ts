@@ -160,7 +160,7 @@ describe("decodeOrderEvents", () => {
       [
         "Unsupported transaction version",
         (r) => {
-          r.receipt.version = 1;
+          r.receipt.version = 2;
         },
       ],
       [

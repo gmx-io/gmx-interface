@@ -24,7 +24,8 @@ export function SolanaOrderStatusNotification({
   const hasError = state.submission === "failed" || (state.execution === "cancelled" && !isOwnerCancel);
   const isCompleted =
     state.submission === "failed" ||
-    (state.submission === "submitted" && (!state.trackExecution || state.execution !== "unresolved"));
+    (state.submission === "submitted" &&
+      (!state.trackExecution || state.execution !== "unresolved" || !state.isTracking));
 
   useToastAutoClose(isCompleted, toastId);
 
