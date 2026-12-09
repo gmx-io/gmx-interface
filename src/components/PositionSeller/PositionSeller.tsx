@@ -60,6 +60,7 @@ import { OrderType } from "domain/synthetics/orders";
 import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marginDeposit";
 import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
+import { getTwapCloseOrders } from "domain/synthetics/orders/utils";
 import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
@@ -103,6 +104,7 @@ import {
   buildTwapOrdersPayloads,
   CreateOrderTxnParams,
   DecreasePositionOrderParams,
+  getCancelOrderParams,
 } from "sdk/utils/orderTransactions";
 import { TradeMode } from "sdk/utils/trade";
 import { getIsValidTwapParams } from "sdk/utils/twap";
@@ -302,6 +304,11 @@ export function PositionSeller() {
     [isMarket, decreaseAmounts?.isFullClose, positionOrders]
   );
 
+  const twapCloseOrders = useMemo(
+    () => (isMarket && decreaseAmounts?.isFullClose ? getTwapCloseOrders(positionOrders) : EMPTY_ARRAY),
+    [isMarket, decreaseAmounts?.isFullClose, positionOrders]
+  );
+
   useDebugExecutionPrice(chainId, {
     skip: true,
     marketInfo: position?.marketInfo,
@@ -472,7 +479,7 @@ export function PositionSeller() {
     return {
       createOrderParams,
       updateOrderParams: [],
-      cancelOrderParams: marginDepositCancelParams,
+      cancelOrderParams: [...marginDepositCancelParams, ...twapCloseOrders.flatMap(getCancelOrderParams)],
     };
   }, [
     account,
@@ -489,6 +496,7 @@ export function PositionSeller() {
     isMarket,
     isTwap,
     marginDepositCancelParams,
+    twapCloseOrders,
     marketsInfoData,
     numberOfParts,
     position,
@@ -1299,6 +1307,16 @@ export function PositionSeller() {
                       value={marginDepositCancelParams.length}
                       one="Closing will also cancel your pending margin deposit and return its funds."
                       other="Closing will also cancel your # pending margin deposits and return their funds."
+                    />
+                  </AlertInfoCard>
+                )}
+
+                {twapCloseOrders.length > 0 && (
+                  <AlertInfoCard hideClose>
+                    <Plural
+                      value={twapCloseOrders.length}
+                      one="Closing will also cancel the remaining parts of your TWAP order."
+                      other="Closing will also cancel the remaining parts of your # TWAP orders."
                     />
                   </AlertInfoCard>
                 )}

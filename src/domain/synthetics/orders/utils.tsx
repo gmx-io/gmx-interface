@@ -15,6 +15,7 @@ import {
   isSwapOrderType,
   isTriggerDecreaseOrderType,
   isTwapOrder,
+  isTwapPositionOrder,
   isTwapSwapOrder,
 } from "sdk/utils/orders";
 import { getIncreaseEvaluationIndexPrice } from "sdk/utils/prices";
@@ -304,6 +305,7 @@ export function getOrderErrors(p: {
   feeDiscountFactor?: bigint;
   resultingPositionMarginState?: PositionMarginState;
   closingPool?: ClosingPool;
+  hasIncreaseOrderForPosition?: boolean;
 }): { errors: OrderError[]; level: "error" | "warning" | undefined } {
   const { order, positionsInfoData, marketsInfoData, isSetAcceptablePriceImpactEnabled, jitLiquidityMap } = p;
 
@@ -338,6 +340,20 @@ export function getOrderErrors(p: {
       ),
       level: "warning",
       key: FROZEN_ORDER_ERROR_KEY,
+    });
+  }
+
+  // only auto-cancel orders are removed with the position; the rest stay live and execute on the next position
+  if (
+    positionsInfoData !== undefined &&
+    isTriggerDecreaseOrderType(order.orderType) &&
+    !p.hasIncreaseOrderForPosition &&
+    !Object.values(positionsInfoData).some((pos) => isOrderForPosition(order, pos.key))
+  ) {
+    errors.push({
+      msg: t`No open position for this order. It can execute on a new position you open in this market and direction with the same collateral. Cancel it if you don't need it.`,
+      level: "error",
+      key: "decreaseNoPosition",
     });
   }
 
@@ -672,6 +688,11 @@ function getTokenIndex(token: Token, referenceArray: string[]): number {
   return referenceArray.indexOf(
     token.wrappedAddress && referenceArray.includes(token.wrappedAddress) ? token.wrappedAddress : token.address
   );
+}
+
+// TWAP close parts are not auto-cancel orders: left after a full close, they execute against the next position
+export function getTwapCloseOrders(positionOrders: OrderInfo[]): OrderInfo[] {
+  return positionOrders.filter((order) => isTwapPositionOrder(order) && isDecreaseOrderType(order.orderType));
 }
 
 export function sortPositionOrders(

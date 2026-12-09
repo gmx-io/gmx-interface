@@ -149,13 +149,11 @@ function composeSubaccount({
   signedApproval: SignedSubaccountApproval | undefined;
   fallbackSignedApproval: SignedSubaccountApproval | undefined;
 }): Subaccount | undefined {
-  if (!config.isNew) {
+  if (!config.isNew || getIsLegacySubaccountConfig(config)) {
     return undefined;
   }
 
-  const contextSignedApproval = getIsLegacySubaccountConfig(config)
-    ? undefined
-    : signedApproval ?? (onchainData.active ? undefined : fallbackSignedApproval);
+  const contextSignedApproval = signedApproval ?? (onchainData.active ? undefined : fallbackSignedApproval);
 
   const subaccount: Subaccount = {
     address: config.address,
@@ -302,6 +300,8 @@ export type SubaccountState = {
   subaccountDeactivationFailureReason: SubaccountDeactivationFailureReason | undefined;
   subaccountDeactivationFailureTokenSymbol: string | undefined;
   subaccountLegacyRemovalState: SubaccountLegacyRemovalState | undefined;
+  // this browser still holds a legacy key whose session is listed onchain; enabling again replaces and removes it
+  isLegacySubaccountActive: boolean;
   updateSubaccountSettings: (params: {
     nextRemainigActions?: bigint;
     nextRemainingSeconds?: bigint;
@@ -407,6 +407,10 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
     subaccountConfig,
     subaccountData,
   ]);
+
+  const isLegacySubaccountActive = Boolean(
+    subaccountConfig && getIsLegacySubaccountConfig(subaccountConfig) && subaccountData?.active
+  );
 
   const hasActiveSubaccount = subaccount !== undefined;
   useEffect(
@@ -872,11 +876,14 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       nextRemainingSeconds?: bigint;
       nextIsGmxAccount?: boolean;
     }): Promise<boolean> {
-      if (!signer || !subaccount?.address || !provider || !account || !subaccountConfig) {
+      // a legacy key never trades, so any settings change replaces it with a new one
+      const isLegacyConfig = subaccountConfig !== undefined && getIsLegacySubaccountConfig(subaccountConfig);
+
+      if (!signer || (!subaccount?.address && !isLegacyConfig) || !provider || !account || !subaccountConfig) {
         return false;
       }
 
-      if (!getCanReuseSubaccount(subaccount, subaccountConfig)) {
+      if (!subaccount || !getCanReuseSubaccount(subaccount, subaccountConfig)) {
         return tryEnableSubaccount({
           remainingActions: nextRemainigActions,
           remainingSeconds: nextRemainingSeconds,
@@ -1149,6 +1156,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       subaccountDeactivationFailureReason,
       subaccountDeactivationFailureTokenSymbol,
       subaccountLegacyRemovalState,
+      isLegacySubaccountActive,
       updateSubaccountSettings,
       resetSubaccountApproval,
       invalidateSubaccountApproval,
@@ -1168,6 +1176,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
     subaccountDeactivationFailureReason,
     subaccountDeactivationFailureTokenSymbol,
     subaccountLegacyRemovalState,
+    isLegacySubaccountActive,
     updateSubaccountSettings,
     resetSubaccountApproval,
     invalidateSubaccountApproval,
@@ -1192,6 +1201,7 @@ const DISABLED_SUBACCOUNT_STATE: SubaccountState = {
   subaccountDeactivationFailureReason: undefined,
   subaccountDeactivationFailureTokenSymbol: undefined,
   subaccountLegacyRemovalState: undefined,
+  isLegacySubaccountActive: false,
   updateSubaccountSettings: async () => false,
   resetSubaccountApproval: () => undefined,
   invalidateSubaccountApproval: () => false,

@@ -4098,6 +4098,10 @@ msgstr "Staken gesendet"
 msgid "Net"
 msgstr "Netto"
 
+#: src/domain/synthetics/orders/utils.tsx
+msgid "No open position for this order. It can execute on a new position you open in this market and direction with the same collateral. Cancel it if you don't need it."
+msgstr "Für diese Order gibt es keine offene Position. Sie kann bei einer neuen Position ausgeführt werden, die Sie in diesem Markt und dieser Richtung mit derselben Sicherheit eröffnen. Brechen Sie sie ab, wenn Sie sie nicht benötigen."
+
 #: src/domain/tokens/insufficientApproval.tsx
 msgid "Approved {approved}, but {required} is required. Approve again or reduce the amount"
 msgstr "{approved} genehmigt, aber {required} erforderlich. Genehmigen Sie erneut oder verringern Sie den Betrag"
@@ -8035,6 +8039,10 @@ msgstr "{0, plural, one {Der Handel in Ihrem Pool für {markets} wechselt zu den
 msgid "Your rebates depend on your tier level, which you can view <0>here</0>. Getting a higher tier results in more rewards to you and a bigger discount for your traders."
 msgstr "Ihre Rückvergütungen hängen von Ihrer Stufe ab, die Sie <0>hier</0> einsehen können. Eine höhere Stufe bietet Ihnen mehr Belohnungen und Ihren Tradern einen größeren Rabatt."
 
+#: src/components/PositionSeller/PositionSeller.tsx
+msgid "{0, plural, one {Closing will also cancel the remaining parts of your TWAP order.} other {Closing will also cancel the remaining parts of your # TWAP orders.}}"
+msgstr "{0, plural, one {Das Schließen wird auch die verbleibenden Teile Ihrer TWAP-Order abbrechen.} other {Das Schließen wird auch die verbleibenden Teile Ihrer # TWAP-Orders abbrechen.}}"
+
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Swap token unavailable"
 msgstr "Kein Token zum Tauschen verfügbar"
@@ -9998,6 +10006,10 @@ msgstr "Die bestehende Position befindet sich im Pool {0}, aber dieser Pool verf
 msgid "Four ways in"
 msgstr "Vier Wege zur Integration"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "This order also withdraws {storedWithdrawalText} of collateral, set when it was created. An edit can't change this amount: after execution, leverage will be {storedWithdrawalLeverageText}. To withdraw a different amount, cancel the order and create a new one."
+msgstr "Diese Order hebt außerdem {storedWithdrawalText} Sicherheit ab, festgelegt bei ihrer Erstellung. Eine Bearbeitung kann diesen Betrag nicht ändern: Nach der Ausführung beträgt der Hebel {storedWithdrawalLeverageText}. Um einen anderen Betrag abzuheben, brechen Sie die Order ab und erstellen Sie eine neue."
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral factor"
 msgstr "Minimaler Sicherheitsfaktor"
@@ -10537,6 +10549,7 @@ msgstr "Guthaben"
 msgid "Force failures"
 msgstr "Fehler erzwingen"
 
+#: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/pages/UiPage/BannerTest.tsx
@@ -14421,6 +14434,10 @@ msgstr "LP-Pool"
 #: src/components/MarketSelector/MarketSelector.tsx
 msgid "No markets found"
 msgstr "Keine Märkte gefunden"
+
+#: src/components/TradeBox/ExpressTradingWarningCard.tsx
+msgid "One-Click Trading in this browser uses an outdated key. You're now using Express Trading."
+msgstr "One-Click Trading in diesem Browser verwendet einen veralteten Schlüssel. Sie verwenden jetzt Express Trading."
 
 #. Change against one day earlier
 #: src/pages/Stats/StatsOverview.tsx

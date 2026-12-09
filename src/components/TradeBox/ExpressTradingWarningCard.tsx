@@ -159,6 +159,7 @@ export function ExpressTradingWarningCard({
     shouldShowAllowedActionsWarning,
     shouldShowNativeTokenWarning,
     shouldShowWrapOrUnwrapWarning,
+    shouldShowLegacySubaccountWarning,
     shouldShowExpiredSubaccountWarning,
     shouldShowNonceExpiredWarning,
     shouldShowOutOfGasPaymentBalanceWarning,
@@ -173,6 +174,7 @@ export function ExpressTradingWarningCard({
     dismissExpiredSubaccountWarning,
     dismissAllowedActionsWarning,
     dismissNonceExpiredWarning,
+    dismissLegacySubaccountWarning,
   } = useExpressTradingWarnings({
     expressParams,
     payTokenAddress,
@@ -301,6 +303,13 @@ export function ExpressTradingWarningCard({
         {wrappedToken.symbol} instead.
       </Trans>
     );
+  } else if (shouldShowLegacySubaccountWarning) {
+    onClick = handleUpdateSubaccountSettings;
+    onCloseClick = dismissLegacySubaccountWarning;
+    icon = OneClickIcon;
+    color = "blue";
+    content = <Trans>One-Click Trading in this browser uses an outdated key. You're now using Express Trading.</Trans>;
+    buttonText = <Trans>Re-enable</Trans>;
   } else if (shouldShowAllowedActionsWarning) {
     onClick = handleUpdateSubaccountSettings;
     onCloseClick = dismissAllowedActionsWarning;

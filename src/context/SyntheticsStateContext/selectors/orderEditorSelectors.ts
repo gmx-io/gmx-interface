@@ -20,6 +20,7 @@ import {
   isSwapOrder,
   isSwapOrderType,
   isTriggerDecreaseOrderType,
+  isTwapOrder,
   OrderInfo,
   OrderType,
   PositionOrderInfo,
@@ -43,6 +44,7 @@ import {
   TradeType,
   getAcceptablePriceInfo,
   getDecreasePositionAmounts,
+  getNextPositionValuesForDecreaseTrade,
   getSwapPathOutputAddresses,
   getTradeFees,
 } from "domain/synthetics/trade";
@@ -260,6 +262,15 @@ export const selectOrderEditorExistingPosition = createSelector((q) => {
   return positionInfo;
 });
 
+// a TP/SL withdraws the collateral it stored at creation, and 2.2.1 updateOrder can't change that amount
+const selectOrderEditorStoredWithdrawalPosition = createSelector((q) => {
+  const order = q(selectOrderEditorOrder);
+  if (!order || !isTriggerDecreaseOrderType(order.orderType) || isTwapOrder(order)) return undefined;
+
+  const position = q(selectOrderEditorExistingPosition);
+  return position?.marketInfo.tradeMath === "gmsol" ? undefined : position;
+});
+
 export const selectOrderEditorReceiveTokens = createSelector((q) => {
   const order = q(selectOrderEditorOrder);
   if (!order || !isPositionOrder(order) || !isTriggerDecreaseOrderType(order.orderType) || order.swapPath.length > 0) {
@@ -412,11 +423,12 @@ const selectOrderEditorDecreaseProjection = createSelector((q) => {
     isSetAcceptablePriceImpactEnabled,
     forceDecreaseSwapType: q(selectOrderEditorDecreasePositionSwapType),
   };
-  if (existingPosition && market.tradeMath !== "gmsol" && q(selectOrderEditorReceiveTokens)) {
+  const storedWithdrawalPosition = q(selectOrderEditorStoredWithdrawalPosition);
+  if (storedWithdrawalPosition) {
     return getStoredTriggerDecreaseQuote({
       ...params,
-      collateralToken: existingPosition.collateralToken,
-      position: existingPosition,
+      collateralToken: storedWithdrawalPosition.collateralToken,
+      position: storedWithdrawalPosition,
       storedCollateralDeltaAmount: order.initialCollateralDeltaAmount,
     });
   }
@@ -996,9 +1008,63 @@ export const selectOrderEditorIsRemainingPositionAboveMaxLeverage = createSelect
   return marginState?.isLiquidatable === true;
 });
 
+export const selectOrderEditorStoredWithdrawalWarning = createSelector((q) => {
+  const order = q(selectOrderEditorOrder);
+  const position = q(selectOrderEditorStoredWithdrawalPosition);
+  const sizeDeltaUsd = q(selectOrderEditorSizeDeltaUsd);
+
+  if (
+    !order ||
+    !position ||
+    order.initialCollateralDeltaAmount <= 0n ||
+    sizeDeltaUsd === getPositionCloseSizeDeltaUsdForDisplay(order.sizeDeltaUsd, position.sizeInUsd)
+  ) {
+    return undefined;
+  }
+
+  const projection = q(selectOrderEditorDecreaseProjection);
+  const { minCollateralUsd } = q(makeSelectPositionConstants(order.marketAddress));
+  const withdrawalAmount = projection?.marginState?.collateralDeltaAmount;
+
+  if (!projection || withdrawalAmount === undefined || withdrawalAmount <= 0n || minCollateralUsd === undefined) {
+    return undefined;
+  }
+
+  const { decreaseAmounts } = projection;
+  const nextPositionValues = getNextPositionValuesForDecreaseTrade({
+    existingPosition: position,
+    marketInfo: position.marketInfo,
+    collateralToken: position.collateralToken,
+    sizeDeltaUsd: decreaseAmounts.sizeDeltaUsd,
+    sizeDeltaInTokens: decreaseAmounts.sizeDeltaInTokens,
+    estimatedPnl: decreaseAmounts.estimatedPnl,
+    realizedPnl: decreaseAmounts.realizedPnl,
+    collateralDeltaUsd: decreaseAmounts.collateralDeltaUsd,
+    collateralDeltaAmount: decreaseAmounts.collateralDeltaAmount,
+    payedRemainingCollateralUsd: decreaseAmounts.payedRemainingCollateralUsd,
+    payedRemainingCollateralAmount: decreaseAmounts.payedRemainingCollateralAmount,
+    proportionalPendingImpactDeltaUsd: decreaseAmounts.proportionalPendingImpactDeltaUsd,
+    showPnlInLeverage: q(selectIsPnlInLeverage),
+    isLong: position.isLong,
+    minCollateralUsd,
+    userReferralInfo: q(selectUserReferralInfo),
+    feeDiscountFactor: q(selectFeeDiscountFactor),
+    // the validated withdrawal already has the impact diff taken off, as the contract does once
+    priceImpactDiffUsd: 0n,
+    collateralPrice: decreaseAmounts.collateralPrice,
+  });
+
+  return {
+    withdrawalAmount,
+    collateralToken: position.collateralToken,
+    nextLeverage: nextPositionValues.nextLeverage,
+  };
+});
+
 export const selectOrderEditorReceiveOutputs = createSelector((q): DecreaseReceiveOutput[] => {
   const order = q(selectOrderEditorOrder);
-  if (!order || !q(selectOrderEditorReceiveTokens) || !q(selectOrderEditorExistingPosition)) return EMPTY_ARRAY;
+  // the quote is in the collateral token, so it can't show what a swap path pays out
+  if (!order || order.swapPath.length > 0 || !q(selectOrderEditorStoredWithdrawalPosition)) return EMPTY_ARRAY;
 
   return getDecreaseReceiveOutputs({
     decreaseAmounts: q(selectOrderEditorDecreaseAmounts),

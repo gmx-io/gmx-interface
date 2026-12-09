@@ -1,11 +1,14 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { expandDecimals } from "lib/numbers";
+import { expandDecimals, MaxUint256 } from "lib/numbers";
 import { OrderType, type PositionOrderInfo } from "sdk/utils/orders/types";
+import { parseContractPrice } from "sdk/utils/tokens";
+
+const settings = vi.hoisted(() => ({ isSetAcceptablePriceImpactEnabled: true }));
 
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ isSetAcceptablePriceImpactEnabled: true }),
+  useSettings: () => settings,
 }));
 
 import { useOrderEditorState, type OrderEditorState } from "../useOrderEditorState";
@@ -106,5 +109,161 @@ describe("order editor acceptable price", () => {
     act(() => state.setTriggerPriceInputValue(triggerPriceInputValue));
 
     expect(state.acceptablePrice).toBe(expected);
+  });
+});
+
+describe("order editor acceptable price after an edit", () => {
+  afterEach(() => {
+    cleanup();
+    settings.isSetAcceptablePriceImpactEnabled = true;
+  });
+
+  const usd = (value: number) => expandDecimals(Math.round(value * 100), 28);
+  // the bound keeps its distance from the trigger in percent
+  const moved = (stored: number, from: number, to: number) => (usd(stored) * usd(to)) / usd(from);
+  // a max the contract stores comes back multiplied by 10^decimals
+  const storedMax = parseContractPrice(MaxUint256, 18);
+
+  type EditedOrder = { orderType: OrderType; isLong: boolean; trigger: number; stored: bigint };
+
+  function edit(
+    { orderType, isLong, trigger, stored }: EditedOrder,
+    triggerPriceInputValue: string,
+    impactBps?: bigint
+  ) {
+    const edited = {
+      key: "edited",
+      isLong,
+      orderType,
+      triggerPrice: usd(trigger),
+      acceptablePrice: stored,
+      sizeDeltaUsd: usd(10_000),
+      indexToken: { decimals: 18, visualMultiplier: 1 },
+    } as unknown as PositionOrderInfo;
+
+    function EditedOrderHarness() {
+      state = useOrderEditorState({ [edited.key]: edited });
+      return null;
+    }
+
+    render(<EditedOrderHarness />);
+    act(() => state.setEditingOrderState({ orderKey: edited.key, source: "PositionsList" }));
+    act(() => {
+      state.setTriggerPriceInputValue(triggerPriceInputValue);
+      state.setSizeInputValue("5000");
+    });
+    if (impactBps !== undefined) act(() => state.setAcceptablePriceImpactBps(impactBps));
+
+    return state.acceptablePrice;
+  }
+
+  // the keeper executes a long decrease or a short increase at a price at or above the acceptable price, the other
+  // two at or below it, so a buy at 0 or a sell at max never executes
+  it.each(
+    [
+      {
+        name: "a size-only edit keeps the bound",
+        orderType: OrderType.LimitIncrease,
+        isLong: true,
+        trigger: 3000,
+        stored: usd(3009),
+        field: "3000",
+        signed: usd(3009),
+      },
+      {
+        name: "a moved stop-loss trigger moves the bound",
+        orderType: OrderType.StopLossDecrease,
+        isLong: true,
+        trigger: 1643.99,
+        stored: usd(1561.8),
+        field: "1512.48",
+        signed: moved(1561.8, 1643.99, 1512.48),
+      },
+      {
+        name: "a moved take-profit trigger moves the bound",
+        orderType: OrderType.LimitDecrease,
+        isLong: true,
+        trigger: 2000,
+        stored: usd(1990),
+        field: "2020",
+        signed: moved(1990, 2000, 2020),
+      },
+      {
+        name: "a moved short stop-increase trigger moves the bound",
+        orderType: OrderType.StopIncrease,
+        isLong: false,
+        trigger: 1500,
+        stored: usd(1485),
+        field: "1450",
+        signed: moved(1485, 1500, 1450),
+      },
+      {
+        name: "an unbounded long stop-loss stays unbounded",
+        orderType: OrderType.StopLossDecrease,
+        isLong: true,
+        trigger: 1600,
+        stored: 0n,
+        field: "1500",
+        signed: 0n,
+      },
+      {
+        name: "a size-only edit keeps a stored max as it is",
+        orderType: OrderType.StopLossDecrease,
+        isLong: false,
+        trigger: 1500,
+        stored: storedMax,
+        field: "1500",
+        signed: storedMax,
+      },
+      {
+        name: "an unbounded short take-profit stays unbounded",
+        orderType: OrderType.LimitDecrease,
+        isLong: false,
+        trigger: 1500,
+        stored: storedMax,
+        field: "1400",
+        signed: MaxUint256,
+      },
+      {
+        name: "a short take-profit stored with 0 gets an executable bound",
+        orderType: OrderType.LimitDecrease,
+        isLong: false,
+        trigger: 1500,
+        stored: 0n,
+        field: "1400",
+        signed: MaxUint256,
+      },
+      {
+        name: "a long stop-loss stored with max gets an executable bound",
+        orderType: OrderType.StopLossDecrease,
+        isLong: true,
+        trigger: 1600,
+        stored: storedMax,
+        field: "1500",
+        signed: 0n,
+      },
+    ].flatMap((row) => [false, true].map((isImpactSettingOn) => ({ ...row, isImpactSettingOn })))
+  )("$name, impact setting on: $isImpactSettingOn", ({ isImpactSettingOn, field, signed, ...editedOrder }) => {
+    settings.isSetAcceptablePriceImpactEnabled = isImpactSettingOn;
+    expect(edit(editedOrder, field)).toBe(signed);
+  });
+
+  it.each([
+    { isImpactSettingOn: true, signed: (usd(3000) * 10050n) / 10000n },
+    { isImpactSettingOn: false, signed: usd(3009) },
+  ])(
+    "signs a typed 50 bps impact only with the impact setting on: $isImpactSettingOn",
+    ({ isImpactSettingOn, signed }) => {
+      settings.isSetAcceptablePriceImpactEnabled = isImpactSettingOn;
+      const limitIncrease = { orderType: OrderType.LimitIncrease, isLong: true, trigger: 3000, stored: usd(3009) };
+      expect(edit(limitIncrease, "3000", 50n)).toBe(signed);
+    }
+  );
+
+  // the stop-loss of a real Arbitrum position moved 8 % down; on a fork the keeper executed it at $1,511.93
+  it("signs a moved stop-loss bound the keeper can execute", () => {
+    settings.isSetAcceptablePriceImpactEnabled = false;
+    const stopLoss = { orderType: OrderType.StopLossDecrease, isLong: true, trigger: 1643.99, stored: usd(1561.8) };
+    expect(usd(1511.93) >= edit(stopLoss, "1512.48")).toBe(true);
   });
 });

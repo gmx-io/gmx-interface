@@ -83,6 +83,7 @@ export const MARKET_LIST_KEY = hashString("MARKET_LIST");
 export const POSITION_LIST_KEY = hashString("POSITION_LIST");
 export const ORDER_LIST_KEY = hashString("ORDER_LIST");
 export const ACCOUNT_ORDER_LIST_KEY = hashString("ACCOUNT_ORDER_LIST");
+export const ACCOUNT_POSITION_LIST_KEY = hashString("ACCOUNT_POSITION_LIST");
 export const CLAIMABLE_FUNDING_AMOUNT = hashString("CLAIMABLE_FUNDING_AMOUNT");
 export const VIRTUAL_TOKEN_ID_KEY = hashString("VIRTUAL_TOKEN_ID");
 export const VIRTUAL_MARKET_ID_KEY = hashString("VIRTUAL_MARKET_ID");
@@ -333,6 +334,10 @@ export function swapOrderGasLimitKey() {
 
 export function accountOrderListKey(account: string) {
   return hashData(["bytes32", "address"], [ACCOUNT_ORDER_LIST_KEY, account]);
+}
+
+export function accountPositionListKey(account: string) {
+  return hashData(["bytes32", "address"], [ACCOUNT_POSITION_LIST_KEY, account]);
 }
 
 export function minCollateralFactorKey(market: string) {

@@ -11,6 +11,7 @@ import {
   isTwapOrder,
   sortPositionOrders,
 } from "domain/synthetics/orders";
+import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import {
   getOrderDecreaseRemainingPositionMarginState,
   getOrderIncreaseNextPositionValues,
@@ -269,6 +270,13 @@ export const makeSelectOrderErrorByOrderKey = createSelectorFactory(
       const { minCollateralUsd } = q(makeSelectPositionConstants(orderInfo.marketAddress));
       const userReferralInfo = q(selectUserReferralInfo);
 
+      // TP/SL placed with a pending increase wait for the position it opens
+      const hasIncreaseOrderForPosition =
+        isTriggerDecreaseOrderType(orderInfo.orderType) &&
+        q(makeSelectOrdersByPositionKey(getOrderPositionKey(orderInfo))).some(
+          (order) => isIncreaseOrderType(order.orderType) && !isMarginDepositOrder(order)
+        );
+
       const { errors, level } = getOrderErrors({
         order: orderInfo,
         positionsInfoData,
@@ -281,6 +289,7 @@ export const makeSelectOrderErrorByOrderKey = createSelectorFactory(
         feeDiscountFactor: q(selectFeeDiscountFactor),
         resultingPositionMarginState,
         closingPool: q(makeSelectOrderClosingPool(orderId)),
+        hasIncreaseOrderForPosition,
       });
 
       return { errors, level };
