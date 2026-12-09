@@ -42,6 +42,9 @@ export function useSetOrdersAutoCancelByQueryParams() {
         return;
       }
 
+      // orders still loading: an empty list now would drop the link without converting anything
+      if (!ordersInfoData) return;
+
       const allowedAutoCancelOrders = Number(maxAutoCancelOrders);
 
       const tpSlOrders = Object.values(ordersInfoData || {}).filter(

@@ -302,7 +302,6 @@ export type SubaccountState = {
   subaccountLegacyRemovalState: SubaccountLegacyRemovalState | undefined;
   // this browser still holds a legacy key whose session is listed onchain; enabling again replaces and removes it
   isLegacySubaccountActive: boolean;
-  // the onchain status of the legacy key in this browser is still loading
   isLegacySubaccountStatusLoading: boolean;
   updateSubaccountSettings: (params: {
     nextRemainigActions?: bigint;

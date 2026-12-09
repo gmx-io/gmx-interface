@@ -6,11 +6,15 @@ import { MaxUint256 } from "lib/numbers";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { abis } from "sdk/abis";
 import type { ContractsChainId } from "sdk/configs/chains";
-import { getOrderKeys, isIncreaseOrderType, isOrderForPosition, isTriggerDecreaseOrderType } from "sdk/utils/orders";
+import { getOrderKeys, isOrderForPosition, isTriggerDecreaseOrderType } from "sdk/utils/orders";
 import type { OrderInfo, OrdersInfoData, PositionOrderInfo } from "sdk/utils/orders/types";
-import { getPositionKey } from "sdk/utils/positions";
 
-import { isMarginDepositOrder } from "./marginDeposit";
+import {
+  canOpenPosition,
+  getEntryCollateralAddress,
+  getEntryPositionKey,
+  isEntryOrderForPosition,
+} from "./entryOrders";
 
 type OrphanedTriggerOrders = {
   account: string;
@@ -70,25 +74,6 @@ export function getTriggerOrdersOrphanedByCancel({
   }
 
   return [...orphanedByPosition.values()];
-}
-
-function canOpenPosition(order: OrderInfo) {
-  return isIncreaseOrderType(order.orderType) && !isMarginDepositOrder(order);
-}
-
-// not isOrderForPosition: it skips the collateral of market orders
-export function isEntryOrderForPosition(order: OrderInfo, positionKey: string) {
-  return canOpenPosition(order) && getEntryPositionKey(order as PositionOrderInfo) === positionKey;
-}
-
-function getEntryCollateralAddress({ targetCollateralToken }: PositionOrderInfo) {
-  return targetCollateralToken.isNative && targetCollateralToken.wrappedAddress
-    ? targetCollateralToken.wrappedAddress
-    : targetCollateralToken.address;
-}
-
-function getEntryPositionKey(order: PositionOrderInfo) {
-  return getPositionKey(order.account, order.marketAddress, getEntryCollateralAddress(order), order.isLong);
 }
 
 // The orders list lags behind the chain: it leaves orders out (a new order until the next update, a market order for

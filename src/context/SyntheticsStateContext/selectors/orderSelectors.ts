@@ -11,7 +11,7 @@ import {
   isTwapOrder,
   sortPositionOrders,
 } from "domain/synthetics/orders";
-import { isEntryOrderForPosition } from "domain/synthetics/orders/orphanedTriggerOrders";
+import { isEntryOrderForPosition } from "domain/synthetics/orders/entryOrders";
 import {
   getOrderDecreaseRemainingPositionMarginState,
   getOrderIncreaseNextPositionValues,

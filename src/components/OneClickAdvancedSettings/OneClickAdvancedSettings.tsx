@@ -7,6 +7,7 @@ import {
   MAX_ONE_CLICK_SESSION_ACTIONS,
   MAX_ONE_CLICK_SESSION_DAYS,
 } from "config/oneClickTrading";
+import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
 import { useBigNumberInput } from "domain/synthetics/common/useBigNumberInput";
 import { getRemainingSubaccountActions, getRemainingSubaccountSeconds } from "domain/synthetics/subaccount";
@@ -50,6 +51,7 @@ export function OneClickAdvancedSettings() {
     isLegacySubaccountActive,
     isLegacySubaccountStatusLoading,
   } = useSubaccountContext();
+  const { expressOrdersEnabled } = useSettings();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const { displayValue: remainingActionsString, setDisplayValue: setRemainingActionsString } = useBigNumberInput(
@@ -99,13 +101,16 @@ export function OneClickAdvancedSettings() {
     const isInvalid =
       (remainingActions === 0n || remainingSeconds === 0n) && !getCanReuseSubaccount(subaccount, subaccountConfig);
 
-    // a legacy key's status decides whether Save replaces the key or keeps the limits for later
-    return notChanged || isTooLarge || isInvalid || isLegacySubaccountStatusLoading;
-  }, [subaccount, subaccountConfig, currentLimits, nextLimits, isLegacySubaccountStatusLoading]);
+    // in Express a legacy key's status decides whether Save replaces the key or keeps the limits for later
+    return notChanged || isTooLarge || isInvalid || (expressOrdersEnabled && isLegacySubaccountStatusLoading);
+  }, [subaccount, subaccountConfig, currentLimits, nextLimits, expressOrdersEnabled, isLegacySubaccountStatusLoading]);
 
   const handleSave = useCallback(() => {
-    // an active legacy key is replaced right away: limits kept only in memory are lost on reload
-    if (!subaccount && !isLegacySubaccountActive) {
+    // in Express an active legacy key is replaced right away: limits kept only in memory are lost on reload.
+    // In Classic a new key would turn One-Click on, so the limits are only kept
+    const shouldReplaceLegacyKey = expressOrdersEnabled && isLegacySubaccountActive;
+
+    if (!subaccount && !shouldReplaceLegacyKey) {
       setInitialSettings(nextLimits);
       return;
     }
@@ -114,7 +119,14 @@ export function OneClickAdvancedSettings() {
       nextRemainigActions: nextLimits.remainingActions,
       nextRemainingSeconds: nextLimits.remainingSeconds,
     });
-  }, [subaccount, isLegacySubaccountActive, nextLimits, updateSubaccountSettings, setInitialSettings]);
+  }, [
+    subaccount,
+    expressOrdersEnabled,
+    isLegacySubaccountActive,
+    nextLimits,
+    updateSubaccountSettings,
+    setInitialSettings,
+  ]);
 
   useEffect(
     function initSettings() {
