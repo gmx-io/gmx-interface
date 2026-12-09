@@ -12,6 +12,7 @@ import { helperToast } from "lib/helperToast";
 import { SetAutoCloseOrdersAction } from "lib/metrics";
 import { emitMetricCounter } from "lib/metrics/emitMetricEvent";
 import useSearchParams from "lib/useSearchParams";
+import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
 import useWallet from "lib/wallets/useWallet";
 import { getAutoCancelOrdersCount, getOrderPositionKey } from "sdk/utils/orders";
 
@@ -29,16 +30,20 @@ export function useSetOrdersAutoCancelByQueryParams() {
   const { setPendingTxns } = usePendingTxns();
 
   const ordersInfoData = useSelector(selectOrdersInfoData);
-  const { signer } = useWallet();
+  const { signer, account } = useWallet();
+  const isWalletInitializing = useIsWalletInitializing();
 
   const { setOrdersAutoCancel } = searchParams;
 
   useEffect(
     function setOrdersAutoCloseByQueryParams() {
-      if (!setOrdersAutoCancel || maxAutoCancelOrders === undefined) return;
+      if (!setOrdersAutoCancel || maxAutoCancelOrders === undefined || isWalletInitializing) return;
 
       if (!signer) {
-        helperToast.error("Connect your wallet to proceed with orders conversion");
+        // a connected wallet gets its signer a moment later
+        if (!account) {
+          helperToast.error("Connect your wallet to proceed with orders conversion");
+        }
         return;
       }
 
@@ -107,6 +112,16 @@ export function useSetOrdersAutoCancelByQueryParams() {
         history.replace({ search: query.toString() });
       }
     },
-    [setOrdersAutoCancel, ordersInfoData, signer, chainId, history, maxAutoCancelOrders, setPendingTxns]
+    [
+      setOrdersAutoCancel,
+      ordersInfoData,
+      signer,
+      account,
+      isWalletInitializing,
+      chainId,
+      history,
+      maxAutoCancelOrders,
+      setPendingTxns,
+    ]
   );
 }
