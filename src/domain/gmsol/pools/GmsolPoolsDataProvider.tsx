@@ -16,13 +16,12 @@ import { estimateGmsolPoolFees } from "./estimatePoolFees";
 import { getGmsolGlvMintable } from "./getGlvMintable";
 import { getGmsolPoolSellable } from "./getPoolSellable";
 import { useGmsolPools } from "./GmsolPoolsContext";
-import { useGmsolPoolFeeMetrics } from "./useGmsolPoolFeeMetrics";
+import { useGmsolPoolFeeMetrics, useGmsolPoolPeriodFeeMetrics } from "./useGmsolPoolFeeMetrics";
 
 const TIME_RANGES = ["7d", ...POOLS_TIME_RANGE_OPTIONS] as const;
 
-// Historical owner earnings and benchmark performance still need verified source contracts.
+// Owner earnings and the all-pools Performance list still need data support.
 const deferred = {
-  apy: { isLoading: false },
   performance: { performance: {}, error: undefined, isLoading: false },
   snapshots: { performanceSnapshots: {}, error: undefined, isLoading: false },
   earnings: {
@@ -39,6 +38,7 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
   const [storedTimeRange, setTimeRange] = useLocalStorageSerializeKey<PoolsTimeRange>("solana-pools-time-range", "7d");
   const timeRange = storedTimeRange && TIME_RANGES.some((range) => range === storedTimeRange) ? storedTimeRange : "7d";
   const fees = useGmsolPoolFeeMetrics();
+  const periodFees = useGmsolPoolPeriodFeeMetrics(timeRange);
   const estimatedFees = useMemo(
     () => estimateGmsolPoolFees(pools.progressiveDepositMarketTokensData, fees.marketsTokensApyData),
     [pools.progressiveDepositMarketTokensData, fees.marketsTokensApyData]
@@ -75,7 +75,7 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
   const value = useMemo((): PoolsData => {
     const base = {
       ...deferred,
-      apy: timeRange === "7d" ? fees : { isLoading: false },
+      apy: timeRange === "7d" ? fees : periodFees,
       earnings: {
         ...deferred.earnings,
         isEstimated365dFeesLoading: fees.isLoading || pools.isBalancesLoading,
@@ -108,6 +108,18 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
       mintable: mintable.value,
       error: base.error ?? sellable.error ?? mintable.error,
     };
-  }, [pools, markets, marketsError, address, timeRange, setTimeRange, sellable, mintable, fees, estimatedFees]);
+  }, [
+    pools,
+    markets,
+    marketsError,
+    address,
+    timeRange,
+    setTimeRange,
+    sellable,
+    mintable,
+    fees,
+    periodFees,
+    estimatedFees,
+  ]);
   return <PoolsDataProvider value={value}>{children}</PoolsDataProvider>;
 }

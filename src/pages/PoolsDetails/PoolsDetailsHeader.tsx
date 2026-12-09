@@ -3,6 +3,7 @@ import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { useCallback, useState } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
 import { usePoolsData } from "context/PoolsDetailsContext/PoolsDataContext";
 import {
@@ -93,8 +94,8 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, launchBoost }
     glvOrMarketInfo !== undefined &&
     marketToken !== undefined &&
     getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken);
-  const shouldShowApy =
-    !isPriceInvalid && ((apy !== undefined && apy !== 0n) || launchBoost !== undefined || isApyLoading);
+  const hasFeeApy = apy !== undefined && (apy !== 0n || isSolanaNetwork(networkId));
+  const shouldShowApy = !isPriceInvalid && (hasFeeApy || launchBoost !== undefined || isApyLoading);
 
   const { isMobile } = useBreakpoints();
 

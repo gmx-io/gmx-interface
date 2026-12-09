@@ -4,7 +4,7 @@ import Skeleton from "react-loading-skeleton";
 import { useHistory } from "react-router-dom";
 import { Area, AreaChart } from "recharts";
 
-import { ARBITRUM } from "config/chains";
+import { ARBITRUM, isSolanaNetwork } from "config/chains";
 import { ARBITRUM_USDG_GLV_ADDRESS } from "config/usdgPools";
 import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -267,7 +267,7 @@ export function GmListItem({
           <SyntheticsInfoRow
             label={<FeeApyLabel />}
             value={
-              isPriceInvalid ? (
+              isPriceInvalid || (isSolanaNetwork(networkId) && apy === undefined && !apyLoading) ? (
                 "N/A"
               ) : (
                 <AprInfo
@@ -303,7 +303,8 @@ export function GmListItem({
     ? formatPercentage(marketPerformance, { bps: false, signed: true, showPlus: false })
     : "N/A";
 
-  const shouldShowApy = !isPriceInvalid && ((apy !== undefined && apy !== 0n) || launchBoost !== undefined);
+  const hasFeeApy = apy !== undefined && (apy !== 0n || isSolanaNetwork(networkId));
+  const shouldShowApy = !isPriceInvalid && (hasFeeApy || launchBoost !== undefined);
 
   const apyValue = shouldShowApy ? (
     <AprInfo

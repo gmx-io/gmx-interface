@@ -5388,10 +5388,6 @@ msgstr "Ce portefeuille crée des signatures spécifiques à chaque réseau. App
 msgid "<0>Your wallet switched to a different account</0><1/><2>Signing on {0} requires the same account you started with. Instead of selecting another account, add {1} to your current one in your wallet, then try again.</2>"
 msgstr "<0>Votre portefeuille a changé de compte</0><1/><2>La signature sur {0} nécessite le compte avec lequel vous avez commencé. Plutôt que de sélectionner un autre compte, ajoutez {1} à votre compte actuel dans votre portefeuille, puis réessayez.</2>"
 
-#: src/components/MarketStats/SolanaPoolGraphs.tsx
-msgid "Additional historical pool metrics are unavailable."
-msgstr ""
-
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Turning off..."
 msgstr "Désactivation..."
@@ -6939,6 +6935,10 @@ msgstr "Aucun ordre en attente"
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "<0>No. GMX is self-custodial and permissionless — you connect a wallet and trade. No identity verification required.</0>"
 msgstr "<0>Non. GMX est non dépositaire et sans permission — vous connectez un portefeuille et vous tradez. Aucune vérification d'identité n'est requise.</0>"
+
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "GM price history uses prices implied by deposits."
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
@@ -13871,6 +13871,7 @@ msgstr "30 s"
 
 #: src/components/GmList/PerformanceLabel.tsx
 #: src/components/GmList/PerformanceLabel.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Annualized performance"
 msgstr "Performance annualisée"
 
