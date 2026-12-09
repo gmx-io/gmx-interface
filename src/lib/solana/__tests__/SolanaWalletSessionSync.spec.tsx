@@ -69,6 +69,7 @@ it.each([
     expect(result.address).toBe("selected");
     if (!supported) {
       expect(result.signTransaction).toBeUndefined();
+      expect(result.signAllTransactions).toBeUndefined();
       return;
     }
 
@@ -77,8 +78,25 @@ it.each([
     state.sign.mockResolvedValue({ signedTransaction });
     expect(await result.signTransaction!(transaction)).toEqual(signedTransaction);
     expect(state.sign).toHaveBeenCalledWith({ transaction, wallet, chain: mainnet });
+
+    const secondTransaction = Uint8Array.of(3);
+    const secondSigned = Uint8Array.of(4);
+    const featureSign = wallet.standardWallet.features[signOnly]!.signTransaction as ReturnType<typeof vi.fn>;
+    featureSign.mockResolvedValue([{ signedTransaction }, { signedTransaction: secondSigned }]);
+    expect(await result.signAllTransactions!([transaction, secondTransaction])).toEqual([
+      signedTransaction,
+      secondSigned,
+    ]);
+    expect(featureSign).toHaveBeenCalledTimes(1);
+    expect(featureSign).toHaveBeenCalledWith(
+      { account: wallet.standardWallet.accounts[1], transaction, chain: mainnet },
+      { account: wallet.standardWallet.accounts[1], transaction: secondTransaction, chain: mainnet }
+    );
+
     wallet.standardWallet.accounts = [];
     await expect(result.signTransaction!(transaction)).rejects.toThrow("Switch to a wallet");
+    await expect(result.signAllTransactions!([transaction, secondTransaction])).rejects.toThrow("Switch to a wallet");
     expect(state.sign).toHaveBeenCalledTimes(1);
+    expect(featureSign).toHaveBeenCalledTimes(1);
   }
 );

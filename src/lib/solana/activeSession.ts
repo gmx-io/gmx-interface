@@ -1,7 +1,7 @@
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import type { SolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
-type PublishedWallet = Pick<SolanaWalletSession, "address" | "signTransaction">;
+type PublishedWallet = Pick<SolanaWalletSession, "address" | "signTransaction" | "signAllTransactions">;
 
 export type ActiveSolanaSession = { readonly owner: string };
 
@@ -30,6 +30,10 @@ class SolanaActiveSession {
 
   getSigner() {
     return this.wallet?.signTransaction;
+  }
+
+  getBatchSigner() {
+    return this.wallet?.signAllTransactions;
   }
 
   getIsCurrent(session: ActiveSolanaSession) {

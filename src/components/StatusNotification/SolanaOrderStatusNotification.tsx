@@ -13,6 +13,37 @@ import { TransactionStatus, type TransactionStatusType } from "components/Transa
 import { StatusNotification } from "./StatusNotification";
 import { useToastAutoClose } from "./useToastAutoClose";
 
+function getSubmissionDisplay(
+  submission: SolanaOrderNotificationState["submission"],
+  operation: SolanaOrderNotificationState["operation"]
+): { text: JSX.Element; status: TransactionStatusType } {
+  const text =
+    submission === "submitted" ? (
+      operation === "update" ? (
+        <Trans>Order updated</Trans>
+      ) : operation === "cancel" ? (
+        <Trans>Order canceled</Trans>
+      ) : (
+        <Trans>Order request sent</Trans>
+      )
+    ) : submission === "failed" ? (
+      <Trans>Order request failed</Trans>
+    ) : submission === "unknown" ? (
+      <Trans>Order submission status unknown. Check the transaction before retrying.</Trans>
+    ) : (
+      <Trans>Sending order request...</Trans>
+    );
+  const status: TransactionStatusType =
+    submission === "submitted"
+      ? "success"
+      : submission === "failed"
+        ? "error"
+        : submission === "unknown"
+          ? "muted"
+          : "loading";
+  return { text, status };
+}
+
 export function SolanaOrderStatusNotification({
   state,
   toastId,
@@ -34,30 +65,7 @@ export function SolanaOrderStatusNotification({
     if (hasError && toast.isActive(toastId)) toast.update(toastId, { type: "error" });
   }, [hasError, toastId]);
 
-  const sendingText =
-    state.submission === "submitted" ? (
-      state.operation === "update" ? (
-        <Trans>Order updated</Trans>
-      ) : state.operation === "cancel" ? (
-        <Trans>Order canceled</Trans>
-      ) : (
-        <Trans>Order request sent</Trans>
-      )
-    ) : state.submission === "failed" ? (
-      <Trans>Order request failed</Trans>
-    ) : state.submission === "unknown" ? (
-      <Trans>Order submission status unknown. Check the transaction before retrying.</Trans>
-    ) : (
-      <Trans>Sending order request...</Trans>
-    );
-  const sendingStatus: TransactionStatusType =
-    state.submission === "submitted"
-      ? "success"
-      : state.submission === "failed"
-        ? "error"
-        : state.submission === "unknown"
-          ? "muted"
-          : "loading";
+  const { text: sendingText, status: sendingStatus } = getSubmissionDisplay(state.submission, state.operation);
   const executionStatus: TransactionStatusType =
     state.execution === "executed"
       ? "success"
@@ -76,19 +84,30 @@ export function SolanaOrderStatusNotification({
       <Trans>The order could not be executed</Trans>
     ) : undefined);
   const getTransactionUrl = (signature: string) => `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${signature}`;
+  const txnUrls = state.signatures.map(getTransactionUrl);
   const titles = state.orders.length
     ? state.orders.map((order) => getOrderStatusTitle(order))
     : [t`Previous order request`];
   const tokenSymbol = "SOL";
   return (
     <div className="StatusNotification-list">
-      {titles.map((title, index) => (
-        <StatusNotification key={index} title={title}>
-          <TransactionStatus
-            status={sendingStatus}
-            text={sendingText}
-            txnUrls={index === 0 ? state.signatures.map(getTransactionUrl) : undefined}
-          />
+      {titles.map((title, index) => {
+        const stepState = state.stepStates?.[index];
+        const rowDisplay = stepState ? getSubmissionDisplay(stepState.submission, state.operation) : undefined;
+        const rowTxnUrls = stepState
+          ? stepState.signature
+            ? [getTransactionUrl(stepState.signature)]
+            : undefined
+          : index === 0
+            ? txnUrls
+            : undefined;
+        return (
+          <StatusNotification key={index} title={title}>
+            <TransactionStatus
+              status={rowDisplay ? rowDisplay.status : sendingStatus}
+              text={rowDisplay ? rowDisplay.text : sendingText}
+              txnUrls={rowTxnUrls}
+            />
           {index === 0 && state.trackExecution && state.submission === "submitted" && (
             <TransactionStatus
               status={executionStatus}
@@ -113,8 +132,9 @@ export function SolanaOrderStatusNotification({
             </div>
           )}
           {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}
-        </StatusNotification>
-      ))}
+          </StatusNotification>
+        );
+      })}
     </div>
   );
 }
