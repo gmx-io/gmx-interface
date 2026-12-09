@@ -1,5 +1,6 @@
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
+import { useEffect } from "react";
 import { useCopyToClipboard } from "react-use";
 
 import { helperToast } from "lib/helperToast";
@@ -36,17 +37,26 @@ export function TopHolders({
   isLoading: boolean;
 }) {
   const { isMobile } = useBreakpoints();
-  const [, copyToClipboard] = useCopyToClipboard();
+  const [copyState, copyToClipboard] = useCopyToClipboard();
   const { currentPage, setCurrentPage, pageCount, currentData } = usePagination(
     "gt-top-holders",
     holders ?? [],
     PAGE_SIZE
   );
 
-  const copyLink = (code: string) => {
-    copyToClipboard(getGtReferralLink(code));
-    helperToast.success(t`Referral link copied to clipboard`);
-  };
+  // "Copied" only when the browser copied the link by itself. When copying failed or fell back to the browser's own
+  // copy prompt (which can be cancelled), the link is shown to copy by hand instead, as in the PWA copy card.
+  useEffect(() => {
+    const link = copyState.value;
+    if (!link) return;
+    if (!copyState.error && copyState.noUserInteraction) {
+      helperToast.success(t`Referral link copied to clipboard`);
+    } else {
+      helperToast.info(<ManualCopyLink link={link} />, { autoClose: false });
+    }
+  }, [copyState]);
+
+  const copyLink = (code: string) => copyToClipboard(getGtReferralLink(code));
 
   const hasRows = !isLoading && Boolean(holders?.length);
 
@@ -153,6 +163,18 @@ export function TopHolders({
           className="border-t-1/2 border-slate-600"
         />
       )}
+    </div>
+  );
+}
+
+// The link to select and copy by hand when the browser didn't copy it
+function ManualCopyLink({ link }: { link: string }) {
+  return (
+    <div className="flex flex-col gap-8">
+      <Trans>Select and copy the referral link</Trans>
+      <div className="text-body-small select-all break-all rounded-8 bg-slate-700 px-12 py-8 text-typography-primary">
+        {link}
+      </div>
     </div>
   );
 }
