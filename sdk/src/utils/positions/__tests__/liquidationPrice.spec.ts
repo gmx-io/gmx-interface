@@ -408,6 +408,7 @@ describe("EVM liquidation price", () => {
         }),
       });
       const collateralToken = getTokenData(tokensData, c.collateral)!;
+      const usdcPrices = getTokenData(tokensData, "USDC")!.prices;
       const h = "history" in c ? c.history : undefined;
       const markPrice = c.isLong ? minPrice : maxPrice;
       const thresholdUsd = bigMath.max(
@@ -449,6 +450,12 @@ describe("EVM liquidation price", () => {
               pnl = bigMath.clamp(allowanceUsd + pnl - realized, 0n, uncappedPnl);
             }
           }
+        }
+
+        // a profit is paid in the pnl token at its max price and valued at its min price
+        if (pnl > 0n) {
+          const [pnlTokenMin, pnlTokenMax] = c.isLong ? [btcMin, btcMax] : [usdcPrices.minPrice, usdcPrices.maxPrice];
+          pnl = (pnl * pnlTokenMin) / pnlTokenMax;
         }
 
         const pendingImpactUsd = usdByBtc(c.pendingImpactAmount, c.pendingImpactAmount > 0n ? btcMin : btcMax);

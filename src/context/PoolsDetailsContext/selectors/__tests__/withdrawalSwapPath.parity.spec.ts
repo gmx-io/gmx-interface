@@ -156,26 +156,10 @@ parity("withdrawal with a swap path (selectDepositWithdrawalAmounts) <-> a simul
   },
   contract: async (input) => ({ receiveAmount: await simulateWithdrawal(input) }),
   fields: {
-    receiveAmount: {
-      knownIssues: [
-        { reason: "marketTokenAmountToUsd prices GM at poolValueMax, the contract at the minimized pool value" },
-        {
-          reason:
-            "we take the fees on the USD output and round once, the contract floors the output and each fee to token units",
-        },
-        {
-          reason:
-            "getWithdrawalAmounts gives the swap its input in USD at the max price, getSwapStats turns it back into tokens at the min price: the swap input is too large by the token's spread",
-        },
-        {
-          reason:
-            "getSwapStats measures the impact on usdIn at the min price, the contract on amountIn at the mid price",
-        },
-        {
-          reason:
-            "we price the swap on the pool before the withdrawal, the contract after the withdrawal took its tokens",
-        },
-      ],
-    },
+    // three differences, each under 0.1 bps: the app takes the fees on the USD output and rounds once while the
+    // contract floors the output and each fee to token units, getSwapStats measures the impact on usdIn at the min
+    // price while the contract takes amountIn at the mid price, and the app prices the swap on the pool before the
+    // withdrawal while the contract swaps after the withdrawal took its tokens
+    receiveAmount: { toleranceBps: 0.1 },
   },
 });
