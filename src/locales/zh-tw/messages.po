@@ -6013,6 +6013,10 @@ msgstr "授權已取消"
 msgid "Stopping vesting returns <0>{0} esGMX</0> and <1>{1}</1> reserved staked tokens to your wallet. Vested GMX stays claimable. Depositing again restarts the {vestingDays}-day vesting."
 msgstr "停止歸屬會將 <0>{0} esGMX</0> 和 <1>{1}</1> 個保留的已質押代幣返還至您的錢包。已歸屬的 GMX 仍可領取。再次存入將重新開始 {vestingDays} 天的歸屬期。"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Updating wallet balances..."
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Positive factor"

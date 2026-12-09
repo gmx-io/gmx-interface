@@ -81,19 +81,18 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
         ))}
     </>
   );
-  const buttonLabel = state.busy
-    ? state.stage === "signing"
-      ? t`Waiting for wallet...`
-      : state.stage === "confirming"
-        ? t`Confirming...`
-        : t`Preparing transaction...`
-    : !state.hasAmount
-      ? t`Enter an amount`
-      : isShift
-        ? t`Shift GM`
-        : isDeposit
-          ? t`Buy ${state.isGlv ? "GLV" : "GM"}`
-          : t`Sell ${state.isGlv ? "GLV" : "GM"}`;
+  const actionLabel = isShift
+    ? t`Shift GM`
+    : isDeposit
+      ? t`Buy ${state.isGlv ? "GLV" : "GM"}`
+      : t`Sell ${state.isGlv ? "GLV" : "GM"}`;
+  let buttonLabel = actionLabel;
+  if (state.stage === "signing") buttonLabel = t`Waiting for wallet...`;
+  else if (state.stage === "confirming") buttonLabel = t`Confirming...`;
+  else if (state.stage === "executionPending") buttonLabel = t`Pool request confirmed. Waiting for execution.`;
+  else if (state.busy) buttonLabel = t`Preparing transaction...`;
+  else if (state.isBalanceSyncing) buttonLabel = t`Updating wallet balances...`;
+  else if (!state.hasAmount) buttonLabel = t`Enter an amount`;
   const receiveOutputs = state.receiveTokens.map(
     (token) =>
       state.outputs.find((output) => output.token.address === token.address) ?? {
@@ -278,11 +277,6 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
             </Checkbox>
           )}
           {warnings}
-          {state.stage === "executionPending" && (
-            <AlertInfo type="info">
-              <Trans>Pool request confirmed. Waiting for execution.</Trans>
-            </AlertInfo>
-          )}
           {state.unknownSignature && (
             <AlertInfo type="warning">
               <Trans>
