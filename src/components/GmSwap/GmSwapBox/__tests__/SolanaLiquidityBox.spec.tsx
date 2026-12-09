@@ -14,7 +14,7 @@ vi.mock("context/PoolsDetailsContext/selectors", () => ({
 }));
 vi.mock("context/PoolsDetailsContext/PoolsDataContext", () => ({ usePoolsData: () => ({}) }));
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({ selectMarketsInfoData: "markets" }));
-vi.mock(import("context/SyntheticsStateContext/utils"), async (importOriginal) => ({
+vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal()),
   useSelector: (key: string) => (key === "pending" ? source.pending : undefined),
 }));
