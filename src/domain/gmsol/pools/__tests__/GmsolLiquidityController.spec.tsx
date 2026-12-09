@@ -346,6 +346,12 @@ it("keeps terminal results on their GM or GLV pool while preserving wallet-wide 
   };
   view.rerender(<Consumer />);
   expect(state.stage).toBe("executionPending");
+  expect(state.onCheckStatus).toBeUndefined();
+  expect(state.canReview).toBe(false);
+
+  currentOperation = { ...currentOperation, stage: "unknown" };
+  view.rerender(<Consumer />);
+  expect(state.unknownSignature).toBe("pending-signature");
   expect(state.onCheckStatus).toBeDefined();
   expect(state.canReview).toBe(false);
 });
@@ -423,7 +429,7 @@ it("keeps the submitted request in view while balances change, then validates on
   setCollateralBalance(0n);
   view.rerender(<Consumer />);
   expect(state).toMatchObject({ stage: "executionPending", canReview: false, error: undefined });
-  expect(state.onCheckStatus).toBeDefined();
+  expect(state.onCheckStatus).toBeUndefined();
 
   mocks.selectors.selectPoolsDetailsOperation = Operation.Withdrawal;
   mocks.selectors.selectPoolsDetailsMarketOrGlvTokenInputValue = "1";
