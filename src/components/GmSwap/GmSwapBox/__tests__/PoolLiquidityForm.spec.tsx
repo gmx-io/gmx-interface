@@ -28,7 +28,7 @@ vi.mock("components/Button/Button", () => ({
 
 afterEach(cleanup);
 
-function renderAmounts(minimum: bigint | undefined) {
+function renderAmounts(minimum: bigint | undefined, overrides?: Partial<PoolLiquidityFormState>) {
   i18n.load("en", {});
   i18n.activate("en");
   const token = {
@@ -45,6 +45,7 @@ function renderAmounts(minimum: bigint | undefined) {
   const state: PoolLiquidityFormState = {
     operation: Operation.Withdrawal,
     mode: Mode.Single,
+    supportsPair: true,
     isGlv: false,
     fields: [],
     receiveTokens: [token],
@@ -69,6 +70,7 @@ function renderAmounts(minimum: bigint | undefined) {
     onReview,
     onConfirm,
     onCloseReview: noop,
+    ...overrides,
   };
   render(
     <I18nProvider i18n={i18n}>
@@ -91,4 +93,11 @@ it("preserves exact small output, minimum and fee amounts in the form and confir
 it("keeps an unavailable minimum unknown instead of displaying zero", () => {
   renderAmounts(undefined);
   expect(within(screen.getByTestId("review")).getByText("...")).toBeTruthy();
+});
+
+it("omits the mode switcher when a deposit uses one collateral mint", () => {
+  renderAmounts(undefined, { operation: Operation.Deposit, supportsPair: false, stage: "idle" });
+  expect(screen.queryByText("Pair")).toBeNull();
+  expect(screen.queryByText("Single")).toBeNull();
+  expect(screen.getByText("Buy GM")).toBeTruthy();
 });

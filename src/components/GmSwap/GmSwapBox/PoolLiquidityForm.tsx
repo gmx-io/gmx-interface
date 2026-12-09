@@ -161,7 +161,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           )
         }
       >
-        {isDeposit && (
+        {isDeposit && state.supportsPair && (
           <Tabs
             type="inline"
             selectedValue={state.mode}
