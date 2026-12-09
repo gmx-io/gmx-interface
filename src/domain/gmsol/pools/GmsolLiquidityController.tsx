@@ -73,7 +73,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const withdrawalTokens = useSelector(selectPoolsDetailsWithdrawalMarketTokensData);
   const poolAddress = useSelector(selectPoolsDetailsGlvOrMarketAddress);
   const operation = useSelector(selectPoolsDetailsOperation);
-  const mode = useSelector(selectPoolsDetailsMode);
+  const selectedMode = useSelector(selectPoolsDetailsMode);
   const setMode = useSelector(selectPoolsDetailsSetMode);
   const firstAddress = useSelector(selectPoolsDetailsFirstTokenAddress);
   // The shared form state still uses the EVM address alias; this adapter supplies validated Solana options.
@@ -148,6 +148,14 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       : eligible[0]?.address
     : poolAddress;
   const market = GMSOL_MARKETS.find((entry) => entry.marketTokenAddress === marketAddress);
+  const supportsPair = Boolean(market && market.longTokenAddress !== market.shortTokenAddress);
+  const mode = supportsPair ? selectedMode : Mode.Single;
+  useEffect(() => {
+    if (market && !supportsPair && selectedMode === Mode.Pair) {
+      setMode(Mode.Single);
+      setSecondValue("");
+    }
+  }, [market, supportsPair, selectedMode, setMode, setSecondValue]);
   const long = market && tokens?.[market.longTokenAddress];
   const short = market && tokens?.[market.shortTokenAddress];
   const native = tokens?.[NATIVE_TOKEN_ADDRESS];
@@ -575,7 +583,9 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   return children({
     operation,
     mode,
+    supportsPair,
     onModeChange: (next) => {
+      if (next === Mode.Pair && !supportsPair) return;
       setMode(next);
       setFirstValue("");
       setSecondValue("");

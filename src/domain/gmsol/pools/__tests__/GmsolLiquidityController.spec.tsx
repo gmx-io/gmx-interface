@@ -189,6 +189,29 @@ afterEach(() => {
   solanaActiveSession.publishWallet(undefined);
 });
 
+it("uses Single when the selected pool backs both sides with the same mint", () => {
+  const sameCollateral = GMSOL_MARKETS.find((entry) => entry.longTokenAddress === entry.shortTokenAddress)!;
+  const setMode = mocks.selectors.selectPoolsDetailsSetMode;
+  mocks.selectors.selectPoolsDetailsMode = Mode.Pair;
+  mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = sameCollateral.marketTokenAddress;
+  const tokens = mocks.selectors.selectTokensData as Record<string, { address: string }>;
+  tokens[sameCollateral.longTokenAddress] ??= {
+    ...tokens[market.shortTokenAddress],
+    address: sameCollateral.longTokenAddress,
+  };
+  const view = render(<Consumer />);
+
+  expect(state.supportsPair).toBe(false);
+  expect(state.mode).toBe(Mode.Single);
+  expect(state.fields).toHaveLength(1);
+  expect(setMode).toHaveBeenCalledWith(Mode.Single);
+
+  const distinct = GMSOL_MARKETS.find((entry) => entry.longTokenAddress !== entry.shortTokenAddress)!;
+  mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = distinct.marketTokenAddress;
+  view.rerender(<Consumer />);
+  expect(state.supportsPair).toBe(true);
+});
+
 it("requires explicit confirmation after preview preparation and never signs during review TRD-116", async () => {
   mocks.prepare.mockResolvedValue({ owner: "owner", quote: mocks.quote.quote, funding: { networkFee: 1n } });
   render(<Consumer />);

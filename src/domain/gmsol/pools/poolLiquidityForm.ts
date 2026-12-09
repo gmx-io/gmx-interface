@@ -24,6 +24,7 @@ export type PoolLiquidityField = {
 export type PoolLiquidityFormState = {
   operation: Operation;
   mode: Mode;
+  supportsPair: boolean;
   onModeChange: (mode: Mode) => void;
   isGlv: boolean;
   fields: PoolLiquidityField[];
