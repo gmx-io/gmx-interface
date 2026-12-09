@@ -196,7 +196,11 @@ export function decodeOrderEvents(input: {
     requireValue(parseUint(input.slot) > 0n, "Invalid slot");
     const receipt = parseRecord(input.receipt);
     requireValue(
-      receipt.version === "legacy" || receipt.version === 0 || receipt.version === 0n,
+      receipt.version === "legacy" ||
+        receipt.version === 0 ||
+        receipt.version === 0n ||
+        receipt.version === 1 ||
+        receipt.version === 1n,
       "Unsupported transaction version"
     );
     requireValue(parseUint(receipt.slot) === input.slot, "Receipt slot mismatch");

@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { createSolanaRpcFromTransport, isJsonRpcPayload, type RpcTransport } from "@solana/kit";
+import { isJsonRpcPayload, type RpcTransport } from "@solana/kit";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { toast, ToastContainer, type ToastTransitionProps } from "react-toastify";
@@ -29,13 +29,16 @@ import {
 } from "domain/gmsol/transactions/sendGmsolOrderTxn";
 import { metrics } from "lib/metrics/Metrics";
 import { solanaActiveSession } from "lib/solana/activeSession";
-import { SolanaRpcTracker } from "lib/solana/rpc";
+import { createSolanaRpcClient, SolanaRpcTracker } from "lib/solana/rpc";
 import { TxnEventBuilder } from "lib/transactions/types";
 import { GmxApiSdk } from "sdk/clients/v2";
 
 import { gmsolOrderNotifications } from "../GmsolOrderNotificationStore";
 import { useGmsolOrderTxnCallbacks } from "../useGmsolOrderTxnCallbacks";
 import * as tracking from "../watchSubmittedOrders";
+// Mainnet receipts captured on 2026-12-09; only slot/version, transaction and event metadata are retained.
+import v1Creation from "./__fixtures__/keeper-v1-creation.json";
+import v1Execution from "./__fixtures__/keeper-v1-receipt.json";
 import { readFixtureOrderCreation, readFixtureReceipt } from "./orderEventFixtures";
 
 const { receipt: creationReceipt, ...creation } = readFixtureOrderCreation(0);
@@ -124,9 +127,9 @@ function replayOrderRpc() {
       result = receipts.find(({ transaction }) => transaction.signatures[0] === params[0]);
     }
     if (!result) throw new Error(`Unexpected replay request: ${method} ${params[0]}`);
-    return { jsonrpc: "2.0", id: payload.id, result } as T;
+    return { jsonrpc: "2.0", id: "replay", result } as T;
   }
-  vi.spyOn(SolanaRpcTracker.prototype, "getRpc").mockReturnValue(createSolanaRpcFromTransport(transport));
+  vi.spyOn(SolanaRpcTracker.prototype, "getRpc").mockReturnValue(createSolanaRpcClient(transport));
   return receiptReads;
 }
 
@@ -161,6 +164,49 @@ afterEach(() => {
 });
 
 describe("GMSOL order notifications from transaction events", () => {
+  it("recognizes the real v1 keeper execution and refreshes the account TRD-72", async () => {
+    const owner = "3AJ51G2X6ah3mkxt7PcEfqXduJjCcBut2TjxJCEEpSjd";
+    const request = {
+      owner,
+      signature: v1Creation.transaction.signatures[0],
+      slot: BigInt(v1Creation.slot),
+      orderAddresses: ["HK74ehezJehW8JkB2crzr34NZTwdFiy2aVLwMf4LoTrW"],
+    };
+    const client = createSolanaRpcClient(async <T,>({ payload }: Parameters<RpcTransport>[0]) => {
+      if (!isJsonRpcPayload(payload)) throw new Error("Expected RPC payload");
+      const params = payload.params as [string, { maxSupportedTransactionVersion?: number }];
+      const receipts = [v1Execution, v1Creation];
+      const result =
+        payload.method === "getSignaturesForAddress"
+          ? receipts.map((r) => ({ signature: r.transaction.signatures[0], slot: r.slot, err: null }))
+          : receipts.find((r) => r.transaction.signatures[0] === params[0]);
+      if (!result) throw new Error("Unexpected RPC request");
+      if (payload.method === "getTransaction" && params[1].maxSupportedTransactionVersion !== 1)
+        return {
+          jsonrpc: "2.0",
+          id: "replay",
+          error: { code: -32015, message: "Unsupported transaction version" },
+        } as T;
+      return { jsonrpc: "2.0", id: "replay", result } as T;
+    });
+    vi.spyOn(SolanaRpcTracker.prototype, "getRpc").mockReturnValue(client);
+    const refresh = vi.spyOn(GmxApiSdk.prototype, "fetchOrders").mockResolvedValue([]);
+    vi.spyOn(GmxApiSdk.prototype, "fetchPositionsInfo").mockResolvedValue([]);
+    act(() => solanaActiveSession.publishWallet({ address: owner, signTransaction: undefined }));
+    const { emit, state } = mount();
+    const e = events();
+    emit(e.Submitted());
+    emit(e.Confirmed({ ...request, trackingRequest: request }));
+    await waitFor(() =>
+      expect(state()).toMatchObject({
+        execution: "executed",
+        isTracking: false,
+        executionSignature: v1Execution.transaction.signatures[0],
+      })
+    );
+    expect(refresh.mock.calls.some(([args]) => args.address === owner && args.minContextSlot === 479198497)).toBe(true);
+  });
+
   it.each(["before send", "accepted", "expired"] as const)("keeps only conclusive failure evidence: %s", (stage) => {
     const { emit, state } = mount();
     const report = vi.spyOn(metrics, "pushError");

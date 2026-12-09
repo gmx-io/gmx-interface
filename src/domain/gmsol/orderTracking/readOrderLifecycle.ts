@@ -46,7 +46,7 @@ const rpcReader: OrderLifecycleReader = {
         commitment: "confirmed",
         transactionDetails: "signatures",
         rewards: false,
-        maxSupportedTransactionVersion: 0,
+        maxSupportedTransactionVersion: 1,
       })
       .send({ abortSignal: signal })
       .catch(rethrowSolanaRpcForbidden("getBlock"));
