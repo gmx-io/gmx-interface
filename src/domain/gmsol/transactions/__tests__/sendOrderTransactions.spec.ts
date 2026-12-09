@@ -54,9 +54,9 @@ import type { GmsolTransactionPlan } from "domain/gmsol/transactions/types";
 import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "domain/gmsol/transactions/validateTransaction";
 import { parseError } from "lib/errors";
 import { sleep } from "lib/sleep";
-import { solanaActiveSession } from "lib/solana/activeSession";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { SolanaWalletPromptTimeoutError } from "lib/solana/sendSignedTransaction";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 
 import { initializeGmsolWasm, other, owner, sdk, signTransactionBytes } from "./gmsolWasm";
 import {

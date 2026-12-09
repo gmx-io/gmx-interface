@@ -44,9 +44,9 @@ import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { helperToast } from "lib/helperToast";
-import { solanaActiveSession } from "lib/solana/activeSession";
 import { Storage } from "lib/storage/Storage";
 import { TxnEventName } from "lib/transactions/types";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { SolanaWalletSessionContext } from "lib/wallets/solanaWalletSession";
 import { OrderType } from "sdk/utils/orders/types";
 import { getPositionKey } from "sdk/utils/positions";
@@ -204,6 +204,8 @@ function mount({
     isRestoring,
     disconnect: undefined,
     signTransaction: withSigner ? boundary.sign : undefined,
+    wallets: [],
+    ready: false,
     rememberConnectedWallet: () => undefined,
   };
   solanaActiveSession.publishWallet(wallet);
