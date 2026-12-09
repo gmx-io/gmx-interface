@@ -302,6 +302,8 @@ export type SubaccountState = {
   subaccountLegacyRemovalState: SubaccountLegacyRemovalState | undefined;
   // this browser still holds a legacy key whose session is listed onchain; enabling again replaces and removes it
   isLegacySubaccountActive: boolean;
+  // the onchain status of the legacy key in this browser is still loading
+  isLegacySubaccountStatusLoading: boolean;
   updateSubaccountSettings: (params: {
     nextRemainigActions?: bigint;
     nextRemainingSeconds?: bigint;
@@ -408,9 +410,9 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
     subaccountData,
   ]);
 
-  const isLegacySubaccountActive = Boolean(
-    subaccountConfig && getIsLegacySubaccountConfig(subaccountConfig) && subaccountData?.active
-  );
+  const hasLegacySubaccountConfig = Boolean(subaccountConfig && getIsLegacySubaccountConfig(subaccountConfig));
+  const isLegacySubaccountActive = hasLegacySubaccountConfig && Boolean(subaccountData?.active);
+  const isLegacySubaccountStatusLoading = hasLegacySubaccountConfig && !subaccountData;
 
   const hasActiveSubaccount = subaccount !== undefined;
   useEffect(
@@ -1157,6 +1159,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
       subaccountDeactivationFailureTokenSymbol,
       subaccountLegacyRemovalState,
       isLegacySubaccountActive,
+      isLegacySubaccountStatusLoading,
       updateSubaccountSettings,
       resetSubaccountApproval,
       invalidateSubaccountApproval,
@@ -1177,6 +1180,7 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
     subaccountDeactivationFailureTokenSymbol,
     subaccountLegacyRemovalState,
     isLegacySubaccountActive,
+    isLegacySubaccountStatusLoading,
     updateSubaccountSettings,
     resetSubaccountApproval,
     invalidateSubaccountApproval,
@@ -1202,6 +1206,7 @@ const DISABLED_SUBACCOUNT_STATE: SubaccountState = {
   subaccountDeactivationFailureTokenSymbol: undefined,
   subaccountLegacyRemovalState: undefined,
   isLegacySubaccountActive: false,
+  isLegacySubaccountStatusLoading: false,
   updateSubaccountSettings: async () => false,
   resetSubaccountApproval: () => undefined,
   invalidateSubaccountApproval: () => false,

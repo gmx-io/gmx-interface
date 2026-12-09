@@ -10,7 +10,6 @@ import {
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
 import { useBigNumberInput } from "domain/synthetics/common/useBigNumberInput";
 import { getRemainingSubaccountActions, getRemainingSubaccountSeconds } from "domain/synthetics/subaccount";
-import { getIsLegacySubaccountConfig } from "domain/synthetics/subaccount/subaccountConfigStorage";
 import { getCanReuseSubaccount, type SubaccountLimits } from "domain/synthetics/subaccount/utils";
 import { periodToSeconds } from "sdk/utils/time";
 
@@ -42,8 +41,15 @@ function secondsToDays(seconds: bigint) {
 }
 
 export function OneClickAdvancedSettings() {
-  const { subaccount, subaccountConfig, updateSubaccountSettings, initialSettings, setInitialSettings } =
-    useSubaccountContext();
+  const {
+    subaccount,
+    subaccountConfig,
+    updateSubaccountSettings,
+    initialSettings,
+    setInitialSettings,
+    isLegacySubaccountActive,
+    isLegacySubaccountStatusLoading,
+  } = useSubaccountContext();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const { displayValue: remainingActionsString, setDisplayValue: setRemainingActionsString } = useBigNumberInput(
@@ -93,15 +99,13 @@ export function OneClickAdvancedSettings() {
     const isInvalid =
       (remainingActions === 0n || remainingSeconds === 0n) && !getCanReuseSubaccount(subaccount, subaccountConfig);
 
-    return notChanged || isTooLarge || isInvalid;
-  }, [subaccount, subaccountConfig, currentLimits, nextLimits]);
+    // a legacy key's status decides whether Save replaces the key or keeps the limits for later
+    return notChanged || isTooLarge || isInvalid || isLegacySubaccountStatusLoading;
+  }, [subaccount, subaccountConfig, currentLimits, nextLimits, isLegacySubaccountStatusLoading]);
 
   const handleSave = useCallback(() => {
-    // a legacy key is replaced right away, without waiting for its on-chain status:
-    // limits kept only in memory are lost on reload
-    const isLegacyConfig = subaccountConfig !== undefined && getIsLegacySubaccountConfig(subaccountConfig);
-
-    if (!subaccount && !isLegacyConfig) {
+    // an active legacy key is replaced right away: limits kept only in memory are lost on reload
+    if (!subaccount && !isLegacySubaccountActive) {
       setInitialSettings(nextLimits);
       return;
     }
@@ -110,7 +114,7 @@ export function OneClickAdvancedSettings() {
       nextRemainigActions: nextLimits.remainingActions,
       nextRemainingSeconds: nextLimits.remainingSeconds,
     });
-  }, [subaccount, subaccountConfig, nextLimits, updateSubaccountSettings, setInitialSettings]);
+  }, [subaccount, isLegacySubaccountActive, nextLimits, updateSubaccountSettings, setInitialSettings]);
 
   useEffect(
     function initSettings() {
