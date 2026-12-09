@@ -7198,6 +7198,10 @@ msgstr "Étape 1 : Vendre"
 msgid "Auto"
 msgstr "Auto"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired and was not sent. Please try again."
+msgstr "La transaction a expiré et n’a pas été envoyée. Réessayez."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max receivable ≈ {maxReceiveText}"
 msgstr "Max. à recevoir ≈ {maxReceiveText}"

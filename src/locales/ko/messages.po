@@ -7198,6 +7198,10 @@ msgstr "1단계: 판매"
 msgid "Auto"
 msgstr "자동"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired and was not sent. Please try again."
+msgstr "트랜잭션이 만료되어 전송되지 않았습니다. 다시 시도해 주세요."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max receivable ≈ {maxReceiveText}"
 msgstr "최대 수령 가능 ≈ {maxReceiveText}"

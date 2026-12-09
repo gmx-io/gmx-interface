@@ -136,6 +136,8 @@ function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {
       );
     case "expired":
       return <Trans>The transaction expired before it landed. Nothing was executed.</Trans>;
+    case "signatureExpired":
+      return <Trans>The transaction expired and was not sent. Please try again.</Trans>;
     case "walletTimeout":
       return <Trans>The wallet request timed out. Nothing was sent.</Trans>;
     case "rejected":

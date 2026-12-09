@@ -30,6 +30,7 @@ import { buildGmsolOrderTransactions } from "domain/gmsol/transactions/buildOrde
 import { decodeGmsolStoreInstruction } from "domain/gmsol/transactions/decodeInstruction";
 import {
   GmsolPendingSubmissionError,
+  GmsolSignatureExpiredError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
 } from "domain/gmsol/transactions/errors";
@@ -611,7 +612,7 @@ describe("sendOrderTransactions", () => {
       ["reject", "User rejected signature", 1],
       ["wallet", "Solana session changed before sending", 1],
       ["expired-before", "Transaction blockhash has expired; rebuild before signing", 0],
-      ["expired-after", "Transaction blockhash has expired; rebuild before signing", 1],
+      ["expired-after", "The transaction expired and was not sent. Please try again.", 1],
       ["signature", "Invalid wallet signature", 1],
       ["fee", "Cannot estimate network fees for this blockhash", 0],
     ] as const)(
@@ -816,48 +817,6 @@ describe("sendOrderTransactions", () => {
   });
 
   describe("wallet prompts", () => {
-    async function sendWithExpiredSignature(secondExpired: boolean) {
-      const { plan, sign } = await sendFixture();
-      const fresh = mockFreshBlockhash();
-      // Before and after each prompt; the first signature arrives past its lastValidBlockHeight.
-      const heights = [1n, 2n, 2n, secondExpired ? 4n : 3n];
-      transport.rpc.getBlockHeight.mockImplementation(() => ({ send: async () => heights.shift() }));
-      const atPrompts: unknown[] = [];
-      const phases: GmsolTransactionProgress["type"][] = [];
-      sign.mockImplementation(async (bytes: Uint8Array) => {
-        atPrompts.push([
-          transport.rpc.simulateTransaction.mock.calls.length,
-          transport.rpc.sendTransaction.mock.calls.length,
-          getPendingGmsolSubmission(owner),
-          [...phases],
-        ]);
-        return signTransactionBytes(bytes);
-      });
-      const storedHeights: (string | undefined)[] = [];
-      transport.rpc.getSignatureStatuses.mockImplementation(() => ({
-        send: async () => {
-          storedHeights.push(getPendingGmsolSubmission(owner)?.lastValidBlockHeight);
-          return { context: { slot: 2n }, value: [{ err: null, confirmationStatus: "confirmed", slot: 2n }] };
-        },
-      }));
-      const result = await send(plan, {
-        signTransaction: sign,
-        onProgress: ({ type }) => phases.push(type),
-      }).catch((error: unknown) => error);
-      expect(atPrompts, String(secondExpired)).toEqual([
-        [1, 0, undefined, ["simulated", "sending"]],
-        [2, 0, undefined, ["simulated", "sending"]],
-      ]);
-      expect(phases).toEqual(secondExpired ? ["simulated", "sending"] : ["simulated", "sending", "sent", "confirmed"]);
-      const [first, second] = sign.mock.calls.map(
-        ([bytes], prompt) => decodeGmsolTransaction(bytes, prompt ? { ...plan, ...fresh } : plan).compiled
-      );
-      expect(second).toEqual({ ...first, lifetimeToken: fresh.recentBlockhash });
-      const simulated = copySolanaBytes(getBase64Encoder().encode(transport.rpc.simulateTransaction.mock.calls[1][0]));
-      expect(decodeGmsolTransaction(simulated, { ...plan, ...fresh }).compiled).toEqual(second);
-      return { result, sign, storedHeights };
-    }
-
     it("ends an unanswered wallet prompt at 120 s and never sends a later signature TRD-72", async () => {
       const { plan, sign } = await sendFixture();
       let open!: () => void;
@@ -897,24 +856,27 @@ describe("sendOrderTransactions", () => {
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     });
 
-    it("asks the wallet once more with a fresh blockhash when the signature expires before broadcast TRD-72", async () => {
-      const { result, sign, storedHeights } = await sendWithExpiredSignature(false);
-      const signed = getTransactionDecoder().decode(await sign.mock.results[1].value);
-      expect(result).toMatchObject({ signatures: [getSignatureFromTransaction(signed)] });
-      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(1);
-      expect(storedHeights).toEqual(["3"]);
-    });
+    it("ends an expired wallet confirmation without another prompt or broadcast TRD-72", async () => {
+      const { plan, sign } = await sendFixture();
+      mockFreshBlockhash();
+      transport.rpc.getLatestBlockhash.mockClear();
+      transport.rpc.getBlockHeight
+        .mockReturnValueOnce({ send: async () => 1n })
+        .mockReturnValueOnce({ send: async () => 2n });
 
-    it("does not send if the second signature also expires before broadcast TRD-72", async () => {
-      const { result } = await sendWithExpiredSignature(true);
+      const result = await send(plan, { signTransaction: sign }).catch((error: unknown) => error);
+
+      expect(sign).toHaveBeenCalledTimes(1);
+      expect(transport.rpc.getLatestBlockhash).not.toHaveBeenCalled();
+      expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
       expect(result).toBeInstanceOf(GmsolTransactionError);
       expect(result).toMatchObject({
-        message: "Signed transaction expired; rebuild and sign again",
+        parentError: expect.any(GmsolSignatureExpiredError),
+        errorContext: "sending",
         pendingSignature: undefined,
         submittedSignatures: [],
       });
-      expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
-      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     });
 
     it("preserves confirmed preparation when the later order signature is rejected FESOL-56", async () => {
@@ -1824,8 +1786,8 @@ describe("sendOrderTransactions", () => {
         bothShapes,
       ],
       [
-        "a blockhash expired again after a fresh one",
-        blockhashExpired,
+        "a blockhash expired while waiting for the wallet",
+        "The transaction expired and was not sent. Please try again.",
         1,
         ({ at }) =>
           answerAfter({

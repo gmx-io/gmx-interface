@@ -1,6 +1,7 @@
 import {
   GmsolInsufficientSolError,
   GmsolPendingSubmissionError,
+  GmsolSignatureExpiredError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
   hasOnlyPreparationConfirmed,
@@ -52,6 +53,7 @@ function getFailure(
   if (sendError && hasOnlyPreparationConfirmed(sendError)) {
     return isPaySetToWsol && sendError.wrappedLamports > 0n ? "paySetToWsol" : "prepared";
   }
+  if (cause instanceof GmsolSignatureExpiredError) return "signatureExpired";
   if (cause instanceof GmsolSubmissionExpiredError) return "expired";
   if (cause instanceof SolanaWalletPromptTimeoutError) return "walletTimeout";
   if (isUserRejected) return "rejected";
