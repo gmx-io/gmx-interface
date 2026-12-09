@@ -41,8 +41,14 @@ function secondsToDays(seconds: bigint) {
 }
 
 export function OneClickAdvancedSettings() {
-  const { subaccount, subaccountConfig, updateSubaccountSettings, initialSettings, setInitialSettings } =
-    useSubaccountContext();
+  const {
+    subaccount,
+    subaccountConfig,
+    updateSubaccountSettings,
+    initialSettings,
+    setInitialSettings,
+    isLegacySubaccountActive,
+  } = useSubaccountContext();
   const [isExpanded, setIsExpanded] = useState(false);
 
   const { displayValue: remainingActionsString, setDisplayValue: setRemainingActionsString } = useBigNumberInput(
@@ -96,7 +102,8 @@ export function OneClickAdvancedSettings() {
   }, [subaccount, subaccountConfig, currentLimits, nextLimits]);
 
   const handleSave = useCallback(() => {
-    if (!subaccount) {
+    // a legacy key is replaced right away: limits kept only in memory are lost on reload
+    if (!subaccount && !isLegacySubaccountActive) {
       setInitialSettings(nextLimits);
       return;
     }
@@ -105,7 +112,7 @@ export function OneClickAdvancedSettings() {
       nextRemainigActions: nextLimits.remainingActions,
       nextRemainingSeconds: nextLimits.remainingSeconds,
     });
-  }, [subaccount, nextLimits, updateSubaccountSettings, setInitialSettings]);
+  }, [subaccount, isLegacySubaccountActive, nextLimits, updateSubaccountSettings, setInitialSettings]);
 
   useEffect(
     function initSettings() {
