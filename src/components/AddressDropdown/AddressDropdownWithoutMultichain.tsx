@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 import { useCopyToClipboard } from "react-use";
 import { Address } from "viem";
 
+import { getIsSolanaNetworkEnabled } from "config/ab";
+import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useDisconnectAndClose } from "domain/multichain/useDisconnectAndClose";
 import { useChainId } from "lib/chains";
@@ -37,6 +39,7 @@ export function AddressDropdownWithoutMultichain({ account }: { account: string 
   const { chainId } = useChainId();
   const accountUrl = getAccountUrl(chainId, account);
   const handleDisconnect = useDisconnectAndClose();
+  const { openConnectModal } = useConnectModal();
 
   return (
     <Menu as="div" className="relative">
@@ -93,6 +96,11 @@ export function AddressDropdownWithoutMultichain({ account }: { account: string 
                 </p>
               </div>
             </Menu.Item>
+            {getIsSolanaNetworkEnabled() && openConnectModal && (
+              <Menu.Item as="button" className="menu-item" onClick={openConnectModal}>
+                <Trans>Change wallet</Trans>
+              </Menu.Item>
+            )}
             <Menu.Item>
               <div className="menu-item" onClick={handleDisconnect}>
                 <DisconnectIcon width={20} className="size-20" />

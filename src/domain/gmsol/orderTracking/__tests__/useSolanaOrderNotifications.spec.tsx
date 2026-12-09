@@ -21,8 +21,8 @@ import type {
   GmsolTxnSentParams,
 } from "domain/gmsol/transactions/sendGmsolOrderTxn";
 import type { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
-import { solanaActiveSession } from "lib/solana/activeSession";
 import { TxnEventBuilder } from "lib/transactions/types";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { OrderType } from "sdk/utils/orders/types";
 
 import type { TrackedOrder } from "../reduceOrderLifecycle";

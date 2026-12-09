@@ -27,10 +27,10 @@ function canSignV0(wallet: ConnectedStandardSolanaWallet) {
 }
 
 export default function SolanaWalletSessionSync({
-  walletId,
+  externalWalletId,
   onChange,
 }: {
-  walletId: string | undefined;
+  externalWalletId: string | undefined;
   onChange: (update: SolanaWalletList) => void;
 }) {
   const { wallets, ready } = useWallets();
@@ -47,6 +47,7 @@ export default function SolanaWalletSessionSync({
       wallets: wallets.map((wallet) => ({
         address: wallet.address,
         walletId: wallet.standardWallet.name,
+        kind: "privy:" in wallet.standardWallet.features ? "embedded" : "external",
         signTransaction: canSignV0(wallet)
           ? async (transaction) => {
               // Account permissions can change while preparing the transaction.
@@ -74,11 +75,6 @@ export default function SolanaWalletSessionSync({
               return results.map((item) => item.signedTransaction);
             }
           : undefined,
-        // TokenPocket's Solana provider has no standard:disconnect; calling disconnect() throws and
-        // leaves the wallet connected in Privy.
-        disconnect: wallet.standardWallet.features["standard:disconnect"]
-          ? () => wallet.disconnect()
-          : () => Promise.resolve(),
       })),
     });
   }, [onChange, ready, standardReady, wallets]);
@@ -86,21 +82,27 @@ export default function SolanaWalletSessionSync({
   useEffect(() => () => onChange({ ready: false, wallets: [] }), [onChange]);
 
   useEffect(() => {
-    if (!standardReady || !walletId || wallets.some((wallet) => wallet.standardWallet.name === walletId)) {
+    if (
+      !standardReady ||
+      !externalWalletId ||
+      wallets.some((wallet) => wallet.standardWallet.name === externalWalletId)
+    ) {
+      silentConnectAttempted.current = undefined;
       return;
     }
 
     // Privy only auto-connects Phantom when privy:connections has a Phantom EVM entry, so a
     // Solana-only Phantom never restores. Ask the wallet itself for accounts it already authorized.
-    const connect = standardWallets.find((wallet) => wallet.name === walletId)?.features["standard:connect"]?.connect;
-    if (!connect || silentConnectAttempted.current === walletId) {
+    const connect = standardWallets.find((wallet) => wallet.name === externalWalletId && !("privy:" in wallet.features))
+      ?.features["standard:connect"]?.connect;
+    if (!connect || silentConnectAttempted.current === externalWalletId) {
       return;
     }
 
-    silentConnectAttempted.current = walletId;
+    silentConnectAttempted.current = externalWalletId;
     // A wallet that never authorized this site rejects silent connect. The session timeout ends the placeholder.
     void connect({ silent: true }).catch(() => undefined);
-  }, [standardReady, standardWallets, walletId, wallets]);
+  }, [standardReady, standardWallets, externalWalletId, wallets]);
 
   return null;
 }

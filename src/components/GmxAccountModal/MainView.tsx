@@ -5,10 +5,12 @@ import Skeleton from "react-loading-skeleton";
 import { useHistory } from "react-router-dom";
 import { useCopyToClipboard } from "react-use";
 
+import { getIsSolanaNetworkEnabled } from "config/ab";
 import { getChainName, isSolanaNetwork, SOLANA_NETWORK_ID } from "config/chains";
 import type { ContractsChainId, SourceChainId } from "config/chains";
 import { getChainIcon } from "config/icons";
 import { GMX_ACCOUNT_CONNECTED_BANNER_DISMISSED_KEY } from "config/localStorage";
+import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import {
   useGmxAccountAvailableAssetsFilter,
   useGmxAccountDepositViewChain,
@@ -116,6 +118,7 @@ function WalletBlock({ account }: { account: string }) {
   const [isCopied, setIsCopied] = useState(false);
   const copyTimeoutRef = useRef<number | undefined>(undefined);
   const disconnectEvm = useDisconnectAndClose();
+  const { openConnectModal } = useConnectModal();
   const solanaWallet = useSolanaWalletSession();
   const embeddedWallet = useConnectedEmbeddedWallet();
   const { exportWallet } = useExportWallet();
@@ -220,6 +223,17 @@ function WalletBlock({ account }: { account: string }) {
         </div>
       </div>
       {isSolanaSelected ? <SolanaWalletBalance /> : <EvmWalletBalance />}
+      {getIsSolanaNetworkEnabled() && openConnectModal && (
+        <button
+          className="self-start text-12 text-typography-secondary gmx-hover:text-typography-primary"
+          onClick={() => {
+            setIsVisibleOrView(false);
+            openConnectModal();
+          }}
+        >
+          <Trans>Change wallet</Trans>
+        </button>
+      )}
     </div>
   );
 }
