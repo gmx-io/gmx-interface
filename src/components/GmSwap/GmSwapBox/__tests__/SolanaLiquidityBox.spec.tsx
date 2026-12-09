@@ -3,7 +3,6 @@ import { I18nProvider } from "@lingui/react";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { Operation } from "domain/synthetics/markets/types";
 import { getAppUpdateAction, HIDDEN_IDLE_MS } from "lib/pwa/appUpdateDecision";
 import { useIsAutoReloadBlocked } from "lib/pwa/blockAutoReload";
 
@@ -11,21 +10,15 @@ import { SolanaLiquidityBox } from "components/GmSwap/GmSwapBox/SolanaLiquidityB
 const source = vi.hoisted(() => ({ pending: false }));
 vi.mock("context/PoolsDetailsContext/selectors", () => ({
   selectPoolsDetailsHasPendingInput: "pending",
-  selectPoolsDetailsAvailableOperations: "available",
-  selectPoolsDetailsOperation: "operation",
-  selectPoolsDetailsSetOperation: "setOperation",
+  selectPoolsDetailsGlvOrMarketAddress: "address",
 }));
-vi.mock("context/SyntheticsStateContext/selectors/shiftSelectors", () => ({ selectShiftAvailableMarkets: "shift" }));
-vi.mock("context/SyntheticsStateContext/utils", () => ({
-  useSelector: (key: string) =>
-    ({
-      pending: source.pending,
-      available: [Operation.Deposit, Operation.Withdrawal],
-      operation: Operation.Deposit,
-      setOperation: () => undefined,
-      shift: [],
-    })[key],
+vi.mock("context/PoolsDetailsContext/PoolsDataContext", () => ({ usePoolsData: () => ({}) }));
+vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({ selectMarketsInfoData: "markets" }));
+vi.mock(import("context/SyntheticsStateContext/utils"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useSelector: (key: string) => (key === "pending" ? source.pending : undefined),
 }));
+vi.mock("components/GmSwap/GmSwapBox/useGmSwapBoxOperation", () => ({ useGmSwapBoxOperation: () => undefined }));
 vi.mock("lib/useBreakpoints", () => ({ useBreakpoints: () => ({ isDesktop: false }) }));
 vi.mock("components/GmSwap/GmSwapBox/GmSwapBoxHeader", () => ({ GmSwapBoxHeader: () => null }));
 vi.mock("components/GmSwap/GmSwapBox/PoolLiquidityForm", () => ({ PoolLiquidityForm: () => null }));
