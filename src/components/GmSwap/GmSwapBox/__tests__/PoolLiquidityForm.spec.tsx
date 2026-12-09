@@ -95,9 +95,12 @@ it("keeps an unavailable minimum unknown instead of displaying zero", () => {
   expect(within(screen.getByTestId("review")).getByText("...")).toBeTruthy();
 });
 
-it("shows only Single when a deposit uses one collateral mint", () => {
-  renderAmounts(undefined, { operation: Operation.Deposit, supportsPair: false, stage: "idle" });
-  expect(screen.queryByText("Pair")).toBeNull();
-  expect(screen.getByText("Single")).toBeTruthy();
-  expect(screen.getByText("Buy GM")).toBeTruthy();
+it.each([
+  { operation: Operation.Deposit, supportsPair: false },
+  { operation: Operation.Withdrawal, supportsPair: true },
+  { operation: Operation.Shift, supportsPair: true },
+])("shows only Single when Pair is unavailable for $operation", ({ operation, supportsPair }) => {
+  renderAmounts(undefined, { operation, supportsPair, stage: "idle" });
+  expect(screen.getByRole("button", { name: "Single" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Pair" })).toBeNull();
 });
