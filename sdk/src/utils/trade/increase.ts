@@ -917,8 +917,9 @@ export function getIncreasePositionAmounts(p: IncreasePositionParams): IncreaseP
     });
   }
 
+  // a limit or stop order executes at its trigger price, so the contract values its impact there
   const impactMarketInfo =
-    marketInfo.tradeMath === "gmsol" && evaluationPrice !== undefined
+    evaluationPrice !== undefined
       ? {
           ...marketInfo,
           indexToken: { ...marketInfo.indexToken, prices: { minPrice: evaluationPrice, maxPrice: evaluationPrice } },
@@ -959,7 +960,7 @@ export function getIncreasePositionAmounts(p: IncreasePositionParams): IncreaseP
         sizeDeltaUsd: values.sizeDeltaUsd,
         priceImpactDeltaUsd: values.positionPriceImpactDeltaUsd,
         acceptablePriceImpactBuffer: acceptablePriceImpactBuffer || DEFAULT_ACCEPTABLE_PRICE_IMPACT_BUFFER,
-        executionPrice: marketInfo.tradeMath === "gmsol" ? acceptablePriceInfo.acceptablePrice : undefined,
+        executionPrice: acceptablePriceInfo.acceptablePrice,
       });
 
       if (maxNegativePriceImpactBps === undefined) {
@@ -1137,6 +1138,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
   showPnlInLeverage: boolean;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   collateralPrice?: bigint;
 }): NextPositionValues {
@@ -1232,6 +1234,7 @@ export function getNextPositionValuesForIncreaseTrade(p: {
     pendingImpactAmount: (existingPosition?.pendingImpactAmount ?? 0n) + increasePendingImpactAmount,
     isLong: isLong,
     userReferralInfo,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor,
     cappedPnlHistory: existingPosition,
   });

@@ -729,6 +729,7 @@ describe("calcMaxSizeDeltaInUsdByLeverage — resulting position margin cap", ()
       collateralDeltaAmount,
       minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: params.proDiscountFactor,
       indexPriceForEvaluation: params.indexPriceForEvaluation,
     });
 

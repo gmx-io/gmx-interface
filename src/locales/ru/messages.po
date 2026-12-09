@@ -8624,6 +8624,11 @@ msgstr "Пулы ликвидности для отдельных рынков G
 msgid "If you continue, you will lose {0} in rewards"
 msgstr "Если вы продолжите, то потеряете вознаграждения на сумму {0}"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
+#: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
+msgid "Too many pending Paxos quotes. Try again in a few minutes."
+msgstr "Слишком много ожидающих котировок Paxos. Попробуйте снова через несколько минут."
+
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Prices, markets, positions, orders — one call away"
 msgstr "Цены, рынки, позиции, ордера — в одном запросе"

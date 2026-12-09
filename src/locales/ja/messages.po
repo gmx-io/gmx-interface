@@ -8624,6 +8624,11 @@ msgstr "特定のGMX市場向けの流動性プール（単一資産およびネ
 msgid "If you continue, you will lose {0} in rewards"
 msgstr "続行すると、{0}相当の報酬を失います"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
+#: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
+msgid "Too many pending Paxos quotes. Try again in a few minutes."
+msgstr "保留中のPaxosの見積もりが多すぎます。数分後にもう一度お試しください。"
+
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Prices, markets, positions, orders — one call away"
 msgstr "価格、マーケット、ポジション、注文——1コールで取得"

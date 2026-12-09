@@ -80,9 +80,17 @@ export function usePositionsInfoRequest(
     tokensData?: TokensData;
     showPnlInLeverage: boolean;
     skipLocalReferralCode?: boolean;
+    proDiscountFactor: bigint | undefined;
   }
 ): PositionsInfoResult {
-  const { showPnlInLeverage, marketsInfoData, tokensData, account, skipLocalReferralCode = false } = p;
+  const {
+    showPnlInLeverage,
+    marketsInfoData,
+    tokensData,
+    account,
+    skipLocalReferralCode = false,
+    proDiscountFactor,
+  } = p;
 
   // Stale markets ⇒ gmx-api unhealthy ⇒ positions fall back to RPC globally too.
   const isApiHealthy = useIsApiHealthy(chainId);
@@ -141,6 +149,7 @@ export function usePositionsInfoRequest(
         marketInfo,
         minCollateralUsd,
         userReferralInfo: userReferralInfo ?? undefined,
+        proDiscountFactor,
         showPnlInLeverage,
         uiFeeFactor,
       });
@@ -155,6 +164,7 @@ export function usePositionsInfoRequest(
     marketsInfoData,
     showPnlInLeverage,
     userReferralInfo,
+    proDiscountFactor,
     uiFeeFactor,
   ]);
 
@@ -203,15 +213,18 @@ export function usePositionsInfoRequest(
         original.sizeInTokens !== position.sizeInTokens;
 
       const marketInfo = getByKey(marketsInfoData, position.marketAddress);
+      // gmx-api prices the closing fee without the account's pro tier discount
+      const hasProDiscount = proDiscountFactor !== undefined && proDiscountFactor > 0n;
       if (
         marketInfo &&
-        (wasModifiedByEvent || getIsTokenTrackingPrice(position.collateralToken, position.indexToken))
+        (wasModifiedByEvent || hasProDiscount || getIsTokenTrackingPrice(position.collateralToken, position.indexToken))
       ) {
         result[key] = getPositionInfo({
           position,
           marketInfo,
           minCollateralUsd,
           userReferralInfo: userReferralInfo ?? undefined,
+          proDiscountFactor,
           showPnlInLeverage,
           uiFeeFactor,
         });
@@ -228,6 +241,7 @@ export function usePositionsInfoRequest(
           pendingFundingFeesUsd: convertToUsd(position.fundingFeeAmount, decimals, prices.minPrice)!,
           minCollateralUsd,
           userReferralInfo: userReferralInfo ?? undefined,
+          proDiscountFactor,
           cappedPnlHistory: position,
         });
         if (liquidationPrice !== position.liquidationPrice) {
@@ -248,6 +262,7 @@ export function usePositionsInfoRequest(
     marketsInfoData,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor,
     showPnlInLeverage,
     uiFeeFactor,
   ]);

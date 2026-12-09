@@ -582,6 +582,38 @@ const MARKETS_UI_CONFIGS: Record<NetworkId, Record<string, MarketUiConfig>> = {
     "0x51C4C72263D705Ab2F78531Bd3c8a43D362CCB53": {
       enabled: true,
     },
+    // UNI/USD [USDG-USDG]
+    "0xfd950d54eE93365A9D2135D0EE15C6DA96df3763": {
+      enabled: true,
+    },
+    // ENA/USD [USDG-USDG]
+    "0x97A44C5E42B3F1BE02fA2599307E6E0Bf7F1e53f": {
+      enabled: true,
+    },
+    // ADA/USD [USDG-USDG]
+    "0x3Cb978ed69Cdefe7725aaE139821c66E666fD46f": {
+      enabled: true,
+    },
+    // PUMP/USD [USDG-USDG]
+    "0xdeD69a489C4DBc31552a1f8A4139F811E50B651C": {
+      enabled: true,
+    },
+    // AVAX/USD [USDG-USDG]
+    "0x7CCdb2Bc172f3634960a4c40f00c0b3eD3C59833": {
+      enabled: true,
+    },
+    // AAVE/USD [USDG-USDG]
+    "0x43D8b1F6fb3654a1BeE3686024b2E12202B6F377": {
+      enabled: true,
+    },
+    // ARB/USD [USDG-USDG]
+    "0x512F7fEFa7547A2A192e0892161966C0dB24a2AF": {
+      enabled: true,
+    },
+    // VVV/USD [USDG-USDG]
+    "0x8E1d6F8580eABa8ecbBdC4EB630b143759B06ED8": {
+      enabled: true,
+    },
   },
   [AVALANCHE]: {
     // BTC/USD [BTC-USDC]

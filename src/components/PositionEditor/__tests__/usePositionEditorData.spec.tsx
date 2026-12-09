@@ -29,6 +29,7 @@ vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   usePositionsConstants: () => ({ minCollateralUsd: state.minCollateralUsd }),
   useUserReferralInfo: () => undefined,
   useFeeDiscountFactor: () => undefined,
+  useProDiscountFactor: () => undefined,
 }));
 
 vi.mock("context/SyntheticsStateContext/hooks/positionEditorHooks", () => ({

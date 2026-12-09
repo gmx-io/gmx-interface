@@ -8624,6 +8624,11 @@ msgstr "Pools de liquidité pour des marchés GMX spécifiques, avec des options
 msgid "If you continue, you will lose {0} in rewards"
 msgstr "Si vous continuez, vous perdrez {0} de récompenses"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
+#: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
+msgid "Too many pending Paxos quotes. Try again in a few minutes."
+msgstr "Trop de cotations Paxos en attente. Réessayez dans quelques minutes."
+
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Prices, markets, positions, orders — one call away"
 msgstr "Prix, marchés, positions, ordres — en un seul appel"
