@@ -549,6 +549,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         : stage === "review"
           ? "idle"
           : stage;
+  const unknownSignature = operationStage === "unknown" ? submission?.signature : undefined;
   return children({
     operation,
     mode,
@@ -625,9 +626,10 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     onReview: handleReview,
     onCloseReview: handleCloseReview,
     onConfirm: handleConfirm,
-    unknownSignature: operationStage === "unknown" ? submission?.signature : undefined,
-    onDismissUnknown: operationStage === "unknown" && submission?.signature ? handleDismissUnknown : undefined,
-    onCheckStatus: submission && wallet.address ? () => void liquidityOperations.check(wallet.address!) : undefined,
+    unknownSignature,
+    onDismissUnknown: unknownSignature ? handleDismissUnknown : undefined,
+    onCheckStatus:
+      unknownSignature && wallet.address ? () => void liquidityOperations.check(wallet.address!) : undefined,
     onAcknowledgePreparation: submission && !submission.signature ? handleAcknowledgePreparation : undefined,
   });
 }
