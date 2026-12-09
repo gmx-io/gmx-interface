@@ -7,9 +7,12 @@ import type { GmSwapFees } from "domain/synthetics/trade";
 
 import type { LiquidityOperation } from "./liquidityOperations";
 
+type PoolLiquidityDisplayToken = Pick<TokenData, "address" | "name" | "symbol" | "decimals" | "walletBalance"> &
+  Partial<Pick<TokenData, "prices">>;
+
 export type PoolLiquidityField = {
   key: string;
-  token: TokenData;
+  token: PoolLiquidityDisplayToken;
   value: string;
   usd?: bigint;
   options?: TokenData[];
@@ -24,7 +27,8 @@ export type PoolLiquidityFormState = {
   onModeChange: (mode: Mode) => void;
   isGlv: boolean;
   fields: PoolLiquidityField[];
-  receiveTokens: TokenData[];
+  receiveTokens: PoolLiquidityDisplayToken[];
+  isPoolAccountsSyncing?: boolean;
   poolInfo?: GlvOrMarketInfo;
   receivePoolInfo?: GlvOrMarketInfo;
   poolMarkets: GlvOrMarketInfo[];

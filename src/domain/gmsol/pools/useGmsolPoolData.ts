@@ -86,10 +86,9 @@ export function useGmsolPoolData({
   const accountsBehindSlot = Boolean(
     accounts.data?.snapshot && !snapshots.isCurrent(snapshotScope, accounts.data.snapshot, requiredSlot)
   );
-  const current =
-    enabled && !slotError && !accountsBehindSlot && !accounts.freshness.isStale && !accountError
-      ? accounts.data?.snapshot?.data
-      : undefined;
+  const accountData =
+    enabled && !slotError && !accounts.freshness.isStale && !accountError ? accounts.data?.snapshot?.data : undefined;
+  const current = accountsBehindSlot ? undefined : accountData;
   const holdingsKey = useMemo(() => ["gmsolPoolHoldings", SOLANA_NETWORK_ID, rpcUrl, owner], [rpcUrl, owner]);
   const readHoldings = useCallback(
     () =>
@@ -116,20 +115,23 @@ export function useGmsolPoolData({
     if (balance.walletBalance > 0n || balance.stakedBalance > 0n) knownHoldings.current.addresses.add(mint);
     else knownHoldings.current.addresses.delete(mint);
   }
-  const composed = useMemo(() => {
-    if (!enabled || !current || !sdk.data || !rawMarketsInfoData || !tokensData) return {};
+  const composedSnapshot = useMemo(() => {
+    if (!enabled || !accountData || !sdk.data || !rawMarketsInfoData || !tokensData) return {};
     try {
       const marketTokens = composeGmsolMarketTokens({
         rawMarketsInfoData,
         tokensData,
-        ...current.pools,
+        ...accountData.pools,
         decodeMarket: (data) => sdk.data!.Market.decode_from_base64(data),
       });
-      let glvError = current.glvsError;
+      let glvError = accountData.glvsError;
       const glvData: ReturnType<typeof composeGmsolGlvs> = {};
-      for (const glv of current.glvs) {
+      for (const glv of accountData.glvs) {
         try {
-          Object.assign(glvData, composeGmsolGlvs({ sdk: sdk.data, glvs: [glv], pools: current.pools, tokensData }));
+          Object.assign(
+            glvData,
+            composeGmsolGlvs({ sdk: sdk.data, glvs: [glv], pools: accountData.pools, tokensData })
+          );
         } catch (error) {
           glvError = glvError ?? asError(error);
         }
@@ -148,7 +150,14 @@ export function useGmsolPoolData({
     } catch (error) {
       return { error: error instanceof Error ? error : new Error(String(error)) };
     }
-  }, [enabled, current, sdk.data, rawMarketsInfoData, tokensData]);
+  }, [enabled, accountData, sdk.data, rawMarketsInfoData, tokensData]);
+  // Keep only the layout identities from the previous snapshot while the slot floor catches up.
+  const syncingPoolAddresses = useMemo(
+    () =>
+      accountsBehindSlot && composedSnapshot.data ? new Set(Object.keys(composedSnapshot.data.deposit)) : undefined,
+    [accountsBehindSlot, composedSnapshot.data]
+  );
+  const composed = current ? composedSnapshot : {};
   const data = useMemo(() => {
     const withBalance = <T extends ProgressiveTokenData>(token: T) => ({
       ...token,
@@ -205,6 +214,7 @@ export function useGmsolPoolData({
   return {
     sdk: enabled ? sdk.data : undefined,
     poolAccounts: current?.pools,
+    syncingPoolAddresses,
     glvAccounts: current?.glvs,
     progressiveDepositMarketTokensData: enabled ? data.progressive : undefined,
     knownHoldingAddresses: [...knownHoldings.current.addresses],

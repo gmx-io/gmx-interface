@@ -65,6 +65,7 @@ export function GmsolPoolsDataProvider({ children }: { children: ReactNode }) {
     const base = {
       ...deferred,
       timeRange,
+      syncingPoolAddresses: pools.syncingPoolAddresses,
       setTimeRange,
       // GLV's constituent GM liquidity is already included in TVL.
       tvl:

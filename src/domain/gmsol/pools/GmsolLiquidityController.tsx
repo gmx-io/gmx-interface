@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { getExcessiveExecutionFee } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
+import { GMSOL_GLVS } from "config/gmsol/glvs";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import {
   selectPoolsDetailsWithdrawalMarketTokensData,
@@ -126,7 +127,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     };
   }, []);
   const poolInfo = poolAddress ? marketsInfo?.[poolAddress] : undefined;
-  const isGlv = isGlvInfo(poolInfo);
+  const isPoolAccountsSyncing = Boolean(poolAddress && pools.syncingPoolAddresses?.has(poolAddress));
+  const isGlv = isGlvInfo(poolInfo) || (isPoolAccountsSyncing && GMSOL_GLVS.some((glv) => glv.address === poolAddress));
   const shiftTargets =
     !isGlv && poolAddress
       ? getGmsolShiftTargets(poolAddress).filter((target) => {
@@ -333,6 +335,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
           : undefined;
   const quoteReady = Boolean(
     isSolanaTradingEnabled &&
+      !isPoolAccountsSyncing &&
       hasAmount &&
       preview.quote &&
       !disabledDeposit &&
@@ -415,11 +418,30 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     receiveNativeSol,
   });
   const display = getGmsolLiquidityDisplay({ fields, fees, quote, operation });
-  const receiveTokens =
+  const layoutToken = (address: string | undefined) => {
+    if (!address || !pools.syncingPoolAddresses?.has(address)) return;
+    const token = pools.progressiveDepositMarketTokensData?.[address];
+    if (token) return { address, name: token.name, symbol: token.symbol, decimals: token.decimals };
+  };
+  const lpLayoutToken = isPoolAccountsSyncing ? layoutToken(poolAddress) : undefined;
+  const displayFields =
+    !lp && lpLayoutToken && operation !== Operation.Deposit
+      ? [...display.fields, { key: "lp", token: lpLayoutToken, value: lpValue }]
+      : display.fields;
+  const syncingShiftTargets =
+    isPoolAccountsSyncing && operation === Operation.Shift && poolAddress
+      ? getGmsolShiftTargets(poolAddress).filter((target) => {
+          const info = marketsInfo?.[target.marketTokenAddress];
+          return info && !info.isDisabled && pools.syncingPoolAddresses?.has(target.marketTokenAddress);
+        })
+      : [];
+  const syncingShiftTarget =
+    syncingShiftTargets.find((target) => target.marketTokenAddress === shiftTarget) ?? syncingShiftTargets[0];
+  const receiveTokens: (PoolLiquidityFormState["receiveTokens"][number] | undefined)[] =
     operation === Operation.Deposit
-      ? [lp]
+      ? [lp ?? lpLayoutToken]
       : operation === Operation.Shift
-        ? [toToken]
+        ? [toToken ?? layoutToken(syncingShiftTarget?.marketTokenAddress)]
         : [
             ...new Map(
               [long, short]
@@ -535,7 +557,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const displayError =
     (!isSolanaTradingEnabled ? t`Solana trading is unavailable` : undefined) ??
     error ??
-    (operation === Operation.Shift && (isGlv || !toMarketAddress || poolInfo?.isDisabled)
+    (operation === Operation.Shift && !isPoolAccountsSyncing && (isGlv || !toMarketAddress || poolInfo?.isDisabled)
       ? t`No compatible GM pools are available for this shift.`
       : undefined) ??
     (disabledDeposit ? t`Deposits are disabled for this pool.` : undefined) ??
@@ -559,8 +581,11 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       setSecondValue("");
     },
     isGlv,
-    fields: display.fields,
-    receiveTokens: receiveTokens.filter((token): token is TokenData => Boolean(token)),
+    fields: displayFields,
+    receiveTokens: receiveTokens.filter(
+      (token): token is PoolLiquidityFormState["receiveTokens"][number] => token !== undefined
+    ),
+    isPoolAccountsSyncing,
     poolInfo,
     receivePoolInfo: operation === Operation.Shift && toMarketAddress ? marketsInfo?.[toMarketAddress] : poolInfo,
     poolMarkets: poolMarkets.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
