@@ -347,7 +347,7 @@ export function NetRateChart() {
   );
 
   return (
-    <div className="flex h-full w-full flex-col gap-8 p-8">
+    <div className="flex h-full min-h-0 w-full flex-col gap-8 p-8">
       <div className="flex flex-wrap items-center justify-between gap-8 pb-8 pt-4">
         <PoolsTabs tabs={rateTypeTabs} selected={activeRateType} setSelected={setRateType} />
         <div className="flex flex-wrap items-center gap-8">
@@ -371,7 +371,7 @@ export function NetRateChart() {
         </span>
       </div>
 
-      <div className="w-full grow">
+      <div className="min-h-0 w-full grow">
         {isLoading ? (
           <div className="flex h-full items-center justify-center">
             <Loader />

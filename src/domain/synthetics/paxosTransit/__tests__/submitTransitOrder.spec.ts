@@ -276,4 +276,21 @@ describe("submitTransitOrder", () => {
     expect(chain.waitedTxns).toBe(2);
     expect(conversion).toMatchObject({ orderId: "0xorder", txnHash: "0xhash" });
   });
+
+  // a quote counts toward the Paxos open-quote limit of the address until it is submitted or expires
+  it("opens one Paxos quote per conversion, after the approval executes LP-59", async () => {
+    chain.accountType = AccountType.EOA;
+    const txnsBeforeQuotes: string[][] = [];
+    const api = {
+      ...makeApi(false),
+      fetchTransitQuote: async () => {
+        txnsBeforeQuotes.push(chain.sentTxns.map((txn) => txn.to));
+        return quote;
+      },
+    } as unknown as TransitApi;
+
+    await submit(api);
+
+    expect(txnsBeforeQuotes).toEqual([[USDC]]);
+  });
 });

@@ -28,6 +28,13 @@ const NESTED_OPTIONS: Option<string>[] = [
   },
 ];
 
+const LONG_LABEL_OPTIONS: Option<string>[] = [
+  { value: "positions", label: "Posiciones" },
+  { value: "orders", label: "Órdenes" },
+  { value: "trades", label: "Operaciones" },
+  { value: "claims", label: "Reclamaciones" },
+];
+
 const NUMERIC_OPTIONS: Option<number>[] = [
   { value: 1, label: "One" },
   { value: 2, label: "Two" },
@@ -81,6 +88,20 @@ test.describe("Tabs", () => {
     const component = await mount(<Tabs options={SIMPLE_OPTIONS} selectedValue="tab1" type="block" qa="test-tabs" />);
 
     await expect(component).toHaveAttribute("data-qa", "test-tabs");
+  });
+
+  test("scrolls the selected block tab into view in a narrow scroller (TRD-185)", async ({ mount }) => {
+    const component = await mount(
+      <div className="w-[240px] overflow-x-auto">
+        <Tabs options={LONG_LABEL_OPTIONS} selectedValue="claims" type="block" />
+      </div>
+    );
+
+    const scrollerBox = (await component.boundingBox())!;
+    const selectedBox = (await component.getByText("Reclamaciones").boundingBox())!;
+
+    expect(selectedBox.x).toBeGreaterThanOrEqual(scrollerBox.x);
+    expect(selectedBox.x + selectedBox.width).toBeLessThanOrEqual(scrollerBox.x + scrollerBox.width + 0.5);
   });
 
   test("renders rightContent", async ({ mount }) => {

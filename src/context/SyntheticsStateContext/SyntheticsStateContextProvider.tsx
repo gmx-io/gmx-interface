@@ -42,6 +42,7 @@ import {
   useMarketsInfoRequest,
   useMarketTokensDataRequest,
 } from "domain/synthetics/markets";
+import { useClosedMarketsWithDebug } from "domain/synthetics/markets/debugClosedMarkets";
 import { isGlvEnabled } from "domain/synthetics/markets/glv";
 import type { ClosedMarkets } from "domain/synthetics/markets/types";
 import { useClosedMarketsRequest } from "domain/synthetics/markets/useClosedMarketsRequest";
@@ -105,7 +106,6 @@ export type SyntheticsPageType =
   | "pools"
   | "leaderboard"
   | "competitions"
-  | "stats"
   | "earn"
   | "buy"
   | "home"
@@ -298,9 +298,10 @@ export function SyntheticsStateContextProvider({
 
   const oracleSettings = useOracleSettingsData();
   const jitLiquidityData = useJitLiquidityRequest(chainId, { enabled: isTradePage || isAccountPage });
-  const closedMarkets = useClosedMarketsRequest(chainId, {
-    enabled: !isSolanaNetwork(networkId),
-  });
+  const closedMarkets = useClosedMarketsWithDebug(
+    useClosedMarketsRequest(chainId, { enabled: !isSolanaNetwork(networkId) }),
+    marketsInfo.marketsInfoData
+  );
 
   const [missedCoinsModalPlace, setMissedCoinsModalPlace] = useState<MissedCoinsPlace>();
 
@@ -315,6 +316,7 @@ export function SyntheticsStateContextProvider({
     isLoading,
     positionsInfoData,
     error: positionsInfoError,
+    failedDataSource: positionsInfoFailedDataSource,
     dataSource: positionsInfoDataSource,
   } = usePositionsInfoRequest(chainId, {
     account,
@@ -323,6 +325,7 @@ export function SyntheticsStateContextProvider({
     marketsInfoData: marketsInfo.marketsInfoData,
     skipLocalReferralCode,
     tokensData: tokensDataResult.tokensData,
+    proDiscountFactor,
   });
 
   const ordersInfo = useOrdersInfoRequest(chainId, {
@@ -408,6 +411,7 @@ export function SyntheticsStateContextProvider({
     positionsInfoData,
     positionsInfoDataSource,
     positionsInfoError,
+    positionsInfoFailedDataSource,
     isCandlesLoaded,
     pageType,
   });

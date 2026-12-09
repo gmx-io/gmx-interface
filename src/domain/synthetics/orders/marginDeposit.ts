@@ -71,6 +71,7 @@ export function getMarginDepositProjections(p: {
   triggerPrice: bigint | undefined;
   minCollateralUsd: bigint | undefined;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   pendingFeesUsd: bigint;
   isPnlInLeverage?: boolean;
@@ -106,6 +107,7 @@ export function getMarginDepositProjections(p: {
           sizeInTokens: position.sizeInTokens,
           markPrice: triggerPrice,
           isLong: position.isLong,
+          cappedPnlHistory: position,
         })
       : position.pnl;
 
@@ -126,11 +128,13 @@ export function getMarginDepositProjections(p: {
     marketInfo,
     pendingImpactAmount: position.pendingImpactAmount,
     userReferralInfo,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
     pendingFundingFeesUsd: 0n,
     pendingBorrowingFeesUsd: 0n,
     isLong: position.isLong,
     minCollateralUsd,
+    cappedPnlHistory: position,
   });
 
   return {

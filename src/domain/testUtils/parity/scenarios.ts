@@ -3,6 +3,7 @@ import {
   MAX_PNL_FACTOR_FOR_TRADERS_KEY,
   MAX_PNL_FACTOR_FOR_WITHDRAWALS_KEY,
   maxPnlFactorKey,
+  SWAP_FEE_RECEIVER_FACTOR_KEY,
   uiFeeFactorKey,
 } from "sdk/configs/dataStore";
 import { MARKETS } from "sdk/configs/markets";
@@ -72,4 +73,15 @@ export function loadUiFeeFactor(ctx: ParityContext): Promise<bigint> {
   }
 
   return uiFeeFactorByContext.get(ctx)!;
+}
+
+const swapFeeReceiverFactorByContext = new WeakMap<ParityContext, Promise<bigint>>();
+
+/** What useSwapFeeReceiverFactor reads */
+export function loadSwapFeeReceiverFactor(ctx: ParityContext): Promise<bigint> {
+  if (!swapFeeReceiverFactorByContext.has(ctx)) {
+    swapFeeReceiverFactorByContext.set(ctx, readDataStoreUint(ctx, SWAP_FEE_RECEIVER_FACTOR_KEY));
+  }
+
+  return swapFeeReceiverFactorByContext.get(ctx)!;
 }

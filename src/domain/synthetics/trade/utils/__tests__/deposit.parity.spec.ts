@@ -8,6 +8,7 @@ import {
 } from "domain/testUtils/parity/context";
 import { parity, ParityInput, usd } from "domain/testUtils/parity/parity";
 import {
+  loadSwapFeeReceiverFactor,
   loadUiFeeFactor,
   MID_PRICES_SCENARIO,
   UI_FEE_RECEIVER,
@@ -26,6 +27,7 @@ type DepositCase = {
   shortTokenAmount: bigint;
   marketToken: TokenData;
   uiFeeFactor: bigint;
+  swapFeeReceiverFactor: bigint;
 };
 
 type DepositInput = ParityInput<DepositCase>;
@@ -75,9 +77,13 @@ function depositCases(market: MarketInfo, caseBase: CaseBase): DepositCase[] {
 }
 
 async function loadDepositCases(market: MarketInfo, ctx: ParityContext) {
-  const [marketToken, uiFeeFactor] = await Promise.all([loadMarketToken(ctx, market, true), loadUiFeeFactor(ctx)]);
+  const [marketToken, uiFeeFactor, swapFeeReceiverFactor] = await Promise.all([
+    loadMarketToken(ctx, market, true),
+    loadUiFeeFactor(ctx),
+    loadSwapFeeReceiverFactor(ctx),
+  ]);
 
-  return marketToken ? depositCases(market, { marketToken, uiFeeFactor }) : [];
+  return marketToken ? depositCases(market, { marketToken, uiFeeFactor, swapFeeReceiverFactor }) : [];
 }
 
 function getAppDepositAmounts({ market, testCase }: DepositInput) {
@@ -93,6 +99,7 @@ function getAppDepositAmounts({ market, testCase }: DepositInput) {
     includeLongToken: testCase.longTokenAmount > 0n,
     includeShortToken: testCase.shortTokenAmount > 0n,
     uiFeeFactor: testCase.uiFeeFactor,
+    swapFeeReceiverFactor: testCase.swapFeeReceiverFactor,
     isMarketTokenDeposit: false,
   });
 }
@@ -121,14 +128,10 @@ parity("getDepositAmounts <-> Reader.getDepositAmountOut", {
     return { marketTokenAmount };
   },
   fields: {
-    marketTokenAmount: {
-      knownIssues: [
-        {
-          reason:
-            "we take the swap and ui fees in USD and convert them at the min price, the contract applies the factors to the token amounts",
-        },
-      ],
-    },
+    // the app takes the swap and ui fees in USD and converts them at the min price, the contract applies the factors
+    // to the token amounts. The Reader also prices both legs of a two-sided deposit on the starting pool, the app
+    // applies them in sequence as the execution does
+    marketTokenAmount: { toleranceBps: 0.1 },
   },
   requiredCases: [
     { name: "a deposit with positive impact", when: hasPositiveImpact },

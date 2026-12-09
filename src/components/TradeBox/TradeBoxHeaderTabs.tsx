@@ -60,10 +60,18 @@ export function TradeBoxHeaderTabs({ isInCurtain }: { isInCurtain?: boolean }) {
 
   const onTradeTypeChange = useCallback(
     (type: TradeType) => {
-      onSelectTradeType(type);
+      // Push first: the setter replaces a URL that doesn't match the new type, and would rewrite the previous entry.
       if (tradeType !== type) {
+        const currentPathname = `/trade/${tradeType.toLowerCase()}`;
+
+        // A path without the type (`/trade`) resolves to the current type, so Back to it would keep the new tab.
+        if (history.location.pathname !== currentPathname) {
+          history.replace({ pathname: currentPathname, search: history.location.search });
+        }
+
         history.push(`/trade/${type.toLowerCase()}`);
       }
+      onSelectTradeType(type);
     },
     [history, onSelectTradeType, tradeType]
   );

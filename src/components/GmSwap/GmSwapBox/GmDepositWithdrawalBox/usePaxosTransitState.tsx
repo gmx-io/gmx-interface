@@ -47,7 +47,7 @@ import {
 } from "domain/synthetics/paxosTransit/transitRouteProgress";
 import { usePaxosTransit } from "domain/synthetics/paxosTransit/usePaxosTransit";
 import { useTransitApprovalProposal } from "domain/synthetics/paxosTransit/useTransitApprovalProposal";
-import { getIsZeroFeeRejection } from "domain/synthetics/paxosTransit/utils";
+import { getIsTooManyOpenQuotesError, getIsZeroFeeRejection } from "domain/synthetics/paxosTransit/utils";
 import type { TokenData } from "domain/synthetics/tokens";
 import type { ERC20Address } from "domain/tokens";
 import { helperToast } from "lib/helperToast";
@@ -56,7 +56,7 @@ import { getByKey } from "lib/objects";
 import { AccountType, useAccountType } from "lib/wallets/useAccountType";
 import useWallet from "lib/wallets/useWallet";
 import { getToken } from "sdk/configs/tokens";
-import type { TransitOrder, TransitQuote } from "sdk/utils/paxos/types";
+import type { TransitOrder, TransitPrice } from "sdk/utils/paxos/types";
 
 import type { ConversionRoute } from "./types";
 import type { SubmitButtonState } from "./useGmSwapSubmitState";
@@ -220,14 +220,14 @@ export function usePaxosTransitState({
 
   const {
     step,
-    quote,
-    quoteError,
+    price,
+    priceError,
     isBelowMinOrderSize,
     minOrderSize,
     shouldUseTransit,
     isWhitelisted,
     feeTier,
-    isQuoteNeeded,
+    isPriceNeeded,
     isFeeTierLoaded,
     feeTierError,
     submitTransit,
@@ -242,13 +242,13 @@ export function usePaxosTransitState({
 
   const isTransitAvailable = !feeTierError;
   const isFeeTierLoading = account !== undefined && !isFeeTierLoaded;
-  const isQuoteLoading = isQuoteNeeded && !quote && !quoteError;
-  const isTransitLoading = isTransitAvailable && (isFeeTierLoading || isQuoteLoading);
+  const isPriceLoading = isPriceNeeded && !price && !priceError;
+  const isTransitLoading = isTransitAvailable && (isFeeTierLoading || isPriceLoading);
 
   const isTransitInProgress = step !== "idle" || isConverting || isWithdrawalSent;
   const hasAmountIn = amountIn > 0n;
   const canPoolFill = collateralSwapTotalFeesDeltaUsd !== undefined;
-  const isRouteSelectable = isWhitelisted && !isTransitInProgress && hasAmountIn && quote !== undefined && canPoolFill;
+  const isRouteSelectable = isWhitelisted && !isTransitInProgress && hasAmountIn && price !== undefined && canPoolFill;
 
   const isTransitAutoRoute = shouldUseTransit || isTransitLoading || !canPoolFill;
   const autoRoute: ConversionRoute = isTransitAvailable && isTransitAutoRoute ? "transit" : "pool";
@@ -267,7 +267,7 @@ export function usePaxosTransitState({
     chainId,
     account,
     tokenAddress: tokenIn?.address,
-    spender: quote?.transaction.to,
+    spender: paxosTransitConfig?.stationAddress,
     amount: amountIn,
     isEnabled: accountType === AccountType.SmartAccount && step === "idle" && isTransitRoute,
   });
@@ -319,6 +319,11 @@ export function usePaxosTransitState({
 
         if (error instanceof TransitConversionPendingError) {
           helperToast.error(t`A conversion is already waiting in your wallet. Try again after it executes.`);
+          return;
+        }
+
+        if (getIsTooManyOpenQuotesError(error)) {
+          helperToast.error(t`Too many pending Paxos quotes. Try again in a few minutes.`);
           return;
         }
 
@@ -457,8 +462,8 @@ export function usePaxosTransitState({
       feeTierError,
       isBelowMinOrderSize,
       minOrderSize,
-      quote,
-      quoteError,
+      price,
+      priceError,
       isTransitLoading,
     });
 
@@ -498,15 +503,15 @@ export function usePaxosTransitState({
     conversionOrder,
     isBelowMinOrderSize,
     minOrderSize,
-    quote,
-    quoteError,
+    price,
+    priceError,
     shouldDisableValidation,
     step,
     tokenIn,
     tokenOut,
   ]);
 
-  const usdgStepAmount = isDeposit ? quote?.amountOut : amountIn;
+  const usdgStepAmount = isDeposit ? price?.amountOut : amountIn;
   // The estimate is in USDC, so it doesn't fit the Receive field while USDG is picked there
   const sentSellAmountOut =
     isWithdrawalSent && hasAmountIn && collateralSwapTokens !== undefined ? transitAmountOut : undefined;
@@ -516,6 +521,7 @@ export function usePaxosTransitState({
 
   return {
     submitState,
+    isWithdrawalSent,
     isTransitRoute,
     shouldShowRouteSelector,
     isRouteSelectable,
@@ -547,8 +553,8 @@ function getTransitConversionError(p: {
   feeTierError: Error | undefined;
   isBelowMinOrderSize: boolean;
   minOrderSize: bigint | undefined;
-  quote: TransitQuote | undefined;
-  quoteError: Error | undefined;
+  price: TransitPrice | undefined;
+  priceError: Error | undefined;
   isTransitLoading: boolean;
 }): string | undefined {
   const tokenInSymbol = p.tokenIn?.symbol;
@@ -565,11 +571,11 @@ function getTransitConversionError(p: {
     return t`Minimum conversion is ${formatAmountFree(p.minOrderSize, p.tokenIn.decimals)} ${tokenInSymbol}`;
   }
 
-  if (p.quoteError) {
-    return p.quoteError.message;
+  if (p.priceError) {
+    return p.priceError.message;
   }
 
-  if (!p.quote && !p.isTransitLoading) {
+  if (!p.price && !p.isTransitLoading) {
     return t`${tokenInSymbol} conversion is unavailable`;
   }
 

@@ -21,9 +21,25 @@ import { getMarkPrice } from "sdk/utils/prices";
 import type { TokenData } from "sdk/utils/tokens/types";
 import { convertToContractTokenPrices, getIsEquivalentTokens, getIsTokenTrackingPrice } from "sdk/utils/tokens/utils";
 
-type LiquidationCase = ParityPosition & { liquidationPrice: bigint };
+type PositionWithFees = ParityPosition & {
+  fees: Awaited<ReturnType<typeof loadStoredStateFees>>;
+  minCollateralUsd: bigint;
+};
+
+type LiquidationCase = PositionWithFees & { liquidationPrice: bigint };
 
 type LiquidationInput = ParityInput<LiquidationCase>;
+
+function getAppPositionInfo(market: MarketInfo, p: PositionWithFees) {
+  return getPositionInfo({
+    position: { ...p.position, ...p.fees },
+    marketInfo: market,
+    minCollateralUsd: p.minCollateralUsd,
+    userReferralInfo: p.referralInfo,
+    proDiscountFactor: p.proDiscountFactor,
+    uiFeeFactor: 0n,
+  });
+}
 
 const BRACKET_BPS = 500n;
 const BISECTION_STEPS = 20;
@@ -39,13 +55,8 @@ async function liquidationCases(market: MarketInfo, ctx: ParityContext): Promise
   const cases = await Promise.all(
     positions.map(async (p) => {
       const fees = await loadStoredStateFees(ctx, market, p);
-      const { liquidationPrice, markPrice } = getPositionInfo({
-        position: { ...p.position, ...fees },
-        marketInfo: market,
-        minCollateralUsd,
-        userReferralInfo: p.referralInfo,
-        uiFeeFactor: 0n,
-      });
+      const positionWithFees = { ...p, fees, minCollateralUsd };
+      const { liquidationPrice, markPrice } = getAppPositionInfo(market, positionWithFees);
 
       if (liquidationPrice === undefined) {
         return [];
@@ -57,7 +68,7 @@ async function liquidationCases(market: MarketInfo, ctx: ParityContext): Promise
         ? []
         : [
             {
-              ...p,
+              ...positionWithFees,
               label: `${p.label} liq ${distanceBps} bps away`,
               liquidationPrice,
             },
@@ -154,34 +165,15 @@ parity("getLiquidationPrice <-> Reader.isPositionLiquidatable flip price", {
   contract: async (input) => ({ liquidationPrice: await findReaderLiquidationPrice(input) }),
   fields: {
     liquidationPrice: {
-      // the Reader takes whole price units per token unit, and the bisection resolves 0.001 bps
+      // the Reader takes whole price units per token unit, and the bisection resolves 0.001 bps. The app keeps the
+      // closing and borrowing fees in USD, the contract floors each to collateral token units
       toleranceBps: ({ market, testCase }) => {
         const priceUnit = expandDecimals(1, market.indexToken.decimals);
+        const feeRoundingUsd = 2n * testCase.info.fees.collateralTokenPrice.max;
+        const feeRoundingBps = toBps(feeRoundingUsd, testCase.position.sizeInUsd);
 
-        return toBps(priceUnit, testCase.liquidationPrice) + 0.001;
+        return toBps(priceUnit, testCase.liquidationPrice) + feeRoundingBps + 0.001;
       },
-      knownIssues: [
-        {
-          reason:
-            "getLiquidationPrice values the liquidation impact (pending impact, and exit impact on token open interest) at the current index price, the contract at the liquidation price",
-        },
-        {
-          reason:
-            "getLiquidationPrice takes funding owed in index-equivalent collateral as fixed USD, its value moves with the index price",
-        },
-        {
-          reason:
-            "getLiquidationPrice values the index token collateral of a short at the same price as the position, the contract at the min price while the short closes at the max price",
-        },
-        {
-          reason: "we keep the closing and borrowing fees in USD, the contract floors them to collateral token units",
-        },
-        {
-          reason: "getLiquidationPrice does not apply the pro tier discount to the closing fee",
-          scenario: PRO_TIER_SCENARIO,
-        },
-        { reason: "getLiquidationPrice does not apply the trader pnl cap", scenario: TRADER_PNL_CAP_SCENARIO },
-      ],
     },
   },
   requiredCases: [

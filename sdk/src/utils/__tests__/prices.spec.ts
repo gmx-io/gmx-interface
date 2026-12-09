@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { mockMarketsInfoData, mockTokensData } from "test/mock";
+import { expandDecimals, USD_DECIMALS } from "utils/numbers";
 import { OrderType } from "utils/orders/types";
 import {
+  getDecreaseExecutionPrice,
   getIncreaseEvaluationIndexPrice,
+  getIncreaseExecutionPrice,
   getIsIncreaseOrderExecutableNow,
   getMarkPrice,
   getOrderThresholdType,
@@ -211,5 +215,54 @@ describe("getIncreaseEvaluationIndexPrice", () => {
     [OrderType.StopIncrease, 900n, 900n],
   ])("orderType=%s trigger=%s → %s", (orderType, triggerPrice, expected) => {
     expect(getIncreaseEvaluationIndexPrice({ orderType, triggerPrice })).toBe(expected);
+  });
+});
+
+describe("execution price", () => {
+  const usd = (value: number) => expandDecimals(value, USD_DECIMALS);
+  const tokensData = mockTokensData({ ETH: { prices: { minPrice: usd(1990), maxPrice: usd(2000) } } });
+  const marketInfo = mockMarketsInfoData(tokensData, ["ETH-ETH-USDC"])["ETH-ETH-USDC"];
+  // contract prices are per wei, so whole USD prices carry 18 more decimals here
+  const perWei = (price: bigint) => price * 10n ** 18n;
+
+  // PositionUtils.getExecutionPriceForIncrease by hand for a $5,000 increase: tokens at the max (long) or min (short)
+  // price, a positive impact in tokens at the max price rounded down, a negative one at the min price rounded up
+  it.each([
+    { isLong: true, indexPrice: usd(2000), impactUsd: -usd(1000), expected: perWei(2503144654088050n) },
+    { isLong: false, indexPrice: usd(1990), impactUsd: usd(100), expected: perWei(2030405060708091n) },
+    { isLong: false, indexPrice: usd(1990), impactUsd: -usd(100), expected: perWei(1950980392156862n) },
+    { isLong: true, indexPrice: usd(2000), impactUsd: -usd(5000), expected: undefined },
+  ])("increase, long $isLong, impact $impactUsd", ({ isLong, indexPrice, impactUsd, expected }) => {
+    expect(
+      getIncreaseExecutionPrice({
+        marketInfo,
+        isLimit: false,
+        isLong,
+        indexPrice,
+        sizeDeltaUsd: usd(5000),
+        priceImpactDeltaUsd: impactUsd,
+      })
+    ).toBe(expected);
+  });
+
+  // BaseOrderUtils.getExecutionPriceForDecrease: $10,000 / 4 ETH is an entry price of $2,500, so a -$100 impact on a
+  // $5,000 close moves the price by 100 / 5,000 × 2,500 = $50
+  it.each([
+    { isLong: true, indexPrice: usd(1990), impactUsd: -usd(100), position: true, expected: usd(1940) },
+    { isLong: false, indexPrice: usd(2000), impactUsd: -usd(100), position: true, expected: usd(2050) },
+    { isLong: true, indexPrice: usd(1990), impactUsd: -usd(6000), position: true, expected: undefined },
+    { isLong: true, indexPrice: usd(1990), impactUsd: -usd(100), position: false, expected: undefined },
+  ])("decrease, long $isLong, impact $impactUsd", ({ isLong, indexPrice, impactUsd, position, expected }) => {
+    expect(
+      getDecreaseExecutionPrice({
+        marketInfo,
+        isLong,
+        indexPrice,
+        sizeDeltaUsd: usd(5000),
+        positionSizeInUsd: position ? usd(10_000) : undefined,
+        positionSizeInTokens: position ? expandDecimals(4, 18) : undefined,
+        priceImpactDeltaUsd: impactUsd,
+      })
+    ).toBe(expected);
   });
 });

@@ -61,6 +61,7 @@ export type ParityPosition = {
   info: ContractPositionInfo;
   position: Position;
   referralInfo: UserReferralInfo;
+  proDiscountFactor: bigint;
 };
 
 export function getCollateralToken(market: MarketInfo, position: Position) {
@@ -188,6 +189,13 @@ function getReferralInfo(info: ContractPositionInfo): UserReferralInfo {
   };
 }
 
+// What useProDiscountFactor reads: the account's pro tier, then the closing fee discount of that tier
+async function readProDiscountFactor(ctx: ParityContext, account: string) {
+  const proTier = await readDataStoreUint(ctx, proTraderTierKey(account));
+
+  return proTier > 0n ? readDataStoreUint(ctx, proDiscountFactorKey(proTier)) : 0n;
+}
+
 async function readPosition(ctx: ParityContext, key: string, market: MarketInfo): Promise<ParityPosition> {
   const prices = getContractMarketPrices(ctx.tokensData, market)!;
   const info = await readReader<ContractPositionInfo>(ctx, "getPositionInfo", [
@@ -214,6 +222,7 @@ async function readPosition(ctx: ParityContext, key: string, market: MarketInfo)
     info,
     position,
     referralInfo: getReferralInfo(info),
+    proDiscountFactor: await readProDiscountFactor(ctx, position.account),
   };
 }
 

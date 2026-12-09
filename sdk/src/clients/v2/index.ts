@@ -101,6 +101,7 @@ import {
   fetchApiTransitFeeTier,
   fetchApiTransitOrder,
   fetchApiTransitOrders,
+  fetchApiTransitPrice,
   fetchApiTransitQuote,
   fetchApiTransitRoutes,
 } from "utils/paxos/api";
@@ -111,6 +112,8 @@ import type {
   TransitOrder,
   TransitOrdersParams,
   TransitOrdersResponse,
+  TransitPrice,
+  TransitPriceParams,
   TransitQuote,
   TransitQuoteParams,
   TransitRoute,
@@ -249,6 +252,8 @@ export type {
   TransitOrdersParams,
   TransitOrdersResponse,
   TransitPermitData,
+  TransitPrice,
+  TransitPriceParams,
   TransitQuote,
   TransitQuoteParams,
   TransitQuoteTransaction,
@@ -527,6 +532,10 @@ export class GmxApiSdk {
 
   fetchTransitAuthorization(params: TransitAuthorizationParams): Promise<TransitAuthorizationResponse> {
     return fetchApiTransitAuthorization(this.ctx, params);
+  }
+
+  fetchTransitPrice(params: TransitPriceParams): Promise<TransitPrice> {
+    return fetchApiTransitPrice(this.ctx, params);
   }
 
   fetchTransitQuote(params: TransitQuoteParams): Promise<TransitQuote> {

@@ -68,13 +68,22 @@ describe("parseError", () => {
       );
     });
 
-    it("should handle undefined errors", () => {
-      const result = parseError(undefined);
-
-      expect(result).toEqual(
+    it.each([
+      ["undefined", undefined],
+      ["null", null as unknown as undefined],
+      ["empty message", new Error("")],
+      [
+        "wallet error without text wrapped by ethers",
+        Object.assign(new Error('could not coalesce error (error={ "message": "null" }, code=UNKNOWN_ERROR)'), {
+          code: "UNKNOWN_ERROR",
+          error: { message: "null" },
+        }),
+      ],
+    ])("reports an error without text as Unknown error TRD-33: %s", (_, error) => {
+      expect(parseError(error)).toEqual(
         expect.objectContaining({
-          errorMessage: "undefined",
-          errorGroup: "undefined",
+          errorMessage: "Unknown error",
+          errorGroup: "Unknown error",
           errorDepth: 0,
         })
       );
@@ -132,6 +141,22 @@ describe("parseError", () => {
         expect(result?.errorStackGroup).toBe(`Error: Processing failed
             at processData (https://app.example.com)
             at handleRequest (https://app.example.com)`);
+      });
+
+      it("should group errors that differ only by their addresses", () => {
+        const parse = (accounts: string) => {
+          const error = new Error(`Invalid account ${accounts}`);
+          error.stack = `Error: Invalid account ${accounts}\n    at check (https://app.gmx.io/assets/index-a1.js:1:2)`;
+          return parseError(error);
+        };
+        const glued = parse("0x9f3A2b6C4D5e6F708192A3b4C5d6E7f8091a2B3c0X1111111111111111111111111111111111111abc");
+
+        expect(glued?.errorGroup).toBe("Invalid account <hex><hex>");
+        expect(glued?.errorStackGroup).toBe("Error: Invalid account <hex><hex>\n    at check (https://app.gmx.io)");
+        expect(glued?.errorStackHash).toBe(
+          parse("0x22222222222222222222222222222222222222220x3333333333333333333333333333333333333333")?.errorStackHash
+        );
+        expect(glued?.errorStackHash).not.toBe(parse("0x2222222222222222222222222222222222222222")?.errorStackHash);
       });
     });
   });
