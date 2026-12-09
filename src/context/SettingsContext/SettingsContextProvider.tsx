@@ -1,5 +1,5 @@
 import noop from "lodash/noop";
-import { ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react";
+import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { ARBITRUM, getExecutionFeeConfig, isSolanaNetwork } from "config/chains";
 import { isDevelopment } from "config/env";
@@ -11,9 +11,12 @@ import {
   CHART_LINES_SIZE_DENOMINATION_KEY,
   CLOSE_SIZE_DENOMINATION_KEY,
   CONFIRM_ORDER_SIGNATURES_KEY,
+  DEBUG_CLOSED_MARKETS_KEY,
+  DEBUG_ALLOW_GLV_ONLY_GM_DEPOSITS_KEY,
   DEBUG_ERROR_BOUNDARY_KEY,
   DEBUG_SWAP_MARKETS_CONFIG_KEY,
   DEBUG_TOKEN_PERMITS_ENABLED_KEY,
+  DEBUG_WALLET_BATCHING_ENABLED_KEY,
   DISABLE_ORDER_VALIDATION_KEY,
   DISABLE_SHARE_MODAL_PNL_CHECK_KEY,
   EXTERNAL_SWAPS_ENABLED_KEY,
@@ -45,6 +48,13 @@ import { isValidTokenSafe } from "sdk/configs/tokens";
 import { DEFAULT_TWAP_NUMBER_OF_PARTS } from "sdk/configs/twap";
 
 export type BuySellIconsMode = "off" | "current" | "all";
+
+export type SettingsTab = "trading" | "display" | "notifications" | "debug";
+
+/** Where Settings opened from, when not from a Settings button. */
+export type SettingsTabSource = "walletMenu" | "gmxAccountModal";
+
+export type SettingsTabRequest = { tab: SettingsTab; source?: SettingsTabSource };
 
 const DEFAULT_BUY_SELL_ICONS_MODE: BuySellIconsMode = "current";
 
@@ -80,8 +90,12 @@ export type SettingsContextType = {
   setShouldDisableValidationForTesting: (val: boolean) => void;
   shouldDisableShareModalPnlCheck: boolean;
   setShouldDisableShareModalPnlCheck: (val: boolean) => void;
+  allowGlvOnlyGmDeposits: boolean;
+  setAllowGlvOnlyGmDeposits: (val: boolean) => void;
   isTokenPermitsQaOverrideEnabled: boolean;
   setIsTokenPermitsQaOverrideEnabled: (val: boolean) => void;
+  isWalletBatchingQaOverrideEnabled: boolean;
+  setIsWalletBatchingQaOverrideEnabled: (val: boolean) => void;
   shouldShowPositionLines: boolean;
   setShouldShowPositionLines: (val: boolean) => void;
   buySellIconsMode: BuySellIconsMode;
@@ -105,6 +119,10 @@ export type SettingsContextType = {
 
   isSettingsVisible: boolean;
   setIsSettingsVisible: (val: boolean) => void;
+  /** The tab the Settings modal switches to when it opens. */
+  settingsTabRequest: SettingsTabRequest | undefined;
+  setSettingsTabRequest: (request: SettingsTabRequest | undefined) => void;
+  openSettingsTab: (tab: SettingsTab, source?: SettingsTabSource) => void;
 
   expressOrdersEnabled: boolean;
   setExpressOrdersEnabled: (val: boolean) => void;
@@ -122,6 +140,9 @@ export type SettingsContextType = {
 
   debugSwapMarketsConfig: DebugSwapMarketsConfig | undefined;
   setDebugSwapMarketsConfig: (val: DebugSwapMarketsConfig) => void;
+
+  debugClosedMarkets: string | undefined;
+  setDebugClosedMarkets: (val: string) => void;
 
   savedTwapNumberOfParts: number;
   setSavedTWAPNumberOfParts: (val: number) => void;
@@ -154,6 +175,11 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
   const { account } = useWallet();
 
   const [isSettingsVisible, setIsSettingsVisible] = useState(false);
+  const [settingsTabRequest, setSettingsTabRequest] = useState<SettingsTabRequest>();
+  const openSettingsTab = useCallback((tab: SettingsTab, source?: SettingsTabSource) => {
+    setSettingsTabRequest({ tab, source });
+    setIsSettingsVisible(true);
+  }, []);
   const [showDebugValues, setShowDebugValues] = useLocalStorageSerializeKey(SHOW_DEBUG_VALUES_KEY, false);
   const [isErrorBoundaryDebugEnabled, setIsErrorBoundaryDebugEnabled] = useLocalStorageSerializeKey(
     DEBUG_ERROR_BOUNDARY_KEY,
@@ -222,6 +248,10 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
   const [debugSwapMarketsConfig, setDebugSwapMarketsConfig] = useLocalStorageSerializeKey<
     undefined | DebugSwapMarketsConfig
   >([chainId, DEBUG_SWAP_MARKETS_CONFIG_KEY], undefined);
+  const [debugClosedMarkets, setDebugClosedMarkets] = useLocalStorageSerializeKey<string | undefined>(
+    [chainId, DEBUG_CLOSED_MARKETS_KEY],
+    undefined
+  );
 
   const { canSignTypedData } = useWalletCanSignTypedData();
   const expressOrdersEnabledKey = getExpressOrdersEnabledKey(chainId, account);
@@ -278,6 +308,15 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     setSavedShouldDisableShareModalPnlCheck = noop;
   }
 
+  let [allowGlvOnlyGmDeposits, setAllowGlvOnlyGmDeposits] = useLocalStorageSerializeKey(
+    [chainId, DEBUG_ALLOW_GLV_ONLY_GM_DEPOSITS_KEY],
+    false
+  );
+  if (!isDevelopment()) {
+    allowGlvOnlyGmDeposits = false;
+    setAllowGlvOnlyGmDeposits = noop;
+  }
+
   let [savedIsTokenPermitsQaOverrideEnabled, setSavedIsTokenPermitsQaOverrideEnabled] = useLocalStorageSerializeKey(
     [chainId, DEBUG_TOKEN_PERMITS_ENABLED_KEY],
     false
@@ -285,6 +324,15 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
   if (!isDevelopment()) {
     savedIsTokenPermitsQaOverrideEnabled = false;
     setSavedIsTokenPermitsQaOverrideEnabled = noop;
+  }
+
+  let [savedIsWalletBatchingQaOverrideEnabled, setSavedIsWalletBatchingQaOverrideEnabled] = useLocalStorageSerializeKey(
+    [chainId, DEBUG_WALLET_BATCHING_ENABLED_KEY],
+    false
+  );
+  if (!isDevelopment()) {
+    savedIsWalletBatchingQaOverrideEnabled = false;
+    setSavedIsWalletBatchingQaOverrideEnabled = noop;
   }
 
   const [savedShouldShowPositionLines, setSavedShouldShowPositionLines] = useLocalStorageSerializeKey(
@@ -392,8 +440,12 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
       setShouldDisableValidationForTesting: setSavedShouldDisableValidationForTesting,
       shouldDisableShareModalPnlCheck: savedShouldDisableShareModalPnlCheck!,
       setShouldDisableShareModalPnlCheck: setSavedShouldDisableShareModalPnlCheck,
+      allowGlvOnlyGmDeposits: allowGlvOnlyGmDeposits!,
+      setAllowGlvOnlyGmDeposits,
       isTokenPermitsQaOverrideEnabled: savedIsTokenPermitsQaOverrideEnabled!,
       setIsTokenPermitsQaOverrideEnabled: setSavedIsTokenPermitsQaOverrideEnabled,
+      isWalletBatchingQaOverrideEnabled: savedIsWalletBatchingQaOverrideEnabled!,
+      setIsWalletBatchingQaOverrideEnabled: setSavedIsWalletBatchingQaOverrideEnabled,
       shouldShowPositionLines: savedShouldShowPositionLines!,
       setShouldShowPositionLines: setSavedShouldShowPositionLines,
       buySellIconsMode: savedBuySellIconsMode!,
@@ -420,6 +472,9 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
 
       isSettingsVisible,
       setIsSettingsVisible,
+      settingsTabRequest,
+      setSettingsTabRequest,
+      openSettingsTab,
 
       expressOrdersEnabled:
         expressOrdersEnabled! && canSignTypedData && (!isSolanaNetwork(networkId) || expressSupported),
@@ -434,6 +489,9 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
 
       debugSwapMarketsConfig: debugSwapMarketsConfig!,
       setDebugSwapMarketsConfig,
+
+      debugClosedMarkets,
+      setDebugClosedMarkets,
 
       settingsWarningDotVisible: settingsWarningDotVisible!,
       setSettingsWarningDotVisible,
@@ -473,8 +531,12 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     setSavedShouldDisableValidationForTesting,
     savedShouldDisableShareModalPnlCheck,
     setSavedShouldDisableShareModalPnlCheck,
+    allowGlvOnlyGmDeposits,
+    setAllowGlvOnlyGmDeposits,
     savedIsTokenPermitsQaOverrideEnabled,
     setSavedIsTokenPermitsQaOverrideEnabled,
+    savedIsWalletBatchingQaOverrideEnabled,
+    setSavedIsWalletBatchingQaOverrideEnabled,
     savedShouldShowPositionLines,
     setSavedShouldShowPositionLines,
     savedBuySellIconsMode,
@@ -497,6 +559,8 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     tenderlyProjectSlug,
     tenderlySimulationEnabled,
     isSettingsVisible,
+    settingsTabRequest,
+    openSettingsTab,
     networkId,
     expressSupported,
     expressOrdersEnabled,
@@ -510,6 +574,8 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     setExternalSwapsEnabled,
     debugSwapMarketsConfig,
     setDebugSwapMarketsConfig,
+    debugClosedMarkets,
+    setDebugClosedMarkets,
     settingsWarningDotVisible,
     setSettingsWarningDotVisible,
     savedTwapNumberOfParts,

@@ -85,6 +85,8 @@ export type TransitQuoteParams = {
   feeTier?: TransitFeeTier;
 };
 
+export type TransitPriceParams = Omit<TransitQuoteParams, "permitSignature" | "permitDeadline" | "responseFormat">;
+
 export type TransitQuoteTransaction = {
   to: string;
   data?: string;
@@ -94,8 +96,7 @@ export type TransitQuoteTransaction = {
   args?: unknown[];
 };
 
-export type TransitQuote = {
-  transaction: TransitQuoteTransaction;
+export type TransitPrice = {
   amountOut: bigint;
   protocolFee: bigint;
   fillCostFee: bigint;
@@ -104,6 +105,10 @@ export type TransitQuote = {
   integratorFee: bigint;
   totalFees: bigint;
   estimatedLatencyMs: number | undefined;
+};
+
+export type TransitQuote = TransitPrice & {
+  transaction: TransitQuoteTransaction;
 };
 
 export type TransitOrderExecution = {

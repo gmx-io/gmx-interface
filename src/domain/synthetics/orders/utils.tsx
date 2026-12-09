@@ -2,8 +2,9 @@ import { t, Trans } from "@lingui/macro";
 
 import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
 import { Token } from "domain/tokens";
-import { formatPercentage } from "lib/numbers";
+import { formatPercentage, getBasisPoints } from "lib/numbers";
 import { getWrappedToken } from "sdk/configs/tokens";
+import { bigMath } from "sdk/utils/bigmath";
 import {
   isDecreaseOrderType,
   isIncreaseOrderType,
@@ -17,7 +18,7 @@ import {
   isTwapOrder,
   isTwapSwapOrder,
 } from "sdk/utils/orders";
-import { getIncreaseEvaluationIndexPrice } from "sdk/utils/prices";
+import { getIncreaseEvaluationIndexPrice, getShouldUseMaxPrice } from "sdk/utils/prices";
 import type { UserReferralInfo } from "sdk/utils/referrals/types";
 import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
 import {
@@ -35,10 +36,7 @@ import {
   TwapIncreaseSequentialMarginState,
 } from "sdk/utils/trade/twapIncreaseMarginCheck";
 
-import {
-  DepositMarginNowAction,
-  ReplaceMarginDepositAction,
-} from "components/MarginRemediation/MarginRemediationActions";
+import { DepositMarginAction, ReplaceMarginDepositAction } from "components/MarginRemediation/MarginRemediationActions";
 
 import { getMarginDepositProjections, getMarginDepositRiskLevel, isMarginDepositOrder } from "./marginDeposit";
 import { getFeeItem, getIsHighPriceImpact, getPriceImpactByAcceptablePrice } from "../fees";
@@ -126,6 +124,7 @@ function getMarginDepositOrderErrors(p: {
   positionsInfoData: PositionsInfoData | undefined;
   minCollateralUsd: bigint | undefined;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
 }): OrderError[] {
   const { order, positionsInfoData, minCollateralUsd, userReferralInfo } = p;
@@ -152,6 +151,7 @@ function getMarginDepositOrderErrors(p: {
     triggerPrice: order.triggerPrice,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
     pendingFeesUsd: position.pendingBorrowingFeesUsd + position.pendingFundingFeesUsd,
   });
@@ -198,9 +198,9 @@ function getMarginDepositOrderErrors(p: {
 
 function getIncreasePositionMarginAction(positionKey: string | undefined) {
   return (
-    <DepositMarginNowAction positionKey={positionKey} isTooltipLine>
+    <DepositMarginAction positionKey={positionKey} isTooltipLine>
       <Trans>Increase the position's margin</Trans>
-    </DepositMarginNowAction>
+    </DepositMarginAction>
   );
 }
 
@@ -243,9 +243,9 @@ function getResultingLiquidatableOrderError(positionKey: string | undefined): Or
       </Trans>
     ),
     action: (
-      <DepositMarginNowAction positionKey={positionKey} isTooltipLine>
+      <DepositMarginAction positionKey={positionKey} isTooltipLine>
         <Trans context="Margin remediation action">Deposit margin</Trans>
-      </DepositMarginNowAction>
+      </DepositMarginAction>
     ),
   };
 }
@@ -304,6 +304,7 @@ export function getOrderErrors(p: {
   nextPositionValues?: NextPositionValues;
   minCollateralUsd?: bigint;
   userReferralInfo?: UserReferralInfo;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   resultingPositionMarginState?: PositionMarginState;
   closingPool?: ClosingPool;
@@ -397,6 +398,7 @@ export function getOrderErrors(p: {
         positionsInfoData,
         minCollateralUsd: p.minCollateralUsd,
         userReferralInfo: p.userReferralInfo,
+        proDiscountFactor: p.proDiscountFactor,
         feeDiscountFactor: p.feeDiscountFactor,
       })
     );
@@ -459,25 +461,60 @@ export function getOrderErrors(p: {
       (!isDecreaseOrderType(positionOrder.orderType) || sizeDeltaInTokens !== undefined) &&
       !isTwapOrder(order)
     ) {
-      const { acceptablePriceDeltaBps: currentAcceptablePriceDeltaBps } = getAcceptablePriceInfo({
-        marketInfo: positionOrder.marketInfo,
-        isIncrease: isIncreaseOrderType(positionOrder.orderType),
+      const isIncrease = isIncreaseOrderType(positionOrder.orderType);
+      const isGmsol = positionOrder.marketInfo.tradeMath === "gmsol";
+      // a full-close order stores MaxUint256 as its size
+      const sizeDeltaUsd =
+        !isGmsol && !isIncrease && position && positionOrder.sizeDeltaUsd > position.sizeInUsd
+          ? position.sizeInUsd
+          : positionOrder.sizeDeltaUsd;
+      // an EVM order executes at its trigger price, where the contract values its impact
+      const marketInfo = isGmsol
+        ? positionOrder.marketInfo
+        : {
+            ...positionOrder.marketInfo,
+            indexToken: {
+              ...positionOrder.marketInfo.indexToken,
+              prices: { minPrice: positionOrder.triggerPrice, maxPrice: positionOrder.triggerPrice },
+            },
+          };
+      const currentPriceInfo = getAcceptablePriceInfo({
+        marketInfo,
+        isIncrease,
         isLimit: isLimitOrderType(positionOrder.orderType),
         isLong: positionOrder.isLong,
         indexPrice: positionOrder.triggerPrice,
-        sizeDeltaUsd: positionOrder.sizeDeltaUsd,
+        sizeDeltaUsd,
         sizeDeltaInTokens,
+        positionSizeInUsd: isGmsol || isIncrease ? undefined : position?.sizeInUsd,
+        positionSizeInTokens: isGmsol || isIncrease ? undefined : position?.sizeInTokens,
       });
 
       const { acceptablePriceDeltaBps: orderAcceptablePriceDeltaBps } = getPriceImpactByAcceptablePrice({
-        sizeDeltaUsd: positionOrder.sizeDeltaUsd,
-        isIncrease: isIncreaseOrderType(positionOrder.orderType),
+        sizeDeltaUsd,
+        isIncrease,
         isLong: positionOrder.isLong,
         indexPrice: positionOrder.triggerPrice,
         acceptablePrice: positionOrder.acceptablePrice,
       });
 
-      if (currentAcceptablePriceDeltaBps < 0 && currentAcceptablePriceDeltaBps < orderAcceptablePriceDeltaBps) {
+      const shouldUseMaxPrice = getShouldUseMaxPrice(isIncrease, positionOrder.isLong);
+      // negative when the execution price is worse than the trigger price
+      const currentPriceMove =
+        (currentPriceInfo.acceptablePrice - positionOrder.triggerPrice) * (shouldUseMaxPrice ? -1n : 1n);
+      // EVM decides on the exact prices and rounds only the shown move, away from zero, so a breach under a basis point
+      // still warns and never reads as the stored value
+      const currentAcceptablePriceDeltaBps = isGmsol
+        ? currentPriceInfo.acceptablePriceDeltaBps
+        : (currentPriceMove < 0n ? -1n : 1n) *
+          getBasisPoints(bigMath.abs(currentPriceMove), positionOrder.triggerPrice, true);
+      const isBeyondAcceptablePrice = isGmsol
+        ? currentAcceptablePriceDeltaBps < 0 && currentAcceptablePriceDeltaBps < orderAcceptablePriceDeltaBps
+        : shouldUseMaxPrice
+          ? currentPriceInfo.acceptablePrice > positionOrder.acceptablePrice
+          : currentPriceInfo.acceptablePrice < positionOrder.acceptablePrice;
+
+      if (isBeyondAcceptablePrice) {
         const priceText = positionOrder.orderType === OrderType.LimitIncrease ? t`limit` : t`trigger`;
         const formattedCurrentAcceptablePriceImpact = formatPercentage(currentAcceptablePriceDeltaBps, {
           signed: true,
@@ -809,12 +846,14 @@ export function getOrderIncreaseNextPositionValues({
   projection,
   minCollateralUsd,
   userReferralInfo,
+  proDiscountFactor,
   feeDiscountFactor,
   isPnlInLeverage,
 }: {
   projection: OrderIncreaseProjection | undefined;
   minCollateralUsd: bigint;
   userReferralInfo: UserReferralInfo | undefined;
+  proDiscountFactor: bigint | undefined;
   feeDiscountFactor?: bigint;
   isPnlInLeverage: boolean;
 }): NextPositionValues | undefined {
@@ -839,6 +878,7 @@ export function getOrderIncreaseNextPositionValues({
     showPnlInLeverage: isPnlInLeverage,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor,
     feeDiscountFactor,
   });
 }
@@ -905,7 +945,7 @@ export function getOrderDecreaseRemainingPositionMarginState({
   proDiscountFactor?: bigint;
   feeDiscountFactor?: bigint;
   isSetAcceptablePriceImpactEnabled: boolean;
-}): DecreasePositionMarginState | undefined {
+}): (DecreasePositionMarginState & { unpaidCostUsd: bigint }) | undefined {
   if (
     !position ||
     !isTriggerDecreaseOrderType(order.orderType) ||
@@ -940,7 +980,7 @@ export function getOrderDecreaseRemainingPositionMarginState({
 
   if (!decreaseAmounts) return undefined;
 
-  return getTriggerDecreaseRemainingPositionMarginState({
+  const marginState = getTriggerDecreaseRemainingPositionMarginState({
     marketInfo: position.marketInfo,
     collateralToken: position.collateralToken,
     isLong: position.isLong,
@@ -953,6 +993,8 @@ export function getOrderDecreaseRemainingPositionMarginState({
     proDiscountFactor,
     feeDiscountFactor,
   });
+
+  return marginState && { ...marginState, unpaidCostUsd: decreaseAmounts.unpaidCostUsd };
 }
 
 export function getTwapIncreaseOrderSequentialMarginState({

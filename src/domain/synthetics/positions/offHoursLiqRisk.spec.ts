@@ -59,6 +59,7 @@ describe("getPositionOffHoursLiqRisk", () => {
       position: goldLong(offHoursMarket(), expandDecimals(10_000, 30)),
       minCollateralUsd: MIN_COLLATERAL_USD,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(showWarning).toBe(false);
   });
@@ -75,6 +76,7 @@ describe("getPositionOffHoursLiqRisk", () => {
       position,
       minCollateralUsd: MIN_COLLATERAL_USD,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(result.showWarning).toBe(true);
     expect(result.offHoursLiqPrice).toBeDefined();
@@ -90,6 +92,7 @@ describe("getPositionOffHoursLiqRisk", () => {
       position,
       minCollateralUsd: MIN_COLLATERAL_USD,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(showWarning).toBe(true);
   });
@@ -100,6 +103,7 @@ describe("getPositionOffHoursLiqRisk", () => {
       position: goldLong(zeroFeeOffHoursMarket(), expandDecimals(400, 30)),
       minCollateralUsd: MIN_COLLATERAL_USD,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(undercollateralized.showWarning).toBe(true);
 
@@ -108,6 +112,7 @@ describe("getPositionOffHoursLiqRisk", () => {
       position: goldLong(zeroFeeOffHoursMarket(), expandDecimals(10_000, 30)),
       minCollateralUsd: MIN_COLLATERAL_USD,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(safe.showWarning).toBe(false);
   });
@@ -118,6 +123,7 @@ describe("getPositionOffHoursLiqRisk", () => {
       position: goldLong(nonOffHoursMarket(), expandDecimals(800, 30)),
       minCollateralUsd: MIN_COLLATERAL_USD,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
     });
     expect(showWarning).toBe(false);
   });

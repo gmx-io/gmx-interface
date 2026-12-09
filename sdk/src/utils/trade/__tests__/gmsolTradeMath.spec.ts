@@ -624,7 +624,7 @@ describe("gmsol trade math", () => {
       { tradeMath: "gmsol", isLong: false, decimals: 6, price: P, factor: P / 1000n, exponent: 2n * P, minBps: 940n },
       { tradeMath: "gmsol", isLong: true, decimals: 2, price: 3n * P, factor: 0n, exponent: P, minBps: 132n },
       { tradeMath: "gmsol", isLong: false, decimals: 2, price: 3n * P, factor: 0n, exponent: P, minBps: 227n },
-      { tradeMath: undefined, isLong: true, decimals: 2, price: 3n * P, factor: 0n, exponent: P, minBps: 30n },
+      { tradeMath: undefined, isLong: true, decimals: 2, price: 3n * P, factor: 0n, exponent: P, minBps: 132n },
     ] as const) {
       const marketInfo = market({
         decimals,

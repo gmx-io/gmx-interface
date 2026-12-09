@@ -1,9 +1,12 @@
 import { t } from "@lingui/macro";
 import { ReactNode } from "react";
 
+import { GMX_TELEGRAM_URL } from "config/links";
+
 import DiscordIcon from "img/ic_discord.svg?react";
 import GithubIcon from "img/ic_github.svg?react";
 import SubstackIcon from "img/ic_substack.svg?react";
+import TelegramIcon from "img/ic_telegram.svg?react";
 import XIcon from "img/ic_x.svg?react";
 
 type Link = {
@@ -35,9 +38,10 @@ export const getFooterLinks = (): Link[] => [
 ];
 
 export const SOCIAL_LINKS: SocialLink[] = [
-  { link: "https://twitter.com/GMX_IO", name: "Twitter", icon: <XIcon className="size-16" /> },
+  { link: "https://x.com/GMX_IO", name: "Twitter", icon: <XIcon className="size-16" /> },
   { link: "https://gmxio.substack.com/", name: "Substack", icon: <SubstackIcon className="size-16" /> },
   { link: "https://github.com/gmx-io", name: "Github", icon: <GithubIcon className="size-16" /> },
+  { link: GMX_TELEGRAM_URL, name: "Telegram", icon: <TelegramIcon className="size-16" /> },
   { link: "https://discord.gg/H5PeQru3Aa", name: "Discord", icon: <DiscordIcon className="size-16" /> },
 ];
 

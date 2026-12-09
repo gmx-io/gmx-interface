@@ -188,7 +188,11 @@ export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector(
     usdIn = convertToUsd(firstTokenAmount, token.decimals, token.prices.minPrice)!;
     findSwapPath = q(makeSelectFindSwapPath(token.address, collateralToken.address, SwapPricingType.Swap));
   } else {
-    usdIn = amounts.longTokenUsd + amounts.shortTokenUsd;
+    usdIn = convertToUsd(
+      amounts.longTokenAmount + amounts.shortTokenAmount,
+      collateralToken.decimals,
+      collateralToken.prices.minPrice
+    )!;
     findSwapPath = q(makeSelectFindSwapPath(collateralToken.address, token.address, SwapPricingType.Withdrawal));
   }
 

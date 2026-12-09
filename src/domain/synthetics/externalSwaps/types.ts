@@ -2,6 +2,8 @@ import { ExternalSwapCalculationStrategy, ExternalSwapQuote } from "sdk/utils/tr
 
 export type ExternalSwapRequestKey = {
   structuralKey: string;
+  slippage?: number;
+  inputsKey?: string;
   amount: bigint;
   strategy: ExternalSwapCalculationStrategy;
 };
