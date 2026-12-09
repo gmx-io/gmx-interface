@@ -705,21 +705,17 @@ export function getTwapClosePartsWithoutAutoCancel(twapCloseOrders: OrderInfo[])
 }
 
 // Free auto-cancel slots for TWAP close parts, which outlive an early close and then execute on the next position.
-// While the Auto-cancel TP/SL setting is on, a slot stays free for a TP and an SL the position has none of yet.
-export function getTwapCloseAutoCancelSlots(
-  positionOrders: OrderInfo[],
-  maxAutoCancelOrders: bigint | undefined,
-  isAutoCancelTPSL: boolean
-) {
+// A slot stays free for a TP and an SL the position has none of yet, even with the Auto-cancel TP/SL setting off:
+// it can be turned on before they are created.
+export function getTwapCloseAutoCancelSlots(positionOrders: OrderInfo[], maxAutoCancelOrders: bigint | undefined) {
   if (maxAutoCancelOrders === undefined) {
     return 0;
   }
 
   const hasAutoCancelOrder = (orderType: OrderType) =>
     positionOrders.some((order) => !isTwapOrder(order) && order.orderType === orderType && order.autoCancel);
-  const tpSlSlots = isAutoCancelTPSL
-    ? Number(!hasAutoCancelOrder(OrderType.LimitDecrease)) + Number(!hasAutoCancelOrder(OrderType.StopLossDecrease))
-    : 0;
+  const tpSlSlots =
+    Number(!hasAutoCancelOrder(OrderType.LimitDecrease)) + Number(!hasAutoCancelOrder(OrderType.StopLossDecrease));
 
   return Math.max(Number(maxAutoCancelOrders) - getAutoCancelOrdersCount(positionOrders) - tpSlSlots, 0);
 }

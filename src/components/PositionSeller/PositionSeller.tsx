@@ -317,8 +317,8 @@ export function PositionSeller() {
   const twapClosePartsToCancel = useMemo(() => getTwapClosePartsWithoutAutoCancel(twapCloseOrders), [twapCloseOrders]);
   const maxAutoCancelOrders = useSelector(selectMaxAutoCancelOrders);
   const twapCloseAutoCancelSlots = useMemo(
-    () => getTwapCloseAutoCancelSlots(positionOrders, maxAutoCancelOrders, settings.isAutoCancelTPSL),
-    [positionOrders, maxAutoCancelOrders, settings.isAutoCancelTPSL]
+    () => getTwapCloseAutoCancelSlots(positionOrders, maxAutoCancelOrders),
+    [positionOrders, maxAutoCancelOrders]
   );
 
   useDebugExecutionPrice(chainId, {

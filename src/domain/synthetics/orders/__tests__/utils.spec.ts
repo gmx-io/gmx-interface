@@ -1540,13 +1540,6 @@ describe("TWAP close parts and the position's auto-cancel slots", () => {
   it.each([
     { name: "a slot stays free for a later TP and a later SL", existing: [], parts: 11, expected: "00111111111" },
     {
-      name: "with Auto-cancel TP/SL off later TP/SL take no slots",
-      existing: [],
-      parts: 11,
-      isAutoCancelTPSL: false,
-      expected: "11111111111",
-    },
-    {
       name: "TP and SL already listed take their own slots",
       existing: [tp, tp, sl],
       parts: 11,
@@ -1567,10 +1560,10 @@ describe("TWAP close parts and the position's auto-cancel slots", () => {
     { name: "no free slots", existing: Array(11).fill(sl), parts: 3, expected: "000" },
     { name: "more auto-cancel orders than the max", existing: Array(12).fill(sl), parts: 3, expected: "000" },
     { name: "the max is not loaded yet", existing: [], parts: 3, max: undefined, expected: "000" },
-  ])("$name", ({ existing, parts, expected, isAutoCancelTPSL = true, ...row }) => {
+  ])("$name", ({ existing, parts, expected, ...row }) => {
     const built = withTwapCloseAutoCancel(
       buildTwapOrdersPayloads(closeParams, { duration: { hours: 1, minutes: 0 }, numberOfParts: parts }),
-      getTwapCloseAutoCancelSlots(existing, "max" in row ? row.max : MAX_AUTO_CANCEL_ORDERS, isAutoCancelTPSL)
+      getTwapCloseAutoCancelSlots(existing, "max" in row ? row.max : MAX_AUTO_CANCEL_ORDERS)
     );
 
     expect(built.map(({ orderPayload }) => (orderPayload.autoCancel ? "1" : "0")).join("")).toBe(expected);
