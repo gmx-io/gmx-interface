@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { isJsonRpcPayload, type RpcTransport } from "@solana/kit";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { toast, ToastContainer, type ToastTransitionProps } from "react-toastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import {
   createPreparedSubmissionError,
+  GmsolSignatureExpiredError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
 } from "domain/gmsol/transactions/errors";
@@ -207,20 +208,27 @@ describe("GMSOL order notifications from transaction events", () => {
     expect(refresh.mock.calls.some(([args]) => args.address === owner && args.minContextSlot === 479198497)).toBe(true);
   });
 
-  it.each(["before send", "accepted", "expired"] as const)("keeps only conclusive failure evidence: %s", (stage) => {
+  it.each([
+    ["before send", new Error("before send"), false, "failed", undefined],
+    ["accepted", new Error("accepted"), true, "unknown", undefined],
+    ["submission expired", new GmsolSubmissionExpiredError(creation.signature), true, "failed", "expired"],
+    ["signature expired", new GmsolSignatureExpiredError(), false, "failed", "signatureExpired"],
+  ] as const)("keeps only conclusive failure evidence: %s", async (_, error, sent, submission, failure) => {
     const { emit, state } = mount();
     const report = vi.spyOn(metrics, "pushError");
     const e = events();
     emit(e.Submitted());
-    if (stage !== "before send") emit(e.Sent({ type: "solana", signature: creation.signature }));
+    if (sent) emit(e.Sent({ type: "solana", signature: creation.signature }));
     expect(state()).toMatchObject({ submission: "sending", signatures: [] });
-    const error = stage === "expired" ? new GmsolSubmissionExpiredError(creation.signature) : new Error(stage);
     emit(e.Error(error));
     expect(state()).toMatchObject({
-      submission: stage === "accepted" ? "unknown" : "failed",
-      signatures: stage === "accepted" ? [creation.signature] : [],
-      failure: stage === "expired" ? "expired" : undefined,
+      submission,
+      signatures: submission === "unknown" ? [creation.signature] : [],
+      failure,
     });
+    if (failure === "signatureExpired") {
+      expect(await screen.findByText("The transaction expired and was not sent. Please try again.")).toBeDefined();
+    }
     expect(report.mock.calls).toEqual([[error, "solana.order"]]);
   });
 

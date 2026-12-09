@@ -57,6 +57,13 @@ export class GmsolPendingSubmissionError extends Error {
   }
 }
 
+export class GmsolSignatureExpiredError extends Error {
+  constructor() {
+    super("The transaction expired and was not sent. Please try again.");
+    this.name = "GmsolSignatureExpiredError";
+  }
+}
+
 export class GmsolSubmissionExpiredError extends Error {
   readonly errorContext = "pending";
 

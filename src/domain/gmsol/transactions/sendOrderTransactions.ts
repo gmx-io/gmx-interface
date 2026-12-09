@@ -45,6 +45,7 @@ import { decodeGmsolStoreInstruction } from "./decodeInstruction";
 import {
   GmsolInsufficientSolError,
   GmsolPendingSubmissionError,
+  GmsolSignatureExpiredError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
   hasOnlyPreparationConfirmed,
@@ -355,15 +356,8 @@ async function signGmsolPlanTransaction({
     () => getSolanaRpc().getBlockHeight({ commitment: "confirmed", minContextSlot }).send(options),
     options.abortSignal
   );
-  return {
-    bytes,
-    groupPlan,
-    wrapLamports,
-    minContextSlot,
-    signed,
-    hasAssertions,
-    expired: blockHeight > groupPlan.lastValidBlockHeight,
-  };
+  if (blockHeight > groupPlan.lastValidBlockHeight) throw new GmsolSignatureExpiredError();
+  return { bytes, groupPlan, wrapLamports, minContextSlot, signed, hasAssertions };
 }
 
 export type GmsolOrderTrackingRequest = {
@@ -665,7 +659,7 @@ export async function sendGmsolOrderTransactions({
       // A later group's prompt starts after an earlier prompt and confirmation, so it gets a blockhash of its own.
       if (groupIndex > 0 && index === 0) await refreshGmsolGroupLifetimes(plan, groupIndex);
       const transaction = { index: transactionIndex, count: transactionRefs.length };
-      const signing = {
+      const attempt = await signGmsolPlanTransaction({
         plan,
         messageFees,
         groupIndex,
@@ -675,15 +669,7 @@ export async function sendGmsolOrderTransactions({
         onProgress: emitProgress,
         getWalletAddress,
         signTransaction,
-      };
-      let attempt = await signGmsolPlanTransaction(signing);
-      if (attempt.expired) {
-        // Not broadcast or recorded yet, so a fresh blockhash and one more signature cannot duplicate it.
-        progress.errorContext = "simulation";
-        await refreshGmsolGroupLifetimes(plan, groupIndex);
-        attempt = await signGmsolPlanTransaction({ ...signing, onProgress: undefined });
-      }
-      requireGmsol(!attempt.expired, "Signed transaction expired; rebuild and sign again");
+      });
       const { groupPlan, wrapLamports, signed, hasAssertions } = attempt;
       const rpc = getSolanaRpc();
       const wire = getBase64EncodedWireTransaction(signed);

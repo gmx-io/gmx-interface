@@ -11,7 +11,7 @@ export type SolanaOrderNotificationState = {
   execution: "unresolved" | "executed" | "cancelled";
   cancelledBy: "owner" | undefined;
   executionSignature: string | undefined;
-  failure: "rejected" | "expired" | "walletTimeout" | "prepared" | "paySetToWsol" | undefined;
+  failure: "rejected" | "expired" | "signatureExpired" | "walletTimeout" | "prepared" | "paySetToWsol" | undefined;
   insufficientSol: boolean;
   debug: string | undefined;
 };

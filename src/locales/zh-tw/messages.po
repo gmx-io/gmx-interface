@@ -7198,6 +7198,10 @@ msgstr "步驟 1：賣出"
 msgid "Auto"
 msgstr "自動"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired and was not sent. Please try again."
+msgstr "交易已逾期，未傳送。請重試。"
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max receivable ≈ {maxReceiveText}"
 msgstr "最多可收到 ≈ {maxReceiveText}"

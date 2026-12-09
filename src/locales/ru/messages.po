@@ -7198,6 +7198,10 @@ msgstr "Шаг 1: Продажа"
 msgid "Auto"
 msgstr "Авто"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired and was not sent. Please try again."
+msgstr "Срок действия транзакции истёк, и она не была отправлена. Попробуйте ещё раз."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max receivable ≈ {maxReceiveText}"
 msgstr "Макс. к получению ≈ {maxReceiveText}"
