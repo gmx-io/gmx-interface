@@ -1165,12 +1165,8 @@ export function getExecutionPriceForIncrease(p: {
 }) {
   const { marketInfo, isLimit, isLong, indexPrice, sizeDeltaUsd } = p;
 
-  const sizeDeltaInTokens = convertToTokenAmountForIncrease(
-    sizeDeltaUsd,
-    marketInfo.indexToken.decimals,
-    indexPrice,
-    isLong
-  )!;
+  const sizeDeltaInTokens =
+    convertToTokenAmountForIncrease(sizeDeltaUsd, marketInfo.indexToken.decimals, indexPrice, isLong) ?? 0n;
 
   const acceptablePriceInfo = getAcceptablePriceInfo({
     marketInfo,
