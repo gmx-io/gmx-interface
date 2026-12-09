@@ -45,14 +45,15 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
   ) : undefined;
   const isFormDisabled = state.busy || state.isPoolAccountsSyncing;
   const isDeposit = state.operation === Operation.Deposit;
+  const showPair = isDeposit && state.supportsPair;
   const labels = useLocalizedMap(MODE_LABELS);
   const modeOptions = useMemo(
     () =>
-      (state.supportsPair ? [Mode.Single, Mode.Pair] : [Mode.Single]).map((mode) => ({
+      (showPair ? [Mode.Single, Mode.Pair] : [Mode.Single]).map((mode) => ({
         value: mode,
         label: labels[mode],
       })),
-    [labels, state.supportsPair]
+    [labels, showPair]
   );
   const slippageOptions = useMemo(
     () => [...new Set([25, 50, 100, 200, state.slippageBps])].sort((a, b) => a - b),
@@ -162,14 +163,12 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           )
         }
       >
-        {isDeposit && (
-          <Tabs
-            type="inline"
-            selectedValue={state.mode}
-            onChange={isFormDisabled ? undefined : state.onModeChange}
-            options={modeOptions}
-          />
-        )}
+        <Tabs
+          type="inline"
+          selectedValue={showPair ? state.mode : Mode.Single}
+          onChange={showPair && !isFormDisabled ? state.onModeChange : undefined}
+          options={modeOptions}
+        />
         <div className="flex flex-col gap-4">
           <div>
             {state.fields.map((field, index) => (
