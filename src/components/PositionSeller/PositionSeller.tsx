@@ -316,10 +316,9 @@ export function PositionSeller() {
   );
   const twapClosePartsToCancel = useMemo(() => getTwapClosePartsWithoutAutoCancel(twapCloseOrders), [twapCloseOrders]);
   const maxAutoCancelOrders = useSelector(selectMaxAutoCancelOrders);
-  // the Auto-cancel TP/SL setting covers TP/SL only: parts left after the position closes have nothing to close
   const twapCloseAutoCancelSlots = useMemo(
-    () => getTwapCloseAutoCancelSlots(positionOrders, maxAutoCancelOrders),
-    [positionOrders, maxAutoCancelOrders]
+    () => getTwapCloseAutoCancelSlots(positionOrders, maxAutoCancelOrders, settings.isAutoCancelTPSL),
+    [positionOrders, maxAutoCancelOrders, settings.isAutoCancelTPSL]
   );
 
   useDebugExecutionPrice(chainId, {
