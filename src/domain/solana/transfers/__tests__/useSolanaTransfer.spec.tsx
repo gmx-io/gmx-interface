@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("config/ab", () => ({ getIsSolanaNetworkEnabled: () => true }));
+vi.mock("config/solanaNetwork", () => ({ getIsSolanaNetworkSelected: () => true }));
 vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: SOLANA_NETWORK_ID }) }));
 vi.mock("lib/wallets/solanaWalletSession", () => ({
   useSolanaWalletSession: () => ({
@@ -59,6 +60,20 @@ function submittedRecord(signature: string): SolanaTransferRecord {
   };
 }
 
+async function loadTransferModules() {
+  vi.resetModules();
+  const [{ solanaActiveSession }, storeModule, transferModule] = await Promise.all([
+    import("lib/wallets/activeSolanaSession"),
+    import("../solanaTransferStore"),
+    import("../useSolanaTransfer"),
+  ]);
+  solanaActiveSession.publishWallet({
+    address: mocks.walletAddress,
+    signTransaction: mocks.signTransaction,
+  });
+  return { ...storeModule, ...transferModule };
+}
+
 describe("useSolanaTransfer TRD-213", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -87,9 +102,7 @@ describe("useSolanaTransfer TRD-213", () => {
   it.each(["resolve", "ambiguous-error"] as const)(
     "persists once in onBeforeBroadcast so a late %s for A never overwrites B",
     async (outcome) => {
-      vi.resetModules();
-      const { SolanaTransferStore } = await import("../solanaTransferStore");
-      const { useSolanaTransferSender } = await import("../useSolanaTransfer");
+      const { SolanaTransferStore, useSolanaTransferSender } = await loadTransferModules();
 
       let finishSend: () => void = () => undefined;
       mocks.sendSolanaTransfer.mockImplementation(
@@ -144,11 +157,9 @@ describe("useSolanaTransfer TRD-213", () => {
   );
 
   it("keeps both pending records and tracks both transfers when two tabs start sends concurrently", async () => {
-    vi.resetModules();
-    const tab1Module = await import("../useSolanaTransfer");
-    vi.resetModules();
-    const tab2Module = await import("../useSolanaTransfer");
-    const { SolanaTransferStore } = await import("../solanaTransferStore");
+    const tab1Module = await loadTransferModules();
+    const tab2Module = await loadTransferModules();
+    const { SolanaTransferStore } = tab2Module;
 
     type PendingSend = {
       broadcast: (signature: string) => void;
@@ -235,5 +246,36 @@ describe("useSolanaTransfer TRD-213", () => {
 
     expect(status?.signature).toBe(signatureA);
     expect(mocks.trackSolanaTransfer).not.toHaveBeenCalled();
+  });
+
+  it("stops reporting transfer A as pending once A confirms and B is submitted TRD-210", async () => {
+    const { solanaTransferStore, useSolanaTransferSender } = await loadTransferModules();
+
+    let isPendingA!: () => boolean;
+    mocks.sendSolanaTransfer.mockImplementationOnce(
+      ({ onBeforeBroadcast, isPending }: { onBeforeBroadcast: (sig: string) => void; isPending: () => boolean }) => {
+        onBeforeBroadcast(signatureA);
+        isPendingA = isPending;
+        return Promise.resolve({ signature: signatureA });
+      }
+    );
+
+    let sender!: ReturnType<typeof useSolanaTransferSender>;
+    function Harness() {
+      sender = useSolanaTransferSender();
+      return null;
+    }
+    render(<Harness />);
+
+    await act(async () => {
+      await sender.send({ recipient, token: solToken, amount: 1_000_000_000n });
+    });
+
+    expect(isPendingA()).toBe(true);
+
+    solanaTransferStore.resolveSubmitted(owner, signatureA, { status: "confirmed" });
+    solanaTransferStore.submitted(owner, submittedRecord(signatureB));
+
+    expect(isPendingA()).toBe(false);
   });
 });

@@ -20,7 +20,7 @@ const state = vi.hoisted(() => ({
   record: undefined as PendingGmsolSubmission | undefined,
   batchSigner: undefined as (() => Promise<Uint8Array[]>) | undefined,
 }));
-vi.mock("lib/solana/activeSession", () => ({
+vi.mock("lib/wallets/activeSolanaSession", () => ({
   solanaActiveSession: { getSession: () => session, getBatchSigner: () => state.batchSigner },
 }));
 vi.mock("../GmsolOrderSubmitter", () => ({ getIsGmsolOrderSubmitting: () => state.busy }));

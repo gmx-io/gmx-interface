@@ -274,7 +274,7 @@ msgstr "在 USDG 池中，TWAP 订单持有 USDG。系统会先转换您的 USDC
 msgid "Type"
 msgstr "类型"
 
-#: src/domain/solana/transfers/solanaTransferToast.tsx
+#: src/components/GmxAccountModal/SolanaTransferToast.tsx
 msgid "Submitted, confirmation is taking longer than usual"
 msgstr "已提交，确认时间比平时更长"
 
@@ -520,7 +520,7 @@ msgstr "常见问题解答"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order updated"
-msgstr ""
+msgstr "订单已更新"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Approve {depositTokenSymbol}"
@@ -597,7 +597,7 @@ msgstr "点按“安装”"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
-msgstr ""
+msgstr "无法加载交易数据"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Percentage"
@@ -1364,7 +1364,7 @@ msgstr "资金费率递减因子"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order submission status unknown. Check the transaction before retrying."
-msgstr ""
+msgstr "订单提交状态未知。重试前请检查该交易。"
 
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "STIP.b retroactive bonus"
@@ -1480,7 +1480,7 @@ msgstr "价格波动剧烈。<0>增加允许的滑点</0>"
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "{chartHeight} pixels"
-msgstr ""
+msgstr "{chartHeight} 像素"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
@@ -1649,6 +1649,10 @@ msgstr "解析关联交易失败："
 msgid "to {0}"
 msgstr "至 {0}"
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with email"
+msgstr "使用邮箱继续"
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Seamless trading with Express reliability"
 msgstr "流畅交易，Express 级可靠性"
@@ -1754,12 +1758,12 @@ msgstr "平仓时保证金"
 msgid "Insufficient gas balance. Deposit more ETH."
 msgstr "Gas 余额不足。请存入更多 ETH。"
 
-#: src/components/TradeBox/hooks/useTradeButtonState.tsx
-msgid "Wrap SOL"
-msgstr ""
-
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Solana is unavailable right now"
+msgstr "Solana 目前不可用"
+
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Wrap SOL"
 msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
@@ -1818,7 +1822,7 @@ msgstr "{0} 数量"
 
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 msgid "Price impact and fees from your trade."
-msgstr ""
+msgstr "您交易的价格影响和手续费。"
 
 #: src/components/Claims/Claims.tsx
 msgid "Automatically claimed funding fees in the short token, including markets outside this history."
@@ -1931,7 +1935,7 @@ msgstr "GMX Wrapped {year}"
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Connect the wallet that owns this position"
-msgstr ""
+msgstr "连接持有此仓位的钱包"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSelectorField.tsx
 msgid "Existing position uses {0} collateral. If executed, this order will create a separate position. <0>Switch to {1} collateral</0>"
@@ -2111,7 +2115,7 @@ msgstr "其余供应量"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Solana trading is unavailable"
-msgstr ""
+msgstr "Solana 交易暂不可用"
 
 #: src/components/Wrapped/WrappedCardContents.tsx
 msgid "You know that you know nothing"
@@ -2977,7 +2981,7 @@ msgstr "您的代码立即生效！将其分享给交易者，当他们执行交
 
 #: src/domain/solana/transfers/validation.ts
 msgid "Leave at least {0} SOL in your wallet"
-msgstr ""
+msgstr "钱包中至少保留 {0} SOL"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max profit limit reached. Current: {pnlToPoolFactorText}, max: {maxPnlFactorText}"
@@ -3301,6 +3305,11 @@ msgstr "市场已休市。此订单仅在市场重新开放后执行。重新开
 #: src/components/TradeHistory/TradeHistoryRow/utils/swap.ts
 msgid "Execution price for the order"
 msgstr "订单的成交价格"
+
+#: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
+#: src/components/GmxAccountModal/MainView.tsx
+msgid "Change wallet"
+msgstr "更换钱包"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Market temporarily disabled"
@@ -3868,7 +3877,7 @@ msgstr "添加资金"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Edit existing TP/SL orders in the positions list"
-msgstr ""
+msgstr "在仓位列表中编辑现有 TP/SL 订单"
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -4086,7 +4095,7 @@ msgstr "收款地址与您的钱包相同"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "The order changed. Review it again before submitting."
-msgstr ""
+msgstr "订单已更改。提交前请重新确认。"
 
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "Onchain revenue in stablecoins — your own builder<0/>fee plus a cut of GMX's fees, every time someone trades<1/>through you"
@@ -4222,7 +4231,7 @@ msgstr "您在所选时间段内没有交易记录"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Connect Wallet"
-msgstr ""
+msgstr "连接钱包"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -4296,7 +4305,7 @@ msgstr "资金费率有没有\\n为我的持仓付钱？"
 msgid "You said {guess}."
 msgstr "你说的是 {guess}。"
 
-#: src/domain/solana/transfers/solanaTransferToast.tsx
+#: src/components/GmxAccountModal/SolanaTransferToast.tsx
 msgid "Sending {0} on Solana"
 msgstr "正在 Solana 上发送 {0}"
 
@@ -4307,7 +4316,7 @@ msgstr "未平仓位"
 #: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Invalid Solana wallet account"
-msgstr ""
+msgstr "无效的 Solana 钱包账户"
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Blockchain gas fee (not GMX-specific). Doesn't impact your margin."
@@ -4727,7 +4736,7 @@ msgstr "<0>存入</0>或<1>买入</1> {wrappedNativeTokenSymbol}。"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order cannot be changed on Solana"
-msgstr ""
+msgstr "此订单无法在 Solana 上修改"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting {offerAmount} to {0}"
@@ -4759,7 +4768,7 @@ msgstr "最大可借出影响 USD"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Previous order request"
-msgstr ""
+msgstr "先前的订单请求"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "<0>Buying {0}{1}<1>{poolName}</1></0> <2>with {offerAmount}</2>"
@@ -4800,7 +4809,7 @@ msgstr "正在移除旧会话..."
 
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Check transaction status"
-msgstr ""
+msgstr "检查交易状态"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Or install it on this computer. It opens in its own window, without browser tabs."
@@ -5114,7 +5123,7 @@ msgstr "我 {share} 的交易量与大众反向"
 
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Checking transaction status..."
-msgstr ""
+msgstr "正在检查交易状态..."
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -5462,7 +5471,7 @@ msgstr "上线加成（目标）"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Another order request is in progress. Check your wallet"
-msgstr ""
+msgstr "另一个订单请求正在进行中。请检查您的钱包"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Banners"
@@ -5594,7 +5603,7 @@ msgstr "协议费用的 27% 正在累积到财库中，并将在 GMX 达到 $90 
 
 #: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 msgid "Reserves the network fee and {0} SOL for your wallet"
-msgstr ""
+msgstr "为您的钱包预留网络手续费和 {0} SOL"
 
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Long..."
@@ -5610,7 +5619,7 @@ msgstr "未找到仓位。该仓位可能已平仓。"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Canceled by you"
-msgstr ""
+msgstr "已被您取消"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Trading"
@@ -5793,7 +5802,7 @@ msgstr "回购"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The transaction expired before it landed. Nothing was executed."
-msgstr ""
+msgstr "交易在落地前已过期。未执行任何内容。"
 
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Ready to withdraw"
@@ -5937,7 +5946,7 @@ msgstr "发送中..."
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Drag to resize. Double-click to reset."
-msgstr ""
+msgstr "拖动以调整大小。双击可重置。"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -6092,7 +6101,7 @@ msgstr ""
 
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Bar + cumulative line"
-msgstr "柱状图 + 累计折线"
+msgstr "无法估算网络手续费，请重试"
 
 #: src/components/MarketStats/MarketGraphs.tsx
 msgid "Fee APR"
@@ -6384,7 +6393,7 @@ msgstr "Stargate 目前不接受从 {networkName} 转账 {tokenSymbol}。请尝�
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Turn on \"Set acceptable price impact\" in settings to edit this order on Solana"
-msgstr ""
+msgstr "在设置中开启“设置可接受的价格影响”以在 Solana 上编辑此订单"
 
 #: src/components/PositionSeller/rows/AllowedSlippageRow.tsx
 #: src/components/TradeBox/TradeBoxRows/AllowedSlippageRow.tsx
@@ -6466,7 +6475,7 @@ msgstr "杠杆"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The wallet request timed out. Nothing was sent."
-msgstr ""
+msgstr "钱包请求超时。未发送任何内容。"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 msgid "Accrued price impact rebates"
@@ -6693,7 +6702,7 @@ msgstr "此订单的部分可能无法执行：触发时最终仓位将超过允
 msgid "Maximum collateral capacity reached"
 msgstr "已达到抵押品容量上限"
 
-#: src/domain/solana/transfers/solanaTransferToast.tsx
+#: src/components/GmxAccountModal/SolanaTransferToast.tsx
 msgid "Transfer confirmed"
 msgstr "转账已确认"
 
@@ -6719,7 +6728,7 @@ msgstr "提交中..."
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient is a program account"
-msgstr ""
+msgstr "收款方是程序账户"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Estimated time: ~5 min"
@@ -6727,7 +6736,7 @@ msgstr "预计时间：~5 分钟"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Orders with a callback cannot be changed on Solana yet"
-msgstr ""
+msgstr "带回调的订单暂无法在 Solana 上修改"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/VestModal.tsx
 msgid "GLP vault"
@@ -6806,7 +6815,7 @@ msgstr "输入接收方地址"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Select wallet balance to trade on Solana"
-msgstr ""
+msgstr "选择钱包余额以在 Solana 上交易"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
@@ -7006,7 +7015,7 @@ msgstr "{longOrShort} 仓位无需支付资金费用或借贷费用"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient is a token account. Enter the wallet address instead"
-msgstr ""
+msgstr "收款方是代币账户。请输入钱包地址"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "The receive-token swap may be skipped: liquidity may be insufficient when the order triggers. The decrease still executes and you receive the collateral token unswapped."
@@ -7397,7 +7406,7 @@ msgstr "此操作已禁用"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
-msgstr ""
+msgstr "此订单已不再开放"
 
 #: src/domain/synthetics/claims/useClaimFundsTransactionCallback.tsx
 msgid "Processing claim..."
@@ -7846,7 +7855,7 @@ msgstr "资金将很快显示在您的 GMX Account 中"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Not sent: {title}. {reason}"
-msgstr ""
+msgstr "未发送：{title}。{reason}"
 
 #: src/domain/stats/statsPage/statsPageData.ts
 msgid "GMX staking rewards"
@@ -7930,6 +7939,10 @@ msgstr "存入时池做多代币最大 USD"
 msgid "Net value"
 msgstr "净值"
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with X"
+msgstr "使用 X 继续"
+
 #: src/pages/Stats/statsTabs.ts
 msgid "Cash and stable pools"
 msgstr "现金和稳定币池"
@@ -7938,7 +7951,7 @@ msgstr "现金和稳定币池"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to prepare order"
-msgstr ""
+msgstr "无法准备订单"
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Earn/EarnPageLayout.tsx
@@ -8005,7 +8018,7 @@ msgstr "你自己的 Wrapped 也准备好了"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Receive the position's collateral token on Solana"
-msgstr ""
+msgstr "在 Solana 上接收仓位的抵押品代币"
 
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "For affiliates"
@@ -8129,7 +8142,7 @@ msgstr "{markets} 交易正在迁移至 USDG 池"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Amount is below the rent-exempt minimum for a new Solana account"
-msgstr ""
+msgstr "金额低于新 Solana 账户的免租金最低额"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Invalid oracle price"
@@ -8339,6 +8352,10 @@ msgstr "止损价格"
 msgid "Staking only available on {chainNames}. Switch networks to continue."
 msgstr "质押仅在 {chainNames} 上可用。请切换网络以继续。"
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Embedded wallet"
+msgstr "内嵌钱包"
+
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Links"
 msgstr "链接"
@@ -8358,7 +8375,7 @@ msgstr "领取完成"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and any wrapped SOL is now WSOL in your wallet. Submit again to place the order."
-msgstr ""
+msgstr "您的账户已准备就绪，已包装的 SOL 现为钱包中的 WSOL。请再次提交以下单。"
 
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Open in explorer"
@@ -9459,7 +9476,7 @@ msgstr "更新 TWAP 兑换部分"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The wallet did not answer; try again"
-msgstr ""
+msgstr "钱包未响应，请重试"
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Good fit"
@@ -9531,7 +9548,7 @@ msgstr "当 Arbitrum 上的限价、触发市价或 TP/SL 订单执行，或仓�
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit again to place the order."
-msgstr ""
+msgstr "您的账户已准备就绪，此订单的 SOL 现为钱包中的 WSOL。支付代币已设为 WSOL。请再次提交以下单。"
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
@@ -9785,6 +9802,10 @@ msgstr "买入订单已取消"
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "Support"
 msgstr "客服"
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with passkey"
+msgstr "使用通行密钥继续"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 #: src/components/Referrals/shared/charts/GmxBarChart.tsx
@@ -10291,6 +10312,10 @@ msgstr "上线"
 msgid "DeFi portfolio tracker"
 msgstr "DeFi 投资组合追踪工具"
 
+#: src/context/ConnectModalContext/ConnectModalContext.tsx
+msgid "Could not connect wallet. Please try again."
+msgstr "无法连接钱包，请重试。"
+
 #: src/components/Wrapped/wrappedCards.ts
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
@@ -10442,6 +10467,10 @@ msgstr "GMX 公告和更新"
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "On USDG pools, Stop Market orders hold USDG. Your USDC converts first, then you sign the order."
 msgstr "在 USDG 池中，触发市价单持有 USDG。系统会先转换您的 USDC，然后您再签署订单。"
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with Discord"
+msgstr "使用 Discord 继续"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Edit TP/SL size"
@@ -10679,7 +10708,7 @@ msgstr "正在完成编辑..."
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer expired; review it again"
-msgstr ""
+msgstr "转账已过期，请重新确认"
 
 #: src/components/Claims/ClaimableCard.tsx
 msgid "Positive funding fees ready to claim.<0/><1/>Available after changing position size, adjusting collateral, or clicking \"Settle\"."
@@ -10725,7 +10754,7 @@ msgstr "{longPct} 多头"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient token account is not valid for this mint"
-msgstr ""
+msgstr "收款方的代币账户不适用于此 mint"
 
 #: src/components/TradeBox/TradeBox.tsx
 msgid "per"
@@ -11081,7 +11110,7 @@ msgstr "来自 {BLOCKCHAIN_COUNT} 个区块链"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Order owner and receivers must be the wallet"
-msgstr ""
+msgstr "订单所有者和接收者必须是该钱包"
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
@@ -11106,7 +11135,7 @@ msgstr "30 天"
 msgid "Exit price"
 msgstr "出场价格"
 
-#: src/domain/solana/transfers/solanaTransferToast.tsx
+#: src/components/GmxAccountModal/SolanaTransferToast.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -11200,7 +11229,7 @@ msgstr "在支持的情况下，可使用借记卡/信用卡、Apple Pay 或 Goo
 msgid "For newer markets, the history may not yet be indexed. Refer to Net rate / 1h above the chart."
 msgstr "对于较新的市场，历史记录可能尚未编入索引。请参阅图表上方的净费率 / 1 小时。"
 
-#: src/domain/solana/transfers/solanaTransferToast.tsx
+#: src/components/GmxAccountModal/SolanaTransferToast.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -11873,11 +11902,11 @@ msgstr "预约 30 分钟通话"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Insufficient token balance"
-msgstr ""
+msgstr "代币余额不足"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order outcome not confirmed. Check the transaction for updates."
-msgstr ""
+msgstr "订单结果尚未确认。请检查交易以获取更新。"
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/TokenSelector/MultichainTokenSelector.tsx
@@ -12453,7 +12482,7 @@ msgstr "GMX Account 交易已暂停，因此此更新将从您的钱包发送。
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Resize chart"
-msgstr ""
+msgstr "调整图表大小"
 
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/Errors/getContractErrorMessage.ts
@@ -13132,7 +13161,7 @@ msgstr "重置缩放"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer failed. Try again"
-msgstr ""
+msgstr "转账失败，请重试"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Some of your staked tokens are still reserved in the GMX vault. Withdraw from the GMX vault or stake more GMX first."
@@ -13261,10 +13290,10 @@ msgid "(<0>{0}</0> of {operationText} amount)"
 msgstr "（{operationText}金额的 <0>{0}</0>）"
 
 #: src/components/Errors/errorToasts.tsx
+#: src/components/GmxAccountModal/SolanaTransferToast.tsx
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TransactionStatus/TransactionStatus.tsx
 #: src/context/PendingTxnsContext/PendingTxnsContext.tsx
-#: src/domain/solana/transfers/solanaTransferToast.tsx
 #: src/lib/contracts/callContract.tsx
 #: src/lib/contracts/notifications.tsx
 #: src/lib/contracts/notifications.tsx
@@ -13445,7 +13474,7 @@ msgstr "提取不可用"
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This order type is not supported on Solana"
-msgstr ""
+msgstr "Solana 不支持此订单类型"
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "It accrues to the code owner ({0})."
@@ -13584,7 +13613,6 @@ msgstr "你的平均仓位为 {size}"
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
-
 #: src/domain/solana/transfers/validation.ts
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "您钱包中用于 Gas 的 {tokenSymbol} 不足。"
@@ -13596,7 +13624,7 @@ msgstr "提取错误"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Invalid wallet signature"
-msgstr ""
+msgstr "无效的钱包签名"
 
 #: landing/src/pages/Home/HeroSection/HeroSection.tsx
 msgid "Decentralised permissionless on-chain exchange with deep liquidity and low costs, live since 2021"
@@ -14152,7 +14180,7 @@ msgstr "<0>GMX 以 75.5% 的多数票选择 LayerZero 作为其多链扩展的�
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Unable to read the token balance"
-msgstr ""
+msgstr "无法读取代币余额"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting submitted"
@@ -14526,6 +14554,10 @@ msgstr "添加到主屏幕"
 msgid "{share} of your volume was gold"
 msgstr "你 {share} 的交易量是黄金"
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with Google"
+msgstr "使用 Google 继续"
+
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
 msgid "Show size in USD"
@@ -14789,7 +14821,7 @@ msgstr "最高可获得 GMX 交易费用的 25%，直接支付给您"
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 msgid "Unable to load wallet balances"
-msgstr ""
+msgstr "无法加载钱包余额"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Insufficient liquidity in WETH-USDC pool. Choosing a different pool creates a new position."
@@ -14873,7 +14905,7 @@ msgstr "区块"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Pay with the selected collateral token"
-msgstr ""
+msgstr "使用所选抵押品代币支付"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -14997,7 +15029,7 @@ msgstr "兑换价格影响"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "No token account for this mint in the connected wallet"
-msgstr ""
+msgstr "已连接的钱包中没有此 mint 的代币账户"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Two revenue streams."
@@ -15014,7 +15046,7 @@ msgstr "正在执行转移请求…"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Review your TP/SL orders"
-msgstr ""
+msgstr "查看您的 TP/SL 订单"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Convert {tokenSymbol} to {nativeTokenSymbol}"
@@ -15232,7 +15264,7 @@ msgstr "选择网络"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Solana market calculations are unavailable"
-msgstr ""
+msgstr "Solana 市场计算暂不可用"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Error simulating claim"
@@ -15458,7 +15490,7 @@ msgstr "触发价格"
 
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
-msgstr ""
+msgstr "{pools} {verb}下架。请在 {date} 前提取您的流动性。"
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
@@ -15730,7 +15762,7 @@ msgstr "已归属 GLP 未提取"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This collateral token is not supported for trading yet"
-msgstr ""
+msgstr "此抵押品代币暂不支持交易"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Become a market maker"
@@ -15763,7 +15795,7 @@ msgstr "是，将 {chosenLabel} 设为默认去向"
 
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
-msgstr ""
+msgstr "{markets} {verb}下架。请在 {date} 前平掉您现有的{positionNoun}，因为剩余仓位可能会被自动平仓。"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"
@@ -15881,7 +15913,7 @@ msgstr "到账时间"
 msgid "Accrued"
 msgstr "已累积"
 
-#: src/domain/solana/transfers/solanaTransferToast.tsx
+#: src/components/GmxAccountModal/SolanaTransferToast.tsx
 msgid "Transfer expired before it was processed. No funds were sent"
 msgstr "转账在处理前已过期。未发送任何资金"
 
@@ -16003,7 +16035,7 @@ msgstr "推荐码已更新"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer was submitted. Check its status before sending again"
-msgstr ""
+msgstr "转账已提交。再次发送前请检查其状态"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
@@ -16828,7 +16860,7 @@ msgstr "范围终点"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order request failed"
-msgstr ""
+msgstr "订单请求失败"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "I don't see Add to Home Screen"
@@ -17154,7 +17186,7 @@ msgstr "最小仓位规模"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "SLOT"
-msgstr ""
+msgstr "SLOT"
 
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Create your code"
@@ -17256,7 +17288,7 @@ msgstr "衍生品投资组合追踪器"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The order could not be executed"
-msgstr ""
+msgstr "订单无法执行"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Notifications aren't saved, so there's no history"
@@ -17515,7 +17547,7 @@ msgstr "将触发价格设置为低于标记价格"
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Select a position"
-msgstr ""
+msgstr "选择仓位"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Active management"
