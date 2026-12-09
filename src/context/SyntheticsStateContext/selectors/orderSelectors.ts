@@ -11,7 +11,7 @@ import {
   isTwapOrder,
   sortPositionOrders,
 } from "domain/synthetics/orders";
-import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
+import { isEntryOrderForPosition } from "domain/synthetics/orders/orphanedTriggerOrders";
 import {
   getOrderDecreaseRemainingPositionMarginState,
   getOrderIncreaseNextPositionValues,
@@ -271,11 +271,10 @@ export const makeSelectOrderErrorByOrderKey = createSelectorFactory(
       const userReferralInfo = q(selectUserReferralInfo);
 
       // TP/SL placed with a pending increase wait for the position it opens
+      const positionKey = getOrderPositionKey(orderInfo);
       const hasIncreaseOrderForPosition =
         isTriggerDecreaseOrderType(orderInfo.orderType) &&
-        q(makeSelectOrdersByPositionKey(getOrderPositionKey(orderInfo))).some(
-          (order) => isIncreaseOrderType(order.orderType) && !isMarginDepositOrder(order)
-        );
+        Object.values(q(selectOrdersInfoData) || {}).some((order) => isEntryOrderForPosition(order, positionKey));
 
       const { errors, level } = getOrderErrors({
         order: orderInfo,

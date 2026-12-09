@@ -8,13 +8,12 @@ import { selectMaxAutoCancelOrders } from "context/SyntheticsStateContext/select
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { isLimitDecreaseOrderType, isStopLossOrderType } from "domain/synthetics/orders";
 import { PositionOrderInfo } from "domain/synthetics/orders";
-import { getPositionKey } from "domain/synthetics/positions";
 import { helperToast } from "lib/helperToast";
 import { SetAutoCloseOrdersAction } from "lib/metrics";
 import { emitMetricCounter } from "lib/metrics/emitMetricEvent";
 import useSearchParams from "lib/useSearchParams";
 import useWallet from "lib/wallets/useWallet";
-import { getAutoCancelOrdersCount } from "sdk/utils/orders";
+import { getAutoCancelOrdersCount, getOrderPositionKey } from "sdk/utils/orders";
 
 import { setAutoCancelOrdersTxn } from "./setAutoCancelOrdersTxn";
 
@@ -49,9 +48,8 @@ export function useSetOrdersAutoCancelByQueryParams() {
         (order) => isLimitDecreaseOrderType(order.orderType) || isStopLossOrderType(order.orderType)
       ) as PositionOrderInfo[];
 
-      const groupedOrders = groupBy(tpSlOrders, (order) =>
-        getPositionKey(order.account, order.marketAddress, order.targetCollateralToken.address, order.isLong)
-      );
+      // the contract counts auto-cancel orders per position, whatever token an order pays out
+      const groupedOrders = groupBy(tpSlOrders, getOrderPositionKey);
 
       let updateOrdersCount = 0;
       let totalUpdatableOrdersCount = 0;

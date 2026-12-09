@@ -34,7 +34,6 @@ export function getTriggerOrdersOrphanedByCancel({
 }): OrphanedTriggerOrders[] {
   const cancelledKeys = new Set(cancelledOrders.map((order) => order.key));
   const remainingOrders = Object.values(ordersInfoData).filter((order) => !cancelledKeys.has(order.key));
-  const canOpenPosition = (order: OrderInfo) => isIncreaseOrderType(order.orderType) && !isMarginDepositOrder(order);
   const orphanedByPosition = new Map<string, OrphanedTriggerOrders>();
 
   for (const cancelledOrder of cancelledOrders) {
@@ -55,9 +54,8 @@ export function getTriggerOrdersOrphanedByCancel({
     ) as PositionOrderInfo[];
 
     if (orders.length > 0) {
-      // not isOrderForPosition: it skips the collateral of market orders
       const entryOrderKeys = remainingOrders
-        .filter((order) => canOpenPosition(order) && getEntryPositionKey(order as PositionOrderInfo) === positionKey)
+        .filter((order) => isEntryOrderForPosition(order, positionKey))
         .flatMap(getOrderKeys);
 
       orphanedByPosition.set(positionKey, {
@@ -72,6 +70,15 @@ export function getTriggerOrdersOrphanedByCancel({
   }
 
   return [...orphanedByPosition.values()];
+}
+
+function canOpenPosition(order: OrderInfo) {
+  return isIncreaseOrderType(order.orderType) && !isMarginDepositOrder(order);
+}
+
+// not isOrderForPosition: it skips the collateral of market orders
+export function isEntryOrderForPosition(order: OrderInfo, positionKey: string) {
+  return canOpenPosition(order) && getEntryPositionKey(order as PositionOrderInfo) === positionKey;
 }
 
 function getEntryCollateralAddress({ targetCollateralToken }: PositionOrderInfo) {
