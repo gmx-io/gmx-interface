@@ -264,12 +264,7 @@ async function checkGmsolTransactionBeforeSignature({
       budget: { simulatedWalletBalance: postWallet.lamports, requiredReserve: reserve },
     });
   }
-  return {
-    minContextSlot: simulatedSlot,
-    networkFee: fees[0],
-    simulatedWalletBalance: postWallet.lamports,
-    wrapLamports,
-  };
+  return { minContextSlot: simulatedSlot, wrapLamports };
 }
 
 // Only the blockhash changes, so order nonces, accounts and amounts stay exactly as validated and signed for.
