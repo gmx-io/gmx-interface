@@ -20,7 +20,8 @@ describe("startup error reporting", () => {
     setStartupErrorReporter(report);
     expect(report).toHaveBeenCalledWith(
       expect.objectContaining({ message: "TypeError: Import failed" }),
-      "app.startup"
+      "app.startup",
+      expect.objectContaining({ isReplayed: true, reportId: expect.any(String), errorTime: expect.any(Number) })
     );
 
     vi.resetModules();
@@ -36,6 +37,50 @@ describe("startup error reporting", () => {
     setStartupErrorReporter(report);
     reportStartupError(error, "pwa.preloadError");
     expect(report).toHaveBeenCalledWith(error, "pwa.preloadError");
+  });
+
+  it("sends a copy index.html kept after this module loaded", async () => {
+    const { setStartupErrorReporter } = await import("./startupErrors");
+    sessionStorage.setItem(
+      "gmx-startup-errors",
+      JSON.stringify([{ id: "page", name: "Error", message: "Failed to load", source: "app.scriptLoad" }])
+    );
+    const report = vi.fn();
+    setStartupErrorReporter(report);
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Failed to load" }),
+      "app.scriptLoad",
+      expect.anything()
+    );
+  });
+
+  it("drops only its own copy, even for errors queued in the same millisecond", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1);
+    const { reportStartupError, setStartupErrorReporter } = await import("./startupErrors");
+    const first = reportStartupError(new Error("first"), "app.startup");
+    reportStartupError(new Error("second"), "app.startup");
+    first?.discard();
+    const report = vi.fn();
+    setStartupErrorReporter(report);
+    expect(report.mock.calls.map(([error]) => error.message)).toEqual(["Error: second"]);
+  });
+
+  it("keeps errors in memory when session storage can't be written", async () => {
+    vi.doMock("lib/pwa/sessionStorage", () => ({
+      getSessionStorage: () => ({
+        getItem: () => null,
+        setItem: () => {
+          throw new DOMException("Storage full", "QuotaExceededError");
+        },
+        removeItem: () => undefined,
+      }),
+    }));
+    const { reportStartupError, setStartupErrorReporter } = await import("./startupErrors");
+    vi.doUnmock("lib/pwa/sessionStorage");
+    reportStartupError(new Error("Import failed"), "app.i18n");
+    const report = vi.fn();
+    setStartupErrorReporter(report);
+    expect(report).toHaveBeenCalledOnce();
   });
 
   it("keeps errors in memory when session storage is unavailable", async () => {

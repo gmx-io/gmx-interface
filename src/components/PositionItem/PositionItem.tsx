@@ -10,6 +10,7 @@ import { usePositionsConstants } from "context/SyntheticsStateContext/hooks/glob
 import {
   selectChainId,
   selectClosedMarkets,
+  selectProDiscountFactor,
   selectUserReferralInfo,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
@@ -106,6 +107,7 @@ export function PositionItem(p: Props) {
   const isCurrentMarket = tradeboxSelectedPositionKey === p.position.key;
   const chainId = useSelector(selectChainId);
   const userReferralInfo = useSelector(selectUserReferralInfo);
+  const proDiscountFactor = useSelector(selectProDiscountFactor);
   const closedMarkets = useSelector(selectClosedMarkets);
   const isMarketClosed = getIsMarketClosed(closedMarkets, p.position.marketAddress);
   const [showSizeInTokens, setShowSizeInTokens] = useState(false);
@@ -433,6 +435,7 @@ export function PositionItem(p: Props) {
       position: p.position,
       minCollateralUsd,
       userReferralInfo,
+      proDiscountFactor,
     });
     const showOffHoursWarning = offHoursLiqRisk.showWarning;
     const offHoursLiqPrice = offHoursLiqRisk.offHoursLiqPrice;
@@ -606,9 +609,9 @@ export function PositionItem(p: Props) {
                         <TooltipRow
                           label={t`Pool`}
                           value={
-                            <div className="flex items-center">
+                            <div className="flex items-baseline">
                               <span>{indexName && indexName}</span>
-                              <span className="subtext leading-1">{poolName && `[${poolName}]`}</span>
+                              <span className="subtext">{poolName && `[${poolName}]`}</span>
                             </div>
                           }
                         />
@@ -811,7 +814,7 @@ export function PositionItem(p: Props) {
               <Trans>Pool</Trans>
             </div>
             <div>
-              <div className="flex items-start">
+              <div className="flex items-baseline">
                 <span>{indexName && indexName}</span>
                 <span className="subtext">{poolName && `[${poolName}]`}</span>
               </div>
