@@ -11,8 +11,10 @@ import {
   selectExternalSwapIsLoading,
   selectTradeboxFocusedInput,
   selectTradeboxFromToken,
+  selectTradeboxFromTokenAddress,
   selectTradeboxFromTokenAmount,
   selectTradeboxSelectSwapToToken,
+  selectTradeboxToTokenAddress,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import {
   selectTradeboxInstantSwapAmountOut,
@@ -39,12 +41,12 @@ import { getIsTransitOrderFinal } from "domain/synthetics/paxosTransit/transitOr
 import type { TransitApi } from "domain/synthetics/paxosTransit/types";
 import {
   getTradeboxPaxosFeeTierKey,
-  getTradeboxPaxosQuoteKey,
+  getTradeboxPaxosPriceKey,
 } from "domain/synthetics/paxosTransit/useIsSwapTabPaxosOffered";
 import { usePaxosTransitDebugSettings } from "domain/synthetics/paxosTransit/usePaxosTransitDebugSettings";
 import { useTransitApprovalProposal } from "domain/synthetics/paxosTransit/useTransitApprovalProposal";
 import { useTransitMinOrderSizes } from "domain/synthetics/paxosTransit/useTransitMinOrderSizes";
-import { getIsZeroFeeRejection } from "domain/synthetics/paxosTransit/utils";
+import { getIsTooManyOpenQuotesError, getIsZeroFeeRejection } from "domain/synthetics/paxosTransit/utils";
 import { convertToTokenAmount, convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import { useDebounce } from "lib/debounce/useDebounce";
 import { parseError } from "lib/errors";
@@ -53,10 +55,10 @@ import { formatAmountFree } from "lib/numbers";
 import { retryAtRefreshCadence } from "lib/useSWRWithFreshness";
 import { AccountType, useAccountType } from "lib/wallets/useAccountType";
 import useWallet from "lib/wallets/useWallet";
-import type { TransitFeeTier, TransitQuote, TransitQuoteParams } from "sdk/utils/paxos/types";
+import type { TransitFeeTier, TransitPrice, TransitQuoteParams } from "sdk/utils/paxos/types";
 
 const FEE_TIER_REFRESH_INTERVAL = 60_000;
-const QUOTE_REFRESH_INTERVAL = 30_000;
+const PRICE_REFRESH_INTERVAL = 30_000;
 const AMOUNT_DEBOUNCE_MS = 500;
 
 const PAXOS_ROUTE_FEE_TIERS: Record<PaxosSwapRoute, TransitFeeTier> = {
@@ -81,6 +83,8 @@ export function useTradeboxPaxosRoute({
   const direction = useSelector(selectTradeboxPaxosDirection);
   const fromToken = useSelector(selectTradeboxFromToken);
   const toToken = useSelector(selectTradeboxSelectSwapToToken);
+  const selectedFromTokenAddress = useSelector(selectTradeboxFromTokenAddress);
+  const selectedToTokenAddress = useSelector(selectTradeboxToTokenAddress);
   const fromTokenAmount = useSelector(selectTradeboxFromTokenAmount);
   const focusedInput = useSelector(selectTradeboxFocusedInput);
   const instantAmountOut = useSelector(selectTradeboxInstantSwapAmountOut);
@@ -173,7 +177,7 @@ export function useTradeboxPaxosRoute({
     [account, chainId, tokenInAddress, tokenOutAddress]
   );
 
-  const quoteRequest = {
+  const priceRequest = {
     api,
     isActive: isPaxosAvailable && feeTierData !== undefined && isAmountSettled,
     paxosRouteStates: quotedRouteStates,
@@ -185,19 +189,19 @@ export function useTradeboxPaxosRoute({
     isMocked,
     getQuoteParams,
   };
-  const zeroFeeQuoteResult = useTradeboxPaxosQuote({ ...quoteRequest, route: "paxosZeroFee" });
-  const standardQuoteResult = useTradeboxPaxosQuote({ ...quoteRequest, route: "paxosStandard" });
-  const isZeroFeeQuoteRejected = getIsZeroFeeRejection(zeroFeeQuoteResult.error);
-  const zeroFeeQuote = isZeroFeeQuoteRejected ? undefined : zeroFeeQuoteResult.data;
-  const standardQuote = standardQuoteResult.data;
+  const zeroFeePriceResult = useTradeboxPaxosPrice({ ...priceRequest, route: "paxosZeroFee" });
+  const standardPriceResult = useTradeboxPaxosPrice({ ...priceRequest, route: "paxosStandard" });
+  const isZeroFeePriceRejected = getIsZeroFeeRejection(zeroFeePriceResult.error);
+  const zeroFeePrice = isZeroFeePriceRejected ? undefined : zeroFeePriceResult.data;
+  const standardPrice = standardPriceResult.data;
 
   useEffect(
     function refreshFeeTierAfterZeroFeeRejection() {
-      if (isZeroFeeQuoteRejected) {
+      if (isZeroFeePriceRejected) {
         refreshFeeTier();
       }
     },
-    [isZeroFeeQuoteRejected, refreshFeeTier]
+    [isZeroFeePriceRejected, refreshFeeTier]
   );
 
   const minSavingAmount =
@@ -235,8 +239,8 @@ export function useTradeboxPaxosRoute({
     zeroFeeCapacity: feeTierData?.zeroFeeCapacity,
     zeroFeeMinOrderSize: minOrderSizes.zeroFee,
     standardMinOrderSize: minOrderSizes.standardFee,
-    zeroFee: { quote: zeroFeeQuote, isError: zeroFeeQuoteResult.error !== undefined },
-    standard: { quote: standardQuote, isError: standardQuoteResult.error !== undefined },
+    zeroFee: { quote: zeroFeePrice, isError: zeroFeePriceResult.error !== undefined },
+    standard: { quote: standardPrice, isError: standardPriceResult.error !== undefined },
     instantAmountOut,
     isInstantLoading,
     minSavingAmount,
@@ -252,26 +256,32 @@ export function useTradeboxPaxosRoute({
     function resetPreferenceForNewPair() {
       setPreference("auto");
     },
-    [tokenInAddress, tokenOutAddress]
+    [selectedFromTokenAddress, selectedToTokenAddress]
   );
 
   useEffect(
     function resetPreferenceWhenPaxosIsNotOffered() {
       // only the trader or a new pair drops a zero-fee pick, so Auto never moves it to a fee route
-      if (!routes.isPaxosOffered && !routes.isAutoPending && preference !== "auto" && preference !== "paxosZeroFee") {
+      if (
+        isActive &&
+        !routes.isPaxosOffered &&
+        !routes.isAutoPending &&
+        preference !== "auto" &&
+        preference !== "paxosZeroFee"
+      ) {
         setPreference("auto");
       }
     },
-    [preference, routes.isAutoPending, routes.isPaxosOffered]
+    [isActive, preference, routes.isAutoPending, routes.isPaxosOffered]
   );
 
   const activeRoute = routes.activeRoute;
   const activePaxosRoute = activeRoute === "instant" ? undefined : activeRoute;
-  const activePaxosQuote: TransitQuote | undefined =
+  const activePaxosPrice: TransitPrice | undefined =
     activePaxosRoute === "paxosZeroFee"
-      ? zeroFeeQuote
+      ? zeroFeePrice
       : activePaxosRoute === "paxosStandard"
-        ? standardQuote
+        ? standardPrice
         : undefined;
   const activeOption = routes.options.find((option) => option.route === activeRoute);
 
@@ -279,9 +289,9 @@ export function useTradeboxPaxosRoute({
     chainId,
     account,
     tokenAddress: fromToken?.address,
-    spender: activePaxosQuote?.transaction.to,
+    spender: paxosTransitConfig?.stationAddress,
     amount: fromTokenAmount,
-    isEnabled: enabled && isSmartWallet && step === "idle",
+    isEnabled: enabled && isSmartWallet && step === "idle" && activePaxosRoute !== undefined,
   });
 
   const pendingConversion = useMemo(() => {
@@ -303,11 +313,11 @@ export function useTradeboxPaxosRoute({
   }, [isConversionInProgress, paxosTransitConfig, paxosTransitOrder, progressForAccount]);
 
   const onSubmit = useCallback(async (): Promise<boolean> => {
-    if (!activePaxosRoute || !activePaxosQuote || !api || !signer || !account || !direction || !fromToken || !toToken) {
+    if (!activePaxosRoute || !activePaxosPrice || !api || !signer || !account || !direction || !fromToken || !toToken) {
       return false;
     }
 
-    const shownQuote = activePaxosQuote;
+    const shownPrice = activePaxosPrice;
 
     try {
       const conversion = await submitTransitOrder({
@@ -319,7 +329,7 @@ export function useTradeboxPaxosRoute({
         isMocked,
         onStep: setStep,
         validateSubmitQuote: (quote) => {
-          if (getIsPaxosQuoteWorseThanShown({ shownQuote, quote, tokenIn: fromToken, tokenOut: toToken })) {
+          if (getIsPaxosQuoteWorseThanShown({ shownQuote: shownPrice, quote, tokenIn: fromToken, tokenOut: toToken })) {
             throw new PaxosQuoteChangedError();
           }
         },
@@ -340,6 +350,8 @@ export function useTradeboxPaxosRoute({
     } catch (error) {
       if (error instanceof PaxosQuoteChangedError) {
         helperToast.error(t`The Paxos quote changed. Review the new amount and fee, then confirm again.`);
+      } else if (getIsTooManyOpenQuotesError(error)) {
+        helperToast.error(t`Too many pending Paxos quotes. Try again in a few minutes.`);
       } else if (activePaxosRoute === "paxosZeroFee" && getIsZeroFeeRejection(error)) {
         refreshFeeTier();
         helperToast.error(t`Paxos zero-fee is no longer available. Review the route options and confirm again.`);
@@ -361,7 +373,7 @@ export function useTradeboxPaxosRoute({
     }
   }, [
     account,
-    activePaxosQuote,
+    activePaxosPrice,
     activePaxosRoute,
     addMarginReturnPositionKey,
     api,
@@ -429,7 +441,7 @@ export function useTradeboxPaxosRoute({
   };
 }
 
-function useTradeboxPaxosQuote(p: {
+function useTradeboxPaxosPrice(p: {
   api: TransitApi | undefined;
   isActive: boolean;
   route: PaxosSwapRoute;
@@ -445,8 +457,8 @@ function useTradeboxPaxosQuote(p: {
   const isNeeded = p.isActive && p.paxosRouteStates[p.route].status === "quote";
 
   return useSWR(
-    isNeeded ? getTradeboxPaxosQuoteKey(p) : null,
-    () => p.api!.fetchTransitQuote(p.getQuoteParams(p.amount, PAXOS_ROUTE_FEE_TIERS[p.route])),
-    { refreshInterval: QUOTE_REFRESH_INTERVAL, onErrorRetry: retryAtRefreshCadence }
+    isNeeded ? getTradeboxPaxosPriceKey(p) : null,
+    () => p.api!.fetchTransitPrice(p.getQuoteParams(p.amount, PAXOS_ROUTE_FEE_TIERS[p.route])),
+    { refreshInterval: PRICE_REFRESH_INTERVAL, onErrorRetry: retryAtRefreshCadence }
   );
 }
