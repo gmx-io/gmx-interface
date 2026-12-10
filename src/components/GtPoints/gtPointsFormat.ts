@@ -22,18 +22,21 @@ import {
 
 const USD_DECIMALS = 30;
 
-/** Smallest amount of a wallet token worth MIN_STAKE_USD at its current price (undefined without a price) */
-export function getMinStakeAmount({ balance, valueUsd }: Pick<GtWalletLpToken, "balance" | "valueUsd">) {
-  if (balance === 0n || valueUsd === 0n) return undefined;
-  return (MIN_STAKE_USD * balance + valueUsd - 1n) / valueUsd;
+/** Smallest amount of a wallet token worth `minStakeUsd` at its current price (undefined without a price) */
+export function getMinStakeAmount(
+  { balance, valueUsd }: Pick<GtWalletLpToken, "balance" | "valueUsd">,
+  minStakeUsd = MIN_STAKE_USD
+) {
+  if (balance === 0n || valueUsd === undefined || valueUsd === 0n) return undefined;
+  return (minStakeUsd * balance + valueUsd - 1n) / valueUsd;
 }
 
 /** The minimum as shown to users ("0.79 GLV"), rounded up so typing the shown amount always passes */
-export function formatMinStakeAmount(minAmount: bigint, kind: string) {
-  const decimals = minAmount >= 10n ** BigInt(LP_TOKEN_DECIMALS - 1) ? 2 : 5;
-  const step = 10n ** BigInt(LP_TOKEN_DECIMALS - decimals);
+export function formatMinStakeAmount(minAmount: bigint, kind: string, tokenDecimals = LP_TOKEN_DECIMALS) {
+  const displayDecimals = tokenDecimals >= 1 && minAmount >= 10n ** BigInt(tokenDecimals - 1) ? 2 : Math.min(5, tokenDecimals);
+  const step = 10n ** BigInt(Math.max(0, tokenDecimals - displayDecimals));
   const roundedUp = ((minAmount + step - 1n) / step) * step;
-  return `${formatAmount(roundedUp, LP_TOKEN_DECIMALS, decimals, true)} ${kind}`;
+  return `${formatAmount(roundedUp, tokenDecimals, displayDecimals, true)} ${kind}`;
 }
 
 type ChartAxis = { domain: [number, number]; ticks: number[]; step: number };
@@ -208,12 +211,12 @@ export function formatSol(amount: bigint) {
  * buyback value divided by all GT submitted including yours, never above the pool's current estimate
  * (which already includes the minting-price cap). Proceeds can't exceed the max buyback value.
  */
-export function estimateGtSale(pool: GtBuybackPool, amount: bigint) {
-  const oneGt = 10n ** BigInt(GT_DECIMALS);
+export function estimateGtSale(pool: GtBuybackPool, amount: bigint, gtDecimals = GT_DECIMALS) {
+  const oneGt = 10n ** BigInt(gtDecimals);
+  const capUsd =
+    pool.mintingPriceUsd !== undefined ? bigMath.min(pool.estPriceUsd, pool.mintingPriceUsd) : pool.estPriceUsd;
   const priceUsd =
-    amount > 0n
-      ? bigMath.min(pool.estPriceUsd, bigMath.mulDiv(pool.maxBuybackUsd, oneGt, pool.queuedGt + amount))
-      : pool.estPriceUsd;
+    amount > 0n ? bigMath.min(capUsd, bigMath.mulDiv(pool.maxBuybackUsd, oneGt, pool.queuedGt + amount)) : capUsd;
   return { priceUsd, proceedsUsd: (amount * priceUsd) / oneGt };
 }
 
@@ -243,12 +246,17 @@ const ONE_GT = 10n ** BigInt(GT_DECIMALS);
 // 2 decimals from 1 GT up, 4 below (small rewards like 0.0003 GT), with thousands separators.
 export function formatGt(
   amount: bigint,
-  { signed = false, decimals: fixedDecimals }: { signed?: boolean; decimals?: number } = {}
+  {
+    signed = false,
+    decimals: fixedDecimals,
+    tokenDecimals = GT_DECIMALS,
+  }: { signed?: boolean; decimals?: number; tokenDecimals?: number } = {}
 ) {
+  const oneGt = tokenDecimals === GT_DECIMALS ? ONE_GT : 10n ** BigInt(tokenDecimals);
   const abs = amount < 0n ? -amount : amount;
-  const decimals = fixedDecimals ?? (abs !== 0n && abs < ONE_GT ? 4 : 2);
+  const decimals = fixedDecimals ?? (abs !== 0n && abs < oneGt ? 4 : 2);
   const sign = amount < 0n ? "−" : signed && amount > 0n ? "+" : "";
-  return `${sign}${formatAmount(abs, GT_DECIMALS, decimals, true)} GT`;
+  return `${sign}${formatAmount(abs, tokenDecimals, decimals, true)} GT`;
 }
 
 /** VIP and referral discounts multiply: 1 - (1 - VIP) x (1 - referral), in percent. VIP 8 (9%): 18.1 */
@@ -269,12 +277,34 @@ export type VipProgress = {
   percentToNext: number;
 };
 
-export function getVipProgress(balance: bigint): VipProgress {
-  const current = [...VIP_TIERS].reverse().find((tier) => balance >= tier.minGt) ?? VIP_TIERS[0];
-  const next = VIP_TIERS[current.level + 1];
+export function getVipProgress(
+  balance: bigint,
+  {
+    vipRank,
+    tiers = VIP_TIERS,
+  }: {
+    vipRank?: number;
+    tiers?: readonly VipTier[];
+  } = {}
+): VipProgress {
+  const safeTiers = tiers.length > 0 ? tiers : VIP_TIERS;
+  const balanceTier = [...safeTiers].reverse().find((tier) => balance >= tier.minGt) ?? safeTiers[0]!;
+  const current =
+    vipRank !== undefined
+      ? (safeTiers[Math.min(Math.max(0, vipRank), safeTiers.length - 1)] ?? balanceTier)
+      : balanceTier;
+  const next = safeTiers[current.level + 1];
 
   if (!next) {
     return { current, next: undefined, toNext: 0n, percentToNext: 100 };
+  }
+
+  if (balance <= current.minGt) {
+    return { current, next, toNext: next.minGt > balance ? next.minGt - balance : 0n, percentToNext: 0 };
+  }
+
+  if (balance >= next.minGt) {
+    return { current, next, toNext: 0n, percentToNext: 100 };
   }
 
   const span = next.minGt - current.minGt;

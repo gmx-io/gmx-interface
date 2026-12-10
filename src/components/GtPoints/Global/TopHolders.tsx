@@ -1,7 +1,9 @@
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
+import { useMemo } from "react";
 import { useCopyToClipboard } from "react-use";
 
+import { useBatchSolanaReferralCodes } from "domain/gtPoints";
 import { helperToast } from "lib/helperToast";
 import { useBreakpoints } from "lib/useBreakpoints";
 
@@ -43,6 +45,12 @@ export function TopHolders({
     PAGE_SIZE
   );
 
+  const visibleOwners = useMemo(
+    () => currentData.filter((holder) => !holder.name && !holder.referralCode).map((holder) => holder.address),
+    [currentData]
+  );
+  const { codesByOwner } = useBatchSolanaReferralCodes(visibleOwners);
+
   const copyLink = (code: string) => {
     copyToClipboard(getGtReferralLink(code));
     helperToast.success(t`Referral link copied to clipboard`);
@@ -80,7 +88,7 @@ export function TopHolders({
                   <HolderAvatar holder={holder} size={28} />
                   <div className="flex min-w-0 grow flex-col gap-2">
                     <HolderName holder={holder} isYou={isYou} short />
-                    <ReferralCode code={holder.referralCode} onCopy={copyLink} small />
+                    <ReferralCode code={holder.referralCode ?? codesByOwner?.[holder.address]} onCopy={copyLink} small />
                   </div>
                   <span className="text-body-medium shrink-0 font-medium numbers">{formatGt(holder.balance)}</span>
                 </div>
@@ -128,7 +136,7 @@ export function TopHolders({
                         {formatGt(holder.balance)}
                       </TableTd>
                       <TableTd className="!py-14">
-                        <ReferralCode code={holder.referralCode} onCopy={copyLink} />
+                        <ReferralCode code={holder.referralCode ?? codesByOwner?.[holder.address]} onCopy={copyLink} />
                       </TableTd>
                     </TableTr>
                   );

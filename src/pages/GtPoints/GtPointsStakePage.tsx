@@ -12,7 +12,7 @@ import { StakeSummaryCard } from "components/GtPoints/Stake/StakeSummaryCard";
 import { useGtPointsData } from "components/GtPoints/useGtPointsData";
 
 export default function GtPointsStakePage() {
-  const data = useGtPointsData();
+  const data = useGtPointsData("stake");
   const [isStakeOpen, setIsStakeOpen] = useState(false);
   const [action, setAction] = useState<StakeAction | undefined>(undefined);
 
@@ -49,7 +49,12 @@ export default function GtPointsStakePage() {
         side={<StakeFaq />}
       />
 
-      <StakeModal isVisible={isStakeOpen} setIsVisible={setIsStakeOpen} wallet={data.stake?.wallet ?? EMPTY_ARRAY} />
+      <StakeModal
+        isVisible={isStakeOpen}
+        setIsVisible={setIsStakeOpen}
+        wallet={data.stake?.wallet ?? EMPTY_ARRAY}
+        minStakeUsd={data.stake?.minStakeUsd}
+      />
       <StakeReviewModal action={action} onClose={() => setAction(undefined)} />
     </GtPointsSubpageLayout>
   );

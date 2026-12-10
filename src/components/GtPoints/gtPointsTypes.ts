@@ -54,10 +54,20 @@ export type GtHistoryItem = {
 export type GtPointsMyData = {
   /** GT in the wallet */
   balance: bigint;
-  /** GT earned from staking GLV/GM that is not claimed yet */
-  unclaimedFromStaking: bigint;
-  /** Newest first; the full list (the page filters and pages it) */
-  history: GtHistoryItem[];
+  /** GT earned from staking GLV/GM that is not claimed yet; undefined while unknown */
+  unclaimedFromStaking: bigint | undefined;
+  /** Newest first; optional when server-side pagination is active */
+  history?: GtHistoryItem[];
+  /** Authoritative on-chain VIP rank (`user.gt.rank`, may exceed current balance tier after GT sales) */
+  vipRank?: number;
+  /** On-chain VIP tiers decoded from Store */
+  tiers?: VipTier[];
+  /** On-chain referral fee discount percent decoded from Store */
+  referralFeeDiscount?: number;
+  /** On-chain GT decimals (`store.gt.decimals`) */
+  gtDecimals?: number;
+  /** On-chain lifetime total minted GT (`user.gt.total_minted`) */
+  totalMinted?: bigint;
 };
 
 export const GT_CYCLE_SIZE = 210_000n * 10n ** BigInt(GT_DECIMALS);
@@ -86,13 +96,17 @@ export type GtPointsGlobalData = {
   cycle: number;
   /** GT minted in the current cycle */
   cycleMinted: bigint;
+  /** GT per cycle (`store.gt.grow_step_amount`) */
+  cycleSize?: bigint;
   /** Current minting price, USD with 30 decimals */
   mintingPriceUsd: bigint;
   totalMinted: bigint;
-  /** One point per UTC day, oldest first (the period filter and the axis year rule read it that way) */
-  chart: GtMintingPoint[];
-  /** Top 1,000 holders */
-  holders: GtHolder[];
+  /** On-chain GT decimals (`store.gt.decimals`) */
+  gtDecimals?: number;
+  /** One point per UTC day, oldest first; undefined while TRD-344 minting-history endpoint is unavailable */
+  chart: GtMintingPoint[] | undefined;
+  /** Top 1,000 holders; undefined while loading or unavailable */
+  holders: GtHolder[] | undefined;
 };
 
 export type GtBuybackSeason = {
@@ -111,6 +125,8 @@ export type GtBuybackPool = {
   estPriceUsd: bigint;
   /** Unix seconds */
   nextBuybackAt: number;
+  /** Optional minting price cap, USD with 30 decimals */
+  mintingPriceUsd?: bigint;
 };
 
 export type GtSellableQuota = {
@@ -118,8 +134,9 @@ export type GtSellableQuota = {
   earned: bigint;
   /** Earned quota not used yet */
   remaining: bigint;
-  /** What can be sold right now: the remaining quota, capped by the GT balance */
-  availableToSell: bigint;
+  /** What can be sold right now: the remaining quota, capped by the GT balance.
+   * Undefined while the buyback indexer is still syncing. */
+  availableToSell: bigint | undefined;
   hasReferralCode: boolean;
 };
 
@@ -181,6 +198,12 @@ export type GtStakeToken = {
   iconSymbol: string;
   /** Pool tokens, e.g. ["USDC", "USDC"] */
   poolTokens: [string, string];
+  /** Mint decimals on chain (9 for Solana GM/GLV; falls back to LP_TOKEN_DECIMALS when omitted) */
+  decimals?: number;
+  /** SPL Token or Token-2022 program address */
+  tokenProgram?: string;
+  /** True when the underlying market (or any active GLV constituent market) is closed on chain */
+  isMarketClosed?: boolean;
   /** Set while the market is closed (off-hours): staking opens again at this time */
   closedUntil?: number;
 };
@@ -190,10 +213,12 @@ export type GtStakePosition = {
   token: GtStakeToken;
   /** USD with 30 decimals */
   initialValueUsd: bigint;
-  /** GM/GLV amount, 18 decimals */
+  /** GM/GLV amount in `token.decimals` (9 on Solana) */
   amount: bigint;
   /** Unix seconds */
   stakedAt: number;
+  /** Unix seconds when reward accrual stopped (for disabled LP controllers) */
+  endedAt?: number;
   /** In percent */
   currentApr: number;
   /** In percent */
@@ -206,8 +231,8 @@ export type GtWalletLpToken = {
   token: GtStakeToken;
   balance: bigint;
   /** USD with 30 decimals, priced the way the staking program prices the token.
-   * The $1 minimum stake is worked out from it; without a price the token can't be staked. */
-  valueUsd: bigint;
+   * The $1 minimum stake is worked out from it; without a price (undefined) the token can't be staked. */
+  valueUsd: bigint | undefined;
 };
 
 export type GtStakeHistoryItem = {
@@ -229,6 +254,10 @@ export type GtPointsStakeData = {
   wallet: GtWalletLpToken[];
   /** Newest first; the full list (the page pages it) */
   history: GtStakeHistoryItem[];
+  /** On-chain minimum USD stake value (30 decimals), fallback MIN_STAKE_USD */
+  minStakeUsd?: bigint;
+  /** Whether standalone GT claiming is enabled on the on-chain Stake GlobalState */
+  claimEnabled?: boolean;
 };
 
 export type GtPointsData = {
