@@ -1,18 +1,11 @@
 import { useEffect, useState } from "react";
+import shallowEqual from "shallowequal";
 
 import { UTM_PARAMS_KEY } from "config/localStorage";
 import useRouteQuery from "lib/useRouteQuery";
 
-type UtmParams = {
-  source?: string;
-  medium?: string;
-  campaign?: string;
-  term?: string;
-  content?: string;
-  utmString?: string;
-};
-
 export const UTM_KEYS = ["source", "medium", "campaign", "term", "content"] as const;
+type UtmParams = Partial<Record<(typeof UTM_KEYS)[number], string>>;
 const MAX_UTM_VALUE_LENGTH = 50;
 
 function writeStoredUtmParams(params: UtmParams) {
@@ -36,16 +29,11 @@ export function useUtmParams() {
       return acc;
     }, {} as UtmParams);
 
-    const utmString = Object.entries(utmParams)
-      .map(([key, value]) => `utm_${key}=${value}`)
-      .join("&");
-
-    if (utmString.length && utmString !== storedUtmParams?.utmString) {
-      const next: UtmParams = { ...utmParams, utmString };
-      writeStoredUtmParams(next);
-      setStoredUtmParams(next);
+    if (Object.keys(utmParams).length > 0 && !shallowEqual(utmParams, storedUtmParams)) {
+      writeStoredUtmParams(utmParams);
+      setStoredUtmParams(utmParams);
     }
-  }, [query, storedUtmParams?.utmString]);
+  }, [query, storedUtmParams]);
 
   return storedUtmParams;
 }
