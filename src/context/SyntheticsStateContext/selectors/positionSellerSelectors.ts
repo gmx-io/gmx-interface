@@ -30,7 +30,6 @@ import { getExecutionFee } from "sdk/utils/fees/executionFee";
 import { getIsEquivalentTokens } from "sdk/utils/tokens";
 import { createTradeFlags } from "sdk/utils/trade";
 import { getDecreaseResultingPositionMarginState } from "sdk/utils/trade/decreaseMarginCheck";
-import { getDecreaseReceiveOutputs } from "sdk/utils/trade/decreaseOutputs";
 import { DecreasePositionAmounts, TradeMode, TradeType } from "sdk/utils/trade/types";
 
 import { SyntheticsState } from "../SyntheticsStateContextProvider";
@@ -213,12 +212,6 @@ export const selectPositionSellerSplitReceiveDecreaseAmounts = createSelector((q
   const keepLeverageRaw = q(selectPositionSellerKeepLeverageRaw);
   const keepLeverageDisabledByCollateral = q(selectPositionSellerLeverageDisabledByCollateral);
   const keepLeverage = keepLeverageDisabledByCollateral ? false : keepLeverageRaw;
-
-  if (q(selectPositionSellerPosition)?.marketInfo?.tradeMath === "gmsol") {
-    return q(selectPositionSellerIsReceiveSeparated)
-      ? q(selectPositionSellerDecreaseAmounts)
-      : getOptimalDecrease(q, keepLeverage ?? false, true)?.decreaseAmounts;
-  }
 
   const selector = makeSelectDecreasePositionAmounts({
     ...decreaseAmountArgs,
@@ -467,11 +460,7 @@ const selectPositionSellerFindSwapPathFromPnl = createSelector((q) => {
   return q(selectFindSwapPath);
 });
 
-function getOptimalDecrease(
-  q: QueryFunction<SyntheticsState>,
-  keepLeverage: boolean,
-  isReceiveSeparated = q(selectPositionSellerIsReceiveSeparated)
-) {
+function getOptimalDecrease(q: QueryFunction<SyntheticsState>, keepLeverage: boolean) {
   const position = q(selectPositionSellerPosition);
   const decreaseAmountArgs = q(selectPositionSellerDecreaseAmountArgs);
 
@@ -485,6 +474,7 @@ function getOptimalDecrease(
   const acceptablePriceImpactBuffer = q(selectSavedAcceptablePriceImpactBuffer);
   const isSetAcceptablePriceImpactEnabled = q(selectIsSetAcceptablePriceImpactEnabled);
   const chainId = q(selectChainId);
+  const isReceiveSeparated = q(selectPositionSellerIsReceiveSeparated);
 
   const {
     collateralTokenAddress,
@@ -573,34 +563,6 @@ const selectPositionSellerOptimalDecrease = createSelector((q) => {
   const keepLeverage = !q(selectPositionSellerLeverageDisabledByCollateral) && q(selectPositionSellerKeepLeverageRaw);
 
   return keepLeverage ? q(selectPositionSellerOptimalDecreaseWithKeepLeverage) : getOptimalDecrease(q, false);
-});
-
-export const selectPositionSellerHasDistinctSolanaReceiveOutputs = createSelector((q) => {
-  if (
-    q(selectPositionSellerPosition)?.marketInfo?.tradeMath !== "gmsol" ||
-    q(selectPositionSellerOrderOption) !== OrderOption.Market
-  ) {
-    return false;
-  }
-
-  const defaultAmounts = q(selectPositionSellerIsReceiveSeparated)
-    ? getOptimalDecrease(q, q(selectPositionSellerKeepLeverage), false)?.decreaseAmounts
-    : q(selectPositionSellerDecreaseAmounts);
-  const splitAmounts = q(selectPositionSellerSplitReceiveDecreaseAmounts);
-  const tokensData = q(selectTokensData);
-  if (!defaultAmounts || !splitAmounts || !tokensData) return false;
-
-  const defaultOutputs = getDecreaseReceiveOutputs({ decreaseAmounts: defaultAmounts, tokensData });
-  const splitOutputs = getDecreaseReceiveOutputs({ decreaseAmounts: splitAmounts, tokensData });
-  return (
-    defaultOutputs.length !== splitOutputs.length ||
-    splitOutputs.some(
-      (splitOutput) =>
-        !defaultOutputs.some(
-          (output) => output.token.address === splitOutput.token.address && output.amount === splitOutput.amount
-        )
-    )
-  );
 });
 
 export const selectPositionSellerAvailableReceiveTokens = createSelector((q) => {

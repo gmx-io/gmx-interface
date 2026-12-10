@@ -33,7 +33,6 @@ import {
   selectPositionSellerDecreaseAmounts,
   selectPositionSellerDecreaseError,
   selectPositionSellerFees,
-  selectPositionSellerHasDistinctSolanaReceiveOutputs,
   selectPositionSellerIsNotEnoughReceiveTokenLiquidity,
   selectPositionSellerNextPositionValuesForDecrease,
   selectPositionSellerPosition,
@@ -99,7 +98,6 @@ import { getNativeToken, getToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/toke
 import { bigMath } from "sdk/utils/bigmath";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 import { DecreasePositionSwapType } from "sdk/utils/orders/types";
-import { getIsEquivalentTokens } from "sdk/utils/tokens";
 import { TradeMode } from "sdk/utils/trade";
 
 import { useActiveForm } from "components/ActiveFormScope/ActiveFormScope";
@@ -325,9 +323,6 @@ function PositionSellerForm() {
   );
   const isTwap = orderOption === OrderOption.Twap;
   const isSplitReceiveAvailable = getIsSplitReceiveAvailable(position, splitReceiveOutputs, { isTwap });
-  const isSolanaMarketClose = !isTwap && position?.marketInfo?.tradeMath === "gmsol";
-  const hasDistinctSolanaReceiveOutputs = useSelector(selectPositionSellerHasDistinctSolanaReceiveOutputs);
-  const showSplitReceive = isSplitReceiveAvailable && (!isSolanaMarketClose || hasDistinctSolanaReceiveOutputs);
 
   const receiveTokenAmount = useMemo(() => {
     if (swapAmounts?.amountOut !== undefined) return swapAmounts.amountOut;
@@ -396,7 +391,7 @@ function PositionSellerForm() {
   }, [handleSetOrderOption, isTwapUnavailable]);
 
   const splitReceiveSwapProfitFeeWarning = getSplitReceiveSwapProfitFeeWarning({
-    shouldShow: !isTwap && showSplitReceive && !isReceiveSeparated,
+    shouldShow: !isTwap && isSplitReceiveAvailable && !isReceiveSeparated,
     receiveTokenSymbol: getTokenDisplaySymbol(receiveToken),
     profitToken: position?.pnlToken,
     collateralToken: position?.collateralToken,
@@ -779,77 +774,75 @@ function PositionSellerForm() {
     />
   );
 
-  const splitReceiveOutputDisplay = (
-    <DecreaseReceiveOutputDisplay outputs={receiveOutputs} className="max-w-full" secondaryValueClassName="!text-14" />
-  );
   const receiveTokenRow = (
     <SyntheticsInfoRow
       label={t`Receive`}
       value={
-        isReceiveSeparated
-          ? splitReceiveOutputDisplay
-          : receiveToken && (
-              <TokenSelector
-                label={t`Receive`}
-                className={cx({
-                  "*:!text-yellow-300 hover:!text-yellow-300":
-                    isNotEnoughReceiveTokenLiquidity || isUsdcReceiveUnfillable,
-                })}
-                chainId={chainId}
-                showBalances={false}
-                infoTokens={availableTokensOptions?.infoTokens}
-                tokenAddress={receiveToken.address}
-                tokenInfo={receiveToken}
-                onSelectToken={setReceiveTokenManually}
-                tokens={availableReceiveTokens}
-                showTokenImgInDropdown={true}
-                selectedTokenLabel={
-                  <span className="PositionSelector-selected-receive-token inline-flex items-center">
-                    {canChooseDestination && (
-                      <TokenIcon
-                        className="mr-4"
-                        symbol={receiveToken.symbol}
-                        displaySize={20}
-                        chainIdBadge={effectiveIsReceiveToGmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : ARBITRUM}
+        isReceiveSeparated ? (
+          <DecreaseReceiveOutputDisplay
+            outputs={receiveOutputs}
+            className="max-w-full"
+            secondaryValueClassName="!text-14"
+          />
+        ) : (
+          receiveToken && (
+            <TokenSelector
+              label={t`Receive`}
+              className={cx({
+                "*:!text-yellow-300 hover:!text-yellow-300":
+                  isNotEnoughReceiveTokenLiquidity || isUsdcReceiveUnfillable,
+              })}
+              chainId={chainId}
+              showBalances={false}
+              infoTokens={availableTokensOptions?.infoTokens}
+              tokenAddress={receiveToken.address}
+              tokenInfo={receiveToken}
+              onSelectToken={setReceiveTokenManually}
+              tokens={availableReceiveTokens}
+              showTokenImgInDropdown={true}
+              selectedTokenLabel={
+                <span className="PositionSelector-selected-receive-token inline-flex items-center">
+                  {canChooseDestination && (
+                    <TokenIcon
+                      className="mr-4"
+                      symbol={receiveToken.symbol}
+                      displaySize={20}
+                      chainIdBadge={effectiveIsReceiveToGmxAccount ? GMX_ACCOUNT_PSEUDO_CHAIN_ID : ARBITRUM}
+                    />
+                  )}
+                  <AmountWithUsdBalance
+                    className={cx({
+                      "*:!text-yellow-300 hover:!text-yellow-300":
+                        isNotEnoughReceiveTokenLiquidity || isUsdcReceiveUnfillable,
+                    })}
+                    amount={isUsdcReceiveUnfillable ? decreaseAmounts?.receiveTokenAmount : receiveTokenAmount}
+                    decimals={receiveToken.decimals}
+                    symbol={receiveToken.symbol}
+                    usd={receiveUsd}
+                    isStable={receiveToken.isStable}
+                    secondaryValueClassName="!text-14"
+                  />
+                </span>
+              }
+              extendedSortSequence={availableTokensOptions?.sortedLongAndShortTokens}
+              topContent={
+                canChooseDestination ? (
+                  <div className="mb-16">
+                    <div className="flex items-center justify-between gap-8">
+                      <span className="text-14 text-typography-secondary">
+                        <Trans>Send remaining margin to</Trans>
+                      </span>
+                      <MarginDestinationSelector
+                        isReceiveToGmxAccount={isReceiveToGmxAccount}
+                        onChangeDestination={handleSetIsReceiveToGmxAccount}
                       />
-                    )}
-                    {isSolanaMarketClose &&
-                    receiveOutputs.some((output) => !getIsEquivalentTokens(output.token, receiveToken)) ? (
-                      splitReceiveOutputDisplay
-                    ) : (
-                      <AmountWithUsdBalance
-                        className={cx({
-                          "*:!text-yellow-300 hover:!text-yellow-300":
-                            isNotEnoughReceiveTokenLiquidity || isUsdcReceiveUnfillable,
-                        })}
-                        amount={isUsdcReceiveUnfillable ? decreaseAmounts?.receiveTokenAmount : receiveTokenAmount}
-                        decimals={receiveToken.decimals}
-                        symbol={receiveToken.symbol}
-                        usd={receiveUsd}
-                        isStable={receiveToken.isStable}
-                        secondaryValueClassName="!text-14"
-                      />
-                    )}
-                  </span>
-                }
-                extendedSortSequence={availableTokensOptions?.sortedLongAndShortTokens}
-                topContent={
-                  canChooseDestination ? (
-                    <div className="mb-16">
-                      <div className="flex items-center justify-between gap-8">
-                        <span className="text-14 text-typography-secondary">
-                          <Trans>Send remaining margin to</Trans>
-                        </span>
-                        <MarginDestinationSelector
-                          isReceiveToGmxAccount={isReceiveToGmxAccount}
-                          onChangeDestination={handleSetIsReceiveToGmxAccount}
-                        />
-                      </div>
                     </div>
-                  ) : undefined
-                }
-              />
-            )
+                  </div>
+                ) : undefined
+              }
+            />
+          )
+        )
       }
     />
   );
@@ -1197,7 +1190,7 @@ function PositionSellerForm() {
                   </ToggleSwitch>
                 )}
 
-                {showSplitReceive && (
+                {isSplitReceiveAvailable && (
                   <ToggleSwitch
                     textClassName="text-typography-secondary"
                     isChecked={isReceiveSeparated}
