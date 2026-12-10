@@ -180,6 +180,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                   maxDecimals={field.token.decimals}
                   isDisabled={isFormDisabled}
                   bottomLeftValue={<UsdValue usd={field.usd} />}
+                  isBottomLeftValueMuted={false}
                   bottomRightLabel={t`Balance`}
                   bottomRightValue={formatAmount(field.token.walletBalance, field.token.decimals, 4, true)}
                   onClickMax={isFormDisabled ? undefined : field.onMax}
@@ -220,6 +221,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                   bottomLeftValue={
                     <UsdValue usd={convertToUsd(output.amount, output.token.decimals, output.token.prices?.maxPrice)} />
                   }
+                  isBottomLeftValueMuted={false}
                   bottomRightLabel={t`Balance`}
                   bottomRightValue={
                     output.token.walletBalance === undefined
