@@ -67,8 +67,8 @@ export function SolanaOrderStatusNotification({
   useToastAutoClose(isCompleted, toastId);
 
   useEffect(() => {
-    // An update during the exit animation would show a closed toast again.
-    if (toastType && toast.isActive(toastId)) toast.update(toastId, { type: toastType });
+    // Update immediately so a close cannot race a queued style update.
+    if (toastType && toast.isActive(toastId)) toast.update(toastId, { type: toastType, delay: undefined });
   }, [toastType, toastId]);
 
   const { text: sendingText, status: sendingStatus } = getSubmissionDisplay(state.submission, state.operation);
