@@ -871,6 +871,28 @@ export const DELISTING_MARKETS: Record<number, Record<string, DelistingSchedule>
       withdrawLiquidityBy: utcDay(2026, 12, 16),
     },
   },
+  [MEGAETH]: {
+    // BTC/USD [USDM-USDM]
+    "0x31EdCc52bE2Fa55Ba68f50409F9e6b7d9EbF3D59": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // ETH/USD [USDM-USDM]
+    "0x9b1B72720f6D277F3b1e607a0c5fab1B300248b1": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // SOL/USD [USDM-USDM]
+    "0xe8E716F1cddfFD0698B86919D41A8228d701fEe9": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // MEGA/USD [USDM-USDM]
+    "0x1b997cb4841c4cb360E384192fFd7fb26eb10e5f": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+  },
 };
 
 export function getDelistingSchedule(chainId: number, marketTokenAddress: string): DelistingSchedule | undefined {

@@ -92,7 +92,7 @@ export function TPSLGroup() {
           variant="iconStroke"
           position="bottom"
           disableClickToggle
-          content={t`Create basic TP/SL orders that fully close your position. For advanced TP/SL setup, use the positions list after opening a position.`}
+          content={`${t`Create basic TP/SL orders that fully close your position. For advanced TP/SL setup, use the positions list after opening a position.`} ${t`Newly created TP/SL orders may not execute immediately.`}`}
         />
       }
       hasError={hasError}

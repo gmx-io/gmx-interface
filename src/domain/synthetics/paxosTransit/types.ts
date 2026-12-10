@@ -4,6 +4,7 @@ export type TransitApi = Pick<
   GmxApiSdk,
   | "fetchTransitRoutes"
   | "fetchTransitFeeTier"
+  | "fetchTransitPrice"
   | "fetchTransitQuote"
   | "fetchTransitAuthorization"
   | "fetchTransitOrder"

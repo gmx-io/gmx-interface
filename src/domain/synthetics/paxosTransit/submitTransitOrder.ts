@@ -1,5 +1,6 @@
-import { type Address, decodeFunctionData, erc20Abi, type Hex, maxUint256 } from "viem";
+import { type Address, decodeFunctionData, erc20Abi, type Hex, isAddressEqual, maxUint256 } from "viem";
 
+import { getPaxosTransitConfig } from "config/paxosTransit";
 import { sendTokenApprovalMetric } from "domain/tokens/tokenApprovalMetric";
 import { helperToast } from "lib/helperToast";
 import { getTxnErrorOutcome } from "lib/metrics/txnErrorOutcome";
@@ -72,6 +73,12 @@ export async function submitTransitOrder({
   onStep: (step: TransitSubmitStep) => void;
   validateSubmitQuote?: (quote: TransitQuote) => void;
 }): Promise<PaxosTransitConversion> {
+  const stationAddress = getPaxosTransitConfig(chainId)?.stationAddress;
+
+  if (!stationAddress) {
+    throw new Error("Paxos Transit is not available on this chain");
+  }
+
   onStep("approving");
   const isSmartAccount =
     !isMocked &&
@@ -81,19 +88,18 @@ export async function submitTransitOrder({
   if (isSmartAccount && getIsTransitConversionProposed({ chainId, account })) {
     throw new TransitConversionPendingError();
   }
-  const approvalQuote = await api.fetchTransitQuote(params);
   const approval: TransitApproval = {
     chainId,
     account,
     tokenAddress: params.offerAsset,
-    spender: approvalQuote.transaction.to,
+    spender: stationAddress,
     amount: params.offerAmount,
   };
   const conversionFlow = isSmartAccount ? startConversionFlow(approval) : undefined;
   const authorization = await api.fetchTransitAuthorization({
     userAddress: account,
     tokenAddress: params.offerAsset,
-    spenderAddress: approvalQuote.transaction.to,
+    spenderAddress: stationAddress,
     amount: params.offerAmount,
     chainId,
   });
@@ -111,7 +117,7 @@ export async function submitTransitOrder({
       method: "transaction",
       chainId,
       tokenAddress: params.offerAsset,
-      spender: approveCall?.spender ?? approvalQuote.transaction.to,
+      spender: approveCall?.spender ?? stationAddress,
       isUnlimited: approveCall ? approveCall.amount === maxUint256 : undefined,
     } as const;
 
@@ -151,13 +157,16 @@ export async function submitTransitOrder({
   }
 
   onStep("submitting");
-  // the fee tier and deadline are fixed at quote time, so quote again right before sending
   const submitQuote = await api.fetchTransitQuote(params);
 
   validateSubmitQuote?.(submitQuote);
 
   if (!submitQuote.transaction.data) {
     throw new Error("Paxos Transit quote has no calldata");
+  }
+
+  if (!isMocked && !isAddressEqual(submitQuote.transaction.to, stationAddress)) {
+    throw new Error("Paxos Transit quote is for another contract");
   }
 
   let submittedOrderId: string | undefined;
