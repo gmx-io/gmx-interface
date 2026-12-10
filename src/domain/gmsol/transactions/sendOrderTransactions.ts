@@ -713,6 +713,7 @@ async function broadcastAndConfirmAttempt({
   const { groupPlan, wrapLamports, signed, hasAssertions } = attempt;
   const rpc = getSolanaRpc();
   const wire = getBase64EncodedWireTransaction(signed);
+  const message = getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64;
   let minContextSlot = attempt.minContextSlot;
   progress.errorContext = "simulation";
   if (wrapLamports > 0n && plan.wrappedSolBalance !== undefined) await assertWrappedSolUnchanged(plan);
@@ -736,7 +737,7 @@ async function broadcastAndConfirmAttempt({
       rpc,
       owner: plan.owner,
       minContextSlot: bigMath.max(minContextSlot, simulation.context.slot),
-      message: getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64,
+      message,
       messageFees,
     });
     requireGmsolSimulationSuccess(simulation.value);
@@ -749,7 +750,7 @@ async function broadcastAndConfirmAttempt({
     wire,
     minContextSlot,
     owner: plan.owner,
-    message: getBase64Decoder().decode(signed.messageBytes) as TransactionMessageBytesBase64,
+    message,
     messageFees,
     expectedSignature,
     progress,
