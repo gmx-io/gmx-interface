@@ -96,6 +96,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
   else if (state.busy) buttonLabel = t`Preparing transaction...`;
   else if (state.isBalanceSyncing) buttonLabel = t`Updating wallet balances...`;
   else if (!state.hasAmount) buttonLabel = t`Enter an amount`;
+  const isReceiveAmountPending = state.hasAmount || state.isPoolAccountsSyncing;
   const receiveOutputs = state.receiveTokens.map(
     (token) =>
       state.outputs.find((output) => output.token.address === token.address) ?? {
@@ -217,9 +218,14 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                   topLeftLabel={t`Receive`}
                   inputValue={output.amount === undefined ? "" : formatAmountFree(output.amount, output.token.decimals)}
                   readOnly
-                  placeholder={state.hasAmount || state.isPoolAccountsSyncing ? "..." : "0.0"}
+                  placeholder={isReceiveAmountPending ? "..." : "0.0"}
                   bottomLeftValue={
-                    <UsdValue usd={convertToUsd(output.amount, output.token.decimals, output.token.prices?.maxPrice)} />
+                    <UsdValue
+                      usd={
+                        convertToUsd(output.amount, output.token.decimals, output.token.prices?.maxPrice) ??
+                        (isReceiveAmountPending ? undefined : 0n)
+                      }
+                    />
                   }
                   isBottomLeftValueMuted={false}
                   bottomRightLabel={t`Balance`}
