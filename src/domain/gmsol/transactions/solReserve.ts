@@ -69,20 +69,18 @@ export function getGmsolIncreaseSolCosts({
   orderCount,
   isPureMarket,
   hasPosition,
-  hasUser,
+  userAccountRentNeeded,
   missingWalletTokenAccounts,
 }: {
   orderCount: number;
   isPureMarket: boolean;
   hasPosition: boolean;
-  hasUser: boolean;
+  userAccountRentNeeded: boolean;
   // Unknown without a market: both pool mints.
   missingWalletTokenAccounts: number | undefined;
 }): GmsolTransactionSolCost[] {
   const preparation = getGmsolPositionPreparationCost(isPureMarket);
-  const prepared = hasPosition
-    ? createEmptyGmsolCreatedAccounts()
-    : { ...preparation.createdAccounts, user: hasUser ? 0 : 1 };
+  const prepared = hasPosition ? createEmptyGmsolCreatedAccounts() : preparation.createdAccounts;
   const costs: GmsolTransactionSolCost = {
     networkFee: MAX_NETWORK_FEE_LAMPORTS,
     keeperLamports: BigInt(orderCount) * GMSOL_EXECUTION_LAMPORTS + (hasPosition ? 0n : preparation.keeperLamports),
@@ -93,7 +91,7 @@ export function getGmsolIncreaseSolCosts({
         (missingWalletTokenAccounts ?? (isPureMarket ? 1 : 2)) +
         (isPureMarket ? 1 : 2) * orderCount +
         prepared.tokenAccount,
-      user: prepared.user,
+      user: userAccountRentNeeded ? 1 : 0,
       position: prepared.position,
       order: orderCount + prepared.order,
     },
