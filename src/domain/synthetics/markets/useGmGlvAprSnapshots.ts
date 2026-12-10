@@ -74,6 +74,7 @@ export function useAprSnapshots({
 
   return {
     aprSnapshots: data,
+    error,
     isLoading: isLoading && !error,
   };
 }

@@ -1918,6 +1918,10 @@ msgstr "设置更新失败"
 msgid "Buy {operationTokenSymbol}"
 msgstr "买入 {operationTokenSymbol}"
 
+#: src/components/MarketStats/MarketGraphs.tsx
+msgid "Unable to load chart data"
+msgstr "无法加载图表数据"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "未满足触发价格条件"

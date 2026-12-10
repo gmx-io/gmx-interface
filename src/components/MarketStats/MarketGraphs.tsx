@@ -36,7 +36,7 @@ import Loader from "components/Loader/Loader";
 import { NumericText } from "components/NumericValue/NumericValue";
 import Tabs from "components/Tabs/Tabs";
 
-import { formatPriceGraphYAxisTick, getPriceGraphYAxisDomain } from "./marketGraphUtils";
+import { formatPriceGraphYAxisTick, getMarketGraphState, getPriceGraphYAxisDomain } from "./marketGraphUtils";
 import type { MarketGraphYAxisDomain } from "./marketGraphUtils";
 import { FeeApyLabel } from "../GmList/FeeApyLabel";
 import { PerformanceLabel } from "../GmList/PerformanceLabel";
@@ -117,25 +117,25 @@ export function MarketGraphs({
     address,
   });
 
-  const { performanceSnapshots, isLoading: isPerformanceSnapshotsLoading } = usePerformanceSnapshots({
+  const performanceRequest = usePerformanceSnapshots({
     chainId,
     period: timeRange,
     address,
   });
 
-  const { priceSnapshots, isLoading: isPriceSnapshotsLoading } = usePriceSnapshots({
+  const priceRequest = usePriceSnapshots({
     chainId,
     period: convertPoolsTimeRangeToPeriod(timeRange),
     marketOrGlvTokenAddress: address,
   });
 
-  const { aprSnapshots, isLoading: isAprSnapshotsLoading } = useAprSnapshots({
+  const aprRequest = useAprSnapshots({
     chainId,
     period: convertPoolsTimeRangeToPeriod(timeRange),
     tokenAddresses: [address],
   });
 
-  const aprSnapshotsByAddress = aprSnapshots?.[address] ?? EMPTY_ARRAY;
+  const aprSnapshotsByAddress = aprRequest.aprSnapshots?.[address] ?? EMPTY_ARRAY;
 
   const marketToken = isGlv ? glvOrMarketInfo.glvToken : getByKey(marketTokensData, address);
   // wait for the token too, otherwise an invalid-price pool flashes its broken values while loading
@@ -151,11 +151,7 @@ export function MarketGraphs({
     feeApr: isApyLoading,
   };
 
-  const isChartLoadingByType: Record<MarketGraphType, boolean> = {
-    performance: isPerformanceSnapshotsLoading,
-    price: isPriceSnapshotsLoading,
-    feeApr: isAprSnapshotsLoading,
-  };
+  const chartRequest = { performance: performanceRequest, price: priceRequest, feeApr: aprRequest }[marketGraphType];
 
   const isMobile = usePoolsIsMobilePage();
 
@@ -228,12 +224,13 @@ export function MarketGraphs({
             {!isMobile ? <div className="ml-auto">{poolsTabs}</div> : null}
           </div>
           <GraphChart
-            performanceSnapshots={performanceSnapshots[address] ?? EMPTY_ARRAY}
-            priceSnapshots={priceSnapshots}
+            performanceSnapshots={performanceRequest.performanceSnapshots[address] ?? EMPTY_ARRAY}
+            priceSnapshots={priceRequest.priceSnapshots}
             marketGraphType={marketGraphType}
             aprSnapshots={aprSnapshotsByAddress}
             isChartHidden={isGraphHidden}
-            isLoading={isMarketTokenLoading || isChartLoadingByType[marketGraphType]}
+            isLoading={isMarketTokenLoading || chartRequest.isLoading}
+            hasError={Boolean(chartRequest.error)}
           />
         </div>
       </div>
@@ -256,8 +253,6 @@ const DOT_PROPS = {
 };
 
 const GRAPH_MARGIN = { top: 5, right: 16, bottom: 0, left: 0 };
-
-const MIN_GRAPH_POINTS = 2;
 
 type GraphData = {
   value: number;
@@ -317,6 +312,7 @@ const GraphChart = ({
   aprSnapshots,
   isChartHidden,
   isLoading,
+  hasError,
 }: {
   performanceSnapshots: PerformanceSnapshot[];
   priceSnapshots: PriceSnapshot[];
@@ -324,6 +320,7 @@ const GraphChart = ({
   aprSnapshots: AprSnapshot[];
   isChartHidden: boolean;
   isLoading: boolean;
+  hasError: boolean;
 }) => {
   const performanceData = useMemo(
     () =>
@@ -380,14 +377,16 @@ const GraphChart = ({
     [marketGraphType, yAxisDomain]
   );
 
-  if (isChartHidden || isLoading || data.length < MIN_GRAPH_POINTS) {
+  const state = getMarketGraphState({ isChartHidden, isLoading, hasError, points: data.length });
+
+  if (state !== "ready") {
     return (
       <div className={cx("flex items-center justify-center", { "h-[260px]": isMobile, "h-[300px]": !isMobile })}>
-        {!isChartHidden && isLoading ? (
+        {state === "loading" ? (
           <Loader />
         ) : (
           <p className="text-body-medium text-typography-secondary">
-            <Trans>Not enough data yet</Trans>
+            {state === "error" ? <Trans>Unable to load chart data</Trans> : <Trans>Not enough data yet</Trans>}
           </p>
         )}
       </div>

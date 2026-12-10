@@ -1,11 +1,29 @@
 import { formatAmount, numberToBigint, USD_DECIMALS } from "lib/numbers";
 
+const MIN_GRAPH_POINTS = 2;
 const PRICE_GRAPH_Y_AXIS_PADDING_FACTOR = 0.1;
 const PRICE_GRAPH_Y_AXIS_FLAT_PADDING_FACTOR = 0.005;
 const PRICE_GRAPH_Y_AXIS_TICK_COUNT = 5;
 const PRICE_GRAPH_Y_AXIS_MAX_DECIMALS = 8;
 
 export type MarketGraphYAxisDomain = [number, number];
+
+export function getMarketGraphState({
+  isChartHidden,
+  isLoading,
+  hasError,
+  points,
+}: {
+  isChartHidden: boolean;
+  isLoading: boolean;
+  hasError: boolean;
+  points: number;
+}) {
+  if (isChartHidden) return "empty";
+  if (isLoading) return "loading";
+  if (points >= MIN_GRAPH_POINTS) return "ready";
+  return hasError ? "error" : "empty";
+}
 
 export function getPriceGraphYAxisDomain(data: { value: number }[]): MarketGraphYAxisDomain | undefined {
   const values = data.map((item) => item.value).filter((value) => Number.isFinite(value) && value > 0);

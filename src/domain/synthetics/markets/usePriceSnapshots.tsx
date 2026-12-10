@@ -53,7 +53,7 @@ export function usePriceSnapshots({
     data: firstSnapshotTimestamp,
     isLoading: isLoadingFirstSnapshotTimestamp,
     error: firstSnapshotTimestampError,
-  } = useSWR<number | undefined>(["usePriceFirstSnapshotTimestamp", chainId, marketOrGlvTokenAddress], {
+  } = useSWR<number | null>(["usePriceFirstSnapshotTimestamp", chainId, marketOrGlvTokenAddress], {
     fetcher: async () => {
       const client = getSubsquidGraphClient(chainId);
       const res = await client?.query<PriceQuery>({
@@ -63,7 +63,7 @@ export function usePriceSnapshots({
         },
       });
 
-      return res?.data?.prices?.[0]?.snapshotTimestamp;
+      return res?.data?.prices?.[0]?.snapshotTimestamp ?? null;
     },
   });
 
@@ -110,6 +110,7 @@ export function usePriceSnapshots({
 
   return {
     priceSnapshots,
+    error: error ?? firstSnapshotTimestampError,
     isLoading: (isLoading || isLoadingFirstSnapshotTimestamp) && !error && !firstSnapshotTimestampError,
   };
 }

@@ -1918,6 +1918,10 @@ msgstr "설정 업데이트 실패"
 msgid "Buy {operationTokenSymbol}"
 msgstr "{operationTokenSymbol} 구매"
 
+#: src/components/MarketStats/MarketGraphs.tsx
+msgid "Unable to load chart data"
+msgstr "차트 데이터를 불러올 수 없습니다"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "조건가 도달 조건이 충족되지 않았습니다"
