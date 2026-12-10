@@ -241,7 +241,7 @@ describe("sendOrderTransactions", () => {
           },
         });
         const error = await send(plan, { signTransaction: sign }).catch((error) => error);
-        expect(classifyOrderFailure(error, false), `${err}: ${accounts.length} accounts`).toMatchObject({
+        expect(classifyOrderFailure(error), `${err}: ${accounts.length} accounts`).toMatchObject({
           submission: "failed",
           signatures: [],
           insufficientSol,
@@ -330,7 +330,7 @@ describe("sendOrderTransactions", () => {
             }
             const error = await send(plan, { signTransaction: sign }).catch((error) => error);
             const insufficientSol = payer === "missing" || payer === "empty";
-            expect(classifyOrderFailure(error, false), `${stage}/${err}/${payer}`).toMatchObject({
+            expect(classifyOrderFailure(error), `${stage}/${err}/${payer}`).toMatchObject({
               submission: "failed",
               signatures: [],
               insufficientSol,
@@ -376,7 +376,7 @@ describe("sendOrderTransactions", () => {
         );
         transport.rpc.simulateTransaction.mockImplementation(rpc.simulateTransaction);
         const error = await send(plan, { signTransaction: sign }).catch((error) => error);
-        expect(classifyOrderFailure(error, false)).toMatchObject({
+        expect(classifyOrderFailure(error)).toMatchObject({
           submission: "failed",
           signatures: [],
           insufficientSol,
@@ -739,12 +739,12 @@ describe("sendOrderTransactions", () => {
         const parsed = JSON.stringify(parseError(error));
         expect(parsed).toContain(stage === "preflight" ? "custom program error" : "InstructionError");
         expect(parsed).toContain("Transfer: insufficient lamports");
-        expect(classifyOrderFailure(error, true).debug).toContain("Transfer: insufficient lamports");
+        expect(classifyOrderFailure(error).debug).toContain("Transfer: insufficient lamports");
         expect(error.confirmedSignatures).toHaveLength(1);
         expect(error.wrappedLamports).toBe(3_000_000n);
-        expect(classifyOrderFailure(error, true)).toMatchObject({
+        expect(classifyOrderFailure(error)).toMatchObject({
           submission: "failed",
-          failure: "paySetToWsol",
+          failure: "prepared",
           insufficientSol: true,
         });
         expect(sign).toHaveBeenCalledTimes(stage === "simulation" ? 1 : 2);
@@ -759,9 +759,9 @@ describe("sendOrderTransactions", () => {
           const lease = gmsolOrderSubmitter.acquire({ owner, holder: "check", onConfirmed: async () => undefined })!;
           try {
             const recovered = await lease.checkPending().catch((error) => error);
-            expect(classifyOrderFailure(recovered, true)).toMatchObject({
+            expect(classifyOrderFailure(recovered)).toMatchObject({
               submission: "failed",
-              failure: "paySetToWsol",
+              failure: "prepared",
               insufficientSol: true,
               signatures: [...error.confirmedSignatures, error.failedSignature],
             });
@@ -1188,7 +1188,7 @@ describe("sendOrderTransactions", () => {
         }),
       });
       const error = await send(plan, { signTransaction: sign }).catch((error) => error);
-      expect(classifyOrderFailure(error, false)).toMatchObject({
+      expect(classifyOrderFailure(error)).toMatchObject({
         submission: "failed",
         failure: undefined,
         insufficientSol: true,
@@ -1206,7 +1206,7 @@ describe("sendOrderTransactions", () => {
       const submission = gmsolOrderSubmitter.acquire({ owner, holder: "check", onConfirmed: async () => undefined })!;
       try {
         const recovered = await submission.checkPending().catch((error) => error);
-        expect(classifyOrderFailure(recovered, false)).toMatchObject({
+        expect(classifyOrderFailure(recovered)).toMatchObject({
           submission: "failed",
           failure: undefined,
           insufficientSol: true,
@@ -1231,7 +1231,7 @@ describe("sendOrderTransactions", () => {
         },
       });
       const error = await send(plan).catch((error) => error);
-      expect(classifyOrderFailure(error, false)).toMatchObject({
+      expect(classifyOrderFailure(error)).toMatchObject({
         submission: "failed",
         failure: undefined,
         insufficientSol: false,
@@ -1962,14 +1962,14 @@ describe("sendOrderTransactions", () => {
           confirmedSignatures: sent,
         });
         if (when === "write") {
-          expect(classifyOrderFailure(error, false)).toMatchObject({
+          expect(classifyOrderFailure(error)).toMatchObject({
             submission: "failed",
             failure: at ? "prepared" : undefined,
             signatures: sent,
           });
         } else {
           expect((error as GmsolTransactionError).parentError).toBeInstanceOf(GmsolPendingSubmissionError);
-          expect(classifyOrderFailure(error, false)).toMatchObject({
+          expect(classifyOrderFailure(error)).toMatchObject({
             submission: "unknown",
             signatures: [...sent, foreignSignature],
           });

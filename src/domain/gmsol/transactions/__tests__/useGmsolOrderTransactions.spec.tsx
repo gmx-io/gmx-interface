@@ -369,7 +369,7 @@ describe("reconciling a stored record", () => {
       const submission = state.acquire({ owner: "owner", holder: "check" })!;
       const error = await submission.checkPending().catch((caught: unknown) => caught);
       act(() => submission.release());
-      const { submission: outcome, failure, signatures } = classifyOrderFailure(error, false);
+      const { submission: outcome, failure, signatures } = classifyOrderFailure(error);
       expect([outcome, failure, signatures, getPreparedWrappedLamports(error)], JSON.stringify(fields)).toEqual(
         expected
       );
@@ -456,7 +456,7 @@ describe("settling an earlier order", () => {
       if (typeof expected === "string") {
         expect(outcome, label).toBeInstanceOf(Error);
         expect(outcome, label).toMatchObject({ message: expected });
-        expect(classifyOrderFailure(outcome, false), label).toMatchObject({
+        expect(classifyOrderFailure(outcome), label).toMatchObject({
           submission: "failed",
           failure: undefined,
           signatures: [signature],
