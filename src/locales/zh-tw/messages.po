@@ -6910,6 +6910,10 @@ msgstr "有些 TWAP 部分執行失敗，已被凍結。這些部分仍保持開
 msgid "{positionTitle} orders"
 msgstr "{positionTitle}訂單"
 
+#: src/components/TradeBox/TradeBoxRows/TPSLRows.tsx
+msgid "Newly created TP/SL orders may not execute immediately."
+msgstr ""
+
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Your {walletName} is not available on {0}</0><1/><2>Add {1} to your {walletName}, then reconnect and try again</2>"
 msgstr "<0>您的 {walletName} 在 {0} 上無法使用</0><1/><2>請將 {1} 加入您的 {walletName}，然後重新連接並重試</2>"
@@ -7761,6 +7765,11 @@ msgstr "建立限價單"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "{period} (partial)"
 msgstr "{period}（部分期間）"
+
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created stop market orders may not execute immediately."
+msgstr ""
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -9138,6 +9147,11 @@ msgstr "TP/SL 訂單超過倉位"
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "pay"
 msgstr "支付"
+
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created limit orders may not execute immediately."
+msgstr ""
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting with Paxos, usually 2–10 min..."
