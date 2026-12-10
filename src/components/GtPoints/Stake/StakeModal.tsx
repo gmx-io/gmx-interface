@@ -1,8 +1,7 @@
-import { plural, Plural, t, Trans } from "@lingui/macro";
+import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { useEffect, useMemo, useState } from "react";
 
-import { helperToast } from "lib/helperToast";
 import { formatAmountFree, parseValue } from "lib/numbers";
 
 import Button from "components/Button/Button";
@@ -14,7 +13,7 @@ import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
 import LockIcon from "img/ic_lock.svg?react";
 
 import { formatMinStakeAmount, formatTableDateTime, getMinStakeAmount } from "../gtPointsFormat";
-import { LP_TOKEN_DECIMALS, type GtStakeToken, type GtWalletLpToken } from "../gtPointsTypes";
+import { LP_TOKEN_DECIMALS, MIN_STAKE_USD, type GtStakeToken, type GtWalletLpToken } from "../gtPointsTypes";
 import { formatLpAmount, formatUsdValue, StakeTokenLabel } from "./StakeTokenLabel";
 
 type PickedToken = {
@@ -42,16 +41,18 @@ function getStakeError(picked: PickedToken[]) {
 
   const belowMin = picked.find(({ isBelowMin }) => isBelowMin);
   if (!belowMin || belowMin.minAmount === undefined) return undefined;
-  return t`Min stake: ${formatMinStakeAmount(belowMin.minAmount, belowMin.item.token.kind)} (${belowMin.item.token.name})`;
+  const tokenDecimals = belowMin.item.token.decimals ?? LP_TOKEN_DECIMALS;
+  return t`Min stake: ${formatMinStakeAmount(belowMin.minAmount, belowMin.item.token.kind, tokenDecimals)} (${belowMin.item.token.name})`;
 }
 
 type Props = {
   isVisible: boolean;
   setIsVisible: (isVisible: boolean) => void;
   wallet: GtWalletLpToken[];
+  minStakeUsd?: bigint;
 };
 
-export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
+export function StakeModal({ isVisible, setIsVisible, wallet, minStakeUsd = MIN_STAKE_USD }: Props) {
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const now = Math.floor(Date.now() / 1000);
 
@@ -59,7 +60,8 @@ export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
     if (!isVisible) setInputs({});
   }, [isVisible]);
 
-  const isClosed = (item: GtWalletLpToken) => item.token.closedUntil !== undefined && item.token.closedUntil > now;
+  const isClosed = (item: GtWalletLpToken) =>
+    Boolean(item.token.isMarketClosed) || (item.token.closedUntil !== undefined && item.token.closedUntil > now);
 
   const tokens = useMemo(() => wallet.filter((item) => item.balance > 0n), [wallet]);
 
@@ -68,10 +70,11 @@ export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
       tokens
         .filter((item) => inputs[item.token.id] !== undefined)
         .map((item) => {
-          const amount = parseValue(inputs[item.token.id] || "0", LP_TOKEN_DECIMALS) ?? 0n;
-          // Each picked token is checked on its own against $1 worth at its current price.
+          const tokenDecimals = item.token.decimals ?? LP_TOKEN_DECIMALS;
+          const amount = parseValue(inputs[item.token.id] || "0", tokenDecimals) ?? 0n;
+          // Each picked token is checked on its own against minStakeUsd worth at its current price.
           // Without a price the minimum can't be checked, so such tokens can't be picked (see below).
-          const minAmount = getMinStakeAmount(item);
+          const minAmount = getMinStakeAmount(item, minStakeUsd);
           return {
             item,
             amount,
@@ -79,24 +82,18 @@ export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
             isBelowMin: amount > 0n && minAmount !== undefined && amount < minAmount,
           };
         }),
-    [tokens, inputs]
+    [tokens, inputs, minStakeUsd]
   );
 
   const totalValueUsd = picked.reduce(
-    (sum, { item, amount }) => (item.balance > 0n ? sum + (item.valueUsd * amount) / item.balance : sum),
+    (sum, { item, amount }) =>
+      item.balance > 0n && item.valueUsd !== undefined ? sum + (item.valueUsd * amount) / item.balance : sum,
     0n
   );
 
   const error = getStakeError(picked);
-
-  const stake = () => {
-    helperToast.success(
-      picked.length === 1
-        ? t`Staked ${formatLpAmount(picked[0].amount, picked[0].item.token)}`
-        : t`Staked ${plural(picked.length, { one: "# token", other: "# tokens" })}`
-    );
-    setIsVisible(false);
-  };
+  // TRD-343 (blocked by gmx-api TRD-311): Stake session prepare/complete endpoints are not yet deployed.
+  const buttonLabel = error ?? t`Staking is not available yet`;
 
   return (
     <Modal isVisible={isVisible} setIsVisible={setIsVisible} label={<Trans>Stake GLV / GM</Trans>}>
@@ -116,12 +113,13 @@ export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
             <Trans>Pick the tokens to stake and enter the amounts. Each one becomes its own stake position.</Trans>
           </span>
 
-          <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-8 max-h-[340px] overflow-y-auto">
             {tokens.map((item) => {
               const closed = isClosed(item);
-              const noPrice = getMinStakeAmount(item) === undefined;
+              const noPrice = getMinStakeAmount(item, minStakeUsd) === undefined;
               const blocked = closed || noPrice;
               const isPicked = inputs[item.token.id] !== undefined;
+              const tokenDecimals = item.token.decimals ?? LP_TOKEN_DECIMALS;
 
               return (
                 <div
@@ -149,7 +147,7 @@ export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
                     <span className={cx("flex flex-col items-end", { "opacity-50": blocked })}>
                       <span className="text-body-medium numbers">{formatLpAmount(item.balance, item.token)}</span>
                       <span className="text-body-small text-typography-secondary numbers">
-                        {formatUsdValue(item.valueUsd)}
+                        {item.valueUsd === undefined ? "–" : formatUsdValue(item.valueUsd)}
                       </span>
                     </span>
                   </div>
@@ -157,10 +155,17 @@ export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
                   {closed ? (
                     <div className="text-body-small flex items-start gap-6 text-yellow-300">
                       <LockIcon className="mt-1 size-14 shrink-0" />
-                      <Trans>
-                        Market closed. This market has trading hours, so its {item.token.kind} can be staked only while
-                        it's open. Opens {formatTableDateTime(item.token.closedUntil!)}.
-                      </Trans>
+                      {item.token.closedUntil !== undefined ? (
+                        <Trans>
+                          Market closed. This market has trading hours, so its {item.token.kind} can be staked only while
+                          it's open. Opens {formatTableDateTime(item.token.closedUntil)}.
+                        </Trans>
+                      ) : (
+                        <Trans>
+                          Market closed. This market has trading hours, so its {item.token.kind} can be staked only while
+                          it's open.
+                        </Trans>
+                      )}
                     </div>
                   ) : noPrice ? (
                     <div className="text-body-small flex items-start gap-6 text-yellow-300">
@@ -185,7 +190,7 @@ export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
                         onClick={() =>
                           setInputs((current) => ({
                             ...current,
-                            [item.token.id]: formatAmountFree(item.balance, LP_TOKEN_DECIMALS),
+                            [item.token.id]: formatAmountFree(item.balance, tokenDecimals),
                           }))
                         }
                       >
@@ -207,8 +212,8 @@ export function StakeModal({ isVisible, setIsVisible, wallet }: Props) {
             <SyntheticsInfoRow label={<Trans>Starting APR</Trans>} value={<Trans>0%, rising from week 1</Trans>} />
           </div>
 
-          <Button variant="primary-action" className="w-full" disabled={error !== undefined} onClick={stake}>
-            {error ?? <Plural value={picked.length} one="Stake # token" other="Stake # tokens" />}
+          <Button variant="primary-action" className="w-full" disabled>
+            {buttonLabel}
           </Button>
         </div>
       )}

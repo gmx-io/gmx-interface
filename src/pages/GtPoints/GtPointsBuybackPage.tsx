@@ -11,7 +11,7 @@ import { GtPointsColumns, GtPointsPageLayout } from "components/GtPoints/GtPoint
 import { useGtPointsData } from "components/GtPoints/useGtPointsData";
 
 export default function GtPointsBuybackPage() {
-  const data = useGtPointsData();
+  const data = useGtPointsData("buyback");
   const [isSellOpen, setIsSellOpen] = useState(false);
 
   // A wallet switch closes Sell GT, so an amount typed for the previous wallet is dropped.
@@ -20,9 +20,9 @@ export default function GtPointsBuybackPage() {
   }, [data.account]);
 
   const isConnected = Boolean(data.account) && !data.isWalletInitializing;
-  const isLoading = data.isWalletInitializing || data.isLoading;
+  const isLoading = data.isWalletInitializing || (data.isLoading && !data.buyback?.pool && !data.buyback?.history);
   // Wallet cards load only with a wallet, so a disconnected page shows Connect wallet instead of skeletons
-  const isWalletLoading = data.isWalletInitializing || (isConnected && data.isLoading);
+  const isWalletLoading = data.isWalletInitializing || (isConnected && data.isLoading && !data.buyback?.quota);
   const buyback = data.buyback;
   const season = buyback?.season;
 

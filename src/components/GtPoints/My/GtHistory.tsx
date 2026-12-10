@@ -1,7 +1,8 @@
 import { t, Trans } from "@lingui/macro";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Skeleton from "react-loading-skeleton";
 
-import { EMPTY_ARRAY } from "lib/objects";
+import { useGtHistoryPage, useGtHistoryTotals } from "domain/gtPoints";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import Button from "components/Button/Button";
@@ -30,30 +31,60 @@ function getActionLabels(): Record<GtHistoryAction, string> {
 }
 
 type Props = {
+  account?: string;
+  onChainTotalMinted?: bigint;
+  gtDecimals?: number;
   history: GtHistoryItem[] | undefined;
   isConnected: boolean;
   isLoading: boolean;
 };
 
-export function GtHistory({ history, isConnected, isLoading }: Props) {
+export function GtHistory({ account, onChainTotalMinted, gtDecimals, history, isConnected, isLoading }: Props) {
   const { isMobile } = useBreakpoints();
   const [actionFilter, setActionFilter] = useState<GtHistoryAction[]>([]);
+  const [serverPage, setServerPage] = useState(1);
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const labels = getActionLabels();
 
-  const filtered = useMemo(
+  useEffect(() => {
+    setServerPage(1);
+  }, [actionFilter, account]);
+
+  const useServerHistory = history === undefined;
+  const serverHistory = useGtHistoryPage({
+    owner: useServerHistory && isConnected ? account : undefined,
+    page: serverPage,
+    pageSize: PAGE_SIZE,
+    actions: actionFilter,
+  });
+
+  const filteredLocal = useMemo(
     () => (history ?? []).filter((item) => actionFilter.length === 0 || actionFilter.includes(item.action)),
     [history, actionFilter]
   );
 
-  const { currentPage, setCurrentPage, pageCount, currentData } = usePagination(
-    `gt-history-${actionFilter.join(",")}`,
-    filtered,
-    PAGE_SIZE
-  );
+  const localPagination = usePagination(`gt-history-${actionFilter.join(",")}`, filteredLocal, PAGE_SIZE);
 
-  const hasData = isConnected && !isLoading && history !== undefined;
-  const hasRows = hasData && filtered.length > 0;
+  const effectiveLoading = isLoading || (useServerHistory && isConnected && serverHistory.isLoading);
+  const currentData = useServerHistory ? (serverHistory.items ?? []) : localPagination.currentData;
+  const currentPage = useServerHistory ? serverPage : localPagination.currentPage;
+  const setCurrentPage = useServerHistory ? setServerPage : localPagination.setCurrentPage;
+  const pageCount = useServerHistory
+    ? serverHistory.hasMore
+      ? serverPage + 1
+      : currentData.length > 0
+        ? serverPage
+        : Math.max(1, serverPage - 1)
+    : localPagination.pageCount;
+
+  const isHistoryAvailable = useServerHistory ? serverHistory.items !== undefined : history !== undefined;
+  const hasData = isConnected && !effectiveLoading && isHistoryAvailable;
+  const hasRows = hasData && currentData.length > 0;
+  const showHeaderControls =
+    hasData &&
+    (useServerHistory
+      ? currentData.length > 0 || actionFilter.length > 0 || (onChainTotalMinted ?? 0n) > 0n
+      : (history?.length ?? 0) > 0);
 
   return (
     <div className="flex flex-col overflow-hidden rounded-8 bg-slate-900">
@@ -61,7 +92,7 @@ export function GtHistory({ history, isConnected, isLoading }: Props) {
         <h3 className="text-body-large font-medium text-typography-primary">
           <Trans>GT history</Trans>
         </h3>
-        {hasData && history.length > 0 && (
+        {showHeaderControls && (
           <div className="flex items-center gap-8">
             {isMobile && <GtActionFilter asButton value={actionFilter} onChange={setActionFilter} />}
             <Button variant="ghost" size="small" onClick={() => setIsSummaryOpen(true)}>
@@ -72,9 +103,7 @@ export function GtHistory({ history, isConnected, isLoading }: Props) {
       </div>
 
       {isMobile ? (
-        // Phones: action and time on the left, amount on the right (like Recent activity on Referrals),
-        // so nothing scrolls sideways. The action filter moves to the header as a button.
-        isLoading ? (
+        effectiveLoading ? (
           <GtHistorySkeleton isMobile />
         ) : hasRows ? (
           <div className="flex flex-col">
@@ -89,7 +118,9 @@ export function GtHistory({ history, isConnected, isLoading }: Props) {
                     {formatTableDateTime(item.timestamp)}
                   </span>
                 </div>
-                <span className="text-body-medium shrink-0 numbers">{formatGt(item.amount, { signed: true })}</span>
+                <span className="text-body-medium shrink-0 numbers">
+                  {formatGt(item.amount, { signed: true, tokenDecimals: gtDecimals })}
+                </span>
               </div>
             ))}
           </div>
@@ -110,7 +141,7 @@ export function GtHistory({ history, isConnected, isLoading }: Props) {
                 </TableTh>
               </TableTheadTr>
             </thead>
-            {isLoading ? (
+            {effectiveLoading ? (
               <GtHistorySkeleton isMobile={false} />
             ) : (
               hasRows && (
@@ -118,7 +149,9 @@ export function GtHistory({ history, isConnected, isLoading }: Props) {
                   {currentData.map((item) => (
                     <TableTr key={item.id}>
                       <TableTd className="text-body-medium font-medium">{labels[item.action]}</TableTd>
-                      <TableTd className="text-body-medium numbers">{formatGt(item.amount, { signed: true })}</TableTd>
+                      <TableTd className="text-body-medium numbers">
+                        {formatGt(item.amount, { signed: true, tokenDecimals: gtDecimals })}
+                      </TableTd>
                       <TableTd className="text-body-medium text-typography-secondary numbers">
                         {formatTableDateTime(item.timestamp)}
                       </TableTd>
@@ -133,11 +166,15 @@ export function GtHistory({ history, isConnected, isLoading }: Props) {
 
       <EmptyTableContent
         isLoading={false}
-        isEmpty={!isLoading && !hasRows}
-        emptyText={getEmptyText(isConnected, history)}
+        isEmpty={!effectiveLoading && !hasRows}
+        emptyText={getEmptyText({
+          isConnected,
+          isHistoryAvailable,
+          hasFilter: actionFilter.length > 0,
+        })}
       />
 
-      {hasData && (
+      {hasData && (hasRows || currentPage > 1) && (
         <BottomTablePagination
           page={currentPage}
           pageCount={pageCount}
@@ -146,7 +183,14 @@ export function GtHistory({ history, isConnected, isLoading }: Props) {
         />
       )}
 
-      <GtSummaryModal isVisible={isSummaryOpen} setIsVisible={setIsSummaryOpen} history={history ?? EMPTY_ARRAY} />
+      <GtSummaryModal
+        isVisible={isSummaryOpen}
+        setIsVisible={setIsSummaryOpen}
+        account={isConnected ? account : undefined}
+        onChainTotalMinted={onChainTotalMinted}
+        gtDecimals={gtDecimals}
+        history={history}
+      />
     </div>
   );
 }
@@ -179,32 +223,54 @@ function GtActionFilter({
 }
 
 // Text only when no wallet is connected: the VIP card above has the page's one Connect wallet button.
-function getEmptyText(isConnected: boolean, history: GtHistoryItem[] | undefined) {
+function getEmptyText({
+  isConnected,
+  isHistoryAvailable,
+  hasFilter,
+}: {
+  isConnected: boolean;
+  isHistoryAvailable: boolean;
+  hasFilter: boolean;
+}) {
   if (!isConnected) return <Trans>Connect your wallet to see your GT history</Trans>;
-  if (history === undefined) return <Trans>GT history is not available yet</Trans>;
-  if (history.length > 0) return <Trans>No GT history for this action</Trans>;
+  if (!isHistoryAvailable) return <Trans>GT history is not available yet</Trans>;
+  if (hasFilter) return <Trans>No GT history for this action</Trans>;
   return <Trans>No GT history yet</Trans>;
 }
 
 function GtSummaryModal({
   isVisible,
   setIsVisible,
+  account,
+  onChainTotalMinted,
+  gtDecimals,
   history,
 }: {
   isVisible: boolean;
   setIsVisible: (isVisible: boolean) => void;
-  history: GtHistoryItem[];
+  account: string | undefined;
+  onChainTotalMinted: bigint | undefined;
+  gtDecimals?: number;
+  history: GtHistoryItem[] | undefined;
 }) {
   const labels = getActionLabels();
+  const remoteTotals = useGtHistoryTotals({
+    owner: history === undefined ? account : undefined,
+    onChainTotalMinted,
+    enabled: isVisible && history === undefined,
+  });
 
   const totals = useMemo(() => {
+    if (history === undefined) {
+      return remoteTotals.totals;
+    }
     const byAction = Object.fromEntries(GT_HISTORY_ACTIONS.map((action) => [action, 0n])) as Record<
       GtHistoryAction,
       bigint
     >;
     for (const item of history) byAction[item.action] += item.amount;
     return byAction;
-  }, [history]);
+  }, [history, remoteTotals.totals]);
 
   return (
     <Modal isVisible={isVisible} setIsVisible={setIsVisible} label={<Trans>GT summary</Trans>}>
@@ -213,7 +279,15 @@ function GtSummaryModal({
           <SyntheticsInfoRow
             key={action}
             label={labels[action]}
-            value={<span className="numbers">{formatGt(totals[action], { signed: true })}</span>}
+            value={
+              remoteTotals.isLoading && !totals ? (
+                <Skeleton baseColor="#B4BBFF1A" highlightColor="#B4BBFF1A" width={90} />
+              ) : totals ? (
+                <span className="numbers">{formatGt(totals[action], { signed: true, tokenDecimals: gtDecimals })}</span>
+              ) : (
+                "–"
+              )
+            }
           />
         ))}
       </div>

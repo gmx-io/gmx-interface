@@ -6,7 +6,7 @@ import { VipTiers } from "components/GtPoints/My/VipTiers";
 import { useGtPointsData } from "components/GtPoints/useGtPointsData";
 
 export default function GtPointsMyPage() {
-  const data = useGtPointsData();
+  const data = useGtPointsData("my");
   const isConnected = Boolean(data.account) && !data.isWalletInitializing;
   const isLoading = data.isWalletInitializing || (isConnected && data.isLoading);
 
@@ -15,7 +15,15 @@ export default function GtPointsMyPage() {
       <GtPointsColumns
         main={
           <>
-            <VipTiers balance={data.my?.balance} isConnected={isConnected} isLoading={isLoading} />
+            <VipTiers
+              balance={data.my?.balance}
+              vipRank={data.my?.vipRank}
+              tiers={data.my?.tiers}
+              referralFeeDiscount={data.my?.referralFeeDiscount}
+              gtDecimals={data.my?.gtDecimals}
+              isConnected={isConnected}
+              isLoading={isLoading}
+            />
             <UnclaimedGtCard
               unclaimedFromStaking={data.my?.unclaimedFromStaking}
               isConnected={isConnected}
@@ -24,6 +32,9 @@ export default function GtPointsMyPage() {
             {/* Keyed by wallet: a switch closes the summary and resets the page and the filter */}
             <GtHistory
               key={data.account ?? "none"}
+              account={data.account}
+              onChainTotalMinted={data.my?.totalMinted}
+              gtDecimals={data.my?.gtDecimals}
               history={data.my?.history}
               isConnected={isConnected}
               isLoading={isLoading}
