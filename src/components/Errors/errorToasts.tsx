@@ -8,6 +8,7 @@ import { SAFE_MULTICHAIN_DOCS_URL } from "config/links";
 import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import {
+  type EditGasEstimate,
   getExecutionFeeBufferBps,
   getExecutionFeeGasPricePremium,
   getMinimumExecutionFeeBufferBps,
@@ -714,6 +715,7 @@ export function getInsufficientExecutionFeeToastContent({
   estimatedExecutionFee,
   estimatedExecutionGasLimit,
   estimatedOrders,
+  editGasEstimate,
   txUrl,
   errorMessage,
   shouldOfferExpress,
@@ -728,6 +730,7 @@ export function getInsufficientExecutionFeeToastContent({
   estimatedExecutionFee: bigint | undefined;
   estimatedExecutionGasLimit: bigint | undefined;
   estimatedOrders?: ExecutionFeeEstimate[];
+  editGasEstimate?: EditGasEstimate;
   txUrl: string | undefined;
   errorMessage: string | undefined;
   shouldOfferExpress: boolean;
@@ -742,13 +745,14 @@ export function getInsufficientExecutionFeeToastContent({
     estimatedExecutionFee,
     estimatedExecutionGasLimit,
     estimatedOrders,
+    editGasEstimate,
     currentBufferBps,
     premium: getExecutionFeeGasPricePremium(chainId, isExpress),
   });
   const requiredBufferBps = minimumBufferBps !== undefined ? minimumBufferBps - expressBufferBps : undefined;
 
   const bufferText =
-    currentBufferBps !== 0n && requiredBufferBps !== undefined
+    !editGasEstimate && currentBufferBps !== 0n && requiredBufferBps !== undefined
       ? t`to ${formatPercentage(requiredBufferBps, { displayDecimals: 0 })} `
       : "";
 
