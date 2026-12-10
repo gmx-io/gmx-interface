@@ -128,9 +128,7 @@ class GmsolOrderNotificationStore {
     const state: SolanaOrderNotificationState = {
       operation,
       orders,
-      ...(isBatch && orders.length > 1
-        ? { stepStates: orders.map(() => ({ submission: "sending" as const })) }
-        : {}),
+      ...(isBatch && orders.length > 1 ? { stepStates: orders.map(() => ({ submission: "sending" as const })) } : {}),
       trackExecution,
       isTracking: false,
       submission: "sending",
@@ -151,7 +149,8 @@ class GmsolOrderNotificationStore {
       trackingRequests: [],
     });
     try {
-      helperToast.info(<SolanaOrderNotificationToast toastId={toastId} />, {
+      const showToast = trackExecution && orders.length === 1 ? helperToast.success : helperToast.info;
+      showToast(<SolanaOrderNotificationToast toastId={toastId} />, {
         autoClose: false,
         closeOnClick: false,
         toastId,

@@ -33,6 +33,7 @@ import { solanaActiveSession } from "lib/solana/activeSession";
 import { createSolanaRpcClient, SolanaRpcTracker } from "lib/solana/rpc";
 import { TxnEventBuilder } from "lib/transactions/types";
 import { GmxApiSdk } from "sdk/clients/v2";
+import { OrderType } from "sdk/utils/orders/types";
 
 import { gmsolOrderNotifications } from "../GmsolOrderNotificationStore";
 import { useGmsolOrderTxnCallbacks } from "../useGmsolOrderTxnCallbacks";
@@ -165,6 +166,56 @@ afterEach(() => {
 });
 
 describe("GMSOL order notifications from transaction events", () => {
+  it("uses the GMX card throughout market order submission and execution", async () => {
+    const { refreshes } = observeOrderTracking();
+    const { emit, ids } = mount();
+    const order = events({
+      step: {
+        titles: [
+          {
+            txnType: "create",
+            orderType: OrderType.MarketIncrease,
+            isLong: true,
+            isTwap: false,
+            sizeDeltaUsd: 12n * 10n ** 30n,
+            initialCollateralDeltaAmount: 0n,
+            minOutputAmount: 0n,
+            shouldUnwrapNativeToken: false,
+            marketInfo: undefined,
+            initialCollateralToken: undefined,
+            targetCollateralToken: undefined,
+          },
+        ],
+      },
+    });
+
+    emit(order.Submitted());
+    const card = screen.getByRole("alert").closest(".Toastify__toast");
+    expect(card?.classList.contains("Toastify__toast--success")).toBe(true);
+    expect(card?.textContent).toContain("Sending order request...");
+    expect(
+      screen.getByText("Fulfilling order request...").parentElement?.querySelector("[aria-hidden=true]")
+    ).not.toBeNull();
+
+    emit(order.Confirmed({ ...creation, trackingRequest: creation }));
+    expect(screen.getByRole("alert").closest(".Toastify__toast")).toBe(card);
+    expect(card?.classList.contains("Toastify__toast--success")).toBe(true);
+    expect(card?.textContent).toContain("Order request sent");
+    expect(screen.getByText("Fulfilling order request...").parentElement?.querySelector(".spin")).not.toBeNull();
+
+    await screen.findByText("Order filled");
+    expect(screen.getByRole("alert").closest(".Toastify__toast")).toBe(card);
+    expect(card?.classList.contains("Toastify__toast--success")).toBe(true);
+    expect(ids).toHaveLength(1);
+    await waitFor(() => expect(refreshes).toHaveLength(2));
+
+    emit(events({ batchId: "failed", step: { titles: order.Submitted().data.step.titles } }).Submitted());
+    emit(events({ batchId: "failed" }).Error(new GmsolSignatureExpiredError()));
+    await waitFor(() =>
+      expect(screen.getByText("Order request failed").closest(".Toastify__toast--error")).not.toBeNull()
+    );
+  });
+
   it("recognizes the real v1 keeper execution and refreshes the account TRD-72", async () => {
     const owner = "3AJ51G2X6ah3mkxt7PcEfqXduJjCcBut2TjxJCEEpSjd";
     const request = {
