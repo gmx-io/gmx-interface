@@ -29,7 +29,8 @@ export function useGmsolLiquidityNetworkFee(
           owner,
           walletId,
           quote.kind,
-          quote.params,
+          // Minimum outputs change with prices but only affect instruction data, not the message fee.
+          Object.fromEntries(Object.entries(quote.params).filter(([name]) => !name.startsWith("min_"))),
           quote.payWithNativeSol,
         ])
       : null;
