@@ -159,6 +159,9 @@ export function useThrottledAsync<T, D extends object>(
   useEffect(() => {
     if (!params) {
       if (resetWithoutParams) {
+        if (trailing) {
+          throttledFnRef.current?.cancel();
+        }
         resetCountRef.current += 1;
         setState(INITIAL_STATE);
       }
@@ -167,7 +170,7 @@ export function useThrottledAsync<T, D extends object>(
     }
 
     throttledFnRef.current?.(params);
-  }, [params, resetWithoutParams]);
+  }, [params, resetWithoutParams, trailing]);
 
   return state;
 }
