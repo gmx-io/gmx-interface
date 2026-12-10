@@ -82,10 +82,6 @@ export function getMinimumExecutionFeeBufferBps(p: {
     premium,
   } = p;
 
-  if (currentBufferBps === 0n) {
-    return undefined;
-  }
-
   const orderGasLimit = getReportedOrderGasLimit({
     executionFee,
     estimatedExecutionFee,

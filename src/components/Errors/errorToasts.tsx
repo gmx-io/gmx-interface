@@ -735,19 +735,22 @@ export function getInsufficientExecutionFeeToastContent({
   setIsSettingsVisible: (isVisible: boolean) => void;
 }) {
   const expressBufferBps = BigInt(expressOrdersEnabled ? EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS : 0);
+  const currentBufferBps = getExecutionFeeBufferBps(chainId, executionFeeBufferBps) + expressBufferBps;
   const minimumBufferBps = getMinimumExecutionFeeBufferBps({
     minExecutionFee,
     executionFee,
     estimatedExecutionFee,
     estimatedExecutionGasLimit,
     estimatedOrders,
-    currentBufferBps: getExecutionFeeBufferBps(chainId, executionFeeBufferBps) + expressBufferBps,
+    currentBufferBps,
     premium: getExecutionFeeGasPricePremium(chainId, isExpress),
   });
   const requiredBufferBps = minimumBufferBps !== undefined ? minimumBufferBps - expressBufferBps : undefined;
 
   const bufferText =
-    requiredBufferBps !== undefined ? t`to ${formatPercentage(requiredBufferBps, { displayDecimals: 0 })} ` : "";
+    currentBufferBps !== 0n && requiredBufferBps !== undefined
+      ? t`to ${formatPercentage(requiredBufferBps, { displayDecimals: 0 })} `
+      : "";
 
   const isRequiredBufferAboveSettingsLimit =
     !isExpress && requiredBufferBps !== undefined && requiredBufferBps > BigInt(MAX_EXECUTION_FEE_BUFFER_BPS);

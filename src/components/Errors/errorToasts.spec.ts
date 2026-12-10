@@ -486,4 +486,24 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     expect(text).toContain(shows);
     expect(text).not.toContain(hides);
   });
+
+  // Arbitrum Classic: 10,000,000 wei base gas price plus a 30,000,000 wei allowance.
+  it.each([
+    { bufferBps: 3000, expressOn: false, paidPrice: 43_000_000n, minPrice: 139_500_000n, shows: "buffer to 1000%" },
+    { bufferBps: 3000, expressOn: false, paidPrice: 43_000_000n, minPrice: 139_501_000n, shows: "Or try again" },
+    { bufferBps: 3000, expressOn: true, paidPrice: 44_000_000n, minPrice: 140_000_000n, shows: "buffer to 995%" },
+    { bufferBps: 0, expressOn: false, paidPrice: 40_000_000n, minPrice: 139_501_000n, shows: "Or try again" },
+    { bufferBps: 0, expressOn: false, paidPrice: 40_000_000n, minPrice: 139_500_000n, shows: "buffer in settings" },
+  ])("suggests $shows at gas price $minPrice, buffer $bufferBps bps and Express $expressOn TRD-334", (row) => {
+    const gasLimit = 4_000_000n;
+    const text = renderToast({
+      minExecutionFee: row.minPrice * gasLimit,
+      executionFee: row.paidPrice * gasLimit,
+      gasLimit,
+      executionFeeBufferBps: row.bufferBps,
+      expressOrdersEnabled: row.expressOn,
+    });
+
+    expect(text).toContain(row.shows);
+  });
 });
