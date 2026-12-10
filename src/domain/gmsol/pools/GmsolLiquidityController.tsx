@@ -60,13 +60,14 @@ import type { GmsolLiquidityInput } from "./simulateLiquidity";
 import { useGmsolLiquidityNetworkFee } from "./useGmsolLiquidityNetworkFee";
 import { useGmsolLiquidityQuote } from "./useGmsolLiquidityQuote";
 
+const LP_SLIPPAGE_BPS = getLpDepositSlippageAmount(undefined);
+
 type Prepared = Awaited<ReturnType<typeof prepareGmsolLiquidityTransactions>>;
 
 export default function GmsolLiquidityController({ children }: PoolLiquidityControllerProps) {
   const pools = useGmsolPools();
   const wallet = useSolanaWalletSession();
   const { networkId } = useChainId();
-  const [slippage, setSlippage] = useState(() => getLpDepositSlippageAmount(undefined));
   const { isSolanaTradingEnabled } = useSolanaTradingEnabled({ enabled: true });
   const tokens = useSelector(selectTokensData);
   const marketsInfo = useSelector(selectGlvAndMarketsInfoData);
@@ -203,22 +204,11 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     operation === Operation.Deposit &&
     Boolean(poolInfo?.isDisabled || (marketAddress && marketsInfo?.[marketAddress]?.isDisabled));
   const input = useMemo((): GmsolLiquidityInput | undefined => {
-    if (
-      disabledDeposit ||
-      payTokensChanged ||
-      !market ||
-      !lp ||
-      !long ||
-      !short ||
-      !Number.isInteger(slippage) ||
-      slippage < 0 ||
-      slippage >= 10000
-    )
-      return undefined;
+    if (disabledDeposit || payTokensChanged || !market || !lp || !long || !short) return undefined;
     const common = {
       marketAddress: market.marketTokenAddress,
       glvAddress: isGlv ? poolAddress : undefined,
-      slippageBps: BigInt(slippage),
+      slippageBps: BigInt(LP_SLIPPAGE_BPS),
       receiveNativeSol,
     };
     if (operation === Operation.Shift)
@@ -263,7 +253,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     lp,
     long,
     short,
-    slippage,
     receiveNativeSol,
     isGlv,
     poolAddress,
@@ -290,7 +279,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     firstValue,
     secondValue,
     lpValue,
-    slippage,
+    LP_SLIPPAGE_BPS,
     receiveNativeSol,
   ]);
   const fields: PoolLiquidityField[] = [];
@@ -619,8 +608,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     nativeToken: native,
     outputs,
     fees,
-    slippageBps: slippage,
-    onSlippageChange: setSlippage,
     markets:
       operation === Operation.Shift
         ? shiftTargets.map((entry) => ({

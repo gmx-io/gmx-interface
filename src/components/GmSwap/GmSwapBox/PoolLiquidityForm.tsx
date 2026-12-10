@@ -16,7 +16,6 @@ import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
 import BuyInputSection from "components/BuyInputSection/BuyInputSection";
 import Checkbox from "components/Checkbox/Checkbox";
-import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import ExchangeInfoRow from "components/ExchangeInfoRow/ExchangeInfoRow";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { PoolSelector } from "components/MarketSelector/PoolSelector";
@@ -54,10 +53,6 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
         label: labels[mode],
       })),
     [labels, showPair]
-  );
-  const slippageOptions = useMemo(
-    () => [...new Set([25, 50, 100, 200, state.slippageBps])].sort((a, b) => a - b),
-    [state.slippageBps]
   );
   const isShift = state.operation === Operation.Shift;
   const amounts = (
@@ -123,19 +118,6 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
     state.nativeToken && getMidPrice(state.nativeToken.prices)
   );
   const nativeTokenSymbol = "SOL";
-  const slippageRow = (
-    <ExchangeInfoRow label={<Trans>Slippage tolerance</Trans>}>
-      <DropdownSelector
-        slim
-        disabled={state.busy}
-        value={state.slippageBps}
-        button={<span>{state.slippageBps / 100}%</span>}
-        item={({ option }) => <span>{option / 100}%</span>}
-        options={slippageOptions}
-        onChange={state.onSlippageChange}
-      />
-    </ExchangeInfoRow>
-  );
   const warnings = (
     <GmSwapWarningsRow
       shouldShowWarning={state.highPriceImpact || state.highNetworkFee}
@@ -353,22 +335,6 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
               tooltipContent={t`Wallet transactions pay gas in ${nativeTokenSymbol} from your Wallet`}
             />
           )
-        }
-        executionDetails={
-          <>
-            {slippageRow}
-            {state.outputs.map((output) => (
-              <ExchangeInfoRow key={output.token.address} label={<Trans>Min. receive {output.token.symbol}</Trans>}>
-                {formatAmount(output.minimum, output.token.decimals, output.token.decimals, true)}
-              </ExchangeInfoRow>
-            ))}
-            <ExchangeInfoRow label={<Trans>Execution fee</Trans>}>
-              {state.funding ? `${formatAmount(state.funding.executionLamports, 9, 9)} SOL` : "..."}
-            </ExchangeInfoRow>
-            <ExchangeInfoRow label={<Trans>Account rent</Trans>}>
-              {state.funding ? `${formatAmount(state.funding.rentLamports, 9, 9)} SOL` : "..."}
-            </ExchangeInfoRow>
-          </>
         }
       />
       <Modal

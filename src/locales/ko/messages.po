@@ -3885,7 +3885,6 @@ msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "{indexTokenText} 숏 축소: -{sizeDeltaUsdText}"
 
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Account rent"
 msgstr ""
 
@@ -4570,10 +4569,6 @@ msgstr "지갑에서 거래"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Deposit USD capacity"
 msgstr "입금 USD 한도"
-
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Slippage tolerance"
-msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Until {endDate}: {apr}"
@@ -6919,7 +6914,6 @@ msgstr "<0>{walletName}은(는) {0}에서 사용할 수 없습니다</0><1/><2>{
 msgid "Receive the position's collateral token on Solana"
 msgstr ""
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Execution fee"
 msgstr ""
@@ -15197,7 +15191,6 @@ msgstr "최대 수령 항목 수를 선택했습니다. 지갑 확인 요청이 
 msgid "Execution price may differ from limit price due to fees and price impact. You'll receive at least the minimum amount shown. <0>Read more</0>."
 msgstr "수수료 및 가격 영향으로 인해 체결가가 지정가와 다를 수 있습니다. 표시된 최소 수량 이상을 수령하게 됩니다. <0>자세히 보기</0>."
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Min. receive {0}"
 msgstr ""

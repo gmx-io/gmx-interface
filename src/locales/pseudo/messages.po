@@ -3885,7 +3885,6 @@ msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Account rent"
 msgstr ""
 
@@ -4569,10 +4568,6 @@ msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Deposit USD capacity"
-msgstr ""
-
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Slippage tolerance"
 msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
@@ -6919,7 +6914,6 @@ msgstr ""
 msgid "Receive the position's collateral token on Solana"
 msgstr ""
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Execution fee"
 msgstr ""
@@ -15197,7 +15191,6 @@ msgstr ""
 msgid "Execution price may differ from limit price due to fees and price impact. You'll receive at least the minimum amount shown. <0>Read more</0>."
 msgstr ""
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Min. receive {0}"
 msgstr ""

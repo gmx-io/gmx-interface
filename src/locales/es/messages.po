@@ -3885,7 +3885,6 @@ msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "Reduciendo la posición corta de {indexTokenText}: -{sizeDeltaUsdText}"
 
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Account rent"
 msgstr ""
 
@@ -4570,10 +4569,6 @@ msgstr "Opere desde su monedero"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Deposit USD capacity"
 msgstr "Capacidad de depósito en USD"
-
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Slippage tolerance"
-msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Until {endDate}: {apr}"
@@ -6919,7 +6914,6 @@ msgstr "<0>Su {walletName} no está disponible en {0}</0><1/><2>Añada {1} a su 
 msgid "Receive the position's collateral token on Solana"
 msgstr ""
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Execution fee"
 msgstr ""
@@ -15197,7 +15191,6 @@ msgstr "Número máximo de entradas de reclamación seleccionadas. Reclame prime
 msgid "Execution price may differ from limit price due to fees and price impact. You'll receive at least the minimum amount shown. <0>Read more</0>."
 msgstr "El precio de ejecución puede diferir del precio límite debido a las comisiones y al impacto en el precio. Recibirá como mínimo la cantidad mostrada. <0>Más información</0>."
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Min. receive {0}"
 msgstr ""

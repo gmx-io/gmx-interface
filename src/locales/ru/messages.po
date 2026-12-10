@@ -3885,7 +3885,6 @@ msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "Уменьшение шорт-позиции {indexTokenText}: -{sizeDeltaUsdText}"
 
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Account rent"
 msgstr ""
 
@@ -4570,10 +4569,6 @@ msgstr "Торговля из вашего кошелька"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Deposit USD capacity"
 msgstr "Ёмкость депозита в USD"
-
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Slippage tolerance"
-msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Until {endDate}: {apr}"
@@ -6919,7 +6914,6 @@ msgstr "<0>Ваш {walletName} недоступен в сети {0}</0><1/><2>Д
 msgid "Receive the position's collateral token on Solana"
 msgstr ""
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Execution fee"
 msgstr ""
@@ -15197,7 +15191,6 @@ msgstr "Выбрано максимальное количество запис�
 msgid "Execution price may differ from limit price due to fees and price impact. You'll receive at least the minimum amount shown. <0>Read more</0>."
 msgstr "Цена исполнения может отличаться от лимитной цены из-за комиссий и влияния на цену. Вы получите не менее указанной минимальной суммы. <0>Подробнее</0>."
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Min. receive {0}"
 msgstr ""

@@ -17,7 +17,6 @@ vi.mock("components/Modal/Modal", () => ({
   default: ({ children, isVisible }: { children: ReactNode; isVisible: boolean }) =>
     isVisible ? <div data-testid="review">{children}</div> : null,
 }));
-vi.mock("components/DropdownSelector/DropdownSelector", () => ({ DropdownSelector: () => null }));
 vi.mock("components/Button/Button", () => ({
   default: ({ children, onClick, disabled }: { children: ReactNode; onClick?: () => void; disabled?: boolean }) => (
     <button onClick={onClick} disabled={disabled}>
@@ -55,7 +54,6 @@ function renderAmounts(minimum: bigint | undefined, overrides?: Partial<PoolLiqu
     highNetworkFee: false,
     outputs: [{ token, amount: 669098n, minimum }],
     fees: [{ token, amount: 1n }],
-    slippageBps: 100,
     markets: [],
     selectedMarket: "",
     connected: true,
@@ -64,7 +62,6 @@ function renderAmounts(minimum: bigint | undefined, overrides?: Partial<PoolLiqu
     canReview: true,
     stage: "review",
     onModeChange: noop,
-    onSlippageChange: noop,
     onMarketChange: noop,
     onReceiveNativeSolChange: noop,
     onReview,

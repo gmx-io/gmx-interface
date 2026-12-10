@@ -43,8 +43,6 @@ export type PoolLiquidityFormState = {
   nativeToken?: TokenData;
   outputs: { token: TokenData; amount: bigint | undefined; minimum: bigint | undefined }[];
   fees: { token: TokenData; amount: bigint }[];
-  slippageBps: number;
-  onSlippageChange: (value: number) => void;
   markets: { address: string; label: string }[];
   selectedMarket: string;
   sourceMarketName?: string;
