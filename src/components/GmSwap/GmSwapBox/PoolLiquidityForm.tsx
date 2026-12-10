@@ -10,7 +10,7 @@ import { getGlvOrMarketAddress } from "domain/synthetics/markets";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import { convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import { useLocalizedMap } from "lib/i18n";
-import { formatAmount, formatAmountFree } from "lib/numbers";
+import { formatAmount, formatAmountFree, formatBalanceAmount } from "lib/numbers";
 
 import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
@@ -221,7 +221,13 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
                     <UsdValue usd={convertToUsd(output.amount, output.token.decimals, output.token.prices?.maxPrice)} />
                   }
                   bottomRightLabel={t`Balance`}
-                  bottomRightValue={formatAmount(output.token.walletBalance, output.token.decimals, 4, true)}
+                  bottomRightValue={
+                    output.token.walletBalance === undefined
+                      ? "..."
+                      : formatBalanceAmount(output.token.walletBalance, output.token.decimals, undefined, {
+                          isStable: output.token.isStable,
+                        })
+                  }
                   className={cx({ "rounded-b-0": index < receiveOutputs.length - 1, "rounded-t-0": index > 0 })}
                   qa={`pool-receive-${index}`}
                 >
