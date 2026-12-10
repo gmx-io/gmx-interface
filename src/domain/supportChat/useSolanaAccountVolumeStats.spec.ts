@@ -115,31 +115,52 @@ describe("useSolanaAccountVolumeStats", () => {
     expect(graphqlFetcher).toHaveBeenCalledTimes(1 + MAX_PAGES);
   });
 
-  it("throws when the lifetime or 30d response has missing or invalid volume data", async () => {
-    const invalidResponses: Array<{ name: string; totalRes: unknown; recordsRes?: unknown }> = [
-      { name: "null lifetime data", totalRes: null, recordsRes: { volumeRecords: [{ volume: "5" }] } },
+  it("throws when the lifetime response has missing or invalid volume data", async () => {
+    const invalidResponses: Array<{ name: string; totalRes: unknown }> = [
+      { name: "null lifetime data", totalRes: null },
       { name: "missing users field", totalRes: {} },
       { name: "null users field", totalRes: { users: null } },
       { name: "null user volume", totalRes: { users: [{ volume: null }] } },
       { name: "empty user volume", totalRes: { users: [{ volume: "" }] } },
       { name: "negative user volume", totalRes: { users: [{ volume: "-1" }] } },
-      { name: "missing volumeRecords field", totalRes: { users: [{ volume: "1" }] }, recordsRes: {} },
-      { name: "null volumeRecords field", totalRes: { users: [{ volume: "1" }] }, recordsRes: { volumeRecords: null } },
+    ];
+
+    for (const { name, totalRes } of invalidResponses) {
+      vi.mocked(graphqlFetcher).mockReset();
+      vi.mocked(graphqlFetcher).mockResolvedValueOnce(totalRes);
+      vi.mocked(graphqlFetcher).mockResolvedValueOnce({ volumeRecords: [{ volume: "5" }] });
+
+      await expect(fetchSolanaAccountVolumeStats(OWNER, 1000), name).rejects.toThrow();
+    }
+  });
+
+  it("keeps total volume and leaves 30d volume unknown when the 30d query fails", async () => {
+    const failedRecords: Array<{ name: string; arrange: () => void }> = [
+      {
+        name: "rejected request",
+        arrange: () => vi.mocked(graphqlFetcher).mockRejectedValueOnce(new Error("HTTP error: 503")),
+      },
+      { name: "missing volumeRecords field", arrange: () => vi.mocked(graphqlFetcher).mockResolvedValueOnce({}) },
+      {
+        name: "null volumeRecords field",
+        arrange: () => vi.mocked(graphqlFetcher).mockResolvedValueOnce({ volumeRecords: null }),
+      },
       {
         name: "invalid record volume",
-        totalRes: { users: [{ volume: "1" }] },
-        recordsRes: { volumeRecords: [{ volume: "" }] },
+        arrange: () => vi.mocked(graphqlFetcher).mockResolvedValueOnce({ volumeRecords: [{ volume: "" }] }),
       },
     ];
 
-    for (const { name, totalRes, recordsRes } of invalidResponses) {
+    for (const { name, arrange } of failedRecords) {
       vi.mocked(graphqlFetcher).mockReset();
-      vi.mocked(graphqlFetcher).mockResolvedValueOnce(totalRes);
-      if (recordsRes !== undefined) {
-        vi.mocked(graphqlFetcher).mockResolvedValueOnce(recordsRes);
-      }
+      // $250,000 in the SQD's 20 decimals
+      vi.mocked(graphqlFetcher).mockResolvedValueOnce({ users: [{ volume: "25000000000000000000000000" }] });
+      arrange();
 
-      await expect(fetchSolanaAccountVolumeStats(OWNER, 1000), name).rejects.toThrow();
+      await expect(fetchSolanaAccountVolumeStats(OWNER, 1000), name).resolves.toEqual({
+        totalVolume: 250_000n * 10n ** 30n,
+        last30DaysVolume: undefined,
+      });
     }
   });
 });

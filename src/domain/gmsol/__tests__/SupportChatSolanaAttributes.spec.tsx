@@ -1,5 +1,5 @@
 import { update } from "@intercom/messenger-js-sdk";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -151,8 +151,45 @@ describe("SupportChatSolanaAttributes", () => {
         Tier: "Active",
       });
     });
-    // One fresh 2-query snapshot per chat session, no extra polling.
+    // One fresh 2-query snapshot per chat session, no extra polling: per boot the portfolio first, then the volume.
     expect(graphqlFetcher).toHaveBeenCalledTimes(4);
-    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(4);
+  });
+
+  it("clears the previous wallet's attributes at boot and sends each input as it becomes available", async () => {
+    mocks.address = OWNER;
+    mocks.isWalletAssetsLoading = true;
+    let resolveTotalVolume: (value: unknown) => void = () => undefined;
+    vi.mocked(graphqlFetcher)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveTotalVolume = resolve)))
+      .mockResolvedValueOnce({ volumeRecords: [{ volume: usd20(2_000) }] });
+
+    const { rerender } = renderWithSwrCache();
+    await waitFor(() => {
+      expect(graphqlFetcher).toHaveBeenCalledTimes(1);
+    });
+
+    // The volume request is still open: nothing of the previous wallet or network may stay on the contact.
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(CLEARED_ATTRIBUTES);
+
+    mocks.isWalletAssetsLoading = false;
+    mocks.walletPortfolioUsd = usd30(1_000);
+    rerender();
+    expect(update).toHaveBeenLastCalledWith({ ...CLEARED_ATTRIBUTES, "Wallet Portfolio USD": 1_000 });
+
+    await act(async () => {
+      resolveTotalVolume({ users: [{ volume: usd20(10_000) }] });
+    });
+    await waitFor(() => {
+      expect(update).toHaveBeenLastCalledWith({
+        ...CLEARED_ATTRIBUTES,
+        "Total Volume": 10_000,
+        "Last 30d Volume": 2_000,
+        "Wallet Portfolio USD": 1_000,
+        Tier: "Retail",
+      });
+    });
+    expect(update).toHaveBeenCalledTimes(3);
   });
 });

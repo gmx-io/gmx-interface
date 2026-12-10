@@ -35,7 +35,7 @@ const volumeRecordsQuery = /* GraphQL */ `
 
 export type SolanaAccountVolumeStats = {
   totalVolume: bigint;
-  /** Undefined when the window holds more records than the page limit. */
+  /** Undefined when the 30d query fails or the window holds more records than the page limit. */
   last30DaysVolume: bigint | undefined;
 };
 
@@ -72,11 +72,23 @@ export async function fetchSolanaAccountVolumeStats(
   // An owner without a user row has never traded.
   const totalVolume = users.length === 0 ? 0n : toGmxUsd(parseGmsolUsd(users[0]?.volume));
 
+  // A failed or truncated 30d sum leaves only that value (and the Tier) unavailable; the total is still exact.
+  let last30DaysVolume: bigint | undefined;
+  try {
+    last30DaysVolume = await fetchLast30DaysVolume(owner, from);
+  } catch {
+    last30DaysVolume = undefined;
+  }
+
+  return { totalVolume, last30DaysVolume };
+}
+
+/** Undefined past the page limit, where the sum would be undercounted. */
+async function fetchLast30DaysVolume(owner: string, from: string): Promise<bigint | undefined> {
   let last30DaysVolume = 0n;
   for (let page = 0; ; page++) {
     if (page >= MAX_PAGES) {
-      // The total is still exact; only the 30d sum would be undercounted.
-      return { totalVolume, last30DaysVolume: undefined };
+      return undefined;
     }
 
     const res = await graphqlFetcher<{ volumeRecords?: Array<{ volume?: string }> | null } | null>(
@@ -98,7 +110,7 @@ export async function fetchSolanaAccountVolumeStats(
     }
   }
 
-  return { totalVolume, last30DaysVolume: toGmxUsd(last30DaysVolume) };
+  return toGmxUsd(last30DaysVolume);
 }
 
 /** Same 30-day window as the EVM account stats. Fetched once per chat session: attributes are not refreshed continuously. */
