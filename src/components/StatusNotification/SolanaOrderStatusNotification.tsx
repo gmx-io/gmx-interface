@@ -53,12 +53,9 @@ export function SolanaOrderStatusNotification({
 }) {
   const isOwnerCancel = state.execution === "cancelled" && state.cancelledBy === "owner";
   const hasError = state.submission === "failed" || (state.execution === "cancelled" && !isOwnerCancel);
-  const hasSingleOrderFill =
-    state.orders.length === 1 &&
+  const showExecutionStatus =
     state.trackExecution &&
-    state.submission === "submitted" &&
-    state.execution === "executed";
-  const toastType = hasError ? "error" : hasSingleOrderFill ? "success" : undefined;
+    (state.submission === "submitted" || (state.submission === "sending" && state.orders.length === 1));
   const isCompleted =
     state.submission === "failed" ||
     (state.submission === "submitted" &&
@@ -68,8 +65,8 @@ export function SolanaOrderStatusNotification({
 
   useEffect(() => {
     // Update immediately so a close cannot race a queued style update.
-    if (toastType && toast.isActive(toastId)) toast.update(toastId, { type: toastType, delay: undefined });
-  }, [toastType, toastId]);
+    if (hasError && toast.isActive(toastId)) toast.update(toastId, { type: "error", delay: undefined });
+  }, [hasError, toastId]);
 
   const { text: sendingText, status: sendingStatus } = getSubmissionDisplay(state.submission, state.operation);
   const executionStatus: TransactionStatusType =
@@ -114,30 +111,30 @@ export function SolanaOrderStatusNotification({
               text={rowDisplay ? rowDisplay.text : sendingText}
               txnUrls={rowTxnUrls}
             />
-          {index === 0 && state.trackExecution && state.submission === "submitted" && (
-            <TransactionStatus
-              status={executionStatus}
-              text={
-                state.execution === "executed" ? (
-                  <Trans>Order filled</Trans>
-                ) : state.execution === "cancelled" ? (
-                  <Trans>Order canceled</Trans>
-                ) : !state.isTracking && state.submission === "submitted" ? (
-                  <Trans>Order outcome not confirmed. Check the transaction for updates.</Trans>
-                ) : (
-                  <Trans>Fulfilling order request...</Trans>
-                )
-              }
-              txnUrl={state.executionSignature ? getTransactionUrl(state.executionSignature) : undefined}
-            />
-          )}
-          {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
-          {index === 0 && state.insufficientSol && (
-            <div className="mt-8 break-words text-typography-secondary">
-              <Trans>Insufficient {tokenSymbol} in your wallet for gas.</Trans>
-            </div>
-          )}
-          {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}
+            {index === 0 && showExecutionStatus && (
+              <TransactionStatus
+                status={executionStatus}
+                text={
+                  state.execution === "executed" ? (
+                    <Trans>Order filled</Trans>
+                  ) : state.execution === "cancelled" ? (
+                    <Trans>Order canceled</Trans>
+                  ) : !state.isTracking && state.submission === "submitted" ? (
+                    <Trans>Order outcome not confirmed. Check the transaction for updates.</Trans>
+                  ) : (
+                    <Trans>Fulfilling order request...</Trans>
+                  )
+                }
+                txnUrl={state.executionSignature ? getTransactionUrl(state.executionSignature) : undefined}
+              />
+            )}
+            {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
+            {index === 0 && state.insufficientSol && (
+              <div className="mt-8 break-words text-typography-secondary">
+                <Trans>Insufficient {tokenSymbol} in your wallet for gas.</Trans>
+              </div>
+            )}
+            {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}
           </StatusNotification>
         );
       })}
