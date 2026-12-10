@@ -53,6 +53,12 @@ export function SolanaOrderStatusNotification({
 }) {
   const isOwnerCancel = state.execution === "cancelled" && state.cancelledBy === "owner";
   const hasError = state.submission === "failed" || (state.execution === "cancelled" && !isOwnerCancel);
+  const hasSingleOrderFill =
+    state.orders.length === 1 &&
+    state.trackExecution &&
+    state.submission === "submitted" &&
+    state.execution === "executed";
+  const toastType = hasError ? "error" : hasSingleOrderFill ? "success" : undefined;
   const isCompleted =
     state.submission === "failed" ||
     (state.submission === "submitted" &&
@@ -62,8 +68,8 @@ export function SolanaOrderStatusNotification({
 
   useEffect(() => {
     // An update during the exit animation would show a closed toast again.
-    if (hasError && toast.isActive(toastId)) toast.update(toastId, { type: "error" });
-  }, [hasError, toastId]);
+    if (toastType && toast.isActive(toastId)) toast.update(toastId, { type: toastType });
+  }, [toastType, toastId]);
 
   const { text: sendingText, status: sendingStatus } = getSubmissionDisplay(state.submission, state.operation);
   const executionStatus: TransactionStatusType =
