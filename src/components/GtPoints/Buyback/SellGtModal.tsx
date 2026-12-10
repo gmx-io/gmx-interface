@@ -1,7 +1,6 @@
 import { t, Trans } from "@lingui/macro";
 import { useEffect, useMemo, useState } from "react";
 
-import { helperToast } from "lib/helperToast";
 import { formatAmount, formatAmountFree, parseValue } from "lib/numbers";
 
 import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
@@ -12,7 +11,7 @@ import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
 
 import gtIcon from "img/tokens/ic_gt.svg";
 
-import { estimateGtSale, formatGt, formatGtPrice, formatUsdc } from "../gtPointsFormat";
+import { estimateGtSale, formatGtPrice, formatUsdc } from "../gtPointsFormat";
 import { GT_DECIMALS, MIN_SELL_GT, type GtBuybackPool } from "../gtPointsTypes";
 
 type Props = {
@@ -44,10 +43,8 @@ export function SellGtModal({ isVisible, setIsVisible, availableToSell, pool }: 
   const estPriceUsd = estimate?.priceUsd;
   const estProceedsUsd = estimate?.proceedsUsd;
 
-  const sell = () => {
-    helperToast.success(t`${formatGt(amount)} submitted to the next buyback`);
-    setIsVisible(false);
-  };
+  // TRD-342 (blocked by gmx-api TRD-310): Sell GT prepare/submit endpoint is not yet deployed.
+  const buttonLabel = amountError ?? t`Sell GT is not available yet`;
 
   return (
     <Modal isVisible={isVisible} setIsVisible={setIsVisible} label={<Trans>Sell GT</Trans>}>
@@ -92,8 +89,8 @@ export function SellGtModal({ isVisible, setIsVisible, availableToSell, pool }: 
           </Trans>
         </AlertInfoCard>
 
-        <Button variant="primary-action" className="w-full" disabled={amountError !== undefined} onClick={sell}>
-          {amountError ?? <Trans>Sell {formatGt(amount)}</Trans>}
+        <Button variant="primary-action" className="w-full" disabled>
+          {buttonLabel}
         </Button>
       </div>
     </Modal>

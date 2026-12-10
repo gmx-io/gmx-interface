@@ -8,11 +8,11 @@ export function getStakeTokenName(token: GtStakeToken) {
   return token.kind === "GM" ? `GM: ${token.name}` : `GLV (${token.name})`;
 }
 
-const TEN_TOKENS = 10n * 10n ** BigInt(LP_TOKEN_DECIMALS);
-
 // 5 decimals for small amounts (as in the wireframe), 2 from 10 tokens up.
 export function formatLpAmount(amount: bigint, token: GtStakeToken) {
-  return `${formatAmount(amount, LP_TOKEN_DECIMALS, amount < TEN_TOKENS ? 5 : 2, true)} ${token.kind}`;
+  const tokenDecimals = token.decimals ?? LP_TOKEN_DECIMALS;
+  const tenTokens = 10n * 10n ** BigInt(tokenDecimals);
+  return `${formatAmount(amount, tokenDecimals, amount < tenTokens ? Math.min(5, tokenDecimals) : 2, true)} ${token.kind}`;
 }
 
 export function formatUsdValue(usd: bigint) {

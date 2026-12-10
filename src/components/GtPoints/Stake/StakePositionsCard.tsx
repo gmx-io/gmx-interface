@@ -1,6 +1,6 @@
 import { Plural, t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 
 import type { SortDirection } from "context/SorterContext/types";
 import { useBreakpoints } from "lib/useBreakpoints";
@@ -50,25 +50,34 @@ export function StakePositionsCard({ stake, isConnected, isLoading, onAction }: 
   const now = Math.floor(Date.now() / 1000);
 
   const positions = useMemo(() => stake?.positions ?? [], [stake]);
+  const claimEnabled = stake?.claimEnabled !== false;
+
+  useEffect(() => {
+    const activeIds = new Set(positions.map((position) => position.id));
+    setSelectedIds((current) => {
+      const next = current.filter((id) => activeIds.has(id));
+      return next.length === current.length ? current : next;
+    });
+  }, [positions]);
 
   const sorted = useMemo(() => {
     if (!sort || sort.direction === "unspecified") return positions;
     const sign = sort.direction === "asc" ? 1 : -1;
     const compare = (left: bigint | number, right: bigint | number) => (left > right ? 1 : left < right ? -1 : 0);
+    const getDurationSec = (position: GtStakePosition) => Math.max(0, (position.endedAt ?? now) - position.stakedAt);
     return [...positions].sort((a, b) => {
       switch (sort.field) {
         case "value":
           return sign * compare(a.initialValueUsd, b.initialValueUsd);
         case "duration":
-          // Staked earlier = longer duration
-          return sign * compare(b.stakedAt, a.stakedAt);
+          return sign * compare(getDurationSec(a), getDurationSec(b));
         case "unclaimedGt":
           return sign * compare(a.unclaimedGt, b.unclaimedGt);
         case "avgApr":
           return sign * compare(a.avgApr, b.avgApr);
       }
     });
-  }, [positions, sort]);
+  }, [now, positions, sort]);
 
   const selected = positions.filter((position) => selectedIds.includes(position.id));
   const selectedWithGt = selected.filter((position) => position.unclaimedGt > 0n);
@@ -106,7 +115,7 @@ export function StakePositionsCard({ stake, isConnected, isLoading, onAction }: 
         variant="secondary"
         size="small"
         className="whitespace-nowrap"
-        disabled={selectedWithGt.length === 0}
+        disabled={!claimEnabled || selectedWithGt.length === 0}
         onClick={() => onAction({ kind: "claim", positions: selectedWithGt })}
       >
         <Trans>Claim GT</Trans>
@@ -163,6 +172,7 @@ export function StakePositionsCard({ stake, isConnected, isLoading, onAction }: 
                     key={position.id}
                     position={position}
                     now={now}
+                    claimEnabled={claimEnabled}
                     isSelected={selectedIds.includes(position.id)}
                     onToggle={(isChecked) => toggle(position.id, isChecked)}
                     onAction={onAction}
@@ -221,7 +231,7 @@ export function StakePositionsCard({ stake, isConnected, isLoading, onAction }: 
                 ) : sorted.length > 0 ? (
                   <tbody>
                     {sorted.map((position) => {
-                      const duration = formatStakeDuration(position.stakedAt, now);
+                      const duration = formatStakeDuration(position.stakedAt, position.endedAt ?? now);
                       return (
                         <TableTr key={position.id}>
                           <TableTd>
@@ -253,7 +263,7 @@ export function StakePositionsCard({ stake, isConnected, isLoading, onAction }: 
                                 variant="secondary"
                                 size="small"
                                 className="whitespace-nowrap !px-8"
-                                disabled={position.unclaimedGt === 0n}
+                                disabled={!claimEnabled || position.unclaimedGt === 0n}
                                 onClick={() => onAction({ kind: "claim", positions: [position] })}
                               >
                                 <Trans>Claim GT</Trans>
@@ -299,17 +309,19 @@ export function StakePositionsCard({ stake, isConnected, isLoading, onAction }: 
 function PositionCard({
   position,
   now,
+  claimEnabled,
   isSelected,
   onToggle,
   onAction,
 }: {
   position: GtStakePosition;
   now: number;
+  claimEnabled: boolean;
   isSelected: boolean;
   onToggle: (isChecked: boolean) => void;
   onAction: (action: StakeAction) => void;
 }) {
-  const duration = formatStakeDuration(position.stakedAt, now);
+  const duration = formatStakeDuration(position.stakedAt, position.endedAt ?? now);
 
   return (
     <div
@@ -357,7 +369,7 @@ function PositionCard({
       <div className="mt-12 grid grid-cols-2 gap-8">
         <Button
           variant="secondary"
-          disabled={position.unclaimedGt === 0n}
+          disabled={!claimEnabled || position.unclaimedGt === 0n}
           onClick={() => onAction({ kind: "claim", positions: [position] })}
         >
           <Trans>Claim GT</Trans>
