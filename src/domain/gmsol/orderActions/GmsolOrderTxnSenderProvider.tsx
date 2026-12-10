@@ -544,15 +544,20 @@ export function GmsolOrderTxnSenderProvider({
       },
       getNativeFeeReserve: ({ marketInfo, hasPosition, sidecarEntries }) => {
         const tokenMints = balances.error ? undefined : balances.initializedTokenMints;
-        const needsUserAccountLookup = !hasPosition;
-        const hasUser = userAccount.error ? undefined : userAccount.data;
+        const userAccountError = hasPosition ? undefined : userAccount.error;
+        let userAccountRentNeeded: boolean | undefined;
+        if (hasPosition) {
+          userAccountRentNeeded = false;
+        } else if (!userAccountError && userAccount.data !== undefined) {
+          userAccountRentNeeded = !userAccount.data;
+        }
         const mints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
         return {
           amount:
-            rentData && tokenMints && (!needsUserAccountLookup || hasUser !== undefined)
+            rentData && tokenMints && userAccountRentNeeded !== undefined
               ? getGmsolSolReserve(
                   getGmsolIncreaseSolCosts({
-                    hasUser: hasUser === true,
+                    userAccountRentNeeded,
                     missingWalletTokenAccounts: mints && [...mints].filter((mint) => !tokenMints.includes(mint)).length,
                     orderCount: sidecarEntries.reduce(
                       (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
@@ -564,10 +569,7 @@ export function GmsolOrderTxnSenderProvider({
                   rentData
                 )
               : undefined,
-          isUnavailable:
-            rentError !== undefined ||
-            balances.error !== undefined ||
-            (needsUserAccountLookup && userAccount.error !== undefined),
+          isUnavailable: rentError !== undefined || balances.error !== undefined || userAccountError !== undefined,
         };
       },
       registerNativePayWrapped,
