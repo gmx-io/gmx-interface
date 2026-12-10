@@ -38,12 +38,6 @@ export function classifyOrderFailure(error: unknown): OrderFailureState {
   };
 }
 
-export function getPreparedWrappedLamports(error: unknown) {
-  return error instanceof GmsolTransactionError && classifyOrderFailure(error).failure === "prepared"
-    ? error.wrappedLamports
-    : 0n;
-}
-
 function getFailure(
   sendError: GmsolTransactionError | undefined,
   cause: unknown,

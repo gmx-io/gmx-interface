@@ -13,7 +13,7 @@ import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider, useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { fetchGmsolOrders, fetchGmsolPositions } from "domain/gmsol/api/fetchGmsolAccountAtSlot";
 import { GmsolOrderTxnSenderProvider } from "domain/gmsol/orderActions/GmsolOrderTxnSenderProvider";
-import { classifyOrderFailure, getPreparedWrappedLamports } from "domain/gmsol/orderTracking/classifyOrderFailure";
+import { classifyOrderFailure } from "domain/gmsol/orderTracking/classifyOrderFailure";
 import { buildGmsolTokensData } from "domain/gmsol/tokens/buildGmsolTokensData";
 import { SolanaOrderTxnSenderContext } from "domain/solana/solanaOrderTxnSender";
 import { getIsOrderBatchSent, OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
@@ -26,6 +26,7 @@ import { getPositionKey } from "sdk/utils/positions";
 
 import { useTradeboxNativePayWrapped } from "components/TradeBox/hooks/useTradeboxNativePayWrapped";
 
+import { GmsolTransactionError } from "../errors";
 import {
   getPendingGmsolSubmission,
   setPendingGmsolSubmission,
@@ -370,9 +371,9 @@ describe("reconciling a stored record", () => {
       const error = await submission.checkPending().catch((caught: unknown) => caught);
       act(() => submission.release());
       const { submission: outcome, failure, signatures } = classifyOrderFailure(error);
-      expect([outcome, failure, signatures, getPreparedWrappedLamports(error)], JSON.stringify(fields)).toEqual(
-        expected
-      );
+      const wrappedLamports =
+        failure === "prepared" && error instanceof GmsolTransactionError ? error.wrappedLamports : 0n;
+      expect([outcome, failure, signatures, wrappedLamports], JSON.stringify(fields)).toEqual(expected);
     }
   );
 
