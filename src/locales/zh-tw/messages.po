@@ -11125,6 +11125,10 @@ msgstr "Legacy 金庫尚未開放"
 msgid "for {comment}"
 msgstr "（{comment}）"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Estimated network fee"
+msgstr "預估網路費"
+
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Capital used = max(sum of collateral of open positions - realized PnL + starting pending PnL)."
 msgstr "已用資本 = max(未平倉倉位抵押品總和 - 已實現盈虧（PnL） + 初始待處理 PnL)。"

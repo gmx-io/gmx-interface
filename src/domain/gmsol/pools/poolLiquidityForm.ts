@@ -8,7 +8,7 @@ import type { GmSwapFees } from "domain/synthetics/trade";
 import type { LiquidityOperation } from "./liquidityOperations";
 
 type PoolLiquidityDisplayToken = Pick<TokenData, "address" | "name" | "symbol" | "decimals" | "walletBalance"> &
-  Partial<Pick<TokenData, "prices">>;
+  Partial<Pick<TokenData, "prices" | "isStable">>;
 
 export type PoolLiquidityField = {
   key: string;
@@ -58,6 +58,7 @@ export type PoolLiquidityFormState = {
   canReview: boolean;
   stage: LiquidityOperation["stage"] | "preparing" | "review";
   recoveryWrappedLamports?: bigint;
+  estimatedNetworkFee?: bigint;
   funding?: {
     networkFee: bigint;
     rentLamports: bigint;

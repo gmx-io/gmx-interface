@@ -116,10 +116,12 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
       <SelectedPool selectedGlvOrMarketAddress={tokenAddress} glvAndMarketsInfoData={{ [tokenAddress]: info }} />
     ) : undefined;
   };
-  const networkFeeUsd =
-    state.funding && state.nativeToken
-      ? convertToUsd(state.funding.networkFee, state.nativeToken.decimals, getMidPrice(state.nativeToken.prices))
-      : undefined;
+  const networkFee = state.funding?.networkFee ?? state.estimatedNetworkFee;
+  const networkFeeUsd = convertToUsd(
+    networkFee,
+    state.nativeToken?.decimals,
+    state.nativeToken && getMidPrice(state.nativeToken.prices)
+  );
   const nativeTokenSymbol = "SOL";
   const slippageRow = (
     <ExchangeInfoRow label={<Trans>Slippage tolerance</Trans>}>
@@ -339,15 +341,19 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
         isLoading={state.isQuoteLoading}
         networkFee={undefined}
         networkFeeContent={
-          state.funding && (
+          networkFee !== undefined && (
             <NetworkFeeValue
-              amount={state.funding.networkFee}
+              amount={networkFee}
               usd={networkFeeUsd}
               decimals={9}
               symbol={nativeTokenSymbol}
               source={WALLET_NETWORK_FEE_SOURCE}
               isExpress={false}
-              tooltipContent={t`Wallet transactions pay gas in ${nativeTokenSymbol} from your Wallet`}
+              tooltipContent={
+                state.funding
+                  ? t`Wallet transactions pay gas in ${nativeTokenSymbol} from your Wallet`
+                  : t`Estimated network fee`
+              }
             />
           )
         }

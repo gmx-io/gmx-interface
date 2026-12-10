@@ -57,6 +57,7 @@ import { liquidityOperations } from "./liquidityOperations";
 import { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
 import { getGmsolShiftTargets } from "./shiftMarkets";
 import type { GmsolLiquidityInput } from "./simulateLiquidity";
+import { useGmsolLiquidityNetworkFee } from "./useGmsolLiquidityNetworkFee";
 import { useGmsolLiquidityQuote } from "./useGmsolLiquidityQuote";
 
 type Prepared = Awaited<ReturnType<typeof prepareGmsolLiquidityTransactions>>;
@@ -341,7 +342,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
             )
           ? t`Insufficient token balance`
           : undefined;
-  const quoteReady = Boolean(
+  const hasCurrentQuote = Boolean(
     isSolanaTradingEnabled &&
       !isPoolAccountsSyncing &&
       hasAmount &&
@@ -349,9 +350,9 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       !disabledDeposit &&
       !preview.error &&
       !payTokensChanged &&
-      !balanceError &&
       !pools.marketError
   );
+  const quoteReady = hasCurrentQuote && !balanceError;
   const session = useSyncExternalStore(
     (listener) => solanaActiveSession.subscribe(listener),
     () => solanaActiveSession.getSession()
@@ -555,6 +556,12 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     });
   // Balance refresh can run before the submitted amount is cleared in the completion effect.
   const isTrackingRequest = Boolean(submission || operationState.busy || operationState.completedIntent === intent);
+  const estimatedNetworkFee = useGmsolLiquidityNetworkFee(
+    pools.sdk,
+    hasCurrentQuote && !review && !isTrackingRequest ? preview.quote : undefined,
+    wallet.address,
+    wallet.walletId
+  );
   const draftError =
     hasAmount && !isTrackingRequest && !isBalanceSyncing
       ? balanceError ??
@@ -658,6 +665,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         ? BigInt(submission.wrappedLamports)
         : undefined,
     funding: review?.funding,
+    estimatedNetworkFee,
     onReview: handleReview,
     onCloseReview: handleCloseReview,
     onConfirm: handleConfirm,
