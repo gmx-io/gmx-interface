@@ -11125,10 +11125,6 @@ msgstr "Le vault Legacy n'est pas encore ouvert"
 msgid "for {comment}"
 msgstr "pour {comment}"
 
-#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
-msgid "Estimated network fee"
-msgstr ""
-
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Capital used = max(sum of collateral of open positions - realized PnL + starting pending PnL)."
 msgstr "Capital utilisé = max(somme des garanties des positions ouvertes - PnL réalisé + PnL en attente initial)."

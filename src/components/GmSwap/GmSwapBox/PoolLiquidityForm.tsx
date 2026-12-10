@@ -350,11 +350,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
               symbol={nativeTokenSymbol}
               source={WALLET_NETWORK_FEE_SOURCE}
               isExpress={false}
-              tooltipContent={
-                state.funding
-                  ? t`Wallet transactions pay gas in ${nativeTokenSymbol} from your Wallet`
-                  : t`Estimated network fee`
-              }
+              tooltipContent={t`Wallet transactions pay gas in ${nativeTokenSymbol} from your Wallet`}
             />
           )
         }

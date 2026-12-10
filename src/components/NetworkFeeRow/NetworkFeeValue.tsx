@@ -8,7 +8,6 @@ import {
   type NetworkFeeSource,
 } from "domain/synthetics/fees/networkFeeSource";
 import { useChainId } from "lib/chains";
-import { formatBalanceAmount } from "lib/numbers";
 
 import { AmountWithUsdBalance } from "components/AmountWithUsd/AmountWithUsd";
 import { UsdValue } from "components/NumericValue/UsdValue";
@@ -58,10 +57,6 @@ export function NetworkFeeValue({
     (source && isExpress !== undefined ? getNetworkFeeSourceExplanation({ source, isExpress, chainId }) : undefined);
 
   const showUsdOnly = usdOnlyDisplayDecimals !== undefined && usd !== undefined;
-  const nativeFee =
-    showUsdOnly && amount !== undefined
-      ? formatBalanceAmount(-amount, decimals, symbol, { isStable, showZero: true })
-      : undefined;
   const value = showUsdOnly ? (
     <span className="inline-flex items-center gap-6">
       <span className="relative numbers">
@@ -124,7 +119,6 @@ export function NetworkFeeValue({
         <TooltipContent>
           {warningText}
           <TooltipRows>
-            {nativeFee && <TooltipRow label={t`Network fee`} value={nativeFee} />}
             <TooltipRow
               label={t`Paid from`}
               value={
