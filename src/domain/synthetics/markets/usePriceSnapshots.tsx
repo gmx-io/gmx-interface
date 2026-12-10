@@ -108,9 +108,13 @@ export function usePriceSnapshots({
     });
   }, [data, firstSnapshotTimestamp, isLoadingFirstSnapshotTimestamp]);
 
+  const loadError =
+    (data === undefined ? error : undefined) ??
+    (firstSnapshotTimestamp === undefined ? firstSnapshotTimestampError : undefined);
+
   return {
     priceSnapshots,
-    error: error ?? firstSnapshotTimestampError,
-    isLoading: (isLoading || isLoadingFirstSnapshotTimestamp) && !error && !firstSnapshotTimestampError,
+    error: loadError,
+    isLoading: (isLoading || isLoadingFirstSnapshotTimestamp) && !loadError,
   };
 }

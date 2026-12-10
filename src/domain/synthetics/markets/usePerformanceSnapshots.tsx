@@ -56,7 +56,7 @@ export function usePerformanceSnapshots({
 
   return {
     performanceSnapshots,
-    error,
+    error: data === undefined ? error : undefined,
     isLoading: isLoading && !error,
   };
 }
