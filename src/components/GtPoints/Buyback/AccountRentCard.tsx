@@ -1,10 +1,12 @@
 import { Plural, t, Trans } from "@lingui/macro";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useGtPointsActions } from "domain/gtPoints";
 import { formatDate } from "lib/dates";
 import { helperToast } from "lib/helperToast";
 import { EMPTY_ARRAY } from "lib/objects";
 
+import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
 import Button from "components/Button/Button";
 import Modal from "components/Modal/Modal";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
@@ -73,19 +75,54 @@ function ClaimRentModal({
   accounts: GtRentAccount[];
   total: bigint;
 }) {
-  const claim = () => {
-    helperToast.success(t`Claimed ${formatSol(total)} of account rent`);
-    setIsVisible(false);
+  const { claimAccountRent, isSubmitting, actionError, clearError } = useGtPointsActions();
+
+  useEffect(() => {
+    if (!isVisible) {
+      clearError();
+    }
+  }, [clearError, isVisible]);
+
+  const claim = async () => {
+    if (isSubmitting || accounts.length === 0) return;
+    const snapshot = [...accounts];
+    const outcome = await claimAccountRent(snapshot.map((account) => account.id));
+    const confirmedIds = new Set(
+      outcome.results.filter((result) => result.status === "confirmed").map((result) => result.itemId)
+    );
+    // An account found already closed has no signature: its rent was returned earlier, not by this claim.
+    const claimedIds = new Set(
+      outcome.results
+        .filter((result) => result.status === "confirmed" && result.signature)
+        .map((result) => result.itemId)
+    );
+    if (claimedIds.size > 0) {
+      const claimedSol = snapshot
+        .filter((account) => claimedIds.has(account.id))
+        .reduce((sum, account) => sum + account.sol, 0n);
+      helperToast.success(t`Claimed ${formatSol(claimedSol)} of account rent`);
+    }
+    if (!outcome.error && confirmedIds.size > 0) {
+      setIsVisible(false);
+    }
   };
 
   return (
-    <Modal isVisible={isVisible} setIsVisible={setIsVisible} label={<Trans>Claim account rent</Trans>}>
+    <Modal
+      isVisible={isVisible}
+      setIsVisible={(next) => {
+        if (!isSubmitting) {
+          setIsVisible(next);
+        }
+      }}
+      label={<Trans>Claim account rent</Trans>}
+    >
       <div className="flex w-[400px] max-w-full flex-col gap-16">
         <span className="text-body-small text-typography-secondary">
           <Trans>These accounts held your past GT sales. Closing them returns their rent to your wallet.</Trans>
         </span>
 
-        <div className="flex flex-col gap-10">
+        <div className="flex flex-col gap-10 max-h-[260px] overflow-y-auto">
           {accounts.map((account) => (
             <SyntheticsInfoRow
               key={account.id}
@@ -102,8 +139,19 @@ function ClaimRentModal({
           value={<span className="font-medium text-typography-primary numbers">{formatSol(total)}</span>}
         />
 
-        <Button variant="primary-action" className="w-full" disabled={accounts.length === 0} onClick={claim}>
-          <Trans>Claim {formatSol(total)}</Trans>
+        {actionError ? (
+          <AlertInfoCard type={actionError.kind === "error" ? "error" : "warning"} hideClose>
+            {actionError.message}
+          </AlertInfoCard>
+        ) : null}
+
+        <Button
+          variant="primary-action"
+          className="w-full"
+          disabled={accounts.length === 0 || isSubmitting}
+          onClick={claim}
+        >
+          {isSubmitting ? <Trans>Claiming...</Trans> : <Trans>Claim {formatSol(total)}</Trans>}
         </Button>
       </div>
     </Modal>

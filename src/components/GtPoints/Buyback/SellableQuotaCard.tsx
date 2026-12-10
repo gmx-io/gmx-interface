@@ -38,9 +38,11 @@ export function SellableQuotaCard({ quota, isConnected, isLoading, season, onSel
   const isUnavailable = isConnected && !isLoading && !quota;
   const cantSellReason =
     closedReason ??
-    (quota && quota.availableToSell === 0n
-      ? t`You have no GT to sell right now`
-      : quota && quota.availableToSell < MIN_SELL_GT
+    (quota && quota.availableToSell === undefined
+      ? t`Buyback data is syncing. Try again in a few minutes.`
+      : quota && quota.availableToSell === 0n
+        ? t`You have no GT to sell right now`
+        : quota && quota.availableToSell !== undefined && quota.availableToSell < MIN_SELL_GT
         ? t`Minimum sell amount is ${formatAmount(MIN_SELL_GT, GT_DECIMALS, 2)} GT`
         : undefined);
 

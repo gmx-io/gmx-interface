@@ -1,5 +1,9 @@
 export const GMSOL_STORE_PROGRAM_ID = "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo";
 export const GMSOL_STORE_ADDRESS = "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN";
+export const GMSOL_LP_PROGRAM_ID = "LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8";
+export const GMSOL_TREASURY_PROGRAM_ID = "GTuvYD5SxkTq4FLG6JV1FQ5dkczr1AfgDcBHaFsBdtBg";
+export const GMSOL_TREASURY_CONFIG_ADDRESS = "55tVJJu5En1u4Vizh8yKbe9P6TtAx8BB6nqhFMQt4aB";
+export const GMSOL_TREASURY_VAULT_CONFIG_ADDRESS = "4tf9zEjvj2BUR9ZaAr53sQdULDWGGpJTr2zngSrmjtN6";
 
 // An atomic action is one increase with at most one TP and one SL.
 export const GMSOL_MAX_TRIGGERS_PER_INCREASE = 2;

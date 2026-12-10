@@ -57,6 +57,11 @@ msgstr "または<0>chainlist.org</0>からウォレットのRPCを更新して�
 msgid "This browser"
 msgstr "このブラウザ"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Solana actions are currently disabled."
+msgstr ""
+
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
 msgid "Monthly"
 msgstr "月次"
@@ -672,6 +677,10 @@ msgstr ""
 msgid "Idea stage, nothing shipped yet"
 msgstr "アイデア段階で、まだ何もリリースしていない"
 
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT exchange vault or bank account is unavailable."
+msgstr ""
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "ポジションと担保による{indexSymbol}の二重エクスポージャーです。ステーブルコイン担保よりも清算価格が高くなります。"
@@ -718,6 +727,10 @@ msgstr "{typeString} ロング指値"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Volume and trades"
 msgstr "取引量と取引回数"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT exchange account does not match the connected wallet."
+msgstr ""
 
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "decrease"
@@ -805,6 +818,11 @@ msgstr "価格がトリガー価格を上回ったときに、ショートポジ
 msgid "Old session removed"
 msgstr "古いセッションを削除しました"
 
+#: src/domain/gmsol/gtPoints/actions/claimStakingGt.ts
+#: src/domain/gmsol/gtPoints/actions/unstakeGmsolLp.ts
+msgid "Solana staking program state is unavailable."
+msgstr ""
+
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -822,6 +840,10 @@ msgstr "{trades, plural, other {#回の取引、週に約{perWeek}回}}"
 #: src/components/TVChartContainer/constants.ts
 msgid "Deposit margin"
 msgstr "証拠金を入金"
+
+#: src/components/GtPoints/Stake/StakeReviewModal.tsx
+msgid "Unstaking..."
+msgstr ""
 
 #: src/components/GtPoints/Stake/StakeFaq.tsx
 msgid "Yes. Each claim uses your position's Avg APR at that time. Rewards claimed earlier are not recalculated as Avg APR increases. To maximize your total GT rewards, claim once when you unstake."
@@ -1151,6 +1173,10 @@ msgstr "ぴったり。\\n自分の一年をわかっていますね。"
 msgid "NET RATE"
 msgstr "ネットレート"
 
+#: src/components/TradeFeesRow/SolanaGtRewardRow.tsx
+msgid "Est. GT reward"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr "報酬なし"
@@ -1234,10 +1260,6 @@ msgstr "シェアしよう。友達も手数料を節約できます。"
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "決済可能な未収ファンディング手数料"
-
-#: src/components/GtPoints/Buyback/SellGtModal.tsx
-msgid "Sell {0}"
-msgstr ""
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Convert esGMX to GMX tokens. Read the vesting details before using the vaults."
@@ -2836,6 +2858,10 @@ msgstr "{ordersText} をキャンセル中..."
 msgid "Received at close (GMX balance)"
 msgstr "クローズ時の受取額（GMX残高）"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Transaction expired before sending. Please try again."
+msgstr ""
+
 #: src/pages/Stats/StatsRangeSelector.tsx
 msgid "Range start"
 msgstr "範囲の開始"
@@ -2922,6 +2948,10 @@ msgstr "パブリック"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Change to Base"
 msgstr "Baseに変更"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Invalid wallet signature."
+msgstr ""
 
 #: src/components/ToastifyDebug/ToastifyDebug.tsx
 msgid "Hide error"
@@ -3973,6 +4003,7 @@ msgid "Far off."
 msgstr "大はずれ。"
 
 #: src/components/GtPoints/Global/GlobalStats.tsx
+#: src/components/TradeFeesRow/SolanaGtRewardRow.tsx
 msgid "Current minting price"
 msgstr ""
 
@@ -4020,6 +4051,11 @@ msgstr "GM:"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of your volume was ETH"
 msgstr "出来高の{share}がETH"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Connect a Solana wallet to continue."
+msgstr ""
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "One-Click sessions ({0})"
@@ -4232,6 +4268,10 @@ msgstr ""
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
 msgstr "この金額に対応する即時ルートはありません"
+
+#: src/components/GtPoints/Stake/StakeModal.tsx
+msgid "Market closed. This market has trading hours, so its {0} can be staked only while it's open."
+msgstr ""
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Default parts for TWAP orders"
@@ -4996,6 +5036,10 @@ msgstr ""
 msgid "Order may not execute: insufficient liquidity at the trigger price. Reduce the order size."
 msgstr "注文は約定しない可能性があります：トリガー価格で流動性が不足しています。注文サイズを減らしてください。"
 
+#: src/components/GtPoints/Stake/StakeReviewModal.tsx
+msgid "Unstaked {0, plural, one {# position} other {# positions}}"
+msgstr ""
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Auto-cancel order limit reached for this position. Cancel an existing order to create another margin deposit."
 msgstr "このポジションの自動キャンセル注文の上限に達しました。別の証拠金入金を作成するには、既存の注文をキャンセルしてください。"
@@ -5636,6 +5680,11 @@ msgstr "月"
 msgid "Insufficient GLV liquidity"
 msgstr "GLV流動性が不足しています"
 
+#: src/components/GtPoints/Buyback/SellGtModal.tsx
+#: src/domain/gmsol/gtPoints/actions/blockedSeams.ts
+msgid "Sell GT is not available yet"
+msgstr ""
+
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "AI agents"
 msgstr "AIエージェント"
@@ -5812,6 +5861,7 @@ msgid "Buyback"
 msgstr "買い戻し"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
 msgid "The transaction expired before it landed. Nothing was executed."
 msgstr ""
 
@@ -6856,6 +6906,11 @@ msgstr "平均レバレッジ"
 msgid "Enter a new ratio or allowed slippage"
 msgstr "新しい比率または許容スリッページを入力"
 
+#: src/domain/gmsol/gtPoints/actions/claimStakingGt.ts
+#: src/domain/gmsol/gtPoints/actions/unstakeGmsolLp.ts
+msgid "Staking position does not belong to the connected wallet."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Safe unstake limit: {0} GMX / esGMX"
 msgstr "安全にアンステークできる上限：{0} GMX / esGMX"
@@ -7090,6 +7145,8 @@ msgstr "Paxosで変換"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+#: src/components/GtPoints/Buyback/AccountRentCard.tsx
+#: src/components/GtPoints/Stake/StakeReviewModal.tsx
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Claiming..."
@@ -7250,10 +7307,6 @@ msgstr "まだトレードがありません"
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "Price change to liquidation"
 msgstr "清算までの価格変動"
-
-#: src/components/GtPoints/Buyback/SellGtModal.tsx
-msgid "{0} submitted to the next buyback"
-msgstr ""
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 msgid "Test"
@@ -7538,6 +7591,10 @@ msgstr "受け取り履歴はまだありません"
 msgid "Leverage\\nthe world"
 msgstr "世界に\\nレバレッジを"
 
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "This GT exchange account directs rent to a third-party payer."
+msgstr ""
+
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "Your trading volume"
 msgstr "あなたの取引高"
@@ -7790,6 +7847,10 @@ msgstr "TWAPを作成"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, other {#分}}"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT exchange account is not eligible for rent recovery by this wallet."
+msgstr ""
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
@@ -8255,10 +8316,6 @@ msgstr ""
 msgid "Existing position uses USDC collateral. Using the selected collateral will create a separate position. <0>Switch to USDC collateral</0>"
 msgstr "既存のポジションではUSDCを担保として使用しています。選択した担保を使用すると、別のポジションが作成されます。<0>USDC担保に切り替える</0>"
 
-#: src/components/GtPoints/Stake/StakeModal.tsx
-msgid "{0, plural, one {Stake # token} other {Stake # tokens}}"
-msgstr ""
-
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Settings updated"
 msgstr "設定が更新されました"
@@ -8462,6 +8519,10 @@ msgstr "GMXで開発。すべての取引で報酬を。"
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Increasing {indexTokenText} Long: +{sizeDeltaUsdText}"
 msgstr "{indexTokenText}のロングを増加：+{sizeDeltaUsdText}"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT bank account does not match the exchange vault."
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBox.tsx
 msgid "Single"
@@ -8859,10 +8920,6 @@ msgstr ""
 msgid "Total users"
 msgstr "合計ユーザー数"
 
-#: src/components/GtPoints/Stake/StakeModal.tsx
-msgid "Staked {0}"
-msgstr ""
-
 #: src/components/GmxAccountModal/MainView.tsx
 #: src/components/SettingsModal/SettingsModal.tsx
 #: src/components/SideNav/SettingsNavItem.tsx
@@ -8884,6 +8941,11 @@ msgstr "若く大胆"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Allow notifications for this site in your browser's settings"
 msgstr "ブラウザの設定で、このサイトの通知を許可してください"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT exchange vault has not been confirmed yet."
+msgstr ""
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
@@ -9718,6 +9780,10 @@ msgstr "引き出しできません：この数量を売却すると、ショー
 msgid "Max network fee includes a buffer for gas spikes. Unused fees refunded."
 msgstr "最大ネットワーク手数料にはガス急騰時のバッファーが含まれています。未使用の手数料は返金されます。"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Solana network is disabled."
+msgstr ""
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Order execution failed"
 msgstr "注文の執行に失敗しました"
@@ -10510,10 +10576,6 @@ msgstr "このアカウントの複数のウォレット拡張機能が異なる
 msgid "TradFi"
 msgstr "TradFi"
 
-#: src/components/GtPoints/Stake/StakeModal.tsx
-msgid "Staked {0, plural, one {# token} other {# tokens}}"
-msgstr ""
-
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Gas"
 msgstr "Gas"
@@ -10884,6 +10946,10 @@ msgstr "勝率"
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 msgid "GM and GLV include markets you no longer hold"
 msgstr "GMとGLVには、現在保有していないマーケットも含まれます"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "This action is already in progress."
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The remaining position would exceed the maximum allowed leverage. Close a larger part, withdraw less, or add margin first."
@@ -12300,6 +12366,10 @@ msgstr "Denaria"
 msgid "Min funding factor (short)"
 msgstr "最小ファンディングファクター（ショート）"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Connected Solana wallet or network changed."
+msgstr ""
+
 #: src/domain/synthetics/positions/utils.ts
 msgid "market"
 msgstr "成行"
@@ -12362,6 +12432,10 @@ msgstr "ステーキング中のGMX"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Real-time referral dashboard"
 msgstr "リアルタイム紹介ダッシュボード"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Transaction was rejected in your wallet."
+msgstr ""
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
@@ -12699,6 +12773,11 @@ msgstr "ポジション影響プール"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Not staked"
 msgstr "未ステーキング"
+
+#: src/domain/gmsol/gtPoints/actions/claimStakingGt.ts
+#: src/domain/gmsol/gtPoints/actions/unstakeGmsolLp.ts
+msgid "This staking position is no longer active."
+msgstr ""
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount or <0>swapping on an external aggregator</0>."
@@ -13114,10 +13193,6 @@ msgstr "30日"
 
 #: src/components/GtPoints/Buyback/AccountRentCard.tsx
 msgid "No rent to claim"
-msgstr ""
-
-#: src/components/GtPoints/Stake/StakeReviewModal.tsx
-msgid "Unstaked {count, plural, one {# position} other {# positions}}"
 msgstr ""
 
 #: src/components/SettingsModal/DisplaySettings.tsx
@@ -13824,6 +13899,10 @@ msgstr "あなたの取引量の{share}が現実資産"
 msgid "The headline is the latest full day ({latestDay}); the daily average is over the last 30 days. Gross fees, funding excluded."
 msgstr "見出しの数値は最新の確定日（{latestDay}）の値で、1日平均は過去30日間で算出しています。グロス手数料で、ファンディングは含みません。"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Transaction failed."
+msgstr ""
+
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Send failed"
@@ -13861,6 +13940,10 @@ msgstr "ショートの資金調達率"
 #: src/components/TradeBox/ResultingMarginWarningCard.tsx
 msgid "The resulting position would exceed the maximum allowed leverage. Increase margin or reduce size."
 msgstr "結果として生じるポジションが最大許容レバレッジを超えます。証拠金を増やすかサイズを減らしてください。"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "Invalid Solana treasury vault configuration."
+msgstr ""
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "No funds available for GMX Account deposit"
@@ -13927,6 +14010,10 @@ msgstr "引き出しシミュレーションエラー"
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "Claims"
 msgstr "請求"
+
+#: src/domain/gmsol/gtPoints/actions/claimStakingGt.ts
+msgid "GT claiming is temporarily paused."
+msgstr ""
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
@@ -14135,6 +14222,10 @@ msgstr ""
 msgid "Fulfilling order request..."
 msgstr "注文リクエストを実行中…"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Insufficient SOL in your wallet for gas."
+msgstr ""
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Couldn't turn them on: the notification service didn't answer."
 msgstr "オンにできませんでした：通知サービスから応答がありません。"
@@ -14200,6 +14291,10 @@ msgstr "一部の市場では、資金調達料を受け取るためのプール
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Your typical position stayed open {duration}"
 msgstr "あなたの典型的なポジションは{duration}保有された"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "The wallet did not respond in time. Nothing was sent."
+msgstr ""
 
 #: src/components/Referrals/affiliates/HowToStartEarning.tsx
 msgid "Share and receive rebates"
@@ -14676,6 +14771,10 @@ msgstr "最速"
 msgid "Receive tokens separately"
 msgstr "トークンを別々に受け取る"
 
+#: src/components/GtPoints/Buyback/SellableQuotaCard.tsx
+msgid "Buyback data is syncing. Try again in a few minutes."
+msgstr ""
+
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "USD estimate"
 msgstr "USD推定値"
@@ -14929,6 +15028,11 @@ msgstr "{tokenSymbol}を{nativeTokenSymbol}に変換"
 msgid "({0} of position size)"
 msgstr "（ポジションサイズの{0}）"
 
+#: src/components/GtPoints/Stake/StakeModal.tsx
+#: src/domain/gmsol/gtPoints/actions/blockedSeams.ts
+msgid "Staking is not available yet"
+msgstr ""
+
 #: src/lib/copyElementAsImage.ts
 msgid "Failed to export image"
 msgstr "画像のエクスポートに失敗しました"
@@ -14977,6 +15081,10 @@ msgstr "ウォレットはメッセージに署名できません"
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "· {0} pending"
 msgstr "· {0} 保留中"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Transaction {0} is still pending confirmation. Check again in a moment before retrying."
+msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Blockhive"
@@ -15427,6 +15535,10 @@ msgstr "{balanceFormatted}をメインアカウントに出金しました"
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
 msgid "{positionName} failed to settle"
 msgstr "{positionName}の手数料精算に失敗しました"
+
+#: src/components/TradeFeesRow/SolanaGtRewardRow.tsx
+msgid "Estimated GT minted when this order executes, based on the position fee and current GT minting price."
+msgstr ""
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Illustrative, based on a ~0.05% effective fee.<0/>Real earnings depend on referral tier and each trader's activity."
@@ -16325,6 +16437,10 @@ msgstr "Oracle Keeper モニタリング"
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Market not found. May have been removed."
 msgstr "マーケットが見つかりません。削除された可能性があります。"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "Solana treasury vault configuration is unavailable."
+msgstr ""
 
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 msgid "Enter a new size or price"

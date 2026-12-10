@@ -69,6 +69,14 @@ describe("getVipProgress", () => {
     expect(progress.toNext).toBe(0n);
     expect(progress.percentToNext).toBe(100);
   });
+
+  it("preserves authoritative on-chain vipRank even after GT balance is sold below that tier", () => {
+    const progress = getVipProgress(gt(100), { vipRank: 3 });
+    expect(progress.current.level).toBe(3);
+    expect(progress.next?.level).toBe(4);
+    expect(progress.toNext).toBe(gt(19_900));
+    expect(progress.percentToNext).toBe(0);
+  });
 });
 
 describe("formatCountdown", () => {
@@ -151,6 +159,13 @@ describe("minimum stake", () => {
 
   it("has no minimum without a price", () => {
     expect(getMinStakeAmount({ balance: 0n, valueUsd: 0n })).toBeUndefined();
+  });
+
+  it("formats 9-decimal Solana GM/GLV minimum stake amounts accurately", () => {
+    const solLp = (value: number) => BigInt(Math.round(value * 1e6)) * 1_000n; // 9 decimals
+    const min = getMinStakeAmount({ balance: solLp(10), valueUsd: usd(12.8) })!;
+    expect(min).toBe(781_250_000n);
+    expect(formatMinStakeAmount(min, "GLV", 9)).toBe("0.79 GLV");
   });
 });
 

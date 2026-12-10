@@ -57,6 +57,11 @@ msgstr "또는 <0>chainlist.org</0>를 통해 지갑의 RPC를 업데이트하�
 msgid "This browser"
 msgstr "이 브라우저"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Solana actions are currently disabled."
+msgstr ""
+
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
 msgid "Monthly"
 msgstr "월별"
@@ -672,6 +677,10 @@ msgstr ""
 msgid "Idea stage, nothing shipped yet"
 msgstr "아이디어 단계, 아직 출시된 것 없음"
 
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT exchange vault or bank account is unavailable."
+msgstr ""
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr "포지션과 담보에서 {indexSymbol}에 대한 이중 노출이 발생합니다. 스테이블코인 담보보다 청산가가 높습니다."
@@ -718,6 +727,10 @@ msgstr "{typeString} 롱 지정가"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Volume and trades"
 msgstr "거래량과 거래 횟수"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT exchange account does not match the connected wallet."
+msgstr ""
 
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "decrease"
@@ -805,6 +818,11 @@ msgstr "가격이 조건가보다 높을 때 숏 포지션을 {0}합니다."
 msgid "Old session removed"
 msgstr "이전 세션이 제거되었습니다"
 
+#: src/domain/gmsol/gtPoints/actions/claimStakingGt.ts
+#: src/domain/gmsol/gtPoints/actions/unstakeGmsolLp.ts
+msgid "Solana staking program state is unavailable."
+msgstr ""
+
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -822,6 +840,10 @@ msgstr "{trades, plural, other {거래 #회, 일주일에 약 {perWeek}회}}"
 #: src/components/TVChartContainer/constants.ts
 msgid "Deposit margin"
 msgstr "증거금 입금"
+
+#: src/components/GtPoints/Stake/StakeReviewModal.tsx
+msgid "Unstaking..."
+msgstr ""
 
 #: src/components/GtPoints/Stake/StakeFaq.tsx
 msgid "Yes. Each claim uses your position's Avg APR at that time. Rewards claimed earlier are not recalculated as Avg APR increases. To maximize your total GT rewards, claim once when you unstake."
@@ -1151,6 +1173,10 @@ msgstr "정확해요.\\n자신의 한 해를 잘 아네요."
 msgid "NET RATE"
 msgstr "순 수수료율"
 
+#: src/components/TradeFeesRow/SolanaGtRewardRow.tsx
+msgid "Est. GT reward"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr "보상 없음"
@@ -1234,10 +1260,6 @@ msgstr "공유하세요. 친구들도 수수료를 아낄 수 있어요."
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "정산 가능한 미수 펀딩 수수료"
-
-#: src/components/GtPoints/Buyback/SellGtModal.tsx
-msgid "Sell {0}"
-msgstr ""
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Convert esGMX to GMX tokens. Read the vesting details before using the vaults."
@@ -2836,6 +2858,10 @@ msgstr "{ordersText} 취소 중..."
 msgid "Received at close (GMX balance)"
 msgstr "청산 시 수령액 (GMX 잔액)"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Transaction expired before sending. Please try again."
+msgstr ""
+
 #: src/pages/Stats/StatsRangeSelector.tsx
 msgid "Range start"
 msgstr "범위 시작"
@@ -2922,6 +2948,10 @@ msgstr "공개"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Change to Base"
 msgstr "Base로 변경"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Invalid wallet signature."
+msgstr ""
 
 #: src/components/ToastifyDebug/ToastifyDebug.tsx
 msgid "Hide error"
@@ -3973,6 +4003,7 @@ msgid "Far off."
 msgstr "한참 멀어요."
 
 #: src/components/GtPoints/Global/GlobalStats.tsx
+#: src/components/TradeFeesRow/SolanaGtRewardRow.tsx
 msgid "Current minting price"
 msgstr ""
 
@@ -4020,6 +4051,11 @@ msgstr "GM:"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of your volume was ETH"
 msgstr "거래량의 {share}가 ETH"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Connect a Solana wallet to continue."
+msgstr ""
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "One-Click sessions ({0})"
@@ -4232,6 +4268,10 @@ msgstr ""
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
 msgstr "이 금액에 대한 즉시 경로가 없습니다"
+
+#: src/components/GtPoints/Stake/StakeModal.tsx
+msgid "Market closed. This market has trading hours, so its {0} can be staked only while it's open."
+msgstr ""
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Default parts for TWAP orders"
@@ -4996,6 +5036,10 @@ msgstr ""
 msgid "Order may not execute: insufficient liquidity at the trigger price. Reduce the order size."
 msgstr "주문이 체결되지 않을 수 있습니다: 조건가의 유동성이 부족합니다. 주문 크기를 줄이십시오."
 
+#: src/components/GtPoints/Stake/StakeReviewModal.tsx
+msgid "Unstaked {0, plural, one {# position} other {# positions}}"
+msgstr ""
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Auto-cancel order limit reached for this position. Cancel an existing order to create another margin deposit."
 msgstr "이 포지션의 자동 취소 주문 한도에 도달했습니다. 다른 증거금 입금을 생성하려면 기존 주문을 취소하십시오."
@@ -5636,6 +5680,11 @@ msgstr "월"
 msgid "Insufficient GLV liquidity"
 msgstr "GLV 유동성 부족"
 
+#: src/components/GtPoints/Buyback/SellGtModal.tsx
+#: src/domain/gmsol/gtPoints/actions/blockedSeams.ts
+msgid "Sell GT is not available yet"
+msgstr ""
+
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "AI agents"
 msgstr "AI 에이전트"
@@ -5812,6 +5861,7 @@ msgid "Buyback"
 msgstr "바이백"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
 msgid "The transaction expired before it landed. Nothing was executed."
 msgstr ""
 
@@ -6856,6 +6906,11 @@ msgstr "평균 레버리지"
 msgid "Enter a new ratio or allowed slippage"
 msgstr "새 비율 또는 허용 슬리피지 입력"
 
+#: src/domain/gmsol/gtPoints/actions/claimStakingGt.ts
+#: src/domain/gmsol/gtPoints/actions/unstakeGmsolLp.ts
+msgid "Staking position does not belong to the connected wallet."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Safe unstake limit: {0} GMX / esGMX"
 msgstr "안전한 언스테이킹 한도: {0} GMX / esGMX"
@@ -7090,6 +7145,8 @@ msgstr "Paxos로 변환"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+#: src/components/GtPoints/Buyback/AccountRentCard.tsx
+#: src/components/GtPoints/Stake/StakeReviewModal.tsx
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Claiming..."
@@ -7250,10 +7307,6 @@ msgstr "거래가 아직 없습니다"
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "Price change to liquidation"
 msgstr "청산까지 가격 변동"
-
-#: src/components/GtPoints/Buyback/SellGtModal.tsx
-msgid "{0} submitted to the next buyback"
-msgstr ""
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 msgid "Test"
@@ -7538,6 +7591,10 @@ msgstr "아직 수령 내역이 없습니다"
 msgid "Leverage\\nthe world"
 msgstr "세상에\\n레버리지를"
 
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "This GT exchange account directs rent to a third-party payer."
+msgstr ""
+
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "Your trading volume"
 msgstr "내 거래량"
@@ -7790,6 +7847,10 @@ msgstr "TWAP 생성"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, other {#분}}"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT exchange account is not eligible for rent recovery by this wallet."
+msgstr ""
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
@@ -8255,10 +8316,6 @@ msgstr ""
 msgid "Existing position uses USDC collateral. Using the selected collateral will create a separate position. <0>Switch to USDC collateral</0>"
 msgstr "기존 포지션은 USDC를 담보로 사용합니다. 선택한 담보를 사용하면 별도의 포지션이 생성됩니다. <0>USDC 담보로 전환</0>"
 
-#: src/components/GtPoints/Stake/StakeModal.tsx
-msgid "{0, plural, one {Stake # token} other {Stake # tokens}}"
-msgstr ""
-
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Settings updated"
 msgstr "설정이 업데이트되었습니다"
@@ -8462,6 +8519,10 @@ msgstr "GMX 위에 구축하고 모든 거래에서 수익을 얻으세요."
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Increasing {indexTokenText} Long: +{sizeDeltaUsdText}"
 msgstr "{indexTokenText} 롱 확대: +{sizeDeltaUsdText}"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT bank account does not match the exchange vault."
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBox.tsx
 msgid "Single"
@@ -8859,10 +8920,6 @@ msgstr ""
 msgid "Total users"
 msgstr "총 사용자 수"
 
-#: src/components/GtPoints/Stake/StakeModal.tsx
-msgid "Staked {0}"
-msgstr ""
-
 #: src/components/GmxAccountModal/MainView.tsx
 #: src/components/SettingsModal/SettingsModal.tsx
 #: src/components/SideNav/SettingsNavItem.tsx
@@ -8884,6 +8941,11 @@ msgstr "젊고 대담하게"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Allow notifications for this site in your browser's settings"
 msgstr "브라우저 설정에서 이 사이트의 알림을 허용하세요"
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "GT exchange vault has not been confirmed yet."
+msgstr ""
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
@@ -9718,6 +9780,10 @@ msgstr "출금 불가: 이 수량을 매도하면 숏 트레이더의 풀 대비
 msgid "Max network fee includes a buffer for gas spikes. Unused fees refunded."
 msgstr "최대 네트워크 수수료에는 Gas 급등에 대비한 버퍼가 포함됩니다. 미사용 수수료는 환불됩니다."
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Solana network is disabled."
+msgstr ""
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Order execution failed"
 msgstr "주문 체결 실패"
@@ -10510,10 +10576,6 @@ msgstr "이 계정에 연결된 여러 지갑 확장 프로그램이 서로 다�
 msgid "TradFi"
 msgstr "전통 금융"
 
-#: src/components/GtPoints/Stake/StakeModal.tsx
-msgid "Staked {0, plural, one {# token} other {# tokens}}"
-msgstr ""
-
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Gas"
 msgstr "Gas"
@@ -10884,6 +10946,10 @@ msgstr "승률"
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 msgid "GM and GLV include markets you no longer hold"
 msgstr "GM과 GLV에는 더 이상 보유하지 않는 마켓도 포함됩니다"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "This action is already in progress."
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The remaining position would exceed the maximum allowed leverage. Close a larger part, withdraw less, or add margin first."
@@ -12300,6 +12366,10 @@ msgstr "Denaria"
 msgid "Min funding factor (short)"
 msgstr "최소 펀딩 계수(숏)"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Connected Solana wallet or network changed."
+msgstr ""
+
 #: src/domain/synthetics/positions/utils.ts
 msgid "market"
 msgstr "시장가"
@@ -12362,6 +12432,10 @@ msgstr "스테이킹된 GMX"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Real-time referral dashboard"
 msgstr "실시간 추천 대시보드"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Transaction was rejected in your wallet."
+msgstr ""
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
@@ -12699,6 +12773,11 @@ msgstr "포지션 영향 풀"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Not staked"
 msgstr "미스테이킹"
+
+#: src/domain/gmsol/gtPoints/actions/claimStakingGt.ts
+#: src/domain/gmsol/gtPoints/actions/unstakeGmsolLp.ts
+msgid "This staking position is no longer active."
+msgstr ""
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount or <0>swapping on an external aggregator</0>."
@@ -13114,10 +13193,6 @@ msgstr "30일"
 
 #: src/components/GtPoints/Buyback/AccountRentCard.tsx
 msgid "No rent to claim"
-msgstr ""
-
-#: src/components/GtPoints/Stake/StakeReviewModal.tsx
-msgid "Unstaked {count, plural, one {# position} other {# positions}}"
 msgstr ""
 
 #: src/components/SettingsModal/DisplaySettings.tsx
@@ -13824,6 +13899,10 @@ msgstr "거래량의 {share}가 실물 자산"
 msgid "The headline is the latest full day ({latestDay}); the daily average is over the last 30 days. Gross fees, funding excluded."
 msgstr "대표 수치는 가장 최근에 마감된 일자({latestDay}) 기준이며, 일평균은 최근 30일 기준입니다. 수수료 총액 기준, 펀딩 제외."
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Transaction failed."
+msgstr ""
+
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Send failed"
@@ -13861,6 +13940,10 @@ msgstr "숏 펀딩비"
 #: src/components/TradeBox/ResultingMarginWarningCard.tsx
 msgid "The resulting position would exceed the maximum allowed leverage. Increase margin or reduce size."
 msgstr "결과 포지션이 최대 허용 레버리지를 초과하게 됩니다. 증거금을 늘리거나 크기를 줄이십시오."
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "Invalid Solana treasury vault configuration."
+msgstr ""
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "No funds available for GMX Account deposit"
@@ -13927,6 +14010,10 @@ msgstr "출금 시뮬레이션 오류"
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "Claims"
 msgstr "청구"
+
+#: src/domain/gmsol/gtPoints/actions/claimStakingGt.ts
+msgid "GT claiming is temporarily paused."
+msgstr ""
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
@@ -14135,6 +14222,10 @@ msgstr ""
 msgid "Fulfilling order request..."
 msgstr "주문 요청을 실행하는 중…"
 
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Insufficient SOL in your wallet for gas."
+msgstr ""
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Couldn't turn them on: the notification service didn't answer."
 msgstr "켜지 못했습니다: 알림 서비스가 응답하지 않았습니다."
@@ -14200,6 +14291,10 @@ msgstr "일부 시장은 펀딩 수수료를 수령하기 위한 풀 잔액이 �
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Your typical position stayed open {duration}"
 msgstr "일반적인 포지션은 {duration} 열려 있었어요"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "The wallet did not respond in time. Nothing was sent."
+msgstr ""
 
 #: src/components/Referrals/affiliates/HowToStartEarning.tsx
 msgid "Share and receive rebates"
@@ -14676,6 +14771,10 @@ msgstr "가장 빠름"
 msgid "Receive tokens separately"
 msgstr "토큰을 별도로 받기"
 
+#: src/components/GtPoints/Buyback/SellableQuotaCard.tsx
+msgid "Buyback data is syncing. Try again in a few minutes."
+msgstr ""
+
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "USD estimate"
 msgstr "USD 추정치"
@@ -14929,6 +15028,11 @@ msgstr "{tokenSymbol}을(를) {nativeTokenSymbol}(으)로 변환"
 msgid "({0} of position size)"
 msgstr "(포지션 크기의 {0})"
 
+#: src/components/GtPoints/Stake/StakeModal.tsx
+#: src/domain/gmsol/gtPoints/actions/blockedSeams.ts
+msgid "Staking is not available yet"
+msgstr ""
+
 #: src/lib/copyElementAsImage.ts
 msgid "Failed to export image"
 msgstr "이미지 내보내기에 실패했습니다"
@@ -14977,6 +15081,10 @@ msgstr "지갑이 메시지에 서명할 수 없습니다"
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "· {0} pending"
 msgstr "· {0} 대기 중"
+
+#: src/domain/gmsol/gtPoints/actions/sendGmsolProgramBatch.ts
+msgid "Transaction {0} is still pending confirmation. Check again in a moment before retrying."
+msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Blockhive"
@@ -15427,6 +15535,10 @@ msgstr "메인 계정으로 {balanceFormatted} 출금 완료"
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
 msgid "{positionName} failed to settle"
 msgstr "{positionName} 정산 실패"
+
+#: src/components/TradeFeesRow/SolanaGtRewardRow.tsx
+msgid "Estimated GT minted when this order executes, based on the position fee and current GT minting price."
+msgstr ""
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Illustrative, based on a ~0.05% effective fee.<0/>Real earnings depend on referral tier and each trader's activity."
@@ -16325,6 +16437,10 @@ msgstr "Oracle keeper 모니터링"
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Market not found. May have been removed."
 msgstr "마켓을 찾을 수 없습니다. 삭제되었을 수 있습니다."
+
+#: src/domain/gmsol/gtPoints/actions/claimGtAccountRent.ts
+msgid "Solana treasury vault configuration is unavailable."
+msgstr ""
 
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 msgid "Enter a new size or price"
