@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { UTM_PARAMS_KEY } from "config/localStorage";
 import type { UserAnalyticsEventItem } from "lib/oracleKeeperFetcher";
 
+import { setSessionId } from "../sessionId";
 import { userAnalytics } from "../UserAnalytics";
 
 const { sendBatchItems } = vi.hoisted(() => ({ sendBatchItems: vi.fn() }));
@@ -36,12 +37,17 @@ describe("UserAnalytics", () => {
   });
 
   it("forwards stored campaign tags as single values that cannot add a referral code TRD-308", () => {
+    setSessionId("landing-session");
     localStorage.setItem(
       UTM_PARAMS_KEY,
       JSON.stringify({
+        source: "newsletter",
+        medium: "email",
         campaign: "spring&ref=ATTACKER",
+        term: "trading tips",
         content: "x#/trade?ref=ATTACKER",
-        utmString: "utm_campaign=spring&ref=ATTACKER&utm_content=x#/trade?ref=ATTACKER",
+        utmString:
+          "utm_source=newsletter&utm_medium=email&utm_campaign=spring&ref=ATTACKER&utm_term=trading tips&utm_content=x#/trade?ref=ATTACKER",
       })
     );
 
@@ -49,7 +55,11 @@ describe("UserAnalytics", () => {
 
     expect(url.hash).toBe("");
     expect(url.searchParams.getAll("ref")).toEqual(["SHARECODE"]);
+    expect(url.searchParams.get("sessionId")).toBe("landing-session");
+    expect(url.searchParams.get("utm_source")).toBe("newsletter");
+    expect(url.searchParams.get("utm_medium")).toBe("email");
     expect(url.searchParams.get("utm_campaign")).toBe("spring&ref=ATTACKER");
+    expect(url.searchParams.get("utm_term")).toBe("trading tips");
     expect(url.searchParams.get("utm_content")).toBe("x#/trade?ref=ATTACKER");
   });
 });
