@@ -16,7 +16,7 @@ type OrderFailureState = Pick<
   "submission" | "signatures" | "failure" | "insufficientSol" | "debug"
 >;
 
-export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): OrderFailureState {
+export function classifyOrderFailure(error: unknown): OrderFailureState {
   const sendError = error instanceof GmsolTransactionError ? error : undefined;
   const cause = sendError ? sendError.parentError : error;
   const signatures = sendError?.submittedSignatures ?? [];
@@ -29,7 +29,7 @@ export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): O
   return {
     submission: ambiguous ? "unknown" : "failed",
     signatures: [...new Set([...confirmed, ...signatures, ...(failed ? [failed] : pending ? [pending] : [])])],
-    failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError, isPaySetToWsol),
+    failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError),
     insufficientSol: !ambiguous && cause instanceof GmsolInsufficientSolError,
     debug:
       cause instanceof GmsolInsufficientSolError && cause.data
@@ -39,7 +39,7 @@ export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): O
 }
 
 export function getPreparedWrappedLamports(error: unknown) {
-  return error instanceof GmsolTransactionError && classifyOrderFailure(error, false).failure === "prepared"
+  return error instanceof GmsolTransactionError && classifyOrderFailure(error).failure === "prepared"
     ? error.wrappedLamports
     : 0n;
 }
@@ -47,11 +47,10 @@ export function getPreparedWrappedLamports(error: unknown) {
 function getFailure(
   sendError: GmsolTransactionError | undefined,
   cause: unknown,
-  isUserRejected: boolean | undefined,
-  isPaySetToWsol: boolean
+  isUserRejected: boolean | undefined
 ): OrderFailureState["failure"] {
   if (sendError && hasOnlyPreparationConfirmed(sendError)) {
-    return isPaySetToWsol && sendError.wrappedLamports > 0n ? "paySetToWsol" : "prepared";
+    return "prepared";
   }
   if (cause instanceof GmsolSignatureExpiredError) return "signatureExpired";
   if (cause instanceof GmsolSubmissionExpiredError) return "expired";

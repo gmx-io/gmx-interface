@@ -236,7 +236,7 @@ class GmsolOrderNotificationStore {
     if (!solanaActiveSession.getIsCurrent(target.session)) return;
     const sendError = error instanceof GmsolTransactionError ? error : undefined;
     const cause = sendError?.parentError ?? error;
-    const failure = classifyOrderFailure(error, false);
+    const failure = classifyOrderFailure(error);
     const sent = step.sentSignature;
     if (
       sent &&
