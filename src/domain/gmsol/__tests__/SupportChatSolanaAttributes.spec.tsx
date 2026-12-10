@@ -1,5 +1,5 @@
 import { update } from "@intercom/messenger-js-sdk";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -92,6 +92,15 @@ afterEach(() => {
   setAbFlagEnabled("solanaNetwork", originalSolanaNetworkEnabled);
 });
 
+// Lifetime = a daily aggregate long before the 30-day window + today's running volume, which is also the 30-day volume.
+function dailyVolumes(usd: number) {
+  return { userTodayVolumeDailies: [{ timestamp: "2020-01-01T00:00:00.000000Z", todayVolume: usd20(usd) }] };
+}
+
+function currentDayVolume(usd: number) {
+  return { userTodayVolumes: [{ timestamp: new Date().toISOString(), todayVolume: usd20(usd) }] };
+}
+
 describe("SupportChatSolanaAttributes", () => {
   it("clears stale Intercom attributes once on a fresh Solana boot without a wallet", () => {
     const { rerender } = renderWithSwrCache();
@@ -109,10 +118,10 @@ describe("SupportChatSolanaAttributes", () => {
     mocks.walletPortfolioUsd = usd30(1_000);
 
     vi.mocked(graphqlFetcher)
-      .mockResolvedValueOnce({ users: [{ volume: usd20(10_000) }] })
-      .mockResolvedValueOnce({ volumeRecords: [{ volume: usd20(2_000) }] })
-      .mockResolvedValueOnce({ users: [{ volume: usd20(500_000) }] })
-      .mockResolvedValueOnce({ volumeRecords: [{ volume: usd20(250_000) }] });
+      .mockResolvedValueOnce(dailyVolumes(8_000))
+      .mockResolvedValueOnce(currentDayVolume(2_000))
+      .mockResolvedValueOnce(dailyVolumes(250_000))
+      .mockResolvedValueOnce(currentDayVolume(250_000));
 
     const { rerender } = renderWithSwrCache();
 
@@ -151,8 +160,45 @@ describe("SupportChatSolanaAttributes", () => {
         Tier: "Active",
       });
     });
-    // One fresh 2-query snapshot per chat session, no extra polling.
+    // One fresh 2-query snapshot per chat session, no extra polling: per boot the portfolio first, then the volume.
     expect(graphqlFetcher).toHaveBeenCalledTimes(4);
-    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(4);
+  });
+
+  it("clears the previous wallet's attributes at boot and sends each input as it becomes available", async () => {
+    mocks.address = OWNER;
+    mocks.isWalletAssetsLoading = true;
+    let resolveDailyVolumes: (value: unknown) => void = () => undefined;
+    vi.mocked(graphqlFetcher)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveDailyVolumes = resolve)))
+      .mockResolvedValueOnce(currentDayVolume(2_000));
+
+    const { rerender } = renderWithSwrCache();
+    await waitFor(() => {
+      expect(graphqlFetcher).toHaveBeenCalledTimes(2);
+    });
+
+    // The volume request is still open: nothing of the previous wallet or network may stay on the contact.
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(CLEARED_ATTRIBUTES);
+
+    mocks.isWalletAssetsLoading = false;
+    mocks.walletPortfolioUsd = usd30(1_000);
+    rerender();
+    expect(update).toHaveBeenLastCalledWith({ ...CLEARED_ATTRIBUTES, "Wallet Portfolio USD": 1_000 });
+
+    await act(async () => {
+      resolveDailyVolumes(dailyVolumes(8_000));
+    });
+    await waitFor(() => {
+      expect(update).toHaveBeenLastCalledWith({
+        ...CLEARED_ATTRIBUTES,
+        "Total Volume": 10_000,
+        "Last 30d Volume": 2_000,
+        "Wallet Portfolio USD": 1_000,
+        Tier: "Retail",
+      });
+    });
+    expect(update).toHaveBeenCalledTimes(3);
   });
 });

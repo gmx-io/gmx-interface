@@ -14,11 +14,27 @@ vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: SOLANA_NETWORK_ID
 
 const OWNER = "SoLaNaOwnerAddress";
 const PAGE_SIZE = 1000;
-const MAX_PAGES = 50;
+const MAX_PAGES = 10;
 const originalSolanaNetworkEnabled = getIsSolanaNetworkEnabled();
 
-function records(count: number, volume = "1") {
-  return Array.from({ length: count }, () => ({ volume }));
+// 2026-12-16 00:00 UTC; the 30-day window starts 2026-11-16 00:00 UTC
+const PERIOD = { todayStart: Date.UTC(2026, 11, 16) / 1000, monthStart: Date.UTC(2026, 10, 16) / 1000 };
+
+type Row = { timestamp: string; todayVolume: string };
+
+// The SQD's bucket timestamps carry microseconds.
+function day(date: string, volume: number | string, time = "00:00:00"): Row {
+  return { timestamp: `${date}T${time}.000000Z`, todayVolume: String(volume) };
+}
+
+function respondWith({ dailyPages, current }: { dailyPages: unknown[]; current: unknown }) {
+  vi.mocked(graphqlFetcher).mockImplementation(async (_url, query, variables) => {
+    if (String(query).includes("SolanaAccountDailyVolumes")) {
+      const page = dailyPages[(variables as { offset: number }).offset / PAGE_SIZE];
+      return page === undefined ? { userTodayVolumeDailies: [] } : page;
+    }
+    return current;
+  });
 }
 
 beforeEach(() => {
@@ -55,91 +71,103 @@ describe("useSolanaAccountVolumeStats", () => {
     expect(vi.mocked(useSWR).mock.lastCall?.[0]).toEqual(["supportChatSolanaVolumeStats", OWNER, 2]);
   });
 
-  it("scales total and 30d volume from 20 to 30 decimals", async () => {
-    vi.mocked(graphqlFetcher)
-      .mockResolvedValueOnce({ users: [{ volume: "5" }] })
-      .mockResolvedValueOnce({ volumeRecords: [{ volume: "2" }, { volume: "3" }] });
-
-    const result = await fetchSolanaAccountVolumeStats(OWNER, 1000);
-
-    expect(result).toEqual({
-      totalVolume: 5n * GMSOL_PRECISION_SCALE,
-      last30DaysVolume: 5n * GMSOL_PRECISION_SCALE,
-    });
-    expect(vi.mocked(graphqlFetcher).mock.calls[0][2]).toEqual({ owner: OWNER });
-    expect(vi.mocked(graphqlFetcher).mock.calls[1][2]).toEqual({
-      owner: OWNER,
-      from: "1970-01-01T00:16:40.000Z",
-      offset: 0,
-      limit: PAGE_SIZE,
-    });
-  });
-
-  it("treats an owner without a user row as zero total volume", async () => {
-    vi.mocked(graphqlFetcher).mockResolvedValueOnce({ users: [] }).mockResolvedValueOnce({ volumeRecords: [] });
-
-    await expect(fetchSolanaAccountVolumeStats(OWNER, 1000)).resolves.toEqual({
-      totalVolume: 0n,
-      last30DaysVolume: 0n,
-    });
-  });
-
-  it("pages through full pages until a short page", async () => {
-    vi.mocked(graphqlFetcher)
-      .mockResolvedValueOnce({ users: [{ volume: "10" }] })
-      .mockResolvedValueOnce({ volumeRecords: records(PAGE_SIZE) })
-      .mockResolvedValueOnce({ volumeRecords: records(1) });
-
-    const result = await fetchSolanaAccountVolumeStats(OWNER, 1000);
-
-    expect(result.last30DaysVolume).toBe(BigInt(PAGE_SIZE + 1) * GMSOL_PRECISION_SCALE);
-    const offsets = vi
-      .mocked(graphqlFetcher)
-      .mock.calls.slice(1)
-      .map((call) => (call[2] as any).offset);
-    expect(offsets).toEqual([0, PAGE_SIZE]);
-  });
-
-  it("keeps total volume and leaves 30d volume unknown when the window exceeds the page limit", async () => {
-    vi.mocked(graphqlFetcher).mockImplementation(async (_url, query) =>
-      String(query).includes("SolanaAccountTotalVolume")
-        ? { users: [{ volume: "1" }] }
-        : { volumeRecords: records(PAGE_SIZE) }
-    );
-
-    await expect(fetchSolanaAccountVolumeStats(OWNER, 1000)).resolves.toEqual({
-      totalVolume: GMSOL_PRECISION_SCALE,
-      last30DaysVolume: undefined,
-    });
-    // one total-volume query plus MAX_PAGES record pages
-    expect(graphqlFetcher).toHaveBeenCalledTimes(1 + MAX_PAGES);
-  });
-
-  it("throws when the lifetime or 30d response has missing or invalid volume data", async () => {
-    const invalidResponses: Array<{ name: string; totalRes: unknown; recordsRes?: unknown }> = [
-      { name: "null lifetime data", totalRes: null, recordsRes: { volumeRecords: [{ volume: "5" }] } },
-      { name: "missing users field", totalRes: {} },
-      { name: "null users field", totalRes: { users: null } },
-      { name: "null user volume", totalRes: { users: [{ volume: null }] } },
-      { name: "empty user volume", totalRes: { users: [{ volume: "" }] } },
-      { name: "negative user volume", totalRes: { users: [{ volume: "-1" }] } },
-      { name: "missing volumeRecords field", totalRes: { users: [{ volume: "1" }] }, recordsRes: {} },
-      { name: "null volumeRecords field", totalRes: { users: [{ volume: "1" }] }, recordsRes: { volumeRecords: null } },
+  it("sums perp daily volumes and the current day into lifetime and 30-day volume", async () => {
+    const history = [
+      day("2026-03-29", 5),
+      day("2026-11-15", 7), // the day before the 30-day window
+      day("2026-11-16", 11), // the window's first day
+      day("2026-12-14", 13),
+    ];
+    const cases = [
       {
-        name: "invalid record volume",
-        totalRes: { users: [{ volume: "1" }] },
-        recordsRes: { volumeRecords: [{ volume: "" }] },
+        name: "trades today",
+        dailies: history,
+        current: [day("2026-12-16", 17, "02:00:00")],
+        expected: { total: 53n, last30d: 41n },
+      },
+      {
+        // the current-day row still holds the last trading day, which already has its daily aggregate
+        name: "no trade since an aggregated day",
+        dailies: history,
+        current: [day("2026-12-14", 13, "23:59:39")],
+        expected: { total: 36n, last30d: 24n },
+      },
+      {
+        // 00:00-00:05 UTC: yesterday has no daily aggregate yet and only the current-day row holds it
+        name: "yesterday not aggregated yet",
+        dailies: [day("2026-12-14", 13)],
+        current: [day("2026-12-15", 19, "23:59:39")],
+        expected: { total: 32n, last30d: 32n },
+      },
+      { name: "never traded", dailies: [], current: [], expected: { total: 0n, last30d: 0n } },
+    ];
+
+    for (const { name, dailies, current, expected } of cases) {
+      vi.mocked(graphqlFetcher).mockReset();
+      respondWith({ dailyPages: [{ userTodayVolumeDailies: dailies }], current: { userTodayVolumes: current } });
+
+      await expect(fetchSolanaAccountVolumeStats(OWNER, PERIOD), name).resolves.toEqual({
+        totalVolume: expected.total * GMSOL_PRECISION_SCALE,
+        last30DaysVolume: expected.last30d * GMSOL_PRECISION_SCALE,
+      });
+    }
+  });
+
+  it("reads the daily volumes before today page by page until a short page", async () => {
+    const fullPage = Array.from({ length: PAGE_SIZE }, () => day("2026-01-01", 1));
+    respondWith({
+      dailyPages: [{ userTodayVolumeDailies: fullPage }, { userTodayVolumeDailies: [day("2026-01-02", 2)] }],
+      current: { userTodayVolumes: [] },
+    });
+
+    const result = await fetchSolanaAccountVolumeStats(OWNER, PERIOD);
+
+    expect(result.totalVolume).toBe(BigInt(PAGE_SIZE + 2) * GMSOL_PRECISION_SCALE);
+    const dailyCalls = vi
+      .mocked(graphqlFetcher)
+      .mock.calls.filter(([, query]) => String(query).includes("SolanaAccountDailyVolumes"));
+    expect(dailyCalls.map(([, , variables]) => variables)).toEqual([
+      { owner: OWNER, before: "2026-12-16T00:00:00.000Z", offset: 0, limit: PAGE_SIZE },
+      { owner: OWNER, before: "2026-12-16T00:00:00.000Z", offset: PAGE_SIZE, limit: PAGE_SIZE },
+    ]);
+  });
+
+  it("rejects instead of reporting an undercounted volume", async () => {
+    const fullPage = { userTodayVolumeDailies: Array.from({ length: PAGE_SIZE }, () => day("2026-01-01", 1)) };
+    const validDailies = { userTodayVolumeDailies: [day("2026-12-14", 1)] };
+    const validCurrent = { userTodayVolumes: [] };
+    const cases: Array<{ name: string; dailyPages: unknown[]; current: unknown }> = [
+      { name: "past the page limit", dailyPages: Array(MAX_PAGES).fill(fullPage), current: validCurrent },
+      { name: "null daily data", dailyPages: [null], current: validCurrent },
+      { name: "null daily field", dailyPages: [{ userTodayVolumeDailies: null }], current: validCurrent },
+      {
+        name: "invalid daily volume",
+        dailyPages: [{ userTodayVolumeDailies: [day("2026-12-14", "")] }],
+        current: validCurrent,
+      },
+      {
+        name: "invalid daily timestamp",
+        dailyPages: [{ userTodayVolumeDailies: [{ timestamp: null, todayVolume: "1" }] }],
+        current: validCurrent,
+      },
+      { name: "null current-day data", dailyPages: [validDailies], current: null },
+      { name: "null current-day field", dailyPages: [validDailies], current: { userTodayVolumes: null } },
+      {
+        name: "negative current-day volume",
+        dailyPages: [validDailies],
+        current: { userTodayVolumes: [day("2026-12-16", "-1")] },
       },
     ];
 
-    for (const { name, totalRes, recordsRes } of invalidResponses) {
+    for (const { name, dailyPages, current } of cases) {
       vi.mocked(graphqlFetcher).mockReset();
-      vi.mocked(graphqlFetcher).mockResolvedValueOnce(totalRes);
-      if (recordsRes !== undefined) {
-        vi.mocked(graphqlFetcher).mockResolvedValueOnce(recordsRes);
-      }
+      respondWith({ dailyPages, current });
 
-      await expect(fetchSolanaAccountVolumeStats(OWNER, 1000), name).rejects.toThrow();
+      await expect(fetchSolanaAccountVolumeStats(OWNER, PERIOD), name).rejects.toThrow();
     }
+
+    vi.mocked(graphqlFetcher).mockReset();
+    vi.mocked(graphqlFetcher).mockRejectedValue(new Error("Error fetching GraphQL query: HTTP error: 503"));
+    await expect(fetchSolanaAccountVolumeStats(OWNER, PERIOD), "SQD unavailable").rejects.toThrow();
   });
 });

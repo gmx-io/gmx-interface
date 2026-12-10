@@ -17,21 +17,23 @@ const CLEARED_SOLANA_ATTRIBUTES = getSolanaSupportChatAttributes({
   walletPortfolioUsd: undefined,
 });
 
-type SentAttributes = { account: string | undefined; bootId: number; isComplete: boolean };
+// Which inputs the last update carried, e.g. "1:0:1". A resend happens only when this changes, never on a value change.
+type SentAttributes = { account: string | undefined; bootId: number; availability: string };
 
 let nextVolumeSessionId = 0;
 
 /**
  * Volume and wallet portfolio attributes on Solana. Mounted on Solana only. There is no GMX Account dimension.
- * Sent once per boot and account like on EVM, plus one resend if an input that was unavailable at the first send
- * becomes available. The inputs are read only until that complete send, so nothing polls for the rest of the session.
+ * A new boot or account first overwrites the shared contact with the inputs known so far (null for the rest), so no
+ * other wallet's or network's value is shown while this wallet's metrics load. Each input is sent as it becomes
+ * available. The inputs are read only until all of them are known, so nothing polls for the rest of the session.
  */
 export default function SupportChatSolanaAttributes() {
   const { shouldShowSupportChat } = useShowSupportChat();
   const { address, walletId } = useSolanaWalletSession();
   const intercomBootId = useSyncExternalStore(subscribeIntercomBoot, getIntercomBootId);
   const sent = useRef<SentAttributes | undefined>(undefined);
-  const [completedKey, setCompletedKey] = useState<string | undefined>(undefined);
+  const [completedSessionId, setCompletedSessionId] = useState<number | undefined>(undefined);
 
   const sendKey =
     shouldShowSupportChat && address && intercomBootId !== undefined ? `${intercomBootId}:${address}` : undefined;
@@ -39,21 +41,20 @@ export default function SupportChatSolanaAttributes() {
   const volumeSessionId = useRef<number | undefined>(undefined);
   if (sendKey !== lastSendKey.current) {
     lastSendKey.current = sendKey;
+    // A new session also when an account comes back in the same boot: the contact was cleared in between.
     volumeSessionId.current = sendKey === undefined ? undefined : ++nextVolumeSessionId;
   }
 
-  const isReading = sendKey !== undefined && sendKey !== completedKey;
+  const sessionId = volumeSessionId.current;
+  const isReading = sessionId !== undefined && sessionId !== completedSessionId;
 
-  const { data: volumeStats, error: volumeStatsError } = useSolanaAccountVolumeStats(address, {
+  const { data: volumeStats } = useSolanaAccountVolumeStats(address, {
     enabled: isReading,
-    sessionKey: volumeSessionId.current,
+    sessionKey: sessionId,
   });
-  const { totalUsd: walletPortfolioUsd, isLoading: isWalletAssetsLoading } = useGmsolWalletAssets(
-    isReading ? address : undefined
-  );
+  const { totalUsd, isLoading: isWalletAssetsLoading } = useGmsolWalletAssets(isReading ? address : undefined);
 
-  const isSettled =
-    isReading && (volumeStats !== undefined || volumeStatsError !== undefined) && !isWalletAssetsLoading;
+  const walletPortfolioUsd = isWalletAssetsLoading ? undefined : totalUsd;
   const isComplete = volumeStats !== undefined && walletPortfolioUsd !== undefined;
   const totalVolume = volumeStats?.totalVolume;
   const last30DaysVolume = volumeStats?.last30DaysVolume;
@@ -72,42 +73,32 @@ export default function SupportChatSolanaAttributes() {
       }
 
       update(CLEARED_SOLANA_ATTRIBUTES);
-      sent.current = { account: undefined, bootId, isComplete: true };
-      if (previous?.account !== undefined) {
-        // The cleared contact needs the previous account's attributes again if it comes back in this boot.
-        setCompletedKey(undefined);
-      }
+      sent.current = { account: undefined, bootId, availability: "" };
       return;
     }
 
-    if (previous && previous.bootId === bootId && previous.account !== undefined && previous.account !== address) {
-      update(CLEARED_SOLANA_ATTRIBUTES);
-      sent.current = { account: undefined, bootId, isComplete: true };
-      // The cleared contact needs the previous account's attributes again if it comes back in this boot.
-      setCompletedKey(undefined);
-    }
-
-    if (!isSettled) {
+    if (!isReading) {
       return;
     }
 
-    const current = sent.current;
-    if (current?.account === address && current.bootId === bootId && (current.isComplete || !isComplete)) {
-      return;
+    const availability = [totalVolume, last30DaysVolume, walletPortfolioUsd]
+      .map((value) => (value === undefined ? 0 : 1))
+      .join(":");
+    if (previous?.bootId !== bootId || previous.account !== address || previous.availability !== availability) {
+      sent.current = { account: address, bootId, availability };
+      update(getSolanaSupportChatAttributes({ totalVolume, last30DaysVolume, walletPortfolioUsd }));
     }
-
-    sent.current = { account: address, bootId, isComplete };
-    update(getSolanaSupportChatAttributes({ totalVolume, last30DaysVolume, walletPortfolioUsd }));
 
     if (isComplete) {
-      setCompletedKey(`${bootId}:${address}`);
+      setCompletedSessionId(sessionId);
     }
   }, [
     shouldShowSupportChat,
     address,
     intercomBootId,
-    isSettled,
+    isReading,
     isComplete,
+    sessionId,
     totalVolume,
     last30DaysVolume,
     walletPortfolioUsd,

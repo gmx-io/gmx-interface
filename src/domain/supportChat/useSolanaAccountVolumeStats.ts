@@ -4,39 +4,45 @@ import { getIsSolanaNetworkEnabled } from "config/ab";
 import { isSolanaNetwork } from "config/chains";
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
 import { useChainId } from "lib/chains";
-import { getTimePeriodsInSeconds } from "lib/dates";
+import { getTimePeriodsInSeconds, SECONDS_IN_DAY } from "lib/dates";
 import { GMSOL_PRECISION_SCALE } from "sdk/utils/gmsol";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
 
 const PAGE_SIZE = 1000;
-// A trader past this many records in the window gets no 30d value instead of an undercounted one.
-const MAX_PAGES = 50;
+// One row per trading day, so a full page is ~3 years of daily trading. Past the limit the volume is unknown
+// instead of undercounted.
+const MAX_PAGES = 10;
 
-const totalVolumeQuery = /* GraphQL */ `
-  query SolanaAccountTotalVolume($owner: String!) {
-    users(where: { owner_eq: $owner }, limit: 1) {
-      volume
-    }
-  }
-`;
-
-const volumeRecordsQuery = /* GraphQL */ `
-  query SolanaAccountVolumeRecords($owner: String!, $from: DateTime!, $offset: Int!, $limit: Int!) {
-    volumeRecords(
-      where: { owner_eq: $owner, timestamp_gte: $from }
+// Perp volume (TradeEvent only) per user and UTC day. The bucket timestamp is the day's 00:00 UTC.
+const dailyVolumesQuery = /* GraphQL */ `
+  query SolanaAccountDailyVolumes($owner: String!, $before: DateTime!, $offset: Int!, $limit: Int!) {
+    userTodayVolumeDailies(
+      where: { owner_eq: $owner, timestamp_lt: $before }
       orderBy: [timestamp_ASC, id_ASC]
       offset: $offset
       limit: $limit
     ) {
-      volume
+      timestamp
+      todayVolume
     }
   }
 `;
 
+// The user's running perp volume for the latest day they traded; `timestamp` is that day's last trade.
+const currentDayVolumeQuery = /* GraphQL */ `
+  query SolanaAccountCurrentDayVolume($owner: String!) {
+    userTodayVolumes(where: { id_eq: $owner }, limit: 1) {
+      timestamp
+      todayVolume
+    }
+  }
+`;
+
+type DayVolume = { timestamp?: string | null; todayVolume?: string | null };
+
 export type SolanaAccountVolumeStats = {
   totalVolume: bigint;
-  /** Undefined when the window holds more records than the page limit. */
-  last30DaysVolume: bigint | undefined;
+  last30DaysVolume: bigint;
 };
 
 // The Solana SQD stores USD with 20 decimals (GMSOL_PRECISION); the support attributes use GMX's 30.
@@ -48,57 +54,95 @@ function parseGmsolUsd(value: unknown): bigint {
   return BigInt(value);
 }
 
-function toGmxUsd(gmsolUsd: bigint): bigint {
-  return gmsolUsd * GMSOL_PRECISION_SCALE;
+function parseDayStart(timestamp: unknown): number {
+  const ms = typeof timestamp === "string" ? Date.parse(timestamp) : NaN;
+  if (!Number.isFinite(ms)) {
+    throw new Error("Invalid Solana volume timestamp");
+  }
+
+  return Math.floor(ms / 1000 / SECONDS_IN_DAY) * SECONDS_IN_DAY;
 }
 
-export async function fetchSolanaAccountVolumeStats(
-  owner: string,
-  fromSeconds: number
-): Promise<SolanaAccountVolumeStats> {
-  const from = new Date(fromSeconds * 1000).toISOString();
+async function fetchDailyVolumes(owner: string, before: string): Promise<DayVolume[]> {
+  const rows: DayVolume[] = [];
 
-  const totalRes = await graphqlFetcher<{ users?: Array<{ volume?: string }> | null } | null>(
-    GMSOL_GRAPHQL_URL,
-    totalVolumeQuery,
-    {
-      owner,
-    }
-  );
-  const users = totalRes?.users;
-  if (!Array.isArray(users)) {
-    throw new Error("Missing Solana user volume");
-  }
-  // An owner without a user row has never traded.
-  const totalVolume = users.length === 0 ? 0n : toGmxUsd(parseGmsolUsd(users[0]?.volume));
-
-  let last30DaysVolume = 0n;
   for (let page = 0; ; page++) {
     if (page >= MAX_PAGES) {
-      // The total is still exact; only the 30d sum would be undercounted.
-      return { totalVolume, last30DaysVolume: undefined };
+      throw new Error("Solana daily volumes exceed the page limit");
     }
 
-    const res = await graphqlFetcher<{ volumeRecords?: Array<{ volume?: string }> | null } | null>(
+    const res = await graphqlFetcher<{ userTodayVolumeDailies?: DayVolume[] | null } | null>(
       GMSOL_GRAPHQL_URL,
-      volumeRecordsQuery,
-      { owner, from, offset: page * PAGE_SIZE, limit: PAGE_SIZE }
+      dailyVolumesQuery,
+      { owner, before, offset: page * PAGE_SIZE, limit: PAGE_SIZE }
     );
-    const records = res?.volumeRecords;
-    if (!Array.isArray(records)) {
-      throw new Error("Missing Solana volume records");
+    const pageRows = res?.userTodayVolumeDailies;
+    if (!Array.isArray(pageRows)) {
+      throw new Error("Missing Solana daily volumes");
     }
 
-    for (const record of records) {
-      last30DaysVolume += parseGmsolUsd(record?.volume);
-    }
+    rows.push(...pageRows);
 
-    if (records.length < PAGE_SIZE) {
-      break;
+    if (pageRows.length < PAGE_SIZE) {
+      return rows;
+    }
+  }
+}
+
+async function fetchCurrentDayVolume(owner: string): Promise<DayVolume | undefined> {
+  const res = await graphqlFetcher<{ userTodayVolumes?: DayVolume[] | null } | null>(
+    GMSOL_GRAPHQL_URL,
+    currentDayVolumeQuery,
+    { owner }
+  );
+  const rows = res?.userTodayVolumes;
+  if (!Array.isArray(rows)) {
+    throw new Error("Missing Solana current day volume");
+  }
+
+  return rows[0];
+}
+
+/**
+ * Perp-only (TradeEvent) lifetime and rolling 30-day volume, summed from the SQD's daily aggregates.
+ * Any missing or invalid response rejects, so an undercounted volume is never reported.
+ */
+export async function fetchSolanaAccountVolumeStats(
+  owner: string,
+  { todayStart, monthStart }: { todayStart: number; monthStart: number }
+): Promise<SolanaAccountVolumeStats> {
+  const [dailyVolumes, currentDay] = await Promise.all([
+    fetchDailyVolumes(owner, new Date(todayStart * 1000).toISOString()),
+    fetchCurrentDayVolume(owner),
+  ]);
+
+  const days = dailyVolumes.map((row) => ({
+    dayStart: parseDayStart(row.timestamp),
+    volume: parseGmsolUsd(row.todayVolume),
+  }));
+
+  // Today is never in the daily aggregates. Between 00:00 and 00:05 UTC yesterday is not either yet, and its volume
+  // is still the current-day row, so that row counts whenever its day has no daily aggregate.
+  if (currentDay) {
+    const dayStart = parseDayStart(currentDay.timestamp);
+    if (!days.some((day) => day.dayStart === dayStart)) {
+      days.push({ dayStart, volume: parseGmsolUsd(currentDay.todayVolume) });
     }
   }
 
-  return { totalVolume, last30DaysVolume: toGmxUsd(last30DaysVolume) };
+  let totalVolume = 0n;
+  let last30DaysVolume = 0n;
+  for (const { dayStart, volume } of days) {
+    totalVolume += volume;
+    if (dayStart >= monthStart) {
+      last30DaysVolume += volume;
+    }
+  }
+
+  return {
+    totalVolume: totalVolume * GMSOL_PRECISION_SCALE,
+    last30DaysVolume: last30DaysVolume * GMSOL_PRECISION_SCALE,
+  };
 }
 
 /** Same 30-day window as the EVM account stats. Fetched once per chat session: attributes are not refreshed continuously. */
@@ -113,7 +157,10 @@ export function useSolanaAccountVolumeStats(
   const { data, error, isLoading } = useSWR<SolanaAccountVolumeStats>(
     isActive ? ["supportChatSolanaVolumeStats", owner, sessionKey] : null,
     {
-      fetcher: () => fetchSolanaAccountVolumeStats(owner!, getTimePeriodsInSeconds().month[0]),
+      fetcher: () => {
+        const { today, month } = getTimePeriodsInSeconds();
+        return fetchSolanaAccountVolumeStats(owner!, { todayStart: today[0], monthStart: month[0] });
+      },
       refreshInterval: 0,
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
