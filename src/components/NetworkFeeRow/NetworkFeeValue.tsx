@@ -8,9 +8,12 @@ import {
   type NetworkFeeSource,
 } from "domain/synthetics/fees/networkFeeSource";
 import { useChainId } from "lib/chains";
+import { formatBalanceAmount } from "lib/numbers";
 
 import { AmountWithUsdBalance } from "components/AmountWithUsd/AmountWithUsd";
+import { UsdValue } from "components/NumericValue/UsdValue";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
+import { TooltipUnderline } from "components/Tooltip/Tooltip";
 import {
   TooltipContent,
   TooltipFootnote,
@@ -29,6 +32,7 @@ type Props = {
   decimals: number;
   symbol: string;
   isStable?: boolean;
+  usdOnlyDisplayDecimals?: number;
   source: NetworkFeeSource | undefined;
   isExpress?: boolean;
   tooltipContent?: ReactNode;
@@ -41,6 +45,7 @@ export function NetworkFeeValue({
   decimals,
   symbol,
   isStable,
+  usdOnlyDisplayDecimals,
   source,
   isExpress,
   tooltipContent,
@@ -52,7 +57,20 @@ export function NetworkFeeValue({
     tooltipContent ??
     (source && isExpress !== undefined ? getNetworkFeeSourceExplanation({ source, isExpress, chainId }) : undefined);
 
-  const amountWithUsd = (
+  const showUsdOnly = usdOnlyDisplayDecimals !== undefined && usd !== undefined;
+  const nativeFee =
+    showUsdOnly && amount !== undefined
+      ? formatBalanceAmount(-amount, decimals, symbol, { isStable, showZero: true })
+      : undefined;
+  const value = showUsdOnly ? (
+    <span className="inline-flex items-center gap-6">
+      <span className="relative numbers">
+        <UsdValue usd={-usd} displayDecimals={usdOnlyDisplayDecimals} minThreshold="0" />
+        {(source || content) && <TooltipUnderline />}
+      </span>
+      {source && <NetworkFeeSourceIcon source={source} />}
+    </span>
+  ) : (
     <AmountWithUsdBalance
       amount={amount === undefined ? undefined : -amount}
       decimals={decimals}
@@ -73,7 +91,7 @@ export function NetworkFeeValue({
 
   if (!source) {
     if (!content && !warningText) {
-      return amountWithUsd;
+      return value;
     }
 
     return (
@@ -92,7 +110,7 @@ export function NetworkFeeValue({
           )
         }
       >
-        {amountWithUsd}
+        {value}
       </StandardTooltip>
     );
   }
@@ -106,6 +124,7 @@ export function NetworkFeeValue({
         <TooltipContent>
           {warningText}
           <TooltipRows>
+            {nativeFee && <TooltipRow label={t`Network fee`} value={nativeFee} />}
             <TooltipRow
               label={t`Paid from`}
               value={
@@ -120,7 +139,7 @@ export function NetworkFeeValue({
         </TooltipContent>
       }
     >
-      {amountWithUsd}
+      {value}
     </StandardTooltip>
   );
 }

@@ -345,6 +345,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
             <NetworkFeeValue
               amount={networkFee}
               usd={networkFeeUsd}
+              usdOnlyDisplayDecimals={4}
               decimals={9}
               symbol={nativeTokenSymbol}
               source={WALLET_NETWORK_FEE_SOURCE}
