@@ -2,9 +2,9 @@
  "name": "zec-profitable-long-pnl-capped-market",
  "meta": {
   "chainId": 42161,
-  "forkBlock": 527568147,
-  "forkBlockTimestamp": 1795648990,
-  "capturedAt": "2026-11-25T23:29:04.187Z",
+  "forkBlock": 532398476,
+  "forkBlockTimestamp": 1797003896,
+  "capturedAt": "2026-12-11T15:52:32.858Z",
   "positionUtils": "0x3bacf30e1f71c3711FA0508BCDFFcBDCde6120C7",
   "increasePositionUtils": "0x3173404B80bd6fE8C8a9583608247046de3D0621",
   "bytecodeHashes": {
@@ -22,7 +22,7 @@
  "marketsInfoData": {
   "0x587759c237acCa739bCE3911647BacF56C876E60": {
    "longInterestUsd": {
-    "$bigint": "21154347821962377651112708712060000"
+    "$bigint": "20163661048458940119971911896200000"
    },
    "shortInterestUsd": {
     "$bigint": "129998575524854276390625000000000"
@@ -31,7 +31,7 @@
     "$bigint": "0"
    },
    "longInterestUsdUsingShortToken": {
-    "$bigint": "21154347821962377651112708712060000"
+    "$bigint": "20163661048458940119971911896200000"
    },
    "shortInterestUsdUsingLongToken": {
     "$bigint": "0"
@@ -40,7 +40,7 @@
     "$bigint": "129998575524854276390625000000000"
    },
    "longInterestInTokens": {
-    "$bigint": "2969546712"
+    "$bigint": "3089373763"
    },
    "shortInterestInTokens": {
     "$bigint": "8685977"
@@ -49,7 +49,7 @@
     "$bigint": "0"
    },
    "longInterestInTokensUsingShortToken": {
-    "$bigint": "2969546712"
+    "$bigint": "3089373763"
    },
    "shortInterestInTokensUsingLongToken": {
     "$bigint": "0"
@@ -58,44 +58,44 @@
     "$bigint": "8685977"
    },
    "longPoolAmount": {
-    "$bigint": "65522514"
+    "$bigint": "47933972"
    },
    "shortPoolAmount": {
-    "$bigint": "46356914496"
+    "$bigint": "23582738087"
    },
    "poolValueMin": {
-    "$bigint": "55977064890193725137413667005682719"
+    "$bigint": "18271956941933455162757753732123126"
    },
    "poolValueMax": {
-    "$bigint": "55979519928126724570178747255682719"
+    "$bigint": "18276156170396975438635261982123126"
    },
    "totalBorrowingFees": {
-    "$bigint": "5522589250341834360926284373988"
+    "$bigint": "2899422657495136987121869205513"
    },
    "positionImpactPoolAmount": {
-    "$bigint": "3907864244"
+    "$bigint": "3907869910"
    },
    "swapImpactPoolAmountLong": {
-    "$bigint": "15742778"
+    "$bigint": "15742758"
    },
    "swapImpactPoolAmountShort": {
-    "$bigint": "64658369"
+    "$bigint": "64463540"
    },
    "borrowingFactorPerSecondForLongs": {
-    "$bigint": "817598970785795281817"
+    "$bigint": "1392938794011334121490"
    },
    "borrowingFactorPerSecondForShorts": {
     "$bigint": "0"
    },
    "fundingFactorPerSecond": {
-    "$bigint": "5635571963528128495616"
+    "$bigint": "4756468797564688269312"
    },
    "longsPayShorts": true,
    "virtualPoolAmountForLongToken": {
-    "$bigint": "35891415387"
+    "$bigint": "36621301005"
    },
    "virtualPoolAmountForShortToken": {
-    "$bigint": "23828172535864"
+    "$bigint": "17679796155162"
    },
    "virtualInventoryForPositions": {
     "$bigint": "0"
@@ -129,7 +129,7 @@
     "$bigint": "1500000000000000000000000000000"
    },
    "maxOpenInterestLong": {
-    "$bigint": "10001154347821962377651112708712060000"
+    "$bigint": "10000163661048458940119971911896200000"
    },
    "maxOpenInterestShort": {
     "$bigint": "0"
@@ -171,13 +171,13 @@
     "$bigint": "1000000000000000000000000000000"
    },
    "fundingIncreaseFactorPerSecond": {
-    "$bigint": "922666863972039168"
+    "$bigint": "780595104712779648"
    },
    "minFundingIncreaseRatePerSecond": {
     "$bigint": "0"
    },
    "fundingDecreaseFactorPerSecond": {
-    "$bigint": "38444452665501624"
+    "$bigint": "32524796029699152"
    },
    "thresholdForDecreaseFunding": {
     "$bigint": "0"
@@ -192,10 +192,10 @@
     "$bigint": "317097919837645865043"
    },
    "maxFundingFactorPerSecondLong": {
-    "$bigint": "6643201420598682058752"
+    "$bigint": "5620284753932013535232"
    },
    "maxFundingFactorPerSecondShort": {
-    "$bigint": "6643201420598682058752"
+    "$bigint": "5620284753932013535232"
    },
    "maxPnlFactorForTradersLong": {
     "$bigint": "103866093791378824422293046"
@@ -287,6 +287,12 @@
    "withdrawalFeeFactorBalanceWasNotImproved": {
     "$bigint": "0"
    },
+   "depositFeeFactorBalanceWasImproved": {
+    "$bigint": "500000000000000000000000000"
+   },
+   "depositFeeFactorBalanceWasNotImproved": {
+    "$bigint": "700000000000000000000000000"
+   },
    "swapImpactExponentFactor": {
     "$bigint": "2000000000000000000000000000000"
    },
@@ -322,10 +328,10 @@
     "contractVersion": "1",
     "prices": {
      "minPrice": {
-      "$bigint": "60136207899107097500000000000000000"
+      "$bigint": "46545161391471710000000000000000000"
      },
      "maxPrice": {
-      "$bigint": "60136207899107097500000000000000000"
+      "$bigint": "46545161391471710000000000000000000"
      }
     }
    },
@@ -341,10 +347,10 @@
     "isPermitSupported": true,
     "prices": {
      "minPrice": {
-      "$bigint": "999838218242001450000000000000"
+      "$bigint": "999874458965325350000000000000"
      },
      "maxPrice": {
-      "$bigint": "999838218242001450000000000000"
+      "$bigint": "999874458965325350000000000000"
      }
     }
    },
@@ -360,10 +366,10 @@
     "imageUrl": "https://assets.coingecko.com/coins/images/486/standard/circle-zcash-color.png?1696501740",
     "prices": {
      "minPrice": {
-      "$bigint": "760212577237214912500000000000000"
+      "$bigint": "704867645107949087500000000000000"
      },
      "maxPrice": {
-      "$bigint": "760275260920417437500000000000000"
+      "$bigint": "704974862484253062500000000000000"
      }
     }
    }
@@ -382,10 +388,10 @@
    "imageUrl": "https://assets.coingecko.com/coins/images/486/standard/circle-zcash-color.png?1696501740",
    "prices": {
     "minPrice": {
-     "$bigint": "760212577237214912500000000000000"
+     "$bigint": "704867645107949087500000000000000"
     },
     "maxPrice": {
-     "$bigint": "760275260920417437500000000000000"
+     "$bigint": "704974862484253062500000000000000"
     }
    }
   },
@@ -407,10 +413,10 @@
    "contractVersion": "1",
    "prices": {
     "minPrice": {
-     "$bigint": "60136207899107097500000000000000000"
+     "$bigint": "46545161391471710000000000000000000"
     },
     "maxPrice": {
-     "$bigint": "60136207899107097500000000000000000"
+     "$bigint": "46545161391471710000000000000000000"
     }
    }
   },
@@ -426,10 +432,10 @@
    "isPermitSupported": true,
    "prices": {
     "minPrice": {
-     "$bigint": "999838218242001450000000000000"
+     "$bigint": "999874458965325350000000000000"
     },
     "maxPrice": {
-     "$bigint": "999838218242001450000000000000"
+     "$bigint": "999874458965325350000000000000"
     }
    }
   }
@@ -443,7 +449,7 @@
    "$bigint": "20000000000000000000000000000000000"
   },
   "sizeInTokens": {
-   "$bigint": "2848074399"
+   "$bigint": "3062305850"
   },
   "collateralAmount": {
    "$bigint": "1000000000"
@@ -461,16 +467,16 @@
    "$bigint": "0"
   },
   "collateralUsd": {
-   "$bigint": "999838218242001450000000000000000"
+   "$bigint": "999874458965325350000000000000000"
   },
   "entryPrice": {
-   "$bigint": "702228846515466325779785221123361"
+   "$bigint": "653102628530719751588496622569558"
   },
   "liquidationPrice": {
-   "$bigint": "670915120351741855954234100000000"
+   "$bigint": "623978350857236374674985517857401"
   },
   "pnl": {
-   "$bigint": "4751621885533466063460448888560"
+   "$bigint": "2273683947759511378055551270464"
   }
  },
  "order": {
@@ -492,16 +498,16 @@
  },
  "flip": {
   "largestExecutesUsd": {
-   "$bigint": "116699991939592716872409890573671994"
+   "$bigint": "116486455257413540855573928601887600"
   },
   "firstRejectedUsd": {
-   "$bigint": "116699998992404588446348013031843568"
+   "$bigint": "116486462200307720776924788805742076"
   },
-  "reason": "LiquidatablePosition(min collateral for leverage, 1366999937698668709429009966341054, 1000000000000000000000000000000, 1366999989924045884463480130318435)",
+  "reason": "LiquidatablePosition(min collateral for leverage, 1364864571626580296779186266128142, 1000000000000000000000000000000, 1364864622003077207769247888057420)",
   "precisionUsd": {
    "$bigint": "10000000000000000000000000000"
   },
-  "probes": 26,
+  "probes": 27,
   "probedAt": "mark"
  }
 }

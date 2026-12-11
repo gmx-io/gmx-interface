@@ -187,20 +187,22 @@ async function writePosition(template: Template, market: MarketInfo, live: Parit
     { functionName: "setUint", args: [openInterestReserveFactorKey(market.marketTokenAddress, p.isLong), 10n ** 31n] },
     { functionName: "setUint", args: [reserveFactorKey(market.marketTokenAddress, p.isLong), 10n ** 31n] }
   );
-  // a pnl-capped fixture keeps the trader pnl cap it was made with, and the leverage check, which counts the
-  // capped pnl, is what stops its orders
+  // a fixture keeps the trader pnl cap it was made with, so a capped profit stays capped. Fixtures on one market side
+  // share the cap of the last one written
+  const oldMarket = template.marketsInfoData[template.market.marketTokenAddress];
+  calls.push({
+    functionName: "setUint",
+    args: [
+      maxPnlFactorKey(MAX_PNL_FACTOR_FOR_TRADERS_KEY, market.marketTokenAddress, p.isLong),
+      p.isLong ? oldMarket.maxPnlFactorForTradersLong : oldMarket.maxPnlFactorForTradersShort,
+    ],
+  });
+  // in a pnl-capped fixture the leverage check, which counts the capped pnl, is what stops its orders
   if (template.name.includes("pnl-capped")) {
-    const oldMarket = template.marketsInfoData[template.market.marketTokenAddress];
-    calls.push(
-      {
-        functionName: "setUint",
-        args: [
-          maxPnlFactorKey(MAX_PNL_FACTOR_FOR_TRADERS_KEY, market.marketTokenAddress, p.isLong),
-          p.isLong ? oldMarket.maxPnlFactorForTradersLong : oldMarket.maxPnlFactorForTradersShort,
-        ],
-      },
-      { functionName: "setUint", args: [minCollateralFactorForOpenInterest(market.marketTokenAddress, p.isLong), 0n] }
-    );
+    calls.push({
+      functionName: "setUint",
+      args: [minCollateralFactorForOpenInterest(market.marketTokenAddress, p.isLong), 0n],
+    });
   }
   // the market totals a real position is part of: its open interest, and its share of the total borrowing,
   // which an increase takes out again
