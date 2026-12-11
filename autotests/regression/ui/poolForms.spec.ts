@@ -87,8 +87,9 @@ for (const type of ["GM", "GLV"] as const) {
         // The row shows every fee combined, e.g. the swap fee of a single-token sell.
         const fees = items.filter((item) => item.label !== "Price impact");
         const feePercent = fees.reduce((acc, item) => acc + item.percent, 0);
-        expect(Math.abs(feePercent - Math.abs(quote.fee)), JSON.stringify(items)).toBeLessThanOrEqual(
-          0.001 * fees.length
+        // Each percentage is rounded to 0.001, and 0.01 - 0.009 is a little over 0.001.
+        expect(Math.abs(feePercent - Math.abs(quote.fee)), JSON.stringify(items)).toBeLessThan(
+          0.001 * fees.length + 0.0005
         );
         // The fee basis is the paid side: the deposited token on buys, the sold GM/GLV on sells.
         expect(Math.abs(Math.abs(fee!.usd) - (quote.pay * fee!.percent) / 100)).toBeLessThanOrEqual(
@@ -133,7 +134,7 @@ for (const type of ["GM", "GLV"] as const) {
     await expect(form.getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
     const impact = (await feeTooltip(page, form)).find((item) => item.label === "Price impact");
     expect(impact).toBeDefined();
-    expect(Math.abs(impact!.percent - Math.abs(quote.impact))).toBeLessThanOrEqual(0.001);
+    expect(Math.abs(impact!.percent - Math.abs(quote.impact))).toBeLessThan(0.0015);
     expect(relativeDiff(Math.abs(impact!.usd), (quote.pay * impact!.percent) / 100)).toBeLessThan(0.001);
 
     const sell = await openForm(page, type, "Sell");

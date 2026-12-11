@@ -142,30 +142,43 @@ for (const { name, id: chainId } of productionChains) {
   });
 
   test(`23.05 ${name} borrowing, funding and fee factors are within bounds`, async () => {
-    const problems = (await enabledConfiguredMarkets(chainId)).flatMap((market) => {
-      const maxFunding = Math.max(
-        factor(market, "maxFundingFactorPerSecondLong"),
-        factor(market, "maxFundingFactorPerSecondShort")
-      );
-      const checks: Record<string, boolean> = {
-        "borrowing APR for longs <= 1000%": factor(market, "borrowingFactorPerSecondForLongs") * SECONDS_PER_YEAR <= 10,
-        "borrowing APR for shorts <= 1000%":
-          factor(market, "borrowingFactorPerSecondForShorts") * SECONDS_PER_YEAR <= 10,
-        "funding <= configured maximum": factor(market, "fundingFactorPerSecond") <= maxFunding * (1 + 1e-9),
-        "swap fee <= 1%": factor(market, "swapFeeFactorForBalanceWasNotImproved") <= 0.01,
-      };
-      if (!market.isSpotOnly) {
-        const improved = factor(market, "positionFeeFactorForBalanceWasImproved");
-        const notImproved = factor(market, "positionFeeFactorForBalanceWasNotImproved");
-        checks["position fee within 0.01%..0.2%"] = improved >= 0.0001 && notImproved <= 0.002;
-        checks["improving balance never costs more"] = improved <= notImproved;
-        checks["max leverage between 5x and 1000x"] =
-          factor(market, "minCollateralFactor") >= 0.001 && factor(market, "minCollateralFactor") <= 0.2;
-      }
-      return Object.entries(checks)
-        .filter(([, passed]) => !passed)
-        .map(([check]) => `${market.marketTokenAddress}: ${check}`);
-    });
-    expect(problems).toEqual([]);
+    test.slow();
+    const funding = (market: ApiMarket) => factor(market, "fundingFactorPerSecond");
+    const maxFunding = (market: ApiMarket) =>
+      Math.max(factor(market, "maxFundingFactorPerSecondLong"), factor(market, "maxFundingFactorPerSecondShort")) *
+      (1 + 1e-9);
+    // The API refreshes funding more often than the configured maximum (5 s and 30 s by default), so right after the
+    // keeper raises a maximum, funding can show above the old one by what it grew since. Only funding within 60 s of
+    // growth gets another read; every other breach fails on the read that shows it.
+    const fundingJustAboveMaximum = async () => {
+      const markets = await enabledConfiguredMarkets(chainId);
+      const problems = markets.flatMap((market) => {
+        const checks: Record<string, boolean> = {
+          "borrowing APR for longs <= 1000%":
+            factor(market, "borrowingFactorPerSecondForLongs") * SECONDS_PER_YEAR <= 10,
+          "borrowing APR for shorts <= 1000%":
+            factor(market, "borrowingFactorPerSecondForShorts") * SECONDS_PER_YEAR <= 10,
+          "funding <= configured maximum":
+            funding(market) <= maxFunding(market) + factor(market, "fundingIncreaseFactorPerSecond") * 60,
+          "swap fee <= 1%": factor(market, "swapFeeFactorForBalanceWasNotImproved") <= 0.01,
+        };
+        if (!market.isSpotOnly) {
+          const improved = factor(market, "positionFeeFactorForBalanceWasImproved");
+          const notImproved = factor(market, "positionFeeFactorForBalanceWasNotImproved");
+          checks["position fee within 0.01%..0.2%"] = improved >= 0.0001 && notImproved <= 0.002;
+          checks["improving balance never costs more"] = improved <= notImproved;
+          checks["max leverage between 5x and 1000x"] =
+            factor(market, "minCollateralFactor") >= 0.001 && factor(market, "minCollateralFactor") <= 0.2;
+        }
+        return Object.entries(checks)
+          .filter(([, passed]) => !passed)
+          .map(([check]) => `${market.marketTokenAddress}: ${check}`);
+      });
+      expect(problems).toEqual([]);
+      return markets
+        .filter((market) => funding(market) > maxFunding(market))
+        .map((market) => `${market.marketTokenAddress}: funding <= configured maximum`);
+    };
+    await expect.poll(fundingJustAboveMaximum, { intervals: [10_000], timeout: 75_000 }).toEqual([]);
   });
 }

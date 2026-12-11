@@ -331,7 +331,11 @@ for (const type of ["GM", "GLV"] as const) {
             elements.map((row) => ({
               href: row.querySelector("a[href*='market=']")!.getAttribute("href")!,
               name: (row.querySelectorAll("td")[0] as HTMLElement).innerText.split("\n").map((line) => line.trim()),
-              tvl: (row.querySelectorAll("td")[1] as HTMLElement).innerText.split("\n").map((line) => line.trim()),
+              // The supply line after the line break is a block, so innerText has an empty line before it.
+              tvl: (row.querySelectorAll("td")[1] as HTMLElement).innerText
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean),
               apy: (row.querySelectorAll("td")[3] as HTMLElement).innerText.trim(),
               performance: (row.querySelectorAll("td")[4] as HTMLElement).innerText.trim(),
             }))

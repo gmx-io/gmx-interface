@@ -1,10 +1,12 @@
 import { expect, type Page, type Response } from "@playwright/test";
 import { getAddress } from "viem";
 import { MARKETS } from "../../../sdk/src/configs/markets";
+import type { ApiPositionInfo } from "../../../sdk/src/utils/positions/types";
 import { getToken } from "../../../sdk/src/configs/tokens";
 import { formatAmount, formatDeltaUsd, formatUsd } from "../../../sdk/src/utils/numbers/utils";
 import { test } from "../fixtures/liveWallet";
 import type { LiveAccount } from "../fixtures/liveAccounts";
+import { hasLiquidationPrice, recordPositionRows } from "../fixtures/liquidationPrice";
 import { infoRow, inputNumber } from "../fixtures/trade";
 import { configureClassicTrading } from "../fixtures/tradingForms";
 import { displayedNumber } from "../fixtures/displayedNumber";
@@ -20,7 +22,6 @@ type ApiPosition = {
   collateralUsd: string;
   entryPrice?: string | null;
   markPrice: string;
-  liquidationPrice?: string | null;
   pnl: string;
   pnlPercentage: string;
   pendingBorrowingFeesUsd: string;
@@ -271,21 +272,22 @@ test.describe("Keep leverage", () => {
 });
 
 test(
-  "5.21 8.03 22.13 live position: size, margin, entry, mark, liquidation price and leverage match the positions response",
+  "5.21 8.03 22.13 live position: size, margin, entry, mark and leverage match the positions response, and the liquidation price matches the SDK formula",
   { tag: "@avalanche" },
-  async ({ page, liveAccount, liveWallet, chainId }, testInfo) => {
+  async ({ page, liveAccount, liveAccounts, liveWallet, chainId }, testInfo) => {
     const snapshots = recordPositions(page, liveAccount.account);
+    const positionRows = await recordPositionRows(page, liveAccounts, liveAccount.account);
     await liveWallet.connect(page);
     const cells = positionRow(page, liveAccount).getByRole("cell");
     await expect(cells.nth(5)).toContainText("$", { timeout: 45_000 });
     const market = MARKETS[chainId as 42161 | 43114][getAddress(liveAccount.position!.marketAddress)];
     const visualMultiplier = getToken(chainId, market.indexTokenAddress).visualMultiplier;
     // Default display excludes PnL: size / (collateral - pending borrow and funding fees), shown with 2 decimals.
-    const leverage = (p: ApiPosition) => {
-      const margin = BigInt(p.collateralUsd) - BigInt(p.pendingBorrowingFeesUsd) - BigInt(p.pendingFundingFeesUsd);
-      return margin > 0n ? text(`${formatAmount((BigInt(p.sizeInUsd) * 10_000n) / margin, 4, 2)} x`) : "...";
+    const leverage = (p: ApiPositionInfo) => {
+      const margin = p.collateralUsd - p.pendingBorrowingFeesUsd - p.pendingFundingFeesUsd;
+      return margin > 0n ? text(`${formatAmount((p.sizeInUsd * 10_000n) / margin, 4, 2)} x`) : "...";
     };
-    let evidence: unknown;
+    let evidence: object = {};
     await expect
       .poll(
         async () => {
@@ -299,25 +301,32 @@ test(
           };
           // Entry, mark and liquidation share the market's display precision.
           const displayDecimals = shown.mark.split(".")[1]?.length ?? 0;
-          const price = (value: string | null | undefined, maxThreshold?: string) =>
-            value ? text(formatUsd(BigInt(value), { displayDecimals, visualMultiplier, maxThreshold })) : "NA";
+          const price = (value: bigint | null | undefined, maxThreshold?: string) =>
+            value != null ? text(formatUsd(value, { displayDecimals, visualMultiplier, maxThreshold })) : "NA";
+          const rowsOf = positionRows();
+          let mismatch: unknown = shown;
           for (const snapshot of [...snapshots].reverse()) {
-            const p = snapshot.find((item) => item.contractKey === liveAccount.key);
-            if (!p) continue;
-            const expected = {
-              size: text(formatUsd(BigInt(p.sizeInUsd))),
-              margin: text(formatUsd(BigInt(p.remainingCollateralUsd))),
+            const position = snapshot.find((item) => item.contractKey === liveAccount.key);
+            if (!position) continue;
+            // Any state of the markets and prices the page received in the last seconds can be on screen.
+            const rows = rowsOf(position).map((p) => ({
+              size: text(formatUsd(p.sizeInUsd)),
+              margin: text(formatUsd(p.remainingCollateralUsd)),
               entry: price(p.entryPrice),
               mark: price(p.markPrice),
-              liquidation: price(p.liquidationPrice, "1000000"),
+              // Without a liquidation price the cell shows "NA", or "..." when it has a tooltip.
+              liquidation: hasLiquidationPrice(p)
+                ? price(p.liquidationPrice, "1000000")
+                : ["NA", "..."].find((value) => value === shown.liquidation),
               leverage: leverage(p),
-            };
-            if (JSON.stringify(expected) === JSON.stringify(shown)) {
-              evidence = { shown, position: p, responses: snapshots.length };
+            }));
+            if (rows.some((expected) => JSON.stringify(expected) === JSON.stringify(shown))) {
+              evidence = { shown, position, responses: snapshots.length };
               return true;
             }
+            mismatch = { shown, expected: [...new Set(rows.map((expected) => JSON.stringify(expected)))] };
           }
-          return shown;
+          return mismatch;
         },
         { timeout: 45_000 }
       )
