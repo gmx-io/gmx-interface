@@ -213,9 +213,9 @@ export function NetRateChart() {
         snapshots: snapshots ?? [],
         rateType: activeRateType,
         projection: activeProjection,
-        liveRates: error ? undefined : liveRates ?? undefined,
+        liveRates: liveRates ?? undefined,
       }),
-    [snapshots, activeRateType, activeProjection, liveRates, error]
+    [snapshots, activeRateType, activeProjection, liveRates]
   );
 
   const historyStartDate = useMemo(() => {
