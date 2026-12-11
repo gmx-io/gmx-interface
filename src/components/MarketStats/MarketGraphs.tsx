@@ -36,17 +36,19 @@ import Loader from "components/Loader/Loader";
 import { NumericText } from "components/NumericValue/NumericValue";
 import Tabs from "components/Tabs/Tabs";
 
-import { formatPriceGraphYAxisTick, getMarketGraphState, getPriceGraphYAxisDomain } from "./marketGraphUtils";
-import type { MarketGraphYAxisDomain } from "./marketGraphUtils";
+import {
+  formatPriceGraphYAxisTick,
+  getMarketGraphState,
+  getMarketGraphRequestState,
+  getPriceGraphYAxisDomain,
+  MARKET_GRAPHS_TYPES,
+} from "./marketGraphUtils";
+import type { MarketGraphType, MarketGraphYAxisDomain } from "./marketGraphUtils";
 import { FeeApyLabel } from "../GmList/FeeApyLabel";
 import { PerformanceLabel } from "../GmList/PerformanceLabel";
 import { PoolsTabs } from "../PoolsTabs/PoolsTabs";
 
 import "react-loading-skeleton/dist/skeleton.css";
-
-const MARKET_GRAPHS_TYPES = ["performance", "price", "feeApr"] as const;
-
-export type MarketGraphType = (typeof MARKET_GRAPHS_TYPES)[number];
 
 const MARKET_GRAPHS_TABS_LABELS: Record<MarketGraphType, MessageDescriptor> = {
   performance: msg`Performance`,
@@ -141,18 +143,15 @@ export function MarketGraphs({
   const aprSnapshotsByAddress = aprRequest.aprSnapshots?.[address] ?? EMPTY_ARRAY;
 
   const marketToken = isGlv ? glvOrMarketInfo.glvToken : getByKey(marketTokensData, address);
-  // wait for the token too, otherwise an invalid-price pool flashes its broken values while loading
-  const isMarketTokenLoading = !isGlv && marketTokensData === undefined && !marketTokensError;
-  const isGraphHidden =
-    !isMarketTokenLoading && (marketToken === undefined || getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken));
-
-  const isApyLoading = (isGlv ? glvApyInfoData : marketsTokensApyData) === undefined && apyError === undefined;
-
-  const isValueLoadingByType: Record<MarketGraphType, boolean> = {
-    performance: isPerformanceLoading,
-    price: isMarketTokenLoading,
-    feeApr: isApyLoading,
-  };
+  const { isTokenLoading, hiddenState, isValueLoading } = getMarketGraphRequestState({
+    marketGraphType,
+    isGlv,
+    hasMarketTokensData: marketTokensData !== undefined,
+    marketTokensError,
+    isPriceInvalid: marketToken && getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken),
+    isPerformanceLoading,
+    isApyLoading: (isGlv ? glvApyInfoData : marketsTokensApyData) === undefined && apyError === undefined,
+  });
 
   const chartRequest = { performance: performanceRequest, price: priceRequest, feeApr: aprRequest }[marketGraphType];
 
@@ -207,7 +206,7 @@ export function MarketGraphs({
           <div className={cx("grid", { "grid-cols-1": isMobile, "grid-cols-2": !isMobile })}>
             <GraphValue
               value={
-                isGraphHidden
+                hiddenState
                   ? undefined
                   : getGraphValue({
                       marketGraphType,
@@ -218,10 +217,10 @@ export function MarketGraphs({
                       tokenPrice: marketToken?.prices.minPrice,
                     })
               }
-              isLoading={!isGraphHidden && (isMarketTokenLoading || isValueLoadingByType[marketGraphType])}
+              isLoading={isValueLoading}
               label={graphTitleLabelMap[marketGraphType]}
               valueClassName={cx("normal-nums", {
-                "text-green-300": !isGraphHidden && marketGraphType === "performance" && performance[address] > 0n,
+                "text-green-300": !hiddenState && marketGraphType === "performance" && performance[address] > 0n,
               })}
             />
             {!isMobile ? <div className="ml-auto">{poolsTabs}</div> : null}
@@ -231,8 +230,8 @@ export function MarketGraphs({
             priceSnapshots={priceRequest.priceSnapshots}
             marketGraphType={marketGraphType}
             aprSnapshots={aprSnapshotsByAddress}
-            hiddenState={isGraphHidden ? (marketToken ? "empty" : "error") : undefined}
-            isLoading={isMarketTokenLoading || chartRequest.isLoading}
+            hiddenState={hiddenState}
+            isLoading={isTokenLoading || chartRequest.isLoading}
             hasError={Boolean(chartRequest.error)}
           />
         </div>

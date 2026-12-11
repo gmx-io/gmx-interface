@@ -241,7 +241,10 @@ export function useGmMarketsApy(
   srcChainId: SourceChainId | undefined,
   { period }: { period: ApyPeriod } | undefined = { period: "total" }
 ): GmGlvTokensAPRResult {
-  const { marketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: false, withGlv: false });
+  const { marketTokensData, error: marketTokensError } = useMarketTokensData(chainId, srcChainId, {
+    isDeposit: false,
+    withGlv: false,
+  });
   const { tokensData } = useTokensDataRequest(chainId, srcChainId);
   const { marketsInfoData: onlyGmMarketsInfoData } = useMarketsInfoRequest(chainId, { tokensData });
   const enabledGlv = isGlvEnabled(chainId);
@@ -353,6 +356,6 @@ export function useGmMarketsApy(
     avgMarketsApy: data?.avgMarketsApy,
     marketsTokensApyData: data?.marketsTokensApyData,
     isLoading,
-    error,
+    error: error ?? (marketTokensData === undefined ? marketTokensError : undefined),
   };
 }

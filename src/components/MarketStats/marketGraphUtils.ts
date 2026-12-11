@@ -8,6 +8,42 @@ const PRICE_GRAPH_Y_AXIS_MAX_DECIMALS = 8;
 
 export type MarketGraphYAxisDomain = [number, number];
 
+export const MARKET_GRAPHS_TYPES = ["performance", "price", "feeApr"] as const;
+
+export type MarketGraphType = (typeof MARKET_GRAPHS_TYPES)[number];
+
+export function getMarketGraphRequestState({
+  marketGraphType,
+  isGlv,
+  hasMarketTokensData,
+  marketTokensError,
+  isPriceInvalid,
+  isPerformanceLoading,
+  isApyLoading,
+}: {
+  marketGraphType: MarketGraphType;
+  isGlv: boolean;
+  hasMarketTokensData: boolean;
+  marketTokensError: Error | undefined;
+  isPriceInvalid: boolean | undefined;
+  isPerformanceLoading: boolean;
+  isApyLoading: boolean;
+}) {
+  const isTokenLoading = !isGlv && !hasMarketTokensData && !marketTokensError;
+  let hiddenState: "empty" | "error" | undefined;
+  if (!isTokenLoading) {
+    if (isPriceInvalid === undefined) hiddenState = "error";
+    else if (isPriceInvalid) hiddenState = "empty";
+  }
+  const isValueLoading =
+    !hiddenState &&
+    (isTokenLoading ||
+      (marketGraphType === "performance" && isPerformanceLoading) ||
+      (marketGraphType === "feeApr" && isApyLoading));
+
+  return { isTokenLoading, hiddenState, isValueLoading };
+}
+
 export function getMarketGraphState({
   hiddenState,
   isLoading,
