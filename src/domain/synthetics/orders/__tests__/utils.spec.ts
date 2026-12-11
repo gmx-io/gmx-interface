@@ -82,6 +82,7 @@ const baseParams = {
   marketsInfoData,
   positionsInfoData: {},
   isSetAcceptablePriceImpactEnabled: false,
+  proDiscountFactor: undefined,
 };
 
 const nextValues = (nextLiqPrice: bigint) => ({ nextLiqPrice }) as NextPositionValues;
@@ -190,6 +191,114 @@ describe("getOrderErrors — resulting position liquidatable at trigger price", 
 
     const action = getAction(result.errors.find((error) => error.key === "resultingLiquidatable"));
     expect(action.props.positionKey).toBe(positionKey);
+  });
+});
+
+describe("getOrderErrors — TP acceptable price", () => {
+  const ACCOUNT = "0x2222222222222222222222222222222222222222";
+  const usd = (value: number) => expandDecimals(value, 30);
+
+  // an ETH market balanced in USD, so the close impact is the same at any price. The contract moves a TP's execution
+  // price by impact / size at the position's entry price; for a whole $100k close that is impact / tokens:
+  // - long opened at $1,000 (100 ETH), TP $2,500, impact −$595: −5.95 = 23.8 bps adverse, signed with 54 bps → fills
+  // - short opened at $3,000 (33.33 ETH), TP $2,000, impact −$680: +20.4 = 102 bps adverse, signed with 97 bps → frozen
+  // - at 1/35 and 1/40 of those factors the impact is −$17: 0.68 bps for the long, 0.85 bps for a short opened at $1,000
+  //   (100 ETH), both signed at the trigger → frozen
+  it.each([
+    {
+      isLong: true,
+      mark: 2_400,
+      entry: 1_000,
+      trigger: 2_500,
+      factor: 35n,
+      longOi: 200_000,
+      shortOi: 1_000_000,
+      signedBps: 54n,
+      warns: false,
+      isWholePosition: false,
+    },
+    {
+      isLong: false,
+      mark: 2_100,
+      entry: 3_000,
+      trigger: 2_000,
+      factor: 40n,
+      longOi: 1_000_000,
+      shortOi: 200_000,
+      signedBps: 97n,
+      warns: true,
+      isWholePosition: true,
+    },
+    {
+      isLong: true,
+      mark: 2_400,
+      entry: 1_000,
+      trigger: 2_500,
+      factor: 1n,
+      longOi: 200_000,
+      shortOi: 1_000_000,
+      signedBps: 0n,
+      warns: true,
+      isWholePosition: false,
+    },
+    {
+      isLong: false,
+      mark: 2_100,
+      entry: 1_000,
+      trigger: 2_000,
+      factor: 1n,
+      longOi: 1_000_000,
+      shortOi: 200_000,
+      signedBps: 0n,
+      warns: true,
+      isWholePosition: false,
+    },
+  ])("long $isLong at entry $entry, TP $trigger with factor $factor signed with $signedBps bps", (c) => {
+    const ethTokens = mockTokensData({ ETH: { prices: { minPrice: usd(c.mark), maxPrice: usd(c.mark) } } });
+    const ethMarket = mockMarketsInfoData(ethTokens, ["ETH-ETH-USDC"], {
+      "ETH-ETH-USDC": {
+        useOpenInterestInTokensForBalance: false,
+        longInterestUsd: usd(c.longOi),
+        shortInterestUsd: usd(c.shortOi),
+        positionImpactFactorNegative: expandDecimals(c.factor, 20),
+        positionImpactFactorPositive: expandDecimals(c.factor, 20),
+      },
+    })["ETH-ETH-USDC"];
+    const position = mockPositionInfo(
+      {
+        marketInfo: ethMarket,
+        collateralTokenAddress: ethTokens.USDC.address,
+        account: ACCOUNT,
+        isLong: c.isLong,
+        sizeInUsd: usd(100_000),
+        collateralUsd: usd(10_000),
+      },
+      { sizeInTokens: (expandDecimals(100_000, 18) / BigInt(c.entry)) as bigint }
+    );
+    const triggerPrice = usd(c.trigger);
+    const delta = (triggerPrice * c.signedBps) / 10_000n;
+    const order = makeIncreaseOrder(OrderType.LimitDecrease, {
+      account: ACCOUNT,
+      marketAddress: ethMarket.marketTokenAddress,
+      marketInfo: ethMarket,
+      indexToken: ethMarket.indexToken,
+      initialCollateralTokenAddress: ethTokens.USDC.address,
+      isLong: c.isLong,
+      // a whole-position TP stores MaxUint256
+      sizeDeltaUsd: c.isWholePosition ? 2n ** 256n - 1n : usd(100_000),
+      triggerPrice,
+      acceptablePrice: c.isLong ? triggerPrice - delta : triggerPrice + delta,
+    });
+
+    const result = getOrderErrors({
+      order,
+      marketsInfoData: { [ethMarket.marketTokenAddress]: ethMarket },
+      positionsInfoData: { [position.key]: position },
+      isSetAcceptablePriceImpactEnabled: true,
+      proDiscountFactor: undefined,
+    });
+
+    expect(result.errors.some((e) => e.key === "acceptablePrice")).toBe(c.warns);
   });
 });
 
@@ -769,6 +878,7 @@ describe("getOrderErrors — resulting position margin, end-to-end from order + 
         projection,
         minCollateralUsd,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
         isPnlInLeverage: false,
       }),
       resultingPositionMarginState: getOrderIncreaseResultingPositionMarginState({
@@ -974,6 +1084,7 @@ describe("getOrderIncreaseProjection", () => {
     isSetAcceptablePriceImpactEnabled: true,
     minCollateralUsd: expandDecimals(1, 30),
     userReferralInfo: undefined,
+    proDiscountFactor: undefined,
   };
 
   it("keeps a stop increase a stop instead of pricing it as a limit", () => {
@@ -1005,6 +1116,7 @@ describe("getOrderIncreaseProjection", () => {
       projection,
       minCollateralUsd: baseArgs.minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       isPnlInLeverage: false,
     })!;
 
@@ -1025,6 +1137,7 @@ describe("getOrderIncreaseProjection", () => {
         projection,
         minCollateralUsd: baseArgs.minCollateralUsd,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
         isPnlInLeverage: false,
       })
     ).toBeUndefined();
@@ -1066,6 +1179,7 @@ describe("getOrderIncreaseProjection", () => {
       projection,
       minCollateralUsd: baseArgs.minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       isPnlInLeverage: false,
     });
 
@@ -1091,6 +1205,7 @@ describe("getOrderIncreaseProjection", () => {
       projection,
       minCollateralUsd: baseArgs.minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       isPnlInLeverage: false,
     })!;
 
@@ -1158,6 +1273,7 @@ describe("getOrderIncreaseProjection", () => {
       projection,
       minCollateralUsd: baseArgs.minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       isPnlInLeverage: false,
     })!;
 
@@ -1311,6 +1427,7 @@ describe("getOrderIncreaseProjection — saved swap route", () => {
         projection,
         minCollateralUsd,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
         isPnlInLeverage: false,
       }),
       resultingPositionMarginState: getOrderIncreaseResultingPositionMarginState({
@@ -1338,6 +1455,7 @@ describe("getOrderIncreaseResultingPositionMarginState", () => {
     isSetAcceptablePriceImpactEnabled: false,
     minCollateralUsd: expandDecimals(1, 30),
     userReferralInfo: undefined,
+    proDiscountFactor: undefined,
   };
 
   function makeLosingPosition(sizeInUsd: bigint, valueAtOracle: bigint, collateralUsd: bigint) {

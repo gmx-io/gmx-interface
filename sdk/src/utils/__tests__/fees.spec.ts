@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { USD_DECIMALS } from "configs/factors";
 import { mockMarketsInfoData, mockTokensData, usdToToken } from "test/mock";
 import {
+  capPositionImpactUsdByMaxImpactPool,
   getFundingFactorPerPeriod,
   getPositionFee,
   getPriceImpactForDeposit,
@@ -537,5 +538,73 @@ describe("getPriceImpactForDeposit", () => {
     expect(
       getPriceImpactForDeposit(marketInfo, marketInfo.longToken, marketInfo.shortToken, longUsd, shortUsd)
     ).toEqual({ priceImpactDeltaUsd: expected, balanceWasImproved });
+  });
+});
+
+describe("capPositionImpactUsdByMaxImpactPool", () => {
+  const usd = (value: number) => BigInt(Math.round(value * 100)) * (dollar / 100n);
+  const tokensData = mockTokensData({
+    ETH: { prices: { minPrice: usd(2000), maxPrice: usd(2010) } },
+  });
+  const getMarketInfo = (overrides: Partial<MarketInfo>) =>
+    mockMarketsInfoData(tokensData, ["ETH-ETH-USDC"], {
+      "ETH-ETH-USDC": {
+        // $20 in the impact pool, $500,000 in the market, so 0.01% of it lends $50
+        positionImpactPoolAmount: 10n ** 16n,
+        longPoolAmount: 100n * 10n ** 18n,
+        shortPoolAmount: 300_000n * 10n ** 6n,
+        maxLendableImpactFactor: 10n ** 26n,
+        maxLendableImpactUsd: usd(1000),
+        // $10.05 already lent at the max price
+        lentPositionImpactPoolAmount: 5n * 10n ** 15n,
+        ...overrides,
+      },
+    })["ETH-ETH-USDC"];
+
+  // MarketUtils.capPositiveImpactUsdByPositionImpactPool: the pool pays first, the market lends the rest up to what it
+  // can still lend, $50 - $10.05 = $39.95
+  it.each([
+    { name: "within the pool", impactUsd: usd(15), overrides: {}, expected: usd(15) },
+    { name: "lent", impactUsd: usd(50), overrides: {}, expected: usd(50) },
+    { name: "past the lendable", impactUsd: usd(100), overrides: {}, expected: usd(59.95) },
+    {
+      name: "nothing left to lend",
+      impactUsd: usd(100),
+      overrides: { lentPositionImpactPoolAmount: 3n * 10n ** 16n },
+      expected: usd(20),
+    },
+    { name: "a gmsol market", impactUsd: usd(100), overrides: { tradeMath: "gmsol" as const }, expected: usd(20) },
+    { name: "a negative impact", impactUsd: -usd(100), overrides: {}, expected: -usd(100) },
+  ])("$name", ({ impactUsd, overrides, expected }) => {
+    expect(capPositionImpactUsdByMaxImpactPool(getMarketInfo(overrides), impactUsd)).toBe(expected);
+  });
+});
+
+describe("getPriceImpactForSwap", () => {
+  it("skips the virtual inventory when the pool impact is exactly 0 like the contract TRD-244", () => {
+    const baseMarket = makePriceImpactMarket();
+    const { longToken, shortToken } = baseMarket;
+    // a long-heavy pool without positive impact and a short-heavy virtual inventory
+    const marketInfo = {
+      ...baseMarket,
+      longPoolAmount: usdToToken(2_000_000, longToken),
+      shortPoolAmount: usdToToken(1_000_000, shortToken),
+      virtualPoolAmountForLongToken: usdToToken(1_000_000, longToken),
+      virtualPoolAmountForShortToken: usdToToken(2_000_000, shortToken),
+      swapImpactFactorPositive: 0n,
+      swapImpactFactorNegative: 10n ** 19n,
+      swapImpactExponentFactor: toFactor("200%"),
+    };
+    const virtualInventoryOnly = {
+      ...marketInfo,
+      longPoolAmount: marketInfo.virtualPoolAmountForLongToken,
+      shortPoolAmount: marketInfo.virtualPoolAmountForShortToken,
+      virtualPoolAmountForLongToken: 0n,
+    };
+    const swapShortToLong = (market: MarketInfo) =>
+      getPriceImpactForSwap(market, shortToken, longToken, 100_000n * dollar, -100_000n * dollar);
+
+    expect(swapShortToLong(virtualInventoryOnly).priceImpactDeltaUsd).toBeLessThan(0n);
+    expect(swapShortToLong(marketInfo)).toEqual({ priceImpactDeltaUsd: 0n, balanceWasImproved: true });
   });
 });
