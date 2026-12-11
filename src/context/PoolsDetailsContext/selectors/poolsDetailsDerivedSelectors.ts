@@ -23,6 +23,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { getAreBothCollateralsCrossChain } from "domain/multichain/areBothCollateralsCrossChain";
+import { getIsPoolWithdrawalSwapEnabled } from "domain/synthetics/features/useDisabledFeatures";
 import { getIsPoolClosed, getMintableMarketTokens, isMarketInfo } from "domain/synthetics/markets";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { Mode, Operation } from "domain/synthetics/markets/types";
@@ -107,22 +108,28 @@ const selectPoolsDetailsAreBothCollateralsCrossChain = createSelector((q): boole
   return getAreBothCollateralsCrossChain({ chainId, srcChainId, glvOrMarketAddress });
 });
 
+const selectPoolsDetailsIsWithdrawalSwapEnabled = createSelector((q): boolean => {
+  const isGlv = q(selectPoolsDetailsGlvInfo) !== undefined;
+  const isWithdrawalSwapEnabled = q(selectIsWithdrawalSwapEnabled);
+  const isGlvWithdrawalSwapEnabled = q(selectIsGlvWithdrawalSwapEnabled);
+
+  return getIsPoolWithdrawalSwapEnabled({ isGlv, isWithdrawalSwapEnabled, isGlvWithdrawalSwapEnabled });
+});
+
 export const selectPoolsDetailsAvailableModes = createSelector((q): Mode[] => {
   const operation = q(selectPoolsDetailsOperation);
   const marketInfo = q(selectPoolsDetailsGlvOrMarketInfo);
   const paySource = q(selectPoolsDetailsPaySource);
 
   const areBothCollateralsCrossChain = q(selectPoolsDetailsAreBothCollateralsCrossChain);
-  const glvInfo = q(selectPoolsDetailsGlvInfo);
-  const isGmWithdrawalSwapEnabled = q(selectIsWithdrawalSwapEnabled);
-  const isGlvWithdrawalSwapEnabled = q(selectIsGlvWithdrawalSwapEnabled);
+  const isWithdrawalSwapEnabled = q(selectPoolsDetailsIsWithdrawalSwapEnabled);
 
   return getGmSwapBoxAvailableModes({
     operation,
     market: marketInfo,
     paySource,
     areBothCollateralsCrossChain,
-    isWithdrawalSwapEnabled: glvInfo ? isGlvWithdrawalSwapEnabled : isGmWithdrawalSwapEnabled,
+    isWithdrawalSwapEnabled,
   });
 });
 

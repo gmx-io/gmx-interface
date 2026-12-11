@@ -17,6 +17,19 @@ export type EnabledFeaturesResult = {
   features: FeaturesSettings | undefined;
 };
 
+/** A GLV sale withdraws from its GM market through the WithdrawalHandler, so it needs both switches on */
+export function getIsPoolWithdrawalSwapEnabled({
+  isGlv,
+  isWithdrawalSwapEnabled,
+  isGlvWithdrawalSwapEnabled,
+}: {
+  isGlv: boolean;
+  isWithdrawalSwapEnabled: boolean;
+  isGlvWithdrawalSwapEnabled: boolean;
+}) {
+  return isGlv ? isWithdrawalSwapEnabled && isGlvWithdrawalSwapEnabled : isWithdrawalSwapEnabled;
+}
+
 export function useEnabledFeaturesRequest(chainId: ContractsChainId): EnabledFeaturesResult {
   const { data } = useMulticall(chainId, "useEnabledFeatures", {
     key: [],

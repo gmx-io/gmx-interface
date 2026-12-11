@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SYNTHETICS_MARKET_DEPOSIT_TOKEN_KEY } from "config/localStorage";
 import { getAreBothCollateralsCrossChain } from "domain/multichain/areBothCollateralsCrossChain";
 import { resolveWithdrawalPaySource } from "domain/multichain/resolveWithdrawalPaySource";
+import { getIsPoolWithdrawalSwapEnabled } from "domain/synthetics/features/useDisabledFeatures";
 import { GlvInfoData, MarketsInfoData, useMarketTokensDataRequest } from "domain/synthetics/markets";
 import { isGlvAddress } from "domain/synthetics/markets/glv";
 import { GmPaySource, Mode, Operation, isMode, isOperation } from "domain/synthetics/markets/types";
@@ -289,12 +290,17 @@ export function usePoolsDetailsState({
       }
 
       const isGlv = getByKey(glvData, glvOrMarketAddress) !== undefined;
+      const isPoolWithdrawalSwapEnabled = getIsPoolWithdrawalSwapEnabled({
+        isGlv,
+        isWithdrawalSwapEnabled,
+        isGlvWithdrawalSwapEnabled,
+      });
       const newAvailableModes = getGmSwapBoxAvailableModes({
         operation,
         market: getByKey(marketsInfoData, glvOrMarketAddress),
         paySource,
         areBothCollateralsCrossChain,
-        isWithdrawalSwapEnabled: isGlv ? isGlvWithdrawalSwapEnabled : isWithdrawalSwapEnabled,
+        isWithdrawalSwapEnabled: isPoolWithdrawalSwapEnabled,
       });
 
       if (!newAvailableModes.includes(mode)) {
