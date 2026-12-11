@@ -21,7 +21,6 @@ import {
   getLiquidationPrice,
   getMinCollateralFactorForPosition,
   getMinCollateralUsdForLiquidationPrice,
-  getNetPriceImpactDeltaUsdForDecrease,
   getPositionPnlUsd,
   getTokenAtIndexPrice,
 } from "utils/positions";
@@ -1287,7 +1286,7 @@ function applyAcceptablePrice(p: {
         }
       : marketInfo;
 
-  const { acceptablePriceInfo } = getExecutionPriceForDecrease({
+  const { acceptablePriceInfo, netPriceImpactValues } = getExecutionPriceForDecrease({
     marketInfo: impactMarketInfo,
     isLimit: marketInfo.tradeMath === "gmsol" && isTrigger,
     isLong,
@@ -1302,19 +1301,10 @@ function applyAcceptablePrice(p: {
   values.acceptablePrice = acceptablePriceInfo.acceptablePrice;
   values.acceptablePriceDeltaBps = acceptablePriceInfo.acceptablePriceDeltaBps;
   values.balanceWasImproved = acceptablePriceInfo.balanceWasImproved;
-
-  const totalImpactValues = getNetPriceImpactDeltaUsdForDecrease({
-    marketInfo: impactMarketInfo,
-    sizeInUsd: position?.sizeInUsd ?? 0n,
-    pendingImpactAmount: position?.pendingImpactAmount ?? 0n,
-    sizeDeltaUsd: values.sizeDeltaUsd,
-    priceImpactDeltaUsd: acceptablePriceInfo.priceImpactDeltaUsd,
-  });
-
   values.closePriceImpactDeltaUsd = acceptablePriceInfo.priceImpactDeltaUsd;
-  values.totalPendingImpactDeltaUsd = totalImpactValues.totalImpactDeltaUsd;
-  values.proportionalPendingImpactDeltaUsd = totalImpactValues.proportionalPendingImpactDeltaUsd;
-  values.priceImpactDiffUsd = totalImpactValues.priceImpactDiffUsd;
+  values.totalPendingImpactDeltaUsd = netPriceImpactValues.totalImpactDeltaUsd;
+  values.proportionalPendingImpactDeltaUsd = netPriceImpactValues.proportionalPendingImpactDeltaUsd;
+  values.priceImpactDiffUsd = netPriceImpactValues.priceImpactDiffUsd;
 
   if (isTrigger) {
     if (!isSetAcceptablePriceImpactEnabled || values.triggerOrderType === OrderType.StopLossDecrease) {
