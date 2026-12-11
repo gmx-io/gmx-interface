@@ -38,6 +38,12 @@ export const DEFAULT_MOCK_MARKETS_INFO_DATA: MarketsInfoData = {
 
 const EMPTY_POSITIONS_INFO_DATA: PositionsInfoData = {};
 const EMPTY_ORDERS_INFO_DATA: OrdersInfoData = {};
+const ENABLED_FEATURES: FeaturesSettings = {
+  relayRouterEnabled: true,
+  subaccountRelayRouterEnabled: true,
+  withdrawalSwapEnabled: true,
+  glvWithdrawalSwapEnabled: true,
+};
 const EMPTY_CLAIMS: SyntheticsState["claims"] = {
   accruedPositionPriceImpactFees: [],
   claimablePositionPriceImpactFees: [],
@@ -51,7 +57,7 @@ export type MockSyntheticsStateProviderProps = {
   ordersInfoData?: OrdersInfoData;
   uiFeeFactor?: bigint;
   isFirstOrder?: boolean;
-  features?: FeaturesSettings;
+  features?: Partial<FeaturesSettings>;
   subaccount?: SyntheticsState["subaccountState"]["subaccount"];
   srcChainId?: SourceChainId;
   l1ExpressOrderGasReference?: L1ExpressOrderGasReference;
@@ -185,7 +191,7 @@ export function MockSyntheticsStateProvider({
       confirmationBox: confirmationBoxState,
       poolsDetails,
       // populate if the component under test grows feature-gated or oracle-based behavior
-      features,
+      features: features && { ...ENABLED_FEATURES, ...features },
       uiFlags: undefined,
       gasPaymentTokenAllowance,
       gasPaymentTokensOnchainState: undefined,
