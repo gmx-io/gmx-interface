@@ -1,5 +1,11 @@
-import { chainId, dataStoreAddress, getMarketProps, ParityContext, readReader } from "domain/testUtils/parity/context";
-import { knownIssues, parity, ParityInput } from "domain/testUtils/parity/parity";
+import {
+  chainId,
+  dataStoreAddress,
+  getMarketProps,
+  type ParityContext,
+  readReader,
+} from "domain/testUtils/parity/context";
+import { knownIssues, parity, type ParityInput } from "domain/testUtils/parity/parity";
 import {
   loadUiFeeFactor,
   marketConfigs,
@@ -12,7 +18,7 @@ import {
   getSwapTokens,
   getSwapUsdInAtMinPrice,
   isSwapMarket,
-  SwapCase,
+  type SwapCase,
   swapCases,
 } from "domain/testUtils/parity/swapPricing";
 import { swapImpactPoolAmountKey } from "sdk/configs/dataStore";

@@ -1,11 +1,11 @@
 import { getUncappedTotalImpactUsd } from "domain/testUtils/parity/context";
-import { parity, ParityInput } from "domain/testUtils/parity/parity";
+import { parity, type ParityInput } from "domain/testUtils/parity/parity";
 import {
   bpsOfSize,
   isProDiscountLarger,
   loadMinCollateralUsd,
   loadPositions,
-  ParityPosition,
+  type ParityPosition,
   PRO_TIER_SCENARIO,
 } from "domain/testUtils/parity/positions";
 import { MID_PRICES_SCENARIO, TRADER_PNL_CAP_SCENARIO } from "domain/testUtils/parity/scenarios";
