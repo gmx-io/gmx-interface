@@ -125,12 +125,14 @@ export function getDepositAmounts(p: {
     let shortLegMarketToken = marketToken;
 
     if (values.longTokenUsd > 0) {
-      const swapFeeUsd = p.forShift
+      const swapFeeAmount = p.forShift
         ? 0n
-        : getSwapFee(marketInfo, values.longTokenUsd, priceImpactValues.balanceWasImproved, SwapPricingType.Deposit);
+        : getSwapFee(marketInfo, values.longTokenAmount, priceImpactValues.balanceWasImproved, SwapPricingType.Deposit);
+      const swapFeeUsd = convertToUsd(swapFeeAmount, longToken.decimals, longTokenPrice)!;
       values.swapFeeUsd = values.swapFeeUsd + swapFeeUsd;
 
-      const uiFeeUsd = applyFactor(values.longTokenUsd, uiFeeFactor);
+      const uiFeeAmount = applyFactor(values.longTokenAmount, uiFeeFactor);
+      const uiFeeUsd = convertToUsd(uiFeeAmount, longToken.decimals, longTokenPrice)!;
       values.uiFeeUsd = values.uiFeeUsd + uiFeeUsd;
 
       const longMint = getMarketTokenAmountByCollateral({
@@ -140,8 +142,8 @@ export function getDepositAmounts(p: {
         tokenOut: shortToken,
         amount: values.longTokenAmount,
         priceImpactDeltaUsd: bigMath.mulDiv(priceImpactDeltaUsd, values.longTokenUsd, totalDepositUsd),
-        swapFeeUsd,
-        uiFeeUsd,
+        swapFeeAmount,
+        uiFeeAmount,
         swapFeeReceiverFactor: p.swapFeeReceiverFactor ?? 0n,
       });
       values.marketTokenAmount += longMint.mintAmount;
@@ -156,12 +158,19 @@ export function getDepositAmounts(p: {
     }
 
     if (values.shortTokenUsd > 0) {
-      const swapFeeUsd = p.forShift
+      const swapFeeAmount = p.forShift
         ? 0n
-        : getSwapFee(marketInfo, values.shortTokenUsd, priceImpactValues.balanceWasImproved, SwapPricingType.Deposit);
+        : getSwapFee(
+            marketInfo,
+            values.shortTokenAmount,
+            priceImpactValues.balanceWasImproved,
+            SwapPricingType.Deposit
+          );
+      const swapFeeUsd = convertToUsd(swapFeeAmount, shortToken.decimals, shortTokenPrice)!;
       values.swapFeeUsd = values.swapFeeUsd + swapFeeUsd;
 
-      const uiFeeUsd = applyFactor(values.shortTokenUsd, uiFeeFactor);
+      const uiFeeAmount = applyFactor(values.shortTokenAmount, uiFeeFactor);
+      const uiFeeUsd = convertToUsd(uiFeeAmount, shortToken.decimals, shortTokenPrice)!;
       values.uiFeeUsd = values.uiFeeUsd + uiFeeUsd;
 
       const shortMint = getMarketTokenAmountByCollateral({
@@ -171,8 +180,8 @@ export function getDepositAmounts(p: {
         tokenOut: longToken,
         amount: values.shortTokenAmount,
         priceImpactDeltaUsd: bigMath.mulDiv(priceImpactDeltaUsd, values.shortTokenUsd, totalDepositUsd),
-        swapFeeUsd,
-        uiFeeUsd,
+        swapFeeAmount,
+        uiFeeAmount,
         swapFeeReceiverFactor: p.swapFeeReceiverFactor ?? 0n,
       });
       values.marketTokenAmount += shortMint.mintAmount;
@@ -497,14 +506,11 @@ function getMarketTokenAmountByCollateral(p: {
   tokenOut: TokenData;
   amount: bigint;
   priceImpactDeltaUsd: bigint;
-  swapFeeUsd: bigint;
-  uiFeeUsd: bigint;
+  swapFeeAmount: bigint;
+  uiFeeAmount: bigint;
   swapFeeReceiverFactor: bigint;
 }): { mintAmount: bigint; priceImpactDeltaUsd: bigint; poolValueDeltaUsd: bigint } {
-  const { marketInfo, marketToken, tokenIn, tokenOut, amount, swapFeeUsd, uiFeeUsd, swapFeeReceiverFactor } = p;
-
-  const swapFeeAmount = convertToTokenAmount(swapFeeUsd, tokenIn.decimals, tokenIn.prices.minPrice)!;
-  const uiFeeAmount = convertToTokenAmount(uiFeeUsd, tokenIn.decimals, tokenIn.prices.minPrice)!;
+  const { marketInfo, marketToken, tokenIn, tokenOut, amount, swapFeeAmount, uiFeeAmount, swapFeeReceiverFactor } = p;
 
   let amountInAfterFees = amount - swapFeeAmount - uiFeeAmount;
   let mintAmount = 0n;
