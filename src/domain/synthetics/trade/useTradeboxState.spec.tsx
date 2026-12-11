@@ -5,8 +5,10 @@ import { MemoryRouter, Route, useHistory, useParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getLeverageKey, getSyntheticsTradeOptionsKey } from "config/localStorage";
-import type { OrderInfo } from "domain/synthetics/orders";
+import { selectTradeboxSelectedOrderKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import { getOrderTradeboxKey, type OrderInfo } from "domain/synthetics/orders";
 import { createMockMarketInfo, createMockMarketsData, MOCK_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
+import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { BTC_ADDRESS, BTC_TOKEN, ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import { ARBITRUM, type NetworkId, SOLANA_NETWORK_ID } from "sdk/configs/chains";
 import { OrderType } from "sdk/utils/orders/types";
@@ -87,6 +89,29 @@ describe("useTradeboxState network isolation", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
+  });
+
+  it("selects the swap output as collateral and highlights the active increase order TRD-293", () => {
+    const order = {
+      account: MOCK_ACCOUNT,
+      orderType: OrderType.MarketIncrease,
+      isSwap: false,
+      isTwap: false,
+      isLong: true,
+      marketAddress: MOCK_MARKET_ADDRESS,
+      indexToken: ETH_TOKEN,
+      initialCollateralTokenAddress: USDC_ADDRESS,
+      initialCollateralToken: USDC_TOKEN,
+      swapPath: [MOCK_MARKET_ADDRESS],
+      targetCollateralToken: ETH_TOKEN,
+    } as OrderInfo;
+
+    renderTradebox(ARBITRUM);
+    act(() => tradebox.setActiveOrder(order));
+
+    expect(tradebox.collateralAddress).toBe(ETH_ADDRESS);
+    const state = { ...createMockSyntheticsState({ account: MOCK_ACCOUNT }), tradebox };
+    expect(getOrderTradeboxKey(order)).toBe(selectTradeboxSelectedOrderKey(state));
   });
 
   it("initializes collateral for fresh and restored position forms FESOL-15", () => {
