@@ -5,8 +5,10 @@ export const bigMath = {
   mulDiv(x: bigint, y: bigint, z: bigint, roundUpMagnitude = false) {
     const result = (x * y) / z;
 
-    if (roundUpMagnitude && this.mulmod(x, y, z) > 0n) {
-      return result + 1n;
+    if (roundUpMagnitude && this.mulmod(x, y, z) !== 0n) {
+      const isNegative = x * y < 0n !== z < 0n;
+
+      return isNegative ? result - 1n : result + 1n;
     }
 
     return result;

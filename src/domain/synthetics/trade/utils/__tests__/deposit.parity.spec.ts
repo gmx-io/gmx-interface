@@ -128,10 +128,12 @@ parity("getDepositAmounts <-> Reader.getDepositAmountOut", {
     return { marketTokenAmount };
   },
   fields: {
-    // the app takes the swap and ui fees in USD and converts them at the min price, the contract applies the factors
-    // to the token amounts. The Reader also prices both legs of a two-sided deposit on the starting pool, the app
-    // applies them in sequence as the execution does
-    marketTokenAmount: { toleranceBps: 0.1 },
+    // the Reader prices both legs of a two-sided deposit on the starting pool, the execution and the app mint the
+    // second leg against the pool the first one leaves
+    marketTokenAmount: {
+      toleranceBps: ({ market, testCase }) =>
+        !market.isSameCollaterals && testCase.longTokenAmount > 0n && testCase.shortTokenAmount > 0n ? 0.1 : 0.001,
+    },
   },
   requiredCases: [
     { name: "a deposit with positive impact", when: hasPositiveImpact },
