@@ -33,6 +33,7 @@ import { TwapDuration } from "sdk/utils/twap/types";
 import { MarketsData, MarketsInfoData } from "../markets";
 import { chooseSuitableMarket } from "../markets/chooseSuitableMarket";
 import {
+  getOrderPositionCollateralAddress,
   isLimitOrderType,
   isStopIncreaseOrderType,
   isSwapOrder,
@@ -593,7 +594,7 @@ export function useTradeboxState(
             set(
               draft,
               ["collaterals", order.marketAddress, order.isLong ? "long" : "short"],
-              order.initialCollateralToken
+              getOrderPositionCollateralAddress(order)
             );
           }
         });
