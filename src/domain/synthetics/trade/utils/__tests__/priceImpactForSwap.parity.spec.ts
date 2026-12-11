@@ -2,7 +2,7 @@ import { dataStoreAddress, readReader } from "domain/testUtils/parity/context";
 import { parity } from "domain/testUtils/parity/parity";
 import {
   getMarketWithoutVirtualInventory,
-  getSwapMidUsdIn,
+  getSwapUsdInAtMidPrice,
   getAppSwapPriceImpact,
   getSwapTokens,
   isSwapMarket,
@@ -14,7 +14,7 @@ parity("getPriceImpactForSwap <-> Reader.getSwapPriceImpact, impact before caps"
   markets: isSwapMarket,
   cases: swapCases,
   app: (input) => {
-    const midUsdIn = getSwapMidUsdIn(input);
+    const midUsdIn = getSwapUsdInAtMidPrice(input);
 
     return { priceImpactUsd: getAppSwapPriceImpact(input, midUsdIn).priceImpactDeltaUsd };
   },
@@ -35,13 +35,13 @@ parity("getPriceImpactForSwap <-> Reader.getSwapPriceImpact, impact before caps"
 
     return { priceImpactUsd };
   },
-  fields: { priceImpactUsd: { bpsOf: getSwapMidUsdIn } },
+  fields: { priceImpactUsd: { bpsOf: getSwapUsdInAtMidPrice } },
   requiredCases: [
     {
       name: "a swap where the virtual inventory impact wins",
       when: (input, app) => {
         const poolMarket = getMarketWithoutVirtualInventory(input.market);
-        const midUsdIn = getSwapMidUsdIn(input);
+        const midUsdIn = getSwapUsdInAtMidPrice(input);
         const poolImpact = getAppSwapPriceImpact({ ...input, market: poolMarket }, midUsdIn);
 
         return app.priceImpactUsd !== poolImpact.priceImpactDeltaUsd;

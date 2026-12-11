@@ -10,7 +10,7 @@ import { MARKETS } from "sdk/configs/markets";
 import { hashString } from "sdk/utils/hash";
 import { PRECISION } from "sdk/utils/numbers";
 
-import { chainId, ParityContext, readDataStoreUint, Scenario } from "./context";
+import { chainId, type ParityContext, readDataStoreUint, type Scenario } from "./context";
 
 const MAX_UI_FEE_FACTOR_KEY = hashString("MAX_UI_FEE_FACTOR");
 
@@ -39,14 +39,14 @@ const PNL_CAP_KEYS = [
   MAX_PNL_FACTOR_FOR_WITHDRAWALS_KEY,
 ];
 
-// every token at its mid price, so a known issue about the min or max price can't apply
 export const MID_PRICES_SCENARIO: Scenario = {
   name: "mid prices",
   tickers: (tickers) =>
     tickers.map((ticker) => {
-      const midPrice = String((BigInt(ticker.minPrice) + BigInt(ticker.maxPrice)) / 2n);
+      const midPrice = (BigInt(ticker.minPrice) + BigInt(ticker.maxPrice)) / 2n;
+      const midPriceText = String(midPrice);
 
-      return { ...ticker, minPrice: midPrice, maxPrice: midPrice };
+      return { ...ticker, minPrice: midPriceText, maxPrice: midPriceText };
     }),
 };
 

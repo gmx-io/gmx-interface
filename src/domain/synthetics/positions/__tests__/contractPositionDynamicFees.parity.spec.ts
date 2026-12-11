@@ -1,11 +1,11 @@
-import { loadParityContext, Scenario } from "domain/testUtils/parity/context";
-import { parity, ParityInput } from "domain/testUtils/parity/parity";
+import { loadParityContext, type Scenario } from "domain/testUtils/parity/context";
+import { parity, type ParityInput } from "domain/testUtils/parity/parity";
 import {
   bpsOfSize,
   getCollateralToken,
   loadPositions,
   loadStoredStateFees,
-  ParityPosition,
+  type ParityPosition,
 } from "domain/testUtils/parity/positions";
 import { marketConfigs } from "domain/testUtils/parity/scenarios";
 import { hashData, hashString } from "sdk/utils/hash";
@@ -36,7 +36,6 @@ const FEES_UPDATED_AT_BLOCK_TIME_SCENARIO: Scenario = {
   },
 };
 
-// Funding is in collateral token units, so it is measured against the position size in them
 const getSizeInCollateralTokens = ({ market, testCase: { position } }: ParityInput<ParityPosition>) => {
   const collateral = getCollateralToken(market, position);
 

@@ -24,12 +24,12 @@ import {
   chainId,
   dataStoreAddress,
   loadParityContext,
-  ParityContext,
+  type ParityContext,
   readDataStoreUint,
   readReader,
-  Scenario,
+  type Scenario,
 } from "./context";
-import { ParityInput, usd } from "./parity";
+import { type ParityInput, usd } from "./parity";
 
 // eslint-disable-next-line no-restricted-globals -- test-only helper, never bundled into the client
 const { PARITY_MAX_POSITIONS = "300" } = process.env;
@@ -75,20 +75,31 @@ export const bpsOfSize = {
 export const isProDiscountLarger = ({ testCase: { info } }: ParityInput<ParityPosition>) =>
   info.fees.pro.traderDiscountFactor > info.fees.referral.traderDiscountFactor;
 
-// The stored market fee state getContractPositionDynamicFees takes: the raw DataStore values
 async function readMarketFeeState(ctx: ParityContext, market: MarketInfo) {
-  const { marketTokenAddress: m, longTokenAddress: long, shortTokenAddress: short } = market;
+  const { marketTokenAddress, longTokenAddress, shortTokenAddress } = market;
   const keys = {
-    cumulativeBorrowingFactorLong: cumulativeBorrowingFactorKey(m, true),
-    cumulativeBorrowingFactorShort: cumulativeBorrowingFactorKey(m, false),
-    fundingFeeAmountPerSizeLongLong: fundingFeeAmountPerSizeKey(m, long, true),
-    fundingFeeAmountPerSizeLongShort: fundingFeeAmountPerSizeKey(m, short, true),
-    fundingFeeAmountPerSizeShortLong: fundingFeeAmountPerSizeKey(m, long, false),
-    fundingFeeAmountPerSizeShortShort: fundingFeeAmountPerSizeKey(m, short, false),
-    claimableFundingAmountPerSizeLongLong: claimableFundingAmountPerSizeKey(m, long, true),
-    claimableFundingAmountPerSizeLongShort: claimableFundingAmountPerSizeKey(m, short, true),
-    claimableFundingAmountPerSizeShortLong: claimableFundingAmountPerSizeKey(m, long, false),
-    claimableFundingAmountPerSizeShortShort: claimableFundingAmountPerSizeKey(m, short, false),
+    cumulativeBorrowingFactorLong: cumulativeBorrowingFactorKey(marketTokenAddress, true),
+    cumulativeBorrowingFactorShort: cumulativeBorrowingFactorKey(marketTokenAddress, false),
+    fundingFeeAmountPerSizeLongLong: fundingFeeAmountPerSizeKey(marketTokenAddress, longTokenAddress, true),
+    fundingFeeAmountPerSizeLongShort: fundingFeeAmountPerSizeKey(marketTokenAddress, shortTokenAddress, true),
+    fundingFeeAmountPerSizeShortLong: fundingFeeAmountPerSizeKey(marketTokenAddress, longTokenAddress, false),
+    fundingFeeAmountPerSizeShortShort: fundingFeeAmountPerSizeKey(marketTokenAddress, shortTokenAddress, false),
+    claimableFundingAmountPerSizeLongLong: claimableFundingAmountPerSizeKey(marketTokenAddress, longTokenAddress, true),
+    claimableFundingAmountPerSizeLongShort: claimableFundingAmountPerSizeKey(
+      marketTokenAddress,
+      shortTokenAddress,
+      true
+    ),
+    claimableFundingAmountPerSizeShortLong: claimableFundingAmountPerSizeKey(
+      marketTokenAddress,
+      longTokenAddress,
+      false
+    ),
+    claimableFundingAmountPerSizeShortShort: claimableFundingAmountPerSizeKey(
+      marketTokenAddress,
+      shortTokenAddress,
+      false
+    ),
   };
   const values = await Promise.all(Object.values(keys).map((key) => readDataStoreUint(ctx, key)));
   const entries = Object.keys(keys).map((name, i): [string, bigint] => [name, values[i]]);
@@ -99,7 +110,7 @@ async function readMarketFeeState(ctx: ParityContext, market: MarketInfo) {
 const marketFeeStateRequests = new Map<string, ReturnType<typeof readMarketFeeState>>();
 
 /** getContractPositionDynamicFees over the stored market fee state, the state Reader.isPositionLiquidatable charges */
-export async function loadStoredStateFees(ctx: ParityContext, market: MarketInfo, p: ParityPosition) {
+export async function loadStoredStateFees(ctx: ParityContext, market: MarketInfo, parityPosition: ParityPosition) {
   const requestKey = `${ctx.state} ${market.marketTokenAddress}`;
 
   if (!marketFeeStateRequests.has(requestKey)) {
@@ -107,13 +118,13 @@ export async function loadStoredStateFees(ctx: ParityContext, market: MarketInfo
   }
 
   const marketFeeState = await marketFeeStateRequests.get(requestKey)!;
-  const { collateralTokenAddress, isLong } = p.position;
+  const { collateralTokenAddress, isLong } = parityPosition.position;
 
   return getContractPositionDynamicFees({
-    position: { ...p.info.position.numbers, collateralTokenAddress, isLong },
+    position: { ...parityPosition.info.position.numbers, collateralTokenAddress, isLong },
     marketInfo: market,
     marketFeeState,
-    referralInfo: p.referralInfo,
+    referralInfo: parityPosition.referralInfo,
   });
 }
 
@@ -124,8 +135,9 @@ async function readPositionKeys(ctx: ParityContext) {
     functionName: "getBytes32Count",
     args: [POSITION_LIST_KEY],
   });
+  const pageCount = Number((count + KEYS_PAGE - 1n) / KEYS_PAGE);
   const pages = await Promise.all(
-    Array.from({ length: Number((count + KEYS_PAGE - 1n) / KEYS_PAGE) }, (_, i) =>
+    Array.from({ length: pageCount }, (_, i) =>
       ctx.client.readContract({
         address: dataStoreAddress,
         abi: abis.DataStore,
@@ -256,7 +268,6 @@ function loadAllPositions(ctx: ParityContext) {
   return positionsByContext.get(ctx)!;
 }
 
-/** Open positions of at least $100 from a fixed sample of up to PARITY_MAX_POSITIONS (default 300) position keys */
 export async function loadPositions(market: MarketInfo, ctx: ParityContext): Promise<ParityPosition[]> {
   const positions = await loadAllPositions(ctx);
 
@@ -276,7 +287,6 @@ export function loadMinCollateralUsd(ctx: ParityContext): Promise<bigint> {
 const PRO_TIER = 1n;
 const PRO_DISCOUNT_FACTOR = PRECISION / 2n;
 
-/** Every sampled account gets a pro tier with a 50% closing fee discount */
 export const PRO_TIER_SCENARIO: Scenario = {
   name: "pro tier for every account",
   overrides: async () => {
