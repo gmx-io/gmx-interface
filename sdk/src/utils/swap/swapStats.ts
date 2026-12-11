@@ -37,6 +37,26 @@ export function getSwapCapacityUsd(marketInfo: MarketInfo, isLong: boolean) {
   return capacityUsd;
 }
 
+function getIsSwapOutOfCapacity({
+  marketInfo,
+  isLong,
+  usdInAfterFees,
+  shouldRelaxMaxPoolAmountForTokenIn,
+}: {
+  marketInfo: MarketInfo;
+  isLong: boolean;
+  usdInAfterFees: bigint;
+  shouldRelaxMaxPoolAmountForTokenIn: boolean;
+}) {
+  if (shouldRelaxMaxPoolAmountForTokenIn) {
+    return false;
+  }
+
+  const capacityUsd = getSwapCapacityUsd(marketInfo, isLong);
+
+  return capacityUsd < usdInAfterFees;
+}
+
 export function getSwapPathOutputAddresses(p: {
   marketsInfoData: MarketsInfoData;
   initialCollateralAddress: string;
@@ -273,10 +293,14 @@ export function getSwapStats(p: {
     }
 
     // Approximate if the market would be out of capacity
-    const capacityUsd = getSwapCapacityUsd(marketInfo, isFromLongToShort);
     const swapFeeUsd = getSwapFee(marketInfo, usdIn, false, swapPricingType);
     const usdInAfterFees = usdIn - swapFeeUsd;
-    const isOutCapacity = !shouldRelaxMaxPoolAmountForTokenIn && capacityUsd < usdInAfterFees;
+    const isOutCapacity = getIsSwapOutOfCapacity({
+      marketInfo,
+      isLong: isFromLongToShort,
+      usdInAfterFees,
+      shouldRelaxMaxPoolAmountForTokenIn,
+    });
 
     return {
       swapFeeUsd: 0n,
@@ -363,9 +387,12 @@ export function getSwapStats(p: {
 
   amountOut = convertToTokenAmount(usdOut, tokenOut.decimals, priceOut)!;
 
-  const capacityUsd = getSwapCapacityUsd(marketInfo, isFromLongToShort);
-
-  const isOutCapacity = !shouldRelaxMaxPoolAmountForTokenIn && capacityUsd < usdInAfterFees;
+  const isOutCapacity = getIsSwapOutOfCapacity({
+    marketInfo,
+    isLong: isFromLongToShort,
+    usdInAfterFees,
+    shouldRelaxMaxPoolAmountForTokenIn,
+  });
 
   const liquidity = getAvailableUsdLiquidityForCollateral(marketInfo, !isFromLongToShort);
 
@@ -501,10 +528,14 @@ function getMaxPnlFactorExceededSwapStats(p: {
     return undefined;
   }
 
-  const capacityUsd = getSwapCapacityUsd(marketInfo, isLong);
   const swapFeeUsd = getSwapFee(marketInfo, usdIn, false, swapPricingType);
   const usdInAfterFees = usdIn - swapFeeUsd;
-  const isOutCapacity = !shouldRelaxMaxPoolAmountForTokenIn && capacityUsd < usdInAfterFees;
+  const isOutCapacity = getIsSwapOutOfCapacity({
+    marketInfo,
+    isLong,
+    usdInAfterFees,
+    shouldRelaxMaxPoolAmountForTokenIn,
+  });
 
   return {
     swapFeeUsd: 0n,
