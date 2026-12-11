@@ -1300,14 +1300,20 @@ export function getMinCollateralFactorForPosition(position: PositionInfoLoaded, 
   return minCollateralFactor;
 }
 
-function getFundingAmount(
-  latestFundingAmountPerSize: bigint,
-  positionFundingAmountPerSize: bigint,
-  positionSizeInUsd: bigint
-): bigint {
+function getFundingAmount({
+  latestFundingAmountPerSize,
+  positionFundingAmountPerSize,
+  positionSizeInUsd,
+  roundUpMagnitude,
+}: {
+  latestFundingAmountPerSize: bigint;
+  positionFundingAmountPerSize: bigint;
+  positionSizeInUsd: bigint;
+  roundUpMagnitude: boolean;
+}): bigint {
   const fundingDiffFactor = latestFundingAmountPerSize - positionFundingAmountPerSize;
   // fundingAmountPerSize values are stored with FLOAT_PRECISION_SQRT precision
-  return bigMath.mulDiv(positionSizeInUsd, fundingDiffFactor, PRECISION * FLOAT_PRECISION_SQRT);
+  return bigMath.mulDiv(positionSizeInUsd, fundingDiffFactor, PRECISION * FLOAT_PRECISION_SQRT, roundUpMagnitude);
 }
 
 export type MarketAccrualState = {
@@ -1615,7 +1621,12 @@ export function getContractPositionDynamicFees({
       : marketFeeState.fundingFeeAmountPerSizeShortShort;
   }
 
-  const fundingFeeAmount = getFundingAmount(latestFundingFeeAmountPerSize, position.fundingFeeAmountPerSize, sizeInUsd);
+  const fundingFeeAmount = getFundingAmount({
+    latestFundingAmountPerSize: latestFundingFeeAmountPerSize,
+    positionFundingAmountPerSize: position.fundingFeeAmountPerSize,
+    positionSizeInUsd: sizeInUsd,
+    roundUpMagnitude: true,
+  });
 
   let latestLongTokenClaimableFundingAmountPerSize = accruedFunding?.longTokenClaimableAmountPerSize ?? 0n;
   let latestShortTokenClaimableFundingAmountPerSize = accruedFunding?.shortTokenClaimableAmountPerSize ?? 0n;
@@ -1628,17 +1639,19 @@ export function getContractPositionDynamicFees({
     latestShortTokenClaimableFundingAmountPerSize += marketFeeState.claimableFundingAmountPerSizeShortShort;
   }
 
-  const claimableLongTokenAmount = getFundingAmount(
-    latestLongTokenClaimableFundingAmountPerSize,
-    position.longTokenClaimableFundingAmountPerSize,
-    sizeInUsd
-  );
+  const claimableLongTokenAmount = getFundingAmount({
+    latestFundingAmountPerSize: latestLongTokenClaimableFundingAmountPerSize,
+    positionFundingAmountPerSize: position.longTokenClaimableFundingAmountPerSize,
+    positionSizeInUsd: sizeInUsd,
+    roundUpMagnitude: false,
+  });
 
-  const claimableShortTokenAmount = getFundingAmount(
-    latestShortTokenClaimableFundingAmountPerSize,
-    position.shortTokenClaimableFundingAmountPerSize,
-    sizeInUsd
-  );
+  const claimableShortTokenAmount = getFundingAmount({
+    latestFundingAmountPerSize: latestShortTokenClaimableFundingAmountPerSize,
+    positionFundingAmountPerSize: position.shortTokenClaimableFundingAmountPerSize,
+    positionSizeInUsd: sizeInUsd,
+    roundUpMagnitude: false,
+  });
 
   const { balanceWasImproved } = getPriceImpactForPosition(marketInfo, -sizeInUsd, isLong, {
     fallbackToZero: true,

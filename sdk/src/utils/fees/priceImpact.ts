@@ -23,7 +23,12 @@ import {
   roundUpMagnitudeDivision,
 } from "utils/numbers";
 import { TokenData } from "utils/tokens/types";
-import { convertToTokenAmount, convertToTokenAmountForIncrease, convertToUsd, getMidPrice } from "utils/tokens/utils";
+import {
+  convertToTokenAmount,
+  convertToTokenAmountForIncrease,
+  convertToUsd,
+  getContractMidPrice,
+} from "utils/tokens/utils";
 import { TradeFees } from "utils/trade/types";
 
 export class GmsolPriceImpactError extends Error {
@@ -210,7 +215,7 @@ export function getPriceImpactForPosition(
       throw new Error(`Missing sizeDeltaInTokens for token-OI decrease market ${marketInfo.marketTokenAddress}`);
     }
 
-    const midPrice = getMidPrice(marketInfo.indexToken.prices);
+    const midPrice = getContractMidPrice(marketInfo.indexToken);
     const sizeDeltaInTokens =
       opts.sizeDeltaInTokens ??
       (midPrice > 0n
@@ -320,7 +325,7 @@ function getVirtualInventoryForPositionImpact(marketInfo: MarketInfo) {
     virtualInventory = convertToUsd(
       marketInfo.virtualInventoryForPositionsInTokens,
       marketInfo.indexToken.decimals,
-      getMidPrice(marketInfo.indexToken.prices)
+      getContractMidPrice(marketInfo.indexToken)
     )!;
   }
 
@@ -566,8 +571,8 @@ export function getNextPoolAmountsParams(p: {
 }) {
   const { longToken, shortToken, longPoolAmount, shortPoolAmount, longDeltaUsd, shortDeltaUsd } = p;
 
-  const longPrice = p.tradeMath === "gmsol" ? getGmsolMidPrice(longToken) : getMidPrice(longToken.prices);
-  const shortPrice = p.tradeMath === "gmsol" ? getGmsolMidPrice(shortToken) : getMidPrice(shortToken.prices);
+  const longPrice = p.tradeMath === "gmsol" ? getGmsolMidPrice(longToken) : getContractMidPrice(longToken);
+  const shortPrice = p.tradeMath === "gmsol" ? getGmsolMidPrice(shortToken) : getContractMidPrice(shortToken);
 
   const longPoolUsd = convertToUsd(longPoolAmount, longToken.decimals, longPrice)!;
   const shortPoolUsd = convertToUsd(shortPoolAmount, shortToken.decimals, shortPrice)!;

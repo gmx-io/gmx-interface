@@ -7,7 +7,6 @@ import type { MarketInfo } from "sdk/utils/markets/types";
 import { PRECISION } from "sdk/utils/numbers";
 import { getExecutionPriceForDecrease } from "sdk/utils/positions/utils";
 import { getMarkPrice } from "sdk/utils/prices";
-import { convertToUsd } from "sdk/utils/tokens/utils";
 import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
 
 type DecreaseCase = ParityPosition & { sizeDeltaUsd: bigint };
@@ -63,14 +62,6 @@ function getAppDecrease({ market, testCase: { position, sizeDeltaUsd } }: Decrea
 
 const bpsOfSizeDelta = { bpsOf: ({ testCase }: DecreaseInput) => testCase.sizeDeltaUsd };
 
-// bigMath.mulDiv ignores roundUpMagnitude for negative values: (x * y) % z is negative for a negative x, so the round
-// up never applies and the proportional pending impact is one index token unit short
-const bpsOfSizeDeltaWithinIndexTokenUnit = {
-  ...bpsOfSizeDelta,
-  toleranceUnits: ({ market: { indexToken } }: DecreaseInput) =>
-    convertToUsd(1n, indexToken.decimals, indexToken.prices.maxPrice)!,
-};
-
 parity("getExecutionPriceForDecrease <-> Reader.getExecutionPrice, decrease", {
   markets: (market) => !market.isSpotOnly,
   cases: decreaseCases,
@@ -105,9 +96,9 @@ parity("getExecutionPriceForDecrease <-> Reader.getExecutionPrice, decrease", {
   },
   fields: {
     priceImpactUsd: bpsOfSizeDelta,
-    priceImpactDiffUsd: bpsOfSizeDeltaWithinIndexTokenUnit,
+    priceImpactDiffUsd: bpsOfSizeDelta,
     executionPrice: {},
-    totalImpactUsd: bpsOfSizeDeltaWithinIndexTokenUnit,
+    totalImpactUsd: bpsOfSizeDelta,
     balanceWasImproved: {},
   },
   requiredCases: [

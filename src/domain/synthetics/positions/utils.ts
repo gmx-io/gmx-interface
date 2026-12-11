@@ -31,6 +31,7 @@ export function parseContractPositionInfo(positionInfo: ContractPositionInfo): P
   const { position, fees, basePnlUsd, positionValueInUsd } = positionInfo;
   const { addresses, numbers, flags } = position;
   const { account, market: marketAddress, collateralToken: collateralTokenAddress } = addresses;
+  const realizedPnlNumbers = "realizedPnlUsd" in numbers ? numbers : undefined;
 
   return {
     key: getPositionKey(account, marketAddress, collateralTokenAddress, flags.isLong),
@@ -49,10 +50,10 @@ export function parseContractPositionInfo(positionInfo: ContractPositionInfo): P
     claimableLongTokenAmount: fees.funding.claimableLongTokenAmount,
     claimableShortTokenAmount: fees.funding.claimableShortTokenAmount,
     pendingImpactAmount: numbers.pendingImpactAmount,
-    realizedUncappedPnlUsd: numbers.realizedUncappedPnlUsd,
-    realizedPnlUsd: numbers.realizedPnlUsd,
-    cappedPnlPoolTokenAmount: numbers.cappedPnlPoolTokenAmount,
-    cappedPnlAllowancePerPrice: numbers.cappedPnlAllowancePerPrice,
+    realizedUncappedPnlUsd: realizedPnlNumbers?.realizedUncappedPnlUsd,
+    realizedPnlUsd: realizedPnlNumbers?.realizedPnlUsd,
+    cappedPnlPoolTokenAmount: realizedPnlNumbers?.cappedPnlPoolTokenAmount,
+    cappedPnlAllowancePerPrice: realizedPnlNumbers?.cappedPnlAllowancePerPrice,
     pnl: basePnlUsd,
     positionFeeAmount: fees.positionFeeAmount,
     traderDiscountAmount: fees.referral.traderDiscountAmount,

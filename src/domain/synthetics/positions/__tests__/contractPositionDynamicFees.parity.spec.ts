@@ -73,7 +73,6 @@ parity("getContractPositionDynamicFees <-> Reader.getPositionInfo, pending fees 
   },
   fields: {
     pendingBorrowingFeesUsd: bpsOfSize,
-    // getFundingAmount floors the funding fee amount, the contract rounds it up
-    fundingFeeAmount: { bpsOf: getSizeInCollateralTokens, toleranceUnits: 1n },
+    fundingFeeAmount: { bpsOf: getSizeInCollateralTokens },
   },
 });
