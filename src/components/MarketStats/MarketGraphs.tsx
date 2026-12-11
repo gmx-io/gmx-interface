@@ -17,7 +17,7 @@ import { POOLS_TIME_RANGE_OPTIONS, convertPoolsTimeRangeToPeriod } from "domain/
 import { PoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
 import { usePriceSnapshots } from "domain/synthetics/markets/usePriceSnapshots";
 import { getIsPoolTokenPriceInvalid } from "domain/synthetics/markets/utils";
-import { TokensData, getMidPrice } from "domain/synthetics/tokens";
+import { getMidPrice } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
 import { useLocalizedMap } from "lib/i18n";
 import {
@@ -60,21 +60,20 @@ const getGraphValue = ({
   performance,
   marketsTokensApyData,
   glvApyInfoData,
-  marketTokensData,
+  tokenPrice,
 }: {
   marketGraphType: MarketGraphType;
   glvOrMarketInfo: GlvOrMarketInfo;
   performance: Record<string, bigint>;
   marketsTokensApyData: MarketTokensAPRData | undefined;
   glvApyInfoData: MarketTokensAPRData | undefined;
-  marketTokensData: TokensData | undefined;
+  tokenPrice: bigint | undefined;
 }) => {
   const isGlv = isGlvInfo(glvOrMarketInfo);
   const address = isGlv ? glvOrMarketInfo.glvTokenAddress : glvOrMarketInfo.marketTokenAddress;
   const apy = isGlv
     ? getByKey(glvApyInfoData, glvOrMarketInfo.glvTokenAddress)
     : getByKey(marketsTokensApyData, glvOrMarketInfo.marketTokenAddress);
-  const tokenPrice = marketTokensData?.[address]?.prices.minPrice;
   const marketPerformance = performance[address];
   const valuesMap: Record<MarketGraphType, string | NumberPart[] | undefined> = {
     performance: marketPerformance
@@ -109,7 +108,11 @@ export function MarketGraphs({
     error: apyError,
   } = useGmMarketsApy(chainId, srcChainId, { period: timeRange });
 
-  const { marketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: true, withGlv: true });
+  const { marketTokensData, error: marketTokensError } = useMarketTokensData(chainId, srcChainId, {
+    isDeposit: true,
+    withGlv: false,
+    enabled: !isGlv,
+  });
 
   const { performance, isLoading: isPerformanceLoading } = usePerformanceAnnualized({
     chainId,
@@ -139,7 +142,7 @@ export function MarketGraphs({
 
   const marketToken = isGlv ? glvOrMarketInfo.glvToken : getByKey(marketTokensData, address);
   // wait for the token too, otherwise an invalid-price pool flashes its broken values while loading
-  const isMarketTokenLoading = !isGlv && marketTokensData === undefined;
+  const isMarketTokenLoading = !isGlv && marketTokensData === undefined && !marketTokensError;
   const isGraphHidden =
     !isMarketTokenLoading && (marketToken === undefined || getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken));
 
@@ -147,7 +150,7 @@ export function MarketGraphs({
 
   const isValueLoadingByType: Record<MarketGraphType, boolean> = {
     performance: isPerformanceLoading,
-    price: marketTokensData === undefined,
+    price: isMarketTokenLoading,
     feeApr: isApyLoading,
   };
 
@@ -212,7 +215,7 @@ export function MarketGraphs({
                       performance,
                       glvApyInfoData,
                       marketsTokensApyData,
-                      marketTokensData,
+                      tokenPrice: marketToken?.prices.minPrice,
                     })
               }
               isLoading={!isGraphHidden && (isMarketTokenLoading || isValueLoadingByType[marketGraphType])}
@@ -228,7 +231,7 @@ export function MarketGraphs({
             priceSnapshots={priceRequest.priceSnapshots}
             marketGraphType={marketGraphType}
             aprSnapshots={aprSnapshotsByAddress}
-            isChartHidden={isGraphHidden}
+            hiddenState={isGraphHidden ? (marketToken ? "empty" : "error") : undefined}
             isLoading={isMarketTokenLoading || chartRequest.isLoading}
             hasError={Boolean(chartRequest.error)}
           />
@@ -310,7 +313,7 @@ const GraphChart = ({
   priceSnapshots,
   marketGraphType,
   aprSnapshots,
-  isChartHidden,
+  hiddenState,
   isLoading,
   hasError,
 }: {
@@ -318,7 +321,7 @@ const GraphChart = ({
   priceSnapshots: PriceSnapshot[];
   marketGraphType: MarketGraphType;
   aprSnapshots: AprSnapshot[];
-  isChartHidden: boolean;
+  hiddenState: "empty" | "error" | undefined;
   isLoading: boolean;
   hasError: boolean;
 }) => {
@@ -377,7 +380,7 @@ const GraphChart = ({
     [marketGraphType, yAxisDomain]
   );
 
-  const state = getMarketGraphState({ isChartHidden, isLoading, hasError, points: data.length });
+  const state = getMarketGraphState({ hiddenState, isLoading, hasError, points: data.length });
 
   if (state !== "ready") {
     return (

@@ -9,17 +9,17 @@ const PRICE_GRAPH_Y_AXIS_MAX_DECIMALS = 8;
 export type MarketGraphYAxisDomain = [number, number];
 
 export function getMarketGraphState({
-  isChartHidden,
+  hiddenState,
   isLoading,
   hasError,
   points,
 }: {
-  isChartHidden: boolean;
+  hiddenState: "empty" | "error" | undefined;
   isLoading: boolean;
   hasError: boolean;
   points: number;
 }) {
-  if (isChartHidden) return "empty";
+  if (hiddenState) return hiddenState;
   if (isLoading) return "loading";
   if (points >= MIN_GRAPH_POINTS) return "ready";
   return hasError ? "error" : "empty";
