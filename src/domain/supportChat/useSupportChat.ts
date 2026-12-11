@@ -43,19 +43,19 @@ function setIntercomBootId(bootId: number | undefined) {
   intercomBootListeners.forEach((listener) => listener());
 }
 
-function subscribeIntercomBoot(listener: () => void) {
+export function subscribeIntercomBoot(listener: () => void) {
   intercomBootListeners.add(listener);
   return () => {
     intercomBootListeners.delete(listener);
   };
 }
 
-function getIntercomBootId() {
+export function getIntercomBootId() {
   return intercomBootId;
 }
 
 export function useSupportChat() {
-  const { shouldShowSupportChat, shouldOpenChatOnBoot } = useShowSupportChat();
+  const { shouldShowSupportChat, shouldOpenChatOnBoot, isSolana } = useShowSupportChat();
   const { themeMode } = useTheme();
   const themeModeRef = useRef(themeMode);
   themeModeRef.current = themeMode;
@@ -78,7 +78,7 @@ export function useSupportChat() {
       hide_default_launcher: true,
       hide_notifications: false,
       user_id: supportChatUserId,
-      Environment: "EVM",
+      Environment: isSolana ? "SOLANA" : "EVM",
       // theme goes into the boot settings: update({ theme_mode }) during the boot window
       // suppresses the initial unread count delivery in the Intercom widget
       theme_mode: themeToIntercomTheme(themeModeRef.current),
@@ -110,7 +110,7 @@ export function useSupportChat() {
       shutdown();
       setIntercomBootId(undefined);
     };
-  }, [shouldShowSupportChat, shouldOpenChatOnBoot, setSupportChatUnreadCount]);
+  }, [shouldShowSupportChat, shouldOpenChatOnBoot, isSolana, setSupportChatUnreadCount]);
 
   useEffect(() => {
     if (!shouldShowSupportChat) {

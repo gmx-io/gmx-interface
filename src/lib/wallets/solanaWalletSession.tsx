@@ -13,6 +13,8 @@ export type SolanaWalletList = {
 
 export type SolanaWalletSession = {
   address: string | undefined;
+  /** Name of the connected wallet (e.g. Phantom). */
+  walletId: string | undefined;
   disconnect: (() => Promise<void>) | undefined;
   isRestoring: boolean;
 };
@@ -23,6 +25,7 @@ export type SolanaWalletSessionContextValue = SolanaWalletSession & {
 
 const defaultSession: SolanaWalletSessionContextValue = {
   address: undefined,
+  walletId: undefined,
   disconnect: undefined,
   isRestoring: false,
   rememberConnectedWallet: () => undefined,
