@@ -17,12 +17,12 @@ export function getGmSwapBoxAvailableModes({
     return [Mode.Single];
   }
 
-  if (operation === Operation.Withdrawal && !isWithdrawalSwapEnabled) {
-    return [Mode.Pair];
-  }
-
   if (paySource === "sourceChain" && !areBothCollateralsCrossChain) {
     return [Mode.Single];
+  }
+
+  if (operation === Operation.Withdrawal && !isWithdrawalSwapEnabled) {
+    return [Mode.Pair];
   }
 
   return [Mode.Single, Mode.Pair];

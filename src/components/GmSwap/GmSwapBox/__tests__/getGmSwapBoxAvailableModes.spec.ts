@@ -44,9 +44,34 @@ describe("getGmSwapBoxAvailableModes", () => {
       isWithdrawalSwapEnabled: false,
       expected: [Mode.Single],
     },
-  ])("$name", ({ operation, market, isWithdrawalSwapEnabled, expected }) => {
-    expect(
-      getGmSwapBoxAvailableModes({ operation, market, paySource: "settlementChain", isWithdrawalSwapEnabled })
-    ).toEqual(expected);
-  });
+    {
+      name: "a source chain sale of a pool with one bridgeable token while withdrawal swaps are switched off",
+      operation: Operation.Withdrawal,
+      market: TWO_TOKEN_MARKET,
+      paySource: "sourceChain" as const,
+      areBothCollateralsCrossChain: false,
+      isWithdrawalSwapEnabled: false,
+      expected: [Mode.Single],
+    },
+  ])(
+    "$name",
+    ({
+      operation,
+      market,
+      paySource = "settlementChain" as const,
+      areBothCollateralsCrossChain,
+      isWithdrawalSwapEnabled,
+      expected,
+    }) => {
+      const modes = getGmSwapBoxAvailableModes({
+        operation,
+        market,
+        paySource,
+        areBothCollateralsCrossChain,
+        isWithdrawalSwapEnabled,
+      });
+
+      expect(modes).toEqual(expected);
+    }
+  );
 });
