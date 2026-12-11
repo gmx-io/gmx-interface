@@ -1,10 +1,34 @@
+import { t } from "@lingui/macro";
 import { Component, Suspense, createContext, lazy, useContext, useState, type ReactNode } from "react";
+
+import { SOLANA_WALLET_LOCAL_STORAGE_KEY } from "config/localStorage";
+import { Storage } from "lib/storage/Storage";
 
 export type SolanaConnectedWallet = {
   address: string;
   walletId: string;
-  disconnect: () => Promise<void>;
+  kind: "external" | "embedded";
+  // Only present for accounts that can sign mainnet v0 transactions without broadcasting.
+  signTransaction: ((transaction: Uint8Array) => Promise<Uint8Array>) | undefined;
+  signAllTransactions?: ((transactions: Uint8Array[]) => Promise<Uint8Array[]>) | undefined;
 };
+
+export function getUnsupportedSolanaSignerMessage() {
+  return t`Switch to a wallet that can sign Solana v0 transactions without sending them`;
+}
+
+export type SolanaWalletSelection = Pick<SolanaConnectedWallet, "kind" | "address" | "walletId"> & { userId?: string };
+
+export function getRememberedSolanaWallet() {
+  return new Storage<{ walletId: string; selection: SolanaWalletSelection }>(
+    SOLANA_WALLET_LOCAL_STORAGE_KEY
+  ).getState();
+}
+
+export function getRememberedSolanaWalletId() {
+  const { selection, walletId } = getRememberedSolanaWallet();
+  return selection?.walletId ?? walletId;
+}
 
 export type SolanaWalletList = {
   ready: boolean;
@@ -15,16 +39,26 @@ export type SolanaWalletSession = {
   address: string | undefined;
   disconnect: (() => Promise<void>) | undefined;
   isRestoring: boolean;
+  selection?: SolanaWalletSelection;
+  signTransaction?: SolanaConnectedWallet["signTransaction"];
+  signAllTransactions?: SolanaConnectedWallet["signAllTransactions"];
 };
 
 export type SolanaWalletSessionContextValue = SolanaWalletSession & {
-  rememberConnectedWallet: (walletId: string | undefined) => void;
+  wallets: SolanaConnectedWallet[];
+  ready: boolean;
+  createEmbeddedWallet?: () => Promise<string>;
+  rememberConnectedWallet: (selection: SolanaWalletSelection) => void;
 };
 
 const defaultSession: SolanaWalletSessionContextValue = {
   address: undefined,
   disconnect: undefined,
   isRestoring: false,
+  signTransaction: undefined,
+  signAllTransactions: undefined,
+  wallets: [],
+  ready: false,
   rememberConnectedWallet: () => undefined,
 };
 
