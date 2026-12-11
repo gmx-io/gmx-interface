@@ -6097,6 +6097,10 @@ msgstr ""
 msgid "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
 msgstr ""
 
+#: src/components/SettingsModal/TradingSettings.tsx
+msgid "Express needs {gasPaymentTokensText} in your Wallet. Wrap {nativeTokenSymbol} to {wrappedNativeTokenSymbol}, or swap or bridge one of them."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Pending GMX approval..."
 msgstr ""
@@ -7844,6 +7848,10 @@ msgstr ""
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Your funds are safe in LayerZero on the destination chain. Retry the receive transaction in LayerZero Scan or contact support."
+msgstr ""
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Enable <0>Express Trading</0> in settings for better reliability.<1/><2/>Or try again in a few minutes."
 msgstr ""
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
@@ -14292,6 +14300,10 @@ msgstr ""
 #: src/domain/synthetics/orders/utils.tsx
 #: src/domain/synthetics/positions/utils.ts
 msgid "trigger"
+msgstr ""
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Try again in a few minutes."
 msgstr ""
 
 #: src/pages/UiPage/BannerTest.tsx

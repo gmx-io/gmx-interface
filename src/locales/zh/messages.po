@@ -6097,6 +6097,10 @@ msgstr "GMX 非官方交易群"
 msgid "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
 msgstr "买入 {gmOrGlvLabel} 失败。您的资金安全存放在您的 GMX Account 中。请切换至结算链并前往 {indexName} 池买入您的 {gmOrGlvLabel} 代币。"
 
+#: src/components/SettingsModal/TradingSettings.tsx
+msgid "Express needs {gasPaymentTokensText} in your Wallet. Wrap {nativeTokenSymbol} to {wrappedNativeTokenSymbol}, or swap or bridge one of them."
+msgstr "Express 需要您钱包中有 {gasPaymentTokensText}。请将 {nativeTokenSymbol} 包装为 {wrappedNativeTokenSymbol}，或兑换、跨链桥接其中一种。"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Pending GMX approval..."
 msgstr "等待 GMX 授权中..."
@@ -7845,6 +7849,10 @@ msgstr "One-Click Trading 需要针对当前网络进行一次性签名。为其
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Your funds are safe in LayerZero on the destination chain. Retry the receive transaction in LayerZero Scan or contact support."
 msgstr "您的资金安全存放在目标链上的 LayerZero 中。请在 LayerZero Scan 中重试接收交易或联系客服。"
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Enable <0>Express Trading</0> in settings for better reliability.<1/><2/>Or try again in a few minutes."
+msgstr "在设置中启用 <0>Express Trading</0> 以获得更高可靠性。<1/><2/>或几分钟后重试。"
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgid "Pending"
@@ -14293,6 +14301,10 @@ msgstr "{label}"
 #: src/domain/synthetics/positions/utils.ts
 msgid "trigger"
 msgstr "触发"
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Try again in a few minutes."
+msgstr "请几分钟后重试。"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Insufficient liquidity in the WETH-USDC pool. Select a different pool."

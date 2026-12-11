@@ -395,6 +395,8 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     gasLimit: bigint | undefined;
     executionFeeBufferBps: number;
     expressOrdersEnabled: boolean;
+    isExpress?: boolean;
+    editGasEstimate?: { gasPrice: bigint; gasLimit: bigint };
   }) =>
     renderText(
       getInsufficientExecutionFeeToastContent({
@@ -402,9 +404,10 @@ describe("getInsufficientExecutionFeeToastContent", () => {
         executionFee: p.executionFee,
         chainId: ARBITRUM,
         executionFeeBufferBps: p.executionFeeBufferBps,
-        isExpress: false,
+        isExpress: p.isExpress ?? false,
         estimatedExecutionFee: p.gasLimit === undefined ? undefined : p.executionFee,
         estimatedExecutionGasLimit: p.gasLimit,
+        editGasEstimate: p.editGasEstimate,
         txUrl: undefined,
         errorMessage: undefined,
         shouldOfferExpress: !p.expressOrdersEnabled,
@@ -448,4 +451,85 @@ describe("getInsufficientExecutionFeeToastContent", () => {
 
     expect(text).toContain("Increase the max network fee buffer in settings");
   });
+
+  // reverted Arbitrum fork transactions; the relay row reuses the second one
+  it.each([
+    {
+      name: "Express off, suggests Express or a retry",
+      minExecutionFee: 2148933256218000n,
+      executionFee: 232398813083400n,
+      gasLimit: 4130991n,
+      expressOrdersEnabled: false,
+      shows: "Or try again in a few minutes.",
+      hides: "buffer to",
+    },
+    {
+      name: "Express on and the order sent as a Classic transaction, suggests a retry",
+      minExecutionFee: 2842467472194000n,
+      executionFee: 318438451071600n,
+      gasLimit: 5464203n,
+      expressOrdersEnabled: true,
+      shows: "Try again in a few minutes.",
+      hides: "Express Trading",
+    },
+    {
+      name: "Express relay failure, keeps the buffer hint",
+      minExecutionFee: 2842467472194000n,
+      executionFee: 318438451071600n,
+      gasLimit: 5464203n,
+      expressOrdersEnabled: true,
+      isExpress: true,
+      shows: "buffer to",
+      hides: "Try again",
+    },
+  ])("a buffer above the settings limit: $name TRD-334", ({ shows, hides, ...p }) => {
+    const text = renderToast({ ...p, executionFeeBufferBps: 3000 });
+
+    expect(text).toContain(shows);
+    expect(text).not.toContain(hides);
+  });
+
+  // Arbitrum Classic: 10,000,000 wei base gas price plus a 30,000,000 wei allowance.
+  it.each([
+    { bufferBps: 3000, expressOn: false, paidPrice: 43_000_000n, minPrice: 139_500_000n, shows: "buffer to 1000%" },
+    { bufferBps: 3000, expressOn: false, paidPrice: 43_000_000n, minPrice: 139_501_000n, shows: "Or try again" },
+    { bufferBps: 3000, expressOn: true, paidPrice: 44_000_000n, minPrice: 140_000_000n, shows: "buffer to 995%" },
+    { bufferBps: 0, expressOn: false, paidPrice: 40_000_000n, minPrice: 139_501_000n, shows: "Or try again" },
+    { bufferBps: 0, expressOn: false, paidPrice: 40_000_000n, minPrice: 139_500_000n, shows: "buffer in settings" },
+  ])("suggests $shows at gas price $minPrice, buffer $bufferBps bps and Express $expressOn TRD-334", (row) => {
+    const gasLimit = 4_000_000n;
+    const text = renderToast({
+      minExecutionFee: row.minPrice * gasLimit,
+      executionFee: row.paidPrice * gasLimit,
+      gasLimit,
+      executionFeeBufferBps: row.bufferBps,
+      expressOrdersEnabled: row.expressOn,
+    });
+
+    expect(text).toContain(row.shows);
+  });
+
+  it.each([
+    { storedFee: 4_123_486n * 1_000_000_000n, topUp: 4_123_486n * 330_000_000n },
+    { storedFee: 4_123_486n * 2_500_000_000n, topUp: 0n },
+  ])(
+    "keeps the settings hint up to 1000% for a Classic edit with a $topUp wei top-up TRD-334",
+    ({ storedFee, topUp }) => {
+      const gasLimit = 4_123_486n;
+      const edit = {
+        executionFee: storedFee + topUp,
+        gasLimit: undefined,
+        executionFeeBufferBps: 3000,
+        expressOrdersEnabled: false,
+        editGasEstimate: { gasPrice: 1_330_000_000n, gasLimit },
+      };
+
+      for (const price of [10_970_000_000n, 10_980_000_000n]) {
+        expect(renderToast({ ...edit, minExecutionFee: price * gasLimit })).toContain("buffer in settings");
+      }
+      const aboveLimit = renderToast({ ...edit, minExecutionFee: 10_980_100_000n * gasLimit });
+      expect(aboveLimit).toContain("Or try again in a few minutes.");
+      expect(aboveLimit).not.toContain("network fee buffer");
+    }
+  );
 });
