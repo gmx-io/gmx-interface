@@ -254,6 +254,27 @@ describe("adaptive EIP-7702 signing", () => {
     expect(helperToastInfoMock).not.toHaveBeenCalled();
   });
 
+  it("admits a guarded smart-wallet signature on its verification chain and restores the original chain", async () => {
+    getAccountTypeMock.mockResolvedValue(AccountType.SmartAccount);
+    const validate = (internalChainId?: number) => {
+      if (chainState.chainId !== (internalChainId ?? BASE)) throw new Error("unexpected wallet chain");
+    };
+    await expect(
+      signTypedData({
+        signer: walletOnBase,
+        domain,
+        types,
+        typedData: { value: 1n },
+        verificationChainId: ARBITRUM,
+        validateBeforeSign: validate,
+        validateOnSwitchedChain: validate,
+      })
+    ).resolves.toBe(SIGNATURE_FROM_ARBITRUM);
+    expect(typedDataRequestCount(walletOnBase)).toBe(0);
+    expect(typedDataRequestCount(walletOnArbitrum)).toBe(1);
+    expect(switchedChainIds()).toEqual([ARBITRUM, BASE]);
+  });
+
   it("asks a not deployed smart wallet to sign again with its deployment in the relay params on 2.2.1 contracts", async () => {
     const wallet = makeWallet(SIGNATURE_OF_NOT_DEPLOYED_WALLET);
     const relayParams = makeRelayParams(ARBITRUM_SEPOLIA);

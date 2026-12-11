@@ -294,7 +294,7 @@ export function SettingsContextProvider({ children }: { children: ReactNode }) {
     [chainId, DISABLE_ORDER_VALIDATION_KEY],
     false
   );
-  if (!isDevelopment()) {
+  if (!isDevelopment() || !expressSupported) {
     savedShouldDisableValidationForTesting = false;
     setSavedShouldDisableValidationForTesting = noop;
   }
