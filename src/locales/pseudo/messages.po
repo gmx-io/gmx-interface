@@ -9086,6 +9086,8 @@ msgstr ""
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
 msgstr ""
 
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Unable to refresh rate history. Showing previously loaded data."
 #: src/pages/Stats/statsTabs.ts
 msgid "GMX token"
 msgstr ""
@@ -9239,6 +9241,10 @@ msgstr ""
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Off"
+msgstr ""
+
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Rate history available from {historyStartDate}."
 msgstr ""
 
 #: src/components/TradeBox/TradeBox.tsx
