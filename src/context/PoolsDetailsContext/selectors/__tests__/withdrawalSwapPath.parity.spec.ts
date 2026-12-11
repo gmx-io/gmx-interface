@@ -97,7 +97,8 @@ async function simulateWithdrawal(input: WithdrawalSwapInput) {
     ],
   });
   const payload = [
-    ...getCreateWithdrawalMulticallPayload(chainId, {
+    ...getCreateWithdrawalMulticallPayload({
+      chainId,
       marketTokenAmount: testCase.marketTokenAmount,
       params: {
         addresses: {

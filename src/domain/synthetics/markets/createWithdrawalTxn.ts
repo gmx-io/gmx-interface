@@ -21,10 +21,15 @@ import { simulateExecuteTxn } from "../orders/simulateExecuteTxn";
 import type { TokensData } from "../tokens";
 import type { CreateWithdrawalParams } from "./types";
 
-export function getCreateWithdrawalMulticallPayload(
-  chainId: ContractsChainId,
-  { params, marketTokenAmount }: { params: CreateWithdrawalParams; marketTokenAmount: bigint }
-) {
+export function getCreateWithdrawalMulticallPayload({
+  chainId,
+  params,
+  marketTokenAmount,
+}: {
+  chainId: ContractsChainId;
+  params: CreateWithdrawalParams;
+  marketTokenAmount: bigint;
+}) {
   const withdrawalVaultAddress = getContract(chainId, "WithdrawalVault");
 
   const multicall = [
@@ -90,9 +95,10 @@ export async function createWithdrawalTxn({
   walletCallsBatch?: WalletCallsBatch;
 }): Promise<Pick<WalletTxnResult, "transactionHash">> {
   const contract = new ethers.Contract(getContract(chainId, "ExchangeRouter"), abis.ExchangeRouter, signer);
+
   await validateSignerAddress(signer, params.addresses.receiver);
 
-  const encodedPayload = getCreateWithdrawalMulticallPayload(chainId, { params, marketTokenAmount });
+  const encodedPayload = getCreateWithdrawalMulticallPayload({ chainId, params, marketTokenAmount });
 
   const simulationPromise = !skipSimulation
     ? simulateExecuteTxn(chainId, {
