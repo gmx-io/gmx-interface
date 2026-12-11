@@ -36,7 +36,7 @@ export function useSidecarOrderPayloads() {
       return undefined;
     }
 
-    const getPayloadSizeDeltaUsd = (entry: (typeof createSltpEntries)[number] | (typeof updateSltpEntries)[number]) => {
+    const getPayloadSizeDeltaUsd = (entry: (typeof createSltpEntries)[number]) => {
       const amounts = entry.increaseAmounts || entry.decreaseAmounts;
       const isFullClose = Boolean(entry.decreaseAmounts) && entry.percentage?.value === MAX_PERCENTAGE;
 
@@ -73,7 +73,7 @@ export function useSidecarOrderPayloads() {
         indexTokenAddress: marketInfo.indexTokenAddress,
         orderKey: order.key,
         orderType: order.orderType,
-        sizeDeltaUsd: getPayloadSizeDeltaUsd(entry),
+        sizeDeltaUsd: order.sizeDeltaUsd,
         triggerPrice: amounts.triggerPrice ?? 0n,
         acceptablePrice: amounts.acceptablePrice ?? 0n,
         minOutputAmount: 0n,

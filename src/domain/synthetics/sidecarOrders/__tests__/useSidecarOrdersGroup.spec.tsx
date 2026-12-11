@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { USD_DECIMALS } from "config/factors";
 import type { PositionOrderInfo } from "domain/synthetics/orders";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { expandDecimals } from "lib/numbers";
+import { DecreasePositionSwapType } from "sdk/utils/orders/types";
 
 const { selectorValues } = vi.hoisted(() => ({
   selectorValues: new Map<string, unknown>(),
@@ -21,6 +23,9 @@ vi.mock("context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeb
   makeSelectTradeboxSidecarOrdersTotalPercentage: () => "totalPercentage",
   selectTradeboxSidecarEntriesSetIsUntouched: "setIsUntouched",
   selectTradeboxSidecarOrdersTotalSizeUsd: "totalSizeUsd",
+  selectTradeboxSidecarOrdersExistingLimitEntries: "existingLimitEntries",
+  selectTradeboxSidecarOrdersExistingSlEntries: "existingSlEntries",
+  selectTradeboxSidecarOrdersExistingTpEntries: "existingTpEntries",
 }));
 
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
@@ -28,11 +33,19 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   useSelector: (key: string) => selectorValues.get(key),
 }));
 
-import type { InitialEntry, SidecarSlTpOrderEntry } from "../types";
+import type { InitialEntry, SidecarOrderEntryGroupBase, SidecarSlTpOrderEntry } from "../types";
+import { useSidecarOrdersChanged } from "../useSidecarOrdersChanged";
 import { useSidecarOrdersGroup } from "../useSidecarOrdersGroup";
-import { getDefaultEntry, getDefaultEntryField, MAX_PERCENTAGE, PERCENTAGE_DECIMALS } from "../utils";
+import {
+  getDefaultEntry,
+  getDefaultEntryField,
+  MAX_PERCENTAGE,
+  PERCENTAGE_DECIMALS,
+  prepareInitialEntries,
+} from "../utils";
 
-const POSITION_SIZE_USD = expandDecimals(2000, USD_DECIMALS);
+const usd = (value: number) => expandDecimals(value, USD_DECIMALS);
+const POSITION_SIZE_USD = usd(2000);
 const oldOrder = { key: "0xold" } as PositionOrderInfo;
 const newOrder = { key: "0xnew" } as PositionOrderInfo;
 
@@ -65,27 +78,48 @@ const newPositionOrderEntries: InitialEntry[] = [
   },
 ];
 
-function renderGroup(entry: SidecarSlTpOrderEntry, initialEntries?: InitialEntry[]) {
-  const view: { entries: SidecarSlTpOrderEntry[]; carryOver?: (options: { keepTypedPrice: boolean }) => void } = {
-    entries: [entry],
+function renderGroup(entry: SidecarSlTpOrderEntry | undefined, initialEntries?: InitialEntry[]) {
+  const view = { entries: entry ? [entry] : [] } as {
+    entries: SidecarSlTpOrderEntry[];
+    group: SidecarOrderEntryGroupBase<SidecarSlTpOrderEntry>;
+    rerender: () => void;
   };
 
   function Harness() {
-    const [entries, setEntries] = useState<SidecarSlTpOrderEntry[]>([entry]);
+    const [entries, setEntries] = useState<SidecarSlTpOrderEntry[]>(entry ? [entry] : []);
     view.entries = entries;
     selectorValues.set("ordersState", [entries, setEntries]);
-    view.carryOver = useSidecarOrdersGroup<SidecarSlTpOrderEntry>({
+    view.group = useSidecarOrdersGroup<SidecarSlTpOrderEntry>({
       prefix: "tp",
       errorHandler: keepEntry,
       initialEntries,
       canAddEntry: false,
-    }).carryOver;
+    });
     return null;
   }
 
-  render(<Harness />);
+  const { rerender } = render(<Harness />);
+  view.rerender = () => rerender(<Harness />);
 
   return view;
+}
+
+function getStopEntries(sizeDeltaUsd: bigint, overrides: Partial<PositionOrderInfo> = {}) {
+  const order = {
+    key: "0xsl",
+    sizeDeltaUsd,
+    triggerPrice: usd(2700),
+    decreasePositionSwapType: DecreasePositionSwapType.SwapPnlTokenToCollateralToken,
+    autoCancel: false,
+    ...overrides,
+  } as PositionOrderInfo;
+
+  return prepareInitialEntries({
+    positionOrders: [order],
+    sort: "desc",
+    positionSizeUsd: POSITION_SIZE_USD,
+    onlyFullPositionClose: true,
+  });
 }
 
 beforeEach(() => {
@@ -134,7 +168,7 @@ describe("useSidecarOrdersGroup carryOver", () => {
   ])("$name PRO-4416", ({ entry, initialEntries, keepTypedPrice, expected }) => {
     const group = renderGroup(entry, initialEntries);
 
-    act(() => group.carryOver!({ keepTypedPrice }));
+    act(() => group.group.carryOver({ keepTypedPrice }));
 
     expect(
       group.entries.map((result) => ({
@@ -144,5 +178,72 @@ describe("useSidecarOrdersGroup carryOver", () => {
         sizeUsd: result.sizeUsd.value,
       }))
     ).toEqual([expected]);
+  });
+});
+
+describe("useSidecarOrdersGroup trigger price edit", () => {
+  it.each([
+    { name: "fixed order", sizeDeltaUsd: usd(2000), totals: [3000, 3500], expected: usd(2000) },
+    {
+      name: "fixed order above the increased position",
+      sizeDeltaUsd: usd(2500),
+      totals: [2300, 3000],
+      expected: usd(2500),
+    },
+  ])("keeps the coverage of a $name when only its price is edited during an increase TRD-306", (row) => {
+    selectorValues.set("isUntouched", true);
+    selectorValues.set("setIsUntouched", (_: string, value: boolean) => selectorValues.set("isUntouched", value));
+    selectorValues.set("totalSizeUsd", usd(row.totals[0]));
+    const group = renderGroup(undefined, getStopEntries(row.sizeDeltaUsd));
+
+    act(() => group.group.updateEntry(group.entries[0].id, "price", "2750"));
+    selectorValues.set("totalSizeUsd", usd(row.totals[1]));
+    group.rerender();
+
+    expect(group.entries[0].sizeUsd.value).toBe(row.expected);
+  });
+});
+
+describe("useSidecarOrdersChanged", () => {
+  it.each([
+    {
+      name: "a fixed stop changed to a full close at the same price",
+      before: getStopEntries(POSITION_SIZE_USD),
+      after: getStopEntries(FULL_POSITION_CLOSE_SIZE_DELTA_USD),
+    },
+    {
+      name: "a full-close stop recreated under a new key at the same price",
+      before: getStopEntries(FULL_POSITION_CLOSE_SIZE_DELTA_USD),
+      after: getStopEntries(FULL_POSITION_CLOSE_SIZE_DELTA_USD, { key: "0xsl-recreated" }),
+    },
+    {
+      name: "a stop switched to split receive at the same price",
+      before: getStopEntries(FULL_POSITION_CLOSE_SIZE_DELTA_USD),
+      after: getStopEntries(FULL_POSITION_CLOSE_SIZE_DELTA_USD, {
+        decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
+      }),
+    },
+    {
+      name: "a stop switched to auto-cancel at the same price",
+      before: getStopEntries(FULL_POSITION_CLOSE_SIZE_DELTA_USD),
+      after: getStopEntries(FULL_POSITION_CLOSE_SIZE_DELTA_USD, { autoCancel: true }),
+    },
+  ])("notices $name TRD-306", ({ before, after }) => {
+    const changes: boolean[] = [];
+    selectorValues.set("existingLimitEntries", []);
+    selectorValues.set("existingTpEntries", []);
+    selectorValues.set("existingSlEntries", before);
+
+    function Harness() {
+      changes.push(useSidecarOrdersChanged());
+      return null;
+    }
+
+    const { rerender } = render(<Harness />);
+    rerender(<Harness />);
+    selectorValues.set("existingSlEntries", after);
+    rerender(<Harness />);
+
+    expect(changes.slice(1)).toEqual([false, true]);
   });
 });

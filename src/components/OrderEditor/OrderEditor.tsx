@@ -119,7 +119,12 @@ import {
 } from "domain/synthetics/trade/utils/warnings";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { TokensRatioAndSlippage } from "domain/tokens";
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, getPositionCloseSizeDeltaUsdForDisplay } from "domain/tpsl/utils";
+import {
+  FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+  getPositionCloseSizeDeltaUsdForDisplay,
+  getPositionCloseSizeDeltaUsdForPayload,
+  isFullPositionCloseSizeDeltaUsd,
+} from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
@@ -528,7 +533,13 @@ export function OrderEditor(p: Props) {
         isTriggerDecrease &&
         nextSizeDeltaUsd ===
           getPositionCloseSizeDeltaUsdForDisplay(positionOrder.sizeDeltaUsd, existingPosition?.sizeInUsd);
-      const updateSizeDeltaUsd = isMarginDeposit ? 0n : keepStoredSize ? positionOrder.sizeDeltaUsd : nextSizeDeltaUsd;
+      const isFullClose =
+        isTriggerDecrease && isFullPositionCloseSizeDeltaUsd(nextSizeDeltaUsd, existingPosition?.sizeInUsd);
+      const updateSizeDeltaUsd = isMarginDeposit
+        ? 0n
+        : keepStoredSize
+          ? positionOrder.sizeDeltaUsd
+          : getPositionCloseSizeDeltaUsdForPayload(nextSizeDeltaUsd, isFullClose);
 
       return {
         createOrderParams: [],
