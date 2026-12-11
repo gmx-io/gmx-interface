@@ -1569,7 +1569,7 @@ describe("TWAP close parts and the position's auto-cancel slots", () => {
     expect(built.map(({ orderPayload }) => (orderPayload.autoCancel ? "1" : "0")).join("")).toBe(expected);
     expect(built.every(({ params, orderPayload }) => params.autoCancel === orderPayload.autoCancel)).toBe(true);
 
-    // the contract cancels the auto-cancel parts on any full close, a market close cancels the rest itself
+    // only parts without auto-cancel need a separate cancellation after a full close
     const closeTwap = twap(built.map(({ orderPayload }) => orderPayload.autoCancel));
     const closeParts: OrderInfo[] = closeTwap.orders;
     expect(getTwapClosePartsWithoutAutoCancel([closeTwap]).map((part) => closeParts.indexOf(part))).toEqual(

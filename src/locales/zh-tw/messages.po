@@ -914,6 +914,10 @@ msgstr "訂單成交價格"
 msgid "Trading on Solana may be temporarily unavailable. Our team is working to resolve the issue."
 msgstr "Solana 上的交易可能暫時無法使用。我們的團隊正在解決此問題。"
 
+#: src/components/PositionSeller/PositionSeller.tsx
+msgid "After the position closes, cancel any remaining TWAP parts in Orders."
+msgstr "平倉後，請在「訂單」中取消剩餘的 TWAP 子訂單。"
+
 #: src/components/AllowedSwapSlippageInputRowImpl/AllowedSwapSlippageInputRowImpl.tsx
 msgid "Current swap impact: {0}. Add a 1% buffer for better execution."
 msgstr "目前兌換影響：{0}。增加 1% 的緩衝以改善成交。"
@@ -8604,6 +8608,10 @@ msgstr "您推薦的交易者完成的交易筆數"
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "Share your referral card"
 msgstr "分享您的推薦卡"
+
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Cancel remaining TWAP parts"
+msgstr "取消剩餘的 TWAP 子訂單"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"

@@ -110,7 +110,6 @@ import {
   buildTwapOrdersPayloads,
   CreateOrderTxnParams,
   DecreasePositionOrderParams,
-  getCancelOrderParams,
 } from "sdk/utils/orderTransactions";
 import { TradeMode } from "sdk/utils/trade";
 import { getIsValidTwapParams } from "sdk/utils/twap";
@@ -314,7 +313,7 @@ export function PositionSeller() {
     () => (isMarket && decreaseAmounts?.isFullClose ? getTwapCloseOrders(positionOrders) : EMPTY_ARRAY),
     [isMarket, decreaseAmounts?.isFullClose, positionOrders]
   );
-  const twapClosePartsToCancel = useMemo(() => getTwapClosePartsWithoutAutoCancel(twapCloseOrders), [twapCloseOrders]);
+  const manualTwapCloseParts = useMemo(() => getTwapClosePartsWithoutAutoCancel(twapCloseOrders), [twapCloseOrders]);
   const maxAutoCancelOrders = useSelector(selectMaxAutoCancelOrders);
   const twapCloseAutoCancelSlots = useMemo(
     () => getTwapCloseAutoCancelSlots(positionOrders, maxAutoCancelOrders),
@@ -494,7 +493,7 @@ export function PositionSeller() {
     return {
       createOrderParams,
       updateOrderParams: [],
-      cancelOrderParams: [...marginDepositCancelParams, ...twapClosePartsToCancel.flatMap(getCancelOrderParams)],
+      cancelOrderParams: marginDepositCancelParams,
     };
   }, [
     account,
@@ -511,7 +510,6 @@ export function PositionSeller() {
     isMarket,
     isTwap,
     marginDepositCancelParams,
-    twapClosePartsToCancel,
     twapCloseAutoCancelSlots,
     marketsInfoData,
     numberOfParts,
@@ -780,6 +778,9 @@ export function PositionSeller() {
         metricId: metricData.metricId,
         requestId: metricData.requestId,
         slippageInputId,
+        twapExitCleanup: manualTwapCloseParts.length
+          ? { chainId, orderKeys: manualTwapCloseParts.map((part) => part.key) }
+          : undefined,
         actionName: "Close Position",
         collateralSymbol: position?.collateralToken?.symbol,
         requestedReceiveTokenAddress: isUsdgChosenInsteadOfUsdc ? usdgConversionTokenAddress : receiveToken.address,
@@ -1329,11 +1330,15 @@ export function PositionSeller() {
 
                 {twapCloseOrders.length > 0 && (
                   <AlertInfoCard hideClose>
-                    <Plural
-                      value={twapCloseOrders.length}
-                      one="Closing will also cancel the remaining parts of your TWAP order."
-                      other="Closing will also cancel the remaining parts of your # TWAP orders."
-                    />
+                    {manualTwapCloseParts.length > 0 ? (
+                      <Trans>After the position closes, cancel any remaining TWAP parts in Orders.</Trans>
+                    ) : (
+                      <Plural
+                        value={twapCloseOrders.length}
+                        one="Closing will also cancel the remaining parts of your TWAP order."
+                        other="Closing will also cancel the remaining parts of your # TWAP orders."
+                      />
+                    )}
                   </AlertInfoCard>
                 )}
 
