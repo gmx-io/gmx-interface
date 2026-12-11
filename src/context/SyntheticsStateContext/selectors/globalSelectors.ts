@@ -78,10 +78,11 @@ export const selectIsRelayRouterEnabled = makeSelectEnabledFeature("relayRouterE
 export const selectIsSubaccountRelayRouterEnabled = makeSelectEnabledFeature("subaccountRelayRouterEnabled");
 
 // still loading counts as on, so a sale is not forced to Pair on every page load
-export const selectIsWithdrawalSwapEnabled = createSelector((q) => q(selectFeatures)?.withdrawalSwapEnabled !== false);
-export const selectIsGlvWithdrawalSwapEnabled = createSelector(
-  (q) => q(selectFeatures)?.glvWithdrawalSwapEnabled !== false
-);
+const makeSelectFeatureEnabledWhileLoading = (feature: keyof FeaturesSettings) =>
+  createSelector((q) => q(selectFeatures)?.[feature] !== false);
+
+export const selectIsWithdrawalSwapEnabled = makeSelectFeatureEnabledWhileLoading("withdrawalSwapEnabled");
+export const selectIsGlvWithdrawalSwapEnabled = makeSelectFeatureEnabledWhileLoading("glvWithdrawalSwapEnabled");
 
 export const selectBlockTimestampData = (s: SyntheticsState) => s.globals.blockTimestampData;
 
