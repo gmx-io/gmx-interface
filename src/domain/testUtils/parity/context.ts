@@ -5,7 +5,7 @@ import {
   custom,
   http,
   numberToHex,
-  PublicClient,
+  type PublicClient,
 } from "viem";
 
 import { abis } from "sdk/abis";
@@ -32,7 +32,7 @@ export const dataStoreAddress = getContract(chainId, "DataStore");
 const readerAddress = getContract(chainId, "SyntheticsReader");
 const readerAbi = [...getAbi(chainId, "SyntheticsReader"), ...abis.CustomErrors];
 
-export type DataStoreOverrides = { uint: [key: string, value: bigint][] };
+type DataStoreOverrides = { uint: [key: string, value: bigint][] };
 
 export type Scenario = {
   name: string;
@@ -57,9 +57,13 @@ export const LIVE_STATE = "live state";
 
 // DataStore keeps uintValues in the mapping at slot 0
 function getDataStoreStateOverride({ uint }: DataStoreOverrides) {
-  const stateDiff = Object.fromEntries(
-    uint.map(([key, value]) => [hashData(["bytes32", "uint256"], [key, 0n]), numberToHex(value, { size: 32 })])
-  );
+  const slotValues = uint.map(([key, value]) => {
+    const slot = hashData(["bytes32", "uint256"], [key, 0n]);
+    const slotValue = numberToHex(value, { size: 32 });
+
+    return [slot, slotValue];
+  });
+  const stateDiff = Object.fromEntries(slotValues);
 
   return { [dataStoreAddress]: { stateDiff } };
 }
