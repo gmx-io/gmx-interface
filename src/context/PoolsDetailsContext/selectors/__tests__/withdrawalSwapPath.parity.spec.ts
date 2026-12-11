@@ -2,12 +2,12 @@ import { encodeFunctionData, formatUnits, numberToHex, zeroAddress } from "viem"
 
 import { getCreateWithdrawalMulticallPayload } from "domain/synthetics/markets/createWithdrawalTxn";
 import { Mode, Operation } from "domain/synthetics/markets/types";
-import { getSimulationPrices } from "domain/synthetics/orders/simulation";
+import { getSimulationPrices, SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS } from "domain/synthetics/orders/simulation";
 import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState";
-import { chainId, loadMarketToken, ParityContext } from "domain/testUtils/parity/context";
-import { parity, ParityInput, usd } from "domain/testUtils/parity/parity";
+import { chainId, loadMarketToken, type ParityContext } from "domain/testUtils/parity/context";
+import { parity, type ParityInput, usd } from "domain/testUtils/parity/parity";
 import {
-  getErc20Overrides,
+  getErc20BalanceAndAllowanceOverrides,
   getSimulationRevert,
   getTransferredAmountTo,
   traceCall,
@@ -81,8 +81,7 @@ const getAppSwapPath = (input: WithdrawalSwapInput) => {
 async function simulateWithdrawal(input: WithdrawalSwapInput) {
   const { ctx, market, testCase } = input;
   const swapPath = getAppSwapPath(input);
-  // the price timestamp simulateExecuteTxn uses
-  const priceTimestamp = ctx.blockTimestamp + 120n;
+  const priceTimestamp = ctx.blockTimestamp + SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS;
   const simulateExecuteData = encodeFunctionData({
     abi: abis.SimulationRouter,
     functionName: "simulateExecuteLatestWithdrawal",
@@ -97,7 +96,8 @@ async function simulateWithdrawal(input: WithdrawalSwapInput) {
     ],
   });
   const payload = [
-    ...getCreateWithdrawalMulticallPayload(chainId, {
+    ...getCreateWithdrawalMulticallPayload({
+      chainId,
       marketTokenAmount: testCase.marketTokenAmount,
       params: {
         addresses: {
@@ -118,7 +118,7 @@ async function simulateWithdrawal(input: WithdrawalSwapInput) {
     }),
     encodeSimulationRouterExternalCall(getContract(chainId, "SimulationRouter"), simulateExecuteData),
   ];
-  const marketTokenOverrides = await getErc20Overrides(ctx, {
+  const marketTokenOverrides = await getErc20BalanceAndAllowanceOverrides(ctx, {
     token: market.marketTokenAddress,
     account: ACCOUNT,
     amount: testCase.marketTokenAmount,

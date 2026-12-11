@@ -6,32 +6,39 @@
  * is pending at the capture. An order size executes when SimulationRouter.simulateExecuteLatestOrder reaches
  * EndOfOracleSimulation.
  */
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   createPublicClient,
+  createTestClient,
   createWalletClient,
   encodeFunctionData,
   http,
   keccak256,
   maxUint256,
   numberToHex,
+  type PublicClient,
   zeroAddress,
   zeroHash,
 } from "viem";
 import { describe, it } from "vitest";
 
+import { SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS } from "domain/synthetics/orders/simulation";
 import type { ContractPositionInfo } from "domain/synthetics/positions/types";
 import { parseContractPositionInfo } from "domain/synthetics/positions/utils";
 import {
   chainId,
   dataStoreAddress,
   loadParityContext,
-  ParityContext,
+  type ParityContext,
   readDataStoreUint,
   readReader,
 } from "domain/testUtils/parity/context";
-import { getErc20Overrides, getSimulationRevert, traceCall } from "domain/testUtils/parity/simulation";
+import {
+  getErc20BalanceAndAllowanceOverrides,
+  getSimulationRevert,
+  traceCall,
+} from "domain/testUtils/parity/simulation";
 import { abis } from "sdk/abis";
 import { getViemChain } from "sdk/configs/chains";
 import { getContract } from "sdk/configs/contracts";
@@ -48,6 +55,7 @@ import {
   POSITION_LIST_KEY,
   reserveFactorKey,
   totalBorrowingKey,
+  hashedPositionKey,
 } from "sdk/configs/dataStore";
 import { getWrappedToken } from "sdk/configs/tokens";
 import { hashData, hashString } from "sdk/utils/hash";
@@ -56,31 +64,36 @@ import { getContractMarketPrices } from "sdk/utils/markets/utils";
 import { applyFactor } from "sdk/utils/numbers";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 import { encodeSimulationRouterExternalCall } from "sdk/utils/orderTransactions/simulation";
-import { encodeExchangeRouterMulticall } from "sdk/utils/orderTransactions/utils";
+import { encodeExchangeRouterMulticall, type ExchangeRouterCall } from "sdk/utils/orderTransactions/utils";
 import { getPositionInfo } from "sdk/utils/positions/utils";
 import type { TokenData } from "sdk/utils/tokens/types";
 import { convertToContractPrice, convertToContractTokenPrices } from "sdk/utils/tokens/utils";
 import { getMarketInfoAtIndexPrice } from "sdk/utils/trade/increaseMarginCheck";
 
+import {
+  DEPLOYED_INCREASE_POSITION_UTILS,
+  DEPLOYED_POSITION_UTILS,
+  type Fixture,
+  FIXTURES_DIR,
+  loadMarginFixtures,
+  replaceBigints,
+} from "./marginFixtures";
+
 // eslint-disable-next-line no-restricted-globals -- test-only
 const { CAPTURE_MARGIN_FIXTURES, PARITY_RPC_URL = "" } = process.env;
 
-const FIXTURES_DIR = path.join(__dirname, "fixtures/margin");
 const EXECUTION_FEE = 10n ** 15n;
 const PRECISION_USD = 10n ** 28n;
-const POSITION_UTILS = "0x3bacf30e1f71c3711FA0508BCDFFcBDCde6120C7";
-const INCREASE_POSITION_UTILS = "0x3173404B80bd6fE8C8a9583608247046de3D0621";
-
-const reviver = (_: string, v: any) => (v && typeof v === "object" && "$bigint" in v ? BigInt(v.$bigint) : v);
-const replacer = (_: string, v: any) => (typeof v === "bigint" ? { $bigint: v.toString() } : v);
 
 const positionField = (key: string, name: string) => hashData(["bytes32", "bytes32"], [key, hashString(name)]);
 const fundingKey = (prefix: string, market: string, token: string, isLong: boolean) =>
   hashData(["bytes32", "address", "address", "bool"], [hashString(prefix), market, token, isLong]);
 
+type DataStoreWrite = { functionName: string; args: unknown[] };
+
 const midPrice = (token: TokenData) => (token.prices.minPrice + token.prices.maxPrice) / 2n;
 
-async function getController(client: ReturnType<typeof createPublicClient>) {
+async function getController(client: PublicClient) {
   const roleStore = await client.readContract({
     address: dataStoreAddress,
     abi: [{ name: "roleStore", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] }],
@@ -104,9 +117,7 @@ async function getController(client: ReturnType<typeof createPublicClient>) {
   return controller;
 }
 
-type Template = any;
-
-function scaleByIndex(template: Template, market: MarketInfo) {
+function scaleByIndex(template: Fixture, market: MarketInfo) {
   const oldIndex = template.marketsInfoData[template.market.marketTokenAddress].indexToken as TokenData;
   const ratio = (value: bigint) => (value * midPrice(market.indexToken)) / midPrice(oldIndex);
 
@@ -114,18 +125,23 @@ function scaleByIndex(template: Template, market: MarketInfo) {
 }
 
 // each fixture has its own account: two fixtures can hold the same market, collateral and side
-const getAccount = (template: Template) => `0x${keccak256(new TextEncoder().encode(template.name)).slice(26)}`;
+const getAccount = (template: Fixture) => `0x${keccak256(new TextEncoder().encode(template.name)).slice(26)}`;
 
-async function writePosition(template: Template, market: MarketInfo, live: ParityContext, writeTimestamp: bigint) {
+function getTemplatePosition(template: Fixture) {
+  if (!template.position) {
+    throw new Error(`${template.name} has no position to recapture`);
+  }
+
+  return template.position;
+}
+
+async function writePosition(template: Fixture, market: MarketInfo, live: ParityContext, writeTimestamp: bigint) {
   const account = getAccount(template);
-  const p = template.position;
+  const p = getTemplatePosition(template);
   const scale = scaleByIndex(template, market);
   const entryPrice = scale(p.entryPrice as bigint);
   const sizeInTokens = (p.sizeInUsd * 10n ** BigInt(market.indexToken.decimals)) / entryPrice;
-  const key = hashData(
-    ["address", "address", "address", "bool"],
-    [account, market.marketTokenAddress, p.collateralTokenAddress, p.isLong]
-  );
+  const key = hashedPositionKey(account, market.marketTokenAddress, p.collateralTokenAddress, p.isLong);
   const openInterestUsdKey = openInterestKey(market.marketTokenAddress, p.collateralTokenAddress, p.isLong);
   const openInterestTokensKey = openInterestInTokensKey(market.marketTokenAddress, p.collateralTokenAddress, p.isLong);
   const [
@@ -155,7 +171,7 @@ async function writePosition(template: Template, market: MarketInfo, live: Parit
     ),
   ]);
   const accountPositionListKey = hashData(["bytes32", "address"], [hashString("ACCOUNT_POSITION_LIST"), account]);
-  const calls: { functionName: string; args: unknown[] }[] = [
+  const calls: DataStoreWrite[] = [
     { functionName: "addBytes32", args: [POSITION_LIST_KEY, key] },
     { functionName: "addBytes32", args: [accountPositionListKey, key] },
     { functionName: "setAddress", args: [positionField(key, "ACCOUNT"), account] },
@@ -219,21 +235,22 @@ async function writePosition(template: Template, market: MarketInfo, live: Parit
   return { key, entryPrice, sizeInTokens, calls, additions };
 }
 
-async function sendAsController(calls: { functionName: string; args: unknown[] }[], timestamp: bigint) {
+async function sendAsController(calls: DataStoreWrite[], timestamp: bigint) {
+  const chain = getViemChain(chainId);
   const transport = http(PARITY_RPC_URL);
-  const client = createPublicClient({ chain: getViemChain(chainId), transport });
-  const controller = await getController(client as any);
-  const request = client.request as any;
+  const client = createPublicClient({ chain, transport });
+  const anvil = createTestClient({ mode: "anvil", chain, transport });
+  const controller = await getController(client);
 
-  await request({ method: "anvil_impersonateAccount", params: [controller] });
-  await request({ method: "anvil_setBalance", params: [controller, numberToHex(10n ** 20n)] });
+  await anvil.impersonateAccount({ address: controller });
+  await anvil.setBalance({ address: controller, value: 10n ** 20n });
 
   const wallet = createWalletClient({ chain: getViemChain(chainId), transport, account: controller });
   let nonce = await client.getTransactionCount({ address: controller });
   const hashes: string[] = [];
 
   // every write in one block at the given timestamp, the block the capture then reads
-  await request({ method: "evm_setAutomine", params: [false] });
+  await anvil.setAutomine(false);
 
   for (const call of calls) {
     hashes.push(
@@ -247,9 +264,9 @@ async function sendAsController(calls: { functionName: string; args: unknown[] }
     );
   }
 
-  await request({ method: "evm_setNextBlockTimestamp", params: [numberToHex(timestamp)] });
-  await request({ method: "evm_mine", params: [] });
-  await request({ method: "evm_setAutomine", params: [true] });
+  await anvil.setNextBlockTimestamp({ timestamp });
+  await anvil.mine({ blocks: 1 });
+  await anvil.setAutomine(true);
 
   for (const hash of hashes) {
     const receipt = await client.waitForTransactionReceipt({ hash: hash as `0x${string}` });
@@ -257,7 +274,7 @@ async function sendAsController(calls: { functionName: string; args: unknown[] }
   }
 }
 
-function getOrderPrices(template: Template, market: MarketInfo, triggerPrice: bigint | undefined) {
+function getOrderPrices(template: Fixture, market: MarketInfo, triggerPrice: bigint | undefined) {
   const { marketInfo } = getMarketInfoAtIndexPrice({
     marketInfo: market,
     collateralToken: market.longToken,
@@ -276,7 +293,7 @@ function getOrderPrices(template: Template, market: MarketInfo, triggerPrice: bi
 
 async function simulateIncrease(
   ctx: ParityContext,
-  template: Template,
+  template: Fixture,
   market: MarketInfo,
   sizeDeltaUsd: bigint,
   triggerPrice: bigint | undefined
@@ -286,7 +303,7 @@ async function simulateIncrease(
   const orderVault = getContract(chainId, "OrderVault");
   const payAmount: bigint = order.payAmount;
   const isMarket = order.orderType === OrderType.MarketIncrease;
-  const priceTimestamp = ctx.blockTimestamp + 120n;
+  const priceTimestamp = ctx.blockTimestamp + SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS;
   const prices = getOrderPrices(template, market, triggerPrice);
   const simulateExecuteData = encodeFunctionData({
     abi: abis.SimulationRouter,
@@ -296,7 +313,7 @@ async function simulateIncrease(
   // a WETH payment goes in as ETH through sendWnt, as the app sends it
   const isWethPayment = order.payTokenAddress === getWrappedToken(chainId).address;
   const value = EXECUTION_FEE + (isWethPayment ? payAmount : 0n);
-  const multicall = [
+  const multicall: ExchangeRouterCall[] = [
     { method: "sendWnt", params: [orderVault, value] },
     ...(payAmount > 0n && !isWethPayment
       ? [{ method: "sendTokens", params: [order.payTokenAddress, orderVault, payAmount] }]
@@ -335,7 +352,7 @@ async function simulateIncrease(
       ],
     },
   ];
-  const { encodedMulticall } = encodeExchangeRouterMulticall(chainId, multicall as any);
+  const { encodedMulticall } = encodeExchangeRouterMulticall(chainId, multicall);
   const data = encodeFunctionData({
     abi: abis.ExchangeRouter,
     functionName: "multicall",
@@ -348,7 +365,7 @@ async function simulateIncrease(
   });
   const tokenOverrides =
     payAmount > 0n && !isWethPayment
-      ? await getErc20Overrides(ctx, {
+      ? await getErc20BalanceAndAllowanceOverrides(ctx, {
           token: order.payTokenAddress,
           account: account,
           amount: payAmount,
@@ -371,13 +388,6 @@ async function simulateIncrease(
     : `${trace.error} ${trace.output}`;
 
   return { executes: false as const, reason };
-}
-
-function loadTemplates(): { file: string; template: Template }[] {
-  return readdirSync(FIXTURES_DIR)
-    .filter((f) => f.endsWith(".json"))
-    .sort()
-    .map((file) => ({ file, template: JSON.parse(readFileSync(path.join(FIXTURES_DIR, file), "utf8"), reviver) }));
 }
 
 // the position as the app shows it, from Reader.getPositionInfo
@@ -461,14 +471,14 @@ describe.skipIf(!CAPTURE_MARGIN_FIXTURES)("capture fixtures/margin", () => {
         transport: http(PARITY_RPC_URL),
       }).getBlock();
       const writeTimestamp = latest.timestamp + 1n;
-      const templates = loadTemplates();
+      const templates = loadMarginFixtures();
       const written = await Promise.all(
-        templates.map(({ template }) =>
+        templates.map(({ fixture: template }) =>
           writePosition(template, live.marketsInfoData[template.market.marketTokenAddress], live, writeTimestamp)
         )
       );
       // the markets look updated in the write block: no borrowing or funding is pending at the capture
-      const markets = [...new Set(templates.map(({ template }) => template.market.marketTokenAddress as string))];
+      const markets = [...new Set(templates.map(({ fixture }) => fixture.market.marketTokenAddress))];
       const updatedAtCalls = markets.flatMap((market) => [
         {
           functionName: "setUint",
@@ -502,18 +512,15 @@ describe.skipIf(!CAPTURE_MARGIN_FIXTURES)("capture fixtures/margin", () => {
     async () => {
       const ctx = await loadParityContext();
       const [positionUtilsCode, increasePositionUtilsCode] = await Promise.all(
-        [POSITION_UTILS, INCREASE_POSITION_UTILS].map((address) => ctx.client.getCode({ address }))
+        [DEPLOYED_POSITION_UTILS, DEPLOYED_INCREASE_POSITION_UTILS].map((address) => ctx.client.getCode({ address }))
       );
 
-      for (const { file, template } of loadTemplates()) {
+      for (const { file, fixture: template } of loadMarginFixtures()) {
         const market = ctx.marketsInfoData[template.market.marketTokenAddress];
         const scale = scaleByIndex(template, market);
-        const p = template.position;
+        const p = getTemplatePosition(template);
         const account = getAccount(template);
-        const key = hashData(
-          ["address", "address", "address", "bool"],
-          [account, market.marketTokenAddress, p.collateralTokenAddress, p.isLong]
-        );
+        const key = hashedPositionKey(account, market.marketTokenAddress, p.collateralTokenAddress, p.isLong);
         const { position, minCollateralUsd } = await loadPositionInfo(ctx, key, market);
 
         const triggerPrice = template.order.triggerPrice === null ? undefined : scale(template.order.triggerPrice);
@@ -529,8 +536,8 @@ describe.skipIf(!CAPTURE_MARGIN_FIXTURES)("capture fixtures/margin", () => {
             forkBlock: Number(ctx.blockNumber),
             forkBlockTimestamp: Number(ctx.blockTimestamp),
             capturedAt: new Date().toISOString(),
-            positionUtils: POSITION_UTILS,
-            increasePositionUtils: INCREASE_POSITION_UTILS,
+            positionUtils: DEPLOYED_POSITION_UTILS,
+            increasePositionUtils: DEPLOYED_INCREASE_POSITION_UTILS,
             bytecodeHashes: {
               positionUtils: keccak256(positionUtilsCode!),
               increasePositionUtils: keccak256(increasePositionUtilsCode!),
@@ -547,7 +554,7 @@ describe.skipIf(!CAPTURE_MARGIN_FIXTURES)("capture fixtures/margin", () => {
           flip: { ...flip, probedAt: triggerPrice === undefined ? "mark" : "trigger" },
         };
 
-        writeFileSync(path.join(FIXTURES_DIR, file), JSON.stringify(fixture, replacer, 1) + "\n");
+        writeFileSync(path.join(FIXTURES_DIR, file), JSON.stringify(fixture, replaceBigints, 1) + "\n");
         // eslint-disable-next-line no-console
         console.log(template.name, flip);
       }

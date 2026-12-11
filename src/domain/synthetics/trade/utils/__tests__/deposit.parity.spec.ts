@@ -3,10 +3,10 @@ import {
   dataStoreAddress,
   getMarketProps,
   loadMarketToken,
-  ParityContext,
+  type ParityContext,
   readReader,
 } from "domain/testUtils/parity/context";
-import { parity, ParityInput, usd } from "domain/testUtils/parity/parity";
+import { parity, type ParityInput, usd } from "domain/testUtils/parity/parity";
 import {
   loadSwapFeeReceiverFactor,
   loadUiFeeFactor,

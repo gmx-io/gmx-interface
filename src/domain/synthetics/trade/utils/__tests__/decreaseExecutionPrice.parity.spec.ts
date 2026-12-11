@@ -1,6 +1,6 @@
-import { getUncappedTotalImpactUsd, ParityContext, readExecutionPrice } from "domain/testUtils/parity/context";
-import { parity, ParityInput } from "domain/testUtils/parity/parity";
-import { loadPositions, ParityPosition } from "domain/testUtils/parity/positions";
+import { getUncappedTotalImpactUsd, type ParityContext, readExecutionPrice } from "domain/testUtils/parity/context";
+import { parity, type ParityInput } from "domain/testUtils/parity/parity";
+import { loadPositions, type ParityPosition } from "domain/testUtils/parity/positions";
 import { marketConfigs, MID_PRICES_SCENARIO } from "domain/testUtils/parity/scenarios";
 import { maxPositionImpactFactorKey } from "sdk/configs/dataStore";
 import type { MarketInfo } from "sdk/utils/markets/types";
@@ -26,11 +26,11 @@ const SMALL_NEGATIVE_IMPACT_CAP_SCENARIO = {
 async function decreaseCases(market: MarketInfo, ctx: ParityContext): Promise<DecreaseCase[]> {
   const positions = await loadPositions(market, ctx);
 
-  return positions.flatMap((p) =>
+  return positions.flatMap((parityPosition) =>
     [25n, 50n, 100n].map((percent) => ({
-      ...p,
-      label: `${p.label} close ${percent}%`,
-      sizeDeltaUsd: (p.position.sizeInUsd * percent) / 100n,
+      ...parityPosition,
+      label: `${parityPosition.label} close ${percent}%`,
+      sizeDeltaUsd: (parityPosition.position.sizeInUsd * percent) / 100n,
     }))
   );
 }

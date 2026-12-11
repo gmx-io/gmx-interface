@@ -727,14 +727,9 @@ describe("getIncreaseResultingPositionMarginState — evaluation at the trigger 
     // at the trigger the new tokens are flat and the existing position is in profit
     const atTrigger = increaseAt(triggerPrice, triggerPrice);
     expect(atTrigger?.isLiquidatable).toBe(false);
-    // 70 of margin + 100 of existing profit, minus the token-conversion dust of the new tokens,
-    // and the profit is paid in whole BTC units at the trigger
-    const profitUsd =
-      expandDecimals(100, USD_DECIMALS) - tokenConversionDust(expandDecimals(4_000, USD_DECIMALS), triggerPrice);
-    const profitInBtc = convertToTokenAmount(profitUsd, tokensData.BTC.decimals, triggerPrice)!;
-    expect(atTrigger?.remainingCollateralUsd).toBe(
-      expandDecimals(70, USD_DECIMALS) + convertToUsd(profitInBtc, tokensData.BTC.decimals, triggerPrice)!
-    );
+    // 70 of margin + 100 of profit less the $0.00004 dust of the $4000 increase at 22000, paid in whole BTC units of
+    // $0.00022: 454545 units = $99.9999
+    expect(atTrigger?.remainingCollateralUsd).toBe(expandDecimals(1_699_999, USD_DECIMALS - 4));
   });
 
   it("values an index-token collateral at the evaluation price too", () => {

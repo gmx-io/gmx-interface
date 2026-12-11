@@ -6,7 +6,7 @@ import { bigMath } from "sdk/utils/bigmath";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { expandDecimals, USD_DECIMALS } from "sdk/utils/numbers";
 
-import { getRevertName, LIVE_STATE, loadParityContext, ParityContext, Scenario } from "./context";
+import { getRevertName, LIVE_STATE, loadParityContext, type ParityContext, type Scenario } from "./context";
 
 export type ParityInput<Case> = { ctx: ParityContext; market: MarketInfo; testCase: Case };
 
@@ -43,7 +43,6 @@ export function knownIssues<Case, Fix extends string>(
 type Field<Case> = {
   /** What a bigint difference is measured against, the contract value by default */
   bpsOf?: (input: ParityInput<Case>) => bigint;
-  /** The bigint difference allowed, 0.001 bps by default */
   toleranceBps?: number | ((input: ParityInput<Case>) => number);
   /** A bigint difference allowed in the field's own units: the size of the rounding steps only the contract makes */
   toleranceUnits?: bigint | ((input: ParityInput<Case>) => bigint);
@@ -56,7 +55,6 @@ type ParitySpec<Case extends { label: string }, Out extends Record<string, Value
   cases: (market: MarketInfo, ctx: ParityContext) => Case[] | Promise<Case[]>;
   app: (input: ParityInput<Case>) => Out | Promise<Out>;
   contract: (input: ParityInput<Case>) => Promise<Out>;
-  /** Two bigints compare by their difference in bps, anything else must be equal */
   fields: { [K in keyof Out]: Field<Case> };
   /**
    * Situations the chain state or a scenario must produce at least once. The cases only aim at them, so without this
@@ -72,7 +70,6 @@ type ParitySpec<Case extends { label: string }, Out extends Record<string, Value
   scenarios?: Scenario[];
 };
 
-// The code a run measures, "-dirty" when it has uncommitted changes
 const codeVersion = execFileSync("git", ["describe", "--always", "--dirty"], { encoding: "utf8" }).trim();
 
 type Row = {
@@ -82,8 +79,7 @@ type Row = {
   field: string;
   diffBps: number;
   failure?: string;
-  /** The reasons of the known issues that explain the failure */
-  knownIssues?: string[];
+  explainingReasons?: string[];
 };
 
 const DEFAULT_TOLERANCE_BPS = 0.001;
@@ -95,7 +91,9 @@ export function toBps(delta: bigint, base: bigint) {
     return delta === 0n ? 0 : Infinity;
   }
 
-  return Number((delta * 10n ** 8n) / bigMath.abs(base)) / 10_000;
+  const tenThousandthsOfBps = (delta * 10n ** 8n) / bigMath.abs(base);
+
+  return Number(tenThousandthsOfBps) / 10_000;
 }
 
 const formatValue = (value: Value) => (value === undefined ? "none" : String(value));
@@ -125,7 +123,7 @@ function compareField<Case>(field: Field<Case>, input: ParityInput<Case>, app: V
   return { diffBps: Infinity, failure: `the app says ${formatValue(app)}, the contract says ${formatValue(contract)}` };
 }
 
-function getExplainingIssues<Case>(
+function getExplainingReasons<Case>(
   field: Field<Case>,
   knownIssues: KnownIssues<Case>,
   input: ParityInput<Case>,
@@ -152,12 +150,12 @@ async function compareCase<Case extends { label: string }, Out extends Record<st
     const rows = fieldNames.map((field) => {
       const config = spec.fields[field];
       const comparison = compareField(config, input, app[field], contract[field]);
-      const knownIssues =
+      const explainingReasons =
         comparison.failure && config.knownIssues
-          ? getExplainingIssues(config, config.knownIssues, input, app[field], contract[field])
+          ? getExplainingReasons(config, config.knownIssues, input, app[field], contract[field])
           : undefined;
 
-      return { ...row, field, ...comparison, knownIssues };
+      return { ...row, field, ...comparison, explainingReasons };
     });
 
     return { app, rows };
@@ -232,7 +230,7 @@ async function runPair<Case extends { label: string }, Out extends Record<string
       }
 
       config.knownIssues?.reasons.forEach((reason) => {
-        const count = failures.filter((row) => row.knownIssues?.includes(reason)).length;
+        const count = failures.filter((row) => row.explainingReasons?.includes(reason)).length;
 
         console.log(`${state} / ${field}: known issue in ${count} cases: ${reason}`);
       });
@@ -244,7 +242,7 @@ async function runPair<Case extends { label: string }, Out extends Record<string
     [...rows]
       .sort((a, b) => Math.abs(b.diffBps) - Math.abs(a.diffBps))
       .slice(0, 20)
-      .map(({ knownIssues, ...row }) => ({ ...row, knownIssues: knownIssues?.length }))
+      .map(({ explainingReasons, ...row }) => ({ ...row, knownIssues: explainingReasons?.length }))
   );
 
   return { rows, reverts, requiredCases, casesByState };
@@ -273,7 +271,7 @@ export function parity<Case extends { label: string }, Out extends Record<string
           it(`${state} / ${field} matches the contract`, () => expect(getFailures().map(formatRow)).toEqual([]));
         } else {
           it(`${state} / ${field} matches the contract apart from its known issues`, () => {
-            const unexplained = getFailures().filter((row) => row.knownIssues!.length === 0);
+            const unexplained = getFailures().filter((row) => row.explainingReasons!.length === 0);
 
             expect(unexplained.map(formatRow)).toEqual([]);
           });
@@ -285,7 +283,7 @@ export function parity<Case extends { label: string }, Out extends Record<string
     const reasons = new Set(Object.values(spec.fields).flatMap((config) => config.knownIssues?.reasons ?? []));
     reasons.forEach((reason) =>
       it(`still has the known issue: ${reason}`, () => {
-        const explained = result.rows.filter((row) => row.knownIssues?.includes(reason));
+        const explained = result.rows.filter((row) => row.explainingReasons?.includes(reason));
 
         expect(explained.length).toBeGreaterThan(0);
       })

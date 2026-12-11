@@ -527,7 +527,7 @@ describe("getIsMaxPnlFactorExceededForSwap", () => {
     return marketsInfoData[marketKey]!;
   };
 
-  // SwapUtils._validateMaxPnl: the positive pnl of each side, both at the withdrawals cap, before and after the swap
+  // SwapUtils._validateMaxPnl
   it("checks each side's positive pnl against its withdrawals cap, before and after the swap", () => {
     const cases: [string, Parameters<typeof buildMarketInfo>[0], Partial<MarketInfo>, boolean, bigint, boolean][] = [
       ["the shrinking side is over the cap", { withdrawalsShort: expandDecimals(1, 29) }, {}, true, 500n, true],

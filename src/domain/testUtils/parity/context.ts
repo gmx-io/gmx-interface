@@ -8,7 +8,7 @@ import {
   keccak256,
   numberToHex,
   pad,
-  PublicClient,
+  type PublicClient,
 } from "viem";
 
 import { buildMarketTokensDataRequest, parseMarketTokenData } from "domain/synthetics/markets/marketTokensDataRequest";
@@ -37,7 +37,7 @@ export const dataStoreAddress = getContract(chainId, "DataStore");
 const readerAddress = getContract(chainId, "SyntheticsReader");
 const readerAbi = [...getAbi(chainId, "SyntheticsReader"), ...abis.CustomErrors];
 
-export type DataStoreOverrides = { uint: [key: string, value: bigint][] };
+type DataStoreOverrides = { uint: [key: string, value: bigint][] };
 
 export type Scenario = {
   name: string;
@@ -61,14 +61,23 @@ export type ParityContext = {
 export const LIVE_STATE = "live state";
 
 /** The storage slot of mapping[key] for a Solidity mapping at mappingSlot */
-export const getMappingEntrySlot = (key: string, mappingSlot: bigint | string) =>
-  keccak256(concat([pad(key), typeof mappingSlot === "bigint" ? numberToHex(mappingSlot, { size: 32 }) : mappingSlot]));
+export function getMappingEntrySlot(key: string, mappingSlot: bigint | string) {
+  const paddedKey = pad(key);
+  const paddedMappingSlot = typeof mappingSlot === "bigint" ? numberToHex(mappingSlot, { size: 32 }) : mappingSlot;
+  const slotData = concat([paddedKey, paddedMappingSlot]);
+
+  return keccak256(slotData);
+}
 
 // DataStore keeps uintValues in the mapping at slot 0
 function getDataStoreStateOverride({ uint }: DataStoreOverrides) {
-  const stateDiff = Object.fromEntries(
-    uint.map(([key, value]) => [getMappingEntrySlot(key, 0n), numberToHex(value, { size: 32 })])
-  );
+  const slotValues = uint.map(([key, value]) => {
+    const slot = getMappingEntrySlot(key, 0n);
+    const slotValue = numberToHex(value, { size: 32 });
+
+    return [slot, slotValue];
+  });
+  const stateDiff = Object.fromEntries(slotValues);
 
   return { [dataStoreAddress]: { stateDiff } };
 }

@@ -1,12 +1,12 @@
-import { dataStoreAddress, getMarketProps, ParityContext, readReader } from "domain/testUtils/parity/context";
-import { parity, ParityInput, toBps } from "domain/testUtils/parity/parity";
+import { dataStoreAddress, getMarketProps, type ParityContext, readReader } from "domain/testUtils/parity/context";
+import { parity, type ParityInput, toBps } from "domain/testUtils/parity/parity";
 import {
   getCollateralToken,
   isProDiscountLarger,
   loadMinCollateralUsd,
   loadPositions,
   loadStoredStateFees,
-  ParityPosition,
+  type ParityPosition,
   PRO_TIER_SCENARIO,
   referralStorageAddress,
 } from "domain/testUtils/parity/positions";
@@ -30,13 +30,13 @@ type LiquidationCase = PositionWithFees & { liquidationPrice: bigint };
 
 type LiquidationInput = ParityInput<LiquidationCase>;
 
-function getAppPositionInfo(market: MarketInfo, p: PositionWithFees) {
+function getAppPositionInfo(market: MarketInfo, positionWithFees: PositionWithFees) {
   return getPositionInfo({
-    position: { ...p.position, ...p.fees },
+    position: { ...positionWithFees.position, ...positionWithFees.fees },
     marketInfo: market,
-    minCollateralUsd: p.minCollateralUsd,
-    userReferralInfo: p.referralInfo,
-    proDiscountFactor: p.proDiscountFactor,
+    minCollateralUsd: positionWithFees.minCollateralUsd,
+    userReferralInfo: positionWithFees.referralInfo,
+    proDiscountFactor: positionWithFees.proDiscountFactor,
     uiFeeFactor: 0n,
   });
 }
@@ -47,15 +47,14 @@ const BISECTION_STEPS = 20;
 // Beyond this the price is unlikely to get there and bps of a far-away price say little
 const MAX_DISTANCE_BPS = 5_000n;
 
-// Fees from the stored market fee state, the state Reader.isPositionLiquidatable charges
 async function liquidationCases(market: MarketInfo, ctx: ParityContext): Promise<LiquidationCase[]> {
   const minCollateralUsd = await loadMinCollateralUsd(ctx);
   const positions = await loadPositions(market, ctx);
 
   const cases = await Promise.all(
-    positions.map(async (p) => {
-      const fees = await loadStoredStateFees(ctx, market, p);
-      const positionWithFees = { ...p, fees, minCollateralUsd };
+    positions.map(async (parityPosition) => {
+      const fees = await loadStoredStateFees(ctx, market, parityPosition);
+      const positionWithFees = { ...parityPosition, fees, minCollateralUsd };
       const { liquidationPrice, markPrice } = getAppPositionInfo(market, positionWithFees);
 
       if (liquidationPrice === undefined) {
@@ -69,7 +68,7 @@ async function liquidationCases(market: MarketInfo, ctx: ParityContext): Promise
         : [
             {
               ...positionWithFees,
-              label: `${p.label} liq ${distanceBps} bps away`,
+              label: `${parityPosition.label} liq ${distanceBps} bps away`,
               liquidationPrice,
             },
           ];
@@ -128,7 +127,7 @@ async function isLiquidatable(ctx: ParityContext, market: MarketInfo, testCase: 
   return liquidatable;
 }
 
-// The index price where the Reader flips to liquidatable, bisected within +/-5% of the app price; none outside that bracket
+// The index price where the Reader flips to liquidatable, bisected around the app price; none outside that bracket
 async function findReaderLiquidationPrice({ ctx, market, testCase }: LiquidationInput) {
   const { liquidationPrice, position } = testCase;
   const towardsSafety = position.isLong ? BRACKET_BPS : -BRACKET_BPS;

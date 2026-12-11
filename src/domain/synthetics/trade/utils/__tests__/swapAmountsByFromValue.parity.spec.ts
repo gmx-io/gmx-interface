@@ -1,5 +1,11 @@
-import { chainId, dataStoreAddress, getMarketProps, ParityContext, readReader } from "domain/testUtils/parity/context";
-import { knownIssues, parity, ParityInput } from "domain/testUtils/parity/parity";
+import {
+  chainId,
+  dataStoreAddress,
+  getMarketProps,
+  type ParityContext,
+  readReader,
+} from "domain/testUtils/parity/context";
+import { knownIssues, parity, type ParityInput } from "domain/testUtils/parity/parity";
 import {
   loadUiFeeFactor,
   marketConfigs,
@@ -10,9 +16,9 @@ import {
 import {
   getAppSwapPriceImpact,
   getSwapTokens,
-  getSwapUsdIn,
+  getSwapUsdInAtMinPrice,
   isSwapMarket,
-  SwapCase,
+  type SwapCase,
   swapCases,
 } from "domain/testUtils/parity/swapPricing";
 import { swapImpactPoolAmountKey } from "sdk/configs/dataStore";
@@ -88,7 +94,7 @@ function getAppSwapAmounts(input: SwapAmountsInput, isFixed: (fix: "maxPnlCheck"
 
 function isPositiveImpactCapped(input: SwapAmountsInput) {
   const [, tokenOut] = getSwapTokens(input);
-  const usdIn = getSwapUsdIn(input);
+  const usdIn = getSwapUsdInAtMinPrice(input);
   const { priceImpactDeltaUsd } = getAppSwapPriceImpact(input, usdIn);
 
   return (
