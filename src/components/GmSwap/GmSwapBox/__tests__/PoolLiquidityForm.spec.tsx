@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -37,8 +37,7 @@ function renderAmounts(minimum: bigint | undefined, overrides?: Partial<PoolLiqu
     prices: { minPrice: 10n ** 30n, maxPrice: 10n ** 30n },
   } as TokenData;
   const noop = vi.fn();
-  const onReview = vi.fn();
-  const onConfirm = vi.fn();
+  const onSubmit = vi.fn();
   // Each render intentionally receives a fresh form fixture.
   // eslint-disable-next-line react-perf/jsx-no-new-object-as-prop
   const state: PoolLiquidityFormState = {
@@ -59,14 +58,12 @@ function renderAmounts(minimum: bigint | undefined, overrides?: Partial<PoolLiqu
     connected: true,
     restoring: false,
     busy: false,
-    canReview: true,
-    stage: "review",
+    canSubmit: true,
+    stage: "idle",
     onModeChange: noop,
     onMarketChange: noop,
     onReceiveNativeSolChange: noop,
-    onReview,
-    onConfirm,
-    onCloseReview: noop,
+    onSubmit,
     ...overrides,
   };
   render(
@@ -74,22 +71,26 @@ function renderAmounts(minimum: bigint | undefined, overrides?: Partial<PoolLiqu
       <PoolLiquidityForm state={state} />
     </I18nProvider>
   );
-  return { onReview, onConfirm };
+  return { onSubmit };
 }
 
-it("preserves exact small output, minimum and fee amounts in the form and confirmation", () => {
-  renderAmounts(662407n);
+it("shows the quoted receive amount in the form without an intermediate confirmation modal", () => {
+  renderAmounts(662407n, { operation: Operation.Deposit });
   expect(screen.getByDisplayValue("0.000669098").getAttribute("readonly")).not.toBeNull();
-  const confirmation = within(screen.getByTestId("review"));
-  expect(confirmation.getByText("0.000669098")).toBeTruthy();
-  expect(confirmation.getByText("0.000662407")).toBeTruthy();
-  expect(confirmation.getByText("0.000000001")).toBeTruthy();
-  expect(screen.queryByText("0.000700")).toBeNull();
+  expect(screen.queryByTestId("review")).toBeNull();
 });
 
-it("keeps an unavailable minimum unknown instead of displaying zero", () => {
-  renderAmounts(undefined);
-  expect(within(screen.getByTestId("review")).getByText("...")).toBeTruthy();
+it("keeps the minimum output out of the main form when it is unavailable", () => {
+  renderAmounts(undefined, { operation: Operation.Deposit });
+  expect(screen.getByDisplayValue("0.000669098")).toBeTruthy();
+  expect(screen.queryByTestId("review")).toBeNull();
+});
+
+it("invokes the transaction action directly from Buy GM", () => {
+  const { onSubmit } = renderAmounts(662407n, { operation: Operation.Deposit });
+  screen.getByRole("button", { name: "Buy GM" }).click();
+  expect(onSubmit).toHaveBeenCalledOnce();
+  expect(screen.queryByTestId("review")).toBeNull();
 });
 
 it.each([

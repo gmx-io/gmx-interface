@@ -53,20 +53,11 @@ export type PoolLiquidityFormState = {
   restoring: boolean;
   busy: boolean;
   error?: string;
-  canReview: boolean;
-  stage: LiquidityOperation["stage"] | "preparing" | "review";
+  canSubmit: boolean;
+  stage: LiquidityOperation["stage"] | "preparing";
   recoveryWrappedLamports?: bigint;
   estimatedNetworkFee?: bigint;
-  funding?: {
-    networkFee: bigint;
-    rentLamports: bigint;
-    executionLamports: bigint;
-    wrapLamports: bigint;
-    requiredLamports: bigint;
-  };
-  onReview: () => void;
-  onConfirm: () => void;
-  onCloseReview: () => void;
+  onSubmit: () => void;
   unknownSignature?: string;
   onDismissUnknown?: () => void;
   onCheckStatus?: () => void;

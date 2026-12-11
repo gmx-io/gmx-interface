@@ -52,7 +52,7 @@ const names = {
   glvWithdrawal: "create_glv_withdrawal",
 } as const;
 // Pinned SDK builders default to 200,000 lamports (not the order fee).
-const GMSOL_LIQUIDITY_EXECUTION_LAMPORTS = 200_000n;
+export const GMSOL_LIQUIDITY_EXECUTION_LAMPORTS = 200_000n;
 
 async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
   const { quote, owner } = plan;

@@ -55,14 +55,13 @@ import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
 import { getGmsolDepositAmounts, getGmsolLiquidityQuoteAmounts } from "./liquidityFormAmounts";
 import { liquidityOperations } from "./liquidityOperations";
 import { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
+import { GMSOL_LIQUIDITY_EXECUTION_LAMPORTS } from "./validateLiquidityTransactions";
 import { getGmsolShiftTargets } from "./shiftMarkets";
 import type { GmsolLiquidityInput } from "./simulateLiquidity";
 import { useGmsolLiquidityNetworkFee } from "./useGmsolLiquidityNetworkFee";
 import { useGmsolLiquidityQuote } from "./useGmsolLiquidityQuote";
 
 const LP_SLIPPAGE_BPS = getLpDepositSlippageAmount(undefined);
-
-type Prepared = Awaited<ReturnType<typeof prepareGmsolLiquidityTransactions>>;
 
 export default function GmsolLiquidityController({ children }: PoolLiquidityControllerProps) {
   const pools = useGmsolPools();
@@ -102,11 +101,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const [receiveNativeSol, setReceiveNativeSol] = useState(true);
   const [stage, setStage] = useState<PoolLiquidityFormState["stage"]>("idle");
   const [error, setError] = useState<string>();
-  const [prepared, setPrepared] = useState<{
-    plan: Prepared;
-    intent: string;
-    session: ReturnType<typeof solanaActiveSession.getSession>;
-  }>();
   const operationState = useSyncExternalStore(
     (listener) => liquidityOperations.subscribe(listener),
     () => liquidityOperations.get(wallet.address)
@@ -348,7 +342,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   );
   const latest = useRef({ intent, wallet, session, ready: quoteReady });
   latest.current = { intent, wallet, session, ready: quoteReady };
-  const review = prepared?.intent === intent && prepared.session === session ? prepared.plan : undefined;
   const isUnrelatedFailure =
     !submission &&
     operationState.stage === "failed" &&
@@ -357,22 +350,12 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         (operationState.terminalIdentity.glv ?? operationState.terminalIdentity.market) !== poolAddress));
   const operationStage =
     isUnrelatedTerminal || isUnrelatedFailure || operationState.stage === "dismissed" ? "idle" : operationState.stage;
-  const operationError =
-    isUnrelatedTerminal || isUnrelatedFailure || (review && !submission && !operationState.busy)
-      ? undefined
-      : operationState.error;
-  const quote = review?.quote ?? preview.quote;
+  const operationError = isUnrelatedTerminal || isUnrelatedFailure ? undefined : operationState.error;
+  const quote = preview.quote;
   useEffect(() => {
-    setPrepared(undefined);
     setError(undefined);
     setStage("idle");
   }, [intent, session]);
-  useEffect(() => {
-    if (submission || operationState.stage === "dismissed") {
-      setPrepared(undefined);
-      setStage("idle");
-    }
-  }, [submission, operationState.stage]);
   const refetchPools = pools.refetch;
   const refreshBalances = pools.refreshWalletBalances;
   const refresh = useCallback(async () => {
@@ -384,7 +367,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   useEffect(() => {
     if (!wallet.address || liquidityOperations.get(wallet.address).completedIntent !== intent) return;
     liquidityOperations.update(wallet.address, { completedIntent: undefined });
-    setPrepared(undefined);
     setFirstValue("");
     setSecondValue("");
     setLpValue("");
@@ -458,15 +440,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         : Object.values(marketsInfo ?? {}).filter(
             (entry) => !isGlvInfo(entry) && poolInfo && getMarketIndexName(entry) === getMarketIndexName(poolInfo)
           );
-  const networkCostUsd =
-    native && review
-      ? convertToUsd(
-          review.funding.networkFee + review.funding.executionLamports,
-          native.decimals,
-          getMidPrice(native.prices)
-        )
-      : undefined;
-  const handleReview = () =>
+  const handleSubmit = () =>
     void run(async () => {
       if (
         !pools.sdk ||
@@ -498,28 +472,14 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
         currentOperation.terminalIdentity?.request !== operationState.terminalIdentity?.request
       )
         return;
-      setPrepared({ plan: next, intent: snapshotIntent, session: snapshotSession });
-      setStage("review");
-    });
-  const handleCloseReview = () => {
-    if (!busy) {
-      setPrepared(undefined);
       setStage("idle");
-    }
-  };
-  const handleConfirm = () => {
-    if (!review || !latest.current.ready || submission || operationState.busy) return;
-    const currentIntent = intent;
-    const confirmedSession = session;
-    void liquidityOperations.submit(
-      review,
-      intent,
-      () =>
-        latest.current.intent === currentIntent && latest.current.session === confirmedSession && latest.current.ready
-    );
-    setPrepared(undefined);
-    setStage("idle");
-  };
+      await liquidityOperations.submit(
+        next,
+        snapshotIntent,
+        () =>
+          latest.current.intent === snapshotIntent && latest.current.session === snapshotSession && latest.current.ready
+      );
+    });
   const handleAcknowledgePreparation = () => {
     if (!submission || submission.signature) return;
     liquidityOperations.acknowledge(submission.owner, submission.request);
@@ -536,7 +496,6 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       if (!submission || !session) return;
       if (!(await liquidityOperations.dismissUnknown({ submission, session }))) return;
       if (!mounted.current || latest.current.intent !== intent || latest.current.session !== session) return;
-      setPrepared(undefined);
       setFirstValue("");
       setSecondValue("");
       setLpValue("");
@@ -547,10 +506,18 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
   const isTrackingRequest = Boolean(submission || operationState.busy || operationState.completedIntent === intent);
   const estimatedNetworkFee = useGmsolLiquidityNetworkFee(
     pools.sdk,
-    hasCurrentQuote && !review && !isTrackingRequest ? preview.quote : undefined,
+    hasCurrentQuote && !isTrackingRequest ? preview.quote : undefined,
     wallet.address,
     wallet.walletId
   );
+  const networkCostUsd =
+    native && estimatedNetworkFee !== undefined
+      ? convertToUsd(
+          estimatedNetworkFee + GMSOL_LIQUIDITY_EXECUTION_LAMPORTS,
+          native.decimals,
+          getMidPrice(native.prices)
+        )
+      : undefined;
   const draftError =
     hasAmount && !isTrackingRequest && !isBalanceSyncing
       ? balanceError ??
@@ -567,14 +534,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     (disabledDeposit ? t`Deposits are disabled for this pool.` : undefined) ??
     operationError ??
     draftError;
-  const displayStage =
-    stage === "review" && review
-      ? "review"
-      : submission || operationState.busy || operationStage !== "idle"
-        ? operationStage
-        : stage === "review"
-          ? "idle"
-          : stage;
+  const displayStage = submission || operationState.busy || operationStage !== "idle" ? operationStage : stage;
   const unknownSignature = operationStage === "unknown" ? submission?.signature : undefined;
   return children({
     operation,
@@ -597,7 +557,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     poolMarkets: poolMarkets.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
     marketTokensData: operation === Operation.Deposit ? depositTokens : withdrawalTokens,
     logicalFees: display.logicalFees,
-    isQuoteLoading: preview.isLoading && !review && !isTrackingRequest,
+    isQuoteLoading: preview.isLoading && !isTrackingRequest,
     isBalanceSyncing: isBalanceSyncing && !isTrackingRequest,
     hasAmount,
     highPriceImpact: !isTrackingRequest && display.highPriceImpact,
@@ -637,7 +597,7 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
     restoring: wallet.isRestoring,
     busy: busy || operationState.busy || sharedBusy,
     error: displayError,
-    canReview: Boolean(
+    canSubmit: Boolean(
       quoteReady &&
         !balanceError &&
         wallet.address &&
@@ -651,11 +611,8 @@ export default function GmsolLiquidityController({ children }: PoolLiquidityCont
       submission?.wrappedLamports !== undefined && !submission.signature
         ? BigInt(submission.wrappedLamports)
         : undefined,
-    funding: review?.funding,
     estimatedNetworkFee,
-    onReview: handleReview,
-    onCloseReview: handleCloseReview,
-    onConfirm: handleConfirm,
+    onSubmit: handleSubmit,
     unknownSignature,
     onDismissUnknown: unknownSignature ? handleDismissUnknown : undefined,
     onCheckStatus:

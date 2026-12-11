@@ -16,7 +16,6 @@ import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
 import BuyInputSection from "components/BuyInputSection/BuyInputSection";
 import Checkbox from "components/Checkbox/Checkbox";
-import ExchangeInfoRow from "components/ExchangeInfoRow/ExchangeInfoRow";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { PoolSelector } from "components/MarketSelector/PoolSelector";
 import Modal from "components/Modal/Modal";
@@ -55,30 +54,6 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
     [labels, showPair]
   );
   const isShift = state.operation === Operation.Shift;
-  const amounts = (
-    <>
-      {state.outputs.map((output, index) => (
-        <ExchangeInfoRow key={`${output.token.address}-${index}`} label={<Trans>Receive {output.token.symbol}</Trans>}>
-          <span>{formatAmount(output.amount, output.token.decimals, output.token.decimals, true)}</span>
-        </ExchangeInfoRow>
-      ))}
-      {state.outputs.map((output, index) => (
-        <ExchangeInfoRow
-          key={`min-${output.token.address}-${index}`}
-          label={<Trans>Min. receive {output.token.symbol}</Trans>}
-        >
-          <span>{formatAmount(output.minimum, output.token.decimals, output.token.decimals, true)}</span>
-        </ExchangeInfoRow>
-      ))}
-      {state.fees
-        .filter((fee) => fee.amount > 0n)
-        .map((fee, index) => (
-          <ExchangeInfoRow key={`fee-${fee.token.address}-${index}`} label={<Trans>Fees ({fee.token.symbol})</Trans>}>
-            <span>{formatAmount(fee.amount, fee.token.decimals, fee.token.decimals, true)}</span>
-          </ExchangeInfoRow>
-        ))}
-    </>
-  );
   const actionLabel = isShift
     ? t`Shift GM`
     : isDeposit
@@ -111,7 +86,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
       <SelectedPool selectedGlvOrMarketAddress={tokenAddress} glvAndMarketsInfoData={{ [tokenAddress]: info }} />
     ) : undefined;
   };
-  const networkFee = state.funding?.networkFee ?? state.estimatedNetworkFee;
+  const networkFee = state.estimatedNetworkFee;
   const networkFeeUsd = convertToUsd(
     networkFee,
     state.nativeToken?.decimals,
@@ -139,9 +114,9 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
             <Button
               variant="primary-action"
               className="w-full"
-              onClick={state.onReview}
-              disabled={state.busy || !state.canReview}
-              qa="pool-review"
+              onClick={state.onSubmit}
+              disabled={state.busy || !state.canSubmit}
+              qa="pool-submit"
             >
               {buttonLabel}
             </Button>
@@ -356,50 +331,6 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
           {state.error && <AlertInfo type="warning">{state.error}</AlertInfo>}
           <Button variant="primary-action" disabled={state.busy} onClick={dismissal?.confirm}>
             <Trans>Stop tracking and unlock Pools</Trans>
-          </Button>
-        </div>
-      </Modal>
-      <Modal
-        isVisible={state.stage === "review" || (state.busy && Boolean(state.funding))}
-        setIsVisible={(visible) => {
-          if (!visible) state.onCloseReview();
-        }}
-        label={isShift ? t`Confirm shift` : isDeposit ? t`Confirm purchase` : t`Confirm sale`}
-      >
-        <div className="flex flex-col gap-16">
-          {isShift && (
-            <>
-              <ExchangeInfoRow label={<Trans>From GM pool</Trans>}>{state.sourceMarketName}</ExchangeInfoRow>
-              <ExchangeInfoRow label={<Trans>To GM pool</Trans>}>
-                {state.markets.find((market) => market.address === state.selectedMarket)?.label}
-              </ExchangeInfoRow>
-            </>
-          )}
-          {state.fields.map((field) => (
-            <ExchangeInfoRow key={field.key} label={<Trans>Pay {field.token.symbol}</Trans>}>
-              {field.value}
-            </ExchangeInfoRow>
-          ))}
-          {amounts}
-          {state.funding && (
-            <>
-              <ExchangeInfoRow label={<Trans>Network fee</Trans>}>
-                {formatAmount(state.funding.networkFee, 9, 9)} SOL
-              </ExchangeInfoRow>
-              <ExchangeInfoRow label={<Trans>Execution fee</Trans>}>
-                {formatAmount(state.funding.executionLamports, 9, 9)} SOL
-              </ExchangeInfoRow>
-              <ExchangeInfoRow label={<Trans>Account rent</Trans>}>
-                {formatAmount(state.funding.rentLamports, 9, 9)} SOL
-              </ExchangeInfoRow>
-            </>
-          )}
-          <AlertInfo type="info">
-            <Trans>The request must be executed before the tokens are received.</Trans>
-          </AlertInfo>
-          {warnings}
-          <Button variant="primary-action" onClick={state.onConfirm} disabled={state.busy || !state.canReview}>
-            {buttonLabel}
           </Button>
         </div>
       </Modal>
