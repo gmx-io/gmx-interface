@@ -713,6 +713,7 @@ export function getInsufficientExecutionFeeToastContent({
   estimatedExecutionFee,
   estimatedExecutionGasLimit,
   estimatedOrders,
+  spikeBufferGasPrice = 0n,
   txUrl,
   errorMessage,
   shouldOfferExpress,
@@ -727,6 +728,7 @@ export function getInsufficientExecutionFeeToastContent({
   estimatedExecutionFee: bigint | undefined;
   estimatedExecutionGasLimit: bigint | undefined;
   estimatedOrders?: ExecutionFeeEstimate[];
+  spikeBufferGasPrice?: bigint;
   txUrl: string | undefined;
   errorMessage: string | undefined;
   shouldOfferExpress: boolean;
@@ -741,7 +743,7 @@ export function getInsufficientExecutionFeeToastContent({
     estimatedExecutionGasLimit,
     estimatedOrders,
     currentBufferBps: getExecutionFeeBufferBps(chainId, executionFeeBufferBps) + expressBufferBps,
-    premium: getExecutionFeeGasPricePremium(chainId, isExpress),
+    premium: getExecutionFeeGasPricePremium(chainId, isExpress) + spikeBufferGasPrice,
   });
   const requiredBufferBps = minimumBufferBps !== undefined ? minimumBufferBps - expressBufferBps : undefined;
 

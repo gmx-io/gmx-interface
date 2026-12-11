@@ -29,6 +29,7 @@ import {
   getIsConfirmedOutOfGasPaymentTokenBalance,
   getOrderRelayRouterAddress,
 } from "domain/synthetics/express/expressOrderUtils";
+import { getTotalRelayerFeeTokenAmountWithoutSpikeBuffer } from "domain/synthetics/express/feeBalance";
 import {
   getIsSubaccountActionsExceeded,
   getIsSubaccountApprovalInvalid,
@@ -170,7 +171,7 @@ export function useExpressTradingWarnings({
       getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations) &&
       !isGmxAccount &&
       nativeToken?.walletBalance !== undefined &&
-      nativeToken.walletBalance > expressParams.gasPaymentParams.totalRelayerFeeTokenAmount,
+      nativeToken.walletBalance > getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(expressParams.gasPaymentParams),
     shouldShowSubaccountApprovalInvalidWarning: isSubaccountApprovalInvalid && !isSubaccountApprovalForAnotherNetwork,
     shouldShowSubaccountApprovalForAnotherNetworkWarning: isSubaccountApprovalForAnotherNetwork,
     shouldShowExternalSwapSubaccountBlockedWarning:

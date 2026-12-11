@@ -14,6 +14,15 @@ export const DEFAULT_EXPRESS_ORDER_DEADLINE_DURATION = periodToSeconds(1, "1h");
 
 export const EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS = 1000;
 
+// the signed execution fee must cover the gas price when the relayer sends the order, which can be several times higher
+const EXPRESS_EXECUTION_FEE_SPIKE_BUFFERS: Partial<Record<ContractsChainId, { bps: bigint; maxGasPrice: bigint }>> = {
+  [ARBITRUM]: { bps: 13500n, maxGasPrice: 200_000_000n }, // +135%, at most +0.2 gwei
+};
+
+export function getExpressExecutionFeeSpikeBuffer(chainId: ContractsChainId) {
+  return EXPRESS_EXECUTION_FEE_SPIKE_BUFFERS[chainId];
+}
+
 const GAS_PAYMENT_TOKENS: Record<ContractsChainId, string[]> = {
   [ARBITRUM]: [
     getTokenBySymbol(ARBITRUM, "USDC").address,

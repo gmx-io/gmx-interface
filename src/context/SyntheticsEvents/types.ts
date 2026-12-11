@@ -96,6 +96,7 @@ export type PendingExpressTxnParams = {
   estimatedExecutionFee?: bigint;
   estimatedExecutionGasLimit?: bigint;
   estimatedOrders?: ExecutionFeeEstimate[];
+  spikeBufferGasPrice?: bigint;
   createdAt: number;
   metricId?: OrderMetricId;
   successMessage?: ReactNode;

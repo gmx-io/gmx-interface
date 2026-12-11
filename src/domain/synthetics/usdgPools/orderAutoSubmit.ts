@@ -1,6 +1,7 @@
 import { zeroAddress } from "viem";
 
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
+import { getTotalRelayerFeeTokenAmountWithoutSpikeBuffer } from "domain/synthetics/express/feeBalance";
 import type { GasPaymentParams } from "domain/synthetics/express/types";
 import { findNextGasPaymentToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import type { SidecarOrderEntryBase } from "domain/synthetics/sidecarOrders/types";
@@ -189,6 +190,6 @@ export function getIsOrderStepGasCovered(p: {
   return (
     !p.isGmxAccount &&
     nativeWalletBalance !== undefined &&
-    nativeWalletBalance >= orderGasPaymentParams.totalRelayerFeeTokenAmount
+    nativeWalletBalance >= getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(orderGasPaymentParams)
   );
 }
