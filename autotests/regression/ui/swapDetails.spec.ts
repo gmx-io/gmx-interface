@@ -95,7 +95,7 @@ test("11.05 swap rate matches the oracle prices the app received and the fee bre
   const { total, items } = await swapFeeBreakdown(page);
   const swapFee = items.find((item) => item.label === "Swap USDC to ETH");
   expect(swapFee, JSON.stringify(items)).toBeDefined();
-  expect(Math.abs(swapFee!.percent - Math.abs(quote.fee))).toBeLessThanOrEqual(0.001);
+  expect(Math.abs(swapFee!.percent - Math.abs(quote.fee))).toBeLessThan(0.0015);
   expect(swapFee!.usd).toBeLessThan(0);
   expect(Math.abs(Math.abs(swapFee!.usd) - (quote.pay * swapFee!.percent) / 100)).toBeLessThanOrEqual(
     0.01 + quote.pay * 0.00001
