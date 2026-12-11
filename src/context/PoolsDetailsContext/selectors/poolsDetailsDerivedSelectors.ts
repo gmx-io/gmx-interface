@@ -20,6 +20,7 @@ import { selectShiftAvailableMarkets } from "context/SyntheticsStateContext/sele
 import {
   makeSelectFindSwapPath,
   makeSelectMaxLiquidityPath,
+  makeSelectWithdrawalFindSwapPath,
 } from "context/SyntheticsStateContext/selectors/tradeSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { getAreBothCollateralsCrossChain } from "domain/multichain/areBothCollateralsCrossChain";
@@ -814,22 +815,16 @@ export const selectPoolsDetailsWithdrawalFindSwapPath = createSelector((q) => {
 
   // if we want long token in the end, we need to swap short to long
   if (longTokenAddress === receiveTokenAddress) {
-    return q(
-      makeSelectFindSwapPath(shortTokenAddress, receiveTokenAddress, SwapPricingType.Swap, undefined, marketAddress)
-    );
+    return q(makeSelectWithdrawalFindSwapPath(shortTokenAddress, receiveTokenAddress, marketAddress));
   }
 
   // if we want short token in the end, we need to swap long to short
   if (shortTokenAddress === receiveTokenAddress) {
-    return q(
-      makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap, undefined, marketAddress)
-    );
+    return q(makeSelectWithdrawalFindSwapPath(longTokenAddress, receiveTokenAddress, marketAddress));
   }
 
   if (longTokenAddress === shortTokenAddress) {
-    return q(
-      makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap, undefined, marketAddress)
-    );
+    return q(makeSelectWithdrawalFindSwapPath(longTokenAddress, receiveTokenAddress, marketAddress));
   }
 
   // Invariant that useEffect must fix.

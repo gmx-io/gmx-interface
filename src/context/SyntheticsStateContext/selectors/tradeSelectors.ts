@@ -208,15 +208,27 @@ export const makeSelectFindSwapPath = (
   fromTokenAddress: string | undefined,
   toTokenAddress: string | undefined,
   swapPricingType?: SwapPricingType,
-  manualPath?: string[],
-  relaxedMaxPoolAmountMarketAddress?: string
+  manualPath?: string[]
 ) =>
   makeSelectFindSwapPathByKey(
     fromTokenAddress,
     toTokenAddress,
     swapPricingType,
-    manualPath === undefined ? undefined : JSON.stringify(manualPath),
-    relaxedMaxPoolAmountMarketAddress
+    manualPath === undefined ? undefined : JSON.stringify(manualPath)
+  );
+
+/** The swap after a withdrawal: its first hop through the withdrawn market skips the tokenIn max pool amount check */
+export const makeSelectWithdrawalFindSwapPath = (
+  fromTokenAddress: string,
+  toTokenAddress: string,
+  withdrawnMarketAddress: string | undefined
+) =>
+  makeSelectFindSwapPathByKey(
+    fromTokenAddress,
+    toTokenAddress,
+    SwapPricingType.Swap,
+    undefined,
+    withdrawnMarketAddress
   );
 
 export const makeSelectIncreasePositionAmounts = ({
