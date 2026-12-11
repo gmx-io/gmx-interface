@@ -34,6 +34,8 @@ import { encodeSimulationRouterExternalCall } from "sdk/utils/orderTransactions/
 import type { GlvShiftParam } from "../jit/utils";
 import { isGlvEnabled } from "../markets/glv";
 
+export const SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS = 120n;
+
 export type SimulateExecuteParams = {
   account: string;
   createMulticallPayload: string[];
@@ -197,7 +199,7 @@ export async function simulateExecution(chainId: ContractsChainId, p: SimulateEx
     blockNumber = result.blockNumber;
   }
 
-  const priceTimestamp = blockTimestamp + 120n;
+  const priceTimestamp = blockTimestamp + SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS;
   const method = p.method || "simulateExecuteLatestOrder";
 
   const isGlv = method === "simulateExecuteLatestGlvDeposit" || method === "simulateExecuteLatestGlvWithdrawal";

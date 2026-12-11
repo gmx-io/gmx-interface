@@ -24,7 +24,12 @@ import { getErrorMessage } from "components/Errors/errorToasts";
 import { getContractErrorMessage } from "components/Errors/getContractErrorMessage";
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
 
-import { getBlockTimestampAndNumber, isTemporaryError, simulateCallsAfterPreCalls } from "./simulation";
+import {
+  getBlockTimestampAndNumber,
+  isTemporaryError,
+  SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS,
+  simulateCallsAfterPreCalls,
+} from "./simulation";
 import { isGlvEnabled } from "../markets/glv";
 
 type PriceOverrides = {
@@ -78,7 +83,7 @@ export async function simulateExecuteTxn(chainId: ContractsChainId, p: SimulateE
   }
 
   const { primaryTokens, primaryPrices } = getSimulationPrices(chainId, p.tokensData, p.primaryPriceOverrides);
-  const priceTimestamp = blockTimestamp + 120n;
+  const priceTimestamp = blockTimestamp + SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS;
   const method = p.method || "simulateExecuteLatestOrder";
 
   const isGlv = method === "simulateExecuteLatestGlvDeposit" || method === "simulateExecuteLatestGlvWithdrawal";

@@ -23,6 +23,7 @@ import {
 } from "viem";
 import { describe, it } from "vitest";
 
+import { SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS } from "domain/synthetics/orders/simulation";
 import type { ContractPositionInfo } from "domain/synthetics/positions/types";
 import { parseContractPositionInfo } from "domain/synthetics/positions/utils";
 import {
@@ -302,7 +303,7 @@ async function simulateIncrease(
   const orderVault = getContract(chainId, "OrderVault");
   const payAmount: bigint = order.payAmount;
   const isMarket = order.orderType === OrderType.MarketIncrease;
-  const priceTimestamp = ctx.blockTimestamp + 120n;
+  const priceTimestamp = ctx.blockTimestamp + SIMULATION_PRICE_TIMESTAMP_OFFSET_SECONDS;
   const prices = getOrderPrices(template, market, triggerPrice);
   const simulateExecuteData = encodeFunctionData({
     abi: abis.SimulationRouter,
