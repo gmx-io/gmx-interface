@@ -331,17 +331,19 @@ export function isOrderForPositionByData(
   return isMatch;
 }
 
-export function getOrderPositionKey(order: OrderInfo) {
-  const collateralAddress = isDecreaseOrderType(order.orderType)
+export function getOrderPositionCollateralAddress(order: OrderInfo) {
+  return isDecreaseOrderType(order.orderType)
     ? order.initialCollateralTokenAddress
     : order.targetCollateralToken.address;
+}
 
-  return getPositionKey(order.account, order.marketAddress, collateralAddress, order.isLong);
+export function getOrderPositionKey(order: OrderInfo) {
+  return getPositionKey(order.account, order.marketAddress, getOrderPositionCollateralAddress(order), order.isLong);
 }
 
 export function getOrderTradeboxKey(order: OrderInfo) {
   if (isPositionOrder(order) || isTwapPositionOrder(order)) {
-    return `POSITION-${getPositionKey(order.account, order.marketAddress, order.initialCollateralTokenAddress, order.isLong)}`;
+    return `POSITION-${getOrderPositionKey(order)}`;
   }
 
   return `SWAP-${order.account}:${order.initialCollateralTokenAddress}:${order.targetCollateralToken.address}`;

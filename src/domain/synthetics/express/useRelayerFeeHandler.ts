@@ -39,6 +39,7 @@ import {
 import { ExpressTxnParams } from ".";
 import { estimateBatchExpressParams } from "./expressOrderUtils";
 import type { GasPaymentTokenFallback } from "./gasPaymentTokenFallback";
+import { getBackgroundEstimateOptions } from "./insufficientPayTokens";
 import { type PayTokenFeeToken, useGasPaymentTokenFallback } from "./useGasPaymentTokenFallback";
 import { useGasPaymentTokenUnavailableToast } from "./useGasPaymentTokenUnavailableToast";
 import { useSwitchGasPaymentTokenIfRequiredFromExpressParams } from "./useSwitchGasPaymentTokenIfRequired";
@@ -195,7 +196,10 @@ export function useExpressOrdersParams({
   const forceRecalculate = estimationKey !== prevEstimationKey;
   const forceFastRecalculate = forceRecalculate || !isEqual(batchExternalCalls, prevBatchExternalCalls);
 
-  const isFastEnabled = isAvailable && globalExpressParams && signer && orderParams && provider;
+  const estimateParams =
+    isAvailable && globalExpressParams && signer && orderParams && provider
+      ? { chainId, signer, provider, orderParams, globalExpressParams, isGmxAccount, subaccount }
+      : undefined;
   const {
     data: fastExpressParams,
     promise: fastExpressPromise,
@@ -233,17 +237,7 @@ export function useExpressOrdersParams({
       }
     },
     {
-      params: isFastEnabled
-        ? {
-            chainId,
-            signer,
-            provider,
-            orderParams,
-            globalExpressParams,
-            isGmxAccount,
-            subaccount,
-          }
-        : undefined,
+      params: estimateParams,
       forceRecalculate: forceFastRecalculate,
       throttleMs: 200,
       leading: true,
@@ -252,8 +246,11 @@ export function useExpressOrdersParams({
     }
   );
 
-  const isAsyncEnabled =
-    isAvailable && globalExpressParams && fastExpressParams && provider && signer && !getIsEmptyBatch(orderParams);
+  const backgroundEstimateOptions = getBackgroundEstimateOptions(
+    fastExpressParams && !getIsEmptyBatch(orderParams) ? estimateParams : undefined,
+    payAmounts
+  );
+  const isAsyncEnabled = backgroundEstimateOptions.params !== undefined;
   const { data: asyncExpressParams, promise: asyncExpressPromise } = useThrottledAsync(
     async ({ params: p }) => {
       const request = getExpressParamsRequestFromParams(p);
@@ -272,17 +269,7 @@ export function useExpressOrdersParams({
       return expressParams.then((result) => recordExpressParamsRequest(result, request));
     },
     {
-      params: isAsyncEnabled
-        ? {
-            chainId,
-            signer,
-            provider,
-            orderParams,
-            globalExpressParams,
-            isGmxAccount,
-            subaccount,
-          }
-        : undefined,
+      ...backgroundEstimateOptions,
       forceRecalculate,
       throttleMs: 5000,
       leading: true,
@@ -339,7 +326,7 @@ export function useExpressOrdersParams({
     const expressParamsPromise = getMatchingExpressParamsPromise({
       fastExpressPromise,
       asyncExpressPromise,
-      isAsyncEnabled: Boolean(isAsyncEnabled),
+      isAsyncEnabled,
       isGmxAccount,
       batchExternalCalls,
     });
