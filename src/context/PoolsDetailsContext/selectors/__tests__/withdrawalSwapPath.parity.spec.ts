@@ -156,10 +156,8 @@ parity("withdrawal with a swap path (selectDepositWithdrawalAmounts) <-> a simul
   },
   contract: async (input) => ({ receiveAmount: await simulateWithdrawal(input) }),
   fields: {
-    // three differences, each under 0.1 bps: the app takes the fees on the USD output and rounds once while the
-    // contract floors the output and each fee to token units, getSwapStats measures the impact on usdIn at the min
-    // price while the contract takes amountIn at the mid price, and the app prices the swap on the pool before the
-    // withdrawal while the contract swaps after the withdrawal took its tokens
+    // the app prices the swap on the pool before the withdrawal while the contract swaps after the withdrawal took
+    // its tokens. The app also takes the fees on the USD output and rounds once, the contract floors each to token units
     receiveAmount: { toleranceBps: 0.1 },
   },
 });
