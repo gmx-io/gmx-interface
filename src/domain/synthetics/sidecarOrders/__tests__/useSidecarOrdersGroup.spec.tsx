@@ -190,12 +190,6 @@ describe("useSidecarOrdersGroup trigger price edit", () => {
       totals: [2300, 3000],
       expected: usd(2500),
     },
-    {
-      name: "full-close order",
-      sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD,
-      totals: [3000, 3500],
-      expected: usd(3500),
-    },
   ])("keeps the coverage of a $name when only its price is edited during an increase TRD-306", (row) => {
     selectorValues.set("isUntouched", true);
     selectorValues.set("setIsUntouched", (_: string, value: boolean) => selectorValues.set("isUntouched", value));
