@@ -37,22 +37,18 @@ class SimulatingChain extends MockChain {
   }
 }
 
-function getSizeDeltaUsd(multicallData: string): bigint | undefined {
+function decodeCloseBatch(multicallData: string) {
   const multicall = decodeFunctionData({ abi: ExchangeRouterAbi, data: multicallData as Hex });
 
   if (multicall.functionName !== "multicall") {
-    return undefined;
+    throw new Error("Expected an ExchangeRouter multicall");
   }
 
-  for (const callData of multicall.args[0]) {
-    const call = decodeFunctionData({ abi: ExchangeRouterAbi, data: callData });
-
-    if (call.functionName === "createOrder") {
-      return call.args[0].numbers.sizeDeltaUsd;
-    }
-  }
-
-  return undefined;
+  const calls = multicall.args[0].map((data) => decodeFunctionData({ abi: ExchangeRouterAbi, data }));
+  return {
+    creates: calls.flatMap((call) => (call.functionName === "createOrder" ? [call.args[0]] : [])),
+    cancels: calls.flatMap((call) => (call.functionName === "cancelOrder" ? [call.args[0]] : [])),
+  };
 }
 
 type Submit = "Enter" | "button";
@@ -107,15 +103,54 @@ test.describe("Close position", () => {
   for (const submit of ["Enter", "button"] as const) {
     test(`${submit} right after editing the size closes the size the field shows TRD-40`, async ({ mount, page }) => {
       // the story's position is a $2,000 long
-      const { chain, typeSize } = await openCloseDialog(page, () => mount(<NetworkFeeSurfaceStory surface="close" />));
+      const { chain, typeSize } = await openCloseDialog(page, () =>
+        mount(<NetworkFeeSurfaceStory surface="close" pendingMarginDeposit />)
+      );
 
       await typeSize("2000", "Close Long");
       await editAndSubmitAtOnce(page, "200", submit);
 
       await expect.poll(() => chain.sentTransactions.length, { timeout: 40_000 }).toBe(1);
-      expect(getSizeDeltaUsd(chain.sentTransactions[0].data)).toBe(200n * 10n ** 30n);
+      const { creates, cancels } = decodeCloseBatch(chain.sentTransactions[0].data);
+      expect(creates.map((order) => order.numbers.sizeDeltaUsd)).toEqual([200n * 10n ** 30n]);
+      expect(cancels).toEqual([]);
     });
   }
+
+  test("a full market close cancels its pending margin deposit in the same wallet transaction", async ({
+    mount,
+    page,
+  }) => {
+    const { chain, submitButton, typeSize } = await openCloseDialog(page, () =>
+      mount(<NetworkFeeSurfaceStory surface="close" pendingMarginDeposit />)
+    );
+    await typeSize("2000", "Close Long");
+    await submitButton.click();
+
+    await expect.poll(() => chain.sentTransactions.length, { timeout: 40_000 }).toBe(1);
+    const { creates, cancels } = decodeCloseBatch(chain.sentTransactions[0].data);
+    expect(creates.map((order) => order.numbers.sizeDeltaUsd)).toEqual([2_000n * 10n ** 30n]);
+    expect(cancels).toEqual(["0x" + "22".repeat(32)]);
+  });
+
+  test("a full TWAP close submits five scheduled decreases in one wallet transaction", async ({ mount, page }) => {
+    const { chain, submitButton, typeSize } = await openCloseDialog(page, () =>
+      mount(<NetworkFeeSurfaceStory surface="close" pendingMarginDeposit />)
+    );
+    await typeSize("2000", "Close Long");
+    await page.locator(getDataQALocator("close-order-type")).getByText("TWAP", { exact: true }).click();
+    await expect(submitButton).toHaveText("TWAP: Close Long");
+    await submitButton.click();
+
+    await expect.poll(() => chain.sentTransactions.length, { timeout: 40_000 }).toBe(1);
+    const { creates: orders, cancels } = decodeCloseBatch(chain.sentTransactions[0].data);
+    expect(cancels).toEqual([]);
+    expect(orders).toHaveLength(5);
+    expect(orders.map((order) => order.numbers.sizeDeltaUsd)).toEqual(Array(5).fill(400n * 10n ** 30n));
+    expect(orders.every((order) => order.numbers.initialCollateralDeltaAmount === 0n)).toBe(true);
+    expect(orders[0].numbers.validFromTime).toBeGreaterThan(0n);
+    expect(orders[4].numbers.validFromTime - orders[0].numbers.validFromTime).toBeGreaterThanOrEqual(36_000n);
+  });
 
   test("Enter and the button right after editing the size above the position send no order TRD-40", async ({
     mount,

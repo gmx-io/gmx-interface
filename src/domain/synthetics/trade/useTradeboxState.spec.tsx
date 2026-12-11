@@ -130,6 +130,63 @@ describe("useTradeboxState network isolation", () => {
     }
   });
 
+  it("moves an incompatible Pay to native SOL, clears the old token amount, and preserves an explicit WSOL selection", async () => {
+    // Load the protocol registry only for this Solana case, not for EVM state initialization.
+    const [{ GMSOL_MARKETS }, { GMSOL_NATIVE_TOKEN }, { buildGmsolTokensData }] = await Promise.all([
+      import("config/gmsol/markets"),
+      import("config/gmsol/tokens"),
+      import("domain/gmsol/tokens/buildGmsolTokensData"),
+    ]);
+    const { address: native, wrappedAddress: wrapped } = GMSOL_NATIVE_TOKEN;
+    const market = GMSOL_MARKETS.find((m) => m.longTokenAddress === wrapped && m.shortTokenAddress !== wrapped)!;
+    const prices = { minPrice: 100n * 10n ** 30n, maxPrice: 100n * 10n ** 30n };
+    const tokensData = buildGmsolTokensData({
+      [native]: prices,
+      [wrapped]: prices,
+      [market.indexTokenAddress]: prices,
+      [market.shortTokenAddress]: prices,
+    });
+    const marketInfo = createMockMarketInfo(tokensData[market.indexTokenAddress], {
+      ...market,
+      tradeMath: "gmsol",
+      longToken: tokensData[wrapped],
+      shortToken: tokensData[market.shortTokenAddress],
+    });
+    const data = {
+      networkId: SOLANA_NETWORK_ID,
+      marketsInfoData: { [market.marketTokenAddress]: marketInfo },
+      marketsData: createMockMarketsData([marketInfo]),
+      tokensData,
+      srcChainId: undefined,
+    } satisfies Parameters<typeof useTradeboxState>[2];
+    function NoSwapForm() {
+      tradebox = useTradeboxState(ARBITRUM, true, data);
+      return null;
+    }
+    writeStoredTradeOptions(SOLANA_NETWORK_ID, {
+      ...INITIAL_SYNTHETICS_TRADE_OPTIONS_STATE,
+      tradeType: TradeType.Long,
+      tokens: { fromTokenAddress: market.shortTokenAddress, indexTokenAddress: market.indexTokenAddress },
+      markets: { [market.indexTokenAddress]: { long: market.marketTokenAddress, short: market.marketTokenAddress } },
+      collaterals: { [market.marketTokenAddress]: { long: market.shortTokenAddress } },
+    });
+    render(
+      <MemoryRouter>
+        <NoSwapForm />
+      </MemoryRouter>
+    );
+    act(() => tradebox.setFromTokenInputValue("123"));
+    act(() => tradebox.setCollateralAddress(wrapped));
+    expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([native, ""]);
+
+    act(() => {
+      tradebox.setFromTokenAddress(wrapped);
+      tradebox.setFromTokenInputValue("0.12");
+    });
+    act(() => tradebox.setTradeMode(TradeMode.Limit));
+    expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([wrapped, "0.12"]);
+  });
+
   it.each([ARBITRUM, SOLANA_NETWORK_ID] as const)(
     "restores and accepts Swap only on supported networks FESOL-15 (%s)",
     (networkId) => {

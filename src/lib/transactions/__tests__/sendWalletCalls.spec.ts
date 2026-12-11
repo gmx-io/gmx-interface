@@ -2,6 +2,7 @@ import { createWalletClient, custom } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WALLET_BATCH_CONFIRMED_LATE_ERROR, WALLET_BATCH_PENDING_ERROR } from "lib/errors/customErrors";
+import { TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { getIsWalletBatchingDisabledForSession, getWalletBatchingSessionKey } from "lib/wallets/walletBatchingSession";
 import { getViemChain } from "sdk/configs/chains";
 
@@ -98,10 +99,37 @@ describe("sendWalletCalls", () => {
     );
     expect(mocks.sendCalls).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ account, calls: [APPROVE, ACTION], forceAtomic: true })
+      expect.objectContaining({
+        account,
+        calls: [APPROVE, ACTION],
+        chain: expect.objectContaining({ id: CHAIN_ID }),
+        forceAtomic: true,
+      })
     );
     expect(getOutcomes()).toEqual(["sent", "confirmed"]);
     expect(onOutcome.mock.calls.map(([outcome]) => outcome)).toEqual(["sent", "confirmed"]);
+    expect(getIsDisabled(account)).toBe(false);
+  });
+
+  it("does not submit or disable batching if ownership changes while resolving the connector", async () => {
+    const account = nextAccount();
+    const client = Promise.withResolvers<object>();
+    mocks.getConnectorClient.mockReturnValue(client.promise);
+    let active = true;
+    const pending = sendWalletCalls({
+      chainId: CHAIN_ID,
+      account,
+      calls: [APPROVE, ACTION],
+      batch: { calls: [APPROVE], flow: "trade", atomicStatus: "ready" },
+      validateBeforeSend: () => {
+        if (!active) throw new TransactionCancelledError();
+      },
+    });
+    active = false;
+    client.resolve({ chain: { id: CHAIN_ID }, transport: { request: vi.fn() } });
+    await expect(pending).rejects.toThrow("Transaction cancelled");
+    expect(mocks.sendCalls).not.toHaveBeenCalled();
+    expect(getOutcomes()).toEqual([]);
     expect(getIsDisabled(account)).toBe(false);
   });
 
