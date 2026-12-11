@@ -17,6 +17,7 @@ import { sendCalls } from "viem/actions";
 import { getPendingWalletBatchKey } from "config/localStorage";
 import { extendError } from "lib/errors";
 import { WALLET_BATCH_CONFIRMED_LATE_ERROR, WALLET_BATCH_PENDING_ERROR } from "lib/errors/customErrors";
+import { isTransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { readLocalStorageItem, removeLocalStorageItem, writeLocalStorageItem } from "lib/localStorage";
 import { metrics, type WalletBatchEvent, type WalletBatchOutcome } from "lib/metrics";
 import { sleep } from "lib/sleep";
@@ -71,11 +72,13 @@ export async function sendWalletCalls({
   account,
   calls,
   batch,
+  validateBeforeSend,
 }: {
   chainId: number;
   account: string;
   calls: WalletCall[];
   batch: WalletCallsBatch;
+  validateBeforeSend?: () => void;
 }): Promise<{ transactionHash: Hex }> {
   const config = getWagmiConfig();
   const { connector } = getAccount(config);
@@ -102,6 +105,7 @@ export async function sendWalletCalls({
       connector,
     });
 
+    validateBeforeSend?.();
     ({ id } = await sendCalls(withNormalizedWalletRequestErrors(client), {
       account: account as Address,
       calls,
@@ -109,6 +113,7 @@ export async function sendWalletCalls({
       forceAtomic: true,
     }));
   } catch (error) {
+    if (isTransactionCancelledError(error)) throw error;
     report(getSendFailureOutcome(error), error);
 
     // whatever went wrong, the next attempt goes through the step-by-step flow instead of the same prompt

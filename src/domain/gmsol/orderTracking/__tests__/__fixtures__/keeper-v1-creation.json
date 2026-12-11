@@ -1,0 +1,222 @@
+{
+  "slot": 479198485,
+  "version": 0,
+  "transaction": {
+    "message": {
+      "accountKeys": [
+        "3AJ51G2X6ah3mkxt7PcEfqXduJjCcBut2TjxJCEEpSjd",
+        "3bzAxS4c4TXpvMDgv7MoLUQBJLk3veQngYPi7vj2JXsa",
+        "592DWWiQSEMVRwiaMj4D3sJtWSRWVfREe8qQWJz5cdPX",
+        "9QPBDFQ4te3ANGZjNMDKzqngxjGTdV1bXRT3ZsS2vZqV",
+        "9rpsMx53DCVCizE2FGyR4cxxvbnKieJ4QoeswQVipGyb",
+        "Bjx9YNWXfwNkYEw8Lpi63uEbD2AAnLVuEjTyneUTqVPv",
+        "FnvHUctQ6wqyBT7Ws3dim9zn96vcNCZLrXrFegREQTMe",
+        "HK74ehezJehW8JkB2crzr34NZTwdFiy2aVLwMf4LoTrW",
+        "ComputeBudget111111111111111111111111111111",
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+        "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo"
+      ],
+      "addressTableLookups": [
+        {
+          "accountKey": "TackgvLbopMf7HwUdDEvJZvMCJufJo1nHTaYP6TGJdM",
+          "readonlyIndexes": [],
+          "writableIndexes": [93]
+        },
+        {
+          "accountKey": "GtCrmXDriRQTtzeFqrJkiVxrjeUoRGkhLVH3rcEySb4o",
+          "readonlyIndexes": [6, 16, 3, 2, 0, 62],
+          "writableIndexes": []
+        }
+      ],
+      "header": {
+        "numReadonlySignedAccounts": 0,
+        "numReadonlyUnsignedAccounts": 3,
+        "numRequiredSignatures": 1
+      },
+      "instructions": [
+        {
+          "accounts": [],
+          "data": "E6NUis",
+          "programIdIndex": 8,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [],
+          "data": "3Sy41WEwNLnT",
+          "programIdIndex": 8,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [0, 16, 5, 12],
+          "data": "YtpHMwur4ig",
+          "programIdIndex": 10,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [0, 4, 0, 13, 12, 14],
+          "data": "2",
+          "programIdIndex": 9,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [0, 1, 0, 17, 12, 14],
+          "data": "2",
+          "programIdIndex": 9,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [0, 16, 11, 6, 12],
+          "data": "ey32yRjuL4XhAvRhumVrW5N8Bvz74wJUrrpG6iddHG2g1DdWtcfuimaubjfV2h9DsAfWfy6i8ETcr9x6zsJU7Bqkkugt92vhsScUjCM4ZHQJ4Qg7",
+          "programIdIndex": 10,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [0, 2, 7, 17, 12, 14],
+          "data": "2",
+          "programIdIndex": 9,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [0, 3, 7, 13, 12, 14],
+          "data": "2",
+          "programIdIndex": 9,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [0, 2, 7, 17, 12, 14],
+          "data": "2",
+          "programIdIndex": 9,
+          "stackHeight": 1
+        },
+        {
+          "accounts": [0, 0, 16, 11, 5, 7, 6, 17, 17, 13, 17, 2, 10, 3, 2, 1, 12, 14, 9, 10, 10, 10, 10, 15, 10],
+          "data": "xqkFUrgWvpVUShY5bdHycBhhDkey3cze3KAn1aL71jVgFzuM7ek5hEUDvfFmLCSUUoiKJyVkKhk5w1kEvhmhVXbVTRTjYY2jW5NtDJf9KC6QvyvCvhDgJoEu5PJQk2sU3QYTopqpG62pRSJg3rVhhi9YrdtQF",
+          "programIdIndex": 10,
+          "stackHeight": 1
+        }
+      ],
+      "recentBlockhash": "34SSERhQ4xejYZfM7tEeq25TP4a2tKFZjxBVq7TgSJ7j"
+    },
+    "signatures": ["mcRoqaNMYjQLVGVzmiwpFBRHVkP5fpYRbv4XRbw2WmNrQ39GQAPMbsdGYNaxKqe71QmAU7TykbmEQnT8JUFpVFR"]
+  },
+  "meta": {
+    "err": null,
+    "innerInstructions": [
+      {
+        "index": 5,
+        "instructions": [
+          {
+            "accounts": [0, 6],
+            "data": "111184qWABENQCxqJr4SPwmwZuKvPeemVfzLdQ6oWZMHVm9VszcKR8SiFyy3M2g7Fybjeo",
+            "programIdIndex": 12,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [0, 6],
+            "data": "3Bxs43d9V13Wa3oM",
+            "programIdIndex": 12,
+            "stackHeight": 2
+          }
+        ]
+      },
+      {
+        "index": 6,
+        "instructions": [
+          {
+            "accounts": [17],
+            "data": "84eT",
+            "programIdIndex": 14,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [0, 2],
+            "data": "111135fAZn8PZBEU8J8iUmUTdbmBE6po1LhhgEJXngDjhxmUTshDA8EHdXaMJUsXdMg3PE",
+            "programIdIndex": 12,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [2],
+            "data": "P",
+            "programIdIndex": 14,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [2, 17],
+            "data": "6dSojauBnbVyLPnqh7n4LL1Vm4MXSfUEjHQWnrEkA6cHU",
+            "programIdIndex": 14,
+            "stackHeight": 2
+          }
+        ]
+      },
+      {
+        "index": 7,
+        "instructions": [
+          {
+            "accounts": [13],
+            "data": "84eT",
+            "programIdIndex": 14,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [0, 3],
+            "data": "111135fAZn8PZBEU8J8iUmUTdbmBE6po1LhhgEJXngDjhxmUTshDA8EHdXaMJUsXdMg3PE",
+            "programIdIndex": 12,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [3],
+            "data": "P",
+            "programIdIndex": 14,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [3, 13],
+            "data": "6dSojauBnbVyLPnqh7n4LL1Vm4MXSfUEjHQWnrEkA6cHU",
+            "programIdIndex": 14,
+            "stackHeight": 2
+          }
+        ]
+      },
+      {
+        "index": 9,
+        "instructions": [
+          {
+            "accounts": [0, 7],
+            "data": "111184eCMPVMDa6zYUseuzrVUyjTR1rUbHCSbwS5EeuYBKvWfmPFrpP7SfbeCPZT79dDJX",
+            "programIdIndex": 12,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [0, 7],
+            "data": "3Bxs4eRK4DrEUHRh",
+            "programIdIndex": 12,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [1, 17, 2, 0],
+            "data": "hjpvsgZYb6LaR",
+            "programIdIndex": 14,
+            "stackHeight": 2
+          },
+          {
+            "accounts": [15],
+            "data": "pkyVhT4CWD52xG7m3N1beimiesV2yzPHGEmyXvJfrMRLiXPoBxxqQMBUYofKGhQ4jNC2bdaitnoCgZwpLFtY2ZPe97yUnyWa654tQuGWCPPovoZSh1tguRPFfBNpocVhh7UtZyi51U8x2H1n1SevwZzCHpQmfc2Tnr5MXKCSEjDDRXuoPvoheSKsv9UAVPNHVWjz89JrMvWBbfW5uB5jHCJLCrn3Mg9PoangqBaDTYHttVzdMPogGAYpG9NKpWhQCJmj7Ww2AacDgDWeEeU8stw5Um5dWW46aW3UsiKBqFWq7dKwy95b4gCUvNYXK4aheko6eyAfvN9gQBxPzYGkPqAB86xyR7fSmytTiSqcWkDCHfUYtx7dgc7kz4ezoc3kENmhitT2KuffZCJ2fPWPhhXTLxLc3VzGiQmd9UzeJWkkZxmH8PLx3HxqbD7b8pyA1feRRzz8AXRMzJTVMRhF1RSaPQVXx3",
+            "programIdIndex": 10,
+            "stackHeight": 2
+          }
+        ]
+      }
+    ],
+    "loadedAddresses": {
+      "readonly": [
+        "11111111111111111111111111111111",
+        "So11111111111111111111111111111111111111112",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "8a4wJ2bMiH6XWDZ7biTnejkss8VG7GMwd9Mg6F5fDfHF",
+        "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN",
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+      ],
+      "writable": ["EWWX487VXPUx5S9qTCtmsujrYvChWMCNCL9EQu7mTBwP"]
+    }
+  }
+}
