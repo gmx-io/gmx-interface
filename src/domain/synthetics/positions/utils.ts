@@ -8,7 +8,6 @@ import {
   calculateDisplayDecimals,
   expandDecimals,
   formatAmount,
-  formatTokenAmount,
   formatUsdParts,
   formatUsdPriceParts,
   joinNumberParts,
@@ -16,9 +15,10 @@ import {
   NumberPart,
   numberParts,
 } from "lib/numbers";
-import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { getLiquidationPriceImpactDeltaUsd } from "sdk/utils/positions";
+
+import { formatTokenAmountHint } from "components/TradeboxMarginFields/approxHints";
 
 import { getBorrowingFeeRateUsd, getFundingFeeRateUsd } from "../fees";
 import { PositionInfo, PositionInfoLoaded } from "./types";
@@ -39,10 +39,8 @@ export function formatCloseSizeInTokens(
   if (!position || position.sizeInUsd === 0n) return "0";
 
   const { indexToken, sizeInUsd, sizeInTokens } = position;
-  const multiplier = BigInt(indexToken.visualMultiplier ?? 1);
-  const displayAmount = bigMath.mulDiv(closeSizeUsd, sizeInTokens, sizeInUsd * multiplier);
-  const displaySymbol = `${getTokenVisualMultiplier(indexToken)}${indexToken.symbol}`;
-  return formatTokenAmount(displayAmount, indexToken.decimals, displaySymbol);
+  // the same "≈" hint as the other amount fields: the market's display units, short form from 1 million
+  return formatTokenAmountHint(bigMath.mulDiv(closeSizeUsd, sizeInTokens, sizeInUsd), indexToken);
 }
 
 export type FormatLiquidationPriceOptions = { displayDecimals?: number; visualMultiplier?: number };

@@ -148,6 +148,7 @@ import { MultichainTokenSelector } from "components/TokenSelector/MultichainToke
 import TokenSelector from "components/TokenSelector/TokenSelector";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 import { TradeboxMarginFields } from "components/TradeboxMarginFields";
+import { formatUsdHintParts } from "components/TradeboxMarginFields/approxHints";
 import { MarginPercentageSlider } from "components/TradeboxMarginFields/MarginPercentageSlider";
 import { TradeInputField, DisplayMode } from "components/TradeboxMarginFields/TradeInputField";
 import { TradeboxPoolWarnings } from "components/TradeboxPoolWarnings/TradeboxPoolWarnings";
@@ -1169,11 +1170,9 @@ export function TradeBox({ isMobile, activeFormId }: { isMobile: boolean; active
     };
 
     const closeAlternateValue =
-      closeDisplayMode === "token" ? (
-        <UsdValue usd={closeSizeHook.closeSizeUsd} />
-      ) : (
-        formatCloseSizeInTokens(selectedPosition, closeSizeHook.closeSizeUsd)
-      );
+      closeDisplayMode === "token"
+        ? formatUsdHintParts(closeSizeHook.closeSizeUsd)
+        : formatCloseSizeInTokens(selectedPosition, closeSizeHook.closeSizeUsd);
 
     return (
       <>
