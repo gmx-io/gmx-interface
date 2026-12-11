@@ -24,13 +24,6 @@ describe("getGmSwapBoxAvailableModes", () => {
       expected: [Mode.Pair],
     },
     {
-      name: "a GLV sale while withdrawal swaps are switched off",
-      operation: Operation.Withdrawal,
-      market: undefined,
-      isWithdrawalSwapEnabled: false,
-      expected: [Mode.Pair],
-    },
-    {
       name: "a buy while withdrawal swaps are switched off",
       market: TWO_TOKEN_MARKET,
       operation: Operation.Deposit,

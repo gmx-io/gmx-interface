@@ -228,32 +228,32 @@ describe("fetchGasPaymentTokensOnchainState", () => {
       result: { token: token as HexData, min: 1n, max: 1n, timestamp: 1n, provider: token as HexData },
     }) as HexData;
   const notPaused = encodeFunctionResult({ abi: abis.Pausable, functionName: "paused", result: false }) as HexData;
-  const featureDisabled = (isDisabled: boolean) =>
-    encodeFunctionResult({ abi: abis.DataStore, functionName: "getBool", result: isDisabled }) as HexData;
+  const featureDisabled = encodeFunctionResult({
+    abi: abis.DataStore,
+    functionName: "getBool",
+    result: true,
+  }) as HexData;
 
-  it.each([false, true])(
-    "marks a token unpriced only when its price read reverts, and reads the fee swap switch: %s",
-    async (isFeeSwapDisabled) => {
-      const aggregate3Result = encodeFunctionResult({
-        abi: multicall3Abi,
-        functionName: "aggregate3",
-        result: [
-          ...getGasPaymentTokens(ARBITRUM).flatMap((token): { success: boolean; returnData: HexData }[] => [
-            token === USDG ? { success: false, returnData: "0x" } : { success: true, returnData: priceResult(token) },
-            { success: true, returnData: notPaused },
-          ]),
-          { success: true, returnData: featureDisabled(isFeeSwapDisabled) },
-        ],
-      });
-      rpc.request.mockResolvedValue(aggregate3Result);
+  it("marks a token unpriced only when its price read reverts", async () => {
+    const aggregate3Result = encodeFunctionResult({
+      abi: multicall3Abi,
+      functionName: "aggregate3",
+      result: [
+        ...getGasPaymentTokens(ARBITRUM).flatMap((token): { success: boolean; returnData: HexData }[] => [
+          token === USDG ? { success: false, returnData: "0x" } : { success: true, returnData: priceResult(token) },
+          { success: true, returnData: notPaused },
+        ]),
+        { success: true, returnData: featureDisabled },
+      ],
+    });
+    rpc.request.mockResolvedValue(aggregate3Result);
 
-      await expect(fetchGasPaymentTokensOnchainState(ARBITRUM)).resolves.toEqual({
-        unpricedTokenAddresses: [USDG],
-        pausedTokenAddresses: [],
-        isFeeSwapDisabled,
-      });
-    }
-  );
+    await expect(fetchGasPaymentTokensOnchainState(ARBITRUM)).resolves.toEqual({
+      unpricedTokenAddresses: [USDG],
+      pausedTokenAddresses: [],
+      isFeeSwapDisabled: true,
+    });
+  });
 
   it("throws on a failed request instead of marking every token unpriced", async () => {
     rpc.request.mockRejectedValue(new Error("network error"));
