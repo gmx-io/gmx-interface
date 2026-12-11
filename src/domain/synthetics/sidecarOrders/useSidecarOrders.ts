@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import {
   usePositionsConstants,
   useFeeDiscountFactor,
+  useProDiscountFactor,
   useUiFeeFactor,
   useUserReferralInfo,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
@@ -35,6 +36,7 @@ export * from "./types";
 export function useSidecarOrders() {
   const userReferralInfo = useUserReferralInfo();
   const feeDiscountFactor = useFeeDiscountFactor();
+  const proDiscountFactor = useProDiscountFactor();
   const marketInfo = useSelector(selectTradeboxMarketInfo);
   const { minCollateralUsd, minPositionSizeUsd } = usePositionsConstants(marketInfo?.marketTokenAddress);
   const uiFeeFactor = useUiFeeFactor();
@@ -124,6 +126,7 @@ export function useSidecarOrders() {
         minPositionSizeUsd,
         uiFeeFactor,
         userReferralInfo,
+        proDiscountFactor,
         feeDiscountFactor,
         isSetAcceptablePriceImpactEnabled,
       });
@@ -136,6 +139,7 @@ export function useSidecarOrders() {
       triggerPrice,
       uiFeeFactor,
       userReferralInfo,
+      proDiscountFactor,
       feeDiscountFactor,
       isSetAcceptablePriceImpactEnabled,
     ]

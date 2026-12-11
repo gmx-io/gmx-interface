@@ -6910,6 +6910,10 @@ msgstr "Некоторые части TWAP не удалось исполнит�
 msgid "{positionTitle} orders"
 msgstr "Ордера позиции {positionTitle}"
 
+#: src/components/TradeBox/TradeBoxRows/TPSLRows.tsx
+msgid "Newly created TP/SL orders may not execute immediately."
+msgstr ""
+
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Your {walletName} is not available on {0}</0><1/><2>Add {1} to your {walletName}, then reconnect and try again</2>"
 msgstr "<0>Ваш {walletName} недоступен в сети {0}</0><1/><2>Добавьте {1} в {walletName}, подключитесь заново и попробуйте снова</2>"
@@ -7761,6 +7765,11 @@ msgstr "Создание лимитного ордера"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "{period} (partial)"
 msgstr "{period} (неполный период)"
+
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created stop market orders may not execute immediately."
+msgstr ""
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -8624,6 +8633,11 @@ msgstr "Пулы ликвидности для отдельных рынков G
 msgid "If you continue, you will lose {0} in rewards"
 msgstr "Если вы продолжите, то потеряете вознаграждения на сумму {0}"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
+#: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
+msgid "Too many pending Paxos quotes. Try again in a few minutes."
+msgstr "Слишком много ожидающих котировок Paxos. Попробуйте снова через несколько минут."
+
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Prices, markets, positions, orders — one call away"
 msgstr "Цены, рынки, позиции, ордера — в одном запросе"
@@ -9133,6 +9147,11 @@ msgstr "Ордера TP/SL превышают позицию"
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "pay"
 msgstr "платят"
+
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created limit orders may not execute immediately."
+msgstr ""
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting with Paxos, usually 2–10 min..."
