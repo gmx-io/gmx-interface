@@ -20,7 +20,7 @@ import { MarketInfo, MarketsInfoData } from "utils/markets/types";
 import { PRECISION } from "utils/numbers";
 import { getByKey } from "utils/objects";
 import { SwapPricingType } from "utils/orders/types";
-import { convertToTokenAmount, convertToUsd, getMidPrice } from "utils/tokens";
+import { convertToTokenAmount, convertToUsd, getContractMidPrice, getMidPrice } from "utils/tokens";
 import { SwapPathStats, SwapStats } from "utils/trade/types";
 
 export function getSwapCapacityUsd(marketInfo: MarketInfo, isLong: boolean) {
@@ -248,7 +248,7 @@ export function getSwapStats(p: {
   let balanceWasImproved: boolean;
 
   try {
-    const midPriceIn = marketInfo.tradeMath === "gmsol" ? getGmsolMidPrice(tokenIn) : getMidPrice(tokenIn.prices);
+    const midPriceIn = marketInfo.tradeMath === "gmsol" ? getGmsolMidPrice(tokenIn) : getContractMidPrice(tokenIn);
     const impactUsd = convertToUsd(amountIn, tokenIn.decimals, midPriceIn)!;
     const priceImpactValues = getPriceImpactForSwap(marketInfo, tokenIn, tokenOut, impactUsd, -impactUsd);
     priceImpactDeltaUsd = priceImpactValues.priceImpactDeltaUsd;
