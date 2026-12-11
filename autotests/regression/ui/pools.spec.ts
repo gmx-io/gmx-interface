@@ -53,7 +53,7 @@ function watchApy(page: Page) {
   const apys = new Map<string, ApyResponse>();
   page.on("response", async (response) => {
     const url = new URL(response.url());
-    if (url.pathname !== "/apy" || !response.ok()) return;
+    if (url.pathname !== "/v1/apy" || !response.ok()) return;
     const json = await response.json().catch(() => undefined);
     if (json?.markets) apys.set(url.searchParams.get("period")!, json);
   });

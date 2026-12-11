@@ -1,6 +1,6 @@
 import useSWR from "swr";
 
-import { getIndexerUrl } from "config/indexers";
+import { getEvmEnvioUrl } from "config/indexers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 import type { Query } from "sdk/codegen/subsquid";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
@@ -28,8 +28,8 @@ export type TraderReferralStats = {
 };
 
 const TRADER_REFERRAL_STATS_QUERY = /* GraphQL */ `
-  query TraderReferralStats($where: TraderReferralStatsWhereInput) {
-    traderReferralStats(where: $where) {
+  query TraderReferralStats($chainId: Int!, $where: TraderReferralStatsWhereInput) {
+    traderReferralStats(chainId: $chainId, where: $where) {
       trader
       from
       to
@@ -54,11 +54,13 @@ const TRADER_REFERRAL_STATS_QUERY = /* GraphQL */ `
 
 async function fetchTraderReferralStats(params: {
   endpoint: string;
+  chainId: number;
   trader: string;
   from: number;
   to: number;
 }): Promise<TraderReferralStats> {
   const res = await graphqlFetcher<Pick<Query, "traderReferralStats">>(params.endpoint, TRADER_REFERRAL_STATS_QUERY, {
+    chainId: params.chainId,
     where: {
       trader: params.trader,
       from: params.from,
@@ -95,14 +97,17 @@ async function fetchTraderReferralStats(params: {
 }
 
 export function useTraderReferralStats(params: { chainId: number; trader?: string; from: number; to: number }) {
-  const endpoint = getIndexerUrl(params.chainId, "subsquid");
+  const endpoint = getEvmEnvioUrl(params.chainId);
   const trader = params.trader?.toLowerCase();
-  const key = trader && endpoint ? ["trader-referral-stats", endpoint, trader, params.from, params.to] : null;
+  // the mainnets share one endpoint, so the chain is part of the key
+  const key =
+    trader && endpoint ? ["trader-referral-stats", endpoint, params.chainId, trader, params.from, params.to] : null;
 
   return useSWR<TraderReferralStats>(key, {
     fetcher: () =>
       fetchTraderReferralStats({
         endpoint: endpoint!,
+        chainId: params.chainId,
         trader: trader!,
         from: params.from,
         to: params.to,

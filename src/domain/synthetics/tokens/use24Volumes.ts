@@ -8,15 +8,15 @@ import { selectChartDataProvider } from "context/SyntheticsStateContext/selector
 import { selectChainId, selectMarketsInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useChainId } from "lib/chains";
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 import { NATIVE_TOKEN_ADDRESS, convertTokenAddress } from "sdk/configs/tokens";
 import { getByKey } from "sdk/utils/objects";
 
 type PositionVolumeInfosResponse = Record<Address, bigint>;
 
 const MARKET_VOLUMES_QUERY = gql`
-  {
-    positionsVolume(where: { period: "1d" }) {
+  query PositionsVolume($chainId: Int!) {
+    positionsVolume(chainId: $chainId, where: { period: "1d" }) {
       volume
       market
     }
@@ -38,7 +38,7 @@ export function use24hVolumes() {
         return chartDataProvider!.fetch24hVolumes();
       }
 
-      const client = getSubsquidGraphClient(chainId);
+      const client = getEvmEnvioGraphClient(chainId);
 
       if (!client) {
         return;
@@ -46,6 +46,7 @@ export function use24hVolumes() {
 
       const response = await client.query<{ positionsVolume: { volume: string; market: Address }[] }>({
         query: MARKET_VOLUMES_QUERY,
+        variables: { chainId },
       });
 
       return response.data?.positionsVolume.reduce(

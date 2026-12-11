@@ -96,42 +96,6 @@ export type BatchReportBody = {
   items: BatchReportItem[];
 };
 
-export type ApyInfoEntry = { address: string; baseApy: number; bonusApy: number; apy: number };
-
-export type ApyInfo = {
-  markets: Record<string, ApyInfoEntry>;
-  glvs: Record<string, ApyInfoEntry>;
-};
-
-export type PerformanceInfo = {
-  address: string;
-  entity: string;
-  longTokenPerformance: string;
-  shortTokenPerformance: string;
-  uniswapV2Performance: string;
-};
-
-export type ApyPeriod = "1d" | "7d" | "30d" | "90d" | "180d" | "total";
-
-export type PerformancePeriod = "1d" | "7d" | "30d" | "90d" | "180d" | "total";
-
-export type PerformanceAnnualizedResponse = {
-  address: string;
-  entity: "Market" | "Glv";
-  longTokenPerformance: string;
-  shortTokenPerformance: string;
-  uniswapV2Performance: string;
-}[];
-
-export type PerformanceSnapshotsResponse = {
-  address: string;
-  entity: "Market" | "Glv";
-  snapshots: {
-    snapshotTimestamp: string;
-    uniswapV2Performance: string;
-  }[];
-}[];
-
 export interface OracleFetcher {
   readonly url: string;
   fetchTickers(): Promise<TickersResponse>;
@@ -140,9 +104,6 @@ export interface OracleFetcher {
   fetchIncentivesRewards(): Promise<RawIncentivesStats | null>;
   fetchPostBatchReport(body: BatchReportBody, opts?: { keepalive?: boolean }): Promise<Response>;
   fetchUiVersion(currentVersion: number, active: boolean): Promise<number>;
-  fetchApys(period: ApyPeriod, debug?: boolean): Promise<ApyInfo>;
-  fetchPerformanceAnnualized(period: PerformancePeriod, address?: string): Promise<PerformanceAnnualizedResponse>;
-  fetchPerformanceSnapshots(period: PerformancePeriod, address?: string): Promise<PerformanceSnapshotsResponse>;
   fetchUiFlags(): Promise<Record<string, UiFlag>>;
   fetchMarkets(): Promise<ApiMarket[]>;
   fetchMarketsState(): Promise<ApiMarketState[]>;

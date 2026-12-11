@@ -2,7 +2,7 @@ import { gql } from "@apollo/client";
 import { useMemo } from "react";
 import useSWR from "swr";
 
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 
 export type AccountStats = {
   closedCount: number;
@@ -27,11 +27,11 @@ export function useAccountStats(chainId: number, params: { account?: string; ena
     enabled && account ? ["useAccountStats", chainId, account] : null,
     {
       fetcher: async () => {
-        const client = getSubsquidGraphClient(chainId);
+        const client = getEvmEnvioGraphClient(chainId);
         const res = await client?.query({
           query: gql`
-            query AccountStats($account: String!) {
-              accountStats(where: { id_eq: $account }) {
+            query AccountStats($chainId: Int!, $account: String!) {
+              accountStats: AccountStat(where: { chainId: { _eq: $chainId }, id: { _eq: $account } }) {
                 closedCount
                 cumsumCollateral
                 cumsumSize
@@ -48,7 +48,7 @@ export function useAccountStats(chainId: number, params: { account?: string; ena
               }
             }
           `,
-          variables: { account },
+          variables: { chainId, account },
           fetchPolicy: "no-cache",
         });
 

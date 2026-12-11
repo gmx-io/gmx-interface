@@ -27,7 +27,12 @@ function recordEarnings(page: Page, profile: "gm" | "glv", liveAccount: LiveAcco
     } else {
       if (response.url() !== liveAccounts.endpoint || response.request().method() !== "POST") return;
       const body = response.request().postDataJSON();
-      if (!body?.query?.includes("glvUserEarnings(account:") || body?.variables?.account !== liveAccount.account)
+      // every mainnet shares the Envio endpoint, so the resolver's chainId variable picks this chain's response
+      if (
+        !body?.query?.includes("glvUserEarnings(") ||
+        body?.variables?.chainId !== liveAccounts.chainId ||
+        body?.variables?.account !== liveAccount.account
+      )
         return;
     }
     void response.json().then(
@@ -73,7 +78,7 @@ function recordPerformance(page: Page) {
   const received = new Map<string, Record<string, string>>();
   page.on("response", async (response) => {
     const url = new URL(response.url());
-    if (!response.ok() || url.pathname !== "/performance/annualized" || url.searchParams.get("address")) return;
+    if (!response.ok() || url.pathname !== "/v1/performance/annualized" || url.searchParams.get("address")) return;
     const json = await response.json().catch(() => undefined);
     if (!Array.isArray(json)) return;
     received.set(
