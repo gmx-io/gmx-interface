@@ -32,6 +32,7 @@ type GmGlvTokensAPRResult = {
   marketsTokensApyData?: MarketTokensAPRData;
   avgMarketsApy?: bigint;
   isLoading: boolean;
+  error: unknown;
 };
 
 type SwrResult = {
@@ -240,7 +241,10 @@ export function useGmMarketsApy(
   srcChainId: SourceChainId | undefined,
   { period }: { period: ApyPeriod } | undefined = { period: "total" }
 ): GmGlvTokensAPRResult {
-  const { marketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: false, withGlv: false });
+  const { marketTokensData, error: marketTokensError } = useMarketTokensData(chainId, srcChainId, {
+    isDeposit: false,
+    withGlv: false,
+  });
   const { tokensData } = useTokensDataRequest(chainId, srcChainId);
   const { marketsInfoData: onlyGmMarketsInfoData } = useMarketsInfoRequest(chainId, { tokensData });
   const enabledGlv = isGlvEnabled(chainId);
@@ -272,7 +276,7 @@ export function useGmMarketsApy(
 
   const oracleKeeperFetcher = useOracleKeeperFetcher(chainId);
 
-  const { data, isLoading } = useSWR(key, {
+  const { data, isLoading, error } = useSWR(key, {
     fetcher: async (): Promise<SwrResult> => {
       const apys = await oracleKeeperFetcher.fetchApys(period);
       const wstEthToken = getTokenBySymbolSafe(chainId, "wstETH");
@@ -352,5 +356,6 @@ export function useGmMarketsApy(
     avgMarketsApy: data?.avgMarketsApy,
     marketsTokensApyData: data?.marketsTokensApyData,
     isLoading,
+    error: error ?? (marketTokensData === undefined ? marketTokensError : undefined),
   };
 }

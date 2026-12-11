@@ -43,6 +43,10 @@ function parseOracleCandle(rawCandle: number[]): Bar {
   };
 }
 
+function validatePerformanceResponse(data: unknown, response: Response) {
+  if (!response.ok || !Array.isArray(data)) return new Error("Invalid performance response");
+}
+
 export const failsPerMinuteToFallback = 3;
 
 export class OracleKeeperFetcher implements OracleFetcher {
@@ -124,7 +128,7 @@ export class OracleKeeperFetcher implements OracleFetcher {
     path: `/${string}`,
     opts: {
       query?: Record<string, string | number | undefined | boolean>;
-      validate?: (res: any) => Error | undefined;
+      validate?: (res: any, response: Response) => Error | undefined;
       isComplete?: (res: any) => boolean;
       onIncomplete?: (endpoint: string) => void;
       // For simplicity, support only tickers debug id for now
@@ -147,9 +151,9 @@ export class OracleKeeperFetcher implements OracleFetcher {
         }
 
         return fetch(buildUrl(endpoint, path, opts.query))
-          .then((res) => res.json())
-          .then((res) => {
-            const error = opts.validate?.(res);
+          .then(async (response) => {
+            let res = await response.json();
+            const error = opts.validate?.(res, response);
 
             if (error) {
               throw error;
@@ -295,11 +299,17 @@ export class OracleKeeperFetcher implements OracleFetcher {
   }
 
   fetchPerformanceAnnualized(period: PerformancePeriod, address?: string): Promise<PerformanceAnnualizedResponse> {
-    return this.request("/performance/annualized", { query: { period, address } });
+    return this.request("/performance/annualized", {
+      query: { period, address },
+      validate: validatePerformanceResponse,
+    });
   }
 
   fetchPerformanceSnapshots(period: PerformancePeriod, address?: string): Promise<PerformanceSnapshotsResponse> {
-    return this.request("/performance/snapshots", { query: { period, address } });
+    return this.request("/performance/snapshots", {
+      query: { period, address },
+      validate: validatePerformanceResponse,
+    });
   }
 
   fetchUiFlags(): Promise<Record<string, UiFlag>> {

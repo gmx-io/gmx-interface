@@ -1918,6 +1918,10 @@ msgstr "Не удалось обновить настройки"
 msgid "Buy {operationTokenSymbol}"
 msgstr "Купить {operationTokenSymbol}"
 
+#: src/components/MarketStats/MarketGraphs.tsx
+msgid "Unable to load chart data"
+msgstr "Не удалось загрузить данные графика"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "Условие цены активации не выполнено"

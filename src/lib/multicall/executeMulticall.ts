@@ -2,7 +2,6 @@ import chunk from "lodash/chunk";
 import entries from "lodash/entries";
 import throttle from "lodash/throttle";
 import uniqueId from "lodash/uniqueId";
-import values from "lodash/values";
 
 import { type AnyChainId } from "config/chains";
 import { isDevelopment } from "config/env";
@@ -19,14 +18,15 @@ import { executeMulticallWorker } from "./executeMulticallWorker";
 import type { ContractCallResult, MulticallError, MulticallRequestConfig, MulticallResult } from "./types";
 import { getCallId, getCallsCountBucket, getContractAbiKey } from "./utils";
 
-type CallResultHandler = (
-  destination: {
-    callGroupName: string;
-    callName: string;
-  },
-  callResult?: ContractCallResult,
-  error?: MulticallError
-) => void;
+export class MulticallBatchError extends Error {}
+
+type Destination = { callGroupName: string; callName: string };
+
+type CallOutcome = {
+  destinations: Destination[];
+  result: ContractCallResult | undefined;
+  error: MulticallError | undefined;
+};
 
 type MulticallFetcherConfig = {
   [chainId: number]: {
@@ -41,8 +41,9 @@ type MulticallFetcherConfig = {
       };
       handlers: {
         [requestId: string]: {
-          handler: CallResultHandler;
-          destinations: { callGroupName: string; callName: string }[];
+          handler: (batchIndex: number, outcome: CallOutcome) => void;
+          reject: (error: Error) => void;
+          destinations: Destination[];
         };
       };
     };
@@ -87,12 +88,7 @@ async function executeChainMulticall(
   const MAX_CALLS_PER_BATCH = 500;
 
   const callChunks = chunk(entries(calls), MAX_CALLS_PER_BATCH);
-  const batchedRequests = callChunks.map((chunk) => ({
-    requestConfig: getRequest(chunk),
-    callCount: chunk.length,
-  }));
-
-  const totalCallsCount = batchedRequests.reduce((sum, batch) => sum + batch.callCount, 0);
+  const totalCallsCount = Object.keys(calls).length;
 
   emitMetricCounter<MulticallBatchedCallCounter>({
     event: "multicall.batched.call",
@@ -103,7 +99,9 @@ async function executeChainMulticall(
     },
   });
 
-  const batchPromises = batchedRequests.map(async ({ requestConfig, callCount }) => {
+  const batchPromises = callChunks.map(async (callChunk, batchIndex) => {
+    const requestConfig = getRequest(callChunk);
+    const callCount = callChunk.length;
     let startTime: number | undefined;
 
     debugLog(() => {
@@ -115,7 +113,12 @@ async function executeChainMulticall(
 
     const batchStartTime = performance.now();
 
-    const responseOrFailure = await executeWorkerOrMainThread(chainId, requestConfig, callCount);
+    let responseOrFailure: MulticallResult<any> | undefined;
+    try {
+      responseOrFailure = await executeWorkerOrMainThread(chainId, requestConfig, callCount);
+    } catch {
+      responseOrFailure = undefined;
+    }
 
     const batchDuration = performance.now() - batchStartTime;
 
@@ -148,26 +151,28 @@ async function executeChainMulticall(
       });
     }
 
-    return responseOrFailure;
-  });
+    if (!responseOrFailure) {
+      const requests = new Set(
+        callChunk.flatMap(([, call]) => Object.values(call.handlers).map(({ reject }) => reject))
+      );
+      for (const reject of requests) {
+        reject(new MulticallBatchError("Multicall failed"));
+      }
+      return;
+    }
 
-  const batchedResponsesOrFailures = await Promise.all(batchPromises);
-
-  const combinedResults = combineCallResults(batchedResponsesOrFailures);
-
-  if (combinedResults) {
-    for (const call of values(calls)) {
+    for (const [callId, call] of callChunk) {
       const contractAbiKey = getContractAbiKey(call.callData.contractAddress, call.callData.abiId);
-      const callResult = combinedResults.data[contractAbiKey]?.[call.callData.callId];
-      const callError = combinedResults.errors[contractAbiKey]?.[call.callData.callId];
+      const result = responseOrFailure.data[contractAbiKey]?.[callId];
+      const error = responseOrFailure.errors[contractAbiKey]?.[callId];
 
       for (const handler of Object.values(call.handlers)) {
-        for (const destination of handler.destinations) {
-          handler.handler(destination, callResult, callError);
-        }
+        handler.handler(batchIndex, { destinations: handler.destinations, result, error });
       }
     }
-  }
+  });
+
+  await Promise.all(batchPromises);
 }
 
 const URGENT_WINDOW_MS = 50;
@@ -219,27 +224,32 @@ export async function executeMulticall<TConfig extends MulticallRequestConfig<an
   let requestCallsCount = 0;
   let resolvedCallsCount = 0;
 
-  const { promise, resolve } = Promise.withResolvers<MulticallResult<any>>();
+  const { promise, resolve, reject } = Promise.withResolvers<MulticallResult<any>>();
 
-  const callResultHandler: CallResultHandler = (destination, callResult, callError) => {
-    resolvedCallsCount++;
+  const outcomesByBatch: CallOutcome[][] = [];
+  const callResultHandler = (batchIndex: number, outcome: CallOutcome) => {
+    const outcomes = outcomesByBatch[batchIndex] ?? [];
+    outcomes.push(outcome);
+    outcomesByBatch[batchIndex] = outcomes;
+    resolvedCallsCount += outcome.destinations.length;
+    if (resolvedCallsCount !== requestCallsCount) return;
 
-    const { callGroupName, callName } = destination;
-
-    if (callResult) {
-      requestResult.data[callGroupName] = requestResult.data[callGroupName] || {};
-      requestResult.data[callGroupName][callName] = callResult;
-    }
-
-    if (callError) {
-      requestResult.success = false;
-      requestResult.errors[callGroupName] = requestResult.errors[callGroupName] || {};
-      requestResult.errors[callGroupName][callName] = callError;
-    }
-
-    if (resolvedCallsCount === requestCallsCount) {
-      return resolve(requestResult);
-    }
+    outcomesByBatch.forEach((outcomes) => {
+      for (const { destinations, result, error } of outcomes) {
+        for (const { callGroupName, callName } of destinations) {
+          if (result) {
+            requestResult.data[callGroupName] = requestResult.data[callGroupName] || {};
+            requestResult.data[callGroupName][callName] = result;
+          }
+          if (error) {
+            requestResult.success = false;
+            requestResult.errors[callGroupName] = requestResult.errors[callGroupName] || {};
+            requestResult.errors[callGroupName][callName] = error;
+          }
+        }
+      }
+    });
+    resolve(requestResult);
   };
 
   store.priorities[chainId] = priority;
@@ -279,6 +289,7 @@ export async function executeMulticall<TConfig extends MulticallRequestConfig<an
       if (!store.current[chainId][callId].handlers[requestId]) {
         store.current[chainId][callId].handlers[requestId] = {
           handler: callResultHandler,
+          reject,
           destinations: [],
         };
       }
@@ -313,49 +324,6 @@ function executeWorkerOrMainThread(chainId: AnyChainId, requestConfig: Multicall
   } else {
     return executeMulticallMainThread(chainId, requestConfig);
   }
-}
-
-function combineCallResults(batchedResponsesOrFailures: (MulticallResult<any> | undefined)[]) {
-  if (batchedResponsesOrFailures.some((result) => !result)) {
-    return undefined;
-  }
-
-  return batchedResponsesOrFailures.reduce<MulticallResult<any>>(
-    (acc, result) => {
-      if (!result) {
-        return acc;
-      }
-
-      acc.success = acc.success && result.success;
-
-      for (const [contractAbiKey, contractResult] of entries(result.errors)) {
-        if (acc.errors[contractAbiKey]) {
-          for (const [callId, callResult] of entries(contractResult)) {
-            acc.errors[contractAbiKey][callId] = callResult;
-          }
-        } else {
-          acc.errors[contractAbiKey] = contractResult;
-        }
-      }
-
-      for (const [contractAbiKey, contractResult] of entries(result.data)) {
-        if (acc.data[contractAbiKey]) {
-          for (const [callId, callResult] of entries(contractResult)) {
-            acc.data[contractAbiKey][callId] = callResult;
-          }
-        } else {
-          acc.data[contractAbiKey] = contractResult;
-        }
-      }
-
-      return acc;
-    },
-    {
-      success: true,
-      errors: {},
-      data: {},
-    }
-  );
 }
 
 function getRequest(callEntries: [string, { callData: MulticallFetcherConfig[number][string]["callData"] }][]) {

@@ -201,6 +201,9 @@ const subscribeMultichainTokenBalances: SWRSubscription<
           options.next(null, { tokenBalances: finalTokenBalances, isLoading: false });
         }
       })
+      .catch((error) => {
+        if (!isCancelled) options.next(error);
+      })
       .finally(() => {
         if (isCancelled) return;
         timeoutId = window.setTimeout(fetchAndScheduleNext, FREQUENT_UPDATE_INTERVAL);

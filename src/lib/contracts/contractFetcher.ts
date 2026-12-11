@@ -20,7 +20,7 @@ const CONTRACT_FETCHER_MAIN_THREAD_TIMEOUT = 5000;
  */
 export const contractFetcher =
   <T>(signer: Provider | Signer | undefined, abiId: AbiId, additionalArgs?: any[]) =>
-  (args: any): Promise<T> => {
+  async (args: any): Promise<T> => {
     // eslint-disable-next-line
     const [id, chainId, arg0, arg1, ...params] = args;
     const provider = isProvider(signer) ? signer : getProvider(signer, chainId);
@@ -58,25 +58,27 @@ export const contractFetcher =
       id,
     });
 
-    let shouldCallFallback = true;
+    let timeout = CONTRACT_FETCHER_DEFAULT_FETCH_TIMEOUT;
+    if (isAddress(arg0, { strict: false })) {
+      timeout =
+        priority === "urgent"
+          ? timeout + CONTRACT_FETCHER_WORKER_SETUP_TIMEOUT
+          : CONTRACT_FETCHER_WORKER_TIMEOUT + CONTRACT_FETCHER_MAIN_THREAD_TIMEOUT;
+    }
 
-    const handleFallback = async (resolve: (value: T) => void, reject: (reason?: unknown) => void, error: unknown) => {
-      if (!shouldCallFallback) {
-        return;
-      }
-      // prevent fallback from being called twice
-      shouldCallFallback = false;
-
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject("contractCall timeout"), timeout);
+    });
+    try {
+      return await Promise.race([contractCall, deadline]);
+    } catch (error) {
       const fallbackProvider = getFallbackProvider(chainId);
-
-      if (!fallbackProvider) {
-        reject(error);
-        return;
-      }
+      if (!fallbackProvider) throw error;
 
       // eslint-disable-next-line no-console
       console.info("using fallbackProvider for", method, "because", error);
-      const fallbackContractCall = fetchContractData({
+      const fallbackCall = fetchContractData({
         chainId,
         provider: fallbackProvider,
         abiId,
@@ -89,56 +91,12 @@ export const contractFetcher =
         id,
       });
 
-      fallbackContractCall
-        .then((result) => resolve(result))
-        .catch((e) => {
-          // eslint-disable-next-line no-console
-          console.error("fallback fetcher error", id, abiId, method, e);
-
-          const errorStack = e.stack;
-          const connectionUrl = fallbackProvider.provider._getConnection().url;
-
-          const error = new Error(
-            `Fallback fetcher error ${e} url=${connectionUrl} method=${method} chainId=${chainId}`
-          );
-
-          if (errorStack) {
-            error.stack = errorStack;
-          }
-
-          throw error;
-        });
-    };
-
-    return new Promise(async (resolve, reject) => {
-      contractCall
-        ?.then((result) => {
-          shouldCallFallback = false;
-          resolve(result);
-        })
-        .catch((e) => {
-          // eslint-disable-next-line no-console
-          console.error("fetcher error", id, abiId, method, e);
-          handleFallback(resolve, reject, e);
-        });
-
-      const isThroughMulticall = isAddress(arg0, { strict: false });
-      const isUrgent = priority === "urgent";
-
-      let timeout = CONTRACT_FETCHER_DEFAULT_FETCH_TIMEOUT;
-
-      if (isThroughMulticall) {
-        if (isUrgent) {
-          timeout = timeout + CONTRACT_FETCHER_WORKER_SETUP_TIMEOUT;
-        } else {
-          timeout = CONTRACT_FETCHER_WORKER_TIMEOUT + CONTRACT_FETCHER_MAIN_THREAD_TIMEOUT;
-        }
-      }
-
-      setTimeout(() => {
-        handleFallback(resolve, reject, "contractCall timeout");
-      }, timeout);
-    });
+      return await Promise.any([contractCall, fallbackCall]).catch(({ errors }) => {
+        throw errors[1];
+      });
+    } finally {
+      clearTimeout(timer!);
+    }
   };
 
 async function fetchContractData({

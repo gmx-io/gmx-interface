@@ -49,24 +49,25 @@ export function usePriceSnapshots({
   period: Period;
   marketOrGlvTokenAddress: string;
 }) {
-  const { data: firstSnapshotTimestamp, isLoading: isLoadingFirstSnapshotTimestamp } = useSWR<number | undefined>(
-    ["usePriceFirstSnapshotTimestamp", chainId, marketOrGlvTokenAddress],
-    {
-      fetcher: async () => {
-        const client = getSubsquidGraphClient(chainId);
-        const res = await client?.query<PriceQuery>({
-          query: INITIAL_PRICES_QUERY,
-          variables: {
-            tokenAddress: marketOrGlvTokenAddress,
-          },
-        });
+  const {
+    data: firstSnapshotTimestamp,
+    isLoading: isLoadingFirstSnapshotTimestamp,
+    error: firstSnapshotTimestampError,
+  } = useSWR<number | null>(["usePriceFirstSnapshotTimestamp", chainId, marketOrGlvTokenAddress], {
+    fetcher: async () => {
+      const client = getSubsquidGraphClient(chainId);
+      const res = await client?.query<PriceQuery>({
+        query: INITIAL_PRICES_QUERY,
+        variables: {
+          tokenAddress: marketOrGlvTokenAddress,
+        },
+      });
 
-        return res?.data?.prices?.[0]?.snapshotTimestamp;
-      },
-    }
-  );
+      return res?.data?.prices?.[0]?.snapshotTimestamp ?? null;
+    },
+  });
 
-  const { data } = useSWR<PriceSnapshot[]>(
+  const { data, isLoading, error } = useSWR<PriceSnapshot[]>(
     ["usePriceSnapshots", period.periodStart, period.periodEnd, marketOrGlvTokenAddress],
     {
       fetcher: async () => {
@@ -92,7 +93,7 @@ export function usePriceSnapshots({
     }
   );
 
-  return useMemo(() => {
+  const priceSnapshots = useMemo(() => {
     if (data === undefined || isLoadingFirstSnapshotTimestamp) {
       return [];
     }
@@ -106,4 +107,14 @@ export function usePriceSnapshots({
       return true;
     });
   }, [data, firstSnapshotTimestamp, isLoadingFirstSnapshotTimestamp]);
+
+  const loadError =
+    (data === undefined ? error : undefined) ??
+    (firstSnapshotTimestamp === undefined ? firstSnapshotTimestampError : undefined);
+
+  return {
+    priceSnapshots,
+    error: loadError,
+    isLoading: (isLoading || isLoadingFirstSnapshotTimestamp) && !loadError,
+  };
 }

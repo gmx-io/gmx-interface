@@ -2,7 +2,8 @@ import { MessageDescriptor } from "@lingui/core";
 import { msg, t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { format } from "date-fns/format";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useMemo, useState } from "react";
+import Skeleton from "react-loading-skeleton";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { USD_DECIMALS } from "config/factors";
@@ -16,7 +17,7 @@ import { POOLS_TIME_RANGE_OPTIONS, convertPoolsTimeRangeToPeriod } from "domain/
 import { PoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
 import { usePriceSnapshots } from "domain/synthetics/markets/usePriceSnapshots";
 import { getIsPoolTokenPriceInvalid } from "domain/synthetics/markets/utils";
-import { TokensData, getMidPrice } from "domain/synthetics/tokens";
+import { getMidPrice } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
 import { useLocalizedMap } from "lib/i18n";
 import {
@@ -28,22 +29,26 @@ import {
   PRECISION_DECIMALS,
 } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
-import { usePrevious } from "lib/usePrevious";
 import { usePoolsIsMobilePage } from "pages/Pools/usePoolsIsMobilePage";
 import { AprSnapshot, Price as PriceSnapshot } from "sdk/codegen/subsquid";
 
+import Loader from "components/Loader/Loader";
 import { NumericText } from "components/NumericValue/NumericValue";
 import Tabs from "components/Tabs/Tabs";
 
-import { formatPriceGraphYAxisTick, getPriceGraphYAxisDomain } from "./marketGraphUtils";
-import type { MarketGraphYAxisDomain } from "./marketGraphUtils";
+import {
+  formatPriceGraphYAxisTick,
+  getMarketGraphState,
+  getMarketGraphRequestState,
+  getPriceGraphYAxisDomain,
+  MARKET_GRAPHS_TYPES,
+} from "./marketGraphUtils";
+import type { MarketGraphType, MarketGraphYAxisDomain } from "./marketGraphUtils";
 import { FeeApyLabel } from "../GmList/FeeApyLabel";
 import { PerformanceLabel } from "../GmList/PerformanceLabel";
 import { PoolsTabs } from "../PoolsTabs/PoolsTabs";
 
-const MARKET_GRAPHS_TYPES = ["performance", "price", "feeApr"] as const;
-
-export type MarketGraphType = (typeof MARKET_GRAPHS_TYPES)[number];
+import "react-loading-skeleton/dist/skeleton.css";
 
 const MARKET_GRAPHS_TABS_LABELS: Record<MarketGraphType, MessageDescriptor> = {
   performance: msg`Performance`,
@@ -57,21 +62,20 @@ const getGraphValue = ({
   performance,
   marketsTokensApyData,
   glvApyInfoData,
-  marketTokensData,
+  tokenPrice,
 }: {
   marketGraphType: MarketGraphType;
   glvOrMarketInfo: GlvOrMarketInfo;
   performance: Record<string, bigint>;
   marketsTokensApyData: MarketTokensAPRData | undefined;
   glvApyInfoData: MarketTokensAPRData | undefined;
-  marketTokensData: TokensData | undefined;
+  tokenPrice: bigint | undefined;
 }) => {
   const isGlv = isGlvInfo(glvOrMarketInfo);
   const address = isGlv ? glvOrMarketInfo.glvTokenAddress : glvOrMarketInfo.marketTokenAddress;
   const apy = isGlv
     ? getByKey(glvApyInfoData, glvOrMarketInfo.glvTokenAddress)
     : getByKey(marketsTokensApyData, glvOrMarketInfo.marketTokenAddress);
-  const tokenPrice = marketTokensData?.[address]?.prices.minPrice;
   const marketPerformance = performance[address];
   const valuesMap: Record<MarketGraphType, string | NumberPart[] | undefined> = {
     performance: marketPerformance
@@ -95,43 +99,61 @@ export function MarketGraphs({
 }) {
   const [marketGraphType, setMarketGraphType] = useState<MarketGraphType>(MARKET_GRAPHS_TYPES[0]);
 
-  const address = isGlvInfo(glvOrMarketInfo) ? glvOrMarketInfo.glvTokenAddress : glvOrMarketInfo.marketTokenAddress;
+  const isGlv = isGlvInfo(glvOrMarketInfo);
+  const address = isGlv ? glvOrMarketInfo.glvTokenAddress : glvOrMarketInfo.marketTokenAddress;
 
   const { chainId, srcChainId } = useChainId();
 
-  const { marketsTokensApyData, glvApyInfoData } = useGmMarketsApy(chainId, srcChainId, { period: timeRange });
+  const {
+    marketsTokensApyData,
+    glvApyInfoData,
+    error: apyError,
+  } = useGmMarketsApy(chainId, srcChainId, { period: timeRange });
 
-  const { marketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: true, withGlv: true });
+  const { marketTokensData, error: marketTokensError } = useMarketTokensData(chainId, srcChainId, {
+    isDeposit: true,
+    withGlv: false,
+    enabled: !isGlv,
+  });
 
-  const { performance } = usePerformanceAnnualized({
+  const { performance, isLoading: isPerformanceLoading } = usePerformanceAnnualized({
     chainId,
     period: timeRange,
     address,
   });
 
-  const { performanceSnapshots } = usePerformanceSnapshots({
+  const performanceRequest = usePerformanceSnapshots({
     chainId,
     period: timeRange,
     address,
   });
 
-  const priceSnapshots = usePriceSnapshots({
+  const priceRequest = usePriceSnapshots({
     chainId,
     period: convertPoolsTimeRangeToPeriod(timeRange),
     marketOrGlvTokenAddress: address,
   });
 
-  const { aprSnapshots } = useAprSnapshots({
+  const aprRequest = useAprSnapshots({
     chainId,
     period: convertPoolsTimeRangeToPeriod(timeRange),
     tokenAddresses: [address],
   });
 
-  const aprSnapshotsByAddress = aprSnapshots?.[address] ?? EMPTY_ARRAY;
+  const aprSnapshotsByAddress = aprRequest.aprSnapshots?.[address] ?? EMPTY_ARRAY;
 
-  const marketToken = isGlvInfo(glvOrMarketInfo) ? glvOrMarketInfo.glvToken : getByKey(marketTokensData, address);
-  // wait for the token too, otherwise an invalid-price pool flashes its broken values while loading
-  const isGraphHidden = marketToken === undefined || getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken);
+  const marketToken = isGlv ? glvOrMarketInfo.glvToken : getByKey(marketTokensData, address);
+  const { isTokenLoading, hiddenState, isValueLoading } = getMarketGraphRequestState({
+    marketGraphType,
+    isGlv,
+    hasMarketTokensData: marketTokensData !== undefined,
+    marketTokensError,
+    isPriceInvalid: marketToken && getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken),
+    isPerformanceLoading,
+    isApyLoading: (isGlv ? glvApyInfoData : marketsTokensApyData) === undefined && apyError === undefined,
+  });
+
+  const chartRequest = { performance: performanceRequest, price: priceRequest, feeApr: aprRequest }[marketGraphType];
 
   const isMobile = usePoolsIsMobilePage();
 
@@ -184,7 +206,7 @@ export function MarketGraphs({
           <div className={cx("grid", { "grid-cols-1": isMobile, "grid-cols-2": !isMobile })}>
             <GraphValue
               value={
-                isGraphHidden
+                hiddenState
                   ? undefined
                   : getGraphValue({
                       marketGraphType,
@@ -192,22 +214,25 @@ export function MarketGraphs({
                       performance,
                       glvApyInfoData,
                       marketsTokensApyData,
-                      marketTokensData,
+                      tokenPrice: marketToken?.prices.minPrice,
                     })
               }
+              isLoading={isValueLoading}
               label={graphTitleLabelMap[marketGraphType]}
               valueClassName={cx("normal-nums", {
-                "text-green-300": !isGraphHidden && marketGraphType === "performance" && performance[address] > 0n,
+                "text-green-300": !hiddenState && marketGraphType === "performance" && performance[address] > 0n,
               })}
             />
             {!isMobile ? <div className="ml-auto">{poolsTabs}</div> : null}
           </div>
           <GraphChart
-            performanceSnapshots={performanceSnapshots[address] ?? EMPTY_ARRAY}
-            priceSnapshots={priceSnapshots}
+            performanceSnapshots={performanceRequest.performanceSnapshots[address] ?? EMPTY_ARRAY}
+            priceSnapshots={priceRequest.priceSnapshots}
             marketGraphType={marketGraphType}
             aprSnapshots={aprSnapshotsByAddress}
-            isChartHidden={isGraphHidden}
+            hiddenState={hiddenState}
+            isLoading={isTokenLoading || chartRequest.isLoading}
+            hasError={Boolean(chartRequest.error)}
           />
         </div>
       </div>
@@ -287,13 +312,17 @@ const GraphChart = ({
   priceSnapshots,
   marketGraphType,
   aprSnapshots,
-  isChartHidden,
+  hiddenState,
+  isLoading,
+  hasError,
 }: {
   performanceSnapshots: PerformanceSnapshot[];
   priceSnapshots: PriceSnapshot[];
   marketGraphType: MarketGraphType;
   aprSnapshots: AprSnapshot[];
-  isChartHidden: boolean;
+  hiddenState: "empty" | "error" | undefined;
+  isLoading: boolean;
+  hasError: boolean;
 }) => {
   const performanceData = useMemo(
     () =>
@@ -334,7 +363,13 @@ const GraphChart = ({
 
   const isMobile = usePoolsIsMobilePage();
 
-  const [data, setData] = useState<GraphData[]>([]);
+  const dataMap: Record<MarketGraphType, GraphData[]> = {
+    performance: performanceData,
+    price: priceData,
+    feeApr: apyData,
+  };
+  const data = dataMap[marketGraphType];
+
   const yAxisDomain = useMemo(
     () => (marketGraphType === "price" ? getPriceGraphYAxisDomain(data) : undefined),
     [data, marketGraphType]
@@ -344,30 +379,18 @@ const GraphChart = ({
     [marketGraphType, yAxisDomain]
   );
 
-  const prevMarketGraphType = usePrevious(marketGraphType);
+  const state = getMarketGraphState({ hiddenState, isLoading, hasError, points: data.length });
 
-  useEffect(() => {
-    const dataMap = {
-      performance: performanceData,
-      price: priceData,
-      feeApr: apyData,
-    };
-
-    if (
-      prevMarketGraphType !== marketGraphType ||
-      dataMap[marketGraphType].length > 0 ||
-      (marketGraphType === "price" && priceSnapshots.length > 0)
-    ) {
-      setData(dataMap[marketGraphType]);
-    }
-  }, [performanceData, priceData, priceSnapshots.length, apyData, marketGraphType, prevMarketGraphType]);
-
-  if (isChartHidden || data.length === 0) {
+  if (state !== "ready") {
     return (
       <div className={cx("flex items-center justify-center", { "h-[260px]": isMobile, "h-[300px]": !isMobile })}>
-        <p className="text-body-medium text-typography-secondary">
-          <Trans>Not enough data yet</Trans>
-        </p>
+        {state === "loading" ? (
+          <Loader />
+        ) : (
+          <p className="text-body-medium text-typography-secondary">
+            {state === "error" ? <Trans>Unable to load chart data</Trans> : <Trans>Not enough data yet</Trans>}
+          </p>
+        )}
       </div>
     );
   }
@@ -445,16 +468,24 @@ const GraphTooltip = ({ active, payload, formatValue }: any) => {
 
 const GraphValue = ({
   value,
+  isLoading,
   label,
   valueClassName,
 }: {
   value: string | NumberPart[] | undefined;
+  isLoading: boolean;
   label: ReactNode;
   valueClassName?: string;
 }) => {
   return (
     <div className="flex items-center gap-8">
-      <NumericText text={value ?? "N/A"} className={cx("text-h2", valueClassName)} />
+      {isLoading ? (
+        <span className="text-h2">
+          <Skeleton width={80} baseColor="#B4BBFF1A" highlightColor="#B4BBFF1A" inline />
+        </span>
+      ) : (
+        <NumericText text={value ?? "N/A"} className={cx("text-h2", valueClassName)} />
+      )}
       <span className="text-body-small text-typography-secondary">{label}</span>
     </div>
   );

@@ -8,7 +8,7 @@ import {
   MULTI_CHAIN_TOKEN_MAPPING,
   MultichainTokenMapping,
 } from "config/multichain";
-import { executeMulticall } from "lib/multicall/executeMulticall";
+import { executeMulticall, MulticallBatchError } from "lib/multicall/executeMulticall";
 import type { MulticallRequestConfig } from "lib/multicall/types";
 
 export async function fetchMultichainTokenBalances({
@@ -57,7 +57,10 @@ export async function fetchMultichainTokenBalances({
     requests.push(request);
   }
 
-  await Promise.allSettled(requests);
+  const outcomes = await Promise.allSettled(requests);
+  for (const outcome of outcomes) {
+    if (outcome.status === "rejected" && outcome.reason instanceof MulticallBatchError) throw outcome.reason;
+  }
 
   return result;
 }

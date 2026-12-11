@@ -1918,6 +1918,10 @@ msgstr "Échec de la mise à jour des paramètres"
 msgid "Buy {operationTokenSymbol}"
 msgstr "Acheter {operationTokenSymbol}"
 
+#: src/components/MarketStats/MarketGraphs.tsx
+msgid "Unable to load chart data"
+msgstr "Impossible de charger les données du graphique"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "La condition du prix de déclenchement n'a pas été remplie"

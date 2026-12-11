@@ -42,6 +42,15 @@ describe("OracleKeeperFetcher Fallback Logic", () => {
     expect(fetcher.url).toBe(mainUrl);
   });
 
+  test("rejects unsuccessful performance snapshot responses TRD-336", async () => {
+    const fetcher = new OracleKeeperFetcher({ chainId, track: false });
+
+    for (const body of [{ error: "Invalid period" }, []]) {
+      vi.mocked(fetch).mockImplementation(async () => Response.json(body, { status: 400 }));
+      await expect(fetcher.fetchPerformanceSnapshots("90d")).rejects.toThrow("Invalid performance response");
+    }
+  });
+
   test("should initialize with stored fallback URL if valid", () => {
     const fallbackUrls = oracleKeeperConfig.getOracleKeeperFallbackUrls(chainId);
     const storedFallback = fallbackUrls[0];

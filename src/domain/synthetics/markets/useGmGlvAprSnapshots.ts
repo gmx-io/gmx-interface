@@ -40,7 +40,7 @@ export function useAprSnapshots({
   period: Period;
   tokenAddresses?: string[];
 }) {
-  const { data } = useSWR<AprData | undefined>(
+  const { data, isLoading, error } = useSWR<AprData | undefined>(
     ["useAprSnapshots", period.periodStart, period.periodEnd, tokenAddresses?.join(",")],
     {
       fetcher: async () => {
@@ -74,5 +74,7 @@ export function useAprSnapshots({
 
   return {
     aprSnapshots: data,
+    error: data === undefined ? error : undefined,
+    isLoading: isLoading && !error,
   };
 }
