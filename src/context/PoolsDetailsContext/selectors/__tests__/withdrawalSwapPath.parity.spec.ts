@@ -4,10 +4,10 @@ import { getCreateWithdrawalMulticallPayload } from "domain/synthetics/markets/c
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import { getSimulationPrices } from "domain/synthetics/orders/simulation";
 import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState";
-import { chainId, loadMarketToken, ParityContext } from "domain/testUtils/parity/context";
-import { parity, ParityInput, usd } from "domain/testUtils/parity/parity";
+import { chainId, loadMarketToken, type ParityContext } from "domain/testUtils/parity/context";
+import { parity, type ParityInput, usd } from "domain/testUtils/parity/parity";
 import {
-  getErc20Overrides,
+  getErc20BalanceAndAllowanceOverrides,
   getSimulationRevert,
   getTransferredAmountTo,
   traceCall,
@@ -118,7 +118,7 @@ async function simulateWithdrawal(input: WithdrawalSwapInput) {
     }),
     encodeSimulationRouterExternalCall(getContract(chainId, "SimulationRouter"), simulateExecuteData),
   ];
-  const marketTokenOverrides = await getErc20Overrides(ctx, {
+  const marketTokenOverrides = await getErc20BalanceAndAllowanceOverrides(ctx, {
     token: market.marketTokenAddress,
     account: ACCOUNT,
     amount: testCase.marketTokenAmount,

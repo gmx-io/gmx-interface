@@ -61,8 +61,13 @@ export type ParityContext = {
 export const LIVE_STATE = "live state";
 
 /** The storage slot of mapping[key] for a Solidity mapping at mappingSlot */
-export const getMappingEntrySlot = (key: string, mappingSlot: bigint | string) =>
-  keccak256(concat([pad(key), typeof mappingSlot === "bigint" ? numberToHex(mappingSlot, { size: 32 }) : mappingSlot]));
+export function getMappingEntrySlot(key: string, mappingSlot: bigint | string) {
+  const paddedKey = pad(key);
+  const paddedMappingSlot = typeof mappingSlot === "bigint" ? numberToHex(mappingSlot, { size: 32 }) : mappingSlot;
+  const slotData = concat([paddedKey, paddedMappingSlot]);
+
+  return keccak256(slotData);
+}
 
 // DataStore keeps uintValues in the mapping at slot 0
 function getDataStoreStateOverride({ uint }: DataStoreOverrides) {

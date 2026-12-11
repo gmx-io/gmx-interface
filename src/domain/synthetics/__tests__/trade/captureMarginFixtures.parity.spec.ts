@@ -29,11 +29,15 @@ import {
   chainId,
   dataStoreAddress,
   loadParityContext,
-  ParityContext,
+  type ParityContext,
   readDataStoreUint,
   readReader,
 } from "domain/testUtils/parity/context";
-import { getErc20Overrides, getSimulationRevert, traceCall } from "domain/testUtils/parity/simulation";
+import {
+  getErc20BalanceAndAllowanceOverrides,
+  getSimulationRevert,
+  traceCall,
+} from "domain/testUtils/parity/simulation";
 import { abis } from "sdk/abis";
 import { getViemChain } from "sdk/configs/chains";
 import { getContract } from "sdk/configs/contracts";
@@ -360,7 +364,7 @@ async function simulateIncrease(
   });
   const tokenOverrides =
     payAmount > 0n && !isWethPayment
-      ? await getErc20Overrides(ctx, {
+      ? await getErc20BalanceAndAllowanceOverrides(ctx, {
           token: order.payTokenAddress,
           account: account,
           amount: payAmount,

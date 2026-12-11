@@ -1,12 +1,12 @@
-import { decodeFunctionData, EIP1193RequestFn, erc20Abi, numberToHex, pad } from "viem";
+import { decodeFunctionData, type EIP1193RequestFn, erc20Abi, numberToHex } from "viem";
 
 import { tryDecodeCustomError } from "sdk/utils/errors/parseError";
 
-import { getMappingEntrySlot, LIVE_STATE, ParityContext } from "./context";
+import { getMappingEntrySlot, LIVE_STATE, type ParityContext } from "./context";
 
-export type TraceCall = { to?: string; input?: string; output?: string; error?: string; calls?: TraceCall[] };
+type TraceCall = { to?: string; input?: string; output?: string; error?: string; calls?: TraceCall[] };
 
-export type StateOverrides = Record<string, { balance?: string; stateDiff?: Record<string, string> }>;
+type StateOverrides = Record<string, { balance?: string; stateDiff?: Record<string, string> }>;
 
 type TraceCallRequest = {
   Method: "debug_traceCall";
@@ -51,7 +51,6 @@ export function getSimulationRevert(trace: TraceCall) {
   return outer?.name === "ExternalCallFailed" && outer.args?.data ? tryDecodeCustomError(outer.args.data) : outer;
 }
 
-/** The token amount a call tree sends to the receiver through ERC20 transfer calls */
 export function getTransferredAmountTo(call: TraceCall, token: string, receiver: string): bigint {
   const nested = (call.calls ?? []).reduce((sum, child) => sum + getTransferredAmountTo(child, token, receiver), 0n);
 
@@ -83,7 +82,10 @@ async function findBalanceSlot(ctx: ParityContext, token: string) {
       functionName: "balanceOf",
       args: [probe],
       stateOverride: [
-        { address: token, stateDiff: [{ slot: getMappingEntrySlot(probe, slot), value: pad(numberToHex(12345n)) }] },
+        {
+          address: token,
+          stateDiff: [{ slot: getMappingEntrySlot(probe, slot), value: numberToHex(12345n, { size: 32 }) }],
+        },
       ],
     });
 
@@ -95,8 +97,7 @@ async function findBalanceSlot(ctx: ParityContext, token: string) {
   throw new Error(`No balances slot found for ${token}`);
 }
 
-/** Gives the account an ERC20 balance and an allowance for the spender, for OpenZeppelin ERC20 storage */
-export async function getErc20Overrides(
+export async function getErc20BalanceAndAllowanceOverrides(
   ctx: ParityContext,
   p: { token: string; account: string; amount: bigint; spender: string }
 ): Promise<StateOverrides> {
@@ -107,12 +108,12 @@ export async function getErc20Overrides(
   }
 
   const balanceSlot = await balanceSlots.get(p.token)!;
+  const balanceEntrySlot = getMappingEntrySlot(p.account, balanceSlot);
   // OpenZeppelin keeps the allowances mapping right after the balances
-  const allowanceSlot = getMappingEntrySlot(p.spender, getMappingEntrySlot(p.account, balanceSlot + 1n));
-  const stateDiff = {
-    [getMappingEntrySlot(p.account, balanceSlot)]: pad(numberToHex(p.amount)),
-    [allowanceSlot]: pad(numberToHex(p.amount)),
-  };
+  const accountAllowancesSlot = getMappingEntrySlot(p.account, balanceSlot + 1n);
+  const allowanceEntrySlot = getMappingEntrySlot(p.spender, accountAllowancesSlot);
+  const amountValue = numberToHex(p.amount, { size: 32 });
+  const stateDiff = { [balanceEntrySlot]: amountValue, [allowanceEntrySlot]: amountValue };
 
   return { [p.token]: { stateDiff } };
 }
