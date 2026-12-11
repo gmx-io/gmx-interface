@@ -3,10 +3,10 @@ import type { MarketInfo } from "sdk/utils/markets/types";
 import { getAvailableUsdLiquidityForCollateral } from "sdk/utils/markets/utils";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { getSwapStats } from "sdk/utils/swap/swapStats";
-import { convertToTokenAmount, convertToUsd, getMidPrice } from "sdk/utils/tokens/utils";
+import { convertToTokenAmount, convertToUsd, getContractMidPrice } from "sdk/utils/tokens/utils";
 
 import type { ParityContext } from "./context";
-import { ParityInput, usd } from "./parity";
+import { type ParityInput, usd } from "./parity";
 
 export type SwapCase = { label: string; isLongIn: boolean; amountIn: bigint };
 
@@ -19,17 +19,15 @@ export const getMarketWithoutVirtualInventory = (market: MarketInfo): MarketInfo
 export const getSwapTokens = ({ market, testCase }: ParityInput<SwapCase>) =>
   testCase.isLongIn ? [market.longToken, market.shortToken] : [market.shortToken, market.longToken];
 
-/** What getSwapAmountsByFromValue passes to the swap path: the amount in at the min price */
-export function getSwapUsdIn(input: ParityInput<SwapCase>) {
+export function getSwapUsdInAtMinPrice(input: ParityInput<SwapCase>) {
   const [tokenIn] = getSwapTokens(input);
 
   return convertToUsd(input.testCase.amountIn, tokenIn.decimals, tokenIn.prices.minPrice)!;
 }
 
-/** The contract measures the swap at the mid price */
-export function getSwapMidUsdIn(input: ParityInput<SwapCase>) {
+export function getSwapUsdInAtMidPrice(input: ParityInput<SwapCase>) {
   const [tokenIn] = getSwapTokens(input);
-  const midPrice = getMidPrice(tokenIn.prices);
+  const midPrice = getContractMidPrice(tokenIn);
 
   return convertToUsd(input.testCase.amountIn, tokenIn.decimals, midPrice)!;
 }
@@ -67,7 +65,7 @@ export function swapCases(market: MarketInfo, ctx: ParityContext): SwapCase[] {
   return cases.filter((testCase) => {
     const input = { ctx, market, testCase };
     const [tokenIn, tokenOut] = getSwapTokens(input);
-    const usdIn = getSwapUsdIn(input);
+    const usdIn = getSwapUsdInAtMinPrice(input);
     const stats = getSwapStats({
       marketInfo: market,
       tokenInAddress: tokenIn.address,

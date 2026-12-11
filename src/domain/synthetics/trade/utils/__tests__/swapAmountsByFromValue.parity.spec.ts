@@ -10,7 +10,7 @@ import {
 import {
   getAppSwapPriceImpact,
   getSwapTokens,
-  getSwapUsdIn,
+  getSwapUsdInAtMinPrice,
   isSwapMarket,
   SwapCase,
   swapCases,
@@ -88,7 +88,7 @@ function getAppSwapAmounts(input: SwapAmountsInput, isFixed: (fix: "maxPnlCheck"
 
 function isPositiveImpactCapped(input: SwapAmountsInput) {
   const [, tokenOut] = getSwapTokens(input);
-  const usdIn = getSwapUsdIn(input);
+  const usdIn = getSwapUsdInAtMinPrice(input);
   const { priceImpactDeltaUsd } = getAppSwapPriceImpact(input, usdIn);
 
   return (
