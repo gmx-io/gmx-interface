@@ -134,8 +134,6 @@ parity("getSwapAmountsByFromValue <-> Reader.getSwapAmountOut, one market", {
   },
   fields: {
     amountOut: {
-      // getSwapStats measures the impact on usdIn at the min price, the contract on amountIn at the mid price
-      toleranceBps: 0.1,
       toleranceUnits: getRoundingUnits,
       knownIssues: knownIssues(
         [

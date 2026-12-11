@@ -248,8 +248,8 @@ export function getSwapStats(p: {
   let balanceWasImproved: boolean;
 
   try {
-    const impactUsd =
-      marketInfo.tradeMath === "gmsol" ? convertToUsd(amountIn, tokenIn.decimals, getGmsolMidPrice(tokenIn))! : usdIn;
+    const midPriceIn = marketInfo.tradeMath === "gmsol" ? getGmsolMidPrice(tokenIn) : getMidPrice(tokenIn.prices);
+    const impactUsd = convertToUsd(amountIn, tokenIn.decimals, midPriceIn)!;
     const priceImpactValues = getPriceImpactForSwap(marketInfo, tokenIn, tokenOut, impactUsd, -impactUsd);
     priceImpactDeltaUsd = priceImpactValues.priceImpactDeltaUsd;
     balanceWasImproved = priceImpactValues.balanceWasImproved;

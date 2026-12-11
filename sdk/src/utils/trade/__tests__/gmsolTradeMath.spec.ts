@@ -1126,7 +1126,7 @@ describe("gmsol trade math", () => {
         longInterestInTokens: 0n,
         shortInterestInTokens: 0n,
       });
-      expect(quote()?.totalSwapPriceImpactDeltaUsd).toBe((-(tradeMath ? 9n : 4n) * P) / 100n);
+      expect(quote()?.totalSwapPriceImpactDeltaUsd).toBe((-9n * P) / 100n);
     }
   });
 });
