@@ -15,6 +15,21 @@ describe("bigMath", () => {
       expect(bigMath.mulDiv(10n, 10n, 2n)).toBe(50n);
       expect(bigMath.mulDiv(10n, 10n, 3n)).toBe(33n);
     });
+
+    it.each`
+      x       | roundUpMagnitude | expected
+      ${10n}  | ${false}         | ${33n}
+      ${10n}  | ${true}          | ${34n}
+      ${-10n} | ${false}         | ${-33n}
+      ${-10n} | ${true}          | ${-34n}
+      ${-1n}  | ${true}          | ${-4n}
+      ${-12n} | ${true}          | ${-40n}
+    `(
+      "rounds $x * 10 / 3 like Precision.mulDiv, roundUpMagnitude $roundUpMagnitude: $expected",
+      ({ x, roundUpMagnitude, expected }) => {
+        expect(bigMath.mulDiv(x, 10n, 3n, roundUpMagnitude)).toBe(expected);
+      }
+    );
   });
 
   describe("max", () => {
