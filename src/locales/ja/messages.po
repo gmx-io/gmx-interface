@@ -914,6 +914,10 @@ msgstr "注文約定価格"
 msgid "Trading on Solana may be temporarily unavailable. Our team is working to resolve the issue."
 msgstr "Solanaでの取引が一時的に利用できない場合があります。チームが問題の解決に取り組んでおります。"
 
+#: src/components/PositionSeller/PositionSeller.tsx
+msgid "After the position closes, cancel any remaining TWAP parts in Orders."
+msgstr "ポジション決済後、「注文」で残りのTWAP注文をキャンセルしてください。"
+
 #: src/components/AllowedSwapSlippageInputRowImpl/AllowedSwapSlippageInputRowImpl.tsx
 msgid "Current swap impact: {0}. Add a 1% buffer for better execution."
 msgstr "現在のスワップによる価格への影響：{0}。約定を改善するには、1%のバッファーを追加してください。"
@@ -4097,6 +4101,10 @@ msgstr "ステークが送信されました"
 #: src/components/Referrals/shared/charts/GmxBarChart.tsx
 msgid "Net"
 msgstr "純増減"
+
+#: src/domain/synthetics/orders/utils.tsx
+msgid "No open position for this order. It can execute on a new position you open in this market and direction with the same collateral. Cancel it if you don't need it."
+msgstr "この注文に対応するオープンポジションはありません。この市場で同じ方向・同じ担保の新しいポジションを開くと、そのポジションで約定する可能性があります。不要な場合はキャンセルしてください。"
 
 #: src/domain/tokens/insufficientApproval.tsx
 msgid "Approved {approved}, but {required} is required. Approve again or reduce the amount"
@@ -8035,6 +8043,10 @@ msgstr "{0, plural, other {お持ちの {markets} プールの取引は USDG プ
 msgid "Your rebates depend on your tier level, which you can view <0>here</0>. Getting a higher tier results in more rewards to you and a bigger discount for your traders."
 msgstr "リベートはティアレベルに応じて決まり、<0>こちら</0>で確認できます。上位ティアになると、受け取れる報酬が増え、紹介したトレーダーへの割引も大きくなります。"
 
+#: src/components/PositionSeller/PositionSeller.tsx
+msgid "{0, plural, one {Closing will also cancel the remaining parts of your TWAP order.} other {Closing will also cancel the remaining parts of your # TWAP orders.}}"
+msgstr "{0, plural, one {決済すると、TWAP 注文の残りのパートもキャンセルされます。} other {決済すると、#件の TWAP 注文の残りのパートもキャンセルされます。}}"
+
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Swap token unavailable"
 msgstr "スワップ先トークンを利用できません"
@@ -8596,6 +8608,10 @@ msgstr "紹介したトレーダーが完了した取引の件数"
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "Share your referral card"
 msgstr "紹介カードを共有"
+
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Cancel remaining TWAP parts"
+msgstr "残りのTWAP注文をキャンセル"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
@@ -9998,6 +10014,10 @@ msgstr "既存のポジションは{0}プールにありますが、この注文
 msgid "Four ways in"
 msgstr "4つの入り口"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "This order also withdraws {storedWithdrawalText} of collateral, set when it was created. An edit can't change this amount: after execution, leverage will be {storedWithdrawalLeverageText}. To withdraw a different amount, cancel the order and create a new one."
+msgstr "この注文は、作成時に設定された {storedWithdrawalText} の担保も引き出します。編集ではこの金額を変更できません。約定後のレバレッジは {storedWithdrawalLeverageText} になります。別の金額を引き出すには、注文をキャンセルして新しい注文を作成してください。"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral factor"
 msgstr "最小担保ファクター"
@@ -10537,6 +10557,7 @@ msgstr "残高"
 msgid "Force failures"
 msgstr "強制エラー"
 
+#: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/pages/UiPage/BannerTest.tsx
@@ -14421,6 +14442,10 @@ msgstr "LPプール"
 #: src/components/MarketSelector/MarketSelector.tsx
 msgid "No markets found"
 msgstr "マーケットが見つかりません"
+
+#: src/components/TradeBox/ExpressTradingWarningCard.tsx
+msgid "One-Click Trading in this browser uses an outdated key. You're now using Express Trading."
+msgstr "このブラウザの One-Click Trading は古いキーを使用しています。現在は Express Trading を使用しています。"
 
 #. Change against one day earlier
 #: src/pages/Stats/StatsOverview.tsx

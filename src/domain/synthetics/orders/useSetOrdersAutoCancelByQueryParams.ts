@@ -8,12 +8,13 @@ import { selectMaxAutoCancelOrders } from "context/SyntheticsStateContext/select
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { isLimitDecreaseOrderType, isStopLossOrderType } from "domain/synthetics/orders";
 import { PositionOrderInfo } from "domain/synthetics/orders";
-import { getPositionKey } from "domain/synthetics/positions";
 import { helperToast } from "lib/helperToast";
 import { SetAutoCloseOrdersAction } from "lib/metrics";
 import { emitMetricCounter } from "lib/metrics/emitMetricEvent";
 import useSearchParams from "lib/useSearchParams";
+import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
 import useWallet from "lib/wallets/useWallet";
+import { getAutoCancelOrdersCount, getOrderPositionKey } from "sdk/utils/orders";
 
 import { setAutoCancelOrdersTxn } from "./setAutoCancelOrdersTxn";
 
@@ -29,18 +30,25 @@ export function useSetOrdersAutoCancelByQueryParams() {
   const { setPendingTxns } = usePendingTxns();
 
   const ordersInfoData = useSelector(selectOrdersInfoData);
-  const { signer } = useWallet();
+  const { signer, account } = useWallet();
+  const isWalletInitializing = useIsWalletInitializing();
 
   const { setOrdersAutoCancel } = searchParams;
 
   useEffect(
     function setOrdersAutoCloseByQueryParams() {
-      if (!setOrdersAutoCancel || maxAutoCancelOrders === undefined) return;
+      if (!setOrdersAutoCancel || maxAutoCancelOrders === undefined || isWalletInitializing) return;
 
       if (!signer) {
-        helperToast.error("Connect your wallet to proceed with orders conversion");
+        // a connected wallet gets its signer a moment later
+        if (!account) {
+          helperToast.error("Connect your wallet to proceed with orders conversion");
+        }
         return;
       }
+
+      // orders still loading: an empty list now would drop the link without converting anything
+      if (!ordersInfoData) return;
 
       const allowedAutoCancelOrders = Number(maxAutoCancelOrders);
 
@@ -48,18 +56,18 @@ export function useSetOrdersAutoCancelByQueryParams() {
         (order) => isLimitDecreaseOrderType(order.orderType) || isStopLossOrderType(order.orderType)
       ) as PositionOrderInfo[];
 
-      const groupedOrders = groupBy(tpSlOrders, (order) =>
-        getPositionKey(order.account, order.marketAddress, order.targetCollateralToken.address, order.isLong)
-      );
+      // the contract counts auto-cancel orders per position, whatever token an order pays out
+      const groupedOrders = groupBy(tpSlOrders, getOrderPositionKey);
 
       let updateOrdersCount = 0;
       let totalUpdatableOrdersCount = 0;
 
       const ordersToAutoCancel = Object.values(groupedOrders).reduce((acc, orders) => {
-        const existingAutoCancelCount = orders.filter((order) => order.autoCancel).length;
+        const existingAutoCancelCount = getAutoCancelOrdersCount(orders);
         const availableSlots = Math.max(0, allowedAutoCancelOrders - existingAutoCancelCount);
 
-        const ordersPossibleToUpdate = orders.filter((order) => !order.autoCancel);
+        // a TWAP is listed as one order under its group key, which updateOrder can't take
+        const ordersPossibleToUpdate = orders.filter((order) => !order.isTwap && !order.autoCancel);
         const ordersToBeUpdated = ordersPossibleToUpdate.slice(0, availableSlots);
 
         totalUpdatableOrdersCount += ordersPossibleToUpdate.length;
@@ -104,6 +112,16 @@ export function useSetOrdersAutoCancelByQueryParams() {
         history.replace({ search: query.toString() });
       }
     },
-    [setOrdersAutoCancel, ordersInfoData, signer, chainId, history, maxAutoCancelOrders, setPendingTxns]
+    [
+      setOrdersAutoCancel,
+      ordersInfoData,
+      signer,
+      account,
+      isWalletInitializing,
+      chainId,
+      history,
+      maxAutoCancelOrders,
+      setPendingTxns,
+    ]
   );
 }

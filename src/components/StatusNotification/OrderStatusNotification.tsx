@@ -24,6 +24,7 @@ import {
   getFailedSubmissionTriggerOrders,
   getSubmissionTxnHash,
 } from "domain/synthetics/orders/failedSubmissionTriggerOrders";
+import { getClosedPositionTwapParts } from "domain/synthetics/orders/getClosedPositionTwapParts";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { getNameByOrderType } from "domain/synthetics/positions";
 import { TokensData } from "domain/synthetics/tokens";
@@ -484,9 +485,10 @@ export function OrdersStatusNotificiation({
   const { setPendingTxns, repricedTxnHashes } = usePendingTxns();
   const [isCancelOrderProcessing, setIsCancelOrderProcessing] = useState(false);
   const { chainId } = useChainId();
-  const { signer, account } = useWallet();
+  const { signer, account, chainId: walletChainId } = useWallet();
   const {
     orderStatuses: allOrderStatuses,
+    positionDecreaseEvents,
     setOrderStatusViewed,
     pendingExpressTxns,
     relayTaskStatuses,
@@ -588,26 +590,41 @@ export function OrdersStatusNotificiation({
     [allOrderStatuses, submissionTxnHash]
   );
 
+  const closedPositionTwap = useMemo(
+    () =>
+      getClosedPositionTwapParts({
+        pendingOrder: submissionPendingOrder,
+        submissionTxnHash,
+        orderStatuses: allOrderStatuses,
+        positionDecreaseEvents,
+        chainId,
+      }),
+    [allOrderStatuses, chainId, positionDecreaseEvents, submissionPendingOrder, submissionTxnHash]
+  );
+  const cancelGroup = closedPositionTwap ?? failedSubmission;
   const [closedOrderKeys, setClosedOrderKeys] = useState<ReadonlySet<string>>(new Set());
   const [isOpenOrdersCheckFailed, setIsOpenOrdersCheckFailed] = useState(false);
 
-  const outstandingTriggerOrders = useMemo(
-    () => failedSubmission?.orders.filter((order) => !closedOrderKeys.has(order.key)) ?? [],
-    [closedOrderKeys, failedSubmission]
+  const outstandingOrders = useMemo(
+    () => cancelGroup?.orders.filter((order) => !closedOrderKeys.has(order.key)) ?? [],
+    [cancelGroup, closedOrderKeys]
   );
 
-  const ordersAccount = failedSubmission?.account;
-  const canCancelTriggerOrders =
-    account !== undefined && account === ordersAccount && outstandingTriggerOrders.length > 0;
+  const ordersAccount = cancelGroup?.account;
+  const canCancelOrders =
+    account !== undefined &&
+    account === ordersAccount &&
+    (!closedPositionTwap || walletChainId === chainId) &&
+    outstandingOrders.length > 0;
 
   const onCancelOrdersClick = useCallback(async () => {
-    if (!signer || !ordersAccount || !canCancelTriggerOrders || !setPendingTxns) return;
+    if (!signer || !ordersAccount || !canCancelOrders || !setPendingTxns) return;
 
     setIsCancelOrderProcessing(true);
     setIsOpenOrdersCheckFailed(false);
 
     try {
-      const orderKeys = outstandingTriggerOrders.map((order) => order.key);
+      const orderKeys = outstandingOrders.map((order) => order.key);
       let openOrderKeys: string[];
 
       try {
@@ -625,7 +642,7 @@ export function OrdersStatusNotificiation({
         setClosedOrderKeys((prev) => new Set([...prev, ...closedKeys]));
       }
 
-      const orders = outstandingTriggerOrders.filter((order) => openOrderKeys.includes(order.key));
+      const orders = outstandingOrders.filter((order) => openOrderKeys.includes(order.key));
 
       if (orders.length === 0) {
         return;
@@ -644,7 +661,7 @@ export function OrdersStatusNotificiation({
     } finally {
       setIsCancelOrderProcessing(false);
     }
-  }, [canCancelTriggerOrders, chainId, ordersAccount, outstandingTriggerOrders, setPendingTxns, signer]);
+  }, [canCancelOrders, chainId, ordersAccount, outstandingOrders, setPendingTxns, signer]);
 
   const createdTxnHashList = useMemo(() => {
     const uniqueHashSet = pendingOrders.reduce((acc, order) => {
@@ -684,7 +701,7 @@ export function OrdersStatusNotificiation({
 
   useToastAutoClose(
     // a limit order completes on creation, so its later failure would close the notification under the cancel
-    isCompleted && keptOpenKeys.size === 0 && !canCancelTriggerOrders && !isCancelOrderProcessing,
+    isCompleted && keptOpenKeys.size === 0 && !canCancelOrders && !isCancelOrderProcessing,
     toastTimestamp,
     getIsFlagEnabled("keepOrderToastOpen") ? DEBUG_ORDER_TOAST_AUTO_CLOSE_TIME : TOAST_AUTO_CLOSE_TIME
   );
@@ -706,36 +723,36 @@ export function OrdersStatusNotificiation({
           );
         })}
       </div>
-      {pendingOrders.length > 1 &&
-        (canCancelTriggerOrders || (createdTxnHashList && createdTxnHashList.length > 0)) && (
-          <div className="StatusNotification-actions">
-            <div>
-              {canCancelTriggerOrders && (
-                <button
-                  disabled={isCancelOrderProcessing}
-                  onClick={onCancelOrdersClick}
-                  className="StatusNotification-cancel-all"
-                >
-                  {t`Cancel new orders`}
-                </button>
-              )}
-              {canCancelTriggerOrders && isOpenOrdersCheckFailed && (
-                <div className="mt-4 text-12 text-red-500">{t`Couldn't check which orders are still open. Try again.`}</div>
-              )}
-            </div>
-            <div className="inline-flex items-center">
-              {createdTxnHashList?.map((txnHash) => (
-                <ExternalLink
-                  key={txnHash}
-                  className="ml-10 !text-typography-primary"
-                  href={`${getExplorerUrl(chainId)}tx/${txnHash}`}
-                >
-                  {t`View`}
-                </ExternalLink>
-              ))}
-            </div>
+      {((closedPositionTwap && canCancelOrders) ||
+        (pendingOrders.length > 1 && (canCancelOrders || Boolean(createdTxnHashList?.length)))) && (
+        <div className="StatusNotification-actions">
+          <div>
+            {canCancelOrders && (
+              <button
+                disabled={isCancelOrderProcessing}
+                onClick={onCancelOrdersClick}
+                className="StatusNotification-cancel-all"
+              >
+                {closedPositionTwap ? t`Cancel remaining TWAP parts` : t`Cancel new orders`}
+              </button>
+            )}
+            {canCancelOrders && isOpenOrdersCheckFailed && (
+              <div className="mt-4 text-12 text-red-500">{t`Couldn't check which orders are still open. Try again.`}</div>
+            )}
           </div>
-        )}
+          <div className="inline-flex items-center">
+            {createdTxnHashList?.map((txnHash) => (
+              <ExternalLink
+                key={txnHash}
+                className="ml-10 !text-typography-primary"
+                href={`${getExplorerUrl(chainId)}tx/${txnHash}`}
+              >
+                {t`View`}
+              </ExternalLink>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
