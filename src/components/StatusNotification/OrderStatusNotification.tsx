@@ -460,11 +460,11 @@ export function OrdersStatusNotificiation({
   const submissionPendingOrder = pendingOrders.find((order) => order.txnType === "create");
   const submissionTxnHash = submissionPendingOrder
     ? getSubmissionTxnHash({
-        pendingOrder: submissionPendingOrder,
-        pendingExpressTxns,
-        relayTaskStatuses,
-        repricedTxnHashes,
-      })
+      pendingOrder: submissionPendingOrder,
+      pendingExpressTxns,
+      relayTaskStatuses,
+      repricedTxnHashes,
+    })
     : undefined;
 
   const failedSubmission = useMemo(

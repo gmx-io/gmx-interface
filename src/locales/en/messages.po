@@ -9350,10 +9350,9 @@ msgstr "Symbol (A to Z)"
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
 msgstr "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "GMX token"
-msgstr "GMX token"
-
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Unable to refresh rate history. Showing previously loaded data."
+msgstr "Unable to refresh rate history. Showing previously loaded data."
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Tap the icon to the left of the address bar → Permissions → Notifications"
 msgstr "Tap the icon to the left of the address bar → Permissions → Notifications"
@@ -9513,6 +9512,10 @@ msgstr "Off"
 msgid "The recipient token account is not valid for this mint"
 msgstr "The recipient token account is not valid for this mint"
 
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Rate history available from {historyStartDate}."
+msgstr "Rate history available from {historyStartDate}."
+
 #: src/components/TradeBox/TradeBox.tsx
 msgid "per"
 msgstr "per"
@@ -9520,6 +9523,10 @@ msgstr "per"
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Add margin"
 msgstr "Add margin"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "GMX token"
+msgstr "GMX token"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "USD values are estimated using each day's closing GMX price. Actual buyback execution amounts may differ due to execution timing, conversions, and price movements."
