@@ -58,57 +58,100 @@
 
 .wrapped-backdrop-layer {
   position: absolute;
-  top: -12%;
-  left: -12%;
-  width: 124%;
-  height: 124%;
+  top: -6%;
+  left: -6%;
+  width: 112%;
+  height: 112%;
   max-width: none;
   object-fit: cover;
   user-select: none;
-  will-change: transform;
-  animation: wrapped-backdrop-drift 28s ease-in-out infinite alternate;
-}
-
-.wrapped-backdrop-layer-alt {
   will-change: transform, opacity;
-  animation:
-    wrapped-backdrop-drift-alt 36s ease-in-out infinite alternate,
-    wrapped-backdrop-fade 14s ease-in-out infinite alternate;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
 }
 
-@keyframes wrapped-backdrop-drift {
+/* the first glow stays under the others so the card never goes black between fades */
+.wrapped-backdrop-layer:nth-child(1) {
+  animation-name: wrapped-backdrop-drift-a;
+  animation-duration: 10s;
+  animation-direction: alternate;
+  animation-delay: var(--wrapped-backdrop-start, 0ms);
+}
+
+/* the other glows take turns, 6 s apart, over an 18 s cycle */
+.wrapped-backdrop-layer:nth-child(n + 2) {
+  opacity: 0;
+  animation-duration: 13s, 18s;
+  animation-direction: alternate, normal;
+}
+
+.wrapped-backdrop-layer:nth-child(2) {
+  animation-name: wrapped-backdrop-drift-b, wrapped-backdrop-fade;
+  animation-delay: var(--wrapped-backdrop-start, 0ms);
+}
+
+.wrapped-backdrop-layer:nth-child(3) {
+  animation-name: wrapped-backdrop-drift-c, wrapped-backdrop-fade;
+  animation-delay: calc(var(--wrapped-backdrop-start, 0ms) - 6s);
+}
+
+.wrapped-backdrop-layer:nth-child(4) {
+  animation-name: wrapped-backdrop-drift-a, wrapped-backdrop-fade;
+  animation-delay: calc(var(--wrapped-backdrop-start, 0ms) - 12s);
+}
+
+/* up to 4.5% of the layer each way stays inside its 6% overhang, so the card edges stay covered */
+@keyframes wrapped-backdrop-drift-a {
   from {
-    transform: translate3d(-4%, -3%, 0) scale(1.02);
+    transform: translate3d(-3%, -4.5%, 0) scale(1);
   }
   to {
-    transform: translate3d(4%, 3%, 0) scale(1.08);
+    transform: translate3d(3%, 4.5%, 0) scale(1.05);
   }
 }
 
-@keyframes wrapped-backdrop-drift-alt {
+@keyframes wrapped-backdrop-drift-b {
   from {
-    transform: translate3d(4%, 2%, 0) scale(1.06);
+    transform: translate3d(3%, 4.5%, 0) scale(1.04);
   }
   to {
-    transform: translate3d(-3%, -4%, 0) scale(1);
+    transform: translate3d(-3%, -4.5%, 0) scale(1);
+  }
+}
+
+@keyframes wrapped-backdrop-drift-c {
+  from {
+    transform: translate3d(-2%, 4%, 0) scale(1.05);
+  }
+  to {
+    transform: translate3d(3%, -4%, 0) scale(1);
   }
 }
 
 @keyframes wrapped-backdrop-fade {
-  from {
+  0% {
     opacity: 0;
   }
-  to {
-    opacity: 0.9;
+  15% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wrapped-backdrop-layer {
+  .wrapped-backdrop-layer:nth-child(n) {
     animation: none;
   }
 
-  .wrapped-backdrop-layer-alt {
+  .wrapped-backdrop-layer:nth-child(n + 2) {
     display: none;
   }
 }

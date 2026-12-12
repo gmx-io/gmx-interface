@@ -1,6 +1,6 @@
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 
 import CloseIcon from "img/ic_close.svg?react";
 import bg1 from "img/wrapped/wrapped_bg_1.jpg";
@@ -20,20 +20,21 @@ export function getWrappedBackground(index: number) {
 // a screen change mounts a new backdrop: starting each one at the page's clock keeps the drift from jumping back
 const BACKDROP_START_MS = performance.now();
 
-/** One drifting backdrop for every screen; it does not change with the slide, so switching slides keeps it still */
+/**
+ * One backdrop for every screen, so switching slides keeps it in place. As the cards in the design move their glow
+ * bands from card to card, the four glows here take turns fading in while each layer drifts
+ */
 function WrappedBackdrop() {
-  const style = useMemo(() => ({ animationDelay: `${BACKDROP_START_MS - performance.now()}ms` }), []);
+  const style = useMemo(
+    () => ({ "--wrapped-backdrop-start": `${BACKDROP_START_MS - performance.now()}ms` }) as CSSProperties,
+    []
+  );
 
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      <img src={bg1} alt="" className="wrapped-backdrop-layer" style={style} draggable={false} />
-      <img
-        src={bg4}
-        alt=""
-        className="wrapped-backdrop-layer wrapped-backdrop-layer-alt"
-        style={style}
-        draggable={false}
-      />
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" style={style} aria-hidden>
+      {WRAPPED_BACKGROUNDS.map((src) => (
+        <img key={src} src={src} alt="" className="wrapped-backdrop-layer" draggable={false} />
+      ))}
     </div>
   );
 }

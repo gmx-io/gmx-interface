@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import type { WrappedDocument } from "domain/wrapped/types";
 import { MAX_WRAPPED_WISH_LENGTH } from "domain/wrapped/wrappedStory";
+import { getWrappedWishEventProps } from "domain/wrapped/wrappedWish";
 import { userAnalytics } from "lib/userAnalytics";
 import type { WrappedWishEvent } from "lib/userAnalytics/types";
 
@@ -28,7 +29,7 @@ export function WrappedWishView({ document, sentWish, onSend, onSkip, onShare }:
 
     userAnalytics.pushEvent<WrappedWishEvent>({
       event: "WrappedWish",
-      data: { wish: trimmedWish, year: document.year, population: document.population },
+      data: { ...getWrappedWishEventProps(trimmedWish), year: document.year, population: document.population },
     });
     onSend(trimmedWish);
   };
@@ -40,15 +41,15 @@ export function WrappedWishView({ document, sentWish, onSend, onSkip, onShare }:
           <WrappedTag>
             <Trans>Wish for {nextYear}</Trans>
           </WrappedTag>
-          <WrappedValue>
+          <WrappedValue className="sm:!text-[64px]">
             <Trans>Thank you</Trans>
           </WrappedValue>
           <WrappedCaption>
             <Trans>On its way to the GMX team</Trans>
           </WrappedCaption>
-          <div className="w-full break-words rounded-16 border border-[#fafafa3d] bg-[#fafafa14] px-16 py-16 text-16 leading-[1.6] text-[#eef0ff]">
+          <blockquote className="min-h-0 w-full overflow-y-auto whitespace-pre-line break-words rounded-16 border border-[#fafafa3d] bg-[#fafafa14] px-16 py-16 text-16 leading-[1.6] text-[#eef0ff]">
             “{sentWish}”
-          </div>
+          </blockquote>
         </div>
         <div className="flex min-h-[84px] items-center justify-center px-16 pb-24 pt-12">
           <WrappedPillButton icon={<ShareIcon className="size-20" />} onClick={onShare}>
@@ -65,7 +66,7 @@ export function WrappedWishView({ document, sentWish, onSend, onSkip, onShare }:
         <WrappedLead>
           <Trans>What do you wish for GMX in {nextYear}?</Trans>
         </WrappedLead>
-        <div className="relative w-full">
+        <div className="flex w-full flex-col rounded-16 border border-[#fafafa3d] bg-[#fafafa14] px-16 pb-12 pt-16 focus-within:border-[#fafafa80]">
           <textarea
             value={wish}
             onChange={(event) => setWish(event.target.value)}
@@ -73,9 +74,9 @@ export function WrappedWishView({ document, sentWish, onSend, onSkip, onShare }:
             rows={4}
             aria-label={t`Your wish for GMX in ${nextYear}`}
             placeholder={t`New markets, a feature, a fix… the GMX team reads every wish`}
-            className="block w-full resize-none rounded-16 border border-[#fafafa3d] bg-[#fafafa14] px-16 pb-32 pt-16 text-16 leading-[1.6] text-[#eef0ff] outline-none placeholder:text-[#fafafa80] focus:border-[#fafafa80]"
+            className="block w-full resize-none bg-[transparent] p-0 text-16 leading-[1.6] text-[#eef0ff] outline-none placeholder:text-[#fafafa80]"
           />
-          <span className="pointer-events-none absolute bottom-12 right-16 text-12 text-[#fafafa99]">
+          <span className="self-end text-12 text-[#fafafa99]">
             {wish.length}/{MAX_WRAPPED_WISH_LENGTH}
           </span>
         </div>

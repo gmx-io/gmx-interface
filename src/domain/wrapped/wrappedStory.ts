@@ -29,7 +29,7 @@ export type WrappedSlide = { kind: WrappedSlideKind; isGuess: boolean };
 export const MAX_WRAPPED_GUESSES = 5;
 export const MAX_WRAPPED_GUESSES_IN_A_ROW = 2;
 
-export const MAX_WRAPPED_WISH_LENGTH = 140;
+export const MAX_WRAPPED_WISH_LENGTH = 1000;
 
 const SLIDE_ORDER: Exclude<WrappedSlideKind, WrappedSlideKind.Wish | WrappedSlideKind.Closing>[] = [
   WrappedSlideKind.Volume,

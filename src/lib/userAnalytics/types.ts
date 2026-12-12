@@ -299,10 +299,12 @@ export type SharePositionActionEvent = {
 export type WrappedWishEvent = {
   event: "WrappedWish";
   data: {
+    /** the first part of the wish; longer wishes go on in `wish_2`, `wish_3`… */
     wish: string;
+    wishParts: number;
     year: number;
     population: "evm" | "solana";
-  };
+  } & Record<`wish_${number}`, string>;
 };
 
 export type ReferralCreateCodeEvent = {

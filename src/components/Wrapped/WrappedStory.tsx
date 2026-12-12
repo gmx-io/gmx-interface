@@ -129,7 +129,7 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
     const start = pointerStart.current;
     pointerStart.current = undefined;
 
-    if (!start || (event.target as HTMLElement).closest("button, input, textarea, a")) {
+    if (!start || (event.target as HTMLElement).closest("button, input, textarea, blockquote, a")) {
       return;
     }
 
