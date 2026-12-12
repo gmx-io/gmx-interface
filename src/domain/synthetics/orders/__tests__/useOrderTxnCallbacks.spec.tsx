@@ -6,7 +6,6 @@ import type { PendingTransaction } from "context/PendingTxnsContext/PendingTxnsC
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
-import { buildTpSlBatchPayloads } from "domain/tpsl/sidecar";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
 import { sendTokenPermitMetric } from "lib/metrics/tokenPermitMetrics";
 import { expandDecimals } from "lib/numbers";
@@ -14,6 +13,7 @@ import { TxnEventBuilder } from "lib/transactions";
 import { OrderType } from "sdk/utils/orders/types";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
+import { buildTriggerOrdersBatch } from "../positionOrderBatches";
 import type { BatchOrderTxnCtx } from "../sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "../useOrderTxnCallbacks";
 
@@ -92,7 +92,8 @@ vi.mock("domain/synthetics/subaccount", async (importOriginal) => ({
 }));
 
 const position = createMockPositionInfo({ account: "0x1111111111111111111111111111111111111111" });
-const batchParams = buildTpSlBatchPayloads({
+const batchParams = buildTriggerOrdersBatch({
+  position,
   chainId: 42161,
   account: position.account,
   marketAddress: position.marketAddress,
@@ -118,7 +119,7 @@ const batchParams = buildTpSlBatchPayloads({
     executionGasLimit: 1n,
   })),
   userReferralCode: undefined,
-});
+}).orderBatch.evmTxnParams!;
 
 let callback: ReturnType<ReturnType<typeof useOrderTxnCallbacks>["makeOrderTxnCallback"]>;
 function Harness() {

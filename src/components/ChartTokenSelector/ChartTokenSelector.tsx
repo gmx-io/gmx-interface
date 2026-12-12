@@ -4,7 +4,7 @@ import partition from "lodash/partition";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Address } from "viem";
 
-import { isSolanaNetwork, type NetworkId } from "config/chains";
+import type { NetworkId } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { PROMOTED_TOKENS_ORDER } from "config/promotedTokens";
@@ -46,13 +46,13 @@ import { TradeType } from "domain/synthetics/trade";
 import { MissedCoinsPlace } from "domain/synthetics/userFeedback";
 import { useMissedCoinsSearch } from "domain/synthetics/userFeedback/useMissedCoinsSearch";
 import { stripBlacklistedWords, type Token } from "domain/tokens";
-import { getMidPrice } from "domain/tokens/utils";
+import { getMidPrice, getWrappedTokenAddress } from "domain/tokens/utils";
 import { useChainId } from "lib/chains";
 import { useLocalizedMap } from "lib/i18n";
 import { EMPTY_ARRAY } from "lib/objects";
 import { searchBy } from "lib/searchBy";
 import { useBreakpoints } from "lib/useBreakpoints";
-import { convertTokenAddress, getTokenVisualMultiplier, isChartAvailableForToken } from "sdk/configs/tokens";
+import { getTokenVisualMultiplier } from "sdk/configs/tokens";
 import { getAddressKey } from "sdk/utils/address";
 
 import Button from "components/Button/Button";
@@ -218,7 +218,6 @@ type SortField =
 
 function MarketsList() {
   const { networkId } = useChainId();
-  const isSolana = isSolanaNetwork(networkId);
   const swapEnabled = getNetworkFeatures(networkId).swap;
   const chainId = useSelector(selectChainId);
   const perpTokens = useSelector(selectAvailablePerpChartTokens);
@@ -259,28 +258,9 @@ function MarketsList() {
   }, []);
 
   const isSwap = mode === "swap";
-  const availableTokens = isSwap ? swapTokens : perpTokens;
-  const otherModeAvailableTokens = swapEnabled ? (isSwap ? perpTokens : swapTokens) : undefined;
-
-  const { availableChartTokens: options, availableChartTokenAddresses } = useMemo(() => {
-    const availableChartTokens = isSolana
-      ? availableTokens
-      : availableTokens?.filter((token) => isChartAvailableForToken(chainId, token.symbol));
-    const availableChartTokenAddresses = availableChartTokens?.map((token) => token.address as Address);
-
-    return {
-      availableChartTokens,
-      availableChartTokenAddresses,
-    };
-  }, [availableTokens, chainId, isSolana]);
-
-  const otherModeOptions = useMemo(
-    () =>
-      isSolana
-        ? otherModeAvailableTokens
-        : otherModeAvailableTokens?.filter((token) => isChartAvailableForToken(chainId, token.symbol)),
-    [chainId, isSolana, otherModeAvailableTokens]
-  );
+  const options = isSwap ? swapTokens : perpTokens;
+  const otherModeOptions = swapEnabled ? (isSwap ? perpTokens : swapTokens) : undefined;
+  const availableChartTokenAddresses = useMemo(() => options.map((token) => token.address as Address), [options]);
 
   const recentlyListedCount = useMemo(() => {
     if (!options || recentlyListedAddressesSet.size === 0) return 0;
@@ -347,7 +327,7 @@ function MarketsList() {
 
   const dayPriceDeltaMap = use24hPriceDeltaMap(chainId, availableChartTokenAddresses);
   const dayVolumesData = use24hVolumes();
-  const dayVolumes = dayVolumesData?.byIndexToken;
+  const dayVolumes: Partial<Record<string, bigint>> | undefined = dayVolumesData?.byIndexToken;
   const indexTokenStatsMap = useSelector(selectIndexTokenStatsMap).indexMap;
   const closedIndexTokens = useSelector(selectClosedIndexTokens);
 
@@ -373,7 +353,7 @@ function MarketsList() {
   }, [currentModeSearchResults, isSwap, otherModeOptions, query]);
 
   const sortedTokens = useFilterSortTokens({
-    chainId,
+    networkId,
     textMatchedTokens: currentModeSearchResults,
     topLevelTab,
     subCategoryTab,
@@ -393,7 +373,7 @@ function MarketsList() {
     }
 
     return sortedTokens.map((token) => {
-      const wrappedAddress = getWrappedTokenAddress(chainId, networkId, token.address);
+      const wrappedAddress = getWrappedTokenAddress(token);
       return {
         token,
         tokenData: tokensData?.[wrappedAddress],
@@ -405,16 +385,7 @@ function MarketsList() {
         isClosed: closedIndexTokens[wrappedAddress] === true,
       };
     });
-  }, [
-    sortedTokens,
-    chainId,
-    networkId,
-    tokensData,
-    dayPriceDeltaMap,
-    dayVolumes,
-    indexTokenStatsMap,
-    closedIndexTokens,
-  ]);
+  }, [sortedTokens, tokensData, dayPriceDeltaMap, dayVolumes, indexTokenStatsMap, closedIndexTokens]);
 
   useMissedCoinsSearch({
     searchText: searchKeyword,
@@ -693,7 +664,7 @@ function MarketsList() {
 }
 
 function useFilterSortTokens({
-  chainId,
+  networkId,
   textMatchedTokens,
   topLevelTab,
   subCategoryTab,
@@ -706,7 +677,7 @@ function useFilterSortTokens({
   dayVolumes,
   indexTokenStatsMap,
 }: {
-  chainId: number;
+  networkId: NetworkId;
   textMatchedTokens: Token[] | undefined;
   topLevelTab: TopLevelTab;
   subCategoryTab: SubCategoryTab;
@@ -716,7 +687,7 @@ function useFilterSortTokens({
   orderBy: SortField;
   tokensData: TokensData | undefined;
   dayPriceDeltaMap: PriceDeltaMap | undefined;
-  dayVolumes: Record<Address, bigint> | undefined;
+  dayVolumes: Partial<Record<string, bigint>> | undefined;
   indexTokenStatsMap: Partial<IndexTokensStats> | undefined;
 }) {
   const filteredTokens: Token[] | undefined = useMemo(() => {
@@ -732,13 +703,11 @@ function useFilterSortTokens({
   }, [textMatchedTokens, topLevelTab, subCategoryTab, favoriteTokens, recentlyListedAddressesSet]);
 
   const getMaxLongShortLiquidityPool = useSelector(selectTradeboxGetMaxLongShortLiquidityPool);
-  const { networkId } = useChainId();
 
   const sortedTokens = useMemo(() => {
     const [favorites, nonFavorites] = partition(filteredTokens, (token) => favoriteTokens.includes(token.address));
 
     const sorter = tokenSortingComparatorBuilder({
-      chainId,
       networkId,
       orderBy,
       direction,
@@ -756,7 +725,6 @@ function useFilterSortTokens({
     return [...sortedFavorites, ...sortedNonFavorites];
   }, [
     filteredTokens,
-    chainId,
     networkId,
     orderBy,
     direction,
@@ -983,13 +951,7 @@ function MarketListItem({
   );
 }
 
-function getWrappedTokenAddress(chainId: number, networkId: NetworkId, address: string): Address {
-  // Solana perp options already use index mints; native SOL is not a market option.
-  return isSolanaNetwork(networkId) ? (address as Address) : convertTokenAddress(chainId, address, "wrapped");
-}
-
 function tokenSortingComparatorBuilder({
-  chainId,
   networkId,
   orderBy,
   direction,
@@ -999,13 +961,12 @@ function tokenSortingComparatorBuilder({
   indexTokenStatsMap,
   getMaxLongShortLiquidityPool,
 }: {
-  chainId: number;
   networkId: NetworkId;
   orderBy: SortField;
   direction: SortDirection;
   tokensData: TokensData | undefined;
   dayPriceDeltaMap: PriceDeltaMap | undefined;
-  dayVolumes: Record<Address, bigint> | undefined;
+  dayVolumes: Partial<Record<string, bigint>> | undefined;
   indexTokenStatsMap: Partial<IndexTokensStats> | undefined;
   getMaxLongShortLiquidityPool: (token: Token) => {
     maxLongLiquidityPool: TokenOption;
@@ -1015,8 +976,8 @@ function tokenSortingComparatorBuilder({
   const directionMultiplier = direction === "asc" ? 1 : -1;
 
   return (a: Token, b: Token) => {
-    const aAddress = getWrappedTokenAddress(chainId, networkId, a.address);
-    const bAddress = getWrappedTokenAddress(chainId, networkId, b.address);
+    const aAddress = getWrappedTokenAddress(a);
+    const bAddress = getWrappedTokenAddress(b);
 
     if (orderBy === "unspecified" || direction === "unspecified") {
       const promoted = PROMOTED_TOKENS_ORDER[networkId];

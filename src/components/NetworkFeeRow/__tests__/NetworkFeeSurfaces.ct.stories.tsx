@@ -1,5 +1,7 @@
 import { ReactNode, useMemo, useState } from "react";
+import { Redirect, useLocation, useRouteMatch } from "react-router-dom";
 import { zeroAddress } from "viem";
+import { useAccount } from "wagmi";
 
 import { ARBITRUM, SOURCE_BASE_MAINNET } from "config/chains";
 import {
@@ -8,13 +10,12 @@ import {
   getSyntheticsTradeOptionsKey,
   SELECTED_NETWORK_LOCAL_STORAGE_KEY,
   SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY,
+  SET_ACCEPTABLE_PRICE_IMPACT_ENABLED_KEY,
 } from "config/localStorage";
 import { useGmxAccountDepositViewTokenAddress, useGmxAccountModalOpen } from "context/GmxAccountContext/hooks";
 import type { PoolsDetailsState } from "context/PoolsDetailsContext/PoolsDetailsContext";
-import {
-  selectOrderEditorOrder,
-  selectSetEditingOrderState,
-} from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
+import { selectAccount } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectSetEditingOrderState } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { selectPositionEditorSetEditingPositionKey } from "context/SyntheticsStateContext/selectors/positionEditorSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { RebateInfoItem } from "domain/synthetics/fees/useRebatesInfo";
@@ -28,6 +29,7 @@ import { CtAppProviders } from "domain/testUtils/CtAppProviders";
 import { MOCK_L1_EXPRESS_ORDER_GAS_REFERENCE } from "domain/testUtils/mockChainData";
 import { createMockMarketInfo, MOCK_MARKET_ADDRESS, SECOND_ETH_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
+import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
 import { MOCK_ACCOUNT, mockMultichainWagmiConfig, mockWagmiConfig, noop } from "domain/testUtils/mockSyntheticsState";
 import { DEFAULT_MOCK_TOKENS_DATA, MockSyntheticsStateProvider } from "domain/testUtils/MockSyntheticsStateProvider";
 import { ETH_ADDRESS, NATIVE_ETH_ADDRESS, USDC_ADDRESS } from "domain/testUtils/mockTokens";
@@ -44,7 +46,8 @@ import { ClaimablePositionPriceImpactRebateModal } from "components/ClaimablePos
 import { ClaimModal } from "components/ClaimModal/ClaimModal";
 import { GmSwapBoxDepositWithdrawal } from "components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox";
 import type { FocusedInput } from "components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/types";
-import { OrderEditor } from "components/OrderEditor/OrderEditor";
+import { ResponsiveOrderList } from "components/OrderEditor/__tests__/ResponsiveOrderList";
+import { OrderEditorContainer } from "components/OrderEditorContainer/OrderEditorContainer";
 import { AddTPSLModal } from "components/OrdersModal/AddTPSLModal";
 import { PositionEditor } from "components/PositionEditor/PositionEditor";
 import { PositionSeller } from "components/PositionSeller/PositionSeller";
@@ -77,6 +80,8 @@ export type NetworkFeeSurface =
   | "addTpsl"
   | "settle"
   | "orderEditor"
+  | "responsiveOrderEditor"
+  | "pinnedAccountOrderEditor"
   | "claimFunding"
   | "claimRebates"
   | "gmBuy";
@@ -85,12 +90,17 @@ export type NetworkFeeSurfaceStoryProps = {
   surface: NetworkFeeSurface;
   /** Express available (relay features + sponsored calls) and the Express setting on; off = Classic */
   express?: boolean;
+  /** Editor only: observe an authorized subaccount request, then reject it without producing a signature. */
+  holdEditorOneClickRequest?: boolean;
+  enableEditorPriceImpact?: boolean;
   /** Classic with the relay features still on, as prod Arbitrum is */
   classicWithRelay?: boolean;
   /** Connect on Base: srcChainId is set and the GMX Account pays every fee */
   multichain?: boolean;
   /** Close position: send the remaining margin to the GMX Account (Express only) */
   receiveToGmxAccount?: boolean;
+  /** Close position: a second limit order deposits margin without changing the position size. */
+  pendingMarginDeposit?: boolean;
   /** Edit margin: deposit collateral from the GMX Account balance (Express only) */
   collateralFromGmxAccount?: boolean;
   /** Zero every balance, native ETH and GMX Account included: no gas token can pay an Express fee */
@@ -286,6 +296,7 @@ function createLimitIncreaseOrder({
   const order: Order = {
     key: "0x" + "11".repeat(32),
     account: MOCK_ACCOUNT,
+    cancellationReceiver: zeroAddress,
     callbackContract: zeroAddress,
     initialCollateralTokenAddress: USDC_ADDRESS,
     marketAddress: MOCK_MARKET_ADDRESS,
@@ -323,7 +334,7 @@ function createLimitIncreaseOrder({
   return orderInfo;
 }
 
-function createFixtures(balances: BalanceShape): Fixtures {
+function createFixtures(balances: BalanceShape, pendingMarginDeposit: boolean): Fixtures {
   const tokensData = buildTokensData(balances);
 
   const ethToken = tokensData[ETH_ADDRESS];
@@ -361,6 +372,10 @@ function createFixtures(balances: BalanceShape): Fixtures {
 
   const order = createLimitIncreaseOrder({ marketsInfoData, tokensData });
   const ordersInfoData: OrdersInfoData = { [order.key]: order };
+  if (pendingMarginDeposit) {
+    const key = "0x" + "22".repeat(32);
+    ordersInfoData[key] = { ...order, key, sizeDeltaUsd: 0n, autoCancel: true };
+  }
 
   const rebate: RebateInfoItem = {
     factor: expandDecimals(1, 30),
@@ -428,10 +443,34 @@ function GmxAccountDepositProbe() {
   );
 }
 
+const SECOND_EDITOR_ORDER_KEY = "0x" + "33".repeat(32);
+
+function PinnedAccountWalletControls() {
+  const viewedAccount = useSelector(selectAccount);
+  const { pathname } = useLocation();
+  const { address, connector } = useAccount();
+  return (
+    <>
+      <output data-qa="pinned-editor-path">{pathname}</output>
+      <output data-qa="viewed-editor-account">{viewedAccount}</output>
+      <output data-qa="connected-editor-account">{address}</output>
+      <button
+        type="button"
+        data-qa="other-editor-wallet"
+        onClick={() => connector?.onAccountsChanged(["0x1111111111111111111111111111111111111111"])}
+      >
+        Use other wallet
+      </button>
+      <button type="button" data-qa="owner-editor-wallet" onClick={() => connector?.onAccountsChanged([MOCK_ACCOUNT])}>
+        Use owner wallet
+      </button>
+    </>
+  );
+}
+
 /** Opens the order editor the way the orders list does: the editor mounts only once an order is being edited. */
-function OrderEditorSurface({ orderKey }: { orderKey: string }) {
+function OrderEditorSurface({ orderKey, responsive = false }: { orderKey: string; responsive?: boolean }) {
   const setEditingOrderState = useSelector(selectSetEditingOrderState);
-  const editingOrder = useSelector(selectOrderEditorOrder);
 
   return (
     <>
@@ -444,7 +483,15 @@ function OrderEditorSurface({ orderKey }: { orderKey: string }) {
       >
         Open order editor
       </button>
-      {editingOrder && <OrderEditor order={editingOrder} source="PositionsList" onClose={noop} />}
+      {responsive && (
+        <button
+          type="button"
+          onClick={() => setEditingOrderState({ orderKey: SECOND_EDITOR_ORDER_KEY, source: "PositionsList" })}
+        >
+          Open other order
+        </button>
+      )}
+      {responsive ? <ResponsiveOrderList /> : <OrderEditorContainer />}
     </>
   );
 }
@@ -452,6 +499,7 @@ function OrderEditorSurface({ orderKey }: { orderKey: string }) {
 function SurfaceState({
   surface,
   express,
+  holdEditorOneClickRequest,
   classicWithRelay,
   multichain,
   gmPaySource,
@@ -462,6 +510,7 @@ function SurfaceState({
 }: {
   surface: NetworkFeeSurface;
   express: boolean;
+  holdEditorOneClickRequest: boolean;
   classicWithRelay: boolean;
   multichain: boolean;
   gmPaySource: GmPaySource;
@@ -471,7 +520,28 @@ function SurfaceState({
   children: ReactNode;
 }) {
   const { srcChainId } = useChainId();
+  const pinnedAccount = useRouteMatch<{ account: string }>("/traders/:account")?.params.account;
   const isExpressAvailable = express || classicWithRelay || multichain;
+  const [signatureRequest, setSignatureRequest] = useState<{ count: number; reject?: () => void }>({ count: 0 });
+  const editorSubaccount = useMemo(() => {
+    if (!holdEditorOneClickRequest) return undefined;
+    const subaccount = createMockSubaccount();
+    subaccount.signer = {
+      address: subaccount.address,
+      signMessage: async () => {
+        throw new Error("Unexpected personal-sign request");
+      },
+      signTypedData: () => {
+        const { promise, reject } = Promise.withResolvers<string>();
+        setSignatureRequest(({ count }) => ({
+          count: count + 1,
+          reject: () => reject(new Error("One-click request rejected by fixture")),
+        }));
+        return promise;
+      },
+    };
+    return subaccount;
+  }, [holdEditorOneClickRequest]);
   const gasPaymentTokenAllowance = useMemo(() => {
     if (approvedGasPaymentTokens) {
       return getGasPaymentTokenAllowance((address) => (approvedGasPaymentTokens.includes(address) ? HUGE_BALANCE : 0n));
@@ -487,13 +557,27 @@ function SurfaceState({
     marketTokensData: fixtures.marketTokensData,
   });
 
+  const orders = useMemo(
+    () =>
+      surface === "responsiveOrderEditor"
+        ? { ...fixtures.ordersInfoData, [SECOND_EDITOR_ORDER_KEY]: { ...fixtures.order, key: SECOND_EDITOR_ORDER_KEY } }
+        : fixtures.ordersInfoData,
+    [fixtures, surface]
+  );
+
+  if (surface === "pinnedAccountOrderEditor" && !pinnedAccount) {
+    return <Redirect to={`/traders/${MOCK_ACCOUNT}`} />;
+  }
+
   return (
     <MockSyntheticsStateProvider
+      accountOverride={surface === "pinnedAccountOrderEditor" ? pinnedAccount : undefined}
       tokensData={fixtures.tokensData}
       marketsInfoData={fixtures.marketsInfoData}
       positionsInfoData={fixtures.positionsInfoData}
-      ordersInfoData={fixtures.ordersInfoData}
+      ordersInfoData={orders}
       features={isExpressAvailable ? EXPRESS_FEATURES : undefined}
+      subaccount={editorSubaccount}
       srcChainId={multichain ? srcChainId : undefined}
       l1ExpressOrderGasReference={MOCK_L1_EXPRESS_ORDER_GAS_REFERENCE}
       closingPositionKey={surface === "close" ? fixtures.position.key : undefined}
@@ -502,6 +586,19 @@ function SurfaceState({
       depositMarketTokensData={fixtures.marketTokensData}
       gasPaymentTokenAllowance={gasPaymentTokenAllowance}
     >
+      {holdEditorOneClickRequest && (
+        <button
+          type="button"
+          className="fixed right-8 top-8"
+          disabled={!signatureRequest.reject}
+          onClick={() => {
+            signatureRequest.reject?.();
+            setSignatureRequest(({ count }) => ({ count }));
+          }}
+        >
+          Reject held one-click request ({signatureRequest.count})
+        </button>
+      )}
       {children}
     </MockSyntheticsStateProvider>
   );
@@ -543,6 +640,15 @@ function Surface({
       return <SettleAccruedFundingFeeModal allowedSlippage={50} isVisible onClose={noop} />;
     case "orderEditor":
       return <OrderEditorSurface orderKey={fixtures.order.key} />;
+    case "responsiveOrderEditor":
+      return <OrderEditorSurface orderKey={fixtures.order.key} responsive />;
+    case "pinnedAccountOrderEditor":
+      return (
+        <>
+          <PinnedAccountWalletControls />
+          <OrderEditorSurface orderKey={fixtures.order.key} />
+        </>
+      );
     case "claimFunding":
       return <ClaimModal isVisible onClose={noop} setPendingTxns={noop} />;
     case "claimRebates":
@@ -555,6 +661,8 @@ function Surface({
 export function NetworkFeeSurfaceStory({
   surface,
   express = false,
+  holdEditorOneClickRequest = false,
+  enableEditorPriceImpact = false,
   classicWithRelay = false,
   multichain = false,
   receiveToGmxAccount = false,
@@ -565,6 +673,7 @@ export function NetworkFeeSurfaceStory({
   gmPaySource = "settlementChain",
   isGasPaymentTokenApproved = true,
   approvedGasPaymentTokens,
+  pendingMarginDeposit = false,
   tradeBoxPay,
 }: NetworkFeeSurfaceStoryProps) {
   // eslint-disable-next-line react/hook-use-state
@@ -573,6 +682,9 @@ export function NetworkFeeSurfaceStory({
       JSON.stringify(getExpressOrdersEnabledKey(ARBITRUM, MOCK_ACCOUNT)),
       express || multichain ? "true" : "false"
     );
+    if (enableEditorPriceImpact) {
+      localStorage.setItem(JSON.stringify([ARBITRUM, SET_ACCEPTABLE_PRICE_IMPACT_ENABLED_KEY]), "true");
+    }
 
     if (receiveToGmxAccount) {
       localStorage.setItem(JSON.stringify(getCollateralCloseDestinationKey(ARBITRUM, MOCK_ACCOUNT)), "true");
@@ -605,8 +717,11 @@ export function NetworkFeeSurfaceStory({
   const fixtures = useMemo(() => {
     const sharedBalances: Balances = zeroBalances ? "zero" : marginOnlyBalances ? "marginOnly" : "huge";
 
-    return createFixtures(balancesProp ?? { wallet: sharedBalances, gmxAccount: sharedBalances });
-  }, [balancesProp, marginOnlyBalances, zeroBalances]);
+    return createFixtures(
+      balancesProp ?? { wallet: sharedBalances, gmxAccount: sharedBalances },
+      surface === "close" && pendingMarginDeposit
+    );
+  }, [balancesProp, marginOnlyBalances, pendingMarginDeposit, surface, zeroBalances]);
 
   return (
     <CtAppProviders
@@ -616,6 +731,7 @@ export function NetworkFeeSurfaceStory({
       <SurfaceState
         surface={surface}
         express={express}
+        holdEditorOneClickRequest={holdEditorOneClickRequest}
         classicWithRelay={classicWithRelay}
         multichain={multichain}
         gmPaySource={gmPaySource}
