@@ -82,10 +82,17 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
         : tokenAddress === getGlvOrMarketAddressSafe(state.receivePoolInfo)
           ? state.receivePoolInfo
           : undefined;
-    return info ? (
-      <SelectedPool selectedGlvOrMarketAddress={tokenAddress} glvAndMarketsInfoData={{ [tokenAddress]: info }} />
+    const marketsData = info ? { [tokenAddress]: info } : undefined;
+    return info && marketsData ? (
+      <SelectedPool
+        selectedGlvOrMarketAddress={tokenAddress}
+        glvAndMarketsInfoData={marketsData}
+      />
     ) : undefined;
   };
+  const fromPoolMarketsData = state.poolInfo
+    ? { [getGlvOrMarketAddress(state.poolInfo)]: state.poolInfo }
+    : {};
   const networkFee = state.estimatedNetworkFee;
   const networkFeeUsd = convertToUsd(
     networkFee,
@@ -213,9 +220,7 @@ export function PoolLiquidityForm({ state }: { state: PoolLiquidityFormState }) 
             <GmSwapBoxPoolRowContent label={<Trans>From GM pool</Trans>}>
               <SelectedPool
                 selectedGlvOrMarketAddress={getGlvOrMarketAddressSafe(state.poolInfo)}
-                glvAndMarketsInfoData={
-                  state.poolInfo ? { [getGlvOrMarketAddress(state.poolInfo)]: state.poolInfo } : {}
-                }
+                glvAndMarketsInfoData={fromPoolMarketsData}
               />
             </GmSwapBoxPoolRowContent>
           )}
