@@ -31,3 +31,5 @@ export class InstructionReader {
     if (this.offset !== this.bytes.length) throw new Error("Unexpected trailing instruction data");
   }
 }
+
+export { InstructionReader as SolanaInstructionReader };

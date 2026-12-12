@@ -229,6 +229,10 @@ msgstr ""
 msgid "No trades during the selected period"
 msgstr ""
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Deposits are disabled for this pool."
+msgstr ""
+
 #: src/pages/AccountDashboard/dailyAndCumulativePnLDebug.tsx
 msgid "Debug values unavailable"
 msgstr ""
@@ -239,6 +243,10 @@ msgstr ""
 
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Walk through tiers & onboarding live"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
+msgid "Pool transaction result is unknown"
 msgstr ""
 
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
@@ -307,6 +315,10 @@ msgstr ""
 msgid "{0} a long position in evenly distributed parts over a specified time."
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "{0} SOL was wrapped to WSOL."
+msgstr ""
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Paying gas in {0} may give a better rate on this swap"
 msgstr ""
@@ -344,6 +356,7 @@ msgid "Failed Limit"
 msgstr ""
 
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Performance"
 msgstr ""
 
@@ -459,6 +472,10 @@ msgstr ""
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "To"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Receive {0}"
 msgstr ""
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
@@ -605,6 +622,10 @@ msgstr ""
 msgid "Idea stage, nothing shipped yet"
 msgstr ""
 
+#: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
+msgid "Maximum liquidity available under the pool's reserve and trader PnL limits."
+msgstr ""
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
 msgstr ""
@@ -628,6 +649,10 @@ msgstr ""
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Sell {gmOrGlvLabel} failed"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Pay {0}"
 msgstr ""
 
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -1098,6 +1123,10 @@ msgstr ""
 
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Sell {0}"
 msgstr ""
 
 #: src/pages/UiPage/BannerTest.tsx
@@ -1794,6 +1823,7 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/TradeBox/TradeBox.tsx
 #: src/components/TradeBox/TradeBox.tsx
 #: src/components/TradeBox/TradeBox.tsx
@@ -1880,6 +1910,10 @@ msgstr ""
 msgid "Total margin funded"
 msgstr ""
 
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Some holdings are unavailable for trading. Your wallet and staked balances are shown below."
+msgstr ""
+
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient gas payment token balance in your GMX Account to cover network fees. Deposit funds and retry"
 msgstr ""
@@ -1893,6 +1927,8 @@ msgid "Rest of supply"
 msgstr ""
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
 msgid "Solana trading is unavailable"
 msgstr ""
 
@@ -2206,6 +2242,10 @@ msgstr ""
 msgid "Swap fee"
 msgstr ""
 
+#: src/domain/gmsol/pools/simulateLiquidity.ts
+msgid "Shift output is too small"
+msgstr ""
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Express"
 msgstr ""
@@ -2447,6 +2487,7 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 #: src/components/Referrals/shared/TimeRangeFilter.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
@@ -2503,6 +2544,9 @@ msgstr ""
 
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Per period"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Stop tracking and unlock Pools"
 msgstr ""
 
 #: src/domain/multichain/useWithdrawBlockedError.tsx
@@ -2654,6 +2698,7 @@ msgid "Taking longer than usual. Standard-fee conversions can take up to an hour
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending buy request..."
 msgstr ""
 
@@ -2809,6 +2854,8 @@ msgstr "[!! Start unrealized PnL before fees !!]"
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift GM"
 msgstr ""
 
@@ -2939,6 +2986,7 @@ msgid "Bridge out failed"
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending sell request..."
 msgstr ""
 
@@ -3020,6 +3068,7 @@ msgid "Max network fee buffer"
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift order cancelled"
 msgstr ""
 
@@ -3355,6 +3404,7 @@ msgid "Rebate claim"
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Pair"
 msgstr ""
 
@@ -3447,12 +3497,19 @@ msgstr ""
 msgid "The more you trade, the more you keep"
 msgstr ""
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Pool transaction could not be completed. Check your wallet and pool data before trying again."
+msgstr ""
+
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Unstake requests"
 msgstr ""
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
+#: src/pages/Dashboard/GmCard.tsx
 msgid "Buy GM"
 msgstr ""
 
@@ -3559,6 +3616,10 @@ msgstr ""
 
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
 msgid "Choose:"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Buy {0}"
 msgstr ""
 
 #: src/components/TradeBox/TradeBox.tsx
@@ -3704,6 +3765,10 @@ msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "GMX Chinese Community Group"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Pool transaction expired before confirmation. Please review and try again."
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
@@ -4001,6 +4066,10 @@ msgstr ""
 msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Account rent"
+msgstr ""
+
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Search address"
 msgstr ""
@@ -4162,6 +4231,14 @@ msgstr ""
 msgid "Vesting status"
 msgstr ""
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Insufficient SOL for liquidity execution fees and account rent"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Review balances and start again"
+msgstr ""
+
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver has not staked GMX tokens before"
 msgstr ""
@@ -4199,6 +4276,10 @@ msgstr ""
 
 #: src/context/PendingTxnsContext/PendingTxnsContext.tsx
 msgid "Transaction failed.<0/><1/><2>View</2>"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquiditySubmission.ts
+msgid "Check the pending pool transaction before retrying"
 msgstr ""
 
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
@@ -4280,6 +4361,11 @@ msgstr ""
 msgid "Removing old session..."
 msgstr ""
 
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool balances could not be refreshed. Please refresh the page."
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Check transaction status"
 msgstr ""
@@ -4303,6 +4389,7 @@ msgid "Update 1CT settings"
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift order executed"
 msgstr ""
 
@@ -4349,6 +4436,10 @@ msgstr ""
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max leverage exceeded"
+msgstr ""
+
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Each point is a rolling 7-day Fee APR. The date range selects historical points."
 msgstr ""
 
 #: src/components/ClaimModal/ClaimModal.tsx
@@ -4416,6 +4507,10 @@ msgstr ""
 
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Tenderly settings"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Another Solana transaction is awaiting the wallet"
 msgstr ""
 
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
@@ -4537,6 +4632,9 @@ msgstr ""
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "The GM pools on all chains plus the GMX staked on Arbitrum and Avalanche, at the day's GMX closing price. End of day, last 30 days."
+
+#: src/domain/gmsol/pools/liquiditySubmission.ts
+msgid "Previous pool account setup completed; review the prepared funds before retrying"
 msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
@@ -5049,6 +5147,10 @@ msgstr ""
 msgid "Realistic timeline, under 6 months"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Confirm sale"
+msgstr ""
+
 #: src/components/NetworkDropdown/NetworkDropdown.tsx
 msgid "Wallet-only"
 msgstr ""
@@ -5332,6 +5434,10 @@ msgstr ""
 msgid "Partial TP"
 msgstr ""
 
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Pool history is unavailable. Please try again."
+msgstr ""
+
 #: landing/src/pages/Builders/HeroSection/HeroSection.tsx
 msgid "Builder Program"
 msgstr ""
@@ -5432,6 +5538,7 @@ msgid "Bar + cumulative line"
 msgstr ""
 
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Fee APR"
 msgstr ""
 
@@ -5596,6 +5703,10 @@ msgstr ""
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 msgid "Withdraw failed"
+msgstr ""
+
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Pool quote is unavailable. Please refresh pool data and try again."
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapWarningsRow.tsx
@@ -6135,6 +6246,10 @@ msgstr ""
 msgid "{chainName} data"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Pool transaction result is unknown. Check the transaction before submitting another request."
+msgstr ""
+
 #: src/components/OneClickSessions/OneClickSessions.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removing..."
@@ -6171,6 +6286,10 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stopping vesting returns <0>{0} esGMX</0> and <1>{1}</1> reserved staked tokens to your wallet. Vested GMX stays claimable. Depositing again restarts the {vestingDays}-day vesting."
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Updating wallet balances..."
 msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -6789,6 +6908,7 @@ msgid "Help us improve GMX for liquidity providers. For security, we won't conta
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift request sent"
 msgstr ""
 
@@ -6891,6 +7011,10 @@ msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest {directionLabel}"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Receive native SOL"
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useTokensToApprove.tsx
@@ -7037,6 +7161,7 @@ msgstr ""
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy GLV"
 msgstr ""
 
@@ -7129,6 +7254,10 @@ msgstr ""
 msgid "Receive the position's collateral token on Solana"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Execution fee"
+msgstr ""
+
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "For affiliates"
 msgstr ""
@@ -7143,6 +7272,10 @@ msgstr ""
 
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "<0>No. GMX is self-custodial and permissionless — you connect a wallet and trade. No identity verification required.</0>"
+msgstr ""
+
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "GM price history uses prices implied by deposits."
 msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
@@ -7342,6 +7475,10 @@ msgstr ""
 msgid "Existing position uses USDC collateral. Using the selected collateral will create a separate position. <0>Switch to USDC collateral</0>"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Account setup completed. Review your balances before retrying."
+msgstr ""
+
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Settings updated"
 msgstr ""
@@ -7530,6 +7667,7 @@ msgid "Increasing {indexTokenText} Long: +{sizeDeltaUsdText}"
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Single"
 msgstr ""
 
@@ -8066,6 +8204,11 @@ msgstr ""
 msgid "Add your own fee and keep 100% of it"
 msgstr ""
 
+#: src/domain/gmsol/pools/simulateLiquidity.ts
+#: src/domain/gmsol/pools/validateLiquidityTransactions.ts
+msgid "Unsupported Solana shift target"
+msgstr ""
+
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 msgid "Lifetime staking rewards"
 msgstr ""
@@ -8238,6 +8381,7 @@ msgstr ""
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
@@ -8679,6 +8823,7 @@ msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy order cancelled"
 msgstr ""
 
@@ -8787,6 +8932,10 @@ msgstr ""
 
 #: src/components/GmxAccountModal/MainView.tsx
 msgid "No transfer history matching search"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Transaction cancelled in wallet."
 msgstr ""
 
 #: src/components/TradeHistory/keys.ts
@@ -8927,6 +9076,7 @@ msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling sell request..."
 msgstr ""
 
@@ -8960,6 +9110,7 @@ msgid "You have the maximum number of unstake requests. Withdraw or cancel one t
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell order executed"
 msgstr ""
 
@@ -9044,6 +9195,8 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
+#: src/components/GmSwap/GmSwapBox/SolanaLiquidityBox.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
@@ -9076,6 +9229,8 @@ msgstr ""
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/Stats/statsDataState.tsx
+
+#: src/pages/Pools/SolanaPools.tsx
 msgid "Loading..."
 msgstr ""
 
@@ -9227,6 +9382,10 @@ msgstr ""
 msgid "Conversion status unavailable"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Waiting for wallet..."
+msgstr ""
+
 #: src/components/AprInfo/AprInfo.tsx
 msgid "wstETH APR"
 msgstr ""
@@ -9294,6 +9453,7 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TVChart/Chart.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -9610,6 +9770,10 @@ msgstr ""
 msgid "Switch to account {receiver} to complete this transfer."
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Confirm purchase"
+msgstr ""
+
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Disable validation for testing"
 msgstr ""
@@ -9659,6 +9823,10 @@ msgstr ""
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 #: src/pages/RpcDebug/RpcDebug.tsx
 msgid "RPC debug"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Pool request confirmed. Waiting for execution."
 msgstr ""
 
 #: src/components/EmptyTableContent/EmptyTableContent.tsx
@@ -9822,6 +9990,7 @@ msgid "Increase the max network fee buffer {bufferText} in {settingsLink}"
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell GLV"
 msgstr ""
 
@@ -9904,6 +10073,10 @@ msgstr ""
 
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "No distribution history"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
+msgid "Local tracking stopped. This does not cancel the transaction."
 msgstr ""
 
 #: src/components/OrderItem/OrderItem.tsx
@@ -10185,6 +10358,11 @@ msgstr ""
 msgid "STATUS"
 msgstr ""
 
+#: src/pages/Pools/Pools.tsx
+#: src/pages/PoolsDetails/PoolsDetails.tsx
+msgid "Pool data is unavailable. Please try again."
+msgstr ""
+
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "Do I need to pass KYC?"
 msgstr ""
@@ -10332,10 +10510,15 @@ msgstr ""
 msgid "Already live"
 msgstr ""
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "No compatible GM pools are available for this shift."
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ClaimableRebatesCard.tsx
 msgid "Claim rebates"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/lib/tenderly.tsx
 #: src/lib/tenderly.tsx
 msgid "View transaction"
@@ -10370,6 +10553,9 @@ msgstr ""
 #: src/domain/solana/transfers/errorMessages.ts
 #: src/domain/solana/transfers/validation.ts
 msgid "Enter a valid Solana address"
+
+#: src/components/GmList/FeeApyLabel.tsx
+msgid "Based on the last 7 days of pool fees. Available with the 7d range."
 msgstr ""
 
 #: src/components/TVChart/ChartHeader.tsx
@@ -10469,6 +10655,11 @@ msgstr ""
 msgid "Before confirming a transaction, make sure the wallet prompt is using {desiredChainName}. To avoid this warning, disable other wallet extensions in your browser settings"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Stop tracking transaction"
+msgstr ""
+
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainWarning.tsx
 msgid "Claiming rewards only available on {settlementChainName}. Switch networks to claim referral rewards."
 msgstr ""
@@ -10548,6 +10739,9 @@ msgid "Book a 30-min call"
 msgstr ""
 
 #: src/domain/solana/transfers/errorMessages.ts
+
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
 msgid "Insufficient token balance"
 msgstr ""
 
@@ -10735,6 +10929,17 @@ msgstr ""
 msgid "I understand that esGMX withdrawn now doesn't add to my eligible amount in the Legacy vault"
 msgstr ""
 
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "To GM pool"
+msgstr ""
+
+#: src/pages/Dashboard/AssetDropdown.tsx
+#: src/pages/Dashboard/AssetDropdown.tsx
+msgid "Proof of reserves"
+msgstr ""
+
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "When will I start earning?"
 msgstr ""
@@ -10834,6 +11039,8 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
 msgid "Balance"
 msgstr ""
@@ -10871,6 +11078,7 @@ msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy order executed"
 msgstr ""
 
@@ -11008,6 +11216,10 @@ msgstr ""
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Real-time referral dashboard"
+msgstr ""
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Value unavailable"
 msgstr ""
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
@@ -11223,6 +11435,7 @@ msgstr ""
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
+#: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 7d"
 msgstr ""
 
@@ -11284,6 +11497,10 @@ msgstr ""
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
+msgstr ""
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Market unavailable for trading"
 msgstr ""
 
 #: src/domain/synthetics/orders/utils.tsx
@@ -11436,6 +11653,7 @@ msgstr ""
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -11485,6 +11703,7 @@ msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling buy request..."
 msgstr ""
 
@@ -11543,6 +11762,10 @@ msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max reserved + JIT {directionLabel}"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction cancelled. Please review your balances before retrying."
 msgstr ""
 
 #: src/components/PositionItem/PositionItem.tsx
@@ -11652,6 +11875,11 @@ msgstr ""
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Set short Limit @ {formattedPrice}"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "From GM pool"
 msgstr ""
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
@@ -11765,6 +11993,8 @@ msgid "Execute Stop Market"
 msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 msgid "Unavailable"
 msgstr ""
 
@@ -12045,6 +12275,7 @@ msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell request sent"
 msgstr ""
 
@@ -12105,6 +12336,7 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
@@ -12174,6 +12406,9 @@ msgstr ""
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "{period} · partial"
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction expired before it landed"
 msgstr ""
 
 #: src/components/Referrals/traders/faq.tsx
@@ -12182,6 +12417,10 @@ msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY SHORT"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction history is still synchronizing. Check status again."
 msgstr ""
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
@@ -12311,6 +12550,10 @@ msgstr ""
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token ETH"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Confirm shift"
 msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
@@ -12563,6 +12806,7 @@ msgstr ""
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for claiming. <0>Delegate voting power</0>"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Wallet transactions pay gas in {nativeTokenSymbol} from your Wallet"
 msgstr ""
@@ -12597,6 +12841,7 @@ msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy request sent"
 msgstr ""
 
@@ -12643,6 +12888,11 @@ msgstr ""
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Fulfilling order request..."
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction failed on chain"
 msgstr ""
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
@@ -12985,6 +13235,7 @@ msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLim
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell GM"
 msgstr ""
 
@@ -13031,6 +13282,9 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
+#: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/PositionItem/PositionItem.tsx
@@ -13293,6 +13547,10 @@ msgstr ""
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
 msgstr ""
 
+#: src/components/GmList/FeeApyLabel.tsx
+msgid "Fee APY (7d)"
+msgstr ""
+
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr ""
@@ -13311,6 +13569,7 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Confirming..."
 msgstr ""
 
@@ -13352,6 +13611,7 @@ msgid "Top N"
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling shift request..."
 msgstr ""
 
@@ -13379,6 +13639,10 @@ msgstr ""
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+
+#: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+#: src/pages/Dashboard/GmxCard.tsx
 msgid "Staked"
 msgstr ""
 
@@ -13845,6 +14109,10 @@ msgstr ""
 msgid "One-Click Trading time limit expired. You're now using Express Trading."
 msgstr ""
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Connected Solana wallet changed. Please review the transaction again."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/VestModal.tsx
 msgid "Affiliate vault"
 msgstr ""
@@ -13860,6 +14128,10 @@ msgstr ""
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max rate short"
+msgstr ""
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Wallet signature request timed out. Check your wallet before trying again."
 msgstr ""
 
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
@@ -13948,7 +14220,13 @@ msgstr ""
 msgid "Optimal usage factor long"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Restoring wallet..."
+msgstr ""
+
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
@@ -13959,6 +14237,10 @@ msgstr ""
 #: src/domain/synthetics/fees/networkFeeSource.ts
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Wallet"
+msgstr ""
+
+#: src/components/GmList/GmList.tsx
+msgid "Total balance"
 msgstr ""
 
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -14177,6 +14459,10 @@ msgstr ""
 msgid "Received at close"
 msgstr ""
 
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Not enough data"
+msgstr ""
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Token permit testing"
 msgstr ""
@@ -14284,12 +14570,17 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Wallet balance is unavailable"
+msgstr ""
+
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "30s"
 msgstr ""
 
 #: src/components/GmList/PerformanceLabel.tsx
 #: src/components/GmList/PerformanceLabel.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Annualized performance"
 msgstr ""
 
@@ -14379,6 +14670,7 @@ msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell order cancelled"
 msgstr ""
 
@@ -14449,6 +14741,9 @@ msgstr ""
 
 #: src/pages/Stats/statsTabs.ts
 msgid "GM pool value"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Stopping local tracking does not cancel the transaction. The original request may have executed or may complete later. Submitting again could repeat the operation. Check the transaction and your balances first."
 msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
@@ -14506,6 +14801,10 @@ msgstr ""
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee"
 msgstr ""
 
+#: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+msgid "Only wallet tokens are available for withdrawal."
+msgstr ""
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Current position only"
 msgstr ""
@@ -14542,6 +14841,10 @@ msgstr ""
 
 #: src/components/TwapRows/TwapRows.tsx
 msgid "<0>Every</0> {minutes} minutes{0}"
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Preparing transaction..."
 msgstr ""
 
 #: src/components/SideNav/BottomMenuSection.tsx
@@ -14885,6 +15188,10 @@ msgstr ""
 msgid "Max deposit limit reached: {maxPoolUsdText}"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Fees ({0})"
+msgstr ""
+
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 #: landing/src/pages/TraderAffiliateProgram/TraderAffiliateProgram.tsx
 msgid "Trader & Affiliate Program"
@@ -14974,6 +15281,7 @@ msgid "Range end"
 msgstr ""
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Order request failed"
 msgstr ""
 
@@ -15055,6 +15363,7 @@ msgid "Request Market Decrease"
 msgstr ""
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending shift request..."
 msgstr ""
 
@@ -15163,6 +15472,7 @@ msgstr ""
 
 #: src/components/BridgeModal/BridgeInModal.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/InfoRows.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
@@ -15454,6 +15764,10 @@ msgstr ""
 msgid "Builders"
 msgstr ""
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "The request must be executed before the tokens are received."
+msgstr ""
+
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Sending {0} to {1}..."
 msgstr ""
@@ -15641,6 +15955,10 @@ msgstr ""
 
 #: src/components/TradeBox/TradeBox.tsx
 msgid "Execution price may differ from limit price due to fees and price impact. You'll receive at least the minimum amount shown. <0>Read more</0>."
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Min. receive {0}"
 msgstr ""
 
 #: src/pages/RpcDebug/parts.tsx

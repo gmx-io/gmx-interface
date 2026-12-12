@@ -222,3 +222,28 @@ it("stops Solana probes on EVM and resumes only while Solana is enabled and sele
     unregister();
   }
 });
+
+it("qualifies every account batch by the requested slot and preserves its context TRD-116", async () => {
+  const tracker = createTracker();
+  let lagging = false;
+  const contexts: bigint[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url, init) => {
+      const { id, params } = JSON.parse(init.body);
+      expect(params[1].minContextSlot).toBe(200);
+      const slot = params[0].length === 100 ? 210 : lagging ? 199 : 205;
+      return Response.json({ jsonrpc: "2.0", id, result: { context: { slot }, value: params[0].map(() => null) } });
+    })
+  );
+  const options = {
+    minContextSlot: 200n,
+    onContext: ({ minSlot }: { minSlot: bigint; maxSlot: bigint }) => {
+      contexts.push(minSlot);
+    },
+  };
+  expect(await tracker.fetchAccounts(Array(101).fill(owner), options)).toHaveLength(101);
+  expect(contexts.sort()).toEqual([205n, 210n]);
+  lagging = true;
+  await expect(tracker.fetchAccounts(Array(101).fill(owner), options)).rejects.toThrow("required slot");
+});

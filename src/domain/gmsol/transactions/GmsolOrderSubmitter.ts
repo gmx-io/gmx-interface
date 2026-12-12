@@ -1,5 +1,6 @@
 import type { OrderErrorContext } from "lib/errors";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
+import { solanaSubmissionGate } from "lib/solana/submissionGate";
 
 import {
   createPreparedSubmissionError,
@@ -59,8 +60,10 @@ class GmsolOrderSubmitter {
 
   subscribe(listener: () => void) {
     this.listeners.add(listener);
+    const stopWatchingGate = solanaSubmissionGate.subscribe(listener);
     return () => {
       this.listeners.delete(listener);
+      stopWatchingGate();
     };
   }
 
@@ -69,7 +72,7 @@ class GmsolOrderSubmitter {
   }
 
   getHolder() {
-    return this.holder;
+    return this.holder ?? (solanaSubmissionGate.getIsSubmitting() ? "send" : undefined);
   }
 
   // Synchronous, so a caller it refuses has neither shown a toast nor opened the wallet.
@@ -80,7 +83,7 @@ class GmsolOrderSubmitter {
   }: GmsolSubmissionRequest & { onConfirmed: OnConfirmed }): GmsolOrderSubmission | undefined {
     const session = solanaActiveSession.getSession();
     if (
-      this.holder !== undefined ||
+      this.getHolder() !== undefined ||
       !owner ||
       session?.owner !== owner ||
       (holder === "send" && !solanaActiveSession.getSigner())
@@ -88,12 +91,16 @@ class GmsolOrderSubmitter {
       return undefined;
     }
 
+    const releaseGate = solanaSubmissionGate.acquire(session);
+    if (!releaseGate) return undefined;
+
     let isReleased = false;
     const release = () => {
       if (isReleased) return;
       isReleased = true;
       stopWatchingSession();
       this.holder = undefined;
+      releaseGate();
       this.notify();
     };
     // A wallet or network change frees this lease, even if its prompt is still open.
@@ -114,7 +121,7 @@ class GmsolOrderSubmitter {
     };
     return {
       owner,
-      isActive: () => solanaActiveSession.getIsCurrent(session),
+      isActive: () => !isReleased && solanaActiveSession.getIsCurrent(session),
       submit: async (action, options) => {
         startOperation("send");
         return sendGmsolOrder({ session, action, options, onConfirmed });

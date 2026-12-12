@@ -28,6 +28,7 @@ import type { Props } from "./GmList";
 import { GmListItem } from "./GmListItem";
 import { PerformanceLabel } from "./PerformanceLabel";
 import { sortGmTokensDefault } from "./sortGmTokensDefault";
+import { UnavailablePoolHoldings } from "./UnavailablePoolHoldings";
 
 export function GlvList({
   marketsTokensApyData,
@@ -156,6 +157,7 @@ export function GlvList({
           </TableScrollFadeContainer>
         </div>
       )}
+      <UnavailablePoolHoldings symbol="GLV" />
     </PoolsCard>
   );
 }

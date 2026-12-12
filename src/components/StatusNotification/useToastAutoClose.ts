@@ -5,7 +5,7 @@ import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 
 export const useToastAutoClose = (
   isCompleted: boolean,
-  toastTimestamp: number,
+  toastTimestamp: number | string,
   autoCloseTime = TOAST_AUTO_CLOSE_TIME
 ) => {
   useEffect(

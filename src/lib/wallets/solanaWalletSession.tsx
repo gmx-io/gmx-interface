@@ -20,6 +20,7 @@ export type SolanaWalletList = {
 };
 
 export type SolanaWalletSession = {
+  walletId?: string;
   address: string | undefined;
   disconnect: (() => Promise<void>) | undefined;
   isRestoring: boolean;

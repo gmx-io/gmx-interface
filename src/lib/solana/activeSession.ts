@@ -1,7 +1,7 @@
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import type { SolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
-type PublishedWallet = Pick<SolanaWalletSession, "address" | "signTransaction" | "signAllTransactions">;
+type PublishedWallet = Pick<SolanaWalletSession, "address" | "walletId" | "signTransaction" | "signAllTransactions">;
 
 export type ActiveSolanaSession = { readonly owner: string };
 
@@ -12,7 +12,7 @@ class SolanaActiveSession {
   private readonly listeners = new Set<() => void>();
 
   publishWallet(next: PublishedWallet | undefined) {
-    const isOwnerChanged = next?.address !== this.wallet?.address;
+    const isOwnerChanged = next?.address !== this.wallet?.address || next?.walletId !== this.wallet?.walletId;
     this.wallet = next;
     if (isOwnerChanged) this.renewSession();
   }

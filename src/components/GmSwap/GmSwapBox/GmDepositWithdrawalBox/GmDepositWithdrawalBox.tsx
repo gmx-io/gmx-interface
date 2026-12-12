@@ -116,6 +116,7 @@ import { MultichainTokenSelectorForLp } from "components/TokenSelector/Multichai
 import TokenSelector from "components/TokenSelector/TokenSelector";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 
+import { GmSwapBoxContent } from "../GmSwapBoxContent";
 import { GmSwapBoxPoolRow } from "../GmSwapBoxPoolRow";
 import { GmSwapWarningsRow } from "../GmSwapWarningsRow";
 import { SelectedPoolLabel } from "../SelectedPool";
@@ -718,272 +719,271 @@ export function GmSwapBoxDepositWithdrawal() {
   return (
     <>
       <form ref={formRef} className="flex flex-col gap-8" onSubmit={handleSubmit}>
-        <div className="flex flex-col rounded-b-8 bg-slate-900">
-          <div className="flex flex-col gap-12 p-12">
-            <div className={cx("flex gap-4", isWithdrawal ? "flex-col-reverse" : "flex-col")}>
-              <div>
-                <BuyInputSection
-                  qa="gm-first-token"
-                  topLeftLabel={isDeposit ? t`Pay` : isTransitSellStep2 ? t`Step 2: Receive` : t`Receive`}
-                  bottomLeftValue={<UsdValue usd={firstTokenUsd ?? 0n} />}
-                  isBottomLeftValueMuted={isTransitSellStep2}
-                  isDisabled={isTransitSellStep2}
-                  bottomRightLabel={t`Balance`}
-                  bottomRightValue={firstTokenMaxDetails.formattedBalance}
-                  onClickTopRightLabel={isDeposit ? onMaxClickFirstToken : undefined}
-                  inputValue={
-                    sentSellAmountOut !== undefined && firstToken
-                      ? formatAmountFree(sentSellAmountOut, firstToken.decimals)
-                      : firstTokenInputValue
-                  }
-                  onInputValueChange={handleFirstTokenInputValueChange}
-                  maxActions={firstTokenMaxActionsProps}
-                  className={isPair ? "rounded-b-0" : undefined}
-                  maxDecimals={firstToken?.decimals}
-                >
-                  {firstTokenAddress && isSingle && isDeposit ? (
-                    <MultichainTokenSelectorForLp
-                      chainId={chainId}
-                      label={t`Pay`}
-                      tokenAddress={firstTokenAddress}
-                      payChainId={
-                        paySource === "gmxAccount"
-                          ? GMX_ACCOUNT_PSEUDO_CHAIN_ID
-                          : paySource === "sourceChain"
-                            ? srcChainId
-                            : undefined
-                      }
-                      tokens={tokenOptions}
-                      onSelectTokenAddress={async (tokenAddress, isGmxAccount, newSrcChainId) => {
-                        if (account) {
-                          if (newSrcChainId === undefined) {
-                            await switchNetwork(chainId, true);
-                          } else if (newSrcChainId !== srcChainId && newSrcChainId !== undefined) {
-                            await switchNetwork(newSrcChainId, true);
-                          }
-                        }
-
-                        handleSelectPaySource(
-                          isSourceChain(newSrcChainId, chainId)
-                            ? "sourceChain"
-                            : isGmxAccount
-                              ? "gmxAccount"
-                              : "settlementChain"
-                        );
-                        setIsFirstTokenPinned(true);
-                        handleFirstTokenSelect(tokenAddress as ERC20Address | NativeTokenSupportedAddress);
-                      }}
-                    />
-                  ) : isWithdrawal && firstTokenAddress && isSingle && tokenOptions.length > 1 ? (
-                    <TokenSelector
-                      chainId={chainId}
-                      label={t`Receive`}
-                      tokenAddress={firstTokenAddress}
-                      onSelectToken={(token) => {
-                        handleFirstTokenSelect(token.address as ERC20Address | NativeTokenSupportedAddress);
-                      }}
-                      showSymbolImage
-                      showTokenImgInDropdown
-                      tokens={tokenOptions}
-                      chainIdBadge={
-                        paySource === "gmxAccount"
-                          ? GMX_ACCOUNT_PSEUDO_CHAIN_ID
-                          : paySource === "sourceChain"
-                            ? srcChainId
-                            : undefined
-                      }
-                    />
-                  ) : (
-                    <FirstTokenPlaceholder />
-                  )}
-                </BuyInputSection>
-
-                {isPair && secondTokenAddress && (
-                  <div className="border-t-1/2 border-slate-600">
-                    <BuyInputSection
-                      topLeftLabel={isDeposit ? t`Pay` : t`Receive`}
-                      bottomLeftValue={<UsdValue usd={secondTokenUsd ?? 0n} />}
-                      bottomRightLabel={t`Balance`}
-                      bottomRightValue={secondTokenMaxDetails.formattedBalance}
-                      inputValue={secondTokenInputValue}
-                      onInputValueChange={secondTokenInputValueChange}
-                      onClickTopRightLabel={onMaxClickSecondToken}
-                      maxActions={secondTokenMaxActionsProps}
-                      className={isPair ? "rounded-t-0" : undefined}
-                      maxDecimals={secondToken?.decimals}
-                    >
-                      <div className="selected-token">
-                        <TokenWithIcon
-                          symbol={secondToken?.symbol}
-                          displaySize={20}
-                          chainIdBadge={
-                            paySource === "gmxAccount"
-                              ? GMX_ACCOUNT_PSEUDO_CHAIN_ID
-                              : paySource === "sourceChain"
-                                ? srcChainId
-                                : undefined
-                          }
-                        />
-                      </div>
-                    </BuyInputSection>
-                  </div>
-                )}
-              </div>
-
-              {transitState.isTransitRoute && (
-                <BuyInputSection
-                  topLeftLabel={t`Step 1: Receive`}
-                  bottomLeftValue={<UsdValue usd={transitUsdgStepUsd ?? 0n} />}
-                  bottomRightLabel={t`Balance`}
-                  bottomRightValue={
-                    transitState.usdgToken?.walletBalance !== undefined
-                      ? formatBalanceAmount(
-                          transitState.usdgToken.walletBalance,
-                          transitState.usdgToken.decimals,
-                          undefined,
-                          {
-                            isStable: transitState.usdgToken.isStable,
-                          }
-                        )
-                      : undefined
-                  }
-                  inputValue={
-                    transitState.usdgStepAmount !== undefined && transitState.usdgToken
-                      ? formatAmountFree(transitState.usdgStepAmount, transitState.usdgToken.decimals)
-                      : ""
-                  }
-                  isDisabled
-                >
-                  <div className="selected-token">
-                    <TokenWithIcon symbol={transitState.usdgToken?.symbol} displaySize={20} />
-                  </div>
-                </BuyInputSection>
-              )}
-
-              <div className={cx("flex", isWithdrawal ? "flex-col-reverse" : "flex-col")}>
-                <BuyInputSection
-                  topLeftLabel={
-                    <span className="inline-flex items-center gap-6">
-                      {isWithdrawal ? t`Pay` : isTransitBuyStep2 ? t`Step 2: Receive` : t`Receive`}
-                      {glvInfo && isMarketClosed && <MarketClosedBadge poolType="GLV" />}
-                    </span>
-                  }
-                  bottomLeftValue={<UsdValue usd={receiveTokenUsd ?? 0n} />}
-                  isBottomLeftValueMuted={isTransitBuyStep2}
-                  isDisabled={isTransitBuyStep2}
-                  bottomRightLabel={t`Balance`}
-                  bottomRightValue={marketTokenMaxDetails.formattedBalance}
-                  inputValue={
-                    isTransitBuyStep2 && marketOrGlvTokenAmount > 0n
-                      ? formatBalanceAmount(marketOrGlvTokenAmount, PLATFORM_TOKEN_DECIMALS)
-                      : marketOrGlvTokenInputValue
-                  }
-                  onInputValueChange={marketOrGlvTokenInputValueChange}
-                  onClickTopRightLabel={marketTokenInputClickTopRightLabel}
-                  onClickMax={
-                    isWithdrawal && marketOrGlvTokenBalance !== undefined && marketOrGlvTokenBalance > 0n
-                      ? marketTokenInputClickMax
-                      : undefined
-                  }
-                  isMaxSelected={marketOrGlvTokenAmount === marketOrGlvTokenBalance}
-                  maxDecimals={glvInfo ? glvInfo.glvToken.decimals : marketToken?.decimals ?? glvToken?.decimals}
-                >
-                  {selectedGlvOrMarketAddress && isWithdrawal ? (
-                    <MultichainMarketTokenSelector
-                      chainId={chainId}
-                      label={isWithdrawal ? t`Sell ${gmOrGlvSymbol}` : ""}
-                      srcChainId={srcChainId}
-                      paySource={paySource}
-                      onSelectTokenAddress={async (newChainId) => {
-                        if (newChainId === GMX_ACCOUNT_PSEUDO_CHAIN_ID) {
-                          handleSelectPaySource("gmxAccount");
-                        } else if (newChainId === chainId) {
-                          if (srcChainId !== undefined && account) {
-                            await switchNetwork(chainId, true);
-                          }
-                          handleSelectPaySource("settlementChain");
-                        } else {
-                          if (account) {
-                            await switchNetwork(newChainId, true);
-                          }
-                          handleSelectPaySource("sourceChain");
-                        }
-                      }}
-                      marketInfo={glvOrMarketInfo}
-                      tokenBalancesData={marketTokenBalancesData}
-                      marketTokenPrice={
-                        glvToken
-                          ? getMidPrice(glvToken.prices)
-                          : marketToken
-                            ? getMidPrice(marketToken.prices)
-                            : undefined
-                      }
-                    />
-                  ) : (
-                    glvOrMarketInfo && (
-                      <span className="inline-flex items-center">
-                        <TokenIcon
-                          className="mr-5"
-                          symbol={getGlvOrMarketIconSymbol(glvOrMarketInfo)}
-                          displaySize={20}
-                          chainIdBadge={
-                            paySource === "sourceChain"
-                              ? srcChainId
-                              : paySource === "gmxAccount"
-                                ? GMX_ACCOUNT_PSEUDO_CHAIN_ID
-                                : undefined
-                          }
-                        />
-                        <SelectedPoolLabel glvOrMarketInfo={glvOrMarketInfo} />
-                      </span>
-                    )
-                  )}
-                </BuyInputSection>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-14">
-              <GmSwapBoxPoolRow
-                isMarketClosed={isMarketClosed}
-                indexName={indexName}
-                marketAddress={selectedGlvOrMarketAddress}
-                marketTokensData={marketTokensData}
-                isDeposit={isDeposit}
-                glvInfo={glvInfo}
-                selectedMarketForGlv={isMarketTokenDeposit ? firstTokenAddress : selectedMarketForGlv}
-                disablePoolSelector={isMarketTokenDeposit}
-                onMarketChange={glvInfo ? onMarketChange : onGlvOrMarketChange}
-              />
-
-              <GmSwapWarningsRow
-                shouldShowWarning={shouldShowWarning}
-                shouldShowWarningForPosition={shouldShowWarningForPosition}
-                shouldShowWarningForExecutionFee={shouldShowWarningForExecutionFee}
-                bannerErrorContent={submitState.bannerErrorContent}
-                shouldShowAvalancheGmxAccountWarning={shouldShowAvalancheGmxAccountWarning}
-                shouldShowBuyUsdgHint={shouldShowBuyUsdgHint}
-                shouldShowWhitelistOnlyHint={shouldShowWhitelistOnlyHint}
-                isGlv={glvInfo !== undefined}
-                isSpotOnlyMarket={marketInfo?.isSpotOnly}
-                isSubmitDisabled={submitState.disabled}
-                gasPaymentTokenWarningContent={
-                  firstTokenMaxDetails.gasPaymentTokenWarningContent ??
-                  secondTokenMaxDetails.gasPaymentTokenWarningContent
-                }
-              />
-            </div>
-          </div>
-          <div className="border-t border-slate-600 p-12">
-            {srcChainId === undefined || isMarketTransferrableToSourceChain ? (
+        <GmSwapBoxContent
+          submitButton={
+            srcChainId === undefined || isMarketTransferrableToSourceChain ? (
               submitButton
             ) : (
               <>
                 <SwitchToSettlementChainWarning topic="liquidity" />
                 <SwitchToSettlementChainButtons>{submitButton}</SwitchToSettlementChainButtons>
               </>
+            )
+          }
+        >
+          <div className={cx("flex gap-4", isWithdrawal ? "flex-col-reverse" : "flex-col")}>
+            <div>
+              <BuyInputSection
+                qa="gm-first-token"
+                topLeftLabel={isDeposit ? t`Pay` : isTransitSellStep2 ? t`Step 2: Receive` : t`Receive`}
+                bottomLeftValue={<UsdValue usd={firstTokenUsd ?? 0n} />}
+                isBottomLeftValueMuted={isTransitSellStep2}
+                isDisabled={isTransitSellStep2}
+                bottomRightLabel={t`Balance`}
+                bottomRightValue={firstTokenMaxDetails.formattedBalance}
+                onClickTopRightLabel={isDeposit ? onMaxClickFirstToken : undefined}
+                inputValue={
+                  sentSellAmountOut !== undefined && firstToken
+                    ? formatAmountFree(sentSellAmountOut, firstToken.decimals)
+                    : firstTokenInputValue
+                }
+                onInputValueChange={handleFirstTokenInputValueChange}
+                maxActions={firstTokenMaxActionsProps}
+                className={isPair ? "rounded-b-0" : undefined}
+                maxDecimals={firstToken?.decimals}
+              >
+                {firstTokenAddress && isSingle && isDeposit ? (
+                  <MultichainTokenSelectorForLp
+                    chainId={chainId}
+                    label={t`Pay`}
+                    tokenAddress={firstTokenAddress}
+                    payChainId={
+                      paySource === "gmxAccount"
+                        ? GMX_ACCOUNT_PSEUDO_CHAIN_ID
+                        : paySource === "sourceChain"
+                          ? srcChainId
+                          : undefined
+                    }
+                    tokens={tokenOptions}
+                    onSelectTokenAddress={async (tokenAddress, isGmxAccount, newSrcChainId) => {
+                      if (account) {
+                        if (newSrcChainId === undefined) {
+                          await switchNetwork(chainId, true);
+                        } else if (newSrcChainId !== srcChainId && newSrcChainId !== undefined) {
+                          await switchNetwork(newSrcChainId, true);
+                        }
+                      }
+
+                      handleSelectPaySource(
+                        isSourceChain(newSrcChainId, chainId)
+                          ? "sourceChain"
+                          : isGmxAccount
+                            ? "gmxAccount"
+                            : "settlementChain"
+                      );
+                      setIsFirstTokenPinned(true);
+                      handleFirstTokenSelect(tokenAddress as ERC20Address | NativeTokenSupportedAddress);
+                    }}
+                  />
+                ) : isWithdrawal && firstTokenAddress && isSingle && tokenOptions.length > 1 ? (
+                  <TokenSelector
+                    chainId={chainId}
+                    label={t`Receive`}
+                    tokenAddress={firstTokenAddress}
+                    onSelectToken={(token) => {
+                      handleFirstTokenSelect(token.address as ERC20Address | NativeTokenSupportedAddress);
+                    }}
+                    showSymbolImage
+                    showTokenImgInDropdown
+                    tokens={tokenOptions}
+                    chainIdBadge={
+                      paySource === "gmxAccount"
+                        ? GMX_ACCOUNT_PSEUDO_CHAIN_ID
+                        : paySource === "sourceChain"
+                          ? srcChainId
+                          : undefined
+                    }
+                  />
+                ) : (
+                  <FirstTokenPlaceholder />
+                )}
+              </BuyInputSection>
+
+              {isPair && secondTokenAddress && (
+                <div className="border-t-1/2 border-slate-600">
+                  <BuyInputSection
+                    topLeftLabel={isDeposit ? t`Pay` : t`Receive`}
+                    bottomLeftValue={<UsdValue usd={secondTokenUsd ?? 0n} />}
+                    bottomRightLabel={t`Balance`}
+                    bottomRightValue={secondTokenMaxDetails.formattedBalance}
+                    inputValue={secondTokenInputValue}
+                    onInputValueChange={secondTokenInputValueChange}
+                    onClickTopRightLabel={onMaxClickSecondToken}
+                    maxActions={secondTokenMaxActionsProps}
+                    className={isPair ? "rounded-t-0" : undefined}
+                    maxDecimals={secondToken?.decimals}
+                  >
+                    <div className="selected-token">
+                      <TokenWithIcon
+                        symbol={secondToken?.symbol}
+                        displaySize={20}
+                        chainIdBadge={
+                          paySource === "gmxAccount"
+                            ? GMX_ACCOUNT_PSEUDO_CHAIN_ID
+                            : paySource === "sourceChain"
+                              ? srcChainId
+                              : undefined
+                        }
+                      />
+                    </div>
+                  </BuyInputSection>
+                </div>
+              )}
+            </div>
+
+            {transitState.isTransitRoute && (
+              <BuyInputSection
+                topLeftLabel={t`Step 1: Receive`}
+                bottomLeftValue={<UsdValue usd={transitUsdgStepUsd ?? 0n} />}
+                bottomRightLabel={t`Balance`}
+                bottomRightValue={
+                  transitState.usdgToken?.walletBalance !== undefined
+                    ? formatBalanceAmount(
+                        transitState.usdgToken.walletBalance,
+                        transitState.usdgToken.decimals,
+                        undefined,
+                        {
+                          isStable: transitState.usdgToken.isStable,
+                        }
+                      )
+                    : undefined
+                }
+                inputValue={
+                  transitState.usdgStepAmount !== undefined && transitState.usdgToken
+                    ? formatAmountFree(transitState.usdgStepAmount, transitState.usdgToken.decimals)
+                    : ""
+                }
+                isDisabled
+              >
+                <div className="selected-token">
+                  <TokenWithIcon symbol={transitState.usdgToken?.symbol} displaySize={20} />
+                </div>
+              </BuyInputSection>
             )}
+
+            <div className={cx("flex", isWithdrawal ? "flex-col-reverse" : "flex-col")}>
+              <BuyInputSection
+                topLeftLabel={
+                  <span className="inline-flex items-center gap-6">
+                    {isWithdrawal ? t`Pay` : isTransitBuyStep2 ? t`Step 2: Receive` : t`Receive`}
+                    {glvInfo && isMarketClosed && <MarketClosedBadge poolType="GLV" />}
+                  </span>
+                }
+                bottomLeftValue={<UsdValue usd={receiveTokenUsd ?? 0n} />}
+                isBottomLeftValueMuted={isTransitBuyStep2}
+                isDisabled={isTransitBuyStep2}
+                bottomRightLabel={t`Balance`}
+                bottomRightValue={marketTokenMaxDetails.formattedBalance}
+                inputValue={
+                  isTransitBuyStep2 && marketOrGlvTokenAmount > 0n
+                    ? formatBalanceAmount(marketOrGlvTokenAmount, PLATFORM_TOKEN_DECIMALS)
+                    : marketOrGlvTokenInputValue
+                }
+                onInputValueChange={marketOrGlvTokenInputValueChange}
+                onClickTopRightLabel={marketTokenInputClickTopRightLabel}
+                onClickMax={
+                  isWithdrawal && marketOrGlvTokenBalance !== undefined && marketOrGlvTokenBalance > 0n
+                    ? marketTokenInputClickMax
+                    : undefined
+                }
+                isMaxSelected={marketOrGlvTokenAmount === marketOrGlvTokenBalance}
+                maxDecimals={glvInfo ? glvInfo.glvToken.decimals : marketToken?.decimals ?? glvToken?.decimals}
+              >
+                {selectedGlvOrMarketAddress && isWithdrawal ? (
+                  <MultichainMarketTokenSelector
+                    chainId={chainId}
+                    label={isWithdrawal ? t`Sell ${gmOrGlvSymbol}` : ""}
+                    srcChainId={srcChainId}
+                    paySource={paySource}
+                    onSelectTokenAddress={async (newChainId) => {
+                      if (newChainId === GMX_ACCOUNT_PSEUDO_CHAIN_ID) {
+                        handleSelectPaySource("gmxAccount");
+                      } else if (newChainId === chainId) {
+                        if (srcChainId !== undefined && account) {
+                          await switchNetwork(chainId, true);
+                        }
+                        handleSelectPaySource("settlementChain");
+                      } else {
+                        if (account) {
+                          await switchNetwork(newChainId, true);
+                        }
+                        handleSelectPaySource("sourceChain");
+                      }
+                    }}
+                    marketInfo={glvOrMarketInfo}
+                    tokenBalancesData={marketTokenBalancesData}
+                    marketTokenPrice={
+                      glvToken
+                        ? getMidPrice(glvToken.prices)
+                        : marketToken
+                          ? getMidPrice(marketToken.prices)
+                          : undefined
+                    }
+                  />
+                ) : (
+                  glvOrMarketInfo && (
+                    <span className="inline-flex items-center">
+                      <TokenIcon
+                        className="mr-5"
+                        symbol={getGlvOrMarketIconSymbol(glvOrMarketInfo)}
+                        displaySize={20}
+                        chainIdBadge={
+                          paySource === "sourceChain"
+                            ? srcChainId
+                            : paySource === "gmxAccount"
+                              ? GMX_ACCOUNT_PSEUDO_CHAIN_ID
+                              : undefined
+                        }
+                      />
+                      <SelectedPoolLabel glvOrMarketInfo={glvOrMarketInfo} />
+                    </span>
+                  )
+                )}
+              </BuyInputSection>
+            </div>
           </div>
-        </div>
+
+          <div className="flex flex-col gap-14">
+            <GmSwapBoxPoolRow
+              isMarketClosed={isMarketClosed}
+              indexName={indexName}
+              marketAddress={selectedGlvOrMarketAddress}
+              marketTokensData={marketTokensData}
+              isDeposit={isDeposit}
+              glvInfo={glvInfo}
+              selectedMarketForGlv={isMarketTokenDeposit ? firstTokenAddress : selectedMarketForGlv}
+              disablePoolSelector={isMarketTokenDeposit}
+              onMarketChange={glvInfo ? onMarketChange : onGlvOrMarketChange}
+            />
+
+            <GmSwapWarningsRow
+              shouldShowWarning={shouldShowWarning}
+              shouldShowWarningForPosition={shouldShowWarningForPosition}
+              shouldShowWarningForExecutionFee={shouldShowWarningForExecutionFee}
+              bannerErrorContent={submitState.bannerErrorContent}
+              shouldShowAvalancheGmxAccountWarning={shouldShowAvalancheGmxAccountWarning}
+              shouldShowBuyUsdgHint={shouldShowBuyUsdgHint}
+              shouldShowWhitelistOnlyHint={shouldShowWhitelistOnlyHint}
+              isGlv={glvInfo !== undefined}
+              isSpotOnlyMarket={marketInfo?.isSpotOnly}
+              isSubmitDisabled={submitState.disabled}
+              gasPaymentTokenWarningContent={
+                firstTokenMaxDetails.gasPaymentTokenWarningContent ??
+                secondTokenMaxDetails.gasPaymentTokenWarningContent
+              }
+            />
+          </div>
+        </GmSwapBoxContent>
 
         <InfoRows
           fees={logicalFees}

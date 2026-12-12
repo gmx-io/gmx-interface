@@ -27,6 +27,9 @@ export const GMSOL_DECREASE_SWAP_TYPE_IDS: Record<DecreasePositionSwapType, bigi
 };
 export const GMSOL_CREATE_ORDER_NONCE_BYTES = 32;
 
+type GmsolInstructionAbi = Record<string, { discriminator: readonly number[]; accounts: readonly string[] }>;
+type DecodeInstructionOptions = { allowExtraAccounts?: boolean };
+
 export function readCreateOrderParams(
   reader: GmsolInstructionReader,
   onMinOutput?: (value: bigint | undefined, start: number, end: number) => void
@@ -54,21 +57,47 @@ export function readCreateOrderParams(
   };
 }
 
+export function decodeGmsolInstruction<A extends GmsolInstructionAbi>(
+  data: Uint8Array,
+  accounts: readonly string[],
+  abi: A
+): {
+  name: keyof A & string;
+  reader: GmsolInstructionReader;
+  accounts: Record<string, string>;
+  extraAccounts: string[];
+};
 export function decodeGmsolInstruction(
   data: Uint8Array,
   accounts: readonly string[],
-  options: { allowExtraAccounts?: boolean } = {}
+  options?: DecodeInstructionOptions
+): {
+  name: GmsolInstructionName;
+  reader: GmsolInstructionReader;
+  accounts: Record<string, string>;
+  extraAccounts: string[];
+};
+export function decodeGmsolInstruction(
+  data: Uint8Array,
+  accounts: readonly string[],
+  abiOrOptions: GmsolInstructionAbi | DecodeInstructionOptions = orderAbi,
+  options: DecodeInstructionOptions = {}
 ) {
+  const usesOrderAbi = "allowExtraAccounts" in abiOrOptions || Object.keys(abiOrOptions).length === 0;
+  const abi = usesOrderAbi ? orderAbi : (abiOrOptions as GmsolInstructionAbi);
+  const allowExtraAccounts = usesOrderAbi
+    ? (abiOrOptions as DecodeInstructionOptions).allowExtraAccounts
+    : options.allowExtraAccounts;
   const reader = new GmsolInstructionReader(data);
   const discriminator = reader.read(8);
-  const name = (Object.keys(orderAbi) as GmsolInstructionName[]).find((key) =>
-    orderAbi[key].discriminator.every((byte, index) => byte === discriminator[index])
+  const name = (Object.keys(abi) as (keyof typeof abi & string)[]).find((key) =>
+    abi[key].discriminator.every((byte, index) => byte === discriminator[index])
   );
   if (!name) throw new Error("Unexpected gmsol instruction");
-  const names: readonly string[] = orderAbi[name].accounts;
+  const names: readonly string[] = abi[name].accounts;
   // Swap orders append the swap-path market accounts after the named accounts; callers that allow them
   // must validate every extra account themselves.
-  if (options.allowExtraAccounts ? accounts.length < names.length : accounts.length !== names.length)
+  if (allowExtraAccounts ? accounts.length < names.length : accounts.length !== names.length)
     throw new Error("Unexpected instruction account count");
   const accountMap = Object.fromEntries(names.map((key, index) => [key, accounts[index]]));
   return { name, reader, accounts: accountMap, extraAccounts: accounts.slice(names.length) };

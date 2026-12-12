@@ -233,7 +233,7 @@ export function MenuSection({
   return (
     <ul className="flex list-none flex-col px-0">
       {mainNavItems
-        .filter((item) => showEvmPages || item.key === "trade")
+        .filter((item) => showEvmPages || item.key === "trade" || item.key === "pools")
         .map((item) => (
           <NavItem
             key={item.key}

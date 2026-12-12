@@ -67,6 +67,7 @@ export async function getSolanaAssociatedTokenAddress({
 export async function fetchSolanaBalances(params: {
   owner: string;
   tokens: readonly SolanaBalanceToken[];
+  readOptions?: SolanaAccountReadOptions;
 }): Promise<SolanaBalances> {
   return (await fetchSolanaWalletState(params)).balances;
 }
@@ -74,10 +75,12 @@ export async function fetchSolanaBalances(params: {
 export async function fetchSolanaWalletState({
   owner,
   tokens,
+  readOptions,
 }: {
   owner: string;
   tokens: readonly SolanaBalanceToken[];
-}) {
+  readOptions?: SolanaAccountReadOptions;
+}): Promise<{ balances: SolanaBalances; initializedTokenMints: string[] }> {
   const ownerAddress = address(owner);
   const tokenAccounts = await Promise.all(
     tokens.map(async (token) => {
@@ -92,7 +95,7 @@ export async function fetchSolanaWalletState({
   const [nativeAccount, ...accounts] = await fetchSolanaAccounts([
     ownerAddress,
     ...tokenAccounts.map(({ ata }) => ata),
-  ]);
+  ], readOptions);
   if (nativeAccount && (nativeAccount.owner !== SOLANA_SYSTEM_PROGRAM_ID || nativeAccount.executable)) {
     throw new Error(`Invalid Solana wallet account: ${owner}`);
   }

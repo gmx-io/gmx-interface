@@ -1,7 +1,8 @@
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import { getKeepLeverageKey } from "config/localStorage";
+import { getSolanaRpcUrl } from "config/rpc";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
@@ -37,6 +38,10 @@ import { fetchGmsol24hVolumes } from "./markets/fetchGmsol24hVolumes";
 import { getAccountGapError, GmsolMarketsUnavailableError } from "./markets/gmsolMarketsUnavailable";
 import { GmsolOrderTxnSenderProvider } from "./orderActions/GmsolOrderTxnSenderProvider";
 import { composeGmsolOrdersInfo, getGmsolOrdersInfoResult } from "./orders/composeGmsolOrdersInfo";
+import { GmsolPoolsContext } from "./pools/GmsolPoolsContext";
+import { poolHoldingsSlotTracker } from "./pools/PoolHoldingsSlotTracker";
+import { useGmsolPoolData } from "./pools/useGmsolPoolData";
+import { useGmsolPoolsDetailsState } from "./pools/useGmsolPoolsDetailsState";
 import { resolveGmsolAccountSnapshot } from "./resolveGmsolAccountSnapshot";
 import { buildGmsolSwapRouting } from "./swapRouting";
 import { fetchGmsol24hPriceDeltas } from "./tokens/fetchGmsol24hPriceDeltas";
@@ -47,6 +52,7 @@ import { useGmsolRawMarketsInfo } from "./useGmsolRawMarketsInfo";
 
 const EMPTY_MARKETS: MarketsResult = {};
 const noopSetGasPaymentTokenReplacement = () => undefined;
+const noopSubscribe = () => () => undefined;
 
 function composePositions({
   positions,
@@ -78,7 +84,13 @@ function composePositions({
 // The trade state while Solana is selected. It fills the same SyntheticsState the shared trade page reads,
 // from gmx-api's Solana host and the static Solana lists. globals.chainId stays Arbitrum, an EVM id, so
 // EVM-only fields hold neutral values; everything persisted or cached is keyed by networkId.
-export default function GmsolSyntheticsStateProvider({ children }: { children: ReactNode }) {
+export default function GmsolSyntheticsStateProvider({
+  children,
+  pageType = "trade",
+}: {
+  children: ReactNode;
+  pageType?: "trade" | "pools";
+}) {
   const { chainId, networkId } = useChainId();
   const { address: owner } = useSolanaWalletSession();
 
@@ -92,7 +104,16 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
   const leaderboard = useLeaderboardState(undefined, false);
   const externalSwapState = useInitExternalSwapState();
 
-  const balances = useGmsolWalletBalances(owner);
+  const rpcUrl = getSolanaRpcUrl();
+  useSyncExternalStore(
+    pageType === "pools" ? poolHoldingsSlotTracker.subscribe : noopSubscribe,
+    poolHoldingsSlotTracker.getVersion
+  );
+  const getMinimumSlot = useCallback(
+    () => (owner ? poolHoldingsSlotTracker.getRequiredSlot(owner, rpcUrl) : 0n),
+    [owner, rpcUrl]
+  );
+  const balances = useGmsolWalletBalances(owner, pageType === "pools" ? getMinimumSlot : undefined);
   const rawMarkets = useGmsolRawMarketsInfo({ enabled: true });
   const tokensDataResult = useGmsolTokensData({
     enabled: true,
@@ -122,6 +143,17 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         : undefined,
     [rawMarkets.rawMarketsInfoData, tokensData]
   );
+
+  const pools = useGmsolPoolData({
+    enabled: pageType === "pools",
+    owner,
+    rawMarketsInfoData: rawMarkets.rawMarketsInfoData,
+    tokensData,
+  });
+  const poolsDetails = useGmsolPoolsDetailsState({
+    enabled: pageType === "pools",
+    withdrawalMarketTokensData: pools.withdrawalMarketTokensData,
+  });
 
   const rawMarketsReason = rawMarkets.unavailableReason;
   const tokensReason = tokensDataResult.unavailableReason;
@@ -330,9 +362,10 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
 
   const state = useMemo((): SyntheticsState => {
     return {
-      pageType: "trade",
+      pageType,
       globals: {
         chainId,
+        networkId,
         srcChainId: undefined,
         account: owner,
         signer: undefined,
@@ -347,7 +380,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
           claimableCollateralReductionFactor: 0n,
           claimableCollateralTimeDivisor: 0n,
         },
-        glvInfo: { glvs: undefined, glvData: undefined, isLoading: false },
+        glvInfo: pools.glvInfo,
         positionsInfo,
         tokensDataResult,
         // gmsol charges no UI fee.
@@ -356,9 +389,9 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         proDiscountFactor: undefined,
         feeDiscountFactor: feeDiscount?.orderFeeDiscountFactor,
         feeDiscountError,
-        depositMarketTokensData: undefined,
-        progressiveDepositMarketTokensData: undefined,
-        multichainMarketTokensBalancesResult: { tokenBalances: EMPTY_OBJECT, isLoading: false },
+        depositMarketTokensData: pools.depositMarketTokensData,
+        progressiveDepositMarketTokensData: pools.progressiveDepositMarketTokensData,
+        multichainMarketTokensBalancesResult: { tokenBalances: EMPTY_OBJECT, isLoading: pools.isBalancesLoading },
 
         closingPositionKey,
         setClosingPositionKey,
@@ -403,7 +436,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
       positionSeller: positionSellerState,
       positionEditor: positionEditorState,
       confirmationBox: confirmationBoxState,
-      poolsDetails: undefined,
+      poolsDetails,
       features: undefined,
       uiFlags: undefined,
       gasPaymentTokenAllowance: undefined,
@@ -413,6 +446,13 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
       l1ExpressOrderGasReference: undefined,
     };
   }, [
+    pageType,
+    networkId,
+    poolsDetails,
+    pools.glvInfo,
+    pools.depositMarketTokensData,
+    pools.progressiveDepositMarketTokensData,
+    pools.isBalancesLoading,
     chainId,
     owner,
     markets,
@@ -444,17 +484,23 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
   ]);
 
   latestStateRef.current = state;
+  const poolsContext = useMemo(
+    () => ({ ...pools, refreshWalletBalances: balances.refetch }),
+    [pools, balances.refetch]
+  );
 
   return (
     <StateCtx.Provider value={state}>
-      <GmsolOrderTxnSenderProvider
-        globals={state.globals}
-        balances={balances}
-        selectedMarketAddress={tradeboxState.marketAddress}
-        tradeboxIsMarket={selectTradeboxTradeFlags(state).isMarket}
-      >
-        {children}
-      </GmsolOrderTxnSenderProvider>
+      <GmsolPoolsContext.Provider value={poolsContext}>
+        <GmsolOrderTxnSenderProvider
+          globals={state.globals}
+          balances={balances}
+          selectedMarketAddress={tradeboxState.marketAddress}
+          tradeboxIsMarket={selectTradeboxTradeFlags(state).isMarket}
+        >
+          {children}
+        </GmsolOrderTxnSenderProvider>
+      </GmsolPoolsContext.Provider>
     </StateCtx.Provider>
   );
 }

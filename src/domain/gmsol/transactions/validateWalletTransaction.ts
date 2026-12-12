@@ -3,7 +3,6 @@ import { getCompiledTransactionMessageEncoder, type ReadonlyUint8Array } from "@
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
 import { LIGHTHOUSE_PROGRAM, validateSolanaLighthouseInstruction } from "lib/solana/lighthouse";
 
-import type { GmsolTransactionPlan } from "./types";
 import { decodeGmsolTransaction, requireGmsol } from "./validateTransaction";
 
 type CompiledMessage = ReturnType<typeof decodeGmsolTransaction>["compiled"];
@@ -65,7 +64,7 @@ export function validateGmsolWalletTransaction({
 }: {
   originalBytes: Uint8Array;
   signedBytes: Uint8Array;
-  plan: GmsolTransactionPlan;
+  plan: Parameters<typeof decodeGmsolTransaction>[1];
 }) {
   const original = decodeGmsolTransaction(originalBytes, plan);
   const signed = decodeGmsolTransaction(signedBytes, plan);

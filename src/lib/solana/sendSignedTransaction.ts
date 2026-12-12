@@ -143,11 +143,11 @@ export async function waitForSolanaConfirmation({
           : { status: "failed", error: status.err };
       }
       if (!status) {
-        const expired = await isSolanaTransactionExpired(
+        const expired = await isSolanaTransactionExpired({
           signature,
           lastValidBlockHeight,
-          confirmationRpcSignal(lifetime.signal)
-        ).catch(() => false);
+          abortSignal: confirmationRpcSignal(lifetime.signal),
+        }).catch(() => false);
         if (!isWaiting()) break;
         if (expired) return { status: "expired" };
       }

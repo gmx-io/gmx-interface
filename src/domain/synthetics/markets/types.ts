@@ -31,11 +31,12 @@ export type GlvInfo = {
   shortTokenAddress: string;
   isSameCollaterals: boolean;
   isSpotOnly: boolean;
-  name: string;
+  name: string | undefined;
   longToken: TokenData;
   shortToken: TokenData;
   marketAddresses: string[];
   markets: GlvMarket[];
+  isBackingByGmSupply?: boolean;
   shiftLastExecutedAt: bigint;
   shiftMinInterval: bigint;
   isDisabled: boolean;
@@ -46,6 +47,7 @@ export type GlvInfo = {
 };
 
 export interface GlvMarket {
+  areZeroCapsUnlimited?: boolean;
   address: string;
   isDisabled: boolean;
   maxMarketTokenBalanceUsd: bigint;

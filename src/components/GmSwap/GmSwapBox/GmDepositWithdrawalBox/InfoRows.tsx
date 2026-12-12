@@ -14,6 +14,9 @@ import type { GmNetworkFeeInfo } from "./useGmNetworkFeeDetails";
 
 export function InfoRows({
   isDeposit,
+  operation,
+  feesUnavailable,
+  networkFeeContent,
   fees,
   networkFee,
   isLoading,
@@ -21,6 +24,9 @@ export function InfoRows({
   executionDetails,
 }: {
   isDeposit: boolean;
+  operation?: Operation;
+  feesUnavailable?: boolean;
+  networkFeeContent?: ReactNode;
   fees: GmLogicalFees | undefined;
   networkFee: GmNetworkFeeInfo | undefined;
   isLoading?: boolean;
@@ -36,7 +42,9 @@ export function InfoRows({
   return (
     <div className="flex w-full flex-col gap-14 rounded-8 bg-slate-900 p-12">
       <GmFees
-        operation={isDeposit ? Operation.Deposit : Operation.Withdrawal}
+        operation={operation ?? (isDeposit ? Operation.Deposit : Operation.Withdrawal)}
+        isUnavailable={feesUnavailable}
+        shiftFee={fees?.shiftFee}
         totalFees={fees?.totalFees}
         swapFee={fees?.swapFee}
         collateralSwapFee={fees?.collateralSwapFee}
@@ -60,7 +68,8 @@ export function InfoRows({
           label={<Trans>Network fee</Trans>}
           labelClassName="whitespace-nowrap"
           value={
-            isLoading ? (
+            networkFeeContent ??
+            (isLoading ? (
               <UsdValueWithSkeleton usd={undefined} />
             ) : networkFee?.details === undefined ? (
               "..."
@@ -74,7 +83,7 @@ export function InfoRows({
                 source={networkFee.source}
                 isExpress={networkFee.isExpress}
               />
-            )
+            ))
           }
         />
         {executionDetails}

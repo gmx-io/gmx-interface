@@ -61,7 +61,7 @@ export const useGlvGmMarketsWithComposition = (isDeposit: boolean, glvAddress?: 
           glvMarket: glvMarket,
           market,
           token: token,
-          tvl: [balanceUsd, getMaxUsdCapUsdInGmGlvMarket(glvMarket, token)] as const,
+          tvl: [balanceUsd, getMaxUsdCapUsdInGmGlvMarket({ market: glvMarket, gmToken: token })] as const,
           composition: sum === 0n ? 0 : (bigintToNumber(balanceUsd, 30) * 100) / bigintToNumber(sum, 30),
         };
       })

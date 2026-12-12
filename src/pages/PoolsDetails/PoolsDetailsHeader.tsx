@@ -3,9 +3,10 @@ import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { useCallback, useState } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
+import { usePoolsData } from "context/PoolsDetailsContext/PoolsDataContext";
 import {
-  PLATFORM_TOKEN_DECIMALS,
   selectPoolsDetailsCanBridgeInMarket,
   selectPoolsDetailsCanBridgeOutMarket,
 } from "context/PoolsDetailsContext/selectors";
@@ -16,9 +17,6 @@ import { getHasBalanceOutsideWallet } from "domain/multichain/getHasBalanceOutsi
 import { getMarketBadge, getMarketIndexName, getMarketPoolName } from "domain/synthetics/markets";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { GlvOrMarketInfo } from "domain/synthetics/markets/types";
-import { useGmMarketsApy } from "domain/synthetics/markets/useGmMarketsApy";
-import { PoolsTimeRange } from "domain/synthetics/markets/usePoolsTimeRange";
-import { useUserEarnings } from "domain/synthetics/markets/useUserEarnings";
 import { getIsPoolTokenPriceInvalid } from "domain/synthetics/markets/utils";
 import { convertToUsd, TokenData } from "domain/synthetics/tokens";
 import type { UsdgLaunchBoost } from "domain/synthetics/usdgLaunchBoost/utils";
@@ -33,6 +31,7 @@ import { BridgeInModal } from "components/BridgeModal/BridgeInModal";
 import { BridgeOutModal } from "components/BridgeModal/BridgeOutModal";
 import Button from "components/Button/Button";
 import { EarningAttributionNote, EarningValue } from "components/EarningValue/EarningValue";
+import { PoolTokenBalanceBreakdown } from "components/GmList/GmTokensTotalBalanceInfo";
 import {
   MultichainBalanceTooltip,
   useHasMultichainBreakdown,
@@ -52,12 +51,12 @@ import { PoolsDetailsMarketAmount } from "./PoolsDetailsMarketAmount";
 type Props = {
   glvOrMarketInfo: GlvOrMarketInfo | undefined;
   marketToken: TokenData | undefined;
-  timeRange: PoolsTimeRange;
   launchBoost: UsdgLaunchBoost | undefined;
 };
 
-export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, launchBoost }: Props) {
-  const { chainId, srcChainId } = useChainId();
+export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, launchBoost }: Props) {
+  const { chainId, networkId } = useChainId();
+  const data = usePoolsData();
   const canBridgeInMarket = useSelector(selectPoolsDetailsCanBridgeInMarket);
   const canBridgeOutMarket = useSelector(selectPoolsDetailsCanBridgeOutMarket);
   const isGlv = glvOrMarketInfo && isGlvInfo(glvOrMarketInfo);
@@ -75,11 +74,7 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
   const marketTotalSupply = marketToken?.totalSupply;
   const marketTotalSupplyUsd = convertToUsd(marketTotalSupply, marketToken?.decimals, marketPrice);
 
-  const {
-    userEarnings,
-    isLoading: isUserEarningsLoading,
-    isUnavailable: isUserEarningsUnavailable,
-  } = useUserEarnings(chainId, srcChainId);
+  const { userEarnings, isLoading: isUserEarningsLoading, isUnavailable: isUserEarningsUnavailable } = data.earnings;
   const marketEarnings = getByKey(userEarnings?.byMarketAddress, marketToken?.address);
 
   const {
@@ -89,7 +84,7 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
     glvTokensIncentiveAprData,
     marketsTokensLidoAprData,
     isLoading: isApyLoading,
-  } = useGmMarketsApy(chainId, srcChainId, { period: timeRange });
+  } = data.apy;
   const apyData = isGlv ? glvApyInfoData : marketsTokensApyData;
   const incentiveAprData = isGlv ? glvTokensIncentiveAprData : marketsTokensIncentiveAprData;
   const apy = getByKey(apyData, marketToken?.address);
@@ -99,8 +94,8 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
     glvOrMarketInfo !== undefined &&
     marketToken !== undefined &&
     getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken);
-  const shouldShowApy =
-    !isPriceInvalid && ((apy !== undefined && apy !== 0n) || launchBoost !== undefined || isApyLoading);
+  const hasFeeApy = apy !== undefined && (apy !== 0n || isSolanaNetwork(networkId));
+  const shouldShowApy = !isPriceInvalid && (hasFeeApy || launchBoost !== undefined || isApyLoading);
 
   const { isMobile } = useBreakpoints();
 
@@ -110,11 +105,17 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
     : undefined;
   const isMultichainBalancesLoading = useSelector(selectMultichainMarketTokensBalancesIsLoading);
   const hasMultichainBreakdown = useHasMultichainBreakdown(multichainMarketTokenBalances);
-  const hasBalanceOutsideWallet = !isGlv && getHasBalanceOutsideWallet(multichainMarketTokenBalances, chainId);
+  const hasBalanceOutsideWallet = !isGlv && getHasBalanceOutsideWallet(multichainMarketTokenBalances, networkId);
 
   const totalBalance = multichainMarketTokenBalances?.totalBalance;
   const marketBalanceUsd = multichainMarketTokenBalances?.totalBalanceUsd;
-  const hasGmBalance = !isGlv && typeof totalBalance === "bigint" && totalBalance > 0n;
+  const isBalanceSyncing = Boolean(
+    marketToken?.address && data.isWalletConnected && data.syncingPoolAddresses?.has(marketToken.address)
+  );
+  const hasGmBalance =
+    !isGlv &&
+    ((typeof totalBalance === "bigint" && totalBalance > 0n) ||
+      (isBalanceSyncing && data.unavailableHoldings?.some((token) => token.address === marketToken?.address)));
   const shouldShowEarningsFallback =
     !marketEarnings && hasGmBalance && (isUserEarningsLoading || isUserEarningsUnavailable);
   const shouldShowEarningsHeader = !isGlv && (marketEarnings || shouldShowEarningsFallback || hasBalanceOutsideWallet);
@@ -213,6 +214,9 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
                     }
                   />
                 )}
+                {isBalanceSyncing && totalBalance === undefined && (
+                  <PoolsDetailsMarketAmount label={<Trans>Balance</Trans>} value={<UsdValue usd={undefined} />} />
+                )}
                 {typeof totalBalance === "bigint" && typeof marketToken?.decimals === "number" && (
                   <PoolsDetailsMarketAmount
                     label={<Trans>Balance</Trans>}
@@ -269,11 +273,13 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
                       ) : undefined
                     }
                     tooltipContent={
-                      !hasMultichainBreakdown || totalBalance === undefined || totalBalance === 0n ? undefined : (
+                      marketToken?.stakedBalance !== undefined && marketToken.walletBalance !== undefined ? (
+                        <PoolTokenBalanceBreakdown token={marketToken} symbol={glvOrGm} />
+                      ) : !hasMultichainBreakdown || totalBalance === undefined || totalBalance === 0n ? undefined : (
                         <MultichainBalanceTooltip
                           multichainBalances={multichainMarketTokenBalances}
                           symbol={glvOrGm}
-                          decimals={PLATFORM_TOKEN_DECIMALS}
+                          decimals={marketToken?.decimals}
                         />
                       )
                     }

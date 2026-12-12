@@ -1,14 +1,14 @@
 import { t } from "@lingui/macro";
 
 import { ContractsChainId, getChainName } from "config/chains";
-import { getIcon } from "config/icons";
+import { getChainIcon } from "config/icons";
 import { useChainId } from "lib/chains";
 
 export function ChainDataImage({ chainId }: { chainId?: number }) {
-  const { chainId: currentChainId } = useChainId();
+  const { networkId: currentChainId } = useChainId();
   chainId = chainId || currentChainId;
   const chainName = getChainName(chainId as ContractsChainId);
-  const chainIcon = getIcon(chainId, "network");
+  const chainIcon = getChainIcon(chainId);
 
   return (
     <div
