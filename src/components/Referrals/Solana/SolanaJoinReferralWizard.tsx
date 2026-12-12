@@ -4,6 +4,7 @@ import { useHistory } from "react-router-dom";
 
 import { REFERRALS_DOCS_URL } from "config/links";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
+import { getStoredSolanaReferralCode } from "domain/referrals/solana/solanaReferralStorage";
 import { helperToast } from "lib/helperToast";
 
 import Button from "components/Button/Button";
@@ -60,10 +61,22 @@ export function SolanaJoinReferralWizard({
   const history = useHistory();
   const isConnected = Boolean(account);
   const [step, setStep] = useState(JoinStep.ConnectWallet);
-  const [referralCode, setReferralCode] = useState("");
+  const [referralCode, setReferralCode] = useState(() => getStoredSolanaReferralCode() ?? "");
   const [appliedCode, setAppliedCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isHoldersModalVisible, setIsHoldersModalVisible] = useState(false);
+  const prefilledStoredCodeRef = useRef<string | undefined>(referralCode || undefined);
+
+  useEffect(() => {
+    const storedCode = getStoredSolanaReferralCode();
+    if (!storedCode || storedCode === prefilledStoredCodeRef.current) {
+      return;
+    }
+    prefilledStoredCodeRef.current = storedCode;
+    if (!referralCode) {
+      setReferralCode(storedCode);
+    }
+  }, [referralCode]);
 
   useEffect(
     function advanceStep() {

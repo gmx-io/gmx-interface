@@ -6,6 +6,7 @@ import { useCopyToClipboard } from "react-use";
 import { useTimeRange } from "domain/synthetics/markets/useTimeRange";
 import { helperToast } from "lib/helperToast";
 
+import Button from "components/Button/Button";
 import { Faq } from "components/Faq/Faq";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import { OverviewChartCard } from "components/Referrals/shared/cards/ReferralsOverviewChartCard";
@@ -73,43 +74,76 @@ export function SolanaTradersDashboard({
           <div className="grid grid-cols-2 gap-12 max-lg:grid-cols-1">
             <OverviewChartCard
               label={<Trans>Your trading volume</Trans>}
-              value={<UsdValue usd={traderStats?.summary.volumeUsd ?? 0n} />}
+              value={
+                data.isTraderVolumeError ? (
+                  <span className="text-typography-secondary">—</span>
+                ) : (
+                  <UsdValue usd={traderStats?.summary.volumeUsd ?? 0n} />
+                )
+              }
               valueChange={
-                traderStats?.summary.volumeUsdDelta !== undefined ? (
+                !data.isTraderVolumeError && traderStats?.summary.volumeUsdDelta !== undefined ? (
                   <UsdValue usd={traderStats.summary.volumeUsdDelta} displayPlus />
                 ) : undefined
               }
               isValueChangePositive={
-                traderStats?.summary.volumeUsdDelta !== undefined ? traderStats.summary.volumeUsdDelta >= 0n : undefined
+                !data.isTraderVolumeError && traderStats?.summary.volumeUsdDelta !== undefined
+                  ? traderStats.summary.volumeUsdDelta >= 0n
+                  : undefined
               }
             >
-              <TraderReferralChartContainer
-                chartType="volume"
-                stats={traderStats}
-                isLoading={data.isLoading}
-                timeRangeInfo={timeRangeInfo}
-              />
+              {data.isTraderVolumeError ? (
+                <div className="text-body-small flex h-[256px] w-full flex-col items-center justify-center gap-8 text-center text-typography-secondary">
+                  <span>
+                    <Trans>Unable to load trading volume</Trans>
+                  </span>
+                  {data.retryTraderVolume && (
+                    <Button variant="secondary" size="small" type="button" onClick={data.retryTraderVolume}>
+                      <Trans>Retry</Trans>
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <TraderReferralChartContainer
+                  chartType="volume"
+                  stats={traderStats}
+                  isLoading={Boolean(data.isLoading || data.isTraderVolumeLoading)}
+                  timeRangeInfo={timeRangeInfo}
+                />
+              )}
             </OverviewChartCard>
             <OverviewChartCard
               label={<Trans>Your discounts</Trans>}
-              value={<UsdValue usd={traderStats?.summary.discountsUsd ?? 0n} />}
+              value={
+                data.isDiscountsAvailable === false ? (
+                  <span className="text-typography-secondary">N/A</span>
+                ) : (
+                  <UsdValue usd={traderStats?.summary.discountsUsd ?? 0n} />
+                )
+              }
               valueChange={
-                traderStats?.summary.discountsUsdDelta !== undefined ? (
+                data.isDiscountsAvailable !== false && traderStats?.summary.discountsUsdDelta !== undefined ? (
                   <UsdValue usd={traderStats.summary.discountsUsdDelta} displayPlus />
                 ) : undefined
               }
               isValueChangePositive={
-                traderStats?.summary.discountsUsdDelta !== undefined
+                data.isDiscountsAvailable !== false && traderStats?.summary.discountsUsdDelta !== undefined
                   ? traderStats.summary.discountsUsdDelta >= 0n
                   : undefined
               }
             >
-              <TraderReferralChartContainer
-                chartType="discounts"
-                stats={traderStats}
-                isLoading={data.isLoading}
-                timeRangeInfo={timeRangeInfo}
-              />
+              {data.isDiscountsAvailable === false ? (
+                <div className="text-body-small flex h-[256px] w-full items-center justify-center px-16 text-center text-typography-secondary">
+                  <Trans>Historical fee savings are not available yet</Trans>
+                </div>
+              ) : (
+                <TraderReferralChartContainer
+                  chartType="discounts"
+                  stats={traderStats}
+                  isLoading={data.isLoading}
+                  timeRangeInfo={timeRangeInfo}
+                />
+              )}
             </OverviewChartCard>
           </div>
         </div>

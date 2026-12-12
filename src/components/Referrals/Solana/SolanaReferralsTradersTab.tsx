@@ -6,6 +6,7 @@ import { HowToStartSaving } from "components/Referrals/traders/HowToStartSaving"
 
 import { SolanaJoinReferralWizard } from "./SolanaJoinReferralWizard";
 import { SOLANA_TRADER_WIZARD_FAQS } from "./solanaReferralsFaq";
+import { SolanaReferralsLoadError } from "./SolanaReferralsLoadError";
 import type { SolanaReferralsData } from "./solanaReferralsTypes";
 import { SolanaTradersDashboard } from "./SolanaTradersDashboard";
 
@@ -28,6 +29,10 @@ export function SolanaReferralsTradersTab({
 }) {
   if (data.isWalletInitializing || (data.account && data.isLoading)) {
     return <Loader />;
+  }
+
+  if (data.account && data.loadError && !data.appliedCode && !justAppliedCode) {
+    return <SolanaReferralsLoadError onRetry={data.retryLoad} />;
   }
 
   // A code applied in this visit keeps its success screen until the user moves on

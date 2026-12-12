@@ -7,10 +7,16 @@ import { HowToStartEarning } from "components/Referrals/affiliates/HowToStartEar
 import { SolanaAffiliateDashboard } from "./SolanaAffiliateDashboard";
 import { SolanaCreateAffiliateWizard } from "./SolanaCreateAffiliateWizard";
 import { SOLANA_AFFILIATE_WIZARD_FAQS } from "./solanaReferralsFaq";
+import { SolanaReferralsLoadError } from "./SolanaReferralsLoadError";
 import type { SolanaAffiliateData, SolanaReferralsData } from "./solanaReferralsTypes";
 
 function getEmptyAffiliate(code: string): SolanaAffiliateData {
-  return { code, rewardRatePercent: undefined, totalReferrals: 0, activeReferrals: 0, activity: [], referees: [] };
+  return {
+    code,
+    rewardRatePercent: undefined, totalReferrals: 0, activeReferrals: 0, activity: [],
+    referees: [],
+    isLastTradeKnown: true,
+  };
 }
 
 export function SolanaReferralsAffiliatesTab({
@@ -34,6 +40,10 @@ export function SolanaReferralsAffiliatesTab({
     return <Loader />;
   }
 
+  if (data.account && data.loadError && !data.affiliate && !justCreatedCode) {
+    return <SolanaReferralsLoadError onRetry={data.retryLoad} />;
+  }
+
   // A code created in this visit keeps its success screen (and share window) until the user moves on
   const isOnSuccessScreen = Boolean(justCreatedCode) && !isDashboardForced;
   const affiliate = isOnSuccessScreen
@@ -47,6 +57,9 @@ export function SolanaReferralsAffiliatesTab({
         account={data.account}
         affiliate={affiliate}
         hasAppliedTraderCode={hasAppliedTraderCode}
+        isStatsLoading={data.isAffiliateStatsLoading}
+        isStatsError={data.isAffiliateStatsError}
+        onRetryStats={data.retryAffiliateStats}
       />
     );
   }

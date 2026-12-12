@@ -45,7 +45,7 @@ export default function SolanaReferrals({ activeTab }: { activeTab: SolanaReferr
 
   const hasTraderCode = Boolean(data.appliedCode ?? justAppliedCode);
   const hasAffiliateCode = Boolean(data.affiliate?.code ?? justCreatedCode);
-  const isCreateCodeLabel = !data.account || (!data.isLoading && !hasAffiliateCode);
+  const isCreateCodeLabel = !data.account || (!data.isLoading && !data.loadError && !hasAffiliateCode);
   const isOnTradersDashboard = activeTab === SolanaReferralsTab.Traders && hasTraderCode;
   const isOnAffiliatesDashboard = activeTab === SolanaReferralsTab.Affiliates && hasAffiliateCode;
 

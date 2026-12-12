@@ -1,33 +1,21 @@
-import { t } from "@lingui/macro";
-
+import {
+  getSolanaReferralCodeValidationError,
+  SOLANA_MAX_REFERRAL_CODE_LENGTH,
+} from "domain/referrals/solana/solanaReferralCode";
 import { getReferralCodeLinkParam } from "domain/referrals/utils/referralCode";
 import { SOLANA_SEARCH_PARAM } from "lib/chains/chainIdSearchParam";
 import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
 import { getRootUrl } from "lib/url";
+
+export { SOLANA_MAX_REFERRAL_CODE_LENGTH };
 
 export const SOLANA_GT_DECIMALS = 7;
 
 /** Solana referral codes give traders a fixed, permanent discount on opening and closing fees. */
 export const SOLANA_TRADER_DISCOUNT_PERCENT = 10;
 
-// Solana referral codes: letters and numbers without 0, O, I and l (the base58 alphabet), up to 12 characters.
-export const SOLANA_MAX_REFERRAL_CODE_LENGTH = 12;
-const SOLANA_REFERRAL_CODE_REGEX = /^[1-9A-HJ-NP-Za-km-z]+$/;
-
 export function getSolanaCodeError(value: string): string {
-  if (!value) return "";
-
-  const trimmedValue = value.trim();
-  // Named like the EVM placeholder, so the existing translations of this message apply
-  const MAX_REFERRAL_CODE_LENGTH = SOLANA_MAX_REFERRAL_CODE_LENGTH;
-  if (trimmedValue.length > MAX_REFERRAL_CODE_LENGTH) {
-    return t`Max ${MAX_REFERRAL_CODE_LENGTH} characters`;
-  }
-
-  if (!SOLANA_REFERRAL_CODE_REGEX.test(trimmedValue)) {
-    return t`Only letters and numbers, without 0, O, I and l`;
-  }
-  return "";
+  return getSolanaReferralCodeValidationError(value);
 }
 
 // GT Points pages (from the Solana GT Points PR)
@@ -64,8 +52,8 @@ export type SolanaReferralActivity = {
   referee: string;
   /** GT with SOLANA_GT_DECIMALS */
   gtReward: bigint;
-  /** GT with SOLANA_GT_DECIMALS */
-  sellableQuota: bigint;
+  /** GT with SOLANA_GT_DECIMALS; undefined for historical rewards before sellable quota existed */
+  sellableQuota: bigint | undefined;
 };
 
 /** GT earned and sellable quota earned per referee are summed from `activity` for the chosen 7d / 30d / 90d range */
@@ -73,7 +61,7 @@ export type SolanaReferee = {
   address: string;
   /** In seconds */
   joinedAt: number;
-  /** In seconds; undefined = no trades yet */
+  /** In seconds; undefined = no trades yet, or not known yet when `SolanaAffiliateData.isLastTradeKnown` is false */
   lastTradeAt: number | undefined;
 };
 
@@ -93,21 +81,25 @@ export type SolanaAffiliateData = {
   rewardRatePercent: number | undefined;
   /** Every referee who has used the code */
   totalReferrals: number;
-  /** Referees who traded in the last 7 days */
+  /** Referees who generated referral rewards in the last 7 days */
   activeReferrals: number;
   /** Every reward of the last 90 days, newest first: the page filters 7d/30d/90d and pages in the browser.
    * Each `referee` must also be in `referees`, or its rewards don't show on the Referees tab. */
   activity: SolanaReferralActivity[];
   /** Every referee; the Referees tab lists those with rewards in the chosen range (sorted and paged in the browser) */
   referees: SolanaReferee[];
+  /** False while the last trade times load or after they fail: the Last trade column shows "—", not "No trades yet" */
+  isLastTradeKnown: boolean;
 };
 
 export type SolanaReferralsData = {
   account: string | undefined;
   isWalletInitializing: boolean;
-  /** First load only. Keep the previous data while refetching, or the forms on the page start over.
-   * There is no error state yet: a failed load must not look like "no code" (add one when wiring). */
+  /** First load only. Previous data is kept while refetching for the same wallet so forms do not reset. */
   isLoading: boolean;
+  /** Initial on-chain load failure; prevents failed RPC reads from appearing as "no referral code". */
+  loadError?: Error;
+  retryLoad?: () => void;
   /** Referral code the trader applied; undefined = none */
   appliedCode: string | undefined;
   /** The trader's whole trading fee discount, in percent (12.7 means 12.7%): 100 × (1 − (1 − VIP) × (1 − 0.10)),
@@ -116,11 +108,19 @@ export type SolanaReferralsData = {
   /** Trader volume and discounts, one point per hour, in any order. Send the whole history:
    * Total shows all of it, and each range compares with the period before it. */
   traderPoints: SolanaTraderPoint[];
+  isTraderVolumeLoading?: boolean;
+  isTraderVolumeError?: boolean;
+  retryTraderVolume?: () => void;
+  /** False while the gmx-api historical trader discounts endpoint (TRD-309 / TRD-345) is unavailable. */
+  isDiscountsAvailable?: boolean;
   /** The affiliate's own code and stats; undefined = no code yet */
   affiliate: SolanaAffiliateData | undefined;
+  isAffiliateStatsLoading?: boolean;
+  isAffiliateStatsError?: boolean;
+  retryAffiliateStats?: () => void;
   topHolders: SolanaGtHolder[];
-  /** Resolves once the code is applied; rejects with an Error whose message is shown in a toast (e.g. "Code not found") */
+  /** Resolves once the code is applied; rejects with an Error whose message is shown in a toast (e.g. "Referral code does not exist") */
   applyCode: (code: string) => Promise<void>;
-  /** Resolves once the code exists; rejects with an Error whose message is shown in a toast (e.g. "Code already taken") */
+  /** Resolves once the code exists; rejects with an Error whose message is shown in a toast (e.g. "Referral code already taken") */
   createCode: (code: string) => Promise<void>;
 };
