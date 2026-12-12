@@ -492,7 +492,7 @@ msgstr "FAQ"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order updated"
-msgstr ""
+msgstr "Ordre mis à jour"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Approve {depositTokenSymbol}"
@@ -568,7 +568,7 @@ msgstr "Market Increase expiré"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
-msgstr ""
+msgstr "Impossible de charger les données de trading"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Percentage"
@@ -1251,7 +1251,7 @@ msgstr "Facteur de diminution du financement"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order submission status unknown. Check the transaction before retrying."
-msgstr ""
+msgstr "Statut de soumission de l'ordre inconnu. Vérifiez la transaction avant de réessayer."
 
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "STIP.b retroactive bonus"
@@ -1355,7 +1355,7 @@ msgstr "Les prix sont volatils. <0>Augmentez le glissement autorisé</0>"
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "{chartHeight} pixels"
-msgstr ""
+msgstr "{chartHeight} pixels"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
@@ -1508,6 +1508,10 @@ msgstr "Échec de l'analyse de la transaction associée :"
 msgid "to {0}"
 msgstr "à {0}"
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with email"
+msgstr "Continuer avec une adresse e-mail"
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Seamless trading with Express reliability"
 msgstr "Trading fluide avec la fiabilité Express"
@@ -1617,7 +1621,7 @@ msgstr "Solde de Gas insuffisant. Déposez davantage d'ETH."
 msgid "Wrap SOL"
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Solana is unavailable right now"
-msgstr ""
+msgstr "Solana est actuellement indisponible"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution fee is too low for current network costs"
@@ -1670,7 +1674,7 @@ msgstr "Montant de {0}"
 
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 msgid "Price impact and fees from your trade."
-msgstr ""
+msgstr "Impact sur le prix et frais de votre opération."
 
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
@@ -1770,7 +1774,7 @@ msgstr "Smart contracts"
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Connect the wallet that owns this position"
-msgstr ""
+msgstr "Connectez le portefeuille propriétaire de cette position"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSelectorField.tsx
 msgid "Existing position uses {0} collateral. If executed, this order will create a separate position. <0>Switch to {1} collateral</0>"
@@ -1930,7 +1934,7 @@ msgstr "Reste de l'offre"
 #: src/domain/gmsol/pools/GmsolLiquidityController.tsx
 #: src/domain/gmsol/pools/liquidityErrorMessage.ts
 msgid "Solana trading is unavailable"
-msgstr ""
+msgstr "Le trading sur Solana est indisponible"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposited"
@@ -2723,7 +2727,7 @@ msgstr "Votre code est actif immédiatement ! Partagez-le avec des traders et vo
 
 #: src/domain/solana/transfers/validation.ts
 msgid "Leave at least {0} SOL in your wallet"
-msgstr ""
+msgstr "Laissez au moins {0} SOL dans votre portefeuille"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max profit limit reached. Current: {pnlToPoolFactorText}, max: {maxPnlFactorText}"
@@ -3026,6 +3030,11 @@ msgstr "Marché fermé. Cet ordre ne sera exécuté qu'après la réouverture du
 #: src/components/TradeHistory/TradeHistoryRow/utils/swap.ts
 msgid "Execution price for the order"
 msgstr "Prix d'exécution de l'ordre"
+
+#: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
+#: src/components/GmxAccountModal/MainView.tsx
+msgid "Change wallet"
+msgstr "Changer de portefeuille"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Market temporarily disabled"
@@ -3526,7 +3535,7 @@ msgstr "APR DE FINANCEMENT"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Edit existing TP/SL orders in the positions list"
-msgstr ""
+msgstr "Modifier les ordres TP/SL existants dans la liste des positions"
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -3726,7 +3735,7 @@ msgstr "Le destinataire est identique à votre portefeuille"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "The order changed. Review it again before submitting."
-msgstr ""
+msgstr "L'ordre a changé. Vérifiez-le à nouveau avant de l'envoyer."
 
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "Onchain revenue in stablecoins — your own builder<0/>fee plus a cut of GMX's fees, every time someone trades<1/>through you"
@@ -3850,7 +3859,7 @@ msgstr "Vous n'avez pas effectué de transactions durant la période sélectionn
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Connect Wallet"
-msgstr ""
+msgstr "Connecter le portefeuille"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -3918,7 +3927,7 @@ msgstr "Positions ouvertes"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Invalid Solana wallet account"
-msgstr ""
+msgstr "Compte de portefeuille Solana non valide"
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Blockchain gas fee (not GMX-specific). Doesn't impact your margin."
@@ -4299,7 +4308,7 @@ msgstr "<0>Déposer</0> ou <1>acheter</1> {wrappedNativeTokenSymbol}."
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order cannot be changed on Solana"
-msgstr ""
+msgstr "Cet ordre ne peut pas être modifié sur Solana"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting {offerAmount} to {0}"
@@ -4327,7 +4336,7 @@ msgstr "Impact maximal prêtable en USD"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Previous order request"
-msgstr ""
+msgstr "Demande d'ordre précédente"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "<0>Buying {0}{1}<1>{poolName}</1></0> <2>with {offerAmount}</2>"
@@ -4369,7 +4378,7 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Check transaction status"
-msgstr ""
+msgstr "Vérifier le statut de la transaction"
 
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double exposure: long {indexSymbol} from position + long {collateralSymbol} from collateral. Liquidation price varies with {collateralSymbol} price."
@@ -4649,7 +4658,7 @@ msgstr "Partagez votre code de parrainage avec vos amis ou votre communauté —
 
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Checking transaction status..."
-msgstr ""
+msgstr "Vérification du statut de la transaction..."
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -4981,7 +4990,7 @@ msgstr "Boost de lancement (cible)"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Another order request is in progress. Check your wallet"
-msgstr ""
+msgstr "Une autre demande d'ordre est en cours. Vérifiez votre portefeuille"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Banners"
@@ -5104,7 +5113,7 @@ msgstr "27 % des frais du protocole s’accumulent dans la Trésorerie et seront
 
 #: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 msgid "Reserves the network fee and {0} SOL for your wallet"
-msgstr ""
+msgstr "Réserve les frais de réseau et {0} SOL pour votre portefeuille"
 
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Long..."
@@ -5120,7 +5129,7 @@ msgstr "Position introuvable. Elle a peut-être été clôturée."
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Canceled by you"
-msgstr ""
+msgstr "Annulé par vous"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Trading"
@@ -5271,7 +5280,7 @@ msgstr "Rachat"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The transaction expired before it landed. Nothing was executed."
-msgstr ""
+msgstr "La transaction a expiré avant d'être incluse. Rien n'a été exécuté."
 
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Ready to withdraw"
@@ -5399,7 +5408,7 @@ msgstr "Envoi..."
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Drag to resize. Double-click to reset."
-msgstr ""
+msgstr "Faites glisser pour redimensionner. Double-cliquez pour réinitialiser."
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -5537,7 +5546,7 @@ msgstr ""
 
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Bar + cumulative line"
-msgstr "Barres + ligne de cumul"
+msgstr "Impossible d'estimer les frais de réseau ; réessayez"
 
 #: src/components/MarketStats/MarketGraphs.tsx
 #: src/components/MarketStats/SolanaPoolGraphs.tsx
@@ -5815,7 +5824,7 @@ msgstr "Stargate n'accepte pas les transferts de {tokenSymbol} depuis {networkNa
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Turn on \"Set acceptable price impact\" in settings to edit this order on Solana"
-msgstr ""
+msgstr "Activez « Définir le niveau acceptable d'impact sur le prix » dans les paramètres pour modifier cet ordre sur Solana"
 
 #: src/components/PositionSeller/rows/AllowedSlippageRow.tsx
 #: src/components/TradeBox/TradeBoxRows/AllowedSlippageRow.tsx
@@ -5888,7 +5897,7 @@ msgstr "Effet de levier"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The wallet request timed out. Nothing was sent."
-msgstr ""
+msgstr "La demande du portefeuille a expiré. Rien n'a été envoyé."
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 msgid "Accrued price impact rebates"
@@ -6119,7 +6128,7 @@ msgstr "Soumission..."
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient is a program account"
-msgstr ""
+msgstr "Le destinataire est un compte de programme"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Estimated time: ~5 min"
@@ -6127,7 +6136,7 @@ msgstr "Durée estimée : ~5 min"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Orders with a callback cannot be changed on Solana yet"
-msgstr ""
+msgstr "Les ordres avec callback ne peuvent pas encore être modifiés sur Solana"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/VestModal.tsx
 msgid "GLP vault"
@@ -6202,7 +6211,7 @@ msgstr "Saisissez l'adresse du destinataire"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Select wallet balance to trade on Solana"
-msgstr ""
+msgstr "Sélectionnez le solde du portefeuille pour trader sur Solana"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
@@ -6362,7 +6371,7 @@ msgstr "Les positions {longOrShort} ne paient pas de frais de financement ni de 
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient is a token account. Enter the wallet address instead"
-msgstr ""
+msgstr "Le destinataire est un compte de jetons. Saisissez l'adresse du portefeuille"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "The receive-token swap may be skipped: liquidity may be insufficient when the order triggers. The decrease still executes and you receive the collateral token unswapped."
@@ -6696,7 +6705,7 @@ msgstr "Cette action est désactivée"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
-msgstr ""
+msgstr "Cet ordre n'est plus ouvert"
 
 #: src/domain/synthetics/claims/useClaimFundsTransactionCallback.tsx
 msgid "Processing claim..."
@@ -7110,7 +7119,7 @@ msgstr "Les fonds apparaîtront bientôt sur votre GMX Account"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Not sent: {title}. {reason}"
-msgstr ""
+msgstr "Non envoyé : {title}. {reason}"
 
 #: src/domain/stats/statsPage/statsPageData.ts
 msgid "GMX staking rewards"
@@ -7187,6 +7196,10 @@ msgstr "Plafond USD long du pool pour les dépôts"
 msgid "Net value"
 msgstr "Valeur nette"
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with X"
+msgstr "Continuer avec X"
+
 #: src/pages/Stats/statsTabs.ts
 msgid "Cash and stable pools"
 msgstr "Cash et pools stables"
@@ -7195,7 +7208,7 @@ msgstr "Cash et pools stables"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to prepare order"
-msgstr ""
+msgstr "Impossible de préparer l'ordre"
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Earn/EarnPageLayout.tsx
@@ -7254,7 +7267,7 @@ msgstr "<0>Votre {walletName} n'est pas disponible sur {0}</0><1/><2>Ajoutez {1}
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Receive the position's collateral token on Solana"
-msgstr ""
+msgstr "Recevoir le jeton de garantie de la position sur Solana"
 
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Execution fee"
@@ -7387,7 +7400,7 @@ msgstr "Le trading de {markets} passe aux pools USDG"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Amount is below the rent-exempt minimum for a new Solana account"
-msgstr ""
+msgstr "Le montant est inférieur au minimum exonéré de loyer pour un nouveau compte Solana"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Invalid oracle price"
@@ -7583,6 +7596,10 @@ msgstr "Prix SL"
 msgid "Staking only available on {chainNames}. Switch networks to continue."
 msgstr "Le staking est uniquement disponible sur {chainNames}. Changez de réseau pour continuer."
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Embedded wallet"
+msgstr "Portefeuille intégré"
+
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Links"
 msgstr "Liens"
@@ -7602,7 +7619,7 @@ msgstr "Récupération terminée"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and any wrapped SOL is now WSOL in your wallet. Submit again to place the order."
-msgstr ""
+msgstr "Vos comptes sont préparés et le SOL enveloppé est désormais du WSOL dans votre portefeuille. Soumettez à nouveau pour placer l'ordre."
 
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Open in explorer"
@@ -8551,7 +8568,7 @@ msgstr "Mise à jour d'une partie de l'échange TWAP"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The wallet did not answer; try again"
-msgstr ""
+msgstr "Le portefeuille n'a pas répondu ; réessayez"
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Good fit"
@@ -8613,7 +8630,7 @@ msgstr "Définissez le prix SL au-dessus du prix de référence"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit again to place the order."
-msgstr ""
+msgstr "Vos comptes sont préparés et le SOL de cet ordre est désormais du WSOL dans votre portefeuille. Le paiement est défini sur WSOL. Soumettez à nouveau pour placer l'ordre."
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
@@ -8834,6 +8851,10 @@ msgstr "Ordre d'achat annulé"
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "Support"
 msgstr "Assistance"
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with passkey"
+msgstr "Continuer avec une clé d’accès"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 #: src/components/Referrals/shared/charts/GmxBarChart.tsx
@@ -9293,6 +9314,10 @@ msgstr "Lancement"
 msgid "DeFi portfolio tracker"
 msgstr "Outil de suivi de portefeuille DeFi"
 
+#: src/context/ConnectModalContext/ConnectModalContext.tsx
+msgid "Could not connect wallet. Please try again."
+msgstr "Impossible de connecter le portefeuille. Réessayez."
+
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -9422,6 +9447,10 @@ msgstr "Annonces et mises à jour GMX"
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "On USDG pools, Stop Market orders hold USDG. Your USDC converts first, then you sign the order."
 msgstr "Sur les pools USDG, les ordres Stop Market détiennent de l'USDG. Votre USDC est d'abord converti, puis vous signez l'ordre."
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with Discord"
+msgstr "Continuer avec Discord"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Edit TP/SL size"
@@ -9643,7 +9672,7 @@ msgstr "Débogage des échanges"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer expired; review it again"
-msgstr ""
+msgstr "Le transfert a expiré ; vérifiez-le à nouveau"
 
 #: src/components/Claims/ClaimableCard.tsx
 msgid "Positive funding fees ready to claim.<0/><1/>Available after changing position size, adjusting collateral, or clicking \"Settle\"."
@@ -9677,7 +9706,7 @@ msgstr "Désactivé"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient token account is not valid for this mint"
-msgstr ""
+msgstr "Le compte de jetons du destinataire n'est pas valide pour ce mint"
 
 #: src/components/NetRateChart/NetRateChart.tsx
 msgid "Rate history available from {historyStartDate}."
@@ -10011,7 +10040,7 @@ msgstr "depuis {BLOCKCHAIN_COUNT} blockchains"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Order owner and receivers must be the wallet"
-msgstr ""
+msgstr "Le propriétaire de l'ordre et les destinataires doivent être le portefeuille"
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
@@ -10751,11 +10780,11 @@ msgstr "Réservez un appel de 30 min"
 #: src/domain/gmsol/pools/GmsolLiquidityController.tsx
 #: src/domain/gmsol/pools/liquidityErrorMessage.ts
 msgid "Insufficient token balance"
-msgstr ""
+msgstr "Solde de jetons insuffisant"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order outcome not confirmed. Check the transaction for updates."
-msgstr ""
+msgstr "Résultat de l'ordre non confirmé. Vérifiez la transaction pour les mises à jour."
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/TokenSelector/MultichainTokenSelector.tsx
@@ -11240,7 +11269,7 @@ msgstr "Facteur de réserve des positions ouvertes pour les shorts"
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Resize chart"
-msgstr ""
+msgstr "Redimensionner le graphique"
 
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/Errors/getContractErrorMessage.ts
@@ -11875,7 +11904,7 @@ msgstr "Réinitialiser le zoom"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer failed. Try again"
-msgstr ""
+msgstr "Le transfert a échoué. Réessayez"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Some of your staked tokens are still reserved in the GMX vault. Withdraw from the GMX vault or stake more GMX first."
@@ -12163,7 +12192,7 @@ msgstr "Retrait indisponible"
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This order type is not supported on Solana"
-msgstr ""
+msgstr "Ce type d'ordre n'est pas pris en charge sur Solana"
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "It accrues to the code owner ({0})."
@@ -12299,7 +12328,7 @@ msgstr "Erreur de retrait"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Invalid wallet signature"
-msgstr ""
+msgstr "Signature du portefeuille non valide"
 
 #: landing/src/pages/Home/HeroSection/HeroSection.tsx
 msgid "Decentralised permissionless on-chain exchange with deep liquidity and low costs, live since 2021"
@@ -12830,7 +12859,7 @@ msgstr "<0>Avec un vote majoritaire de 75,5 %, GMX a sélectionné LayerZero com
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Unable to read the token balance"
-msgstr ""
+msgstr "Impossible de lire le solde de jetons"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting submitted"
@@ -13062,7 +13091,7 @@ msgstr "Votre wallet n'a pas encore confirmé la transaction. Vérifiez son stat
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Not enough SOL to send this transfer"
-msgstr ""
+msgstr "Pas assez de SOL pour envoyer ce transfert"
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
@@ -13172,6 +13201,10 @@ msgstr "Clé de l'ordre :"
 #: src/pages/Stats/StatsOverview.tsx
 msgid "30d daily avg"
 msgstr "Moy. quotidienne sur 30j"
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with Google"
+msgstr "Continuer avec Google"
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -13416,7 +13449,7 @@ msgstr "Jusqu'à 25 % des frais de trading GMX, qui vous sont versés directemen
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 msgid "Unable to load wallet balances"
-msgstr ""
+msgstr "Impossible de charger les soldes du portefeuille"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Insufficient liquidity in WETH-USDC pool. Choosing a different pool creates a new position."
@@ -13492,7 +13525,7 @@ msgstr "BLOC"
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Pay with the selected collateral token"
-msgstr ""
+msgstr "Payer avec le jeton de garantie sélectionné"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -13609,7 +13642,7 @@ msgstr "Impact sur le prix de l'échange"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "No token account for this mint in the connected wallet"
-msgstr ""
+msgstr "Aucun compte de jetons pour ce mint dans le portefeuille connecté"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Two revenue streams."
@@ -13627,7 +13660,7 @@ msgstr "Exécution de la demande de shift..."
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Review your TP/SL orders"
-msgstr ""
+msgstr "Vérifiez vos ordres TP/SL"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Convert {tokenSymbol} to {nativeTokenSymbol}"
@@ -13810,7 +13843,7 @@ msgstr "Sélectionner le réseau"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Solana market calculations are unavailable"
-msgstr ""
+msgstr "Les calculs de marché Solana sont indisponibles"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Error simulating claim"
@@ -14020,7 +14053,7 @@ msgstr "PRIX DE DÉCLENCHEMENT"
 
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
-msgstr ""
+msgstr "{pools} {verb} en cours de radiation. Retirez votre liquidité avant le {date}."
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
@@ -14274,7 +14307,7 @@ msgstr "GLP en acquisition progressive non retiré"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This collateral token is not supported for trading yet"
-msgstr ""
+msgstr "Ce jeton de garantie n'est pas encore pris en charge pour le trading"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Become a market maker"
@@ -14303,7 +14336,7 @@ msgstr "Oui, définir {chosenLabel} comme destination par défaut"
 
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
-msgstr ""
+msgstr "{markets} {verb} en cours de radiation. Fermez vos {positionNoun} existantes avant le {date}, car les positions restantes pourraient être fermées automatiquement."
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"
@@ -14530,7 +14563,7 @@ msgstr "Code de parrainage mis à jour"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer was submitted. Check its status before sending again"
-msgstr ""
+msgstr "Le transfert a été soumis. Vérifiez son état avant de l'envoyer à nouveau"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
@@ -15293,7 +15326,7 @@ msgstr "Fin de la plage"
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Order request failed"
-msgstr ""
+msgstr "La demande d'ordre a échoué"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "short"
@@ -15591,7 +15624,7 @@ msgstr "Taille de position minimale"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "SLOT"
-msgstr ""
+msgstr "SLOT"
 
 #: src/components/HistoryExport/HistoryExportModal.tsx
 msgid "GMX detailed CSV"
@@ -15677,7 +15710,7 @@ msgstr "Suivi de portefeuille de produits dérivés"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The order could not be executed"
-msgstr ""
+msgstr "L'ordre n'a pas pu être exécuté"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Notifications aren't saved, so there's no history"
@@ -15915,7 +15948,7 @@ msgstr "Définissez un prix de déclenchement inférieur au prix de référence"
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Select a position"
-msgstr ""
+msgstr "Sélectionner une position"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Active management"

@@ -1,4 +1,4 @@
-import { solanaActiveSession, type ActiveSolanaSession } from "./activeSession";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 
 // Orders and Pools share one wallet prompt even when their views mount separately.
 class SolanaSubmissionGate {

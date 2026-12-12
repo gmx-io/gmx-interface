@@ -10,7 +10,7 @@ import { setAbFlagEnabled } from "config/ab";
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
-import { solanaActiveSession } from "lib/solana/activeSession";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 
 import { LiquidityOperations } from "../liquidityOperations";
 import { getGmsolLiquiditySubmission, saveGmsolLiquiditySubmission } from "../liquiditySubmission";

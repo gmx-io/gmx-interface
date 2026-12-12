@@ -492,7 +492,7 @@ msgstr "자주 묻는 질문"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order updated"
-msgstr ""
+msgstr "주문이 업데이트되었습니다"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Approve {depositTokenSymbol}"
@@ -568,7 +568,7 @@ msgstr "Market Increase 만료됨"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
-msgstr ""
+msgstr "거래 데이터를 불러올 수 없습니다"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Percentage"
@@ -1251,7 +1251,7 @@ msgstr "펀딩 감소 계수"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order submission status unknown. Check the transaction before retrying."
-msgstr ""
+msgstr "주문 제출 상태를 알 수 없습니다. 다시 시도하기 전에 트랜잭션을 확인하세요."
 
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "STIP.b retroactive bonus"
@@ -1355,7 +1355,7 @@ msgstr "가격 변동이 심합니다. <0>허용 슬리피지를 높이십시오
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "{chartHeight} pixels"
-msgstr ""
+msgstr "{chartHeight} 픽셀"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
@@ -1508,6 +1508,10 @@ msgstr "관련 트랜잭션 파싱 실패:"
 msgid "to {0}"
 msgstr "{0}(으)로"
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with email"
+msgstr "이메일로 계속"
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Seamless trading with Express reliability"
 msgstr "Express의 안정성을 갖춘 매끄러운 트레이딩"
@@ -1617,7 +1621,7 @@ msgstr "Gas 잔액이 부족합니다. ETH를 추가로 입금하십시오."
 msgid "Wrap SOL"
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Solana is unavailable right now"
-msgstr ""
+msgstr "현재 Solana를 사용할 수 없습니다"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution fee is too low for current network costs"
@@ -1670,7 +1674,7 @@ msgstr "{0} 수량"
 
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 msgid "Price impact and fees from your trade."
-msgstr ""
+msgstr "거래의 가격 영향 및 수수료."
 
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
@@ -1770,7 +1774,7 @@ msgstr "스마트 컨트랙트"
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Connect the wallet that owns this position"
-msgstr ""
+msgstr "이 포지션을 보유한 지갑을 연결하십시오"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSelectorField.tsx
 msgid "Existing position uses {0} collateral. If executed, this order will create a separate position. <0>Switch to {1} collateral</0>"
@@ -1930,7 +1934,7 @@ msgstr "나머지 공급량"
 #: src/domain/gmsol/pools/GmsolLiquidityController.tsx
 #: src/domain/gmsol/pools/liquidityErrorMessage.ts
 msgid "Solana trading is unavailable"
-msgstr ""
+msgstr "Solana 거래를 사용할 수 없습니다"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposited"
@@ -2723,7 +2727,7 @@ msgstr "코드가 즉시 활성화됩니다! 거래자들과 공유하면 그들
 
 #: src/domain/solana/transfers/validation.ts
 msgid "Leave at least {0} SOL in your wallet"
-msgstr ""
+msgstr "지갑에 최소 {0} SOL을 남겨 두십시오"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Max profit limit reached. Current: {pnlToPoolFactorText}, max: {maxPnlFactorText}"
@@ -3026,6 +3030,11 @@ msgstr "마켓 마감. 이 주문은 마켓이 다시 열린 후에만 체결됩
 #: src/components/TradeHistory/TradeHistoryRow/utils/swap.ts
 msgid "Execution price for the order"
 msgstr "주문 체결가"
+
+#: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
+#: src/components/GmxAccountModal/MainView.tsx
+msgid "Change wallet"
+msgstr "지갑 변경"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Market temporarily disabled"
@@ -3526,7 +3535,7 @@ msgstr "펀딩 APR"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Edit existing TP/SL orders in the positions list"
-msgstr ""
+msgstr "포지션 목록에서 기존 TP/SL 주문 편집"
 
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
@@ -3726,7 +3735,7 @@ msgstr "수신자가 내 지갑과 동일합니다"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "The order changed. Review it again before submitting."
-msgstr ""
+msgstr "주문이 변경되었습니다. 제출하기 전에 다시 확인하십시오."
 
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "Onchain revenue in stablecoins — your own builder<0/>fee plus a cut of GMX's fees, every time someone trades<1/>through you"
@@ -3850,7 +3859,7 @@ msgstr "선택한 기간 동안 거래 내역이 없습니다"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Connect Wallet"
-msgstr ""
+msgstr "지갑 연결"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -3918,7 +3927,7 @@ msgstr "오픈 포지션"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Invalid Solana wallet account"
-msgstr ""
+msgstr "유효하지 않은 Solana 지갑 계정"
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Blockchain gas fee (not GMX-specific). Doesn't impact your margin."
@@ -4299,7 +4308,7 @@ msgstr "{wrappedNativeTokenSymbol}을(를) <0>입금</0>하거나 <1>구매</1>�
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order cannot be changed on Solana"
-msgstr ""
+msgstr "이 주문은 Solana에서 변경할 수 없습니다"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting {offerAmount} to {0}"
@@ -4327,7 +4336,7 @@ msgstr "최대 대여 가능 영향 USD"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Previous order request"
-msgstr ""
+msgstr "이전 주문 요청"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "<0>Buying {0}{1}<1>{poolName}</1></0> <2>with {offerAmount}</2>"
@@ -4369,7 +4378,7 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Check transaction status"
-msgstr ""
+msgstr "트랜잭션 상태 확인"
 
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double exposure: long {indexSymbol} from position + long {collateralSymbol} from collateral. Liquidation price varies with {collateralSymbol} price."
@@ -4649,7 +4658,7 @@ msgstr "친구 또는 커뮤니티와 추천 코드를 공유하십시오 —<0/
 
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Checking transaction status..."
-msgstr ""
+msgstr "트랜잭션 상태 확인 중..."
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -4981,7 +4990,7 @@ msgstr "출시 부스트 (목표)"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Another order request is in progress. Check your wallet"
-msgstr ""
+msgstr "다른 주문 요청이 진행 중입니다. 지갑을 확인하세요"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Banners"
@@ -5104,7 +5113,7 @@ msgstr "프로토콜 수수료의 27%가 트레저리에 적립되고 있으며,
 
 #: src/components/GmxAccountModal/SolanaWalletSendView.tsx
 msgid "Reserves the network fee and {0} SOL for your wallet"
-msgstr ""
+msgstr "지갑을 위해 네트워크 수수료와 {0} SOL을 예약합니다"
 
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Long..."
@@ -5120,7 +5129,7 @@ msgstr "포지션을 찾을 수 없습니다. 이미 종료되었을 수 있습�
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Canceled by you"
-msgstr ""
+msgstr "사용자가 취소했습니다"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Trading"
@@ -5271,7 +5280,7 @@ msgstr "바이백"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The transaction expired before it landed. Nothing was executed."
-msgstr ""
+msgstr "트랜잭션이 처리되기 전에 만료되었습니다. 아무것도 실행되지 않았습니다."
 
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Ready to withdraw"
@@ -5399,7 +5408,7 @@ msgstr "전송 중..."
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Drag to resize. Double-click to reset."
-msgstr ""
+msgstr "드래그하여 크기를 조정하십시오. 두 번 클릭하면 초기화됩니다."
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -5537,7 +5546,7 @@ msgstr ""
 
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Bar + cumulative line"
-msgstr "막대 + 누적 합계 라인"
+msgstr "네트워크 수수료를 추정할 수 없습니다. 다시 시도하십시오"
 
 #: src/components/MarketStats/MarketGraphs.tsx
 #: src/components/MarketStats/SolanaPoolGraphs.tsx
@@ -5815,7 +5824,7 @@ msgstr "Stargate가 현재 {networkName}에서의 {tokenSymbol} 전송을 받지
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Turn on \"Set acceptable price impact\" in settings to edit this order on Solana"
-msgstr ""
+msgstr "Solana에서 이 주문을 편집하려면 설정에서 \"허용 가격 영향 설정\"을 켜세요"
 
 #: src/components/PositionSeller/rows/AllowedSlippageRow.tsx
 #: src/components/TradeBox/TradeBoxRows/AllowedSlippageRow.tsx
@@ -5888,7 +5897,7 @@ msgstr "레버리지"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The wallet request timed out. Nothing was sent."
-msgstr ""
+msgstr "지갑 요청이 시간 초과되었습니다. 아무것도 전송되지 않았습니다."
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 msgid "Accrued price impact rebates"
@@ -6119,7 +6128,7 @@ msgstr "제출 중..."
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient is a program account"
-msgstr ""
+msgstr "수신자는 프로그램 계정입니다"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Estimated time: ~5 min"
@@ -6127,7 +6136,7 @@ msgstr "예상 시간: ~5분"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Orders with a callback cannot be changed on Solana yet"
-msgstr ""
+msgstr "콜백이 있는 주문은 아직 Solana에서 변경할 수 없습니다"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/VestModal.tsx
 msgid "GLP vault"
@@ -6202,7 +6211,7 @@ msgstr "수신자 주소 입력"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Select wallet balance to trade on Solana"
-msgstr ""
+msgstr "Solana에서 거래하려면 지갑 잔액을 선택하세요"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
@@ -6362,7 +6371,7 @@ msgstr "{longOrShort} 포지션은 펀딩 수수료 또는 차입 수수료를 �
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient is a token account. Enter the wallet address instead"
-msgstr ""
+msgstr "수신자가 토큰 계정입니다. 지갑 주소를 입력하세요"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "The receive-token swap may be skipped: liquidity may be insufficient when the order triggers. The decrease still executes and you receive the collateral token unswapped."
@@ -6696,7 +6705,7 @@ msgstr "이 작업은 비활성화되어 있습니다"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
-msgstr ""
+msgstr "이 주문은 더 이상 열려 있지 않습니다"
 
 #: src/domain/synthetics/claims/useClaimFundsTransactionCallback.tsx
 msgid "Processing claim..."
@@ -7110,7 +7119,7 @@ msgstr "자금이 곧 GMX Account에 입금됩니다"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Not sent: {title}. {reason}"
-msgstr ""
+msgstr "전송되지 않음: {title}. {reason}"
 
 #: src/domain/stats/statsPage/statsPageData.ts
 msgid "GMX staking rewards"
@@ -7187,6 +7196,10 @@ msgstr "풀 최대 롱 USD 입금 한도"
 msgid "Net value"
 msgstr "순가치"
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with X"
+msgstr "X로 계속"
+
 #: src/pages/Stats/statsTabs.ts
 msgid "Cash and stable pools"
 msgstr "현금 및 스테이블 풀"
@@ -7195,7 +7208,7 @@ msgstr "현금 및 스테이블 풀"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to prepare order"
-msgstr ""
+msgstr "주문을 준비할 수 없습니다"
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Earn/EarnPageLayout.tsx
@@ -7254,7 +7267,7 @@ msgstr "<0>{walletName}은(는) {0}에서 사용할 수 없습니다</0><1/><2>{
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Receive the position's collateral token on Solana"
-msgstr ""
+msgstr "Solana에서 포지션의 담보 토큰 받기"
 
 #: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Execution fee"
@@ -7387,7 +7400,7 @@ msgstr "{markets} 거래가 USDG 풀로 이전 중입니다"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Amount is below the rent-exempt minimum for a new Solana account"
-msgstr ""
+msgstr "금액이 새 Solana 계정의 렌트 면제 최소 금액보다 적습니다"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Invalid oracle price"
@@ -7583,6 +7596,10 @@ msgstr "SL 가격"
 msgid "Staking only available on {chainNames}. Switch networks to continue."
 msgstr "스테이킹은 {chainNames}에서만 가능합니다. 계속하려면 네트워크를 전환하십시오."
 
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Embedded wallet"
+msgstr "내장 지갑"
+
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Links"
 msgstr "링크"
@@ -7602,7 +7619,7 @@ msgstr "수령이 완료되었습니다"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and any wrapped SOL is now WSOL in your wallet. Submit again to place the order."
-msgstr ""
+msgstr "계정이 준비되었으며 래핑된 SOL이 이제 지갑의 WSOL입니다. 다시 제출하여 주문하세요."
 
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Open in explorer"
@@ -8551,7 +8568,7 @@ msgstr "TWAP 스왑 파트 업데이트"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The wallet did not answer; try again"
-msgstr ""
+msgstr "지갑이 응답하지 않았습니다. 다시 시도하십시오"
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Good fit"
@@ -8613,7 +8630,7 @@ msgstr "손절매 가격은 기준가보다 높게 설정해야 합니다"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit again to place the order."
-msgstr ""
+msgstr "계정이 준비되었으며 이 주문의 SOL이 이제 지갑의 WSOL입니다. 지불이 WSOL로 설정되었습니다. 다시 제출하여 주문하세요."
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
@@ -8834,6 +8851,10 @@ msgstr "구매 주문 취소됨"
 #: src/components/SideNav/SupportChatNavItem.tsx
 msgid "Support"
 msgstr "지원"
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with passkey"
+msgstr "패스키로 계속"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 #: src/components/Referrals/shared/charts/GmxBarChart.tsx
@@ -9293,6 +9314,10 @@ msgstr "출시"
 msgid "DeFi portfolio tracker"
 msgstr "DeFi 포트폴리오 트래커"
 
+#: src/context/ConnectModalContext/ConnectModalContext.tsx
+msgid "Could not connect wallet. Please try again."
+msgstr "지갑을 연결할 수 없습니다. 다시 시도해 주세요."
+
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -9422,6 +9447,10 @@ msgstr "GMX 공지사항 및 업데이트"
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "On USDG pools, Stop Market orders hold USDG. Your USDC converts first, then you sign the order."
 msgstr "USDG 풀에서는 스탑 마켓 주문이 USDG를 보유합니다. 먼저 USDC가 변환된 후 주문에 서명합니다."
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with Discord"
+msgstr "Discord로 계속"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Edit TP/SL size"
@@ -9643,7 +9672,7 @@ msgstr "스왑 디버그"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer expired; review it again"
-msgstr ""
+msgstr "전송이 만료되었습니다. 다시 확인하십시오"
 
 #: src/components/Claims/ClaimableCard.tsx
 msgid "Positive funding fees ready to claim.<0/><1/>Available after changing position size, adjusting collateral, or clicking \"Settle\"."
@@ -9677,7 +9706,7 @@ msgstr "끄기"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The recipient token account is not valid for this mint"
-msgstr ""
+msgstr "수신자의 토큰 계정이 이 민트에 유효하지 않습니다"
 
 #: src/components/NetRateChart/NetRateChart.tsx
 msgid "Rate history available from {historyStartDate}."
@@ -10011,7 +10040,7 @@ msgstr "{BLOCKCHAIN_COUNT}개 블록체인에서"
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Order owner and receivers must be the wallet"
-msgstr ""
+msgstr "주문 소유자와 수신자는 지갑이어야 합니다"
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
@@ -10751,11 +10780,11 @@ msgstr "30분 통화 예약"
 #: src/domain/gmsol/pools/GmsolLiquidityController.tsx
 #: src/domain/gmsol/pools/liquidityErrorMessage.ts
 msgid "Insufficient token balance"
-msgstr ""
+msgstr "토큰 잔액 부족"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order outcome not confirmed. Check the transaction for updates."
-msgstr ""
+msgstr "주문 결과가 확인되지 않았습니다. 업데이트는 트랜잭션을 확인하세요."
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/TokenSelector/MultichainTokenSelector.tsx
@@ -11240,7 +11269,7 @@ msgstr "숏 미결제약정 준비금 비율"
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Resize chart"
-msgstr ""
+msgstr "차트 크기 조정"
 
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/Errors/getContractErrorMessage.ts
@@ -11875,7 +11904,7 @@ msgstr "확대/축소 초기화"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer failed. Try again"
-msgstr ""
+msgstr "전송에 실패했습니다. 다시 시도하십시오"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Some of your staked tokens are still reserved in the GMX vault. Withdraw from the GMX vault or stake more GMX first."
@@ -12163,7 +12192,7 @@ msgstr "출금 불가"
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This order type is not supported on Solana"
-msgstr ""
+msgstr "이 주문 유형은 Solana에서 지원되지 않습니다"
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "It accrues to the code owner ({0})."
@@ -12299,7 +12328,7 @@ msgstr "출금 오류"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Invalid wallet signature"
-msgstr ""
+msgstr "유효하지 않은 지갑 서명"
 
 #: landing/src/pages/Home/HeroSection/HeroSection.tsx
 msgid "Decentralised permissionless on-chain exchange with deep liquidity and low costs, live since 2021"
@@ -12830,7 +12859,7 @@ msgstr "<0>75.5%의 다수 투표로 GMX는 멀티체인 확장을 위한 메시
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Unable to read the token balance"
-msgstr ""
+msgstr "토큰 잔액을 읽을 수 없습니다"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting submitted"
@@ -13062,7 +13091,7 @@ msgstr "지갑에서 아직 트랜잭션을 확인하지 않았습니다. 중복
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "Not enough SOL to send this transfer"
-msgstr ""
+msgstr "이 전송을 보내기 위한 SOL이 부족합니다"
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
@@ -13172,6 +13201,10 @@ msgstr "주문 키:"
 #: src/pages/Stats/StatsOverview.tsx
 msgid "30d daily avg"
 msgstr "30일 일평균"
+
+#: src/context/ConnectModalContext/PrivyEmbeddedWalletButton.tsx
+msgid "Continue with Google"
+msgstr "Google로 계속"
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -13416,7 +13449,7 @@ msgstr "GMX 거래 수수료의 최대 25%가 직접 지급됩니다"
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 msgid "Unable to load wallet balances"
-msgstr ""
+msgstr "지갑 잔액을 불러올 수 없습니다"
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Insufficient liquidity in WETH-USDC pool. Choosing a different pool creates a new position."
@@ -13492,7 +13525,7 @@ msgstr "블록"
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Pay with the selected collateral token"
-msgstr ""
+msgstr "선택한 담보 토큰으로 지불"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -13609,7 +13642,7 @@ msgstr "스왑 가격 영향"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "No token account for this mint in the connected wallet"
-msgstr ""
+msgstr "연결된 지갑에 이 민트의 토큰 계정이 없습니다"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Two revenue streams."
@@ -13627,7 +13660,7 @@ msgstr "시프트 요청을 실행하는 중..."
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Review your TP/SL orders"
-msgstr ""
+msgstr "TP/SL 주문 검토"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Convert {tokenSymbol} to {nativeTokenSymbol}"
@@ -13810,7 +13843,7 @@ msgstr "네트워크 선택"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Solana market calculations are unavailable"
-msgstr ""
+msgstr "Solana 시장 계산을 사용할 수 없습니다"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Error simulating claim"
@@ -14020,7 +14053,7 @@ msgstr "조건가"
 
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{pools} {verb} being delisted. Withdraw your liquidity by {date}."
-msgstr ""
+msgstr "{pools}은(는) {verb} 상장 폐지됩니다. {date}까지 유동성을 출금하십시오."
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Set max withdrawal"
@@ -14274,7 +14307,7 @@ msgstr "베스팅된 GLP가 출금되지 않음"
 
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "This collateral token is not supported for trading yet"
-msgstr ""
+msgstr "이 담보 토큰은 아직 거래가 지원되지 않습니다"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Become a market maker"
@@ -14303,7 +14336,7 @@ msgstr "예, {chosenLabel}을(를) 기본값으로 설정합니다"
 
 #: src/components/DelistingExitAnnouncements/delistingExitAnnouncementsLogic.ts
 msgid "{markets} {verb} being delisted. Close your existing {positionNoun} by {date}, as remaining positions may be auto-closed."
-msgstr ""
+msgstr "{markets}은(는) {verb} 상장 폐지됩니다. 남은 포지션은 자동으로 종료될 수 있으므로 {date}까지 기존 {positionNoun}을(를) 종료하십시오."
 
 #: src/components/Errors/errorToasts.tsx
 msgid "Execution fee validation failed.<0/><1/>{suggestText}"
@@ -14530,7 +14563,7 @@ msgstr "추천 코드가 업데이트되었습니다"
 
 #: src/domain/solana/transfers/errorMessages.ts
 msgid "The transfer was submitted. Check its status before sending again"
-msgstr ""
+msgstr "전송이 제출되었습니다. 다시 보내기 전에 상태를 확인하십시오"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
@@ -15293,7 +15326,7 @@ msgstr "범위 끝"
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Order request failed"
-msgstr ""
+msgstr "주문 요청 실패"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "short"
@@ -15591,7 +15624,7 @@ msgstr "최소 포지션 규모"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "SLOT"
-msgstr ""
+msgstr "SLOT"
 
 #: src/components/HistoryExport/HistoryExportModal.tsx
 msgid "GMX detailed CSV"
@@ -15677,7 +15710,7 @@ msgstr "파생상품 포트폴리오 트래커"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "The order could not be executed"
-msgstr ""
+msgstr "주문을 실행할 수 없습니다"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Notifications aren't saved, so there's no history"
@@ -15915,7 +15948,7 @@ msgstr "조건가를 기준가보다 낮게 설정하십시오"
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Select a position"
-msgstr ""
+msgstr "포지션 선택"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Active management"

@@ -531,7 +531,7 @@ describe("PositionSeller pending quote target", () => {
       import("domain/gmsol/orderActions/__tests__/orderBatchScenario"),
       import("domain/gmsol/transactions/GmsolOrderSubmitter"),
       import("domain/gmsol/transactions/pendingSubmission"),
-      import("lib/solana/activeSession"),
+      import("lib/wallets/activeSolanaSession"),
       import("lib/wallets/solanaWalletSession"),
     ]);
     const check = mode === "pending Check";
@@ -541,6 +541,8 @@ describe("PositionSeller pending quote target", () => {
       signTransaction: check ? undefined : io.walletAction,
       isRestoring: false,
       disconnect: undefined,
+      wallets: [],
+      ready: false,
       rememberConnectedWallet: vi.fn(),
     };
     const state = createMockSyntheticsState({

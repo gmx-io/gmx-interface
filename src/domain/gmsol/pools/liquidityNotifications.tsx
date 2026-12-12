@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import { helperToast } from "lib/helperToast";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
-import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 
 import { StatusNotification } from "components/StatusNotification/StatusNotification";
 import { useToastAutoClose } from "components/StatusNotification/useToastAutoClose";

@@ -22,7 +22,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
-import { solanaActiveSession } from "lib/solana/activeSession";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { copySolanaBytes } from "lib/solana/bytes";
 
 import { decodeGmsolTransaction } from "../../transactions/validateTransaction";

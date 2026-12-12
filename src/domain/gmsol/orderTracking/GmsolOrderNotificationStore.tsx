@@ -6,7 +6,7 @@ import type { GmsolOrderTrackingRequest } from "domain/gmsol/transactions/sendOr
 import { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { helperToast } from "lib/helperToast";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
-import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 import type { GmxApiSdk } from "sdk/clients/v2";
 
 import { SolanaOrderStatusNotification } from "components/StatusNotification/SolanaOrderStatusNotification";

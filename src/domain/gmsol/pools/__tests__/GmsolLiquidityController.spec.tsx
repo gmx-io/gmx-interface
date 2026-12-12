@@ -6,7 +6,7 @@ import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import type { PoolLiquidityFormState } from "domain/gmsol/pools/poolLiquidityForm";
 import { Mode, Operation } from "domain/synthetics/markets/types";
-import { solanaActiveSession } from "lib/solana/activeSession";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 
 import { GmsolInsufficientSolError } from "../../transactions/errors";
 import GmsolLiquidityController from "../GmsolLiquidityController";

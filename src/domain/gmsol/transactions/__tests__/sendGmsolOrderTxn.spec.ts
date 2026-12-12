@@ -15,7 +15,7 @@ import { order } from "./orderFixtures";
 
 const session = vi.hoisted(() => ({ owner: "owner" }));
 const state = vi.hoisted(() => ({ busy: false, record: undefined as PendingGmsolSubmission | undefined }));
-vi.mock("lib/solana/activeSession", () => ({ solanaActiveSession: { getSession: () => session } }));
+vi.mock("lib/wallets/activeSolanaSession", () => ({ solanaActiveSession: { getSession: () => session } }));
 vi.mock("../GmsolOrderSubmitter", () => ({ getIsGmsolOrderSubmitting: () => state.busy }));
 vi.mock("../pendingSubmission", () => ({ getPendingGmsolSubmission: () => state.record }));
 
