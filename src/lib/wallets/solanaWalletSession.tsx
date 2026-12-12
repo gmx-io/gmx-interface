@@ -36,10 +36,9 @@ export type SolanaWalletList = {
 };
 
 export type SolanaWalletSession = {
-  walletId?: string;
   address: string | undefined;
   /** Name of the connected wallet (e.g. Phantom). */
-  walletId: string | undefined;
+  walletId?: string;
   disconnect: (() => Promise<void>) | undefined;
   isRestoring: boolean;
   selection?: SolanaWalletSelection;
