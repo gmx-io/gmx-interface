@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "react-router-dom";
 import type { Address } from "viem";
 
+import { getIsFlagEnabled } from "config/ab";
 import { ContractsChainId } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getNetworkFeatures } from "config/features";
@@ -107,6 +108,15 @@ const StatsPage = () => (
   </Suspense>
 );
 
+const LazyWrappedPage = lazy(() =>
+  import("pages/Wrapped/WrappedPage").then((module) => ({ default: module.WrappedPage }))
+);
+const WrappedPage = () => (
+  <Suspense fallback={null}>
+    <LazyWrappedPage />
+  </Suspense>
+);
+
 // EVM features a user reaches by switching the network. /jobs, /ecosystem, /announcements and /parsetx
 // are not listed on purpose (TRD-142): on Solana they render the 404 like unknown paths.
 const EVM_ONLY_PAGE_PATHS = [
@@ -160,6 +170,11 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
       <Route exact path="/rpc-debug">
         <RpcDebugPage />
       </Route>
+      {getIsFlagEnabled("wrapped2026") && (
+        <Route exact path="/wrapped">
+          <WrappedPage />
+        </Route>
+      )}
       <Route path={EVM_ONLY_PAGE_PATHS}>
         <EvmNetworksOnlyNotice />
       </Route>
@@ -208,6 +223,11 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       <Route exact path="/stats">
         <StatsPage />
       </Route>
+      {getIsFlagEnabled("wrapped2026") && (
+        <Route exact path="/wrapped">
+          <WrappedPage />
+        </Route>
+      )}
       <Route exact path="/monitor">
         <SyntheticsStats />
       </Route>

@@ -24,6 +24,7 @@ import { useDelistingExitAnnouncements } from "components/DelistingExitAnnouncem
 import { useTargetedAnnouncement } from "components/TargetedAnnouncement/useTargetedAnnouncement";
 import { UsdgPoolsAnnouncement } from "components/UsdgPoolsAnnouncement/UsdgPoolsAnnouncement";
 import { USDG_POOLS_ANNOUNCEMENT_CAMPAIGN } from "components/UsdgPoolsAnnouncement/usdgPoolsAnnouncementCampaign";
+import { useWrappedAnnouncement, WrappedAnnouncement } from "components/Wrapped/WrappedAnnouncement";
 
 import { useWhatsNewAnnouncements } from "./useWhatsNewAnnouncements";
 import { WhatsNewToast } from "./WhatsNewToast";
@@ -56,10 +57,12 @@ function EvmAnnouncementToasts({
   isAnnouncementsPage,
   appUpdate,
   uiFlagEvents,
+  wrappedMessages,
 }: {
   isAnnouncementsPage: boolean;
   appUpdate: TopRightMessage | undefined;
   uiFlagEvents: ActiveUiFlagEvent[];
+  wrappedMessages: TopRightMessage[];
 }) {
   const isWalletInitializing = useIsWalletInitializing();
   const { isLoading: isUiFlagsLoading } = useUiFlagsRequest();
@@ -92,11 +95,11 @@ function EvmAnnouncementToasts({
     })),
     ...(closingPoolsLp.notice
       ? [
-        {
-          key: "closing-pools-lp",
-          node: <ClosingPoolsLpNoticeBanner notice={closingPoolsLp.notice} onDismiss={closingPoolsLp.dismiss} />,
-        },
-      ]
+          {
+            key: "closing-pools-lp",
+            node: <ClosingPoolsLpNoticeBanner notice={closingPoolsLp.notice} onDismiss={closingPoolsLp.dismiss} />,
+          },
+        ]
       : []),
   ];
 
@@ -107,6 +110,7 @@ function EvmAnnouncementToasts({
     ...(balancerProgram.isVisible
       ? [{ key: "balancer-program", node: <BalancerProgramAnnouncement onDismiss={balancerProgram.dismiss} /> }]
       : []),
+    ...wrappedMessages,
   ];
 
   const appHints: TopRightMessage[] = [
@@ -135,13 +139,18 @@ export function WhatsNewToastContainer() {
   const { isVisible: isAppUpdateVisible, dismiss: dismissAppUpdate, applyUpdate, reportShown } = useAppUpdateBanner();
   const appUpdate: TopRightMessage | undefined = isAppUpdateVisible
     ? {
-      key: "app-update",
-      node: <AppUpdateCard onShow={reportShown} onClose={dismissAppUpdate} onReload={applyUpdate} />,
-    }
+        key: "app-update",
+        node: <AppUpdateCard onShow={reportShown} onClose={dismissAppUpdate} onReload={applyUpdate} />,
+      }
     : undefined;
   const uiFlagEvents = useUiFlagEvents();
+  const wrappedAnnouncement = useWrappedAnnouncement();
+  const wrappedMessages: TopRightMessage[] = wrappedAnnouncement.isVisible
+    ? [{ key: "wrapped", node: <WrappedAnnouncement onDismiss={wrappedAnnouncement.dismiss} /> }]
+    : [];
   const solanaMessages: TopRightMessage[] = [
     ...uiFlagEvents.filter(isOutageWarning).map(toUiFlagEventMessage),
+    ...wrappedMessages,
     ...(appUpdate ? [appUpdate] : []),
     ...uiFlagEvents.filter((event) => !isOutageWarning(event)).map(toUiFlagEventMessage),
   ];
@@ -182,6 +191,7 @@ export function WhatsNewToastContainer() {
             isAnnouncementsPage={isAnnouncementsPage}
             appUpdate={appUpdate}
             uiFlagEvents={uiFlagEvents}
+            wrappedMessages={wrappedMessages}
           />
         )}
       </div>

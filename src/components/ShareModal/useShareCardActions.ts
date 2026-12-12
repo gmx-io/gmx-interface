@@ -65,7 +65,7 @@ export function useShareCardActions({
         shareAffiliateCode.success && shareAffiliateCode.code
           ? getReferralCodeLinkParam(shareAffiliateCode.code)
           : undefined;
-      return getShareURL(imageInfo.id, ref);
+      return getShareURL(imageInfo.id, ref, source === "wrapped" ? "wrapped" : undefined);
     } catch {
       setUploadError(t`Image generation failed. Refresh and try again.`);
       return undefined;
@@ -73,7 +73,7 @@ export function useShareCardActions({
       element.classList.remove("image-capture-in-progress");
       finishOperation();
     }
-  }, [cardRef, finishOperation, shareAffiliateCode, startOperation]);
+  }, [cardRef, finishOperation, shareAffiliateCode, source, startOperation]);
 
   const handleCopyImage = useCallback(async () => {
     const element = cardRef.current;
@@ -138,5 +138,28 @@ export function useShareCardActions({
     window.open(tweetLink, "_blank", "noopener,noreferrer");
   }, [hasReferralCode, onShareAction, source, tweetText, uploadAndGetShareUrl]);
 
-  return { isUploading, uploadError, handleCopy, handleCopyImage, handleShareTwitter };
+  const handleShareTelegram = useCallback(async () => {
+    onShareAction?.();
+    userAnalytics.pushEvent<SharePositionActionEvent>(
+      {
+        event: "SharePositionAction",
+        data: {
+          action: "ShareTelegram",
+          source,
+          hasReferralCode,
+        },
+      },
+      { instantSend: true }
+    );
+
+    const url = await uploadAndGetShareUrl();
+    if (!url) {
+      return;
+    }
+
+    const telegramLink = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(tweetText)}`;
+    window.open(telegramLink, "_blank", "noopener,noreferrer");
+  }, [hasReferralCode, onShareAction, source, tweetText, uploadAndGetShareUrl]);
+
+  return { isUploading, uploadError, handleCopy, handleCopyImage, handleShareTwitter, handleShareTelegram };
 }

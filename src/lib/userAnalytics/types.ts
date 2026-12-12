@@ -270,7 +270,12 @@ export type SharePositionClickEvent = {
   };
 };
 
-export type SharePositionActionSource = "auto-prompt" | "positions-list" | "trade-history-list" | "account-dashboard";
+export type SharePositionActionSource =
+  | "auto-prompt"
+  | "positions-list"
+  | "trade-history-list"
+  | "account-dashboard"
+  | "wrapped";
 
 export type SharePositionActionEvent = {
   event: "SharePositionAction";
@@ -280,6 +285,8 @@ export type SharePositionActionEvent = {
       | "CopyImage"
       | "ShareImage"
       | "ShareTwitter"
+      | "ShareTelegram"
+      | "SaveImage"
       | "PromptShown"
       | "PromptClose"
       | "ReferralCodeCreated";
@@ -287,6 +294,17 @@ export type SharePositionActionEvent = {
     hasReferralCode?: boolean;
     doNotShowAgain?: boolean;
   };
+};
+
+export type WrappedWishEvent = {
+  event: "WrappedWish";
+  data: {
+    /** the first part of the wish; longer wishes go on in `wish_2`, `wish_3`… */
+    wish: string;
+    wishParts: number;
+    year: number;
+    population: "evm" | "solana";
+  } & Record<`wish_${number}`, string>;
 };
 
 export type ReferralCreateCodeEvent = {

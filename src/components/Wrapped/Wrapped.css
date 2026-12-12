@@ -1,0 +1,165 @@
+.wrapped-gradient-text {
+  background: radial-gradient(ellipse at 50% 30%, #f7f8ff 0%, #c6cdff 50%, #95a2fe 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(250, 250, 250, 0.24));
+}
+
+.wrapped-positive-text {
+  background: radial-gradient(ellipse at 50% 30%, #f3fffa 0%, #b6f5dc 50%, #6ee7b7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(250, 250, 250, 0.24));
+}
+
+/* background-clip: text paints only inside the padding box, and the tight line-height and negative tracking leave
+   descenders, accents and the last glyph's edge outside it. The padding grows that box and the margin gives the room back */
+.wrapped-gradient-text,
+.wrapped-positive-text {
+  padding: 0.15em 0.1em;
+  margin: -0.15em -0.1em;
+}
+
+.wrapped-progress-fill {
+  animation-name: wrapped-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes wrapped-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.wrapped-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.wrapped-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #eef0ff;
+  box-shadow: 0 0 12px rgba(250, 250, 250, 0.4);
+  cursor: grab;
+}
+
+.wrapped-slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 9999px;
+  background: #eef0ff;
+  box-shadow: 0 0 12px rgba(250, 250, 250, 0.4);
+  cursor: grab;
+}
+
+.wrapped-backdrop-layer {
+  position: absolute;
+  top: -6%;
+  left: -6%;
+  width: 112%;
+  height: 112%;
+  max-width: none;
+  object-fit: cover;
+  user-select: none;
+  will-change: transform, opacity;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+/* the first glow stays under the others so the card never goes black between fades */
+.wrapped-backdrop-layer:nth-child(1) {
+  animation-name: wrapped-backdrop-drift-a;
+  animation-duration: 10s;
+  animation-direction: alternate;
+  animation-delay: var(--wrapped-backdrop-start, 0ms);
+}
+
+/* the other glows take turns, 6 s apart, over an 18 s cycle */
+.wrapped-backdrop-layer:nth-child(n + 2) {
+  opacity: 0;
+  animation-duration: 13s, 18s;
+  animation-direction: alternate, normal;
+}
+
+.wrapped-backdrop-layer:nth-child(2) {
+  animation-name: wrapped-backdrop-drift-b, wrapped-backdrop-fade;
+  animation-delay: var(--wrapped-backdrop-start, 0ms);
+}
+
+.wrapped-backdrop-layer:nth-child(3) {
+  animation-name: wrapped-backdrop-drift-c, wrapped-backdrop-fade;
+  animation-delay: calc(var(--wrapped-backdrop-start, 0ms) - 6s);
+}
+
+.wrapped-backdrop-layer:nth-child(4) {
+  animation-name: wrapped-backdrop-drift-a, wrapped-backdrop-fade;
+  animation-delay: calc(var(--wrapped-backdrop-start, 0ms) - 12s);
+}
+
+/* up to 4.5% of the layer each way stays inside its 6% overhang, so the card edges stay covered */
+@keyframes wrapped-backdrop-drift-a {
+  from {
+    transform: translate3d(-3%, -4.5%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 4.5%, 0) scale(1.05);
+  }
+}
+
+@keyframes wrapped-backdrop-drift-b {
+  from {
+    transform: translate3d(3%, 4.5%, 0) scale(1.04);
+  }
+  to {
+    transform: translate3d(-3%, -4.5%, 0) scale(1);
+  }
+}
+
+@keyframes wrapped-backdrop-drift-c {
+  from {
+    transform: translate3d(-2%, 4%, 0) scale(1.05);
+  }
+  to {
+    transform: translate3d(3%, -4%, 0) scale(1);
+  }
+}
+
+@keyframes wrapped-backdrop-fade {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-backdrop-layer:nth-child(n) {
+    animation: none;
+  }
+
+  .wrapped-backdrop-layer:nth-child(n + 2) {
+    display: none;
+  }
+}
