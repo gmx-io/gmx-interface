@@ -37,10 +37,14 @@ describe("getWrappedSlides", () => {
     expect(getGuessKinds(cards).slice(0, 3)).toEqual(["daysActive", "winRate", "toolkit"]);
   });
 
-  it("ends with the closing card only when the summary is shown", () => {
-    expect(getWrappedSlides(sampleCards).at(-1)?.kind).toBe("closing");
+  it("ends with the wish and the closing card, the closing card only when the summary is shown", () => {
+    expect(
+      getWrappedSlides(sampleCards)
+        .slice(-2)
+        .map((slide) => slide.kind)
+    ).toEqual(["wish", "closing"]);
     expect(getWrappedSlides({ ...sampleCards, summary: { ...sampleCards.summary, show: false } }).at(-1)?.kind).toBe(
-      "tribe"
+      "wish"
     );
   });
 

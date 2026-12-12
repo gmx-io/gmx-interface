@@ -296,6 +296,15 @@ export type SharePositionActionEvent = {
   };
 };
 
+export type WrappedWishEvent = {
+  event: "WrappedWish";
+  data: {
+    wish: string;
+    year: number;
+    population: "evm" | "solana";
+  };
+};
+
 export type ReferralCreateCodeEvent = {
   event: "ReferralCodeAction";
   data: {

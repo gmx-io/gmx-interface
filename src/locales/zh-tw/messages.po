@@ -2263,6 +2263,10 @@ msgstr "我的手續費折扣如何套用？"
 msgid "Action(s)"
 msgstr "操作"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Skip"
+msgstr "略過"
+
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "1inch"
 msgstr "1inch"
@@ -5550,6 +5554,7 @@ msgstr "此保證金存入對應的倉位已平倉，但該存入訂單仍有效
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/Wrapped/WrappedWishView.tsx
 msgid "Send"
 msgstr "傳送"
 
@@ -6409,6 +6414,10 @@ msgstr "領取中..."
 msgid "<0><1>@GMX_IO</1> enters into a Data Partnership with Token Terminal. GMX is a leading permissionless perpetual exchange built on <2>@Arbitrum</2> and <3>@Avax</3>.</0><4>The protocol serves as a foundational liquidity baselayer for multichain DeFi.</4><5>With ~$280 billion in notional trading volume and counting, GMX recognized the need for reliable and data-driven stakeholder reporting.</5>"
 msgstr "<0><1>@GMX_IO</1> 與 Token Terminal 建立數據合作夥伴關係。GMX 是建構在 <2>@Arbitrum</2> 和 <3>@Avax</3> 上的領先無許可永續合約交易所。</0><4>該協議作為多鏈 DeFi 的基礎流動性底層。</4><5>GMX 的名義交易量已達約 2,800 億美元且持續增長，因此認識到需要可靠且數據驅動的利害關係人報告。</5>"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "What do you wish for GMX in {nextYear}?"
+msgstr "你對 {nextYear} 年的 GMX 有什麼願望？"
+
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/Earn/AdditionalOpportunities/OpportunityFilters.tsx
@@ -6856,6 +6865,10 @@ msgstr "額外 APR"
 msgid "Accumulating..."
 msgstr "累積中..."
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Show the full Wrapped story from test data"
+msgstr "使用測試資料顯示完整的 Wrapped 故事"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Not enough staked tokens. Stake {0} more GMX to deposit this amount, or deposit less."
 msgstr "已質押代幣不足。請再質押 {0} 個 GMX 以存入此數量，或減少存入數量。"
@@ -7109,6 +7122,10 @@ msgstr "找不到轉帳"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Insufficient {tokenInSymbol} balance"
 msgstr "{tokenInSymbol} 餘額不足"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Wish for {nextYear}"
+msgstr "{nextYear} 年願望"
 
 #: src/lib/useHasOutdatedUi.ts
 msgid "Page outdated. Refresh"
@@ -7663,6 +7680,10 @@ msgstr "tBTC LP 激勵"
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "PnL analysis"
 msgstr "PnL 分析"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "On its way to the GMX team"
+msgstr "正在送達 GMX 團隊"
 
 #: src/domain/synthetics/claims/useClaimFundsTransactionCallback.tsx
 msgid "Failed to claim funds"
@@ -9228,6 +9249,7 @@ msgstr "傳送方已從 GMX 歸屬期金庫提取所有代幣"
 #: src/components/Wrapped/WrappedShareSheet.tsx
 #: src/components/Wrapped/WrappedSlideView.tsx
 #: src/components/Wrapped/WrappedSlideView.tsx
+#: src/components/Wrapped/WrappedWishView.tsx
 msgid "Share"
 msgstr "分享"
 
@@ -10027,6 +10049,10 @@ msgstr "倉位將立即被清算。請減少提領金額。"
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 90d"
 msgstr "過去 90 天"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "New markets, a feature, a fix… the GMX team reads every wish"
+msgstr "新市場、新功能、修正… GMX 團隊會閱讀每一個願望"
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -14169,6 +14195,10 @@ msgstr "STIP.b LP 激勵"
 msgid "Limit Decrease"
 msgstr "Limit Decrease"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Your wish for GMX in {nextYear}"
+msgstr "你對 {nextYear} 年 GMX 的願望"
+
 #: src/components/GasPaymentTokenSelector/GasPaymentTokenSelector.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Gas payment token"
@@ -14544,6 +14574,10 @@ msgstr "淨值"
 #: src/components/PositionList/PositionList.tsx
 msgid "MARK PRICE"
 msgstr "標記價格"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Thank you"
+msgstr "謝謝"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "No — the API, SDK, and docs are open to everyone. Joining the program adds direct support and distribution on top."

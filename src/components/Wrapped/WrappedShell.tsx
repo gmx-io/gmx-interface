@@ -1,6 +1,6 @@
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import CloseIcon from "img/ic_close.svg?react";
 import bg1 from "img/wrapped/wrapped_bg_1.jpg";
@@ -15,6 +15,27 @@ export const WRAPPED_BACKGROUNDS = [bg1, bg2, bg3, bg4];
 
 export function getWrappedBackground(index: number) {
   return WRAPPED_BACKGROUNDS[index % WRAPPED_BACKGROUNDS.length];
+}
+
+// a screen change mounts a new backdrop: starting each one at the page's clock keeps the drift from jumping back
+const BACKDROP_START_MS = performance.now();
+
+/** One drifting backdrop for every screen; it does not change with the slide, so switching slides keeps it still */
+function WrappedBackdrop() {
+  const style = useMemo(() => ({ animationDelay: `${BACKDROP_START_MS - performance.now()}ms` }), []);
+
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+      <img src={bg1} alt="" className="wrapped-backdrop-layer" style={style} draggable={false} />
+      <img
+        src={bg4}
+        alt=""
+        className="wrapped-backdrop-layer wrapped-backdrop-layer-alt"
+        style={style}
+        draggable={false}
+      />
+    </div>
+  );
 }
 
 export function WrappedTopBar({ year, onClose }: { year: number; onClose?: () => void }) {
@@ -43,7 +64,6 @@ export function WrappedTopBar({ year, onClose }: { year: number; onClose?: () =>
 /** Full screen on mobile, a centered phone-sized card on desktop */
 export function WrappedShell({
   year,
-  backgroundIndex = 0,
   onClose,
   progress,
   children,
@@ -52,7 +72,6 @@ export function WrappedShell({
   className,
 }: {
   year: number;
-  backgroundIndex?: number;
   onClose?: () => void;
   progress?: ReactNode;
   children: ReactNode;
@@ -70,12 +89,7 @@ export function WrappedShell({
           className
         )}
       >
-        <img
-          src={getWrappedBackground(backgroundIndex)}
-          alt=""
-          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
-          draggable={false}
-        />
+        <WrappedBackdrop />
         <div className="relative flex flex-col gap-8 pl-12 pr-8 pt-12">
           {progress}
           <WrappedTopBar year={year} onClose={onClose} />

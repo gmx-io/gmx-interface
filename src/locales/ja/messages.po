@@ -2263,6 +2263,10 @@ msgstr "手数料割引はどのように適用されますか？"
 msgid "Action(s)"
 msgstr "アクション"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Skip"
+msgstr "スキップ"
+
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "1inch"
 msgstr "1inch"
@@ -5550,6 +5554,7 @@ msgstr "この証拠金入金のポジションは決済されましたが、入
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/Wrapped/WrappedWishView.tsx
 msgid "Send"
 msgstr "送信"
 
@@ -6409,6 +6414,10 @@ msgstr "請求中..."
 msgid "<0><1>@GMX_IO</1> enters into a Data Partnership with Token Terminal. GMX is a leading permissionless perpetual exchange built on <2>@Arbitrum</2> and <3>@Avax</3>.</0><4>The protocol serves as a foundational liquidity baselayer for multichain DeFi.</4><5>With ~$280 billion in notional trading volume and counting, GMX recognized the need for reliable and data-driven stakeholder reporting.</5>"
 msgstr "<0><1>@GMX_IO</1> が Token Terminal とデータパートナーシップを締結しました。GMX は <2>@Arbitrum</2> および <3>@Avax</3> 上に構築された、主要なパーミッションレス・パーペチュアル取引所です。</0><4>このプロトコルは、マルチチェーン DeFi の基盤となる流動性ベースレイヤーとして機能しています。</4><5>想定元本取引高が約2,800億ドルに達し、GMX は信頼性の高いデータ主導のステークホルダーレポーティングの必要性を認識しました。</5>"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "What do you wish for GMX in {nextYear}?"
+msgstr "{nextYear}年のGMXに何を望みますか？"
+
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/Earn/AdditionalOpportunities/OpportunityFilters.tsx
@@ -6856,6 +6865,10 @@ msgstr "ボーナスAPR"
 msgid "Accumulating..."
 msgstr "蓄積中..."
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Show the full Wrapped story from test data"
+msgstr "テストデータでWrappedストーリーをすべて表示"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Not enough staked tokens. Stake {0} more GMX to deposit this amount, or deposit less."
 msgstr "ステーク済みトークンが不足しています。この数量を入金するにはGMXをあと{0}ステークするか、入金額を減らしてください。"
@@ -7109,6 +7122,10 @@ msgstr "送金が見つかりません"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Insufficient {tokenInSymbol} balance"
 msgstr "{tokenInSymbol}の残高不足"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Wish for {nextYear}"
+msgstr "{nextYear}年への願い"
 
 #: src/lib/useHasOutdatedUi.ts
 msgid "Page outdated. Refresh"
@@ -7663,6 +7680,10 @@ msgstr "tBTC LP インセンティブ"
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "PnL analysis"
 msgstr "PnL 分析"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "On its way to the GMX team"
+msgstr "GMXチームに届けます"
 
 #: src/domain/synthetics/claims/useClaimFundsTransactionCallback.tsx
 msgid "Failed to claim funds"
@@ -9228,6 +9249,7 @@ msgstr "送信者はGMXベスティングボールトからすべてのトーク
 #: src/components/Wrapped/WrappedShareSheet.tsx
 #: src/components/Wrapped/WrappedSlideView.tsx
 #: src/components/Wrapped/WrappedSlideView.tsx
+#: src/components/Wrapped/WrappedWishView.tsx
 msgid "Share"
 msgstr "シェア"
 
@@ -10027,6 +10049,10 @@ msgstr "ポジションが直ちに清算されます。出金額を減らして
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 90d"
 msgstr "過去90日"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "New markets, a feature, a fix… the GMX team reads every wish"
+msgstr "新しいマーケット、機能、修正… GMXチームはすべての願いを読みます"
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -14169,6 +14195,10 @@ msgstr "STIP.b LPインセンティブ"
 msgid "Limit Decrease"
 msgstr "Limit Decrease"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Your wish for GMX in {nextYear}"
+msgstr "{nextYear}年のGMXへの願い"
+
 #: src/components/GasPaymentTokenSelector/GasPaymentTokenSelector.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Gas payment token"
@@ -14544,6 +14574,10 @@ msgstr "純価値"
 #: src/components/PositionList/PositionList.tsx
 msgid "MARK PRICE"
 msgstr "マーク価格"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Thank you"
+msgstr "ありがとうございます"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "No — the API, SDK, and docs are open to everyone. Joining the program adds direct support and distribution on top."

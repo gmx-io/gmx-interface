@@ -342,6 +342,8 @@ export function getWrappedSlideContent(kind: WrappedSlideKind, ctx: WrappedConte
         caption: tribe && shareBps !== null ? getTribeShareLine(tribe, formatWrappedBps(shareBps)) : undefined,
       };
     }
+    // the wish has no content of its own: its Share opens the summary
+    case WrappedSlideKind.Wish:
     case WrappedSlideKind.Closing:
       return {
         lead: t`My ${ctx.document.year} on GMX`,

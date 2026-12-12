@@ -268,8 +268,8 @@
       }
     },
     "tradingAge": {
-      "show": false,
-      "age": null,
+      "show": true,
+      "age": 31,
       "averageLeverageBps": 100000,
       "medianHoldSeconds": 50400,
       "stopLossShareBps": 7204

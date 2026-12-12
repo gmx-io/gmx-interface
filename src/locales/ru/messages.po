@@ -2263,6 +2263,10 @@ msgstr "Как применяется моя скидка на комиссию?
 msgid "Action(s)"
 msgstr "Действие(я)"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Skip"
+msgstr "Пропустить"
+
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "1inch"
 msgstr "1inch"
@@ -5550,6 +5554,7 @@ msgstr "Позиция этого депозита маржи была закр�
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
+#: src/components/Wrapped/WrappedWishView.tsx
 msgid "Send"
 msgstr "Отправить"
 
@@ -6409,6 +6414,10 @@ msgstr "Получение..."
 msgid "<0><1>@GMX_IO</1> enters into a Data Partnership with Token Terminal. GMX is a leading permissionless perpetual exchange built on <2>@Arbitrum</2> and <3>@Avax</3>.</0><4>The protocol serves as a foundational liquidity baselayer for multichain DeFi.</4><5>With ~$280 billion in notional trading volume and counting, GMX recognized the need for reliable and data-driven stakeholder reporting.</5>"
 msgstr "<0><1>@GMX_IO</1> заключает партнёрство по данным с Token Terminal. GMX — ведущая бессрочная биржа без разрешений, построенная на <2>@Arbitrum</2> и <3>@Avax</3>.</0><4>Протокол служит базовым уровнем ликвидности для мультичейн DeFi.</4><5>С условным объёмом торгов ~$280 млрд и более, GMX осознала необходимость надёжной аналитической отчётности для стейкхолдеров.</5>"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "What do you wish for GMX in {nextYear}?"
+msgstr "Чего вы хотите от GMX в {nextYear}?"
+
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/Earn/AdditionalOpportunities/OpportunityFilters.tsx
@@ -6856,6 +6865,10 @@ msgstr "Бонусный APR"
 msgid "Accumulating..."
 msgstr "Накапливается..."
 
+#: src/components/SettingsModal/DebugSettings.tsx
+msgid "Show the full Wrapped story from test data"
+msgstr "Показать полную историю Wrapped на тестовых данных"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Not enough staked tokens. Stake {0} more GMX to deposit this amount, or deposit less."
 msgstr "Недостаточно застейканных токенов. Застейкайте ещё {0} GMX, чтобы внести эту сумму, или внесите меньше."
@@ -7109,6 +7122,10 @@ msgstr "Перевод не найден"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Insufficient {tokenInSymbol} balance"
 msgstr "Недостаточный баланс {tokenInSymbol}"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Wish for {nextYear}"
+msgstr "Пожелание на {nextYear}"
 
 #: src/lib/useHasOutdatedUi.ts
 msgid "Page outdated. Refresh"
@@ -7663,6 +7680,10 @@ msgstr "Стимулы tBTC LP"
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "PnL analysis"
 msgstr "Анализ PnL"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "On its way to the GMX team"
+msgstr "Уже летит команде GMX"
 
 #: src/domain/synthetics/claims/useClaimFundsTransactionCallback.tsx
 msgid "Failed to claim funds"
@@ -9228,6 +9249,7 @@ msgstr "Отправитель вывел все токены из хранил�
 #: src/components/Wrapped/WrappedShareSheet.tsx
 #: src/components/Wrapped/WrappedSlideView.tsx
 #: src/components/Wrapped/WrappedSlideView.tsx
+#: src/components/Wrapped/WrappedWishView.tsx
 msgid "Share"
 msgstr "Поделиться"
 
@@ -10027,6 +10049,10 @@ msgstr "Позиция будет немедленно ликвидирован�
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 90d"
 msgstr "Последние 90 дней"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "New markets, a feature, a fix… the GMX team reads every wish"
+msgstr "Новые рынки, функция, исправление… команда GMX читает каждое пожелание"
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -14169,6 +14195,10 @@ msgstr "Стимулы LP STIP.b"
 msgid "Limit Decrease"
 msgstr "Limit Decrease"
 
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Your wish for GMX in {nextYear}"
+msgstr "Ваше пожелание GMX на {nextYear}"
+
 #: src/components/GasPaymentTokenSelector/GasPaymentTokenSelector.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Gas payment token"
@@ -14544,6 +14574,10 @@ msgstr "НЕТТО-СТОИМОСТЬ"
 #: src/components/PositionList/PositionList.tsx
 msgid "MARK PRICE"
 msgstr "РАСЧЁТНАЯ ЦЕНА"
+
+#: src/components/Wrapped/WrappedWishView.tsx
+msgid "Thank you"
+msgstr "Спасибо"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "No — the API, SDK, and docs are open to everyone. Joining the program adds direct support and distribution on top."

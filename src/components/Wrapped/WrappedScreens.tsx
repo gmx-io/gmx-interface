@@ -97,7 +97,7 @@ export function WrappedErrorScreen({
   onClose: () => void;
 }) {
   return (
-    <WrappedShell year={year} backgroundIndex={2} onClose={onClose}>
+    <WrappedShell year={year} onClose={onClose}>
       <ScreenLayout
         footer={
           <WrappedPillButton onClick={onRetry} disabled={isRetrying}>
@@ -135,7 +135,7 @@ export function WrappedNoTradesScreen({
   const [, copyToClipboard] = useCopyToClipboard();
 
   return (
-    <WrappedShell year={year} backgroundIndex={1} onClose={onClose}>
+    <WrappedShell year={year} onClose={onClose}>
       <ScreenLayout
         footer={
           <WrappedPillButton variant="primary" onClick={onStartTrading}>

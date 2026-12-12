@@ -17,6 +17,7 @@ export enum WrappedSlideKind {
   TraderType = "traderType",
   TradingAge = "tradingAge",
   Tribe = "tribe",
+  Wish = "wish",
   Closing = "closing",
 }
 
@@ -28,7 +29,9 @@ export type WrappedSlide = { kind: WrappedSlideKind; isGuess: boolean };
 export const MAX_WRAPPED_GUESSES = 5;
 export const MAX_WRAPPED_GUESSES_IN_A_ROW = 2;
 
-const SLIDE_ORDER: Exclude<WrappedSlideKind, WrappedSlideKind.Closing>[] = [
+export const MAX_WRAPPED_WISH_LENGTH = 140;
+
+const SLIDE_ORDER: Exclude<WrappedSlideKind, WrappedSlideKind.Wish | WrappedSlideKind.Closing>[] = [
   WrappedSlideKind.Volume,
   WrappedSlideKind.DaysActive,
   WrappedSlideKind.Heatmap,
@@ -97,6 +100,11 @@ export function getWrappedSlides(cards: WrappedCards): WrappedSlide[] {
     slides.push({ kind, isGuess });
     guesses += isGuess ? 1 : 0;
     guessesInARow = isGuess ? guessesInARow + 1 : 0;
+  }
+
+  // the wish needs no data, so it comes only with a story of at least one card
+  if (slides.length > 0) {
+    slides.push({ kind: WrappedSlideKind.Wish, isGuess: false });
   }
 
   if (cards.summary.show) {

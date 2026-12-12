@@ -55,3 +55,60 @@
   box-shadow: 0 0 12px rgba(250, 250, 250, 0.4);
   cursor: grab;
 }
+
+.wrapped-backdrop-layer {
+  position: absolute;
+  top: -12%;
+  left: -12%;
+  width: 124%;
+  height: 124%;
+  max-width: none;
+  object-fit: cover;
+  user-select: none;
+  will-change: transform;
+  animation: wrapped-backdrop-drift 28s ease-in-out infinite alternate;
+}
+
+.wrapped-backdrop-layer-alt {
+  will-change: transform, opacity;
+  animation:
+    wrapped-backdrop-drift-alt 36s ease-in-out infinite alternate,
+    wrapped-backdrop-fade 14s ease-in-out infinite alternate;
+}
+
+@keyframes wrapped-backdrop-drift {
+  from {
+    transform: translate3d(-4%, -3%, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+
+@keyframes wrapped-backdrop-drift-alt {
+  from {
+    transform: translate3d(4%, 2%, 0) scale(1.06);
+  }
+  to {
+    transform: translate3d(-3%, -4%, 0) scale(1);
+  }
+}
+
+@keyframes wrapped-backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-backdrop-layer {
+    animation: none;
+  }
+
+  .wrapped-backdrop-layer-alt {
+    display: none;
+  }
+}

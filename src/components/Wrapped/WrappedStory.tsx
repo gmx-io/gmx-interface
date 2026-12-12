@@ -2,9 +2,11 @@ import { t } from "@lingui/macro";
 import cx from "classnames";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { WRAPPED_WISH_KEY } from "config/localStorage";
 import type { WrappedCards, WrappedDocument } from "domain/wrapped/types";
 import { getIsGuessCorrect, getWrappedGuess, type WrappedGuessPick } from "domain/wrapped/wrappedGuesses";
 import { getWrappedSlides, WrappedSlideKind } from "domain/wrapped/wrappedStory";
+import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import ChevronLeftIcon from "img/ic_chevron_left.svg?react";
@@ -13,6 +15,7 @@ import ChevronRightIcon from "img/ic_chevron_right.svg?react";
 import { WrappedShareSheet } from "./WrappedShareSheet";
 import { WrappedShell } from "./WrappedShell";
 import { WrappedSlideView, type WrappedGuessScore } from "./WrappedSlideView";
+import { WrappedWishView } from "./WrappedWishView";
 
 const SLIDE_DURATION_MS = 8000;
 const SWIPE_THRESHOLD_PX = 50;
@@ -69,13 +72,19 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
   const [index, setIndex] = useState(0);
   const [picks, setPicks] = useState<Partial<Record<WrappedSlideKind, WrappedGuessPick>>>({});
   const [isShareOpen, setIsShareOpen] = useState(false);
+  // one wish per wallet, kept only on this device
+  const [sentWish, setSentWish] = useLocalStorageSerializeKey<string | undefined>(
+    [WRAPPED_WISH_KEY, document.year, document.address],
+    undefined
+  );
   const { isMobile } = useBreakpoints();
   const pointerStart = useRef<{ x: number; y: number } | undefined>(undefined);
 
   const slide = slides[index];
   const isLast = index === slides.length - 1;
   const isUnansweredGuess = slide.isGuess && picks[slide.kind] === undefined;
-  const isPaused = isUnansweredGuess || isShareOpen;
+  const isUnsentWish = slide.kind === WrappedSlideKind.Wish && !sentWish;
+  const isPaused = isUnansweredGuess || isUnsentWish || isShareOpen;
 
   const guessScore = useMemo<WrappedGuessScore>(() => {
     const guessSlides = slides.filter((s) => s.isGuess);
@@ -101,7 +110,7 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
     if (isShareOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement) return;
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
 
       if (event.key === "ArrowRight") goNext();
       if (event.key === "ArrowLeft") goPrev();
@@ -120,7 +129,7 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
     const start = pointerStart.current;
     pointerStart.current = undefined;
 
-    if (!start || (event.target as HTMLElement).closest("button, input, a")) {
+    if (!start || (event.target as HTMLElement).closest("button, input, textarea, a")) {
       return;
     }
 
@@ -135,8 +144,8 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
     const rect = event.currentTarget.getBoundingClientRect();
     if (event.clientX - rect.left < rect.width * PREV_TAP_ZONE) {
       goPrev();
-    } else if (!isUnansweredGuess) {
-      // a tap beside the options must not skip the guess; arrows, keys and swipes still do
+    } else if (!isUnansweredGuess && !isUnsentWish) {
+      // a tap beside the options or the wish must not skip it; arrows, keys and swipes still do
       goNext();
     }
   };
@@ -144,7 +153,6 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
   return (
     <WrappedShell
       year={document.year}
-      backgroundIndex={index}
       onClose={onClose}
       progress={<WrappedProgress count={slides.length} index={index} isPaused={isPaused} onEnd={goNext} />}
       aside={
@@ -159,7 +167,7 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
       overlay={
         isShareOpen && (
           <WrappedShareSheet
-            kind={slide.kind}
+            kind={slide.kind === WrappedSlideKind.Wish ? WrappedSlideKind.Closing : slide.kind}
             document={document}
             cards={cards}
             account={account}
@@ -174,17 +182,28 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
       >
-        <WrappedSlideView
-          key={index}
-          slide={slide}
-          document={document}
-          cards={cards}
-          pick={picks[slide.kind]}
-          onPick={handlePick}
-          guessScore={guessScore}
-          onShare={() => setIsShareOpen(true)}
-          onWatchAgain={() => setIndex(0)}
-        />
+        {slide.kind === WrappedSlideKind.Wish ? (
+          <WrappedWishView
+            key={index}
+            document={document}
+            sentWish={sentWish}
+            onSend={setSentWish}
+            onSkip={goNext}
+            onShare={() => setIsShareOpen(true)}
+          />
+        ) : (
+          <WrappedSlideView
+            key={index}
+            slide={slide}
+            document={document}
+            cards={cards}
+            pick={picks[slide.kind]}
+            onPick={handlePick}
+            guessScore={guessScore}
+            onShare={() => setIsShareOpen(true)}
+            onWatchAgain={() => setIndex(0)}
+          />
+        )}
       </div>
     </WrappedShell>
   );

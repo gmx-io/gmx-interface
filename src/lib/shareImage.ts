@@ -12,10 +12,13 @@ export type UploadedImageInfo = {
   id: string;
 };
 
-export function getShareURL(imageId: string, ref?: string): string {
+export function getShareURL(imageId: string, ref?: string, page?: "wrapped"): string {
   let url = `${SHARE_URL}?id=${imageId}`;
   if (ref) {
     url += `&ref=${ref}`;
+  }
+  if (page) {
+    url += `&page=${page}`;
   }
   return url;
 }

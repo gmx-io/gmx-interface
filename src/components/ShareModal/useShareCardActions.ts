@@ -65,7 +65,7 @@ export function useShareCardActions({
         shareAffiliateCode.success && shareAffiliateCode.code
           ? getReferralCodeLinkParam(shareAffiliateCode.code)
           : undefined;
-      return getShareURL(imageInfo.id, ref);
+      return getShareURL(imageInfo.id, ref, source === "wrapped" ? "wrapped" : undefined);
     } catch {
       setUploadError(t`Image generation failed. Refresh and try again.`);
       return undefined;
@@ -73,7 +73,7 @@ export function useShareCardActions({
       element.classList.remove("image-capture-in-progress");
       finishOperation();
     }
-  }, [cardRef, finishOperation, shareAffiliateCode, startOperation]);
+  }, [cardRef, finishOperation, shareAffiliateCode, source, startOperation]);
 
   const handleCopyImage = useCallback(async () => {
     const element = cardRef.current;

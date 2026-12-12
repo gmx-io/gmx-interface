@@ -28,24 +28,41 @@ function parseWrappedDocument(json: unknown): WrappedDocument {
   return document as WrappedDocument;
 }
 
+async function loadWrappedFixture() {
+  // a lazy chunk: the fixture stays out of the main bundle and is fetched only when the debug toggle is on
+  const fixture = await import("./__tests__/wrappedSample.json");
+
+  return parseWrappedDocument(fixture.default);
+}
+
 /**
- * The wallet's Wrapped from the stats app. `isSample` reads the made-up wallet of /v1/wrapped/sample instead.
+ * The wallet's Wrapped from the stats app. `isSample` reads the made-up wallet of /v1/wrapped/sample instead, and
+ * `isFixture` the local test document that shows every card, with no request to the stats app.
  * A 404 (no build finished yet), a bad address or a document of another shape is an error.
  */
-export function useWrappedDocument({ address, isSample }: { address: string | undefined; isSample: boolean }) {
+export function useWrappedDocument({
+  address,
+  isSample,
+  isFixture,
+}: {
+  address: string | undefined;
+  isSample: boolean;
+  isFixture: boolean;
+}) {
   const apiUrl = getStatsPageApiUrl();
   const path = isSample ? "/v1/wrapped/sample" : address ? `/v1/wrapped/${address}` : undefined;
 
   const { data, error, isValidating, mutate } = useSWR<WrappedDocument>(
-    path ? ["wrappedDocument", apiUrl, path] : null,
-    async () => parseWrappedDocument(await new HttpClient(apiUrl).fetchJson<unknown>(path!)),
+    isFixture ? ["wrappedDocument", "fixture"] : path ? ["wrappedDocument", apiUrl, path] : null,
+    async () =>
+      isFixture ? loadWrappedFixture() : parseWrappedDocument(await new HttpClient(apiUrl).fetchJson<unknown>(path!)),
     WRAPPED_SWR_OPTIONS
   );
 
   return {
     document: data,
     error: error as Error | undefined,
-    isLoading: !data && !error && Boolean(path),
+    isLoading: !data && !error && (isFixture || Boolean(path)),
     isValidating,
     mutate,
   };
