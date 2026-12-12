@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react";
 import { ReactNode, useCallback, useMemo } from "react";
 import { zeroAddress } from "viem";
 
-import { AVALANCHE, SettlementChainId } from "config/chains";
+import { AVALANCHE, isSolanaNetwork, SettlementChainId } from "config/chains";
 import { getNetworkFeatures } from "config/features";
 import { JUMPER_BRIDGE_URL } from "config/links";
 import { MULTI_CHAIN_DEPOSIT_TRADE_TOKENS } from "config/multichain";
@@ -49,8 +49,6 @@ import {
   selectTradeboxSelectSwapToToken,
   selectTradeboxFromTokenAmount,
   selectTradeboxIsFromTokenGmxAccount,
-  selectTradeboxIsTPSLEnabled,
-  selectTradeboxIsWrapOrUnwrap,
   selectTradeboxMaxAllowedLeverage,
   selectTradeboxPayAmount,
   selectTradeboxExistingPositionForPreview,
@@ -69,9 +67,9 @@ import {
   selectDisabledSwapMarkets,
   selectExternalSwapQuoteParams,
 } from "context/SyntheticsStateContext/selectors/tradeSelectors";
+import { selectTradeboxDraftError } from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
-import { useGmxAccountShowDepositButton } from "domain/multichain/useGmxAccountShowDepositButton";
 import { ExpressTxnParams } from "domain/synthetics/express";
 import { findNextGasPaymentToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import {
@@ -79,9 +77,9 @@ import {
   getGasPaymentTokenToApprove,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getExternalAggregatorSwapUrl } from "domain/synthetics/externalSwaps/utils";
+import { OrderTxnOrigin, type OrderTxnTarget } from "domain/synthetics/orders/orderBatch";
+import { getOrderTxnButtonOverride, type OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { substractMaxLeverageSlippage } from "domain/synthetics/positions/utils";
-import { useSidecarEntries } from "domain/synthetics/sidecarOrders/useSidecarEntries";
-import { useSidecarOrders } from "domain/synthetics/sidecarOrders/useSidecarOrders";
 import {
   findMaxLeverageIncrease,
   type MaxLeverageIncreaseParams,
@@ -104,29 +102,24 @@ import {
 import { useTokenApproval } from "domain/tokens/useTokenApproval";
 import { getIsTpSlCostUnpayable } from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
-import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { useLocalizedMap } from "lib/i18n";
-import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { adjustForDecimals, formatAmountFree } from "lib/numbers";
-import { EMPTY_OBJECT, getByKey } from "lib/objects";
-import { sleep } from "lib/sleep";
+import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { sendUserAnalyticsConnectWalletClickEvent, userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
-import { useEthersSigner } from "lib/wallets/useEthersSigner";
 import { useHasAlternateGasFees } from "lib/wallets/useHasAlternateGasFees";
-import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
 import { getContract } from "sdk/configs/contracts";
 import { getToken, getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
 import { ExecutionFee } from "sdk/utils/fees/types";
 import { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
+import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import { TokenData } from "sdk/utils/tokens/types";
 import { getLimitOrderTypeByTradeMode, TradeMode, TradeType } from "sdk/utils/trade";
 import { mustNeverExist } from "sdk/utils/types";
 
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import ExternalLink from "components/ExternalLink/ExternalLink";
-import { useMultichainTokens } from "components/GmxAccountModal/hooks";
 import {
   TooltipAction,
   TooltipContent,
@@ -138,10 +131,19 @@ import {
 import SpinnerIcon from "img/ic_spinner.svg?react";
 
 import { tradeModeLabels, tradeTypeLabels } from "../tradeboxConstants";
+import type { TradeboxWalletState } from "../TradeboxWalletReadiness";
+import { getTradeboxOrderError } from "./getTradeboxOrderError";
+import type { TradeboxSidecars } from "./useTradeboxSidecars";
 import { useTradeboxTransactions } from "./useTradeboxTransactions";
 
 interface TradeboxButtonStateOptions {
   account?: string;
+  sender: OrderTxnSender;
+  wallet: TradeboxWalletState;
+  sidecars: TradeboxSidecars;
+  target: OrderTxnTarget;
+  isCurrentTarget: () => boolean;
+  onChecked: () => void;
   setToTokenInputValue: (value: string, shouldResetPriceImpactWarning: boolean) => void;
   canSwitchGasPaymentToken: boolean;
 }
@@ -167,29 +169,35 @@ type TradeboxButtonState = {
 
 export function useTradeboxButtonState({
   account,
+  sender,
+  wallet: { shouldShowDepositButton, isWalletInitializing, multipleWalletExtensionsChainError, multichainTokens },
+  sidecars,
+  target,
+  isCurrentTarget,
+  onChecked,
   setToTokenInputValue,
   canSwitchGasPaymentToken,
 }: TradeboxButtonStateOptions): TradeboxButtonState {
+  const { networkId } = useChainId();
+  const { tokenApprovals, express, networkFeeEstimate, tpSlWithLimitIncrease } = getNetworkFeatures(networkId);
   const chainId = useSelector(selectChainId);
   const { isClassicEnabled: isClassicTokenPermitsEnabled } = useTokenPermitsContext();
   const isExpressTransactionAvailable = useSelector(selectIsExpressTransactionAvailable);
   const srcChainId = useSelector(selectSrcChainId);
-  const signer = useEthersSigner();
 
   const tradeFlags = useSelector(selectTradeboxTradeFlags);
   const { isSwap, isIncrease } = tradeFlags;
-  const isWaitingForExternalSwapQuote = useSelector(selectIsWaitingForExternalSwapQuote);
-  const { stopLoss, takeProfit } = useSidecarOrders();
-  const sidecarEntries = useSidecarEntries();
-  const isTpSlEnabled = useSelector(selectTradeboxIsTPSLEnabled);
+  const waitingForQuote = useSelector(selectIsWaitingForExternalSwapQuote);
+  const isWaitingForExternalSwapQuote = waitingForQuote;
+  const sidecarEntries = sidecars.entries;
+  const isTpSlEnabled = sidecars.isEnabled && (!tradeFlags.isLimit || tpSlWithLimitIncrease);
   const hasOutdatedUi = useHasOutdatedUi();
-  const multipleWalletExtensionsChainError = useMultipleWalletExtensionsChainError();
   const localizedTradeTypeLabels = useLocalizedMap(tradeTypeLabels);
   const localizedTradeModeLabels = useLocalizedMap(tradeModeLabels);
   const tradeMode = useSelector(selectTradeboxTradeMode);
-  const { stage, collateralToken, tradeType, setStage } = useSelector(selectTradeboxState);
+  const { stage, collateralToken, marketInfo, tradeType } = useSelector(selectTradeboxState);
   const { isLeverageSliderEnabled, setGasPaymentTokenAddress } = useSettings();
-  const { shouldShowDepositButton } = useGmxAccountShowDepositButton();
+  const primaryDraftError = useSelector(selectTradeboxDraftError);
   const [, setGmxAccountDepositViewTokenAddress] = useGmxAccountDepositViewTokenAddress();
   const [, setGmxAccountDepositViewTokenInputValue] = useGmxAccountDepositViewTokenInputValue();
   const [, setGmxAccountModalOpen] = useGmxAccountModalOpen();
@@ -199,24 +207,19 @@ export function useTradeboxButtonState({
   const settlementChainGasPaymentToken = useSelector(selectSettlementChainGasPaymentToken);
   const gmxAccountGasPaymentToken = useSelector(selectGmxAccountGasPaymentToken);
   const tokensData = useSelector(selectTokensData);
-  const isWrapOrUnwrap = useSelector(selectTradeboxIsWrapOrUnwrap);
   const payAmount = useSelector(selectTradeboxPayAmount);
   const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
   const gasPaymentToken = isFromTokenGmxAccount ? gmxAccountGasPaymentToken : settlementChainGasPaymentToken;
   const hasExistingPosition = useSelector(selectTradeboxHasExistingPosition);
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const isBlockedByClosedMarket = useSelector(selectTradeboxClosedMarketOrderState) === "blocked";
-  const { tokenChainDataArray } = useMultichainTokens();
 
   const { setPendingTxns } = usePendingTxns();
   const { openConnectModal } = useConnectModal();
-  const isWalletInitializing = useIsWalletInitializing();
 
   const {
-    onSubmitWrapOrUnwrap,
-    onSubmitSwap,
-    onSubmitIncreaseOrder,
-    onSubmitDecreaseOrder,
+    onSubmitTrade,
+    orderBatch,
     slippageInputId,
     expressParams,
     batchParams,
@@ -225,11 +228,35 @@ export function useTradeboxButtonState({
     totalExecutionFee,
     gasPaymentToken: expressGasPaymentToken,
   } = useTradeboxTransactions({
+    sender,
+    sidecars,
+    isCurrentTarget,
     setPendingTxns,
     canSwitchGasPaymentToken,
   });
+  const buttonOverride = useMemo(
+    () =>
+      getOrderTxnButtonOverride({
+        sender,
+        origin: OrderTxnOrigin.Tradebox,
+        target,
+        isCurrentTarget,
+        isSubmitting: stage === "processing",
+        onChecked,
+      }),
+    [sender, target, isCurrentTarget, stage, onChecked]
+  );
+  // The missing Solana provider and a restoring session are not disconnected-wallet prompts.
+  const walletUnavailableText = !sender.isWalletReady ? sender.blockingError.buttonErrorMessage : undefined;
+  const batchError = useMemo(
+    () =>
+      sender.getOrderBatchError({ orderBatch, isGmxAccount: isFromTokenGmxAccount, requiresSettledTradeData: true }),
+    [sender, orderBatch, isFromTokenGmxAccount]
+  );
 
   const approvalTokens = useMemo(() => {
+    if (!tokenApprovals) return EMPTY_ARRAY;
+
     const list: { tokenAddress: string; amount: bigint | undefined }[] = [];
 
     if (fromToken && payAmount !== undefined) {
@@ -242,7 +269,7 @@ export function useTradeboxButtonState({
     }
 
     return list;
-  }, [fromToken, payAmount, expressParams]);
+  }, [tokenApprovals, fromToken, payAmount, expressParams]);
 
   const permitBlockReason = getExpressTokenPermitBlockReason(expressParams);
 
@@ -250,18 +277,18 @@ export function useTradeboxButtonState({
     tokensToApprove,
     isAllowanceLoaded: isAllowanceLoadedRaw,
     isAllowanceLoading,
-    isApproving,
+    isApproving: approvingToken,
     handleApprove,
     getIsPermitApproval,
     approvalBatch,
   } = useTokenApproval({
-    chainId,
-    spenderAddress: getContract(chainId, "SyntheticsRouter"),
+    chainId: tokenApprovals ? chainId : undefined,
+    spenderAddress: tokenApprovals ? getContract(chainId, "SyntheticsRouter") : undefined,
     tokens: approvalTokens,
-    allowPermit: permitBlockReason === undefined || isClassicTokenPermitsEnabled,
+    allowPermit: tokenApprovals && (permitBlockReason === undefined || isClassicTokenPermitsEnabled),
     // a relayed order can't share the wallet's confirmation, so only Classic orders batch the approvals
-    allowBatch: !isExpressTransactionAvailable,
-    skip: isFromTokenGmxAccount,
+    allowBatch: tokenApprovals && !isExpressTransactionAvailable,
+    skip: !tokenApprovals || isFromTokenGmxAccount,
     metric: {
       flow: "trade",
       isExpress: Boolean(expressParams),
@@ -273,11 +300,16 @@ export function useTradeboxButtonState({
   });
 
   const isDataReady = Boolean(fromToken && payAmount !== undefined);
-  const isAllowanceLoaded = isDataReady && isAllowanceLoadedRaw;
+  const isApproving = tokenApprovals && approvingToken;
+  const isAllowanceLoaded = !tokenApprovals || (isDataReady && isAllowanceLoadedRaw);
   const isApprovalRequired =
-    !isFromTokenGmxAccount && isAllowanceLoaded && tokensToApprove.length > 0 && approvalBatch === undefined;
+    tokenApprovals &&
+    !isFromTokenGmxAccount &&
+    isAllowanceLoaded &&
+    tokensToApprove.length > 0 &&
+    approvalBatch === undefined;
   // until allowances are known an order could be sent without the approval it needs
-  const isAllowancePending = isDataReady && isAllowanceLoading && !isApproving;
+  const isAllowancePending = tokenApprovals && isDataReady && isAllowanceLoading && !isApproving;
 
   const pendingApprovalTokenAddress = isApprovalRequired && !isApproving ? tokensToApprove[0] : undefined;
   const isPendingGasPaymentTokenApproval =
@@ -300,6 +332,7 @@ export function useTradeboxButtonState({
   });
 
   const nativeGasError = useMemo((): ValidationResult => {
+    if (!networkFeeEstimate) return EMPTY_OBJECT;
     if (gasPaymentToken && expressParams?.gasPaymentParams?.gasPaymentTokenAmount !== undefined) {
       return {};
     }
@@ -314,6 +347,7 @@ export function useTradeboxButtonState({
       nativeBalance: getByKey(tokensData, zeroAddress)?.walletBalance,
     });
   }, [
+    networkFeeEstimate,
     chainId,
     expressParams?.gasPaymentParams?.gasPaymentTokenAmount,
     gasPaymentToken,
@@ -323,7 +357,7 @@ export function useTradeboxButtonState({
   ]);
 
   const nativeApprovalGasError = useMemo((): ValidationResult => {
-    if (!expressParams) {
+    if (!tokenApprovals || !expressParams) {
       return {};
     }
 
@@ -334,7 +368,7 @@ export function useTradeboxButtonState({
       // every remaining approval has to be a permit, or the user would sign one and still be stopped for gas
       isPermitApproval: tokensToApprove.length > 0 && tokensToApprove.every(getIsPermitApproval),
     });
-  }, [expressParams, getIsPermitApproval, pendingApprovalTokenAddress, tokensData, tokensToApprove]);
+  }, [tokenApprovals, expressParams, getIsPermitApproval, pendingApprovalTokenAddress, tokensData, tokensToApprove]);
 
   const hasAlternateGasFees = useHasAlternateGasFees({
     chainId,
@@ -429,22 +463,40 @@ export function useTradeboxButtonState({
     bannerErrorContent: ReactNode | null;
   } => {
     const commonError = getCommonError({
-      chainId,
+      chainId: networkId,
       isConnected: Boolean(account),
       hasOutdatedUi,
     });
 
-    const expressError = getExpressError({
-      expressParams,
-      tokensData,
-      // the fee moved to the pay token to skip an approval; a Classic transaction would bring the native fee back
-      canFallBackToClassic: !isFeeInPayToken,
-    });
+    const expressError = express
+      ? getExpressError({
+          expressParams,
+          tokensData,
+          // A Classic transaction would bring the native fee back.
+          canFallBackToClassic: !isFeeInPayToken,
+        })
+      : undefined;
+
+    let draftError = primaryDraftError;
+    if (
+      !draftError &&
+      !orderBatch &&
+      marketInfo?.tradeMath === "gmsol" &&
+      isIncrease &&
+      isTpSlEnabled &&
+      (sidecars.hasError || sidecarEntries.length)
+    ) {
+      draftError =
+        !sidecars.hasError && sidecarEntries.some((entry) => entry.txnType === "cancel" || entry.txnType === "update")
+          ? t`Edit existing TP/SL orders in the positions list`
+          : t`Review your TP/SL orders`;
+    }
 
     const validationResult = takeValidationResult(
       commonError,
+      sender.blockingError,
       multipleWalletExtensionsChainError,
-      tradeError,
+      getTradeboxOrderError({ batchError, tradeError, draftError }),
       externalSwapBlockedError,
       expressError,
       nativeGasError,
@@ -558,6 +610,17 @@ export function useTradeboxButtonState({
   }, [
     _,
     chainId,
+    networkId,
+    sender,
+    express,
+    batchError,
+    primaryDraftError,
+    orderBatch,
+    marketInfo?.tradeMath,
+    isIncrease,
+    isTpSlEnabled,
+    sidecarEntries,
+    sidecars.hasError,
     srcChainId,
     account,
     isWalletInitializing,
@@ -588,7 +651,7 @@ export function useTradeboxButtonState({
       return undefined;
     }
 
-    const sourceChainToken = tokenChainDataArray.find(
+    const sourceChainToken = multichainTokens.find(
       (token) => token.address === fromToken.address && token.sourceChainId === srcChainId
     );
 
@@ -601,14 +664,23 @@ export function useTradeboxButtonState({
       sourceChainToken.sourceChainDecimals,
       fromToken.decimals
     );
-  }, [tokenChainDataArray, fromToken, srcChainId]);
+  }, [multichainTokens, fromToken, srcChainId]);
 
   const onSubmit = useCallback(async (): Promise<boolean> => {
-    if (!account || !signer) {
+    if (!isCurrentTarget()) return false;
+    if (buttonOverride) {
+      if (!buttonOverride.disabled) await buttonOverride.onClick?.();
+      return false;
+    }
+    if (!sender.isWalletReady) {
+      if (walletUnavailableText) return false;
       sendUserAnalyticsConnectWalletClickEvent("ActionButton");
       openConnectModal?.();
       return false;
     }
+    if (!sender.isWalletOwner(account)) return false;
+    if (sender.blockingError.buttonErrorMessage || batchError.buttonErrorMessage || stage === "processing")
+      return false;
 
     if (shouldShowDepositButton) {
       if (fromToken) {
@@ -657,42 +729,17 @@ export function useTradeboxButtonState({
       return false;
     }
 
-    setStage("processing");
-
-    let txnPromise: Promise<any>;
-
-    if (isWrapOrUnwrap) {
-      txnPromise = onSubmitWrapOrUnwrap();
-    } else if (isSwap) {
-      txnPromise = onSubmitSwap(approvalBatch);
-    } else if (isIncrease) {
-      txnPromise = Promise.resolve(onSubmitIncreaseOrder(approvalBatch));
-    } else {
-      txnPromise = onSubmitDecreaseOrder();
-    }
-
-    if (expressParams?.subaccount) {
-      void txnPromise.catch(reportHandledRejection("tradebox.submit"));
-      /**
-       * Wait 2 seconds to prevent double click on button
-       * waiting for txnPromise may not be enough because it's sometimes resolves very fast
-       */
-      await sleep(2000);
-      setStage("trade");
-
-      return true;
-    }
-
-    await txnPromise.finally(() => {
-      setStage("trade");
-    });
-
-    return true;
+    return onSubmitTrade(isSwap || isIncrease ? approvalBatch : undefined);
   }, [
+    buttonOverride,
     account,
+    isCurrentTarget,
+    walletUnavailableText,
+    sender,
+    batchError,
+    stage,
     approvalBatch,
     chainId,
-    expressParams?.subaccount,
     fromToken,
     handleApprove,
     isAllowancePending,
@@ -700,20 +747,14 @@ export function useTradeboxButtonState({
     isApproving,
     isIncrease,
     isSwap,
-    isWrapOrUnwrap,
-    onSubmitDecreaseOrder,
-    onSubmitIncreaseOrder,
-    onSubmitSwap,
-    onSubmitWrapOrUnwrap,
+    onSubmitTrade,
     openConnectModal,
     payAmount,
     payTokenSourceChainMappedBalance,
     setGmxAccountDepositViewTokenAddress,
     setGmxAccountDepositViewTokenInputValue,
     setGmxAccountModalOpen,
-    setStage,
     shouldShowDepositButton,
-    signer,
     tokensToApprove,
   ]);
 
@@ -734,12 +775,30 @@ export function useTradeboxButtonState({
       isAllowanceLoaded,
     };
 
+    if (buttonOverride) {
+      return {
+        ...commonState,
+        text: buttonOverride.text,
+        disabled: buttonOverride.disabled,
+        tooltipContent: null,
+        bannerErrorContent: null,
+      };
+    }
+
+    if (walletUnavailableText) {
+      return { ...commonState, text: walletUnavailableText, disabled: true };
+    }
+
     if (!account && isWalletInitializing) {
       return {
         ...commonState,
         text: t`Connecting wallet...`,
         disabled: true,
       };
+    }
+
+    if (stage === "processing" && sender.busyReason) {
+      return { ...commonState, text: t`Creating order...`, disabled: true };
     }
 
     if (isBlockedByClosedMarket) {
@@ -799,7 +858,7 @@ export function useTradeboxButtonState({
       };
     }
 
-    if (isTpSlEnabled && (stopLoss.error?.percentage || takeProfit.error?.percentage)) {
+    if (isTpSlEnabled && sidecars.exceedsPosition) {
       return {
         ...commonState,
         text: t`TP/SL orders exceed the position`,
@@ -808,6 +867,8 @@ export function useTradeboxButtonState({
     }
 
     if (
+      isIncrease &&
+      isTpSlEnabled &&
       sidecarEntries.some(
         (entry) =>
           (entry.txnType === "create" || entry.txnType === "update") && getIsTpSlCostUnpayable(entry.decreaseAmounts)
@@ -820,7 +881,7 @@ export function useTradeboxButtonState({
       };
     }
 
-    if (isExpressLoading || isMultichainSubmitDisabled) {
+    if (express && (isExpressLoading || isMultichainSubmitDisabled)) {
       return {
         ...commonState,
         text: (
@@ -846,7 +907,7 @@ export function useTradeboxButtonState({
       };
     }
 
-    if ((isApproving || isAllowanceLoaded) && tokensToApprove.length && approvalBatch === undefined) {
+    if (tokenApprovals && (isApproving || isAllowanceLoaded) && tokensToApprove.length && approvalBatch === undefined) {
       const tokenToApprove = tokensToApprove[0];
       const tokenSymbol = getToken(chainId, tokenToApprove).symbol;
       const isGasPaymentTokenApproval = getIsGasPaymentTokenApproval({
@@ -883,7 +944,12 @@ export function useTradeboxButtonState({
       if (buttonErrorText) {
         submitButtonText = buttonErrorText;
       } else {
-        if (isSwap) {
+        if (isSwap && isSolanaNetwork(networkId) && fromToken && toToken && getIsUnwrap(fromToken, toToken)) {
+          // Closing the wallet's WSOL account unwraps all of it, whatever amount is shown.
+          submitButtonText = t`Unwrap all WSOL to SOL`;
+        } else if (isSwap && isSolanaNetwork(networkId) && fromToken && toToken && getIsWrap(fromToken, toToken)) {
+          submitButtonText = t`Wrap SOL`;
+        } else if (isSwap) {
           const modeLabel = localizedTradeModeLabels[tradeMode];
           submitButtonText = `${modeLabel}: ${t`Swap`} ${fromToken?.symbol}`;
         } else {
@@ -908,7 +974,7 @@ export function useTradeboxButtonState({
       }
     }
 
-    if (isIncrease && sidecarEntries.length > 0) {
+    if (isIncrease && isTpSlEnabled && sidecarEntries.length > 0) {
       const isError = sidecarEntries.some((e) => {
         if (e.txnType === "cancel") return false;
 
@@ -928,6 +994,11 @@ export function useTradeboxButtonState({
       disabled: false,
     };
   }, [
+    buttonOverride,
+    walletUnavailableText,
+    sender,
+    express,
+    tokenApprovals,
     tooltipContent,
     bannerErrorContent,
     onSubmit,
@@ -945,8 +1016,7 @@ export function useTradeboxButtonState({
     isBlockedByClosedMarket,
     buttonErrorText,
     shouldShowDepositButton,
-    stopLoss.error?.percentage,
-    takeProfit.error?.percentage,
+    sidecars.exceedsPosition,
     isApproving,
     tokensToApprove,
     approvalBatch,
@@ -959,8 +1029,9 @@ export function useTradeboxButtonState({
     isTpSlEnabled,
     chainId,
     isSwap,
-    fromToken?.address,
-    fromToken?.symbol,
+    fromToken,
+    toToken,
+    networkId,
     localizedTradeTypeLabels,
     localizedTradeModeLabels,
     tradeMode,
@@ -1201,7 +1272,9 @@ function NoSwapPathTooltipContent({
   const { isSwap } = useSelector(selectTradeboxTradeFlags);
   const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
   const { networkId } = useChainId();
-  const isSwapAvailable = getNetworkFeatures(networkId).swap;
+  const isSolana = isSolanaNetwork(networkId);
+  // The shortcut and the aggregator link look tokens up by EVM chain; Solana has neither.
+  const isSwapAvailable = !isSolana;
 
   const makeHandleSwapClick = useCallback(
     (fromTokenSymbol: string, toTokenSymbol: string) => () => {
@@ -1218,12 +1291,14 @@ function NoSwapPathTooltipContent({
   }
 
   if (isSwap) {
-    const aggregatorSwapUrl = getExternalAggregatorSwapUrl({
-      chainId,
-      isFromTokenGmxAccount,
-      fromTokenAddress: fromToken.address,
-      toTokenAddress: toToken?.address,
-    });
+    const aggregatorSwapUrl = isSolana
+      ? undefined
+      : getExternalAggregatorSwapUrl({
+          chainId,
+          isFromTokenGmxAccount,
+          fromTokenAddress: fromToken.address,
+          toTokenAddress: toToken?.address,
+        });
 
     if (!aggregatorSwapUrl) {
       return (

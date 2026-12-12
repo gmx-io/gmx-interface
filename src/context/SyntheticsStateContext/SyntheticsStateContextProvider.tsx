@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { getAddress, isAddress } from "viem";
 
 import { isUiApiSupported } from "config/api";
-import type { ContractsChainId, SourceChainId } from "config/chains";
+import type { ContractsChainId, NetworkId, SourceChainId } from "config/chains";
 import { isSolanaNetwork } from "config/chains";
 import { getKeepLeverageKey } from "config/localStorage";
 import { PoolsDetailsState, usePoolsDetailsState } from "context/PoolsDetailsContext/PoolsDetailsContext";
@@ -93,6 +93,7 @@ import useWallet from "lib/wallets/useWallet";
 import { getContract } from "sdk/configs/contracts";
 import { getGasPaymentTokens } from "sdk/configs/express";
 import { convertTokenAddress } from "sdk/configs/tokens";
+import type { SwapRouting } from "sdk/utils/swap/types";
 
 import { useMultichainMarketTokensBalancesRequest } from "components/GmxAccountModal/hooks";
 
@@ -125,6 +126,7 @@ export type SyntheticsState = {
   pageType: SyntheticsPageType;
   globals: {
     chainId: ContractsChainId;
+    networkId?: NetworkId;
     srcChainId: SourceChainId | undefined;
     markets: MarketsResult;
     marketsInfo: MarketsInfoResult;
@@ -177,6 +179,8 @@ export type SyntheticsState = {
     usdgBoostAprResult: UsdgBoostAprResult;
 
     chartDataProvider?: ChartDataProvider;
+    // Set only by the Solana state: its markets are not in the SDK's prebuilt swap routes.
+    swapRouting?: SwapRouting;
   };
   claims: {
     accruedPositionPriceImpactFees: RebateInfoItem[];
@@ -336,6 +340,7 @@ export function SyntheticsStateContextProvider({
 
   const tradeboxState = useTradeboxState(chainId, isTradePage, {
     networkId,
+    walletAccount,
     marketsInfoData: marketsInfo.marketsInfoData,
     marketsData: markets.marketsData,
     tokensData: tokensDataResult.tokensData,
@@ -345,7 +350,12 @@ export function SyntheticsStateContextProvider({
     jitLiquidityMap: jitLiquidityData.jitLiquidityMap,
   });
 
-  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData);
+  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData, {
+    viewedAccount: account,
+    walletAccount,
+    networkId,
+    srcChainId,
+  });
 
   const timePerios = useMemo(() => getTimePeriodsInSeconds(), []);
 
@@ -446,6 +456,7 @@ export function SyntheticsStateContextProvider({
       pageType,
       globals: {
         chainId,
+        networkId,
         srcChainId,
         account,
         signer,
@@ -522,6 +533,7 @@ export function SyntheticsStateContextProvider({
   }, [
     pageType,
     chainId,
+    networkId,
     claimablePositionPriceImpactFees,
     closingPositionKey,
     closingPositionOrderOption,

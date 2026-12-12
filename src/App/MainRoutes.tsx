@@ -7,6 +7,7 @@ import { ContractsChainId } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getNetworkFeatures } from "config/features";
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
+import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useChainId } from "lib/chains";
 import { AccountDashboard } from "pages/AccountDashboard/AccountDashboard";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
@@ -117,7 +118,6 @@ const EVM_ONLY_PAGE_PATHS = [
   "/price_impact_rebates_stats",
   "/stats",
   "/earn",
-  "/pools",
   "/leaderboard",
   "/competitions",
   "/referrals",
@@ -144,6 +144,8 @@ function SolanaTradePage({ openSettings }: { openSettings: () => void }) {
   );
 }
 
+const LazySolanaPools = lazy(() => import("pages/Pools/SolanaPools"));
+
 function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
   return (
     <Switch>
@@ -159,6 +161,11 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/rpc-debug">
         <RpcDebugPage />
+      </Route>
+      <Route path="/pools">
+        <Suspense fallback={<Trans>Loading...</Trans>}>
+          <LazySolanaPools />
+        </Suspense>
       </Route>
       <Route path={EVM_ONLY_PAGE_PATHS}>
         <EvmNetworksOnlyNotice />
@@ -248,7 +255,9 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/trade/:tradeType?">
         <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="trade">
-          <SyntheticsPage openSettings={openSettings} />
+          <EvmOrderTxnSenderProvider>
+            <SyntheticsPage openSettings={openSettings} />
+          </EvmOrderTxnSenderProvider>
         </SyntheticsStateContextProvider>
       </Route>
       <Route exact path="/jobs">

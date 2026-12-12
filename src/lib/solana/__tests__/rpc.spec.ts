@@ -43,33 +43,35 @@ afterEach(() => {
   setAbFlagEnabled("solanaNetwork", false);
 });
 
-it.each(["http", "rpc", "incomplete", "timeout"])(
-  "rejects the complete snapshot on a %s batch failure",
-  async (failure) => {
-    const tracker = createTracker();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url, init) => {
-        expect(String(url)).toBe(getSolanaRpcUrl());
-        const { id, params } = JSON.parse(init.body);
-        if (params[0].length === 1) {
-          if (failure === "http") return new Response("Unavailable", { status: 503 });
-          if (failure === "timeout") throw new DOMException("Timed out", "TimeoutError");
-          if (failure === "rpc")
-            return Response.json({ jsonrpc: "2.0", id, error: { code: -32000, message: "RPC unavailable" } });
-          return Response.json({ jsonrpc: "2.0", id, result: { context: { slot: 1 }, value: [] } });
-        }
-        return Response.json({
-          jsonrpc: "2.0",
-          id,
-          result: { context: { slot: 1 }, value: params[0].map(() => null) },
-        });
-      })
-    );
-    await expect(tracker.fetchAccounts(Array(101).fill(owner))).rejects.toThrow();
-    expect(tracker.fallbackTracker.getEndpointStats(tracker.endpoint)?.failureTimestamps).toHaveLength(1);
-  }
-);
+it.each([
+  ["http", "HTTP error (503): "],
+  ["rpc", undefined],
+  ["incomplete", "Solana RPC returned an incomplete account batch"],
+  ["timeout", "Timed out"],
+])("rejects the complete snapshot on a %s batch failure", async (failure, message) => {
+  const tracker = createTracker();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url, init) => {
+      expect(String(url)).toBe(getSolanaRpcUrl());
+      const { id, params } = JSON.parse(init.body);
+      if (params[0].length === 1) {
+        if (failure === "http") return new Response("Unavailable", { status: 503 });
+        if (failure === "timeout") throw new DOMException("Timed out", "TimeoutError");
+        if (failure === "rpc")
+          return Response.json({ jsonrpc: "2.0", id, error: { code: -32000, message: "RPC unavailable" } });
+        return Response.json({ jsonrpc: "2.0", id, result: { context: { slot: 1 }, value: [] } });
+      }
+      return Response.json({
+        jsonrpc: "2.0",
+        id,
+        result: { context: { slot: 1 }, value: params[0].map(() => null) },
+      });
+    })
+  );
+  await expect(tracker.fetchAccounts(Array(101).fill(owner))).rejects.toThrow(message);
+  expect(tracker.fallbackTracker.getEndpointStats(tracker.endpoint)?.failureTimestamps).toHaveLength(1);
+});
 
 it.each(["slot", "http"])("reads accounts despite a %s probe failure", async (failure) => {
   const tracker = createTracker();
@@ -219,4 +221,29 @@ it("stops Solana probes on EVM and resumes only while Solana is enabled and sele
   } finally {
     unregister();
   }
+});
+
+it("qualifies every account batch by the requested slot and preserves its context TRD-116", async () => {
+  const tracker = createTracker();
+  let lagging = false;
+  const contexts: bigint[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url, init) => {
+      const { id, params } = JSON.parse(init.body);
+      expect(params[1].minContextSlot).toBe(200);
+      const slot = params[0].length === 100 ? 210 : lagging ? 199 : 205;
+      return Response.json({ jsonrpc: "2.0", id, result: { context: { slot }, value: params[0].map(() => null) } });
+    })
+  );
+  const options = {
+    minContextSlot: 200n,
+    onContext: ({ minSlot }: { minSlot: bigint; maxSlot: bigint }) => {
+      contexts.push(minSlot);
+    },
+  };
+  expect(await tracker.fetchAccounts(Array(101).fill(owner), options)).toHaveLength(101);
+  expect(contexts.sort()).toEqual([205n, 210n]);
+  lagging = true;
+  await expect(tracker.fetchAccounts(Array(101).fill(owner), options)).rejects.toThrow("required slot");
 });

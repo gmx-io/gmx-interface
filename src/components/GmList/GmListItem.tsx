@@ -4,7 +4,7 @@ import Skeleton from "react-loading-skeleton";
 import { useHistory } from "react-router-dom";
 import { Area, AreaChart } from "recharts";
 
-import { ARBITRUM } from "config/chains";
+import { ARBITRUM, isSolanaNetwork } from "config/chains";
 import { ARBITRUM_USDG_GLV_ADDRESS } from "config/usdgPools";
 import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -12,6 +12,7 @@ import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks
 import {
   selectAccountWhitelistsResult,
   selectChainId,
+  selectNetworkId,
   selectClosedMarkets,
   selectGlvAndMarketsInfoData,
   selectMultichainMarketTokensBalancesIsLoading,
@@ -77,6 +78,7 @@ export function GmListItem({
   performanceLoading,
   performanceSnapshots,
   userEarnings = null,
+  estimated365dFees,
   isUserEarningsLoading = false,
   isUserEarningsUnavailable = false,
   isEstimated365dFeesLoading = false,
@@ -96,12 +98,14 @@ export function GmListItem({
   performance: PerformanceData | undefined;
   performanceSnapshots: PerformanceSnapshotsData | undefined;
   userEarnings?: UserEarningsData | null;
+  estimated365dFees?: bigint;
   isUserEarningsLoading?: boolean;
   isUserEarningsUnavailable?: boolean;
   isEstimated365dFeesLoading?: boolean;
   isEstimated365dFeesUnavailable?: boolean;
 }) {
   const chainId = useSelector(selectChainId);
+  const networkId = useSelector(selectNetworkId);
   const closedMarkets = useSelector(selectClosedMarkets);
   const marketsInfoData = useSelector(selectGlvAndMarketsInfoData);
   const tokensData = useTokensData();
@@ -111,7 +115,7 @@ export function GmListItem({
   const multichainMarketTokenBalances = multichainMarketTokensBalances[token.address];
   const isMultichainBalancesLoading = useSelector(selectMultichainMarketTokensBalancesIsLoading);
   const whitelistsResult = useSelector(selectAccountWhitelistsResult);
-  const hasBalanceOutsideWallet = getHasBalanceOutsideWallet(multichainMarketTokenBalances, chainId);
+  const hasBalanceOutsideWallet = getHasBalanceOutsideWallet(multichainMarketTokenBalances, networkId);
 
   const marketOrGlv = getByKey(marketsInfoData, token?.address);
 
@@ -247,7 +251,7 @@ export function GmListItem({
                 daysConsidered={daysConsidered}
                 earnedRecently={marketEarnings?.recent}
                 earnedTotal={marketEarnings?.total}
-                earnedExpected365d={marketEarnings?.expected365d}
+                earnedExpected365d={estimated365dFees ?? marketEarnings?.expected365d}
                 isGlv={isGlv}
                 singleLine={true}
                 multichainBalances={multichainMarketTokenBalances}
@@ -263,7 +267,7 @@ export function GmListItem({
           <SyntheticsInfoRow
             label={<FeeApyLabel />}
             value={
-              isPriceInvalid ? (
+              isPriceInvalid || (isSolanaNetwork(networkId) && apy === undefined && !apyLoading) ? (
                 "N/A"
               ) : (
                 <AprInfo
@@ -299,7 +303,8 @@ export function GmListItem({
     ? formatPercentage(marketPerformance, { bps: false, signed: true, showPlus: false })
     : "N/A";
 
-  const shouldShowApy = !isPriceInvalid && ((apy !== undefined && apy !== 0n) || launchBoost !== undefined);
+  const hasFeeApy = apy !== undefined && (apy !== 0n || isSolanaNetwork(networkId));
+  const shouldShowApy = !isPriceInvalid && (hasFeeApy || launchBoost !== undefined);
 
   const apyValue = shouldShowApy ? (
     <AprInfo
@@ -377,7 +382,7 @@ export function GmListItem({
           daysConsidered={daysConsidered}
           earnedRecently={marketEarnings?.recent}
           earnedTotal={marketEarnings?.total}
-          earnedExpected365d={marketEarnings?.expected365d}
+          earnedExpected365d={estimated365dFees ?? marketEarnings?.expected365d}
           multichainBalances={multichainMarketTokenBalances}
           isGlv={isGlv}
           isMultichainBalancesLoading={isMultichainBalancesLoading}

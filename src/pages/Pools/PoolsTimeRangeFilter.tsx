@@ -9,6 +9,7 @@ import { PoolsTabs } from "components/PoolsTabs/PoolsTabs";
 
 const LABEL_BY_POOLS_TIME_RANGE: Record<PoolsTimeRange, MessageDescriptor> = {
   total: msg`Total`,
+  "7d": msg`Last 7d`,
   "30d": msg`Last 30d`,
   "90d": msg`Last 90d`,
   "180d": msg`Last 180d`,
@@ -17,19 +18,21 @@ const LABEL_BY_POOLS_TIME_RANGE: Record<PoolsTimeRange, MessageDescriptor> = {
 export default function PoolsTimeRangeFilter({
   setTimeRange,
   timeRange,
+  options = POOLS_TIME_RANGE_OPTIONS,
 }: {
   setTimeRange: (timeRange: PoolsTimeRange) => void;
   timeRange: PoolsTimeRange;
+  options?: readonly PoolsTimeRange[];
 }) {
   const labelsMap = useLocalizedMap(LABEL_BY_POOLS_TIME_RANGE);
 
   const tabs = useMemo(
     () =>
-      POOLS_TIME_RANGE_OPTIONS.map((item) => ({
+      options.map((item) => ({
         label: labelsMap[item],
         value: item,
       })),
-    [labelsMap]
+    [labelsMap, options]
   );
 
   return (

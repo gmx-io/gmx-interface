@@ -1,14 +1,17 @@
-import { ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import { getKeepLeverageKey } from "config/localStorage";
+import { getSolanaRpcUrl } from "config/rpc";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
+import { selectTradeboxTradeFlags } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import type { ChartDataProvider, SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { useLeaderboardState } from "context/SyntheticsStateContext/useLeaderboardState";
 import { latestStateRef, StateCtx } from "context/SyntheticsStateContext/utils";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
+import { useGmsolWalletBalances } from "domain/gmsol/useGmsolWalletBalances";
 import { useInitExternalSwapState } from "domain/synthetics/externalSwaps/useInitExternalSwapState";
 import type { MarketsInfoResult, MarketsResult } from "domain/synthetics/markets";
 import { useOrderEditorState } from "domain/synthetics/orders/useOrderEditorState";
@@ -29,29 +32,27 @@ import type { ApiPositionInfo, PositionsInfoData } from "sdk/utils/positions/typ
 
 import { createGmsolCandlesFetcher } from "./createGmsolCandlesFetcher";
 import { getGmsolOracleSymbol } from "./gmsolOracleUtils";
+import { preloadGmsolSdk } from "./loadGmsolSdk";
 import { composeGmsolMarkets } from "./markets/composeGmsolMarkets";
 import { fetchGmsol24hVolumes } from "./markets/fetchGmsol24hVolumes";
-import { composeGmsolOrdersInfo } from "./orders/composeGmsolOrdersInfo";
+import { getAccountGapError, GmsolMarketsUnavailableError } from "./markets/gmsolMarketsUnavailable";
+import { GmsolOrderTxnSenderProvider } from "./orderActions/GmsolOrderTxnSenderProvider";
+import { composeGmsolOrdersInfo, getGmsolOrdersInfoResult } from "./orders/composeGmsolOrdersInfo";
+import { GmsolPoolsContext } from "./pools/GmsolPoolsContext";
+import { poolHoldingsSlotTracker } from "./pools/PoolHoldingsSlotTracker";
+import { useGmsolPoolData } from "./pools/useGmsolPoolData";
+import { useGmsolPoolsDetailsState } from "./pools/useGmsolPoolsDetailsState";
 import { resolveGmsolAccountSnapshot } from "./resolveGmsolAccountSnapshot";
+import { buildGmsolSwapRouting } from "./swapRouting";
 import { fetchGmsol24hPriceDeltas } from "./tokens/fetchGmsol24hPriceDeltas";
 import { useGmsolTokensData } from "./tokens/useGmsolTokensData";
 import { createGmsolChartTradesFetcher } from "./tradingview/createGmsolChartTradesFetcher";
 import { useGmsolFeeDiscount, useGmsolOrders, useGmsolPositions } from "./useGmsolAccountData";
 import { useGmsolRawMarketsInfo } from "./useGmsolRawMarketsInfo";
 
-// Thrown into marketsInfo when the Solana host or prices fail: Solana has no RPC fallback.
-export class GmsolMarketsUnavailableError extends Error {
-  reason: Error | undefined;
-
-  constructor(reason?: Error) {
-    super("Solana market data is unavailable");
-    this.name = "GmsolMarketsUnavailableError";
-    this.reason = reason;
-  }
-}
-
 const EMPTY_MARKETS: MarketsResult = {};
 const noopSetGasPaymentTokenReplacement = () => undefined;
+const noopSubscribe = () => () => undefined;
 
 function composePositions({
   positions,
@@ -77,19 +78,25 @@ function composePositions({
     positionsInfoData[positionInfo.key] = positionInfo;
   }
 
-  return resolveGmsolAccountSnapshot({
-    keys: positions.map((position) => position.key),
-    data: positionsInfoData,
-    previousData,
-  });
+  return resolveGmsolAccountSnapshot({ items: positions, data: positionsInfoData, previousData });
 }
 
 // The trade state while Solana is selected. It fills the same SyntheticsState the shared trade page reads,
 // from gmx-api's Solana host and the static Solana lists. globals.chainId stays Arbitrum, an EVM id, so
 // EVM-only fields hold neutral values; everything persisted or cached is keyed by networkId.
-export default function GmsolSyntheticsStateProvider({ children }: { children: ReactNode }) {
+export default function GmsolSyntheticsStateProvider({
+  children,
+  pageType = "trade",
+}: {
+  children: ReactNode;
+  pageType?: "trade" | "pools";
+}) {
   const { chainId, networkId } = useChainId();
   const { address: owner } = useSolanaWalletSession();
+
+  useEffect(() => {
+    if (owner) preloadGmsolSdk();
+  }, [owner]);
 
   const settings = useSettings();
   const subaccountState = useSubaccountContext();
@@ -97,10 +104,21 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
   const leaderboard = useLeaderboardState(undefined, false);
   const externalSwapState = useInitExternalSwapState();
 
+  const rpcUrl = getSolanaRpcUrl();
+  useSyncExternalStore(
+    pageType === "pools" ? poolHoldingsSlotTracker.subscribe : noopSubscribe,
+    poolHoldingsSlotTracker.getVersion
+  );
+  const getMinimumSlot = useCallback(
+    () => (owner ? poolHoldingsSlotTracker.getRequiredSlot(owner, rpcUrl) : 0n),
+    [owner, rpcUrl]
+  );
+  const balances = useGmsolWalletBalances(owner, pageType === "pools" ? getMinimumSlot : undefined);
   const rawMarkets = useGmsolRawMarketsInfo({ enabled: true });
   const tokensDataResult = useGmsolTokensData({
     enabled: true,
     rawMarketsInfoData: rawMarkets.rawMarketsInfoData,
+    balancesData: balances.error ? undefined : balances.data,
   });
   const tokensData = tokensDataResult.tokensData;
 
@@ -126,23 +144,54 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     [rawMarkets.rawMarketsInfoData, tokensData]
   );
 
-  const isMarketsUnavailable = rawMarkets.isUnavailable || tokensDataResult.isUnavailable;
-  const marketsUnavailableError = rawMarkets.error ?? tokensDataResult.error;
+  const pools = useGmsolPoolData({
+    enabled: pageType === "pools",
+    owner,
+    rawMarketsInfoData: rawMarkets.rawMarketsInfoData,
+    tokensData,
+  });
+  const poolsDetails = useGmsolPoolsDetailsState({
+    enabled: pageType === "pools",
+    withdrawalMarketTokensData: pools.withdrawalMarketTokensData,
+  });
 
-  const marketsInfo = useMemo((): MarketsInfoResult => {
-    const error = isMarketsUnavailable ? new GmsolMarketsUnavailableError(marketsUnavailableError) : undefined;
-
-    // Keep the last good markets under the warning until the grace window drops them.
-    if (composedMarkets) {
-      return { marketsInfoData: composedMarkets.marketsInfoData, isLoading: false, dataSource: "api", error };
+  const rawMarketsReason = rawMarkets.unavailableReason;
+  const tokensReason = tokensDataResult.unavailableReason;
+  const missingMarketAddresses = rawMarkets.missingMarketAddresses;
+  const unpricedMarketAddresses = tokensDataResult.unpricedMarketAddresses;
+  const marketsUnavailableCause = rawMarkets.error ?? tokensDataResult.error;
+  const marketsUnavailable = useMemo(() => {
+    if (rawMarketsReason || (tokensReason && tokensReason !== "coverage")) {
+      const reason = rawMarketsReason === "request" || tokensReason === "request" ? "request" : "stale";
+      return new GmsolMarketsUnavailableError(reason, [], marketsUnavailableCause);
     }
 
-    if (error) {
-      return { isLoading: false, error };
+    const uncoveredMarketAddresses = [...missingMarketAddresses, ...unpricedMarketAddresses];
+
+    return uncoveredMarketAddresses.length > 0
+      ? new GmsolMarketsUnavailableError("coverage", uncoveredMarketAddresses)
+      : undefined;
+  }, [marketsUnavailableCause, missingMarketAddresses, rawMarketsReason, tokensReason, unpricedMarketAddresses]);
+  const isMarketsBlocked = marketsUnavailable !== undefined && marketsUnavailable.reason !== "coverage";
+
+  const marketsInfo = useMemo((): MarketsInfoResult => {
+    // Keep the last good markets under the warning until the grace window drops them.
+    if (composedMarkets) {
+      return {
+        marketsInfoData: composedMarkets.marketsInfoData,
+        isLoading: false,
+        dataSource: "api",
+        error: marketsUnavailable,
+      };
+    }
+
+    // A values gap can arrive before prices do; only a block ends loading without markets.
+    if (isMarketsBlocked) {
+      return { isLoading: false, error: marketsUnavailable };
     }
 
     return { isLoading: true };
-  }, [composedMarkets, isMarketsUnavailable, marketsUnavailableError]);
+  }, [composedMarkets, isMarketsBlocked, marketsUnavailable]);
 
   const markets = useMemo(
     (): MarketsResult =>
@@ -166,6 +215,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
 
   const marketsInfoData = marketsInfo.marketsInfoData;
   const isMarketsLoading = marketsInfo.isLoading;
+  const swapRouting = useMemo(() => buildGmsolSwapRouting(marketsInfoData), [marketsInfoData]);
   const lastPositionsRef = useRef<{ owner: string; data: PositionsInfoData }>();
 
   const composedPositions = useMemo(() => {
@@ -207,33 +257,34 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
 
     if (composedPositions) {
       return {
+        isSyncing: positionsRequest.isSyncing,
         positionsInfoData: composedPositions.data,
         isLoading: false,
         refetch: refetchPositions,
         dataSource: "api",
         error:
-          positionsRequest.error ??
-          (composedPositions.isIncomplete ? new GmsolMarketsUnavailableError(marketsUnavailableError) : undefined),
+          positionsRequest.error ?? getAccountGapError(composedPositions.uncoveredMarketAddresses, marketsUnavailable),
       };
     }
 
     // Host down drops markets, so this wallet's last list stays with the error instead of "No open positions".
     const cachedPositions = lastPositionsRef.current?.owner === owner ? lastPositionsRef.current.data : undefined;
-    if (isMarketsUnavailable && cachedPositions) {
+    if (isMarketsBlocked && cachedPositions) {
       return {
+        isSyncing: positionsRequest.isSyncing,
         positionsInfoData: cachedPositions,
         isLoading: false,
         refetch: refetchPositions,
         dataSource: "api",
-        error: positionsRequest.error ?? new GmsolMarketsUnavailableError(marketsUnavailableError),
+        error: positionsRequest.error ?? marketsUnavailable,
       };
     }
 
-    if (positionsRequest.error || isMarketsUnavailable) {
+    if (positionsRequest.error || isMarketsBlocked) {
       return {
         isLoading: false,
         refetch: refetchPositions,
-        error: positionsRequest.error ?? new GmsolMarketsUnavailableError(marketsUnavailableError),
+        error: positionsRequest.error ?? marketsUnavailable,
       };
     }
 
@@ -242,9 +293,10 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     owner,
     composedPositions,
     positionsRequest.error,
+    positionsRequest.isSyncing,
     refetchPositions,
-    isMarketsUnavailable,
-    marketsUnavailableError,
+    isMarketsBlocked,
+    marketsUnavailable,
   ]);
 
   const ordersInfo = useMemo((): AggregatedOrdersDataResult => {
@@ -252,36 +304,20 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
       return { isLoading: false };
     }
 
-    const cachedOrders = lastOrdersRef.current?.owner === owner ? lastOrdersRef.current.data : undefined;
-    const ordersInfoData = composedOrders?.data ?? (isMarketsUnavailable ? cachedOrders : undefined);
-
-    if (ordersInfoData) {
-      return {
-        ordersInfoData,
-        count: Object.keys(ordersInfoData).length,
-        isLoading: false,
-        error:
-          ordersRequest.error ??
-          (!composedOrders || composedOrders.isIncomplete
-            ? new GmsolMarketsUnavailableError(marketsUnavailableError)
-            : undefined),
-      };
-    }
-
-    if (ordersRequest.error || isMarketsUnavailable) {
-      return {
-        isLoading: false,
-        error: ordersRequest.error ?? new GmsolMarketsUnavailableError(marketsUnavailableError),
-      };
-    }
-
-    return { isLoading: true };
-  }, [owner, composedOrders, ordersRequest.error, isMarketsUnavailable, marketsUnavailableError]);
+    return getGmsolOrdersInfoResult({
+      composed: composedOrders,
+      cached: lastOrdersRef.current?.owner === owner ? lastOrdersRef.current.data : undefined,
+      requestError: ordersRequest.error,
+      isSyncing: ordersRequest.isSyncing,
+      marketsUnavailable,
+    });
+  }, [owner, composedOrders, ordersRequest.error, ordersRequest.isSyncing, marketsUnavailable]);
 
   const positionsInfoData = positionsInfo.positionsInfoData;
 
   const tradeboxState = useTradeboxState(chainId, true, {
     networkId,
+    walletAccount: owner,
     marketsInfoData,
     marketsData: markets.marketsData,
     tokensData,
@@ -291,7 +327,11 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     jitLiquidityMap: undefined,
   });
 
-  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData);
+  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData, {
+    viewedAccount: owner,
+    walletAccount: owner,
+    networkId,
+  });
 
   const [closingPositionKeyRaw, setClosingPositionKeyRaw] = useState<string>();
   const closingPositionKey = closingPositionKeyRaw;
@@ -322,9 +362,10 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
 
   const state = useMemo((): SyntheticsState => {
     return {
-      pageType: "trade",
+      pageType,
       globals: {
         chainId,
+        networkId,
         srcChainId: undefined,
         account: owner,
         signer: undefined,
@@ -339,7 +380,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
           claimableCollateralReductionFactor: 0n,
           claimableCollateralTimeDivisor: 0n,
         },
-        glvInfo: { glvs: undefined, glvData: undefined, isLoading: false },
+        glvInfo: pools.glvInfo,
         positionsInfo,
         tokensDataResult,
         // gmsol charges no UI fee.
@@ -348,9 +389,9 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         proDiscountFactor: undefined,
         feeDiscountFactor: feeDiscount?.orderFeeDiscountFactor,
         feeDiscountError,
-        depositMarketTokensData: undefined,
-        progressiveDepositMarketTokensData: undefined,
-        multichainMarketTokensBalancesResult: { tokenBalances: EMPTY_OBJECT, isLoading: false },
+        depositMarketTokensData: pools.depositMarketTokensData,
+        progressiveDepositMarketTokensData: pools.progressiveDepositMarketTokensData,
+        multichainMarketTokensBalancesResult: { tokenBalances: EMPTY_OBJECT, isLoading: pools.isBalancesLoading },
 
         closingPositionKey,
         setClosingPositionKey,
@@ -382,6 +423,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         usdgBoostAprResult: { usdgBoostAprResponse: undefined },
 
         chartDataProvider,
+        swapRouting,
       },
       claims: { accruedPositionPriceImpactFees: EMPTY_ARRAY, claimablePositionPriceImpactFees: EMPTY_ARRAY },
       leaderboard,
@@ -394,7 +436,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
       positionSeller: positionSellerState,
       positionEditor: positionEditorState,
       confirmationBox: confirmationBoxState,
-      poolsDetails: undefined,
+      poolsDetails,
       features: undefined,
       uiFlags: undefined,
       gasPaymentTokenAllowance: undefined,
@@ -404,6 +446,13 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
       l1ExpressOrderGasReference: undefined,
     };
   }, [
+    pageType,
+    networkId,
+    poolsDetails,
+    pools.glvInfo,
+    pools.depositMarketTokensData,
+    pools.progressiveDepositMarketTokensData,
+    pools.isBalancesLoading,
     chainId,
     owner,
     markets,
@@ -431,9 +480,27 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     positionSellerState,
     positionEditorState,
     confirmationBoxState,
+    swapRouting,
   ]);
 
   latestStateRef.current = state;
+  const poolsContext = useMemo(
+    () => ({ ...pools, refreshWalletBalances: balances.refetch }),
+    [pools, balances.refetch]
+  );
 
-  return <StateCtx.Provider value={state}>{children}</StateCtx.Provider>;
+  return (
+    <StateCtx.Provider value={state}>
+      <GmsolPoolsContext.Provider value={poolsContext}>
+        <GmsolOrderTxnSenderProvider
+          globals={state.globals}
+          balances={balances}
+          selectedMarketAddress={tradeboxState.marketAddress}
+          tradeboxIsMarket={selectTradeboxTradeFlags(state).isMarket}
+        >
+          {children}
+        </GmsolOrderTxnSenderProvider>
+      </GmsolPoolsContext.Provider>
+    </StateCtx.Provider>
+  );
 }

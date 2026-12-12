@@ -3,6 +3,7 @@ import { Trans } from "@lingui/macro";
 import { isSolanaNetwork } from "config/chains";
 import { NETWORK_OPTIONS } from "config/networkOptions";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
+import { useSolanaTransferStatus } from "domain/solana/transfers/useSolanaTransfer";
 import { useChainId } from "lib/chains";
 import { sendUserAnalyticsConnectWalletClickEvent } from "lib/userAnalytics";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
@@ -27,6 +28,9 @@ export function AppHeaderUser({ openSettings, menuToggle }: Props) {
   const isWalletInitializing = useIsWalletInitializing();
   const { openConnectModal } = useConnectModal();
   const solanaWallet = useSolanaWalletSession();
+  // A transfer submitted before a reload keeps reporting and refreshing balances once the session restores,
+  // without waiting for the account modal to be opened.
+  useSolanaTransferStatus(solanaWallet.address);
 
   const visualChainId = srcChainId ?? settlementChainId;
   const isSolanaSelected = isSolanaNetwork(networkId);

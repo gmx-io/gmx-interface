@@ -1,0 +1,59 @@
+#privy-dialog {
+  div:has(> p > .privy-embedded-wallet-button) {
+    width: 100%;
+  }
+
+  p:has(> .privy-embedded-wallet-button) {
+    width: 100%;
+    max-width: none;
+  }
+
+  .privy-embedded-wallet-button {
+    display: flex;
+    align-items: center;
+    width: calc(100% - 4px);
+    min-height: 56px;
+    gap: 8px;
+    padding: 10.5px;
+    border: 1px solid var(--privy-color-foreground-4);
+    border-radius: var(--privy-border-radius-md);
+    background-color: transparent;
+    color: var(--privy-color-foreground-2);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 200ms ease-in;
+
+    &:hover {
+      background-color: var(--privy-color-background-2);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--privy-color-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .privy-embedded-wallet-icon {
+    display: inline-flex;
+    flex: 0 0 32px;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+  }
+
+  .privy-embedded-wallet-icon--neutral {
+    border-radius: 4px;
+    background-color: var(--privy-color-background-2);
+    color: var(--privy-color-icon-muted);
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+}

@@ -39,6 +39,7 @@ import {
 import { PreferredTradeTypePickStrategy, chooseSuitableMarket } from "domain/synthetics/markets/chooseSuitableMarket";
 import { DecreasePositionSwapType, isLimitOrderType, isSwapOrderType } from "domain/synthetics/orders";
 import { isTradeboxOffHoursLiqRisk } from "domain/synthetics/positions";
+import { isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import {
   TokenData,
   TokensRatio,
@@ -60,6 +61,7 @@ import {
   getTradeFees,
 } from "domain/synthetics/trade";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { getIsEnteredAmount } from "lib/getIsEnteredAmount";
 import { getPositionKey } from "lib/legacy";
 import { PRECISION, parseValue } from "lib/numbers";
@@ -89,6 +91,7 @@ import {
 import {
   selectAccount,
   selectChainId,
+  selectSwapRouting,
   selectGasLimits,
   selectGasPaymentTokenAllowance,
   selectGasPrice,
@@ -111,6 +114,7 @@ import {
   selectIsPnlInLeverage,
   selectShowDebugValues,
 } from "../settingsSelectors";
+import { selectTradeboxGetMaxLongShortLiquidityPool } from "./selectTradeboxGetMaxLongShortLiquidityPool";
 import { selectSelectedMarketVisualMultiplier } from "../shared/marketSelectors";
 import { selectTokenPermits } from "../tokenPermitsSelectors";
 import {
@@ -123,7 +127,6 @@ import {
   selectDisabledSwapMarkets,
   selectExternalSwapQuoteParams,
 } from "../tradeSelectors";
-import { selectTradeboxGetMaxLongShortLiquidityPool } from "./selectTradeboxGetMaxLongShortLiquidityPool";
 
 export * from "./selectTradeboxAvailableAndDisabledTokensForCollateral";
 export * from "./selectTradeboxAvailableMarketsOptions";
@@ -411,6 +414,9 @@ const selectIsExternalSwapSupportedForOrderType = createSelector((q) => {
 });
 
 export const selectExternalSwapDesirability = createSelector((q): "not_wanted" | "required" | "optional" => {
+  // The aggregator routes EVM tokens; networks with their own swap routing (Solana) never use it.
+  if (q(selectSwapRouting)) return "not_wanted";
+
   if (!q(selectIsExternalSwapSupportedForOrderType)) return "not_wanted";
 
   if (!q(selectExternalSwapsEnabledSetting)) return "not_wanted";
@@ -432,6 +438,8 @@ export const selectShouldRequestExternalSwapQuote = createSelector((q) => {
 });
 
 export const selectExternalSwapBlockReason = createSelector((q): ExternalSwapBlockReason | undefined => {
+  if (q(selectSwapRouting)) return undefined;
+
   if (!q(selectExternalSwapsEnabledSetting)) return undefined;
 
   if (q(selectRawExternalSwapDesirability) === "not_wanted") return undefined;
@@ -588,6 +596,22 @@ export const selectTradeboxSwapTokens = createSelector((q) => {
 
   return sourceTokens.filter((token) => !token.isNative && !token.isWrapped);
 });
+
+export const selectTradeboxMarginPayTokens = createSelector((q) => {
+  const { swapTokens } = q(selectTradeboxAvailableTokensOptions);
+  return q(selectTradeboxMarketInfo)?.tradeMath === "gmsol"
+    ? getNoSwapPayTokens(swapTokens, q(selectTradeboxCollateralToken))
+    : swapTokens;
+});
+
+export function getNoSwapPayTokens(swapTokens: TokenData[], collateralToken: TokenData | undefined): TokenData[] {
+  return collateralToken
+    ? swapTokens.filter(
+        (token) =>
+          token.address === collateralToken.address || getWrappedTokenAddress(token) === collateralToken.address
+      )
+    : [];
+}
 
 export const selectTradeboxFromTokenInputValue = (s: SyntheticsState) => s.tradebox.fromTokenInputValue;
 const selectTradeboxSetFromTokenInputValue = (s: SyntheticsState) => s.tradebox.setFromTokenInputValue;
@@ -1491,6 +1515,8 @@ export const selectTradeboxAllowedSlippage = createSelector((q) => {
 });
 
 export const selectTradeboxExecutionFee = createSelector(function selectTradeboxExecutionFee(q) {
+  if (q(selectTradeboxMarketInfo)?.tradeMath === "gmsol") return undefined;
+
   const gasLimits = q(selectGasLimits);
   if (!gasLimits) return undefined;
 
@@ -2175,6 +2201,24 @@ export const selectTradeboxFromToken = createSelector((q): TokenData | undefined
   }
 
   return token;
+});
+
+/** Only an atomic native increase consumes existing wrapped collateral before wrapping the shortfall. */
+export const selectTradeboxReusableWrappedTokenBalance = createSelector((q): bigint => {
+  const token = q(selectTradeboxFromToken);
+  const { isIncrease, isMarket } = q(selectTradeboxTradeFlags);
+  if (
+    q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol" ||
+    !token?.isNative ||
+    q(selectTradeboxIsFromTokenGmxAccount) ||
+    !isIncrease ||
+    !isMarket ||
+    !q(selectTradeboxIsTPSLEnabled) ||
+    ![...q(selectTradeboxSlEntries), ...q(selectTradeboxTpEntries)].some(isActiveAttachedTrigger)
+  )
+    return 0n;
+
+  return q(selectTokensData)?.[getWrappedTokenAddress(token)]?.walletBalance ?? 0n;
 });
 
 const selectTradeboxSwapToTokenAddress = createSelector((q) => {

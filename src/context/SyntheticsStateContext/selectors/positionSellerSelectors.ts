@@ -21,6 +21,7 @@ import { getOptimalDecreaseAndSwapAmounts } from "domain/synthetics/trade";
 import { OrderOption } from "domain/synthetics/trade/usePositionSellerState";
 import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
 import { getDecreaseError } from "domain/synthetics/trade/utils/validation";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { parseValue } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
@@ -566,8 +567,15 @@ const selectPositionSellerOptimalDecrease = createSelector((q) => {
 
 export const selectPositionSellerAvailableReceiveTokens = createSelector((q) => {
   const position = q(selectPositionSellerPosition);
-  const chainId = q(selectChainId);
   const tokensData = q(selectTokensData);
+
+  if (position?.marketInfo?.tradeMath === "gmsol") {
+    const collateral = position.collateralToken;
+    if (!collateral) return EMPTY_ARRAY;
+
+    const native = getByKey(tokensData, NATIVE_TOKEN_ADDRESS);
+    return native && getWrappedTokenAddress(native) === collateral.address ? [native, collateral] : [collateral];
+  }
 
   if (!position?.collateralTokenAddress || !tokensData) {
     return EMPTY_ARRAY;
@@ -575,7 +583,7 @@ export const selectPositionSellerAvailableReceiveTokens = createSelector((q) => 
 
   let wasNativeTokenInserted = false;
 
-  const reachableAddresses = findAllReachableTokens(chainId, position.collateralTokenAddress);
+  const reachableAddresses = findAllReachableTokens(q(selectChainId), position.collateralTokenAddress);
 
   if (!reachableAddresses?.length) {
     return EMPTY_ARRAY;

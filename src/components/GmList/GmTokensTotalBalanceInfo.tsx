@@ -58,7 +58,7 @@ export const GmTokensBalanceInfo = ({
   const balanceUsd = getPlatformTokenBalanceAfterThreshold(multichainBalances?.totalBalanceUsd);
 
   const content =
-    token && balance !== 0n ? (
+    token && (balance !== 0n || isMultichainBalancesLoading) ? (
       <TokenValuesInfoCell
         value={formatBalanceAmount(balance, token.decimals)}
         usd={balanceUsd !== 0n ? <UsdValue usd={balanceUsd} /> : "..."}
@@ -81,29 +81,40 @@ export const GmTokensBalanceInfo = ({
       <MultichainBalanceTooltip multichainBalances={multichainBalances} symbol={symbol} decimals={token?.decimals} />
     );
   }, [hasChainBalances, balanceUsd, multichainBalances, symbol, token?.decimals]);
+  const hasStakedBreakdown =
+    token?.stakedBalance !== undefined &&
+    token.walletBalance !== undefined &&
+    (token.walletBalance > 0n || token.stakedBalance > 0n);
   const hasEarnedFees = earnedTotal !== undefined || earnedRecently !== undefined;
-  const hasEstimated365dFees = earnedExpected365d !== undefined && earnedExpected365d > 0n;
+  const hasEstimated365dFees = earnedExpected365d !== undefined;
   const shouldShowFeesLoading = !isGlv && isUserEarningsLoading && balance !== 0n;
   const shouldShowFeesUnavailable = !isGlv && isUserEarningsUnavailable && balance !== 0n;
   const shouldShowFeesUnattributed = !isGlv && hasBalanceOutsideWallet && balance !== 0n;
   const shouldShowEarnedFeeRows =
     hasEarnedFees || shouldShowFeesLoading || shouldShowFeesUnavailable || shouldShowFeesUnattributed;
   const shouldShowEstimated365dFeesLoading =
-    !isGlv && balance !== 0n && (shouldShowFeesLoading || isEstimated365dFeesLoading);
+    !isGlv &&
+    balance !== 0n &&
+    earnedExpected365d === undefined &&
+    (shouldShowFeesLoading || isEstimated365dFeesLoading);
   const shouldShowEstimated365dFeesUnavailable =
-    !isGlv && balance !== 0n && (shouldShowFeesUnavailable || isEstimated365dFeesUnavailable);
+    !isGlv &&
+    balance !== 0n &&
+    earnedExpected365d === undefined &&
+    (shouldShowFeesUnavailable || isEstimated365dFeesUnavailable);
   const shouldShowEstimated365dFeeRow =
     hasEstimated365dFees || shouldShowEstimated365dFeesLoading || shouldShowEstimated365dFeesUnavailable;
   const shouldShowFeeRows = shouldShowEarnedFeeRows || shouldShowEstimated365dFeeRow;
 
   const tooltipContent = useMemo(() => {
-    if (!shouldShowFeeRows && !hasChainBalances) {
+    if (!shouldShowFeeRows && !hasChainBalances && !hasStakedBreakdown) {
       return null;
     }
 
     return (
       <TooltipContent>
         {multichainBalanceTooltip}
+        {hasStakedBreakdown && <PoolTokenBalanceBreakdown token={token} symbol={symbol} />}
         {shouldShowEarnedFeeRows && (
           <TooltipRow
             label={t`Total earned fees`}
@@ -189,6 +200,9 @@ export const GmTokensBalanceInfo = ({
     earnedRecently,
     earnedTotal,
     hasChainBalances,
+    hasStakedBreakdown,
+    token,
+    symbol,
     hasEarnedFees,
     hasEstimated365dFees,
     multichainBalanceTooltip,
@@ -202,7 +216,7 @@ export const GmTokensBalanceInfo = ({
     shouldShowFeesUnavailable,
   ]);
 
-  if (!shouldShowFeeRows && !hasChainBalances) {
+  if (!shouldShowFeeRows && !hasChainBalances && !hasStakedBreakdown) {
     return content;
   }
 
@@ -214,7 +228,9 @@ export const GmTokensBalanceInfo = ({
 export const GmTokensTotalBalanceInfo = ({
   balance,
   balanceUsd,
+  decimals = 18,
   userEarnings,
+  estimated365dFees,
   isUserEarningsLoading = false,
   isUserEarningsUnavailable = false,
   isEstimated365dFeesLoading = false,
@@ -222,10 +238,13 @@ export const GmTokensTotalBalanceInfo = ({
   hasBalanceOutsideWallet = false,
   tooltipPosition,
   label,
+  balanceLabel,
 }: {
   balance?: bigint;
   balanceUsd?: bigint;
+  decimals?: number;
   userEarnings: UserEarningsData | null;
+  estimated365dFees?: bigint;
   isUserEarningsLoading?: boolean;
   isUserEarningsUnavailable?: boolean;
   isEstimated365dFeesLoading?: boolean;
@@ -233,6 +252,7 @@ export const GmTokensTotalBalanceInfo = ({
   hasBalanceOutsideWallet?: boolean;
   tooltipPosition?: StandardTooltipPosition;
   label: string;
+  balanceLabel?: string;
 }) => {
   const shouldShowIncentivesNote = useLpIncentivesIsActive();
   const daysConsidered = useDaysConsideredInMarketsApr();
@@ -241,19 +261,25 @@ export const GmTokensTotalBalanceInfo = ({
   const isEarningsLoading = !userEarnings && isUserEarningsLoading;
   const areEarningsAvailable = Boolean(userEarnings) || !isUserEarningsUnavailable;
   const hasGmBalance = balance !== undefined && balance > 0n;
+  const expected365d = estimated365dFees ?? userEarnings?.allMarkets.expected365d;
   const shouldShowEstimated365dFees =
+    estimated365dFees !== undefined ||
     (userEarnings !== null && userEarnings.allMarkets.expected365d > 0n) ||
     shouldShowEarningsFallback ||
     (hasGmBalance && (isEstimated365dFeesLoading || isEstimated365dFeesUnavailable));
-  const isEstimated365dFeesValueLoading = isEarningsLoading || isEstimated365dFeesLoading;
-  const areEstimated365dFeesAvailable = areEarningsAvailable && !isEstimated365dFeesUnavailable;
+  const isEstimated365dFeesValueLoading =
+    (estimated365dFees === undefined && isEarningsLoading) || isEstimated365dFeesLoading;
+  const areEstimated365dFeesAvailable =
+    (estimated365dFees !== undefined || areEarningsAvailable) && !isEstimated365dFeesUnavailable;
 
   const renderTooltipContent = useCallback(() => {
     return (
       <TooltipContent>
         <TooltipRow
-          label={t`Wallet`}
-          value={<AmountWithUsdBalance amount={balance} decimals={18} symbol="GM" usd={balanceUsd} usdAsPrimary />}
+          label={balanceLabel ?? t`Wallet`}
+          value={
+            <AmountWithUsdBalance amount={balance} decimals={decimals} symbol="GM" usd={balanceUsd} usdAsPrimary />
+          }
         />
         {shouldShowEarningsRows && (
           <>
@@ -295,12 +321,10 @@ export const GmTokensTotalBalanceInfo = ({
               <>
                 <TooltipRow
                   label={t`365d estimated fees`}
-                  valueClassName={
-                    userEarnings !== null ? getPositiveOrNegativeClass(userEarnings.allMarkets.expected365d) : undefined
-                  }
+                  valueClassName={expected365d !== undefined ? getPositiveOrNegativeClass(expected365d) : undefined}
                   value={
                     <EarningValue
-                      value={userEarnings?.allMarkets.expected365d}
+                      value={expected365d}
                       isLoading={isEstimated365dFeesValueLoading}
                       isAvailable={areEstimated365dFeesAvailable}
                     >
@@ -308,20 +332,18 @@ export const GmTokensTotalBalanceInfo = ({
                     </EarningValue>
                   }
                 />
-                {userEarnings !== null &&
-                  userEarnings.allMarkets.expected365d > 0n &&
-                  areEstimated365dFeesAvailable && (
-                    <>
+                {expected365d !== undefined && expected365d > 0n && areEstimated365dFeesAvailable && (
+                  <>
+                    <TooltipFootnote>
+                      <Trans>Projected from last {daysConsidered} days' APY</Trans>
+                    </TooltipFootnote>
+                    {shouldShowIncentivesNote && (
                       <TooltipFootnote>
-                        <Trans>Projected from last {daysConsidered} days' APY</Trans>
+                        <Trans>Excludes incentives</Trans>
                       </TooltipFootnote>
-                      {shouldShowIncentivesNote && (
-                        <TooltipFootnote>
-                          <Trans>Excludes incentives</Trans>
-                        </TooltipFootnote>
-                      )}
-                    </>
-                  )}
+                    )}
+                  </>
+                )}
               </>
             )}
             {hasBalanceOutsideWallet && (
@@ -340,12 +362,15 @@ export const GmTokensTotalBalanceInfo = ({
     );
   }, [
     balance,
+    balanceLabel,
     balanceUsd,
+    decimals,
     areEarningsAvailable,
     areEstimated365dFeesAvailable,
     daysConsidered,
     hasBalanceOutsideWallet,
     isEarningsLoading,
+    expected365d,
     isEstimated365dFeesValueLoading,
     isUserEarningsUnavailable,
     shouldShowEarningsRows,
@@ -370,4 +395,23 @@ export const GmTokensTotalBalanceInfo = ({
 
 function useLpIncentivesIsActive() {
   return useIncentiveStats()?.lp?.isActive ?? false;
+}
+
+export function PoolTokenBalanceBreakdown({
+  token,
+  symbol,
+}: {
+  token: ProgressiveTokenData | undefined;
+  symbol: string;
+}) {
+  if (token?.walletBalance === undefined || token.stakedBalance === undefined) return null;
+  return (
+    <>
+      <TooltipRow label={t`Wallet`} value={`${formatBalanceAmount(token.walletBalance, token.decimals)} ${symbol}`} />
+      <TooltipRow label={t`Staked`} value={`${formatBalanceAmount(token.stakedBalance, token.decimals)} ${symbol}`} />
+      <TooltipFootnote>
+        <Trans>Only wallet tokens are available for withdrawal.</Trans>
+      </TooltipFootnote>
+    </>
+  );
 }
