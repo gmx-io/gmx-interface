@@ -1,8 +1,13 @@
 import { Trans } from "@lingui/macro";
 import { type ReactNode } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { GmxAccountModalView } from "context/GmxAccountContext/GmxAccountContext";
-import { useGmxAccountModalOpen, useGmxAccountWalletReceiveViewBackTo } from "context/GmxAccountContext/hooks";
+import {
+  useGmxAccountModalOpen,
+  useGmxAccountWalletReceiveViewBackTo,
+  useGmxAccountWalletReceiveViewChain,
+} from "context/GmxAccountContext/hooks";
 import { userAnalytics } from "lib/userAnalytics";
 import { OneClickPromotionEvent } from "lib/userAnalytics/types";
 
@@ -24,6 +29,7 @@ import {
 } from "./GmxAccountModalShared";
 import { MainView } from "./MainView";
 import { SelectAssetToDepositView } from "./SelectAssetToDepositView";
+import { SolanaWalletSendView } from "./SolanaWalletSendView";
 import { WalletReceiveOptionsView } from "./WalletReceiveOptionsView";
 import { WalletReceiveView } from "./WalletReceiveView";
 import { WalletSendView } from "./WalletSendView";
@@ -71,8 +77,16 @@ function ReceiveFundsTitle() {
 }
 
 function ReceiveToWalletTitle() {
+  const [walletReceiveViewChain] = useGmxAccountWalletReceiveViewChain();
+
+  // Solana opens Receive directly from the wallet, so Back returns to the wallet panel as on desktop.
+  // Every other chain came through the options step, so Back reaches it even when the modal was opened
+  // from Deposit, as desktop does.
+  const backTo =
+    walletReceiveViewChain !== undefined && isSolanaNetwork(walletReceiveViewChain) ? "main" : "walletReceiveOptions";
+
   return (
-    <TitleWithBack backTo="walletReceiveOptions">
+    <TitleWithBack backTo={backTo}>
       <Trans>Receive to wallet</Trans>
     </TitleWithBack>
   );
@@ -97,6 +111,7 @@ const SLIDE_MODAL_LABELS: Record<Exclude<GmxAccountModalView, "depositStatus">, 
   walletReceiveOptions: <ReceiveFundsTitle />,
   walletReceive: <ReceiveToWalletTitle />,
   walletSend: <SendFromWalletTitle />,
+  solanaWalletSend: <SendFromWalletTitle />,
 };
 
 export function GmxAccountModalMobile({ account }: { account: string }) {
@@ -141,6 +156,7 @@ export function GmxAccountModalMobile({ account }: { account: string }) {
         {view === "walletReceiveOptions" && <WalletReceiveOptionsView />}
         {view === "walletReceive" && <WalletReceiveView />}
         {view === "walletSend" && <WalletSendView />}
+        {view === "solanaWalletSend" && <SolanaWalletSendView />}
       </SlideModal>
 
       {isDepositStatus && (

@@ -7,9 +7,6 @@ import {
   getSignatureFromTransaction,
   getTransactionDecoder,
   getTransactionEncoder,
-  isSolanaError,
-  SOLANA_ERROR__TRANSACTION_ERROR__ACCOUNT_NOT_FOUND,
-  SOLANA_ERROR__TRANSACTION_ERROR__INVALID_ACCOUNT_FOR_FEE,
   verifySignature,
   type Base64EncodedWireTransaction,
   type TransactionError as SolanaTransactionError,
@@ -19,7 +16,6 @@ import {
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
-import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
 import type { OrderErrorContext } from "lib/errors";
@@ -36,7 +32,11 @@ import {
   withSolanaWalletPromptTimeout,
   type SolanaConfirmation,
 } from "lib/solana/sendSignedTransaction";
-import type { SolanaTransactionFailure } from "lib/solana/transactionFailure";
+import {
+  formatSolanaSimulationError,
+  readIsSolanaPayerUnfunded,
+  type SolanaTransactionFailure,
+} from "lib/solana/transactionFailure";
 import { bigMath } from "sdk/utils/bigmath";
 
 import { getGmsolRemainingSolCosts } from "./accountPreparationCosts";
@@ -120,7 +120,7 @@ const getTransactionMessageBase64 = (bytes: Uint8Array) =>
 // The runtime refuses a fee or rent the wallet cannot pay, and the System program logs a transfer it cannot fund.
 function requireGmsolSimulationSuccess({ err, logs }: { err: SolanaTransactionError | null; logs: string[] | null }) {
   if (err === null) return;
-  const diagnostic = JSON.stringify(err, (_, value) => (typeof value === "bigint" ? value.toString() : value));
+  const diagnostic = formatSolanaSimulationError(err);
   throw getGmsolTransactionFailure({ error: err, logs }, new Error(`Solana simulation failed: ${diagnostic}`));
 }
 
@@ -140,40 +140,15 @@ async function throwIfGmsolPayerHasNoSol({
   message: TransactionMessageBytesBase64;
   messageFees: SolanaMessageFeeCache;
 }) {
-  const { error } = failure;
-  if (
-    error !== "AccountNotFound" &&
-    error !== "InvalidAccountForFee" &&
-    !isSolanaError(error, SOLANA_ERROR__TRANSACTION_ERROR__ACCOUNT_NOT_FOUND) &&
-    !isSolanaError(error, SOLANA_ERROR__TRANSACTION_ERROR__INVALID_ACCOUNT_FOR_FEE)
-  )
-    return;
-  let unfundedPayer = false;
+  let fee: bigint | null;
   try {
-    const fee = await messageFees.fetch(message, minContextSlot);
-    if (fee === null || fee === 0n) return;
-    const { value } = await retryUntilSolanaSlotReached(() =>
-      rpc
-        .getMultipleAccounts([address(owner)], {
-          encoding: "base64",
-          commitment: "confirmed",
-          minContextSlot,
-        })
-        .send(createRpcRequestOptions())
-    );
-    const payer = value[0];
-    unfundedPayer =
-      value.length === 1 &&
-      (payer === null ||
-        (payer?.owner === SOLANA_SYSTEM_PROGRAM_ID &&
-          payer.executable === false &&
-          payer.space === 0n &&
-          payer.data[0] === "" &&
-          payer.lamports === 0n));
+    fee = await messageFees.fetch(message, minContextSlot);
   } catch {
-    // Diagnostic reads cannot replace the original failure when the payer cannot be verified.
+    return;
   }
-  if (unfundedPayer) throw new GmsolInsufficientSolError({ transactionFailure: failure });
+  if (await readIsSolanaPayerUnfunded({ failure, rpc, owner, minContextSlot, fee })) {
+    throw new GmsolInsufficientSolError({ transactionFailure: failure });
+  }
 }
 
 /** Real RPC simulation, including the wallet's post-creation SOL balance; never prompts a wallet. */
