@@ -43,24 +43,25 @@ export function getAvailableTradeModes({
   tradeType,
   fromTokenAddress,
   toTokenAddress,
+  isWrapOrUnwrap = false,
 }: {
   chainId: number;
   networkId: number;
   tradeType: TradeType;
   fromTokenAddress: string | undefined;
   toTokenAddress: string | undefined;
+  /** Native ⇄ wrapped pair, from token flags; covers networks whose tokens are not in the SDK configs. */
+  isWrapOrUnwrap?: boolean;
 }) {
   if (!tradeType) {
     return [];
   }
 
-  const features = getNetworkFeatures(networkId);
-
-  if (tradeType === TradeType.Swap && !features.swap) {
-    return [];
-  }
-
   if (tradeType === TradeType.Swap) {
+    if (isWrapOrUnwrap) {
+      return ONLY_MARKET_TRADE_MODES;
+    }
+
     if (chainId === ARBITRUM) {
       if (fromTokenAddress === ARBITRUM_ETH_TOKEN_ADDRESS && toTokenAddress === ARBITRUM_WETH_TOKEN_ADDRESS) {
         return ONLY_MARKET_TRADE_MODES;
@@ -82,5 +83,5 @@ export function getAvailableTradeModes({
     }
   }
 
-  return withoutUnsupportedModes(AVAILABLE_TRADE_MODES[tradeType], features);
+  return withoutUnsupportedModes(AVAILABLE_TRADE_MODES[tradeType], getNetworkFeatures(networkId));
 }

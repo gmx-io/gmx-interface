@@ -6,6 +6,7 @@ import { useLatest } from "react-use";
 import useSWR, { mutate } from "swr";
 
 import { SOLANA_NETWORK_ID } from "config/chains";
+import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { GmsolMarketsUnavailableError } from "domain/gmsol/markets/gmsolMarketsUnavailable";
@@ -28,6 +29,8 @@ import {
   GMSOL_RENT_ACCOUNT_SIZES,
   getGmsolIncreaseSolCosts,
   getGmsolSolReserve,
+  getGmsolSwapSolCosts,
+  getGmsolWrapSolCosts,
   type GmsolRentExemptMinimums,
 } from "domain/gmsol/transactions/solReserve";
 import { fetchGmsolUserExists, getGmsolUserAccountKey } from "domain/gmsol/transactions/userAccount";
@@ -87,10 +90,58 @@ function blocksMarket(error: Error | undefined, marketAddress: string | undefine
   );
 }
 
+function getIncreaseFeeReserve({
+  rent,
+  ...costs
+}: Parameters<typeof getGmsolIncreaseSolCosts>[0] & { rent: GmsolRentExemptMinimums | undefined }) {
+  return rent === undefined ? undefined : getGmsolSolReserve(getGmsolIncreaseSolCosts(costs), rent);
+}
+
+type SwapWallet = {
+  // Undefined while unknown: every wallet account is then counted as missing.
+  tokenMints: readonly string[] | undefined;
+  hasUser: boolean | undefined;
+};
+
+function getSwapFeeReserve({
+  rent,
+  action,
+  wallet,
+  swapMints,
+}: {
+  rent: GmsolRentExemptMinimums | undefined;
+  action: "swap" | "wrap";
+  wallet: SwapWallet;
+  // The swap's pay and output mints; native SOL is held in the wallet's WSOL account.
+  swapMints: readonly string[] | undefined;
+}) {
+  if (rent === undefined) return undefined;
+  const { tokenMints } = wallet;
+  if (action === "wrap") {
+    if (tokenMints === undefined) return undefined;
+    return getGmsolSolReserve(
+      getGmsolWrapSolCosts({ hasWrappedTokenAccount: tokenMints.includes(GMSOL_NATIVE_TOKEN.wrappedAddress) }),
+      rent
+    );
+  }
+  return getGmsolSolReserve(
+    getGmsolSwapSolCosts({
+      hasUser: wallet.hasUser === true,
+      missingWalletTokenAccounts:
+        tokenMints && swapMints && new Set(swapMints.filter((mint) => !tokenMints.includes(mint))).size,
+    }),
+    rent
+  );
+}
+
+function getSwapMint(tokenAddress: string) {
+  return tokenAddress === GMSOL_NATIVE_TOKEN.address ? GMSOL_NATIVE_TOKEN.wrappedAddress : tokenAddress;
+}
 function getPlanError({
   plan,
   orderBatch,
   balance,
+  wallet,
   rent,
   rentError,
   balanceError,
@@ -98,6 +149,7 @@ function getPlanError({
   plan: GmsolOrderStepsResult;
   orderBatch: OrderBatch;
   balance: bigint | undefined;
+  wallet: SwapWallet;
   rent: GmsolRentExemptMinimums | undefined;
   rentError: unknown;
   balanceError: unknown;
@@ -109,6 +161,20 @@ function getPlanError({
   if (!plan.steps.length) return t`Unable to prepare order`;
 
   const action = plan.steps[0].action;
+  if (action.type === "wrap" || (action.type === "swap" && action.order.payWithNativeSol)) {
+    if (balance === undefined) return undefined;
+    const reserve = getSwapFeeReserve({
+      rent,
+      action: action.type,
+      wallet,
+      swapMints: action.type === "swap" ? [action.order.payToken, action.order.outToken] : undefined,
+    });
+    const spent = action.type === "wrap" ? action.lamports : action.order.amountIn;
+    if (reserve !== undefined && spent + reserve > balance) {
+      return t`Not enough SOL for network fees, keeper fees and account rent`;
+    }
+    return undefined;
+  }
   if (action.type !== "create") return undefined;
   const primary = action.orders[0];
   if (!primary?.payWithNativeSol) return undefined;
@@ -187,6 +253,13 @@ export function GmsolOrderTxnSenderProvider({
     hasSigningWallet && wallet.address ? getGmsolUserAccountKey(wallet.address) : null,
     ([, owner]) => fetchGmsolUserExists(owner),
     { onErrorRetry: retryAtRefreshCadence }
+  );
+  const swapWallet = useMemo<SwapWallet>(
+    () => ({
+      tokenMints: balances.error ? undefined : balances.initializedTokenMints,
+      hasUser: userAccount.error ? undefined : userAccount.data,
+    }),
+    [balances.error, balances.initializedTokenMints, userAccount.data, userAccount.error]
   );
 
   let readinessError: string | undefined;
@@ -354,6 +427,7 @@ export function GmsolOrderTxnSenderProvider({
         plan,
         orderBatch,
         balance,
+        wallet: swapWallet,
         rent: rentData,
         rentError,
         balanceError: balances.error,
@@ -362,13 +436,14 @@ export function GmsolOrderTxnSenderProvider({
     },
     [
       balance,
-      balances.error,
+      swapWallet,
       closedMarkets,
       marketsInfoData,
       ordersInfoData,
       positionsInfoData,
       rentData,
       rentError,
+      balances.error,
       tokensData,
       ordersInfo.freshOrdersInfoData,
     ]
@@ -542,8 +617,20 @@ export function GmsolOrderTxnSenderProvider({
         if (!orderBatch || !isWalletReady || !owner || solanaActiveSession.getSession()?.owner !== owner) return false;
         return Boolean(hasPendingSubmission || solanaActiveSession.getSigner() || getPendingGmsolSubmission(owner));
       },
-      getNativeFeeReserve: ({ marketInfo, hasPosition, sidecarEntries }) => {
-        const tokenMints = balances.error ? undefined : balances.initializedTokenMints;
+      getNativeFeeReserve: ({ action, marketInfo, hasPosition, sidecarEntries, swapTokenAddresses }) => {
+        if (action !== "increase") {
+          return {
+            // The same wallet state as the submit check, so Max never exceeds what Submit accepts.
+            amount: getSwapFeeReserve({
+              rent: rentData,
+              action,
+              wallet: swapWallet,
+              swapMints: swapTokenAddresses?.map(getSwapMint),
+            }),
+            isUnavailable: rentError !== undefined || (action === "wrap" && balances.error !== undefined),
+          };
+        }
+        const { tokenMints } = swapWallet;
         const userAccountError = hasPosition ? undefined : userAccount.error;
         let userAccountRentNeeded: boolean | undefined;
         if (hasPosition) {
@@ -555,19 +642,17 @@ export function GmsolOrderTxnSenderProvider({
         return {
           amount:
             rentData && tokenMints && userAccountRentNeeded !== undefined
-              ? getGmsolSolReserve(
-                  getGmsolIncreaseSolCosts({
-                    userAccountRentNeeded,
-                    missingWalletTokenAccounts: mints && [...mints].filter((mint) => !tokenMints.includes(mint)).length,
-                    orderCount: sidecarEntries.reduce(
-                      (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
-                      1
-                    ),
-                    isPureMarket: mints?.size === 1,
-                    hasPosition,
-                  }),
-                  rentData
-                )
+              ? getIncreaseFeeReserve({
+                  rent: rentData,
+                  userAccountRentNeeded,
+                  missingWalletTokenAccounts: mints && [...mints].filter((mint) => !tokenMints.includes(mint)).length,
+                  orderCount: sidecarEntries.reduce(
+                    (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
+                    1
+                  ),
+                  isPureMarket: mints?.size === 1,
+                  hasPosition,
+                })
               : undefined,
           isUnavailable: rentError !== undefined || balances.error !== undefined || userAccountError !== undefined,
         };
@@ -594,8 +679,8 @@ export function GmsolOrderTxnSenderProvider({
       registerNativePayWrapped,
       rentData,
       rentError,
-      balances.initializedTokenMints,
       balances.error,
+      swapWallet,
       userAccount.data,
       userAccount.error,
       sendOrderTxn,

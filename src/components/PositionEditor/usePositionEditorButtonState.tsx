@@ -675,6 +675,7 @@ export function usePositionEditorButtonState(
     nativeDepositReserve:
       isDeposit && selectedCollateralToken?.isNative && position?.marketInfo?.tradeMath === "gmsol"
         ? sender.getNativeFeeReserve({
+            action: "increase",
             marketInfo: position.marketInfo,
             hasPosition: true,
             sidecarEntries: EMPTY_ARRAY,

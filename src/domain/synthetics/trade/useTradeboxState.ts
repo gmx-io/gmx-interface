@@ -9,7 +9,7 @@ import { SetStateAction, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useHistory } from "react-router-dom";
 import { useLatest } from "react-use";
 
-import { AVALANCHE, ContractsChainId, type NetworkId, SourceChainId } from "config/chains";
+import { AVALANCHE, ContractsChainId, isSolanaNetwork, type NetworkId, SourceChainId } from "config/chains";
 import { getNetworkFeatures } from "config/features";
 import { getKeepLeverageKey, getLeverageKey, MARGIN_DEPOSIT_SUGGESTION_HIDDEN_KEY } from "config/localStorage";
 import { isSettlementChain } from "config/multichain";
@@ -25,7 +25,8 @@ import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { useSafeState } from "lib/useSafeState";
 import { getContract } from "sdk/configs/contracts";
-import { getToken, getV2Tokens, isSimilarToken } from "sdk/configs/tokens";
+import { getToken, getV2Tokens, isSimilarToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
+import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import { createTradeFlags } from "sdk/utils/trade";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
 import { TwapDuration } from "sdk/utils/twap/types";
@@ -49,7 +50,6 @@ import { TokensData, useTokensAllowanceData } from "../tokens";
 import {
   buildResetTradeOptions,
   INITIAL_SYNTHETICS_TRADE_OPTIONS_STATE,
-  normalizeTradeOptions,
   readStoredTradeOptions,
   resolveStoredTradeOptionsSync,
   type StoredTradeOptions,
@@ -114,7 +114,7 @@ export function useTradeboxState(
     srcChainId,
     jitLiquidityMap,
   } = p;
-  const { tokenApprovals, swap: supportsSwap, gmxAccount: supportsGmxAccount } = getNetworkFeatures(networkId);
+  const { tokenApprovals, gmxAccount: supportsGmxAccount } = getNetworkFeatures(networkId);
 
   const availableTokensOptions = useAvailableTokenOptions(chainId, {
     marketsInfoData,
@@ -178,7 +178,7 @@ export function useTradeboxState(
       }
 
       const oldState = pendingStoredOptionsRef.current;
-      const newState = normalizeTradeOptions(networkId, typeof args === "function" ? args(oldState) : args, oldState);
+      const newState = typeof args === "function" ? args(oldState) : args;
 
       if (isEqual(oldState, newState)) {
         return;
@@ -252,11 +252,6 @@ export function useTradeboxState(
       setStoredOptionsOnChain((oldState) => {
         let newState = typeof args === "function" ? args(oldState) : args;
 
-        // Ignore unsupported Swap requests, but let identity updates initialize position tokens and collateral.
-        if (newState.tradeType === TradeType.Swap && !supportsSwap) {
-          return oldState;
-        }
-
         if (newState && (newState.tradeType === TradeType.Long || newState.tradeType === TradeType.Short)) {
           newState = fallbackPositionTokens({
             chainId,
@@ -278,7 +273,6 @@ export function useTradeboxState(
       setStoredOptionsOnChain,
       chainId,
       networkId,
-      supportsSwap,
       tokensData,
       srcChainId,
       availableSwapTokenAddresses,
@@ -383,14 +377,20 @@ export function useTradeboxState(
       return [];
     }
 
+    const fromToken = getByKey(tokensData, fromTokenAddress);
+    const toToken = getByKey(tokensData, toTokenAddress);
+
     return getAvailableTradeModes({
       chainId,
       networkId,
       tradeType,
       fromTokenAddress,
       toTokenAddress,
+      isWrapOrUnwrap:
+        isSolanaNetwork(networkId) &&
+        Boolean(fromToken && toToken && (getIsWrap(fromToken, toToken) || getIsUnwrap(fromToken, toToken))),
     });
-  }, [chainId, networkId, tradeType, fromTokenAddress, toTokenAddress]);
+  }, [chainId, networkId, tradeType, fromTokenAddress, toTokenAddress, tokensData]);
 
   const getMaxLongShortLiquidityPool = useMemo(
     () => createGetMaxLongShortLiquidityPool(availableTokensOptions.sortedAllMarkets || [], jitLiquidityMap),
@@ -576,7 +576,11 @@ export function useTradeboxState(
             draft.tradeType = TradeType.Swap;
             const marketAddress = order.swapPath[order.swapPath.length - 1];
 
-            draft.tokens.fromTokenAddress = order.initialCollateralToken.address;
+            // gmsol escrows native SOL pay as WSOL, but paying WSOL on Solana only unwraps it: show SOL again.
+            draft.tokens.fromTokenAddress =
+              order.solana !== undefined && order.initialCollateralToken.isWrapped
+                ? NATIVE_TOKEN_ADDRESS
+                : order.initialCollateralToken.address;
             draft.tokens.swapToTokenAddress = order.targetCollateralToken.address;
             draft.markets[marketAddress] = draft.markets[marketAddress] || {};
             set(
@@ -713,7 +717,7 @@ export function useTradeboxState(
     if (
       !enabled ||
       syncedNetworkId !== networkId ||
-      supportsSwap ||
+      // gmsol increases never swap the pay token, even where the Swap tab is available.
       !tradeFlags.isIncrease ||
       marketInfo?.tradeMath !== "gmsol"
     ) {
@@ -728,7 +732,6 @@ export function useTradeboxState(
     enabled,
     syncedNetworkId,
     networkId,
-    supportsSwap,
     tradeFlags.isIncrease,
     marketInfo?.tradeMath,
     swapTokens,

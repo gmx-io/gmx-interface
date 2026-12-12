@@ -1,15 +1,16 @@
-import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { GMSOL_MARKETS, GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
 import { GMSOL_MAX_TRIGGERS_PER_INCREASE, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
 import { getIsSolanaCollateralToken } from "domain/solana/solanaReceiveTokens";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
+import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import type { TokenData } from "sdk/utils/tokens/types";
-import { applySlippageToPrice } from "sdk/utils/trade/trade";
+import { applySlippageToMinOut, applySlippageToPrice } from "sdk/utils/trade/trade";
 import { TradeMode, type DecreasePositionAmounts, type IncreasePositionAmounts } from "sdk/utils/trade/types";
 
-import type { GmsolCreateOrder, GmsolOrderAction } from "../transactions/types";
+import type { GmsolCreateOrder, GmsolOrderAction, GmsolSwapOrder } from "../transactions/types";
 
 export type GmsolTradeboxErrorCode =
   | "market"
@@ -20,6 +21,8 @@ export type GmsolTradeboxErrorCode =
   | "receive"
   | "acceptablePrice"
   | "tokenProgram"
+  | "swapPath"
+  | "unwrapReceive"
   | "tpsl"
   | "tpslEdit";
 
@@ -160,6 +163,66 @@ export function buildGmsolIncreaseAction({
   )
     throw new GmsolTradeboxError("tpsl");
   return { type: "create", orders: [primary, ...triggers], atomic: triggers.length > 0, existingPositionSizeUsd };
+}
+
+/** Swap entry for the shared Swap tab: wrap/unwrap wallet SOL or a gmsol market/limit swap order. */
+export function buildGmsolTradeboxSwapAction({
+  fromToken,
+  toToken,
+  amountIn,
+  amountOut,
+  minOutputAmount,
+  swapPath,
+  tradeMode,
+  allowedSlippage,
+}: {
+  fromToken: TokenData | undefined;
+  toToken: TokenData | undefined;
+  amountIn: bigint;
+  /** Expected out amount; a limit swap executes at this amount. */
+  amountOut: bigint;
+  /** Out amount before slippage, which a market swap bounds by `allowedSlippage`. */
+  minOutputAmount: bigint;
+  swapPath: readonly string[];
+  tradeMode: TradeMode;
+  allowedSlippage: number;
+}): GmsolOrderAction {
+  if (tradeMode !== TradeMode.Market && tradeMode !== TradeMode.Limit) throw new GmsolTradeboxError("mode");
+  if (!fromToken || !toToken || amountIn <= 0n) throw new GmsolTradeboxError("amounts");
+  if (getIsWrap(fromToken, toToken)) {
+    if (tradeMode !== TradeMode.Market) throw new GmsolTradeboxError("mode");
+    return { type: "wrap", lamports: amountIn };
+  }
+  if (fromToken.isWrapped) {
+    // Paying WSOL only unwraps: closing the wallet's WSOL account returns all lamports, never a partial swap.
+    if (!getIsUnwrap(fromToken, toToken)) throw new GmsolTradeboxError("unwrapReceive");
+    if (tradeMode !== TradeMode.Market) throw new GmsolTradeboxError("mode");
+    return { type: "unwrapAll" };
+  }
+  if (!swapPath.length || swapPath.length > GMSOL_MAX_SWAP_PATH_LENGTH) throw new GmsolTradeboxError("swapPath");
+  const market = GMSOL_MARKETS.find((item) => item.marketTokenAddress === swapPath[swapPath.length - 1]);
+  if (!market) throw new GmsolTradeboxError("market");
+  const payWithNativeSol = fromToken.isNative === true && fromToken.address === NATIVE_TOKEN_ADDRESS;
+  const unwrapNative = toToken.isNative === true && toToken.address === NATIVE_TOKEN_ADDRESS;
+  const payToken = payWithNativeSol ? fromToken.wrappedAddress ?? "" : fromToken.address;
+  const outToken = unwrapNative ? toToken.wrappedAddress ?? "" : toToken.address;
+  if (!payToken || !outToken) throw new GmsolTradeboxError("amounts");
+  const isLimit = tradeMode === TradeMode.Limit;
+  if (amountOut <= 0n) throw new GmsolTradeboxError("amounts");
+  const order: GmsolSwapOrder = {
+    kind: isLimit ? "LimitSwap" : "MarketSwap",
+    market,
+    swapPath: [...swapPath],
+    payToken,
+    payWithNativeSol,
+    outToken,
+    unwrapNative,
+    amountIn,
+    // A market swap bounds the output by slippage; a limit swap executes at the limit amount itself.
+    minOutput: isLimit ? amountOut : applySlippageToMinOut(allowedSlippage, minOutputAmount),
+  };
+  if (order.minOutput <= 0n) throw new GmsolTradeboxError("amounts");
+  return { type: "swap", order };
 }
 
 /** The shared TP/SL tab creates a trigger against the selected existing position. */

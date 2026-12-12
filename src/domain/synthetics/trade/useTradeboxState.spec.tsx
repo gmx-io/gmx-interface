@@ -188,7 +188,7 @@ describe("useTradeboxState network isolation", () => {
   });
 
   it.each([ARBITRUM, SOLANA_NETWORK_ID] as const)(
-    "restores and accepts Swap only on supported networks FESOL-15 (%s)",
+    "restores Swap on every network and drops TWAP where it is unsupported TRD-110 (%s)",
     (networkId) => {
       seedNetwork(networkId, {
         tradeType: TradeType.Swap,
@@ -201,62 +201,11 @@ describe("useTradeboxState network isolation", () => {
       saved.tradeMode = TradeMode.Twap;
       localStorage.setItem(key, JSON.stringify(saved));
 
-      const expectedType = networkId === SOLANA_NETWORK_ID ? TradeType.Long : TradeType.Swap;
       renderTradebox(networkId);
-      expect(tradebox.tradeType).toBe(expectedType);
-      expect(tradebox.toTokenAddress).toBe(networkId === SOLANA_NETWORK_ID ? ETH_ADDRESS : BTC_ADDRESS);
+      expect(tradebox.tradeType).toBe(TradeType.Swap);
+      expect(tradebox.toTokenAddress).toBe(BTC_ADDRESS);
       expect(tradebox.tradeMode).toBe(networkId === SOLANA_NETWORK_ID ? TradeMode.Market : TradeMode.Twap);
-      expect(JSON.parse(localStorage.getItem(key)!).tradeType).toBe(expectedType);
-
-      act(() => tradebox.setTradeConfig({ tradeType: TradeType.Swap, toTokenAddress: BTC_ADDRESS }));
-      expect(tradebox.tradeType).toBe(expectedType);
-      expect(tradebox.availableTradeModes.length).toBeGreaterThan(0);
-      expect(JSON.parse(localStorage.getItem(key)!).tradeType).toBe(expectedType);
-    }
-  );
-
-  it.each(["trade type", "trade config", "swap order"] as const)(
-    "preserves the Solana Short Limit form when an unsupported Swap is requested via %s",
-    (entry) => {
-      seedNetwork(SOLANA_NETWORK_ID, {
-        tradeType: TradeType.Short,
-        indexTokenAddress: ETH_ADDRESS,
-        market: MOCK_MARKET_ADDRESS,
-      });
-      renderTradebox(SOLANA_NETWORK_ID);
-      act(() => {
-        tradebox.setTradeMode(TradeMode.Limit);
-        tradebox.setFromTokenInputValue("123");
-      });
-      const previous = readStoredTradeOptions(SOLANA_NETWORK_ID);
-      expect(tradebox.tradeType).toBe(TradeType.Short);
-      expect(tradebox.tradeMode).toBe(TradeMode.Limit);
-
-      act(() => {
-        if (entry === "trade type") {
-          tradebox.setTradeType(TradeType.Swap);
-        } else if (entry === "trade config") {
-          tradebox.setTradeConfig({ tradeType: TradeType.Swap, toTokenAddress: BTC_ADDRESS });
-        } else {
-          tradebox.setActiveOrder({
-            orderType: OrderType.LimitSwap,
-            isTwap: false,
-            isSwap: true,
-            isLong: true,
-            marketAddress: MOCK_MARKET_ADDRESS,
-            swapPath: [MOCK_MARKET_ADDRESS],
-            initialCollateralTokenAddress: USDC_ADDRESS,
-            initialCollateralToken: USDC_TOKEN,
-            targetCollateralToken: BTC_TOKEN,
-          } as OrderInfo);
-        }
-      });
-
-      expect(tradebox.tradeType).toBe(TradeType.Short);
-      expect(tradebox.tradeMode).toBe(TradeMode.Limit);
-      expect(tradebox.fromTokenInputValue).toBe("123");
-      expect(tradebox.toTokenAddress).toBe(ETH_ADDRESS);
-      expect(readStoredTradeOptions(SOLANA_NETWORK_ID)).toEqual(previous);
+      expect(tradebox.availableTradeModes.flat().includes(TradeMode.Twap)).toBe(networkId !== SOLANA_NETWORK_ID);
     }
   );
 

@@ -19,7 +19,6 @@ export type NetworkFeature =
   | "oneClickTrading"
   | "twap"
   | "stopMarket"
-  | "swap"
   | "tokenApprovals"
   | "tpSlWithLimitIncrease"
   | "executionPriceRow"
@@ -42,7 +41,6 @@ const SOLANA_FEATURES: Record<NetworkFeature, boolean> = {
   oneClickTrading: false,
   twap: false,
   stopMarket: false,
-  swap: false,
   tokenApprovals: false,
   tpSlWithLimitIncrease: false,
   executionPriceRow: true,
@@ -70,7 +68,6 @@ export function getNetworkFeatures(networkId: number): Record<NetworkFeature, bo
     oneClickTrading: express,
     twap: true,
     stopMarket: true,
-    swap: true,
     tokenApprovals: true,
     tpSlWithLimitIncrease: true,
     executionPriceRow: false,
