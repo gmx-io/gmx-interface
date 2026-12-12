@@ -2,13 +2,17 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { fetchSolanaBalances } from "lib/solana/balances";
+import { fetchSolanaBalances, fetchSolanaWalletState } from "lib/solana/balances";
 
 import { useGmsolWalletBalances } from "../useGmsolWalletBalances";
 
 vi.mock("config/ab", () => ({ getIsSolanaNetworkEnabled: () => true }));
 vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: -501 }) }));
-vi.mock("lib/solana/balances", () => ({ fetchSolanaBalances: vi.fn() }));
+vi.mock("lib/solana/balances", () => ({ fetchSolanaBalances: vi.fn(), fetchSolanaWalletState: vi.fn() }));
+vi.mocked(fetchSolanaWalletState).mockImplementation(async (params) => ({
+  balances: await vi.mocked(fetchSolanaBalances)(params),
+  initializedTokenMints: [],
+}));
 afterEach(cleanup);
 
 it("revokes spendable balances after manual refresh failure and recovers at the execution floor TRD-116", async () => {

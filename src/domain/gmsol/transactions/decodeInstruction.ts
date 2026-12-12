@@ -8,6 +8,7 @@ import { InstructionReader as GmsolInstructionReader } from "lib/solana/instruct
 import orderAbi from "./orderAbi.json";
 import type { GmsolPositionOrderKind } from "./types";
 
+export { GmsolInstructionReader };
 export type GmsolInstructionName = keyof typeof orderAbi;
 
 // Borsh variant indexes of the pinned store's OrderKind and DecreasePositionSwapType enums.
