@@ -14,6 +14,14 @@
   filter: drop-shadow(0 0 12px rgba(250, 250, 250, 0.24));
 }
 
+/* background-clip: text paints only inside the padding box, and the tight line-height and negative tracking leave
+   descenders, accents and the last glyph's edge outside it. The padding grows that box and the margin gives the room back */
+.wrapped-gradient-text,
+.wrapped-positive-text {
+  padding: 0.15em 0.1em;
+  margin: -0.15em -0.1em;
+}
+
 .wrapped-progress-fill {
   animation-name: wrapped-progress;
   animation-timing-function: linear;
