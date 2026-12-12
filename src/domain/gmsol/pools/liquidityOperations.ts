@@ -2,8 +2,8 @@ import { t } from "@lingui/macro";
 
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { getSolanaRpcUrl } from "config/rpc";
-import { solanaActiveSession, type ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 
 import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
 import { GmsolLiquidityError } from "./liquidityErrors";

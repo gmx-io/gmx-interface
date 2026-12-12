@@ -20,8 +20,8 @@ import { getIsOrderBatchSent, OrderBatchEntryList, OrderTxnOrigin } from "domain
 import type { OrderTxnResult, OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { buildTradeboxOrderBatch } from "domain/synthetics/orders/tradeboxOrderBatch";
 import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
-import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { OrderType } from "sdk/utils/orders/types";
 import { getPositionKey } from "sdk/utils/positions";
 

@@ -195,10 +195,12 @@ it("uses Single when the selected pool backs both sides with the same mint", () 
   mocks.selectors.selectPoolsDetailsMode = Mode.Pair;
   mocks.selectors.selectPoolsDetailsGlvOrMarketAddress = sameCollateral.marketTokenAddress;
   const tokens = mocks.selectors.selectTokensData as Record<string, { address: string }>;
-  tokens[sameCollateral.longTokenAddress] ??= {
-    ...tokens[market.shortTokenAddress],
-    address: sameCollateral.longTokenAddress,
-  };
+  if (!tokens[sameCollateral.longTokenAddress]) {
+    tokens[sameCollateral.longTokenAddress] = {
+      ...tokens[market.shortTokenAddress],
+      address: sameCollateral.longTokenAddress,
+    };
+  }
   const view = render(<Consumer />);
 
   expect(state.supportsPair).toBe(false);

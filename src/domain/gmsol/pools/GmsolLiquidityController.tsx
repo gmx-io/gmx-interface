@@ -42,8 +42,8 @@ import { convertToUsd, getMidPrice } from "domain/synthetics/tokens";
 import type { TokenData } from "domain/synthetics/tokens";
 import { useChainId } from "lib/chains";
 import { expandDecimals, formatAmountFree, parseValue } from "lib/numbers";
-import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
