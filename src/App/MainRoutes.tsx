@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "react-router-dom";
 import type { Address } from "viem";
 
+import { getIsSolanaNetworkEnabled } from "config/ab";
 import { ContractsChainId } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getNetworkFeatures } from "config/features";
@@ -10,6 +11,8 @@ import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/S
 import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
 import { useChainId } from "lib/chains";
+import { SOLANA_SEARCH_PARAM } from "lib/chains/chainIdSearchParam";
+import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
 import useIsWindowVisible from "lib/useIsWindowVisible";
 import { useSettled } from "lib/useSettled";
 import { AccountDashboard } from "pages/AccountDashboard/AccountDashboard";
@@ -198,6 +201,20 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
       <Route path="/referrals">
         <SolanaReferralsRouter />
       </Route>
+      <Route exact path="/r/:code">
+        {({ match }) =>
+          getIsSolanaNetworkEnabled() && match?.params.code ? (
+            <RedirectWithQuery
+              to={`/trade/?${REFERRAL_CODE_QUERY_PARAM}=${encodeURIComponent(match.params.code)}&chainId=${SOLANA_SEARCH_PARAM}`}
+            />
+          ) : (
+            <PageNotFound />
+          )
+        }
+      </Route>
+      <Route exact path="/rpc-debug">
+        <RpcDebugPage />
+      </Route>
       <Route path={EVM_ONLY_PAGE_PATHS}>
         <EvmNetworksOnlyNotice />
       </Route>
@@ -349,6 +366,17 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/referrals-tier">
         <ReferralsTier />
+      </Route>
+      <Route exact path="/r/:code">
+        {({ match }) =>
+          getIsSolanaNetworkEnabled() && match?.params.code ? (
+            <RedirectWithQuery
+              to={`/trade/?${REFERRAL_CODE_QUERY_PARAM}=${encodeURIComponent(match.params.code)}&chainId=${SOLANA_SEARCH_PARAM}`}
+            />
+          ) : (
+            <PageNotFound />
+          )
+        }
       </Route>
       <Route path="/parsetx/:network/:tx">
         <ParseTransactionPage />

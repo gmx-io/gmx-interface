@@ -44,8 +44,8 @@ enum ActivityTab {
   Referees = "referees",
 }
 
-/** A referee with what the affiliate earned from them in the chosen range */
-type RefereeRow = SolanaReferee & { gtEarned: bigint; sellableQuotaEarned: bigint };
+/** A referee with what the affiliate earned from them in the chosen range (`undefined` when all rewards predate sellable quota) */
+type RefereeRow = SolanaReferee & { gtEarned: bigint; sellableQuotaEarned: bigint | undefined };
 type RefereeSortField = "joinedAt" | "gtEarned" | "sellableQuotaEarned" | "lastTradeAt";
 
 const ACTIVITY_TIME_RANGE_INFOS: TimeRangeInfo[] = [
@@ -58,10 +58,16 @@ export function SolanaAffiliateDashboard({
   account,
   affiliate,
   hasAppliedTraderCode,
+  isStatsLoading = false,
+  isStatsError = false,
+  onRetryStats,
 }: {
   account: string | undefined;
   affiliate: SolanaAffiliateData;
   hasAppliedTraderCode: boolean;
+  isStatsLoading?: boolean;
+  isStatsError?: boolean;
+  onRetryStats?: () => void;
 }) {
   const [isShareModalVisible, setIsShareModalVisible] = useState(false);
 
@@ -71,10 +77,18 @@ export function SolanaAffiliateDashboard({
         <InviteCard code={affiliate.code} onShare={() => setIsShareModalVisible(true)} />
         <SolanaAffiliatesPromoCard account={account} hasAppliedCode={hasAppliedTraderCode} />
         <div className="grid grid-cols-2 gap-8 max-md:grid-cols-1">
-          <TotalReferralsCard affiliate={affiliate} />
+          <TotalReferralsCard
+            affiliate={affiliate}
+            isUnknown={isStatsLoading || isStatsError}
+          />
           <RewardRateCard rewardRatePercent={affiliate.rewardRatePercent} />
         </div>
-        <ActivityCard affiliate={affiliate} />
+        <ActivityCard
+          affiliate={affiliate}
+          isLoading={isStatsLoading}
+          isError={isStatsError}
+          onRetry={onRetryStats}
+        />
       </div>
       <div className="flex w-[400px] shrink-0 flex-col gap-8 max-md:w-full">
         <Faq items={SOLANA_AFFILIATE_POST_WIZARD_FAQS} title={<Trans>FAQ</Trans>} />
@@ -148,7 +162,13 @@ function InviteCard({ code, onShare }: { code: string; onShare: () => void }) {
   );
 }
 
-function TotalReferralsCard({ affiliate }: { affiliate: SolanaAffiliateData }) {
+function TotalReferralsCard({
+  affiliate,
+  isUnknown = false,
+}: {
+  affiliate: SolanaAffiliateData;
+  isUnknown?: boolean;
+}) {
   const { i18n } = useLingui();
   const inactiveReferrals = Math.max(0, affiliate.totalReferrals - affiliate.activeReferrals);
 
@@ -173,9 +193,9 @@ function TotalReferralsCard({ affiliate }: { affiliate: SolanaAffiliateData }) {
       </div>
       <div className="flex flex-wrap items-center gap-8">
         <span className="text-24 font-medium text-typography-primary numbers">
-          {i18n.number(affiliate.totalReferrals)}
+          {isUnknown ? "—" : i18n.number(affiliate.totalReferrals)}
         </span>
-        {affiliate.totalReferrals > 0 && (
+        {!isUnknown && affiliate.totalReferrals > 0 && (
           <>
             <span className="flex items-center gap-4 rounded-full bg-green-900 px-6 py-2 text-12 font-medium text-green-500">
               <span className="size-6 rounded-full bg-green-500" />
@@ -238,7 +258,17 @@ function SellableQuotaHeader({ label }: { label: React.ReactNode }) {
   );
 }
 
-function ActivityCard({ affiliate }: { affiliate: SolanaAffiliateData }) {
+function ActivityCard({
+  affiliate,
+  isLoading = false,
+  isError = false,
+  onRetry,
+}: {
+  affiliate: SolanaAffiliateData;
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
+}) {
   const [activeTab, setActiveTab] = useState(ActivityTab.RecentActivity);
   const [timeRange, setTimeRange] = useLocalStorageSerializeKey<string>("solana-referrals-activity-range", "7d");
   const days = ACTIVITY_TIME_RANGE_INFOS.find((info) => info.slug === timeRange)?.days ?? 7;
@@ -255,9 +285,11 @@ function ActivityCard({ affiliate }: { affiliate: SolanaAffiliateData }) {
     for (const record of activity) {
       const referee = byAddress.get(record.referee);
       if (!referee) continue;
-      const row = rows.get(referee.address) ?? { ...referee, gtEarned: 0n, sellableQuotaEarned: 0n };
+      const row = rows.get(referee.address) ?? { ...referee, gtEarned: 0n, sellableQuotaEarned: undefined };
       row.gtEarned += record.gtReward;
-      row.sellableQuotaEarned += record.sellableQuota;
+      if (record.sellableQuota !== undefined) {
+        row.sellableQuotaEarned = (row.sellableQuotaEarned ?? 0n) + record.sellableQuota;
+      }
       rows.set(referee.address, row);
     }
     return [...rows.values()];
@@ -291,10 +323,28 @@ function ActivityCard({ affiliate }: { affiliate: SolanaAffiliateData }) {
           />
         </div>
       </div>
-      {activeTab === ActivityTab.RecentActivity ? (
+      {isLoading ? (
+        <EmptyRow>
+          <Trans>Loading...</Trans>
+        </EmptyRow>
+      ) : isError ? (
+        <EmptyRow>
+          <Trans>Unable to load referral activity</Trans>
+          {onRetry && (
+            <Button variant="secondary" size="small" type="button" className="mt-4" onClick={onRetry}>
+              <Trans>Retry</Trans>
+            </Button>
+          )}
+        </EmptyRow>
+      ) : activeTab === ActivityTab.RecentActivity ? (
         <RecentActivityTable activity={activity} rangeDays={days} />
       ) : (
-        <RefereesTable rows={refereeRows} hasReferees={affiliate.referees.length > 0} rangeDays={days} />
+        <RefereesTable
+          rows={refereeRows}
+          hasReferees={affiliate.referees.length > 0}
+          isLastTradeKnown={affiliate.isLastTradeKnown}
+          rangeDays={days}
+        />
       )}
     </div>
   );
@@ -345,7 +395,11 @@ function RecentActivityTable({ activity, rangeDays }: { activity: SolanaReferral
               <div className="flex shrink-0 flex-col items-end gap-2 numbers">
                 <span className="text-typography-primary">{formatGt(record.gtReward, { signed: true })}</span>
                 <span className="text-body-small text-typography-secondary">
-                  <Trans>Quota {formatGt(record.sellableQuota, { signed: true })}</Trans>
+                  {record.sellableQuota === undefined ? (
+                    <Trans>Quota —</Trans>
+                  ) : (
+                    <Trans>Quota {formatGt(record.sellableQuota, { signed: true })}</Trans>
+                  )}
                 </span>
               </div>
             </div>
@@ -379,7 +433,7 @@ function RecentActivityTable({ activity, rangeDays }: { activity: SolanaReferral
                     {formatGt(record.gtReward, { signed: true })}
                   </TableTd>
                   <TableTd className="whitespace-nowrap numbers">
-                    {formatGt(record.sellableQuota, { signed: true })}
+                    {record.sellableQuota === undefined ? "—" : formatGt(record.sellableQuota, { signed: true })}
                   </TableTd>
                 </TableTr>
               ))}
@@ -392,7 +446,11 @@ function RecentActivityTable({ activity, rangeDays }: { activity: SolanaReferral
   );
 }
 
-function LastTrade({ timestamp }: { timestamp: number | undefined }) {
+function LastTrade({ timestamp, isKnown }: { timestamp: number | undefined; isKnown: boolean }) {
+  if (!isKnown) {
+    return <span className="text-typography-secondary">—</span>;
+  }
+
   if (timestamp === undefined) {
     return (
       <span className="text-typography-secondary">
@@ -420,10 +478,12 @@ function sortRefereeRows(rows: RefereeRow[], field: RefereeSortField, isAscendin
 function RefereesTable({
   rows,
   hasReferees,
+  isLastTradeKnown,
   rangeDays,
 }: {
   rows: RefereeRow[];
   hasReferees: boolean;
+  isLastTradeKnown: boolean;
   rangeDays: number;
 }) {
   const { isMobile } = useBreakpoints();
@@ -479,18 +539,25 @@ function RefereesTable({
                 <span className="text-body-small text-typography-secondary">
                   <Trans>Joined {formatDate(referee.joinedAt)}</Trans>
                 </span>
-                <span className="text-body-small text-typography-secondary">
-                  {referee.lastTradeAt === undefined ? (
-                    <Trans>No trades yet</Trans>
-                  ) : (
-                    <Trans>Last trade {formatTimeAgo(referee.lastTradeAt * 1000, undefined, "narrow")}</Trans>
-                  )}
-                </span>
+                {/* Hidden while last trades load or after they fail, rather than claiming "No trades yet" */}
+                {isLastTradeKnown && (
+                  <span className="text-body-small text-typography-secondary">
+                    {referee.lastTradeAt === undefined ? (
+                      <Trans>No trades yet</Trans>
+                    ) : (
+                      <Trans>Last trade {formatTimeAgo(referee.lastTradeAt * 1000, undefined, "narrow")}</Trans>
+                    )}
+                  </span>
+                )}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2 self-start numbers">
                 <span className="text-typography-primary">{formatGt(referee.gtEarned)}</span>
                 <span className="text-body-small text-typography-secondary">
-                  <Trans>Quota {formatGt(referee.sellableQuotaEarned)}</Trans>
+                  {referee.sellableQuotaEarned === undefined ? (
+                    <Trans>Quota —</Trans>
+                  ) : (
+                    <Trans>Quota {formatGt(referee.sellableQuotaEarned)}</Trans>
+                  )}
                 </span>
               </div>
             </div>
@@ -539,10 +606,10 @@ function RefereesTable({
                   <TableTd className="whitespace-nowrap">{formatDate(referee.joinedAt)}</TableTd>
                   <TableTd className="whitespace-nowrap text-right numbers">{formatGt(referee.gtEarned)}</TableTd>
                   <TableTd className="whitespace-nowrap text-right numbers">
-                    {formatGt(referee.sellableQuotaEarned)}
+                    {referee.sellableQuotaEarned === undefined ? "—" : formatGt(referee.sellableQuotaEarned)}
                   </TableTd>
                   <TableTd className="whitespace-nowrap">
-                    <LastTrade timestamp={referee.lastTradeAt} />
+                    <LastTrade timestamp={referee.lastTradeAt} isKnown={isLastTradeKnown} />
                   </TableTd>
                 </TableTr>
               ))}
