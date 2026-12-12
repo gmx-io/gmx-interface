@@ -270,7 +270,12 @@ export type SharePositionClickEvent = {
   };
 };
 
-export type SharePositionActionSource = "auto-prompt" | "positions-list" | "trade-history-list" | "account-dashboard";
+export type SharePositionActionSource =
+  | "auto-prompt"
+  | "positions-list"
+  | "trade-history-list"
+  | "account-dashboard"
+  | "wrapped";
 
 export type SharePositionActionEvent = {
   event: "SharePositionAction";
@@ -280,6 +285,7 @@ export type SharePositionActionEvent = {
       | "CopyImage"
       | "ShareImage"
       | "ShareTwitter"
+      | "ShareTelegram"
       | "PromptShown"
       | "PromptClose"
       | "ReferralCodeCreated";

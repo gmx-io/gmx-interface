@@ -156,6 +156,10 @@ msgstr "Mostrar valores de depuración"
 msgid "Execution price is negative"
 msgstr "El precio de ejecución es negativo"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Higher than {0} of GMX traders"
+msgstr ""
+
 #: src/components/GmxAccountModal/MainView.tsx
 msgid "Wallet funds on this network can be deposited to GMX Account for {settlementChainName} trading. To trade directly with {settlementChainName} wallet balance, <0>switch to {settlementChainName}</0>."
 msgstr "Los fondos del monedero en esta red pueden depositarse en GMX Account para operar en {settlementChainName}. Para operar directamente con el saldo del monedero de {settlementChainName}, <0>cambie a {settlementChainName}</0>."
@@ -393,6 +397,10 @@ msgstr "GMX Account no está disponible en {chainName}. Para utilizar GMX Accoun
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount."
 msgstr "Los pools de GMX no pueden completar este tamaño de intercambio y no hay ninguna ruta externa disponible. Intente reducir la cantidad."
 
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "Off: $ amounts show as $••••"
+msgstr ""
+
 #: src/components/Errors/errorToasts.tsx
 msgid "settings"
 msgstr "configuración"
@@ -429,6 +437,7 @@ msgstr "Airdrop de GM"
 msgid "At price"
 msgstr "A un precio"
 
+#: src/components/Wrapped/WrappedSlideView.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
@@ -539,6 +548,10 @@ msgstr "Market Increase vencido"
 msgid "Percentage"
 msgstr "Porcentaje"
 
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "You · {0}"
+msgstr ""
+
 #: src/components/ClosingPoolsNotice/ClosingPoolsNotice.tsx
 msgid "View orders"
 msgstr "Ver órdenes"
@@ -577,6 +590,10 @@ msgstr "Comisiones de financiación liquidadas"
 #: src/components/ExpressTradingOutOfGasBanner/ExpressTradingOutOfGasBanner.tsx
 msgid "<0>Swap</0> or <1>bridge</1> {gasPaymentTokenSymbol}."
 msgstr "<0>Intercambie</0> o <1>transfiera por puente</1> {gasPaymentTokenSymbol}."
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "by longest streak"
+msgstr ""
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "Rebates are paid in the collateral tokens used by your referrals. For example, if a referral trades with USDC collateral, your rebate portion will be in USDC."
@@ -855,6 +872,10 @@ msgstr "Incluye"
 msgid "Additional opportunities"
 msgstr "Oportunidades adicionales"
 
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Days active"
+msgstr ""
+
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "Positions"
@@ -1065,6 +1086,10 @@ msgstr "{totalText} en comisiones totales · {periodText}"
 msgid "{chainName} wallet"
 msgstr "Monedero de {chainName}"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Only {share} of GMX traders are Night Owls"
+msgstr ""
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
 msgstr "Todas las posiciones pertenecen al mismo monedero conectado y se muestran juntas, independientemente de que se hayan abierto con fondos del monedero o con fondos de GMX Account."
@@ -1092,6 +1117,10 @@ msgstr "En una computadora, el navegador debe estar en ejecución, pero no hace 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Sender has withdrawn all tokens from the Affiliate vesting vault"
 msgstr "El remitente ha retirado todos los tokens del vault del periodo de consolidación para afiliados"
+
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Lock in my guess"
+msgstr ""
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short TWAP"
@@ -1182,6 +1211,10 @@ msgstr "Disponible desde"
 #: src/components/TVChart/ChartHeader.tsx
 msgid "Available liquidity"
 msgstr "Liquidez disponible"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Scalper"
+msgstr ""
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
@@ -1425,6 +1458,10 @@ msgstr "Mostrar valores de línea en tokens"
 msgid "Force primary failure"
 msgstr "Forzar fallo del primario"
 
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "For stories · 1080 × 1920"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position fee factor (positive PI)"
 msgstr "Factor de comisión de posición (PI positivo)"
@@ -1465,6 +1502,10 @@ msgstr "{0} <0/><1> a </1>{1} <2/>"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "GMX discussion in Chinese"
 msgstr "Conversaciones sobre GMX en chino"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Only {share} of GMX traders are Explorers"
+msgstr ""
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
@@ -1566,6 +1607,11 @@ msgstr "Niveles"
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
 msgstr "Ha activado el código de referido {activatedReferralCodeLabel}. Su tarifa reducida se aplica automáticamente a cada posición que abra o cierre — sin necesidad de pasos adicionales."
+
+#: src/components/Wrapped/wrappedGuesses.ts
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Exactly right!"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
@@ -1746,6 +1792,10 @@ msgstr "Este navegador no puede mostrar notificaciones. Abra GMX en el navegador
 msgid "Leverage for the current order. Resulting position leverage: {formattedLeverage}."
 msgstr "Apalancamiento de la orden actual. Apalancamiento de la posición resultante: {formattedLeverage}."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Limit order"
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
@@ -1780,6 +1830,10 @@ msgstr "FECHA"
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
 msgid "Solana"
 msgstr "Solana"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Stop-loss"
+msgstr ""
 
 #: src/components/ChartTokenSelector/ArbitrumRecommendation.tsx
 msgid "For deeper liquidity and the most complete GMX trading experience, use Arbitrum."
@@ -1881,6 +1935,10 @@ msgstr "Añadiendo…"
 msgid "Pending transfer approval..."
 msgstr "Aprobación de transferencia pendiente..."
 
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "Short {0}"
+msgstr ""
+
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Disable share modal PnL check"
 msgstr "Desactivar la verificación de PnL en el modal de compartir"
@@ -1933,6 +1991,10 @@ msgstr "Retire todos los tokens de los vaults de periodo de consolidación de GM
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 msgid "Go to affiliate dashboard"
 msgstr "Ir al panel de afiliados"
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Not quite. You picked {pickedLabel}."
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
@@ -2180,6 +2242,10 @@ msgstr "Interfaz V1"
 msgid "How do I know if a code is good?"
 msgstr "¿Cómo sé si un código es bueno?"
 
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Markets rank"
+msgstr ""
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "Your discount is applied automatically when you execute a trade. You'll see the referral discount in your fee tooltip before opening a trade."
 msgstr "Su descuento se aplica automáticamente cuando ejecuta una operación. Antes de abrir una operación, verá el descuento por referido en la información sobre comisiones."
@@ -2389,6 +2455,10 @@ msgstr "Solo las direcciones en lista blanca pueden depositar en este vault"
 msgid "APR"
 msgstr "APR"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0} of your trades were between midnight and 6am UTC"
+msgstr ""
+
 #: src/pages/ReferralsTier/ReferralsTier.tsx
 msgid "Affiliate address:"
 msgstr "Dirección del afiliado:"
@@ -2415,6 +2485,10 @@ msgstr "Historial de reclamaciones"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "No SL orders"
 msgstr "No hay órdenes SL"
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Other way round. You picked {pickedLabel}."
+msgstr ""
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Manual leverage"
@@ -2856,6 +2930,10 @@ msgstr "Reclamando reembolsos de impacto en el precio…"
 msgid "Auto picks the cheaper option. Direct with Paxos is only offered from {minAmount}."
 msgstr "Auto elige la opción más barata. Directo con Paxos solo se ofrece a partir de {minAmount}."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "BTC Maxi"
+msgstr ""
+
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 #: src/components/Earn/AdditionalOpportunities/OpportunityCard.tsx
 msgid "Explore"
@@ -2936,6 +3014,11 @@ msgstr "Error al reclamar"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Earn on every trade they make"
 msgstr "Gane con cada operación que realicen"
+
+#: src/components/Wrapped/wrappedContent.ts
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{days, plural, one {# Day} other {# Days}}"
+msgstr ""
 
 #: src/components/OrderItem/OrderItem.tsx
 msgid "Frozen"
@@ -3080,6 +3163,10 @@ msgstr "2.º puesto"
 msgid "Excludes claimed funding, price impact rebates and execution fees"
 msgstr "Excluye la financiación reclamada, los reembolsos por impacto en el precio y las comisiones de ejecución"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Did funding pay you or cost you?"
+msgstr ""
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Auto-cancel order limit reached"
 msgstr "Límite de órdenes con cancelación automática alcanzado"
@@ -3088,6 +3175,10 @@ msgstr "Límite de órdenes con cancelación automática alcanzado"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Simulated orderbook view of GMX liquidity. Opens execute at mark price with zero price impact. Net price impact applies only on closes (capped, usually at 0.5%). <0>Read more</0>."
 msgstr "Vista simulada del libro de órdenes de la liquidez de GMX. Las aperturas se ejecutan al precio de referencia sin impacto en el precio. El impacto neto en el precio se aplica solo en los cierres (limitado, normalmente al 0,5%). <0>Más información</0>."
+
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Guess score"
+msgstr ""
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Number of parts must be between {MIN_TWAP_NUMBER_OF_PARTS} and {MAX_TWAP_NUMBER_OF_PARTS}"
@@ -3246,6 +3337,10 @@ msgstr "Transferencia iniciada"
 #: src/components/TVChart/Chart.tsx
 msgid "Simulated orderbook view of Solana liquidity, including price impact when opening positions."
 msgstr "Vista simulada del libro de órdenes de la liquidez de Solana, incluido el impacto en el precio al abrir posiciones."
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0, plural, one {# day} other {# days}}"
+msgstr ""
 
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
@@ -3485,6 +3580,10 @@ msgstr "Consolidación detenida"
 msgid "Driven by our community"
 msgstr "Impulsado por nuestra comunidad"
 
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "What share of your trades closed green?"
+msgstr ""
+
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
 msgid "Choose:"
 msgstr "Elija:"
@@ -3525,6 +3624,10 @@ msgstr "{0, plural, one {Cancelar orden} other {Cancelar # órdenes}}"
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "GM:"
 msgstr "GM:"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was ETH"
+msgstr ""
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "One-Click sessions ({0})"
@@ -3756,6 +3859,10 @@ msgstr "Deslizamiento alto establecido. Impacto actual del intercambio: {0}."
 msgid "Instant"
 msgstr "Instantáneo"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was memecoins"
+msgstr ""
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Open positions"
 msgstr "Posiciones abiertas"
@@ -3780,6 +3887,7 @@ msgstr "APR adicional pagado como airdrops de {airdropTokenTitle}."
 msgid "Coin"
 msgstr "Moneda"
 
+#: src/components/Wrapped/WrappedStory.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
 msgstr "Anterior"
@@ -3825,6 +3933,10 @@ msgstr "Capacidad de depósito en USD más restrictiva"
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Liquidated as max leverage of {formattedMaxLeverage} was exceeded when accounting for fees."
 msgstr "Liquidada porque se superó el apalancamiento máximo de {formattedMaxLeverage} al tener en cuenta las comisiones."
+
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "You knew yourself {0} of {1}"
+msgstr ""
 
 #: src/domain/synthetics/paxosTransit/tradeboxRoutes.ts
 msgid "Approving {0}..."
@@ -3872,6 +3984,7 @@ msgid "Long positions"
 msgstr "Posiciones largas"
 
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
+#: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Share your code"
 msgstr "Comparta su código"
 
@@ -3882,6 +3995,10 @@ msgstr "Ver resultados en Perpetuos"
 #: src/components/GmSwap/GmFees/GmFees.tsx
 msgid "Buy fee"
 msgstr "Comisión de compra"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You balanced the market"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Claimable collateral reduction factor"
@@ -3927,6 +4044,10 @@ msgstr "No se puede calcular esta orden"
 msgid "Done!"
 msgstr "¡Listo!"
 
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "Long {0}"
+msgstr ""
+
 #: src/pages/AccountDashboard/AccountDashboard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Address"
@@ -3944,6 +4065,10 @@ msgstr "Depósito desde {sourceChainName} fallido"
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "Copy address"
 msgstr "Copiar dirección"
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Bull"
+msgstr ""
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Announcements/Announcements.tsx
@@ -4055,6 +4180,10 @@ msgstr "TOKEN"
 msgid "For developers & teams"
 msgstr "Para desarrolladores y equipos"
 
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Close! You said {pick}."
+msgstr ""
+
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Day(s)"
 msgstr "Día(s)"
@@ -4068,9 +4197,17 @@ msgstr "Retirando de GMX Account..."
 msgid "Vesting status"
 msgstr "Estado del periodo de consolidación"
 
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "Show $ amounts"
+msgstr ""
+
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver has not staked GMX tokens before"
 msgstr "El destinatario no ha stakeado tokens GMX previamente"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Your go-to tool"
+msgstr ""
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Referral codes are shared by content creators and community members. You can find codes on Twitter, or from any GMX-related content on social media."
@@ -4132,6 +4269,10 @@ msgstr "Convirtiendo {offerAmount} a {0}"
 msgid "Update"
 msgstr "Actualizar"
 
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Check your connection and try again"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
 msgstr "Cantidad del pool de impacto"
@@ -4185,6 +4326,10 @@ msgstr "Exposición doble: largo en {indexSymbol} por la posición + largo en {c
 msgid "GMX Account uses a separate trading balance linked to your wallet. To trade, deposit funds from your wallet to your GMX Account."
 msgstr "GMX Account utiliza un saldo de trading independiente vinculado a su monedero. Para operar, deposite fondos desde su monedero a su GMX Account."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "On {0} of your trades"
+msgstr ""
+
 #: src/components/TradeBox/TradeBoxRows/CollateralSpreadRow.tsx
 msgid "Collateral spread"
 msgstr "Diferencial de garantía"
@@ -4195,9 +4340,17 @@ msgstr "Diferencial de garantía"
 msgid "Update 1CT settings"
 msgstr "Actualizar configuración de 1CT"
 
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "You · Top {0}"
+msgstr ""
+
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Shift order executed"
 msgstr "Orden de cambio ejecutada"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Tourist"
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useTokensToApprove.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
@@ -4303,6 +4456,10 @@ msgstr "Indicadores AB"
 msgid "Wallet & GMX Account"
 msgstr "Monedero y GMX Account"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Saved in fees with a referral code"
+msgstr ""
+
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Fee flow"
 msgstr "Flujo de comisiones"
@@ -4352,6 +4509,10 @@ msgstr "Se ha alcanzado el límite de órdenes con cancelación automática para
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary failed"
 msgstr "Primario fallido"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "of GMX volume"
+msgstr ""
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Commodities"
@@ -4416,6 +4577,10 @@ msgstr "Actividad de traders"
 msgid "Trigger price"
 msgstr "Precio de activación"
 
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Your year didn't load"
+msgstr ""
+
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
 msgstr "Sin indicadores AB"
@@ -4423,6 +4588,10 @@ msgstr "Sin indicadores AB"
 #: src/components/Errors/gasErrors.tsx
 msgid "Not enough {payTokens} or {gasTokenSymbol} in your {sourceLabel}: this transaction spends {payTokens} and pays its network fee in {gasTokenSymbol}. Check both balances."
 msgstr "No hay suficiente {payTokens} o {gasTokenSymbol} en su {sourceLabel}: esta transacción gasta {payTokens} y paga su comisión de red en {gasTokenSymbol}. Compruebe ambos saldos."
+
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "Story"
+msgstr ""
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "27% of protocol revenue is used to buy back GMX on the open market. Bought-back GMX accumulates in the Treasury and will be distributed to stakers when GMX reaches $90, proportional to staking power. No new GMX tokens are minted."
@@ -4439,6 +4608,10 @@ msgstr "Analíticas de GMX V2 en Telegram y Discord"
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 msgid "Share your referral code with friends or your community —<0/> every trade made with your code earns you $-rewards"
 msgstr "Comparta su código de referido con amigos o con su comunidad —<0/> cada operación realizada con su código le genera recompensas en $"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "by markets traded"
+msgstr ""
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -4479,6 +4652,10 @@ msgstr "Cambiar a {0}"
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Insufficient native token provided for the execution fee"
 msgstr "No se proporcionó suficiente token nativo para la comisión de ejecución"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} short"
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
@@ -4531,6 +4708,8 @@ msgstr "TRANSACCIÓN"
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx
+#: src/components/Wrapped/WrappedShareSheet.tsx
+#: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Copy image"
 msgstr "Copiar imagen"
 
@@ -4562,6 +4741,10 @@ msgstr "Opere desde su monedero"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Deposit USD capacity"
 msgstr "Capacidad de depósito en USD"
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Far off. You said {pick}."
+msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Until {endDate}: {apr}"
@@ -4937,6 +5120,10 @@ msgstr "Listado"
 msgid "Conversion failed: {0}"
 msgstr "Conversión fallida: {0}"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Only {share} of GMX traders are Contrarians"
+msgstr ""
+
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "What happens to the GMX, GLP and Affiliate vaults?"
 msgstr "¿Qué pasa con los vaults de GMX, GLP y de afiliado?"
@@ -4976,6 +5163,10 @@ msgstr "Compensación"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min funding factor (long)"
 msgstr "Factor de financiación mínimo (largo)"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0, plural, one {You traded # market} other {You traded # markets}}"
+msgstr ""
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
 msgid "What makes GMX more cost-efficient than other perpetual platforms?"
@@ -5157,6 +5348,10 @@ msgstr "Enviando..."
 msgid "Drag to resize. Double-click to reset."
 msgstr ""
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Only {share} of GMX traders have Diamond Hands"
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
 msgstr "La conversión sin comisión ya no está disponible. Revise la conversión y confirme de nuevo."
@@ -5259,6 +5454,10 @@ msgstr "todo el tiempo"
 msgid "No deposits required"
 msgstr "No se requieren depósitos"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Your trades that closed green"
+msgstr ""
+
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "Trading airdrop"
 msgstr "Airdrop de trading"
@@ -5315,6 +5514,10 @@ msgstr "Depositar {maxInstantAmountText} ahora"
 msgid "Claim rewards"
 msgstr "Reclamar recompensas"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Your {0} in one grid"
+msgstr ""
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall idle"
 msgstr "Multicall inactivo"
@@ -5335,6 +5538,10 @@ msgstr "TWAP cancelado"
 #: src/pages/LeaderboardPage/components/CompetitionPrizes.tsx
 msgid "4-18 places"
 msgstr "Puestos 4-18"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "of GMX traders by volume"
+msgstr ""
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Set acceptable price impact"
@@ -5439,6 +5646,14 @@ msgstr "esGMX en staking"
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 msgstr "Reconozco que perderé <0>{0} en recompensas</0> si continúo"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Gold Bug"
+msgstr ""
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} long"
+msgstr ""
+
 #: src/components/InterviewToast/InterviewToast.tsx
 #: src/components/InterviewToast/InterviewToast.tsx
 msgid "Share GMX feedback"
@@ -5482,7 +5697,12 @@ msgstr "El importe aprobado es inferior al importe requerido. Apruebe de nuevo o
 msgid "Close the full position, change the trigger price, or add margin."
 msgstr "Cierre toda la posición, cambie el precio de activación o añada margen."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Your positions were"
+msgstr ""
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/components/Wrapped/WrappedScreens.tsx
 msgid "Try again"
 msgstr "Intentar de nuevo"
 
@@ -5511,6 +5731,10 @@ msgstr "Detalles de ejecución"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Self-transfer not supported"
 msgstr "Autotransferencia no permitida"
+
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Copy referral code"
+msgstr ""
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Generating session..."
@@ -5665,6 +5889,10 @@ msgstr "Esperando {tokenInSymbol}..."
 #: src/components/TokenSelector/ConnectWalletModalContent.tsx
 msgid "Wallet icon"
 msgstr "Icono de monedero"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Your average position was {0}"
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
@@ -5823,6 +6051,10 @@ msgstr "Es posible que partes de esta orden no se ejecuten: la posición resulta
 msgid "Maximum collateral capacity reached"
 msgstr "Se ha alcanzado la capacidad máxima de garantía"
 
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "How old do you trade?"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory for swaps (long / short)"
 msgstr "Inventario virtual para intercambios (largo / corto)"
@@ -5917,6 +6149,10 @@ msgstr "Retirada a {sourceChainName} fallida"
 msgid "Enter recipient address"
 msgstr "Introduzca la dirección del destinatario"
 
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Longest streak"
+msgstr ""
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
 msgstr "Desglosar impacto neto en el precio"
@@ -5961,6 +6197,10 @@ msgstr "Expirada"
 msgid "{chainName} data"
 msgstr "Datos de {chainName}"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0, plural, one {# hour} other {# hours}}"
+msgstr ""
+
 #: src/components/OneClickSessions/OneClickSessions.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removing..."
@@ -5998,6 +6238,18 @@ msgstr "Aprobación cancelada"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stopping vesting returns <0>{0} esGMX</0> and <1>{1}</1> reserved staked tokens to your wallet. Vested GMX stays claimable. Depositing again restarts the {vestingDays}-day vesting."
 msgstr "Al detener la consolidación se devuelven a su monedero <0>{0} esGMX</0> y <1>{1}</1> tokens en staking reservados. El GMX consolidado sigue siendo reclamable. Depositar de nuevo reinicia la consolidación de {vestingDays} días."
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Which trader are you?"
+msgstr ""
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Diamond Hands"
+msgstr ""
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0} of your volume balanced the market"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -6037,6 +6289,10 @@ msgstr "Factor base de préstamo para largos"
 msgid "Recipient address"
 msgstr "Dirección del destinatario"
 
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Your {year}"
+msgstr ""
+
 #: landing/src/pages/Builders/RevenueSection/RevenueCalculator.tsx
 msgid "Monthly volume routed"
 msgstr "Volumen mensual canalizado"
@@ -6052,6 +6308,10 @@ msgstr "Activar tickers parciales"
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "<0>Buying {0}{1}<1>{poolName}</1></0> <2>with {tokensText}</2>"
 msgstr "<0>Comprando {0}{1}<1>{poolName}</1></0> <2>con {tokensText}</2>"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Plus {0}"
+msgstr ""
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Loading markets data..."
@@ -6118,6 +6378,10 @@ msgstr "El margen actual excluye las comisiones de préstamo y financiación pen
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit transaction sent for {0}"
 msgstr "Transacción de permiso enviada para {0}"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "A bear at heart"
+msgstr ""
 
 #: src/components/TVChartContainer/constants.ts
 msgid "Partial SL"
@@ -6193,6 +6457,7 @@ msgstr "GMX en Solana (conocido como GMTrade) se ofrece desde un dominio indepen
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
+#: src/components/Wrapped/wrappedContent.ts
 #: src/domain/synthetics/positions/utils.ts
 msgid "TWAP"
 msgstr "TWAP"
@@ -6396,6 +6661,13 @@ msgstr "Error al cargar los datos de la orden:"
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Network"
 msgstr "Red"
+
+#: src/components/Wrapped/WrappedScreens.tsx
+#: src/components/Wrapped/WrappedScreens.tsx
+#: src/components/Wrapped/WrappedShareImages.tsx
+#: src/components/Wrapped/WrappedShell.tsx
+msgid "Wrapped {year}"
+msgstr ""
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "{secondLabel}"
@@ -6730,10 +7002,18 @@ msgstr "bps"
 msgid "Create TWAP"
 msgstr "Crear TWAP"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0, plural, one {# minute} other {# minutes}}"
+msgstr ""
+
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
 msgid "Margin before pending borrow and funding fees"
 msgstr "Margen antes de las comisiones de préstamo y financiación pendientes"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "ETH Maxi"
+msgstr ""
 
 #: src/components/PositionEditor/PositionEditor.tsx
 msgid "Convert the rest with Paxos"
@@ -6837,6 +7117,14 @@ msgstr "Página desactualizada. Actualizar"
 #: src/context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxClosingPool.ts
 msgid "Closed to new TWAP orders"
 msgstr "Cerrado a nuevas órdenes TWAP"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "🔥 Longest streak"
+msgstr ""
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{count, plural, one {# TWAP} other {# TWAPs}}"
+msgstr ""
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
@@ -7026,6 +7314,10 @@ msgstr "Obtenga un {0}% más de recompensas con esta acción"
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "USDC-USDG instant conversion limit"
 msgstr "Límite de conversión instantánea USDC-USDG"
+
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Start {0} with a fee discount: use this referral code"
+msgstr ""
 
 #: src/components/EarningValue/EarningValue.tsx
 msgid "Fee data is temporarily unavailable"
@@ -7259,6 +7551,10 @@ msgstr "Margen en el momento de la liquidación"
 msgid "Permits testing"
 msgstr "Pruebas de permisos"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0, plural, one {# time} other {# times}}"
+msgstr ""
+
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Invalid transaction"
 msgstr "Transacción no válida"
@@ -7413,6 +7709,10 @@ msgstr "Las métricas de saldo muestran el valor al cierre del período."
 msgid "Push notifications"
 msgstr "Notificaciones push"
 
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "Telegram"
+msgstr ""
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Longs"
@@ -7524,6 +7824,14 @@ msgstr "Óptimo"
 msgid "{updateOrdersCount} TP/SL orders updated"
 msgstr "{updateOrdersCount} órdenes TP/SL actualizadas"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Longer than {0} of GMX traders"
+msgstr ""
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Bull or bear?"
+msgstr ""
+
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "What's the minimum volume to qualify?"
 msgstr "¿Cuál es el volumen mínimo para cumplir los requisitos?"
@@ -7557,6 +7865,10 @@ msgstr "Seleccionar mercado"
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Referral code creation failed"
 msgstr "Error al crear el código de referido"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{count, plural, one {# take-profit} other {# take-profits}}"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault has no GMX left for new deposits. Try again later."
@@ -7699,6 +8011,10 @@ msgstr "La orden excede el apalancamiento máximo. Reduzca el tamaño."
 msgid "Insufficient {0} liquidity"
 msgstr "Liquidez de {0} insuficiente"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{trades, plural, one {# trade, about {perDay} a day} other {# trades, about {perDay} a day}}"
+msgstr ""
+
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Unable to calculate order"
 msgstr "No se puede calcular la orden"
@@ -7822,6 +8138,10 @@ msgstr "Introduzca un código"
 msgid "Details"
 msgstr "Detalles"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You trade like a pension fund"
+msgstr ""
+
 #: src/components/UserIncentiveDistribution/utils.tsx
 msgid "GLV bonus incentive"
 msgstr "Incentivo adicional GLV"
@@ -7849,6 +8169,10 @@ msgstr "Sus fondos están seguros en LayerZero en la cadena de destino. Reintent
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgid "Pending"
 msgstr "Pendiente"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You traded"
+msgstr ""
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "{poolName} pool is closing and isn't taking new limit orders."
@@ -7891,6 +8215,10 @@ msgstr "Número de partes"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Limit Increase: {suffix}"
 msgstr "Editar Limit Increase: {suffix}"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You trade like a seasoned pro"
+msgstr ""
 
 #: src/components/OrderList/OrderList.tsx
 msgid "No open orders"
@@ -8011,6 +8339,7 @@ msgstr "Activa, sin vencimiento, acciones ilimitadas"
 #: src/components/ShareModal/CreateReferralCode.tsx
 #: src/components/TokenSelector/ConnectWalletModalContent.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
+#: src/components/Wrapped/WrappedScreens.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Connect wallet"
 msgstr "Conectar monedero"
@@ -8038,6 +8367,10 @@ msgstr "Sus reembolsos dependen de su nivel, que puede consultar <0>aquí</0>. U
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Swap token unavailable"
 msgstr "Token de intercambio no disponible"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0} of your trades closed green"
+msgstr ""
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/SettingsModal/DisplaySettings.tsx
@@ -8092,6 +8425,10 @@ msgstr "Substack de GMX"
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Remove all"
 msgstr "Eliminar todas"
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "How many days did you trade?"
+msgstr ""
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Fewer details"
@@ -8187,6 +8524,7 @@ msgstr "Vendiendo"
 
 #: src/components/Referrals/traders/HowToStartSaving.tsx
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
+#: src/components/Wrapped/WrappedScreens.tsx
 msgid "Start trading"
 msgstr "Empezar a operar"
 
@@ -8205,6 +8543,10 @@ msgstr "Reducir"
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "Yield"
 msgstr "Rendimiento"
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Which tribe are you?"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -8349,6 +8691,10 @@ msgctxt "Fee type"
 msgid "Swap"
 msgstr "Intercambio"
 
+#: src/components/Wrapped/WrappedAnnouncement.tsx
+msgid "GMX Wrapped {WRAPPED_YEAR}"
+msgstr ""
+
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Two ways, and you can run both. Builder Code is your own fee: you set the rate (5 to 10 bps is typical), it stacks on top of GMX's fees, and 100% comes to you. Referral Fees are a cut of GMX's own fees: up to 25% of open/close fees, paid automatically."
 msgstr "Dos formas, y puede usar ambas. Builder Code es su propia comisión: usted fija la tarifa (lo habitual es de 5 a 10 pb), se suma a las comisiones de GMX y el 100% es para usted. Referral Fees son una parte de las comisiones de GMX: hasta el 25% de las comisiones de apertura/cierre, pagadas automáticamente."
@@ -8447,6 +8793,10 @@ msgstr "Delegar"
 msgid "Unstaking takes {0} days. You can withdraw this amount as GMX or esGMX from {1}. Until then it stays staked but stops counting toward Staking Power. You can cancel the request at any time."
 msgstr "Unstakear tarda {0} días. Puede retirar este importe como GMX o esGMX a partir del {1}. Hasta entonces, permanece en staking pero deja de contar para el poder de staking. Puede cancelar la solicitud en cualquier momento."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "by days active"
+msgstr ""
+
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "Tier upgrades are reviewed manually by the GMX team based on your weekly performance. If you meet the requirements consistently, you can apply for an upgrade via the <0>GMX Partner Account: Telegram</0>."
 msgstr "El equipo de GMX revisa manualmente las subidas de nivel en función de su rendimiento semanal. Si cumple los requisitos de forma constante, puede solicitar una subida de nivel a través de <0>GMX Partner Account: Telegram</0>."
@@ -8463,6 +8813,10 @@ msgstr "Menos información"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "LIQ."
 msgstr "LIQ."
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "More days than {0} of GMX traders"
+msgstr ""
 
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
@@ -8500,6 +8854,10 @@ msgstr "Este monedero aún no está desplegado en {0}. Vuelva a firmar para desp
 #: src/components/TradeFeesRow/FundingPayoutRow.tsx
 msgid "Funding received"
 msgstr "Financiación recibida"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "In {0}, you alone were"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap impact exponent"
@@ -8589,6 +8947,10 @@ msgstr "A"
 msgid "Requested settlement of funding fees"
 msgstr "Compensación de comisiones de financiación solicitada"
 
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Wallet {0}"
+msgstr ""
+
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Number of trades done by your referred traders"
 msgstr "Número de operaciones realizadas por los traders que ha referido"
@@ -8596,6 +8958,10 @@ msgstr "Número de operaciones realizadas por los traders que ha referido"
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "Share your referral card"
 msgstr "Comparta su tarjeta de referido"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "1 of 9 trader types"
+msgstr ""
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
@@ -8641,6 +9007,10 @@ msgstr "Demasiadas cotizaciones de Paxos pendientes. Vuelve a intentarlo en unos
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Prices, markets, positions, orders — one call away"
 msgstr "Precios, mercados, posiciones, órdenes — a una llamada de distancia"
+
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "No GMX trades in {year}"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Can't withdraw collateral. Remaining collateral would be below minimum"
@@ -8711,6 +9081,10 @@ msgstr "Tiene el número máximo de solicitudes para unstakear. Retire o cancele
 msgid "Sell order executed"
 msgstr "Orden de venta ejecutada"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You rose again after {0}"
+msgstr ""
+
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Charge your own fee"
 msgstr "Cobre su propia comisión"
@@ -8735,6 +9109,14 @@ msgstr "{typeString} TWAP largo"
 #: src/pages/UiPage/BannerTest.tsx
 msgid "0.0045 WETH remaining in the old 1CT subaccount"
 msgstr "Quedan 0.0045 WETH en la antigua subcuenta de 1CT"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You came, you looked around. 2027 is the year to stay."
+msgstr ""
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Only {share} of GMX traders are Scalpers"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral"
@@ -8771,6 +9153,10 @@ msgstr "Precio TP"
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "Limit, Stop Market and TP/SL orders can still be created, but execute only after the market reopens."
 msgstr "Las órdenes Límite, Stop de mercado y TP/SL aún se pueden crear, pero solo se ejecutan cuando el mercado vuelve a abrir."
+
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Watch again"
+msgstr ""
 
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 msgid "Ensures available liquidity."
@@ -8836,6 +9222,12 @@ msgstr "El remitente ha retirado todos los tokens del vault de periodo de consol
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
+#: src/components/Wrapped/WrappedShareSheet.tsx
+#: src/components/Wrapped/WrappedShareSheet.tsx
+#: src/components/Wrapped/WrappedShareSheet.tsx
+#: src/components/Wrapped/WrappedShareSheet.tsx
+#: src/components/Wrapped/WrappedSlideView.tsx
+#: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Share"
 msgstr "Compartir"
 
@@ -8846,6 +9238,10 @@ msgstr "Utilice su token preferido para pagar y aportar la garantía de sus posi
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall events"
 msgstr "Eventos Multicall"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was real-world assets"
+msgstr ""
 
 #. Fee flow period button: one quarter
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -8872,6 +9268,7 @@ msgstr "Lanzamiento"
 msgid "DeFi portfolio tracker"
 msgstr "Rastreador de cartera DeFi"
 
+#: src/components/Wrapped/WrappedSlideView.tsx
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -8915,6 +9312,10 @@ msgstr "Actualizando {updateOrdersCount} órdenes TP/SL..."
 msgid "Execution price didn't meet acceptable price"
 msgstr "El precio de ejecución no se ajustó al precio aceptable"
 
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Days active rank"
+msgstr ""
+
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 msgid "Couldn't check which orders are still open. Try again."
 msgstr "No se pudo comprobar qué órdenes siguen abiertas. Inténtalo de nuevo."
@@ -8952,9 +9353,17 @@ msgstr "La posición sería liquidable"
 msgid "Media kit"
 msgstr "Kit de prensa"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Earned by being on the right side"
+msgstr ""
+
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
 msgstr "Cree su código de referido y obtenga reembolsos de sus referidos"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{count, plural, one {# stop-loss} other {# stop-losses}}"
+msgstr ""
 
 #: src/components/GmList/GlvList.tsx
 msgid "Yield-optimized vaults supplying liquidity across multiple GMX markets"
@@ -8964,6 +9373,10 @@ msgstr "Vaults optimizados para rendimiento que suministran liquidez en múltipl
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Conversion status unavailable"
 msgstr "Estado de la conversión no disponible"
+
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Referral code copied to clipboard"
+msgstr ""
 
 #: src/components/AprInfo/AprInfo.tsx
 msgid "wstETH APR"
@@ -9082,9 +9495,17 @@ msgstr "Retirando {balanceFormatted} a la cuenta principal…"
 msgid "Symbol (A to Z)"
 msgstr "Símbolo (de A a Z)"
 
+#: src/components/Wrapped/WrappedAnnouncement.tsx
+msgid "Your {WRAPPED_YEAR} on GMX is ready: volume, ranks, trader type and a few guesses"
+msgstr ""
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
 msgstr "Elija qué marcas de compra/venta aparecen en el gráfico: todas sus operaciones pasadas, solo su posición abierta actual o ninguna"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{0, plural, one {# square lit} other {# squares lit}}"
+msgstr ""
 
 #: src/pages/Stats/statsTabs.ts
 msgid "GMX token"
@@ -9256,6 +9677,10 @@ msgstr "Los valores en USD se estiman con el precio de cierre de GMX de cada dí
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 msgid "Net price impact and fees from your trade."
 msgstr "Impacto neto en el precio y comisiones de su operación."
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Night Owl"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserve factor longs"
@@ -9512,6 +9937,10 @@ msgstr "Vea las ventajas"
 #: src/components/NetworkFeeRow/NetworkFeeValue.tsx
 msgid "Paid from"
 msgstr "Origen del pago"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You trade with young energy"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Open fee / discount"
@@ -9948,6 +10377,10 @@ msgstr "Establezca el precio de stop por encima del precio de referencia"
 msgid "In Brave, turn on \"Use Google services for push messaging\" in Settings → Privacy and security. Then try again."
 msgstr "En Brave, active \"Utiliza los servicios de Google para la mensajería push\" en Configuración → Privacidad y seguridad. Luego vuelva a intentarlo."
 
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "My {year} on GMX"
+msgstr ""
+
 #. to network
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "<0>To </0><1>{0}</1>"
@@ -10339,6 +10772,10 @@ msgstr "Establezca el precio SL por debajo del precio límite"
 msgid "({0} of {1})"
 msgstr "({0} de {1})"
 
+#: src/components/Wrapped/WrappedShareImages.tsx
+msgid "Data to {date} · {networks}"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Request unstake"
@@ -10389,6 +10826,10 @@ msgstr "Reembolso de GLP (prueba)"
 msgid "By asset"
 msgstr "Por activo"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Take-profit"
+msgstr ""
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "Convert, then buy"
 msgstr "Convertir y luego comprar"
@@ -10404,6 +10845,10 @@ msgstr "Las compras, ventas y transferencias de liquidez a través de este pool 
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "Show more"
 msgstr "Mostrar más"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Meme Lord"
+msgstr ""
 
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Start trading in under 5 minutes"
@@ -10501,6 +10946,10 @@ msgstr "Opera en redes abiertas y sin permisos para garantizar la transparencia,
 msgid "Low margin after fees. Deposit more to reduce liquidation risk."
 msgstr "Margen bajo después de las comisiones. Deposite más para reducir el riesgo de liquidación."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You traded on"
+msgstr ""
+
 #: src/components/DecreaseReceiveOutput/DecreaseReceiveOutput.tsx
 msgid "Receive {profitTokenSymbol} and {collateralTokenSymbol} separately"
 msgstr "Recibir {profitTokenSymbol} y {collateralTokenSymbol} por separado"
@@ -10563,6 +11012,10 @@ msgstr "No hay ruta de intercambio disponible"
 msgid "Execute Stop-Loss"
 msgstr "Ejecutar Stop-Loss"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "and earned"
+msgstr ""
+
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Buy order executed"
@@ -10577,6 +11030,10 @@ msgstr "Ninguna oportunidad coincide con su búsqueda"
 msgctxt "Part of the total, in percent"
 msgid "Share"
 msgstr "Porcentaje"
+
+#: src/components/Wrapped/WrappedAnnouncement.tsx
+msgid "Open Wrapped"
+msgstr ""
 
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Leaderboard for traders on GMX V2"
@@ -10626,6 +11083,10 @@ msgstr "La posición restante excedería el apalancamiento máximo permitido. Ci
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "EVENT NAME"
 msgstr "NOMBRE DEL EVENTO"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{trades, plural, one {# trade} other {# trades}}"
+msgstr ""
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -10707,6 +11168,10 @@ msgstr "Panel de referidos en tiempo real"
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
 msgstr "Cadenas"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Contrarian"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
@@ -10876,10 +11341,15 @@ msgstr "menos de un minuto"
 msgid "Ecosystem"
 msgstr "Ecosistema"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Sniper"
+msgstr ""
+
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "Es posible que algunas partes de esta orden no se ejecuten: la liquidez puede ser insuficiente cuando se activen"
 
+#: src/components/Wrapped/WrappedStory.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
 msgstr "Siguiente"
@@ -10978,6 +11448,10 @@ msgstr "Mostrar valores de línea en USD"
 #: src/components/TVChart/ChartHeader.tsx
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "Interés abierto (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
+
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Your {year} on GMX"
+msgstr ""
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{increaseOrDecreaseText}: {0} {longShortText}"
@@ -11142,6 +11616,10 @@ msgstr "Volumen 24h"
 msgid "Enter an amount"
 msgstr "Introduzca una cantidad"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "You trade like an old hand"
+msgstr ""
+
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "You must be on this page to accept the transfer. <0>Copy link</0>."
 msgstr "Debe estar en esta página para aceptar la transferencia. <0>Copiar enlace</0>."
@@ -11304,6 +11782,10 @@ msgstr "Cambiar al pool {0}"
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "{addressLabel} on {networkLabel}"
 msgstr "{addressLabel} en {networkLabel}"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Phoenix"
+msgstr ""
 
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
@@ -11539,6 +12021,10 @@ msgstr "Depositar margen a precio"
 msgid "FEES"
 msgstr "COMISIONES"
 
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Volume rank"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting"
 msgstr "Detener la consolidación"
@@ -11595,6 +12081,10 @@ msgstr "Retirada no disponible"
 msgid "It accrues to the code owner ({0})."
 msgstr "Se acumula para el propietario del código ({0})."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Volume {0}"
+msgstr ""
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
 msgid "Retry external route"
@@ -11631,6 +12121,12 @@ msgstr "Usted"
 #: src/components/TVChartContainer/StaticLine.tsx
 msgid "Close position"
 msgstr "Cerrar posición"
+
+#: src/components/Wrapped/wrappedContent.ts
+#: src/components/Wrapped/wrappedContent.ts
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Top {0}"
+msgstr ""
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "with 100x leverage"
@@ -11692,6 +12188,10 @@ msgstr "Un día para una integración ligera, de 1 a 3 semanas para algo más pr
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Select rewards to claim"
 msgstr "Seleccionar recompensas a reclamar"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Your trading age"
+msgstr ""
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -11795,6 +12295,10 @@ msgstr "Orden ejecutada"
 msgid "Pools"
 msgstr "Pools"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "In a row, no days off"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Pool long amount"
@@ -11819,6 +12323,10 @@ msgstr "Máximo reservado {directionLabel}"
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Show all"
 msgstr "Mostrar todo"
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Your go-to tool?"
+msgstr ""
 
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsOverview.tsx
@@ -12029,6 +12537,10 @@ msgstr "Eventos de la cuenta:"
 msgid "Short funding rate"
 msgstr "Tasa de financiación de cortos"
 
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "A look back at your trading year, with a few guesses along the way"
+msgstr ""
+
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeBox/ResultingMarginWarningCard.tsx
@@ -12046,6 +12558,10 @@ msgstr "{gmOrGlvLabel} vendido correctamente, pero el puente a {0} ha fallado. S
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 msgid "AVG. SIZE"
 msgstr "TAMAÑO MEDIO"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{count, plural, one {# limit} other {# limits}}"
+msgstr ""
 
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -12131,6 +12647,10 @@ msgstr "Reservado {directionLabel}"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Distribution rate per day, USD"
 msgstr "Tasa de distribución por día, USD"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was altcoins"
+msgstr ""
 
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "Caps the USDC-USDG pool in both directions. Amounts shown are slightly lower to keep a safety margin."
@@ -12381,6 +12901,8 @@ msgid "Unstake request cancelled"
 msgstr "Solicitud para unstakear cancelada"
 
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
+#: src/components/Wrapped/WrappedScreens.tsx
+#: src/components/Wrapped/WrappedShareImages.tsx
 msgid "Referral code"
 msgstr "Código de referido"
 
@@ -12415,6 +12937,10 @@ msgstr "Código ya en uso en: {takenNetworkNamesJoined}. No se reciben reembolso
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Something went wrong"
 msgstr "Algo ha salido mal"
+
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "Bear"
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Also withdraw your pending unstake request as esGMX when it's ready."
@@ -12512,6 +13038,10 @@ msgstr "La sesión antigua no se eliminó"
 msgid "Withdrawal fee"
 msgstr "Comisión de retirada"
 
+#: src/components/Wrapped/wrappedGuesses.ts
+msgid "{from}% or more"
+msgstr ""
+
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Market orders"
 msgstr "Órdenes de mercado"
@@ -12552,6 +13082,10 @@ msgstr "Clave de orden:"
 #: src/pages/Stats/StatsOverview.tsx
 msgid "30d daily avg"
 msgstr "Media diaria 30d"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was gold"
+msgstr ""
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -12618,6 +13152,10 @@ msgstr "Preste tokens GLV o GM, solicite préstamos contra ellos o utilice estra
 #: src/components/LeverageField/LeverageField.tsx
 msgid "Adjust leverage"
 msgstr "Ajustar apalancamiento"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was BTC"
+msgstr ""
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
@@ -12694,6 +13232,11 @@ msgstr "Análisis del mercado de Bitcoin"
 msgid "This amount is not ready to withdraw yet"
 msgstr "Este importe aún no está listo para retirar"
 
+#: src/components/Wrapped/wrappedContent.ts
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "My {0} on GMX"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "No swap route available"
 msgstr "No hay ninguna ruta de intercambio disponible"
@@ -12705,6 +13248,10 @@ msgstr "Paso 1: Recibir"
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "Your previous referral code has been replaced with a GMX protocol code after your trades reached the referral program's graduation threshold. You keep your {currentTierDiscount}% discount on opening and closing fees. <0>Read more</0>."
 msgstr "Su código de referido anterior se ha sustituido por un código del protocolo GMX después de que sus operaciones alcanzaran el umbral de graduación del programa de referidos. Conserva su descuento del {currentTierDiscount}% en las comisiones de apertura y cierre. <0>Más información</0>."
+
+#: src/components/SideNav/SideNav.tsx
+msgid "Wrapped 2026"
+msgstr ""
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "How much could I earn?"
@@ -12919,6 +13466,10 @@ msgstr "Comisiones de financiación positivas acumuladas en posiciones, aún no 
 msgid "Sender has withdrawn all tokens from the GLP vesting vault"
 msgstr "El remitente ha retirado todos los tokens del vault del periodo de consolidación de GLP"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Whale"
+msgstr ""
+
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
 msgstr "GM genera comisiones de un solo mercado. GLV contiene múltiples tokens GM y se reequilibra automáticamente entre mercados relacionados. Ambos reinvierten los rendimientos automáticamente. Elija GM para exposición a un solo mercado o GLV para diversificar entre múltiples pools."
@@ -12993,6 +13544,7 @@ msgstr "Convertir {tokenSymbol} a {nativeTokenSymbol}"
 msgid "({0} of position size)"
 msgstr "({0} del tamaño de la posición)"
 
+#: src/components/Wrapped/WrappedShareSheet.tsx
 #: src/lib/copyElementAsImage.ts
 msgid "Failed to export image"
 msgstr "No se ha podido exportar la imagen"
@@ -13394,6 +13946,10 @@ msgstr "Abrir GMTrade en una pestaña nueva"
 msgid "Backing token price changes, PnL, funding fees."
 msgstr "Cambios de precio de tokens de respaldo, PnL, comisiones de financiación."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Half your positions stayed open for {0} or more"
+msgstr ""
+
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Use the Pay amount"
 msgstr "Usar el importe de Pagar"
@@ -13417,6 +13973,10 @@ msgstr "A los precios de Take-Profit y Stop-Loss, la posición restante exceder�
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Repeat transaction"
 msgstr "Repetir transacción"
+
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Streak rank"
+msgstr ""
 
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Allow buying GM in GLV-only markets"
@@ -13634,6 +14194,10 @@ msgstr "Error al validar la comisión de ejecución.<0/><1/>{suggestText}"
 msgid "Auto-cancel TP/SL"
 msgstr "Cancelar TP/SL automáticamente"
 
+#: src/components/Wrapped/WrappedGuessInputs.tsx
+msgid "Your pick"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY LONG"
 msgstr "LIQUIDEZ EN LARGO"
@@ -13681,6 +14245,10 @@ msgstr "Gane comisiones por trading apalancado, swaps y spreads"
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Time elapsed"
 msgstr "Tiempo transcurrido"
+
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "For posts · your shared link shows this image"
+msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "No pending transfer from the sender to this account. The sender has to start the transfer again."
@@ -13771,6 +14339,10 @@ msgstr "Historial de transferencias"
 #: src/components/TVChartContainer/DynamicLine.tsx
 msgid "Cancel order"
 msgstr "Cancelar orden"
+
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Start"
+msgstr ""
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "Current impact: {0}. Use -0.30% or more for better order execution."
@@ -13891,6 +14463,10 @@ msgstr "Estado"
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "30s"
 msgstr "30s"
+
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "Save image"
+msgstr ""
 
 #: src/components/GmList/PerformanceLabel.tsx
 #: src/components/GmList/PerformanceLabel.tsx
@@ -14106,6 +14682,10 @@ msgstr "Intercambiar"
 msgid "Where do GMX staking rewards come from?"
 msgstr "¿De dónde provienen las recompensas por staking de GMX?"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Only {share} of GMX traders are Phoenixes"
+msgstr ""
+
 #: src/domain/tokens/useMaxAvailableAmount.ts
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee"
 msgstr "Reserva ~{holdback} {symbol} para la comisión de esta transacción"
@@ -14177,6 +14757,14 @@ msgstr "{0, plural, one {Al cerrar también se cancelará su depósito de margen
 msgid "Indices"
 msgstr "Índices"
 
+#: src/components/Wrapped/WrappedSlideView.tsx
+msgid "Trader type"
+msgstr ""
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Only {share} of GMX traders are Snipers"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Claim GMX"
@@ -14218,10 +14806,18 @@ msgstr "Introduzca un nuevo tamaño o precio"
 msgid "Copy your wallet address or scan a QR code"
 msgstr "Copie la dirección de su monedero o escanee un código QR"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "More volume than {0} of GMX traders"
+msgstr ""
+
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TVChartContainer/constants.ts
 msgid "Unknown order"
 msgstr "Orden desconocida"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Explorer"
+msgstr ""
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Max network fee includes fees for additional orders. Refunded in full if they don't trigger and are canceled."
@@ -14409,6 +15005,10 @@ msgstr "Apertura de corto"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "An unexpected error occurred. Retry"
 msgstr "Se ha producido un error inesperado. Inténtelo de nuevo"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "A bull at heart"
+msgstr ""
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Get optimized exposure to the highest-utilized pools"
@@ -14602,6 +15202,10 @@ msgstr "Este año"
 msgid "Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or leave, the USDG stays in your account."
 msgstr "Tus USDC se convierten primero a USDG y luego la orden pide una segunda firma. Si la rechazas o te vas, los USDG permanecen en tu cuenta."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "RWA Explorer"
+msgstr ""
+
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Withdraw {glvOrGm}: {0}"
 msgstr "Retirar {glvOrGm}: {0}"
@@ -14740,8 +15344,13 @@ msgstr "No hay distribuciones para reclamar"
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/SettingsModal/NotificationsSettings.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx
+#: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Copy link"
 msgstr "Copiar enlace"
+
+#: src/components/Wrapped/WrappedShareSheet.tsx
+msgid "Post"
+msgstr ""
 
 #: src/domain/synthetics/express/useSwitchGasPaymentTokenIfRequired.ts
 msgid "Not enough {fromSymbol} in your GMX Account for fees. Gas payment token switched to {toSymbol}"
@@ -14846,6 +15455,10 @@ msgstr "Histórico"
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "{ordersText} canceled"
 msgstr "Cancelación completada: {ordersText}"
+
+#: src/components/Wrapped/WrappedScreens.tsx
+msgid "Loading"
+msgstr ""
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
@@ -14980,6 +15593,8 @@ msgstr "múltiples clases de activos"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeBox/TradeBox.tsx
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/Wrapped/WrappedShareSheet.tsx
+#: src/components/Wrapped/WrappedShell.tsx
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Close"
 msgstr "Cerrar"
@@ -14991,9 +15606,17 @@ msgstr "Cerrar"
 msgid "Link"
 msgstr "Enlace"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Half your trades closed within {0}"
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Expired Market Swap"
 msgstr "Market Swap caducado"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Alt Hunter"
+msgstr ""
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Trade from your own wallet — no deposits"
@@ -15039,6 +15662,10 @@ msgstr "Depósito vencido"
 #: src/domain/synthetics/positions/utils.ts
 msgid "Take-Profit"
 msgstr "Take-Profit"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "Only {share} of GMX traders are Whales"
+msgstr ""
 
 #: landing/src/pages/Builders/Builders.tsx
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
@@ -15246,3 +15873,7 @@ msgstr "Error al actualizar {orderText}"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "Éxito"
+
+#: src/components/Wrapped/wrappedContent.ts
+msgid "The trait that stood out most in your year"
+msgstr ""

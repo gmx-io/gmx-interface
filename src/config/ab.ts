@@ -18,6 +18,7 @@ const abFlagsConfig = {
   solanaNetwork: 0,
   abWebsocket: 0,
   keepOrderToastOpen: 0,
+  wrapped2026: 0,
 };
 
 export type AbFlag = keyof typeof abFlagsConfig;

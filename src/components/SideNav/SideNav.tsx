@@ -4,6 +4,7 @@ import cx from "classnames";
 import { ReactNode, useCallback, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
+import { getIsFlagEnabled } from "config/ab";
 import { getNetworkFeatures } from "config/features";
 import { useTheme } from "context/ThemeContext/ThemeContext";
 import { useMegaethPointsActive } from "domain/synthetics/common/useMegaethPointsActive";
@@ -20,6 +21,7 @@ import DocsIcon from "img/docs.svg?react";
 import EcosystemIcon from "img/ecosystem.svg?react";
 import AnnouncementsIcon from "img/ic_announcement.svg?react";
 import EarnIcon from "img/ic_earn.svg?react";
+import GiftIcon from "img/ic_gift.svg?react";
 import ReferralsIcon from "img/ic_referrals.svg?react";
 import LeaderboardIcon from "img/leaderboard.svg?react";
 import logoIcon from "img/logo-icon.svg";
@@ -226,6 +228,21 @@ export function MenuSection({
       key: "announcements",
       to: "/announcements",
     },
+    ...(getIsFlagEnabled("wrapped2026")
+      ? [
+          {
+            icon: <GiftIcon className="size-20" />,
+            label: (
+              <span className="inline-flex items-center gap-4">
+                {t`Wrapped 2026`}
+                <img className="h-10" src={sparkleIcon} alt="" />
+              </span>
+            ),
+            key: "wrapped",
+            to: "/wrapped",
+          },
+        ]
+      : []),
   ];
 
   const { pathname } = useLocation();
@@ -233,7 +250,7 @@ export function MenuSection({
   return (
     <ul className="flex list-none flex-col px-0">
       {mainNavItems
-        .filter((item) => showEvmPages || item.key === "trade")
+        .filter((item) => showEvmPages || item.key === "trade" || item.key === "wrapped")
         .map((item) => (
           <NavItem
             key={item.key}

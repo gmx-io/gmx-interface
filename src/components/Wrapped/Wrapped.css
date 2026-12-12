@@ -1,0 +1,57 @@
+.wrapped-gradient-text {
+  background: radial-gradient(ellipse at 50% 30%, #f7f8ff 0%, #c6cdff 50%, #95a2fe 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(250, 250, 250, 0.24));
+}
+
+.wrapped-positive-text {
+  background: radial-gradient(ellipse at 50% 30%, #f3fffa 0%, #b6f5dc 50%, #6ee7b7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(250, 250, 250, 0.24));
+}
+
+.wrapped-progress-fill {
+  animation-name: wrapped-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes wrapped-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.wrapped-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.wrapped-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #eef0ff;
+  box-shadow: 0 0 12px rgba(250, 250, 250, 0.4);
+  cursor: grab;
+}
+
+.wrapped-slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 9999px;
+  background: #eef0ff;
+  box-shadow: 0 0 12px rgba(250, 250, 250, 0.4);
+  cursor: grab;
+}
