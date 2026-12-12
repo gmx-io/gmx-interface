@@ -8,6 +8,8 @@ import { useChainId } from "lib/chains";
 import { downloadBlob, renderElementToBlob, shareOrCopyElementAsImage } from "lib/copyElementAsImage";
 import { helperToast } from "lib/helperToast";
 import { useBreakpoints } from "lib/useBreakpoints";
+import { userAnalytics } from "lib/userAnalytics";
+import type { SharePositionActionEvent } from "lib/userAnalytics/types";
 
 import { useShareCardActions } from "components/ShareModal/useShareCardActions";
 import { useShareReferralCodeState } from "components/ShareModal/useShareReferralCodeState";
@@ -61,11 +63,13 @@ function ShareAction({
 
 function FormatTab({
   isActive,
+  disabled,
   onClick,
   icon,
   children,
 }: {
   isActive: boolean;
+  disabled: boolean;
   onClick: () => void;
   icon: ReactNode;
   children: ReactNode;
@@ -74,6 +78,7 @@ function FormatTab({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cx(
         "flex flex-1 items-center justify-center gap-8 rounded-full py-8 text-14 font-medium",
         isActive ? "bg-[#fafafa] text-[#12141b]" : "text-[#fafafab3]"
@@ -119,9 +124,19 @@ export function WrappedShareSheet({ kind, document, cards, account, backgroundIn
   const formatUsd = useMemo(() => createWrappedUsdFormatter(!showAmounts), [showAmounts]);
   const imageProps = { kind, document, cards, formatUsd, referralCode: code, backgroundIndex };
 
+  const trackStoryAction = useCallback(
+    (action: SharePositionActionEvent["data"]["action"]) =>
+      userAnalytics.pushEvent<SharePositionActionEvent>({
+        event: "SharePositionAction",
+        data: { action, source: "wrapped", hasReferralCode: Boolean(code) },
+      }),
+    [code]
+  );
+
   const handleShareStory = useCallback(async () => {
     if (!storyRef.current) return;
 
+    trackStoryAction(isMobile ? "ShareImage" : "CopyImage");
     setIsSaving(true);
     try {
       await shareOrCopyElementAsImage({
@@ -133,11 +148,12 @@ export function WrappedShareSheet({ kind, document, cards, account, backgroundIn
     } finally {
       setIsSaving(false);
     }
-  }, [fileName, isMobile]);
+  }, [fileName, isMobile, trackStoryAction]);
 
   const handleSaveStory = useCallback(async () => {
     if (!storyRef.current) return;
 
+    trackStoryAction("SaveImage");
     setIsSaving(true);
     try {
       downloadBlob(await renderElementToBlob(storyRef.current, STORY_IMAGE_OPTIONS), fileName);
@@ -146,7 +162,7 @@ export function WrappedShareSheet({ kind, document, cards, account, backgroundIn
     } finally {
       setIsSaving(false);
     }
-  }, [fileName]);
+  }, [fileName, trackStoryAction]);
 
   const isBusy = isUploading || isSaving;
 
@@ -175,6 +191,7 @@ export function WrappedShareSheet({ kind, document, cards, account, backgroundIn
         <div className="flex rounded-full bg-[#fafafa1a] p-4">
           <FormatTab
             isActive={format === "story"}
+            disabled={isBusy}
             onClick={() => setFormat("story")}
             icon={<span className="border-current h-14 w-9 rounded-[2px] border" />}
           >
@@ -182,6 +199,7 @@ export function WrappedShareSheet({ kind, document, cards, account, backgroundIn
           </FormatTab>
           <FormatTab
             isActive={format === "post"}
+            disabled={isBusy}
             onClick={() => setFormat("post")}
             icon={<span className="border-current h-9 w-16 rounded-[2px] border" />}
           >
@@ -215,7 +233,7 @@ export function WrappedShareSheet({ kind, document, cards, account, backgroundIn
         </div>
 
         <div className="rounded-12 bg-[#fafafa0d] px-12 py-10">
-          <ToggleSwitch isChecked={showAmounts} setIsChecked={setShowAmounts}>
+          <ToggleSwitch isChecked={showAmounts} setIsChecked={setShowAmounts} disabled={isBusy}>
             <span className="flex flex-col">
               <span className="text-14 font-medium text-[#fafafa]">
                 <Trans>Show $ amounts</Trans>

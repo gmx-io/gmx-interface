@@ -3,13 +3,13 @@ import cx from "classnames";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { WrappedCards, WrappedDocument } from "domain/wrapped/types";
+import { getIsGuessCorrect, getWrappedGuess, type WrappedGuessPick } from "domain/wrapped/wrappedGuesses";
 import { getWrappedSlides, WrappedSlideKind } from "domain/wrapped/wrappedStory";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import ChevronLeftIcon from "img/ic_chevron_left.svg?react";
 import ChevronRightIcon from "img/ic_chevron_right.svg?react";
 
-import { getIsGuessCorrect, getWrappedGuess, type WrappedGuessPick } from "./wrappedGuesses";
 import { WrappedShareSheet } from "./WrappedShareSheet";
 import { WrappedShell } from "./WrappedShell";
 import { WrappedSlideView, type WrappedGuessScore } from "./WrappedSlideView";
@@ -75,7 +75,7 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
   const slide = slides[index];
   const isLast = index === slides.length - 1;
   const isUnansweredGuess = slide.isGuess && picks[slide.kind] === undefined;
-  const isPaused = isUnansweredGuess || isShareOpen || isLast;
+  const isPaused = isUnansweredGuess || isShareOpen;
 
   const guessScore = useMemo<WrappedGuessScore>(() => {
     const guessSlides = slides.filter((s) => s.isGuess);
@@ -135,7 +135,8 @@ export function WrappedStory({ document, cards, account, onClose }: Props) {
     const rect = event.currentTarget.getBoundingClientRect();
     if (event.clientX - rect.left < rect.width * PREV_TAP_ZONE) {
       goPrev();
-    } else {
+    } else if (!isUnansweredGuess) {
+      // a tap beside the options must not skip the guess; arrows, keys and swipes still do
       goNext();
     }
   };

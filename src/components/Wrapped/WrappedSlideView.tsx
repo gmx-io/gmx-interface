@@ -4,13 +4,14 @@ import { useMemo, useState } from "react";
 
 import type { WrappedCards, WrappedDocument, WrappedOtherRankKey } from "domain/wrapped/types";
 import { formatWrappedBps } from "domain/wrapped/wrappedFormat";
+import { getGuessReaction, getWrappedGuess, type WrappedGuessPick } from "domain/wrapped/wrappedGuesses";
+import { getTraderTypeLabel } from "domain/wrapped/wrappedLabels";
 import { WrappedSlideKind, type WrappedSlide } from "domain/wrapped/wrappedStory";
 
 import guessScoreIcon from "img/wrapped/wrapped_guess_score.svg";
 import ShareIcon from "img/wrapped/wrapped_ic_share.svg?react";
 
-import { createWrappedUsdFormatter, getTraderTypeLabel, getWrappedSlideContent } from "./wrappedContent";
-import { getGuessReaction, getWrappedGuess, type WrappedGuessPick } from "./wrappedGuesses";
+import { createWrappedUsdFormatter, getWrappedSlideContent } from "./wrappedContent";
 import { WrappedGuessSlider, WrappedOptionsGrid } from "./WrappedGuessInputs";
 import { WrappedCaption, WrappedLead, WrappedPillButton, WrappedTag, WrappedValue } from "./WrappedPrimitives";
 import {
@@ -55,7 +56,7 @@ export function WrappedClosingStats({
       ? { label: t`Trades`, value: summary.trades.toLocaleString() }
       : { label: t`Days active`, value: String(summary.daysActive) },
     summary.topRank
-      ? { label: getRankLabel(summary.topRank.by), value: t`Top ${formatWrappedBps(summary.topRank.topBps)}` }
+      ? { label: getRankLabel(summary.topRank.by), value: t`Top ${formatWrappedBps(summary.topRank.topBps, "ceil")}` }
       : { label: t`Longest streak`, value: String(summary.longestStreakDays) },
   ];
 
@@ -189,7 +190,6 @@ export function WrappedSlideView({ slide, document, cards, pick, onPick, guessSc
         <WrappedLead>{guess.question}</WrappedLead>
         <WrappedOptionsGrid
           options={guess.options}
-          pick={undefined}
           onPick={onPick}
           renderIcon={(id) => renderOptionIcon(slide.kind, id)}
           isIconBelowLabel={slide.kind === WrappedSlideKind.LongShort}

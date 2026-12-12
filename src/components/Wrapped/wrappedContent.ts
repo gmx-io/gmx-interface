@@ -1,3 +1,4 @@
+import { i18n } from "@lingui/core";
 import { plural, t } from "@lingui/macro";
 
 import type {
@@ -8,31 +9,14 @@ import type {
   WrappedTraderType,
   WrappedTribe,
 } from "domain/wrapped/types";
-import { formatWrappedBps, formatWrappedUsd, WRAPPED_HIDDEN_USD } from "domain/wrapped/wrappedFormat";
+import {
+  formatWrappedBps,
+  formatWrappedUsd,
+  getWrappedLongShortPercents,
+  WRAPPED_HIDDEN_USD,
+} from "domain/wrapped/wrappedFormat";
+import { getToolLabel, getTraderTypeLabel, getTribeLabel } from "domain/wrapped/wrappedLabels";
 import { getWrappedWindowDays, WrappedSlideKind } from "domain/wrapped/wrappedStory";
-
-export function getTraderTypeLabel(type: WrappedTraderType) {
-  switch (type) {
-    case "whale":
-      return t`Whale`;
-    case "sniper":
-      return t`Sniper`;
-    case "scalper":
-      return t`Scalper`;
-    case "diamondHands":
-      return t`Diamond Hands`;
-    case "nightOwl":
-      return t`Night Owl`;
-    case "contrarian":
-      return t`Contrarian`;
-    case "explorer":
-      return t`Explorer`;
-    case "phoenix":
-      return t`Phoenix`;
-    case "tourist":
-      return t`Tourist`;
-  }
-}
 
 function getTraderTypeRarityLine(type: WrappedTraderType, share: string) {
   switch (type) {
@@ -57,23 +41,6 @@ function getTraderTypeRarityLine(type: WrappedTraderType, share: string) {
   }
 }
 
-export function getTribeLabel(tribe: WrappedTribe) {
-  switch (tribe) {
-    case "ethMaxi":
-      return t`ETH Maxi`;
-    case "btcMaxi":
-      return t`BTC Maxi`;
-    case "altHunter":
-      return t`Alt Hunter`;
-    case "memeLord":
-      return t`Meme Lord`;
-    case "goldBug":
-      return t`Gold Bug`;
-    case "rwaExplorer":
-      return t`RWA Explorer`;
-  }
-}
-
 function getTribeShareLine(tribe: WrappedTribe, share: string) {
   switch (tribe) {
     case "ethMaxi":
@@ -88,19 +55,6 @@ function getTribeShareLine(tribe: WrappedTribe, share: string) {
       return t`${share} of your volume was gold`;
     case "rwaExplorer":
       return t`${share} of your volume was real-world assets`;
-  }
-}
-
-export function getToolLabel(tool: WrappedOrderTool) {
-  switch (tool) {
-    case "stopLoss":
-      return t`Stop-loss`;
-    case "takeProfit":
-      return t`Take-profit`;
-    case "limit":
-      return t`Limit order`;
-    case "twap":
-      return t`TWAP`;
   }
 }
 
@@ -129,7 +83,7 @@ function getOtherRankLine(by: WrappedOtherRankKey) {
 }
 
 export function getMonthLabel(month: string) {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleString(undefined, { month: "long", timeZone: "UTC" });
+  return new Date(`${month}-01T00:00:00Z`).toLocaleString(i18n.locale || undefined, { month: "long", timeZone: "UTC" });
 }
 
 function formatDuration(seconds: number) {
@@ -163,7 +117,7 @@ function getTraderTypeLine(cards: WrappedCards, formatUsd: (usd: string) => stri
         : undefined;
     case "sniper":
       return typeof measures.winRateBps === "number"
-        ? t`${formatWrappedBps(measures.winRateBps)} of your trades closed green`
+        ? t`${formatWrappedBps(measures.winRateBps, "floor")} of your trades closed green`
         : undefined;
     case "scalper":
       return typeof measures.medianHoldSeconds === "number"
@@ -235,7 +189,8 @@ export function getWrappedSlideContent(kind: WrappedSlideKind, ctx: WrappedConte
   switch (kind) {
     case WrappedSlideKind.Volume: {
       const { volumeUsd, trades, showTrades, comparison } = cards.volume;
-      const perDay = Math.round(trades / getWrappedWindowDays(ctx.document));
+      const tradesPerDay = trades / getWrappedWindowDays(ctx.document);
+      const perDay = tradesPerDay >= 10 ? Math.round(tradesPerDay) : Number(tradesPerDay.toFixed(1));
 
       return {
         lead: t`You traded`,
@@ -247,7 +202,7 @@ export function getWrappedSlideContent(kind: WrappedSlideKind, ctx: WrappedConte
           : undefined,
         chip:
           comparison.show && comparison.beatsBps !== null
-            ? t`More volume than ${formatWrappedBps(comparison.beatsBps)} of GMX traders`
+            ? t`More volume than ${formatWrappedBps(comparison.beatsBps, "floor")} of GMX traders`
             : undefined,
       };
     }
@@ -259,7 +214,7 @@ export function getWrappedSlideContent(kind: WrappedSlideKind, ctx: WrappedConte
         value: plural(days, { one: "# Day", other: "# Days" }),
         caption:
           comparison.show && comparison.beatsBps !== null
-            ? t`More days than ${formatWrappedBps(comparison.beatsBps)} of GMX traders`
+            ? t`More days than ${formatWrappedBps(comparison.beatsBps, "floor")} of GMX traders`
             : undefined,
       };
     }
@@ -277,7 +232,7 @@ export function getWrappedSlideContent(kind: WrappedSlideKind, ctx: WrappedConte
         caption: t`In a row, no days off`,
         chip:
           comparison.show && comparison.beatsBps !== null
-            ? t`Longer than ${formatWrappedBps(comparison.beatsBps)} of GMX traders`
+            ? t`Longer than ${formatWrappedBps(comparison.beatsBps, "floor")} of GMX traders`
             : undefined,
       };
     }
@@ -286,17 +241,18 @@ export function getWrappedSlideContent(kind: WrappedSlideKind, ctx: WrappedConte
 
       return {
         lead: t`Your trades that closed green`,
-        value: formatWrappedBps(winRateBps ?? 0),
+        value: formatWrappedBps(winRateBps ?? 0, "floor"),
         chip:
           comparison.show && comparison.beatsBps !== null
-            ? t`Higher than ${formatWrappedBps(comparison.beatsBps)} of GMX traders`
+            ? t`Higher than ${formatWrappedBps(comparison.beatsBps, "floor")} of GMX traders`
             : undefined,
       };
     }
     case WrappedSlideKind.LongShort: {
       const longShareBps = cards.longShort.longShareBps ?? 0;
       const isLong = longShareBps >= 5000;
-      const share = formatWrappedBps(isLong ? longShareBps : 10000 - longShareBps);
+      const percents = getWrappedLongShortPercents(longShareBps);
+      const share = `${isLong ? percents.long : percents.short}%`;
 
       return {
         lead: t`Your positions were`,
@@ -338,12 +294,12 @@ export function getWrappedSlideContent(kind: WrappedSlideKind, ctx: WrappedConte
       };
     case WrappedSlideKind.VolumeRank:
       return {
-        value: t`Top ${formatWrappedBps(cards.volumeRank.topBps ?? 0)}`,
+        value: t`Top ${formatWrappedBps(cards.volumeRank.topBps ?? 0, "ceil")}`,
         caption: t`of GMX traders by volume`,
       };
     case WrappedSlideKind.OtherRank:
       return {
-        value: t`Top ${formatWrappedBps(cards.otherRank.topBps ?? 0)}`,
+        value: t`Top ${formatWrappedBps(cards.otherRank.topBps ?? 0, "ceil")}`,
         caption: cards.otherRank.by ? getOtherRankLine(cards.otherRank.by) : undefined,
       };
     case WrappedSlideKind.GmxShare: {

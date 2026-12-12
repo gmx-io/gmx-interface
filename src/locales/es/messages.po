@@ -1212,7 +1212,7 @@ msgstr "Disponible desde"
 msgid "Available liquidity"
 msgstr "Liquidez disponible"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Scalper"
 msgstr ""
 
@@ -1608,8 +1608,8 @@ msgstr "Niveles"
 msgid "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
 msgstr "Ha activado el código de referido {activatedReferralCodeLabel}. Su tarifa reducida se aplica automáticamente a cada posición que abra o cierre — sin necesidad de pasos adicionales."
 
-#: src/components/Wrapped/wrappedGuesses.ts
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Exactly right!"
 msgstr ""
 
@@ -1670,6 +1670,10 @@ msgstr "Transacción:"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "No markets matched"
 msgstr "No hay mercados coincidentes"
+
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "Short {0}%"
+msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Map"
@@ -1792,7 +1796,7 @@ msgstr "Este navegador no puede mostrar notificaciones. Abra GMX en el navegador
 msgid "Leverage for the current order. Resulting position leverage: {formattedLeverage}."
 msgstr "Apalancamiento de la orden actual. Apalancamiento de la posición resultante: {formattedLeverage}."
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Limit order"
 msgstr ""
 
@@ -1831,7 +1835,7 @@ msgstr "FECHA"
 msgid "Solana"
 msgstr "Solana"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Stop-loss"
 msgstr ""
 
@@ -1935,10 +1939,6 @@ msgstr "Añadiendo…"
 msgid "Pending transfer approval..."
 msgstr "Aprobación de transferencia pendiente..."
 
-#: src/components/Wrapped/WrappedVisuals.tsx
-msgid "Short {0}"
-msgstr ""
-
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Disable share modal PnL check"
 msgstr "Desactivar la verificación de PnL en el modal de compartir"
@@ -1992,7 +1992,7 @@ msgstr "Retire todos los tokens de los vaults de periodo de consolidación de GM
 msgid "Go to affiliate dashboard"
 msgstr "Ir al panel de afiliados"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Not quite. You picked {pickedLabel}."
 msgstr ""
 
@@ -2486,7 +2486,7 @@ msgstr "Historial de reclamaciones"
 msgid "No SL orders"
 msgstr "No hay órdenes SL"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Other way round. You picked {pickedLabel}."
 msgstr ""
 
@@ -2930,7 +2930,7 @@ msgstr "Reclamando reembolsos de impacto en el precio…"
 msgid "Auto picks the cheaper option. Direct with Paxos is only offered from {minAmount}."
 msgstr "Auto elige la opción más barata. Directo con Paxos solo se ofrece a partir de {minAmount}."
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "BTC Maxi"
 msgstr ""
 
@@ -3580,7 +3580,7 @@ msgstr "Consolidación detenida"
 msgid "Driven by our community"
 msgstr "Impulsado por nuestra comunidad"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "What share of your trades closed green?"
 msgstr ""
 
@@ -4044,10 +4044,6 @@ msgstr "No se puede calcular esta orden"
 msgid "Done!"
 msgstr "¡Listo!"
 
-#: src/components/Wrapped/WrappedVisuals.tsx
-msgid "Long {0}"
-msgstr ""
-
 #: src/pages/AccountDashboard/AccountDashboard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Address"
@@ -4066,7 +4062,7 @@ msgstr "Depósito desde {sourceChainName} fallido"
 msgid "Copy address"
 msgstr "Copiar dirección"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull"
 msgstr ""
 
@@ -4180,7 +4176,7 @@ msgstr "TOKEN"
 msgid "For developers & teams"
 msgstr "Para desarrolladores y equipos"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Close! You said {pick}."
 msgstr ""
 
@@ -4348,7 +4344,7 @@ msgstr ""
 msgid "Shift order executed"
 msgstr "Orden de cambio ejecutada"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Tourist"
 msgstr ""
 
@@ -4742,7 +4738,7 @@ msgstr "Opere desde su monedero"
 msgid "Deposit USD capacity"
 msgstr "Capacidad de depósito en USD"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Far off. You said {pick}."
 msgstr ""
 
@@ -5646,7 +5642,7 @@ msgstr "esGMX en staking"
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 msgstr "Reconozco que perderé <0>{0} en recompensas</0> si continúo"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Gold Bug"
 msgstr ""
 
@@ -6051,7 +6047,7 @@ msgstr "Es posible que partes de esta orden no se ejecuten: la posición resulta
 msgid "Maximum collateral capacity reached"
 msgstr "Se ha alcanzado la capacidad máxima de garantía"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "How old do you trade?"
 msgstr ""
 
@@ -6239,11 +6235,11 @@ msgstr "Aprobación cancelada"
 msgid "Stopping vesting returns <0>{0} esGMX</0> and <1>{1}</1> reserved staked tokens to your wallet. Vested GMX stays claimable. Depositing again restarts the {vestingDays}-day vesting."
 msgstr "Al detener la consolidación se devuelven a su monedero <0>{0} esGMX</0> y <1>{1}</1> tokens en staking reservados. El GMX consolidado sigue siendo reclamable. Depositar de nuevo reinicia la consolidación de {vestingDays} días."
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which trader are you?"
 msgstr ""
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Diamond Hands"
 msgstr ""
 
@@ -6328,6 +6324,10 @@ msgstr "Las posiciones {longOrShort} no pagan comisión de financiación ni comi
 #: src/domain/synthetics/orders/utils.tsx
 msgid "The receive-token swap may be skipped: liquidity may be insufficient when the order triggers. The decrease still executes and you receive the collateral token unswapped."
 msgstr "El intercambio al token de recepción puede omitirse: la liquidez puede ser insuficiente cuando se active la orden. La reducción se ejecuta igualmente y usted recibe el token de garantía sin intercambiar."
+
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "Long {0}%"
+msgstr ""
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "in {0}"
@@ -6457,8 +6457,8 @@ msgstr "GMX en Solana (conocido como GMTrade) se ofrece desde un dominio indepen
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
-#: src/components/Wrapped/wrappedContent.ts
 #: src/domain/synthetics/positions/utils.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "TWAP"
 msgstr "TWAP"
 
@@ -7011,7 +7011,7 @@ msgstr ""
 msgid "Margin before pending borrow and funding fees"
 msgstr "Margen antes de las comisiones de préstamo y financiación pendientes"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "ETH Maxi"
 msgstr ""
 
@@ -7828,7 +7828,7 @@ msgstr "{updateOrdersCount} órdenes TP/SL actualizadas"
 msgid "Longer than {0} of GMX traders"
 msgstr ""
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull or bear?"
 msgstr ""
 
@@ -8426,7 +8426,7 @@ msgstr "Substack de GMX"
 msgid "Remove all"
 msgstr "Eliminar todas"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "How many days did you trade?"
 msgstr ""
 
@@ -8544,7 +8544,7 @@ msgstr "Reducir"
 msgid "Yield"
 msgstr "Rendimiento"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which tribe are you?"
 msgstr ""
 
@@ -9678,7 +9678,7 @@ msgstr "Los valores en USD se estiman con el precio de cierre de GMX de cada dí
 msgid "Net price impact and fees from your trade."
 msgstr "Impacto neto en el precio y comisiones de su operación."
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Night Owl"
 msgstr ""
 
@@ -10826,7 +10826,7 @@ msgstr "Reembolso de GLP (prueba)"
 msgid "By asset"
 msgstr "Por activo"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Take-profit"
 msgstr ""
 
@@ -10846,7 +10846,7 @@ msgstr "Las compras, ventas y transferencias de liquidez a través de este pool 
 msgid "Show more"
 msgstr "Mostrar más"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Meme Lord"
 msgstr ""
 
@@ -11169,7 +11169,7 @@ msgstr "Panel de referidos en tiempo real"
 msgid "Chains"
 msgstr "Cadenas"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Contrarian"
 msgstr ""
 
@@ -11341,7 +11341,7 @@ msgstr "menos de un minuto"
 msgid "Ecosystem"
 msgstr "Ecosistema"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Sniper"
 msgstr ""
 
@@ -11783,7 +11783,7 @@ msgstr "Cambiar al pool {0}"
 msgid "{addressLabel} on {networkLabel}"
 msgstr "{addressLabel} en {networkLabel}"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Phoenix"
 msgstr ""
 
@@ -12324,7 +12324,7 @@ msgstr "Máximo reservado {directionLabel}"
 msgid "Show all"
 msgstr "Mostrar todo"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Your go-to tool?"
 msgstr ""
 
@@ -12938,7 +12938,7 @@ msgstr "Código ya en uso en: {takenNetworkNamesJoined}. No se reciben reembolso
 msgid "Something went wrong"
 msgstr "Algo ha salido mal"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bear"
 msgstr ""
 
@@ -13038,7 +13038,7 @@ msgstr "La sesión antigua no se eliminó"
 msgid "Withdrawal fee"
 msgstr "Comisión de retirada"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "{from}% or more"
 msgstr ""
 
@@ -13466,7 +13466,7 @@ msgstr "Comisiones de financiación positivas acumuladas en posiciones, aún no 
 msgid "Sender has withdrawn all tokens from the GLP vesting vault"
 msgstr "El remitente ha retirado todos los tokens del vault del periodo de consolidación de GLP"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Whale"
 msgstr ""
 
@@ -14194,10 +14194,6 @@ msgstr "Error al validar la comisión de ejecución.<0/><1/>{suggestText}"
 msgid "Auto-cancel TP/SL"
 msgstr "Cancelar TP/SL automáticamente"
 
-#: src/components/Wrapped/WrappedGuessInputs.tsx
-msgid "Your pick"
-msgstr ""
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY LONG"
 msgstr "LIQUIDEZ EN LARGO"
@@ -14815,7 +14811,7 @@ msgstr ""
 msgid "Unknown order"
 msgstr "Orden desconocida"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Explorer"
 msgstr ""
 
@@ -15202,7 +15198,7 @@ msgstr "Este año"
 msgid "Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or leave, the USDG stays in your account."
 msgstr "Tus USDC se convierten primero a USDG y luego la orden pide una segunda firma. Si la rechazas o te vas, los USDG permanecen en tu cuenta."
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
 msgstr ""
 
@@ -15614,7 +15610,7 @@ msgstr ""
 msgid "Expired Market Swap"
 msgstr "Market Swap caducado"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Alt Hunter"
 msgstr ""
 

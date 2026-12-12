@@ -286,6 +286,7 @@ export type SharePositionActionEvent = {
       | "ShareImage"
       | "ShareTwitter"
       | "ShareTelegram"
+      | "SaveImage"
       | "PromptShown"
       | "PromptClose"
       | "ReferralCodeCreated";

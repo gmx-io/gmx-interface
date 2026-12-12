@@ -1,9 +1,11 @@
 import { Trans } from "@lingui/macro";
+import { useLingui } from "@lingui/react";
 import cx from "classnames";
 import { useMemo } from "react";
 
 import type { WrappedTraderType, WrappedTribe } from "domain/wrapped/types";
-import { formatWrappedBps } from "domain/wrapped/wrappedFormat";
+import { formatWrappedBps, getWrappedLongShortPercents } from "domain/wrapped/wrappedFormat";
+import { getTribeLabel } from "domain/wrapped/wrappedLabels";
 import { getWrappedHeatmapMonths } from "domain/wrapped/wrappedStory";
 
 import TokenIcon from "components/TokenIcon/TokenIcon";
@@ -19,8 +21,6 @@ import scalperImg from "img/wrapped/wrapped_trader_scalper.png";
 import sniperImg from "img/wrapped/wrapped_trader_sniper.png";
 import touristImg from "img/wrapped/wrapped_trader_tourist.png";
 import whaleImg from "img/wrapped/wrapped_trader_whale.png";
-
-import { getTribeLabel } from "./wrappedContent";
 
 const TRADER_TYPE_IMAGES: Record<WrappedTraderType, string> = {
   whale: whaleImg,
@@ -84,7 +84,11 @@ export function WrappedTribeGrid({ tribe }: { tribe: WrappedTribe }) {
 
 export function WrappedHeatmap({ year, days }: { year: number; days: string[] }) {
   const months = useMemo(() => getWrappedHeatmapMonths(year, days), [year, days]);
-  const monthFormatter = useMemo(() => new Intl.DateTimeFormat(undefined, { month: "short", timeZone: "UTC" }), []);
+  const { i18n } = useLingui();
+  const monthFormatter = useMemo(
+    () => new Intl.DateTimeFormat(i18n.locale || undefined, { month: "short", timeZone: "UTC" }),
+    [i18n.locale]
+  );
 
   return (
     <div className="grid w-full grid-cols-4 gap-x-12 gap-y-10">
@@ -113,7 +117,7 @@ export function WrappedHeatmap({ year, days }: { year: number; days: string[] })
 const WAFFLE_SQUARES = 100;
 
 export function WrappedLongShortWaffle({ longShareBps }: { longShareBps: number }) {
-  const longSquares = Math.round(longShareBps / 100);
+  const percents = getWrappedLongShortPercents(longShareBps);
 
   return (
     <div className="flex w-full flex-col gap-8">
@@ -123,17 +127,17 @@ export function WrappedLongShortWaffle({ longShareBps }: { longShareBps: number 
             key={i}
             className={cx(
               "aspect-square rounded-[1px]",
-              i < longSquares ? "bg-[#fafafa]" : "border border-[#fafafa59]"
+              i < percents.long ? "bg-[#fafafa]" : "border border-[#fafafa59]"
             )}
           />
         ))}
       </div>
       <div className="flex justify-between text-13">
         <span className="text-[#fafafa]">
-          <Trans>Long {formatWrappedBps(longShareBps)}</Trans>
+          <Trans>Long {percents.long}%</Trans>
         </span>
         <span className="text-[#fafafa99]">
-          <Trans>Short {formatWrappedBps(10000 - longShareBps)}</Trans>
+          <Trans>Short {percents.short}%</Trans>
         </span>
       </div>
     </div>
@@ -165,7 +169,7 @@ export function WrappedRankStairs({ topBps }: { topBps: number }) {
             {column === litColumns - 1 && (
               <div className="absolute bottom-full left-0 mb-6">
                 <WrappedYouMarker>
-                  <Trans>You · Top {formatWrappedBps(topBps)}</Trans>
+                  <Trans>You · Top {formatWrappedBps(topBps, "ceil")}</Trans>
                 </WrappedYouMarker>
               </div>
             )}

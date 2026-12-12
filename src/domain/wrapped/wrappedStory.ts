@@ -52,6 +52,11 @@ function getIsSlideShown(kind: (typeof SLIDE_ORDER)[number], cards: WrappedCards
     return cards.tradingAge.show && cards.tradingAge.age !== null;
   }
 
+  // the card's copy only fits funding earned; a paid-funding card from the API stays hidden
+  if (kind === WrappedSlideKind.Funding) {
+    return cards.funding.show && cards.funding.isEarned === true;
+  }
+
   return cards[kind].show;
 }
 

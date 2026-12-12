@@ -37,7 +37,7 @@ export function WrappedPage() {
   const solanaWallet = useSolanaWalletSession();
   const isWalletInitializing = useIsWalletInitializing();
   const { openConnectModal } = useConnectModal();
-  const [isStarted, setIsStarted] = useState(false);
+  const [startedAddress, setStartedAddress] = useState<string>();
 
   // a dev-only way to see the story without a trading wallet
   const isSample = isDevelopment() && new URLSearchParams(search).get("sample") === "1";
@@ -45,8 +45,10 @@ export function WrappedPage() {
   const walletAddress = isSolana ? solanaWallet.address : account;
   const address = isSample ? SAMPLE_ADDRESS : walletAddress;
   const isWalletRestoring = !address && (isSolana ? solanaWallet.isRestoring : isWalletInitializing);
+  // another wallet gets its own intro and story, not the previous wallet's slide and guesses
+  const isStarted = address !== undefined && startedAddress === address;
 
-  const { document, error, isLoading, mutate } = useWrappedDocument({ address, isSample });
+  const { document, error, isLoading, isValidating, mutate } = useWrappedDocument({ address, isSample });
   const slides = useMemo(() => (document?.cards ? getWrappedSlides(document.cards) : []), [document]);
   const referralCode = useMemo(getStoredReferralCode, []);
 
@@ -62,7 +64,7 @@ export function WrappedPage() {
       <WrappedIntroScreen
         year={WRAPPED_YEAR}
         address={address}
-        onStart={() => setIsStarted(true)}
+        onStart={() => setStartedAddress(address)}
         onConnect={handleConnect}
         onClose={handleClose}
       />
@@ -70,7 +72,14 @@ export function WrappedPage() {
   }
 
   if (error) {
-    return <WrappedErrorScreen year={WRAPPED_YEAR} onRetry={() => mutate()} onClose={handleClose} />;
+    return (
+      <WrappedErrorScreen
+        year={WRAPPED_YEAR}
+        isRetrying={isValidating}
+        onRetry={() => mutate()}
+        onClose={handleClose}
+      />
+    );
   }
 
   if (isLoading || !document) {
@@ -91,6 +100,7 @@ export function WrappedPage() {
 
   return (
     <WrappedStory
+      key={document.address}
       document={document}
       cards={document.cards}
       account={isSolana ? undefined : account}

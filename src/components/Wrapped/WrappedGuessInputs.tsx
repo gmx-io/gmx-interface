@@ -1,8 +1,8 @@
-import { Trans } from "@lingui/macro";
 import cx from "classnames";
 import { useMemo, type ReactNode } from "react";
 
-import type { WrappedGuessOption } from "./wrappedGuesses";
+import type { WrappedGuessOption } from "domain/wrapped/wrappedGuesses";
+
 import { WrappedValue } from "./WrappedPrimitives";
 
 export function WrappedGuessSlider({
@@ -48,14 +48,12 @@ export function WrappedGuessSlider({
 
 export function WrappedOptionsGrid({
   options,
-  pick,
   onPick,
   renderIcon,
   isIconBelowLabel,
   isCompact,
 }: {
   options: WrappedGuessOption[];
-  pick: string | undefined;
   onPick: (id: string) => void;
   renderIcon?: (id: string) => ReactNode;
   isIconBelowLabel?: boolean;
@@ -63,36 +61,22 @@ export function WrappedOptionsGrid({
 }) {
   return (
     <div className="grid w-full grid-cols-2 gap-8">
-      {options.map((option) => {
-        const isPicked = pick === option.id;
-        const isDimmed = pick !== undefined && !isPicked;
-
-        return (
-          <button
-            key={option.id}
-            type="button"
-            disabled={pick !== undefined}
-            onClick={() => onPick(option.id)}
-            className={cx(
-              "relative flex items-center justify-center gap-8 rounded-24 border px-12 text-center font-medium transition-colors",
-              isIconBelowLabel ? "flex-col-reverse" : "flex-col",
-              isCompact ? "h-[96px]" : "h-[138px]",
-              isPicked
-                ? "border-[#cfcfd3] bg-[radial-gradient(ellipse_at_30%_20%,#ffffff_0%,#dce0ff_55%,#aab4f5_100%)] text-[#12141b]"
-                : "border-[#fafafa1a] bg-[#0d1a7a99] shadow-[inset_0_-8px_24px_#0a26ff3d] enabled:hover:bg-[#13229bb3]",
-              !isPicked && (isDimmed ? "text-[#dce0ff80]" : "text-[#eef0ff]")
-            )}
-          >
-            {isPicked && (
-              <span className="absolute -top-8 left-1/2 -translate-x-1/2 rounded-full border border-[#95a2fe] bg-[#08134e] px-8 py-2 text-[10px] font-medium uppercase tracking-[0.06em] text-[#eef0ff]">
-                <Trans>Your pick</Trans>
-              </span>
-            )}
-            {renderIcon?.(option.id)}
-            <span className="text-[18px] leading-[1.2]">{option.label}</span>
-          </button>
-        );
-      })}
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          onClick={() => onPick(option.id)}
+          className={cx(
+            "flex items-center justify-center gap-8 rounded-24 border border-[#fafafa1a] bg-[#0d1a7a99] px-12 text-center font-medium text-[#eef0ff]",
+            "shadow-[inset_0_-8px_24px_#0a26ff3d] transition-colors hover:bg-[#13229bb3]",
+            isIconBelowLabel ? "flex-col-reverse" : "flex-col",
+            isCompact ? "h-[96px]" : "h-[138px]"
+          )}
+        >
+          {renderIcon?.(option.id)}
+          <span className="text-[18px] leading-[1.2]">{option.label}</span>
+        </button>
+      ))}
     </div>
   );
 }

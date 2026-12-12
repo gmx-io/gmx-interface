@@ -1212,7 +1212,7 @@ msgstr "可用時間"
 msgid "Available liquidity"
 msgstr "可用流動性"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Scalper"
 msgstr ""
 
@@ -1608,8 +1608,8 @@ msgstr "等級"
 msgid "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
 msgstr "您已啟用推薦代碼 {activatedReferralCodeLabel}。您的優惠費率會自動套用於您開啟或關閉的每個倉位，無需額外操作。"
 
-#: src/components/Wrapped/wrappedGuesses.ts
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Exactly right!"
 msgstr ""
 
@@ -1670,6 +1670,10 @@ msgstr "交易："
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "No markets matched"
 msgstr "沒有相符的市場"
+
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "Short {0}%"
+msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Map"
@@ -1792,7 +1796,7 @@ msgstr "此瀏覽器無法顯示通知。請在手機或電腦的瀏覽器中開
 msgid "Leverage for the current order. Resulting position leverage: {formattedLeverage}."
 msgstr "目前訂單的槓桿。成交後的倉位槓桿：{formattedLeverage}。"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Limit order"
 msgstr ""
 
@@ -1831,7 +1835,7 @@ msgstr "日期"
 msgid "Solana"
 msgstr "Solana"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Stop-loss"
 msgstr ""
 
@@ -1935,10 +1939,6 @@ msgstr "正在新增..."
 msgid "Pending transfer approval..."
 msgstr "等待轉帳授權..."
 
-#: src/components/Wrapped/WrappedVisuals.tsx
-msgid "Short {0}"
-msgstr ""
-
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Disable share modal PnL check"
 msgstr "停用分享彈窗 PnL 檢查"
@@ -1992,7 +1992,7 @@ msgstr "轉帳前請從 GMX 和 GLP 歸屬期金庫提取所有代幣"
 msgid "Go to affiliate dashboard"
 msgstr "前往聯盟夥伴儀表板"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Not quite. You picked {pickedLabel}."
 msgstr ""
 
@@ -2486,7 +2486,7 @@ msgstr "領取歷史記錄"
 msgid "No SL orders"
 msgstr "無 SL 訂單"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Other way round. You picked {pickedLabel}."
 msgstr ""
 
@@ -2930,7 +2930,7 @@ msgstr "正在領取價格影響回饋..."
 msgid "Auto picks the cheaper option. Direct with Paxos is only offered from {minAmount}."
 msgstr "自動會選擇較便宜的選項。透過 Paxos 直接轉換僅在 {minAmount} 起提供。"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "BTC Maxi"
 msgstr ""
 
@@ -3580,7 +3580,7 @@ msgstr "歸屬已停止"
 msgid "Driven by our community"
 msgstr "由社群驅動"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "What share of your trades closed green?"
 msgstr ""
 
@@ -4044,10 +4044,6 @@ msgstr "無法計算此訂單"
 msgid "Done!"
 msgstr "完成！"
 
-#: src/components/Wrapped/WrappedVisuals.tsx
-msgid "Long {0}"
-msgstr ""
-
 #: src/pages/AccountDashboard/AccountDashboard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Address"
@@ -4066,7 +4062,7 @@ msgstr "從 {sourceChainName} 存入失敗"
 msgid "Copy address"
 msgstr "複製地址"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull"
 msgstr ""
 
@@ -4180,7 +4176,7 @@ msgstr "代幣"
 msgid "For developers & teams"
 msgstr "面向開發者和團隊"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Close! You said {pick}."
 msgstr ""
 
@@ -4348,7 +4344,7 @@ msgstr ""
 msgid "Shift order executed"
 msgstr "Shift 訂單已執行"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Tourist"
 msgstr ""
 
@@ -4742,7 +4738,7 @@ msgstr "從您的錢包交易"
 msgid "Deposit USD capacity"
 msgstr "存入 USD 容量"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Far off. You said {pick}."
 msgstr ""
 
@@ -5646,7 +5642,7 @@ msgstr "已質押的 esGMX"
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 msgstr "我確認若繼續操作，將失去<0>{0} 的獎勵</0>"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Gold Bug"
 msgstr ""
 
@@ -6051,7 +6047,7 @@ msgstr "此訂單的部分可能無法執行：觸發時最終倉位將超過允
 msgid "Maximum collateral capacity reached"
 msgstr "已達抵押品容量上限"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "How old do you trade?"
 msgstr ""
 
@@ -6239,11 +6235,11 @@ msgstr "授權已取消"
 msgid "Stopping vesting returns <0>{0} esGMX</0> and <1>{1}</1> reserved staked tokens to your wallet. Vested GMX stays claimable. Depositing again restarts the {vestingDays}-day vesting."
 msgstr "停止歸屬會將 <0>{0} esGMX</0> 和 <1>{1}</1> 個保留的已質押代幣返還至您的錢包。已歸屬的 GMX 仍可領取。再次存入將重新開始 {vestingDays} 天的歸屬期。"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which trader are you?"
 msgstr ""
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Diamond Hands"
 msgstr ""
 
@@ -6328,6 +6324,10 @@ msgstr "{longOrShort} 倉位不需支付資金費用或借貸費用"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "The receive-token swap may be skipped: liquidity may be insufficient when the order triggers. The decrease still executes and you receive the collateral token unswapped."
 msgstr "收款代幣兌換可能會被略過：訂單觸發時流動性可能不足。減倉仍會執行，您將收到未經兌換的抵押品代幣。"
+
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "Long {0}%"
+msgstr ""
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "in {0}"
@@ -6457,8 +6457,8 @@ msgstr "Solana 上的 GMX（又稱 GMTrade）由獨立網域提供服務"
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
-#: src/components/Wrapped/wrappedContent.ts
 #: src/domain/synthetics/positions/utils.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "TWAP"
 msgstr "TWAP"
 
@@ -7011,7 +7011,7 @@ msgstr ""
 msgid "Margin before pending borrow and funding fees"
 msgstr "尚未計入待結算借款費與資金費的保證金"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "ETH Maxi"
 msgstr ""
 
@@ -7828,7 +7828,7 @@ msgstr "{updateOrdersCount} 筆止盈/止損訂單已更新"
 msgid "Longer than {0} of GMX traders"
 msgstr ""
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull or bear?"
 msgstr ""
 
@@ -8426,7 +8426,7 @@ msgstr "GMX Substack"
 msgid "Remove all"
 msgstr "全部移除"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "How many days did you trade?"
 msgstr ""
 
@@ -8544,7 +8544,7 @@ msgstr "減倉"
 msgid "Yield"
 msgstr "收益"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which tribe are you?"
 msgstr ""
 
@@ -9678,7 +9678,7 @@ msgstr "USD 價值以每日 GMX 收盤價估算。實際買回成交金額可能
 msgid "Net price impact and fees from your trade."
 msgstr "您交易的淨價格影響與費用。"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Night Owl"
 msgstr ""
 
@@ -10826,7 +10826,7 @@ msgstr "GLP 補償（測試）"
 msgid "By asset"
 msgstr "依資產"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Take-profit"
 msgstr ""
 
@@ -10846,7 +10846,7 @@ msgstr "市場重新開放前，無法透過此池買入、賣出或轉移流動
 msgid "Show more"
 msgstr "顯示更多"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Meme Lord"
 msgstr ""
 
@@ -11169,7 +11169,7 @@ msgstr "即時推薦儀表板"
 msgid "Chains"
 msgstr "鏈"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Contrarian"
 msgstr ""
 
@@ -11341,7 +11341,7 @@ msgstr "不到一分鐘"
 msgid "Ecosystem"
 msgstr "生態系統"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Sniper"
 msgstr ""
 
@@ -11783,7 +11783,7 @@ msgstr "切換至 {0} 池"
 msgid "{addressLabel} on {networkLabel}"
 msgstr "{networkLabel} 上的 {addressLabel}"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Phoenix"
 msgstr ""
 
@@ -12324,7 +12324,7 @@ msgstr "最大保留 {directionLabel}"
 msgid "Show all"
 msgstr "顯示全部"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Your go-to tool?"
 msgstr ""
 
@@ -12938,7 +12938,7 @@ msgstr "推薦碼已在以下網路被使用：{takenNetworkNamesJoined}。無�
 msgid "Something went wrong"
 msgstr "發生錯誤"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bear"
 msgstr ""
 
@@ -13038,7 +13038,7 @@ msgstr "舊工作階段未移除"
 msgid "Withdrawal fee"
 msgstr "提取手續費"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "{from}% or more"
 msgstr ""
 
@@ -13466,7 +13466,7 @@ msgstr "倉位中已累積的正資金費用，尚無法領取。<0/><1/>在更�
 msgid "Sender has withdrawn all tokens from the GLP vesting vault"
 msgstr "傳送方已從 GLP 歸屬期金庫提領所有代幣"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Whale"
 msgstr ""
 
@@ -14194,10 +14194,6 @@ msgstr "執行費用驗證失敗。<0/><1/>{suggestText}"
 msgid "Auto-cancel TP/SL"
 msgstr "自動取消 TP/SL"
 
-#: src/components/Wrapped/WrappedGuessInputs.tsx
-msgid "Your pick"
-msgstr ""
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY LONG"
 msgstr "做多流動性"
@@ -14815,7 +14811,7 @@ msgstr ""
 msgid "Unknown order"
 msgstr "未知訂單"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Explorer"
 msgstr ""
 
@@ -15202,7 +15198,7 @@ msgstr "今年"
 msgid "Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or leave, the USDG stays in your account."
 msgstr "系統會先將 USDC 轉換為 USDG，然後訂單會請求第二次簽名。如果您拒絕或離開，USDG 將保留在您的帳戶中。"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
 msgstr ""
 
@@ -15614,7 +15610,7 @@ msgstr ""
 msgid "Expired Market Swap"
 msgstr "已過期的 Market Swap"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Alt Hunter"
 msgstr ""
 

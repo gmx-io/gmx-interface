@@ -1212,7 +1212,7 @@ msgstr "Available from"
 msgid "Available liquidity"
 msgstr "Available liquidity"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Scalper"
 msgstr "Scalper"
 
@@ -1608,8 +1608,8 @@ msgstr "Tiers"
 msgid "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
 msgstr "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
 
-#: src/components/Wrapped/wrappedGuesses.ts
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Exactly right!"
 msgstr "Exactly right!"
 
@@ -1670,6 +1670,10 @@ msgstr "Transaction:"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "No markets matched"
 msgstr "No markets matched"
+
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "Short {0}%"
+msgstr "Short {0}%"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Map"
@@ -1792,7 +1796,7 @@ msgstr "This browser can't show notifications. Open GMX in your phone's or compu
 msgid "Leverage for the current order. Resulting position leverage: {formattedLeverage}."
 msgstr "Leverage for the current order. Resulting position leverage: {formattedLeverage}."
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Limit order"
 msgstr "Limit order"
 
@@ -1831,7 +1835,7 @@ msgstr "DATE"
 msgid "Solana"
 msgstr "Solana"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Stop-loss"
 msgstr "Stop-loss"
 
@@ -1935,10 +1939,6 @@ msgstr "Adding..."
 msgid "Pending transfer approval..."
 msgstr "Pending transfer approval..."
 
-#: src/components/Wrapped/WrappedVisuals.tsx
-msgid "Short {0}"
-msgstr "Short {0}"
-
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Disable share modal PnL check"
 msgstr "Disable share modal PnL check"
@@ -1992,7 +1992,7 @@ msgstr "Withdraw all tokens from the GMX and GLP vesting vaults before the trans
 msgid "Go to affiliate dashboard"
 msgstr "Go to affiliate dashboard"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Not quite. You picked {pickedLabel}."
 msgstr "Not quite. You picked {pickedLabel}."
 
@@ -2486,7 +2486,7 @@ msgstr "Claims history"
 msgid "No SL orders"
 msgstr "No SL orders"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Other way round. You picked {pickedLabel}."
 msgstr "Other way round. You picked {pickedLabel}."
 
@@ -2930,7 +2930,7 @@ msgstr "Claiming price impact rebates..."
 msgid "Auto picks the cheaper option. Direct with Paxos is only offered from {minAmount}."
 msgstr "Auto picks the cheaper option. Direct with Paxos is only offered from {minAmount}."
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "BTC Maxi"
 msgstr "BTC Maxi"
 
@@ -3580,7 +3580,7 @@ msgstr "Vesting stopped"
 msgid "Driven by our community"
 msgstr "Driven by our community"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "What share of your trades closed green?"
 msgstr "What share of your trades closed green?"
 
@@ -4044,10 +4044,6 @@ msgstr "Unable to calculate this order"
 msgid "Done!"
 msgstr "Done!"
 
-#: src/components/Wrapped/WrappedVisuals.tsx
-msgid "Long {0}"
-msgstr "Long {0}"
-
 #: src/pages/AccountDashboard/AccountDashboard.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Address"
@@ -4066,7 +4062,7 @@ msgstr "Deposit from {sourceChainName} failed"
 msgid "Copy address"
 msgstr "Copy address"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull"
 msgstr "Bull"
 
@@ -4180,7 +4176,7 @@ msgstr "TOKEN"
 msgid "For developers & teams"
 msgstr "For developers & teams"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Close! You said {pick}."
 msgstr "Close! You said {pick}."
 
@@ -4348,7 +4344,7 @@ msgstr "You · Top {0}"
 msgid "Shift order executed"
 msgstr "Shift order executed"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Tourist"
 msgstr "Tourist"
 
@@ -4742,7 +4738,7 @@ msgstr "Trade from your wallet"
 msgid "Deposit USD capacity"
 msgstr "Deposit USD capacity"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Far off. You said {pick}."
 msgstr "Far off. You said {pick}."
 
@@ -5646,7 +5642,7 @@ msgstr "Staked esGMX"
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 msgstr "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Gold Bug"
 msgstr "Gold Bug"
 
@@ -6051,7 +6047,7 @@ msgstr "Parts of this order may not execute: the resulting position would exceed
 msgid "Maximum collateral capacity reached"
 msgstr "Maximum collateral capacity reached"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "How old do you trade?"
 msgstr "How old do you trade?"
 
@@ -6239,11 +6235,11 @@ msgstr "Approval cancelled"
 msgid "Stopping vesting returns <0>{0} esGMX</0> and <1>{1}</1> reserved staked tokens to your wallet. Vested GMX stays claimable. Depositing again restarts the {vestingDays}-day vesting."
 msgstr "Stopping vesting returns <0>{0} esGMX</0> and <1>{1}</1> reserved staked tokens to your wallet. Vested GMX stays claimable. Depositing again restarts the {vestingDays}-day vesting."
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which trader are you?"
 msgstr "Which trader are you?"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Diamond Hands"
 msgstr "Diamond Hands"
 
@@ -6328,6 +6324,10 @@ msgstr "{longOrShort} positions do not pay a funding fee or a borrow fee"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "The receive-token swap may be skipped: liquidity may be insufficient when the order triggers. The decrease still executes and you receive the collateral token unswapped."
 msgstr "The receive-token swap may be skipped: liquidity may be insufficient when the order triggers. The decrease still executes and you receive the collateral token unswapped."
+
+#: src/components/Wrapped/WrappedVisuals.tsx
+msgid "Long {0}%"
+msgstr "Long {0}%"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "in {0}"
@@ -6457,8 +6457,8 @@ msgstr "GMX on Solana (known as GMTrade) is served from a separate domain"
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
-#: src/components/Wrapped/wrappedContent.ts
 #: src/domain/synthetics/positions/utils.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "TWAP"
 msgstr "TWAP"
 
@@ -7011,7 +7011,7 @@ msgstr "{0, plural, one {# minute} other {# minutes}}"
 msgid "Margin before pending borrow and funding fees"
 msgstr "Margin before pending borrow and funding fees"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "ETH Maxi"
 msgstr "ETH Maxi"
 
@@ -7828,7 +7828,7 @@ msgstr "{updateOrdersCount} TP/SL orders updated"
 msgid "Longer than {0} of GMX traders"
 msgstr "Longer than {0} of GMX traders"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull or bear?"
 msgstr "Bull or bear?"
 
@@ -8426,7 +8426,7 @@ msgstr "GMX Substack"
 msgid "Remove all"
 msgstr "Remove all"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "How many days did you trade?"
 msgstr "How many days did you trade?"
 
@@ -8544,7 +8544,7 @@ msgstr "Decrease"
 msgid "Yield"
 msgstr "Yield"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which tribe are you?"
 msgstr "Which tribe are you?"
 
@@ -9678,7 +9678,7 @@ msgstr "USD values are estimated using each day's closing GMX price. Actual buyb
 msgid "Net price impact and fees from your trade."
 msgstr "Net price impact and fees from your trade."
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Night Owl"
 msgstr "Night Owl"
 
@@ -10826,7 +10826,7 @@ msgstr "GLP reimbursement (test)"
 msgid "By asset"
 msgstr "By asset"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Take-profit"
 msgstr "Take-profit"
 
@@ -10846,7 +10846,7 @@ msgstr "Buys, sells and shifts through this pool are unavailable until the marke
 msgid "Show more"
 msgstr "Show more"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Meme Lord"
 msgstr "Meme Lord"
 
@@ -11169,7 +11169,7 @@ msgstr "Real-time referral dashboard"
 msgid "Chains"
 msgstr "Chains"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Contrarian"
 msgstr "Contrarian"
 
@@ -11341,7 +11341,7 @@ msgstr "less than a minute"
 msgid "Ecosystem"
 msgstr "Ecosystem"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Sniper"
 msgstr "Sniper"
 
@@ -11783,7 +11783,7 @@ msgstr "Switch to {0} pool"
 msgid "{addressLabel} on {networkLabel}"
 msgstr "{addressLabel} on {networkLabel}"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Phoenix"
 msgstr "Phoenix"
 
@@ -12324,7 +12324,7 @@ msgstr "Max reserved {directionLabel}"
 msgid "Show all"
 msgstr "Show all"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Your go-to tool?"
 msgstr "Your go-to tool?"
 
@@ -12938,7 +12938,7 @@ msgstr "Code already taken on: {takenNetworkNamesJoined}. No rebates received fr
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bear"
 msgstr "Bear"
 
@@ -13038,7 +13038,7 @@ msgstr "Old session wasn't removed"
 msgid "Withdrawal fee"
 msgstr "Withdrawal fee"
 
-#: src/components/Wrapped/wrappedGuesses.ts
+#: src/domain/wrapped/wrappedGuesses.ts
 msgid "{from}% or more"
 msgstr "{from}% or more"
 
@@ -13466,7 +13466,7 @@ msgstr "Positive funding fees accrued in positions, not yet claimable.<0/><1/>Av
 msgid "Sender has withdrawn all tokens from the GLP vesting vault"
 msgstr "Sender has withdrawn all tokens from the GLP vesting vault"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Whale"
 msgstr "Whale"
 
@@ -14194,10 +14194,6 @@ msgstr "Execution fee validation failed.<0/><1/>{suggestText}"
 msgid "Auto-cancel TP/SL"
 msgstr "Auto-cancel TP/SL"
 
-#: src/components/Wrapped/WrappedGuessInputs.tsx
-msgid "Your pick"
-msgstr "Your pick"
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY LONG"
 msgstr "LIQUIDITY LONG"
@@ -14815,7 +14811,7 @@ msgstr "More volume than {0} of GMX traders"
 msgid "Unknown order"
 msgstr "Unknown order"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Explorer"
 msgstr "Explorer"
 
@@ -15202,7 +15198,7 @@ msgstr "This year"
 msgid "Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or leave, the USDG stays in your account."
 msgstr "Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or leave, the USDG stays in your account."
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
 msgstr "RWA Explorer"
 
@@ -15614,7 +15610,7 @@ msgstr "Half your trades closed within {0}"
 msgid "Expired Market Swap"
 msgstr "Expired Market Swap"
 
-#: src/components/Wrapped/wrappedContent.ts
+#: src/domain/wrapped/wrappedLabels.ts
 msgid "Alt Hunter"
 msgstr "Alt Hunter"
 

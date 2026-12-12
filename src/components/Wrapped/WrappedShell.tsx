@@ -62,7 +62,7 @@ export function WrappedShell({
   className?: string;
 }) {
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black md:bg-[radial-gradient(ellipse_at_50%_100%,#1f35c94d_0%,#000000_60%)]">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black pb-[var(--safe-area-inset-bottom)] pt-[var(--safe-area-inset-top)] md:bg-[radial-gradient(ellipse_at_50%_100%,#1f35c94d_0%,#000000_60%)]">
       <div
         className={cx(
           "relative flex h-full w-full flex-col overflow-hidden bg-[#08134e] text-[#eef0ff]",

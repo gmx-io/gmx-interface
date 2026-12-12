@@ -87,10 +87,12 @@ export function WrappedLoadingScreen({ year, onClose }: { year: number; onClose:
 
 export function WrappedErrorScreen({
   year,
+  isRetrying,
   onRetry,
   onClose,
 }: {
   year: number;
+  isRetrying: boolean;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -98,7 +100,7 @@ export function WrappedErrorScreen({
     <WrappedShell year={year} backgroundIndex={2} onClose={onClose}>
       <ScreenLayout
         footer={
-          <WrappedPillButton onClick={onRetry}>
+          <WrappedPillButton onClick={onRetry} disabled={isRetrying}>
             <Trans>Try again</Trans>
           </WrappedPillButton>
         }

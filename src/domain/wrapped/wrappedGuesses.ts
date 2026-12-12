@@ -1,15 +1,14 @@
 import { t } from "@lingui/macro";
 
-import type { WrappedDocument } from "domain/wrapped/types";
+import type { WrappedDocument } from "./types";
+import { getToolLabel, getTraderTypeLabel, getTribeLabel } from "./wrappedLabels";
 import {
   getShuffledOptions,
   getSliderGuessResult,
   getWinRateOptionIndex,
   getWrappedWindowDays,
   WrappedSlideKind,
-} from "domain/wrapped/wrappedStory";
-
-import { getToolLabel, getTraderTypeLabel, getTribeLabel } from "./wrappedContent";
+} from "./wrappedStory";
 
 export type WrappedGuessOption = { id: string; label: string };
 
@@ -25,7 +24,8 @@ const TRADING_AGE_MAX = 80;
 function formatBpsRange(fromBps: number, toBps: number | undefined) {
   const from = Math.round(fromBps / 100);
 
-  return toBps === undefined ? t`${from}% or more` : `${from}–${Math.round(toBps / 100)}%`;
+  // the upper bound belongs to the next option, and the reveal floors the win rate, so 69.5% reads 69% in "60–69%"
+  return toBps === undefined ? t`${from}% or more` : `${from}–${Math.round(toBps / 100) - 1}%`;
 }
 
 export function getWrappedGuess(kind: WrappedSlideKind, document: WrappedDocument): WrappedGuess | undefined {
