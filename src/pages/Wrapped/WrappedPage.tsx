@@ -3,9 +3,8 @@ import { useHistory, useLocation } from "react-router-dom";
 
 import { isSolanaNetwork } from "config/chains";
 import { isDevelopment } from "config/env";
-import { REFERRAL_CODE_KEY } from "config/localStorage";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
-import { formatReferralCodeForDisplay } from "domain/referrals/utils/referralCode";
+import { useUserReferralCode } from "domain/referrals/hooks";
 import { useWrappedDocument } from "domain/wrapped/useWrappedDocument";
 import { getWrappedSlides, WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useChainId } from "lib/chains";
@@ -23,16 +22,10 @@ import { WrappedStory } from "components/Wrapped/WrappedStory";
 
 const SAMPLE_ADDRESS = "0x0000000000000000000000000000000000000001";
 
-function getStoredReferralCode() {
-  const code = localStorage.getItem(REFERRAL_CODE_KEY);
-
-  return code ? formatReferralCodeForDisplay(code) : undefined;
-}
-
 export function WrappedPage() {
   const history = useHistory();
   const { search } = useLocation();
-  const { networkId } = useChainId();
+  const { chainId, networkId } = useChainId();
   const { account } = useWallet();
   const solanaWallet = useSolanaWalletSession();
   const isWalletInitializing = useIsWalletInitializing();
@@ -50,7 +43,9 @@ export function WrappedPage() {
 
   const { document, error, isLoading, isValidating, mutate } = useWrappedDocument({ address, isSample });
   const slides = useMemo(() => (document?.cards ? getWrappedSlides(document.cards) : []), [document]);
-  const referralCode = useMemo(getStoredReferralCode, []);
+  const evmAccount = isSolana ? undefined : account;
+  // the code attached on-chain, or the stored ?ref= code once its owner is confirmed; Solana has no referral codes
+  const { userReferralCodeString: referralCode } = useUserReferralCode(chainId, evmAccount);
 
   const handleClose = useCallback(() => history.push("/trade"), [history]);
   const handleConnect = useCallback(() => openConnectModal?.(), [openConnectModal]);
@@ -103,7 +98,7 @@ export function WrappedPage() {
       key={document.address}
       document={document}
       cards={document.cards}
-      account={isSolana ? undefined : account}
+      account={evmAccount}
       onClose={handleClose}
     />
   );

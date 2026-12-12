@@ -158,7 +158,7 @@ msgstr "約定価格が負の値です"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Higher than {0} of GMX traders"
-msgstr ""
+msgstr "GMXトレーダーの{0}より高い"
 
 #: src/components/GmxAccountModal/MainView.tsx
 msgid "Wallet funds on this network can be deposited to GMX Account for {settlementChainName} trading. To trade directly with {settlementChainName} wallet balance, <0>switch to {settlementChainName}</0>."
@@ -399,7 +399,7 @@ msgstr "GMXプールではこのスワップサイズを約定できず、利用
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Off: $ amounts show as $••••"
-msgstr ""
+msgstr "オフ：$金額は$••••と表示されます"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "settings"
@@ -550,7 +550,7 @@ msgstr "割合"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "You · {0}"
-msgstr ""
+msgstr "あなた · {0}"
 
 #: src/components/ClosingPoolsNotice/ClosingPoolsNotice.tsx
 msgid "View orders"
@@ -593,7 +593,7 @@ msgstr "{gasPaymentTokenSymbol}を<0>スワップ</0>または<1>ブリッジ</1
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by longest streak"
-msgstr ""
+msgstr "最長連続記録で"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "Rebates are paid in the collateral tokens used by your referrals. For example, if a referral trades with USDC collateral, your rebate portion will be in USDC."
@@ -874,7 +874,7 @@ msgstr "追加の機会"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Days active"
-msgstr ""
+msgstr "アクティブ日数"
 
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -1088,7 +1088,7 @@ msgstr "{chainName}ウォレット"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Night Owls"
-msgstr ""
+msgstr "GMXトレーダーのうち夜型はわずか{share}"
 
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
@@ -1120,7 +1120,7 @@ msgstr "送信者がアフィリエイトのベスティングボールトから
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Lock in my guess"
-msgstr ""
+msgstr "この答えで決定"
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short TWAP"
@@ -1214,7 +1214,7 @@ msgstr "利用可能な流動性"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Scalper"
-msgstr ""
+msgstr "スキャルパー"
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
@@ -1460,7 +1460,7 @@ msgstr "プライマリ障害を強制"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "For stories · 1080 × 1920"
-msgstr ""
+msgstr "ストーリー用 · 1080 × 1920"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position fee factor (positive PI)"
@@ -1505,7 +1505,7 @@ msgstr "中国語での GMX に関するディスカッション"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Explorers"
-msgstr ""
+msgstr "GMXトレーダーのうち探検家はわずか{share}"
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
@@ -1611,7 +1611,7 @@ msgstr "紹介コード{activatedReferralCodeLabel}が有効になりました�
 #: src/domain/wrapped/wrappedGuesses.ts
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Exactly right!"
-msgstr ""
+msgstr "大正解！"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
@@ -1673,7 +1673,7 @@ msgstr "一致する市場がありません"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "Short {0}%"
-msgstr ""
+msgstr "ショート {0}%"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Map"
@@ -1798,7 +1798,7 @@ msgstr "現在の注文のレバレッジです。注文後のポジションの
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Limit order"
-msgstr ""
+msgstr "指値注文"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
@@ -1837,7 +1837,7 @@ msgstr "Solana"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Stop-loss"
-msgstr ""
+msgstr "ストップロス"
 
 #: src/components/ChartTokenSelector/ArbitrumRecommendation.tsx
 msgid "For deeper liquidity and the most complete GMX trading experience, use Arbitrum."
@@ -1994,7 +1994,7 @@ msgstr "アフィリエイトダッシュボードへ移動"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Not quite. You picked {pickedLabel}."
-msgstr ""
+msgstr "惜しい。あなたの答えは{pickedLabel}。"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
@@ -2244,7 +2244,7 @@ msgstr "良いコードかどうかは、どのように判断できますか？
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Markets rank"
-msgstr ""
+msgstr "マーケット数ランク"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Your discount is applied automatically when you execute a trade. You'll see the referral discount in your fee tooltip before opening a trade."
@@ -2457,7 +2457,7 @@ msgstr "APR"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your trades were between midnight and 6am UTC"
-msgstr ""
+msgstr "取引の{0}がUTCの深夜0時〜午前6時"
 
 #: src/pages/ReferralsTier/ReferralsTier.tsx
 msgid "Affiliate address:"
@@ -2488,7 +2488,7 @@ msgstr "SL 注文はありません"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Other way round. You picked {pickedLabel}."
-msgstr ""
+msgstr "逆でした。あなたの答えは{pickedLabel}。"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Manual leverage"
@@ -2932,7 +2932,7 @@ msgstr "自動は安い方のオプションを選択します。Paxosで直接�
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "BTC Maxi"
-msgstr ""
+msgstr "BTCマキシ"
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 #: src/components/Earn/AdditionalOpportunities/OpportunityCard.tsx
@@ -3018,7 +3018,7 @@ msgstr "紹介した相手の取引ごとに報酬を獲得"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{days, plural, one {# Day} other {# Days}}"
-msgstr ""
+msgstr "{days, plural, other {#日}}"
 
 #: src/components/OrderItem/OrderItem.tsx
 msgid "Frozen"
@@ -3165,7 +3165,7 @@ msgstr "受け取り済みのファンディング、価格への影響のリベ
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Did funding pay you or cost you?"
-msgstr ""
+msgstr "ファンディングは収入？それとも支出？"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Auto-cancel order limit reached"
@@ -3178,7 +3178,7 @@ msgstr "GMX 流動性のシミュレーション板表示です。新規ポジ�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Guess score"
-msgstr ""
+msgstr "正解数"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Number of parts must be between {MIN_TWAP_NUMBER_OF_PARTS} and {MAX_TWAP_NUMBER_OF_PARTS}"
@@ -3340,7 +3340,7 @@ msgstr "ポジションを開く際の価格への影響を含む、Solanaの流
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# day} other {# days}}"
-msgstr ""
+msgstr "{0, plural, other {#日}}"
 
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
@@ -3582,7 +3582,7 @@ msgstr "コミュニティ主導"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "What share of your trades closed green?"
-msgstr ""
+msgstr "プラスで決済した取引の割合は？"
 
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
 msgid "Choose:"
@@ -3627,7 +3627,7 @@ msgstr "GM:"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was ETH"
-msgstr ""
+msgstr "出来高の{share}がETH"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "One-Click sessions ({0})"
@@ -3861,7 +3861,7 @@ msgstr "即時"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was memecoins"
-msgstr ""
+msgstr "出来高の{share}がミームコイン"
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Open positions"
@@ -3936,7 +3936,7 @@ msgstr "手数料を考慮した結果、最大レバレッジ{formattedMaxLever
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "You knew yourself {0} of {1}"
-msgstr ""
+msgstr "自分を当てた数：{1}問中{0}問"
 
 #: src/domain/synthetics/paxosTransit/tradeboxRoutes.ts
 msgid "Approving {0}..."
@@ -3998,7 +3998,7 @@ msgstr "購入手数料"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You balanced the market"
-msgstr ""
+msgstr "あなたは市場のバランスを取った"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Claimable collateral reduction factor"
@@ -4064,7 +4064,7 @@ msgstr "アドレスをコピー"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull"
-msgstr ""
+msgstr "ブル"
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Announcements/Announcements.tsx
@@ -4178,7 +4178,7 @@ msgstr "開発者・チーム向け"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Close! You said {pick}."
-msgstr ""
+msgstr "惜しい！あなたの答えは{pick}。"
 
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Day(s)"
@@ -4195,7 +4195,7 @@ msgstr "ベスティング状況"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Show $ amounts"
-msgstr ""
+msgstr "$金額を表示"
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver has not staked GMX tokens before"
@@ -4203,7 +4203,7 @@ msgstr "受信者はこれまでGMXトークンをステークしていません
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your go-to tool"
-msgstr ""
+msgstr "あなたの定番ツール"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Referral codes are shared by content creators and community members. You can find codes on Twitter, or from any GMX-related content on social media."
@@ -4267,7 +4267,7 @@ msgstr "更新"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Check your connection and try again"
-msgstr ""
+msgstr "接続を確認して、もう一度お試しください"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
@@ -4324,7 +4324,7 @@ msgstr "GMX Accountは、ウォレットに紐づいた別の取引残高を使�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "On {0} of your trades"
-msgstr ""
+msgstr "取引の{0}で使用"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSpreadRow.tsx
 msgid "Collateral spread"
@@ -4338,7 +4338,7 @@ msgstr "1CT設定を更新"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "You · Top {0}"
-msgstr ""
+msgstr "あなた · 上位{0}"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Shift order executed"
@@ -4346,7 +4346,7 @@ msgstr "シフト注文が約定されました"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Tourist"
-msgstr ""
+msgstr "ツーリスト"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useTokensToApprove.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
@@ -4454,7 +4454,7 @@ msgstr "ウォレット & GMX Account"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Saved in fees with a referral code"
-msgstr ""
+msgstr "リファラルコードで節約した手数料"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Fee flow"
@@ -4508,7 +4508,7 @@ msgstr "プライマリ失敗"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "of GMX volume"
-msgstr ""
+msgstr "GMX出来高を占めました"
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Commodities"
@@ -4575,7 +4575,7 @@ msgstr "トリガー価格"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your year didn't load"
-msgstr ""
+msgstr "あなたの1年を読み込めませんでした"
 
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
@@ -4587,7 +4587,7 @@ msgstr "{sourceLabel}の{payTokens}または{gasTokenSymbol}が不足してい�
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Story"
-msgstr ""
+msgstr "ストーリー"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "27% of protocol revenue is used to buy back GMX on the open market. Bought-back GMX accumulates in the Treasury and will be distributed to stakers when GMX reaches $90, proportional to staking power. No new GMX tokens are minted."
@@ -4607,7 +4607,7 @@ msgstr "友人やコミュニティに紹介コードを共有しましょう—
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by markets traded"
-msgstr ""
+msgstr "取引したマーケット数で"
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -4651,7 +4651,7 @@ msgstr "実行手数料として提供されたネイティブトークンが不
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} short"
-msgstr ""
+msgstr "{share} ショート"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
@@ -4740,7 +4740,7 @@ msgstr "入金USD上限"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Far off. You said {pick}."
-msgstr ""
+msgstr "大外れ。あなたの答えは{pick}。"
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Until {endDate}: {apr}"
@@ -5118,7 +5118,7 @@ msgstr "変換に失敗しました: {0}"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Contrarians"
-msgstr ""
+msgstr "GMXトレーダーのうち逆張り派はわずか{share}"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "What happens to the GMX, GLP and Affiliate vaults?"
@@ -5162,7 +5162,7 @@ msgstr "最小ファンディングファクター（ロング）"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {You traded # market} other {You traded # markets}}"
-msgstr ""
+msgstr "{0, plural, other {#マーケットで取引しました}}"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
 msgid "What makes GMX more cost-efficient than other perpetual platforms?"
@@ -5346,7 +5346,7 @@ msgstr ""
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders have Diamond Hands"
-msgstr ""
+msgstr "GMXトレーダーのうちダイヤモンドハンドはわずか{share}"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -5452,7 +5452,7 @@ msgstr "入金不要"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your trades that closed green"
-msgstr ""
+msgstr "プラスで決済した取引"
 
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "Trading airdrop"
@@ -5512,7 +5512,7 @@ msgstr "報酬を受け取る"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your {0} in one grid"
-msgstr ""
+msgstr "あなたの{0}をひと目で"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall idle"
@@ -5537,7 +5537,7 @@ msgstr "4〜18位"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "of GMX traders by volume"
-msgstr ""
+msgstr "出来高でGMXトレーダー中"
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Set acceptable price impact"
@@ -5644,11 +5644,11 @@ msgstr "続行すると<0>{0}分の報酬</0>を失うことを確認しまし�
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Gold Bug"
-msgstr ""
+msgstr "ゴールド愛好家"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} long"
-msgstr ""
+msgstr "{share} ロング"
 
 #: src/components/InterviewToast/InterviewToast.tsx
 #: src/components/InterviewToast/InterviewToast.tsx
@@ -5695,7 +5695,7 @@ msgstr "ポジションを全決済するか、トリガー価格を変更する
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your positions were"
-msgstr ""
+msgstr "あなたのポジションは"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 #: src/components/Wrapped/WrappedScreens.tsx
@@ -5730,7 +5730,7 @@ msgstr "自己送金はサポートされていません"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Copy referral code"
-msgstr ""
+msgstr "リファラルコードをコピー"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Generating session..."
@@ -5888,7 +5888,7 @@ msgstr "ウォレットアイコン"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your average position was {0}"
-msgstr ""
+msgstr "平均ポジションは{0}"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
@@ -6049,7 +6049,7 @@ msgstr "担保上限に達しました"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "How old do you trade?"
-msgstr ""
+msgstr "あなたのトレード年齢は？"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory for swaps (long / short)"
@@ -6147,7 +6147,7 @@ msgstr "受取人アドレスを入力"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Longest streak"
-msgstr ""
+msgstr "最長連続記録"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
@@ -6195,7 +6195,7 @@ msgstr "{chainName} データ"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
-msgstr ""
+msgstr "{0, plural, other {#時間}}"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
@@ -6237,15 +6237,15 @@ msgstr "ベスティングを停止すると、<0>{0} esGMX</0>と予約済み�
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which trader are you?"
-msgstr ""
+msgstr "あなたはどのトレーダー？"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Diamond Hands"
-msgstr ""
+msgstr "ダイヤモンドハンド"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your volume balanced the market"
-msgstr ""
+msgstr "出来高の{0}が市場のバランスを取った"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -6287,7 +6287,7 @@ msgstr "受取人アドレス"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your {year}"
-msgstr ""
+msgstr "あなたの{year}年"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueCalculator.tsx
 msgid "Monthly volume routed"
@@ -6307,7 +6307,7 @@ msgstr "<0>{0}{1}の購入<1>{poolName}</1></0> <2>{tokensText}で</2>"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Plus {0}"
-msgstr ""
+msgstr "ほかに{0}"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Loading markets data..."
@@ -6327,7 +6327,7 @@ msgstr "受取トークンのスワップはスキップされる可能性があ
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "Long {0}%"
-msgstr ""
+msgstr "ロング {0}%"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "in {0}"
@@ -6381,7 +6381,7 @@ msgstr "{0}のPermitトランザクションが送信されました"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "A bear at heart"
-msgstr ""
+msgstr "根っからのベア"
 
 #: src/components/TVChartContainer/constants.ts
 msgid "Partial SL"
@@ -6667,7 +6667,7 @@ msgstr "ネットワーク"
 #: src/components/Wrapped/WrappedShareImages.tsx
 #: src/components/Wrapped/WrappedShell.tsx
 msgid "Wrapped {year}"
-msgstr ""
+msgstr "Wrapped {year}"
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "{secondLabel}"
@@ -7004,7 +7004,7 @@ msgstr "TWAPを作成"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
-msgstr ""
+msgstr "{0, plural, other {#分}}"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
@@ -7013,7 +7013,7 @@ msgstr "未確定の借入手数料および資金調達手数料を反映する
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "ETH Maxi"
-msgstr ""
+msgstr "ETHマキシ"
 
 #: src/components/PositionEditor/PositionEditor.tsx
 msgid "Convert the rest with Paxos"
@@ -7120,11 +7120,11 @@ msgstr "新規TWAP注文の受付終了"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "🔥 Longest streak"
-msgstr ""
+msgstr "🔥 最長連続記録"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# TWAP} other {# TWAPs}}"
-msgstr ""
+msgstr "{count, plural, other {# TWAP}}"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
@@ -7317,7 +7317,7 @@ msgstr "USDC-USDG即時変換の上限"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Start {0} with a fee discount: use this referral code"
-msgstr ""
+msgstr "手数料割引で{0}をスタート：このリファラルコードを使おう"
 
 #: src/components/EarningValue/EarningValue.tsx
 msgid "Fee data is temporarily unavailable"
@@ -7553,7 +7553,7 @@ msgstr "Permit テスト"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# time} other {# times}}"
-msgstr ""
+msgstr "{0, plural, other {#回}}"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Invalid transaction"
@@ -7711,7 +7711,7 @@ msgstr "プッシュ通知"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Telegram"
-msgstr ""
+msgstr "Telegram"
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -7826,11 +7826,11 @@ msgstr "{updateOrdersCount} 件の TP/SL 注文が更新されました"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Longer than {0} of GMX traders"
-msgstr ""
+msgstr "GMXトレーダーの{0}より長い"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull or bear?"
-msgstr ""
+msgstr "ブル？それともベア？"
 
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "What's the minimum volume to qualify?"
@@ -7868,7 +7868,7 @@ msgstr "リファラルコードの作成に失敗しました"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# take-profit} other {# take-profits}}"
-msgstr ""
+msgstr "{count, plural, other {#件のテイクプロフィット}}"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault has no GMX left for new deposits. Try again later."
@@ -8013,7 +8013,7 @@ msgstr "{0}の流動性が不足しています"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{trades, plural, one {# trade, about {perDay} a day} other {# trades, about {perDay} a day}}"
-msgstr ""
+msgstr "{trades, plural, other {#回の取引、1日あたり約{perDay}回}}"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Unable to calculate order"
@@ -8140,7 +8140,7 @@ msgstr "詳細"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like a pension fund"
-msgstr ""
+msgstr "年金基金のようにトレード"
 
 #: src/components/UserIncentiveDistribution/utils.tsx
 msgid "GLV bonus incentive"
@@ -8172,7 +8172,7 @@ msgstr "待機中"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You traded"
-msgstr ""
+msgstr "あなたの取引額"
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "{poolName} pool is closing and isn't taking new limit orders."
@@ -8218,7 +8218,7 @@ msgstr "Limit Increaseを編集：{suffix}"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like a seasoned pro"
-msgstr ""
+msgstr "ベテランのプロのようにトレード"
 
 #: src/components/OrderList/OrderList.tsx
 msgid "No open orders"
@@ -8370,7 +8370,7 @@ msgstr "スワップ先トークンを利用できません"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your trades closed green"
-msgstr ""
+msgstr "取引の{0}がプラスで決済"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/SettingsModal/DisplaySettings.tsx
@@ -8428,7 +8428,7 @@ msgstr "すべて削除"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "How many days did you trade?"
-msgstr ""
+msgstr "何日取引した？"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Fewer details"
@@ -8546,7 +8546,7 @@ msgstr "利回り"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which tribe are you?"
-msgstr ""
+msgstr "あなたはどの部族？"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -8693,7 +8693,7 @@ msgstr "スワップ"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "GMX Wrapped {WRAPPED_YEAR}"
-msgstr ""
+msgstr "GMX Wrapped {WRAPPED_YEAR}"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Two ways, and you can run both. Builder Code is your own fee: you set the rate (5 to 10 bps is typical), it stacks on top of GMX's fees, and 100% comes to you. Referral Fees are a cut of GMX's own fees: up to 25% of open/close fees, paid automatically."
@@ -8795,7 +8795,7 @@ msgstr "アンステークには{0}日かかります。この金額は{1}から
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by days active"
-msgstr ""
+msgstr "アクティブ日数で"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "Tier upgrades are reviewed manually by the GMX team based on your weekly performance. If you meet the requirements consistently, you can apply for an upgrade via the <0>GMX Partner Account: Telegram</0>."
@@ -8816,7 +8816,7 @@ msgstr "流動性."
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "More days than {0} of GMX traders"
-msgstr ""
+msgstr "GMXトレーダーの{0}より多い日数"
 
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
@@ -8857,7 +8857,7 @@ msgstr "受け取るファンディング手数料"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "In {0}, you alone were"
-msgstr ""
+msgstr "{0}、あなた一人で"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap impact exponent"
@@ -8949,7 +8949,7 @@ msgstr "ファンディング手数料の決済をリクエストしました"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Wallet {0}"
-msgstr ""
+msgstr "ウォレット {0}"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Number of trades done by your referred traders"
@@ -8961,7 +8961,7 @@ msgstr "紹介カードを共有"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "1 of 9 trader types"
-msgstr ""
+msgstr "9タイプのトレーダーの1つ"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
@@ -9010,7 +9010,7 @@ msgstr "価格、マーケット、ポジション、注文——1コールで�
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "No GMX trades in {year}"
-msgstr ""
+msgstr "{year}年のGMX取引はありません"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Can't withdraw collateral. Remaining collateral would be below minimum"
@@ -9083,7 +9083,7 @@ msgstr "売却注文が約定しました"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You rose again after {0}"
-msgstr ""
+msgstr "{0}のあと、あなたは再び立ち上がった"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Charge your own fee"
@@ -9112,11 +9112,11 @@ msgstr "旧1CTサブアカウントに0.0045 WETHが残っています"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You came, you looked around. 2027 is the year to stay."
-msgstr ""
+msgstr "来て、見て回った。2027年は腰を据える年に。"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Scalpers"
-msgstr ""
+msgstr "GMXトレーダーのうちスキャルパーはわずか{share}"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral"
@@ -9156,7 +9156,7 @@ msgstr "リミット、ストップマーケット、TP/SL注文は引き続き�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Watch again"
-msgstr ""
+msgstr "もう一度見る"
 
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 msgid "Ensures available liquidity."
@@ -9241,7 +9241,7 @@ msgstr "Multicallイベント"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was real-world assets"
-msgstr ""
+msgstr "出来高の{share}が現実資産"
 
 #. Fee flow period button: one quarter
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -9314,7 +9314,7 @@ msgstr "約定価格が許容価格を満たしませんでした"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Days active rank"
-msgstr ""
+msgstr "アクティブ日数ランク"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 msgid "Couldn't check which orders are still open. Try again."
@@ -9355,7 +9355,7 @@ msgstr "メディアキット"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Earned by being on the right side"
-msgstr ""
+msgstr "正しい側にいて得た収益"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -9363,7 +9363,7 @@ msgstr "紹介コードを作成し、紹介したユーザーからリベート
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# stop-loss} other {# stop-losses}}"
-msgstr ""
+msgstr "{count, plural, other {#件のストップロス}}"
 
 #: src/components/GmList/GlvList.tsx
 msgid "Yield-optimized vaults supplying liquidity across multiple GMX markets"
@@ -9376,7 +9376,7 @@ msgstr "変換ステータスは利用できません"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Referral code copied to clipboard"
-msgstr ""
+msgstr "リファラルコードをクリップボードにコピーしました"
 
 #: src/components/AprInfo/AprInfo.tsx
 msgid "wstETH APR"
@@ -9497,7 +9497,7 @@ msgstr "シンボル（AからZ）"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "Your {WRAPPED_YEAR} on GMX is ready: volume, ranks, trader type and a few guesses"
-msgstr ""
+msgstr "GMXでのあなたの{WRAPPED_YEAR}年が完成：出来高、ランク、トレーダータイプ、そしてクイズ"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
@@ -9505,7 +9505,7 @@ msgstr "チャートに表示する購入/売却マークを選択します：�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# square lit} other {# squares lit}}"
-msgstr ""
+msgstr "{0, plural, other {#マスが点灯}}"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "GMX token"
@@ -9680,7 +9680,7 @@ msgstr "お取引による正味の価格への影響と手数料です。"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Night Owl"
-msgstr ""
+msgstr "夜型トレーダー"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserve factor longs"
@@ -9940,7 +9940,7 @@ msgstr "支払い元"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade with young energy"
-msgstr ""
+msgstr "若々しいエネルギーでトレード"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Open fee / discount"
@@ -10379,7 +10379,7 @@ msgstr "Brave の 設定 → プライバシーとセキュリティ で「プ�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "My {year} on GMX"
-msgstr ""
+msgstr "GMXでの私の{year}年"
 
 #. to network
 #: src/components/BridgeModal/BridgeOutModal.tsx
@@ -10774,7 +10774,7 @@ msgstr "({1}の{0})"
 
 #: src/components/Wrapped/WrappedShareImages.tsx
 msgid "Data to {date} · {networks}"
-msgstr ""
+msgstr "{date}までのデータ · {networks}"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
@@ -10828,7 +10828,7 @@ msgstr "資産別"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Take-profit"
-msgstr ""
+msgstr "テイクプロフィット"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "Convert, then buy"
@@ -10848,7 +10848,7 @@ msgstr "さらに表示"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Meme Lord"
-msgstr ""
+msgstr "ミームロード"
 
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Start trading in under 5 minutes"
@@ -10948,7 +10948,7 @@ msgstr "手数料控除後の証拠金が少なくなっています。清算リ
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You traded on"
-msgstr ""
+msgstr "取引した日数"
 
 #: src/components/DecreaseReceiveOutput/DecreaseReceiveOutput.tsx
 msgid "Receive {profitTokenSymbol} and {collateralTokenSymbol} separately"
@@ -11014,7 +11014,7 @@ msgstr "ストップロスを実行"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "and earned"
-msgstr ""
+msgstr "そして獲得"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
@@ -11033,7 +11033,7 @@ msgstr "割合"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "Open Wrapped"
-msgstr ""
+msgstr "Wrappedを開く"
 
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Leaderboard for traders on GMX V2"
@@ -11086,7 +11086,7 @@ msgstr "イベント名"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{trades, plural, one {# trade} other {# trades}}"
-msgstr ""
+msgstr "{trades, plural, other {#回の取引}}"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -11171,7 +11171,7 @@ msgstr "チェーン"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Contrarian"
-msgstr ""
+msgstr "逆張り派"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
@@ -11343,7 +11343,7 @@ msgstr "エコシステム"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Sniper"
-msgstr ""
+msgstr "スナイパー"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
@@ -11451,7 +11451,7 @@ msgstr "建玉（<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>）"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your {year} on GMX"
-msgstr ""
+msgstr "GMXでのあなたの{year}年"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{increaseOrDecreaseText}: {0} {longShortText}"
@@ -11618,7 +11618,7 @@ msgstr "額を入力"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like an old hand"
-msgstr ""
+msgstr "熟練者のようにトレード"
 
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "You must be on this page to accept the transfer. <0>Copy link</0>."
@@ -11785,7 +11785,7 @@ msgstr "{networkLabel}上の{addressLabel}"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Phoenix"
-msgstr ""
+msgstr "フェニックス"
 
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
@@ -12023,7 +12023,7 @@ msgstr "手数料"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Volume rank"
-msgstr ""
+msgstr "出来高ランク"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting"
@@ -12083,7 +12083,7 @@ msgstr "コード所有者（{0}）に蓄積されます。"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Volume {0}"
-msgstr ""
+msgstr "出来高 {0}"
 
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
@@ -12126,7 +12126,7 @@ msgstr "ポジションを決済"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Top {0}"
-msgstr ""
+msgstr "上位{0}"
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "with 100x leverage"
@@ -12191,7 +12191,7 @@ msgstr "受け取る報酬を選択"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your trading age"
-msgstr ""
+msgstr "あなたのトレード年齢"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -12297,7 +12297,7 @@ msgstr "プール"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "In a row, no days off"
-msgstr ""
+msgstr "休みなしで連続"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -12326,7 +12326,7 @@ msgstr "すべて表示"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Your go-to tool?"
-msgstr ""
+msgstr "あなたの定番ツールは？"
 
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsOverview.tsx
@@ -12539,7 +12539,7 @@ msgstr "ショートの資金調達率"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "A look back at your trading year, with a few guesses along the way"
-msgstr ""
+msgstr "あなたのトレードの1年を、クイズを交えて振り返ります"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
@@ -12561,7 +12561,7 @@ msgstr "平均サイズ"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# limit} other {# limits}}"
-msgstr ""
+msgstr "{count, plural, other {#件の指値}}"
 
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -12650,7 +12650,7 @@ msgstr "1日あたりの分配レート（USD）"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was altcoins"
-msgstr ""
+msgstr "出来高の{share}がアルトコイン"
 
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "Caps the USDC-USDG pool in both directions. Amounts shown are slightly lower to keep a safety margin."
@@ -12940,7 +12940,7 @@ msgstr "エラーが発生しました"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bear"
-msgstr ""
+msgstr "ベア"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Also withdraw your pending unstake request as esGMX when it's ready."
@@ -13040,7 +13040,7 @@ msgstr "出金手数料"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "{from}% or more"
-msgstr ""
+msgstr "{from}%以上"
 
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Market orders"
@@ -13085,7 +13085,7 @@ msgstr "30日間の1日平均"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was gold"
-msgstr ""
+msgstr "出来高の{share}がゴールド"
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -13155,7 +13155,7 @@ msgstr "レバレッジを調整"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was BTC"
-msgstr ""
+msgstr "出来高の{share}がBTC"
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
@@ -13235,7 +13235,7 @@ msgstr "この金額はまだ出金できません"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "My {0} on GMX"
-msgstr ""
+msgstr "GMXでの私の{0}年"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "No swap route available"
@@ -13251,7 +13251,7 @@ msgstr "お取引が紹介プログラムの卒業しきい値に達したため
 
 #: src/components/SideNav/SideNav.tsx
 msgid "Wrapped 2026"
-msgstr ""
+msgstr "Wrapped 2026"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "How much could I earn?"
@@ -13468,7 +13468,7 @@ msgstr "送信者はGLPベスティングボールトからすべてのトーク
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Whale"
-msgstr ""
+msgstr "クジラ"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
@@ -13948,7 +13948,7 @@ msgstr "裏付けトークンの価格変動、PnL、ファンディング手数
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Half your positions stayed open for {0} or more"
-msgstr ""
+msgstr "ポジションの半分を{0}以上保有"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Use the Pay amount"
@@ -13976,7 +13976,7 @@ msgstr "トランザクションを再実行"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Streak rank"
-msgstr ""
+msgstr "連続記録ランク"
 
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Allow buying GM in GLV-only markets"
@@ -14244,7 +14244,7 @@ msgstr "経過時間"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "For posts · your shared link shows this image"
-msgstr ""
+msgstr "投稿用 · 共有リンクにこの画像が表示されます"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "No pending transfer from the sender to this account. The sender has to start the transfer again."
@@ -14338,7 +14338,7 @@ msgstr "注文をキャンセル"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Start"
-msgstr ""
+msgstr "スタート"
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "Current impact: {0}. Use -0.30% or more for better order execution."
@@ -14462,7 +14462,7 @@ msgstr "30秒"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Save image"
-msgstr ""
+msgstr "画像を保存"
 
 #: src/components/GmList/PerformanceLabel.tsx
 #: src/components/GmList/PerformanceLabel.tsx
@@ -14680,7 +14680,7 @@ msgstr "GMXステーキング報酬の原資は何ですか？"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Phoenixes"
-msgstr ""
+msgstr "GMXトレーダーのうちフェニックスはわずか{share}"
 
 #: src/domain/tokens/useMaxAvailableAmount.ts
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee"
@@ -14755,11 +14755,11 @@ msgstr "指数"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Trader type"
-msgstr ""
+msgstr "トレーダータイプ"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Snipers"
-msgstr ""
+msgstr "GMXトレーダーのうちスナイパーはわずか{share}"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
@@ -14804,7 +14804,7 @@ msgstr "ウォレットアドレスをコピーするか、QRコードをスキ�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "More volume than {0} of GMX traders"
-msgstr ""
+msgstr "GMXトレーダーの{0}より多い出来高"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TVChartContainer/constants.ts
@@ -14813,7 +14813,7 @@ msgstr "不明な注文"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Explorer"
-msgstr ""
+msgstr "探検家"
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Max network fee includes fees for additional orders. Refunded in full if they don't trigger and are canceled."
@@ -15004,7 +15004,7 @@ msgstr "予期しないエラーが発生しました。再度お試しくださ
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "A bull at heart"
-msgstr ""
+msgstr "根っからのブル"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Get optimized exposure to the highest-utilized pools"
@@ -15200,7 +15200,7 @@ msgstr "まずUSDCがUSDGに変換され、その後注文で2回目の署名が
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
-msgstr ""
+msgstr "RWA探検家"
 
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Withdraw {glvOrGm}: {0}"
@@ -15346,7 +15346,7 @@ msgstr "リンクをコピー"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Post"
-msgstr ""
+msgstr "投稿"
 
 #: src/domain/synthetics/express/useSwitchGasPaymentTokenIfRequired.ts
 msgid "Not enough {fromSymbol} in your GMX Account for fees. Gas payment token switched to {toSymbol}"
@@ -15454,7 +15454,7 @@ msgstr "{ordersText}がキャンセルされました"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Loading"
-msgstr ""
+msgstr "読み込み中"
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
@@ -15604,7 +15604,7 @@ msgstr "リンク"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Half your trades closed within {0}"
-msgstr ""
+msgstr "取引の半分を{0}以内に決済"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Expired Market Swap"
@@ -15612,7 +15612,7 @@ msgstr "期限切れのMarket Swap"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Alt Hunter"
-msgstr ""
+msgstr "アルトハンター"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Trade from your own wallet — no deposits"
@@ -15661,7 +15661,7 @@ msgstr "テイクプロフィット"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Whales"
-msgstr ""
+msgstr "GMXトレーダーのうちクジラはわずか{share}"
 
 #: landing/src/pages/Builders/Builders.tsx
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
@@ -15872,4 +15872,4 @@ msgstr "成功"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "The trait that stood out most in your year"
-msgstr ""
+msgstr "あなたの1年で最も際立った特徴"

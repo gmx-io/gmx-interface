@@ -158,7 +158,7 @@ msgstr "成交價格為負值"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Higher than {0} of GMX traders"
-msgstr ""
+msgstr "高於 {0} 的 GMX 交易者"
 
 #: src/components/GmxAccountModal/MainView.tsx
 msgid "Wallet funds on this network can be deposited to GMX Account for {settlementChainName} trading. To trade directly with {settlementChainName} wallet balance, <0>switch to {settlementChainName}</0>."
@@ -399,7 +399,7 @@ msgstr "GMX 池無法完成此規模的兌換，且沒有可用的外部路由�
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Off: $ amounts show as $••••"
-msgstr ""
+msgstr "關閉：$ 金額顯示為 $••••"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "settings"
@@ -550,7 +550,7 @@ msgstr "百分比"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "You · {0}"
-msgstr ""
+msgstr "你 · {0}"
 
 #: src/components/ClosingPoolsNotice/ClosingPoolsNotice.tsx
 msgid "View orders"
@@ -593,7 +593,7 @@ msgstr "請<0>兌換</0>或透過<1>跨鏈橋</1>轉入 {gasPaymentTokenSymbol}�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by longest streak"
-msgstr ""
+msgstr "按最長連續天數"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "Rebates are paid in the collateral tokens used by your referrals. For example, if a referral trades with USDC collateral, your rebate portion will be in USDC."
@@ -874,7 +874,7 @@ msgstr "更多機會"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Days active"
-msgstr ""
+msgstr "活躍天數"
 
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -1088,7 +1088,7 @@ msgstr "{chainName} 錢包"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Night Owls"
-msgstr ""
+msgstr "僅 {share} 的 GMX 交易者是夜貓子"
 
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
@@ -1120,7 +1120,7 @@ msgstr "發送方已從聯盟夥伴歸屬期金庫提領所有代幣"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Lock in my guess"
-msgstr ""
+msgstr "確認我的答案"
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short TWAP"
@@ -1214,7 +1214,7 @@ msgstr "可用流動性"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Scalper"
-msgstr ""
+msgstr "剝頭皮交易者"
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
@@ -1460,7 +1460,7 @@ msgstr "強制主要端點故障"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "For stories · 1080 × 1920"
-msgstr ""
+msgstr "用於限時動態 · 1080 × 1920"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position fee factor (positive PI)"
@@ -1505,7 +1505,7 @@ msgstr "以中文討論 GMX"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Explorers"
-msgstr ""
+msgstr "僅 {share} 的 GMX 交易者是探索者"
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
@@ -1611,7 +1611,7 @@ msgstr "您已啟用推薦代碼 {activatedReferralCodeLabel}。您的優惠費�
 #: src/domain/wrapped/wrappedGuesses.ts
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Exactly right!"
-msgstr ""
+msgstr "完全正確！"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
@@ -1673,7 +1673,7 @@ msgstr "沒有相符的市場"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "Short {0}%"
-msgstr ""
+msgstr "做空 {0}%"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Map"
@@ -1798,7 +1798,7 @@ msgstr "目前訂單的槓桿。成交後的倉位槓桿：{formattedLeverage}�
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Limit order"
-msgstr ""
+msgstr "限價單"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
@@ -1837,7 +1837,7 @@ msgstr "Solana"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Stop-loss"
-msgstr ""
+msgstr "停損"
 
 #: src/components/ChartTokenSelector/ArbitrumRecommendation.tsx
 msgid "For deeper liquidity and the most complete GMX trading experience, use Arbitrum."
@@ -1994,7 +1994,7 @@ msgstr "前往聯盟夥伴儀表板"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Not quite. You picked {pickedLabel}."
-msgstr ""
+msgstr "不太對。你選了 {pickedLabel}。"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
@@ -2244,7 +2244,7 @@ msgstr "如何判斷推薦碼是否合適？"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Markets rank"
-msgstr ""
+msgstr "市場數排名"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Your discount is applied automatically when you execute a trade. You'll see the referral discount in your fee tooltip before opening a trade."
@@ -2457,7 +2457,7 @@ msgstr "APR"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your trades were between midnight and 6am UTC"
-msgstr ""
+msgstr "你 {0} 的交易發生在 UTC 午夜至早上 6 點之間"
 
 #: src/pages/ReferralsTier/ReferralsTier.tsx
 msgid "Affiliate address:"
@@ -2488,7 +2488,7 @@ msgstr "無 SL 訂單"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Other way round. You picked {pickedLabel}."
-msgstr ""
+msgstr "正好相反。你選了 {pickedLabel}。"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Manual leverage"
@@ -2932,7 +2932,7 @@ msgstr "自動會選擇較便宜的選項。透過 Paxos 直接轉換僅在 {min
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "BTC Maxi"
-msgstr ""
+msgstr "BTC 至上者"
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 #: src/components/Earn/AdditionalOpportunities/OpportunityCard.tsx
@@ -3018,7 +3018,7 @@ msgstr "他們每筆交易，您都能賺取收益"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{days, plural, one {# Day} other {# Days}}"
-msgstr ""
+msgstr "{days, plural, other {# 天}}"
 
 #: src/components/OrderItem/OrderItem.tsx
 msgid "Frozen"
@@ -3165,7 +3165,7 @@ msgstr "不包括已領取的資金費、價格影響返還與執行費"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Did funding pay you or cost you?"
-msgstr ""
+msgstr "資金費是賺了還是虧了？"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Auto-cancel order limit reached"
@@ -3178,7 +3178,7 @@ msgstr "GMX 流動性的模擬訂單簿檢視。開倉以標記價格執行，�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Guess score"
-msgstr ""
+msgstr "猜對次數"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Number of parts must be between {MIN_TWAP_NUMBER_OF_PARTS} and {MAX_TWAP_NUMBER_OF_PARTS}"
@@ -3340,7 +3340,7 @@ msgstr "Solana 流動性的模擬訂單簿檢視，包含開倉時的價格影�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# day} other {# days}}"
-msgstr ""
+msgstr "{0, plural, other {# 天}}"
 
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
@@ -3582,7 +3582,7 @@ msgstr "由社群驅動"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "What share of your trades closed green?"
-msgstr ""
+msgstr "你有多少比例的交易獲利平倉？"
 
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
 msgid "Choose:"
@@ -3627,7 +3627,7 @@ msgstr "GM:"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was ETH"
-msgstr ""
+msgstr "你 {share} 的交易量是 ETH"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "One-Click sessions ({0})"
@@ -3861,7 +3861,7 @@ msgstr "即時"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was memecoins"
-msgstr ""
+msgstr "你 {share} 的交易量是 Meme 幣"
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Open positions"
@@ -3936,7 +3936,7 @@ msgstr "計入費用後，超過最大槓桿 {formattedMaxLeverage}，已被清�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "You knew yourself {0} of {1}"
-msgstr ""
+msgstr "你了解自己：{1} 題答對 {0} 題"
 
 #: src/domain/synthetics/paxosTransit/tradeboxRoutes.ts
 msgid "Approving {0}..."
@@ -3998,7 +3998,7 @@ msgstr "買入手續費"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You balanced the market"
-msgstr ""
+msgstr "你平衡了市場"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Claimable collateral reduction factor"
@@ -4064,7 +4064,7 @@ msgstr "複製地址"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull"
-msgstr ""
+msgstr "牛"
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Announcements/Announcements.tsx
@@ -4178,7 +4178,7 @@ msgstr "面向開發者和團隊"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Close! You said {pick}."
-msgstr ""
+msgstr "很接近！你說的是 {pick}。"
 
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Day(s)"
@@ -4195,7 +4195,7 @@ msgstr "歸屬狀態"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Show $ amounts"
-msgstr ""
+msgstr "顯示 $ 金額"
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver has not staked GMX tokens before"
@@ -4203,7 +4203,7 @@ msgstr "接收者此前未質押過 GMX 代幣"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your go-to tool"
-msgstr ""
+msgstr "你最常用的工具"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Referral codes are shared by content creators and community members. You can find codes on Twitter, or from any GMX-related content on social media."
@@ -4267,7 +4267,7 @@ msgstr "更新"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Check your connection and try again"
-msgstr ""
+msgstr "請檢查網路連線後重試"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
@@ -4324,7 +4324,7 @@ msgstr "GMX Account 使用與您的錢包連結的獨立交易餘額。若要交
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "On {0} of your trades"
-msgstr ""
+msgstr "用於你 {0} 的交易"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSpreadRow.tsx
 msgid "Collateral spread"
@@ -4338,7 +4338,7 @@ msgstr "更新 1CT 設定"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "You · Top {0}"
-msgstr ""
+msgstr "你 · 前 {0}"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Shift order executed"
@@ -4346,7 +4346,7 @@ msgstr "Shift 訂單已執行"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Tourist"
-msgstr ""
+msgstr "觀光客"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useTokensToApprove.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
@@ -4454,7 +4454,7 @@ msgstr "錢包與 GMX Account"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Saved in fees with a referral code"
-msgstr ""
+msgstr "使用推薦碼節省的手續費"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Fee flow"
@@ -4508,7 +4508,7 @@ msgstr "主要 RPC 失敗"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "of GMX volume"
-msgstr ""
+msgstr "的 GMX 交易量"
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Commodities"
@@ -4575,7 +4575,7 @@ msgstr "觸發價格"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your year didn't load"
-msgstr ""
+msgstr "你的年度回顧未能載入"
 
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
@@ -4587,7 +4587,7 @@ msgstr "您的{sourceLabel}中的 {payTokens} 或 {gasTokenSymbol} 不足：此�
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Story"
-msgstr ""
+msgstr "限時動態"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "27% of protocol revenue is used to buy back GMX on the open market. Bought-back GMX accumulates in the Treasury and will be distributed to stakers when GMX reaches $90, proportional to staking power. No new GMX tokens are minted."
@@ -4607,7 +4607,7 @@ msgstr "與朋友或社群分享您的推薦碼 —<0/> 每筆使用您的推薦
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by markets traded"
-msgstr ""
+msgstr "按交易市場數"
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -4651,7 +4651,7 @@ msgstr "提供的原生代幣不足以支付執行費用"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} short"
-msgstr ""
+msgstr "{share} 做空"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
@@ -4740,7 +4740,7 @@ msgstr "存入 USD 容量"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Far off. You said {pick}."
-msgstr ""
+msgstr "差得有點遠。你說的是 {pick}。"
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Until {endDate}: {apr}"
@@ -5118,7 +5118,7 @@ msgstr "轉換失敗：{0}"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Contrarians"
-msgstr ""
+msgstr "僅 {share} 的 GMX 交易者是逆向者"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "What happens to the GMX, GLP and Affiliate vaults?"
@@ -5162,7 +5162,7 @@ msgstr "最小資金因子（做多）"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {You traded # market} other {You traded # markets}}"
-msgstr ""
+msgstr "{0, plural, other {你交易了 # 個市場}}"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
 msgid "What makes GMX more cost-efficient than other perpetual platforms?"
@@ -5346,7 +5346,7 @@ msgstr ""
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders have Diamond Hands"
-msgstr ""
+msgstr "僅 {share} 的 GMX 交易者擁有鑽石手"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -5452,7 +5452,7 @@ msgstr "無需存入"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your trades that closed green"
-msgstr ""
+msgstr "你獲利平倉的交易"
 
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "Trading airdrop"
@@ -5512,7 +5512,7 @@ msgstr "領取獎勵"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your {0} in one grid"
-msgstr ""
+msgstr "一張圖看你的 {0}"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall idle"
@@ -5537,7 +5537,7 @@ msgstr "第 4-18 名"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "of GMX traders by volume"
-msgstr ""
+msgstr "的 GMX 交易者（按交易量）"
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Set acceptable price impact"
@@ -5644,11 +5644,11 @@ msgstr "我確認若繼續操作，將失去<0>{0} 的獎勵</0>"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Gold Bug"
-msgstr ""
+msgstr "黃金迷"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} long"
-msgstr ""
+msgstr "{share} 做多"
 
 #: src/components/InterviewToast/InterviewToast.tsx
 #: src/components/InterviewToast/InterviewToast.tsx
@@ -5695,7 +5695,7 @@ msgstr "請完全平倉、變更觸發價格或增加保證金。"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your positions were"
-msgstr ""
+msgstr "你的倉位"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 #: src/components/Wrapped/WrappedScreens.tsx
@@ -5730,7 +5730,7 @@ msgstr "不支援自行轉帳"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Copy referral code"
-msgstr ""
+msgstr "複製推薦碼"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Generating session..."
@@ -5888,7 +5888,7 @@ msgstr "錢包圖示"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your average position was {0}"
-msgstr ""
+msgstr "你的平均倉位為 {0}"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
@@ -6049,7 +6049,7 @@ msgstr "已達抵押品容量上限"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "How old do you trade?"
-msgstr ""
+msgstr "你的交易年齡是多少？"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory for swaps (long / short)"
@@ -6147,7 +6147,7 @@ msgstr "請輸入接收地址"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Longest streak"
-msgstr ""
+msgstr "最長連續天數"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
@@ -6195,7 +6195,7 @@ msgstr "{chainName} 資料"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
-msgstr ""
+msgstr "{0, plural, other {# 小時}}"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
@@ -6237,15 +6237,15 @@ msgstr "停止歸屬會將 <0>{0} esGMX</0> 和 <1>{1}</1> 個保留的已質押
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which trader are you?"
-msgstr ""
+msgstr "你是哪種交易者？"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Diamond Hands"
-msgstr ""
+msgstr "鑽石手"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your volume balanced the market"
-msgstr ""
+msgstr "你 {0} 的交易量平衡了市場"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -6287,7 +6287,7 @@ msgstr "接收地址"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your {year}"
-msgstr ""
+msgstr "你的 {year}"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueCalculator.tsx
 msgid "Monthly volume routed"
@@ -6307,7 +6307,7 @@ msgstr "<0>買入 {0}{1}<1>{poolName}</1></0> <2>使用 {tokensText}</2>"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Plus {0}"
-msgstr ""
+msgstr "另有 {0}"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Loading markets data..."
@@ -6327,7 +6327,7 @@ msgstr "收款代幣兌換可能會被略過：訂單觸發時流動性可能不
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "Long {0}%"
-msgstr ""
+msgstr "做多 {0}%"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "in {0}"
@@ -6381,7 +6381,7 @@ msgstr "已發送 {0} 的許可交易"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "A bear at heart"
-msgstr ""
+msgstr "骨子裡是空頭"
 
 #: src/components/TVChartContainer/constants.ts
 msgid "Partial SL"
@@ -6667,7 +6667,7 @@ msgstr "網路"
 #: src/components/Wrapped/WrappedShareImages.tsx
 #: src/components/Wrapped/WrappedShell.tsx
 msgid "Wrapped {year}"
-msgstr ""
+msgstr "Wrapped {year}"
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "{secondLabel}"
@@ -7004,7 +7004,7 @@ msgstr "建立 TWAP"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
-msgstr ""
+msgstr "{0, plural, other {# 分鐘}}"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
@@ -7013,7 +7013,7 @@ msgstr "尚未計入待結算借款費與資金費的保證金"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "ETH Maxi"
-msgstr ""
+msgstr "ETH 至上者"
 
 #: src/components/PositionEditor/PositionEditor.tsx
 msgid "Convert the rest with Paxos"
@@ -7120,11 +7120,11 @@ msgstr "不再接受新的 TWAP 訂單"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "🔥 Longest streak"
-msgstr ""
+msgstr "🔥 最長連續天數"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# TWAP} other {# TWAPs}}"
-msgstr ""
+msgstr "{count, plural, other {# 個 TWAP}}"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
@@ -7317,7 +7317,7 @@ msgstr "USDC-USDG 即時轉換上限"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Start {0} with a fee discount: use this referral code"
-msgstr ""
+msgstr "以手續費折扣開啟 {0}：使用此推薦碼"
 
 #: src/components/EarningValue/EarningValue.tsx
 msgid "Fee data is temporarily unavailable"
@@ -7553,7 +7553,7 @@ msgstr "Permit 測試"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# time} other {# times}}"
-msgstr ""
+msgstr "{0, plural, other {# 次}}"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Invalid transaction"
@@ -7711,7 +7711,7 @@ msgstr "推播通知"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Telegram"
-msgstr ""
+msgstr "Telegram"
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -7826,11 +7826,11 @@ msgstr "{updateOrdersCount} 筆止盈/止損訂單已更新"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Longer than {0} of GMX traders"
-msgstr ""
+msgstr "長於 {0} 的 GMX 交易者"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull or bear?"
-msgstr ""
+msgstr "牛還是熊？"
 
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "What's the minimum volume to qualify?"
@@ -7868,7 +7868,7 @@ msgstr "推薦碼建立失敗"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# take-profit} other {# take-profits}}"
-msgstr ""
+msgstr "{count, plural, other {# 個停利}}"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault has no GMX left for new deposits. Try again later."
@@ -8013,7 +8013,7 @@ msgstr "{0} 流動性不足"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{trades, plural, one {# trade, about {perDay} a day} other {# trades, about {perDay} a day}}"
-msgstr ""
+msgstr "{trades, plural, other {# 筆交易，約每天 {perDay} 筆}}"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Unable to calculate order"
@@ -8140,7 +8140,7 @@ msgstr "詳情"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like a pension fund"
-msgstr ""
+msgstr "你的交易風格像退休基金"
 
 #: src/components/UserIncentiveDistribution/utils.tsx
 msgid "GLV bonus incentive"
@@ -8172,7 +8172,7 @@ msgstr "待執行"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You traded"
-msgstr ""
+msgstr "你的交易額"
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "{poolName} pool is closing and isn't taking new limit orders."
@@ -8218,7 +8218,7 @@ msgstr "編輯 Limit Increase：{suffix}"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like a seasoned pro"
-msgstr ""
+msgstr "你的交易像經驗豐富的老手"
 
 #: src/components/OrderList/OrderList.tsx
 msgid "No open orders"
@@ -8370,7 +8370,7 @@ msgstr "沒有可用的兌換代幣"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your trades closed green"
-msgstr ""
+msgstr "你 {0} 的交易獲利平倉"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/SettingsModal/DisplaySettings.tsx
@@ -8428,7 +8428,7 @@ msgstr "全部移除"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "How many days did you trade?"
-msgstr ""
+msgstr "你交易了多少天？"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Fewer details"
@@ -8546,7 +8546,7 @@ msgstr "收益"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which tribe are you?"
-msgstr ""
+msgstr "你屬於哪個部落？"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -8693,7 +8693,7 @@ msgstr "兌換"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "GMX Wrapped {WRAPPED_YEAR}"
-msgstr ""
+msgstr "GMX Wrapped {WRAPPED_YEAR}"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Two ways, and you can run both. Builder Code is your own fee: you set the rate (5 to 10 bps is typical), it stacks on top of GMX's fees, and 100% comes to you. Referral Fees are a cut of GMX's own fees: up to 25% of open/close fees, paid automatically."
@@ -8795,7 +8795,7 @@ msgstr "解除質押需要 {0} 天。您可以從 {1} 起以 GMX 或 esGMX 提�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by days active"
-msgstr ""
+msgstr "按活躍天數"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "Tier upgrades are reviewed manually by the GMX team based on your weekly performance. If you meet the requirements consistently, you can apply for an upgrade via the <0>GMX Partner Account: Telegram</0>."
@@ -8816,7 +8816,7 @@ msgstr "流動性"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "More days than {0} of GMX traders"
-msgstr ""
+msgstr "多於 {0} 的 GMX 交易者"
 
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
@@ -8857,7 +8857,7 @@ msgstr "收到的資金費用"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "In {0}, you alone were"
-msgstr ""
+msgstr "{0}，你一人就佔了"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap impact exponent"
@@ -8949,7 +8949,7 @@ msgstr "已請求結算資金費用"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Wallet {0}"
-msgstr ""
+msgstr "錢包 {0}"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Number of trades done by your referred traders"
@@ -8961,7 +8961,7 @@ msgstr "分享您的推薦卡"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "1 of 9 trader types"
-msgstr ""
+msgstr "9 種交易者類型之一"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
@@ -9010,7 +9010,7 @@ msgstr "價格、市場、倉位、訂單——一次呼叫即可取得"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "No GMX trades in {year}"
-msgstr ""
+msgstr "{year} 年沒有 GMX 交易"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Can't withdraw collateral. Remaining collateral would be below minimum"
@@ -9083,7 +9083,7 @@ msgstr "賣出訂單已成交"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You rose again after {0}"
-msgstr ""
+msgstr "你在 {0} 之後東山再起"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Charge your own fee"
@@ -9112,11 +9112,11 @@ msgstr "舊 1CT 子帳戶中尚有 0.0045 WETH"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You came, you looked around. 2027 is the year to stay."
-msgstr ""
+msgstr "你來過，四處看了看。2027 年就留下來吧。"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Scalpers"
-msgstr ""
+msgstr "僅 {share} 的 GMX 交易者是剝頭皮交易者"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral"
@@ -9156,7 +9156,7 @@ msgstr "限價、Stop Market 和止盈/止損訂單仍可建立，但僅在市�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Watch again"
-msgstr ""
+msgstr "再看一遍"
 
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 msgid "Ensures available liquidity."
@@ -9241,7 +9241,7 @@ msgstr "Multicall 事件"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was real-world assets"
-msgstr ""
+msgstr "你 {share} 的交易量是現實世界資產"
 
 #. Fee flow period button: one quarter
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -9314,7 +9314,7 @@ msgstr "成交價格未達到可接受價格"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Days active rank"
-msgstr ""
+msgstr "活躍天數排名"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 msgid "Couldn't check which orders are still open. Try again."
@@ -9355,7 +9355,7 @@ msgstr "媒體素材包"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Earned by being on the right side"
-msgstr ""
+msgstr "站對方向賺到的"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -9363,7 +9363,7 @@ msgstr "建立您的推薦碼，並從您推薦的交易者賺取回饋金"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# stop-loss} other {# stop-losses}}"
-msgstr ""
+msgstr "{count, plural, other {# 個停損}}"
 
 #: src/components/GmList/GlvList.tsx
 msgid "Yield-optimized vaults supplying liquidity across multiple GMX markets"
@@ -9376,7 +9376,7 @@ msgstr "轉換狀態無法使用"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Referral code copied to clipboard"
-msgstr ""
+msgstr "推薦碼已複製到剪貼簿"
 
 #: src/components/AprInfo/AprInfo.tsx
 msgid "wstETH APR"
@@ -9497,7 +9497,7 @@ msgstr "代幣符號（A 到 Z）"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "Your {WRAPPED_YEAR} on GMX is ready: volume, ranks, trader type and a few guesses"
-msgstr ""
+msgstr "你在 GMX 的 {WRAPPED_YEAR} 年度回顧已就緒：交易量、排名、交易者類型和幾道猜題"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
@@ -9505,7 +9505,7 @@ msgstr "選擇圖表上顯示哪些買入/賣出標記：您的所有歷史交�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# square lit} other {# squares lit}}"
-msgstr ""
+msgstr "{0, plural, other {點亮了 # 格}}"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "GMX token"
@@ -9680,7 +9680,7 @@ msgstr "您交易的淨價格影響與費用。"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Night Owl"
-msgstr ""
+msgstr "夜貓子"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserve factor longs"
@@ -9940,7 +9940,7 @@ msgstr "支付來源"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade with young energy"
-msgstr ""
+msgstr "你的交易充滿年輕活力"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Open fee / discount"
@@ -10379,7 +10379,7 @@ msgstr "在 Brave 中，前往「設定」→「隱私權和安全性」開啟�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "My {year} on GMX"
-msgstr ""
+msgstr "我在 GMX 的 {year}"
 
 #. to network
 #: src/components/BridgeModal/BridgeOutModal.tsx
@@ -10774,7 +10774,7 @@ msgstr "（{1}的 {0}）"
 
 #: src/components/Wrapped/WrappedShareImages.tsx
 msgid "Data to {date} · {networks}"
-msgstr ""
+msgstr "資料截至 {date} · {networks}"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
@@ -10828,7 +10828,7 @@ msgstr "依資產"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Take-profit"
-msgstr ""
+msgstr "停利"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "Convert, then buy"
@@ -10848,7 +10848,7 @@ msgstr "顯示更多"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Meme Lord"
-msgstr ""
+msgstr "Meme 之王"
 
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Start trading in under 5 minutes"
@@ -10948,7 +10948,7 @@ msgstr "扣除費用後保證金偏低。請存入更多資金以降低清算風
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You traded on"
-msgstr ""
+msgstr "你交易了"
 
 #: src/components/DecreaseReceiveOutput/DecreaseReceiveOutput.tsx
 msgid "Receive {profitTokenSymbol} and {collateralTokenSymbol} separately"
@@ -11014,7 +11014,7 @@ msgstr "執行止損"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "and earned"
-msgstr ""
+msgstr "並賺到"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
@@ -11033,7 +11033,7 @@ msgstr "佔比"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "Open Wrapped"
-msgstr ""
+msgstr "打開 Wrapped"
 
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Leaderboard for traders on GMX V2"
@@ -11086,7 +11086,7 @@ msgstr "事件名稱"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{trades, plural, one {# trade} other {# trades}}"
-msgstr ""
+msgstr "{trades, plural, other {# 筆交易}}"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -11171,7 +11171,7 @@ msgstr "鏈"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Contrarian"
-msgstr ""
+msgstr "逆向者"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
@@ -11343,7 +11343,7 @@ msgstr "生態系統"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Sniper"
-msgstr ""
+msgstr "狙擊手"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
@@ -11451,7 +11451,7 @@ msgstr "未平倉量（<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>）"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your {year} on GMX"
-msgstr ""
+msgstr "你在 GMX 的 {year}"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{increaseOrDecreaseText}: {0} {longShortText}"
@@ -11618,7 +11618,7 @@ msgstr "請輸入數量"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like an old hand"
-msgstr ""
+msgstr "你的交易像個老江湖"
 
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "You must be on this page to accept the transfer. <0>Copy link</0>."
@@ -11785,7 +11785,7 @@ msgstr "{networkLabel} 上的 {addressLabel}"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Phoenix"
-msgstr ""
+msgstr "鳳凰"
 
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
@@ -12023,7 +12023,7 @@ msgstr "費用"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Volume rank"
-msgstr ""
+msgstr "交易量排名"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting"
@@ -12083,7 +12083,7 @@ msgstr "返佣累積給代碼擁有者（{0}）。"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Volume {0}"
-msgstr ""
+msgstr "交易量 {0}"
 
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
@@ -12126,7 +12126,7 @@ msgstr "平倉"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Top {0}"
-msgstr ""
+msgstr "前 {0}"
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "with 100x leverage"
@@ -12191,7 +12191,7 @@ msgstr "選擇要領取的獎勵"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your trading age"
-msgstr ""
+msgstr "你的交易年齡"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -12297,7 +12297,7 @@ msgstr "池"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "In a row, no days off"
-msgstr ""
+msgstr "連續不間斷"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -12326,7 +12326,7 @@ msgstr "顯示全部"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Your go-to tool?"
-msgstr ""
+msgstr "你最常用的工具？"
 
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsOverview.tsx
@@ -12539,7 +12539,7 @@ msgstr "做空資金費率"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "A look back at your trading year, with a few guesses along the way"
-msgstr ""
+msgstr "回顧你的交易年度，沿途還有幾道猜題"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
@@ -12561,7 +12561,7 @@ msgstr "平均規模"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# limit} other {# limits}}"
-msgstr ""
+msgstr "{count, plural, other {# 個限價}}"
 
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -12650,7 +12650,7 @@ msgstr "每日分配率，USD"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was altcoins"
-msgstr ""
+msgstr "你 {share} 的交易量是山寨幣"
 
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "Caps the USDC-USDG pool in both directions. Amounts shown are slightly lower to keep a safety margin."
@@ -12940,7 +12940,7 @@ msgstr "發生錯誤"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bear"
-msgstr ""
+msgstr "熊"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Also withdraw your pending unstake request as esGMX when it's ready."
@@ -13040,7 +13040,7 @@ msgstr "提取手續費"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "{from}% or more"
-msgstr ""
+msgstr "{from}% 或以上"
 
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Market orders"
@@ -13085,7 +13085,7 @@ msgstr "30天日均"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was gold"
-msgstr ""
+msgstr "你 {share} 的交易量是黃金"
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -13155,7 +13155,7 @@ msgstr "調整槓桿"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was BTC"
-msgstr ""
+msgstr "你 {share} 的交易量是 BTC"
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
@@ -13235,7 +13235,7 @@ msgstr "此數量尚不可提取"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "My {0} on GMX"
-msgstr ""
+msgstr "我在 GMX 的 {0}"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "No swap route available"
@@ -13251,7 +13251,7 @@ msgstr "在您的交易達到推薦計畫的畢業門檻後，您先前的推薦
 
 #: src/components/SideNav/SideNav.tsx
 msgid "Wrapped 2026"
-msgstr ""
+msgstr "Wrapped 2026"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "How much could I earn?"
@@ -13468,7 +13468,7 @@ msgstr "傳送方已從 GLP 歸屬期金庫提領所有代幣"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Whale"
-msgstr ""
+msgstr "巨鯨"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
@@ -13948,7 +13948,7 @@ msgstr "支撐代幣價格變動、PnL、資金費用。"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Half your positions stayed open for {0} or more"
-msgstr ""
+msgstr "你一半的倉位持有 {0} 或更久"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Use the Pay amount"
@@ -13976,7 +13976,7 @@ msgstr "重複交易"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Streak rank"
-msgstr ""
+msgstr "連續天數排名"
 
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Allow buying GM in GLV-only markets"
@@ -14244,7 +14244,7 @@ msgstr "已經過時間"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "For posts · your shared link shows this image"
-msgstr ""
+msgstr "用於貼文 · 你分享的連結會顯示此圖片"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "No pending transfer from the sender to this account. The sender has to start the transfer again."
@@ -14338,7 +14338,7 @@ msgstr "取消訂單"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Start"
-msgstr ""
+msgstr "開始"
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "Current impact: {0}. Use -0.30% or more for better order execution."
@@ -14462,7 +14462,7 @@ msgstr "30 秒"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Save image"
-msgstr ""
+msgstr "儲存圖片"
 
 #: src/components/GmList/PerformanceLabel.tsx
 #: src/components/GmList/PerformanceLabel.tsx
@@ -14680,7 +14680,7 @@ msgstr "GMX 質押獎勵從何而來？"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Phoenixes"
-msgstr ""
+msgstr "僅 {share} 的 GMX 交易者是鳳凰"
 
 #: src/domain/tokens/useMaxAvailableAmount.ts
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee"
@@ -14755,11 +14755,11 @@ msgstr "指數"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Trader type"
-msgstr ""
+msgstr "交易者類型"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Snipers"
-msgstr ""
+msgstr "僅 {share} 的 GMX 交易者是狙擊手"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
@@ -14804,7 +14804,7 @@ msgstr "複製您的錢包地址或掃描 QR Code"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "More volume than {0} of GMX traders"
-msgstr ""
+msgstr "交易量高於 {0} 的 GMX 交易者"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TVChartContainer/constants.ts
@@ -14813,7 +14813,7 @@ msgstr "未知訂單"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Explorer"
-msgstr ""
+msgstr "探索者"
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Max network fee includes fees for additional orders. Refunded in full if they don't trigger and are canceled."
@@ -15004,7 +15004,7 @@ msgstr "發生意外錯誤。請重試"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "A bull at heart"
-msgstr ""
+msgstr "骨子裡是多頭"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Get optimized exposure to the highest-utilized pools"
@@ -15200,7 +15200,7 @@ msgstr "系統會先將 USDC 轉換為 USDG，然後訂單會請求第二次簽�
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
-msgstr ""
+msgstr "RWA 探索者"
 
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Withdraw {glvOrGm}: {0}"
@@ -15346,7 +15346,7 @@ msgstr "複製連結"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Post"
-msgstr ""
+msgstr "貼文"
 
 #: src/domain/synthetics/express/useSwitchGasPaymentTokenIfRequired.ts
 msgid "Not enough {fromSymbol} in your GMX Account for fees. Gas payment token switched to {toSymbol}"
@@ -15454,7 +15454,7 @@ msgstr "{ordersText} 已取消"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Loading"
-msgstr ""
+msgstr "載入中"
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
@@ -15604,7 +15604,7 @@ msgstr "連結"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Half your trades closed within {0}"
-msgstr ""
+msgstr "你一半的交易在 {0} 內平倉"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Expired Market Swap"
@@ -15612,7 +15612,7 @@ msgstr "已過期的 Market Swap"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Alt Hunter"
-msgstr ""
+msgstr "山寨幣獵手"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Trade from your own wallet — no deposits"
@@ -15661,7 +15661,7 @@ msgstr "止盈"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Whales"
-msgstr ""
+msgstr "僅 {share} 的 GMX 交易者是巨鯨"
 
 #: landing/src/pages/Builders/Builders.tsx
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
@@ -15872,4 +15872,4 @@ msgstr "成功"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "The trait that stood out most in your year"
-msgstr ""
+msgstr "你這一年最突出的特質"

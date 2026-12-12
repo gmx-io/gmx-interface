@@ -158,7 +158,7 @@ msgstr "체결가가 음수입니다"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Higher than {0} of GMX traders"
-msgstr ""
+msgstr "GMX 트레이더의 {0}보다 높음"
 
 #: src/components/GmxAccountModal/MainView.tsx
 msgid "Wallet funds on this network can be deposited to GMX Account for {settlementChainName} trading. To trade directly with {settlementChainName} wallet balance, <0>switch to {settlementChainName}</0>."
@@ -399,7 +399,7 @@ msgstr "GMX 풀에서 이 스왑 규모를 체결할 수 없으며, 사용 가�
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Off: $ amounts show as $••••"
-msgstr ""
+msgstr "끄기: $ 금액이 $••••로 표시됩니다"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "settings"
@@ -550,7 +550,7 @@ msgstr "비율"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "You · {0}"
-msgstr ""
+msgstr "나 · {0}"
 
 #: src/components/ClosingPoolsNotice/ClosingPoolsNotice.tsx
 msgid "View orders"
@@ -593,7 +593,7 @@ msgstr "{gasPaymentTokenSymbol}을(를) <0>스왑</0>하거나 <1>브릿지</1>�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by longest streak"
-msgstr ""
+msgstr "최장 연속 기록 기준"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "Rebates are paid in the collateral tokens used by your referrals. For example, if a referral trades with USDC collateral, your rebate portion will be in USDC."
@@ -874,7 +874,7 @@ msgstr "추가 기회"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Days active"
-msgstr ""
+msgstr "활동일"
 
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -1088,7 +1088,7 @@ msgstr "{chainName} 지갑"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Night Owls"
-msgstr ""
+msgstr "GMX 트레이더 중 올빼미는 {share}뿐"
 
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
@@ -1120,7 +1120,7 @@ msgstr "보내는 사람이 Affiliate 베스팅 볼트에서 모든 토큰을 �
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Lock in my guess"
-msgstr ""
+msgstr "답 확정하기"
 
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short TWAP"
@@ -1214,7 +1214,7 @@ msgstr "가용 유동성"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Scalper"
-msgstr ""
+msgstr "스캘퍼"
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
@@ -1460,7 +1460,7 @@ msgstr "기본 엔드포인트 장애 강제 발생"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "For stories · 1080 × 1920"
-msgstr ""
+msgstr "스토리용 · 1080 × 1920"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position fee factor (positive PI)"
@@ -1505,7 +1505,7 @@ msgstr "중국어로 진행하는 GMX 토론"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Explorers"
-msgstr ""
+msgstr "GMX 트레이더 중 탐험가는 {share}뿐"
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
@@ -1611,7 +1611,7 @@ msgstr "추천인 코드 {activatedReferralCodeLabel}이(가) 활성화되었습
 #: src/domain/wrapped/wrappedGuesses.ts
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Exactly right!"
-msgstr ""
+msgstr "정확해요!"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
@@ -1673,7 +1673,7 @@ msgstr "일치하는 시장이 없습니다"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "Short {0}%"
-msgstr ""
+msgstr "숏 {0}%"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Map"
@@ -1798,7 +1798,7 @@ msgstr "현재 주문에 적용되는 레버리지입니다. 주문 체결 후 �
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Limit order"
-msgstr ""
+msgstr "지정가 주문"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
@@ -1837,7 +1837,7 @@ msgstr "Solana"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Stop-loss"
-msgstr ""
+msgstr "스탑로스"
 
 #: src/components/ChartTokenSelector/ArbitrumRecommendation.tsx
 msgid "For deeper liquidity and the most complete GMX trading experience, use Arbitrum."
@@ -1994,7 +1994,7 @@ msgstr "제휴 대시보드로 이동"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Not quite. You picked {pickedLabel}."
-msgstr ""
+msgstr "아쉬워요. {pickedLabel}을(를) 골랐어요."
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
@@ -2244,7 +2244,7 @@ msgstr "유효한 코드인지 어떻게 알 수 있습니까?"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Markets rank"
-msgstr ""
+msgstr "마켓 수 순위"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Your discount is applied automatically when you execute a trade. You'll see the referral discount in your fee tooltip before opening a trade."
@@ -2457,7 +2457,7 @@ msgstr "APR"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your trades were between midnight and 6am UTC"
-msgstr ""
+msgstr "거래의 {0}가 UTC 자정~오전 6시 사이"
 
 #: src/pages/ReferralsTier/ReferralsTier.tsx
 msgid "Affiliate address:"
@@ -2488,7 +2488,7 @@ msgstr "SL 주문 없음"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Other way round. You picked {pickedLabel}."
-msgstr ""
+msgstr "반대예요. {pickedLabel}을(를) 골랐어요."
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Manual leverage"
@@ -2932,7 +2932,7 @@ msgstr "자동은 더 저렴한 옵션을 선택합니다. Paxos 직접 변환�
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "BTC Maxi"
-msgstr ""
+msgstr "BTC 맥시"
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 #: src/components/Earn/AdditionalOpportunities/OpportunityCard.tsx
@@ -3018,7 +3018,7 @@ msgstr "추천한 트레이더의 모든 거래에서 수익이 발생합니다"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{days, plural, one {# Day} other {# Days}}"
-msgstr ""
+msgstr "{days, plural, other {#일}}"
 
 #: src/components/OrderItem/OrderItem.tsx
 msgid "Frozen"
@@ -3165,7 +3165,7 @@ msgstr "청구된 펀딩비, 가격 영향 리베이트 및 실행 수수료는 
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Did funding pay you or cost you?"
-msgstr ""
+msgstr "펀딩비, 받았을까요 냈을까요?"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Auto-cancel order limit reached"
@@ -3178,7 +3178,7 @@ msgstr "GMX 유동성의 시뮬레이션 호가창 뷰입니다. 진입 시 기�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Guess score"
-msgstr ""
+msgstr "맞힌 개수"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Number of parts must be between {MIN_TWAP_NUMBER_OF_PARTS} and {MAX_TWAP_NUMBER_OF_PARTS}"
@@ -3340,7 +3340,7 @@ msgstr "포지션 진입 시 가격 영향을 포함한 Solana 유동성의 모�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# day} other {# days}}"
-msgstr ""
+msgstr "{0, plural, other {#일}}"
 
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
@@ -3582,7 +3582,7 @@ msgstr "커뮤니티가 이끌어 갑니다"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "What share of your trades closed green?"
-msgstr ""
+msgstr "수익으로 마감한 거래의 비율은?"
 
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
 msgid "Choose:"
@@ -3627,7 +3627,7 @@ msgstr "GM:"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was ETH"
-msgstr ""
+msgstr "거래량의 {share}가 ETH"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "One-Click sessions ({0})"
@@ -3861,7 +3861,7 @@ msgstr "즉시"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was memecoins"
-msgstr ""
+msgstr "거래량의 {share}가 밈코인"
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Open positions"
@@ -3936,7 +3936,7 @@ msgstr "수수료를 고려했을 때 최대 레버리지 {formattedMaxLeverage}
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "You knew yourself {0} of {1}"
-msgstr ""
+msgstr "나를 맞힌 개수: {1}개 중 {0}개"
 
 #: src/domain/synthetics/paxosTransit/tradeboxRoutes.ts
 msgid "Approving {0}..."
@@ -3998,7 +3998,7 @@ msgstr "구매 수수료"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You balanced the market"
-msgstr ""
+msgstr "시장의 균형을 맞췄어요"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Claimable collateral reduction factor"
@@ -4064,7 +4064,7 @@ msgstr "주소 복사"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull"
-msgstr ""
+msgstr "황소"
 
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Announcements/Announcements.tsx
@@ -4178,7 +4178,7 @@ msgstr "개발자와 팀을 위한"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Close! You said {pick}."
-msgstr ""
+msgstr "거의 맞았어요! {pick}(이)라고 했어요."
 
 #: src/components/OneClickAdvancedSettings/OneClickAdvancedSettings.tsx
 msgid "Day(s)"
@@ -4195,7 +4195,7 @@ msgstr "베스팅 상태"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Show $ amounts"
-msgstr ""
+msgstr "$ 금액 표시"
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver has not staked GMX tokens before"
@@ -4203,7 +4203,7 @@ msgstr "수신자가 이전에 GMX 토큰을 스테이킹한 적이 없습니다
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your go-to tool"
-msgstr ""
+msgstr "가장 즐겨 쓴 도구"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Referral codes are shared by content creators and community members. You can find codes on Twitter, or from any GMX-related content on social media."
@@ -4267,7 +4267,7 @@ msgstr "업데이트"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Check your connection and try again"
-msgstr ""
+msgstr "연결을 확인하고 다시 시도하세요"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Impact pool amount"
@@ -4324,7 +4324,7 @@ msgstr "GMX Account는 지갑에 연결된 별도의 거래 잔액을 사용합�
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "On {0} of your trades"
-msgstr ""
+msgstr "거래의 {0}에서 사용"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSpreadRow.tsx
 msgid "Collateral spread"
@@ -4338,7 +4338,7 @@ msgstr "1CT 설정 업데이트"
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "You · Top {0}"
-msgstr ""
+msgstr "나 · 상위 {0}"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Shift order executed"
@@ -4346,7 +4346,7 @@ msgstr "Shift 주문이 체결되었습니다"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Tourist"
-msgstr ""
+msgstr "관광객"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useTokensToApprove.tsx
 #: src/components/GmxAccountModal/DepositView.tsx
@@ -4454,7 +4454,7 @@ msgstr "지갑 & GMX Account"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Saved in fees with a referral code"
-msgstr ""
+msgstr "추천 코드로 절약한 수수료"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Fee flow"
@@ -4508,7 +4508,7 @@ msgstr "기본 RPC 실패"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "of GMX volume"
-msgstr ""
+msgstr "GMX 거래량을 차지했어요"
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Commodities"
@@ -4575,7 +4575,7 @@ msgstr "조건가"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your year didn't load"
-msgstr ""
+msgstr "당신의 한 해를 불러오지 못했어요"
 
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
@@ -4587,7 +4587,7 @@ msgstr "{sourceLabel}에 {payTokens} 또는 {gasTokenSymbol}이(가) 부족합�
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Story"
-msgstr ""
+msgstr "스토리"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "27% of protocol revenue is used to buy back GMX on the open market. Bought-back GMX accumulates in the Treasury and will be distributed to stakers when GMX reaches $90, proportional to staking power. No new GMX tokens are minted."
@@ -4607,7 +4607,7 @@ msgstr "친구 또는 커뮤니티와 추천 코드를 공유하십시오 —<0/
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by markets traded"
-msgstr ""
+msgstr "거래한 마켓 수 기준"
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -4651,7 +4651,7 @@ msgstr "실행 수수료로 제공된 네이티브 토큰이 부족합니다"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} short"
-msgstr ""
+msgstr "{share} 숏"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
@@ -4740,7 +4740,7 @@ msgstr "입금 USD 한도"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Far off. You said {pick}."
-msgstr ""
+msgstr "많이 빗나갔어요. {pick}(이)라고 했어요."
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Until {endDate}: {apr}"
@@ -5118,7 +5118,7 @@ msgstr "변환 실패: {0}"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Contrarians"
-msgstr ""
+msgstr "GMX 트레이더 중 역발상가는 {share}뿐"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "What happens to the GMX, GLP and Affiliate vaults?"
@@ -5162,7 +5162,7 @@ msgstr "최소 펀딩 계수(롱)"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {You traded # market} other {You traded # markets}}"
-msgstr ""
+msgstr "{0, plural, other {#개 마켓에서 거래했어요}}"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
 msgid "What makes GMX more cost-efficient than other perpetual platforms?"
@@ -5346,7 +5346,7 @@ msgstr ""
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders have Diamond Hands"
-msgstr ""
+msgstr "GMX 트레이더 중 다이아몬드 핸드는 {share}뿐"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 msgid "Zero-fee conversion is no longer available. Review the conversion and confirm again."
@@ -5452,7 +5452,7 @@ msgstr "입금 필요 없음"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your trades that closed green"
-msgstr ""
+msgstr "수익으로 마감한 거래"
 
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "Trading airdrop"
@@ -5512,7 +5512,7 @@ msgstr "보상 수령"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your {0} in one grid"
-msgstr ""
+msgstr "한눈에 보는 나의 {0}"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall idle"
@@ -5537,7 +5537,7 @@ msgstr "4-18위"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "of GMX traders by volume"
-msgstr ""
+msgstr "거래량 기준 GMX 트레이더 중"
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Set acceptable price impact"
@@ -5644,11 +5644,11 @@ msgstr "계속 진행하면 <0>{0}의 보상</0>을 잃게 됨을 확인합니�
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Gold Bug"
-msgstr ""
+msgstr "골드 마니아"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} long"
-msgstr ""
+msgstr "{share} 롱"
 
 #: src/components/InterviewToast/InterviewToast.tsx
 #: src/components/InterviewToast/InterviewToast.tsx
@@ -5695,7 +5695,7 @@ msgstr "포지션을 전량 종료하거나, 트리거 가격을 변경하거나
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your positions were"
-msgstr ""
+msgstr "당신의 포지션은"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 #: src/components/Wrapped/WrappedScreens.tsx
@@ -5730,7 +5730,7 @@ msgstr "자기 전송은 지원되지 않습니다"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Copy referral code"
-msgstr ""
+msgstr "추천 코드 복사"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Generating session..."
@@ -5888,7 +5888,7 @@ msgstr "지갑 아이콘"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your average position was {0}"
-msgstr ""
+msgstr "평균 포지션은 {0}"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
@@ -6049,7 +6049,7 @@ msgstr "최대 담보 한도에 도달했습니다"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "How old do you trade?"
-msgstr ""
+msgstr "당신의 트레이딩 나이는?"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory for swaps (long / short)"
@@ -6147,7 +6147,7 @@ msgstr "수신자 주소 입력"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Longest streak"
-msgstr ""
+msgstr "최장 연속 기록"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
@@ -6195,7 +6195,7 @@ msgstr "{chainName} 데이터"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
-msgstr ""
+msgstr "{0, plural, other {#시간}}"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
@@ -6237,15 +6237,15 @@ msgstr "베스팅을 중지하면 <0>{0} esGMX</0>와 예약된 스테이킹 토
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which trader are you?"
-msgstr ""
+msgstr "당신은 어떤 트레이더?"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Diamond Hands"
-msgstr ""
+msgstr "다이아몬드 핸드"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your volume balanced the market"
-msgstr ""
+msgstr "거래량의 {0}가 시장 균형을 맞췄어요"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -6287,7 +6287,7 @@ msgstr "수신자 주소"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your {year}"
-msgstr ""
+msgstr "나의 {year}"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueCalculator.tsx
 msgid "Monthly volume routed"
@@ -6307,7 +6307,7 @@ msgstr "<0>{0}{1}<1>{poolName}</1> 구매 중</0> <2>{tokensText}(으)로 결제
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Plus {0}"
-msgstr ""
+msgstr "그 외 {0}"
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "Loading markets data..."
@@ -6327,7 +6327,7 @@ msgstr "수령 토큰 스왑이 생략될 수 있습니다: 주문이 트리거�
 
 #: src/components/Wrapped/WrappedVisuals.tsx
 msgid "Long {0}%"
-msgstr ""
+msgstr "롱 {0}%"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 msgid "in {0}"
@@ -6381,7 +6381,7 @@ msgstr "{0}에 대한 Permit 트랜잭션이 전송되었습니다"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "A bear at heart"
-msgstr ""
+msgstr "타고난 곰"
 
 #: src/components/TVChartContainer/constants.ts
 msgid "Partial SL"
@@ -6667,7 +6667,7 @@ msgstr "네트워크"
 #: src/components/Wrapped/WrappedShareImages.tsx
 #: src/components/Wrapped/WrappedShell.tsx
 msgid "Wrapped {year}"
-msgstr ""
+msgstr "Wrapped {year}"
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "{secondLabel}"
@@ -7004,7 +7004,7 @@ msgstr "TWAP 생성"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
-msgstr ""
+msgstr "{0, plural, other {#분}}"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/PositionEditorAdvancedRows.tsx
@@ -7013,7 +7013,7 @@ msgstr "미지급 차입 및 펀딩 수수료 차감 전 증거금"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "ETH Maxi"
-msgstr ""
+msgstr "ETH 맥시"
 
 #: src/components/PositionEditor/PositionEditor.tsx
 msgid "Convert the rest with Paxos"
@@ -7120,11 +7120,11 @@ msgstr "새 TWAP 주문 마감"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "🔥 Longest streak"
-msgstr ""
+msgstr "🔥 최장 연속 기록"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# TWAP} other {# TWAPs}}"
-msgstr ""
+msgstr "{count, plural, other {# TWAP}}"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
@@ -7317,7 +7317,7 @@ msgstr "USDC-USDG 즉시 변환 한도"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Start {0} with a fee discount: use this referral code"
-msgstr ""
+msgstr "수수료 할인으로 {0}을 시작하세요: 이 추천 코드를 사용하세요"
 
 #: src/components/EarningValue/EarningValue.tsx
 msgid "Fee data is temporarily unavailable"
@@ -7553,7 +7553,7 @@ msgstr "허가 테스트"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# time} other {# times}}"
-msgstr ""
+msgstr "{0, plural, other {#번}}"
 
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Invalid transaction"
@@ -7711,7 +7711,7 @@ msgstr "푸시 알림"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Telegram"
-msgstr ""
+msgstr "텔레그램"
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -7826,11 +7826,11 @@ msgstr "{updateOrdersCount}개의 TP/SL 주문이 업데이트되었습니다"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Longer than {0} of GMX traders"
-msgstr ""
+msgstr "GMX 트레이더의 {0}보다 김"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bull or bear?"
-msgstr ""
+msgstr "황소일까, 곰일까?"
 
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "What's the minimum volume to qualify?"
@@ -7868,7 +7868,7 @@ msgstr "추천 코드 생성에 실패했습니다"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# take-profit} other {# take-profits}}"
-msgstr ""
+msgstr "{count, plural, other {#개의 테이크프로핏}}"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault has no GMX left for new deposits. Try again later."
@@ -8013,7 +8013,7 @@ msgstr "{0} 유동성 부족"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{trades, plural, one {# trade, about {perDay} a day} other {# trades, about {perDay} a day}}"
-msgstr ""
+msgstr "{trades, plural, other {#건 거래, 하루 약 {perDay}건}}"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Unable to calculate order"
@@ -8140,7 +8140,7 @@ msgstr "상세"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like a pension fund"
-msgstr ""
+msgstr "연기금처럼 거래해요"
 
 #: src/components/UserIncentiveDistribution/utils.tsx
 msgid "GLV bonus incentive"
@@ -8172,7 +8172,7 @@ msgstr "대기 중"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You traded"
-msgstr ""
+msgstr "거래 금액"
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "{poolName} pool is closing and isn't taking new limit orders."
@@ -8218,7 +8218,7 @@ msgstr "Limit Increase 수정: {suffix}"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like a seasoned pro"
-msgstr ""
+msgstr "노련한 프로처럼 거래해요"
 
 #: src/components/OrderList/OrderList.tsx
 msgid "No open orders"
@@ -8370,7 +8370,7 @@ msgstr "스왑 토큰을 사용할 수 없습니다"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0} of your trades closed green"
-msgstr ""
+msgstr "거래의 {0}가 수익으로 마감"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 #: src/components/SettingsModal/DisplaySettings.tsx
@@ -8428,7 +8428,7 @@ msgstr "모두 제거"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "How many days did you trade?"
-msgstr ""
+msgstr "며칠 동안 거래했을까요?"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Fewer details"
@@ -8546,7 +8546,7 @@ msgstr "수익률"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Which tribe are you?"
-msgstr ""
+msgstr "당신은 어떤 부족?"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -8693,7 +8693,7 @@ msgstr "스왑"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "GMX Wrapped {WRAPPED_YEAR}"
-msgstr ""
+msgstr "GMX Wrapped {WRAPPED_YEAR}"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Two ways, and you can run both. Builder Code is your own fee: you set the rate (5 to 10 bps is typical), it stacks on top of GMX's fees, and 100% comes to you. Referral Fees are a cut of GMX's own fees: up to 25% of open/close fees, paid automatically."
@@ -8795,7 +8795,7 @@ msgstr "언스테이킹에는 {0}일이 걸립니다. 이 수량은 {1}부터 GM
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "by days active"
-msgstr ""
+msgstr "활동일 기준"
 
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "Tier upgrades are reviewed manually by the GMX team based on your weekly performance. If you meet the requirements consistently, you can apply for an upgrade via the <0>GMX Partner Account: Telegram</0>."
@@ -8816,7 +8816,7 @@ msgstr "유동성."
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "More days than {0} of GMX traders"
-msgstr ""
+msgstr "GMX 트레이더의 {0}보다 많은 날"
 
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
@@ -8857,7 +8857,7 @@ msgstr "수령할 펀딩 수수료"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "In {0}, you alone were"
-msgstr ""
+msgstr "{0}, 당신 혼자서"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap impact exponent"
@@ -8949,7 +8949,7 @@ msgstr "펀딩 수수료 정산 요청됨"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Wallet {0}"
-msgstr ""
+msgstr "지갑 {0}"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Number of trades done by your referred traders"
@@ -8961,7 +8961,7 @@ msgstr "추천 카드 공유"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "1 of 9 trader types"
-msgstr ""
+msgstr "9가지 트레이더 유형 중 하나"
 
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Wallet not connected to {0}</0><1/><2>Switch to {1}</2>"
@@ -9010,7 +9010,7 @@ msgstr "가격, 마켓, 포지션, 주문 — 호출 한 번이면 됩니다"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "No GMX trades in {year}"
-msgstr ""
+msgstr "{year}년 GMX 거래 없음"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Can't withdraw collateral. Remaining collateral would be below minimum"
@@ -9083,7 +9083,7 @@ msgstr "판매 주문이 체결되었습니다"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You rose again after {0}"
-msgstr ""
+msgstr "{0} 이후 다시 일어섰어요"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Charge your own fee"
@@ -9112,11 +9112,11 @@ msgstr "기존 1CT 하위 계정에 0.0045 WETH가 남아 있습니다"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You came, you looked around. 2027 is the year to stay."
-msgstr ""
+msgstr "와서 둘러봤어요. 2027년은 머무를 해예요."
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Scalpers"
-msgstr ""
+msgstr "GMX 트레이더 중 스캘퍼는 {share}뿐"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Min collateral"
@@ -9156,7 +9156,7 @@ msgstr "지정가, 스탑 마켓, TP/SL 주문은 계속 생성할 수 있지만
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Watch again"
-msgstr ""
+msgstr "다시 보기"
 
 #: src/components/MarketsList/NetFeeHeaderTooltipContent.tsx
 msgid "Ensures available liquidity."
@@ -9241,7 +9241,7 @@ msgstr "Multicall 이벤트"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was real-world assets"
-msgstr ""
+msgstr "거래량의 {share}가 실물 자산"
 
 #. Fee flow period button: one quarter
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -9314,7 +9314,7 @@ msgstr "체결가가 허용 가격을 충족하지 못했습니다"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Days active rank"
-msgstr ""
+msgstr "활동일 순위"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 msgid "Couldn't check which orders are still open. Try again."
@@ -9355,7 +9355,7 @@ msgstr "미디어 키트"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Earned by being on the right side"
-msgstr ""
+msgstr "올바른 쪽에 서서 번 금액"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -9363,7 +9363,7 @@ msgstr "추천 코드를 생성하고 피추천인을 통해 리베이트를 받
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# stop-loss} other {# stop-losses}}"
-msgstr ""
+msgstr "{count, plural, other {#개의 스탑로스}}"
 
 #: src/components/GmList/GlvList.tsx
 msgid "Yield-optimized vaults supplying liquidity across multiple GMX markets"
@@ -9376,7 +9376,7 @@ msgstr "변환 상태를 확인할 수 없습니다"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Referral code copied to clipboard"
-msgstr ""
+msgstr "추천 코드가 클립보드에 복사되었습니다"
 
 #: src/components/AprInfo/AprInfo.tsx
 msgid "wstETH APR"
@@ -9497,7 +9497,7 @@ msgstr "심볼(A~Z)"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "Your {WRAPPED_YEAR} on GMX is ready: volume, ranks, trader type and a few guesses"
-msgstr ""
+msgstr "GMX에서의 나의 {WRAPPED_YEAR}년이 준비됐어요: 거래량, 순위, 트레이더 유형, 그리고 몇 가지 퀴즈"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
@@ -9505,7 +9505,7 @@ msgstr "차트에 표시할 구매/판매 마크를 선택하십시오: 모든 �
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{0, plural, one {# square lit} other {# squares lit}}"
-msgstr ""
+msgstr "{0, plural, other {#칸이 켜졌어요}}"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "GMX token"
@@ -9680,7 +9680,7 @@ msgstr "거래에서 발생한 순 가격 영향 및 수수료입니다."
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Night Owl"
-msgstr ""
+msgstr "올빼미"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserve factor longs"
@@ -9940,7 +9940,7 @@ msgstr "지불 출처"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade with young energy"
-msgstr ""
+msgstr "젊은 에너지로 거래해요"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Open fee / discount"
@@ -10379,7 +10379,7 @@ msgstr "Brave의 설정 → 개인 정보 보호 및 보안에서 \"푸시 메�
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "My {year} on GMX"
-msgstr ""
+msgstr "GMX에서의 나의 {year}"
 
 #. to network
 #: src/components/BridgeModal/BridgeOutModal.tsx
@@ -10774,7 +10774,7 @@ msgstr "({1}의 {0})"
 
 #: src/components/Wrapped/WrappedShareImages.tsx
 msgid "Data to {date} · {networks}"
-msgstr ""
+msgstr "{date}까지의 데이터 · {networks}"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
@@ -10828,7 +10828,7 @@ msgstr "자산별"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Take-profit"
-msgstr ""
+msgstr "테이크프로핏"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "Convert, then buy"
@@ -10848,7 +10848,7 @@ msgstr "더 보기"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Meme Lord"
-msgstr ""
+msgstr "밈 로드"
 
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Start trading in under 5 minutes"
@@ -10948,7 +10948,7 @@ msgstr "수수료 차감 후 증거금이 적습니다. 추가로 입금하여 �
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You traded on"
-msgstr ""
+msgstr "거래한 날"
 
 #: src/components/DecreaseReceiveOutput/DecreaseReceiveOutput.tsx
 msgid "Receive {profitTokenSymbol} and {collateralTokenSymbol} separately"
@@ -11014,7 +11014,7 @@ msgstr "손절매 실행"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "and earned"
-msgstr ""
+msgstr "그리고 번 금액"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
@@ -11033,7 +11033,7 @@ msgstr "비중"
 
 #: src/components/Wrapped/WrappedAnnouncement.tsx
 msgid "Open Wrapped"
-msgstr ""
+msgstr "Wrapped 열기"
 
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 msgid "Leaderboard for traders on GMX V2"
@@ -11086,7 +11086,7 @@ msgstr "이벤트명"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{trades, plural, one {# trade} other {# trades}}"
-msgstr ""
+msgstr "{trades, plural, other {#건 거래}}"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -11171,7 +11171,7 @@ msgstr "체인"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Contrarian"
-msgstr ""
+msgstr "역발상가"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
@@ -11343,7 +11343,7 @@ msgstr "생태계"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Sniper"
-msgstr ""
+msgstr "스나이퍼"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
@@ -11451,7 +11451,7 @@ msgstr "미결제약정 (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Your {year} on GMX"
-msgstr ""
+msgstr "GMX에서의 나의 {year}"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "{increaseOrDecreaseText}: {0} {longShortText}"
@@ -11618,7 +11618,7 @@ msgstr "금액 입력"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "You trade like an old hand"
-msgstr ""
+msgstr "베테랑처럼 거래해요"
 
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
 msgid "You must be on this page to accept the transfer. <0>Copy link</0>."
@@ -11785,7 +11785,7 @@ msgstr "{networkLabel}의 {addressLabel}"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Phoenix"
-msgstr ""
+msgstr "피닉스"
 
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
@@ -12023,7 +12023,7 @@ msgstr "수수료"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Volume rank"
-msgstr ""
+msgstr "거래량 순위"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting"
@@ -12083,7 +12083,7 @@ msgstr "코드 소유자({0})에게 적립됩니다."
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Volume {0}"
-msgstr ""
+msgstr "거래량 {0}"
 
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 #: src/components/TradeBox/TradeBoxRows/SwapRouteRow.tsx
@@ -12126,7 +12126,7 @@ msgstr "포지션 종료"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Top {0}"
-msgstr ""
+msgstr "상위 {0}"
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "with 100x leverage"
@@ -12191,7 +12191,7 @@ msgstr "수령할 보상 선택"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Your trading age"
-msgstr ""
+msgstr "당신의 트레이딩 나이"
 
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -12297,7 +12297,7 @@ msgstr "풀"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "In a row, no days off"
-msgstr ""
+msgstr "쉬는 날 없이 연속"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -12326,7 +12326,7 @@ msgstr "모두 보기"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Your go-to tool?"
-msgstr ""
+msgstr "가장 즐겨 쓴 도구는?"
 
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsOverview.tsx
@@ -12539,7 +12539,7 @@ msgstr "숏 펀딩비"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "A look back at your trading year, with a few guesses along the way"
-msgstr ""
+msgstr "퀴즈와 함께 돌아보는 나의 트레이딩 한 해"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
@@ -12561,7 +12561,7 @@ msgstr "평균 규모"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{count, plural, one {# limit} other {# limits}}"
-msgstr ""
+msgstr "{count, plural, other {#개의 지정가}}"
 
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -12650,7 +12650,7 @@ msgstr "일일 분배율, USD"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was altcoins"
-msgstr ""
+msgstr "거래량의 {share}가 알트코인"
 
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "Caps the USDC-USDG pool in both directions. Amounts shown are slightly lower to keep a safety margin."
@@ -12940,7 +12940,7 @@ msgstr "문제가 발생했습니다"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "Bear"
-msgstr ""
+msgstr "곰"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Also withdraw your pending unstake request as esGMX when it's ready."
@@ -13040,7 +13040,7 @@ msgstr "출금 수수료"
 
 #: src/domain/wrapped/wrappedGuesses.ts
 msgid "{from}% or more"
-msgstr ""
+msgstr "{from}% 이상"
 
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Market orders"
@@ -13085,7 +13085,7 @@ msgstr "30일 일평균"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was gold"
-msgstr ""
+msgstr "거래량의 {share}가 금"
 
 #: src/components/TVChartContainer/StaticLine.tsx
 #: src/components/TVChartContainer/StaticLine.tsx
@@ -13155,7 +13155,7 @@ msgstr "레버리지 조정"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "{share} of your volume was BTC"
-msgstr ""
+msgstr "거래량의 {share}가 BTC"
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Amount is below the deposit limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
@@ -13235,7 +13235,7 @@ msgstr "이 수량은 아직 출금할 수 없습니다"
 #: src/components/Wrapped/wrappedContent.ts
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "My {0} on GMX"
-msgstr ""
+msgstr "GMX에서의 나의 {0}"
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "No swap route available"
@@ -13251,7 +13251,7 @@ msgstr "거래가 추천 프로그램의 졸업 기준에 도달한 후 이전 �
 
 #: src/components/SideNav/SideNav.tsx
 msgid "Wrapped 2026"
-msgstr ""
+msgstr "Wrapped 2026"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "How much could I earn?"
@@ -13468,7 +13468,7 @@ msgstr "발신자가 GLP 베스팅 볼트에서 모든 토큰을 출금했습니
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Whale"
-msgstr ""
+msgstr "고래"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
@@ -13948,7 +13948,7 @@ msgstr "기초 토큰 가격 변동, PnL, 펀딩 수수료."
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Half your positions stayed open for {0} or more"
-msgstr ""
+msgstr "포지션의 절반을 {0} 이상 유지했어요"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Use the Pay amount"
@@ -13976,7 +13976,7 @@ msgstr "트랜잭션 반복"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Streak rank"
-msgstr ""
+msgstr "연속 기록 순위"
 
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Allow buying GM in GLV-only markets"
@@ -14244,7 +14244,7 @@ msgstr "경과 시간"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "For posts · your shared link shows this image"
-msgstr ""
+msgstr "게시물용 · 공유 링크에 이 이미지가 표시돼요"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "No pending transfer from the sender to this account. The sender has to start the transfer again."
@@ -14338,7 +14338,7 @@ msgstr "주문 취소"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Start"
-msgstr ""
+msgstr "시작"
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "Current impact: {0}. Use -0.30% or more for better order execution."
@@ -14462,7 +14462,7 @@ msgstr "30초"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Save image"
-msgstr ""
+msgstr "이미지 저장"
 
 #: src/components/GmList/PerformanceLabel.tsx
 #: src/components/GmList/PerformanceLabel.tsx
@@ -14680,7 +14680,7 @@ msgstr "GMX 스테이킹 보상은 어디에서 발생합니까?"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Phoenixes"
-msgstr ""
+msgstr "GMX 트레이더 중 피닉스는 {share}뿐"
 
 #: src/domain/tokens/useMaxAvailableAmount.ts
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee"
@@ -14755,11 +14755,11 @@ msgstr "지수"
 
 #: src/components/Wrapped/WrappedSlideView.tsx
 msgid "Trader type"
-msgstr ""
+msgstr "트레이더 유형"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Snipers"
-msgstr ""
+msgstr "GMX 트레이더 중 스나이퍼는 {share}뿐"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
@@ -14804,7 +14804,7 @@ msgstr "지갑 주소를 복사하거나 QR 코드를 스캔하십시오"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "More volume than {0} of GMX traders"
-msgstr ""
+msgstr "GMX 트레이더의 {0}보다 많은 거래량"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TVChartContainer/constants.ts
@@ -14813,7 +14813,7 @@ msgstr "알 수 없는 주문"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Explorer"
-msgstr ""
+msgstr "탐험가"
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Max network fee includes fees for additional orders. Refunded in full if they don't trigger and are canceled."
@@ -15004,7 +15004,7 @@ msgstr "예기치 않은 오류가 발생했습니다. 다시 시도하십시오
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "A bull at heart"
-msgstr ""
+msgstr "타고난 황소"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Get optimized exposure to the highest-utilized pools"
@@ -15200,7 +15200,7 @@ msgstr "먼저 USDC가 USDG로 변환된 후 주문에서 두 번째 서명을 �
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
-msgstr ""
+msgstr "RWA 탐험가"
 
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Withdraw {glvOrGm}: {0}"
@@ -15346,7 +15346,7 @@ msgstr "링크 복사"
 
 #: src/components/Wrapped/WrappedShareSheet.tsx
 msgid "Post"
-msgstr ""
+msgstr "게시물"
 
 #: src/domain/synthetics/express/useSwitchGasPaymentTokenIfRequired.ts
 msgid "Not enough {fromSymbol} in your GMX Account for fees. Gas payment token switched to {toSymbol}"
@@ -15454,7 +15454,7 @@ msgstr "{ordersText} 취소됨"
 
 #: src/components/Wrapped/WrappedScreens.tsx
 msgid "Loading"
-msgstr ""
+msgstr "로딩 중"
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
@@ -15604,7 +15604,7 @@ msgstr "링크"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Half your trades closed within {0}"
-msgstr ""
+msgstr "거래의 절반을 {0} 안에 마감했어요"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Expired Market Swap"
@@ -15612,7 +15612,7 @@ msgstr "만료된 Market Swap"
 
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "Alt Hunter"
-msgstr ""
+msgstr "알트 헌터"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Trade from your own wallet — no deposits"
@@ -15661,7 +15661,7 @@ msgstr "익절매"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "Only {share} of GMX traders are Whales"
-msgstr ""
+msgstr "GMX 트레이더 중 고래는 {share}뿐"
 
 #: landing/src/pages/Builders/Builders.tsx
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
@@ -15872,4 +15872,4 @@ msgstr "성공"
 
 #: src/components/Wrapped/wrappedContent.ts
 msgid "The trait that stood out most in your year"
-msgstr ""
+msgstr "올해 가장 두드러진 특징"
