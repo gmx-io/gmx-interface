@@ -198,7 +198,8 @@ function createDeposit(params: RawCreateDepositParams | RawCreateGlvDepositParam
       arrayItems: { longTokenSwapPath: addresses.longTokenSwapPath, shortTokenSwapPath: addresses.shortTokenSwapPath },
     },
     uintItems: {
-      items: "minGlvTokens" in params ? { minGlvTokens: params.minGlvTokens } : { minMarketTokens: params.minMarketTokens },
+      items:
+        "minGlvTokens" in params ? { minGlvTokens: params.minGlvTokens } : { minMarketTokens: params.minMarketTokens },
     },
   });
 
