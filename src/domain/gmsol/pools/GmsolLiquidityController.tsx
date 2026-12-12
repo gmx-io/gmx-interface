@@ -55,11 +55,11 @@ import { getGmsolLiquidityErrorMessage } from "./liquidityErrorMessage";
 import { getGmsolDepositAmounts, getGmsolLiquidityQuoteAmounts } from "./liquidityFormAmounts";
 import { liquidityOperations } from "./liquidityOperations";
 import { prepareGmsolLiquidityTransactions } from "./prepareLiquidityTransactions";
-import { GMSOL_LIQUIDITY_EXECUTION_LAMPORTS } from "./validateLiquidityTransactions";
 import { getGmsolShiftTargets } from "./shiftMarkets";
 import type { GmsolLiquidityInput } from "./simulateLiquidity";
 import { useGmsolLiquidityNetworkFee } from "./useGmsolLiquidityNetworkFee";
 import { useGmsolLiquidityQuote } from "./useGmsolLiquidityQuote";
+import { GMSOL_LIQUIDITY_EXECUTION_LAMPORTS } from "./validateLiquidityTransactions";
 
 const LP_SLIPPAGE_BPS = getLpDepositSlippageAmount(undefined);
 
