@@ -170,11 +170,9 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
       <Route exact path="/rpc-debug">
         <RpcDebugPage />
       </Route>
-      {getIsFlagEnabled("wrapped2026") && (
-        <Route exact path="/wrapped">
-          <WrappedPage />
-        </Route>
-      )}
+      <Route exact path="/wrapped">
+        {getIsFlagEnabled("wrapped2026") ? <WrappedPage /> : <RedirectWithQuery to="/trade" />}
+      </Route>
       <Route path={EVM_ONLY_PAGE_PATHS}>
         <EvmNetworksOnlyNotice />
       </Route>
@@ -223,11 +221,9 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       <Route exact path="/stats">
         <StatsPage />
       </Route>
-      {getIsFlagEnabled("wrapped2026") && (
-        <Route exact path="/wrapped">
-          <WrappedPage />
-        </Route>
-      )}
+      <Route exact path="/wrapped">
+        {getIsFlagEnabled("wrapped2026") ? <WrappedPage /> : <RedirectWithQuery to="/trade" />}
+      </Route>
       <Route exact path="/monitor">
         <SyntheticsStats />
       </Route>
