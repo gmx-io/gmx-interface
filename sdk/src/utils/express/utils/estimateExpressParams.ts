@@ -1,17 +1,23 @@
 import { size } from "viem";
 
 import type { ContractsChainId } from "configs/chains";
-import { BASIS_POINTS_DIVISOR_BIGINT } from "configs/factors";
+import { EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS } from "configs/express";
+import { BASIS_POINTS_DIVISOR_BIGINT, DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS } from "configs/factors";
 import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { bigMath } from "utils/bigmath";
 import { type ErrorLike, extendError, isIgnoredEstimateGasError } from "utils/errors";
-import { approximateL1GasBuffer, estimateRelayerGasLimit } from "utils/fees/executionFee";
+import {
+  approximateL1GasBuffer,
+  estimateRelayerGasLimit,
+  getExpressOrderSpikeBufferGasPrice,
+} from "utils/fees/executionFee";
 import { applyGasLimitBuffer } from "utils/gas/applyBuffer";
 import type { IMetrics } from "utils/metrics";
 import { noopMetrics } from "utils/metrics";
 import { applyFactor } from "utils/numbers";
 import type { IRpc, StateOverrideEntry } from "utils/rpc";
 import { nowInSeconds } from "utils/time";
+import { convertToTokenAmount } from "utils/tokens";
 import type { SignedTokenPermit, TokenData, TokensAllowanceData } from "utils/tokens/types";
 
 import {
@@ -151,6 +157,7 @@ export async function estimateExpressParams({
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount,
     executionGasLimit,
+    hasCreateOrders,
     transactionPayloadGasLimit,
     transactionExternalCalls,
     subaccountActions,
@@ -303,31 +310,56 @@ export async function estimateExpressParams({
   }
 
   // --- Pass 2: final fee calculation with actual gas limit ---
-  let relayerFeeAmount = applyFactor(gasLimit * gasPrice, gasLimits.gelatoRelayFeeMultiplierFactor);
+  function getFeeParams(extraGasPrice: bigint, relayBufferBps: number) {
+    const price = gasPrice + extraGasPrice;
+    const executionFee = executionFeeAmount + extraGasPrice * executionGasLimit;
+    const relayFee = applyFactor(gasLimit * price, gasLimits.gelatoRelayFeeMultiplierFactor);
+    const relayerFeeAmount = relayFee + bigMath.mulDiv(relayFee, BigInt(relayBufferBps), BASIS_POINTS_DIVISOR_BIGINT);
 
-  const buffer = bigMath.mulDiv(relayerFeeAmount, BigInt(bufferBps), BASIS_POINTS_DIVISOR_BIGINT);
-  relayerFeeAmount += buffer;
+    return getRelayerFeeParams({
+      chainId,
+      account,
+      gasPaymentToken,
+      relayerFeeToken,
+      relayerFeeAmount,
+      totalRelayerFeeTokenAmount: relayerFeeAmount + executionFee,
+      gasPaymentTokenAsCollateralAmount,
+      transactionExternalCalls,
+      feeExternalSwapQuote: undefined,
+      findFeeSwapPath,
+    });
+  }
 
-  const totalRelayerFeeTokenAmount = relayerFeeAmount + executionFeeAmount;
-
-  const finalRelayFeeParams = getRelayerFeeParams({
-    chainId,
-    account,
-    gasPaymentToken,
-    relayerFeeToken,
-    relayerFeeAmount,
-    totalRelayerFeeTokenAmount,
-    gasPaymentTokenAsCollateralAmount,
-    transactionExternalCalls,
-    feeExternalSwapQuote: undefined,
-    findFeeSwapPath,
-  });
+  let finalRelayFeeParams = getFeeParams(0n, bufferBps);
 
   if (!finalRelayFeeParams) {
     if (throwOnInvalid) {
       throw new ExpressEstimationError("finalRelayFeeParams is undefined");
     }
     return undefined;
+  }
+
+  let spikeBufferGasPrice = 0n;
+  let extra = hasCreateOrders ? getExpressOrderSpikeBufferGasPrice(globalExpressParams) : 0n;
+  if (extra > 0n) {
+    const { gasPaymentTokenAmount, totalRelayerFeeTokenAmount } = finalRelayFeeParams.gasPaymentParams;
+    const limit = getFeeSwapLimit(globalExpressParams, Boolean(subaccount));
+    const relayBufferBps =
+      estimationMethod === "approximate" ? Math.max(bufferBps, EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS) : bufferBps;
+    let buffered = getFeeParams(extra, relayBufferBps);
+    if (buffered && limit !== undefined && buffered.gasPaymentParams.gasPaymentTokenAmount > limit) {
+      const minimum = relayBufferBps === bufferBps ? finalRelayFeeParams : getFeeParams(0n, relayBufferBps);
+      const minimumAmount = minimum?.gasPaymentParams.gasPaymentTokenAmount ?? limit;
+      const room = limit - minimumAmount - 1n;
+      const increase = buffered.gasPaymentParams.gasPaymentTokenAmount - minimumAmount;
+      extra = room > 0n ? bigMath.mulDiv(extra, room, increase) : 0n;
+      buffered = extra > 0n ? getFeeParams(extra, relayBufferBps) : undefined;
+    }
+    if (buffered && (limit === undefined || buffered.gasPaymentParams.gasPaymentTokenAmount <= limit)) {
+      buffered.gasPaymentParams.feesWithoutSpikeBuffer = { gasPaymentTokenAmount, totalRelayerFeeTokenAmount };
+      finalRelayFeeParams = buffered;
+      spikeBufferGasPrice = extra;
+    }
   }
 
   const finalRelayParams = getRawRelayerParams({
@@ -364,7 +396,8 @@ export async function estimateExpressParams({
     subaccount,
     relayParamsPayload: finalRelayParams,
     gasPaymentParams: finalRelayFeeParams.gasPaymentParams,
-    executionFeeAmount,
+    spikeBufferGasPrice,
+    executionFeeAmount: executionFeeAmount + spikeBufferGasPrice * executionGasLimit,
     executionGasLimit,
     estimationMethod: estimationMethod ?? "approximate",
     gasLimit,
@@ -374,4 +407,24 @@ export async function estimateExpressParams({
     gasPaymentValidations,
     isGmxAccount,
   };
+}
+
+function getFeeSwapLimit(
+  { gasPaymentToken, relayerFeeToken, gasLimits }: BuiltGlobalExpressParams,
+  isSubaccount: boolean
+) {
+  if (gasPaymentToken.address === relayerFeeToken.address) return undefined;
+
+  const { maxRelayFeeSwapUsd, maxRelayFeeSwapUsdForSubaccount } = gasLimits;
+  const limit =
+    isSubaccount && maxRelayFeeSwapUsdForSubaccount !== undefined
+      ? bigMath.min(maxRelayFeeSwapUsd ?? maxRelayFeeSwapUsdForSubaccount, maxRelayFeeSwapUsdForSubaccount)
+      : maxRelayFeeSwapUsd;
+  if (limit === undefined) return undefined;
+  const swapBudget = bigMath.mulDiv(
+    limit,
+    BASIS_POINTS_DIVISOR_BIGINT - DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS,
+    BASIS_POINTS_DIVISOR_BIGINT
+  );
+  return convertToTokenAmount(swapBudget, gasPaymentToken.decimals, gasPaymentToken.prices.maxPrice);
 }

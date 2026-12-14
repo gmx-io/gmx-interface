@@ -48,6 +48,7 @@ export type GasPaymentParams = {
   gasPaymentTokenAmount: bigint;
   totalRelayerFeeTokenAmount: bigint;
   gasPaymentTokenAsCollateralAmount: bigint;
+  feesWithoutSpikeBuffer?: { gasPaymentTokenAmount: bigint; totalRelayerFeeTokenAmount: bigint };
 };
 
 export type GasPaymentValidations = {
@@ -85,6 +86,7 @@ export type ExpressTxnParams = {
   gasLimit: bigint;
   l1GasLimit: bigint;
   gasPrice: bigint;
+  spikeBufferGasPrice?: bigint;
   executionFeeAmount: bigint;
   executionGasLimit: bigint;
   estimationMethod: ExpressParamsEstimationMethod;
@@ -104,6 +106,7 @@ export type ExpressTransactionEstimatorParams = {
   gasPaymentTokenAsCollateralAmount: bigint;
   executionFeeAmount: bigint;
   executionGasLimit: bigint;
+  hasCreateOrders?: boolean;
   transactionPayloadGasLimit: bigint;
   transactionExternalCalls: ExternalCallsPayload | undefined;
   subaccountActions: number;

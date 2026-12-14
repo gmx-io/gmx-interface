@@ -63,6 +63,7 @@ import {
   selectTradeboxSwapTokens,
   selectTradeboxTradeFlags,
   selectTradeboxTradeRatios,
+  selectTradeboxTwapNumberOfParts,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import {
   selectTradeboxIncreaseFreshPositionWarning,
@@ -83,7 +84,7 @@ import {
   GMX_ACCOUNT_NETWORK_FEE_SOURCE,
   WALLET_NETWORK_FEE_SOURCE,
 } from "domain/synthetics/fees/networkFeeSource";
-import { getExpressExecutionFeeAmount, getExpressGasPrice } from "domain/synthetics/fees/utils/executionFee";
+import { estimateExpressOrderFeeForMax } from "domain/synthetics/fees/utils/executionFee";
 import { getMarketIndexName, MarketInfo, OFF_HOURS_DOCS_URL } from "domain/synthetics/markets";
 import { OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
@@ -120,17 +121,17 @@ import { useBlockAutoReload } from "lib/pwa/blockAutoReload";
 import { useCursorInside } from "lib/useCursorInside";
 import { sendTradeBoxInteractionStartedEvent } from "lib/userAnalytics";
 import { useWalletIconUrls } from "lib/wallets/getWalletIconUrls";
-import { getRelayerFeeToken } from "sdk/configs/express";
+import { getExpressOrderSpikeBuffer, getRelayerFeeToken } from "sdk/configs/express";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { estimateOrderOraclePriceCount } from "sdk/utils/fees/estimateOraclePriceCount";
 import {
-  estimateBatchMinGasPaymentTokenAmount,
   estimateExecuteIncreaseOrderGasLimit,
   estimateExecuteSwapOrderGasLimit,
   getExecutionFee,
 } from "sdk/utils/fees/executionFee";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 import { TradeMode } from "sdk/utils/trade/types";
+import { changeTwapNumberOfPartsValue } from "sdk/utils/twap";
 
 import { useIsActiveForm } from "components/ActiveFormScope/ActiveFormScope";
 import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
@@ -380,7 +381,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const settlementChainGasPaymentTokenData = useSelector(selectSettlementChainGasPaymentToken);
   const gmxAccountGasPaymentTokenData = useSelector(selectGmxAccountGasPaymentToken);
   const { subaccount } = useSelector(selectSubaccountState);
-  const { setIsSettingsVisible, isLeverageSliderEnabled } = useSettings();
+  const { setIsSettingsVisible, isLeverageSliderEnabled, executionFeeBufferBps } = useSettings();
 
   const executionFee = useSelector(selectTradeboxExecutionFee);
   const { markRatio } = useSelector(selectTradeboxTradeRatios);
@@ -600,6 +601,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       : 0n;
   const expressGasPaymentTokenAmount =
     expressOrdersEnabledForMax &&
+    (!getExpressOrderSpikeBuffer(chainId) || submitButtonState.expressParams?.executionGasLimit !== 0n) &&
     expressGasPaymentParams !== undefined &&
     expressGasPaymentParams.gasPaymentTokenAddress === feeGasPaymentTokenData?.address
       ? expressGasPaymentParams.gasPaymentTokenAmount + orderStepGasPaymentTokenAmount
@@ -612,6 +614,10 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
   const l1ExpressOrderGasReference = useSelector(selectL1ExpressOrderGasReference);
   const relayerFeeToken = getByKey(tokensData, getRelayerFeeToken(chainId).address);
+
+  const twapParts = useSelector(selectTradeboxTwapNumberOfParts);
+  const createOrdersCount =
+    isTwap && getExpressOrderSpikeBuffer(chainId) ? changeTwapNumberOfPartsValue(Math.floor(twapParts)) : 1;
 
   const fallbackFeeTokenAmountForMax = useMemo(() => {
     if (!networkFeatures.networkFeeEstimate) return undefined;
@@ -628,19 +634,18 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
     const gasPaymentTokenAmount =
       executionFee && feeGasPaymentTokenData && relayerFeeToken
-        ? estimateBatchMinGasPaymentTokenAmount({
+        ? estimateExpressOrderFeeForMax({
             chainId,
+            createOrdersCount,
             gasPaymentToken: feeGasPaymentTokenData,
             relayFeeToken: relayerFeeToken,
             isGmxAccount: isFromTokenGmxAccount,
-            gasPrice: getExpressGasPrice(chainId, gasPrice),
+            gasPrice,
+            bufferBps: executionFeeBufferBps ?? 0,
             gasLimits,
             l1Reference: l1ExpressOrderGasReference,
             tokensData,
-            createOrdersCount: 1,
-            updateOrdersCount: 0,
-            cancelOrdersCount: 0,
-            executionFeeAmount: getExpressExecutionFeeAmount(chainId, executionFee),
+            executionFee,
           })
         : undefined;
 
@@ -650,6 +655,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       : gasPaymentTokenAmount;
   }, [
     networkFeatures.networkFeeEstimate,
+    createOrdersCount,
+    executionFeeBufferBps,
     isSwap,
     isIncrease,
     gasLimits,

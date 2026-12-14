@@ -7,8 +7,11 @@ import {
 } from "config/chains";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
 import { bigMath } from "sdk/utils/bigmath";
+import type { BuiltGlobalExpressParams } from "sdk/utils/express";
+import { estimateBatchMinGasPaymentTokenAmount, getExpressOrderSpikeBufferGasPrice } from "sdk/utils/fees/executionFee";
 import type { ExecutionFee } from "sdk/utils/fees/types";
 import type { ExecutionFeeEstimate } from "sdk/utils/orderTransactions";
+import { convertToTokenAmount } from "sdk/utils/tokens";
 
 export function estimateExecutionGasPrice(p: {
   rawGasPrice: bigint | undefined;
@@ -48,6 +51,45 @@ export function getPriorityFeeAllowanceAmount(chainId: number, executionFee: Exe
 
 export function getExpressExecutionFeeAmount(chainId: number, executionFee: ExecutionFee) {
   return executionFee.feeTokenAmount - getPriorityFeeAllowanceAmount(chainId, executionFee);
+}
+
+export function estimateExpressOrderFeeForMax({
+  gasPrice: walletGasPrice,
+  createOrdersCount = 1,
+  executionFee,
+  bufferBps,
+  ...params
+}: Pick<
+  BuiltGlobalExpressParams,
+  "chainId" | "gasLimits" | "gasPrice" | "tokensData" | "l1Reference" | "gasPaymentToken" | "bufferBps"
+> & {
+  executionFee: ExecutionFee;
+  createOrdersCount?: number;
+  relayFeeToken: BuiltGlobalExpressParams["relayerFeeToken"];
+  isGmxAccount: boolean;
+}) {
+  const gasPrice = getExpressGasPrice(params.chainId, walletGasPrice);
+  const extra = getExpressOrderSpikeBufferGasPrice({ chainId: params.chainId, gasPrice, bufferBps });
+  const amount = estimateBatchMinGasPaymentTokenAmount({
+    ...params,
+    gasPrice: gasPrice + extra,
+    createOrdersCount,
+    updateOrdersCount: 0,
+    cancelOrdersCount: 0,
+    executionFeeAmount:
+      (getExpressExecutionFeeAmount(params.chainId, executionFee) + extra * executionFee.gasLimit) *
+      BigInt(createOrdersCount),
+  });
+  const { gasPaymentToken, relayFeeToken, gasLimits } = params;
+  if (extra === 0n || gasPaymentToken.address === relayFeeToken.address || gasLimits.maxRelayFeeSwapUsd === undefined) {
+    return amount;
+  }
+  const swapLimit = convertToTokenAmount(
+    gasLimits.maxRelayFeeSwapUsd,
+    gasPaymentToken.decimals,
+    gasPaymentToken.prices.maxPrice
+  );
+  return swapLimit === undefined ? amount : bigMath.min(amount, swapLimit);
 }
 
 export function getMaxPriorityFeePerGas(chainId: number, onChainMaxPriorityFeePerGas: bigint | undefined | null) {

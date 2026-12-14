@@ -395,6 +395,7 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     gasLimit: bigint | undefined;
     executionFeeBufferBps: number;
     expressOrdersEnabled: boolean;
+    spikeBufferGasPrice?: bigint;
   }) =>
     renderText(
       getInsufficientExecutionFeeToastContent({
@@ -409,6 +410,7 @@ describe("getInsufficientExecutionFeeToastContent", () => {
         errorMessage: undefined,
         shouldOfferExpress: !p.expressOrdersEnabled,
         expressOrdersEnabled: p.expressOrdersEnabled,
+        spikeBufferGasPrice: p.spikeBufferGasPrice,
         setIsSettingsVisible: vi.fn(),
       })
     )?.replace(/\s+/g, " ");
@@ -423,6 +425,16 @@ describe("getInsufficientExecutionFeeToastContent", () => {
       executionFeeBufferBps: 13000,
       expressOrdersEnabled: true,
       shows: "buffer to 402%",
+    },
+    {
+      name: "Express on, the fee carries a spike buffer, which the retry gets again",
+      minExecutionFee: 542809832108922n,
+      executionFee: 466870036939200n,
+      gasLimit: 4126014n,
+      executionFeeBufferBps: 13000,
+      expressOrdersEnabled: true,
+      spikeBufferGasPrice: 35100000n,
+      shows: "buffer to 227%",
     },
     {
       name: "Express off",

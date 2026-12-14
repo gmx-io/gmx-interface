@@ -6,6 +6,7 @@ import { ARBITRUM } from "config/chains";
 import type { ExpressTxnParams } from "domain/synthetics/express";
 import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import * as simulation from "domain/synthetics/orders/simulation";
+import { MOCK_GAS_LIMITS } from "domain/testUtils/mockChainData";
 import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
 import { EXPRESS_EXTERNAL_CALLS_MISMATCH_ERROR } from "lib/errors/customErrors";
 import * as gas from "lib/gas/gasPrice";
@@ -17,7 +18,7 @@ import * as walletConfig from "lib/wallets/walletConfig";
 import { getContract } from "sdk/configs/contracts";
 import { getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
 import { mockExternalSwap } from "sdk/test/mock";
-import { getRawRelayerParams } from "sdk/utils/express";
+import { buildGlobalExpressParams, getRawRelayerParams } from "sdk/utils/express";
 import { OrderType } from "sdk/utils/orders/types";
 import {
   type BatchOrderTxnParams,
@@ -25,7 +26,7 @@ import {
   getBatchExternalCalls,
 } from "sdk/utils/orderTransactions";
 
-import { buildAndSignExpressBatchOrderTxn } from "../expressOrderUtils";
+import { buildAndSignExpressBatchOrderTxn, estimateBatchExpressParams } from "../expressOrderUtils";
 import { getMatchingExpressParamsPromise } from "../useRelayerFeeHandler";
 
 const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
@@ -36,7 +37,11 @@ const USDT = getTokenBySymbol(ARBITRUM, "USDT");
 const WETH = getWrappedToken(ARBITRUM);
 
 // the reporter's case: 3,000 USDT goes through KyberSwap, 500 USDT through the GMX pool
-function makeBatch(payUsd: number, route: "kyberSwap" | "pool"): BatchOrderTxnParams {
+function makeBatch(
+  payUsd: number,
+  route: "kyberSwap" | "pool",
+  executionFeeAmount = expandDecimals(1, 14)
+): BatchOrderTxnParams {
   const payTokenAmount = expandDecimals(payUsd, USDT.decimals);
 
   return {
@@ -44,7 +49,7 @@ function makeBatch(payUsd: number, route: "kyberSwap" | "pool"): BatchOrderTxnPa
       buildIncreaseOrderPayload({
         chainId: ARBITRUM,
         receiver: ACCOUNT,
-        executionFeeAmount: expandDecimals(1, 14),
+        executionFeeAmount,
         executionGasLimit: 3_000_000n,
         referralCode: undefined,
         uiFeeReceiver: undefined,
@@ -102,6 +107,52 @@ const kyberSwap3000 = makeBatch(3000, "kyberSwap");
 const kyberSwap2000 = makeBatch(2000, "kyberSwap");
 const pool500 = makeBatch(500, "pool");
 
+it.each([
+  { gasPrice: 28_000_000n, bufferBps: 3000, extra: 37_800_000n },
+  { gasPrice: 22_000_000n, bufferBps: 0, extra: 44_000_000n },
+  { gasPrice: 1_960_000_000n, bufferBps: 3000, extra: 200_000_000n },
+])(
+  "reserves both fees at $gasPrice wei without inflating the displayed estimate TRD-319",
+  async ({ gasPrice, bufferBps, extra }) => {
+    const limit = 3_000_000n;
+    const batchParams = makeBatch(500, "pool", (gasPrice + 30_000_000n) * limit);
+    const price = expandDecimals(3000, USD_DECIMALS);
+    const token = { ...WETH, prices: { minPrice: price, maxPrice: price } };
+    const estimate = await estimateBatchExpressParams({
+      chainId: ARBITRUM,
+      signer: { address: ACCOUNT } as WalletSigner,
+      provider: {} as JsonRpcProvider,
+      batchParams,
+      isGmxAccount: false,
+      requireValidations: false,
+      estimationMethod: "approximate",
+      subaccount: undefined,
+      globalExpressParams: {
+        ...buildGlobalExpressParams({
+          chainId: ARBITRUM,
+          gasLimits: MOCK_GAS_LIMITS,
+          gasPrice,
+          bufferBps,
+          tokensData: { [WETH.address]: token },
+          gasPaymentTokenAddress: WETH.address,
+          marketsInfoData: {},
+        }),
+        gasPaymentAllowanceData: {},
+      },
+    });
+    const relayGas = bufferBps === 0 ? 950_000n : 1_235_000n;
+    const maxPrice = gasPrice + extra;
+    const bufferedRelayGas = bufferBps === 0 ? 1_045_000n : relayGas;
+    expect(estimate?.executionFeeAmount).toBe(limit * maxPrice);
+    expect(estimate?.gasPaymentParams.relayerFeeAmount).toBe(bufferedRelayGas * maxPrice);
+    expect(estimate?.relayParamsPayload.fee.feeAmount).toBe((limit + bufferedRelayGas) * maxPrice);
+    expect(estimate?.gasPaymentParams.feesWithoutSpikeBuffer).toEqual({
+      gasPaymentTokenAmount: (limit + relayGas) * gasPrice,
+      totalRelayerFeeTokenAmount: (limit + relayGas) * gasPrice,
+    });
+  }
+);
+
 describe("Express params estimated for another order TRD-39", () => {
   it.each([
     { name: "its own batch", estimatedBatch: kyberSwap3000, batch: kyberSwap3000, isSigned: true },
@@ -116,6 +167,7 @@ describe("Express params estimated for another order TRD-39", () => {
       const txn = buildAndSignExpressBatchOrderTxn({
         chainId: ARBITRUM,
         batchParams: batch,
+        spikeBufferGasPrice: expressParams.spikeBufferGasPrice,
         relayParamsPayload: expressParams.relayParamsPayload,
         relayerFeeTokenAddress: expressParams.gasPaymentParams.relayerFeeTokenAddress,
         relayerFeeAmount: expressParams.gasPaymentParams.relayerFeeAmount,
