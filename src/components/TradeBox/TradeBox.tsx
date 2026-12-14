@@ -350,7 +350,12 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     swapTokenAddresses:
       isSwap && fromTokenAddress !== undefined && toTokenAddress !== undefined
         ? [fromTokenAddress, toTokenAddress]
-        : undefined,
+        : isIncrease &&
+            marketInfo?.tradeMath === "gmsol" &&
+            fromTokenAddress !== undefined &&
+            collateralToken?.address !== undefined
+          ? [fromTokenAddress, collateralToken.address]
+          : undefined,
     sidecarEntries:
       isIncrease && sidecars.isEnabled && (!isLimit || networkFeatures.tpSlWithLimitIncrease)
         ? sidecars.entries

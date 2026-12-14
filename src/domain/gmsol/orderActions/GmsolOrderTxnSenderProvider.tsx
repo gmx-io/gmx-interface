@@ -641,14 +641,20 @@ export function GmsolOrderTxnSenderProvider({
         } else if (!userAccountError && userAccount.data !== undefined) {
           userAccountRentNeeded = !userAccount.data;
         }
-        const mints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
+        const marketMints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
+        const mints = new Set([...(marketMints ?? []), ...(swapTokenAddresses?.map(getSwapMint) ?? [])]);
+        const extraPayTokenEscrows =
+          marketMints && swapTokenAddresses && !marketMints.has(getSwapMint(swapTokenAddresses[0])) ? 1 : 0;
         return {
           amount:
             rentData && tokenMints && userAccountRentNeeded !== undefined
               ? getIncreaseFeeReserve({
                   rent: rentData,
                   userAccountRentNeeded,
-                  missingWalletTokenAccounts: mints && [...mints].filter((mint) => !tokenMints.includes(mint)).length,
+                  missingWalletTokenAccounts: marketInfo
+                    ? [...mints].filter((mint) => !tokenMints.includes(mint)).length
+                    : undefined,
+                  extraPayTokenEscrows,
                   orderCount: sidecarEntries.reduce(
                     (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
                     1

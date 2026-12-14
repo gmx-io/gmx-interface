@@ -1,7 +1,6 @@
 import { GMSOL_MARKETS, GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
 import { GMSOL_MAX_TRIGGERS_PER_INCREASE, SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
-import { getIsSolanaCollateralToken } from "domain/solana/solanaReceiveTokens";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
@@ -51,7 +50,7 @@ type IncreaseInput = {
     | (Pick<
         IncreasePositionAmounts,
         "initialCollateralAmount" | "sizeDeltaUsd" | "limitOrderType" | "acceptablePrice" | "triggerPrice"
-      > & { swapStrategy: Pick<IncreasePositionAmounts["swapStrategy"], "type"> })
+      > & { minOutputAmount: bigint; swapPath: readonly string[] })
     | undefined;
   tradeMode: TradeMode;
   isLong: boolean;
@@ -75,13 +74,28 @@ export function buildGmsolIncreaseOrder({
   if (!fromToken || !collateralToken || !amounts || amounts.initialCollateralAmount <= 0n || amounts.sizeDeltaUsd <= 0n)
     throw new GmsolTradeboxError("amounts");
   const payWithNativeSol = fromToken.isNative === true && fromToken.address === NATIVE_TOKEN_ADDRESS;
-  const payToken = payWithNativeSol ? fromToken.wrappedAddress : fromToken.address;
-  if (
-    !getIsSolanaCollateralToken(fromToken, collateralToken) ||
-    amounts.swapStrategy.type !== "noSwap" ||
-    (collateralToken.address !== market.longTokenAddress && collateralToken.address !== market.shortTokenAddress)
-  )
+  if (collateralToken.address !== market.longTokenAddress && collateralToken.address !== market.shortTokenAddress)
     throw new GmsolTradeboxError("swap");
+  const payToken = payWithNativeSol ? fromToken.wrappedAddress : fromToken.address;
+  const swapPath = [...amounts.swapPath];
+  let routedToken = payToken;
+  for (const marketToken of swapPath) {
+    const routeMarket = GMSOL_MARKETS.find((item) => item.marketTokenAddress === marketToken);
+    if (
+      !routeMarket ||
+      (routedToken !== routeMarket.longTokenAddress && routedToken !== routeMarket.shortTokenAddress)
+    ) {
+      throw new GmsolTradeboxError("swapPath");
+    }
+    routedToken =
+      routedToken === routeMarket.longTokenAddress ? routeMarket.shortTokenAddress : routeMarket.longTokenAddress;
+  }
+  if (
+    !payToken ||
+    (swapPath.length === 0 && payToken !== collateralToken.address) ||
+    (swapPath.length > 0 && (routedToken !== collateralToken.address || amounts.minOutputAmount <= 0n))
+  )
+    throw new GmsolTradeboxError("swapPath");
   if (
     [market.longTokenAddress, market.shortTokenAddress].some(
       (mint) => GMSOL_TOKENS.find((token) => token.address === mint)?.tokenProgram !== SOLANA_TOKEN_PROGRAM_ID
@@ -99,7 +113,7 @@ export function buildGmsolIncreaseOrder({
     sizeDeltaUsd: amounts.sizeDeltaUsd,
     // The request escrows the payment, before execution fees/impact affect the preview.
     collateralDeltaAmount: amounts.initialCollateralAmount,
-    minOutput: 0n,
+    minOutput: applySlippageToMinOut(allowedSlippage, amounts.minOutputAmount),
     acceptablePrice:
       tradeMode === TradeMode.Market
         ? applySlippageToPrice(allowedSlippage, amounts.acceptablePrice, true, isLong)
@@ -108,7 +122,7 @@ export function buildGmsolIncreaseOrder({
     payToken,
     payWithNativeSol,
     receiveToken: undefined,
-    swapPath: [],
+    swapPath,
     // gmsol refunds a cancelled order's escrowed WSOL as native SOL only with this flag.
     unwrapNative: payWithNativeSol,
     validFromTs: undefined,
@@ -143,6 +157,7 @@ export function buildGmsolAttachedTrigger({
     decreaseSwapType: getGmsolDecreaseSwapType(decrease.decreaseSwapType),
     payToken: undefined,
     payWithNativeSol: false,
+    swapPath: [],
     unwrapNative: false,
   };
 }

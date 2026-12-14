@@ -156,6 +156,7 @@ async function getExpectedCreateOrderAccounts(order: GmsolCreateOrder, owner: st
     callback_partitioned_data_account: program,
     event_authority: await getGmsolEventAuthorityAddress(),
     program,
+    swapMarkets: await Promise.all(order.swapPath.map((marketToken) => getGmsolMarketAddress(marketToken))),
   };
 }
 
@@ -174,7 +175,7 @@ function assertCreateParams(
     decreaseSwapType:
       order.decreaseSwapType === undefined ? undefined : GMSOL_DECREASE_SWAP_TYPE_IDS[order.decreaseSwapType],
     executionLamports: preparing ? 0n : GMSOL_EXECUTION_LAMPORTS,
-    swapPathLength: 0n,
+    swapPathLength: preparing ? 0n : BigInt(order.swapPath.length),
     amount: expected.amount ?? 0n,
     size: expected.size,
     isLong: order.isLong,
@@ -435,7 +436,9 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
   // Resolve order PDAs first so ATA setup preceding create_order can be checked independently.
   for (const { message } of transactions)
     for (const ix of message.instructions) {
-      const decoded = decodeGmsolStoreInstruction(ix, { allowExtraAccounts: action.type === "swap" });
+      const decoded = decodeGmsolStoreInstruction(ix, {
+        allowExtraAccounts: action.type === "swap" || action.type === "create",
+      });
       if (decoded?.name === "create_order_v2") {
         const nonce = decoded.reader.read(GMSOL_CREATE_ORDER_NONCE_BYTES);
         const key = await getGmsolOrderAddress({ owner, nonce });
@@ -571,12 +574,14 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
         );
       } else {
         requireGmsol(ix.programAddress === program, "Unexpected instruction program");
-        const decoded = decodeGmsolStoreInstruction(ix, { allowExtraAccounts: action.type === "swap" })!;
+        const decoded = decodeGmsolStoreInstruction(ix, {
+          allowExtraAccounts: action.type === "swap" || action.type === "create",
+        })!;
         const r = decoded.reader;
         const a = decoded.accounts;
         // Only a swap order's create instruction may carry trailing (swap-path) accounts.
         requireGmsol(
-          decoded.extraAccounts.length === 0 || (action.type === "swap" && decoded.name === "create_order_v2"),
+          decoded.extraAccounts.length === 0 || decoded.name === "create_order_v2",
           "Unexpected instruction account count"
         );
         if (decoded.name === "prepare_user") {
@@ -625,7 +630,19 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           const nonce = r.read(GMSOL_CREATE_ORDER_NONCE_BYTES);
           assertCreateParams(readCreateOrderParams(r), order, false);
           requireGmsol(r.option(() => r.uint(1)) === undefined, "Unexpected callback");
-          assertAccounts(a, await getExpectedCreateOrderAccounts(order, owner, nonce));
+          const expected = await getExpectedCreateOrderAccounts(order, owner, nonce);
+          const { swapMarkets, ...expectedAccounts } = expected;
+          assertAccounts(a, expectedAccounts);
+          const extras = (ix.accounts ?? []).slice(accounts.length - decoded.extraAccounts.length);
+          requireGmsol(
+            extras.length === swapMarkets.length &&
+              extras.every(
+                (account, index) =>
+                  account.address === swapMarkets[index] &&
+                  (account.role === AccountRole.READONLY || account.role === AccountRole.WRITABLE)
+              ),
+            "Unexpected increase swap path accounts"
+          );
           requireGmsol(!orders.includes(a.order), "Duplicate order account");
           orders.push(a.order);
           keeperLamports += GMSOL_EXECUTION_LAMPORTS;
