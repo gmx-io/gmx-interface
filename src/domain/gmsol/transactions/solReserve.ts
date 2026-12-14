@@ -8,18 +8,25 @@ import { bigMath } from "sdk/utils/bigmath";
 
 // The keeper fee per order that the pinned WASM's create API fixes (transactions/README.md); the validator requires it.
 export const GMSOL_EXECUTION_LAMPORTS = 300_000n;
+export const GMSOL_WRAP_COMPUTE_UNITS = 60_000;
 // The validator rejects a higher compute unit price.
 export const GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 1_000_000n;
 export const GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 50_000n;
-// The pinned builder fixes the unit price; bound its limit, not the validator's separate safety ceiling.
-const MAX_NETWORK_FEE_LAMPORTS =
-  SOLANA_LAMPORTS_PER_SIGNATURE +
-  bigMath.mulDiv(
-    SOLANA_MAX_COMPUTE_UNITS,
-    GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
-    SOLANA_MICRO_LAMPORTS_PER_LAMPORT,
-    true
+
+export function getGmsolMaxNetworkFee(computeUnits: bigint | number) {
+  return (
+    SOLANA_LAMPORTS_PER_SIGNATURE +
+    bigMath.mulDiv(
+      BigInt(computeUnits),
+      GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS,
+      SOLANA_MICRO_LAMPORTS_PER_LAMPORT,
+      true
+    )
   );
+}
+
+// The pinned builder fixes the unit price; bound its limit, not the validator's separate safety ceiling.
+const MAX_NETWORK_FEE_LAMPORTS = getGmsolMaxNetworkFee(SOLANA_MAX_COMPUTE_UNITS);
 
 // User, position and order sizes, discriminator included, from transactions/README.md's mainnet simulations.
 export const GMSOL_RENT_ACCOUNT_SIZES = {
@@ -108,6 +115,50 @@ export function getGmsolIncreaseSolCosts({
         },
       ]
     : [costs];
+}
+
+// One swap order transaction: the order, its pay and output escrows and, only when missing, the wallet's pay and
+// output token accounts and the user account (validateTransaction.ts allows prepare_user for a swap). No position.
+export function getGmsolSwapSolCosts({
+  hasUser,
+  missingWalletTokenAccounts,
+}: {
+  hasUser: boolean;
+  // Unknown without the swap tokens: both the pay and the output account.
+  missingWalletTokenAccounts: number | undefined;
+}): GmsolTransactionSolCost[] {
+  return [
+    {
+      networkFee: MAX_NETWORK_FEE_LAMPORTS,
+      keeperLamports: GMSOL_EXECUTION_LAMPORTS,
+      wrapLamports: 0n,
+      createdAccounts: {
+        tokenAccount: 2 + (missingWalletTokenAccounts ?? 2),
+        user: hasUser ? 0 : 1,
+        position: 0,
+        order: 1,
+      },
+    },
+  ];
+}
+
+// Wrapping is a wallet-only transaction: at most the wallet's WSOL account, no order and no keeper fee.
+export function getGmsolWrapSolCosts({
+  hasWrappedTokenAccount,
+}: {
+  hasWrappedTokenAccount: boolean;
+}): GmsolTransactionSolCost[] {
+  return [
+    {
+      networkFee: getGmsolMaxNetworkFee(GMSOL_WRAP_COMPUTE_UNITS),
+      keeperLamports: 0n,
+      wrapLamports: 0n,
+      createdAccounts: {
+        ...createEmptyGmsolCreatedAccounts(),
+        tokenAccount: hasWrappedTokenAccount ? 0 : 1,
+      },
+    },
+  ];
 }
 
 export function getGmsolSolReserve(costs: readonly GmsolTransactionSolCost[], rent: GmsolRentExemptMinimums) {

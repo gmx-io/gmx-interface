@@ -6,10 +6,15 @@ import { ARBITRUM, AVALANCHE } from "sdk/configs/chains";
 import { MARKETS } from "sdk/configs/markets";
 import { getTokenBySymbol, getTokensMap } from "sdk/configs/tokens";
 import { MarketInfo, RawMarketInfo, getMarketPoolName, hydrateMarketInfo } from "sdk/utils/markets";
-import { TokensData } from "sdk/utils/tokens/types";
+import { Token, TokensData } from "sdk/utils/tokens/types";
 import { TradeType } from "sdk/utils/trade/types";
 
-import { getCleanedTradeSearch, getTradeLinkMarket, getTradeLinkTradeType } from "./useTradeParamsProcessor";
+import {
+  getCleanedTradeSearch,
+  getTradeLinkMarket,
+  getTradeLinkTradeType,
+  resolveTradeLinkToToken,
+} from "./useTradeParamsProcessor";
 
 describe("getCleanedTradeSearch", () => {
   it("strips consumed trade link params and keeps the rest", () => {
@@ -78,5 +83,57 @@ describe("getTradeLinkMarket", () => {
     const marketInfo = getTradeLinkMarket({ markets, toTokenAddress, pool });
 
     expect(marketInfo && getMarketPoolName(marketInfo)).toBe(pool);
+  });
+});
+
+describe("resolveTradeLinkToToken", () => {
+  it("resolves Solana target symbols against indexTokens for Long/Short and swapTokens for Swap TRD-110", async () => {
+    const { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } = await import("config/gmsol/tokens");
+    const solIndex = GMSOL_TOKENS.find((token) => token.symbol === "SOL" && token.isSynthetic)! as Token;
+    const wsol = GMSOL_TOKENS.find((token) => token.symbol === "WSOL")! as Token;
+    const nativeSol = GMSOL_NATIVE_TOKEN as Token;
+    const indexTokens = [solIndex];
+    const swapTokens = [nativeSol, wsol];
+
+    expect(
+      resolveTradeLinkToToken({
+        isSolana: true,
+        chainId: ARBITRUM,
+        toToken: "SOL",
+        linkTradeType: TradeType.Long,
+        indexTokens,
+        swapTokens,
+      })?.address
+    ).toBe(solIndex.address);
+    expect(
+      resolveTradeLinkToToken({
+        isSolana: true,
+        chainId: ARBITRUM,
+        toToken: "SOL",
+        linkTradeType: TradeType.Short,
+        indexTokens,
+        swapTokens,
+      })?.address
+    ).toBe(solIndex.address);
+    expect(
+      resolveTradeLinkToToken({
+        isSolana: true,
+        chainId: ARBITRUM,
+        toToken: "SOL",
+        linkTradeType: TradeType.Swap,
+        indexTokens,
+        swapTokens,
+      })?.address
+    ).toBe(nativeSol.address);
+    expect(
+      resolveTradeLinkToToken({
+        isSolana: true,
+        chainId: ARBITRUM,
+        toToken: "WSOL",
+        linkTradeType: TradeType.Swap,
+        indexTokens,
+        swapTokens,
+      })?.address
+    ).toBe(wsol.address);
   });
 });

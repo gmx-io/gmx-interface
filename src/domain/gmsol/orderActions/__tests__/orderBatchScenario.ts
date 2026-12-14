@@ -178,7 +178,7 @@ export function makeUpdate(order: OrderInfo, changes: Partial<Parameters<typeof 
     existingPosition: makePosition(),
     isMarginDeposit: false,
     initial: order.isTwap || order.isSwap ? undefined : getOrderBatchUpdateInitial(order),
-    supportsSwap: false,
+    isEvmNetwork: false,
     swapTriggerPrice: undefined,
     sizeDeltaUsd: undefined,
     triggerPrice: undefined,

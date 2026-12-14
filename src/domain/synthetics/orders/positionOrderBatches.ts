@@ -248,12 +248,13 @@ export function buildUpdateOrderBatch(p: {
   executionFeeTopUp: bigint;
   executionGasLimit: bigint | undefined;
   isMarginDeposit: boolean;
-  supportsSwap: boolean;
+  // A swap order has no position market to tell its protocol; the network does.
+  isEvmNetwork: boolean;
 }): OrderBatch | undefined {
   const { order } = p;
   // TWAP editing has a separate form: a TWAP aggregate is never a single editable order account.
   if (order.isTwap) return undefined;
-  const gmsol = order.isSwap ? !p.supportsSwap : order.marketInfo.tradeMath === "gmsol";
+  const gmsol = order.isSwap ? !p.isEvmNetwork : order.marketInfo.tradeMath === "gmsol";
   const isTrigger = isTriggerDecreaseOrderType(order.orderType);
   const proposedSize = p.sizeDeltaUsd ?? order.sizeDeltaUsd;
   const params: OrderBatchUpdateParams = {

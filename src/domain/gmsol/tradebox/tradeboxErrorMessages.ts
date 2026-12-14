@@ -20,6 +20,10 @@ export function getGmsolTradeboxErrorMessage(code: GmsolTradeboxErrorCode) {
       return t`Turn on "Set acceptable price impact" in settings to edit this order on Solana`;
     case "tokenProgram":
       return t`This collateral token is not supported for trading yet`;
+    case "swapPath":
+      return t`No swap path found`;
+    case "unwrapReceive":
+      return t`Select SOL to unwrap WSOL`;
     case "tpsl":
       return t`Review your TP/SL orders`;
     case "tpslEdit":
