@@ -22,6 +22,7 @@ export function buildTradeboxIncreaseParams(p: {
   collateralTokenAddress: string;
   fromTokenAddress: string;
   increaseAmounts: IncreasePositionAmounts;
+  minimumCollateralOutput?: bigint;
   isLong: boolean;
   isLimit: boolean;
   triggerPrice: bigint | undefined;
@@ -33,6 +34,7 @@ export function buildTradeboxIncreaseParams(p: {
     payTokenAmount: amounts.initialCollateralAmount,
     collateralTokenAddress: p.collateralTokenAddress,
     collateralDeltaAmount: amounts.collateralDeltaAmount,
+    ...(p.minimumCollateralOutput !== undefined && { minOutputAmount: p.minimumCollateralOutput }),
     swapPath: amounts.swapStrategy.swapPathStats?.swapPath ?? [],
     externalSwapQuote: amounts.swapStrategy.externalSwapQuote,
     sizeDeltaUsd: amounts.sizeDeltaUsd,

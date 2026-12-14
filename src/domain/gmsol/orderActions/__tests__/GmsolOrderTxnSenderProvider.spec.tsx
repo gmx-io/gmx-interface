@@ -1259,6 +1259,28 @@ describe("Solana order sender contract", () => {
     );
   });
 
+  it("reserves the pay-token escrow for a routed increase", () => {
+    const marketInfo = Object.values(marketsInfoData)[0];
+    const wbtc = "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh";
+    const sender = mount({
+      withSigner: true,
+      rentLoaded: true,
+      preparedWallet: {
+        hasUser: true,
+        tokenMints: [marketInfo.longTokenAddress, marketInfo.shortTokenAddress, wbtc],
+      },
+    });
+    const params = { action: "increase" as const, marketInfo, hasPosition: true, sidecarEntries: [] };
+    const directReserve = sender.result.current.getNativeFeeReserve(params)?.amount;
+    const routedReserve = sender.result.current.getNativeFeeReserve({
+      ...params,
+      swapTokenAddresses: [wbtc, marketInfo.shortTokenAddress],
+    })?.amount;
+
+    expect(routedReserve! - directReserve!).toBe(2_039_280n);
+    sender.unmount();
+  });
+
   it("ignores irrelevant user-account reads for existing-position Max but keeps required data gates", () => {
     const marketInfo = Object.values(marketsInfoData)[0];
     const params = { action: "increase" as const, marketInfo, hasPosition: true, sidecarEntries: [] };

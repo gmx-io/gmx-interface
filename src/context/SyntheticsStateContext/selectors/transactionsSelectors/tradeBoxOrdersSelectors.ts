@@ -191,6 +191,8 @@ const selectTradeboxIncreaseOrderParams = createSelector((q) => {
     collateralTokenAddress,
     fromTokenAddress,
     increaseAmounts,
+    minimumCollateralOutput:
+      isGmsol && increaseAmounts.swapStrategy.type !== "noSwap" ? increaseAmounts.swapStrategy.amountOut : undefined,
     isLong,
     isLimit,
     triggerPrice: isGmsol ? increaseAmounts.triggerPrice : triggerPrice,

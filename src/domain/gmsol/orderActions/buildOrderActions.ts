@@ -86,17 +86,22 @@ export function buildGmsolDepositAction({
   payToken,
   amount,
   allowedSlippage,
+  swapPath = [],
+  minOutputAmount = 0n,
 }: {
   position: PositionInfo;
   payToken: TokenData;
   amount: bigint;
   allowedSlippage: number;
+  swapPath?: string[];
+  minOutputAmount?: bigint;
 }): GmsolOrderAction {
   const market = getGmsolDecreaseMarket(position.marketInfo);
   if (amount <= 0n) throw new GmsolTradeboxError("amounts");
   const payWithNativeSol = payToken.isNative === true && payToken.address === NATIVE_TOKEN_ADDRESS;
   const payTokenAddress = payWithNativeSol ? payToken.wrappedAddress : payToken.address;
-  if (payTokenAddress !== position.collateralTokenAddress) throw new GmsolTradeboxError("swap");
+  if (payTokenAddress !== position.collateralTokenAddress && swapPath.length === 0)
+    throw new GmsolTradeboxError("swap");
 
   return {
     type: "create",
@@ -111,13 +116,13 @@ export function buildGmsolDepositAction({
         isLong: position.isLong,
         sizeDeltaUsd: 0n,
         collateralDeltaAmount: amount,
-        minOutput: 0n,
+        minOutput: minOutputAmount,
         acceptablePrice: applySlippageToPrice(allowedSlippage, position.markPrice, true, position.isLong),
         triggerPrice: undefined,
         payToken: payTokenAddress,
         payWithNativeSol,
         receiveToken: undefined,
-        swapPath: [],
+        swapPath,
         unwrapNative: payWithNativeSol,
         validFromTs: undefined,
         decreaseSwapType: undefined,

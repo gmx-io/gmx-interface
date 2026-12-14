@@ -130,7 +130,7 @@ describe("useTradeboxState network isolation", () => {
     }
   });
 
-  it("moves an incompatible Pay to native SOL, clears the old token amount, and preserves an explicit WSOL selection", async () => {
+  it("keeps a route-capable Pay token when collateral changes and preserves an explicit WSOL selection", async () => {
     // Load the protocol registry only for this Solana case, not for EVM state initialization.
     const [{ GMSOL_MARKETS }, { GMSOL_NATIVE_TOKEN }, { buildGmsolTokensData }] = await Promise.all([
       import("config/gmsol/markets"),
@@ -177,7 +177,7 @@ describe("useTradeboxState network isolation", () => {
     );
     act(() => tradebox.setFromTokenInputValue("123"));
     act(() => tradebox.setCollateralAddress(wrapped));
-    expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([native, ""]);
+    expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([market.shortTokenAddress, "123"]);
 
     act(() => {
       tradebox.setFromTokenAddress(wrapped);

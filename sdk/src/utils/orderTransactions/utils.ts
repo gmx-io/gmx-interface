@@ -204,6 +204,8 @@ export type IncreasePositionOrderParams = CommonOrderParams &
     payTokenAmount: bigint;
     swapPath: string[];
     collateralDeltaAmount: bigint;
+    // Minimum collateral received when the pay token differs from the position collateral.
+    minOutputAmount?: bigint;
     // Target collateral for the position
     collateralTokenAddress: string;
     externalSwapQuote: ExternalSwapQuote | undefined;

@@ -10,7 +10,7 @@ import { Subaccount } from "domain/synthetics/subaccount";
 import { TradeMode, TradeType } from "domain/synthetics/trade";
 import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState";
-import { ETH_TOKEN } from "domain/testUtils/mockTokens";
+import { ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import { getContract } from "sdk/configs/contracts";
 import { SUBACCOUNT_ORDER_ACTION } from "sdk/configs/dataStore";
 
@@ -19,11 +19,19 @@ import {
   selectTradeboxHasPendingInput,
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxFees,
+  getSwapPayTokens,
 } from ".";
 import { selectTradeboxTradeTypeError } from "./selectTradeboxTradeErrors";
 
 const subaccountRouterAddress = getContract(AVALANCHE, "SubaccountGelatoRelayRouter");
 const multichainSubaccountRouterAddress = getContract(AVALANCHE, "MultichainSubaccountRouter");
+
+it("offers direct and routable collateral pay tokens", () => {
+  expect(getSwapPayTokens([ETH_TOKEN, USDC_TOKEN], ETH_TOKEN, (address) => address === USDC_TOKEN.address)).toEqual([
+    ETH_TOKEN,
+    USDC_TOKEN,
+  ]);
+});
 
 type SubaccountOverrides = Omit<Partial<Subaccount>, "onchainData" | "signedApproval"> & {
   onchainData?: Partial<Subaccount["onchainData"]>;

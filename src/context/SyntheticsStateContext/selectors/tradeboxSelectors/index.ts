@@ -599,10 +599,27 @@ export const selectTradeboxSwapTokens = createSelector((q) => {
 
 export const selectTradeboxMarginPayTokens = createSelector((q) => {
   const { swapTokens } = q(selectTradeboxAvailableTokensOptions);
-  return q(selectTradeboxMarketInfo)?.tradeMath === "gmsol"
-    ? getNoSwapPayTokens(swapTokens, q(selectTradeboxCollateralToken))
-    : swapTokens;
+  if (q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol") return swapTokens;
+
+  const collateralToken = q(selectTradeboxCollateralToken);
+  return getSwapPayTokens(swapTokens, collateralToken, (tokenAddress) =>
+    Boolean(q(makeSelectFindSwapPath(tokenAddress, collateralToken?.address))(0n))
+  );
 });
+
+export function getSwapPayTokens(
+  swapTokens: TokenData[],
+  collateralToken: TokenData | undefined,
+  hasSwapPath: (tokenAddress: string) => boolean
+): TokenData[] {
+  if (!collateralToken) return [];
+  return swapTokens.filter(
+    (token) =>
+      token.address === collateralToken.address ||
+      getWrappedTokenAddress(token) === collateralToken.address ||
+      hasSwapPath(token.address)
+  );
+}
 
 export function getNoSwapPayTokens(swapTokens: TokenData[], collateralToken: TokenData | undefined): TokenData[] {
   return collateralToken

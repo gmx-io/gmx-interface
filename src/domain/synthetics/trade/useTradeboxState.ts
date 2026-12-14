@@ -14,18 +14,18 @@ import { getNetworkFeatures } from "config/features";
 import { getKeepLeverageKey, getLeverageKey, MARGIN_DEPOSIT_SUGGESTION_HIDDEN_KEY } from "config/localStorage";
 import { isSettlementChain } from "config/multichain";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
-import {
-  createGetMaxLongShortLiquidityPool,
-  getNoSwapPayTokens,
-} from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import { createGetMaxLongShortLiquidityPool } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useEmptyGmxAccounts } from "domain/multichain/useEmptyGmxAccounts";
 import { JitLiquidityInfo } from "domain/synthetics/jit/utils";
 import { MarketInfo } from "domain/synthetics/markets";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { useSafeState } from "lib/useSafeState";
 import { getContract } from "sdk/configs/contracts";
 import { getToken, getV2Tokens, isSimilarToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
+import { SwapPricingType } from "sdk/utils/orders/types";
+import { createFindSwapPath } from "sdk/utils/swap/swapPath";
 import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import { createTradeFlags } from "sdk/utils/trade";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
@@ -717,23 +717,48 @@ export function useTradeboxState(
     if (
       !enabled ||
       syncedNetworkId !== networkId ||
-      // gmsol increases never swap the pay token, even where the Swap tab is available.
       !tradeFlags.isIncrease ||
-      marketInfo?.tradeMath !== "gmsol"
+      marketInfo?.tradeMath !== "gmsol" ||
+      !collateralToken ||
+      !marketsInfoData
     ) {
       return;
     }
-    const payTokens = getNoSwapPayTokens(swapTokens, collateralToken);
-    if (payTokens.length === 0 || payTokens.some((token) => token.address === fromTokenAddress)) return;
-    // Changing the unit invalidates the typed amount. Native and wrapped selections that still fit are left alone.
-    setFromTokenAddress((payTokens.find((token) => token.isNative) ?? payTokens[0]).address);
-    setFromTokenInputValue("");
+
+    let cancelled = false;
+    void (async () => {
+      const { buildGmsolSwapRouting } = await import("domain/gmsol/swapRouting");
+      if (cancelled) return;
+      const routing = buildGmsolSwapRouting(marketsInfoData);
+      const payTokens = swapTokens.filter((token) => {
+        if (token.address === collateralToken.address || getWrappedTokenAddress(token) === collateralToken.address)
+          return true;
+        const findSwapPath = createFindSwapPath({
+          chainId,
+          fromTokenAddress: token.address,
+          toTokenAddress: collateralToken.address,
+          marketsInfoData,
+          swapPricingType: SwapPricingType.Swap,
+          routing,
+        });
+        return Boolean(findSwapPath(0n));
+      });
+      if (payTokens.length === 0 || payTokens.some((token) => token.address === fromTokenAddress) || cancelled) return;
+      // Changing the payment unit invalidates the typed amount; native and wrapped choices are both preserved.
+      setFromTokenAddress((payTokens.find((token) => token.isNative) ?? payTokens[0]).address);
+      setFromTokenInputValue("");
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [
     enabled,
     syncedNetworkId,
     networkId,
     tradeFlags.isIncrease,
     marketInfo?.tradeMath,
+    chainId,
+    marketsInfoData,
     swapTokens,
     collateralToken,
     fromTokenAddress,
