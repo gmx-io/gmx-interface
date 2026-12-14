@@ -1,7 +1,9 @@
 import { formatUnits, parseUnits } from "viem";
 
+import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
+import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { GMSOL_USD_DECIMALS } from "sdk/utils/gmsol/units";
 import { HttpClient } from "sdk/utils/http/http";
 import { USD_DECIMALS } from "sdk/utils/numbers";
@@ -20,6 +22,9 @@ export type GmsolFundingClaim = FundingEvent & { signature?: string };
 
 // TransferOut::EXECUTED in the Store program.
 const TRANSFER_OUT_EXECUTED = "255";
+
+const historyMarketAddresses = GMSOL_MARKETS.map(({ marketTokenAddress }) => marketTokenAddress);
+const reportSignatureError = reportHandledRejection("solana.claims.signatures");
 
 const client = new HttpClient(GMSOL_GRAPHQL_URL);
 
@@ -71,7 +76,12 @@ async function fetchFundingEvents({ owner, limit, cursor, from, to, markets }: F
 }
 
 export async function fetchGmsolFundingClaims(params: FundingClaimsQuery): Promise<GmsolFundingClaim[]> {
-  const tradeEvents = await fetchFundingEvents(params);
+  const markets = params.markets?.length
+    ? historyMarketAddresses.filter((address) => params.markets?.includes(address))
+    : historyMarketAddresses;
+  if (!markets.length) return [];
+
+  const tradeEvents = await fetchFundingEvents({ ...params, markets });
   if (!tradeEvents.length) return [];
 
   // TradeEvent IDs identify instructions. Transaction signatures live on their instruction relations.
@@ -80,7 +90,10 @@ export async function fetchGmsolFundingClaims(params: FundingClaimsQuery): Promi
       instructionRelations(where: {innerId_in: $ids, innerType_eq: "TradeEvent"}) { innerId txHash }
     }`,
     { ids: tradeEvents.map(({ id }) => id) }
-  );
+  ).catch((error: unknown) => {
+    reportSignatureError(error);
+    return { instructionRelations: [] };
+  });
   const signatures = new Map(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
   return tradeEvents.map((event) => ({ ...event, signature: signatures.get(event.id) }));
 }

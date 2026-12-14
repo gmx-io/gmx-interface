@@ -1626,6 +1626,10 @@ msgstr "{0} amount"
 msgid "Price impact and fees from your trade."
 msgstr "Price impact and fees from your trade."
 
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the short token, including markets outside this history."
+msgstr "Automatically claimed funding fees in the short token, including markets outside this history."
+
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Error:"
@@ -14050,10 +14054,6 @@ msgstr "Referral code updated"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "Increase the position's margin"
-
-#: src/components/Claims/Claims.tsx
-msgid "Automatically claimed funding fees in the market’s short token."
-msgstr "Automatically claimed funding fees in the market’s short token."
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

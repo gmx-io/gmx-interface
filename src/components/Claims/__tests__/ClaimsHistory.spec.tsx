@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -62,7 +62,11 @@ vi.mock("components/Button/Button", () => ({
 }));
 
 vi.mock("components/DateRangeSelect/DateRangeSelect", () => ({ DateRangeSelect: () => null }));
-vi.mock("components/TableMarketFilter/MarketFilter", () => ({ MarketFilter: () => "Market" }));
+vi.mock("components/TableMarketFilter/MarketFilter", () => ({
+  MarketFilter: ({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) => (
+    <button onClick={() => onChange(value.length ? [] : ["market"])}>Toggle market filter</button>
+  ),
+}));
 vi.mock("../filters/ActionFilter", () => ({ ActionFilter: () => "Action" }));
 vi.mock("components/HistoryExport/HistoryExportModal", () => ({
   CLAIMS_EXPORT_OPTIONS: [],
@@ -335,4 +339,21 @@ describe("ClaimsHistory loading layout", () => {
     expect(view.container.querySelector("[data-claim-id]")).toBeNull();
     expect(view.getByText("No claims yet")).toBeTruthy();
   });
+});
+
+it("can clear a market filter after it returns no claims", () => {
+  loadClaims(1);
+  const view = renderHistory();
+  const toggle = () => fireEvent.click(view.getByRole("button", { name: "Toggle market filter" }));
+
+  toggle();
+  state.claimActions = [];
+  view.rerender();
+  expect(view.getByText("No claims match the selected filters")).toBeTruthy();
+
+  toggle();
+  expect(view.getByText("No claims yet")).toBeTruthy();
+  loadClaims(1);
+  view.rerender();
+  expect(view.getByText("claim-0")).toBeTruthy();
 });

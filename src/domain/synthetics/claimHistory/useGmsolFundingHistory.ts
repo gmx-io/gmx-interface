@@ -42,7 +42,7 @@ export function useGmsolFundingHistory({
     (index: number, previous: GmsolFundingClaim[] | null) => FundingHistoryKey | null
   >(
     (index, previous) => {
-      if (!owner || !markets || (index > 0 && previous?.length !== pageSize)) return null;
+      if (!owner || (index > 0 && previous?.length !== pageSize)) return null;
 
       return [
         "gmsolFundingHistory",
@@ -101,14 +101,17 @@ export function useGmsolFundingHistory({
     );
   }, [data, markets, owner]);
 
-  const historyError = owner ? error ?? (!markets ? marketsError : undefined) : undefined;
+  const hasMissingMarket = data?.some((page) => page.some((event) => !markets?.[event.marketToken]));
+  const historyError = owner
+    ? error ??
+      (!markets ? marketsError : hasMissingMarket ? new Error("Missing Solana claim market details") : undefined)
+    : undefined;
 
   return {
     claimActions,
     error: historyError,
     isLoading: Boolean(owner && !historyError && (!markets || isLoading)),
     hasMorePages: !error && data?.length === size && data.at(-1)?.length === pageSize,
-    pageIndex: size,
     setPageIndex: setSize,
   };
 }

@@ -21,7 +21,6 @@ export type ClaimCollateralHistoryResult = {
   error?: unknown;
   isLoading: boolean;
   hasMorePages: boolean;
-  pageIndex: number;
   setPageIndex: (...args: Parameters<SWRInfiniteResponse["setSize"]>) => void;
 };
 
@@ -151,7 +150,6 @@ export function useClaimCollateralHistory(
     claimActions,
     isLoading,
     hasMorePages,
-    pageIndex,
     setPageIndex,
   };
 }

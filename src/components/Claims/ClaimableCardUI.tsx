@@ -1,6 +1,6 @@
 import { t } from "@lingui/macro";
 import cx from "classnames";
-import { CSSProperties, ReactNode, useCallback } from "react";
+import { CSSProperties, ReactNode } from "react";
 
 import Button from "components/Button/Button";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
@@ -9,9 +9,8 @@ import StandardTooltip from "components/Tooltip/StandardTooltip";
 
 type Section = {
   showUsdWithoutSign?: boolean;
-  buttonText?: ReactNode;
   tooltipText: ReactNode;
-  onButtonClick?: () => void;
+  action?: { label: ReactNode; onClick: () => void };
   usd: bigint | undefined;
 };
 
@@ -38,16 +37,7 @@ export function ClaimableCardUI({ title, style, sections }: Props) {
   );
 }
 
-function Section({
-  buttonText,
-  onButtonClick,
-  showUsdWithoutSign,
-  tooltipText,
-  title,
-  usd,
-}: Section & { title: string }) {
-  const renderTooltipContent = useCallback(() => tooltipText, [tooltipText]);
-
+function Section({ action, showUsdWithoutSign, tooltipText, title, usd }: Section & { title: string }) {
   const amount = showUsdWithoutSign ? (
     <UsdValue usd={usd} className="numbers" />
   ) : (
@@ -61,23 +51,19 @@ function Section({
     >
       <div className="flex flex-col gap-4">
         <span className={cx("font-medium", { positive: !showUsdWithoutSign && usd !== undefined && usd > 0n })}>
-          {tooltipText ? (
-            <StandardTooltip handle={amount} handleClassName="numbers" renderContent={renderTooltipContent} />
-          ) : (
-            amount
-          )}
+          <StandardTooltip handle={amount} handleClassName="numbers" content={tooltipText} />
         </span>
         <span className="text-body-small text-typography-secondary">{title}</span>
       </div>
-      {onButtonClick && (
+      {action && (
         <div className="max-xl:w-full">
           <Button
             variant="secondary"
             disabled={usd === undefined || usd <= 0n}
-            onClick={onButtonClick}
+            onClick={action.onClick}
             className="max-xl:w-full"
           >
-            {buttonText}
+            {action.label}
           </Button>
         </div>
       )}

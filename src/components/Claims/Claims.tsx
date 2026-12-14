@@ -44,11 +44,12 @@ function SolanaFundingClaims() {
   const account = useSelector(selectAccount);
   const fundingFees = useSelector(selectClaimsFundingFeesAccruedTotal);
   const isLoading = useSelector(selectIsPositionsLoading);
+  const isSyncing = useSelector((state) => state.globals.positionsInfo.isSyncing);
   const positionsError = useSelector(selectPositionsInfoError);
 
   const { data: claimedUsd, error: claimedError } = useGmsolFundingClaimedUsd(account);
 
-  const accruedUsd = isLoading || positionsError ? undefined : fundingFees;
+  const accruedUsd = isLoading || isSyncing || positionsError ? undefined : fundingFees;
   const accruedSections = useMemo(
     () =>
       [
@@ -70,7 +71,11 @@ function SolanaFundingClaims() {
         {
           usd: claimedError ? undefined : claimedUsd,
           showUsdWithoutSign: true,
-          tooltipText: <Trans>Automatically claimed funding fees in the market’s short token.</Trans>,
+          tooltipText: (
+            <Trans>
+              Automatically claimed funding fees in the short token, including markets outside this history.
+            </Trans>
+          ),
         },
       ] as const,
     [claimedError, claimedUsd]

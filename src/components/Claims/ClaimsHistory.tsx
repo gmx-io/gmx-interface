@@ -80,7 +80,11 @@ export function ClaimsHistory({ isSolana = false }: { isSolana?: boolean }) {
     setCurrentPage,
     currentData: currentPageData,
     pageCount,
-  } = usePagination(String(account), claimActions || EMPTY_ARRAY, CLAIMS_HISTORY_PER_PAGE);
+  } = usePagination(
+    JSON.stringify([account, chainId, fromTxTimestamp, toTxTimestamp, eventNameFilter, marketAddressesFilter]),
+    claimActions || EMPTY_ARRAY,
+    CLAIMS_HISTORY_PER_PAGE
+  );
   const isEmpty = !account || claimActions?.length === 0;
   const hasFilters = Boolean(startDate || endDate || eventNameFilter.length || marketAddressesFilter.length);
 
@@ -129,53 +133,14 @@ export function ClaimsHistory({ isSolana = false }: { isSolana?: boolean }) {
     }
   }, [currentPage, pageCount, hasMorePages, setPageIndex]);
 
-  const historyExport = useClaimsHistoryExport({
-    account,
-    startDate,
-    endDate,
-    fromTxTimestamp,
-    toTxTimestamp,
-    eventName: eventNameFilter,
-    marketAddresses: marketAddressesFilter,
-  });
-
-  const controls = (
-    <div className="flex">
-      <DateRangeSelect startDate={startDate} endDate={endDate} onChange={setDateRange} />
-      {!isSolana && (
-        <Button
-          variant="ghost"
-          disabled={!account}
-          onClick={() => historyExport.setIsModalVisible(true)}
-          className="flex items-center gap-4"
-        >
-          <div className="size-16">
-            <DownloadIcon />
-          </div>
-          <span className="text-body-small font-medium">
-            <Trans>CSV</Trans>
-          </span>
-        </Button>
-      )}
-    </div>
-  );
+  const showTable =
+    isLoading ||
+    (isConnected && hasFilters) ||
+    Boolean(claimActions?.length) ||
+    (isConnected && !claimActions && !error);
 
   return (
     <div className="flex grow flex-col bg-slate-900">
-      {!isSolana && (
-        <HistoryExportModal
-          isVisible={historyExport.isModalVisible}
-          setIsVisible={historyExport.setIsModalVisible}
-          title={t`Export claims history`}
-          options={CLAIMS_EXPORT_OPTIONS}
-          isGenerating={historyExport.isGenerating}
-          activeFormat={historyExport.activeFormat}
-          progress={historyExport.progress}
-          error={historyExport.error}
-          onSelect={historyExport.start}
-          onCancel={historyExport.cancel}
-        />
-      )}
       <div className="flex items-center justify-between gap-8 pl-20 pr-8 pt-8">
         {!isMobile ? (
           <span className="text-body-medium font-medium">
@@ -183,11 +148,24 @@ export function ClaimsHistory({ isSolana = false }: { isSolana?: boolean }) {
           </span>
         ) : null}
 
-        {controls}
+        <div className="flex">
+          <DateRangeSelect startDate={startDate} endDate={endDate} onChange={setDateRange} />
+          {!isSolana && (
+            <ClaimsHistoryExport
+              account={account}
+              startDate={startDate}
+              endDate={endDate}
+              fromTxTimestamp={fromTxTimestamp}
+              toTxTimestamp={toTxTimestamp}
+              eventName={eventNameFilter}
+              marketAddresses={marketAddressesFilter}
+            />
+          )}
+        </div>
       </div>
       <div ref={resultsRef} aria-busy={isLoading} className="flex grow flex-col" style={loadingStyle}>
         <TableScrollFadeContainer disableScrollFade={isEmpty || isLoadingEmpty} className="flex grow flex-col">
-          {(!isEmpty || isLoading) && (claimActions || !error) && (
+          {showTable && (
             <table className={cx("ClaimsHistory-table table-fixed", { "!w-full": isLoadingEmpty })}>
               <colgroup>
                 <col className="ClaimsHistory-action-column" />
@@ -205,7 +183,12 @@ export function ClaimsHistory({ isSolana = false }: { isSolana?: boolean }) {
                       )}
                     </TableTh>
                     <TableTh className="w-[40%]">
-                      <MarketFilter excludeSpotOnly value={marketAddressesFilter} onChange={setMarketAddressesFilter} />
+                      <MarketFilter
+                        useMarketInfoOnly={isSolana}
+                        excludeSpotOnly
+                        value={marketAddressesFilter}
+                        onChange={setMarketAddressesFilter}
+                      />
                     </TableTh>
                     <TableTh className="ClaimsHistory-price-header w-[20%]">
                       <Trans>SIZE</Trans>
@@ -253,5 +236,39 @@ export function ClaimsHistory({ isSolana = false }: { isSolana?: boolean }) {
         {!isLoading && <BottomTablePagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />}
       </div>
     </div>
+  );
+}
+
+function ClaimsHistoryExport(params: Parameters<typeof useClaimsHistoryExport>[0]) {
+  const historyExport = useClaimsHistoryExport(params);
+
+  return (
+    <>
+      <HistoryExportModal
+        isVisible={historyExport.isModalVisible}
+        setIsVisible={historyExport.setIsModalVisible}
+        title={t`Export claims history`}
+        options={CLAIMS_EXPORT_OPTIONS}
+        isGenerating={historyExport.isGenerating}
+        activeFormat={historyExport.activeFormat}
+        progress={historyExport.progress}
+        error={historyExport.error}
+        onSelect={historyExport.start}
+        onCancel={historyExport.cancel}
+      />
+      <Button
+        variant="ghost"
+        disabled={!params.account}
+        onClick={() => historyExport.setIsModalVisible(true)}
+        className="flex items-center gap-4"
+      >
+        <div className="size-16">
+          <DownloadIcon />
+        </div>
+        <span className="text-body-small font-medium">
+          <Trans>CSV</Trans>
+        </span>
+      </Button>
+    </>
   );
 }

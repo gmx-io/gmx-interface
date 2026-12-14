@@ -1626,6 +1626,10 @@ msgstr ""
 msgid "Price impact and fees from your trade."
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the short token, including markets outside this history."
+msgstr ""
+
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Error:"
@@ -14049,10 +14053,6 @@ msgstr ""
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
-msgstr ""
-
-#: src/components/Claims/Claims.tsx
-msgid "Automatically claimed funding fees in the market’s short token."
 msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx

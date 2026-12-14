@@ -1626,6 +1626,10 @@ msgstr "Montant de {0}"
 msgid "Price impact and fees from your trade."
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the short token, including markets outside this history."
+msgstr "Frais de financement reçus automatiquement dans le jeton des positions courtes, y compris pour les marchés absents de cet historique."
+
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Error:"
@@ -6126,7 +6130,7 @@ msgstr "Direction"
 
 #: src/components/Claims/Claims.tsx
 msgid "Positive funding fees are automatically claimed when you change your position size or adjust collateral."
-msgstr ""
+msgstr "Les frais de financement positifs sont reçus automatiquement lorsque vous modifiez la taille de votre position ou votre collatéral."
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
@@ -7681,7 +7685,7 @@ msgstr "Toros"
 
 #: src/components/Claims/Claims.tsx
 msgid "Auto Claimed"
-msgstr ""
+msgstr "Reçu automatiquement"
 
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Select market"
@@ -9688,7 +9692,7 @@ msgstr "Afficher les résultats dans Swap"
 
 #: src/components/Claims/ClaimHistoryRow/ClaimCollateralHistoryRow.tsx
 msgid "Auto claimed funding fees"
-msgstr ""
+msgstr "Frais de financement reçus automatiquement"
 
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
@@ -11546,7 +11550,7 @@ msgstr "Afficher les positions sur le graphique"
 
 #: src/components/Claims/ClaimsHistory.tsx
 msgid "Unable to load claims history."
-msgstr ""
+msgstr "Impossible de charger l’historique des retraits."
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Best return after fees, or instant when Paxos saves less than {minSaving}"
@@ -14050,10 +14054,6 @@ msgstr "Code de parrainage mis à jour"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "Augmentez la marge de la position"
-
-#: src/components/Claims/Claims.tsx
-msgid "Automatically claimed funding fees in the market’s short token."
-msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"
