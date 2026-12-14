@@ -13,6 +13,7 @@ import { mockWagmiConfig, noop } from "domain/testUtils/mockSyntheticsState";
 import { MockSyntheticsStateProvider } from "domain/testUtils/MockSyntheticsStateProvider";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { SolanaWalletSessionContext } from "lib/wallets/solanaWalletSession";
+import { OrderType } from "sdk/utils/orders/types";
 
 import {
   loadOrders,
@@ -69,8 +70,9 @@ function OpenOrder({ children }: PropsWithChildren) {
 /** Observe actual dispatch. The offline RPC fixture refuses preparation, before any wallet prompt. */
 export default function GmsolOrderEditorFixture({
   storedTriggerUsd,
+  limitIncrease = false,
   children,
-}: PropsWithChildren<{ storedTriggerUsd: number }>) {
+}: PropsWithChildren<{ storedTriggerUsd: number; limitIncrease?: boolean }>) {
   const [ready, setReady] = useState(false);
   const [requests, setRequests] = useState<Outgoing[]>([]);
   const [signRequests, setSignRequests] = useState(0);
@@ -132,12 +134,18 @@ export default function GmsolOrderEditorFixture({
     () =>
       loadOrders(
         makeApiOrder(orderKey, {
-          sizeDeltaUsd: 100n * usd,
+          ...(limitIncrease
+            ? {
+                orderType: OrderType.LimitIncrease,
+                sizeDeltaUsd: 100n * usd + usd / 1_000n,
+                initialCollateralDeltaAmount: 1_000_000_000n,
+              }
+            : { sizeDeltaUsd: 100n * usd }),
           triggerPrice: (BigInt(storedTriggerUsd) * usd) / 10n ** BigInt(marketInfo.indexToken.decimals),
           acceptablePrice: 0n,
         })
       ),
-    [storedTriggerUsd]
+    [limitIncrease, storedTriggerUsd]
   );
   if (!ready) return null;
   return (
