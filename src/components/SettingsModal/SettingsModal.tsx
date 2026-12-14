@@ -347,7 +347,7 @@ export function SettingsModal({
             <NotificationsSettings isSettingsVisible={isSettingsVisible} />
           </TabWrapper>
           <TabWrapper tab="debug" activeTab={activeTab}>
-            <DebugSettings isSettingsVisible={isSettingsVisible} />
+            <DebugSettings isSettingsVisible={isSettingsVisible} expressSupported={features.express} />
           </TabWrapper>
         </div>
       </div>

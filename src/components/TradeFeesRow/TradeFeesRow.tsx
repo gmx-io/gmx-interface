@@ -2,7 +2,6 @@ import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import { ReactNode, useMemo } from "react";
 
-import { isSolanaNetwork } from "config/chains";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
 import { DOCS_LINKS, getIncentivesV2Url } from "config/links";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -17,6 +16,7 @@ import { getPositiveOrNegativeClass } from "lib/utils";
 import { MARKETS } from "sdk/configs/markets";
 import { getToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
+import type { MarketInfo } from "sdk/utils/markets/types";
 
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
@@ -35,6 +35,7 @@ import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 type Props = TradeFees & {
   shouldShowRebate?: boolean;
   feesType: TradeFeesType | null;
+  tradeMath: MarketInfo["tradeMath"];
 };
 
 type FeeRow = {
@@ -45,8 +46,8 @@ type FeeRow = {
 };
 
 export function TradeFeesRow(p: Props) {
-  const { chainId, networkId } = useChainId();
-  const isGmsol = isSolanaNetwork(networkId);
+  const { chainId } = useChainId();
+  const isGmsol = p.tradeMath === "gmsol";
   const evmTradingIncentives = useTradingIncentives(chainId);
   const tradingIncentives = isGmsol ? null : evmTradingIncentives;
   const incentivesTokenTitle = useTradingAirdroppedTokenTitle();
@@ -334,7 +335,7 @@ export function TradeFeesRow(p: Props) {
             id: "netPriceImpact",
             label: (
               <>
-                <div>{t`Net price impact`}</div>
+                <div>{isGmsol ? t`Price impact` : t`Net price impact`}</div>
                 <div>
                   <Trans>
                     (

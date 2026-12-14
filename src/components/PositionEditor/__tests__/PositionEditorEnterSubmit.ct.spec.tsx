@@ -57,34 +57,54 @@ function getCollateralDeltaAmount(multicallData: string): bigint | undefined {
 test.setTimeout(90_000);
 
 test.describe("Edit margin", () => {
-  test("Enter after Max and a smaller typed amount withdraws the typed amount", async ({ mount, page }) => {
-    const chain = new SimulatingChain({ walletPrivateKey: MOCK_ACCOUNT_PRIVATE_KEY });
-    chain.setDataStoreUint(decreaseOrderGasLimitKey(), 4000000n);
-    chain.setDataStoreUint(ESTIMATED_GAS_FEE_BASE_AMOUNT_V2_1, 600000n);
-    chain.setDataStoreUint(ESTIMATED_GAS_FEE_PER_ORACLE_PRICE, 250000n);
-    chain.setDataStoreUint(ESTIMATED_GAS_FEE_MULTIPLIER_FACTOR, 10n ** 30n);
-    await installRpcResponder(page, chain);
+  for (const [title, rejectFirst] of [
+    ["Enter after Max and a smaller typed amount withdraws the typed amount", false],
+    ["a rejected Enter withdrawal keeps the typed amount and the button can retry it", true],
+  ] as const) {
+    test(title, async ({ mount, page }) => {
+      const chain = new SimulatingChain({ walletPrivateKey: MOCK_ACCOUNT_PRIVATE_KEY });
+      chain.setDataStoreUint(decreaseOrderGasLimitKey(), 4000000n);
+      chain.setDataStoreUint(ESTIMATED_GAS_FEE_BASE_AMOUNT_V2_1, 600000n);
+      chain.setDataStoreUint(ESTIMATED_GAS_FEE_PER_ORACLE_PRICE, 250000n);
+      chain.setDataStoreUint(ESTIMATED_GAS_FEE_MULTIPLIER_FACTOR, 10n ** 30n);
+      await installRpcResponder(page, chain);
 
-    await mount(<NetworkFeeSurfaceStory surface="editMargin" />);
-    await page.locator(getDataQALocator("open-position-editor")).click();
-    await page.locator(getDataQALocator("operation-tabs")).getByText("Withdraw", { exact: true }).click();
+      await mount(<NetworkFeeSurfaceStory surface="editMargin" />);
+      await page.locator(getDataQALocator("open-position-editor")).click();
+      await page.locator(getDataQALocator("operation-tabs")).getByText("Withdraw", { exact: true }).click();
 
-    const input = page.locator(getDataQALocator("amount-input-input"));
-    const submitButton = page.locator(getDataQALocator("confirm-button"));
+      const input = page.locator(getDataQALocator("amount-input-input"));
+      const submitButton = page.locator(getDataQALocator("confirm-button"));
+      await page.locator(getDataQALocator("amount-input-max")).click();
+      await expect(submitButton).toBeEnabled({ timeout: 40_000 });
 
-    await page.locator(getDataQALocator("amount-input-max")).click();
-    await expect(submitButton).toBeEnabled({ timeout: 40_000 });
+      // Overwriting a valid amount with another valid one never disables the button.
+      await input.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("100");
+      await expect(input).toHaveValue("100");
+      await expect(submitButton).toBeEnabled();
 
-    // overwriting a valid amount with another valid one never disables the button
-    await input.click();
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.type("100");
-    await expect(input).toHaveValue("100");
-    await expect(submitButton).toBeEnabled();
+      chain.rejectSendTransaction = rejectFirst;
+      await page.keyboard.press("Enter");
+      if (rejectFirst) {
+        await expect
+          .poll(
+            () =>
+              chain.rpcLog.filter(
+                (entry) => entry.method === "eth_sendTransaction" && entry.error === "User rejected the request."
+              ).length
+          )
+          .toBe(1);
+        expect(chain.sentTransactions).toHaveLength(0);
+        await expect(input).toHaveValue("100");
+        await expect(submitButton).toBeEnabled();
+        chain.rejectSendTransaction = false;
+        await submitButton.click();
+      }
 
-    await page.keyboard.press("Enter");
-
-    await expect.poll(() => chain.sentTransactions.length, { timeout: 40_000 }).toBe(1);
-    expect(getCollateralDeltaAmount(chain.sentTransactions[0].data)).toBe(100_000_000n);
-  });
+      await expect.poll(() => chain.sentTransactions.length, { timeout: 40_000 }).toBe(1);
+      expect(getCollateralDeltaAmount(chain.sentTransactions[0].data)).toBe(100_000_000n);
+    });
+  }
 });

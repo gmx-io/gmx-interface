@@ -39,6 +39,7 @@ import {
 import { PreferredTradeTypePickStrategy, chooseSuitableMarket } from "domain/synthetics/markets/chooseSuitableMarket";
 import { DecreasePositionSwapType, isLimitOrderType, isSwapOrderType } from "domain/synthetics/orders";
 import { isTradeboxOffHoursLiqRisk } from "domain/synthetics/positions";
+import { isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import {
   TokenData,
   TokensRatio,
@@ -60,6 +61,7 @@ import {
   getTradeFees,
 } from "domain/synthetics/trade";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { getIsEnteredAmount } from "lib/getIsEnteredAmount";
 import { getPositionKey } from "lib/legacy";
 import { PRECISION, parseValue } from "lib/numbers";
@@ -588,6 +590,22 @@ export const selectTradeboxSwapTokens = createSelector((q) => {
 
   return sourceTokens.filter((token) => !token.isNative && !token.isWrapped);
 });
+
+export const selectTradeboxMarginPayTokens = createSelector((q) => {
+  const { swapTokens } = q(selectTradeboxAvailableTokensOptions);
+  return q(selectTradeboxMarketInfo)?.tradeMath === "gmsol"
+    ? getNoSwapPayTokens(swapTokens, q(selectTradeboxCollateralToken))
+    : swapTokens;
+});
+
+export function getNoSwapPayTokens(swapTokens: TokenData[], collateralToken: TokenData | undefined): TokenData[] {
+  return collateralToken
+    ? swapTokens.filter(
+        (token) =>
+          token.address === collateralToken.address || getWrappedTokenAddress(token) === collateralToken.address
+      )
+    : [];
+}
 
 export const selectTradeboxFromTokenInputValue = (s: SyntheticsState) => s.tradebox.fromTokenInputValue;
 const selectTradeboxSetFromTokenInputValue = (s: SyntheticsState) => s.tradebox.setFromTokenInputValue;
@@ -1491,6 +1509,8 @@ export const selectTradeboxAllowedSlippage = createSelector((q) => {
 });
 
 export const selectTradeboxExecutionFee = createSelector(function selectTradeboxExecutionFee(q) {
+  if (q(selectTradeboxMarketInfo)?.tradeMath === "gmsol") return undefined;
+
   const gasLimits = q(selectGasLimits);
   if (!gasLimits) return undefined;
 
@@ -2175,6 +2195,24 @@ export const selectTradeboxFromToken = createSelector((q): TokenData | undefined
   }
 
   return token;
+});
+
+/** Only an atomic native increase consumes existing wrapped collateral before wrapping the shortfall. */
+export const selectTradeboxReusableWrappedTokenBalance = createSelector((q): bigint => {
+  const token = q(selectTradeboxFromToken);
+  const { isIncrease, isMarket } = q(selectTradeboxTradeFlags);
+  if (
+    q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol" ||
+    !token?.isNative ||
+    q(selectTradeboxIsFromTokenGmxAccount) ||
+    !isIncrease ||
+    !isMarket ||
+    !q(selectTradeboxIsTPSLEnabled) ||
+    ![...q(selectTradeboxSlEntries), ...q(selectTradeboxTpEntries)].some(isActiveAttachedTrigger)
+  )
+    return 0n;
+
+  return q(selectTokensData)?.[getWrappedTokenAddress(token)]?.walletBalance ?? 0n;
 });
 
 const selectTradeboxSwapToTokenAddress = createSelector((q) => {

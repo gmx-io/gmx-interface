@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react";
 import { ReactNode, useCallback, useMemo, useState } from "react";
 
 import { getContract } from "config/contracts";
-import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
+import { getNetworkFeatures } from "config/features";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import {
@@ -20,6 +20,7 @@ import {
 import { useSavedAllowedSlippage } from "context/SyntheticsStateContext/hooks/settingsHooks";
 import { selectIsExpressTransactionAvailable } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
+  selectAccount,
   selectBlockTimestampData,
   selectMarketsInfoData,
   selectMaxAutoCancelOrders,
@@ -52,9 +53,11 @@ import {
   getGasPaymentTokenToApprove,
   reportMultichainExpressSubmitError,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
-import { DecreasePositionSwapType, OrderType } from "domain/synthetics/orders";
-import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
-import { useOrderTxnCallbacks } from "domain/synthetics/orders/useOrderTxnCallbacks";
+import { OrderType } from "domain/synthetics/orders";
+import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
+import { getOrderTxnButtonOverride, type NativeFeeReserve } from "domain/synthetics/orders/orderTxnSender";
+import { buildEditCollateralOrderBatch, orderBatchFromEvmParams } from "domain/synthetics/orders/positionOrderBatches";
+import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import { addMinDepositSlippage, getIsPositionInfoLoaded } from "domain/synthetics/positions";
 import { convertToTokenAmount } from "domain/synthetics/tokens";
 import { getMarkPrice, getMinRequiredCollateralUsdForPosition } from "domain/synthetics/trade";
@@ -87,21 +90,11 @@ import {
   sendTxnValidationErrorMetric,
 } from "lib/metrics/utils";
 import { formatAmountFree } from "lib/numbers";
-import { useJsonRpcProvider } from "lib/rpc";
+import { EMPTY_ARRAY } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
-import useWallet from "lib/wallets/useWallet";
 import { getToken } from "sdk/configs/tokens";
-import {
-  BatchOrderTxnParams,
-  CreateOrderTxnParams,
-  DecreasePositionOrderParams,
-  IncreasePositionOrderParams,
-  buildDecreaseOrderPayload,
-  buildIncreaseOrderPayload,
-} from "sdk/utils/orderTransactions";
-import { applySlippageToMinOut } from "sdk/utils/trade/trade";
 
 import { EmbeddedActionButton } from "components/Button/EmbeddedActionButton";
 import { MarginDepositInsufficientMessage } from "components/MarginRemediation/MarginRemediationActions";
@@ -123,6 +116,7 @@ type PositionEditorButtonState = {
   onSubmit: () => void;
   expressParams: ExpressTxnParams | undefined;
   isExpressLoading: boolean;
+  nativeDepositReserve: NativeFeeReserve | undefined;
   bannerErrorName: ValidationBannerErrorName | undefined;
 };
 
@@ -132,19 +126,24 @@ export function usePositionEditorButtonState(
 ): PositionEditorButtonState {
   const [editingPositionKey, setEditingPositionKey] = usePositionEditorPositionState();
   const allowedSlippage = useSavedAllowedSlippage();
-  const { chainId, srcChainId } = useChainId();
+  const { chainId, srcChainId, networkId } = useChainId();
+  const { tokenApprovals, collateralDepositAtPrice, collateralDeposit, collateralWithdrawal } =
+    getNetworkFeatures(networkId);
   const { shouldDisableValidationForTesting } = useSettings();
   const tokensData = useTokensData();
-  const { account, signer } = useWallet();
-  const { provider } = useJsonRpcProvider(chainId);
+  const account = useSelector(selectAccount);
+  const sender = useOrderTxnSender();
+  const { isWalletReady } = sender;
   const { openConnectModal } = useConnectModal();
-  const routerAddress = getContract(chainId, "SyntheticsRouter");
+  const routerAddress = tokenApprovals ? getContract(chainId, "SyntheticsRouter") : undefined;
   const userReferralInfo = useUserReferralInfo();
   const feeDiscountFactor = useFeeDiscountFactor();
   const proDiscountFactor = useProDiscountFactor();
   const hasOutdatedUi = useHasOutdatedUi();
   const multipleWalletExtensionsChainError = useMultipleWalletExtensionsChainError();
   const position = usePositionEditorPosition();
+  // On the account dashboard, selectAccount is the account being viewed, not necessarily the connected wallet.
+  const isPositionOwner = sender.isWalletOwner(position?.account);
   const { minCollateralUsd } = usePositionsConstants(position?.marketAddress);
   const localizedOperationLabels = useLocalizedMap(OPERATION_LABELS);
   const blockTimestampData = useSelector(selectBlockTimestampData);
@@ -153,7 +152,6 @@ export function usePositionEditorButtonState(
   const selectedCollateralToken = useSelector(selectPositionEditorSelectedCollateralToken);
   const setCollateralInputValue = useSelector(selectPositionEditorSetCollateralInputValue);
   const { collateralDeltaAmount, collateralDeltaUsd } = useSelector(selectPositionEditorCollateralInputAmountAndUsd);
-  const { makeOrderTxnCallback } = useOrderTxnCallbacks();
   const { isClassicEnabled: isClassicTokenPermitsEnabled, classicTokenPermits } = useTokenPermitsContext();
   const isExpressTransactionAvailable = useSelector(selectIsExpressTransactionAvailable);
   const marketsInfoData = useSelector(selectMarketsInfoData);
@@ -187,152 +185,90 @@ export function usePositionEditorButtonState(
       })
     : undefined;
 
-  const batchParams: BatchOrderTxnParams | undefined = useMemo(() => {
+  const referralCode = userReferralInfo?.referralCodeForTxn;
+  const orderBatch = useMemo(() => {
     if (
       !account ||
-      !tokensData ||
-      !marketsInfoData ||
       !position ||
+      !isPositionOwner ||
       !selectedCollateralAddress ||
-      !signer ||
-      !executionFee ||
-      markPrice === undefined ||
-      collateralDeltaAmount === undefined ||
-      !selectedCollateralToken
+      !selectedCollateralToken ||
+      collateralDeltaAmount === undefined
+    ) {
+      return undefined;
+    }
+
+    const isGmsolMarket = position.marketInfo?.tradeMath === "gmsol";
+    if (
+      !isGmsolMarket &&
+      (!isWalletReady || !tokensData || !marketsInfoData || !executionFee || markPrice === undefined)
     ) {
       return undefined;
     }
 
     if (isAtPriceDeposit) {
-      if (triggerPrice === undefined) {
-        return undefined;
-      }
-
-      return buildMarginDepositBatchParams({
-        chainId,
-        receiver: account,
-        executionFeeAmount: executionFee.feeTokenAmount,
-        executionGasLimit: executionFee.gasLimit,
-        referralCode: userReferralInfo?.referralCodeForTxn,
-        collateralTokenAddress: selectedCollateralAddress,
-        collateralDeltaAmount,
-        triggerPrice,
-        isLong: position.isLong,
-        marketAddress: position.marketAddress,
-        indexTokenAddress: position.indexToken.address,
-        allowedSlippage,
-        replacingOrderKey,
-        replacingOrder,
+      if (!collateralDepositAtPrice || isGmsolMarket || !executionFee || triggerPrice === undefined) return undefined;
+      return orderBatchFromEvmParams({
+        origin: OrderTxnOrigin.EditCollateral,
+        target: { positionKey: position.key, orderKey: undefined },
+        evmTxnParams: buildMarginDepositBatchParams({
+          chainId,
+          receiver: position.account,
+          executionFeeAmount: executionFee.feeTokenAmount,
+          executionGasLimit: executionFee.gasLimit,
+          referralCode,
+          collateralTokenAddress: selectedCollateralAddress,
+          collateralDeltaAmount,
+          triggerPrice,
+          isLong: position.isLong,
+          marketAddress: position.marketAddress,
+          indexTokenAddress: position.indexToken.address,
+          allowedSlippage,
+          replacingOrderKey,
+          replacingOrder,
+        }),
       });
     }
 
-    let createOrderParams: CreateOrderTxnParams<IncreasePositionOrderParams | DecreasePositionOrderParams>;
-
-    if (isDeposit) {
-      const depositSwapPath = depositSwapAmounts?.swapStrategy.swapPathStats?.swapPath;
-
-      if (depositSwapAmounts && !depositSwapPath) {
-        return undefined;
-      }
-
-      createOrderParams = buildIncreaseOrderPayload({
-        chainId,
-        receiver: account,
-        executionFeeAmount: executionFee.feeTokenAmount,
-        executionGasLimit: executionFee.gasLimit,
-        referralCode: userReferralInfo?.referralCodeForTxn,
-        swapPath: depositSwapPath ?? [],
-        externalSwapQuote: undefined,
-        payTokenAddress: selectedCollateralAddress,
-        payTokenAmount: collateralDeltaAmount,
-        collateralTokenAddress: depositSwapAmounts ? position.collateralTokenAddress : selectedCollateralAddress,
-        collateralDeltaAmount: depositSwapAmounts ? depositSwapAmounts.amountOut : collateralDeltaAmount,
-        sizeDeltaUsd: 0n,
-        sizeDeltaInTokens: 0n,
-        acceptablePrice: markPrice,
-        triggerPrice: undefined,
-        orderType: OrderType.MarketIncrease,
-        isLong: position.isLong,
-        marketAddress: position.marketAddress,
-        indexTokenAddress: position.indexToken.address,
-        uiFeeReceiver: UI_FEE_RECEIVER_ACCOUNT,
-        allowedSlippage,
-        autoCancel: false,
-        validFromTime: 0n,
-      });
-
-      // the SDK sends increases with no swap floor, and with no size change the acceptable price protects nothing
-      if (depositSwapAmounts) {
-        createOrderParams = {
-          ...createOrderParams,
-          orderPayload: {
-            ...createOrderParams.orderPayload,
-            numbers: {
-              ...createOrderParams.orderPayload.numbers,
-              minOutputAmount: applySlippageToMinOut(allowedSlippage, depositSwapAmounts.minOutputAmount),
-            },
-          },
-        };
-      }
-    } else {
-      if (receiveUsd === undefined) {
-        return;
-      }
-      createOrderParams = buildDecreaseOrderPayload({
-        chainId,
-        receiver: account,
-        executionFeeAmount: executionFee.feeTokenAmount,
-        executionGasLimit: executionFee.gasLimit,
-        referralCode: userReferralInfo?.referralCodeForTxn,
-        swapPath: [],
-        externalSwapQuote: undefined,
-        collateralTokenAddress: selectedCollateralAddress,
-        collateralDeltaAmount: collateralDeltaAmount,
-        receiveTokenAddress: selectedCollateralAddress,
-        minOutputUsd: receiveUsd,
-        decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
-        orderType: OrderType.MarketDecrease,
-        isLong: position.isLong,
-        marketAddress: position.marketAddress,
-        indexTokenAddress: position.indexToken.address,
-        uiFeeReceiver: UI_FEE_RECEIVER_ACCOUNT,
-        allowedSlippage,
-        sizeDeltaUsd: 0n,
-        sizeDeltaInTokens: 0n,
-        acceptablePrice: markPrice,
-        triggerPrice: undefined,
-        autoCancel: false,
-        validFromTime: 0n,
-      });
-    }
-
-    return {
-      createOrderParams: [createOrderParams],
-      updateOrderParams: [],
-      cancelOrderParams: [],
-    };
+    return buildEditCollateralOrderBatch({
+      chainId,
+      account: position.account,
+      position,
+      selectedCollateralToken,
+      collateralDeltaAmount,
+      isDeposit,
+      depositSwapAmounts,
+      receiveUsd,
+      markPrice,
+      executionFee,
+      allowedSlippage,
+      referralCode,
+    });
   }, [
     account,
     allowedSlippage,
     chainId,
     collateralDeltaAmount,
+    collateralDepositAtPrice,
     depositSwapAmounts,
     executionFee,
     isAtPriceDeposit,
     isDeposit,
+    isPositionOwner,
+    isWalletReady,
     markPrice,
     marketsInfoData,
     position,
     receiveUsd,
+    referralCode,
     replacingOrder,
     replacingOrderKey,
     selectedCollateralAddress,
     selectedCollateralToken,
-    signer,
     tokensData,
     triggerPrice,
-    userReferralInfo?.referralCodeForTxn,
   ]);
+  const batchParams = orderBatch?.evmTxnParams;
 
   const {
     expressParams,
@@ -376,9 +312,9 @@ export function usePositionEditorButtonState(
     chainId,
     spenderAddress: routerAddress,
     tokens: approvalTokens,
-    allowPermit: permitBlockReason === undefined || isClassicTokenPermitsEnabled,
-    allowBatch: !isExpressTransactionAvailable,
-    skip: isCollateralTokenFromGmxAccount,
+    allowPermit: tokenApprovals && (permitBlockReason === undefined || isClassicTokenPermitsEnabled),
+    allowBatch: tokenApprovals && !isExpressTransactionAvailable,
+    skip: !isPositionOwner || isCollateralTokenFromGmxAccount || !tokenApprovals,
     metric: {
       flow: "editCollateral",
       isExpress: Boolean(expressParams),
@@ -393,13 +329,28 @@ export function usePositionEditorButtonState(
     Boolean(selectedCollateralAddress && collateralDeltaAmount !== undefined) && isAllowanceLoadedRaw;
   const isApprovalStepRequired = isAllowanceLoaded && tokensToApprove.length > 0 && approvalBatch === undefined;
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const target = { positionKey: editingPositionKey, orderKey: undefined };
+  const isCurrentTarget = useIsCurrentOrderTxnTarget({
+    origin: OrderTxnOrigin.EditCollateral,
+    target,
+    isOpen: Boolean(position) && (collateralDeposit || collateralWithdrawal),
+  });
+  const [submittingTarget, setSubmittingTarget] = useState<() => boolean>();
+  const isSubmitting = submittingTarget === isCurrentTarget;
 
   const isBalancesLoading = selectedCollateralToken?.balance === undefined;
 
   const onClose = useCallback(() => {
     setEditingPositionKey(undefined);
   }, [setEditingPositionKey]);
+  const buttonOverride = getOrderTxnButtonOverride({
+    sender,
+    origin: OrderTxnOrigin.EditCollateral,
+    target,
+    isCurrentTarget,
+    isSubmitting,
+    onChecked: onClose,
+  });
 
   const maxWithdrawAmount = useSelector(selectPositionEditorMaxWithdrawAmount);
   const rawMaxWithdrawAmount = useSelector(selectPositionEditorRawMaxWithdrawAmount);
@@ -455,6 +406,12 @@ export function usePositionEditorButtonState(
       hasOutdatedUi,
     });
 
+    const batchError = sender.getOrderBatchError({
+      orderBatch,
+      isGmxAccount: isCollateralTokenFromGmxAccount,
+      requiresSettledTradeData: false,
+    });
+
     const expressError = getExpressError({
       expressParams,
       tokensData,
@@ -477,8 +434,10 @@ export function usePositionEditorButtonState(
 
       return takeValidationResult(
         commonError,
+        sender.blockingError,
         multipleWalletExtensionsChainError,
         conditionalDepositError,
+        batchError,
         expressError
       );
     }
@@ -499,10 +458,20 @@ export function usePositionEditorButtonState(
       isDepositSwapPathMissing,
     });
 
-    return takeValidationResult(commonError, multipleWalletExtensionsChainError, editCollateralError, expressError);
+    return takeValidationResult(
+      commonError,
+      sender.blockingError,
+      multipleWalletExtensionsChainError,
+      editCollateralError,
+      batchError,
+      expressError
+    );
   }, [
     chainId,
     account,
+    isCollateralTokenFromGmxAccount,
+    orderBatch,
+    sender,
     hasOutdatedUi,
     multipleWalletExtensionsChainError,
     expressParams,
@@ -582,10 +551,17 @@ export function usePositionEditorButtonState(
   }, [setMinDepositValue, validationResult.buttonTooltipName]);
 
   async function onSubmit() {
-    if (!account || !signer) {
+    if (buttonOverride) {
+      if (!buttonOverride.disabled) await buttonOverride.onClick?.();
+      return;
+    }
+    if (isSubmitting) return;
+
+    if (!isWalletReady) {
       openConnectModal?.();
       return;
     }
+    if (!isCurrentTarget() || !position || !sender.isWalletOwner(position.account)) return;
 
     if (isApprovalStepRequired && selectedCollateralToken) {
       if (!chainId || isApproving) return;
@@ -605,6 +581,8 @@ export function usePositionEditorButtonState(
       return;
     }
 
+    if (validationResult.buttonErrorMessage && !shouldDisableValidationForTesting) return;
+
     const orderType = isAtPriceDeposit
       ? OrderType.LimitIncrease
       : isDeposit
@@ -617,7 +595,9 @@ export function usePositionEditorButtonState(
       selectedCollateralAddress,
       marketInfo: position?.marketInfo,
       collateralDeltaAmount,
-      swapPath: batchParams?.createOrderParams[0]?.orderPayload.addresses.swapPath,
+      swapPath:
+        batchParams?.createOrderParams[0]?.orderPayload.addresses.swapPath ??
+        orderBatch?.createOrderParams[0]?.swapPath,
       subaccount: expressParams?.subaccount,
       isExpress: Boolean(expressParams),
       orderType,
@@ -625,14 +605,14 @@ export function usePositionEditorButtonState(
       expressParams,
       asyncExpressParams,
       fastExpressParams,
-      chainId: srcChainId ?? chainId,
+      chainId: srcChainId ?? networkId,
       isCollateralFromMultichain: isCollateralTokenFromGmxAccount,
       orderPayloads: batchParams?.createOrderParams.map((createOrderParams) => createOrderParams.orderPayload),
     });
 
     sendOrderSubmittedMetric(metricData.metricId);
 
-    if (!batchParams || !tokensData || !signer || !provider) {
+    if (!orderBatch || !sender.getIsOrderBatchSendable(orderBatch) || !tokensData) {
       helperToast.error(t`Order failed`, {
         tradingErrorInfo: {
           actionName: "Edit Collateral",
@@ -644,66 +624,62 @@ export function usePositionEditorButtonState(
       return;
     }
 
-    setIsSubmitting(true);
+    setSubmittingTarget(() => isCurrentTarget);
 
-    const fulfilledExpressParams = await expressParamsPromise;
+    try {
+      const fulfilledExpressParams = await expressParamsPromise;
+      if (!isCurrentTarget() || !sender.isWalletOwner(position.account)) {
+        sendTxnValidationErrorMetric(metricData.metricId);
+        return;
+      }
+      if (
+        reportMultichainExpressSubmitError({
+          isGmxAccount: isCollateralTokenFromGmxAccount,
+          expressParams: fulfilledExpressParams,
+          tokensData,
+          actionName: "Edit Collateral",
+          collateral: selectedCollateralToken?.symbol,
+          requestId: metricData.requestId,
+          metricId: metricData.metricId,
+        })
+      ) {
+        return;
+      }
 
-    if (
-      reportMultichainExpressSubmitError({
+      const result = await sender.sendOrderTxn({
+        orderBatch,
+        expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
+        tokenPermits: tokenApprovals ? classicTokenPermits : undefined,
+        walletCallsBatch: approvalBatch,
+        batchFlow: batchParams && isDeposit ? "editCollateral" : undefined,
         isGmxAccount: isCollateralTokenFromGmxAccount,
-        expressParams: fulfilledExpressParams,
-        tokensData,
-        actionName: "Edit Collateral",
-        collateral: selectedCollateralToken?.symbol,
-        requestId: metricData.requestId,
-        metricId: metricData.metricId,
-      })
-    ) {
-      setIsSubmitting(false);
-      return;
+        simulationParams: shouldDisableValidationForTesting ? undefined : { tokensData, blockTimestampData },
+        callback: sender.makeOrderTxnCallback({
+          metricId: metricData.metricId,
+          requestId: metricData.requestId,
+          slippageInputId: undefined,
+          actionName: "Edit Collateral",
+          collateralSymbol: selectedCollateralToken?.symbol,
+        }),
+      });
+
+      if (isCurrentTarget() && getIsOrderBatchSent({ orderBatch, result })) onClose();
+    } catch (error) {
+      reportHandledRejection("positionEditor.submit")(error);
+    } finally {
+      setSubmittingTarget((pending) => (pending === isCurrentTarget ? undefined : pending));
     }
-
-    const txnPromise = sendBatchOrderTxn({
-      chainId,
-      signer,
-      provider,
-      batchParams,
-      expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
-      tokenPermits: classicTokenPermits,
-      walletCallsBatch: approvalBatch,
-      batchFlow: isDeposit ? "editCollateral" : undefined,
-      isGmxAccount: isCollateralTokenFromGmxAccount,
-      simulationParams: shouldDisableValidationForTesting
-        ? undefined
-        : {
-            tokensData,
-            blockTimestampData,
-          },
-      callback: makeOrderTxnCallback({
-        metricId: metricData.metricId,
-        requestId: metricData.requestId,
-        slippageInputId: undefined,
-        actionName: "Edit Collateral",
-        collateralSymbol: selectedCollateralToken?.symbol,
-      }),
-    });
-
-    if (expressParams?.subaccount) {
-      void txnPromise.catch(reportHandledRejection("positionEditor.submit"));
-      onClose();
-      setIsSubmitting(false);
-      return;
-    }
-
-    txnPromise.then(onClose, reportHandledRejection("positionEditor.submit")).finally(() => {
-      setIsSubmitting(false);
-    });
   }
 
-  const commonParams: Pick<
-    PositionEditorButtonState,
-    "expressParams" | "isExpressLoading" | "onSubmit" | "tooltipContent" | "errorBannerContent" | "bannerErrorName"
-  > = {
+  const commonParams: Omit<PositionEditorButtonState, "text" | "disabled"> = {
+    nativeDepositReserve:
+      isDeposit && selectedCollateralToken?.isNative && position?.marketInfo?.tradeMath === "gmsol"
+        ? sender.getNativeFeeReserve({
+            marketInfo: position.marketInfo,
+            hasPosition: true,
+            sidecarEntries: EMPTY_ARRAY,
+          })
+        : undefined,
     expressParams,
     isExpressLoading,
     onSubmit,
@@ -711,6 +687,11 @@ export function usePositionEditorButtonState(
     errorBannerContent,
     bannerErrorName: validationResult.bannerErrorName,
   };
+
+  if (buttonOverride) return { ...commonParams, text: buttonOverride.text, disabled: buttonOverride.disabled };
+  if (position && isWalletReady && !isPositionOwner) {
+    return { ...commonParams, text: t`Connect the wallet that owns this position`, disabled: true };
+  }
 
   if (isBlockedByClosedMarket) {
     return {
