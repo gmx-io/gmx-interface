@@ -213,16 +213,20 @@ describe("multicall timeout accounting TRD-254", () => {
     expect(emitReportEndpointFailure).toHaveBeenCalledTimes(1);
   });
 
-  it("stops a worker job the main thread escaped, so it reports nothing more", async () => {
+  it("stops a worker job the main thread escaped and forgets every finished job", async () => {
     const call = mockMulticall(hang);
     const mainThreadResult = { success: true, errors: {}, data: {} };
     vi.mocked(getCurrentRpcUrls).mockReturnValue(threeEndpoints);
     vi.mocked(executeMulticallMainThread).mockResolvedValue(mainThreadResult);
     const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     // Runs the real worker module in this thread: main → worker as a message event, worker → main via onmessage
+    const jobIds: string[] = [];
     const worker = {
       onmessage: undefined as ((event: { data: unknown }) => void) | undefined,
-      postMessage: (data: unknown) => self.dispatchEvent(new MessageEvent("message", { data })),
+      postMessage: (data: { id: string; isCancel?: boolean }) => {
+        if (!data.isCancel) jobIds.push(data.id);
+        self.dispatchEvent(new MessageEvent("message", { data }));
+      },
     };
     vi.stubGlobal(
       "Worker",
@@ -256,6 +260,20 @@ describe("multicall timeout accounting TRD-254", () => {
       })
     );
     expect(consoleWarn).not.toHaveBeenCalled();
+
+    call.mockResolvedValueOnce([
+      { status: "success", result: 1n },
+      { status: "success", result: 2n },
+    ]);
+    await expect(executeMulticallWorker(42161, request)).resolves.toMatchObject({ success: true });
+    call.mockRejectedValue(new Error("network unavailable"));
+    await expect(executeMulticallWorker(42161, request)).resolves.toBe(mainThreadResult);
+
+    // A cancel for a finished job (escaped, completed, failed) must find nothing left to abort
+    const abort = vi.spyOn(AbortController.prototype, "abort");
+    jobIds.forEach((id) => worker.postMessage({ id, isCancel: true }));
+    expect(jobIds).toHaveLength(3);
+    expect(abort).not.toHaveBeenCalled();
   });
 });
 
