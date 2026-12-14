@@ -1,30 +1,12 @@
-import { type AnyChainId } from "config/chains";
 import { fallbackTrackerEventKeys } from "lib/FallbackTracker/events";
 import {
   METRIC_EVENT_DISPATCH_NAME,
   METRIC_COUNTER_DISPATCH_NAME,
   METRIC_TIMING_DISPATCH_NAME,
 } from "lib/metrics/emitMetricEvent";
-import { CurrentRpcEndpoints } from "lib/rpc/RpcTracker";
 
 import { MULTICALL_DEBUG_EVENT_NAME } from "./_debug";
-import type { MulticallDebugState } from "./_debug";
 import { Multicall } from "./Multicall";
-import type { MulticallRequestConfig } from "./types";
-
-async function executeMulticall(
-  chainId: AnyChainId,
-  providerUrls: CurrentRpcEndpoints,
-  request: MulticallRequestConfig<any>,
-  abFlags: Record<string, boolean>,
-  isLargeAccount: boolean,
-  debugState: MulticallDebugState | undefined,
-  signal: AbortSignal
-) {
-  const multicall = await Multicall.getInstance(chainId, abFlags);
-
-  return multicall?.call(providerUrls, request, isLargeAccount, debugState, signal);
-}
 
 const abortControllers: Record<string, AbortController> = {};
 
@@ -45,15 +27,8 @@ async function run(event: MessageEvent) {
   abortControllers[id] = abortController;
 
   try {
-    const result = await executeMulticall(
-      chainId,
-      providerUrls,
-      request,
-      abFlags,
-      isLargeAccount,
-      debugState,
-      abortController.signal
-    );
+    const multicall = await Multicall.getInstance(chainId, abFlags);
+    const result = await multicall?.call(providerUrls, request, isLargeAccount, debugState, abortController.signal);
 
     postMessage({
       id,

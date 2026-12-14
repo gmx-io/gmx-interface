@@ -17,13 +17,16 @@ import { emitReportEndpointFailure } from "lib/FallbackTracker/events";
 import { FallbackTracker } from "lib/FallbackTracker/FallbackTracker";
 import { emitMetricCounter, emitMetricEvent, emitMetricTiming } from "lib/metrics/emitMetricEvent";
 import type { CurrentRpcEndpoints } from "lib/rpc/RpcTracker";
+import { getCurrentRpcUrls } from "lib/rpc/useRpcUrls";
 import responses from "sdk/abis/__tests__/fixtures/arbitrumSepoliaReaders.json";
 import { getContract } from "sdk/configs/contracts";
 
+import { executeMulticallMainThread } from "./executeMulticallMainThread";
 import { MAX_PRIMARY_TIMEOUT, Multicall } from "./Multicall";
 
 vi.mock("config/rpc", () => ({ getProviderNameFromUrl: () => "test" }));
-vi.mock("lib/metrics/emitMetricEvent", () => ({
+vi.mock("lib/metrics/emitMetricEvent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("lib/metrics/emitMetricEvent")>()),
   emitMetricCounter: vi.fn(),
   emitMetricEvent: vi.fn(),
   emitMetricTiming: vi.fn(),
@@ -32,7 +35,9 @@ vi.mock("lib/FallbackTracker/events", async (importOriginal) => ({
   ...(await importOriginal<typeof import("lib/FallbackTracker/events")>()),
   emitReportEndpointFailure: vi.fn(),
 }));
-vi.mock("./_debug", () => ({ _debugMulticall: undefined }));
+vi.mock("./_debug", () => ({ _debugMulticall: undefined, MULTICALL_DEBUG_EVENT_NAME: "multicall-debug" }));
+vi.mock("lib/rpc/useRpcUrls", () => ({ getCurrentRpcUrls: vi.fn() }));
+vi.mock("./executeMulticallMainThread", () => ({ executeMulticallMainThread: vi.fn() }));
 
 const endpoints = {
   primary: "https://primary.invalid",
@@ -131,10 +136,12 @@ describe("multicall result isolation", () => {
 
 describe("multicall timeout accounting TRD-254", () => {
   const primaryOnly = { ...endpoints, fallbacks: [] } as CurrentRpcEndpoints;
+  const threeEndpoints = { ...endpoints, fallbacks: [...endpoints.fallbacks, "https://fallback2.invalid"] };
   const eventNames = (mock: unknown) =>
     (mock as Mock<(arg: { event: string }) => void>).mock.calls.map(([arg]) => arg.event);
   const counterEvents = () => eventNames(emitMetricCounter);
   const metricEvents = () => eventNames(emitMetricEvent);
+  const hang = () => new Promise(() => undefined);
   const mockMulticall = (impl: () => Promise<unknown>) => {
     const call = vi.fn(impl);
     vi.spyOn(Multicall, "getViemClient").mockReturnValue({ multicall: call } as unknown as ReturnType<
@@ -151,22 +158,43 @@ describe("multicall timeout accounting TRD-254", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.mocked(emitReportEndpointFailure).mockReset();
   });
 
-  it("reports an RPC error once and never as a timeout", async () => {
+  it("reports each RPC error once, never as a timeout, and bans the endpoint at the configured count", async () => {
+    const { RPC_TRACKER_CONFIG_FOR_CONTRACTS_CHAINS } =
+      await vi.importActual<typeof import("config/rpc")>("config/rpc");
+    const { failuresBeforeBan } = RPC_TRACKER_CONFIG_FOR_CONTRACTS_CHAINS;
+    const tracker = new FallbackTracker(
+      createMockConfig({ primary: endpoints.primary, endpoints: [endpoints.primary], failuresBeforeBan })
+    );
+    const banEndpoint = vi.spyOn(tracker, "banEndpoint");
+    vi.mocked(emitReportEndpointFailure).mockImplementation(({ endpoint }) => tracker.handleFailure(endpoint));
     mockMulticall(() => Promise.reject(new Error("network unavailable")));
+    // The worker always passes a live signal
+    const { signal } = new AbortController();
 
-    await expect(new Multicall(42161, {}).call(primaryOnly, request, false)).rejects.toThrow("network unavailable");
-    await vi.advanceTimersByTimeAsync(MAX_PRIMARY_TIMEOUT * 3);
+    for (let i = 0; i < failuresBeforeBan.count; i++) {
+      expect(banEndpoint).not.toHaveBeenCalled();
+      await expect(new Multicall(42161, {}).call(primaryOnly, request, false, undefined, signal)).rejects.toThrow(
+        "network unavailable"
+      );
+      await vi.advanceTimersByTimeAsync(MAX_PRIMARY_TIMEOUT + failuresBeforeBan.throttle);
+    }
 
-    expect(counterEvents()).toEqual(["multicall.request.call", "multicall.request.error"]);
-    expect(metricEvents()).toEqual(["multicall.error"]);
-    expect(emitReportEndpointFailure).toHaveBeenCalledTimes(1);
+    expect(counterEvents()).toEqual(
+      Array(failuresBeforeBan.count).fill(["multicall.request.call", "multicall.request.error"]).flat()
+    );
+    expect(metricEvents()).toEqual(Array(failuresBeforeBan.count).fill("multicall.error"));
+    expect(emitReportEndpointFailure).toHaveBeenCalledTimes(failuresBeforeBan.count);
+    expect(banEndpoint).toHaveBeenCalledTimes(1);
+    expect(banEndpoint).toHaveBeenCalledWith(endpoints.primary, "Banned by failures threshold");
   });
 
   it("still reports a genuine timeout on the last endpoint", async () => {
-    mockMulticall(() => new Promise(() => undefined));
+    mockMulticall(hang);
 
     const result = expect(new Multicall(42161, {}).call(primaryOnly, request, false)).rejects.toThrow(
       "multicall timeout"
@@ -185,54 +213,49 @@ describe("multicall timeout accounting TRD-254", () => {
     expect(emitReportEndpointFailure).toHaveBeenCalledTimes(1);
   });
 
-  it("bans an endpoint after the configured number of RPC errors, not sooner", async () => {
-    const { RPC_TRACKER_CONFIG_FOR_CONTRACTS_CHAINS } =
-      await vi.importActual<typeof import("config/rpc")>("config/rpc");
-    const { failuresBeforeBan } = RPC_TRACKER_CONFIG_FOR_CONTRACTS_CHAINS;
-    const tracker = new FallbackTracker(
-      createMockConfig({ primary: endpoints.primary, endpoints: [endpoints.primary], failuresBeforeBan })
+  it("stops a worker job the main thread escaped, so it reports nothing more", async () => {
+    const call = mockMulticall(hang);
+    const mainThreadResult = { success: true, errors: {}, data: {} };
+    vi.mocked(getCurrentRpcUrls).mockReturnValue(threeEndpoints);
+    vi.mocked(executeMulticallMainThread).mockResolvedValue(mainThreadResult);
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    // Runs the real worker module in this thread: main → worker as a message event, worker → main via onmessage
+    const worker = {
+      onmessage: undefined as ((event: { data: unknown }) => void) | undefined,
+      postMessage: (data: unknown) => self.dispatchEvent(new MessageEvent("message", { data })),
+    };
+    vi.stubGlobal(
+      "Worker",
+      class {
+        constructor() {
+          return worker;
+        }
+      }
     );
-    const banEndpoint = vi.spyOn(tracker, "banEndpoint");
-    vi.mocked(emitReportEndpointFailure).mockImplementation(({ endpoint }) => tracker.handleFailure(endpoint));
-    mockMulticall(() => Promise.reject(new Error("network unavailable")));
+    vi.spyOn(globalThis, "postMessage").mockImplementation((data: unknown) => worker.onmessage?.({ data }));
+    vi.stubEnv("TEST", "");
+    await import("./multicall.worker");
+    const { executeMulticallWorker } = await import("./executeMulticallWorker");
 
-    for (let i = 1; i < failuresBeforeBan.count; i++) {
-      await expect(new Multicall(42161, {}).call(primaryOnly, request, false)).rejects.toThrow();
-      await vi.advanceTimersByTimeAsync(MAX_PRIMARY_TIMEOUT + failuresBeforeBan.throttle);
-    }
-
-    expect(banEndpoint).not.toHaveBeenCalled();
-
-    await expect(new Multicall(42161, {}).call(primaryOnly, request, false)).rejects.toThrow();
-
-    expect(banEndpoint).toHaveBeenCalledTimes(1);
-    expect(banEndpoint).toHaveBeenCalledWith(endpoints.primary, "Banned by failures threshold");
-  });
-
-  it("emits nothing for a cancelled request and skips the remaining endpoints", async () => {
-    const hang = () => new Promise(() => undefined);
-    const failLater = () =>
-      new Promise((_, reject) => setTimeout(() => reject(new Error("network unavailable")), 1_000));
-    const call = mockMulticall(hang).mockImplementationOnce(hang).mockImplementationOnce(failLater);
-    const controller = new AbortController();
-    const threeEndpoints = { ...endpoints, fallbacks: [...endpoints.fallbacks, "https://fallback2.invalid"] };
-
-    const result = expect(
-      new Multicall(42161, {}).call(threeEndpoints, request, false, undefined, controller.signal)
-    ).rejects.toThrow();
+    const result = executeMulticallWorker(42161, request);
     await vi.advanceTimersByTimeAsync(MAX_PRIMARY_TIMEOUT + 500);
-    expect(call).toHaveBeenCalledTimes(2);
-    vi.clearAllMocks();
 
-    controller.abort();
+    await expect(result).resolves.toBe(mainThreadResult);
     await vi.advanceTimersByTimeAsync(MAX_PRIMARY_TIMEOUT * 3);
-    await result;
 
-    expect(call).not.toHaveBeenCalled();
-    expect(emitMetricCounter).not.toHaveBeenCalled();
-    expect(emitMetricEvent).not.toHaveBeenCalled();
+    // Only what the worker reported before the escape: the primary timed out and the first fallback started
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(counterEvents()).toEqual(["multicall.request.call", "multicall.request.timeout", "multicall.request.call"]);
+    expect(emitReportEndpointFailure).toHaveBeenCalledTimes(1);
     expect(emitMetricTiming).not.toHaveBeenCalled();
-    expect(emitReportEndpointFailure).not.toHaveBeenCalled();
+    expect(emitMetricEvent).toHaveBeenCalledTimes(1);
+    expect(emitMetricEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "multicall.timeout",
+        data: expect.objectContaining({ metricType: "workerTimeout" }),
+      })
+    );
+    expect(consoleWarn).not.toHaveBeenCalled();
   });
 });
 
