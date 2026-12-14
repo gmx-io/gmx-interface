@@ -6124,6 +6124,10 @@ msgstr "建立止損"
 msgid "Direction"
 msgstr "方向"
 
+#: src/components/Claims/Claims.tsx
+msgid "Positive funding fees are automatically claimed when you change your position size or adjust collateral."
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
 msgstr "做多基礎借貸因子"
@@ -9610,6 +9614,7 @@ msgstr "提取需要簽名，但此錢包無法提供，因此已停用該操作
 msgid "Join {0} users earning real yield"
 msgstr "加入 {0} 位用戶，賺取真實收益"
 
+#: src/components/Claims/ClaimsHistory.tsx
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Action"
@@ -9676,6 +9681,10 @@ msgstr "平倉前錢包收到"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "View results in Swap"
 msgstr "查看兌換中的結果"
+
+#: src/components/Claims/ClaimHistoryRow/ClaimCollateralHistoryRow.tsx
+msgid "Auto claimed funding fees"
+msgstr ""
 
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
@@ -11530,6 +11539,10 @@ msgstr "30天"
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
 msgstr "在圖表上顯示倉位"
+
+#: src/components/Claims/ClaimsHistory.tsx
+msgid "Unable to load claims history."
+msgstr ""
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Best return after fees, or instant when Paxos saves less than {minSaving}"
@@ -13924,6 +13937,7 @@ msgstr "推薦交易者"
 msgid "Arrives"
 msgstr "到帳時間"
 
+#: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Accrued"

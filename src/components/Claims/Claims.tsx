@@ -1,11 +1,20 @@
-import { Trans } from "@lingui/macro";
-import { useCallback, useState } from "react";
+import { t, Trans } from "@lingui/macro";
+import { useCallback, useMemo, useState } from "react";
 
-import { selectAccount, selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { isSolanaNetwork } from "config/chains";
+import { selectClaimsFundingFeesAccruedTotal } from "context/SyntheticsStateContext/selectors/claimsSelectors";
+import {
+  selectAccount,
+  selectChainId,
+  selectIsPositionsLoading,
+  selectPositionsInfoError,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useClaimCollateralHistory } from "domain/synthetics/claimHistory";
+import { useChainId } from "lib/chains";
 
 import { ClaimableCard } from "./ClaimableCard";
+import { ClaimableCardUI } from "./ClaimableCardUI";
 import { ClaimsHistory } from "./ClaimsHistory";
 import { SettleAccruedCard } from "./SettleAccruedCard";
 import { AccruedPositionPriceImpactRebateModal } from "../AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal";
@@ -17,17 +26,49 @@ import "./Claims.scss";
 
 const CLAIMS_HISTORY_PREFETCH_SIZE = 100;
 
-export function Claims({
-  isSettling,
-  setIsSettling,
-  setPendingTxns,
-  allowedSlippage,
-}: {
+type ClaimsProps = {
   isSettling: boolean;
   setIsSettling: (v: boolean) => void;
   setPendingTxns: (txns: any) => void;
   allowedSlippage: number;
-}) {
+};
+
+export function Claims(props: ClaimsProps) {
+  const { networkId } = useChainId();
+  return isSolanaNetwork(networkId) ? <SolanaFundingClaims /> : <EvmClaims {...props} />;
+}
+
+function SolanaFundingClaims() {
+  const account = useSelector(selectAccount);
+  const fundingFees = useSelector(selectClaimsFundingFeesAccruedTotal);
+  const isLoading = useSelector(selectIsPositionsLoading);
+  const positionsError = useSelector(selectPositionsInfoError);
+
+  const accruedUsd = isLoading || positionsError ? undefined : fundingFees;
+  const sections = useMemo(
+    () =>
+      [
+        {
+          usd: accruedUsd,
+          tooltipText: (
+            <Trans>
+              Positive funding fees are automatically claimed when you change your position size or adjust collateral.
+            </Trans>
+          ),
+        },
+      ] as const,
+    [accruedUsd]
+  );
+
+  return (
+    <div className="flex grow flex-col">
+      {account && <ClaimableCardUI title={t`Accrued`} sections={sections} />}
+      <ClaimsHistory isSolana />
+    </div>
+  );
+}
+
+function EvmClaims({ isSettling, setIsSettling, setPendingTxns, allowedSlippage }: ClaimsProps) {
   const chainId = useSelector(selectChainId);
   const account = useSelector(selectAccount);
   const [isClaiming, setIsClaiming] = useState(false);

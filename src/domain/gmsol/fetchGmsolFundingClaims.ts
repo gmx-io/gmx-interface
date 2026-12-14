@@ -1,0 +1,82 @@
+import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
+import { GMSOL_GRAPHQL_URL } from "config/indexers";
+import { HttpClient } from "sdk/utils/http/http";
+
+type FundingEvent = {
+  id: string;
+  timestamp: string;
+  marketToken: string;
+  feesClaimableFundingFeeLongTokenAmount: string;
+  feesClaimableFundingFeeShortTokenAmount: string;
+  pricesLongMax: string;
+  pricesShortMax: string;
+};
+
+export type GmsolFundingClaim = FundingEvent & { signature?: string };
+
+// TransferOut::EXECUTED in the Store program.
+const TRANSFER_OUT_EXECUTED = "255";
+
+const client = new HttpClient(GMSOL_GRAPHQL_URL);
+
+async function query<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+  const result = await client.postJson<{ data?: T; errors?: { message: string }[] }>("", { query, variables });
+  if (result.errors?.length || !result.data) {
+    throw new Error(result.errors?.map(({ message }) => message).join("; ") || "Missing Solana funding claims");
+  }
+  return result.data;
+}
+
+export async function fetchGmsolFundingClaims({
+  owner,
+  limit,
+  cursor,
+  from,
+  to,
+  markets,
+}: {
+  owner: string;
+  limit: number;
+  cursor?: string;
+  from?: number;
+  to?: number;
+  markets?: string[];
+}): Promise<GmsolFundingClaim[]> {
+  // Keep the amount alternatives inside AND so SQD also applies the wallet and cursor filters.
+  const { tradeEvents } = await query<{ tradeEvents: FundingEvent[] }>(
+    `query FundingClaims($owner: String!, $store: String!, $limit: Int!, $cursor: String,
+                         $from: DateTime, $to: DateTime, $markets: [String!], $executed: String!) {
+      tradeEvents(limit: $limit, orderBy: id_DESC, where: {
+        AND: [
+          {user_eq: $owner, store_eq: $store, id_lt: $cursor, marketToken_in: $markets,
+           timestamp_gte: $from, timestamp_lte: $to, transferOutExecuted_eq: $executed}
+          {OR: [{feesClaimableFundingFeeLongTokenAmount_gt: "0"}, {feesClaimableFundingFeeShortTokenAmount_gt: "0"}]}
+        ]
+      }) {
+        id timestamp marketToken feesClaimableFundingFeeLongTokenAmount feesClaimableFundingFeeShortTokenAmount
+        pricesLongMax pricesShortMax
+      }
+    }`,
+    {
+      owner,
+      executed: TRANSFER_OUT_EXECUTED,
+      store: GMSOL_STORE_ADDRESS,
+      limit,
+      cursor,
+      from: from === undefined ? undefined : new Date(from * 1000).toISOString(),
+      to: to === undefined ? undefined : new Date(to * 1000).toISOString(),
+      markets: markets?.length ? markets : undefined,
+    }
+  );
+  if (!tradeEvents.length) return [];
+
+  // TradeEvent IDs identify instructions. Transaction signatures live on their instruction relations.
+  const { instructionRelations } = await query<{ instructionRelations: { innerId: string; txHash: string }[] }>(
+    `query FundingClaimSignatures($ids: [String!]!) {
+      instructionRelations(where: {innerId_in: $ids, innerType_eq: "TradeEvent"}) { innerId txHash }
+    }`,
+    { ids: tradeEvents.map(({ id }) => id) }
+  );
+  const signatures = new Map(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
+  return tradeEvents.map((event) => ({ ...event, signature: signatures.get(event.id) }));
+}

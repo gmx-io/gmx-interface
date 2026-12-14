@@ -7,16 +7,16 @@ import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 
 type Section = {
-  buttonText: ReactNode;
+  buttonText?: ReactNode;
   tooltipText: ReactNode;
-  onButtonClick: () => void;
-  usd: bigint;
+  onButtonClick?: () => void;
+  usd: bigint | undefined;
 };
 
 type Props = {
   title: string;
   style?: CSSProperties;
-  sections: Readonly<[Section, Section]>;
+  sections: Readonly<[Section, Section?]>;
 };
 
 export function ClaimableCardUI({ title, style, sections }: Props) {
@@ -28,9 +28,9 @@ export function ClaimableCardUI({ title, style, sections }: Props) {
       style={style}
     >
       <div className="text-[11px] font-medium uppercase text-typography-secondary">{title}</div>
-      <div className={cx("grid grid-cols-2")}>
+      <div className={cx("grid", section2 && "grid-cols-2")}>
         <Section title={t`Positive funding fees`} {...section1} />
-        <Section title={t`Price impact rebates`} {...section2} />
+        {section2 && <Section title={t`Price impact rebates`} {...section2} />}
       </div>
     </div>
   );
@@ -45,7 +45,7 @@ function Section({ buttonText, onButtonClick, tooltipText, title, usd }: Section
         first:pl-0 last:border-r-0 last:pr-0 max-xl:flex-col max-xl:items-start`}
     >
       <div className="flex flex-col gap-4">
-        <span className={cx("font-medium", { positive: usd > 0n })}>
+        <span className={cx("font-medium", { positive: usd !== undefined && usd > 0n })}>
           {tooltipText ? (
             <StandardTooltip
               handle={<DeltaUsdValue deltaUsd={usd} />}
@@ -58,11 +58,18 @@ function Section({ buttonText, onButtonClick, tooltipText, title, usd }: Section
         </span>
         <span className="text-body-small text-typography-secondary">{title}</span>
       </div>
-      <div className="max-xl:w-full">
-        <Button variant="secondary" disabled={usd <= 0} onClick={onButtonClick} className="max-xl:w-full">
-          {buttonText}
-        </Button>
-      </div>
+      {onButtonClick && (
+        <div className="max-xl:w-full">
+          <Button
+            variant="secondary"
+            disabled={usd === undefined || usd <= 0n}
+            onClick={onButtonClick}
+            className="max-xl:w-full"
+          >
+            {buttonText}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

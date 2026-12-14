@@ -7,6 +7,7 @@ import { useAccount } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useClaimCollateralHistory } from "domain/synthetics/claimHistory";
+import { useGmsolFundingHistory } from "domain/synthetics/claimHistory/useGmsolFundingHistory";
 import { useDateRange, useNormalizeDateRange } from "lib/dates";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useBreakpoints } from "lib/useBreakpoints";
@@ -39,7 +40,7 @@ type HistoryLayout = {
   rowHeights: number[];
 };
 
-export function ClaimsHistory() {
+export function ClaimsHistory({ isSolana = false }: { isSolana?: boolean }) {
   const chainId = useSelector(selectChainId);
   const account = useAccount();
   const { isMobile } = useBreakpoints();
@@ -49,18 +50,28 @@ export function ClaimsHistory() {
 
   const [fromTxTimestamp, toTxTimestamp] = useNormalizeDateRange(startDate, endDate);
 
-  const {
-    claimActions,
-    hasMorePages,
-    setPageIndex,
-    isLoading: isHistoryLoading,
-  } = useClaimCollateralHistory(chainId, {
+  const evmHistory = useClaimCollateralHistory(chainId, {
+    disabled: isSolana,
     pageSize: CLAIMS_HISTORY_PREFETCH_SIZE,
     fromTxTimestamp: fromTxTimestamp,
     toTxTimestamp: toTxTimestamp,
     eventName: eventNameFilter,
     marketAddresses: marketAddressesFilter,
   });
+  const solanaHistory = useGmsolFundingHistory({
+    owner: isSolana ? account : undefined,
+    pageSize: CLAIMS_HISTORY_PREFETCH_SIZE,
+    fromTxTimestamp,
+    toTxTimestamp,
+    marketAddresses: marketAddressesFilter,
+  });
+  const {
+    claimActions,
+    error,
+    hasMorePages,
+    setPageIndex,
+    isLoading: isHistoryLoading,
+  } = isSolana ? solanaHistory : evmHistory;
   const isConnected = Boolean(account);
   const isLoading = isConnected && isHistoryLoading;
 
@@ -131,36 +142,40 @@ export function ClaimsHistory() {
   const controls = (
     <div className="flex">
       <DateRangeSelect startDate={startDate} endDate={endDate} onChange={setDateRange} />
-      <Button
-        variant="ghost"
-        disabled={!account}
-        onClick={() => historyExport.setIsModalVisible(true)}
-        className="flex items-center gap-4"
-      >
-        <div className="size-16">
-          <DownloadIcon />
-        </div>
-        <span className="text-body-small font-medium">
-          <Trans>CSV</Trans>
-        </span>
-      </Button>
+      {!isSolana && (
+        <Button
+          variant="ghost"
+          disabled={!account}
+          onClick={() => historyExport.setIsModalVisible(true)}
+          className="flex items-center gap-4"
+        >
+          <div className="size-16">
+            <DownloadIcon />
+          </div>
+          <span className="text-body-small font-medium">
+            <Trans>CSV</Trans>
+          </span>
+        </Button>
+      )}
     </div>
   );
 
   return (
     <div className="flex grow flex-col bg-slate-900">
-      <HistoryExportModal
-        isVisible={historyExport.isModalVisible}
-        setIsVisible={historyExport.setIsModalVisible}
-        title={t`Export claims history`}
-        options={CLAIMS_EXPORT_OPTIONS}
-        isGenerating={historyExport.isGenerating}
-        activeFormat={historyExport.activeFormat}
-        progress={historyExport.progress}
-        error={historyExport.error}
-        onSelect={historyExport.start}
-        onCancel={historyExport.cancel}
-      />
+      {!isSolana && (
+        <HistoryExportModal
+          isVisible={historyExport.isModalVisible}
+          setIsVisible={historyExport.setIsModalVisible}
+          title={t`Export claims history`}
+          options={CLAIMS_EXPORT_OPTIONS}
+          isGenerating={historyExport.isGenerating}
+          activeFormat={historyExport.activeFormat}
+          progress={historyExport.progress}
+          error={historyExport.error}
+          onSelect={historyExport.start}
+          onCancel={historyExport.cancel}
+        />
+      )}
       <div className="flex items-center justify-between gap-8 pl-20 pr-8 pt-8">
         {!isMobile ? (
           <span className="text-body-medium font-medium">
@@ -172,7 +187,7 @@ export function ClaimsHistory() {
       </div>
       <div ref={resultsRef} aria-busy={isLoading} className="flex grow flex-col" style={loadingStyle}>
         <TableScrollFadeContainer disableScrollFade={isEmpty || isLoadingEmpty} className="flex grow flex-col">
-          {(!isEmpty || isLoading) && (
+          {(!isEmpty || isLoading) && (claimActions || !error) && (
             <table className={cx("ClaimsHistory-table table-fixed", { "!w-full": isLoadingEmpty })}>
               <colgroup>
                 <col className="ClaimsHistory-action-column" />
@@ -183,7 +198,11 @@ export function ClaimsHistory() {
                 <thead>
                   <TableTheadTr>
                     <TableTh className="w-[40%]">
-                      <ActionFilter value={eventNameFilter} onChange={setEventNameFilter} />
+                      {isSolana ? (
+                        <Trans>Action</Trans>
+                      ) : (
+                        <ActionFilter value={eventNameFilter} onChange={setEventNameFilter} />
+                      )}
                     </TableTh>
                     <TableTh className="w-[40%]">
                       <MarketFilter excludeSpotOnly value={marketAddressesFilter} onChange={setMarketAddressesFilter} />
@@ -205,18 +224,24 @@ export function ClaimsHistory() {
                   )
                 ) : (
                   currentPageData.map((claimAction) => (
-                    <ClaimHistoryRow key={claimAction.id} claimAction={claimAction} />
+                    <ClaimHistoryRow key={claimAction.id} claimAction={claimAction} isSolana={isSolana} />
                   ))
                 )}
               </tbody>
             </table>
           )}
 
-          {!isLoading && isEmpty && !hasFilters && (
+          {Boolean(error) && (
+            <div role="alert" className="px-20 py-12">
+              <Trans>Unable to load claims history.</Trans>
+            </div>
+          )}
+
+          {!error && !isLoading && isEmpty && !hasFilters && (
             <EmptyTableContent isLoading={false} isEmpty={isEmpty} emptyText={<Trans>No claims yet</Trans>} />
           )}
 
-          {!isLoading && isEmpty && hasFilters && (
+          {!error && !isLoading && isEmpty && hasFilters && (
             <EmptyTableContent
               isLoading={false}
               isEmpty={isEmpty}

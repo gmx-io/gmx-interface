@@ -23,10 +23,12 @@ const { state, setPageIndex } = vi.hoisted(() => ({
 
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   useAccount: () => state.account,
+  useMarketsInfoData: () => undefined,
 }));
 
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
   selectChainId: vi.fn(),
+  selectMarketsInfoError: vi.fn(),
 }));
 
 vi.mock("context/SyntheticsStateContext/utils", () => ({
