@@ -1,7 +1,10 @@
+import { formatUnits, parseUnits } from "viem";
+
 import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
-import { gmsolUsdToAppUsd } from "sdk/utils/gmsol/units";
+import { GMSOL_USD_DECIMALS } from "sdk/utils/gmsol/units";
 import { HttpClient } from "sdk/utils/http/http";
+import { USD_DECIMALS } from "sdk/utils/numbers";
 
 type FundingEvent = {
   id: string;
@@ -90,10 +93,10 @@ export async function fetchGmsolFundingClaimedUsd(owner: string) {
   do {
     const events = await fetchFundingEvents({ owner, limit, cursor });
     for (const event of events) {
-      claimedUsd += gmsolUsdToAppUsd(
-        BigInt(event.feesClaimableFundingFeeLongTokenAmount) * BigInt(event.pricesLongMax) +
-          BigInt(event.feesClaimableFundingFeeShortTokenAmount) * BigInt(event.pricesShortMax)
-      );
+      // GMTrade's summary uses the short-token leg and rounds each event to cents.
+      const shortTokenUsd = BigInt(event.feesClaimableFundingFeeShortTokenAmount) * BigInt(event.pricesShortMax);
+      const roundedUsd = Number(formatUnits(shortTokenUsd, GMSOL_USD_DECIMALS)).toFixed(2);
+      claimedUsd += parseUnits(roundedUsd, USD_DECIMALS);
     }
     const nextCursor = events.length === limit ? events[events.length - 1].id : undefined;
     if (nextCursor && nextCursor === cursor) throw new Error("Solana funding claims cursor did not advance");

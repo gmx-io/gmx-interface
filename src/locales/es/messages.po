@@ -9479,10 +9479,6 @@ msgstr "Las comisiones de financiación negativas reducen el margen y afectan al
 msgid "Permit signed for {0}"
 msgstr "Permiso firmado para {0}"
 
-#: src/components/Claims/Claims.tsx
-msgid "Total positive funding fees automatically claimed on Solana."
-msgstr ""
-
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"
 msgstr "Transacción fallida: proveedor no disponible"
@@ -14054,6 +14050,10 @@ msgstr "Código de referido actualizado"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "Aumente el margen de la posición"
+
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the market’s short token."
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

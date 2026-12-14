@@ -9479,10 +9479,6 @@ msgstr "음수 펀딩 수수료는 증거금을 줄이고 청산가에 영향을
 msgid "Permit signed for {0}"
 msgstr "{0}에 대한 허가가 서명되었습니다"
 
-#: src/components/Claims/Claims.tsx
-msgid "Total positive funding fees automatically claimed on Solana."
-msgstr ""
-
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"
 msgstr "거래 실패: 공급자를 사용할 수 없습니다"
@@ -14054,6 +14050,10 @@ msgstr "추천 코드가 업데이트되었습니다"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "포지션 증거금 늘리기"
+
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the market’s short token."
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

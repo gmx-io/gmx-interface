@@ -69,7 +69,8 @@ function SolanaFundingClaims() {
       [
         {
           usd: claimedError ? undefined : claimedUsd,
-          tooltipText: <Trans>Total positive funding fees automatically claimed on Solana.</Trans>,
+          showUsdWithoutSign: true,
+          tooltipText: <Trans>Automatically claimed funding fees in the market’s short token.</Trans>,
         },
       ] as const,
     [claimedError, claimedUsd]

@@ -4,9 +4,11 @@ import { CSSProperties, ReactNode, useCallback } from "react";
 
 import Button from "components/Button/Button";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
+import { UsdValue } from "components/NumericValue/UsdValue";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 
 type Section = {
+  showUsdWithoutSign?: boolean;
   buttonText?: ReactNode;
   tooltipText: ReactNode;
   onButtonClick?: () => void;
@@ -36,8 +38,21 @@ export function ClaimableCardUI({ title, style, sections }: Props) {
   );
 }
 
-function Section({ buttonText, onButtonClick, tooltipText, title, usd }: Section & { title: string }) {
+function Section({
+  buttonText,
+  onButtonClick,
+  showUsdWithoutSign,
+  tooltipText,
+  title,
+  usd,
+}: Section & { title: string }) {
   const renderTooltipContent = useCallback(() => tooltipText, [tooltipText]);
+
+  const amount = showUsdWithoutSign ? (
+    <UsdValue usd={usd} className="numbers" />
+  ) : (
+    <DeltaUsdValue deltaUsd={usd} className="numbers" />
+  );
 
   return (
     <div
@@ -45,15 +60,11 @@ function Section({ buttonText, onButtonClick, tooltipText, title, usd }: Section
         first:pl-0 last:border-r-0 last:pr-0 max-xl:flex-col max-xl:items-start`}
     >
       <div className="flex flex-col gap-4">
-        <span className={cx("font-medium", { positive: usd !== undefined && usd > 0n })}>
+        <span className={cx("font-medium", { positive: !showUsdWithoutSign && usd !== undefined && usd > 0n })}>
           {tooltipText ? (
-            <StandardTooltip
-              handle={<DeltaUsdValue deltaUsd={usd} />}
-              handleClassName="numbers"
-              renderContent={renderTooltipContent}
-            />
+            <StandardTooltip handle={amount} handleClassName="numbers" renderContent={renderTooltipContent} />
           ) : (
-            <DeltaUsdValue deltaUsd={usd} className="numbers" />
+            amount
           )}
         </span>
         <span className="text-body-small text-typography-secondary">{title}</span>

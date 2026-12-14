@@ -9479,10 +9479,6 @@ msgstr "Negative funding fees reduce margin and affect liquidation price."
 msgid "Permit signed for {0}"
 msgstr "Permit signed for {0}"
 
-#: src/components/Claims/Claims.tsx
-msgid "Total positive funding fees automatically claimed on Solana."
-msgstr "Total positive funding fees automatically claimed on Solana."
-
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"
 msgstr "Transaction failed: provider unavailable"
@@ -14054,6 +14050,10 @@ msgstr "Referral code updated"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "Increase the position's margin"
+
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the market’s short token."
+msgstr "Automatically claimed funding fees in the market’s short token."
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

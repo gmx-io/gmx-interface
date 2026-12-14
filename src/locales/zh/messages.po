@@ -9479,10 +9479,6 @@ msgstr "负资金费用会减少保证金并影响清算价格。"
 msgid "Permit signed for {0}"
 msgstr "{0} 的许可已签署"
 
-#: src/components/Claims/Claims.tsx
-msgid "Total positive funding fees automatically claimed on Solana."
-msgstr ""
-
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"
 msgstr "交易失败：提供者不可用"
@@ -14054,6 +14050,10 @@ msgstr "推荐码已更新"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "增加仓位保证金"
+
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the market’s short token."
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

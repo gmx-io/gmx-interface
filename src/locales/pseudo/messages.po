@@ -9479,10 +9479,6 @@ msgstr ""
 msgid "Permit signed for {0}"
 msgstr ""
 
-#: src/components/Claims/Claims.tsx
-msgid "Total positive funding fees automatically claimed on Solana."
-msgstr ""
-
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"
 msgstr ""
@@ -14053,6 +14049,10 @@ msgstr ""
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
+msgstr ""
+
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the market’s short token."
 msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
