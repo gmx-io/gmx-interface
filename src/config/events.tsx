@@ -54,7 +54,7 @@ export const appEventsData: EventData[] = [
     variant: "info",
     flagId: "showTradfiBatch2ArbitrumListing",
     chains: [ARBITRUM],
-    endDate: "17 Dec 2026, 23:59",
+    endDate: "22 Dec 2026, 23:59",
     title: "PALLADIUM, EWY and US100 markets added on Arbitrum",
     description: (
       <>
