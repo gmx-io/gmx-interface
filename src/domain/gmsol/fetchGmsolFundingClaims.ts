@@ -1,5 +1,6 @@
 import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
+import { gmsolUsdToAppUsd } from "sdk/utils/gmsol/units";
 import { HttpClient } from "sdk/utils/http/http";
 
 type FundingEvent = {
@@ -27,21 +28,16 @@ async function query<T>(query: string, variables: Record<string, unknown>): Prom
   return result.data;
 }
 
-export async function fetchGmsolFundingClaims({
-  owner,
-  limit,
-  cursor,
-  from,
-  to,
-  markets,
-}: {
+type FundingClaimsQuery = {
   owner: string;
   limit: number;
   cursor?: string;
   from?: number;
   to?: number;
   markets?: string[];
-}): Promise<GmsolFundingClaim[]> {
+};
+
+async function fetchFundingEvents({ owner, limit, cursor, from, to, markets }: FundingClaimsQuery) {
   // Keep the amount alternatives inside AND so SQD also applies the wallet and cursor filters.
   const { tradeEvents } = await query<{ tradeEvents: FundingEvent[] }>(
     `query FundingClaims($owner: String!, $store: String!, $limit: Int!, $cursor: String,
@@ -68,6 +64,11 @@ export async function fetchGmsolFundingClaims({
       markets: markets?.length ? markets : undefined,
     }
   );
+  return tradeEvents;
+}
+
+export async function fetchGmsolFundingClaims(params: FundingClaimsQuery): Promise<GmsolFundingClaim[]> {
+  const tradeEvents = await fetchFundingEvents(params);
   if (!tradeEvents.length) return [];
 
   // TradeEvent IDs identify instructions. Transaction signatures live on their instruction relations.
@@ -79,4 +80,25 @@ export async function fetchGmsolFundingClaims({
   );
   const signatures = new Map(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
   return tradeEvents.map((event) => ({ ...event, signature: signatures.get(event.id) }));
+}
+
+export async function fetchGmsolFundingClaimedUsd(owner: string) {
+  const limit = 500;
+  let cursor: string | undefined;
+  let claimedUsd = 0n;
+
+  do {
+    const events = await fetchFundingEvents({ owner, limit, cursor });
+    for (const event of events) {
+      claimedUsd += gmsolUsdToAppUsd(
+        BigInt(event.feesClaimableFundingFeeLongTokenAmount) * BigInt(event.pricesLongMax) +
+          BigInt(event.feesClaimableFundingFeeShortTokenAmount) * BigInt(event.pricesShortMax)
+      );
+    }
+    const nextCursor = events.length === limit ? events[events.length - 1].id : undefined;
+    if (nextCursor && nextCursor === cursor) throw new Error("Solana funding claims cursor did not advance");
+    cursor = nextCursor;
+  } while (cursor);
+
+  return claimedUsd;
 }

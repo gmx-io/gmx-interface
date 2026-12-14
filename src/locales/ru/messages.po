@@ -7679,6 +7679,10 @@ msgstr "Не может исполниться: пул {poolName} закрыт �
 msgid "Toros"
 msgstr "Toros"
 
+#: src/components/Claims/Claims.tsx
+msgid "Auto Claimed"
+msgstr ""
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Select market"
 msgstr "Выбрать рынок"
@@ -9474,6 +9478,10 @@ msgstr "Отрицательные комиссии финансирования
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
 msgstr "Разрешение подписано для {0}"
+
+#: src/components/Claims/Claims.tsx
+msgid "Total positive funding fees automatically claimed on Solana."
+msgstr ""
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"

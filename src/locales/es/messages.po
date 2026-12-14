@@ -7679,6 +7679,10 @@ msgstr "No puede ejecutarse: el pool {poolName} está cerrado a nuevo tamaño. C
 msgid "Toros"
 msgstr "Toros"
 
+#: src/components/Claims/Claims.tsx
+msgid "Auto Claimed"
+msgstr ""
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Select market"
 msgstr "Seleccionar mercado"
@@ -9474,6 +9478,10 @@ msgstr "Las comisiones de financiación negativas reducen el margen y afectan al
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
 msgstr "Permiso firmado para {0}"
+
+#: src/components/Claims/Claims.tsx
+msgid "Total positive funding fees automatically claimed on Solana."
+msgstr ""
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"

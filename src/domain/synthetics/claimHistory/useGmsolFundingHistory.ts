@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 
 import { useMarketsInfoData } from "context/SyntheticsStateContext/hooks/globalsHooks";
@@ -110,4 +111,15 @@ export function useGmsolFundingHistory({
     pageIndex: size,
     setPageIndex: setSize,
   };
+}
+
+export function useGmsolFundingClaimedUsd(owner: string | undefined) {
+  return useSWR(
+    owner ? ["gmsolFundingClaimedUsd", owner] : null,
+    async ([, wallet]) => {
+      const { fetchGmsolFundingClaimedUsd } = await import("domain/gmsol/fetchGmsolFundingClaims");
+      return fetchGmsolFundingClaimedUsd(wallet);
+    },
+    { refreshInterval: 60_000 }
+  );
 }

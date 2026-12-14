@@ -11,6 +11,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useClaimCollateralHistory } from "domain/synthetics/claimHistory";
+import { useGmsolFundingClaimedUsd } from "domain/synthetics/claimHistory/useGmsolFundingHistory";
 import { useChainId } from "lib/chains";
 
 import { ClaimableCard } from "./ClaimableCard";
@@ -25,6 +26,7 @@ import { SettleAccruedFundingFeeModal } from "../SettleAccruedFundingFeeModal/Se
 import "./Claims.scss";
 
 const CLAIMS_HISTORY_PREFETCH_SIZE = 100;
+const CLAIMS_CARDS_CLASS_NAME = "flex w-full max-lg:flex-col lg:[&>*:not(:last-child)]:border-r-1/2";
 
 type ClaimsProps = {
   isSettling: boolean;
@@ -44,8 +46,10 @@ function SolanaFundingClaims() {
   const isLoading = useSelector(selectIsPositionsLoading);
   const positionsError = useSelector(selectPositionsInfoError);
 
+  const { data: claimedUsd, error: claimedError } = useGmsolFundingClaimedUsd(account);
+
   const accruedUsd = isLoading || positionsError ? undefined : fundingFees;
-  const sections = useMemo(
+  const accruedSections = useMemo(
     () =>
       [
         {
@@ -60,9 +64,25 @@ function SolanaFundingClaims() {
     [accruedUsd]
   );
 
+  const claimedSections = useMemo(
+    () =>
+      [
+        {
+          usd: claimedError ? undefined : claimedUsd,
+          tooltipText: <Trans>Total positive funding fees automatically claimed on Solana.</Trans>,
+        },
+      ] as const,
+    [claimedError, claimedUsd]
+  );
+
   return (
     <div className="flex grow flex-col">
-      {account && <ClaimableCardUI title={t`Accrued`} sections={sections} />}
+      {account && (
+        <div className={CLAIMS_CARDS_CLASS_NAME}>
+          <ClaimableCardUI title={t`Accrued`} sections={accruedSections} />
+          <ClaimableCardUI title={t`Auto Claimed`} sections={claimedSections} />
+        </div>
+      )}
       <ClaimsHistory isSolana />
     </div>
   );
@@ -133,7 +153,7 @@ function EvmClaims({ isSettling, setIsSettling, setPendingTxns, allowedSlippage 
             <Trans>Loading...</Trans>
           </div>
         )}
-        <div className="flex w-full max-lg:flex-col lg:[&>*:not(:last-child)]:border-r-1/2">
+        <div className={CLAIMS_CARDS_CLASS_NAME}>
           {account && !isLoading && (
             <SettleAccruedCard
               onSettleClick={handleSettleClick}
