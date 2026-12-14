@@ -127,6 +127,7 @@ async function checkRecord({
   legacyTrackExecution,
   session,
   emit,
+  automatic = false,
 }: {
   lease: GmsolOrderSubmission;
   record: PendingGmsolSubmission;
@@ -135,6 +136,7 @@ async function checkRecord({
   legacyTrackExecution: boolean | undefined;
   session: ActiveSolanaSession;
   emit: Emit;
+  automatic?: boolean;
 }): Promise<PendingGmsolSubmission | undefined> {
   let checked: PendingGmsolSubmission | undefined;
   let ctx: GmsolOrderTxnCtx | undefined;
@@ -149,17 +151,18 @@ async function checkRecord({
           step: {
             ...step,
             operation: pending.operation,
-            trackExecution: pending.trackExecution ?? legacyTrackExecution ?? false,
+            trackExecution: pending.trackExecution ?? (!automatic && (legacyTrackExecution ?? false)),
             entries: [],
             titles: [],
           },
           transaction: undefined,
         };
-        emit(events(ctx).Submitted());
+        if (!automatic) emit(events(ctx).Submitted());
       },
     });
     const signature = result.signatures[0];
-    if (!ctx || !checked) return undefined;
+    if (!ctx || !checked || (automatic && !lease.isActive())) return undefined;
+    if (automatic) emit(events(ctx).Submitted());
     emit(
       events({ ...ctx, transaction: { index: 0, count: 1 } }).Confirmed({
         signature,
@@ -169,19 +172,34 @@ async function checkRecord({
     );
     return signature === record.signature && lease.isActive() ? checked : undefined;
   } catch (error) {
-    if (ctx) emit(events(ctx).Error(error));
+    if (ctx && (!automatic || lease.isActive())) {
+      if (automatic) emit(events(ctx).Submitted());
+      emit(events(ctx).Error(error));
+    }
     return undefined;
   }
 }
 
+// A wallet session survives trading route remounts. Manual checks can always retry.
+const automaticallyCheckedSignatures = new WeakMap<ActiveSolanaSession, Set<string>>();
+
 /** A stale status button is a read, never a request to submit the current form. */
-export async function checkGmsolOrderTxn(params: SubmitParams): Promise<boolean> {
+export async function checkGmsolOrderTxn(params: SubmitParams, { automatic = false } = {}): Promise<boolean> {
   const session = solanaActiveSession.getSession();
   if (!session || getIsGmsolOrderSubmitting()) return false;
   const record = getPendingGmsolSubmission(session.owner);
   if (!record) return false;
+  let checkedSignatures = automaticallyCheckedSignatures.get(session);
+  if (automatic && checkedSignatures?.has(record.signature)) return false;
   const lease = params.acquire({ owner: session.owner, holder: "check" });
   if (!lease) return false;
+  if (automatic) {
+    if (!checkedSignatures) {
+      checkedSignatures = new Set();
+      automaticallyCheckedSignatures.set(session, checkedSignatures);
+    }
+    checkedSignatures.add(record.signature);
+  }
   const dispatch = getEventDispatch(params);
   try {
     const confirmed = await checkRecord({
@@ -192,6 +210,7 @@ export async function checkGmsolOrderTxn(params: SubmitParams): Promise<boolean>
       step: { index: 0, count: 1 },
       legacyTrackExecution: params.legacyTrackExecution,
       emit: dispatch.emit,
+      automatic,
     });
     return confirmed !== undefined && ownsConfirmedRecord(confirmed, params);
   } finally {

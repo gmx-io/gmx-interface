@@ -279,8 +279,19 @@ describe("Solana order sender contract", () => {
     expect(boundary.status).not.toHaveBeenCalled();
     restoring.unmount();
 
+    const response = Promise.withResolvers<typeof confirmed>();
+    boundary.status.mockReturnValueOnce(response.promise);
     const recovered = mount({ recoverPendingOnConnect: true });
+    await waitFor(() => expect(recovered.result.current.pendingSubmission?.isChecking).toBe(true));
+    expect(boundary.toast).not.toHaveBeenCalled();
+    await act(async () => response.resolve(confirmed));
     await waitFor(() => expect(recovered.result.current.pendingSubmission).toBeUndefined());
+    const toastId = boundary.toast.mock.calls.at(-1)?.[1]?.toastId;
+    expect(gmsolOrderNotifications.getNotification(toastId)).toMatchObject({
+      submission: "submitted",
+      signatures: [signature],
+      trackExecution: true,
+    });
     expect(boundary.status).toHaveBeenCalledOnce();
     expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     expect(boundary.sign).not.toHaveBeenCalled();
@@ -294,9 +305,13 @@ describe("Solana order sender contract", () => {
     } else {
       boundary.status.mockRejectedValueOnce(new Error("RPC unavailable"));
     }
+    const first = mount({ recoverPendingOnConnect: true });
+    const session = solanaActiveSession.getSession();
+    await waitFor(() => expect(first.result.current.pendingSubmission?.isChecking).toBe(false));
+    first.unmount();
     const view = mount({ recoverPendingOnConnect: true });
-    await waitFor(() => expect(view.result.current.pendingSubmission?.isChecking).toBe(false));
-    view.rerender();
+    expect(solanaActiveSession.getSession()).toBe(session);
+    expect(view.result.current.pendingSubmission?.isChecking).toBe(false);
     expect(boundary.status).toHaveBeenCalledOnce();
     expect(getPendingGmsolSubmission(owner)?.signature).toBe(signature);
 
@@ -310,6 +325,20 @@ describe("Solana order sender contract", () => {
     expect(boundary.sign).not.toHaveBeenCalled();
     expect(boundary.broadcast).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, false, true])(
+    "uses the saved execution policy for automatic recovery: %s",
+    async (trackExecution) => {
+      store({ origin: "tradebox", trackExecution });
+      const view = mount({ recoverPendingOnConnect: true, tradeboxIsMarket: true });
+      await waitFor(() => expect(view.result.current.pendingSubmission).toBeUndefined());
+      const toastId = boundary.toast.mock.calls.at(-1)?.[1]?.toastId;
+      expect(gmsolOrderNotifications.getNotification(toastId)).toMatchObject({
+        submission: "submitted",
+        trackExecution: trackExecution === true,
+      });
+    }
+  );
 
   it("leaves the previous wallet's record intact when its automatic check completes after switching", async () => {
     const response = Promise.withResolvers<typeof confirmed>();

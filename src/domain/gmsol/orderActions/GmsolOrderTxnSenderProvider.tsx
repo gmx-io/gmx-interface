@@ -427,7 +427,8 @@ export function GmsolOrderTxnSenderProvider({
       getSubmission({
         origin: pending.origin ?? OrderTxnOrigin.Tradebox,
         target: { positionKey: pending.positionKey, orderKey: pending.orderKey },
-      })
+      }),
+      { automatic: true }
     ).catch(reportCallbackError);
   }, [activeSession, getSubmission, isWalletReady, owner, recoverPendingOnConnect]);
 
