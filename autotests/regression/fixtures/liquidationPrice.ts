@@ -16,7 +16,7 @@ import type { RawMarketConfig, RawMarketValues } from "../../../sdk/src/utils/ma
 import { hydrateMarketInfo, mergeMarketsConfigValues } from "../../../sdk/src/utils/markets/utils";
 import { basisPointsToFloat, deserializeBigIntsInObject } from "../../../sdk/src/utils/numbers/utils";
 import type { ApiPositionInfo } from "../../../sdk/src/utils/positions/types";
-import { getLiquidationPrice, getPositionInfo } from "../../../sdk/src/utils/positions/utils";
+import { getLiquidationPrice } from "../../../sdk/src/utils/positions/utils";
 import { fetchApiTokenPrices, parseApiTokenPrices } from "../../../sdk/src/utils/prices/api";
 import type { UserReferralInfo } from "../../../sdk/src/utils/referrals/types";
 import { decodeReferralCode } from "../../../sdk/src/utils/referrals/utils";
@@ -171,7 +171,7 @@ export async function recordPositionRows(page: Page, live: LiveAccounts, account
 
     return (apiPosition: object) => {
       const position = deserializeBigIntsInObject(apiPosition, { handleInts: true }) as ApiPositionInfo;
-      const rows: ApiPositionInfo[] = [];
+      const rows: (ApiPositionInfo & { proDiscountFactor: bigint; trackingCollateral: boolean })[] = [];
       for (const marketsInfo of marketStates) {
         const rawMarketInfo = marketsInfo[position.marketAddress];
         if (!rawMarketInfo) continue;
@@ -195,31 +195,36 @@ export async function recordPositionRows(page: Page, live: LiveAccounts, account
             position.collateralTokenAddress === marketInfo.longToken.address
               ? marketInfo.longToken
               : marketInfo.shortToken;
-          if (proDiscountFactor > 0n || getIsTokenTrackingPrice(collateralToken, marketInfo.indexToken)) {
-            const info = getPositionInfo({
-              position,
-              marketInfo,
-              minCollateralUsd,
-              userReferralInfo,
-              proDiscountFactor,
-            });
-            rows.push(info);
-            continue;
-          }
+          const trackingCollateral = getIsTokenTrackingPrice(collateralToken, marketInfo.indexToken);
           const toUsd = (amount: bigint) =>
             convertToUsd(amount, collateralToken.decimals, collateralToken.prices.minPrice)!;
+          const collateralUsd = toUsd(position.collateralAmount);
+          const pendingFundingFeesUsd = toUsd(position.fundingFeeAmount);
           const liquidationPrice = getLiquidationPrice({
             ...position,
             marketInfo,
             collateralToken,
-            collateralUsd: toUsd(position.collateralAmount),
-            pendingFundingFeesUsd: toUsd(position.fundingFeeAmount),
+            collateralUsd,
+            pendingFundingFeesUsd,
             minCollateralUsd,
             userReferralInfo,
             proDiscountFactor,
             cappedPnlHistory: position,
           });
-          rows.push({ ...position, liquidationPrice });
+          // These rows reprice the raw collateral and funding amounts at the prices the page received.
+          // Size, entry and borrowing fees still come directly from /v1/positions.
+          const repriced =
+            proDiscountFactor > 0n || trackingCollateral
+              ? {
+                  collateralUsd,
+                  pendingFundingFeesUsd,
+                  remainingCollateralUsd: collateralUsd - position.pendingBorrowingFeesUsd - pendingFundingFeesUsd,
+                  markPrice: position.isLong
+                    ? marketInfo.indexToken.prices.minPrice
+                    : marketInfo.indexToken.prices.maxPrice,
+                }
+              : undefined;
+          rows.push({ ...position, ...repriced, liquidationPrice, proDiscountFactor, trackingCollateral });
         }
       }
       return rows;
