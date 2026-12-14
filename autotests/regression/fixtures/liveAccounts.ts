@@ -30,12 +30,12 @@ import type { ApiPositionInfo } from "../../../sdk/src/utils/positions/types";
 import type { ApiOrderInfo } from "../../../sdk/src/utils/orders/types";
 import type { StakingPowerResponse } from "../../../sdk/src/utils/staking/types";
 import { readRegressionIndexers, readRegressionGlvs } from "./deploymentConfig";
-import { findLiquidationBoundary } from "./liquidationBoundary";
+import { findLiquidationBoundary, isBoundaryProfile, type BoundaryProfile } from "./liquidationBoundary";
 import { selectFinancialAccount, type FinancialProfile, type FinancialEvidence } from "./liveFinancialAccounts";
 
 export type LiveProfile =
   | "position"
-  | "liquidationBoundary"
+  | BoundaryProfile
   | "keepLeverage"
   | "order"
   | "staking"
@@ -149,7 +149,10 @@ const fields: Record<Exclude<LiveProfile, FinancialProfile>, string> = {
   referral: "referralCodeOwners(limit:20,orderBy:updatedAtTimestamp_DESC) { owner id }",
   position:
     'positions(limit: 20, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, sizeInUsd_gt: "100000000000000000000000000000000"}) { account positionKey }',
-  liquidationBoundary: `positions(limit: 20, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, isLong_eq: true, sizeInUsd_gt: "${30n * 10n ** 30n}", sizeInUsd_lt: "${170n * 10n ** 30n}"}) { account positionKey }`,
+  liquidationBoundary: `positions(limit: 60, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, isLong_eq: true, collateralToken_in: STABLE_TOKENS, sizeInUsd_gt: "${5n * 10n ** 30n}"}) { account positionKey }`,
+  liquidationLeverageLong:
+    'positions(limit: 40, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, isLong_eq: true, collateralToken_not_in: STABLE_TOKENS, sizeInUsd_gt: "0"}) { account positionKey }',
+  liquidationLeverageShort: `positions(limit: 40, orderBy: sizeInUsd_DESC, where: {isSnapshot_eq: false, isLong_eq: false, collateralToken_in: STABLE_TOKENS, sizeInUsd_gt: "${250n * 10n ** 30n}"}) { account positionKey }`,
   keepLeverage:
     'positions(limit: 20, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, sizeInUsd_gt: "100000000000000000000000000000000"}) { account positionKey }',
   order:
@@ -178,6 +181,8 @@ const entities: Record<Exclude<LiveProfile, FinancialProfile>, string> = {
   position: "positions",
   keepLeverage: "positions",
   liquidationBoundary: "positions",
+  liquidationLeverageLong: "positions",
+  liquidationLeverageShort: "positions",
   order: "orders",
   tpsl: "tradeActions",
   transfers: "multichainFundingSendEvents",
@@ -232,13 +237,19 @@ export class LiveAccounts {
     let pool = this.candidates.get(profile);
     const fresh = profile === "history" || profile === "claims" || profile === "fees";
     if (!pool || fresh || Date.now() - Date.parse(pool.at) > 300_000) {
-      const selection =
+      let selection =
         profile === "glv"
           ? fields.glv.replace(
               "where: {",
               `where: {glvAddress_in: ${JSON.stringify(readRegressionGlvs(this.chainId))},`
             )
           : fields[profile].replace("TRANSFER_CUTOFF", String(transferCutoff()));
+      if (selection.includes("STABLE_TOKENS")) {
+        const stable = getTokens(this.chainId)
+          .filter((token) => token.isStable)
+          .map((token) => token.address);
+        selection = selection.replace("STABLE_TOKENS", JSON.stringify(stable));
+      }
       const endpoint =
         profile === "gm"
           ? readRegressionIndexers("syntheticsStats").endpoints.get(
@@ -274,10 +285,7 @@ export class LiveAccounts {
             )
           ),
           key:
-            profile === "position" ||
-            profile === "liquidationBoundary" ||
-            profile === "accrued" ||
-            profile === "keepLeverage"
+            profile === "position" || isBoundaryProfile(profile) || profile === "accrued" || profile === "keepLeverage"
               ? String(row.positionKey)
               : profile === "order"
                 ? String(row.id)
@@ -317,14 +325,21 @@ export class LiveAccounts {
       this.candidates.set(profile, pool);
     }
     let checked = 0;
-    for (const row of pool.rows.slice(0, 12)) {
+    let fallback: LiveAccount | undefined;
+    for (const row of isBoundaryProfile(profile) ? pool.rows : pool.rows.slice(0, 12)) {
+      if (fallback && checked >= 16) break;
       checked++;
-      // Choose ordinary externally owned accounts.
-      const code = await this.rpc.getCode({ address: row.account });
-      if (code && code !== "0x") continue;
-      const verified = await this.verify(profile, row);
+      let verified: Partial<LiveAccount> | undefined;
+      try {
+        const code = await this.rpc.getCode({ address: row.account });
+        if (code && code !== "0x") continue;
+        verified = await this.verify(profile, row);
+      } catch (error) {
+        if (fallback) return fallback;
+        throw error;
+      }
       if (!verified) continue;
-      return {
+      const account: LiveAccount = {
         ...row,
         ...verified,
         profile,
@@ -334,7 +349,11 @@ export class LiveAccounts {
         indexerHeight: pool.height,
         candidateNumber: checked,
       };
+      // Prefer a short whose exit impact offsets pending impact. Some markets have no such position.
+      if (profile !== "liquidationLeverageShort" || verified.liquidationBoundary?.exitOffsetsPending) return account;
+      fallback ??= account;
     }
+    if (fallback) return fallback;
     this.candidates.delete(profile);
     throw new Error(
       `LIVE_DATA_UNAVAILABLE: no current ${profile} account among ${checked} checked indexer candidates on ${this.chainId}; no mock fallback`
@@ -349,16 +368,11 @@ export class LiveAccounts {
       );
       return result.periodAccountStats.some((account) => getAddress(account.id) === row.account) ? {} : undefined;
     }
-    if (
-      profile === "position" ||
-      profile === "liquidationBoundary" ||
-      profile === "accrued" ||
-      profile === "keepLeverage"
-    ) {
+    if (profile === "position" || isBoundaryProfile(profile) || profile === "accrued" || profile === "keepLeverage") {
       const positions = await fetchApiPositionsInfo(this, { address: row.account });
       const position = positions.find((p) => p.contractKey === row.key && p.sizeInUsd > 0n);
-      if (profile === "liquidationBoundary" && position) {
-        const liquidationBoundary = await findLiquidationBoundary(this, position);
+      if (isBoundaryProfile(profile) && position) {
+        const liquidationBoundary = await findLiquidationBoundary(this, position, profile);
         return liquidationBoundary ? { position, liquidationBoundary } : undefined;
       }
       if (profile === "accrued" && (position?.pendingClaimableFundingFeesUsd ?? 0n) < 10n ** 29n) return;

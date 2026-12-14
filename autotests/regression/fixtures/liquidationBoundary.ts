@@ -17,15 +17,28 @@ import {
 } from "../../../sdk/src/utils/tokens/utils";
 import type { LiveAccounts } from "./liveAccounts";
 
+export type BoundaryProfile = "liquidationBoundary" | "liquidationLeverageLong" | "liquidationLeverageShort";
+
+export function isBoundaryProfile(profile: string): profile is BoundaryProfile {
+  return (
+    profile === "liquidationBoundary" || profile === "liquidationLeverageLong" || profile === "liquidationLeverageShort"
+  );
+}
+
 /** Select by Reader verdicts before seeing the UI or the SDK liquidation price. */
-export async function findLiquidationBoundary(live: LiveAccounts, position: ApiPositionInfo) {
+export async function findLiquidationBoundary(live: LiveAccounts, position: ApiPositionInfo, profile: BoundaryProfile) {
   const { chainId } = live;
   const market = MARKETS[chainId][getAddress(position.marketAddress)];
-  if (!market || !position.isLong || !getToken(chainId, position.collateralTokenAddress).isStable) return;
+  if (!market) return;
+  const { isLong } = position;
+  const collateral = getToken(chainId, position.collateralTokenAddress);
   const index = getToken(chainId, convertTokenAddress(chainId, market.indexTokenAddress, "wrapped"));
+  const tracking = getIsEquivalentTokens(collateral, index) || getIsTokenTrackingPrice(collateral, index);
+  if (profile === "liquidationLeverageLong" ? !tracking : !collateral.isStable) return;
   const [{ prices }, blockNumber] = await Promise.all([fetchApiTokenPrices(live), live.rpc.getBlockNumber()]);
   const pricesFor = (address: string) => prices[address] ?? prices[convertTokenAddress(chainId, address, "native")];
-  const mark = pricesFor(index.address)?.minPrice;
+  const indexPrices = pricesFor(index.address);
+  const mark = isLong ? indexPrices?.minPrice : indexPrices?.maxPrice;
   if (!mark || !pricesFor(market.longTokenAddress) || !pricesFor(market.shortTokenAddress)) return;
   const pricesAt = (address: string, price: bigint) => {
     const token = getToken(chainId, address);
@@ -65,24 +78,36 @@ export async function findLiquidationBoundary(live: LiveAccounts, position: ApiP
         args: [...key, marketTokens, marketPrices(price), true, true] as const,
       })),
     });
-  const adverse = mark / 2n;
+  const adverse = isLong ? mark / 2n : mark * 4n;
   const [[atMark, , threshold], [atAdverse]] = await probe([mark, adverse]);
-  if (atMark || !atAdverse || threshold.minCollateralUsd <= threshold.minCollateralUsdForLeverage) return;
+  if (atMark || !atAdverse) return;
+  const floorDominates = threshold.minCollateralUsd > threshold.minCollateralUsdForLeverage;
+  if (
+    profile === "liquidationBoundary"
+      ? !floorDominates
+      : threshold.minCollateralUsdForLeverage <= threshold.minCollateralUsd
+  )
+    return;
 
   // isPositionLiquidatable charges stored fees. Bound fees accrued since the update to one basis point
-  // of the notional at the adverse price, independently of the displayed liquidation price.
-  const [{ position: stored, fees }, borrowingFactor, fundingPerSize] = await live.rpc.multicall({
+  // of the minimum notional in the bracket, independently of the displayed liquidation price.
+  const [{ position: stored, fees, executionPriceResult }, borrowingFactor, fundingPerSize] = await live.rpc.multicall({
     blockNumber,
     allowFailure: false,
     contracts: [
       { ...reader, functionName: "getPositionInfo", args: [...key, marketPrices(mark), 0n, zeroAddress, true] },
-      { ...store, args: [cumulativeBorrowingFactorKey(marketTokens.marketToken, true)] },
+      { ...store, args: [cumulativeBorrowingFactorKey(marketTokens.marketToken, isLong)] },
       {
         ...store,
         args: [
           hashData(
             ["bytes32", "address", "address", "bool"],
-            [hashString("FUNDING_FEE_AMOUNT_PER_SIZE"), marketTokens.marketToken, position.collateralTokenAddress, true]
+            [
+              hashString("FUNDING_FEE_AMOUNT_PER_SIZE"),
+              marketTokens.marketToken,
+              position.collateralTokenAddress,
+              isLong,
+            ]
           ) as Hex,
         ],
       },
@@ -98,7 +123,20 @@ export async function findLiquidationBoundary(live: LiveAccounts, position: ApiP
     fees.borrowing.borrowingFeeUsd -
     storedBorrowing +
     (fees.funding.fundingFeeAmount - storedFunding) * pricesAt(position.collateralTokenAddress, mark).min;
-  if (pendingFeesUsd > (sizeInTokens * pricesAt(index.address, adverse).min) / 10_000n) return;
+  const feePriceDelta = roundUpDivision(pendingFeesUsd * 10n ** BigInt(index.decimals), BigInt(sizeInTokens));
+  if (feePriceDelta > (isLong ? adverse : mark) / 10_000n) return;
   const liquidatableAt = async (prices: bigint[]) => (await probe(prices)).map(([liquidatable]) => liquidatable);
-  return { blockNumber, mark, adverse, visualMultiplier: index.visualMultiplier ?? 1, liquidatableAt };
+  return {
+    blockNumber,
+    mark,
+    adverse,
+    feePriceDelta,
+    indexMinPrice: indexPrices.minPrice,
+    collateralMovesWithIndex: tracking,
+    exitOffsetsPending:
+      executionPriceResult.priceImpactUsd > sizeInUsd / 10_000n &&
+      executionPriceResult.proportionalPendingImpactUsd < -(sizeInUsd / 10_000n),
+    visualMultiplier: index.visualMultiplier ?? 1,
+    liquidatableAt,
+  };
 }

@@ -352,45 +352,51 @@ test(
   }
 );
 
-test.describe("Reader liquidation boundary", () => {
-  test.use({ liveProfile: "liquidationBoundary" });
+for (const liveProfile of ["liquidationBoundary", "liquidationLeverageLong", "liquidationLeverageShort"] as const) {
+  test.describe(liveProfile, () => {
+    test.use({ liveProfile });
 
-  test(
-    "5.21 the displayed liquidation price brackets a confirmed Reader transition",
-    { tag: "@avalanche" },
-    async ({ page, liveAccount, liveWallet }, testInfo) => {
-      const boundary = liveAccount.liquidationBoundary!;
-      await liveWallet.connect(page);
-      const cell = positionRow(page, liveAccount).getByRole("cell").nth(6);
-      await expect(cell).toHaveText(/^\s*\$\s*[\d,]+(?:\.\d+)?\s*$/, { timeout: 45_000 });
-      const display = (await cell.innerText()).replace(/[$,\s]/g, "");
-      const multiplier = BigInt(boundary.visualMultiplier);
-      const price = parseUnits(display, USD_DECIMALS) / multiplier;
-      const decimals = calculateDisplayDecimals(boundary.mark, USD_DECIMALS, boundary.visualMultiplier);
-      expect(display.split(".")[1]?.length ?? 0).toBe(decimals);
-      const tick = 10n ** BigInt(USD_DECIMALS - decimals) / multiplier;
-      // Allow one display tick and five basis points for live fees and the oracle spread.
-      const delta = tick + price / 2000n;
-      expect(price).toBeGreaterThan(delta);
-      expect(price - delta).toBeLessThan(boundary.mark);
-      expect(price + delta).toBeGreaterThan(boundary.adverse);
-      const states = await boundary.liquidatableAt([price - delta, price + delta]);
-      await testInfo.attach("reader-liquidation-boundary", {
-        contentType: "application/json",
-        body: JSON.stringify({
-          block: String(boundary.blockNumber),
-          position: liveAccount.key,
-          mark: String(boundary.mark),
-          adverse: String(boundary.adverse),
-          displayed: display,
-          delta: String(delta),
-          states,
-        }),
-      });
-      expect(states, "Reader at the lower and upper prices of a long").toEqual([true, false]);
-    }
-  );
-});
+    test(
+      "5.21 the displayed liquidation price brackets a confirmed Reader transition",
+      { tag: "@avalanche" },
+      async ({ page, liveAccount, liveWallet }, testInfo) => {
+        const boundary = liveAccount.liquidationBoundary!;
+        await liveWallet.connect(page);
+        const cell = positionRow(page, liveAccount).getByRole("cell").nth(6);
+        await expect(cell).toHaveText(/^\s*\$\s*[\d,]+(?:\.\d+)?\s*$/, { timeout: 45_000 });
+        const display = (await cell.innerText()).replace(/[$,\s]/g, "");
+        const multiplier = BigInt(boundary.visualMultiplier);
+        const price = parseUnits(display, USD_DECIMALS) / multiplier;
+        const decimals = calculateDisplayDecimals(boundary.indexMinPrice, USD_DECIMALS, boundary.visualMultiplier);
+        expect(display.split(".")[1]?.length ?? 0).toBe(decimals);
+        const tick = 10n ** BigInt(USD_DECIMALS - decimals) / multiplier;
+        const delta = tick + boundary.feePriceDelta + price / 10_000n;
+        expect(price).toBeGreaterThan(delta);
+        const isLong = liveAccount.position!.isLong;
+        expect(price - delta).toBeLessThan(isLong ? boundary.mark : boundary.adverse);
+        expect(price + delta).toBeGreaterThan(isLong ? boundary.adverse : boundary.mark);
+        const states = await boundary.liquidatableAt([price - delta, price + delta]);
+        await testInfo.attach("reader-liquidation-boundary", {
+          contentType: "application/json",
+          body: JSON.stringify({
+            block: String(boundary.blockNumber),
+            position: liveAccount.key,
+            mark: String(boundary.mark),
+            adverse: String(boundary.adverse),
+            isLong,
+            collateralMovesWithIndex: boundary.collateralMovesWithIndex,
+            exitOffsetsPending: boundary.exitOffsetsPending,
+            pendingFeePriceDelta: String(boundary.feePriceDelta),
+            displayed: display,
+            delta: String(delta),
+            states,
+          }),
+        });
+        expect(states, "Reader at the lower and upper prices").toEqual([isLong, !isLong]);
+      }
+    );
+  });
+}
 
 test("8.04 live position: PnL in USD and percent follows new position responses without a reload", async ({
   page,
