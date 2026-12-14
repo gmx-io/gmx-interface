@@ -1,7 +1,7 @@
 import { plural, t } from "@lingui/macro";
 import isEqual from "lodash/isEqual";
 import noop from "lodash/noop";
-import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useLatest } from "react-use";
 import useSWR, { mutate } from "swr";
 
@@ -140,12 +140,14 @@ export function GmsolOrderTxnSenderProvider({
   balances,
   selectedMarketAddress,
   tradeboxIsMarket,
+  recoverPendingOnConnect = false,
   children,
 }: {
   globals: OrderGlobals;
   balances: Balances;
   selectedMarketAddress: string | undefined;
   tradeboxIsMarket: boolean;
+  recoverPendingOnConnect?: boolean;
   children: ReactNode;
 }) {
   const wallet = useSolanaWalletSession();
@@ -383,7 +385,7 @@ export function GmsolOrderTxnSenderProvider({
   });
 
   const getSubmission = useCallback(
-    ({ origin, target }: Pick<OrderBatch, "origin" | "target">, callback = notify) => ({
+    ({ origin, target }: { origin: GmsolSubmissionOrigin; target: OrderBatch["target"] }, callback = notify) => ({
       origin,
       target,
       acquire,
@@ -403,6 +405,32 @@ export function GmsolOrderTxnSenderProvider({
     [getSubmission, owner]
   );
   const isWalletReady = Boolean(owner && !wallet.isRestoring);
+  const recoveredSession = useRef<ActiveSolanaSession>();
+  useEffect(() => {
+    if (
+      !recoverPendingOnConnect ||
+      !isWalletReady ||
+      !owner ||
+      activeSession?.owner !== owner ||
+      !solanaActiveSession.getIsCurrent(activeSession) ||
+      recoveredSession.current === activeSession
+    ) {
+      return;
+    }
+    recoveredSession.current = activeSession;
+    // A remount during an in-page submission or check leaves recovery to that operation.
+    if (getIsGmsolOrderSubmitting()) return;
+    const pending = getPendingGmsolSubmission(owner);
+    if (!pending) return;
+
+    void checkGmsolOrderTxn(
+      getSubmission({
+        origin: pending.origin ?? OrderTxnOrigin.Tradebox,
+        target: { positionKey: pending.positionKey, orderKey: pending.orderKey },
+      })
+    ).catch(reportCallbackError);
+  }, [activeSession, getSubmission, isWalletReady, owner, recoverPendingOnConnect]);
+
   const signer = wallet.signTransaction;
   const authority = useMemo(
     () => ({ session: activeSession, signer, owner, ready: isWalletReady, retired: false }),

@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { getBase58Decoder } from "@solana/kit";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useContext, useLayoutEffect, useState, type ComponentProps, type PropsWithChildren } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -179,6 +179,7 @@ function mount({
   userAccount,
   preparedWallet,
   tradeboxIsMarket = false,
+  recoverPendingOnConnect = false,
   walletOwner = owner,
   setPay,
   onSenderLayout,
@@ -192,6 +193,7 @@ function mount({
   userAccount?: "loading" | Error;
   preparedWallet?: { hasUser: boolean; tokenMints: string[] };
   tradeboxIsMarket?: boolean;
+  recoverPendingOnConnect?: boolean;
   walletOwner?: string;
   setPay?: (address: string) => void;
   onSenderLayout?: () => void;
@@ -234,6 +236,7 @@ function mount({
               balances={walletBalances}
               selectedMarketAddress={undefined}
               tradeboxIsMarket={tradeboxIsMarket}
+              recoverPendingOnConnect={recoverPendingOnConnect}
               {...state}
             >
               {setPay && <TradeboxPay setPay={setPay} />}
@@ -270,6 +273,64 @@ afterEach(() => {
 });
 
 describe("Solana order sender contract", () => {
+  it("checks an already confirmed transaction when the wallet finishes restoring", async () => {
+    store({ origin: "tradebox", trackExecution: true });
+    const restoring = mount({ isRestoring: true, recoverPendingOnConnect: true });
+    expect(boundary.status).not.toHaveBeenCalled();
+    restoring.unmount();
+
+    const recovered = mount({ recoverPendingOnConnect: true });
+    await waitFor(() => expect(recovered.result.current.pendingSubmission).toBeUndefined());
+    expect(boundary.status).toHaveBeenCalledOnce();
+    expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    expect(boundary.sign).not.toHaveBeenCalled();
+    expect(boundary.broadcast).not.toHaveBeenCalled();
+  });
+
+  it.each(["processed", "rpc error"] as const)("keeps manual recovery after an automatic %s result", async (result) => {
+    store({ origin: "tradebox" });
+    if (result === "processed") {
+      boundary.status.mockResolvedValueOnce({ value: [{ ...confirmed.value[0], confirmationStatus: "processed" }] });
+    } else {
+      boundary.status.mockRejectedValueOnce(new Error("RPC unavailable"));
+    }
+    const view = mount({ recoverPendingOnConnect: true });
+    await waitFor(() => expect(view.result.current.pendingSubmission?.isChecking).toBe(false));
+    view.rerender();
+    expect(boundary.status).toHaveBeenCalledOnce();
+    expect(getPendingGmsolSubmission(owner)?.signature).toBe(signature);
+
+    await act(async () => {
+      expect(
+        await view.result.current.pendingSubmission?.check({ origin: OrderTxnOrigin.Tradebox, target: noKey })
+      ).toBe(true);
+    });
+    expect(boundary.status).toHaveBeenCalledTimes(2);
+    expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    expect(boundary.sign).not.toHaveBeenCalled();
+    expect(boundary.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("leaves the previous wallet's record intact when its automatic check completes after switching", async () => {
+    const response = Promise.withResolvers<typeof confirmed>();
+    boundary.status.mockReturnValueOnce(response.promise);
+    store({ origin: "tradebox" });
+    const original = mount({ recoverPendingOnConnect: true });
+    await waitFor(() => expect(boundary.status).toHaveBeenCalledOnce());
+    original.unmount();
+    const next = mount({ walletOwner: wsol.address, recoverPendingOnConnect: true });
+
+    await act(async () => {
+      response.resolve(confirmed);
+      await response.promise;
+    });
+    expect(getPendingGmsolSubmission(owner)?.signature).toBe(signature);
+    expect(next.result.current.pendingSubmission).toBeUndefined();
+    expect(boundary.status).toHaveBeenCalledOnce();
+    expect(boundary.sign).not.toHaveBeenCalled();
+    expect(boundary.broadcast).not.toHaveBeenCalled();
+  });
+
   it("leaves Connect to the disconnected form but blocks a restoring wallet, without ever requesting a signature", async () => {
     for (const [isRestoring, expected] of [
       [false, undefined],
