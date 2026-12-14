@@ -1,18 +1,22 @@
+import { t } from "@lingui/macro";
+
 import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { createSelector } from "context/SyntheticsStateContext/utils";
+import { buildTradeboxIncreaseParams, buildTradeboxTriggerParams } from "domain/synthetics/orders/tradeboxOrderBatch";
 import { OrderType } from "sdk/utils/orders/types";
 import {
   buildDecreaseOrderPayload,
   buildIncreaseOrderPayload,
   buildSwapOrderPayload,
   buildTwapOrdersPayloads,
-  DecreasePositionOrderParams,
-  IncreasePositionOrderParams,
+  type CommonOrderParams,
   SwapOrderParams,
 } from "sdk/utils/orderTransactions";
+import { TradeMode } from "sdk/utils/trade/types";
 import { getIsValidTwapParams } from "sdk/utils/twap";
 
 import {
+  selectAccount,
   selectChainId,
   selectIsAutoCancelTPSLEnabled,
   selectMaxAutoCancelOrders,
@@ -29,17 +33,40 @@ import {
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxMarketAddress,
   selectTradeboxMarketInfo,
+  selectTradeboxSelectedPosition,
   selectTradeboxSelectedPositionKey,
   selectTradeboxSwapAmounts,
   selectTradeboxToTokenAddress,
   selectTradeboxTradeFlags,
+  selectTradeboxTradeMode,
   selectTradeboxTradeRatios,
   selectTradeboxTriggerPrice,
   selectTradeboxTwapDuration,
   selectTradeboxTwapNumberOfParts,
 } from "../tradeboxSelectors";
 
-export const selectTradeBoxCreateOrderParams = createSelector((q) => {
+// These fields disappear when a form is reduced to raw order params. Reject a stale quote rather than
+// reinterpreting a Limit as a fresh Market, or an empty route as a no-swap payment.
+export const selectTradeboxDraftError = createSelector((q): string | undefined => {
+  if (q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol") return undefined;
+  const { isIncrease, isTrigger, isMarket, isSwap } = q(selectTradeboxTradeFlags);
+  if (isSwap) return t`This order type is not supported on Solana`;
+  if (isTrigger) {
+    const position = q(selectTradeboxSelectedPosition);
+    return !position || position.account !== q(selectAccount) ? t`Select a position` : undefined;
+  }
+  if (!isIncrease) return t`This order type is not supported on Solana`;
+  const amounts = q(selectTradeboxIncreasePositionAmounts);
+  if (!amounts) return undefined;
+  if (amounts.swapStrategy.type !== "noSwap") return t`Pay with the selected collateral token`;
+  const isMatchingMode = isMarket
+    ? amounts.limitOrderType === undefined
+    : q(selectTradeboxTradeMode) === TradeMode.Limit && amounts.limitOrderType === OrderType.LimitIncrease;
+  return isMatchingMode ? undefined : t`This order type is not supported on Solana`;
+});
+
+export const selectTradeboxPrimaryOrder = createSelector((q) => {
+  if (q(selectTradeboxDraftError)) return undefined;
   const { isSwap, isIncrease } = q(selectTradeboxTradeFlags);
 
   if (isSwap) {
@@ -53,27 +80,24 @@ export const selectTradeBoxCreateOrderParams = createSelector((q) => {
   return q(selectTradeboxDecreaseOrderParams);
 });
 
-const selectCommonOrderParams = createSelector((q) => {
-  const signer = q(selectSigner);
-  const chainId = q(selectChainId);
-  const allowedSlippage = q(selectTradeboxAllowedSlippage);
-  const { isMarket } = q(selectTradeboxTradeFlags);
-  const executionFee = q(selectTradeboxExecutionFee);
-  const referralInfo = q(selectUserReferralInfo);
-
-  if (!executionFee) {
+const selectCommonOrderParams = createSelector((q): CommonOrderParams | undefined => {
+  const isGmsol = q(selectTradeboxMarketInfo)?.tradeMath === "gmsol";
+  const executionFee = isGmsol ? undefined : q(selectTradeboxExecutionFee);
+  const receiver = isGmsol ? q(selectAccount) : q(selectSigner)?.address;
+  if (isGmsol ? !receiver : !executionFee) {
     return undefined;
   }
 
   return {
-    receiver: signer?.address,
-    chainId,
-    executionFeeAmount: executionFee.feeTokenAmount,
-    executionGasLimit: executionFee.gasLimit,
-    referralCode: referralInfo?.referralCodeForTxn,
-    allowedSlippage: isMarket ? allowedSlippage : undefined,
+    receiver,
+    chainId: q(selectChainId),
+    executionFeeAmount: executionFee?.feeTokenAmount ?? 0n,
+    executionGasLimit: executionFee?.gasLimit ?? 0n,
+    referralCode: isGmsol ? undefined : q(selectUserReferralInfo)?.referralCodeForTxn,
+    allowedSlippage: q(selectTradeboxTradeFlags).isMarket ? q(selectTradeboxAllowedSlippage) : 0,
     autoCancel: false,
-    uiFeeReceiver: UI_FEE_RECEIVER_ACCOUNT,
+    uiFeeReceiver: isGmsol ? undefined : UI_FEE_RECEIVER_ACCOUNT,
+    validFromTime: 0n,
   };
 });
 
@@ -84,8 +108,7 @@ const selectTradeboxSwapOrderPayload = createSelector((q) => {
   const toTokenAddress = q(selectTradeboxToTokenAddress);
   const swapAmounts = q(selectTradeboxSwapAmounts);
   const { triggerRatio } = q(selectTradeboxTradeRatios);
-  const { isLimit, isMarket, isTwap } = q(selectTradeboxTradeFlags);
-  const allowedSlippage = q(selectTradeboxAllowedSlippage);
+  const { isLimit, isTwap } = q(selectTradeboxTradeFlags);
   const duration = q(selectTradeboxTwapDuration);
   const numberOfParts = q(selectTradeboxTwapNumberOfParts);
 
@@ -105,10 +128,7 @@ const selectTradeboxSwapOrderPayload = createSelector((q) => {
     swapPath: swapAmounts.swapStrategy.swapPathStats?.swapPath ?? [],
     triggerRatio: triggerRatio?.ratio ?? undefined,
     externalSwapQuote: swapAmounts.swapStrategy.externalSwapQuote,
-    allowedSlippage: isMarket ? allowedSlippage : 0,
     orderType,
-    validFromTime: 0n,
-    uiFeeReceiver: commonParams.uiFeeReceiver,
   };
 
   if (isTwap) {
@@ -116,13 +136,13 @@ const selectTradeboxSwapOrderPayload = createSelector((q) => {
       return undefined;
     }
 
-    return buildTwapOrdersPayloads(swapOrderParams, {
-      duration,
-      numberOfParts,
-    });
+    return {
+      params: swapOrderParams,
+      evmPayloads: buildTwapOrdersPayloads(swapOrderParams, { duration, numberOfParts }),
+    };
   }
 
-  return [buildSwapOrderPayload(swapOrderParams)];
+  return { params: swapOrderParams, evmPayloads: [buildSwapOrderPayload(swapOrderParams)] };
 });
 
 const selectTradeboxIncreaseOrderParams = createSelector((q) => {
@@ -132,14 +152,16 @@ const selectTradeboxIncreaseOrderParams = createSelector((q) => {
   const marketAddress = q(selectTradeboxMarketAddress);
   const collateralTokenAddress = q(selectTradeboxCollateralTokenAddress);
   const increaseAmounts = q(selectTradeboxIncreasePositionAmounts);
-  const { isLimit, isLong, isMarket, isTwap } = q(selectTradeboxTradeFlags);
-  const allowedSlippage = q(selectTradeboxAllowedSlippage);
+  const { isLimit, isLong, isTwap } = q(selectTradeboxTradeFlags);
+  const marketInfo = q(selectTradeboxMarketInfo);
+  const isGmsol = marketInfo?.tradeMath === "gmsol";
   const triggerPrice = q(selectTradeboxTriggerPrice);
   const duration = q(selectTradeboxTwapDuration);
   const numberOfParts = q(selectTradeboxTwapNumberOfParts);
 
   if (
     !commonParams ||
+    !marketInfo ||
     !fromTokenAddress ||
     !marketAddress ||
     !indexTokenAddress ||
@@ -149,41 +171,28 @@ const selectTradeboxIncreaseOrderParams = createSelector((q) => {
     return undefined;
   }
 
-  const orderType = increaseAmounts.limitOrderType ?? OrderType.MarketIncrease;
-
-  const increaseOrderParams: IncreasePositionOrderParams = {
-    ...commonParams,
-    payTokenAddress: fromTokenAddress,
-    payTokenAmount: increaseAmounts.initialCollateralAmount,
-    collateralTokenAddress: collateralTokenAddress,
-    swapPath: increaseAmounts.swapStrategy.swapPathStats?.swapPath ?? [],
-    externalSwapQuote: increaseAmounts.swapStrategy.externalSwapQuote,
-    sizeDeltaUsd: increaseAmounts.sizeDeltaUsd,
-    sizeDeltaInTokens: increaseAmounts.sizeDeltaInTokens,
-    collateralDeltaAmount: increaseAmounts.collateralDeltaAmount,
-    acceptablePrice: increaseAmounts.acceptablePrice,
-    triggerPrice: isLimit ? triggerPrice : undefined,
-    orderType,
-    isLong,
+  const params = buildTradeboxIncreaseParams({
+    commonParams,
     marketAddress,
     indexTokenAddress,
-    allowedSlippage: isMarket ? allowedSlippage : 0,
-    validFromTime: 0n,
-    uiFeeReceiver: commonParams.uiFeeReceiver,
-  };
+    collateralTokenAddress,
+    fromTokenAddress,
+    increaseAmounts,
+    isLong,
+    isLimit,
+    triggerPrice: isGmsol ? increaseAmounts.triggerPrice : triggerPrice,
+  });
+  if (isGmsol) return { params, evmPayloads: undefined };
 
   if (isTwap) {
     if (!getIsValidTwapParams(duration, numberOfParts)) {
       return undefined;
     }
 
-    return buildTwapOrdersPayloads(increaseOrderParams, {
-      duration,
-      numberOfParts,
-    });
+    return { params, evmPayloads: buildTwapOrdersPayloads(params, { duration, numberOfParts }) };
   }
 
-  return [buildIncreaseOrderPayload(increaseOrderParams)];
+  return { params, evmPayloads: [buildIncreaseOrderPayload(params)] };
 });
 
 const selectTradeboxDecreaseOrderParams = createSelector((q) => {
@@ -191,11 +200,7 @@ const selectTradeboxDecreaseOrderParams = createSelector((q) => {
   const marketInfo = q(selectTradeboxMarketInfo);
   const collateralTokenAddress: string | undefined = q(selectTradeboxCollateralTokenAddress);
   const decreaseAmounts = q(selectTradeboxDecreasePositionAmounts);
-  const selectedPositionKey = q(selectTradeboxSelectedPositionKey);
-  const maxAutoCancelOrders = q(selectMaxAutoCancelOrders);
-  const positionOrders = q(makeSelectOrdersByPositionKey(selectedPositionKey));
   const { isLong, isTwap } = q(selectTradeboxTradeFlags);
-  const isAutoCancelTPSLEnabled = q(selectIsAutoCancelTPSLEnabled);
 
   if (
     !commonParams ||
@@ -207,32 +212,22 @@ const selectTradeboxDecreaseOrderParams = createSelector((q) => {
     return undefined;
   }
 
-  const existingAutoCancelOrders = positionOrders.filter((order) => order.autoCancel);
-  const allowedAutoCancelOrdersNumber = isAutoCancelTPSLEnabled ? Number(maxAutoCancelOrders) : 0;
-  const autoCancelOrdersLimit = allowedAutoCancelOrdersNumber - existingAutoCancelOrders.length;
-
-  const decreaseOrderParams: DecreasePositionOrderParams = {
-    ...commonParams,
-    orderType: decreaseAmounts.triggerOrderType,
+  const isGmsol = marketInfo.tradeMath === "gmsol";
+  const autoCancel =
+    !isGmsol &&
+    !isTwap &&
+    q(selectIsAutoCancelTPSLEnabled) &&
+    Number(q(selectMaxAutoCancelOrders) ?? 0n) >
+      q(makeSelectOrdersByPositionKey(q(selectTradeboxSelectedPositionKey))).filter((order) => order.autoCancel).length;
+  const params = buildTradeboxTriggerParams({
+    commonParams,
     marketAddress: marketInfo.marketTokenAddress,
     indexTokenAddress: marketInfo.indexToken.address,
-    collateralTokenAddress: collateralTokenAddress,
-    collateralDeltaAmount: decreaseAmounts.collateralDeltaAmount ?? 0n,
-    receiveTokenAddress: collateralTokenAddress,
-    swapPath: [],
-    sizeDeltaUsd: decreaseAmounts.sizeDeltaUsd,
-    sizeDeltaInTokens: decreaseAmounts.sizeDeltaInTokens,
-    triggerPrice: decreaseAmounts.triggerPrice,
-    acceptablePrice: decreaseAmounts.acceptablePrice,
-    decreasePositionSwapType: decreaseAmounts.decreaseSwapType,
-    externalSwapQuote: undefined,
-    allowedSlippage: 0,
-    minOutputUsd: 0n,
+    collateralTokenAddress,
+    decreaseAmounts,
     isLong,
-    validFromTime: 0n,
-    uiFeeReceiver: commonParams.uiFeeReceiver,
-    autoCancel: !isTwap && autoCancelOrdersLimit > 0,
-  };
-
-  return [buildDecreaseOrderPayload(decreaseOrderParams)];
+    autoCancel,
+  });
+  if (!params) return undefined;
+  return { params, evmPayloads: isGmsol ? undefined : [buildDecreaseOrderPayload(params)] };
 });
