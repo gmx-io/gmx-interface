@@ -7,6 +7,7 @@ import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/se
 import { selectTradeboxSelectedPositionKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useSidecarEntries } from "domain/synthetics/sidecarOrders/useSidecarEntries";
+import { getAutoCancelOrdersCount } from "sdk/utils/orders";
 
 import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
 import ExternalLink from "components/ExternalLink/ExternalLink";
@@ -31,9 +32,7 @@ export function useMaxAutoCancelOrdersState({
     draftOrdersCount += sidecarEntries.filter((entry) => entry.txnType === "create").length;
   }
 
-  const existingAutoCancelOrders = useMemo(() => {
-    return positionOrders.filter((order) => order.autoCancel);
-  }, [positionOrders]);
+  const existingAutoCancelOrdersCount = useMemo(() => getAutoCancelOrdersCount(positionOrders), [positionOrders]);
 
   if (maxAutoCancelOrders === undefined || !isEnabledAutoCancel) {
     return {
@@ -44,7 +43,7 @@ export function useMaxAutoCancelOrdersState({
   }
 
   const allowedAutoCancelOrdersNumber = Number(maxAutoCancelOrders);
-  const autoCancelOrdersLimit = allowedAutoCancelOrdersNumber - existingAutoCancelOrders.length;
+  const autoCancelOrdersLimit = allowedAutoCancelOrdersNumber - existingAutoCancelOrdersCount;
   const showWarning = autoCancelOrdersLimit < draftOrdersCount;
 
   return {

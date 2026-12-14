@@ -325,6 +325,7 @@ export function SyntheticsStateContextProvider({
     marketsInfoData: marketsInfo.marketsInfoData,
     skipLocalReferralCode,
     tokensData: tokensDataResult.tokensData,
+    proDiscountFactor,
   });
 
   const ordersInfo = useOrdersInfoRequest(chainId, {

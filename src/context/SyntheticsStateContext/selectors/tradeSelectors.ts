@@ -506,6 +506,7 @@ export const makeSelectNextPositionValuesForIncrease = createSelectorFactory(
         }),
         selectPositionsInfoData,
         selectUserReferralInfo,
+        selectProDiscountFactor,
         selectFeeDiscountFactor,
       ],
       (
@@ -515,6 +516,7 @@ export const makeSelectNextPositionValuesForIncrease = createSelectorFactory(
         increaseAmounts,
         positionsInfoData,
         userReferralInfo,
+        proDiscountFactor,
         feeDiscountFactor
       ) => {
         const tradeFlags = createTradeFlags(tradeType, tradeMode);
@@ -549,6 +551,7 @@ export const makeSelectNextPositionValuesForIncrease = createSelectorFactory(
             minCollateralUsd,
             userReferralInfo,
             collateralPrice: increaseAmounts.collateralPrice,
+            proDiscountFactor,
             feeDiscountFactor,
           });
         }
@@ -634,6 +637,7 @@ export const makeSelectNextPositionValuesForDecrease = createSelectorFactory(
           isLong: tradeFlags.isLong,
           minCollateralUsd,
           userReferralInfo,
+          proDiscountFactor: q(selectProDiscountFactor),
           feeDiscountFactor: q(selectFeeDiscountFactor),
           priceImpactDiffUsd: decreaseAmounts.priceImpactDiffUsd,
           collateralPrice: decreaseAmounts.collateralPrice,

@@ -1,10 +1,14 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter, Route, useHistory, useParams } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getLeverageKey, getSyntheticsTradeOptionsKey } from "config/localStorage";
-import type { OrderInfo } from "domain/synthetics/orders";
+import { selectTradeboxSelectedOrderKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import { getOrderTradeboxKey, type OrderInfo } from "domain/synthetics/orders";
 import { createMockMarketInfo, createMockMarketsData, MOCK_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
+import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { BTC_ADDRESS, BTC_TOKEN, ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import { ARBITRUM, type NetworkId, SOLANA_NETWORK_ID } from "sdk/configs/chains";
 import { OrderType } from "sdk/utils/orders/types";
@@ -85,6 +89,29 @@ describe("useTradeboxState network isolation", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
+  });
+
+  it("selects the swap output as collateral and highlights the active increase order TRD-293", () => {
+    const order = {
+      account: MOCK_ACCOUNT,
+      orderType: OrderType.MarketIncrease,
+      isSwap: false,
+      isTwap: false,
+      isLong: true,
+      marketAddress: MOCK_MARKET_ADDRESS,
+      indexToken: ETH_TOKEN,
+      initialCollateralTokenAddress: USDC_ADDRESS,
+      initialCollateralToken: USDC_TOKEN,
+      swapPath: [MOCK_MARKET_ADDRESS],
+      targetCollateralToken: ETH_TOKEN,
+    } as OrderInfo;
+
+    renderTradebox(ARBITRUM);
+    act(() => tradebox.setActiveOrder(order));
+
+    expect(tradebox.collateralAddress).toBe(ETH_ADDRESS);
+    const state = { ...createMockSyntheticsState({ account: MOCK_ACCOUNT }), tradebox };
+    expect(getOrderTradeboxKey(order)).toBe(selectTradeboxSelectedOrderKey(state));
   });
 
   it("initializes collateral for fresh and restored position forms FESOL-15", () => {
@@ -230,4 +257,80 @@ describe("useTradeboxState network isolation", () => {
       expect(tradebox.leverageOption).toBe(10);
     }
   );
+});
+
+const LONG_TRADE_URL = ["/trade/long"];
+
+describe("useTradeboxState trade type url", () => {
+  let root: Root | undefined;
+  let history: ReturnType<typeof useHistory>;
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  });
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  // SyntheticsStateContextProvider reads useParams, so every router update re-renders the tradebox state owner
+  function RoutedHarness() {
+    useParams();
+    history = useHistory();
+    return <Harness networkId={ARBITRUM} />;
+  }
+
+  // lane priorities need a concurrent root, the legacy one renders every update synchronously
+  function renderRouted() {
+    const view = createRoot(document.createElement("div"));
+    root = view;
+    act(() =>
+      view.render(
+        <MemoryRouter initialEntries={LONG_TRADE_URL}>
+          <Route path="/trade/:tradeType?">
+            <RoutedHarness />
+          </Route>
+        </MemoryRouter>
+      )
+    );
+  }
+
+  it("replaces the url once when a type change lands on top of a pending tradebox update TRD-285", () => {
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: ETH_ADDRESS, market: MOCK_MARKET_ADDRESS });
+    renderRouted();
+    const replace = vi.spyOn(history, "replace");
+
+    // the sync update renders before the pending one, so React keeps its updater and runs it again on every later render
+    act(() => {
+      tradebox.setTradeMode(TradeMode.Limit);
+      flushSync(() => tradebox.setTradeType(TradeType.Short));
+    });
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(history.location.pathname).toBe("/trade/short");
+    expect(tradebox.tradeType).toBe(TradeType.Short);
+    expect(tradebox.tradeMode).toBe(TradeMode.Limit);
+    expect(readStoredTradeOptions(ARBITRUM)?.tradeType).toBe(TradeType.Short);
+  });
+
+  it("ignores setters kept past unmount TRD-285", () => {
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Long, indexTokenAddress: ETH_ADDRESS, market: MOCK_MARKET_ADDRESS });
+    renderRouted();
+    const { setTradeMode, setTradeType } = tradebox;
+    const replace = vi.spyOn(history, "replace");
+    act(() => root?.unmount());
+    root = undefined;
+    // a later instance saved its own form in the meantime
+    seedNetwork(ARBITRUM, { tradeType: TradeType.Short, indexTokenAddress: BTC_ADDRESS, market: BTC_MARKET_ADDRESS });
+    const saved = readStoredTradeOptions(ARBITRUM);
+
+    setTradeMode(TradeMode.Limit);
+    setTradeType(TradeType.Swap);
+
+    expect(readStoredTradeOptions(ARBITRUM)).toEqual(saved);
+    expect(replace).not.toHaveBeenCalled();
+  });
 });

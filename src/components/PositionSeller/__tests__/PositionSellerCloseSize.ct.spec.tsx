@@ -104,6 +104,23 @@ async function editAndSubmitAtOnce(page: Page, size: string, submit: Submit) {
 test.setTimeout(90_000);
 
 test.describe("Close position", () => {
+  test("a full market close that the keeper never executes keeps both TWAP exits", async ({ mount, page }) => {
+    const { chain, submitButton, typeSize } = await openCloseDialog(page, () =>
+      mount(<NetworkFeeSurfaceStory surface="close" hasTwapExit />)
+    );
+    await typeSize("2000", "Close Long");
+    await expect(page.getByText("After the position closes, cancel any remaining TWAP parts in Orders.")).toBeVisible();
+    await submitButton.click();
+    await expect.poll(() => chain.sentTransactions.length, { timeout: 40_000 }).toBe(1);
+
+    const data = chain.sentTransactions[0].data as Hex;
+    expect(getSizeDeltaUsd(data)).toBe(2000n * 10n ** 30n);
+    const batch = decodeFunctionData({ abi: ExchangeRouterAbi, data });
+    if (batch.functionName !== "multicall") throw new Error("Expected a close batch");
+    const calls = batch.args[0].map((call) => decodeFunctionData({ abi: ExchangeRouterAbi, data: call }));
+    expect(calls.filter((call) => call.functionName === "cancelOrder")).toEqual([]);
+  });
+
   for (const submit of ["Enter", "button"] as const) {
     test(`${submit} right after editing the size closes the size the field shows TRD-40`, async ({ mount, page }) => {
       // the story's position is a $2,000 long

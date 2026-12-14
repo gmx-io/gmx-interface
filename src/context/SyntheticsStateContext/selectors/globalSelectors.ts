@@ -147,6 +147,7 @@ export const selectPositiveFeePositionsSortedByUsd = createSelector((q) => {
  * This selector might return subaccount with approval signed for other chain and lead to errors
  */
 export const selectRawSubaccount = (s: SyntheticsState) => s.subaccountState.subaccount;
+export const selectIsLegacySubaccountActive = (s: SyntheticsState) => s.subaccountState.isLegacySubaccountActive;
 
 export const selectRawSubaccountForSettlementChainAction = createSelector((q) => {
   const rawSubaccount = q(selectRawSubaccount);

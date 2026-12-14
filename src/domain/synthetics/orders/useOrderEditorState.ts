@@ -2,19 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { USD_DECIMALS } from "config/factors";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import { isBoundaryAcceptablePrice } from "domain/prices";
 import { BN_ZERO, getBasisPoints, MaxUint256, parseValue } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { bigMath } from "sdk/utils/bigmath";
-import {
-  isIncreaseOrderType,
-  isStopIncreaseOrderType,
-  isStopLossOrderType,
-  isSwapOrderType,
-  isTriggerDecreaseOrderType,
-} from "sdk/utils/orders";
+import { isIncreaseOrderType, isSwapOrderType } from "sdk/utils/orders";
 import { applySlippageToPrice } from "sdk/utils/trade";
 
-import { getStoredTpSlTriggerPrice } from "./triggerPriceInput";
+import { getStoredTriggerPrice } from "./triggerPriceInput";
 import { EditingOrderState, OrderInfo, OrdersInfoData, PositionOrderInfo } from "./types";
 
 export type OrderEditorState = ReturnType<typeof useOrderEditorState>;
@@ -73,7 +68,7 @@ export function useOrderEditorState(ordersInfoData: OrdersInfoData | undefined) 
 
   const triggerPrice = useMemo(() => {
     const order = getByKey(ordersInfoData, editingOrderState?.orderKey);
-    const storedTriggerPrice = getStoredTpSlTriggerPrice(order, triggerPriceInputValue);
+    const storedTriggerPrice = getStoredTriggerPrice(order, triggerPriceInputValue);
 
     if (storedTriggerPrice !== undefined) {
       return storedTriggerPrice;
@@ -180,6 +175,9 @@ function useAcceptablePrice(
   }
 
   const [acceptablePriceImpactBps, setAcceptablePriceImpactBps] = useState(initialAcceptablePriceImpactBps);
+  const storedAcceptablePrice = (order as PositionOrderInfo | undefined)?.acceptablePrice?.toString();
+  // the stored impact is measured from the stored trigger, so a trigger changed elsewhere resets it too
+  const storedTriggerPrice = (order as PositionOrderInfo | undefined)?.triggerPrice?.toString();
 
   useEffect(() => {
     if (!order) {
@@ -194,35 +192,32 @@ function useAcceptablePrice(
     // Safety: when user opens edit modal while the request is still in progress
     // we want to force set value when the request is finished
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(order as PositionOrderInfo | undefined)?.acceptablePrice?.toString()]);
+  }, [storedAcceptablePrice, storedTriggerPrice]);
 
   let acceptablePrice = BN_ZERO;
-  if (order) {
-    if (isSwapOrder) {
-      acceptablePrice = BN_ZERO;
-    } else if (
-      isTriggerDecreaseOrderType(order.orderType) &&
-      triggerPrice === order.triggerPrice &&
-      acceptablePriceImpactBps === initialAcceptablePriceImpactBps
-    ) {
-      // Editing the receive mode must preserve the exact stored price, including protection set on another device.
-      acceptablePrice = (order as PositionOrderInfo).acceptablePrice;
-    } else if (isStopLossOrderType(order.orderType) || isStopIncreaseOrderType(order.orderType)) {
-      // For Stop Loss and Stop Market orders Acceptable Price is not applicable and set to 0 or MaxUnit256
-      acceptablePrice = (order as PositionOrderInfo).acceptablePrice;
-    } else if (!isSetAcceptablePriceImpactEnabled) {
-      const increaseOrderAcceptablePrice = order.isLong ? MaxUint256 : 0n;
-      const decreaseOrderAcceptablePrice = order.isLong ? 0n : MaxUint256;
-      acceptablePrice = isIncreaseOrderType(order.orderType)
-        ? increaseOrderAcceptablePrice
-        : decreaseOrderAcceptablePrice;
+  if (order && !isSwapOrder) {
+    const positionOrder = order as PositionOrderInfo;
+    const isIncrease = isIncreaseOrderType(order.orderType);
+    // without the setting the impact input is hidden, so a value left from another order must not count as an edit
+    const isImpactUntouched =
+      !isSetAcceptablePriceImpactEnabled || acceptablePriceImpactBps === initialAcceptablePriceImpactBps;
+    const isTriggerUntouched = triggerPrice === undefined || triggerPrice === positionOrder.triggerPrice;
+
+    if (isImpactUntouched && isTriggerUntouched) {
+      // an edit keeps the stored price: a bound set at creation, on another device or by another client
+      acceptablePrice = positionOrder.acceptablePrice;
+    } else if (isImpactUntouched && isBoundaryAcceptablePrice(positionOrder.acceptablePrice)) {
+      // no bound stays no bound; a stored 0 on a buy (or max on a sell) never executes, so this side's value is signed
+      acceptablePrice = isIncrease === order.isLong ? MaxUint256 : 0n;
+    } else if (isImpactUntouched && triggerPrice !== undefined && positionOrder.triggerPrice > 0n) {
+      // a moved trigger moves the stored bound by the same ratio, so the order can still execute at its new trigger
+      acceptablePrice = bigMath.mulDiv(positionOrder.acceptablePrice, triggerPrice, positionOrder.triggerPrice);
     } else {
-      const initialTriggerPrice = (order as PositionOrderInfo).triggerPrice;
       acceptablePrice = applySlippageToPrice(
         Number(acceptablePriceImpactBps),
-        triggerPrice ?? initialTriggerPrice,
-        order.isLong,
-        isIncreaseOrderType(order.orderType)
+        triggerPrice ?? positionOrder.triggerPrice,
+        isIncrease,
+        order.isLong
       );
     }
   }

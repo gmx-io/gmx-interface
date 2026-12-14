@@ -1,6 +1,10 @@
 import { useCallback } from "react";
 
-import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectChainId,
+  selectOrdersInfoData,
+  selectOrdersInfoError,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
@@ -12,6 +16,7 @@ import { useEthersSigner } from "lib/wallets/useEthersSigner";
 import type { OrderInfo } from "sdk/utils/orders/types";
 import { type BatchOrderTxnParams, getCancelOrderParams } from "sdk/utils/orderTransactions";
 
+import { fetchOrphanedTriggerOrdersToCancel } from "./orphanedTriggerOrders";
 import { sendBatchOrderTxn } from "./sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "./useOrderTxnCallbacks";
 
@@ -21,6 +26,8 @@ export function useSendCancelOrdersTxn() {
   const { provider } = useJsonRpcProvider(chainId);
   const { makeOrderTxnCallback } = useOrderTxnCallbacks();
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
+  const ordersInfoData = useSelector(selectOrdersInfoData);
+  const ordersInfoError = useSelector(selectOrdersInfoError);
 
   return useCallback(
     async ({ orders, collateralSymbol }: { orders: OrderInfo[]; collateralSymbol: string | undefined }) => {
@@ -28,17 +35,26 @@ export function useSendCancelOrdersTxn() {
         return undefined;
       }
 
+      const ordersToCancel = [
+        ...orders,
+        ...(await fetchOrphanedTriggerOrdersToCancel({
+          chainId,
+          cancelledOrders: orders,
+          ordersInfoData: ordersInfoError ? undefined : ordersInfoData,
+        })),
+      ];
+
       const batchParams: BatchOrderTxnParams = {
         createOrderParams: [],
         updateOrderParams: [],
-        cancelOrderParams: orders.flatMap(getCancelOrderParams),
+        cancelOrderParams: ordersToCancel.flatMap(getCancelOrderParams),
       };
 
       const { isGmxAccount, expressParams, unavailableGasPaymentToken } = await estimateOrdersActionExpressParams({
         signer,
         provider,
         batchParams,
-        orders,
+        orders: ordersToCancel,
       });
 
       if (
@@ -65,6 +81,14 @@ export function useSendCancelOrdersTxn() {
         isGmxAccount,
       });
     },
-    [chainId, estimateOrdersActionExpressParams, makeOrderTxnCallback, provider, signer]
+    [
+      chainId,
+      estimateOrdersActionExpressParams,
+      makeOrderTxnCallback,
+      ordersInfoData,
+      ordersInfoError,
+      provider,
+      signer,
+    ]
   );
 }

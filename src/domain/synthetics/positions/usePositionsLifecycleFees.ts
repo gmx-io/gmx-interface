@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 
 import { definedOrThrow } from "lib/guards";
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import type { PositionLifecycle, ProcessorStatus, TradeAction } from "sdk/codegen/subsquid";
 import { queryPaginated } from "sdk/utils/indexers";
@@ -17,21 +17,22 @@ import {
 import type { PositionInfo } from "./types";
 
 const POSITION_LIFECYCLES_QUERY = gql`
-  query PositionLifecycles($positionKeys: [String!]!, $chainId: String!) {
-    positionLifecycles(where: { id_in: $positionKeys }) {
+  query PositionLifecycles($positionKeys: [String!]!, $chainId: Int!, $processorStatusId: String!) {
+    positionLifecycles: PositionLifecycle(where: { chainId: { _eq: $chainId }, id: { _in: $positionKeys } }) {
       id
       currentLifecycleId
       isOpen
     }
-    processorStatusById(id: $chainId) {
+    processorStatusById: ProcessorStatus_by_pk(id: $processorStatusId) {
       lastParsedBlockTimestamp
     }
   }
 `;
 
 const LIFECYCLE_FEE_ROWS_QUERY = gql`
-  query LifecycleFeeRows($lifecycleIds: [String!]!, $toTimestamp: Int!, $limit: Int!, $offset: Int!) {
+  query LifecycleFeeRows($chainId: Int!, $lifecycleIds: [String!]!, $toTimestamp: Int!, $limit: Int!, $offset: Int!) {
     tradeActions(
+      chainId: $chainId
       where: { positionLifecycleId_in: $lifecycleIds, eventName_eq: "OrderExecuted", timestamp_lte: $toTimestamp }
       orderBy: [timestamp_ASC, id_ASC]
       limit: $limit
@@ -92,7 +93,7 @@ export async function fetchPositionsLifecycleFees({
   chainId: number;
   requests: PositionRequest[];
 }): Promise<PositionsLifecycleFees> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   definedOrThrow(client);
 
   const lifecyclesResult = await client.query<{
@@ -100,7 +101,11 @@ export async function fetchPositionsLifecycleFees({
     processorStatusById: Pick<ProcessorStatus, "lastParsedBlockTimestamp"> | null;
   }>({
     query: POSITION_LIFECYCLES_QUERY,
-    variables: { positionKeys: requests.map((request) => request.positionKey), chainId: String(chainId) },
+    variables: {
+      positionKeys: requests.map((request) => request.positionKey),
+      chainId,
+      processorStatusId: String(chainId),
+    },
     fetchPolicy: "no-cache",
   });
 
@@ -123,7 +128,7 @@ export async function fetchPositionsLifecycleFees({
       ? await queryPaginated<LifecycleFeeRow>(async (limit, offset) => {
           const result = await client.query<{ tradeActions: LifecycleFeeRow[] }>({
             query: LIFECYCLE_FEE_ROWS_QUERY,
-            variables: { lifecycleIds, toTimestamp: indexedUntilTimestamp, limit, offset },
+            variables: { chainId, lifecycleIds, toTimestamp: indexedUntilTimestamp, limit, offset },
             fetchPolicy: "no-cache",
           });
 
@@ -167,7 +172,7 @@ export function usePositionsLifecycleFees(
 
   const requestsKey = requests.map((request) => `${request.positionKey}:${request.lastTradeTimestamp}`).join(",");
 
-  const hasIndexer = Boolean(getSubsquidGraphClient(chainId));
+  const hasIndexer = Boolean(getEvmEnvioGraphClient(chainId));
   const [isPolling, setIsPolling] = useState(true);
 
   const { data } = useSWR<PositionsLifecycleFees>(

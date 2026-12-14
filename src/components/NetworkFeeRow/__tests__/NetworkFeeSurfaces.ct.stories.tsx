@@ -83,6 +83,7 @@ export type NetworkFeeSurface =
 
 export type NetworkFeeSurfaceStoryProps = {
   surface: NetworkFeeSurface;
+  hasTwapExit?: boolean;
   /** Express available (relay features + sponsored calls) and the Express setting on; off = Classic */
   express?: boolean;
   /** Classic with the relay features still on, as prod Arbitrum is */
@@ -323,7 +324,7 @@ function createLimitIncreaseOrder({
   return orderInfo;
 }
 
-function createFixtures(balances: BalanceShape): Fixtures {
+function createFixtures(balances: BalanceShape, hasTwapExit: boolean): Fixtures {
   const tokensData = buildTokensData(balances);
 
   const ethToken = tokensData[ETH_ADDRESS];
@@ -361,6 +362,24 @@ function createFixtures(balances: BalanceShape): Fixtures {
 
   const order = createLimitIncreaseOrder({ marketsInfoData, tokensData });
   const ordersInfoData: OrdersInfoData = { [order.key]: order };
+
+  if (hasTwapExit && !order.isSwap && !order.isTwap) {
+    const parts = [false, true].map((autoCancel, i) => ({
+      ...order,
+      key: "0x" + (i + 2).toString().repeat(64),
+      orderType: OrderType.LimitDecrease,
+      autoCancel,
+    }));
+    const group = {
+      ...parts[0],
+      key: "twap-exit",
+      isTwap: true as const,
+      twapId: "1",
+      numberOfParts: 2,
+      orders: parts,
+    };
+    ordersInfoData[group.key] = group;
+  }
 
   const rebate: RebateInfoItem = {
     factor: expandDecimals(1, 30),
@@ -554,6 +573,7 @@ function Surface({
 
 export function NetworkFeeSurfaceStory({
   surface,
+  hasTwapExit = false,
   express = false,
   classicWithRelay = false,
   multichain = false,
@@ -605,8 +625,8 @@ export function NetworkFeeSurfaceStory({
   const fixtures = useMemo(() => {
     const sharedBalances: Balances = zeroBalances ? "zero" : marginOnlyBalances ? "marginOnly" : "huge";
 
-    return createFixtures(balancesProp ?? { wallet: sharedBalances, gmxAccount: sharedBalances });
-  }, [balancesProp, marginOnlyBalances, zeroBalances]);
+    return createFixtures(balancesProp ?? { wallet: sharedBalances, gmxAccount: sharedBalances }, hasTwapExit);
+  }, [balancesProp, hasTwapExit, marginOnlyBalances, zeroBalances]);
 
   return (
     <CtAppProviders

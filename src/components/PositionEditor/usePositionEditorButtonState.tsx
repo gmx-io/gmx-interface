@@ -11,6 +11,7 @@ import {
   useTokensData,
   useUserReferralInfo,
   useFeeDiscountFactor,
+  useProDiscountFactor,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import {
   usePositionEditorPosition,
@@ -140,6 +141,7 @@ export function usePositionEditorButtonState(
   const routerAddress = getContract(chainId, "SyntheticsRouter");
   const userReferralInfo = useUserReferralInfo();
   const feeDiscountFactor = useFeeDiscountFactor();
+  const proDiscountFactor = useProDiscountFactor();
   const hasOutdatedUi = useHasOutdatedUi();
   const multipleWalletExtensionsChainError = useMultipleWalletExtensionsChainError();
   const position = usePositionEditorPosition();
@@ -417,13 +419,14 @@ export function usePositionEditorButtonState(
       position,
       minCollateralUsd,
       userReferralInfo,
+      proDiscountFactor,
       feeDiscountFactor,
     });
 
     const requiredDepositUsd = minRequiredCollateralUsd - position.collateralUsd;
 
     return requiredDepositUsd > 0 ? requiredDepositUsd : undefined;
-  }, [isDeposit, minCollateralUsd, position, userReferralInfo, feeDiscountFactor]);
+  }, [isDeposit, minCollateralUsd, position, userReferralInfo, proDiscountFactor, feeDiscountFactor]);
 
   const setMinDepositValue = useCallback(() => {
     if (minDepositUsd === undefined || !selectedCollateralToken) return;

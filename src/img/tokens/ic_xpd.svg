@@ -12,7 +12,7 @@
 <stop offset="1" stop-color="#A9ACB6"/>
 </linearGradient>
 <clipPath id="clip0_5529_13">
-<rect width="827" height="827" fill="white"/>
+<circle cx="413.5" cy="413.5" r="413.5" fill="white"/>
 </clipPath>
 <clipPath id="clip1_5529_13">
 <rect width="736" height="736" fill="white" transform="translate(46 46)"/>
