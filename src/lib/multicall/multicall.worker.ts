@@ -18,29 +18,52 @@ async function executeMulticall(
   request: MulticallRequestConfig<any>,
   abFlags: Record<string, boolean>,
   isLargeAccount: boolean,
-  debugState?: MulticallDebugState
+  debugState: MulticallDebugState | undefined,
+  signal: AbortSignal
 ) {
   const multicall = await Multicall.getInstance(chainId, abFlags);
 
-  return multicall?.call(providerUrls, request, isLargeAccount, debugState);
+  return multicall?.call(providerUrls, request, isLargeAccount, debugState, signal);
 }
+
+const abortControllers: Record<string, AbortController> = {};
 
 self.addEventListener("message", run);
 
 async function run(event: MessageEvent) {
+  if ("isCancel" in event.data) {
+    abortControllers[event.data.id]?.abort();
+    return;
+  }
+
   const { PRODUCTION_PREVIEW_KEY, chainId, providerUrls, request, id, abFlags, isLargeAccount, debugState } =
     event.data;
   // @ts-ignore
   self.PRODUCTION_PREVIEW_KEY = PRODUCTION_PREVIEW_KEY;
 
+  const abortController = new AbortController();
+  abortControllers[id] = abortController;
+
   try {
-    const result = await executeMulticall(chainId, providerUrls, request, abFlags, isLargeAccount, debugState);
+    const result = await executeMulticall(
+      chainId,
+      providerUrls,
+      request,
+      abFlags,
+      isLargeAccount,
+      debugState,
+      abortController.signal
+    );
 
     postMessage({
       id,
       result,
     });
   } catch (error) {
+    if (abortController.signal.aborted) {
+      return;
+    }
+
     postMessage({
       id,
       error: {
@@ -49,6 +72,8 @@ async function run(event: MessageEvent) {
         stack: error.stack,
       },
     });
+  } finally {
+    delete abortControllers[id];
   }
 }
 
