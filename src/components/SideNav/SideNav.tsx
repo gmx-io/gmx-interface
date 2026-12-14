@@ -28,6 +28,7 @@ import sparkleIcon from "img/sparkle.svg";
 import TradeIcon from "img/trade.svg?react";
 
 import { BottomMenuSection } from "./BottomMenuSection";
+import { WrappedNavEntry } from "components/Wrapped/tester/WrappedRoot"; // rewards-tester (wrapped)
 
 function SideNav({ className }: { className?: string }) {
   const [isCollapsed, setIsCollapsed] = useLocalStorageSerializeKey("is-side-nav-collapsed", false);
@@ -245,6 +246,8 @@ export function MenuSection({
             onClick={onMenuItemClick}
           />
         ))}
+      <WrappedNavEntry NavItem={NavItem} isCollapsed={isCollapsed} onMenuItemClick={onMenuItemClick} />{" "}
+      {/* rewards-tester (wrapped) */}
     </ul>
   );
 }

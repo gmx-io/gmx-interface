@@ -23,6 +23,7 @@ import { DelistingBanner } from "components/DelistingExitAnnouncements/Delisting
 import { useDelistingExitAnnouncements } from "components/DelistingExitAnnouncements/useDelistingExitAnnouncements";
 import { useTargetedAnnouncement } from "components/TargetedAnnouncement/useTargetedAnnouncement";
 import { UsdgPoolsAnnouncement } from "components/UsdgPoolsAnnouncement/UsdgPoolsAnnouncement";
+import { useWrappedTopRightMessages } from "components/Wrapped/tester/WrappedRoot"; // rewards-tester (wrapped)
 import { USDG_POOLS_ANNOUNCEMENT_CAMPAIGN } from "components/UsdgPoolsAnnouncement/usdgPoolsAnnouncementCampaign";
 
 import { useWhatsNewAnnouncements } from "./useWhatsNewAnnouncements";
@@ -69,6 +70,7 @@ function EvmAnnouncementToasts({
   const usdgPools = useTargetedAnnouncement(USDG_POOLS_ANNOUNCEMENT_CAMPAIGN);
   const balancerProgram = useTargetedAnnouncement(BALANCER_PROGRAM_ANNOUNCEMENT_CAMPAIGN);
   const whatsNew = useWhatsNewAnnouncements();
+  const wrappedMessages = useWrappedTopRightMessages(); // rewards-tester (wrapped)
 
   const isAnySourceLoading =
     isWalletInitializing ||
@@ -112,6 +114,7 @@ function EvmAnnouncementToasts({
   const appHints: TopRightMessage[] = [
     ...(appUpdate ? [appUpdate] : []),
     ...uiFlagEvents.filter((event) => !isOutageWarning(event)).map(toUiFlagEventMessage),
+    ...wrappedMessages, // rewards-tester (wrapped)
   ];
 
   const whatsNewMessages: TopRightMessage[] =
@@ -140,10 +143,12 @@ export function WhatsNewToastContainer() {
     }
     : undefined;
   const uiFlagEvents = useUiFlagEvents();
+  const wrappedMessages = useWrappedTopRightMessages(); // rewards-tester (wrapped)
   const solanaMessages: TopRightMessage[] = [
     ...uiFlagEvents.filter(isOutageWarning).map(toUiFlagEventMessage),
     ...(appUpdate ? [appUpdate] : []),
     ...uiFlagEvents.filter((event) => !isOutageWarning(event)).map(toUiFlagEventMessage),
+    ...wrappedMessages, // rewards-tester (wrapped)
   ];
 
   useEffect(() => {

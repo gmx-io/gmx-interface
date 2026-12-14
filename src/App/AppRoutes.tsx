@@ -33,6 +33,7 @@ import { GmxAccountModal } from "components/GmxAccountModal/GmxAccountModal";
 import { SettingsModal } from "components/SettingsModal/SettingsModal";
 import { closeAllTooltips } from "components/Tooltip/closeAllTooltips";
 import { WhatsNewToastContainer } from "components/WhatsNewToast/WhatsNewToastContainer";
+import { WrappedRoot } from "components/Wrapped/tester/WrappedRoot"; // rewards-tester (wrapped)
 
 import { MainRoutes } from "./MainRoutes";
 
@@ -165,6 +166,7 @@ export function AppRoutes() {
       {!isSolanaNetwork(networkId) && <EvmGlobalEffects />}
       <GmxAccountModal />
       <SettingsModal isSettingsVisible={isSettingsVisible} setIsSettingsVisible={setIsSettingsVisible} />
+      <WrappedRoot /> {/* rewards-tester (wrapped) */}
     </>
   );
 }
