@@ -133,7 +133,7 @@ function EvmClaims({ isSettling, setIsSettling, setPendingTxns, allowedSlippage 
             <Trans>Loading...</Trans>
           </div>
         )}
-        <div className={"flex w-full max-lg:flex-col"}>
+        <div className="flex w-full max-lg:flex-col lg:[&>*:not(:last-child)]:border-r-1/2">
           {account && !isLoading && (
             <SettleAccruedCard
               onSettleClick={handleSettleClick}
