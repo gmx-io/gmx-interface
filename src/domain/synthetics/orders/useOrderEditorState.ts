@@ -5,7 +5,7 @@ import type { NetworkId, SourceChainId } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import type { CloseSizeInputValue } from "domain/synthetics/trade/useCloseSizeInput";
-import { BN_ZERO, getBasisPoints, MaxUint256, parseValue } from "lib/numbers";
+import { BN_ZERO, formatAmount, getBasisPoints, MaxUint256, parseValue } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { getAddressKey, isSameAddress } from "sdk/utils/address";
 import { bigMath } from "sdk/utils/bigmath";
@@ -47,7 +47,14 @@ export function useOrderEditorState(
   const [cancellingOrdersKeys, setCancellingOrdersKeys] = useState<string[]>([]);
   const [editingOrderState, setEditingOrderState] = useState<EditingOrderState>();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [sizeInputValue, setSizeInputValue] = useState("");
+  const [sizeInput, setSizeInput] = useState<{ value: string; storedSizeUsd?: bigint }>();
+  const setSizeInputValue = useCallback((value: string | bigint) => {
+    if (typeof value === "bigint") {
+      setSizeInput({ value: formatAmount(value, USD_DECIMALS, 2), storedSizeUsd: value });
+    } else {
+      setSizeInput(value ? { value } : undefined);
+    }
+  }, []);
   const [closeSizeValue, setCloseSizeValue] = useState<CloseSizeInputValue>();
   const [customPriceImpactBps, setCustomPriceImpactBps] = useState<bigint>();
   const [triggerPriceInput, setTriggerPriceInput] = useState<{ value: string; storedPrice?: bigint }>();
@@ -108,7 +115,7 @@ export function useOrderEditorState(
         setCloseSizeValue(undefined);
         setCustomPriceImpactBps(undefined);
         setIsSubmitting(false);
-        setSizeInputValue("");
+        setSizeInput(undefined);
         setTriggerPriceInputValue("");
         _setTriggerRatioInputValue("");
         setIsReceiveSeparated(undefined);
@@ -241,7 +248,8 @@ export function useOrderEditorState(
       beginInitialization,
       closeSizeInputState,
       openedInitial: draft?.initial,
-      sizeInputValue,
+      sizeInputValue: sizeInput?.value ?? "",
+      storedSizeUsd: sizeInput?.storedSizeUsd,
       setSizeInputValue,
       triggerPriceInputValue,
       isTriggerPriceEdited,
@@ -278,7 +286,8 @@ export function useOrderEditorState(
     initialAcceptablePriceImpactBps,
     isSubmitting,
     setAcceptablePriceImpactBps,
-    sizeInputValue,
+    sizeInput,
+    setSizeInputValue,
     triggerPriceInputValue,
     isTriggerPriceEdited,
     setTriggerPriceInputValue,

@@ -23,6 +23,7 @@ import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState"
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD as FULL } from "domain/tpsl/utils";
 import { isPositionOrder } from "sdk/utils/orders";
+import { OrderType } from "sdk/utils/orders/types";
 
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
   useSettings: () => ({ showCloseSizeInTokens: false }),
@@ -111,6 +112,70 @@ function editor({
 }
 
 describe("order editor → neutral batch → Solana intent (offline)", () => {
+  it("keeps the precise limit increase size in a price-only edit and uses a manually edited size", () => {
+    const storedSize = 100n * usd + usd / 1_000n;
+    const rows = loadOrders(
+      makeApiOrder(orderKey, {
+        orderType: OrderType.LimitIncrease,
+        sizeDeltaUsd: storedSize,
+        initialCollateralDeltaAmount: 1_000_000_000n,
+        acceptablePrice: 0n,
+      })
+    );
+    const state = createMockSyntheticsState({ account: owner, marketInfo, tokensData, ordersInfoData: rows });
+    const view = renderHookProbe(
+      () => useOrderEditorState(rows, { viewedAccount: owner, walletAccount: owner, networkId: SOLANA_NETWORK_ID }),
+      undefined
+    );
+    const openOrder = () => view.result.current.setEditingOrderState({ orderKey, source: "OrdersModal" });
+    const update = () => {
+      const orderEditor = view.result.current;
+      const batch = makeSelectOrderEditorOrderBatch(
+        0n,
+        false,
+        true,
+        orderEditor.openedInitial
+      )({
+        ...state,
+        orderEditor,
+      });
+      if (!batch) throw new Error("Expected an update batch");
+      const { steps, refusals } = buildGmsolOrderSteps({
+        orderBatch: batch,
+        session: { owner },
+        marketsInfoData,
+        tokensData,
+        positionsInfoData: {},
+        ordersInfoData: rows,
+        closedMarkets: undefined,
+      });
+      expect(refusals).toEqual([]);
+      return { params: batch.updateOrderParams[0], action: steps[0].action };
+    };
+
+    act(openOrder);
+    act(() => {
+      view.result.current.setSizeInputValue(storedSize);
+      view.result.current.setTriggerPriceInputValue("115");
+    });
+    expect(view.result.current.sizeInputValue).toBe("100.00");
+    expect(update()).toMatchObject({
+      params: { sizeDeltaUsd: storedSize },
+      action: { type: "update", changes: { sizeDeltaUsd: undefined, triggerPrice: 115n * usd } },
+    });
+
+    act(() => view.result.current.setSizeInputValue("99.50"));
+    expect(update()).toMatchObject({
+      params: { sizeDeltaUsd: (995n * usd) / 10n },
+      action: { type: "update", changes: { sizeDeltaUsd: (995n * usd) / 10n } },
+    });
+
+    act(() => view.result.current.setEditingOrderState(undefined));
+    act(openOrder);
+    expect(view.result.current.storedSizeUsd).toBeUndefined();
+    view.unmount();
+  });
+
   it("binds the first loaded order without clearing a chart-supplied price or allowing an unowned submission", () => {
     let rows: SyntheticsState["globals"]["ordersInfo"]["ordersInfoData"];
     const view = renderHookProbe(
