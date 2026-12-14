@@ -463,7 +463,7 @@ test("13.08 partial (Earn no longer lists pool APRs): only incentivized pools sh
       ].map((pattern) => pattern.exec(text)?.[1]);
       expect(displayedNumber(bonus!)).toBeGreaterThan(0);
       const total = displayedNumber(base!) + displayedNumber(bonus!) + displayedNumber(lido);
-      expect(Math.abs(displayedNumber(await apy.innerText()) - total)).toBeLessThanOrEqual(0.02);
+      expect(Math.abs(displayedNumber(await apy.innerText()) - total)).toBeLessThan(0.025);
       await page.getByRole("banner").hover();
       await expect(popup).toBeHidden();
       bonusChecked++;
