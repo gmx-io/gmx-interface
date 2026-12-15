@@ -1354,6 +1354,10 @@ msgstr "Введите реферальный код и сэкономьте д�
 msgid "TVL in vaults and pools"
 msgstr "TVL в хранилищах и пулах"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Natural gas, per MMBtu"
+msgstr ""
+
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
 msgid "GMX on Solana"
 msgstr "GMX в сети Solana"
@@ -3910,6 +3914,10 @@ msgstr "Маркировочная цена:"
 msgid "Confirm order signatures"
 msgstr "Подтверждать подписи ордеров"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Roundhill Memory ETF"
+msgstr ""
+
 #: src/pages/DebugOracleKeeper/DebugOracleKeeper.tsx
 #: src/pages/RpcDebug/RpcDebug.tsx
 msgid "CURRENT"
@@ -4984,6 +4992,10 @@ msgstr "Недостаточно ликвидности GLV"
 msgid "AI agents"
 msgstr "ИИ-агенты"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Copper, per pound"
+msgstr ""
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
@@ -5872,6 +5884,10 @@ msgstr "Сумма превышает лимит на перевод. Попро
 msgid "V2 volume"
 msgstr "Объём V2"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "SpaceX"
+msgstr ""
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Liquidation price changes with fees and margin value."
 msgstr "Цена ликвидации изменяется с учётом комиссий и стоимости маржи."
@@ -6132,6 +6148,10 @@ msgstr "Создание стоп-лосса"
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Direction"
 msgstr "Направление"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Tether Gold"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
@@ -6490,6 +6510,10 @@ msgstr "Подпись:"
 msgid "This action is disabled"
 msgstr "Это действие отключено"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "SPDR S&P 500 ETF"
+msgstr ""
+
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
 msgstr ""
@@ -6800,6 +6824,10 @@ msgstr "Недостаточно {gasPaymentTokenSymbol} в вашем Коше�
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 msgid "Received before close (GMX balance)"
 msgstr "Получено до закрытия (баланс GMX)"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Brent crude oil, per barrel"
+msgstr ""
 
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
@@ -7606,6 +7634,10 @@ msgstr "Внесите {tokenSymbol}."
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee. Leaves no {symbol} in your {source} for future Express fees."
 msgstr "Резервирует ~{holdback} {symbol} на комиссию этой транзакции. Не оставляет {symbol} на балансе «{source}» для будущих комиссий Express."
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Platinum, per troy ounce"
+msgstr ""
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Claims unavailable on Avalanche Fuji"
 msgstr "Выплаты недоступны на Avalanche Fuji"
@@ -7617,6 +7649,10 @@ msgstr "Очистить фильтр истории позиции"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "Нажмите на значок слева от адресной строки → «Уведомления» → «Разрешить»"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "iShares MSCI South Korea ETF"
+msgstr ""
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
@@ -11401,6 +11437,10 @@ msgstr "Сдвиг {symbol}..."
 msgid "Total funding received"
 msgstr "Итого получено за финансирование"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Silver, per troy ounce"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max reserved + JIT {directionLabel}"
 msgstr "Максимальный резерв + JIT, {directionLabel}"
@@ -11828,6 +11868,10 @@ msgstr "Закрыть позиции"
 msgid "Results are available in Perpetuals"
 msgstr "Результаты доступны в разделе «Бессрочные контракты»"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Nasdaq-100 index"
+msgstr ""
+
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} and {1} up to the caps below"
 msgstr "Купить GM за {0} и {1} в пределах лимитов ниже"
@@ -11889,6 +11933,7 @@ msgstr "Запрос на продажу отправлен"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Недостаточно {tokenSymbol} в вашем кошельке для оплаты Gas."
 
@@ -13058,6 +13103,10 @@ msgstr "Начисленная комиссия за заимствование"
 msgid "Terms are still being finalized. Apply or reach out to the team for the current details."
 msgstr "Условия ещё дорабатываются. Подайте заявку или свяжитесь с командой, чтобы узнать актуальные детали."
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Gold, per troy ounce"
+msgstr ""
+
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "No active management required"
 msgstr "Активное управление не требуется"
@@ -13085,6 +13134,10 @@ msgstr "LP"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver address"
 msgstr "Адрес получателя"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "WTI crude oil, per barrel"
+msgstr ""
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Received on {0}"
@@ -13114,6 +13167,10 @@ msgstr "GM получает комиссии с одного рынка. GLV с�
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr "Не удалось загрузить открытые ордера"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Invesco QQQ, Nasdaq-100 ETF"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position impact amount"
@@ -13680,6 +13737,10 @@ msgstr "Макс. ставка для шортов"
 msgid "Alerts"
 msgstr "Оповещения"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Palladium, per troy ounce"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Loading swap path…"
@@ -14022,6 +14083,10 @@ msgstr "Кошелёк учитывается в день своей перво�
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall simulation"
 msgstr "Симуляция Multicall"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Anthropic"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 msgid "Events"

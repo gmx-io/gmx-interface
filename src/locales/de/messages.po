@@ -1354,6 +1354,10 @@ msgstr "Geben Sie den Empfehlungscode ein und sparen Sie bis zu 10 % der Gebühr
 msgid "TVL in vaults and pools"
 msgstr "TVL in Vaults und Pools"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Natural gas, per MMBtu"
+msgstr ""
+
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
 msgid "GMX on Solana"
 msgstr "GMX auf Solana"
@@ -3910,6 +3914,10 @@ msgstr "Markpreis:"
 msgid "Confirm order signatures"
 msgstr "Order-Signaturen bestätigen"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Roundhill Memory ETF"
+msgstr ""
+
 #: src/pages/DebugOracleKeeper/DebugOracleKeeper.tsx
 #: src/pages/RpcDebug/RpcDebug.tsx
 msgid "CURRENT"
@@ -4984,6 +4992,10 @@ msgstr "Unzureichende GLV-Liquidität"
 msgid "AI agents"
 msgstr "KI-Agenten"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Copper, per pound"
+msgstr ""
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
@@ -5872,6 +5884,10 @@ msgstr "Der Betrag überschreitet das Übertragungslimit. Versuchen Sie einen Be
 msgid "V2 volume"
 msgstr "V2-Volumen"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "SpaceX"
+msgstr ""
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Liquidation price changes with fees and margin value."
 msgstr "Der Liquidationspreis ändert sich mit den Gebühren und dem Marginwert."
@@ -6132,6 +6148,10 @@ msgstr "Stop-Loss erstellt"
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Direction"
 msgstr "Richtung"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Tether Gold"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
@@ -6490,6 +6510,10 @@ msgstr "Signatur:"
 msgid "This action is disabled"
 msgstr "Diese Aktion ist deaktiviert"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "SPDR S&P 500 ETF"
+msgstr ""
+
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
 msgstr ""
@@ -6800,6 +6824,10 @@ msgstr "Nicht genügend {gasPaymentTokenSymbol} in Ihrer Wallet für Express-Geb
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 msgid "Received before close (GMX balance)"
 msgstr "Eingang vor dem Schließen (GMX-Guthaben)"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Brent crude oil, per barrel"
+msgstr ""
 
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
@@ -7606,6 +7634,10 @@ msgstr "Zahlen Sie {tokenSymbol} ein."
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee. Leaves no {symbol} in your {source} for future Express fees."
 msgstr "Hält ~{holdback} {symbol} für die Gebühr dieser Transaktion zurück. Lässt keine {symbol} in {source} für zukünftige Express-Gebühren übrig."
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Platinum, per troy ounce"
+msgstr ""
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Claims unavailable on Avalanche Fuji"
 msgstr "Beanspruchen auf Avalanche Fuji nicht verfügbar"
@@ -7617,6 +7649,10 @@ msgstr "Positionsverlaufsfilter löschen"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "Klicken Sie auf das Symbol links neben der Adressleiste → Benachrichtigungen → Zulassen"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "iShares MSCI South Korea ETF"
+msgstr ""
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
@@ -11401,6 +11437,10 @@ msgstr "{symbol} wird verschoben..."
 msgid "Total funding received"
 msgstr "Erhaltene Finanzierungsgebühr gesamt"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Silver, per troy ounce"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max reserved + JIT {directionLabel}"
 msgstr "Maximale Reservierung + JIT {directionLabel}"
@@ -11828,6 +11868,10 @@ msgstr "Positionen schließen"
 msgid "Results are available in Perpetuals"
 msgstr "Ergebnisse sind unter „Perpetuals“ verfügbar"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Nasdaq-100 index"
+msgstr ""
+
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} and {1} up to the caps below"
 msgstr "GM mit {0} und {1} bis zu den unten angegebenen Limits kaufen"
@@ -11889,6 +11933,7 @@ msgstr "Verkaufsanfrage gesendet"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Nicht genügend {tokenSymbol} in Ihrer Wallet für Gas."
 
@@ -13058,6 +13103,10 @@ msgstr "Ausstehende Leihgebühr"
 msgid "Terms are still being finalized. Apply or reach out to the team for the current details."
 msgstr "Die Bedingungen werden noch finalisiert. Bewerben Sie sich oder kontaktieren Sie das Team für aktuelle Details."
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Gold, per troy ounce"
+msgstr ""
+
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "No active management required"
 msgstr "Kein aktives Management erforderlich"
@@ -13085,6 +13134,10 @@ msgstr "LP"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver address"
 msgstr "Empfängeradresse"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "WTI crude oil, per barrel"
+msgstr ""
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Received on {0}"
@@ -13114,6 +13167,10 @@ msgstr "GM erzielt Gebühren aus einem Markt. GLV hält mehrere GM Token und gew
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr "Offene Orders konnten nicht geladen werden"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Invesco QQQ, Nasdaq-100 ETF"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position impact amount"
@@ -13680,6 +13737,10 @@ msgstr "Maximale Rate Short"
 msgid "Alerts"
 msgstr "Benachrichtigungen"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Palladium, per troy ounce"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Loading swap path…"
@@ -14022,6 +14083,10 @@ msgstr "Eine Wallet wird am Tag ihres ersten Trades gezählt."
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall simulation"
 msgstr "Multicall-Simulation"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Anthropic"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 msgid "Events"

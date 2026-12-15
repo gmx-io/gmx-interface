@@ -1354,6 +1354,10 @@ msgstr "紹介コードを入力すると、手数料を最大10%節約できま
 msgid "TVL in vaults and pools"
 msgstr "ボールトおよびプール内のTVL"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Natural gas, per MMBtu"
+msgstr ""
+
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
 msgid "GMX on Solana"
 msgstr "Solana上のGMX"
@@ -3910,6 +3914,10 @@ msgstr "マーク価格:"
 msgid "Confirm order signatures"
 msgstr "注文署名を確認"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Roundhill Memory ETF"
+msgstr ""
+
 #: src/pages/DebugOracleKeeper/DebugOracleKeeper.tsx
 #: src/pages/RpcDebug/RpcDebug.tsx
 msgid "CURRENT"
@@ -4984,6 +4992,10 @@ msgstr "GLV流動性が不足しています"
 msgid "AI agents"
 msgstr "AIエージェント"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Copper, per pound"
+msgstr ""
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
@@ -5872,6 +5884,10 @@ msgstr "金額が送金上限を超えています。<0>{upperLimitFormatted}</0
 msgid "V2 volume"
 msgstr "V2 取引高"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "SpaceX"
+msgstr ""
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Liquidation price changes with fees and margin value."
 msgstr "手数料と証拠金の価値に応じて清算価格は変動します。"
@@ -6132,6 +6148,10 @@ msgstr "ストップロスを作成"
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Direction"
 msgstr "方向"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Tether Gold"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
@@ -6490,6 +6510,10 @@ msgstr "署名:"
 msgid "This action is disabled"
 msgstr "この操作は無効です"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "SPDR S&P 500 ETF"
+msgstr ""
+
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
 msgstr ""
@@ -6800,6 +6824,10 @@ msgstr "Express手数料に必要な{gasPaymentTokenSymbol}がウォレットに
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 msgid "Received before close (GMX balance)"
 msgstr "クローズ前の受取額（GMX残高）"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Brent crude oil, per barrel"
+msgstr ""
 
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
@@ -7606,6 +7634,10 @@ msgstr "{tokenSymbol}を入金してください。"
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee. Leaves no {symbol} in your {source} for future Express fees."
 msgstr "このトランザクションの手数料として約{holdback} {symbol}を確保します。今後のExpress手数料のための{symbol}は{source}に残りません。"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Platinum, per troy ounce"
+msgstr ""
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Claims unavailable on Avalanche Fuji"
 msgstr "Avalanche Fuji では受け取りをご利用いただけません"
@@ -7617,6 +7649,10 @@ msgstr "ポジション履歴フィルターをクリア"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "アドレスバーの左にあるアイコン → 通知 → 許可 をクリックしてください"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "iShares MSCI South Korea ETF"
+msgstr ""
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
@@ -11401,6 +11437,10 @@ msgstr "{symbol} をシフト中..."
 msgid "Total funding received"
 msgstr "受け取ったファンディングの合計"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Silver, per troy ounce"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max reserved + JIT {directionLabel}"
 msgstr "最大予約額 + JIT {directionLabel}"
@@ -11828,6 +11868,10 @@ msgstr "ポジションをクローズ"
 msgid "Results are available in Perpetuals"
 msgstr "パーペチュアルに検索結果があります"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Nasdaq-100 index"
+msgstr ""
+
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} and {1} up to the caps below"
 msgstr "以下の上限まで{0}と{1}でGMを購入できます"
@@ -11889,6 +11933,7 @@ msgstr "売却リクエストが送信されました"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Gas用の{tokenSymbol}がウォレットに不足しています。"
 
@@ -13058,6 +13103,10 @@ msgstr "未払い借入手数料"
 msgid "Terms are still being finalized. Apply or reach out to the team for the current details."
 msgstr "条件はまだ最終調整中です。応募するか、チームに問い合わせて最新の詳細をご確認ください。"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Gold, per troy ounce"
+msgstr ""
+
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "No active management required"
 msgstr "アクティブ運用不要"
@@ -13085,6 +13134,10 @@ msgstr "LP"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver address"
 msgstr "受取人アドレス"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "WTI crude oil, per barrel"
+msgstr ""
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Received on {0}"
@@ -13114,6 +13167,10 @@ msgstr "GMは1つのマーケットから手数料を獲得します。GLVは複
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr "未約定注文を読み込めませんでした"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Invesco QQQ, Nasdaq-100 ETF"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position impact amount"
@@ -13680,6 +13737,10 @@ msgstr "ショート最大レート"
 msgid "Alerts"
 msgstr "アラート"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Palladium, per troy ounce"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Loading swap path…"
@@ -14022,6 +14083,10 @@ msgstr "ウォレットは最初の取引の日にカウントされます。"
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall simulation"
 msgstr "Multicallシミュレーション"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Anthropic"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 msgid "Events"

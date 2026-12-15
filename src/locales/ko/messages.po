@@ -1354,6 +1354,10 @@ msgstr "추천 코드를 입력하여 수수료를 최대 10% 절감"
 msgid "TVL in vaults and pools"
 msgstr "볼트 및 풀의 TVL"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Natural gas, per MMBtu"
+msgstr ""
+
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
 msgid "GMX on Solana"
 msgstr "Solana의 GMX"
@@ -3910,6 +3914,10 @@ msgstr "기준가:"
 msgid "Confirm order signatures"
 msgstr "주문 서명 확인"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Roundhill Memory ETF"
+msgstr ""
+
 #: src/pages/DebugOracleKeeper/DebugOracleKeeper.tsx
 #: src/pages/RpcDebug/RpcDebug.tsx
 msgid "CURRENT"
@@ -4984,6 +4992,10 @@ msgstr "GLV 유동성 부족"
 msgid "AI agents"
 msgstr "AI 에이전트"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Copper, per pound"
+msgstr ""
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
@@ -5872,6 +5884,10 @@ msgstr "전송 한도를 초과했습니다. <0>{upperLimitFormatted}</0>보다 
 msgid "V2 volume"
 msgstr "V2 거래량"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "SpaceX"
+msgstr ""
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Liquidation price changes with fees and margin value."
 msgstr "수수료와 증거금 가치에 따라 청산가가 변경됩니다."
@@ -6132,6 +6148,10 @@ msgstr "손절매 생성"
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Direction"
 msgstr "방향"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Tether Gold"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
@@ -6490,6 +6510,10 @@ msgstr "서명:"
 msgid "This action is disabled"
 msgstr "이 작업은 비활성화되어 있습니다"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "SPDR S&P 500 ETF"
+msgstr ""
+
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
 msgstr ""
@@ -6800,6 +6824,10 @@ msgstr "Express 수수료에 필요한 {gasPaymentTokenSymbol}이(가) 지갑에
 #: src/components/TradeHistory/TradeHistoryRow/utils/lifecycleSettlement.ts
 msgid "Received before close (GMX balance)"
 msgstr "청산 전 수령액 (GMX 잔액)"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Brent crude oil, per barrel"
+msgstr ""
 
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
@@ -7606,6 +7634,10 @@ msgstr "{tokenSymbol}을(를) 입금하십시오."
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee. Leaves no {symbol} in your {source} for future Express fees."
 msgstr "이 거래의 수수료로 약 {holdback} {symbol}을(를) 확보합니다. 향후 Express 수수료를 위한 {symbol}은(는) {source}에 남지 않습니다."
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Platinum, per troy ounce"
+msgstr ""
+
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Claims unavailable on Avalanche Fuji"
 msgstr "Avalanche Fuji에서는 수령이 불가합니다"
@@ -7617,6 +7649,10 @@ msgstr "포지션 내역 필터 지우기"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "주소 표시줄 왼쪽의 아이콘 → 알림 → 허용을 클릭하세요"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "iShares MSCI South Korea ETF"
+msgstr ""
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
@@ -11401,6 +11437,10 @@ msgstr "{symbol} 이전 중..."
 msgid "Total funding received"
 msgstr "총 수령 펀딩"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Silver, per troy ounce"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max reserved + JIT {directionLabel}"
 msgstr "최대 예약량 + JIT {directionLabel}"
@@ -11828,6 +11868,10 @@ msgstr "포지션 종료"
 msgid "Results are available in Perpetuals"
 msgstr "무기한 선물에 검색 결과가 있습니다"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Nasdaq-100 index"
+msgstr ""
+
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} and {1} up to the caps below"
 msgstr "아래 한도까지 {0} 및 {1}(으)로 GM을 구매할 수 있습니다"
@@ -11889,6 +11933,7 @@ msgstr "판매 요청이 전송되었습니다"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "지갑에 Gas용 {tokenSymbol}이(가) 부족합니다."
 
@@ -13058,6 +13103,10 @@ msgstr "미지급 차입 수수료"
 msgid "Terms are still being finalized. Apply or reach out to the team for the current details."
 msgstr "조건은 아직 확정되지 않았습니다. 최신 세부 정보는 지원하거나 팀에 문의하여 확인하십시오."
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Gold, per troy ounce"
+msgstr ""
+
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "No active management required"
 msgstr "적극적 관리 불필요"
@@ -13085,6 +13134,10 @@ msgstr "LP"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver address"
 msgstr "수신자 주소"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "WTI crude oil, per barrel"
+msgstr ""
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Received on {0}"
@@ -13114,6 +13167,10 @@ msgstr "GM은 단일 시장에서 수수료를 획득합니다. GLV는 여러 GM
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr "미체결 주문을 불러오지 못했습니다"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Invesco QQQ, Nasdaq-100 ETF"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position impact amount"
@@ -13680,6 +13737,10 @@ msgstr "최대 숏 이율"
 msgid "Alerts"
 msgstr "알림"
 
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Palladium, per troy ounce"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Loading swap path…"
@@ -14022,6 +14083,10 @@ msgstr "지갑은 첫 거래일에 집계됩니다."
 #: src/pages/RpcDebug/parts.tsx
 msgid "Multicall simulation"
 msgstr "Multicall 시뮬레이션"
+
+#: src/domain/synthetics/markets/tradfiSubtitles.ts
+msgid "Anthropic"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 msgid "Events"
