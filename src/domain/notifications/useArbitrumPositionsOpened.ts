@@ -49,7 +49,7 @@ export function useArbitrumPositionsOpened(account: string | undefined, limit: n
         });
 
         for (const change of data.positionChanges) {
-          if (change.sizeInUsd === change.sizeDeltaUsd) {
+          if (change.sizeDeltaUsd !== "0" && change.sizeInUsd === change.sizeDeltaUsd) {
             orderKeys.push(change.orderKey);
           }
         }

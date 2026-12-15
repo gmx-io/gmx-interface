@@ -27,8 +27,8 @@ type PersistedState = {
 type SessionState = {
   /** An order executed in this session for the connected account, or a return visit by someone who traded before. */
   hasCompletedTrade: boolean;
-  /** Order keys of the positions the connected account opened on Arbitrum in this session. */
-  arbitrumPositionsOpenedThisSession: string[];
+  /** Positions opened on Arbitrum in this session, by account and order key. */
+  arbitrumPositionsOpenedThisSession: { account: string; orderKey: string }[];
   /** "Turn on notifications" on the offer was tapped; set to "running" once the turn-on starts, cleared when it ends. */
   offerTurnOn: "requested" | "running" | undefined;
   /** A nudge was closed or acted on in this session, so no other nudge follows until the next session. */

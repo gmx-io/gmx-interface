@@ -69,10 +69,10 @@ export function recordCompletedTrade() {
 }
 
 /** Moment for the notifications offer: a position opened on Arbitrum. The offer appears from the 5th one. */
-export function recordArbitrumPositionOpened(orderKey: string) {
+export function recordArbitrumPositionOpened(account: string, orderKey: string) {
   setPwaState((prev) =>
-    prev.arbitrumPositionsOpenedThisSession.includes(orderKey)
+    prev.arbitrumPositionsOpenedThisSession.some((opening) => opening.orderKey === orderKey)
       ? {}
-      : { arbitrumPositionsOpenedThisSession: [...prev.arbitrumPositionsOpenedThisSession, orderKey] }
+      : { arbitrumPositionsOpenedThisSession: [...prev.arbitrumPositionsOpenedThisSession, { account, orderKey }] }
   );
 }

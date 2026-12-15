@@ -106,12 +106,21 @@ export function PwaLayer() {
 
   useRecordArbitrumPositionsOpened();
 
+  // The session resets in an effect after an account switch, so one render can still hold the previous account's.
+  const orderKeysOpenedThisSession = useMemo(
+    () =>
+      state.arbitrumPositionsOpenedThisSession
+        .filter((opening) => opening.account === env.account)
+        .map((opening) => opening.orderKey),
+    [env.account, state.arbitrumPositionsOpenedThisSession]
+  );
+
   // Only while the browser has never answered GMX's prompt. A refused prompt makes it "blocked", which ends the offer.
   const isOfferCandidate =
     !state.isNudgeDoneThisSession &&
     getCanUseNotifications(platform, isInstalled) &&
     notificationsStatus === "notAsked" &&
-    state.arbitrumPositionsOpenedThisSession.length > 0 &&
+    orderKeysOpenedThisSession.length > 0 &&
     !getIsNudgeHidden(state.notificationsOffer);
   const positionsOpenedBefore = useArbitrumPositionsOpened(
     env.account,
@@ -120,9 +129,8 @@ export function PwaLayer() {
   );
   // The indexer can lag behind a position that just opened, so this session's openings are added by their order keys.
   const positionsOpenedCount = useMemo(
-    () =>
-      positionsOpenedBefore && new Set([...positionsOpenedBefore, ...state.arbitrumPositionsOpenedThisSession]).size,
-    [positionsOpenedBefore, state.arbitrumPositionsOpenedThisSession]
+    () => positionsOpenedBefore && new Set([...positionsOpenedBefore, ...orderKeysOpenedThisSession]).size,
+    [positionsOpenedBefore, orderKeysOpenedThisSession]
   );
 
   const handleTurnOnNotifications = useCallback(() => {
@@ -216,7 +224,7 @@ function useRecordArbitrumPositionsOpened() {
     for (const event of newEvents) {
       // An increase of an open position adds to its size; an opening is the position's whole size.
       if (event.sizeDeltaUsd > 0n && event.sizeInUsd === event.sizeDeltaUsd) {
-        recordArbitrumPositionOpened(event.orderKey);
+        recordArbitrumPositionOpened(event.account, event.orderKey);
       }
     }
   }, [chainId, positionIncreaseEvents]);
