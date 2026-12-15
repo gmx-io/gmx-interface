@@ -5230,6 +5230,10 @@ msgstr "Недостаточная ликвидность пула GM"
 msgid "Referral terms"
 msgstr "Условия реферальной программы"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "Максимальная комиссия сети включает комиссию за применение этого изменения. Неиспользованные комиссии возвращаются при исполнении."
+
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
 msgstr "URL"

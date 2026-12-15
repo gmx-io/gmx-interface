@@ -5230,6 +5230,10 @@ msgstr "GM 풀 유동성 부족"
 msgid "Referral terms"
 msgstr "추천 약관"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "최대 네트워크 수수료에는 이 수정을 적용하는 수수료가 포함되어 있습니다. 미사용 수수료는 체결 시 환불됩니다."
+
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
 msgstr "URL"

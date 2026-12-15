@@ -5230,6 +5230,10 @@ msgstr "Liquidité insuffisante dans le pool GM"
 msgid "Referral terms"
 msgstr "Conditions de parrainage"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "Les frais de réseau max incluent les frais d'application de cette modification. Les frais non utilisés sont remboursés à l'exécution."
+
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
 msgstr "URL"

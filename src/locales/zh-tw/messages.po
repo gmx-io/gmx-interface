@@ -5230,6 +5230,10 @@ msgstr "GM 池流動性不足"
 msgid "Referral terms"
 msgstr "推薦條款"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "最大網路費用包含套用此編輯的費用。未使用的費用將在執行時退還。"
+
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
 msgstr "URL"

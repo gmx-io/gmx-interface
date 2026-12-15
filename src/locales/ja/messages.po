@@ -5230,6 +5230,10 @@ msgstr "GMプールの流動性が不足しています"
 msgid "Referral terms"
 msgstr "リファラル規約"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "最大ネットワーク手数料にはこの編集を適用するための手数料が含まれています。未使用の手数料は約定時に返金されます。"
+
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
 msgstr "URL"

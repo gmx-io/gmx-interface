@@ -1251,7 +1251,13 @@ export function OrderEditor(p: Props) {
                     <TooltipContent>
                       {additionalExecutionFee && (
                         <TooltipText>
-                          <Trans>Network fees increased. Additional fee required.</Trans>
+                          {isDelayedEdit ? (
+                            <Trans>
+                              Max network fee includes the fee to apply this edit. Unused fees refunded on execution.
+                            </Trans>
+                          ) : (
+                            <Trans>Network fees increased. Additional fee required.</Trans>
+                          )}
                         </TooltipText>
                       )}
                       <TooltipRow

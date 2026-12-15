@@ -5230,6 +5230,10 @@ msgstr "Liquidez insuficiente en el pool de GM"
 msgid "Referral terms"
 msgstr "Términos de referidos"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "La comisión de red máxima incluye la comisión para aplicar esta edición. Las comisiones no utilizadas se reembolsan en la ejecución."
+
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
 msgstr "URL"

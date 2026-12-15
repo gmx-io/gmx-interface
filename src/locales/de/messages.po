@@ -5230,6 +5230,10 @@ msgstr "Unzureichende Liquidität im GM-Pool"
 msgid "Referral terms"
 msgstr "Empfehlungsbedingungen"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "Die maximale Netzwerkgebühr enthält die Gebühr für das Anwenden dieser Änderung. Nicht verwendete Gebühren werden bei Ausführung erstattet."
+
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
 msgstr "URL"
