@@ -1,7 +1,7 @@
 import { t } from "@lingui/macro";
 import partition from "lodash/partition";
 
-import { getNameByOrderType } from "domain/synthetics/positions";
+import { getNameByOrderType } from "domain/synthetics/positions/utils";
 import { OrderChangeBatchRoute, PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
 import type { OrderChangeConfig, PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import {

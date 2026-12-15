@@ -106,13 +106,13 @@ describe("getMarginDepositCancelOrderParams", () => {
   it("cancels only margin deposits, leaving TP/SL and regular increases untouched", () => {
     expect(
       getMarginDepositCancelOrderParams([stopLossOrder, depositOrder, limitIncreaseOrder, twapDepositLikeOrder])
-    ).toEqual([{ orderKey: "0xdeposit" }]);
+    ).toEqual([{ orderKey: "0xdeposit", orderType: OrderType.LimitIncrease }]);
   });
 
   it("cancels every margin deposit of the position", () => {
     expect(getMarginDepositCancelOrderParams([depositOrder, { ...depositOrder, key: "0xdeposit2" }])).toEqual([
-      { orderKey: "0xdeposit" },
-      { orderKey: "0xdeposit2" },
+      { orderKey: "0xdeposit", orderType: OrderType.LimitIncrease },
+      { orderKey: "0xdeposit2", orderType: OrderType.LimitIncrease },
     ]);
   });
 

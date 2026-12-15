@@ -154,7 +154,9 @@ describe("TradeBox raw and encoded order batches", () => {
       OrderType.StopLossDecrease,
     ]);
     expect(batch?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(100n * usd);
-    expect(batch?.evmTxnParams?.cancelOrderParams).toEqual([{ orderKey: `0x${"1".repeat(64)}` }]);
+    expect(batch?.evmTxnParams?.cancelOrderParams).toEqual([
+      { orderKey: `0x${"1".repeat(64)}`, orderType: OrderType.LimitDecrease },
+    ]);
     expect(batch?.createOrderParams).toEqual(batch?.evmTxnParams?.createOrderParams.map(({ params }) => params));
 
     setMarket(true);
