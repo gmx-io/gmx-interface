@@ -405,7 +405,7 @@ export function SyntheticsPage(p: Props) {
         </div>
       ),
       [ListSection.Orders]: renderOrdersTabTitle(),
-      [ListSection.Trades]: t`Trades`,
+      [ListSection.Trades]: <Trans>Trades</Trans>,
       [ListSection.Claims]:
         totalClaimables > 0 ? (
           <div className="flex gap-4">
@@ -413,7 +413,7 @@ export function SyntheticsPage(p: Props) {
             <Badge>{totalClaimables}</Badge>
           </div>
         ) : (
-          t`Claims`
+          <Trans>Claims</Trans>
         ),
     }),
     [positionsCount, renderOrdersTabTitle, totalClaimables]
