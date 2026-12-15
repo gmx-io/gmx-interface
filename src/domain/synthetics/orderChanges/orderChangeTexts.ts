@@ -1,7 +1,7 @@
 import { plural, t } from "@lingui/macro";
 
 import { formatTimeOfDay } from "lib/dates";
-import { formatUsd, MaxUint256 } from "lib/numbers";
+import { calculateDisplayDecimals, formatUsd, MaxUint256 } from "lib/numbers";
 import { PendingOrderChangeKind, PendingOrderChangeStatus } from "sdk/utils/orderChanges/types";
 import type { PendingOrderChange } from "sdk/utils/orderChanges/types";
 import { isSwapOrderType, isTwapOrder } from "sdk/utils/orders";
@@ -45,10 +45,18 @@ export function getFinishOrderChangeLabel(kind: PendingOrderChange["kind"]) {
   return kind === PendingOrderChangeKind.Cancel ? t`Finish cancel` : t`Finish edit`;
 }
 
+// the decimals of the order rows, so a low-priced token like DOGE isn't rounded to cents
+function formatOrderPrice(order: PositionOrderInfo, price: bigint) {
+  const { prices, visualMultiplier } = order.indexToken;
+
+  return formatUsd(price, {
+    displayDecimals: calculateDisplayDecimals(prices?.minPrice, undefined, visualMultiplier),
+    visualMultiplier,
+  });
+}
+
 function formatTriggerPrice(order: PositionOrderInfo, price: bigint) {
-  return `${order.triggerThresholdType} ${formatUsd(price, {
-    visualMultiplier: order.indexToken.visualMultiplier,
-  })}`;
+  return `${order.triggerThresholdType} ${formatOrderPrice(order, price)}`;
 }
 
 export function getPendingOrderChangeDescription({
@@ -155,7 +163,7 @@ export function getOrderChangeFillRiskMessage(order: OrderInfo) {
   }
 
   const positionOrder = order as PositionOrderInfo;
-  const price = formatUsd(positionOrder.triggerPrice, { visualMultiplier: positionOrder.indexToken.visualMultiplier });
+  const price = formatOrderPrice(positionOrder, positionOrder.triggerPrice);
 
   return t`Until then, the order can still fill at ${price}.`;
 }
