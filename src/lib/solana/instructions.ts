@@ -2,6 +2,7 @@ export const SOLANA_COMPUTE_BUDGET_INSTRUCTION = { setComputeUnitLimit: 2, setCo
 // A u32 tag, unlike the u8 tags of the other programs.
 export const SOLANA_SYSTEM_TRANSFER_INSTRUCTION = 2;
 export const SOLANA_SYSTEM_TRANSFER_LAMPORTS_OFFSET = 4;
+export const SOLANA_TOKEN_CLOSE_ACCOUNT_INSTRUCTION = 9;
 export const SOLANA_TOKEN_SYNC_NATIVE_INSTRUCTION = 17;
 export const SOLANA_ATA_CREATE_IDEMPOTENT_INSTRUCTION = 1;
 export const SOLANA_ATA_CREATE_ACCOUNTS = {
