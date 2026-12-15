@@ -2311,6 +2311,10 @@ msgstr "La cuenta del remitente no está restringida en el vault Legacy del peri
 msgid "0x"
 msgstr "0x"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr "La edición entra en vigor a las {time}. Entonces el tamaño será {requestedSize}. Hasta entonces, la orden aún puede ejecutarse como cierre total."
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2517,6 +2521,10 @@ msgstr "Ingresos mensuales combinados"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
 msgstr "Comisiones proyectadas para los próximos 365 días: el APY base de comisiones de cada pool o vault aplicado a su saldo actual. No incluye incentivos. Es una estimación, no una cifra medida."
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
+msgstr "La edición entra en vigor a las {time}. Entonces la orden cerrará toda la posición. Hasta entonces, la orden aún puede ejecutarse con un tamaño de {activeSize}."
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "Canceling {ordersText}..."
@@ -4602,6 +4610,10 @@ msgstr "No se proporcionó suficiente token nativo para la comisión de ejecuci�
 msgid "Conversion"
 msgstr "Conversión"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "La edición entra en vigor a las {time}. Entonces la orden cerrará toda la posición y el precio de activación será {requested}. Hasta entonces, la orden aún puede ejecutarse con un tamaño de {activeSize} a {active}."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
 msgstr "El vault Legacy está en pausa. Inténtelo de nuevo más tarde."
@@ -6180,7 +6192,6 @@ msgstr "Factor positivo"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "Cierre total de posición"
@@ -10348,6 +10359,10 @@ msgstr "Solicitud de cancelación enviada. Entra en vigor a las {time}"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "Tenedor"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
+msgstr "La edición entra en vigor a las {time}. Entonces el tamaño será {requestedSize} y el precio de activación {requested}. Hasta entonces, la orden aún puede ejecutarse como cierre total a {active}."
 
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx

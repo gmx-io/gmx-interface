@@ -2311,6 +2311,10 @@ msgstr "Sender account is not restricted in the Legacy vesting vault"
 msgid "0x"
 msgstr "0x"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2517,6 +2521,10 @@ msgstr "Combined monthly revenue"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
 msgstr "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
+msgstr "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "Canceling {ordersText}..."
@@ -4602,6 +4610,10 @@ msgstr "Insufficient native token provided for the execution fee"
 msgid "Conversion"
 msgstr "Conversion"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
 msgstr "The Legacy vault is paused. Try again later."
@@ -6180,7 +6192,6 @@ msgstr "Positive factor"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "Full position close"
@@ -10348,6 +10359,10 @@ msgstr "Cancel request sent. Takes effect at {time}"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "Holder"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
+msgstr "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
 
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx

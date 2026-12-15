@@ -40,7 +40,8 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
   const delayedParts = dataStore ? await filterNotPendingParts(dataStore, requestedParts) : requestedParts;
 
   if (delayedParts.length === 0 && otherParts.length === 0) {
-    helperToast.error(getOrderChangePendingMessage());
+    // nothing was sent, so the order notification this cancel can come from stays open
+    helperToast.error(getOrderChangePendingMessage(), { keepOtherToasts: true });
     return undefined;
   }
 
@@ -53,7 +54,7 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
   const ordersText = getOrdersText(p.orders.length);
   let result: Awaited<ReturnType<typeof callContract>> | undefined;
 
-  for (const group of groups) {
+  for (const [index, group] of groups.entries()) {
     const router = new ethers.Contract(getContract(chainId, group.contractName), abis.ExchangeRouter, signer);
     const multicall = group.keys.map((orderKey) =>
       encodeFunctionData({
@@ -71,6 +72,8 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
       detailsMsg: p.detailsMsg,
       // the caller decides how a failure is shown
       hideErrorMsg: true,
+      // the toasts of the second transaction keep the ones of the first
+      keepOtherToasts: index > 0,
     });
   }
 

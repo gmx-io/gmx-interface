@@ -2311,6 +2311,10 @@ msgstr ""
 msgid "0x"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr ""
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2516,6 +2520,10 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
 msgstr ""
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
@@ -4602,6 +4610,10 @@ msgstr ""
 msgid "Conversion"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr ""
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
 msgstr ""
@@ -6180,7 +6192,6 @@ msgstr ""
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr ""
@@ -10347,6 +10358,10 @@ msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
 msgstr ""
 
 #: src/components/TVChart/ChartHeader.tsx

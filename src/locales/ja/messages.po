@@ -2311,6 +2311,10 @@ msgstr "送信者のアカウントはLegacy ベスティングボールトで�
 msgid "0x"
 msgstr "0x"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr "編集は{time}に適用されます。その後のサイズは{requestedSize}です。それまでは注文が全決済として約定する可能性があります。"
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2517,6 +2521,10 @@ msgstr "合計月間収益"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
 msgstr "今後365日間の予測手数料：各プールまたはボールトの基本手数料APYを現在の残高に適用した値です。インセンティブは含みません。実測値ではなく推定値です。"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
+msgstr "編集は{time}に適用されます。その後、注文はポジション全体を決済します。それまでは注文がサイズ{activeSize}で約定する可能性があります。"
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "Canceling {ordersText}..."
@@ -4602,6 +4610,10 @@ msgstr "実行手数料として提供されたネイティブトークンが不
 msgid "Conversion"
 msgstr "変換"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "編集は{time}に適用されます。その後、注文はポジション全体を決済し、トリガー価格は{requested}です。それまでは注文がサイズ{activeSize}、{active}で約定する可能性があります。"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
 msgstr "Legacy ボールトは一時停止中です。後でもう一度お試しください。"
@@ -6180,7 +6192,6 @@ msgstr "プラスファクター"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "ポジション全決済"
@@ -10348,6 +10359,10 @@ msgstr "キャンセルリクエストを送信しました。{time}に適用さ
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "保有者"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
+msgstr "編集は{time}に適用されます。その後のサイズは{requestedSize}、トリガー価格は{requested}です。それまでは注文が{active}で全決済として約定する可能性があります。"
 
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx

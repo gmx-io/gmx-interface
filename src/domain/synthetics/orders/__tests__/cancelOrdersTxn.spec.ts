@@ -81,6 +81,8 @@ describe("cancelOrdersTxn from a toast", () => {
       [EXCHANGE_ROUTER, [MARKET_KEY]],
       [ORDER_CHANGE_ROUTER, [LIMIT_KEY]],
     ]);
+    // the second transaction's toasts keep the first one's
+    expect(vi.mocked(callContract).mock.calls.map(([, , , , opts]) => opts?.keepOtherToasts)).toEqual([false, true]);
   });
 
   it("sends nothing and says why when every order already has a pending change", async () => {
@@ -91,7 +93,9 @@ describe("cancelOrdersTxn from a toast", () => {
 
     expect(await cancel([order(PENDING_KEY, OrderType.LimitDecrease)])).toBeUndefined();
     expect(callContract).not.toHaveBeenCalled();
-    expect(helperToast.error).toHaveBeenCalledWith("A change is already pending for this order");
+    expect(helperToast.error).toHaveBeenCalledWith("A change is already pending for this order", {
+      keepOtherToasts: true,
+    });
   });
 
   it("cancels everything through ExchangeRouter while the delay is 0", async () => {

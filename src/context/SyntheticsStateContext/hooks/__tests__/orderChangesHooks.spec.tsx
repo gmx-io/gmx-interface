@@ -1,4 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
+import { maxUint256 } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
@@ -155,15 +156,27 @@ describe("useOrderChangeUiState", () => {
       requested: { sizeDeltaUsd: 500n * USD, triggerPrice: 2100n },
       text: "Then the size is $500.00 and the trigger price is > $2,100.00. Until then, the order can still fill with size $1,000.00 at > $2,000.00.",
     },
-  ])("shows the requested $name of an edit next to the active values", ({ requested, text }) => {
+    {
+      name: "size of a full close and trigger price",
+      activeSizeDeltaUsd: maxUint256,
+      requested: { sizeDeltaUsd: 500n * USD, triggerPrice: 2100n },
+      text: "Then the size is $500.00 and the trigger price is > $2,100.00. Until then, the order can still fill as a full close at > $2,000.00.",
+    },
+    {
+      name: "full close",
+      requested: { sizeDeltaUsd: maxUint256, triggerPrice: 2000n },
+      text: "Then the order is a full close. Until then, the order can still fill with size $1,000.00.",
+    },
+  ])("shows the requested $name of an edit next to the active values", ({ activeSizeDeltaUsd, requested, text }) => {
+    const order = { ...LIMIT_ORDER, sizeDeltaUsd: activeSizeDeltaUsd ?? LIMIT_ORDER.sizeDeltaUsd } as OrderInfo;
     const pendingEdit = change(LIMIT_KEY, {
       kind: PendingOrderChangeKind.Update,
       sizeDeltaUsd: requested.sizeDeltaUsd,
       triggerPrice: convertToContractPrice(requested.triggerPrice * USD, INDEX_TOKEN.decimals),
     });
-    setState({ order: LIMIT_ORDER, pendingOrderChanges: { [LIMIT_KEY]: pendingEdit } });
+    setState({ order, pendingOrderChanges: { [LIMIT_KEY]: pendingEdit } });
 
     // formatUsd puts a narrow space after the currency sign
-    expect(renderUiState(LIMIT_ORDER).current?.description?.replace(/\$\s/g, "$")).toContain(text);
+    expect(renderUiState(order).current?.description?.replace(/\$\s/g, "$")).toContain(text);
   });
 });

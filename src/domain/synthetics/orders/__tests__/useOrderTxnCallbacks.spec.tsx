@@ -122,8 +122,9 @@ const batchParams = buildTriggerOrdersBatch({
 }).orderBatch.evmTxnParams!;
 
 let callback: ReturnType<ReturnType<typeof useOrderTxnCallbacks>["makeOrderTxnCallback"]>;
+let keepOtherToasts: boolean | undefined;
 function Harness() {
-  callback = useOrderTxnCallbacks().makeOrderTxnCallback({ actionName: "Add TP/SL" });
+  callback = useOrderTxnCallbacks().makeOrderTxnCallback({ actionName: "Add TP/SL", keepOtherToasts });
   return null;
 }
 
@@ -154,6 +155,7 @@ beforeEach(() => {
   state.batches = [];
   state.pendingTxns = [];
   state.isPermitSignatureErrorOnSimulation = false;
+  keepOtherToasts = undefined;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -189,6 +191,16 @@ describe.each(["wallet", "express", "one-click", "gmx-account"] as const)("%s TP
       expect(state.updatePendingExpressTxn).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task" }));
     }
   });
+});
+
+it("keeps the toasts of the first Classic split transaction from the second one", () => {
+  keepOtherToasts = true;
+  const builder = events("wallet");
+  callback(builder.Submitted());
+  callback(builder.Sent({ type: "wallet", transactionHash: "tx" }));
+  expect(state.pendingTxns[0]).toMatchObject({ hash: "tx", keepOtherToasts: true });
+  callback(builder.Error(new Error("Rejected")));
+  expect(state.errorToast).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ keepOtherToasts: true }));
 });
 
 it.each(["wallet", "express"] as const)("clears only the rejected %s batch and preserves error feedback", (mode) => {

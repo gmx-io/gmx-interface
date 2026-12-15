@@ -208,7 +208,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
               const delayedResult = await sendBatch(
                 delayedChangesBatchParams,
                 { ...NO_EXTRA_SEND_OPTIONS, isGmxAccount: options.isGmxAccount },
-                makeOrderTxnCallback({})
+                makeOrderTxnCallback({ keepOtherToasts: true })
               );
               if ((await delayedResult.wait()).status === "success") return;
             } catch (error) {

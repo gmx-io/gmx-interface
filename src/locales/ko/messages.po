@@ -2311,6 +2311,10 @@ msgstr "보내는 사람의 계정이 Legacy 베스팅 볼트에서 제한되지
 msgid "0x"
 msgstr "0x"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr "수정은 {time}에 적용됩니다. 그 후 크기는 {requestedSize}입니다. 그때까지 주문은 전체 청산으로 체결될 수 있습니다."
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2517,6 +2521,10 @@ msgstr "월간 합산 수익"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
 msgstr "향후 365일 예상 수수료: 각 풀 또는 볼트의 기본 수수료 APY를 현재 잔액에 적용한 값입니다. 인센티브는 제외됩니다. 실측치가 아닌 추정치입니다."
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 주문은 전체 포지션을 청산합니다. 그때까지 주문은 {activeSize} 크기로 체결될 수 있습니다."
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "Canceling {ordersText}..."
@@ -4602,6 +4610,10 @@ msgstr "실행 수수료로 제공된 네이티브 토큰이 부족합니다"
 msgid "Conversion"
 msgstr "변환"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 주문은 전체 포지션을 청산하며 트리거 가격은 {requested}입니다. 그때까지 주문은 {activeSize} 크기로 {active}에 체결될 수 있습니다."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
 msgstr "Legacy 볼트가 일시 중지되었습니다. 나중에 다시 시도하세요."
@@ -6180,7 +6192,6 @@ msgstr "양수 팩터"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "포지션 전체 종료"
@@ -10348,6 +10359,10 @@ msgstr "취소 요청을 보냈습니다. {time}에 적용됩니다"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "보유자"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 크기는 {requestedSize}, 트리거 가격은 {requested}입니다. 그때까지 주문은 {active}에 전체 청산으로 체결될 수 있습니다."
 
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx

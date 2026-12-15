@@ -79,6 +79,8 @@ export type CallbackUiCtx = {
   actionName?: TradingActionName;
   collateralSymbol?: string;
   requestedReceiveTokenAddress?: string;
+  // the second transaction of a Classic split: the order notification of the first one stays open
+  keepOtherToasts?: boolean;
 };
 
 export function useOrderTxnCallbacks() {
@@ -208,7 +210,7 @@ export function useOrderTxnCallbacks() {
             isDelayedOrderChange
           );
 
-          helperToast.success(operationMessage);
+          helperToast.success(operationMessage, { keepOtherToasts: ctx.keepOtherToasts });
         }
 
         const successMessage = getOperationMessage(
@@ -365,6 +367,7 @@ export function useOrderTxnCallbacks() {
               ),
               metricId: ctx.metricId,
               actionName: ctx.actionName,
+              keepOtherToasts: ctx.keepOtherToasts,
               data: estimatedOrders.length
                 ? {
                     estimatedExecutionFee: estimatedOrders.reduce((sum, order) => sum + order.executionFee, 0n),
@@ -457,6 +460,7 @@ export function useOrderTxnCallbacks() {
 
           helperToast.error(toastParams.errorContent, {
             autoClose: toastParams.autoCloseToast,
+            keepOtherToasts: ctx.keepOtherToasts,
             tradingErrorInfo: ctx.actionName
               ? {
                   actionName: ctx.actionName,

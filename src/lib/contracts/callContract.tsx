@@ -53,6 +53,7 @@ export async function callContract(
     metricId?: OrderMetricId;
     walletCallsBatch?: WalletCallsBatch;
     batchFlow?: string;
+    keepOtherToasts?: boolean;
   }
 ) {
   try {
@@ -204,6 +205,7 @@ export async function callContract(
         sentMsg: opts.sentMsg || t`Transaction sent`,
         detailsMsg: opts.detailsMsg || "",
         hash: res.hash,
+        keepOtherToasts: opts.keepOtherToasts,
       });
     }
 
@@ -217,6 +219,7 @@ export async function callContract(
         metricId: opts.metricId,
         data: opts.pendingTransactionData,
         onSuccess: opts.onPendingTxnSuccess,
+        keepOtherToasts: opts.keepOtherToasts,
       };
       opts.setPendingTxns((pendingTxns) => [...pendingTxns, pendingTxn]);
     }
@@ -225,7 +228,7 @@ export async function callContract(
   } catch (e) {
     if (!opts.hideErrorMsg) {
       const { failMsg, autoCloseToast } = getErrorMessage(chainId, e, opts?.failMsg);
-      helperToast.error(failMsg, { autoClose: autoCloseToast });
+      helperToast.error(failMsg, { autoClose: autoCloseToast, keepOtherToasts: opts.keepOtherToasts });
     }
 
     throw e;
@@ -238,12 +241,14 @@ export function showCallContractToast({
   sentMsg,
   detailsMsg,
   toastId,
+  keepOtherToasts,
 }: {
   chainId: number;
   hash?: string;
   sentMsg: string;
   detailsMsg?: React.ReactNode;
   toastId?: string;
+  keepOtherToasts?: boolean;
 }) {
   helperToast.success(
     <div>
@@ -267,6 +272,7 @@ export function showCallContractToast({
     </div>,
     {
       toastId,
+      keepOtherToasts,
     }
   );
 }

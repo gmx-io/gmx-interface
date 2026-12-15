@@ -24,6 +24,6 @@ export function showOrderChangeRetryToast({ isCancel, onRetry }: { isCancel: boo
         {t`Retry request`}
       </button>
     </div>,
-    { autoClose: false, toastId: ORDER_CHANGE_RETRY_TOAST_ID }
+    { autoClose: false, toastId: ORDER_CHANGE_RETRY_TOAST_ID, keepOtherToasts: true }
   );
 }

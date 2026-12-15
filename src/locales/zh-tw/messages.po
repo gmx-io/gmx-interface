@@ -2311,6 +2311,10 @@ msgstr "發送方帳戶在 Legacy 歸屬期金庫中未受限制"
 msgid "0x"
 msgstr "0x"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr "編輯將於 {time} 生效。屆時規模為 {requestedSize}。在此之前，訂單仍可能以全部平倉成交。"
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2517,6 +2521,10 @@ msgstr "每月總收入"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
 msgstr "未來 365 天的預計費用：將各資金池或金庫的基礎費用 APY 套用於您目前的餘額。不含激勵。這是估算值，而非實測值。"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
+msgstr "編輯將於 {time} 生效。屆時訂單將平掉全部倉位。在此之前，訂單仍可能以 {activeSize} 的規模成交。"
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "Canceling {ordersText}..."
@@ -4602,6 +4610,10 @@ msgstr "提供的原生代幣不足以支付執行費用"
 msgid "Conversion"
 msgstr "轉換"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "編輯將於 {time} 生效。屆時訂單將平掉全部倉位，觸發價格為 {requested}。在此之前，訂單仍可能以 {activeSize} 的規模按 {active} 成交。"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
 msgstr "Legacy 金庫已暫停，請稍後再試。"
@@ -6180,7 +6192,6 @@ msgstr "正向因子"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "完全平倉"
@@ -10348,6 +10359,10 @@ msgstr "已送出取消請求。將於 {time} 生效"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "持有者"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
+msgstr "編輯將於 {time} 生效。屆時規模為 {requestedSize}，觸發價格為 {requested}。在此之前，訂單仍可能按 {active} 以全部平倉成交。"
 
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx

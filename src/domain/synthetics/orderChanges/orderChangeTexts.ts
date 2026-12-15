@@ -51,11 +51,6 @@ function formatTriggerPrice(order: PositionOrderInfo, price: bigint) {
   })}`;
 }
 
-// a full-close order stores MaxUint256 as its size
-function formatOrderSize(sizeDeltaUsd: bigint) {
-  return sizeDeltaUsd === MaxUint256 ? t`Full position close` : formatUsd(sizeDeltaUsd);
-}
-
 export function getPendingOrderChangeDescription({
   order,
   change,
@@ -91,14 +86,33 @@ export function getPendingOrderChangeDescription({
     const isSizeChanged = change.sizeDeltaUsd !== positionOrder.sizeDeltaUsd;
     const requested = formatTriggerPrice(positionOrder, requestedTriggerPrice);
     const active = formatTriggerPrice(positionOrder, positionOrder.triggerPrice);
-    const requestedSize = formatOrderSize(change.sizeDeltaUsd);
-    const activeSize = formatOrderSize(positionOrder.sizeDeltaUsd);
+    // a full-close order stores MaxUint256 as its size
+    const isRequestedFullClose = change.sizeDeltaUsd === MaxUint256;
+    const isActiveFullClose = positionOrder.sizeDeltaUsd === MaxUint256;
+    const requestedSize = formatUsd(change.sizeDeltaUsd);
+    const activeSize = formatUsd(positionOrder.sizeDeltaUsd);
 
     if (isPriceChanged && isSizeChanged) {
+      if (isActiveFullClose) {
+        return t`Edit takes effect at ${time}. Then the size is ${requestedSize} and the trigger price is ${requested}. Until then, the order can still fill as a full close at ${active}.`;
+      }
+
+      if (isRequestedFullClose) {
+        return t`Edit takes effect at ${time}. Then the order is a full close and the trigger price is ${requested}. Until then, the order can still fill with size ${activeSize} at ${active}.`;
+      }
+
       return t`Edit takes effect at ${time}. Then the size is ${requestedSize} and the trigger price is ${requested}. Until then, the order can still fill with size ${activeSize} at ${active}.`;
     }
 
     if (isSizeChanged) {
+      if (isActiveFullClose) {
+        return t`Edit takes effect at ${time}. Then the size is ${requestedSize}. Until then, the order can still fill as a full close.`;
+      }
+
+      if (isRequestedFullClose) {
+        return t`Edit takes effect at ${time}. Then the order is a full close. Until then, the order can still fill with size ${activeSize}.`;
+      }
+
       return t`Edit takes effect at ${time}. Then the size is ${requestedSize}. Until then, the order can still fill with size ${activeSize}.`;
     }
 
