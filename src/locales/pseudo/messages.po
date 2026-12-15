@@ -5805,6 +5805,10 @@ msgstr ""
 msgid "Wallet icon"
 msgstr ""
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks Brent crude, the international oil benchmark, per barrel."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
 msgstr ""
@@ -6421,10 +6425,6 @@ msgstr ""
 
 #: src/components/TokenSelector/TokenSelector.tsx
 msgid "No tokens matched"
-msgstr ""
-
-#: src/domain/synthetics/markets/tradfiAssetInfo.ts
-msgid "Tracks the global oil benchmark, per barrel."
 msgstr ""
 
 #: src/pages/TestPermits/TestPermits.tsx
@@ -13253,6 +13253,10 @@ msgstr ""
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase"
+msgstr ""
+
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "About {0}"
 msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapWarningsRow.tsx

@@ -5805,6 +5805,10 @@ msgstr "正在等待 {tokenInSymbol}..."
 msgid "Wallet icon"
 msgstr "钱包图标"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks Brent crude, the international oil benchmark, per barrel."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
 msgstr "质押时，委托您未委托的 {0} GMX DAO 投票权是可选的。<0>委托投票权</0>"
@@ -6422,10 +6426,6 @@ msgstr "选择市场"
 #: src/components/TokenSelector/TokenSelector.tsx
 msgid "No tokens matched"
 msgstr "没有匹配的代币"
-
-#: src/domain/synthetics/markets/tradfiAssetInfo.ts
-msgid "Tracks the global oil benchmark, per barrel."
-msgstr ""
 
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
@@ -13254,6 +13254,10 @@ msgstr "平仓产生的价格影响返还可在\"领取\"标签页中领取。"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase"
 msgstr "增加"
+
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "About {0}"
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapWarningsRow.tsx
 msgid "Buy USDG"

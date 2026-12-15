@@ -5805,6 +5805,10 @@ msgstr "Warten auf {tokenInSymbol}..."
 msgid "Wallet icon"
 msgstr "Wallet-Symbol"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks Brent crude, the international oil benchmark, per barrel."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
 msgstr "Die Delegierung Ihrer nicht delegierten {0} GMX DAO Stimmrechte ist zum Staken optional. <0>Stimmrechte delegieren</0>"
@@ -6422,10 +6426,6 @@ msgstr "Markt auswählen"
 #: src/components/TokenSelector/TokenSelector.tsx
 msgid "No tokens matched"
 msgstr "Keine passenden Tokens"
-
-#: src/domain/synthetics/markets/tradfiAssetInfo.ts
-msgid "Tracks the global oil benchmark, per barrel."
-msgstr ""
 
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
@@ -13254,6 +13254,10 @@ msgstr "Preiseinflussrabatte beim Schließen können im Tab „Claims“ beanspr
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase"
 msgstr "Erhöhen"
+
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "About {0}"
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapWarningsRow.tsx
 msgid "Buy USDG"

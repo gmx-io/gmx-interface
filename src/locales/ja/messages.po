@@ -5805,6 +5805,10 @@ msgstr "{tokenInSymbol}を待機中..."
 msgid "Wallet icon"
 msgstr "ウォレットアイコン"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks Brent crude, the international oil benchmark, per barrel."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
 msgstr "未委任の{0} GMX DAO投票権の委任は、ステーキングでは任意です。<0>投票権を委任</0>"
@@ -6422,10 +6426,6 @@ msgstr "マーケットを選択"
 #: src/components/TokenSelector/TokenSelector.tsx
 msgid "No tokens matched"
 msgstr "一致するトークンなし"
-
-#: src/domain/synthetics/markets/tradfiAssetInfo.ts
-msgid "Tracks the global oil benchmark, per barrel."
-msgstr ""
 
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
@@ -13254,6 +13254,10 @@ msgstr "クローズ時の価格への影響リベートは「Claims」タブで
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase"
 msgstr "増加"
+
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "About {0}"
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapWarningsRow.tsx
 msgid "Buy USDG"

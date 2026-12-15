@@ -5805,6 +5805,10 @@ msgstr "Waiting for {tokenInSymbol}..."
 msgid "Wallet icon"
 msgstr "Wallet icon"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks Brent crude, the international oil benchmark, per barrel."
+msgstr "Tracks Brent crude, the international oil benchmark, per barrel."
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
 msgstr "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
@@ -6422,10 +6426,6 @@ msgstr "Select a market"
 #: src/components/TokenSelector/TokenSelector.tsx
 msgid "No tokens matched"
 msgstr "No tokens matched"
-
-#: src/domain/synthetics/markets/tradfiAssetInfo.ts
-msgid "Tracks the global oil benchmark, per barrel."
-msgstr "Tracks the global oil benchmark, per barrel."
 
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
@@ -13254,6 +13254,10 @@ msgstr "Price impact rebates from closing are claimable in the Claims tab."
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase"
 msgstr "Increase"
+
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "About {0}"
+msgstr "About {0}"
 
 #: src/components/GmSwap/GmSwapBox/GmSwapWarningsRow.tsx
 msgid "Buy USDG"

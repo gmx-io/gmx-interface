@@ -53,7 +53,7 @@ const TRADFI_ASSET_INFO: Record<string, TradfiAssetInfo> = {
   },
   BRENTOIL: {
     title: msg`Brent crude oil`,
-    text: msg`Tracks the global oil benchmark, per barrel.`,
+    text: msg`Tracks Brent crude, the international oil benchmark, per barrel.`,
   },
   NATGAS: {
     title: msg`Natural gas`,
