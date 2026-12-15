@@ -639,6 +639,10 @@ msgstr "제휴 보상 수령에 실패했습니다"
 msgid "{typeString} Long Limit"
 msgstr "{typeString} 롱 지정가"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Brent crude oil"
+msgstr ""
+
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "decrease"
 msgstr "축소"
@@ -1091,6 +1095,10 @@ msgstr "높은 외부 스왑 영향"
 msgid "Keep more of what you earn"
 msgstr "수익을 더 많이 보존하십시오"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of platinum per troy ounce, in US dollars."
+msgstr ""
+
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "정산 가능한 미수 펀딩 수수료"
@@ -1354,10 +1362,6 @@ msgstr "추천 코드를 입력하여 수수료를 최대 10% 절감"
 msgid "TVL in vaults and pools"
 msgstr "볼트 및 풀의 TVL"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Natural gas, per MMBtu"
-msgstr ""
-
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
 msgid "GMX on Solana"
 msgstr "Solana의 GMX"
@@ -1592,6 +1596,10 @@ msgstr "등급"
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
 msgstr "추천인 코드 {activatedReferralCodeLabel}이(가) 활성화되었습니다. 개설하거나 종료하는 모든 포지션에 할인된 수수료율이 자동으로 적용되므로 추가 단계가 필요하지 않습니다."
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks the S&P 500, the 500 largest US companies."
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
@@ -2201,6 +2209,10 @@ msgstr "스왑 수수료"
 msgid "Express"
 msgstr "Express"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Copper"
+msgstr ""
+
 #: src/components/CollateralSelector/CollateralSelector.tsx
 #: src/components/CollateralSelector/CollateralSelector.tsx
 msgid "Select a pool that supports {0} as collateral"
@@ -2247,6 +2259,10 @@ msgstr "복사됨"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "To network"
 msgstr "대상 네트워크"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "A token backed by physical gold. One token equals one troy ounce."
+msgstr ""
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
@@ -3476,6 +3492,10 @@ msgstr "이 크기에서 롱 증가를 위한 유동성이 없습니다.<0/>최�
 msgid "Transfer completed"
 msgstr "전송 완료"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Silver"
+msgstr ""
+
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgctxt "TWAP part status"
 msgid "Frozen"
@@ -3914,7 +3934,7 @@ msgstr "기준가:"
 msgid "Confirm order signatures"
 msgstr "주문 서명 확인"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "Roundhill Memory ETF"
 msgstr ""
 
@@ -4393,6 +4413,10 @@ msgstr "모든 보상을 하나의 자산으로 스왑"
 msgid "Increase size (Market)"
 msgstr "크기 증가 (시장가)"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Gold"
+msgstr ""
+
 #: src/domain/synthetics/markets/createBridgeInTxn.ts
 msgid "Bridge transfer sent"
 msgstr "브릿지 전송 트랜잭션을 보냈습니다"
@@ -4537,6 +4561,10 @@ msgstr "Express를 사용하려면 GMX Account에 {gasPaymentTokensText}이(가)
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Pending borrowing fees from all open positions"
 msgstr "모든 미결 포지션의 미지급 차입 수수료"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks the Nasdaq-100, the 100 largest non-financial companies on Nasdaq."
+msgstr ""
 
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Market closed. This order executes only after the market reopens. The reopen price may differ from the last price."
@@ -4992,10 +5020,6 @@ msgstr "GLV 유동성 부족"
 msgid "AI agents"
 msgstr "AI 에이전트"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Copper, per pound"
-msgstr ""
-
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
@@ -5013,6 +5037,10 @@ msgstr "지갑 전용"
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The Paxos quote changed. Review the new amount and fee, then confirm again."
 msgstr "Paxos 견적이 변경되었습니다. 새 금액과 수수료를 검토한 후 다시 확인하세요."
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the US oil benchmark, per barrel."
+msgstr ""
 
 #: src/domain/synthetics/express/useGasPaymentTokenUnavailableToast.ts
 msgid "{fromSymbol} can't pay network fees right now, so transactions are sent without Express until it can."
@@ -5109,6 +5137,10 @@ msgstr "최소 담보 계수 OI 숏"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "USDG issuer, separate transaction, usually 2–10 min"
 msgstr "USDG 발행사, 별도 트랜잭션, 보통 2–10분 소요"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of US natural gas, per MMBtu."
+msgstr ""
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed TWAP Swap part"
@@ -5884,7 +5916,7 @@ msgstr "전송 한도를 초과했습니다. <0>{upperLimitFormatted}</0>보다 
 msgid "V2 volume"
 msgstr "V2 거래량"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "SpaceX"
 msgstr ""
 
@@ -6141,6 +6173,10 @@ msgstr "UI 플래그와 관계없이 지갑 일괄 처리 활성화"
 msgid "All projected rewards and estimated distributions are best-effort estimations only. Actual distribution is subject to DAO governance."
 msgstr "모든 예상 보상 및 예상 분배액은 최선의 노력을 바탕으로 산정한 추정치일 뿐입니다. 실제 분배는 DAO 거버넌스에 따라 결정됩니다."
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of gold per troy ounce, in US dollars."
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Create Stop-Loss"
 msgstr "손절매 생성"
@@ -6149,7 +6185,7 @@ msgstr "손절매 생성"
 msgid "Direction"
 msgstr "방향"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "Tether Gold"
 msgstr ""
 
@@ -6387,6 +6423,10 @@ msgstr "시장 선택"
 msgid "No tokens matched"
 msgstr "일치하는 토큰 없음"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the global oil benchmark, per barrel."
+msgstr ""
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
 msgstr "{0}에 대한 허가 전송 오류: {1}"
@@ -6510,7 +6550,7 @@ msgstr "서명:"
 msgid "This action is disabled"
 msgstr "이 작업은 비활성화되어 있습니다"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "SPDR S&P 500 ETF"
 msgstr ""
 
@@ -6529,6 +6569,10 @@ msgstr "주문 데이터 로드 실패:"
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Network"
 msgstr "네트워크"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of silver per troy ounce, in US dollars."
+msgstr ""
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "{secondLabel}"
@@ -6825,10 +6869,6 @@ msgstr "Express 수수료에 필요한 {gasPaymentTokenSymbol}이(가) 지갑에
 msgid "Received before close (GMX balance)"
 msgstr "청산 전 수령액 (GMX 잔액)"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Brent crude oil, per barrel"
-msgstr ""
-
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 msgid "Other tokens"
@@ -6902,6 +6942,10 @@ msgstr "이용약관"
 #: src/components/GmList/GmList.tsx
 msgid "TVL (SUPPLY)"
 msgstr "TVL (공급)"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks companies that make memory chips."
+msgstr ""
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -7182,6 +7226,10 @@ msgstr "이 작업으로 보상을 {0}% 더 받을 수 있습니다"
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "USDC-USDG instant conversion limit"
 msgstr "USDC-USDG 즉시 변환 한도"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks large South Korean companies, such as Samsung and SK Hynix."
+msgstr ""
 
 #: src/components/EarningValue/EarningValue.tsx
 msgid "Fee data is temporarily unavailable"
@@ -7634,10 +7682,6 @@ msgstr "{tokenSymbol}을(를) 입금하십시오."
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee. Leaves no {symbol} in your {source} for future Express fees."
 msgstr "이 거래의 수수료로 약 {holdback} {symbol}을(를) 확보합니다. 향후 Express 수수료를 위한 {symbol}은(는) {source}에 남지 않습니다."
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Platinum, per troy ounce"
-msgstr ""
-
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Claims unavailable on Avalanche Fuji"
 msgstr "Avalanche Fuji에서는 수령이 불가합니다"
@@ -7650,7 +7694,7 @@ msgstr "포지션 내역 필터 지우기"
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "주소 표시줄 왼쪽의 아이콘 → 알림 → 허용을 클릭하세요"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "iShares MSCI South Korea ETF"
 msgstr ""
 
@@ -7862,6 +7906,10 @@ msgstr "상위 등급으로 어떻게 승급합니까?"
 msgid "Total bought GMX"
 msgstr "GMX 누적 구매량"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the index itself, not an ETF: the 100 largest non-financial companies on Nasdaq."
+msgstr ""
+
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "ACTIONS"
 msgstr "작업"
@@ -8068,6 +8116,10 @@ msgstr "분할 수"
 msgid "Edit Limit Increase: {suffix}"
 msgstr "Limit Increase 수정: {suffix}"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of palladium per troy ounce, in US dollars."
+msgstr ""
+
 #: src/components/OrderList/OrderList.tsx
 msgid "No open orders"
 msgstr "열려 있는 주문이 없습니다"
@@ -8267,6 +8319,10 @@ msgstr "\"Close\" 버튼을 사용하여 시장가 또는 TWAP 주문으로 포�
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "GMX Substack"
 msgstr "GMX Substack"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "WTI crude oil"
+msgstr ""
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Remove all"
@@ -8509,6 +8565,10 @@ msgstr "PnL 공유하기"
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 msgid "Active affiliates"
 msgstr "활동 중인 제휴사"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Invesco QQQ"
+msgstr ""
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Claim & swap"
@@ -10504,6 +10564,10 @@ msgstr "Limit Increase"
 msgid "Transferring..."
 msgstr "전송 중..."
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the share price of Anthropic."
+msgstr ""
+
 #: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
 #: src/components/GmxAccountModal/GmxAccountModalMobile.tsx
 #: src/components/GmxAccountModal/MainView.tsx
@@ -11437,10 +11501,6 @@ msgstr "{symbol} 이전 중..."
 msgid "Total funding received"
 msgstr "총 수령 펀딩"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Silver, per troy ounce"
-msgstr ""
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max reserved + JIT {directionLabel}"
 msgstr "최대 예약량 + JIT {directionLabel}"
@@ -11868,7 +11928,7 @@ msgstr "포지션 종료"
 msgid "Results are available in Perpetuals"
 msgstr "무기한 선물에 검색 결과가 있습니다"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "Nasdaq-100 index"
 msgstr ""
 
@@ -12021,6 +12081,10 @@ msgstr "주문 체결됨"
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Pools"
 msgstr "풀"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Platinum"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -12273,6 +12337,10 @@ msgstr "{gmOrGlvLabel} 판매에 성공했지만 {0}(으)로의 브릿지에 실
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 msgid "AVG. SIZE"
 msgstr "평균 규모"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Palladium"
+msgstr ""
 
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -13103,10 +13171,6 @@ msgstr "미지급 차입 수수료"
 msgid "Terms are still being finalized. Apply or reach out to the team for the current details."
 msgstr "조건은 아직 확정되지 않았습니다. 최신 세부 정보는 지원하거나 팀에 문의하여 확인하십시오."
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Gold, per troy ounce"
-msgstr ""
-
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "No active management required"
 msgstr "적극적 관리 불필요"
@@ -13134,10 +13198,6 @@ msgstr "LP"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver address"
 msgstr "수신자 주소"
-
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "WTI crude oil, per barrel"
-msgstr ""
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Received on {0}"
@@ -13167,10 +13227,6 @@ msgstr "GM은 단일 시장에서 수수료를 획득합니다. GLV는 여러 GM
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr "미체결 주문을 불러오지 못했습니다"
-
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Invesco QQQ, Nasdaq-100 ETF"
-msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position impact amount"
@@ -13737,10 +13793,6 @@ msgstr "최대 숏 이율"
 msgid "Alerts"
 msgstr "알림"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Palladium, per troy ounce"
-msgstr ""
-
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Loading swap path…"
@@ -13904,6 +13956,10 @@ msgstr "유동성 롱"
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "Is this custodial? Do I send you my funds?"
 msgstr "수탁형 서비스인가요? 제 자금을 보내야 하나요?"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Natural gas"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "PnL short"
@@ -14084,7 +14140,7 @@ msgstr "지갑은 첫 거래일에 집계됩니다."
 msgid "Multicall simulation"
 msgstr "Multicall 시뮬레이션"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "Anthropic"
 msgstr ""
 
@@ -14103,6 +14159,10 @@ msgstr "주문이 기존 {longText} 포지션에 추가되지 않습니다: 주�
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "Referral codes"
 msgstr "추천 코드"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of copper per pound, in US dollars."
+msgstr ""
 
 #: src/components/Referrals/traders/joinCode/ReferralCodeFormSettlementChain.tsx
 msgid "Referral code updated"
@@ -14543,6 +14603,10 @@ msgstr "출금 요청"
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 30d"
 msgstr "최근 30일"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the share price of SpaceX."
+msgstr ""
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "You blocked notifications for GMX in this browser, so GMX can't ask again."

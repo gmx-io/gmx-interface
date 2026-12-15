@@ -639,6 +639,10 @@ msgstr "Failed to claim affiliate rewards"
 msgid "{typeString} Long Limit"
 msgstr "{typeString} Long Limit"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Brent crude oil"
+msgstr "Brent crude oil"
+
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "decrease"
 msgstr "decrease"
@@ -1091,6 +1095,10 @@ msgstr "High external swap impact"
 msgid "Keep more of what you earn"
 msgstr "Keep more of what you earn"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of platinum per troy ounce, in US dollars."
+msgstr "Tracks the price of platinum per troy ounce, in US dollars."
+
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "Accrued funding fees available for settlement"
@@ -1354,10 +1362,6 @@ msgstr "Enter the referral code and save up to 10% on fees"
 msgid "TVL in vaults and pools"
 msgstr "TVL in vaults and pools"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Natural gas, per MMBtu"
-msgstr "Natural gas, per MMBtu"
-
 #: src/components/NetworkDropdown/SolanaNetworkItem.tsx
 msgid "GMX on Solana"
 msgstr "GMX on Solana"
@@ -1592,6 +1596,10 @@ msgstr "Tiers"
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
 msgstr "You have activated the referral code {activatedReferralCodeLabel}. Your reduced rate applies automatically to every position you open or close — no extra steps needed."
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks the S&P 500, the 500 largest US companies."
+msgstr "An ETF that tracks the S&P 500, the 500 largest US companies."
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
@@ -2201,6 +2209,10 @@ msgstr "Swap fee"
 msgid "Express"
 msgstr "Express"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Copper"
+msgstr "Copper"
+
 #: src/components/CollateralSelector/CollateralSelector.tsx
 #: src/components/CollateralSelector/CollateralSelector.tsx
 msgid "Select a pool that supports {0} as collateral"
@@ -2247,6 +2259,10 @@ msgstr "Copied"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "To network"
 msgstr "To network"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "A token backed by physical gold. One token equals one troy ounce."
+msgstr "A token backed by physical gold. One token equals one troy ounce."
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
@@ -3476,6 +3492,10 @@ msgstr "No liquidity available for increasing longs at<0/>this size. Max long si
 msgid "Transfer completed"
 msgstr "Transfer completed"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Silver"
+msgstr "Silver"
+
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgctxt "TWAP part status"
 msgid "Frozen"
@@ -3914,7 +3934,7 @@ msgstr "Mark:"
 msgid "Confirm order signatures"
 msgstr "Confirm order signatures"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "Roundhill Memory ETF"
 msgstr "Roundhill Memory ETF"
 
@@ -4393,6 +4413,10 @@ msgstr "Swap all rewards into one asset"
 msgid "Increase size (Market)"
 msgstr "Increase size (Market)"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Gold"
+msgstr "Gold"
+
 #: src/domain/synthetics/markets/createBridgeInTxn.ts
 msgid "Bridge transfer sent"
 msgstr "Bridge transfer sent"
@@ -4537,6 +4561,10 @@ msgstr "Express needs {gasPaymentTokensText} in your GMX Account. Deposit one of
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Pending borrowing fees from all open positions"
 msgstr "Pending borrowing fees from all open positions"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks the Nasdaq-100, the 100 largest non-financial companies on Nasdaq."
+msgstr "An ETF that tracks the Nasdaq-100, the 100 largest non-financial companies on Nasdaq."
 
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Market closed. This order executes only after the market reopens. The reopen price may differ from the last price."
@@ -4992,10 +5020,6 @@ msgstr "Insufficient GLV liquidity"
 msgid "AI agents"
 msgstr "AI agents"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Copper, per pound"
-msgstr "Copper, per pound"
-
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
@@ -5013,6 +5037,10 @@ msgstr "Wallet-only"
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The Paxos quote changed. Review the new amount and fee, then confirm again."
 msgstr "The Paxos quote changed. Review the new amount and fee, then confirm again."
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the US oil benchmark, per barrel."
+msgstr "Tracks the US oil benchmark, per barrel."
 
 #: src/domain/synthetics/express/useGasPaymentTokenUnavailableToast.ts
 msgid "{fromSymbol} can't pay network fees right now, so transactions are sent without Express until it can."
@@ -5109,6 +5137,10 @@ msgstr "Min collateral factor OI short"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "USDG issuer, separate transaction, usually 2–10 min"
 msgstr "USDG issuer, separate transaction, usually 2–10 min"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of US natural gas, per MMBtu."
+msgstr "Tracks the price of US natural gas, per MMBtu."
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed TWAP Swap part"
@@ -5884,7 +5916,7 @@ msgstr "Amount exceeds the transfer limit. Try an amount smaller than <0>{upperL
 msgid "V2 volume"
 msgstr "V2 volume"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "SpaceX"
 msgstr "SpaceX"
 
@@ -6141,6 +6173,10 @@ msgstr "Enable wallet batching regardless of UI flags"
 msgid "All projected rewards and estimated distributions are best-effort estimations only. Actual distribution is subject to DAO governance."
 msgstr "All projected rewards and estimated distributions are best-effort estimations only. Actual distribution is subject to DAO governance."
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of gold per troy ounce, in US dollars."
+msgstr "Tracks the price of gold per troy ounce, in US dollars."
+
 #: src/components/TradeHistory/keys.ts
 msgid "Create Stop-Loss"
 msgstr "Create Stop-Loss"
@@ -6149,7 +6185,7 @@ msgstr "Create Stop-Loss"
 msgid "Direction"
 msgstr "Direction"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "Tether Gold"
 msgstr "Tether Gold"
 
@@ -6387,6 +6423,10 @@ msgstr "Select a market"
 msgid "No tokens matched"
 msgstr "No tokens matched"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the global oil benchmark, per barrel."
+msgstr "Tracks the global oil benchmark, per barrel."
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
 msgstr "Error sending permit for {0}: {1}"
@@ -6510,7 +6550,7 @@ msgstr "Signature:"
 msgid "This action is disabled"
 msgstr "This action is disabled"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "SPDR S&P 500 ETF"
 msgstr "SPDR S&P 500 ETF"
 
@@ -6529,6 +6569,10 @@ msgstr "Failed to load order data:"
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Network"
 msgstr "Network"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of silver per troy ounce, in US dollars."
+msgstr "Tracks the price of silver per troy ounce, in US dollars."
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "{secondLabel}"
@@ -6825,10 +6869,6 @@ msgstr "Insufficient {gasPaymentTokenSymbol} in your Wallet for Express fees. Ex
 msgid "Received before close (GMX balance)"
 msgstr "Received before close (GMX balance)"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Brent crude oil, per barrel"
-msgstr "Brent crude oil, per barrel"
-
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
 msgid "Other tokens"
@@ -6902,6 +6942,10 @@ msgstr "Terms and conditions"
 #: src/components/GmList/GmList.tsx
 msgid "TVL (SUPPLY)"
 msgstr "TVL (SUPPLY)"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks companies that make memory chips."
+msgstr "An ETF that tracks companies that make memory chips."
 
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
@@ -7182,6 +7226,10 @@ msgstr "Earn {0}% more rewards with this action"
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "USDC-USDG instant conversion limit"
 msgstr "USDC-USDG instant conversion limit"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks large South Korean companies, such as Samsung and SK Hynix."
+msgstr "An ETF that tracks large South Korean companies, such as Samsung and SK Hynix."
 
 #: src/components/EarningValue/EarningValue.tsx
 msgid "Fee data is temporarily unavailable"
@@ -7634,10 +7682,6 @@ msgstr "Deposit {tokenSymbol}."
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee. Leaves no {symbol} in your {source} for future Express fees."
 msgstr "Reserves ~{holdback} {symbol} for this transaction's fee. Leaves no {symbol} in your {source} for future Express fees."
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Platinum, per troy ounce"
-msgstr "Platinum, per troy ounce"
-
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Claims unavailable on Avalanche Fuji"
 msgstr "Claims unavailable on Avalanche Fuji"
@@ -7650,7 +7694,7 @@ msgstr "Clear position history filter"
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "Click the icon to the left of the address bar → Notifications → Allow"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "iShares MSCI South Korea ETF"
 msgstr "iShares MSCI South Korea ETF"
 
@@ -7862,6 +7906,10 @@ msgstr "How do I upgrade to a higher tier?"
 msgid "Total bought GMX"
 msgstr "Total bought GMX"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the index itself, not an ETF: the 100 largest non-financial companies on Nasdaq."
+msgstr "Tracks the index itself, not an ETF: the 100 largest non-financial companies on Nasdaq."
+
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "ACTIONS"
 msgstr "ACTIONS"
@@ -8068,6 +8116,10 @@ msgstr "Number of parts"
 msgid "Edit Limit Increase: {suffix}"
 msgstr "Edit Limit Increase: {suffix}"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of palladium per troy ounce, in US dollars."
+msgstr "Tracks the price of palladium per troy ounce, in US dollars."
+
 #: src/components/OrderList/OrderList.tsx
 msgid "No open orders"
 msgstr "No open orders"
@@ -8267,6 +8319,10 @@ msgstr "Use the \"Close\" button to reduce your position via market or TWAP orde
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "GMX Substack"
 msgstr "GMX Substack"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "WTI crude oil"
+msgstr "WTI crude oil"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Remove all"
@@ -8509,6 +8565,10 @@ msgstr "Share your PnL"
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 msgid "Active affiliates"
 msgstr "Active affiliates"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Invesco QQQ"
+msgstr "Invesco QQQ"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Claim & swap"
@@ -10504,6 +10564,10 @@ msgstr "Limit Increase"
 msgid "Transferring..."
 msgstr "Transferring..."
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the share price of Anthropic."
+msgstr "Tracks the share price of Anthropic."
+
 #: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
 #: src/components/GmxAccountModal/GmxAccountModalMobile.tsx
 #: src/components/GmxAccountModal/MainView.tsx
@@ -11437,10 +11501,6 @@ msgstr "Shifting {symbol}..."
 msgid "Total funding received"
 msgstr "Total funding received"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Silver, per troy ounce"
-msgstr "Silver, per troy ounce"
-
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max reserved + JIT {directionLabel}"
 msgstr "Max reserved + JIT {directionLabel}"
@@ -11868,7 +11928,7 @@ msgstr "Close positions"
 msgid "Results are available in Perpetuals"
 msgstr "Results are available in Perpetuals"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "Nasdaq-100 index"
 msgstr "Nasdaq-100 index"
 
@@ -12021,6 +12081,10 @@ msgstr "Order filled"
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Pools"
 msgstr "Pools"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Platinum"
+msgstr "Platinum"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -12273,6 +12337,10 @@ msgstr "{gmOrGlvLabel} sold successfully, but the bridge to {0} failed. Your fun
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 msgid "AVG. SIZE"
 msgstr "AVG. SIZE"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Palladium"
+msgstr "Palladium"
 
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -13103,10 +13171,6 @@ msgstr "Pending borrowing fee"
 msgid "Terms are still being finalized. Apply or reach out to the team for the current details."
 msgstr "Terms are still being finalized. Apply or reach out to the team for the current details."
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Gold, per troy ounce"
-msgstr "Gold, per troy ounce"
-
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "No active management required"
 msgstr "No active management required"
@@ -13134,10 +13198,6 @@ msgstr "LP"
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver address"
 msgstr "Receiver address"
-
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "WTI crude oil, per barrel"
-msgstr "WTI crude oil, per barrel"
 
 #: src/domain/multichain/progress/walletCrossChainSendToast.tsx
 msgid "Received on {0}"
@@ -13167,10 +13227,6 @@ msgstr "GM earns fees from one market. GLV holds multiple GM tokens and auto-reb
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"
 msgstr "Could not load open orders"
-
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Invesco QQQ, Nasdaq-100 ETF"
-msgstr "Invesco QQQ, Nasdaq-100 ETF"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Position impact amount"
@@ -13737,10 +13793,6 @@ msgstr "Max rate short"
 msgid "Alerts"
 msgstr "Alerts"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
-msgid "Palladium, per troy ounce"
-msgstr "Palladium, per troy ounce"
-
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Loading swap path…"
@@ -13904,6 +13956,10 @@ msgstr "LIQUIDITY LONG"
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "Is this custodial? Do I send you my funds?"
 msgstr "Is this custodial? Do I send you my funds?"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Natural gas"
+msgstr "Natural gas"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "PnL short"
@@ -14084,7 +14140,7 @@ msgstr "A wallet counts on the day of its first trade."
 msgid "Multicall simulation"
 msgstr "Multicall simulation"
 
-#: src/domain/synthetics/markets/tradfiSubtitles.ts
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
 msgid "Anthropic"
 msgstr "Anthropic"
 
@@ -14103,6 +14159,10 @@ msgstr "Order won't add to the existing {longText} position: it uses {collateral
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "Referral codes"
 msgstr "Referral codes"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of copper per pound, in US dollars."
+msgstr "Tracks the price of copper per pound, in US dollars."
 
 #: src/components/Referrals/traders/joinCode/ReferralCodeFormSettlementChain.tsx
 msgid "Referral code updated"
@@ -14543,6 +14603,10 @@ msgstr "Request withdraw"
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 30d"
 msgstr "Last 30d"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the share price of SpaceX."
+msgstr "Tracks the share price of SpaceX."
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "You blocked notifications for GMX in this browser, so GMX can't ask again."
