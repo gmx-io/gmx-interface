@@ -19,6 +19,7 @@ type SolanaOrderNotificationRequest = Pick<SolanaOrderNotificationState, "operat
   session: ActiveSolanaSession;
   stepKey: string;
   isBatch?: boolean;
+  automaticRecovery?: boolean;
 };
 
 type OrderNotificationRecord = {
@@ -118,7 +119,15 @@ class GmsolOrderNotificationStore {
     }
   }
 
-  begin({ session, stepKey, operation, orders, trackExecution, isBatch }: SolanaOrderNotificationRequest) {
+  begin({
+    session,
+    stepKey,
+    operation,
+    orders,
+    trackExecution,
+    isBatch,
+    automaticRecovery,
+  }: SolanaOrderNotificationRequest) {
     if (this.pendingSteps.has(stepKey)) return;
     if (!this.isWatchingSession) {
       this.isWatchingSession = true;
@@ -149,7 +158,11 @@ class GmsolOrderNotificationStore {
       trackingRequests: [],
     });
     try {
-      const showToast = trackExecution && orders.length === 1 ? helperToast.success : helperToast.info;
+      const showToast = automaticRecovery
+        ? toast
+        : trackExecution && orders.length === 1
+          ? helperToast.success
+          : helperToast.info;
       showToast(<SolanaOrderNotificationToast toastId={toastId} />, {
         autoClose: false,
         closeOnClick: false,

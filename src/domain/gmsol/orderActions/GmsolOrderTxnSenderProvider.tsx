@@ -418,19 +418,10 @@ export function GmsolOrderTxnSenderProvider({
       return;
     }
     recoveredSession.current = activeSession;
-    // A remount during an in-page submission or check leaves recovery to that operation.
-    if (getIsGmsolOrderSubmitting()) return;
-    const pending = getPendingGmsolSubmission(owner);
-    if (!pending) return;
-
-    void checkGmsolOrderTxn(
-      getSubmission({
-        origin: pending.origin ?? OrderTxnOrigin.Tradebox,
-        target: { positionKey: pending.positionKey, orderKey: pending.orderKey },
-      }),
-      { automatic: true }
-    ).catch(reportCallbackError);
-  }, [activeSession, getSubmission, isWalletReady, owner, recoverPendingOnConnect]);
+    void checkGmsolOrderTxn({ automatic: true, acquire, callback: notify, onCallbackError: reportCallbackError }).catch(
+      reportCallbackError
+    );
+  }, [activeSession, acquire, isWalletReady, notify, owner, recoverPendingOnConnect]);
 
   const signer = wallet.signTransaction;
   const authority = useMemo(

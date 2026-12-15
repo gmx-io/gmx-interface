@@ -2,7 +2,7 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { getBase58Decoder } from "@solana/kit";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { useContext, useLayoutEffect, useState, type ComponentProps, type PropsWithChildren } from "react";
+import { useContext, useLayoutEffect, useMemo, useState, type ComponentProps, type PropsWithChildren } from "react";
 import { SWRConfig, unstable_serialize } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -74,24 +74,36 @@ import {
 
 const boundary = vi.hoisted(() => ({
   status: vi.fn(),
+  statusSignatures: vi.fn(),
+  refresh: vi.fn(),
+  dismiss: vi.fn(),
   sign: vi.fn(),
   broadcast: vi.fn(),
   toast: vi.fn(),
   error: vi.fn(),
 }));
 vi.mock("react-toastify", () => ({
-  toast: Object.assign(boundary.toast, { dismiss: vi.fn(), update: vi.fn(), error: vi.fn(), isActive: () => false }),
+  toast: Object.assign(boundary.toast, {
+    dismiss: boundary.dismiss,
+    update: vi.fn(),
+    error: vi.fn(),
+    isActive: () => false,
+  }),
 }));
 vi.mock("lib/solana/rpc", () => ({
   getSolanaRpc: () => ({
-    getSignatureStatuses: () => ({ send: boundary.status }),
+    getSignatureStatuses: (signatures: string[]) => {
+      boundary.statusSignatures(signatures);
+      return { send: boundary.status };
+    },
+    getEpochInfo: () => ({ send: async () => ({ blockHeight: 11n, absoluteSlot: 72n }) }),
     sendTransaction: boundary.broadcast,
   }),
 }));
 vi.mock("lib/useHasOutdatedUi", () => ({ useHasOutdatedUi: () => false }));
 vi.mock("domain/gmsol/useGmsolAccountData", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  refreshGmsolAccountDataAfterTransaction: async () => undefined,
+  refreshGmsolAccountDataAfterTransaction: (...args: unknown[]) => boundary.refresh(...args),
 }));
 vi.mock("lib/metrics/reportHandledRejection", () => ({
   reportHandledRejection: (source: string) => (error: unknown) => boundary.error(source, error),
@@ -226,29 +238,39 @@ function mount({
     revalidateOnMount: false,
   };
   const walletBalances = { ...loadingBalances, initializedTokenMints: preparedWallet?.tokenMints ?? [] };
-  const wrapper = ({ children }: PropsWithChildren) => (
-    <I18nProvider i18n={i18n}>
-      <SWRConfig value={swrConfig}>
-        <GmxSdkProvider>
-          <SolanaWalletSessionContext.Provider value={wallet}>
-            <GmsolOrderTxnSenderProvider
-              globals={globals}
-              balances={walletBalances}
-              selectedMarketAddress={undefined}
-              tradeboxIsMarket={tradeboxIsMarket}
-              recoverPendingOnConnect={recoverPendingOnConnect}
-              {...state}
-            >
-              {setPay && <TradeboxPay setPay={setPay} />}
-              {children}
-            </GmsolOrderTxnSenderProvider>
-            {onSenderLayout && <AfterSenderLayout settle={onSenderLayout} />}
-          </SolanaWalletSessionContext.Provider>
-        </GmxSdkProvider>
-      </SWRConfig>
-    </I18nProvider>
-  );
-  return renderHookProbe(() => useContext(SolanaOrderTxnSenderContext)!, undefined, wrapper);
+  let updateRestoring: ((value: boolean) => void) | undefined;
+  const Wrapper = ({ children }: PropsWithChildren) => {
+    const [restoring, setRestoring] = useState(isRestoring);
+    const walletSession = useMemo(() => ({ ...wallet, isRestoring: restoring }), [restoring]);
+    updateRestoring = setRestoring;
+    return (
+      <I18nProvider i18n={i18n}>
+        <SWRConfig value={swrConfig}>
+          <GmxSdkProvider>
+            <SolanaWalletSessionContext.Provider value={walletSession}>
+              <GmsolOrderTxnSenderProvider
+                globals={globals}
+                balances={walletBalances}
+                selectedMarketAddress={undefined}
+                tradeboxIsMarket={tradeboxIsMarket}
+                recoverPendingOnConnect={recoverPendingOnConnect}
+                {...state}
+              >
+                {setPay && <TradeboxPay setPay={setPay} />}
+                {children}
+              </GmsolOrderTxnSenderProvider>
+              {onSenderLayout && <AfterSenderLayout settle={onSenderLayout} />}
+            </SolanaWalletSessionContext.Provider>
+          </GmxSdkProvider>
+        </SWRConfig>
+      </I18nProvider>
+    );
+  };
+  const probe = renderHookProbe(() => useContext(SolanaOrderTxnSenderContext)!, undefined, Wrapper);
+  return {
+    ...probe,
+    finishRestoring: () => updateRestoring?.(false),
+  };
 }
 
 beforeEach(() => {
@@ -275,13 +297,14 @@ afterEach(() => {
 describe("Solana order sender contract", () => {
   it("checks an already confirmed transaction when the wallet finishes restoring", async () => {
     store({ origin: "tradebox", trackExecution: true });
-    const restoring = mount({ isRestoring: true, recoverPendingOnConnect: true });
+    const recovered = mount({ isRestoring: true, recoverPendingOnConnect: true });
     expect(boundary.status).not.toHaveBeenCalled();
-    restoring.unmount();
+    const session = solanaActiveSession.getSession();
 
     const response = Promise.withResolvers<typeof confirmed>();
     boundary.status.mockReturnValueOnce(response.promise);
-    const recovered = mount({ recoverPendingOnConnect: true });
+    act(recovered.finishRestoring);
+    expect(solanaActiveSession.getSession()).toBe(session);
     await waitFor(() => expect(recovered.result.current.pendingSubmission?.isChecking).toBe(true));
     expect(boundary.toast).not.toHaveBeenCalled();
     await act(async () => response.resolve(confirmed));
@@ -294,6 +317,73 @@ describe("Solana order sender contract", () => {
     });
     expect(boundary.status).toHaveBeenCalledOnce();
     expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    expect(boundary.sign).not.toHaveBeenCalled();
+    expect(boundary.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("deduplicates the signature actually checked when the checkpoint is replaced", async () => {
+    const replacement = getBase58Decoder().decode(new Uint8Array(64).fill(3));
+    store({ origin: "tradebox" });
+    const acquire = gmsolOrderSubmitter.acquire.bind(gmsolOrderSubmitter);
+    vi.spyOn(gmsolOrderSubmitter, "acquire").mockImplementationOnce((opts) => {
+      const lease = acquire(opts);
+      store({ signature: replacement, origin: "tradebox" });
+      return lease;
+    });
+    boundary.status.mockResolvedValue({ value: [{ ...confirmed.value[0], confirmationStatus: "processed" }] });
+    const first = mount({ recoverPendingOnConnect: true });
+    await waitFor(() => expect(boundary.statusSignatures).toHaveBeenCalledWith([replacement]));
+    await waitFor(() => expect(first.result.current.pendingSubmission?.isChecking).toBe(false));
+    const session = solanaActiveSession.getSession();
+    first.unmount();
+    const second = mount({ recoverPendingOnConnect: true });
+    await waitFor(() => expect(second.result.current.pendingSubmission?.isChecking).toBe(false));
+    expect(solanaActiveSession.getSession()).toBe(session);
+    expect(boundary.statusSignatures.mock.calls).toEqual([[[replacement]]]);
+    expect(getPendingGmsolSubmission(owner)?.signature).toBe(replacement);
+    expect(boundary.sign).not.toHaveBeenCalled();
+    expect(boundary.broadcast).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("uses the second status after finalized expiry, confirmed=%s", async (isConfirmed) => {
+    store({ origin: "tradebox", lastValidBlockHeight: "10" });
+    boundary.status
+      .mockResolvedValueOnce({ value: [null] })
+      .mockResolvedValueOnce({ context: { slot: 73n }, value: [isConfirmed ? confirmed.value[0] : null] });
+
+    const { result } = mount({ recoverPendingOnConnect: true });
+    await waitFor(() => expect(result.current.pendingSubmission).toBeUndefined());
+    expect(boundary.status).toHaveBeenCalledTimes(2);
+    const toastId = boundary.toast.mock.calls.at(-1)?.[1]?.toastId;
+    expect(gmsolOrderNotifications.getNotification(toastId)).toMatchObject({
+      submission: isConfirmed ? "submitted" : "failed",
+      signatures: [signature],
+      failure: isConfirmed ? undefined : "expired",
+    });
+    expect(boundary.dismiss).not.toHaveBeenCalled();
+    expect(boundary.sign).not.toHaveBeenCalled();
+    expect(boundary.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("refreshes a recovered wrap without changing the current TradeBox Pay token or dismissing other toasts", async () => {
+    store({ origin: "tradebox", operation: "prepare", ownWrapLamports: "250" });
+    const refresh = Promise.withResolvers<void>();
+    boundary.refresh.mockReturnValueOnce(refresh.promise);
+    const setPay = vi.fn();
+    const { result } = mount({ recoverPendingOnConnect: true, setPay, withSigner: true });
+    await waitFor(() => expect(boundary.refresh).toHaveBeenCalledWith(expect.objectContaining({ owner, slot: 73 })));
+    expect(result.current.pendingSubmission?.isChecking).toBe(true);
+    expect(getPendingGmsolSubmission(owner)?.signature).toBe(signature);
+    await act(async () => refresh.resolve());
+    await waitFor(() => expect(result.current.pendingSubmission).toBeUndefined());
+    const toastId = boundary.toast.mock.calls.at(-1)?.[1]?.toastId;
+    expect(gmsolOrderNotifications.getNotification(toastId)).toMatchObject({
+      failure: "prepared",
+      signatures: [signature],
+    });
+    expect(screen.getByLabelText("TradeBox Pay").textContent).toBe(sol.address);
+    expect(setPay).not.toHaveBeenCalled();
+    expect(boundary.dismiss).not.toHaveBeenCalled();
     expect(boundary.sign).not.toHaveBeenCalled();
     expect(boundary.broadcast).not.toHaveBeenCalled();
   });

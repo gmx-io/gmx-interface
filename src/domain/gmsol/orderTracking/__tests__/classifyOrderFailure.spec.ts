@@ -41,14 +41,14 @@ describe("Solana order failure classification", () => {
       "rejected",
       ["orders"],
     ],
-    ["an expired order transaction", sent(expired, { errorContext: "pending" }), "failed", "expired", []],
-    ["an expired earlier submission", expired, "failed", "expired", []],
+    ["an expired order transaction", sent(expired, { errorContext: "pending" }), "failed", "expired", ["orders"]],
+    ["an expired earlier submission", expired, "failed", "expired", ["orders"]],
     [
       "an expiry after the setup confirmed",
       sent(expired, { ...setup, errorContext: "pending" }),
       "failed",
       "prepared",
-      ["setup"],
+      ["setup", "orders"],
     ],
     [
       "an expiry with a pending signature",
