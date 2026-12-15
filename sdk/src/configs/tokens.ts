@@ -1971,7 +1971,7 @@ export const TOKEN_COLOR_MAP: { default: string } & Partial<Record<string, strin
   COPPER: "#C36A42",
   SPCX: "#1A1E21",
   PLATINUM: "#C2B8AB",
-  PALLADIUM: "#A9ACB6",
+  PALLADIUM: "#7A9CC6",
   EWY: "#1DA8DD",
   US100: "#B22234",
   QQQ: "#000AD2",
