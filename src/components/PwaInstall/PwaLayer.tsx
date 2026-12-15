@@ -5,6 +5,8 @@ import { useNotificationsContext } from "context/NotificationsContext/Notificati
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSyntheticsEvents } from "context/SyntheticsEvents/SyntheticsEventsProvider";
 import { useArbitrumPositionsOpened } from "domain/notifications/useArbitrumPositionsOpened";
+import { useIsSupportChatPopupVisible } from "domain/supportChat/clipNotificationFrame";
+import { getIsPositionOpening } from "domain/synthetics/positions/utils";
 import { useChainId } from "lib/chains";
 import { useIsAutoReloadBlocked } from "lib/pwa/blockAutoReload";
 
@@ -46,8 +48,8 @@ const WELCOME_SETTLE_MS = 1500;
  * 4. Notifications offer, when a position opens on Arbitrum, from the 5th one.
  * 5. Install card (Copy link in wallet browsers) after a completed trade or on a return visit by someone who traded
  *    before. Never on the first visit.
- * Once a nudge is closed or acted on, no other nudge follows in that session. Nudges wait while a transaction toast is
- * open or an order is pending, so they never show mid-order. On Android the offer wins; the install card waits.
+ * Once a nudge is closed or acted on, no other nudge follows in that session. Nudges wait while a transaction toast or a
+ * support chat pop-up is open or an order is pending, so they never show mid-order. On Android the offer wins; the install card waits.
  * Only the notifications nudges are live; the install and welcome nudges stay behind getIsPwaInstallUiEnabled().
  */
 export function PwaLayer() {
@@ -59,7 +61,9 @@ export function PwaLayer() {
   const { openSettingsTab } = useSettings();
   const isToastVisible = useIsToastVisible();
   const isOrderPending = useIsAutoReloadBlocked();
-  const isHeld = isToastVisible || isOrderPending;
+  // Support chat pop-ups sit where the cards are.
+  const isSupportChatPopupVisible = useIsSupportChatPopupVisible();
+  const isHeld = isToastVisible || isOrderPending || isSupportChatPopupVisible;
 
   const setIsInstallSheetOpen = useCallback((isOpen: boolean) => setPwaState({ isInstallSheetOpen: isOpen }), []);
 
@@ -122,11 +126,12 @@ export function PwaLayer() {
     notificationsStatus === "notAsked" &&
     orderKeysOpenedThisSession.length > 0 &&
     !getIsNudgeHidden(state.notificationsOffer);
-  const positionsOpenedBefore = useArbitrumPositionsOpened(
-    env.account,
-    NOTIFICATIONS_OFFER_FROM_POSITION,
-    isOfferCandidate
-  );
+  const positionsOpenedBefore = useArbitrumPositionsOpened({
+    account: env.account,
+    limit: NOTIFICATIONS_OFFER_FROM_POSITION,
+    isEnabled: isOfferCandidate,
+    openingsSeenCount: orderKeysOpenedThisSession.length,
+  });
   // The indexer can lag behind a position that just opened, so this session's openings are added by their order keys.
   const positionsOpenedCount = useMemo(
     () => positionsOpenedBefore && new Set([...positionsOpenedBefore, ...orderKeysOpenedThisSession]).size,
@@ -222,9 +227,8 @@ function useRecordArbitrumPositionsOpened() {
     if (chainId !== ARBITRUM) return;
 
     for (const event of newEvents) {
-      // An increase of an open position adds to its size; an opening is the position's whole size.
-      if (event.sizeDeltaUsd > 0n && event.sizeInUsd === event.sizeDeltaUsd) {
-        recordArbitrumPositionOpened(event.account, event.orderKey);
+      if (getIsPositionOpening(event)) {
+        recordArbitrumPositionOpened({ account: event.account, orderKey: event.orderKey });
       }
     }
   }, [chainId, positionIncreaseEvents]);

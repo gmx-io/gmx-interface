@@ -3,9 +3,12 @@ import useSWR from "swr";
 
 import { ARBITRUM } from "config/chains";
 import { NOTIFICATIONS_OFFER_POSITIONS_SINCE } from "config/notifications";
+import { getIsPositionOpening } from "domain/synthetics/positions/utils";
 import { getSubsquidGraphClient } from "lib/indexers/clients";
 
-const PAGE_SIZE = 1000;
+const PAGE_SIZE = 100;
+// A stalled indexer request is dropped, so the next opening can ask again.
+const REQUEST_TIMEOUT_MS = 15_000;
 
 const POSITION_INCREASES_QUERY = gql`
   query NotificationsOfferPositionIncreases($account: String!, $since: Int!, $limit: Int!, $offset: Int!) {
@@ -26,12 +29,22 @@ type PositionIncrease = { orderKey: string; sizeInUsd: string; sizeDeltaUsd: str
 
 /**
  * Order keys of the account's positions opened on Arbitrum since the notifications offer shipped, up to `limit`.
- * An increase that starts a position has its whole size as the delta; closed positions keep their opening increase.
- * Undefined while loading or after a failed request.
+ * Closed positions keep their opening increase. Undefined while loading or after a failed request.
  */
-export function useArbitrumPositionsOpened(account: string | undefined, limit: number, isEnabled: boolean) {
+export function useArbitrumPositionsOpened({
+  account,
+  limit,
+  isEnabled,
+  openingsSeenCount,
+}: {
+  account: string | undefined;
+  limit: number;
+  isEnabled: boolean;
+  /** Openings seen in this session. Each one reads the history again, so openings on the account's other devices count. */
+  openingsSeenCount: number;
+}) {
   const { data } = useSWR<string[]>(
-    isEnabled && account ? ["useArbitrumPositionsOpened", account, limit] : null,
+    isEnabled && account ? ["useArbitrumPositionsOpened", account, limit, openingsSeenCount] : null,
     async () => {
       const client = getSubsquidGraphClient(ARBITRUM);
 
@@ -46,10 +59,13 @@ export function useArbitrumPositionsOpened(account: string | undefined, limit: n
           query: POSITION_INCREASES_QUERY,
           variables: { account, since: NOTIFICATIONS_OFFER_POSITIONS_SINCE, limit: PAGE_SIZE, offset },
           fetchPolicy: "no-cache",
+          context: { fetchOptions: { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) } },
         });
 
         for (const change of data.positionChanges) {
-          if (change.sizeDeltaUsd !== "0" && change.sizeInUsd === change.sizeDeltaUsd) {
+          if (
+            getIsPositionOpening({ sizeInUsd: BigInt(change.sizeInUsd), sizeDeltaUsd: BigInt(change.sizeDeltaUsd) })
+          ) {
             orderKeys.push(change.orderKey);
           }
         }
@@ -59,7 +75,6 @@ export function useArbitrumPositionsOpened(account: string | undefined, limit: n
         }
       }
     },
-    // Read once per account: positions opened later in the session are added from their events.
     { refreshInterval: 0, revalidateOnFocus: false, revalidateOnReconnect: false }
   );
 

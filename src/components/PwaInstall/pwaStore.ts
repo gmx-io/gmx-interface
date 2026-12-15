@@ -114,7 +114,22 @@ export function resetPwaSession() {
   setPwaState({ ...DEFAULT_SESSION, isWelcomeSessionActive: state.isWelcomeSessionActive });
 }
 
+let isWatchingOtherTabs = false;
+
+// A nudge closed in another tab is closed here too, and a second close there counts as the second.
+function watchOtherTabs() {
+  if (isWatchingOtherTabs) return;
+  isWatchingOtherTabs = true;
+  window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE_KEY) {
+      state = { ...state, ...readPersisted() };
+      listeners.forEach((listener) => listener());
+    }
+  });
+}
+
 function subscribe(listener: () => void) {
+  watchOtherTabs();
   listeners.add(listener);
   return () => listeners.delete(listener);
 }

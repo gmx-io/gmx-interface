@@ -55,11 +55,15 @@ export function sendNotificationsTabOpenEvent(entry: NotificationsTabEntry, stat
   sendNotificationsEvent({ action: "TabOpen", entry, state });
 }
 
-export function sendNotificationsTurnOnResultEvent(
-  result: NotificationsTurnOnResult,
-  isRetry: boolean,
-  source: NotificationsTurnOnSource
-) {
+export function sendNotificationsTurnOnResultEvent({
+  result,
+  isRetry,
+  source,
+}: {
+  result: NotificationsTurnOnResult;
+  isRetry: boolean;
+  source: NotificationsTurnOnSource;
+}) {
   sendNotificationsEvent({ action: "TurnOnResult", result, isRetry, source });
 }
 

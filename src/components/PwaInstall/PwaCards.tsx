@@ -5,6 +5,7 @@ import { useCopyToClipboard } from "react-use";
 
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useGmxAccountModalOpen } from "context/GmxAccountContext/hooks";
+import { useNotificationsContext } from "context/NotificationsContext/NotificationsContextProvider";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 
 import Button from "components/Button/Button";
@@ -123,6 +124,8 @@ export function NotificationsOfferCard({ onTurnOn }: { onTurnOn: () => void }) {
 
 export function NotificationsOnCard() {
   const { openSettingsTab } = useSettings();
+  // Like the Notifications tab, it says a notification was sent only once the test send succeeded.
+  const { testState } = useNotificationsContext();
 
   const handleOpenSettings = useCallback(() => {
     closeNotificationsOnCard();
@@ -136,9 +139,11 @@ export function NotificationsOnCard() {
         iconClassName="!text-green-500"
         title={<Trans>Notifications are on</Trans>}
         description={
-          <Trans>
-            GMX sent a notification to this device. If it doesn't arrive, check your system's notification settings.
-          </Trans>
+          testState === "sent" ? (
+            <Trans>
+              GMX sent a notification to this device. If it doesn't arrive, check your system's notification settings.
+            </Trans>
+          ) : undefined
         }
         onClose={closeNotificationsOnCard}
       />

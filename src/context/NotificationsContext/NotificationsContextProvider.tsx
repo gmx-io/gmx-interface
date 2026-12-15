@@ -424,6 +424,9 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
     [account, signer]
   );
 
+  // A retry after a failed turn-on counts for the place where the turn-on started.
+  const turnOnSourceRef = useRef<NotificationsTurnOnSource>("notificationsTab");
+
   const startTurnOn = useCallback(
     (isRetry: boolean, source: NotificationsTurnOnSource) => {
       const targetAccount = account ?? storedRef.current.account;
@@ -431,6 +434,8 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
       if (support !== "supported" || operationRef.current || !targetAccount) {
         return;
       }
+
+      turnOnSourceRef.current = source;
 
       // Asked straight from the click: Safari ignores a permission request made after an await.
       const permissionRequest =
@@ -450,7 +455,7 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
         }
 
         if (result) {
-          sendNotificationsTurnOnResultEvent(result, isRetry, source);
+          sendNotificationsTurnOnResultEvent({ result, isRetry, source });
         }
       });
     },
@@ -482,7 +487,7 @@ export function NotificationsContextProvider({ children }: PropsWithChildren) {
       return;
     }
 
-    startTurnOn(true, "notificationsTab");
+    startTurnOn(true, turnOnSourceRef.current);
   }, [account, getSign, issue, register, runOperation, startTurnOn]);
 
   const turnOff = useCallback(() => {

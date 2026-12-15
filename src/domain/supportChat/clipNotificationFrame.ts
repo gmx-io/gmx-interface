@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 const NOTIFICATION_FRAME_SELECTOR = 'iframe[name="intercom-notification-stack-frame"]';
 const NOTIFICATION_CARD_SELECTOR = '[data-testid="notification-preview"]';
 // the desktop dismiss button sticks out of the card's top right corner by this much
@@ -47,12 +49,42 @@ export function getNotificationFrameClipPath(frame: HTMLIFrameElement): string |
   return `inset(0px ${toInset(right - DISMISS_BUTTON_OVERHANG)} ${toInset(bottom)} ${toInset(left)})`;
 }
 
+let isPopupVisible = false;
+const popupListeners = new Set<() => void>();
+
+function setIsPopupVisible(isVisible: boolean) {
+  if (isPopupVisible !== isVisible) {
+    isPopupVisible = isVisible;
+    popupListeners.forEach((listener) => listener());
+  }
+}
+
+function subscribePopup(listener: () => void) {
+  popupListeners.add(listener);
+  return () => popupListeners.delete(listener);
+}
+
+/** True while a support chat message pop-up is on screen. */
+export function useIsSupportChatPopupVisible() {
+  return useSyncExternalStore(
+    subscribePopup,
+    () => isPopupVisible,
+    () => false
+  );
+}
+
 export function clipNotificationFrame(): () => void {
   let frame: HTMLIFrameElement | null = null;
   let isStopped = false;
 
   const updateClip = () => {
-    if (!frame || isStopped) {
+    if (isStopped) {
+      return;
+    }
+
+    setIsPopupVisible(Boolean(frame?.contentDocument?.querySelector(NOTIFICATION_CARD_SELECTOR)));
+
+    if (!frame) {
       return;
     }
 
@@ -119,6 +151,7 @@ export function clipNotificationFrame(): () => void {
 
   return () => {
     isStopped = true;
+    setIsPopupVisible(false);
     pageObserver.disconnect();
     frameContentObserver.disconnect();
     frameResizeObserver.disconnect();
