@@ -34,7 +34,7 @@ export async function watchSubmittedOrders({
   for (const creation of recovered) {
     if (!creation) return;
     for (const action of creation.orders) {
-      if (isGmsolMarketKind(action.kind)) {
+      if (isGmsolMarketKind(action.kind) || action.kind === "MarketSwap") {
         marketOrders.set(`${action.creationSignature}:${action.orderAddress}`, { action, evidence: creation.evidence });
       }
     }
@@ -76,7 +76,13 @@ async function pollOrderOutcome(action: TrackedOrder, creation: ConfirmedOrderEv
   while (!signal.aborted && getIsSolanaNetworkEnabled()) {
     const result = await readOrderLifecycle({ action, confirmedEvidence, signal });
     if (signal.aborted || !getIsSolanaNetworkEnabled()) return;
-    if (result.execution === "executed" || result.execution === "cancelled") return result;
+    if (
+      result.execution === "executed" ||
+      result.execution === "cancelled" ||
+      result.execution === "closed-without-position-trade"
+    ) {
+      return result;
+    }
     if (Date.now() >= deadline) return;
     await waitForTrackingRetry(signal);
   }

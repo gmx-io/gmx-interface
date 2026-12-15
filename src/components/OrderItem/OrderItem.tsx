@@ -100,7 +100,10 @@ export function OrderItem(p: Props) {
     setEditingOrderState({ orderKey: p.order.key, source: "PositionsList" });
   }, [p.order.key, setEditingOrderState]);
 
-  const isEditable = !useSelector(makeSelectIsSizeOrderInClosedPool(p.order.key));
+  const isInClosedPool = useSelector(makeSelectIsSizeOrderInClosedPool(p.order.key));
+  // gmsol can cancel a swap order but never update it, so the editor would only reach a refusal.
+  const isGmsolSwap = p.order.solana !== undefined && isSwapOrderType(p.order.orderType);
+  const isEditable = !isInClosedPool && !isGmsolSwap;
 
   const isCurrentMarket = useSelector(selectTradeboxSelectedOrderKey) === getOrderTradeboxKey(p.order);
 
