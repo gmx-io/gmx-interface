@@ -1,4 +1,5 @@
 import { Trans, t } from "@lingui/macro";
+import { useLingui } from "@lingui/react";
 import cx from "classnames";
 import partition from "lodash/partition";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +37,7 @@ import {
   useTokensFavorites,
 } from "context/TokensFavoritesContext/TokensFavoritesContextProvider";
 import { PreferredTradeTypePickStrategy } from "domain/synthetics/markets/chooseSuitableMarket";
+import { getTradfiSubtitle } from "domain/synthetics/markets/tradfiSubtitles";
 import { useMarketsListingDates } from "domain/synthetics/markets/useMarketsListingDates";
 import { getMarketBaseName, getMarketPoolName } from "domain/synthetics/markets/utils";
 import { IndexTokensStats } from "domain/synthetics/stats/marketsInfoDataToIndexTokensStats";
@@ -784,6 +786,8 @@ function MarketListItem({
   listingDate?: number;
 }) {
   const getMaxLongShortLiquidityPool = useSelector(selectTradeboxGetMaxLongShortLiquidityPool);
+  const { _ } = useLingui();
+  const subtitle = isSwap ? undefined : getTradfiSubtitle(token);
 
   const { maxLongLiquidityPool, maxShortLiquidityPool } = getMaxLongShortLiquidityPool(token);
 
@@ -894,6 +898,15 @@ function MarketListItem({
           )}
           {isClosed && <MarketClosedBadge />}
         </div>
+        {subtitle && (
+          <div
+            className={cx("mt-2 truncate pl-22 text-12 leading-[1.25] text-typography-secondary", {
+              "max-w-[22ch]": isMobile,
+            })}
+          >
+            {_(subtitle)}
+          </div>
+        )}
       </td>
 
       <td className={tdClassName}>
