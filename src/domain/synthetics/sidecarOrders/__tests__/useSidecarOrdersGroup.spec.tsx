@@ -161,6 +161,13 @@ describe("useSidecarOrdersGroup carryOver", () => {
       expected: { price: "110", txnType: "update", orderKey: "0xnew", sizeUsd: POSITION_SIZE_USD },
     },
     {
+      name: "uses the confirmed price when the same order changes its trigger elsewhere",
+      entry: makeEntry({ price: "110", txnType: "update", order: { ...newOrder, triggerPrice: usd(115) } }),
+      initialEntries: newPositionOrderEntries,
+      keepTypedPrice: true,
+      expected: { price: "120", txnType: null, orderKey: "0xnew", sizeUsd: POSITION_SIZE_USD },
+    },
+    {
       name: "clears a typed price after a market change",
       entry: makeEntry({ price: "105", txnType: "create" }),
       keepTypedPrice: false,

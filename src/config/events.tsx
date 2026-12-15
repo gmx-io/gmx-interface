@@ -32,12 +32,6 @@ export type EventData = {
   description: ReactNode;
 
   isActive?: boolean;
-  /**
-   * KLI UI flag ID. When present, overrides `isActive` — visibility is controlled by KLI.
-   */
-  flagId?: string;
-
-  startDate?: string;
   endDate: string;
 
   variant?: AnnouncementVariant;
@@ -45,7 +39,16 @@ export type EventData = {
   link?: EventLink;
 
   requiresOpenPosition?: string;
-};
+} & (
+  | { flagId?: undefined; startDate: string }
+  | {
+      /**
+       * KLI UI flag ID. When present, overrides `isActive` — visibility is controlled by KLI.
+       */
+      flagId: string;
+      startDate?: string;
+    }
+);
 
 export const appEventsData: EventData[] = [
   {

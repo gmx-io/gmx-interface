@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 
 import {
   useFeeDiscountFactor,
+  useProDiscountFactor,
   usePositionsConstants,
   useUiFeeFactor,
   useUserReferralInfo,
@@ -198,6 +199,7 @@ function useTPSLOrderViewModel({
   const uiFeeFactor = useUiFeeFactor();
   const userReferralInfo = useUserReferralInfo();
   const feeDiscountFactor = useFeeDiscountFactor();
+  const proDiscountFactor = useProDiscountFactor();
   const isSetAcceptablePriceImpactEnabled = useSelector(selectIsSetAcceptablePriceImpactEnabled);
   const [isCancelling, cancelOrder] = useCancelOrder(order);
   const isEditable = !useSelector(makeSelectIsSizeOrderInClosedPool(order.key));
@@ -324,6 +326,7 @@ function useTPSLOrderViewModel({
       storedCollateralDeltaAmount,
       triggerPrice: order.triggerPrice,
       userReferralInfo,
+      proDiscountFactor,
       feeDiscountFactor,
       minCollateralUsd,
       minPositionSizeUsd,
@@ -345,6 +348,7 @@ function useTPSLOrderViewModel({
     position,
     storedCollateralDeltaAmount,
     userReferralInfo,
+    proDiscountFactor,
     feeDiscountFactor,
     uiFeeFactor,
     isSetAcceptablePriceImpactEnabled,

@@ -12,6 +12,7 @@ import {
   getEditedOrderSizeDeltaUsd,
   getPositionCloseSizeDeltaUsdForDisplay,
   getPositionCloseSizeDeltaUsdForPayload,
+  getPositionCloseSizeDeltaUsdForUpdate,
   getTpSlLiqPriceWarning,
   isFullClosePositionOrder,
   isFullPositionCloseSizeDeltaUsd,
@@ -29,6 +30,28 @@ describe("TPSL full-position close utilities", () => {
   it("uses position size for display while preserving MaxUint256 for payloads", () => {
     expect(getPositionCloseSizeDeltaUsdForDisplay(MaxUint256, positionSizeUsd)).toBe(positionSizeUsd);
     expect(getPositionCloseSizeDeltaUsdForPayload(positionSizeUsd, true)).toBe(MaxUint256);
+  });
+
+  it("preserves the stored trigger size on a price-only edit, but uses an edited size", () => {
+    const partial = expandDecimals(400, 30);
+    for (const [storedSizeDeltaUsd, inputSizeDeltaUsd, expected] of [
+      [MaxUint256, positionSizeUsd, MaxUint256],
+      [positionSizeUsd + 1n, positionSizeUsd, positionSizeUsd + 1n],
+      [positionSizeUsd - 1n, positionSizeUsd, positionSizeUsd - 1n],
+      [MaxUint256, partial, partial],
+      [partial, positionSizeUsd, positionSizeUsd],
+    ]) {
+      expect(getPositionCloseSizeDeltaUsdForUpdate({ storedSizeDeltaUsd, inputSizeDeltaUsd, positionSizeUsd })).toBe(
+        expected
+      );
+    }
+    expect(
+      getPositionCloseSizeDeltaUsdForUpdate({
+        storedSizeDeltaUsd: MaxUint256,
+        inputSizeDeltaUsd: 0n,
+        positionSizeUsd: undefined,
+      })
+    ).toBe(MaxUint256);
   });
 
   it("does not treat smaller explicitly sized orders as full close", () => {
