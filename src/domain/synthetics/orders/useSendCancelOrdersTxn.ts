@@ -1,6 +1,7 @@
 import partition from "lodash/partition";
 import { useCallback } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { tryGetContract } from "config/contracts";
 import { getNetworkFeatures } from "config/features";
 import {
@@ -31,7 +32,8 @@ import { useOrderTxnSender } from "./useOrderTxnSender";
 
 export function useSendCancelOrdersTxn() {
   const { chainId, networkId, srcChainId } = useChainId();
-  const { express: supportsExpress, swap: supportsSwap } = getNetworkFeatures(networkId);
+  const { express: supportsExpress } = getNetworkFeatures(networkId);
+  const isEvmNetwork = !isSolanaNetwork(networkId);
   const evmSender = useEvmOrderTxnSenderContext();
   const signer = evmSender?.signer;
   const provider = evmSender?.provider;
@@ -147,7 +149,7 @@ export function useSendCancelOrdersTxn() {
       if (!orders.length) return undefined;
 
       const isEvm =
-        supportsSwap && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol");
+        isEvmNetwork && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol");
 
       if (!isEvm) {
         return sendCancelBatch({ orders, isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
@@ -196,6 +198,6 @@ export function useSendCancelOrdersTxn() {
         },
       };
     },
-    [isOrderChangeEnabled, pendingOrderChanges, sendCancelBatch, supportsSwap]
+    [isEvmNetwork, isOrderChangeEnabled, pendingOrderChanges, sendCancelBatch]
   );
 }

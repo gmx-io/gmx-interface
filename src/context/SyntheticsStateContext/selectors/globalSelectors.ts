@@ -33,6 +33,7 @@ export const selectProDiscountFactor = (s: SyntheticsState) => s.globals.proDisc
 export const selectFeeDiscountFactor = (s: SyntheticsState) => s.globals.feeDiscountFactor;
 export const selectFeeDiscountError = (s: SyntheticsState) => s.globals.feeDiscountError;
 export const selectChainId = (s: SyntheticsState) => s.globals.chainId;
+export const selectSwapRouting = (s: SyntheticsState) => s.globals.swapRouting;
 export const selectSrcChainId = (s: SyntheticsState) => s.globals.srcChainId;
 export const selectDepositMarketTokensData = (s: SyntheticsState) => s.globals.depositMarketTokensData;
 export const selectProgressiveDepositMarketTokensData = (s: SyntheticsState) =>

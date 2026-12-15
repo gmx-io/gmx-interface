@@ -476,7 +476,10 @@ export default function TVChartContainer({
         const cacheKey = `${cid}:${acc}:${wrappedSelected}:${resolution}:${from}:${toBucketed}:${marketAddressesKey}`;
         const cached = marksHistoryCacheRef.current;
 
-        if (
+        if (!getSubsquidGraphClient(cid)) {
+          // No trade history indexer for this network (Solana): live position events still produce marks.
+          raw = undefined;
+        } else if (
           cached.key === cacheKey &&
           cached.raw &&
           cached.fetchedAt &&
