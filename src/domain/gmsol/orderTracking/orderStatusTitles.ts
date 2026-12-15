@@ -89,7 +89,3 @@ export function getGmsolSwapOrderTitles(
 export function getGmsolNotificationOperation(operation: PendingGmsolSubmission["operation"]) {
   return operation === "update" || operation === "cancel" || operation === "prepare" ? operation : "create";
 }
-
-export function getIsGmsolSwapOperation(operation: PendingGmsolSubmission["operation"]) {
-  return operation === "swap" || operation === "wrap" || operation === "unwrapAll";
-}

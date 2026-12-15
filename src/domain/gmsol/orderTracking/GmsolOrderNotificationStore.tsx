@@ -15,7 +15,7 @@ import { classifyOrderFailure } from "./classifyOrderFailure";
 import type { SolanaOrderNotificationState } from "./types";
 import { watchSubmittedOrders } from "./watchSubmittedOrders";
 
-type SolanaOrderNotificationRequest = Pick<SolanaOrderNotificationState, "operation" | "isSwap" | "orders" | "trackExecution"> & {
+type SolanaOrderNotificationRequest = Pick<SolanaOrderNotificationState, "operation" | "orders" | "trackExecution"> & {
   session: ActiveSolanaSession;
   stepKey: string;
   isBatch?: boolean;
@@ -118,7 +118,7 @@ class GmsolOrderNotificationStore {
     }
   }
 
-  begin({ session, stepKey, operation, isSwap, orders, trackExecution, isBatch }: SolanaOrderNotificationRequest) {
+  begin({ session, stepKey, operation, orders, trackExecution, isBatch }: SolanaOrderNotificationRequest) {
     if (this.pendingSteps.has(stepKey)) return;
     if (!this.isWatchingSession) {
       this.isWatchingSession = true;
@@ -127,7 +127,6 @@ class GmsolOrderNotificationStore {
     const toastId = (this.lastToastId = Math.max(Date.now(), this.lastToastId + 1));
     const state: SolanaOrderNotificationState = {
       operation,
-      isSwap,
       orders,
       ...(isBatch && orders.length > 1 ? { stepStates: orders.map(() => ({ submission: "sending" as const })) } : {}),
       trackExecution,

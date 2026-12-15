@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 
+import { ARBITRUM } from "config/chains";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
+import {
+  selectTradeboxInflatedToAmount,
+  selectTradeboxRawInternalSwapAmounts,
+} from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
+import { buildGmsolSwapRouting } from "domain/gmsol/swapRouting";
 import { GmsolTradeboxError, buildGmsolTradeboxSwapAction } from "domain/gmsol/tradebox/buildTradeboxOrderAction";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import type { TokenData } from "sdk/utils/tokens/types";
-import { TradeMode } from "sdk/utils/trade/types";
+import { TradeMode, TradeType } from "sdk/utils/trade/types";
 
 const { wrappedAddress: WRAPPED_SOL_MINT } = GMSOL_NATIVE_TOKEN;
 const token = (address: string) => GMSOL_TOKENS.find((item) => item.address === address)! as unknown as TokenData;
@@ -106,6 +113,60 @@ describe("Solana swap minimum output and wrap rules FESOL-110", () => {
     const action = build({ fromToken, toToken, amountOut, tradeMode: TradeMode.Market });
 
     expect(action).toEqual({ type: "wrap", lamports: 1_000_000n });
+  });
+
+  it("does not inflate SOL wrap amount when entering WSOL in Receive with slippage TRD-110", () => {
+    const oneSol = 1_000_000_000n;
+    const solPrice = { minPrice: 200n * 10n ** 30n, maxPrice: 200n * 10n ** 30n };
+    const pricedSol = { ...nativeSol, prices: solPrice };
+    const pricedWsol = { ...wsol, prices: solPrice };
+    const state = {
+      globals: {
+        chainId: ARBITRUM,
+        swapRouting: buildGmsolSwapRouting(undefined),
+        tokensDataResult: {
+          tokensData: {
+            [pricedSol.address]: pricedSol,
+            [pricedWsol.address]: pricedWsol,
+          },
+        },
+        marketsInfo: { marketsInfoData: {} },
+        uiFeeFactor: 0n,
+        closedMarkets: undefined,
+      },
+      settings: {
+        allowedSlippage: 30,
+      },
+      tradebox: {
+        tradeType: TradeType.Swap,
+        tradeMode: TradeMode.Market,
+        focusedInput: "to",
+        fromTokenAddress: pricedSol.address,
+        toTokenAddress: pricedWsol.address,
+        fromTokenInputValue: "",
+        toTokenInputValue: "1",
+        triggerRatioInputValue: "",
+        allowedSlippage: 30,
+        selectedAllowedSwapSlippageBps: 30,
+      },
+    } as unknown as SyntheticsState;
+
+    expect(selectTradeboxInflatedToAmount(state)).toBe(oneSol);
+    const swapAmounts = selectTradeboxRawInternalSwapAmounts(state);
+    expect(swapAmounts?.amountIn).toBe(oneSol);
+    expect(swapAmounts?.amountOut).toBe(oneSol);
+
+    const action = buildGmsolTradeboxSwapAction({
+      fromToken: pricedSol,
+      toToken: pricedWsol,
+      amountIn: swapAmounts!.amountIn,
+      amountOut: swapAmounts!.amountOut,
+      minOutputAmount: swapAmounts!.minOutputAmount,
+      swapPath: [],
+      tradeMode: TradeMode.Market,
+      allowedSlippage: 30,
+    });
+    expect(action).toEqual({ type: "wrap", lamports: oneSol });
   });
 
   it("paying WSOL unwraps all of it, never a partial swap", () => {

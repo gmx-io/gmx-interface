@@ -60,6 +60,7 @@ import {
   getSwapAmountsByToValue,
   getTradeFees,
 } from "domain/synthetics/trade";
+import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
 import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { getIsEnteredAmount } from "lib/getIsEnteredAmount";
@@ -1005,7 +1006,10 @@ export const selectTradeboxInflatedToAmount = createSelector((q) => {
   const amountBy = q(selectTradeboxFocusedInput);
   const toTokenAmount = q(selectTradeboxToTokenAmount);
   const slippageBps = BigInt(q(selectTradeboxAllowedSlippage));
-  const shouldInflate = amountBy === "to" && tradeFlags.isMarket && slippageBps > 0n;
+  const fromToken = q(selectTradeboxFromToken);
+  const toToken = q(selectTradeboxToToken);
+  const isSolanaWrap = Boolean(q(selectSwapRouting) && fromToken && toToken && getIsWrap(fromToken, toToken));
+  const shouldInflate = amountBy === "to" && tradeFlags.isMarket && slippageBps > 0n && !isSolanaWrap;
   return shouldInflate ? inflateAmountForSlippage(toTokenAmount, slippageBps) : toTokenAmount;
 });
 
@@ -1046,46 +1050,52 @@ export const selectTradeboxRawInternalSwapAmounts = createSelector((q) => {
   const effectiveToTokenAmount = q(selectTradeboxInflatedToAmount);
   const shouldInflateToAmount = effectiveToTokenAmount !== toTokenAmount;
 
-  let swapAmounts: SwapAmounts;
+  // gmsol swap math throws GmsolPriceImpactError on market data it cannot compute exactly; show no quote then.
+  const tradeMath = q(selectSwapRouting) ? "gmsol" : undefined;
+  let swapAmounts: SwapAmounts | undefined;
 
   if (amountBy === "from") {
-    swapAmounts = getSwapAmountsByFromValue({
-      tokenIn: fromToken,
-      tokenOut: toToken,
-      amountIn: fromTokenAmount,
-      triggerRatio: triggerRatio || markRatio,
-      isLimit: tradeFlags.isLimit,
-      findSwapPath,
-      uiFeeFactor,
-      swapOptimizationOrder,
-      allowedSwapSlippageBps: tradeFlags.isLimit && tradeFlags.isSwap ? allowedSwapSlippageBps : undefined,
-      marketsInfoData,
-      chainId,
-      externalSwapQuoteParams,
-      allowSameTokenSwap: tradeFlags.isSwap,
-      disabledMarkets,
-      manualPath: debugSwapMarketsConfig?.manualPath,
-    });
+    swapAmounts = getAvailableTradeQuote(tradeMath, () =>
+      getSwapAmountsByFromValue({
+        tokenIn: fromToken,
+        tokenOut: toToken,
+        amountIn: fromTokenAmount,
+        triggerRatio: triggerRatio || markRatio,
+        isLimit: tradeFlags.isLimit,
+        findSwapPath,
+        uiFeeFactor,
+        swapOptimizationOrder,
+        allowedSwapSlippageBps: tradeFlags.isLimit && tradeFlags.isSwap ? allowedSwapSlippageBps : undefined,
+        marketsInfoData,
+        chainId,
+        externalSwapQuoteParams,
+        allowSameTokenSwap: tradeFlags.isSwap,
+        disabledMarkets,
+        manualPath: debugSwapMarketsConfig?.manualPath,
+      })
+    );
   } else {
-    swapAmounts = getSwapAmountsByToValue({
-      tokenIn: fromToken,
-      tokenOut: toToken,
-      amountOut: effectiveToTokenAmount,
-      triggerRatio: triggerRatio || markRatio,
-      isLimit: tradeFlags.isLimit,
-      findSwapPath,
-      uiFeeFactor,
-      swapOptimizationOrder,
-      allowedSwapSlippageBps: tradeFlags.isLimit && tradeFlags.isSwap ? allowedSwapSlippageBps : undefined,
-      marketsInfoData,
-      chainId,
-      externalSwapQuoteParams,
-      allowSameTokenSwap: tradeFlags.isSwap,
-      disabledMarkets,
-      manualPath: debugSwapMarketsConfig?.manualPath,
-    });
+    swapAmounts = getAvailableTradeQuote(tradeMath, () =>
+      getSwapAmountsByToValue({
+        tokenIn: fromToken,
+        tokenOut: toToken,
+        amountOut: effectiveToTokenAmount,
+        triggerRatio: triggerRatio || markRatio,
+        isLimit: tradeFlags.isLimit,
+        findSwapPath,
+        uiFeeFactor,
+        swapOptimizationOrder,
+        allowedSwapSlippageBps: tradeFlags.isLimit && tradeFlags.isSwap ? allowedSwapSlippageBps : undefined,
+        marketsInfoData,
+        chainId,
+        externalSwapQuoteParams,
+        allowSameTokenSwap: tradeFlags.isSwap,
+        disabledMarkets,
+        manualPath: debugSwapMarketsConfig?.manualPath,
+      })
+    );
 
-    if (shouldInflateToAmount) {
+    if (swapAmounts && shouldInflateToAmount) {
       swapAmounts = {
         ...swapAmounts,
         minOutputAmount: effectiveToTokenAmount,

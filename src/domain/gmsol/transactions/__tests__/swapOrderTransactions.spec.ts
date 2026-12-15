@@ -2,11 +2,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { SOLANA_COMPUTE_BUDGET_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
+import { SOLANA_COMPUTE_BUDGET_INSTRUCTION } from "lib/solana/instructions";
 
 import { buildGmsolOrderTransactions } from "../buildOrderTransactions";
+import { GMSOL_SWAP_COMPUTE_UNITS } from "../solReserve";
 import type { GmsolOrderAction, GmsolSwapOrder } from "../types";
-import { validateGmsolTransactionPlan } from "../validateTransaction";
+import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
 import { initializeGmsolWasm, owner, sdk } from "./gmsolWasm";
 import { lifetime, market } from "./orderFixtures";
 
@@ -60,12 +63,24 @@ describe("swap and wrap transactions", () => {
       }),
     ];
     for (const order of cases) {
-      const { orderAddresses, keeperLamports, wrapLamports } = await validateGmsolTransactionPlan(
-        await buildSwap(order)
-      );
+      const plan = await buildSwap(order);
+      const { orderAddresses, keeperLamports, wrapLamports } = await validateGmsolTransactionPlan(plan);
       expect(orderAddresses).toHaveLength(1);
       expect(keeperLamports).toBe(300_000n);
       expect(wrapLamports).toBe(order.payWithNativeSol ? order.amountIn : 0n);
+      const { message } = decodeGmsolTransaction(plan.groups[0][0], plan);
+      const limitIx = message.instructions.find(
+        (ix) =>
+          ix.programAddress === SOLANA_COMPUTE_BUDGET_PROGRAM_ID &&
+          ix.data?.[0] === SOLANA_COMPUTE_BUDGET_INSTRUCTION.setComputeUnitLimit
+      );
+      expect(limitIx?.data).toBeDefined();
+      const units = new DataView(limitIx!.data!.buffer, limitIx!.data!.byteOffset, limitIx!.data!.byteLength).getUint32(
+        1,
+        true
+      );
+      if (order.payWithNativeSol) expect(units).toBe(GMSOL_SWAP_COMPUTE_UNITS);
+      else expect(units).toBeLessThanOrEqual(GMSOL_SWAP_COMPUTE_UNITS);
     }
   });
 

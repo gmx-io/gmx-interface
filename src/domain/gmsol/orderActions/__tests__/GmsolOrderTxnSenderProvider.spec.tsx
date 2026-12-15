@@ -1322,9 +1322,9 @@ describe("Solana order sender contract", () => {
     const sender = mount({ withSigner: true, rentLoaded: true }).result.current;
     const params = { marketInfo: undefined, hasPosition: false, sidecarEntries: [] };
     // Wallet rent 890,880 and the wrap transaction's 8,000 fee; without a WSOL account, wrap adds 2,039,280.
-    // A swap uses 75,000 network fee, 300,000 keeper fee, four token accounts, the user (4,510,080) and the order (18,100,000).
+    // A swap uses 45,000 network fee (800,000 CU), 300,000 keeper fee, four token accounts, the user (4,510,080) and the order (18,100,000).
     expect(sender.getNativeFeeReserve({ ...params, action: "wrap" })?.amount).toBe(2_938_160n);
-    expect(sender.getNativeFeeReserve({ ...params, action: "swap" })?.amount).toBe(32_033_080n);
+    expect(sender.getNativeFeeReserve({ ...params, action: "swap" })?.amount).toBe(32_003_080n);
 
     const wrapped = GMSOL_NATIVE_TOKEN.wrappedAddress;
     const prepared = mount({
@@ -1336,8 +1336,8 @@ describe("Solana order sender contract", () => {
     prepared.unmount();
   });
 
-  it("reserves only missing swap accounts in both Max and submit TRD-110", () => {
-    const swapBatch: OrderBatch = {
+  it("uses actual swap compute budget for Max and lets the exact transaction check gate Submit TRD-110", () => {
+    const makeSwapBatch = (payTokenAmount: bigint): OrderBatch => ({
       origin: OrderTxnOrigin.Tradebox,
       target: noKey,
       createOrderParams: [
@@ -1346,7 +1346,7 @@ describe("Solana order sender contract", () => {
           receiver: owner,
           payTokenAddress: sol.address,
           receiveTokenAddress: usdc.address,
-          payTokenAmount: 25_000_000n,
+          payTokenAmount,
           minOutputAmount: 3_000_000n,
           expectedOutputAmount: 3_000_000n,
           orderType: OrderType.MarketSwap,
@@ -1365,7 +1365,7 @@ describe("Solana order sender contract", () => {
       updateOrderParams: [],
       cancelOrderParams: [],
       evmTxnParams: undefined,
-    };
+    });
     const reserveParams = {
       action: "swap" as const,
       marketInfo: undefined,
@@ -1373,11 +1373,12 @@ describe("Solana order sender contract", () => {
       sidecarEntries: [],
       swapTokenAddresses: [sol.address, usdc.address] as const,
     };
-    const mountWallet = (preparedWallet: { hasUser: boolean; tokenMints: string[] }) =>
+    const mountWallet = (preparedWallet: { hasUser: boolean; tokenMints: string[] }, userAccount?: "loading" | Error) =>
       mount({
         withSigner: true,
         rentLoaded: true,
         preparedWallet,
+        userAccount,
         state: {
           globals: {
             marketsInfo: { marketsInfoData, isLoading: false },
@@ -1397,24 +1398,46 @@ describe("Solana order sender contract", () => {
           selectedMarketAddress: undefined,
         },
       });
-    const getSubmitError = (view: ReturnType<typeof mount>) =>
+    const getSubmitError = (view: ReturnType<typeof mount>, payTokenAmount: bigint) =>
       view.result.current.getOrderBatchError({
-        orderBatch: swapBatch,
+        orderBatch: makeSwapBatch(payTokenAmount),
         isGmxAccount: false,
         requiresSettledTradeData: true,
       }).buttonErrorMessage;
 
-    // Wallet rent 890,880, 75,000 network fee, 300,000 keeper fee, the two order escrows and the order.
+    // Wallet rent 890,880, 45,000 network fee (800,000 CU), 300,000 keeper fee, the two order escrows and the order.
     const prepared = mountWallet({ hasUser: true, tokenMints: [wsol.address, usdc.address] });
-    expect(prepared.result.current.getNativeFeeReserve(reserveParams)?.amount).toBe(23_444_440n);
-    expect(getSubmitError(prepared)).toBeUndefined();
+    expect(prepared.result.current.getNativeFeeReserve(reserveParams)).toEqual({
+      amount: 23_414_440n,
+      isUnavailable: false,
+    });
+    expect(getSubmitError(prepared, 26_570_000n)).toBeUndefined();
     prepared.unmount();
 
-    // A new user and both wallet token accounts add 4,510,080 and 2 × 2,039,280.
+    // A confirmed new user and missing wallet token accounts add 4,510,080 and 2 × 2,039,280 to Max,
+    // while Submit defers to the exact transaction check.
     const fresh = mountWallet({ hasUser: false, tokenMints: [] });
-    expect(fresh.result.current.getNativeFeeReserve(reserveParams)?.amount).toBe(32_033_080n);
-    expect(getSubmitError(fresh)).toBe("Not enough SOL for network fees, keeper fees and account rent");
+    expect(fresh.result.current.getNativeFeeReserve(reserveParams)).toEqual({
+      amount: 32_003_080n,
+      isUnavailable: false,
+    });
+    expect(getSubmitError(fresh, 25_000_000n)).toBeUndefined();
     fresh.unmount();
+
+    // An unavailable or loading user-account lookup stays distinct from a confirmed missing account
+    // and lets the transaction simulation check funding.
+    for (const [userAccount, isUnavailable] of [
+      [new Error("User lookup failed"), true],
+      ["loading", false],
+    ] as const) {
+      const unknownUser = mountWallet({ hasUser: true, tokenMints: [wsol.address, usdc.address] }, userAccount);
+      expect(unknownUser.result.current.getNativeFeeReserve(reserveParams)).toEqual({
+        amount: undefined,
+        isUnavailable,
+      });
+      expect(getSubmitError(unknownUser, 25_000_000n)).toBeUndefined();
+      unknownUser.unmount();
+    }
   });
 
   it("uses the existing WSOL account and wrap fee for both Max and submit TRD-110", () => {

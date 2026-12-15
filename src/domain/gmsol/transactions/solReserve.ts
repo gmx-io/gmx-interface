@@ -9,6 +9,7 @@ import { bigMath } from "sdk/utils/bigmath";
 // The keeper fee per order that the pinned WASM's create API fixes (transactions/README.md); the validator requires it.
 export const GMSOL_EXECUTION_LAMPORTS = 300_000n;
 export const GMSOL_WRAP_COMPUTE_UNITS = 60_000;
+export const GMSOL_SWAP_COMPUTE_UNITS = 800_000;
 // The validator rejects a higher compute unit price.
 export const GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 1_000_000n;
 export const GMSOL_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS = 50_000n;
@@ -133,7 +134,7 @@ export function getGmsolSwapSolCosts({
 }): GmsolTransactionSolCost[] {
   return [
     {
-      networkFee: MAX_NETWORK_FEE_LAMPORTS,
+      networkFee: getGmsolMaxNetworkFee(GMSOL_SWAP_COMPUTE_UNITS),
       keeperLamports: GMSOL_EXECUTION_LAMPORTS,
       wrapLamports: 0n,
       createdAccounts: {
