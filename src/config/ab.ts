@@ -6,6 +6,7 @@ import { AB_FLAG_STORAGE_KEY } from "./localStorage";
 
 type AbFlagValue = {
   enabled: boolean;
+  isOverride?: boolean;
 };
 
 type AbStorage = {
@@ -26,8 +27,15 @@ export const AB_FLAG_NAMES = Object.keys(abFlagsConfig) as readonly AbFlag[];
 
 let abStorage: AbStorage;
 
+const enableReleaseExperiments = import.meta.env.VITE_APP_BUILD_BRANCH === "release" && isDevelopment();
+
+function getAbFlagShare(flag: AbFlag): number {
+  if (enableReleaseExperiments && flag !== "useTestApi" && flag !== "keepOrderToastOpen") return 1;
+  return abFlagsConfig[flag];
+}
+
 function rollAbFlag(flag: AbFlag): AbFlagValue {
-  return { enabled: Math.random() < abFlagsConfig[flag] };
+  return { enabled: Math.random() < getAbFlagShare(flag) };
 }
 
 function initAbStorage() {
@@ -52,10 +60,12 @@ function loadAbStorage(): void {
       let changed = false;
 
       for (const flag of AB_FLAG_NAMES) {
+        if (enableReleaseExperiments && abStorage[flag]?.isOverride) continue;
+
         if (!abStorage[flag]) {
           abStorage[flag] = rollAbFlag(flag);
           changed = true;
-        } else if (abFlagsConfig[flag] === 1 && !abStorage[flag].enabled) {
+        } else if (getAbFlagShare(flag) === 1 && !abStorage[flag].enabled) {
           abStorage[flag] = { enabled: true };
           changed = true;
         } else if (abFlagsConfig[flag] === 0 && abStorage[flag].enabled && !isDevelopment()) {
@@ -90,9 +100,7 @@ export function getAbStorage() {
 }
 
 export function setAbFlagEnabled(flag: AbFlag, enabled: boolean) {
-  abStorage[flag] = {
-    enabled,
-  };
+  abStorage[flag] = enableReleaseExperiments ? { enabled, isOverride: true } : { enabled };
 
   localStorage.setItem(AB_FLAG_STORAGE_KEY, JSON.stringify(abStorage));
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ isDevelopment: true }));
 
@@ -13,20 +13,37 @@ async function importAbConfig() {
 
 describe("AB flags", () => {
   beforeEach(() => {
+    vi.stubEnv("VITE_APP_BUILD_BRANCH", "release");
     localStorage.clear();
     vi.resetModules();
     env.isDevelopment = true;
   });
 
-  it("keeps a manually enabled zero-probability flag after reload", async () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("enables experiments for returning testers and keeps their next choice after reload", async () => {
+    localStorage.setItem("ab-flags", JSON.stringify({ abSdk3: { enabled: false }, useTestApi: { enabled: true } }));
     let abConfig = await importAbConfig();
 
-    abConfig.setAbFlagEnabled("abSdk3", true);
+    expect(abConfig.getAbFlags()).toMatchObject({
+      abSdk3: true,
+      useTestApi: true,
+      solanaNetwork: true,
+      abWebsocket: true,
+      keepOrderToastOpen: false,
+    });
+    abConfig.setAbFlagEnabled("abSdk3", false);
 
     vi.resetModules();
     abConfig = await importAbConfig();
 
-    expect(abConfig.getIsFlagEnabled("abSdk3")).toBe(true);
+    expect(abConfig.getIsFlagEnabled("abSdk3")).toBe(false);
+  });
+
+  it.each(["release-139-1", "test", "feature-branch", ""])("keeps experiments opt-in on branch %j", async (branch) => {
+    vi.stubEnv("VITE_APP_BUILD_BRANCH", branch);
+    const abConfig = await importAbConfig();
+    expect(abConfig.getIsFlagEnabled("abSdk3")).toBe(false);
   });
 
   it("clears a hand-set zero-probability flag on a deployed build", async () => {
@@ -40,6 +57,7 @@ describe("AB flags", () => {
 
     const abConfig = await importAbConfig();
 
+    expect(abConfig.getIsFlagEnabled("abSdk3")).toBe(false);
     expect(abConfig.getIsFlagEnabled("useTestApi")).toBe(false);
     expect(JSON.parse(localStorage.getItem("ab-flags")!).useTestApi).toEqual({ enabled: false });
   });
