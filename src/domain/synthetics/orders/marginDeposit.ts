@@ -37,7 +37,7 @@ export function getMarginDepositCancelOrderParams(
 ): CancelOrderTxnParams[] {
   return positionOrders
     .filter((order) => isMarginDepositOrder(order))
-    .map((order) => ({ orderKey: order.key, ...getOrderPayoutAddresses(order) }));
+    .map((order) => ({ orderKey: order.key, orderType: order.orderType, ...getOrderPayoutAddresses(order) }));
 }
 
 /** Collateral that follows the index is repriced with it at execution, so the deposit is valued there. */

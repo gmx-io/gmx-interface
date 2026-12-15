@@ -38,6 +38,8 @@ export type BatchOrderTxnParams = {
   >[];
   updateOrderParams: UpdateOrderTxnParams[];
   cancelOrderParams: CancelOrderTxnParams[];
+  /** Sent to the 2.2.2 order change routers, see getOrderChangeBatchRoute */
+  isDelayedOrderChange?: boolean;
 };
 
 export type CreateOrderTxnParams<
@@ -55,6 +57,8 @@ export type UpdateOrderTxnParams = {
 
 export type CancelOrderTxnParams = {
   orderKey: string;
+  /** Picks the router for a cancel of a delayed order type; undefined is routed as not delayed */
+  orderType?: OrderType;
 } & OrderPayoutAddresses;
 
 /** Where an existing order pays out on execution or cancellation; undefined when the caller didn't load it */
@@ -944,6 +948,10 @@ export function getBatchOrderMulticallPayload({
 }) {
   const { createOrderParams, updateOrderParams, cancelOrderParams } = params;
 
+  if (params.isDelayedOrderChange && (createOrderParams.length > 0 || tokenPermits.length > 0)) {
+    throw new Error("OrderChangeRouter can't create orders");
+  }
+
   const multicall: ExchangeRouterCall[] = [];
   let value = 0n;
 
@@ -972,6 +980,11 @@ export function getBatchOrderMulticallPayload({
   const { encodedMulticall, callData } = encodeExchangeRouterMulticall(chainId, multicall);
 
   return { multicall, value, encodedMulticall, callData };
+}
+
+/** OrderChangeRouter takes sendWnt, updateOrder, cancelOrder and multicall with the ExchangeRouter selectors */
+export function getBatchOrderWalletRouterAddress(chainId: ContractsChainId, params: BatchOrderTxnParams) {
+  return getContract(chainId, params.isDelayedOrderChange ? "OrderChangeRouter" : "ExchangeRouter");
 }
 
 export function buildCreateOrderMulticall(params: CreateOrderTxnParams<any>) {
@@ -1142,6 +1155,7 @@ export function getOrderPayoutAddresses(order: OrderPayoutAddresses | undefined)
 export function getCancelOrderParams(order: OrderInfo): CancelOrderTxnParams[] {
   return (isTwapOrder(order) ? order.orders : [order]).map((part) => ({
     orderKey: part.key,
+    orderType: part.orderType,
     ...getOrderPayoutAddresses(part),
   }));
 }

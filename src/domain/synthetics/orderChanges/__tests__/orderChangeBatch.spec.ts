@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+
+import { OrderChangeBatchRoute, PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
+import type { OrderChangeConfig, PendingOrderChangesData } from "sdk/utils/orderChanges/types";
+import { OrderType } from "sdk/utils/orders/types";
+import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
+
+import { getOrderChangeBatchError, routeOrderChangeBatch } from "../orderChangeBatch";
+
+const DEPOSIT_KEY = "0x1111111111111111111111111111111111111111111111111111111111111111";
+const MARKET_KEY = "0x2222222222222222222222222222222222222222222222222222222222222222";
+
+const CONFIG: OrderChangeConfig = {
+  delay: 300n,
+  maxOraclePriceAge: 300n,
+  pausedCancelOrderTypes: [],
+  pausedUpdateOrderTypes: [],
+};
+
+function create(orderType: OrderType) {
+  return { orderPayload: { orderType } } as BatchOrderTxnParams["createOrderParams"][number];
+}
+
+function cancel(orderKey: string, orderType: OrderType) {
+  return { orderKey, orderType } as BatchOrderTxnParams["cancelOrderParams"][number];
+}
+
+// a full close with a margin deposit: the close is created, the deposit is cancelled
+const CLOSE_BATCH: BatchOrderTxnParams = {
+  createOrderParams: [create(OrderType.MarketDecrease)],
+  updateOrderParams: [],
+  cancelOrderParams: [cancel(DEPOSIT_KEY, OrderType.LimitIncrease)],
+};
+
+function getError(p: Partial<Parameters<typeof getOrderChangeBatchError>[0]>) {
+  return getOrderChangeBatchError({
+    batchParams: CLOSE_BATCH,
+    config: CONFIG,
+    isOrderChangeAvailable: true,
+    pendingOrderChanges: {},
+    canCreateOrders: true,
+    ...p,
+  });
+}
+
+describe("routeOrderChangeBatch", () => {
+  it("sends a whole batch to a relay router that creates orders", () => {
+    const routing = routeOrderChangeBatch({ batchParams: CLOSE_BATCH, config: CONFIG, canCreateOrders: true });
+
+    expect(routing.route).toBe(OrderChangeBatchRoute.OrderChange);
+    expect(routing.batchParams.isDelayedOrderChange).toBe(true);
+    expect(routing.delayedChangesBatchParams).toBeUndefined();
+  });
+
+  it("in Classic sends the creates first and the delayed cancel in a second batch", () => {
+    const routing = routeOrderChangeBatch({ batchParams: CLOSE_BATCH, config: CONFIG, canCreateOrders: false });
+
+    expect(routing.route).toBe(OrderChangeBatchRoute.Default);
+    expect(routing.batchParams).toEqual({ ...CLOSE_BATCH, cancelOrderParams: [] });
+    expect(routing.delayedChangesBatchParams).toEqual({
+      createOrderParams: [],
+      updateOrderParams: [],
+      cancelOrderParams: [cancel(DEPOSIT_KEY, OrderType.LimitIncrease)],
+      isDelayedOrderChange: true,
+    });
+  });
+
+  it("in Classic keeps a market order cancel in the first batch", () => {
+    const routing = routeOrderChangeBatch({
+      batchParams: {
+        ...CLOSE_BATCH,
+        cancelOrderParams: [...CLOSE_BATCH.cancelOrderParams, cancel(MARKET_KEY, OrderType.MarketIncrease)],
+      },
+      config: CONFIG,
+      canCreateOrders: false,
+    });
+
+    expect(routing.batchParams.cancelOrderParams).toEqual([cancel(MARKET_KEY, OrderType.MarketIncrease)]);
+    expect(routing.delayedChangesBatchParams?.cancelOrderParams).toEqual([
+      cancel(DEPOSIT_KEY, OrderType.LimitIncrease),
+    ]);
+  });
+
+  it("changes nothing while the delay is 0", () => {
+    const routing = routeOrderChangeBatch({
+      batchParams: CLOSE_BATCH,
+      config: { ...CONFIG, delay: 0n },
+      canCreateOrders: false,
+    });
+
+    expect(routing).toEqual({
+      batchParams: CLOSE_BATCH,
+      route: OrderChangeBatchRoute.Default,
+      delayedChangesBatchParams: undefined,
+    });
+  });
+});
+
+describe("getOrderChangeBatchError", () => {
+  it("lets a close with a delayed deposit cancel through in Express and Classic", () => {
+    expect(getError({ canCreateOrders: true })).toBeUndefined();
+    expect(getError({ canCreateOrders: false })).toBeUndefined();
+  });
+
+  it("waits for the delay before a change on a chain with the contracts", () => {
+    expect(getError({ config: undefined })).toBe("Loading...");
+    expect(getError({ config: undefined, isOrderChangeAvailable: false })).toBeUndefined();
+  });
+
+  it("blocks a second change of an order with a pending one, also after the delay is back to 0", () => {
+    const pendingOrderChanges: PendingOrderChangesData = {
+      [DEPOSIT_KEY]: {
+        orderKey: DEPOSIT_KEY,
+        kind: PendingOrderChangeKind.Cancel,
+        effectiveTime: 1000n,
+        sizeDeltaUsd: 0n,
+        triggerPrice: 0n,
+      },
+    };
+
+    expect(getError({ pendingOrderChanges })).toBe("A change is already pending for this order");
+    expect(getError({ pendingOrderChanges, config: { ...CONFIG, delay: 0n } })).toBe(
+      "A change is already pending for this order"
+    );
+  });
+
+  it("blocks a change of a paused order type", () => {
+    expect(getError({ config: { ...CONFIG, pausedCancelOrderTypes: [OrderType.LimitIncrease] } })).toBe(
+      "Cancels of Limit orders are paused"
+    );
+  });
+
+  it("blocks a cancel and recreate, since both orders could fill during the delay", () => {
+    const replaceBatch: BatchOrderTxnParams = {
+      createOrderParams: [create(OrderType.StopLossDecrease)],
+      updateOrderParams: [],
+      cancelOrderParams: [cancel(DEPOSIT_KEY, OrderType.StopLossDecrease)],
+    };
+
+    expect(getError({ batchParams: replaceBatch })).toBe("Cancel current Stop-Loss first");
+    expect(getError({ batchParams: replaceBatch, config: { ...CONFIG, delay: 0n } })).toBeUndefined();
+  });
+
+  it("blocks delayed and market changes in one Express batch", () => {
+    const mixed: BatchOrderTxnParams = {
+      createOrderParams: [],
+      updateOrderParams: [],
+      cancelOrderParams: [cancel(DEPOSIT_KEY, OrderType.LimitIncrease), cancel(MARKET_KEY, OrderType.MarketIncrease)],
+    };
+
+    expect(getError({ batchParams: mixed, canCreateOrders: true })).toBe("Change these orders one at a time");
+    expect(getError({ batchParams: mixed, canCreateOrders: false })).toBeUndefined();
+  });
+});

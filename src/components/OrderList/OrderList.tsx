@@ -6,14 +6,17 @@ import {
   useMarketsInfoData,
   usePositionsInfoData,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { useCancellableOrderKeys } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useCancellingOrdersKeysState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import {
   selectChainId,
   selectOrdersInfoData,
   selectOrdersInfoError,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectPendingOrderChanges } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { selectTradeboxAvailableTokensOptions } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { getIsOrderChangePending } from "domain/synthetics/orderChanges/orderChangeBatch";
 import {
   OrderInfo,
   PositionOrderInfo,
@@ -41,6 +44,7 @@ import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
 import Checkbox from "components/Checkbox/Checkbox";
 import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableContent";
+import { BulkCancelExcludedTooltip } from "components/OrderChangeStatus/OrderChangeStatus";
 import { OrderEditorContainer } from "components/OrderEditorContainer/OrderEditorContainer";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
@@ -96,6 +100,9 @@ export function OrderList({
     orderTypesFilter: orderTypesFilter,
   });
 
+  const cancellableOrderKeys = useCancellableOrderKeys(selectedOrdersKeys ?? EMPTY_ARRAY);
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+
   const [onlySomeOrdersSelected, areAllOrdersSelected] = useMemo(() => {
     const onlySomeSelected =
       selectedOrdersKeys && selectedOrdersKeys.length > 0 && selectedOrdersKeys.length < orders.length;
@@ -140,7 +147,8 @@ export function OrderList({
       return;
     }
 
-    const allSelectedOrders = orders.map((o) => o.key);
+    // a pending order can't be selected one by one either
+    const allSelectedOrders = orders.filter((o) => !getIsOrderChangePending(o, pendingOrderChanges)).map((o) => o.key);
 
     setSelectedOrderKeys?.(allSelectedOrders);
   }
@@ -204,10 +212,14 @@ export function OrderList({
             ) : (
               <div />
             )}
-            {isContainerSmall && selectedOrdersKeys && selectedOrdersKeys.length > 0 && (
-              <Button variant="secondary" onClick={onCancelSelectedOrders}>
-                <Plural value={selectedOrdersKeys.length} one="Cancel order" other="Cancel # orders" />
-              </Button>
+            {isContainerSmall && cancellableOrderKeys.length > 0 && (
+              <BulkCancelExcludedTooltip
+                excludedCount={(selectedOrdersKeys?.length ?? 0) - cancellableOrderKeys.length}
+              >
+                <Button variant="secondary" onClick={onCancelSelectedOrders}>
+                  <Plural value={cancellableOrderKeys.length} one="Cancel order" other="Cancel # orders" />
+                </Button>
+              </BulkCancelExcludedTooltip>
             )}
           </div>
           {isContainerSmall && (

@@ -10,6 +10,7 @@ import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermits
 import { useInitExternalSwapState } from "domain/synthetics/externalSwaps/useInitExternalSwapState";
 import type { FeaturesSettings } from "domain/synthetics/features/useDisabledFeatures";
 import type { MarketsInfoData } from "domain/synthetics/markets";
+import { EMPTY_ORDER_CHANGES_RESULT } from "domain/synthetics/orderChanges/useOrderChangesRequest";
 import type { OrdersInfoData } from "domain/synthetics/orders";
 import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useOrderEditorState } from "domain/synthetics/orders/useOrderEditorState";
@@ -143,6 +144,7 @@ export function MockSyntheticsStateProvider({
           error: undefined,
         },
         ordersInfo: { ordersInfoData, count: Object.keys(ordersInfoData).length, isLoading: false },
+        orderChanges: EMPTY_ORDER_CHANGES_RESULT,
         positionsConstants: MOCK_POSITIONS_CONSTANTS,
         uiFeeFactor,
         userReferralInfo: undefined,

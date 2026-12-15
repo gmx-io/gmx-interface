@@ -1,0 +1,138 @@
+import { plural, t } from "@lingui/macro";
+
+import { formatTimeOfDay } from "lib/dates";
+import { formatUsd } from "lib/numbers";
+import { PendingOrderChangeKind, PendingOrderChangeStatus } from "sdk/utils/orderChanges/types";
+import type { PendingOrderChange } from "sdk/utils/orderChanges/types";
+import { isSwapOrderType, isTwapOrder } from "sdk/utils/orders";
+import type { OrderInfo, PositionOrderInfo } from "sdk/utils/orders/types";
+import { parseContractPrice } from "sdk/utils/tokens/utils";
+
+/** The format of "Cancellable in" */
+export function formatOrderChangeCountdown(seconds: number) {
+  const total = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(total / 60);
+  const minutesText = minutes > 0 ? `${minutes}m ` : "";
+
+  return `${minutesText}${total % 60}s`;
+}
+
+export function getPendingOrderChangeLabel({
+  kind,
+  status,
+  secondsLeft,
+}: {
+  kind: PendingOrderChange["kind"];
+  status: PendingOrderChangeStatus;
+  secondsLeft: number;
+}) {
+  const isCancel = kind === PendingOrderChangeKind.Cancel;
+
+  if (status === PendingOrderChangeStatus.Pending) {
+    const countdown = formatOrderChangeCountdown(secondsLeft);
+
+    return isCancel ? t`Cancel pending · ${countdown}` : t`Edit pending · ${countdown}`;
+  }
+
+  if (status === PendingOrderChangeStatus.Ready) {
+    return isCancel ? t`Cancel ready` : t`Edit ready`;
+  }
+
+  return isCancel ? t`Canceling...` : t`Updating...`;
+}
+
+/** "After 5m" before a request, from the chain's delay */
+export function formatOrderChangeDelay(delay: bigint) {
+  const seconds = Number(delay);
+
+  return seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60}m` : formatOrderChangeCountdown(seconds);
+}
+
+export function getFinishOrderChangeLabel(kind: PendingOrderChange["kind"]) {
+  return kind === PendingOrderChangeKind.Cancel ? t`Finish cancel` : t`Finish edit`;
+}
+
+function formatTriggerPrice(order: PositionOrderInfo, price: bigint) {
+  return `${order.triggerThresholdType} ${formatUsd(price, {
+    visualMultiplier: order.indexToken.visualMultiplier,
+  })}`;
+}
+
+export function getPendingOrderChangeDescription({
+  order,
+  change,
+  status,
+}: {
+  order: OrderInfo;
+  change: PendingOrderChange;
+  status: PendingOrderChangeStatus;
+}) {
+  const isCancel = change.kind === PendingOrderChangeKind.Cancel;
+
+  if (status === PendingOrderChangeStatus.Ready) {
+    return isCancel
+      ? t`No keeper completed the cancel. Finish it to get your collateral back. Needs a signature and gas.`
+      : t`No keeper completed the edit. Finish it to apply the new values. Needs a signature and gas.`;
+  }
+
+  if (status === PendingOrderChangeStatus.Completing) {
+    return isCancel ? t`Cancel took effect. Waiting for a keeper` : t`Edit took effect. Waiting for a keeper`;
+  }
+
+  // the effective time comes from the chain, so it is shown only for a confirmed request
+  const time = formatTimeOfDay(Number(change.effectiveTime));
+
+  if (isCancel) {
+    return t`Cancel takes effect at ${time}. Until then, the order can still fill.`;
+  }
+
+  if (!isTwapOrder(order) && !isSwapOrderType(order.orderType)) {
+    const positionOrder = order as PositionOrderInfo;
+    const requestedTriggerPrice = parseContractPrice(change.triggerPrice, positionOrder.indexToken.decimals);
+
+    if (requestedTriggerPrice !== positionOrder.triggerPrice) {
+      const requested = formatTriggerPrice(positionOrder, requestedTriggerPrice);
+      const active = formatTriggerPrice(positionOrder, positionOrder.triggerPrice);
+
+      return t`Edit takes effect at ${time}. Then the trigger price is ${requested}. Until then, the order can still fill at ${active}.`;
+    }
+  }
+
+  return t`Edit takes effect at ${time}. Until then, the order can still fill.`;
+}
+
+export function getOrderChangePendingMessage() {
+  return t`A change is already pending for this order`;
+}
+
+export function getOrderChangePausedMessage({
+  kind,
+  orderTypeName,
+}: {
+  kind: PendingOrderChange["kind"];
+  orderTypeName: string;
+}) {
+  return kind === PendingOrderChangeKind.Cancel
+    ? t`Cancels of ${orderTypeName} orders are paused`
+    : t`Edits of ${orderTypeName} orders are paused`;
+}
+
+/** One pending order makes a whole cancel batch fail on chain, so bulk cancels skip them */
+export function getPendingOrdersExcludedMessage(count: number) {
+  return plural(count, {
+    one: "# order with a pending change is not included.",
+    other: "# orders with a pending change are not included.",
+  });
+}
+
+/** Under "Takes effect" before a request: the active values can still fill during the delay */
+export function getOrderChangeFillRiskMessage(order: OrderInfo) {
+  if (isTwapOrder(order) || isSwapOrderType(order.orderType)) {
+    return t`Until then, the order can still fill.`;
+  }
+
+  const positionOrder = order as PositionOrderInfo;
+  const price = formatUsd(positionOrder.triggerPrice, { visualMultiplier: positionOrder.indexToken.visualMultiplier });
+
+  return t`Until then, the order can still fill at ${price}.`;
+}

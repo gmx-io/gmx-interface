@@ -1,0 +1,151 @@
+import type { ContractName } from "configs/contracts";
+import { OrderType } from "utils/orders/types";
+import type { BatchOrderTxnParams } from "utils/orderTransactions";
+
+import {
+  OrderChangeBatchRoute,
+  PendingOrderChangeKind,
+  PendingOrderChangeStatus,
+  type OrderChangeConfig,
+  type PendingOrderChange,
+} from "./types";
+
+// OrderChangeHandler.isDelayedOrderType
+export const DELAYED_ORDER_TYPES: readonly OrderType[] = [
+  OrderType.LimitSwap,
+  OrderType.LimitIncrease,
+  OrderType.StopIncrease,
+  OrderType.LimitDecrease,
+  OrderType.StopLossDecrease,
+];
+
+export function isDelayedOrderType(orderType: OrderType): boolean {
+  return DELAYED_ORDER_TYPES.includes(orderType);
+}
+
+// the handler reverts every request while the delay is 0, so 0 keeps cancels and edits on the routers of 2.2.1
+export function getIsOrderChangeEnabled(config: OrderChangeConfig | undefined): boolean {
+  return config !== undefined && config.delay > 0n;
+}
+
+export function getIsOrderChangePaused({
+  config,
+  orderType,
+  kind,
+}: {
+  config: OrderChangeConfig | undefined;
+  orderType: OrderType;
+  kind: PendingOrderChangeKind.Cancel | PendingOrderChangeKind.Update;
+}): boolean {
+  if (!getIsOrderChangeEnabled(config) || !isDelayedOrderType(orderType)) {
+    return false;
+  }
+
+  const paused =
+    kind === PendingOrderChangeKind.Cancel ? config!.pausedCancelOrderTypes : config!.pausedUpdateOrderTypes;
+
+  return paused.includes(orderType);
+}
+
+export function parsePendingOrderChange(
+  orderKey: string,
+  raw: { kind: bigint; effectiveTime: bigint; sizeDeltaUsd: bigint; triggerPrice: bigint }
+): PendingOrderChange | undefined {
+  const kind = Number(raw.kind);
+
+  if (kind !== PendingOrderChangeKind.Cancel && kind !== PendingOrderChangeKind.Update) {
+    return undefined;
+  }
+
+  return {
+    orderKey,
+    kind,
+    effectiveTime: raw.effectiveTime,
+    sizeDeltaUsd: raw.sizeDeltaUsd,
+    triggerPrice: raw.triggerPrice,
+  };
+}
+
+/** From effectiveTime + MAX_ORACLE_PRICE_AGE anyone can complete the change, before it only an order keeper */
+export function getPendingOrderChangeStatus({
+  effectiveTime,
+  maxOraclePriceAge,
+  nowInSeconds,
+}: {
+  effectiveTime: bigint;
+  maxOraclePriceAge: bigint;
+  nowInSeconds: number;
+}): PendingOrderChangeStatus {
+  const now = BigInt(Math.floor(nowInSeconds));
+
+  if (now < effectiveTime) {
+    return PendingOrderChangeStatus.Pending;
+  }
+
+  if (now < effectiveTime + maxOraclePriceAge) {
+    return PendingOrderChangeStatus.Completing;
+  }
+
+  return PendingOrderChangeStatus.Ready;
+}
+
+/**
+ * The order change routers take only changes of the delayed order types, and a batch is atomic: one other
+ * change reverts all of it. OrderChangeRouter, the wallet router, can't create orders, the relay routers can.
+ * A cancel without a known order type is treated as not delayed.
+ */
+export function getOrderChangeBatchRoute({
+  batchParams,
+  isOrderChangeEnabled,
+  canCreateOrders,
+}: {
+  batchParams: BatchOrderTxnParams;
+  isOrderChangeEnabled: boolean;
+  canCreateOrders: boolean;
+}): OrderChangeBatchRoute {
+  if (!isOrderChangeEnabled) {
+    return OrderChangeBatchRoute.Default;
+  }
+
+  const changeOrderTypes = [
+    ...batchParams.updateOrderParams.map((update) => update.params.orderType),
+    ...batchParams.cancelOrderParams.map((cancel) => cancel.orderType),
+  ];
+  const delayedCount = changeOrderTypes.filter(
+    (orderType) => orderType !== undefined && isDelayedOrderType(orderType)
+  ).length;
+
+  if (delayedCount === 0) {
+    return OrderChangeBatchRoute.Default;
+  }
+
+  if (delayedCount !== changeOrderTypes.length) {
+    return OrderChangeBatchRoute.Unsupported;
+  }
+
+  if (batchParams.createOrderParams.length > 0 && !canCreateOrders) {
+    return OrderChangeBatchRoute.Unsupported;
+  }
+
+  return OrderChangeBatchRoute.OrderChange;
+}
+
+export function getOrderChangeRouterContractName({
+  isRelay,
+  isSubaccount,
+  isMultichain,
+}: {
+  isRelay: boolean;
+  isSubaccount: boolean;
+  isMultichain: boolean;
+}): ContractName {
+  if (!isRelay) {
+    return "OrderChangeRouter";
+  }
+
+  if (isMultichain) {
+    return isSubaccount ? "MultichainSubaccountOrderChangeRouter" : "MultichainOrderChangeRouter";
+  }
+
+  return isSubaccount ? "SubaccountGelatoRelayOrderChangeRouter" : "GelatoRelayOrderChangeRouter";
+}

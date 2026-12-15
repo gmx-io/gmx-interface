@@ -26,6 +26,7 @@ import {
   selectMarketsInfoData,
   selectSrcChainId,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import {
   selectBreakdownNetPriceImpactEnabled,
@@ -43,6 +44,7 @@ import {
 import { estimateExecuteDecreaseOrderGasLimit, estimateOrderOraclePriceCount } from "domain/synthetics/fees";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { getIsMarketClosed } from "domain/synthetics/markets/utils";
+import { formatOrderChangeDelay } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   DecreasePositionSwapType,
   isLimitDecreaseOrderType,
@@ -108,6 +110,7 @@ import {
 import { bigMath } from "sdk/utils/bigmath";
 import { getCappedPriceImpactPercentageFromFees } from "sdk/utils/fees";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
+import { getIsOrderChangeEnabled, isDelayedOrderType } from "sdk/utils/orderChanges/utils";
 import { getBatchTotalExecutionFee } from "sdk/utils/orderTransactions";
 
 import { useActiveForm } from "components/ActiveFormScope/ActiveFormScope";
@@ -936,6 +939,18 @@ export function AddTPSLModal({
   );
   const feeSource = getNetworkFeeSource({ isGmxAccount });
 
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+  // an edit or cancel of an existing TP/SL in this batch waits for the delay
+  const orderChangeDelay =
+    orderBatch?.evmTxnParams &&
+    getIsOrderChangeEnabled(orderChangeConfig) &&
+    [
+      ...orderBatch.evmTxnParams.updateOrderParams.map((update) => update.params.orderType),
+      ...orderBatch.evmTxnParams.cancelOrderParams.map((cancel) => cancel.orderType),
+    ].some((orderType) => orderType !== undefined && isDelayedOrderType(orderType))
+      ? orderChangeConfig?.delay
+      : undefined;
+
   const submitError = useMemo(() => {
     if (sender.blockingError.buttonErrorMessage) return sender.blockingError.buttonErrorMessage;
     if (triggerOrdersError) return triggerOrdersError;
@@ -1486,6 +1501,9 @@ export function AddTPSLModal({
             })}
             feeSource={feeSource}
           />
+          {orderChangeDelay !== undefined && (
+            <SyntheticsInfoRow label={t`Takes effect`} value={t`After ${formatOrderChangeDelay(orderChangeDelay)}`} />
+          )}
           {breakdownNetPriceImpactEnabled && (
             <SyntheticsInfoRow
               label={t`Stored price impact`}

@@ -4,6 +4,7 @@ import { Fragment, useCallback, useMemo } from "react";
 
 import { USD_DECIMALS } from "config/factors";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import { useOrderChangeUiState } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useEditingOrderState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { useOrderErrors } from "context/SyntheticsStateContext/hooks/orderHooks";
 import {
@@ -65,6 +66,12 @@ import { MarketClosedBadge } from "components/MarketClosedBadge/MarketClosedBadg
 import { MarketWithDirectionLabel } from "components/MarketWithDirectionLabel/MarketWithDirectionLabel";
 import { NumericValue } from "components/NumericValue/NumericValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
+import {
+  DisabledReasonTooltip,
+  FinishOrderChangeButton,
+  OrderChangeBadge,
+  OrderChangeDescription,
+} from "components/OrderChangeStatus/OrderChangeStatus";
 import { SwapMarketIcons, SwapMarketLabel } from "components/SwapMarketLabel/SwapMarketLabel";
 import { TableTd, TableTr } from "components/Table/Table";
 import TokenIcon from "components/TokenIcon/TokenIcon";
@@ -690,6 +697,8 @@ function OrderItemLarge({
 
   const oracleSettings = useSelector(selectOracleSettings);
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
+  const orderChange = useOrderChangeUiState(order);
+  const cancelDisabledReason = disabledCancelMarketOrderMessage ?? orderChange.cancelDisabledReason;
 
   const [triggerPriceTruncRef, isTriggerPriceTruncated] = useIsTruncated();
   const [markPriceTruncRef, isMarkPriceTruncated] = useIsTruncated();
@@ -698,7 +707,7 @@ function OrderItemLarge({
     <Button
       variant="ghost"
       className="max-2xl:px-4"
-      disabled={isCanceling || Boolean(disabledCancelMarketOrderMessage)}
+      disabled={isCanceling || Boolean(cancelDisabledReason)}
       onClick={onCancelOrder}
     >
       <CloseIcon className="size-14" />
@@ -715,8 +724,17 @@ function OrderItemLarge({
       })}
     >
       {!hideActions && onToggleOrder && (
-        <TableTd className="cursor-pointer" onClick={onToggleOrder}>
-          <Checkbox isChecked={isSelected} setIsChecked={onToggleOrder} />
+        <TableTd
+          className={cx({ "cursor-pointer": !orderChange.pendingChange })}
+          onClick={orderChange.pendingChange ? undefined : onToggleOrder}
+        >
+          <DisabledReasonTooltip reason={orderChange.cancelDisabledReason}>
+            <Checkbox
+              isChecked={isSelected}
+              setIsChecked={onToggleOrder}
+              disabled={Boolean(orderChange.cancelDisabledReason)}
+            />
+          </DisabledReasonTooltip>
         </TableTd>
       )}
       <TableTd onClick={onSelectOrderClick} className="cursor-pointer">
@@ -779,6 +797,11 @@ function OrderItemLarge({
             <MarketClosedBadge label="marketClosed" />
           </div>
         )}
+        {orderChange.label && (
+          <div className="mt-4 flex">
+            <OrderChangeBadge state={orderChange} />
+          </div>
+        )}
       </TableTd>
       <TableTd>
         <OrderItemTypeLabel order={order} />
@@ -805,23 +828,27 @@ function OrderItemLarge({
       {!hideActions && (
         <TableTd>
           <div className="inline-flex w-full items-center justify-end">
-            {setEditingOrderKey && !isTwapOrder(order) && !isMarketOrderType(order.orderType) && (
-              <Button variant="ghost" onClick={setEditingOrderKey} className="max-2xl:px-4">
-                <EditIcon title={t`Edit order`} className="size-16" />
-              </Button>
+            {orderChange.finishLabel ? (
+              <FinishOrderChangeButton state={orderChange} variant="ghost" withTooltip />
+            ) : (
+              <>
+                {setEditingOrderKey && !isTwapOrder(order) && !isMarketOrderType(order.orderType) && (
+                  <DisabledReasonTooltip reason={orderChange.editDisabledReason}>
+                    <Button
+                      variant="ghost"
+                      onClick={setEditingOrderKey}
+                      className="max-2xl:px-4"
+                      disabled={Boolean(orderChange.editDisabledReason)}
+                    >
+                      <EditIcon title={t`Edit order`} className="size-16" />
+                    </Button>
+                  </DisabledReasonTooltip>
+                )}
+                {onCancelOrder ? (
+                  <DisabledReasonTooltip reason={cancelDisabledReason}>{cancelButton}</DisabledReasonTooltip>
+                ) : null}
+              </>
             )}
-            {onCancelOrder ? (
-              disabledCancelMarketOrderMessage ? (
-                <StandardTooltip
-                  handle={cancelButton}
-                  variant="none"
-                  isHandlerDisabled
-                  content={disabledCancelMarketOrderMessage}
-                />
-              ) : (
-                cancelButton
-              )
-            ) : null}
           </div>
         </TableTd>
       )}
@@ -898,8 +925,10 @@ function OrderItemSmall({
 
   const oracleSettings = useSelector(selectOracleSettings);
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
+  const orderChange = useOrderChangeUiState(order);
+  const cancelDisabledReason = disabledCancelMarketOrderMessage ?? orderChange.cancelDisabledReason;
   const cancelButton = (
-    <Button variant="secondary" onClick={onCancelOrder} disabled={Boolean(disabledCancelMarketOrderMessage)}>
+    <Button variant="secondary" onClick={onCancelOrder} disabled={Boolean(cancelDisabledReason)}>
       <Trans>Cancel</Trans>
     </Button>
   );
@@ -915,12 +944,17 @@ function OrderItemSmall({
         <div className="flex cursor-pointer items-start gap-8" onClick={onSelectOrderClick}>
           {!hideActions && (
             <span className="flex h-20 items-center">
-              <Checkbox isChecked={isSelected} setIsChecked={onToggleOrder}></Checkbox>
+              <Checkbox
+                isChecked={isSelected}
+                setIsChecked={onToggleOrder}
+                disabled={Boolean(orderChange.cancelDisabledReason)}
+              ></Checkbox>
             </span>
           )}
           <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
             {title}
             {isMarketClosed && <MarketClosedBadge label="marketClosed" />}
+            <OrderChangeBadge state={orderChange} />
           </div>
         </div>
       </AppCardSection>
@@ -968,29 +1002,46 @@ function OrderItemSmall({
             <MarkPrice order={order} />
           </div>
         </div>
+        <OrderChangeDescription state={orderChange} />
       </AppCardSection>
       {!hideActions && (
         <AppCardSection>
           <div className="flex items-center gap-8">
-            {setEditingOrderKey && !isTwapOrder(order) && !isMarketOrderType(order.orderType) && (
-              <Button variant="secondary" onClick={setEditingOrderKey}>
-                <Trans>Edit</Trans>
-              </Button>
-            )}
+            {orderChange.finishLabel ? (
+              <FinishOrderChangeButton state={orderChange} variant="secondary" withTooltip={false} />
+            ) : (
+              <>
+                {setEditingOrderKey && !isTwapOrder(order) && !isMarketOrderType(order.orderType) && (
+                  <Button
+                    variant="secondary"
+                    onClick={setEditingOrderKey}
+                    disabled={Boolean(orderChange.editDisabledReason)}
+                  >
+                    <Trans>Edit</Trans>
+                  </Button>
+                )}
 
-            {onCancelOrder ? (
-              disabledCancelMarketOrderMessage ? (
-                <StandardTooltip
-                  handle={cancelButton}
-                  variant="none"
-                  isHandlerDisabled
-                  content={disabledCancelMarketOrderMessage}
-                />
-              ) : (
-                cancelButton
-              )
-            ) : null}
+                {onCancelOrder ? (
+                  disabledCancelMarketOrderMessage ? (
+                    <StandardTooltip
+                      handle={cancelButton}
+                      variant="none"
+                      isHandlerDisabled
+                      content={disabledCancelMarketOrderMessage}
+                    />
+                  ) : (
+                    cancelButton
+                  )
+                ) : null}
+              </>
+            )}
           </div>
+          {/* the pending reason is the visible line above; a paused type has no line, so it shows here */}
+          {!orderChange.pendingChange && (orderChange.editDisabledReason || orderChange.cancelDisabledReason) && (
+            <div className="mt-8 text-12 text-typography-secondary">
+              {orderChange.editDisabledReason ?? orderChange.cancelDisabledReason}
+            </div>
+          )}
         </AppCardSection>
       )}
     </AppCard>

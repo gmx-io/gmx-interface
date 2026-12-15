@@ -1,19 +1,29 @@
+import partition from "lodash/partition";
 import { useCallback } from "react";
 
 import { getNetworkFeatures } from "config/features";
+import {
+  selectIsOrderChangeEnabled,
+  selectPendingOrderChanges,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
+import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
   reportMultichainExpressSubmitError,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
+import { getIsOrderChangePending } from "domain/synthetics/orderChanges/orderChangeBatch";
+import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import { useChainId } from "lib/chains";
 import { helperToast } from "lib/helperToast";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
+import { isDelayedOrderType } from "sdk/utils/orderChanges/utils";
 import { isPositionOrder } from "sdk/utils/orders";
 import type { OrderInfo } from "sdk/utils/orders/types";
 
 import { useEvmOrderTxnSenderContext } from "./EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent } from "./orderBatch";
+import type { OrderTxnResult } from "./orderTxnSender";
 import { buildCancelOrdersBatch } from "./positionOrderBatches";
 import { useOrderTxnSender } from "./useOrderTxnSender";
 
@@ -25,28 +35,24 @@ export function useSendCancelOrdersTxn() {
   const provider = evmSender?.provider;
   const sender = useOrderTxnSender();
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
+  const isOrderChangeEnabled = useSelector(selectIsOrderChangeEnabled);
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
 
-  return useCallback(
+  const sendCancelBatch = useCallback(
     async ({
       orders,
+      isEvm,
       collateralSymbol,
-      blockOutdatedEvmUi = false,
+      blockOutdatedEvmUi,
       onDeselect,
     }: {
       orders: OrderInfo[];
+      isEvm: boolean;
       collateralSymbol: string | undefined;
-      // List and chart previously checked for an outdated UI only on their EVM path.
-      blockOutdatedEvmUi?: boolean;
-      // Single-row cleanup only. Bulk selection belongs to the caller waiting for the receipt.
+      blockOutdatedEvmUi: boolean;
       onDeselect?: () => void;
-    }) => {
-      if (!orders.length) return undefined;
-
-      const orderBatch = buildCancelOrdersBatch({
-        orders,
-        isEvm:
-          supportsSwap && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol"),
-      });
+    }): Promise<OrderTxnResult | undefined> => {
+      const orderBatch = buildCancelOrdersBatch({ orders, isEvm });
       if (orderBatch.evmTxnParams && blockOutdatedEvmUi) {
         helperToast.error(getPageOutdatedError());
         return undefined;
@@ -94,6 +100,75 @@ export function useSendCancelOrdersTxn() {
         if (deselect) onDeselect?.();
       }
     },
-    [estimateOrdersActionExpressParams, provider, sender, signer, srcChainId, supportsExpress, supportsSwap]
+    [estimateOrdersActionExpressParams, provider, sender, signer, srcChainId, supportsExpress]
+  );
+
+  return useCallback(
+    async ({
+      orders,
+      collateralSymbol,
+      blockOutdatedEvmUi = false,
+      onDeselect,
+    }: {
+      orders: OrderInfo[];
+      collateralSymbol: string | undefined;
+      // List and chart previously checked for an outdated UI only on their EVM path.
+      blockOutdatedEvmUi?: boolean;
+      // Single-row cleanup only. Bulk selection belongs to the caller waiting for the receipt.
+      onDeselect?: () => void;
+    }) => {
+      if (!orders.length) return undefined;
+
+      const isEvm =
+        supportsSwap && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol");
+
+      if (!isEvm) {
+        return sendCancelBatch({ orders, isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
+      }
+
+      // a selection can still hold an order whose change was requested from another tab
+      const sendableOrders = orders.filter((order) => !getIsOrderChangePending(order, pendingOrderChanges));
+
+      if (!sendableOrders.length) {
+        helperToast.error(getOrderChangePendingMessage());
+        return undefined;
+      }
+
+      // the order change routers take only delayed order types and a batch is atomic, so a mixed selection
+      // goes out as two transactions
+      const groups = isOrderChangeEnabled
+        ? partition(sendableOrders, (order) => isDelayedOrderType(order.orderType)).filter((group) => group.length > 0)
+        : [sendableOrders];
+
+      if (groups.length === 1) {
+        return sendCancelBatch({ orders: groups[0], isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
+      }
+
+      const results: OrderTxnResult[] = [];
+
+      for (const group of groups) {
+        const result = await sendCancelBatch({ orders: group, isEvm, collateralSymbol, blockOutdatedEvmUi });
+
+        if (!result) {
+          break;
+        }
+
+        results.push(result);
+      }
+
+      if (!results.length) {
+        return undefined;
+      }
+
+      return {
+        sentEntries: results.flatMap((result) => result.sentEntries),
+        wait: async () => {
+          const waited = await Promise.all(results.map((result) => result.wait()));
+
+          return waited.find((result) => result.status !== "success") ?? waited[waited.length - 1];
+        },
+      };
+    },
+    [isOrderChangeEnabled, pendingOrderChanges, sendCancelBatch, supportsSwap]
   );
 }

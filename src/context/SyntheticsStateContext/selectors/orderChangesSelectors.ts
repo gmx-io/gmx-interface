@@ -1,0 +1,45 @@
+import { getByKey } from "lib/objects";
+import type { PendingOrderChange } from "sdk/utils/orderChanges/types";
+import { getIsOrderChangeEnabled } from "sdk/utils/orderChanges/utils";
+import { isTwapOrder } from "sdk/utils/orders";
+
+import { SyntheticsState } from "../SyntheticsStateContextProvider";
+import { createSelector, createSelectorFactory, PER_ORDER_SELECTOR_CACHE_SIZE } from "../utils";
+
+export const selectOrderChangeConfig = (s: SyntheticsState) => s.globals.orderChanges.config;
+export const selectPendingOrderChanges = (s: SyntheticsState) => s.globals.orderChanges.pendingOrderChanges;
+export const selectMutatePendingOrderChanges = (s: SyntheticsState) => s.globals.orderChanges.mutatePendingOrderChanges;
+
+export const selectIsOrderChangeEnabled = createSelector(function selectIsOrderChangeEnabled(q) {
+  return getIsOrderChangeEnabled(q(selectOrderChangeConfig));
+});
+
+/** A TWAP shows the change of its latest part: cancelling it requests a cancel of every part at once */
+export const makeSelectOrderPendingChange = createSelectorFactory(
+  (orderKey: string) =>
+    createSelector(function selectOrderPendingChange(q): PendingOrderChange | undefined {
+      const order = q((s) => getByKey(s.globals.ordersInfo.ordersInfoData, orderKey));
+      const pendingOrderChanges = q(selectPendingOrderChanges);
+
+      if (!order) {
+        return undefined;
+      }
+
+      if (!isTwapOrder(order)) {
+        return pendingOrderChanges[order.key];
+      }
+
+      let latest: PendingOrderChange | undefined;
+
+      for (const part of order.orders) {
+        const change = pendingOrderChanges[part.key];
+
+        if (change && (!latest || change.effectiveTime > latest.effectiveTime)) {
+          latest = change;
+        }
+      }
+
+      return latest;
+    }),
+  PER_ORDER_SELECTOR_CACHE_SIZE
+);

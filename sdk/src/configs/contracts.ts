@@ -357,6 +357,14 @@ export const CONTRACTS = {
     ReferralStorage: "0xBbCdA58c228Bb29B5769778181c81Ac8aC546c11",
     ClaimHandler: "0x511512C6dbD5fFC0c4f1A14E5f4De66D2BAF2d3E",
 
+    // 2.2.2 delayed order changes: a chain without these keeps cancels and edits on the routers above
+    OrderChangeHandler: "0x6281619aBFE960E23614400f617E5A531AA3eABd",
+    OrderChangeRouter: "0xD6DA84844c07FCCEf9bF5a7C55290DCD3E02Aa5d",
+    GelatoRelayOrderChangeRouter: "0x0848d9af1d225246289d2e2D01E4e6ecCDe54b89",
+    SubaccountGelatoRelayOrderChangeRouter: "0xE5F37d9F651DCaA44C5a8443380e8c99a3B44A93",
+    MultichainOrderChangeRouter: "0xaFCC976319E2eefaf5a9Ee59f5D41Ed7ecC521fF",
+    MultichainSubaccountOrderChangeRouter: "0x2dB03cd4ff4C9B59b478497DD56cB3a3632bba10",
+
     // External
     Multicall: "0xD84793ae65842fFac5C20Ab8eaBD699ea1FC79F3",
     NATIVE_TOKEN: "0x980B62Da83eFf3D4576C647993b0c1D7faf17c73",

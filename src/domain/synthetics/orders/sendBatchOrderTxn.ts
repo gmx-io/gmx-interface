@@ -20,11 +20,11 @@ import { estimateWalletTransactionGasLimit, sendWalletTransaction } from "lib/tr
 import { TxnCallback, TxnEventBuilder } from "lib/transactions/types";
 import { BlockTimestampData } from "lib/useBlockTimestampRequest";
 import { WalletSigner } from "lib/wallets";
-import { getContract } from "sdk/configs/contracts";
 import { isPermanentRelayError } from "sdk/utils/express";
 import {
   BatchOrderTxnParams,
   getBatchOrderMulticallPayload,
+  getBatchOrderWalletRouterAddress,
   getBatchTotalPayCollateralAmount,
   getIsInvalidBatchReceiver,
   getIsTwapOrderPayload,
@@ -219,7 +219,7 @@ export async function sendBatchOrderTxn({
     return sendWalletTransaction({
       chainId,
       signer,
-      to: getContract(chainId, "ExchangeRouter"),
+      to: getBatchOrderWalletRouterAddress(chainId, encodedBatchParams),
       callData,
       value,
       runSimulation,
@@ -262,7 +262,7 @@ export async function estimateWalletBatchOrderTxnCost({
     estimateWalletTransactionGasLimit({
       chainId,
       from: account,
-      to: getContract(chainId, "ExchangeRouter"),
+      to: getBatchOrderWalletRouterAddress(chainId, batchParams),
       callData,
       value,
     }).then(
