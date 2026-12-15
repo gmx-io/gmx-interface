@@ -2,7 +2,7 @@ import { t } from "@lingui/macro";
 import uniqueId from "lodash/uniqueId";
 
 import { USD_DECIMALS } from "config/factors";
-import { DecreasePositionSwapType, PositionOrderInfo } from "domain/synthetics/orders";
+import { DecreasePositionSwapType, getOrderPositionKey, PositionOrderInfo } from "domain/synthetics/orders";
 import type { PositionInfo } from "domain/synthetics/positions";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
@@ -78,10 +78,12 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
   entries,
   initialEntries,
   keepTypedPrice,
+  positionKey,
 }: {
   entries: T[];
   initialEntries: T[];
   keepTypedPrice: boolean;
+  positionKey: string | undefined;
 }): T[] {
   if (!keepTypedPrice) return initialEntries;
 
@@ -107,6 +109,7 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
     (entry) => (entry.txnType === "create" || entry.txnType === "update") && entry.price.input
   );
   if (!typedEntry || !initialEntry) return initialEntries;
+  if (typedEntry.order && getOrderPositionKey(typedEntry.order) === positionKey) return initialEntries;
 
   return [{ ...initialEntry, price: typedEntry.price, txnType: "create" }];
 }

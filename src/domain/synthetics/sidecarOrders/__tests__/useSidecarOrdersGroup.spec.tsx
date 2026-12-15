@@ -3,10 +3,10 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { USD_DECIMALS } from "config/factors";
-import type { PositionOrderInfo } from "domain/synthetics/orders";
+import { getOrderPositionKey, type PositionOrderInfo } from "domain/synthetics/orders";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { expandDecimals } from "lib/numbers";
-import { DecreasePositionSwapType } from "sdk/utils/orders/types";
+import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 
 const { selectorValues } = vi.hoisted(() => ({
   selectorValues: new Map<string, unknown>(),
@@ -15,6 +15,10 @@ const { selectorValues } = vi.hoisted(() => ({
 // selectors are mocked to plain keys that useSelector reads from a test-controlled map
 vi.mock("context/SyntheticsStateContext/selectors/statsSelectors", () => ({
   selectSelectedMarketVisualMultiplier: "visualMultiplier",
+}));
+
+vi.mock("context/SyntheticsStateContext/selectors/tradeboxSelectors", () => ({
+  selectTradeboxSelectedPositionKey: "positionKey",
 }));
 
 vi.mock("context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxSidecarOrders", () => ({
@@ -46,7 +50,7 @@ import {
 
 const usd = (value: number) => expandDecimals(value, USD_DECIMALS);
 const POSITION_SIZE_USD = usd(2000);
-const oldOrder = { key: "0xold" } as PositionOrderInfo;
+const oldOrder = { key: "0xold", orderType: OrderType.LimitDecrease, isLong: true } as PositionOrderInfo;
 const newOrder = { key: "0xnew", triggerPrice: usd(120) } as PositionOrderInfo;
 
 const keepEntry = (entry: SidecarSlTpOrderEntry) => entry;
@@ -123,6 +127,7 @@ function getStopEntries(sizeDeltaUsd: bigint, overrides: Partial<PositionOrderIn
 }
 
 beforeEach(() => {
+  selectorValues.set("positionKey", getOrderPositionKey({ ...oldOrder, isLong: false }));
   selectorValues.set("isUntouched", false);
   selectorValues.set("setIsUntouched", vi.fn());
   selectorValues.set("totalSizeUsd", POSITION_SIZE_USD);
@@ -133,6 +138,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("useSidecarOrdersGroup carryOver", () => {
+  it("does not turn a draft into a new full close when the same position's stop becomes partial TRD-306", () => {
+    selectorValues.set("positionKey", getOrderPositionKey(oldOrder));
+    const group = renderGroup(makeEntry({ price: "110", txnType: "update", order: oldOrder }), []);
+    act(() => group.group.carryOver({ keepTypedPrice: true }));
+    expect(group.entries).toMatchObject([{ price: { input: "" }, txnType: null, order: null }]);
+  });
+
   it.each([
     {
       name: "keeps a typed price as a full-position order after a switch to the other side",
