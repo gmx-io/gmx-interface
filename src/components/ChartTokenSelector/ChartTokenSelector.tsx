@@ -897,6 +897,9 @@ function MarketListItem({
           {assetInfo && (
             <StandardTooltip
               className="shrink-0"
+              // Negative margin with equal padding: a larger tap area on mobile, the same layout
+              handleClassName="-m-8 p-8"
+              handle={<span className="sr-only">{t`About ${token.symbol}`}</span>}
               variant="iconStroke"
               iconClassName="!size-14 text-typography-secondary"
               position="bottom-start"
