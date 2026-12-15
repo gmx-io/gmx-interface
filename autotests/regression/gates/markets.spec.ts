@@ -1,4 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
 import { expect, test } from "@playwright/test";
 import { erc20Abi, getAddress, type Address } from "viem";
 
@@ -9,7 +8,7 @@ import { getApiUrl } from "../../../sdk/src/configs/api";
 import { MARKETS } from "../../../sdk/src/configs/markets";
 import { getOracleKeeperUrl } from "../../../sdk/src/configs/oracleKeeper";
 import { getTokensMap } from "../../../sdk/src/configs/tokens";
-import { fundingBreach, type FundingMarket } from "../fixtures/fundingCap";
+import { fundingBreach, recheckFundingCaps, type FundingMarket } from "../fixtures/fundingCap";
 import { closedMarketAddresses } from "../fixtures/marketConfig";
 import { productionChains, publicClient } from "../fixtures/productionChains";
 
@@ -187,40 +186,15 @@ for (const { name, id: chainId } of productionChains) {
         args: [maxFundingFactorPerSecondKey(market.marketTokenAddress, market.longsPayShorts)],
       })),
     });
-    const readMarkets = async () =>
-      new Map((await enabledConfiguredMarkets(chainId)).map((market) => [market.marketTokenAddress, market]));
-
-    // A lower on-chain cap can reach the API before the funding values refresh.
-    const recheckFunding = breaches.filter(({ funding }, i) => funding > caps[i]);
-    if (recheckFunding.length) {
-      await delay(5_000);
-      const refreshed = await readMarkets();
-      for (const { market } of recheckFunding) {
-        const updated = refreshed.get(market.marketTokenAddress);
-        expect(updated, market.marketTokenAddress).toBeDefined();
-        expect(fundingBreach(updated!), market.marketTokenAddress).toBeUndefined();
-      }
-    }
-
-    // After a cap increase, the config must catch up with the original rate on the original paying side.
-    const recheckConfig = breaches.filter(({ funding }, i) => funding <= caps[i]);
-    if (recheckConfig.length) {
-      await delay(30_000);
-      await expect
-        .poll(
-          async () => {
-            const refreshed = await readMarkets();
-            return recheckConfig.flatMap(({ market, key, funding }) => {
-              const address = market.marketTokenAddress;
-              const updated = refreshed.get(address);
-              if (!updated || BigInt(updated[key]) < funding) return [`${address}: ${key} < ${funding}`];
-              const breach = fundingBreach(updated);
-              return breach ? [`${address}: ${breach.key} < ${breach.funding}`] : [];
-            });
-          },
-          { intervals: [5_000], timeout: 45_000 }
-        )
-        .toEqual([]);
-    }
+    await recheckFundingCaps(
+      breaches.map(({ market, key, funding }, i) => ({
+        address: market.marketTokenAddress,
+        key,
+        funding,
+        onChainCap: caps[i],
+      })),
+      async () =>
+        new Map((await enabledConfiguredMarkets(chainId)).map((market) => [market.marketTokenAddress, market]))
+    );
   });
 }
