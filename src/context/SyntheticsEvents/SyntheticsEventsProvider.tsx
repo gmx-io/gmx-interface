@@ -1,6 +1,7 @@
 import { t } from "@lingui/macro";
 import noop from "lodash/noop";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import { useLatest } from "react-use";
 
 import { ContractsChainId } from "config/chains";
@@ -225,7 +226,8 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
 
     const time = formatTimeOfDay(Number(eventData.uintItems.items.effectiveTime));
 
-    helperToast.success(
+    // helperToast would dismiss the open order notifications, e.g. the one with "Cancel new orders"
+    toast.success(
       kind === PendingOrderChangeKind.Cancel
         ? t`Cancel request sent. Takes effect at ${time}`
         : t`Edit request sent. Takes effect at ${time}`,
