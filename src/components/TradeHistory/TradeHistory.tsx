@@ -45,6 +45,7 @@ import { ActionFilter } from "./filters/ActionFilter";
 import { PositionLifecycleFilterHeader } from "./PositionLifecycleFilterHeader";
 import { TradeHistoryRow } from "./TradeHistoryRow/TradeHistoryRow";
 import { useDownloadAsCsv } from "./useDownloadAsCsv";
+import { useTradeHistoryPageNavigation } from "./useTradeHistoryPageNavigation";
 
 import "./TradeHistorySynthetics.scss";
 
@@ -112,17 +113,7 @@ export function TradeHistory(p: Props) {
   const { positionsConstants } = usePositionsConstantsRequest(chainId);
   const { minCollateralUsd } = positionsConstants || {};
 
-  const {
-    tradeActions,
-    totalCount,
-    isLoading: isHistoryLoading,
-    error: historyError,
-    hasMorePages,
-    isPartial,
-    isValidating,
-    retry,
-    setPageIndex: setTradeActionsPageIndex,
-  } = useTradeHistory(chainId, {
+  const history = useTradeHistory(chainId, {
     account,
     forAllAccounts,
     pageSize: TRADE_HISTORY_PREFETCH_SIZE,
@@ -132,6 +123,15 @@ export function TradeHistory(p: Props) {
     orderEventCombinations: effectiveActionFilter,
     positionLifecycleId: effectivePositionLifecycleId,
   });
+  const {
+    tradeActions,
+    totalCount,
+    isLoading: isHistoryLoading,
+    error: historyError,
+    hasMorePages,
+    isPartial,
+    setPageIndex: setTradeActionsPageIndex,
+  } = history;
 
   const paginationKey = useMemo(
     () =>
@@ -159,11 +159,26 @@ export function TradeHistory(p: Props) {
     ]
   );
   const {
-    currentPage,
+    currentPage: selectedPage,
     setCurrentPage,
     currentData: currentPageData,
     pageCount,
   } = usePagination(paginationKey, tradeActions, ENTITIES_PER_PAGE);
+  const currentPage = isSolana ? Math.min(selectedPage, Math.max(1, pageCount)) : selectedPage;
+  const { changePage, nextPage } = useTradeHistoryPageNavigation({
+    paginationKey,
+    currentPage,
+    pageCount,
+    setCurrentPage,
+    history,
+    enabled: isSolana,
+  });
+
+  useEffect(() => {
+    if (isSolana && tradeActions && selectedPage !== currentPage) {
+      setCurrentPage(currentPage);
+    }
+  }, [currentPage, isSolana, selectedPage, setCurrentPage, tradeActions]);
 
   const currentPageTradeEvents = currentPageData
     .filter(isPositionTradeAction)
@@ -191,21 +206,6 @@ export function TradeHistory(p: Props) {
         (!isSolana && minCollateralUsd === undefined) ||
         (isHistoryLoading && tradeActions === undefined)));
   const canLoadMore = isSolana && hasMorePages;
-  const nextPage = useMemo(
-    () =>
-      canLoadMore
-        ? {
-            label: historyError ? t`Retry` : t`Load more trades`,
-            disabled: isValidating || Boolean(historyError && !retry),
-            onClick: () => {
-              if (historyError) retry?.();
-              else void setTradeActionsPageIndex((size) => size + 1);
-            },
-          }
-        : undefined,
-    [canLoadMore, historyError, isValidating, retry, setTradeActionsPageIndex]
-  );
-
   const isEmpty = !isLoading && !currentPageData.length;
 
   const hasFilters = Boolean(
@@ -431,11 +431,17 @@ export function TradeHistory(p: Props) {
         )}
       </TableScrollFadeContainer>
 
+      {isSolana && historyError && !isEmpty && (
+        <div role="status" className="px-8 pt-8 text-center text-typography-secondary">
+          <Trans>Failed to load trade history</Trans>
+        </div>
+      )}
       <BottomTablePagination
         page={currentPage}
         pageCount={pageCount}
-        onPageChange={setCurrentPage}
+        onPageChange={isSolana ? changePage : setCurrentPage}
         nextPage={nextPage}
+        hideEdgeButtons={isSolana}
       />
     </div>
   );

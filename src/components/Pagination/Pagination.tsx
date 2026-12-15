@@ -1,3 +1,4 @@
+import { t } from "@lingui/macro";
 import cx from "classnames";
 
 import Button from "components/Button/Button";
@@ -14,6 +15,7 @@ export type PaginationProps = {
   pageCount: number;
   onPageChange: (page: number) => void;
   topMargin?: boolean;
+  hideEdgeButtons?: boolean;
   nextPage?: { label: string; onClick: () => void; disabled: boolean };
 };
 
@@ -28,14 +30,22 @@ function getPageNumbers(current: number, max = 1) {
   }
 }
 
-export default function Pagination({ page, pageCount, topMargin = true, onPageChange, nextPage }: PaginationProps) {
+export default function Pagination({
+  page,
+  pageCount,
+  topMargin = true,
+  onPageChange,
+  nextPage,
+  hideEdgeButtons,
+}: PaginationProps) {
   if (pageCount <= 1 && !nextPage) {
     return <></>;
   }
 
   const canGoToNextPage = page < pageCount;
   const loadNextPage = canGoToNextPage ? undefined : nextPage;
-  const middleButtons = getPageNumbers(page, pageCount).map((pageNumber) => {
+  const pageNumbers = hideEdgeButtons && pageCount === 1 ? [1] : getPageNumbers(page, pageCount);
+  const middleButtons = pageNumbers.map((pageNumber) => {
     return (
       <Button
         variant="secondary"
@@ -44,6 +54,7 @@ export default function Pagination({ page, pageCount, topMargin = true, onPageCh
           "!bg-blue-400 !text-white": pageNumber === page,
         })}
         onClick={() => onPageChange(pageNumber)}
+        aria-current={pageNumber === page ? "page" : undefined}
       >
         {pageNumber}
       </Button>
@@ -56,40 +67,47 @@ export default function Pagination({ page, pageCount, topMargin = true, onPageCh
         "mt-25": topMargin,
       })}
     >
-      <div className="text-body-medium flex gap-8 max-md:text-[13px]">
-        <Button variant="secondary" onClick={() => onPageChange(1)} className="h-32 w-32 !p-0" disabled={page <= 1}>
-          <div className="size-14">
-            <ChevronEdgeLeft />
-          </div>
-        </Button>
+      <div className="text-body-medium flex flex-wrap justify-center gap-8 max-md:text-[13px]">
+        {!hideEdgeButtons && (
+          <Button variant="secondary" onClick={() => onPageChange(1)} className="h-32 w-32 !p-0" disabled={page <= 1}>
+            <div className="size-14">
+              <ChevronEdgeLeft />
+            </div>
+          </Button>
+        )}
         <Button
           variant="secondary"
           onClick={() => onPageChange(page - 1)}
           className="h-32 w-32 !p-0"
           disabled={page <= 1}
+          aria-label={t`Previous`}
         >
           <ChevronLeftIcon className="size-14 shrink-0" />
         </Button>
         <div className="flex gap-8">{middleButtons}</div>
         <Button
           variant="secondary"
-          onClick={loadNextPage ? loadNextPage.onClick : () => onPageChange(page + 1)}
-          aria-label={loadNextPage?.label}
-          className="h-32 w-32 !p-0"
-          disabled={loadNextPage ? loadNextPage.disabled : !canGoToNextPage}
+          onClick={loadNextPage ? () => !loadNextPage.disabled && loadNextPage.onClick() : () => onPageChange(page + 1)}
+          className={cx("h-32", loadNextPage ? "gap-4 px-8 aria-disabled:opacity-50" : "w-32 !p-0")}
+          disabled={!loadNextPage && !canGoToNextPage}
+          aria-disabled={loadNextPage?.disabled || undefined}
+          aria-label={loadNextPage ? undefined : t`Next`}
         >
+          {loadNextPage?.label}
           <ChevronRightIcon className="ml-2 size-14 shrink-0" />
         </Button>
-        <Button
-          variant="secondary"
-          onClick={() => onPageChange(pageCount)}
-          className="h-32 w-32 !p-0"
-          disabled={page >= pageCount}
-        >
-          <div className="size-14">
-            <ChevronEdgeRight />
-          </div>
-        </Button>
+        {!hideEdgeButtons && (
+          <Button
+            variant="secondary"
+            onClick={() => onPageChange(pageCount)}
+            className="h-32 w-32 !p-0"
+            disabled={page >= pageCount}
+          >
+            <div className="size-14">
+              <ChevronEdgeRight />
+            </div>
+          </Button>
+        )}
       </div>
     </div>
   );
