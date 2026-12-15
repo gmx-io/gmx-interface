@@ -617,7 +617,14 @@ export function GmsolOrderTxnSenderProvider({
         if (!orderBatch || !isWalletReady || !owner || solanaActiveSession.getSession()?.owner !== owner) return false;
         return Boolean(hasPendingSubmission || solanaActiveSession.getSigner() || getPendingGmsolSubmission(owner));
       },
-      getNativeFeeReserve: ({ action, marketInfo, hasPosition, sidecarEntries, swapTokenAddresses }) => {
+      getNativeFeeReserve: ({
+        action,
+        marketInfo,
+        hasPosition,
+        sidecarEntries,
+        payTokenAddress,
+        swapTokenAddresses,
+      }) => {
         if (action !== "increase") {
           return {
             // The same wallet state as the submit check, so Max never exceeds what Submit accepts.
@@ -639,24 +646,22 @@ export function GmsolOrderTxnSenderProvider({
           userAccountRentNeeded = !userAccount.data;
         }
         const marketMints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
-        const mints = new Set([...(marketMints ?? []), ...(swapTokenAddresses?.map(getSwapMint) ?? [])]);
-        const extraPayTokenEscrows =
-          marketMints && swapTokenAddresses && !marketMints.has(getSwapMint(swapTokenAddresses[0])) ? 1 : 0;
+        const payMint = payTokenAddress === undefined ? undefined : getSwapMint(payTokenAddress);
+        const extraPayMint = payMint && marketMints && !marketMints.has(payMint) ? payMint : undefined;
+        const walletMints = marketMints && [...marketMints, ...(extraPayMint ? [extraPayMint] : [])];
         return {
           amount:
             rentData && tokenMints && userAccountRentNeeded !== undefined
               ? getIncreaseFeeReserve({
                   rent: rentData,
                   userAccountRentNeeded,
-                  missingWalletTokenAccounts: marketInfo
-                    ? [...mints].filter((mint) => !tokenMints.includes(mint)).length
-                    : undefined,
-                  extraPayTokenEscrows,
+                  missingWalletTokenAccounts: walletMints?.filter((mint) => !tokenMints.includes(mint)).length,
+                  extraPayTokenEscrows: extraPayMint ? 1 : 0,
                   orderCount: sidecarEntries.reduce(
                     (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
                     1
                   ),
-                  isPureMarket: mints?.size === 1,
+                  isPureMarket: marketMints?.size === 1,
                   hasPosition,
                 })
               : undefined,

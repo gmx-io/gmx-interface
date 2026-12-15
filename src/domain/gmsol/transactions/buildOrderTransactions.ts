@@ -207,7 +207,7 @@ function assertCreateActionShape(action: CreateAction) {
   }
 }
 
-function getListedMarketForOrder(order: GmsolCreateOrder) {
+function getListedMarketsForOrder(order: GmsolCreateOrder) {
   const listed = GMSOL_MARKETS.find((market) => market.marketTokenAddress === order.market.marketTokenAddress);
   requireGmsol(
     listed && Object.entries(listed).every(([key, value]) => order.market[key as keyof typeof listed] === value),
@@ -232,12 +232,17 @@ function getListedMarketForOrder(order: GmsolCreateOrder) {
     order.receiveToken === undefined || order.receiveToken === order.collateralToken,
     "Increase orders must receive the position collateral"
   );
-  if (order.swapPath.length === 0) {
+  const routeMarkets = order.swapPath.length
+    ? assertGmsolTokenSwapPath({ payToken, outToken: order.collateralToken, swapPath: order.swapPath })
+    : [];
+  if (routeMarkets.length === 0) {
     requireGmsol(payToken === order.collateralToken, "A different pay token requires a swap path");
   } else {
     requireGmsol(isGmsolIncreaseKind(order.kind), "Only increase orders may swap their pay token");
-    assertGmsolTokenSwapPath({ payToken, outToken: order.collateralToken, swapPath: order.swapPath });
-    requireGmsol(order.minOutput > 0n, "A routed increase requires a minimum collateral output");
+    requireGmsol(
+      order.kind === "LimitIncrease" || order.minOutput > 0n,
+      "A routed market increase requires a minimum collateral output"
+    );
   }
   requireGmsol(
     !order.payWithNativeSol || (order.payToken ?? order.collateralToken) === GMSOL_NATIVE_TOKEN.wrappedAddress,
@@ -247,7 +252,7 @@ function getListedMarketForOrder(order: GmsolCreateOrder) {
     order.validFromTs === undefined || (Number.isSafeInteger(order.validFromTs) && order.validFromTs >= 0),
     "Invalid order timestamp"
   );
-  return listed;
+  return [listed, ...routeMarkets];
 }
 
 function buildCreateOrdersGroup({ action, wasm, common }: GroupOptions & { action: CreateAction }) {
@@ -255,17 +260,12 @@ function buildCreateOrdersGroup({ action, wasm, common }: GroupOptions & { actio
   let builder: CreateOrdersBuilder | undefined;
   try {
     for (const order of action.orders) {
-      const listed = getListedMarketForOrder(order);
+      const markets = getListedMarketsForOrder(order);
       const options: CreateOrderOptions = {
         ...common,
         collateral_or_swap_out_token: order.collateralToken,
         hints: new Map(
-          [
-            listed,
-            ...order.swapPath.map(
-              (marketToken) => GMSOL_MARKETS.find((item) => item.marketTokenAddress === marketToken)!
-            ),
-          ].map((market) => [
+          markets.map((market) => [
             market.marketTokenAddress,
             { long_token: market.longTokenAddress, short_token: market.shortTokenAddress },
           ])

@@ -602,33 +602,13 @@ export const selectTradeboxMarginPayTokens = createSelector((q) => {
   if (q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol") return swapTokens;
 
   const collateralToken = q(selectTradeboxCollateralToken);
-  return getSwapPayTokens(swapTokens, collateralToken, (tokenAddress) =>
-    Boolean(q(makeSelectFindSwapPath(tokenAddress, collateralToken?.address))(0n))
-  );
-});
-
-export function getSwapPayTokens(
-  swapTokens: TokenData[],
-  collateralToken: TokenData | undefined,
-  hasSwapPath: (tokenAddress: string) => boolean
-): TokenData[] {
   if (!collateralToken) return [];
   return swapTokens.filter(
     (token) =>
-      token.address === collateralToken.address ||
       getWrappedTokenAddress(token) === collateralToken.address ||
-      hasSwapPath(token.address)
+      Boolean(q(makeSelectFindSwapPath(token.address, collateralToken.address))(0n))
   );
-}
-
-export function getNoSwapPayTokens(swapTokens: TokenData[], collateralToken: TokenData | undefined): TokenData[] {
-  return collateralToken
-    ? swapTokens.filter(
-        (token) =>
-          token.address === collateralToken.address || getWrappedTokenAddress(token) === collateralToken.address
-      )
-    : [];
-}
+});
 
 export const selectTradeboxFromTokenInputValue = (s: SyntheticsState) => s.tradebox.fromTokenInputValue;
 const selectTradeboxSetFromTokenInputValue = (s: SyntheticsState) => s.tradebox.setFromTokenInputValue;

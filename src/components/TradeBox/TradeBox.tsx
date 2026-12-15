@@ -347,15 +347,11 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     action: isSwap ? (isWrapOrUnwrap ? "wrap" : "swap") : "increase",
     marketInfo,
     hasPosition: selectedPosition !== undefined,
+    payTokenAddress: isIncrease ? fromTokenAddress : undefined,
     swapTokenAddresses:
       isSwap && fromTokenAddress !== undefined && toTokenAddress !== undefined
         ? [fromTokenAddress, toTokenAddress]
-        : isIncrease &&
-            marketInfo?.tradeMath === "gmsol" &&
-            fromTokenAddress !== undefined &&
-            collateralToken?.address !== undefined
-          ? [fromTokenAddress, collateralToken.address]
-          : undefined,
+        : undefined,
     sidecarEntries:
       isIncrease && sidecars.isEnabled && (!isLimit || networkFeatures.tpSlWithLimitIncrease)
         ? sidecars.entries
@@ -1669,9 +1665,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
         {isPaxosRouteActive && fromToken && toToken && (
           <PaxosRouteDetailsRows paxosRoute={paxosRoute} fromToken={fromToken} toToken={toToken} />
         )}
-        {isSwap && !isTwap && !isPaxosRouteActive && !hideSolanaSwapDetails && (
-          <MinReceiveRow allowedSlippage={allowedSlippage} />
-        )}
+        {((isSwap && !isTwap && !isPaxosRouteActive && !hideSolanaSwapDetails) ||
+          (isIncrease && marketInfo?.tradeMath === "gmsol")) && <MinReceiveRow allowedSlippage={allowedSlippage} />}
         {usdgConversion.isConvertFirst && (
           <SyntheticsInfoRow
             label={

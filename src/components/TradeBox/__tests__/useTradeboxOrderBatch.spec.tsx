@@ -66,11 +66,12 @@ let solanaFixture: Awaited<ReturnType<typeof loadSolanaFixture>>;
 
 async function loadSolanaFixture() {
   // Only the Solana fixture loads protocol registries; the shared hook has no startup dependency on them.
-  const [{ GMSOL_MARKETS }, { GMSOL_TOKENS }] = await Promise.all([
+  const [{ GMSOL_MARKETS }, { GMSOL_TOKENS, GMSOL_NATIVE_TOKEN }] = await Promise.all([
     import("config/gmsol/markets"),
     import("config/gmsol/tokens"),
   ]);
   return {
+    nativeToken: { ...ETH_TOKEN, ...GMSOL_NATIVE_TOKEN },
     registeredMarket: GMSOL_MARKETS.find(
       (m) => m.indexTokenAddress === dogeMint && m.shortTokenAddress === solanaCollateral
     )!,
@@ -91,7 +92,13 @@ function setMarket(isSolana: boolean, tradeMode = TradeMode.Market) {
     twapDuration: { hours: 1, minutes: 0 },
     account: isSolana ? owner : "0x1234567890123456789012345678901234567890",
     fromTokenAddress: isSolana ? solanaCollateral : USDC_TOKEN.address,
-    tokensData: isSolana ? { [solanaCollateral]: collateralToken, [dogeMint]: indexToken } : undefined,
+    tokensData: isSolana
+      ? {
+          [solanaCollateral]: collateralToken,
+          [dogeMint]: indexToken,
+          [NATIVE_TOKEN_ADDRESS]: solanaFixture.nativeToken,
+        }
+      : undefined,
     marketInfo: isSolana
       ? createMockMarketInfo(indexToken, { ...registeredMarket, tradeMath: "gmsol", shortToken: collateralToken })
       : createMockMarketInfo(),
@@ -239,6 +246,13 @@ describe("TradeBox raw and encoded order batches", () => {
     expect(batch).toBeUndefined();
   });
 
+  it("refuses a different collateral mint when the quote falls back to no swap", () => {
+    setMarket(true);
+    inputs.state.tradebox.fromTokenAddress = NATIVE_TOKEN_ADDRESS;
+    expect(selectTradeboxDraftError(inputs.state)).toBe("No swap path found");
+    expect(selectTradeboxPrimaryOrder(inputs.state)).toBeUndefined();
+  });
+
   it.each([
     { mode: TradeMode.Market, swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"], amountOut: 5_500_000n },
     { mode: TradeMode.Limit, swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"], amountOut: 5_500_000n },
@@ -282,7 +296,7 @@ describe("TradeBox raw and encoded order batches", () => {
           payTokenAddress: NATIVE_TOKEN_ADDRESS,
           payTokenAmount: 10_000_000n,
           collateralTokenAddress: solanaCollateral,
-          minOutputAmount: amountOut,
+          minCollateralOutput: mode === TradeMode.Market ? (amountOut * 99n) / 100n : undefined,
           swapPath,
         },
       ]);

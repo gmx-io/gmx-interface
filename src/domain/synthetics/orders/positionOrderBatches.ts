@@ -177,7 +177,6 @@ export function buildEditCollateralOrderBatch(
         collateralTokenAddress: gmsol || swap ? position.collateralTokenAddress : token.address,
         collateralDeltaAmount: swap?.amountOut ?? amount,
         swapPath: swapPath ?? [],
-        ...(gmsol && swap && { minOutputAmount: swap.minOutputAmount }),
       }
     : {
         ...base,

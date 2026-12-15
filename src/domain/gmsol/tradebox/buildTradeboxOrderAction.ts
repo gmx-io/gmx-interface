@@ -9,6 +9,7 @@ import type { TokenData } from "sdk/utils/tokens/types";
 import { applySlippageToMinOut, applySlippageToPrice } from "sdk/utils/trade/trade";
 import { TradeMode, type DecreasePositionAmounts, type IncreasePositionAmounts } from "sdk/utils/trade/types";
 
+import { assertGmsolTokenSwapPath } from "../transactions/orderInputs";
 import type { GmsolCreateOrder, GmsolOrderAction, GmsolSwapOrder } from "../transactions/types";
 
 export type GmsolTradeboxErrorCode =
@@ -50,7 +51,7 @@ type IncreaseInput = {
     | (Pick<
         IncreasePositionAmounts,
         "initialCollateralAmount" | "sizeDeltaUsd" | "limitOrderType" | "acceptablePrice" | "triggerPrice"
-      > & { minOutputAmount: bigint; swapPath: readonly string[] })
+      > & { minCollateralOutput: bigint; swapPath: readonly string[] })
     | undefined;
   tradeMode: TradeMode;
   isLong: boolean;
@@ -78,24 +79,17 @@ export function buildGmsolIncreaseOrder({
     throw new GmsolTradeboxError("swap");
   const payToken = payWithNativeSol ? fromToken.wrappedAddress : fromToken.address;
   const swapPath = [...amounts.swapPath];
-  let routedToken = payToken;
-  for (const marketToken of swapPath) {
-    const routeMarket = GMSOL_MARKETS.find((item) => item.marketTokenAddress === marketToken);
-    if (
-      !routeMarket ||
-      (routedToken !== routeMarket.longTokenAddress && routedToken !== routeMarket.shortTokenAddress)
-    ) {
+  if (!payToken || (!swapPath.length && payToken !== collateralToken.address)) {
+    throw new GmsolTradeboxError("swapPath");
+  }
+  if (swapPath.length) {
+    try {
+      assertGmsolTokenSwapPath({ payToken, outToken: collateralToken.address, swapPath });
+    } catch {
       throw new GmsolTradeboxError("swapPath");
     }
-    routedToken =
-      routedToken === routeMarket.longTokenAddress ? routeMarket.shortTokenAddress : routeMarket.longTokenAddress;
+    if (tradeMode === TradeMode.Market && amounts.minCollateralOutput <= 0n) throw new GmsolTradeboxError("swapPath");
   }
-  if (
-    !payToken ||
-    (swapPath.length === 0 && payToken !== collateralToken.address) ||
-    (swapPath.length > 0 && (routedToken !== collateralToken.address || amounts.minOutputAmount <= 0n))
-  )
-    throw new GmsolTradeboxError("swapPath");
   if (
     [market.longTokenAddress, market.shortTokenAddress].some(
       (mint) => GMSOL_TOKENS.find((token) => token.address === mint)?.tokenProgram !== SOLANA_TOKEN_PROGRAM_ID
@@ -113,7 +107,7 @@ export function buildGmsolIncreaseOrder({
     sizeDeltaUsd: amounts.sizeDeltaUsd,
     // The request escrows the payment, before execution fees/impact affect the preview.
     collateralDeltaAmount: amounts.initialCollateralAmount,
-    minOutput: applySlippageToMinOut(allowedSlippage, amounts.minOutputAmount),
+    minOutput: amounts.minCollateralOutput,
     acceptablePrice:
       tradeMode === TradeMode.Market
         ? applySlippageToPrice(allowedSlippage, amounts.acceptablePrice, true, isLong)
@@ -146,19 +140,36 @@ export function buildGmsolAttachedTrigger({
     decrease.sizeDeltaUsd > (existingPositionSizeUsd ?? 0n) + primary.sizeDeltaUsd
   )
     throw new GmsolTradeboxError("tpsl");
+  return buildTriggerOrder(primary, decrease);
+}
+
+function buildTriggerOrder(
+  {
+    market,
+    collateralToken,
+    indexTokenDecimals,
+    isLong,
+  }: Pick<GmsolCreateOrder, "market" | "collateralToken" | "indexTokenDecimals" | "isLong">,
+  amounts: GmsolTriggerAmounts
+): GmsolCreateOrder {
   return {
-    ...primary,
-    kind: decrease.triggerOrderType === OrderType.LimitDecrease ? "LimitDecrease" : "StopLossDecrease",
-    sizeDeltaUsd: decrease.sizeDeltaUsd,
-    collateralDeltaAmount: decrease.collateralDeltaAmount,
+    market,
+    collateralToken,
+    indexTokenDecimals,
+    isLong,
+    kind: amounts.triggerOrderType === OrderType.LimitDecrease ? "LimitDecrease" : "StopLossDecrease",
+    sizeDeltaUsd: amounts.sizeDeltaUsd,
+    collateralDeltaAmount: amounts.collateralDeltaAmount,
     minOutput: 0n,
-    triggerPrice: decrease.triggerPrice,
-    acceptablePrice: decrease.acceptablePrice,
-    decreaseSwapType: getGmsolDecreaseSwapType(decrease.decreaseSwapType),
+    acceptablePrice: amounts.acceptablePrice,
+    triggerPrice: amounts.triggerPrice,
     payToken: undefined,
     payWithNativeSol: false,
+    receiveToken: undefined,
     swapPath: [],
     unwrapNative: false,
+    validFromTs: undefined,
+    decreaseSwapType: getGmsolDecreaseSwapType(amounts.decreaseSwapType),
   };
 }
 
@@ -269,25 +280,15 @@ export function buildGmsolTradeboxTriggerAction({
     atomic: false,
     existingPositionSizeUsd: undefined,
     orders: [
-      {
-        market,
-        kind: amounts.triggerOrderType === OrderType.LimitDecrease ? "LimitDecrease" : "StopLossDecrease",
-        collateralToken: collateralToken.address,
-        indexTokenDecimals: marketInfo.indexToken.decimals,
-        isLong,
-        sizeDeltaUsd: amounts.sizeDeltaUsd,
-        collateralDeltaAmount: amounts.collateralDeltaAmount,
-        minOutput: 0n,
-        acceptablePrice: amounts.acceptablePrice,
-        triggerPrice: amounts.triggerPrice,
-        payToken: undefined,
-        payWithNativeSol: false,
-        receiveToken: undefined,
-        swapPath: [],
-        unwrapNative: false,
-        validFromTs: undefined,
-        decreaseSwapType: getGmsolDecreaseSwapType(amounts.decreaseSwapType),
-      },
+      buildTriggerOrder(
+        {
+          market,
+          collateralToken: collateralToken.address,
+          indexTokenDecimals: marketInfo.indexToken.decimals,
+          isLong,
+        },
+        amounts
+      ),
     ],
   };
 }

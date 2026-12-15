@@ -88,12 +88,12 @@ export function assertGmsolTokenSwapPath({
   payToken,
   outToken,
   swapPath,
-}: Pick<GmsolSwapOrder, "payToken" | "outToken" | "swapPath">) {
+}: Pick<GmsolSwapOrder, "payToken" | "outToken"> & { swapPath: readonly string[] }) {
   if (swapPath.length < 1 || swapPath.length > GMSOL_MAX_SWAP_PATH_LENGTH)
     throw new Error(`Swap path must contain 1 to ${GMSOL_MAX_SWAP_PATH_LENGTH} markets`);
   if (new Set(swapPath).size !== swapPath.length) throw new Error("Swap path repeats a market");
   let current = payToken;
-  for (const marketToken of swapPath) {
+  const markets = swapPath.map((marketToken) => {
     const market = GMSOL_MARKETS.find((item) => item.marketTokenAddress === marketToken);
     if (!market || market.longTokenAddress === market.shortTokenAddress)
       throw new Error("Swap path contains an unsupported market");
@@ -106,9 +106,10 @@ export function assertGmsolTokenSwapPath({
     if (current !== market.longTokenAddress && current !== market.shortTokenAddress)
       throw new Error("Swap path is not connected");
     current = current === market.longTokenAddress ? market.shortTokenAddress : market.longTokenAddress;
-  }
+    return market;
+  });
   if (current !== outToken) throw new Error("Swap path does not reach the output token");
-  return swapPath.map((marketToken) => GMSOL_MARKETS.find((item) => item.marketTokenAddress === marketToken)!);
+  return markets;
 }
 
 /** Standalone swaps require their last route market to be the order market. */

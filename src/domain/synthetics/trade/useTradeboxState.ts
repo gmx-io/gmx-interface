@@ -24,8 +24,6 @@ import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { useSafeState } from "lib/useSafeState";
 import { getContract } from "sdk/configs/contracts";
 import { getToken, getV2Tokens, isSimilarToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
-import { SwapPricingType } from "sdk/utils/orders/types";
-import { createFindSwapPath } from "sdk/utils/swap/swapPath";
 import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import { createTradeFlags } from "sdk/utils/trade";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
@@ -714,56 +712,23 @@ export function useTradeboxState(
   );
 
   useEffect(() => {
-    if (
-      !enabled ||
-      syncedNetworkId !== networkId ||
-      !tradeFlags.isIncrease ||
-      marketInfo?.tradeMath !== "gmsol" ||
-      !collateralToken ||
-      !marketsInfoData
-    ) {
-      return;
-    }
+    if (!enabled || syncedNetworkId !== networkId || !tradeFlags.isIncrease) return;
+    if (marketInfo?.tradeMath !== "gmsol" || !collateralToken || fromTokenAddress) return;
 
-    let cancelled = false;
-    void (async () => {
-      const { buildGmsolSwapRouting } = await import("domain/gmsol/swapRouting");
-      if (cancelled) return;
-      const routing = buildGmsolSwapRouting(marketsInfoData);
-      const payTokens = swapTokens.filter((token) => {
-        if (token.address === collateralToken.address || getWrappedTokenAddress(token) === collateralToken.address)
-          return true;
-        const findSwapPath = createFindSwapPath({
-          chainId,
-          fromTokenAddress: token.address,
-          toTokenAddress: collateralToken.address,
-          marketsInfoData,
-          swapPricingType: SwapPricingType.Swap,
-          routing,
-        });
-        return Boolean(findSwapPath(0n));
-      });
-      if (payTokens.length === 0 || payTokens.some((token) => token.address === fromTokenAddress) || cancelled) return;
-      // Changing the payment unit invalidates the typed amount; native and wrapped choices are both preserved.
-      setFromTokenAddress((payTokens.find((token) => token.isNative) ?? payTokens[0]).address);
-      setFromTokenInputValue("");
-    })();
-    return () => {
-      cancelled = true;
-    };
+    const native = swapTokens.find(
+      (token) => token.isNative && getWrappedTokenAddress(token) === collateralToken.address
+    );
+    setFromTokenAddress(native?.address ?? collateralToken.address);
   }, [
     enabled,
     syncedNetworkId,
     networkId,
     tradeFlags.isIncrease,
     marketInfo?.tradeMath,
-    chainId,
-    marketsInfoData,
-    swapTokens,
     collateralToken,
     fromTokenAddress,
+    swapTokens,
     setFromTokenAddress,
-    setFromTokenInputValue,
   ]);
 
   useEffect(
@@ -989,7 +954,12 @@ function fallbackPositionTokens({
   const nextIndexTokenAddress = nextState.tokens.indexTokenAddress;
   const nextMarketTokenAdress = nextIndexTokenAddress && nextState.markets[nextIndexTokenAddress]?.[longOrShort];
 
-  const isNextPayTokenValid = nextPayTokenAddress && allowedPayTokensSet.has(nextPayTokenAddress);
+  const isNextPayTokenValid =
+    nextPayTokenAddress &&
+    (allowedPayTokensSet.has(nextPayTokenAddress) ||
+      (isSolanaNetwork(networkId) &&
+        nextPayTokenAddress === prevState.tokens.fromTokenAddress &&
+        getByKey(tokensData, nextPayTokenAddress) !== undefined));
   const isNextIndexTokenValid = nextIndexTokenAddress && allowedIndexTokens.has(nextIndexTokenAddress);
   const isNextMarketTokenValid =
     nextMarketTokenAdress && marketsMap[nextMarketTokenAdress]?.marketTokenAddress === nextMarketTokenAdress;
