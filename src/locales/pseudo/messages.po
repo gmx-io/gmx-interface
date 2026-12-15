@@ -15486,3 +15486,15 @@ msgstr ""
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr ""
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "MINT GT"
+msgstr ""
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Load more trades"
+msgstr ""
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr ""

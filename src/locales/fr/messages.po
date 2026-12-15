@@ -15486,3 +15486,15 @@ msgstr "Échec de la mise à jour de {orderText}"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "Succès"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "MINT GT"
+msgstr ""
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Load more trades"
+msgstr "Charger plus de transactions"
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "Variation nette de la marge"

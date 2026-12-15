@@ -78,6 +78,29 @@ describe("TradeHistoryRow helpers", () => {
     );
   });
 
+  it("shows the recorded execution price and labels a net margin change without exposing order thresholds", () => {
+    const trade = {
+      ...executeOrderMarketIncreaseLongWithFee,
+      executionPrice: 100n * PRECISION,
+      acceptablePrice: 0n,
+      netCollateralDeltaAmount: -2_000_000n,
+      priceImpactUsd: -PRECISION,
+    };
+
+    const message = formatPositionMessage(trade, minCollateralUsd, true, "execution");
+    expect(message.price).toBe(message.executionPrice);
+    expect(message.acceptablePrice).toBeUndefined();
+    expect(message.priceComment).toEqual(expect.arrayContaining([expect.objectContaining({ key: "Price impact" })]));
+    expect(message.sizeComment).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "Net margin change" })])
+    );
+
+    const orderMessage = formatPositionMessage(executeOrderMarketIncreaseLongWithFee, minCollateralUsd);
+    expect(orderMessage.sizeComment).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "Margin delta" })])
+    );
+  });
+
   it("formatPositionMessage", () => {
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("Asia/Dubai");
 

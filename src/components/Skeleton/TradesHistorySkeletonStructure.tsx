@@ -4,6 +4,7 @@ import { TableTd, TableTr } from "components/Table/Table";
 
 type Props = {
   withTimestamp?: boolean;
+  withMintGt?: boolean;
 };
 
 export default function TradesHistorySkeletonStructure(props: Props) {
@@ -31,7 +32,7 @@ export default function TradesHistorySkeletonStructure(props: Props) {
       </TableTd>
       <TableTd>
         <div className="flex justify-end">
-          <Skeleton width={96} />
+          {props.withMintGt ? <Skeleton width={48} height={10} /> : <Skeleton width={96} />}
         </div>
       </TableTd>
     </TableTr>

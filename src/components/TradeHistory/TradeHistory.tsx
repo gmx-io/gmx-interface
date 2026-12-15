@@ -2,6 +2,7 @@ import { Trans, t } from "@lingui/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Address } from "viem";
 
+import { isSolanaNetwork } from "config/chains";
 import { TRADE_HISTORY_PER_PAGE } from "config/ui";
 import { useShowDebugValues } from "context/SyntheticsStateContext/hooks/settingsHooks";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -16,9 +17,12 @@ import {
   useTradeHistory,
 } from "domain/synthetics/tradeHistory";
 import { usePositionLifecycleIdByKey } from "domain/synthetics/tradeHistory/usePositionLifecycleIdByKey";
+import { useTradeMintedGtAmounts } from "domain/synthetics/tradeHistory/useTradeMintedGtAmounts";
 import { useUsdgPartialCloseSwapLegs } from "domain/synthetics/tradeHistory/useUsdgPartialCloseSwapLegs";
+import { useChainId } from "lib/chains";
 import { normalizeDateRange, normalizeDateRangeToUtcDays, useDateRange } from "lib/dates";
 import { useBreakpoints } from "lib/useBreakpoints";
+import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
 import type { Position } from "sdk/utils/positions/types";
 
@@ -55,7 +59,7 @@ type ActionFilter = {
 };
 
 type Props = {
-  account: Address | null | undefined;
+  account: string | null | undefined;
   forAllAccounts?: boolean;
   hideDashboardLink?: boolean;
   viewPositionHistory?: Pick<Position, "contractKey" | "increasedAtTime">;
@@ -74,6 +78,10 @@ type Props = {
 export function TradeHistory(p: Props) {
   const { forAllAccounts, account, hideDashboardLink = false, viewPositionHistory, onViewPositionHistoryConsumed } = p;
   const chainId = useSelector(selectChainId);
+  const { networkId } = useChainId();
+  const isSolana = isSolanaNetwork(networkId);
+  const { isRestoring } = useSolanaWalletSession();
+  const isRestoringWallet = isSolana && isRestoring;
   const showDebugValues = useShowDebugValues();
   const [localStartDate, localEndDate, setLocalDateRange] = useDateRange();
   const hasExternalDateRange = p.dateRange !== undefined;
@@ -81,12 +89,14 @@ export function TradeHistory(p: Props) {
   const setDateRange = hasExternalDateRange ? p.onDateRangeChange : setLocalDateRange;
   const [marketsDirectionsFilter, setMarketsDirectionsFilter] = useState<MarketFilterLongShortItemData[]>([]);
   const [actionFilter, setActionFilter] = useState<ActionFilter[]>([]);
+  const effectiveActionFilter = useMemo(() => (isSolana ? [] : actionFilter), [actionFilter, isSolana]);
   const [positionLifecycleId, setPositionLifecycleId] = useState<string | undefined>();
+  const effectivePositionLifecycleId = isSolana ? undefined : positionLifecycleId;
 
   // Resolve the opened position's lifecycle id and apply it as the filter (consumed once).
   const { isResolving: isResolvingLifecycle } = usePositionLifecycleIdByKey({
     chainId,
-    position: viewPositionHistory,
+    position: isSolana ? undefined : viewPositionHistory,
     onResolve: (lifecycleId) => {
       setPositionLifecycleId(lifecycleId);
       onViewPositionHistoryConsumed?.();
@@ -108,6 +118,9 @@ export function TradeHistory(p: Props) {
     isLoading: isHistoryLoading,
     error: historyError,
     hasMorePages,
+    isPartial,
+    isValidating,
+    retry,
     setPageIndex: setTradeActionsPageIndex,
   } = useTradeHistory(chainId, {
     account,
@@ -116,30 +129,32 @@ export function TradeHistory(p: Props) {
     fromTxTimestamp,
     toTxTimestamp,
     marketsDirectionsFilter,
-    orderEventCombinations: actionFilter,
-    positionLifecycleId,
+    orderEventCombinations: effectiveActionFilter,
+    positionLifecycleId: effectivePositionLifecycleId,
   });
 
   const paginationKey = useMemo(
     () =>
       JSON.stringify([
-        chainId,
+        isSolana ? networkId : chainId,
         account,
         forAllAccounts,
         fromTxTimestamp,
         toTxTimestamp,
         marketsDirectionsFilter,
-        actionFilter,
-        positionLifecycleId,
+        effectiveActionFilter,
+        effectivePositionLifecycleId,
       ]),
     [
-      account,
-      actionFilter,
       chainId,
+      effectiveActionFilter,
       forAllAccounts,
       fromTxTimestamp,
+      isSolana,
       marketsDirectionsFilter,
-      positionLifecycleId,
+      networkId,
+      effectivePositionLifecycleId,
+      account,
       toTxTimestamp,
     ]
   );
@@ -150,28 +165,55 @@ export function TradeHistory(p: Props) {
     pageCount,
   } = usePagination(paginationKey, tradeActions, ENTITIES_PER_PAGE);
 
-  const usdgPartialCloseSwapLegsById = useUsdgPartialCloseSwapLegs(chainId, currentPageData);
+  const currentPageTradeEvents = currentPageData
+    .filter(isPositionTradeAction)
+    .map(({ id, timestamp }) => ({ id, timestamp }));
+  const { mintedGtAmounts, isMintGtLoading } = useTradeMintedGtAmounts(account, currentPageTradeEvents, isSolana);
+
+  const usdgPartialCloseSwapLegsById = useUsdgPartialCloseSwapLegs(chainId, isSolana ? [] : currentPageData);
 
   // Prefetch the next chunk as the user nears the end of the loaded pages.
   useEffect(() => {
-    if (!hasMorePages) {
+    if (isSolana || !hasMorePages) {
       return;
     }
 
     if (pageCount < currentPage + 2) {
       setTradeActionsPageIndex((prevIndex) => prevIndex + 1);
     }
-  }, [currentPage, pageCount, hasMorePages, setTradeActionsPageIndex]);
+  }, [currentPage, pageCount, hasMorePages, isSolana, setTradeActionsPageIndex]);
 
   const isConnected = Boolean(account);
   const isLoading =
-    (forAllAccounts || isConnected) &&
-    (isResolvingLifecycle || minCollateralUsd === undefined || (isHistoryLoading && tradeActions === undefined));
+    isRestoringWallet ||
+    ((forAllAccounts || isConnected) &&
+      (isResolvingLifecycle ||
+        (!isSolana && minCollateralUsd === undefined) ||
+        (isHistoryLoading && tradeActions === undefined)));
+  const canLoadMore = isSolana && hasMorePages;
+  const nextPage = useMemo(
+    () =>
+      canLoadMore
+        ? {
+            label: historyError ? t`Retry` : t`Load more trades`,
+            disabled: isValidating || Boolean(historyError && !retry),
+            onClick: () => {
+              if (historyError) retry?.();
+              else void setTradeActionsPageIndex((size) => size + 1);
+            },
+          }
+        : undefined,
+    [canLoadMore, historyError, isValidating, retry, setTradeActionsPageIndex]
+  );
 
   const isEmpty = !isLoading && !currentPageData.length;
 
   const hasFilters = Boolean(
-    startDate || endDate || marketsDirectionsFilter.length || actionFilter.length || positionLifecycleId
+    startDate ||
+      endDate ||
+      marketsDirectionsFilter.length ||
+      effectiveActionFilter.length ||
+      effectivePositionLifecycleId
   );
 
   const handleSelectPositionLifecycle = useCallback((tradeAction: PositionTradeAction) => {
@@ -187,11 +229,11 @@ export function TradeHistory(p: Props) {
   }, []);
 
   const pnlAnalysisButton = useMemo(() => {
-    if (!account || hideDashboardLink) {
+    if (!account || hideDashboardLink || isSolana) {
       return null;
     }
 
-    const url = buildAccountDashboardUrl(account, chainId, 2);
+    const url = buildAccountDashboardUrl(account as Address, chainId, 2);
 
     return (
       <Button variant="ghost" to={url}>
@@ -200,7 +242,7 @@ export function TradeHistory(p: Props) {
         <Trans>PnL analysis</Trans>
       </Button>
     );
-  }, [account, chainId, hideDashboardLink]);
+  }, [account, chainId, hideDashboardLink, isSolana]);
 
   const historyExport = useDownloadAsCsv({
     account,
@@ -210,14 +252,14 @@ export function TradeHistory(p: Props) {
     fromTxTimestamp,
     toTxTimestamp,
     marketsDirectionsFilter,
-    orderEventCombinations: actionFilter,
-    positionLifecycleId,
+    orderEventCombinations: effectiveActionFilter,
+    positionLifecycleId: effectivePositionLifecycleId,
   });
 
   const { isMobile } = useBreakpoints();
 
   const lifecycleSummary = useMemo(() => {
-    if (!positionLifecycleId) {
+    if (!effectivePositionLifecycleId) {
       return undefined;
     }
     const action = tradeActions?.find(isPositionTradeAction);
@@ -229,7 +271,7 @@ export function TradeHistory(p: Props) {
       isLong: action.isLong,
       tokenSymbol: action.indexToken.symbol,
     };
-  }, [positionLifecycleId, tradeActions]);
+  }, [effectivePositionLifecycleId, tradeActions]);
 
   let actions = (
     <>
@@ -242,15 +284,17 @@ export function TradeHistory(p: Props) {
         timezone={hasExternalDateRange ? "utc" : "device"}
       />
 
-      <Button
-        variant="ghost"
-        disabled={!account && !forAllAccounts}
-        onClick={() => historyExport.setIsModalVisible(true)}
-        className="flex items-center gap-4"
-      >
-        <DownloadIcon className="size-16" />
-        <Trans>CSV</Trans>
-      </Button>
+      {!isSolana && (
+        <Button
+          variant="ghost"
+          disabled={!account && !forAllAccounts}
+          onClick={() => historyExport.setIsModalVisible(true)}
+          className="flex items-center gap-4"
+        >
+          <DownloadIcon className="size-16" />
+          <Trans>CSV</Trans>
+        </Button>
+      )}
     </>
   );
 
@@ -279,7 +323,7 @@ export function TradeHistory(p: Props) {
 
         {controls}
       </div>
-      {positionLifecycleId ? (
+      {effectivePositionLifecycleId ? (
         <PositionLifecycleFilterHeader
           indexName={lifecycleSummary?.indexName}
           isLong={lifecycleSummary?.isLong}
@@ -297,12 +341,20 @@ export function TradeHistory(p: Props) {
             <col className="TradeHistorySynthetics-price-column" />
             <col className="TradeHistorySynthetics-pnl-column" />
             <col className="TradeHistorySynthetics-fees-column" />
-            <col className="TradeHistorySynthetics-actions-column" />
+            <col
+              className={isSolana ? "TradeHistorySynthetics-mint-gt-column" : "TradeHistorySynthetics-actions-column"}
+            />
           </colgroup>
           <thead>
             <TableTheadTr>
               <TableTh className="w-[16%]">
-                <ActionFilter value={actionFilter} onChange={setActionFilter} />
+                {isSolana ? (
+                  <span className="uppercase">
+                    <Trans>Action</Trans>
+                  </span>
+                ) : (
+                  <ActionFilter value={actionFilter} onChange={setActionFilter} />
+                )}
               </TableTh>
               <TableTh className="w-[16%]">
                 <MarketFilterLongShort
@@ -330,47 +382,61 @@ export function TradeHistory(p: Props) {
                   <Trans>FEES</Trans>
                 </StandardTooltip>
               </TableTh>
-              <TableTh className="w-[132px]" />
+              {isSolana ? (
+                <TableTh>
+                  <Trans>MINT GT</Trans>
+                </TableTh>
+              ) : (
+                <TableTh className="w-[132px]" />
+              )}
             </TableTheadTr>
           </thead>
           <tbody>
             {isLoading ? (
-              <TradesHistorySkeleton withTimestamp={forAllAccounts} />
+              <TradesHistorySkeleton withTimestamp={forAllAccounts} withMintGt={isSolana} />
             ) : (
               currentPageData.map((tradeAction) => (
                 <TradeHistoryRow
                   key={tradeAction.id}
                   tradeAction={tradeAction}
-                  minCollateralUsd={minCollateralUsd!}
+                  minCollateralUsd={isSolana ? 0n : minCollateralUsd!}
+                  isSolanaExecution={isSolana}
+                  mintGtAmount={mintedGtAmounts?.get(tradeAction.id)}
+                  isMintGtLoading={isMintGtLoading && isPositionTradeAction(tradeAction)}
                   showDebugValues={showDebugValues}
                   shouldDisplayAccount={forAllAccounts}
-                  onSelectPositionLifecycle={positionLifecycleId ? undefined : handleSelectPositionLifecycle}
+                  onSelectPositionLifecycle={effectivePositionLifecycleId ? undefined : handleSelectPositionLifecycle}
                   usdgPartialCloseSwapLegsById={usdgPartialCloseSwapLegsById}
                 />
               ))
             )}
           </tbody>
         </table>
-        {isEmpty && Boolean(historyError) && (
+        {isEmpty && (historyError || (isPartial && !canLoadMore)) && (
           <EmptyTableContent
             isLoading={false}
             isEmpty={isEmpty}
             emptyText={<Trans>Failed to load trade history</Trans>}
           />
         )}
-        {isEmpty && !historyError && hasFilters && (
+        {isEmpty && !historyError && !canLoadMore && !isPartial && hasFilters && (
           <EmptyTableContent
             isLoading={false}
             isEmpty={isEmpty}
             emptyText={<Trans>No trades match the selected filters</Trans>}
           />
         )}
-        {isEmpty && !historyError && !hasFilters && !isLoading && (
+        {isEmpty && !historyError && !canLoadMore && !isPartial && !hasFilters && (
           <EmptyTableContent isLoading={false} isEmpty={isEmpty} emptyText={<Trans>No trades yet</Trans>} />
         )}
       </TableScrollFadeContainer>
 
-      <BottomTablePagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
+      <BottomTablePagination
+        page={currentPage}
+        pageCount={pageCount}
+        onPageChange={setCurrentPage}
+        nextPage={nextPage}
+      />
     </div>
   );
 }

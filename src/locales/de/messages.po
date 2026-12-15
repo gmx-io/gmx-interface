@@ -15486,3 +15486,15 @@ msgstr "Aktualisierung von {orderText} fehlgeschlagen"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "Erfolgreich"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "MINT GT"
+msgstr ""
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Load more trades"
+msgstr "Weitere Trades laden"
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "Nettoänderung der Margin"

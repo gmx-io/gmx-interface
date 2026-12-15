@@ -60,7 +60,8 @@ import { actionTextMap, expiredActionTextMap, getActionTitle } from "../../keys"
 export const formatPositionMessage = (
   tradeAction: PositionTradeAction,
   minCollateralUsd: bigint,
-  relativeTimestamp = true
+  relativeTimestamp = true,
+  priceSource: "order" | "execution" = "order"
 ): RowDetails => {
   const collateralToken = getMarginDeltaCollateralToken(tradeAction);
   const isV22Action = tradeAction.srcChainId !== undefined;
@@ -609,6 +610,8 @@ export const formatPositionMessage = (
 
     //#endregion StopLossDecrease
     //#region Liquidation
+  } else if (ot === OrderType.Liquidation && ev === TradeActionType.OrderExecuted && priceSource === "execution") {
+    result = { priceComment: null, isActionError: true };
   } else if (ot === OrderType.Liquidation && ev === TradeActionType.OrderExecuted) {
     const minCollateralFactorForLiquidation =
       tradeAction.minCollateralFactorForLiquidation !== undefined && tradeAction.minCollateralFactorForLiquidation > 0n
@@ -800,6 +803,14 @@ export const formatPositionMessage = (
     indexName,
     poolName,
     ...result!,
+    ...(priceSource === "execution"
+      ? {
+          price: formattedExecutionPrice ?? "",
+          priceComment: priceImpactLines.length && tradeAction.priceImpactUsd !== undefined ? priceImpactLines : null,
+          acceptablePrice: undefined,
+          triggerPrice: undefined,
+        }
+      : {}),
     pnl: pnl ?? result?.pnl,
     pnlState: pnlState ?? result?.pnlState,
     fees: fees ?? result?.fees,
@@ -893,7 +904,8 @@ export function getFeesBreakdown(tradeAction: PositionTradeAction): { totalUsd: 
     items.push({ label: t`Borrow fee`, amountUsd: -borrowFeeUsd });
   }
 
-  const fundingFeeUsd = convertToUsd(tradeAction.fundingFeeAmount, collateralDecimals, collateralPrice);
+  const fundingFeeUsd =
+    tradeAction.fundingFeeUsd ?? convertToUsd(tradeAction.fundingFeeAmount, collateralDecimals, collateralPrice);
   if (fundingFeeUsd !== undefined && fundingFeeUsd !== 0n) {
     items.push({ label: t`Funding fee`, amountUsd: -fundingFeeUsd });
   }
@@ -1119,9 +1131,11 @@ function getSizeComment(tradeAction: PositionTradeAction): Line[] | undefined {
   }
 
   const collateralToken = getMarginDeltaCollateralToken(tradeAction);
-  const signedMarginDelta = isDecreaseOrderType(tradeAction.orderType)
-    ? -tradeAction.initialCollateralDeltaAmount
-    : tradeAction.initialCollateralDeltaAmount;
+  const signedMarginDelta =
+    tradeAction.netCollateralDeltaAmount ??
+    (isDecreaseOrderType(tradeAction.orderType)
+      ? -tradeAction.initialCollateralDeltaAmount
+      : tradeAction.initialCollateralDeltaAmount);
   const displayDecimals = calculateDisplayDecimals(
     tradeAction.initialCollateralDeltaAmount,
     collateralToken.decimals,
@@ -1144,7 +1158,12 @@ function getSizeComment(tradeAction: PositionTradeAction): Line[] | undefined {
     return undefined;
   }
 
-  return lines(infoRow(t`Margin delta`, formattedMarginDelta));
+  return lines(
+    infoRow(
+      tradeAction.netCollateralDeltaAmount === undefined ? t`Margin delta` : t`Net margin change`,
+      formattedMarginDelta
+    )
+  );
 }
 
 function getMarginDeltaCollateralToken(tradeAction: PositionTradeAction) {

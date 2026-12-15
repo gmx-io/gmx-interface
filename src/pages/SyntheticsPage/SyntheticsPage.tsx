@@ -5,10 +5,15 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState } fr
 import { Link } from "react-router-dom";
 import type { Address } from "viem";
 
+import { isSolanaNetwork } from "config/chains";
 import { getSyntheticsListSectionKey } from "config/localStorage";
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
-import { useClosingPositionKeyState, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import {
+  useAccount,
+  useClosingPositionKeyState,
+  useTokensData,
+} from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { useCancellingOrdersKeysState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { useOrderErrorsCount } from "context/SyntheticsStateContext/hooks/orderHooks";
 import { selectChartToken } from "context/SyntheticsStateContext/selectors/chartSelectors";
@@ -115,8 +120,10 @@ type OrdersModalState = {
 
 export function SyntheticsPage(p: Props) {
   const { openSettings } = p;
-  const { chainId } = useChainId();
+  const { chainId, networkId } = useChainId();
   const { account } = useWallet();
+  const historyAccount = useAccount();
+  const isSolana = isSolanaNetwork(networkId);
   const calcSelector = useCalcSelector();
   const { setPendingTxns } = usePendingTxns();
 
@@ -507,7 +514,7 @@ export function SyntheticsPage(p: Props) {
                 <ErrorBoundary id="SyntheticsPage-PositionList" variant="block">
                   <PositionList
                     onOrdersClick={handlePositionListOrdersClick}
-                    onViewPositionHistory={handleViewPositionHistory}
+                    onViewPositionHistory={isSolana ? undefined : handleViewPositionHistory}
                     onSelectPositionClick={onSelectPositionClick}
                     onClosePositionClick={setClosingPositionKey}
                     openSettings={openSettings}
@@ -535,7 +542,7 @@ export function SyntheticsPage(p: Props) {
               {listSection === ListSection.Trades && (
                 <ErrorBoundary id="SyntheticsPage-TradeHistory" variant="block">
                   <TradeHistory
-                    account={account}
+                    account={historyAccount}
                     viewPositionHistory={viewPositionHistory}
                     onViewPositionHistoryConsumed={handleViewPositionHistoryConsumed}
                   />
@@ -604,7 +611,7 @@ export function SyntheticsPage(p: Props) {
               <ErrorBoundary id="SyntheticsPage-PositionList-Mobile" variant="block" wrapperClassName="rounded-t-8">
                 <PositionList
                   onOrdersClick={handlePositionListOrdersClick}
-                  onViewPositionHistory={handleViewPositionHistory}
+                  onViewPositionHistory={isSolana ? undefined : handleViewPositionHistory}
                   onSelectPositionClick={onSelectPositionClick}
                   onClosePositionClick={setClosingPositionKey}
                   openSettings={openSettings}
@@ -632,7 +639,7 @@ export function SyntheticsPage(p: Props) {
             {listSection === ListSection.Trades && (
               <ErrorBoundary id="SyntheticsPage-TradeHistory-Mobile" variant="block" wrapperClassName="rounded-t-8">
                 <TradeHistory
-                  account={account}
+                  account={historyAccount}
                   viewPositionHistory={viewPositionHistory}
                   onViewPositionHistoryConsumed={handleViewPositionHistoryConsumed}
                 />

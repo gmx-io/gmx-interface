@@ -31,6 +31,8 @@ export type PositionTradeAction = {
   positionSizeInUsd?: bigint;
   positionSizeInTokens?: bigint;
   initialCollateralDeltaAmount: bigint;
+  /** Signed change to collateral held by the position, after settlement. */
+  netCollateralDeltaAmount?: bigint;
   sizeDeltaUsd: bigint;
   sizeDeltaInTokens?: bigint;
   indexTokenPriceMin?: bigint;
@@ -49,6 +51,8 @@ export type PositionTradeAction = {
   traderDiscountAmount?: bigint;
   borrowingFeeAmount?: bigint;
   fundingFeeAmount?: bigint;
+  /** Historical net funding in app USD units. A positive value is a cost. */
+  fundingFeeUsd?: bigint;
   pnlUsd?: bigint;
   basePnlUsd?: bigint;
   orderType: OrderType;
