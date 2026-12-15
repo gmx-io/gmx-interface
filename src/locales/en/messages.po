@@ -15450,3 +15450,15 @@ msgstr "{orderText} update failed"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "Success"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Realized PnL including price impact, before fees and discounts"
+msgstr "Realized PnL including price impact, before fees and discounts"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "MINT GT"
+msgstr "MINT GT"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Net action-level fees. Hover the value to see the breakdown."
+msgstr "Net action-level fees. Hover the value to see the breakdown."

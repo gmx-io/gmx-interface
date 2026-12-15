@@ -5,9 +5,12 @@ import { SWRConfiguration } from "swr";
 import useInfiniteSwr, { SWRInfiniteResponse } from "swr/infinite";
 import type { Address } from "viem";
 
+import { isSolanaNetwork } from "config/chains";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import type { GmsolTradeActionPage } from "domain/gmsol/tradeHistory/fetchGmsolTradeActions";
 import { OrderType } from "domain/synthetics/orders";
+import { useChainId } from "lib/chains";
 import { definedOrThrow } from "lib/guards";
 import { getSubsquidGraphClient } from "lib/indexers";
 import { EMPTY_ARRAY } from "lib/objects";
@@ -128,13 +131,18 @@ export function useTradeHistory(
   const marketsInfoData = useMarketsInfoData();
   const tokensData = useTokensData();
   const { showDebugValues } = useSettings();
+  const { networkId } = useChainId();
 
   const client = getSubsquidGraphClient(chainId);
 
-  const getKey = (index: number) => {
-    if (chainId && client && (account || forAllAccounts)) {
+  const isSolana = isSolanaNetwork(networkId);
+  type HistoryPage = RawTradeActionsResult | GmsolTradeActionPage | undefined;
+  const getKey = (index: number, previous?: HistoryPage) => {
+    const cursor = previous && "nextCursor" in previous ? previous.nextCursor : undefined;
+    if (isSolana && index > 0 && !cursor) return null;
+    if (isSolana ? marketsInfoData && account : client && (account || forAllAccounts)) {
       return [
-        chainId,
+        isSolana ? networkId : chainId,
         "useTradeHistory",
         account,
         forAllAccounts,
@@ -143,6 +151,7 @@ export function useTradeHistory(
         orderEventCombinations,
         positionLifecycleId,
         marketsDirectionsFilter,
+        cursor,
         index,
         pageSize,
       ] as const;
@@ -165,11 +174,23 @@ export function useTradeHistory(
     fetcher: async (key) => {
       const pageIndex = key.at(-2) as number;
 
-      const actions = await fetchRawTradeActions({
+      if (isSolana) {
+        const { fetchGmsolTradeActions } = await import("domain/gmsol/tradeHistory/fetchGmsolTradeActions");
+        return fetchGmsolTradeActions({
+          account,
+          cursor: key[9],
+          pageSize,
+          fromTxTimestamp,
+          toTxTimestamp,
+          marketsInfoData,
+          marketsDirectionsFilter,
+        });
+      }
+
+      return fetchRawTradeActions({
         chainId,
         pageIndex,
         pageSize,
-        // Count is the same across pages; fetch it once.
         includeTotalCount: pageIndex === 0,
         marketsDirectionsFilter,
         forAllAccounts,
@@ -180,8 +201,6 @@ export function useTradeHistory(
         positionLifecycleId,
         showDebugValues,
       });
-
-      return actions;
     },
     ...swrParams,
   });
@@ -190,7 +209,8 @@ export function useTradeHistory(
   const isLoading = (!error && !hasPopulatedData) || !marketsInfoData || !tokensData;
 
   const tradeActions = useMemo(() => {
-    const allRawData = data?.flatMap((page) => page?.tradeActions ?? []);
+    if (isSolana) return data?.flatMap((page) => (page && "nextCursor" in page ? page.tradeActions : []));
+    const allRawData = data?.flatMap((page) => (page && !("nextCursor" in page) ? page.tradeActions : []));
 
     return processRawTradeActions({
       chainId,
@@ -199,12 +219,18 @@ export function useTradeHistory(
       tokensData,
       marketsDirectionsFilter,
     });
-  }, [data, marketsInfoData, tokensData, marketsDirectionsFilter, chainId]);
+  }, [data, marketsInfoData, tokensData, marketsDirectionsFilter, chainId, isSolana]);
 
-  const totalCount = data?.find((page) => page?.totalCount !== undefined)?.totalCount;
+  const totalCount = data?.flatMap((page) =>
+    page && "totalCount" in page && page.totalCount !== undefined ? [page.totalCount] : []
+  )[0];
   const loadedRawActionsCount = data?.reduce((count, page) => count + (page?.tradeActions.length ?? 0), 0) ?? 0;
-  const hasMorePages =
-    totalCount !== undefined ? loadedRawActionsCount < totalCount : data?.at(-1)?.tradeActions.length === pageSize;
+  const lastPage = data?.at(-1);
+  const hasMorePages = isSolana
+    ? Boolean(lastPage && "nextCursor" in lastPage && lastPage.nextCursor)
+    : totalCount !== undefined
+      ? loadedRawActionsCount < totalCount
+      : data?.at(-1)?.tradeActions.length === pageSize;
 
   return {
     tradeActions,

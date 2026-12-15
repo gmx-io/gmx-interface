@@ -15450,3 +15450,15 @@ msgstr "{orderText} 更新失敗"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "成功"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Realized PnL including price impact, before fees and discounts"
+msgstr "已實現盈虧，包含價格影響，未扣除費用與折扣"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "MINT GT"
+msgstr ""
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Net action-level fees. Hover the value to see the breakdown."
+msgstr "操作的淨費用。將游標停在數值上可查看明細。"

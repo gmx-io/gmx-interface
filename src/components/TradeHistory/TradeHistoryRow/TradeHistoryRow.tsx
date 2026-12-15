@@ -1,6 +1,7 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import { ReactNode, useCallback, useMemo, useState } from "react";
+import Skeleton from "react-loading-skeleton";
 import { Link } from "react-router-dom";
 import type { Address } from "viem";
 
@@ -21,6 +22,7 @@ import {
   getIsUsdgPartialClose,
   getUsdgPartialCloseSwapLegId,
 } from "domain/synthetics/tradeHistory/useUsdgPartialCloseSwapLegs";
+import { useChainId } from "lib/chains";
 import { EMPTY_ARRAY } from "lib/objects";
 import { userAnalytics } from "lib/userAnalytics";
 import { SharePositionClickEvent } from "lib/userAnalytics/types";
@@ -31,6 +33,7 @@ import Button from "components/Button/Button";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { MarketWithDirectionLabel } from "components/MarketWithDirectionLabel/MarketWithDirectionLabel";
 import { NumericText } from "components/NumericValue/NumericValue";
+import { TableSkeletonTheme } from "components/Skeleton/Skeleton";
 import { SwapMarketIcons, SwapMarketLabel } from "components/SwapMarketLabel/SwapMarketLabel";
 import { TableTd, TableTr } from "components/Table/Table";
 import TokenIcon from "components/TokenIcon/TokenIcon";
@@ -70,6 +73,8 @@ type Props = {
   showDebugValues?: boolean;
   onSelectPositionLifecycle?: (tradeAction: PositionTradeAction) => void;
   usdgPartialCloseSwapLegsById?: Record<string, LifecycleSwapLeg>;
+  mintGtAmount?: string;
+  isMintGtLoading?: boolean;
 };
 
 function LineSpan({ span }: { span: TooltipString }) {
@@ -263,10 +268,18 @@ function getFullCloseCandidate(tradeAction: TradeAction): PositionTradeAction | 
   return isFullCloseCandidate ? tradeAction : undefined;
 }
 
-function FeesTooltipContent({ tradeAction, feesLines }: { tradeAction: TradeAction; feesLines: Line[] }) {
+function FeesTooltipContent({
+  tradeAction,
+  feesLines,
+  isSolanaExecution,
+}: {
+  tradeAction: TradeAction;
+  feesLines: Line[];
+  isSolanaExecution: boolean;
+}) {
   const chainId = useSelector(selectChainId);
 
-  const fullCloseCandidate = getFullCloseCandidate(tradeAction);
+  const fullCloseCandidate = isSolanaExecution ? undefined : getFullCloseCandidate(tradeAction);
 
   const { settlement, isLoading } = useLifecycleSettlement(chainId, fullCloseCandidate);
 
@@ -332,19 +345,33 @@ export function TradeHistoryRow({
   showDebugValues,
   onSelectPositionLifecycle,
   usdgPartialCloseSwapLegsById,
-}: Props) {
+  mintGtAmount,
+  isMintGtLoading,
+  isSolanaExecution = false,
+}: Props & { isSolanaExecution?: boolean }) {
   const chainId = useSelector(selectChainId);
+  const { networkId } = useChainId();
   const { account } = useWallet();
   const marketsInfoData = useMarketsInfoData();
 
+  const swapMarkets = isSwapOrderType(tradeAction.orderType) ? marketsInfoData : undefined;
   const msg = useMemo(() => {
-    if (isSwapOrderType(tradeAction.orderType!)) {
-      return formatSwapMessage(tradeAction as SwapTradeAction, marketsInfoData);
+    if (isSwapOrderType(tradeAction.orderType)) {
+      const message = formatSwapMessage(tradeAction as SwapTradeAction, swapMarkets);
+      return isSolanaExecution ? { ...message, priceComment: undefined } : message;
     }
 
-    return formatPositionMessage(tradeAction as PositionTradeAction, minCollateralUsd);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSwapOrderType(tradeAction.orderType!) && marketsInfoData, minCollateralUsd.toString(), tradeAction.id]);
+    const position = tradeAction as PositionTradeAction;
+    const message = formatPositionMessage(position, minCollateralUsd);
+    if (isSolanaExecution) {
+      return {
+        ...message,
+        price: message.executionPrice ?? "",
+        priceComment: undefined,
+      };
+    }
+    return message;
+  }, [swapMarkets, minCollateralUsd, tradeAction, isSolanaExecution]);
 
   const renderTimestamp = useCallback(() => <TooltipRow label="UTC" value={msg.timestampUTC} />, [msg.timestampUTC]);
 
@@ -388,7 +415,7 @@ export function TradeHistoryRow({
   const feesLines = useMemo(() => {
     const breakdownLines = msg.feesTooltip ?? EMPTY_ARRAY;
 
-    if (!isPositionTradeAction(tradeAction) || !getIsUsdgPartialClose(chainId, tradeAction)) {
+    if (isSolanaExecution || !isPositionTradeAction(tradeAction) || !getIsUsdgPartialClose(chainId, tradeAction)) {
       return breakdownLines;
     }
 
@@ -406,11 +433,11 @@ export function TradeHistoryRow({
     });
 
     return breakdownLines.length === 0 ? payoutLines.slice(1) : [...breakdownLines, ...payoutLines];
-  }, [chainId, msg.feesTooltip, tradeAction, usdgPartialCloseSwapLegsById]);
+  }, [chainId, isSolanaExecution, msg.feesTooltip, tradeAction, usdgPartialCloseSwapLegsById]);
 
   const renderFeesTooltipContent = useCallback(
-    () => <FeesTooltipContent tradeAction={tradeAction} feesLines={feesLines} />,
-    [feesLines, tradeAction]
+    () => <FeesTooltipContent tradeAction={tradeAction} feesLines={feesLines} isSolanaExecution={isSolanaExecution} />,
+    [feesLines, isSolanaExecution, tradeAction]
   );
 
   const marketTooltipHandle = useMemo(
@@ -442,12 +469,13 @@ export function TradeHistoryRow({
   }, [setIsShareModalOpen]);
 
   const shouldDisplayShareButton =
+    !isSolanaExecution &&
     isDecreaseOrderType(tradeAction.orderType) &&
     tradeAction.eventName === TradeActionType.OrderExecuted &&
     account === tradeAction.account &&
     !tradeAction.twapParams;
 
-  const isFullCloseSettlementCandidate = getFullCloseCandidate(tradeAction) !== undefined;
+  const isFullCloseSettlementCandidate = !isSolanaExecution && getFullCloseCandidate(tradeAction) !== undefined;
 
   const shouldDisplayPositionLifecycleButton =
     isPositionTradeAction(tradeAction) &&
@@ -489,15 +517,17 @@ export function TradeHistoryRow({
                   {msg.action}
                 </span>
               )}
-              <ExternalLink
-                className="TradeHistoryRow-external-link size-12"
-                href={`${getExplorerUrl(chainId)}tx/${tradeAction.transactionHash}`}
-              >
-                <NewLinkIconThin />
-              </ExternalLink>
+              {tradeAction.transactionHash && (
+                <ExternalLink
+                  className="TradeHistoryRow-external-link size-12"
+                  href={`${getExplorerUrl(isSolanaExecution ? networkId : chainId)}tx/${tradeAction.transactionHash}`}
+                >
+                  <NewLinkIconThin />
+                </ExternalLink>
+              )}
             </div>
             <div className="flex flex-row items-center">
-              {showDebugValues && (
+              {showDebugValues && !isSolanaExecution && (
                 <Link
                   to={`/parsetx/${getChainSlug(chainId)}/${tradeAction.transactionHash}`}
                   className="text-body-small ml-5 text-typography-secondary hover:text-typography-primary"
@@ -606,40 +636,57 @@ export function TradeHistoryRow({
             <NumericText text={msg.fees} className="numbers" />
           )}
         </TableTd>
-        <TableTd>
-          <div className="flex items-center justify-end gap-4">
-            {shouldDisplayShareButton ? (
-              <Button variant="ghost" onClick={handleShareClick}>
-                <NewLinkIconThin className="size-16" />
-                <Trans>Share</Trans>
-              </Button>
-            ) : null}
-            {shouldDisplayPositionLifecycleButton ? (
-              <StandardTooltip
-                variant="none"
-                type="label"
-                position="bottom-end"
-                shouldPreventDefault={false}
-                handle={
-                  <Button
-                    variant="ghost"
-                    onClick={handleSelectPositionLifecycleClick}
-                    className="!min-h-28 !px-8 !py-6"
-                    aria-label={t`View position history`}
-                  >
-                    <FilterHistoryIcon className="size-14" />
-                  </Button>
-                }
-                content={t`View position history`}
-              />
-            ) : (
-              // Reserve the button's space so the Share button and layout don't shift between rows/states.
-              <Button variant="ghost" className="invisible !min-h-28 !px-8 !py-6">
-                <FilterHistoryIcon className="size-14" />
-              </Button>
-            )}
-          </div>
-        </TableTd>
+        {isSolanaExecution ? (
+          <TableTd>
+            <div className="flex items-center justify-end">
+              {isMintGtLoading ? (
+                <TableSkeletonTheme>
+                  <Skeleton width={48} height={10} />
+                </TableSkeletonTheme>
+              ) : (
+                <NumericText
+                  text={mintGtAmount ?? "—"}
+                  className={cx("numbers", { muted: mintGtAmount === undefined })}
+                />
+              )}
+            </div>
+          </TableTd>
+        ) : (
+          <TableTd>
+            <div className="flex items-center justify-end gap-4">
+              {shouldDisplayShareButton ? (
+                <Button variant="ghost" onClick={handleShareClick}>
+                  <NewLinkIconThin className="size-16" />
+                  <Trans>Share</Trans>
+                </Button>
+              ) : null}
+              {shouldDisplayPositionLifecycleButton ? (
+                <StandardTooltip
+                  variant="none"
+                  type="label"
+                  position="bottom-end"
+                  shouldPreventDefault={false}
+                  handle={
+                    <Button
+                      variant="ghost"
+                      onClick={handleSelectPositionLifecycleClick}
+                      className="!min-h-28 !px-8 !py-6"
+                      aria-label={t`View position history`}
+                    >
+                      <FilterHistoryIcon className="size-14" />
+                    </Button>
+                  }
+                  content={t`View position history`}
+                />
+              ) : (
+                // Reserve the button's space so the Share button and layout don't shift between rows/states.
+                <Button variant="ghost" className="invisible !min-h-28 !px-8 !py-6">
+                  <FilterHistoryIcon className="size-14" />
+                </Button>
+              )}
+            </div>
+          </TableTd>
+        )}
       </TableTr>
       {isPositionTradeAction(tradeAction) ? (
         <ShareClosedPosition
