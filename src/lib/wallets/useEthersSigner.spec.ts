@@ -58,7 +58,23 @@ describe("clientToSigner", () => {
       { code: -32603, data: { message: "wallet text" } },
       { errorMessage: expect.stringContaining("wallet text") },
     ],
-  ])("TRD-33 parses the error when the wallet rejects with %s", async (_, rejection, expected) => {
+    // WalletConnect SignClient reads `error.message` in its catch, so an empty rejection reaches the app as a TypeError
+    [
+      "a WebKit crash on an empty error",
+      new TypeError("null is not an object (evaluating 'r.message')"),
+      { errorMessage: "Unknown error" },
+    ],
+    [
+      "a V8 crash on an empty error",
+      new TypeError("Cannot read properties of null (reading 'message')"),
+      { errorMessage: "Unknown error" },
+    ],
+    [
+      "a SpiderMonkey crash on an empty error",
+      new TypeError(`can't access property "message", r is null`),
+      { errorMessage: "Unknown error" },
+    ],
+  ])("TRD-33 TRD-360 parses the error when the wallet rejects with %s", async (_, rejection, expected) => {
     const account = "0x1111111111111111111111111111111111111111";
     const request = vi.fn(async ({ method }: { method: string }) => {
       if (method === "eth_chainId") return "0xa4b1";
