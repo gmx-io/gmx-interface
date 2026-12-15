@@ -449,10 +449,13 @@ const makeBatchOrderSimulation = async ({
     } else {
       const { encodedMulticall, value } = getBatchOrderMulticallPayload({
         chainId,
-        params: {
-          ...batchParams,
-          createOrderParams: [batchParams.createOrderParams[0]],
-        },
+        params: batchParams.isDelayedOrderChange
+          ? // delayed requests leave their orders unchanged until completion, and ExchangeRouter can't take them
+            { createOrderParams: [batchParams.createOrderParams[0]], updateOrderParams: [], cancelOrderParams: [] }
+          : {
+              ...batchParams,
+              createOrderParams: [batchParams.createOrderParams[0]],
+            },
       });
 
       const orderPayload = batchParams.createOrderParams[0].orderPayload;

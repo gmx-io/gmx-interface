@@ -12115,10 +12115,6 @@ msgstr "Показать все"
 msgid "{period} · partial"
 msgstr "{period} · неполный период"
 
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Cancel pending · {countdown}"
-msgstr "Отмена ожидается · {countdown}"
-
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "Все действительные коды дают скидку не менее 5%. Премиум-аффилиаты (уровни 2/3) предлагают скидку 10%. Точный процент скидки отобразится после применения кода."
@@ -12818,10 +12814,6 @@ msgstr "Рыночные ордера"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting failed"
 msgstr "Не удалось остановить вестинг"
-
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Edit pending · {countdown}"
-msgstr "Изменение ожидается · {countdown}"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buying"

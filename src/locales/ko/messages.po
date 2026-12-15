@@ -12115,10 +12115,6 @@ msgstr "모두 보기"
 msgid "{period} · partial"
 msgstr "{period} · 부분 기간"
 
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Cancel pending · {countdown}"
-msgstr "취소 대기 중 · {countdown}"
-
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "모든 유효한 코드는 최소 5% 할인을 제공합니다. 프리미엄 제휴사(Tier 2/3)는 10% 할인을 제공합니다. 코드가 적용되면 정확한 할인율을 확인할 수 있습니다."
@@ -12818,10 +12814,6 @@ msgstr "시장가 주문"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting failed"
 msgstr "베스팅 중지에 실패했습니다"
-
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Edit pending · {countdown}"
-msgstr "수정 대기 중 · {countdown}"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buying"

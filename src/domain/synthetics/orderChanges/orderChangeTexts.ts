@@ -9,7 +9,7 @@ import type { OrderInfo, PositionOrderInfo } from "sdk/utils/orders/types";
 import { parseContractPrice } from "sdk/utils/tokens/utils";
 
 /** The format of "Cancellable in" */
-export function formatOrderChangeCountdown(seconds: number) {
+function formatOrderChangeCountdown(seconds: number) {
   const total = Math.max(0, Math.floor(seconds));
   const minutes = Math.floor(total / 60);
   const minutesText = minutes > 0 ? `${minutes}m ` : "";
@@ -17,22 +17,15 @@ export function formatOrderChangeCountdown(seconds: number) {
   return `${minutesText}${total % 60}s`;
 }
 
+// one state from the request until a keeper completes it, no countdown: the effective time is in the description
 export function getPendingOrderChangeLabel({
   kind,
   status,
-  secondsLeft,
 }: {
   kind: PendingOrderChange["kind"];
   status: PendingOrderChangeStatus;
-  secondsLeft: number;
 }) {
   const isCancel = kind === PendingOrderChangeKind.Cancel;
-
-  if (status === PendingOrderChangeStatus.Pending) {
-    const countdown = formatOrderChangeCountdown(secondsLeft);
-
-    return isCancel ? t`Cancel pending · ${countdown}` : t`Edit pending · ${countdown}`;
-  }
 
   if (status === PendingOrderChangeStatus.Ready) {
     return isCancel ? t`Cancel ready` : t`Edit ready`;

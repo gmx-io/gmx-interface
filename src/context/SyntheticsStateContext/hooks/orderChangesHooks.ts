@@ -13,13 +13,14 @@ import {
 import { getNameByOrderType } from "domain/synthetics/positions";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { getByKey } from "lib/objects";
+import { switchNetwork } from "lib/wallets";
 import useWallet from "lib/wallets/useWallet";
 import { PendingOrderChangeKind, PendingOrderChangeStatus } from "sdk/utils/orderChanges/types";
 import type { PendingOrderChange } from "sdk/utils/orderChanges/types";
 import { getIsOrderChangePaused, getPendingOrderChangeStatus } from "sdk/utils/orderChanges/utils";
 import type { OrderInfo } from "sdk/utils/orders/types";
 
-import { selectChainId, selectOrdersInfoData } from "../selectors/globalSelectors";
+import { selectChainId, selectOrdersInfoData, selectSrcChainId } from "../selectors/globalSelectors";
 import {
   makeSelectOrderPendingChange,
   selectMutatePendingOrderChanges,
@@ -31,7 +32,7 @@ import { useSelector } from "../utils";
 export type OrderChangeUiState = {
   pendingChange: PendingOrderChange | undefined;
   status: PendingOrderChangeStatus | undefined;
-  // "Cancel pending · 4m 12s", "Canceling..."
+  // "Canceling...", "Cancel ready"
   label: string | undefined;
   // the tooltip of the label, a visible line on mobile
   description: string | undefined;
@@ -40,47 +41,45 @@ export type OrderChangeUiState = {
   cancelDisabledReason: string | undefined;
   // "Finish cancel", only once no keeper completed the change in its window
   finishLabel: string | undefined;
+  // the changes the Finish button sends, one per TWAP part
+  readyChanges: PendingOrderChange[];
 };
 
-function useNowInSeconds(isTicking: boolean) {
-  const [now, setNow] = useState(() => Date.now() / 1000);
+// re-renders when the status can change: at the effective time and when the keeper window ends
+function useNowInSeconds(boundaries: number[]) {
+  const [tick, setTick] = useState(0);
+  const boundariesKey = boundaries.join(",");
 
   useEffect(() => {
-    if (!isTicking) {
+    const current = Date.now() / 1000;
+    const next = boundaries.find((boundary) => boundary > current);
+
+    if (next === undefined) {
       return;
     }
 
-    let timeout: number;
-
-    const tick = () => {
-      setNow(Date.now() / 1000);
-      timeout = window.setTimeout(tick, 1000);
-    };
-
-    tick();
+    const timeout = window.setTimeout(() => setTick((value) => value + 1), (next - current) * 1000 + 100);
 
     return () => window.clearTimeout(timeout);
-  }, [isTicking]);
+    // boundariesKey stands for boundaries
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundariesKey, tick]);
 
-  return now;
+  return Date.now() / 1000;
 }
 
 export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
   const pendingChange = useSelector(makeSelectOrderPendingChange(order.key));
   const config = useSelector(selectOrderChangeConfig);
-  const nowInSeconds = useNowInSeconds(pendingChange !== undefined);
+  const maxOraclePriceAge = config?.maxOraclePriceAge ?? 0n;
+  const nowInSeconds = useNowInSeconds(
+    pendingChange ? [Number(pendingChange.effectiveTime), Number(pendingChange.effectiveTime + maxOraclePriceAge)] : []
+  );
 
   const status = pendingChange
-    ? getPendingOrderChangeStatus({
-        effectiveTime: pendingChange.effectiveTime,
-        maxOraclePriceAge: config?.maxOraclePriceAge ?? 0n,
-        nowInSeconds,
-      })
+    ? getPendingOrderChangeStatus({ effectiveTime: pendingChange.effectiveTime, maxOraclePriceAge, nowInSeconds })
     : undefined;
-  const secondsLeft = pendingChange ? Number(pendingChange.effectiveTime) - nowInSeconds : 0;
-  // the label changes every second while the change is pending, the description only with the status
-  const label =
-    pendingChange && status ? getPendingOrderChangeLabel({ kind: pendingChange.kind, status, secondsLeft }) : undefined;
+  const label = pendingChange && status ? getPendingOrderChangeLabel({ kind: pendingChange.kind, status }) : undefined;
 
   const description = useMemo(
     () =>
@@ -116,33 +115,72 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
       ? getFinishOrderChangeLabel(pendingChange.kind)
       : undefined;
 
-  return { pendingChange, status, label, description, editDisabledReason, cancelDisabledReason, finishLabel };
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const readyChanges = useMemo(() => {
+    if (!finishLabel) {
+      return EMPTY_CHANGES;
+    }
+
+    const partKeys = "orders" in order && order.isTwap ? order.orders.map((part) => part.key) : [order.key];
+
+    return partKeys
+      .map((key) => pendingOrderChanges[key])
+      .filter(
+        (change): change is PendingOrderChange =>
+          change !== undefined &&
+          getPendingOrderChangeStatus({ effectiveTime: change.effectiveTime, maxOraclePriceAge, nowInSeconds }) ===
+            PendingOrderChangeStatus.Ready
+      );
+  }, [finishLabel, maxOraclePriceAge, nowInSeconds, order, pendingOrderChanges]);
+
+  return {
+    pendingChange,
+    status,
+    label,
+    description,
+    editDisabledReason,
+    cancelDisabledReason,
+    finishLabel,
+    readyChanges,
+  };
 }
 
-export function useFinishOrderChange(change: PendingOrderChange | undefined) {
+const EMPTY_CHANGES: PendingOrderChange[] = [];
+
+export function useFinishOrderChange(changes: PendingOrderChange[]) {
   const chainId = useSelector(selectChainId);
+  const srcChainId = useSelector(selectSrcChainId);
   const mutatePendingOrderChanges = useSelector(selectMutatePendingOrderChanges);
   const { signer } = useWallet();
   const { setPendingTxns } = usePendingTxns();
   const [isFinishing, setIsFinishing] = useState(false);
 
   const onFinish = useCallback(async () => {
-    if (!change || !signer) {
+    if (!changes.length || !signer) {
+      return;
+    }
+
+    // the handler call is a wallet transaction on the settlement chain, also for a GMX Account
+    if (srcChainId !== undefined) {
+      switchNetwork(chainId, true).catch(reportHandledRejection("orderChanges.finish.switchNetwork"));
       return;
     }
 
     setIsFinishing(true);
 
     try {
-      const txn = await finishOrderChangeTxn(chainId, signer, { change, setPendingTxns });
-      await txn?.wait();
+      // the handler has no batch call, so each TWAP part is its own transaction
+      for (const change of changes) {
+        const txn = await finishOrderChangeTxn(chainId, signer, { change, setPendingTxns });
+        await txn?.wait();
+      }
       mutatePendingOrderChanges();
     } catch (error) {
       reportHandledRejection("orderChanges.finish")(error);
     } finally {
       setIsFinishing(false);
     }
-  }, [chainId, change, mutatePendingOrderChanges, setPendingTxns, signer]);
+  }, [chainId, changes, mutatePendingOrderChanges, setPendingTxns, signer, srcChainId]);
 
   return { onFinish, isFinishing };
 }

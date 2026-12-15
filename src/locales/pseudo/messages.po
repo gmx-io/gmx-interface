@@ -12115,10 +12115,6 @@ msgstr ""
 msgid "{period} · partial"
 msgstr ""
 
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Cancel pending · {countdown}"
-msgstr ""
-
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr ""
@@ -12817,10 +12813,6 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting failed"
-msgstr ""
-
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Edit pending · {countdown}"
 msgstr ""
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx

@@ -12115,10 +12115,6 @@ msgstr "顯示全部"
 msgid "{period} · partial"
 msgstr "{period} · 部分期間"
 
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Cancel pending · {countdown}"
-msgstr "取消待處理 · {countdown}"
-
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "所有有效代碼皆提供至少 5% 的折扣。高級聯盟夥伴（第 2/3 級）提供 10% 的折扣。套用代碼後，您會看到確切的折扣百分比。"
@@ -12818,10 +12814,6 @@ msgstr "市價單"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting failed"
 msgstr "停止歸屬失敗"
-
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Edit pending · {countdown}"
-msgstr "編輯待處理 · {countdown}"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buying"

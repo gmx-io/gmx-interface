@@ -1,22 +1,32 @@
 import { encodeAbiParameters, keccak256 } from "viem";
 import { describe, expect, it } from "vitest";
 
-import { ARBITRUM, ARBITRUM_SEPOLIA } from "configs/chainIds";
+import { ARBITRUM_SEPOLIA, SOURCE_SEPOLIA } from "configs/chainIds";
 import { getContract } from "configs/contracts";
-import { cancelOrderFeatureDisabledKey, pendingOrderChangeKey } from "configs/dataStore";
+import {
+  cancelOrderFeatureDisabledKey,
+  MAX_ORACLE_PRICE_AGE_KEY,
+  ORDER_CHANGE_DELAY_KEY,
+  pendingOrderChangeKey,
+  updateOrderFeatureDisabledKey,
+} from "configs/dataStore";
+import { buildBatchOrderCalldata, getRawRelayerParams } from "utils/express";
 import { OrderType } from "utils/orders/types";
-import { getBatchOrderMulticallPayload, getBatchOrderWalletRouterAddress } from "utils/orderTransactions";
+import {
+  getBatchExternalCalls,
+  getBatchOrderMulticallPayload,
+  getBatchOrderWalletRouterAddress,
+} from "utils/orderTransactions";
 import type { BatchOrderTxnParams } from "utils/orderTransactions";
+import { getEmptySubaccountApproval } from "utils/subaccount/getEmptySubaccountApproval";
 
 import { OrderChangeBatchRoute, PendingOrderChangeKind, PendingOrderChangeStatus } from "../types";
 import type { OrderChangeConfig } from "../types";
 import {
-  getIsOrderChangeEnabled,
   getIsOrderChangePaused,
   getOrderChangeBatchRoute,
   getOrderChangeRouterContractName,
   getPendingOrderChangeStatus,
-  parsePendingOrderChange,
 } from "../utils";
 
 const ORDER_KEY = "0x1111111111111111111111111111111111111111111111111111111111111111";
@@ -52,14 +62,6 @@ const CREATE = {
 function batch(p: Partial<BatchOrderTxnParams>): BatchOrderTxnParams {
   return { createOrderParams: [], updateOrderParams: [], cancelOrderParams: [], ...p };
 }
-
-describe("getIsOrderChangeEnabled", () => {
-  it("is on only for a loaded delay above 0", () => {
-    expect(getIsOrderChangeEnabled(undefined)).toBe(false);
-    expect(getIsOrderChangeEnabled(config({ delay: 0n }))).toBe(false);
-    expect(getIsOrderChangeEnabled(config({ delay: 3n }))).toBe(true);
-  });
-});
 
 describe("getOrderChangeBatchRoute", () => {
   it.each([
@@ -151,26 +153,6 @@ describe("getPendingOrderChangeStatus", () => {
   });
 });
 
-describe("parsePendingOrderChange", () => {
-  const raw = { effectiveTime: 1000n, sizeDeltaUsd: 5n, triggerPrice: 7n };
-
-  it("returns nothing for an order without a change or an unknown kind", () => {
-    expect(parsePendingOrderChange(ORDER_KEY, { ...raw, kind: 0n })).toBeUndefined();
-    expect(parsePendingOrderChange(ORDER_KEY, { ...raw, kind: 3n })).toBeUndefined();
-  });
-
-  it("reads a cancel and an update", () => {
-    expect(parsePendingOrderChange(ORDER_KEY, { ...raw, kind: 1n })).toEqual({
-      orderKey: ORDER_KEY,
-      kind: PendingOrderChangeKind.Cancel,
-      effectiveTime: 1000n,
-      sizeDeltaUsd: 5n,
-      triggerPrice: 7n,
-    });
-    expect(parsePendingOrderChange(ORDER_KEY, { ...raw, kind: 2n })?.kind).toBe(PendingOrderChangeKind.Update);
-  });
-});
-
 describe("getIsOrderChangePaused", () => {
   const paused = config({ pausedCancelOrderTypes: [OrderType.StopLossDecrease] });
 
@@ -205,26 +187,35 @@ describe("getOrderChangeRouterContractName", () => {
 });
 
 describe("order change DataStore keys", () => {
-  it("match OrderChangeStoreUtils", () => {
-    const expected = keccak256(
-      encodeAbiParameters(
-        [{ type: "bytes32" }, { type: "bytes32" }],
-        [ORDER_KEY, abiEncodedStringHash("PENDING_ORDER_CHANGE_KIND")]
-      )
-    );
+  const encode = (types: { type: string }[], values: unknown[]) => keccak256(encodeAbiParameters(types, values));
+  const bytes32 = { type: "bytes32" };
 
-    expect(pendingOrderChangeKey(ORDER_KEY, "kind")).toBe(expected);
+  it.each([
+    ["kind", "PENDING_ORDER_CHANGE_KIND"],
+    ["effectiveTime", "PENDING_ORDER_CHANGE_EFFECTIVE_TIME"],
+    ["sizeDeltaUsd", "PENDING_ORDER_CHANGE_SIZE_DELTA_USD"],
+    ["triggerPrice", "PENDING_ORDER_CHANGE_TRIGGER_PRICE"],
+  ] as const)("%s matches OrderChangeStoreUtils", (field, name) => {
+    expect(pendingOrderChangeKey(ORDER_KEY, field)).toBe(
+      encode([bytes32, bytes32], [ORDER_KEY, abiEncodedStringHash(name)])
+    );
   });
 
-  it("match Keys.cancelOrderFeatureDisabledKey", () => {
-    const expected = keccak256(
-      encodeAbiParameters(
-        [{ type: "bytes32" }, { type: "address" }, { type: "uint256" }],
-        [abiEncodedStringHash("CANCEL_ORDER_FEATURE_DISABLED"), HANDLER, BigInt(OrderType.LimitIncrease)]
+  it("delay and oracle price age match Keys", () => {
+    expect(ORDER_CHANGE_DELAY_KEY).toBe(abiEncodedStringHash("ORDER_CHANGE_DELAY"));
+    expect(MAX_ORACLE_PRICE_AGE_KEY).toBe(abiEncodedStringHash("MAX_ORACLE_PRICE_AGE"));
+  });
+
+  it.each([
+    ["CANCEL_ORDER_FEATURE_DISABLED", cancelOrderFeatureDisabledKey],
+    ["UPDATE_ORDER_FEATURE_DISABLED", updateOrderFeatureDisabledKey],
+  ] as const)("%s matches Keys", (name, getKey) => {
+    expect(getKey(HANDLER, OrderType.LimitIncrease)).toBe(
+      encode(
+        [bytes32, { type: "address" }, { type: "uint256" }],
+        [abiEncodedStringHash(name), HANDLER, BigInt(OrderType.LimitIncrease)]
       )
     );
-
-    expect(cancelOrderFeatureDisabledKey(HANDLER, OrderType.LimitIncrease)).toBe(expected);
   });
 });
 
@@ -238,9 +229,9 @@ describe("wallet router of a batch", () => {
     expect(getBatchOrderWalletRouterAddress(ARBITRUM_SEPOLIA, delayedCancel)).toBe(
       getContract(ARBITRUM_SEPOLIA, "OrderChangeRouter")
     );
-    expect(getBatchOrderWalletRouterAddress(ARBITRUM, { ...delayedCancel, isDelayedOrderChange: undefined })).toBe(
-      getContract(ARBITRUM, "ExchangeRouter")
-    );
+    expect(
+      getBatchOrderWalletRouterAddress(ARBITRUM_SEPOLIA, { ...delayedCancel, isDelayedOrderChange: undefined })
+    ).toBe(getContract(ARBITRUM_SEPOLIA, "ExchangeRouter"));
   });
 
   it("refuses to send creates to OrderChangeRouter", () => {
@@ -249,6 +240,47 @@ describe("wallet router of a batch", () => {
         chainId: ARBITRUM_SEPOLIA,
         params: { ...delayedCancel, createOrderParams: [CREATE] },
       })
-    ).toThrow();
+    ).toThrow("OrderChangeRouter can't create orders");
+  });
+});
+
+describe("relay router of a delayed change", () => {
+  const ACCOUNT = "0x0000000000000000000000000000000000000001";
+  const SUBACCOUNT = "0x0000000000000000000000000000000000000002";
+  const FEE_TOKEN = getContract(ARBITRUM_SEPOLIA, "NATIVE_TOKEN");
+
+  it.each([
+    { name: "wallet", isSubaccount: false, isGmxAccount: false, router: "GelatoRelayOrderChangeRouter" },
+    { name: "1CT", isSubaccount: true, isGmxAccount: false, router: "SubaccountGelatoRelayOrderChangeRouter" },
+    { name: "GMX Account", isSubaccount: false, isGmxAccount: true, router: "MultichainOrderChangeRouter" },
+    {
+      name: "1CT with GMX Account",
+      isSubaccount: true,
+      isGmxAccount: true,
+      router: "MultichainSubaccountOrderChangeRouter",
+    },
+  ] as const)("$name sends to $router", ({ isSubaccount, isGmxAccount, router }) => {
+    const { to } = buildBatchOrderCalldata({
+      chainId: ARBITRUM_SEPOLIA,
+      batchParams: batch({
+        cancelOrderParams: [cancel(ORDER_KEY, OrderType.LimitIncrease)],
+        isDelayedOrderChange: true,
+      }),
+      relayParamsPayload: getRawRelayerParams({
+        chainId: ARBITRUM_SEPOLIA,
+        gasPaymentTokenAddress: FEE_TOKEN,
+        relayerFeeTokenAddress: FEE_TOKEN,
+        feeParams: { feeToken: FEE_TOKEN, feeAmount: 1n, feeSwapPath: [] },
+        externalCalls: getBatchExternalCalls(batch({})),
+        tokenPermits: [],
+      }),
+      signature: "0x",
+      account: ACCOUNT,
+      srcChainId: isGmxAccount ? SOURCE_SEPOLIA : undefined,
+      subaccountApproval: isSubaccount ? getEmptySubaccountApproval(ARBITRUM_SEPOLIA, SUBACCOUNT) : undefined,
+      isGmxAccount,
+    });
+
+    expect(to).toBe(getContract(ARBITRUM_SEPOLIA, router));
   });
 });

@@ -118,7 +118,14 @@ describe("getOrderChangeBatchError", () => {
       },
     };
 
-    expect(getError({ pendingOrderChanges })).toBe("A change is already pending for this order");
+    const twoCancels: BatchOrderTxnParams = {
+      ...CLOSE_BATCH,
+      cancelOrderParams: [cancel(MARKET_KEY, OrderType.LimitIncrease), cancel(DEPOSIT_KEY, OrderType.LimitIncrease)],
+    };
+
+    expect(getError({ pendingOrderChanges, batchParams: twoCancels })).toBe(
+      "A change is already pending for this order"
+    );
     expect(getError({ pendingOrderChanges, config: { ...CONFIG, delay: 0n } })).toBe(
       "A change is already pending for this order"
     );
@@ -138,6 +145,9 @@ describe("getOrderChangeBatchError", () => {
     };
 
     expect(getError({ batchParams: replaceBatch })).toBe("Cancel current Stop-Loss first");
+    expect(
+      getError({ batchParams: { ...replaceBatch, createOrderParams: [create(OrderType.LimitDecrease)] } })
+    ).toBeUndefined();
     expect(getError({ batchParams: replaceBatch, config: { ...CONFIG, delay: 0n } })).toBeUndefined();
   });
 

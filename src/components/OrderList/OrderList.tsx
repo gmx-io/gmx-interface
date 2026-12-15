@@ -13,10 +13,13 @@ import {
   selectOrdersInfoData,
   selectOrdersInfoError,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
-import { selectPendingOrderChanges } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
+import {
+  selectOrderChangeConfig,
+  selectPendingOrderChanges,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { selectTradeboxAvailableTokensOptions } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { getIsOrderChangePending } from "domain/synthetics/orderChanges/orderChangeBatch";
+import { getIsOrderCancelBlocked } from "domain/synthetics/orderChanges/orderChangeBatch";
 import {
   OrderInfo,
   PositionOrderInfo,
@@ -102,13 +105,20 @@ export function OrderList({
 
   const cancellableOrderKeys = useCancellableOrderKeys(selectedOrdersKeys ?? EMPTY_ARRAY);
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+
+  const selectableOrders = useMemo(
+    () => orders.filter((order) => !getIsOrderCancelBlocked({ order, pendingOrderChanges, config: orderChangeConfig })),
+    [orderChangeConfig, orders, pendingOrderChanges]
+  );
 
   const [onlySomeOrdersSelected, areAllOrdersSelected] = useMemo(() => {
     const onlySomeSelected =
-      selectedOrdersKeys && selectedOrdersKeys.length > 0 && selectedOrdersKeys.length < orders.length;
-    const allSelected = orders.length > 0 && orders.every((o) => selectedOrdersKeys?.includes(o.key));
+      selectedOrdersKeys && selectedOrdersKeys.length > 0 && selectedOrdersKeys.length < selectableOrders.length;
+    const allSelected =
+      selectableOrders.length > 0 && selectableOrders.every((o) => selectedOrdersKeys?.includes(o.key));
     return [onlySomeSelected, allSelected];
-  }, [selectedOrdersKeys, orders]);
+  }, [selectedOrdersKeys, selectableOrders]);
 
   const orderRefs = useRef<{ [key: string]: HTMLElement | null }>({});
 
@@ -147,10 +157,7 @@ export function OrderList({
       return;
     }
 
-    // a pending order can't be selected one by one either
-    const allSelectedOrders = orders.filter((o) => !getIsOrderChangePending(o, pendingOrderChanges)).map((o) => o.key);
-
-    setSelectedOrderKeys?.(allSelectedOrders);
+    setSelectedOrderKeys?.(selectableOrders.map((o) => o.key));
   }
 
   async function onCancelOrder(order: OrderInfo) {

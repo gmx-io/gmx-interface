@@ -5,10 +5,12 @@ import { ReactNode } from "react";
 import { encodeFunctionData } from "viem";
 
 import { getContract, tryGetContract } from "config/contracts";
+import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import { callContract } from "lib/contracts";
+import { helperToast } from "lib/helperToast";
 import { abis } from "sdk/abis";
 import type { ContractsChainId } from "sdk/configs/chains";
-import { ORDER_CHANGE_DELAY_KEY } from "sdk/configs/dataStore";
+import { ORDER_CHANGE_DELAY_KEY, pendingOrderChangeKey } from "sdk/configs/dataStore";
 import { isDelayedOrderType } from "sdk/utils/orderChanges/utils";
 import { isTwapOrder } from "sdk/utils/orders";
 
@@ -27,10 +29,19 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
     return undefined;
   }
 
-  // this runs from a toast outside the trade state, so the delay is read here
-  const orderChangeDelay = await getOrderChangeDelay(chainId, signer);
-  const [delayedParts, otherParts] =
+  // this runs from a toast outside the trade state, so the delay and pending changes are read here
+  const dataStore = tryGetContract(chainId, "OrderChangeHandler")
+    ? new ethers.Contract(getContract(chainId, "DataStore"), abis.DataStore, signer)
+    : undefined;
+  const orderChangeDelay: bigint = dataStore ? BigInt(await dataStore.getUint(ORDER_CHANGE_DELAY_KEY)) : 0n;
+  const [requestedParts, otherParts] =
     orderChangeDelay > 0n ? partition(parts, (o) => isDelayedOrderType(o.orderType)) : [[], parts];
+  const delayedParts = dataStore ? await filterNotPendingParts(dataStore, requestedParts) : requestedParts;
+
+  if (delayedParts.length === 0 && otherParts.length === 0) {
+    helperToast.error(getOrderChangePendingMessage());
+    return undefined;
+  }
 
   // the order change router takes only delayed order types, so a mix goes out as two transactions
   const groups = [
@@ -65,14 +76,11 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
   return result;
 }
 
-async function getOrderChangeDelay(chainId: ContractsChainId, signer: Signer): Promise<bigint> {
-  if (!tryGetContract(chainId, "OrderChangeHandler")) {
-    return 0n;
-  }
+// a second request for an order with a pending change reverts
+async function filterNotPendingParts(dataStore: ethers.Contract, parts: OrderParams[]) {
+  const kinds = await Promise.all(parts.map((o) => dataStore.getUint(pendingOrderChangeKey(o.key, "kind"))));
 
-  const dataStore = new ethers.Contract(getContract(chainId, "DataStore"), abis.DataStore, signer);
-
-  return BigInt(await dataStore.getUint(ORDER_CHANGE_DELAY_KEY));
+  return parts.filter((_, index) => BigInt(kinds[index]) === 0n);
 }
 
 export function getCancelOrdersFailMsg(count: number) {

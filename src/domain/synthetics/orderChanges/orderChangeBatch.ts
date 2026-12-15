@@ -126,13 +126,13 @@ export function getOrderChangeBatchError({
 
   // the new order is created at once while the old one can still fill until the cancel takes effect
   const replacedCancel = batchParams.cancelOrderParams.find(
-    (cancel) => cancel.orderType !== undefined && isDelayedOrderType(cancel.orderType)
+    (cancel) =>
+      cancel.orderType !== undefined &&
+      isDelayedOrderType(cancel.orderType) &&
+      batchParams.createOrderParams.some((create) => create.orderPayload.orderType === cancel.orderType)
   );
 
-  if (
-    replacedCancel?.orderType !== undefined &&
-    batchParams.createOrderParams.some((create) => isDelayedOrderType(create.orderPayload.orderType))
-  ) {
+  if (replacedCancel?.orderType !== undefined) {
     const orderTypeName = getNameByOrderType(replacedCancel.orderType, false);
 
     return t`Cancel current ${orderTypeName} first`;
@@ -150,4 +150,22 @@ export function getIsOrderChangePending(order: OrderInfo, pendingOrderChanges: P
   const keys = isTwapOrder(order) ? order.orders.map((part) => part.key) : [order.key];
 
   return keys.some((key) => pendingOrderChanges[key] !== undefined);
+}
+
+/** Select all skips the orders whose checkbox is disabled by this rule */
+export function getIsOrderCancelBlocked({
+  order,
+  pendingOrderChanges,
+  config,
+}: {
+  order: OrderInfo;
+  pendingOrderChanges: PendingOrderChangesData;
+  config: OrderChangeConfig | undefined;
+}) {
+  const orderTypes = isTwapOrder(order) ? order.orders.map((part) => part.orderType) : [order.orderType];
+
+  return (
+    getIsOrderChangePending(order, pendingOrderChanges) ||
+    orderTypes.some((orderType) => getIsOrderChangePaused({ config, orderType, kind: PendingOrderChangeKind.Cancel }))
+  );
 }

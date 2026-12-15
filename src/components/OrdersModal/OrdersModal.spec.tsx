@@ -51,7 +51,13 @@ vi.mock("context/SyntheticsEvents", () => ({
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: { name: string }) =>
-    selector.name === "selectChainId" ? 42161 : selector.name === "selectOrdersInfoData" ? state.orders : undefined,
+    selector.name === "selectChainId"
+      ? 42161
+      : selector.name === "selectOrdersInfoData"
+        ? state.orders
+        : selector.name === "selectPendingOrderChanges"
+          ? {}
+          : undefined,
 }));
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   usePositionsConstants: () => ({}),
@@ -247,12 +253,15 @@ describe("release cancel hook through the selected sender", () => {
       { ...first, key: "parent", isTwap: true as const, orders: [first, second], twapId: "twap", numberOfParts: 2 },
       last,
     ];
-    const cancels = [first, second, last].map(({ key, receiver, cancellationReceiver, callbackContract }) => ({
-      orderKey: key,
-      receiver,
-      cancellationReceiver,
-      callbackContract,
-    }));
+    const cancels = [first, second, last].map(
+      ({ key, receiver, cancellationReceiver, callbackContract, orderType }) => ({
+        orderKey: key,
+        receiver,
+        cancellationReceiver,
+        callbackContract,
+        orderType,
+      })
+    );
     const expressParams = { subaccount: createMockSubaccount(), gasPaymentValidations: { isValid: true } };
     state.estimate.mockResolvedValue({ isGmxAccount: true, expressParams });
     state.send.mockResolvedValue({

@@ -1,9 +1,11 @@
 import partition from "lodash/partition";
 import { useCallback } from "react";
 
+import { tryGetContract } from "config/contracts";
 import { getNetworkFeatures } from "config/features";
 import {
   selectIsOrderChangeEnabled,
+  selectOrderChangeConfig,
   selectPendingOrderChanges,
 } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
@@ -12,7 +14,7 @@ import {
   getExpressParamsForSubmit,
   reportMultichainExpressSubmitError,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
-import { getIsOrderChangePending } from "domain/synthetics/orderChanges/orderChangeBatch";
+import { getIsOrderChangePending, getOrderChangeBatchError } from "domain/synthetics/orderChanges/orderChangeBatch";
 import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import { useChainId } from "lib/chains";
 import { helperToast } from "lib/helperToast";
@@ -28,7 +30,7 @@ import { buildCancelOrdersBatch } from "./positionOrderBatches";
 import { useOrderTxnSender } from "./useOrderTxnSender";
 
 export function useSendCancelOrdersTxn() {
-  const { networkId, srcChainId } = useChainId();
+  const { chainId, networkId, srcChainId } = useChainId();
   const { express: supportsExpress, swap: supportsSwap } = getNetworkFeatures(networkId);
   const evmSender = useEvmOrderTxnSenderContext();
   const signer = evmSender?.signer;
@@ -37,6 +39,7 @@ export function useSendCancelOrdersTxn() {
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
   const isOrderChangeEnabled = useSelector(selectIsOrderChangeEnabled);
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
 
   const sendCancelBatch = useCallback(
     async ({
@@ -62,6 +65,20 @@ export function useSendCancelOrdersTxn() {
       let deselect = Boolean(orderBatch.evmTxnParams);
       try {
         if (orderBatch.evmTxnParams && (!signer || !provider)) return undefined;
+        // a paused order type, or a delay that is not loaded yet, would send the cancel to a router that rejects it
+        const batchError = orderBatch.evmTxnParams
+          ? getOrderChangeBatchError({
+              batchParams: orderBatch.evmTxnParams,
+              config: orderChangeConfig,
+              isOrderChangeAvailable: tryGetContract(chainId, "OrderChangeHandler") !== undefined,
+              pendingOrderChanges,
+              canCreateOrders: false,
+            })
+          : undefined;
+        if (batchError) {
+          helperToast.error(batchError);
+          return undefined;
+        }
         const estimate =
           orderBatch.evmTxnParams && signer && provider && supportsExpress
             ? await estimateOrdersActionExpressParams({
@@ -100,7 +117,17 @@ export function useSendCancelOrdersTxn() {
         if (deselect) onDeselect?.();
       }
     },
-    [estimateOrdersActionExpressParams, provider, sender, signer, srcChainId, supportsExpress]
+    [
+      chainId,
+      estimateOrdersActionExpressParams,
+      orderChangeConfig,
+      pendingOrderChanges,
+      provider,
+      sender,
+      signer,
+      srcChainId,
+      supportsExpress,
+    ]
   );
 
   return useCallback(

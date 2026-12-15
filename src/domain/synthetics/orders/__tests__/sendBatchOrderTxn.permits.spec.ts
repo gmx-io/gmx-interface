@@ -5,6 +5,7 @@ import type { ExpressTxnParams } from "domain/synthetics/express";
 import { TokenPermitsCheckError, type TokenPermitsCheckResult } from "domain/tokens/checkTokenPermits";
 import { TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import type { WalletSigner } from "lib/wallets";
+import { OrderType } from "sdk/utils/orders/types";
 import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   sendWalletTransaction: vi.fn(),
   getBatchOrderMulticallPayload: vi.fn(),
   pushError: vi.fn(),
+  simulateExecution: vi.fn(),
 }));
 
 vi.mock("lib/wallets/walletConfig", () => ({ getPublicClientWithRpc: () => ({}) }));
@@ -34,6 +36,11 @@ vi.mock("sdk/utils/orderTransactions", async (importOriginal) => ({
   getBatchOrderMulticallPayload: mocks.getBatchOrderMulticallPayload,
 }));
 vi.mock("lib/metrics", () => ({ metrics: { pushError: mocks.pushError } }));
+vi.mock("../simulation", () => ({
+  simulateExecution: mocks.simulateExecution,
+  getSimulationPrices: () => ({}),
+  getOrdersTriggerPriceOverrides: () => [],
+}));
 vi.mock("../jitOrderUtils", () => ({
   encodeJitBatchOrderMetadata: (batchParams: BatchOrderTxnParams) => batchParams,
   getNeedsJitOrder: () => false,
@@ -261,5 +268,52 @@ describe("sendBatchOrderTxn permits in a wallet transaction", () => {
     expect(mocks.checkTokenPermits).not.toHaveBeenCalled();
     expect(mocks.getBatchOrderMulticallPayload).toHaveBeenCalledWith(expect.objectContaining({ tokenPermits: [] }));
     expect(mocks.sendWalletTransaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("sendBatchOrderTxn simulation of an Express batch with a delayed order change", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getBatchOrderMulticallPayload.mockReturnValue({ encodedMulticall: [], value: 0n });
+    mocks.buildAndSign.mockResolvedValue({});
+    mocks.sendExpressTransaction.mockResolvedValue({ taskId: "task" });
+  });
+
+  it("simulates only the created order, since the cancel request leaves the deposit open", async () => {
+    const close = {
+      orderPayload: {
+        orderType: OrderType.MarketDecrease,
+        addresses: { receiver: OWNER },
+        numbers: { validFromTime: 0n },
+      },
+    };
+    const batchParams = {
+      createOrderParams: [close],
+      updateOrderParams: [],
+      cancelOrderParams: [{ orderKey: `0x${"11".repeat(32)}`, orderType: OrderType.LimitIncrease }],
+      isDelayedOrderChange: true,
+    } as unknown as BatchOrderTxnParams;
+
+    await sendBatchOrderTxn({
+      chainId: ARBITRUM,
+      signer: { address: OWNER } as WalletSigner,
+      isGmxAccount: false,
+      provider: {} as any,
+      batchParams,
+      expressParams: {
+        ...makeExpressParams([]),
+        gasPaymentValidations: { isOutGasTokenBalance: false, needGasPaymentTokenApproval: false },
+      } as ExpressTxnParams,
+      simulationParams: { tokensData: {}, blockTimestampData: undefined },
+      callback: vi.fn(),
+    });
+
+    expect(mocks.getBatchOrderMulticallPayload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: { createOrderParams: [close], updateOrderParams: [], cancelOrderParams: [] },
+      })
+    );
+    expect(mocks.simulateExecution).toHaveBeenCalledTimes(1);
+    expect(mocks.buildAndSign).toHaveBeenCalledWith(expect.objectContaining({ batchParams }));
   });
 });

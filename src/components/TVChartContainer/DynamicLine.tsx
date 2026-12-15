@@ -42,8 +42,11 @@ export function DynamicLine({
   isPartial,
   isMarginDeposit,
   isEditable,
+  isCancellable = true,
 }: {
   isMobile: boolean;
+  // false while the order has a pending change or its cancels are paused
+  isCancellable?: boolean;
   isEdited: boolean;
   isPending: boolean;
   tvWidgetRef: React.RefObject<IChartingLibraryWidget>;
@@ -146,9 +149,6 @@ export function DynamicLine({
           }
         })
         .setCancelTooltip(t`Cancel order`)
-        .onCancel(() => {
-          latestOnCancel.current(id);
-        })
         .setExtendLeft(false)
         .setEditable(isEditable)
         .setLineStyle(LineStyle.Dashed)
@@ -167,6 +167,13 @@ export function DynamicLine({
         .setCancelButtonBackgroundColor(chartLabelColors.button.bg[theme])
         .setCancelButtonBorderColor(orderBodyBgBorderColor)
         .setCancelButtonIconColor(chartLabelColors.button.icon[theme]);
+
+      // the chart draws the cancel button only for a line with a cancel callback
+      if (isCancellable) {
+        lineApi.current.onCancel(() => {
+          latestOnCancel.current(id);
+        });
+      }
 
       if (!isMobile) {
         lineApi.current
@@ -233,6 +240,7 @@ export function DynamicLine({
     _,
     getError,
     id,
+    isCancellable,
     isEditable,
     isLong,
     isMobile,

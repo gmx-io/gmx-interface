@@ -7,7 +7,7 @@ import { getPendingOrdersExcludedMessage } from "domain/synthetics/orderChanges/
 import Button from "components/Button/Button";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 
-/** "Cancel pending · 4m 12s" with the effective time in its tooltip */
+/** "Canceling..." with the effective time in its tooltip */
 export function OrderChangeBadge({ state, className }: { state: OrderChangeUiState; className?: string }) {
   if (!state.label) {
     return null;
@@ -45,7 +45,7 @@ export function FinishOrderChangeButton({
   variant: "ghost" | "secondary";
   withTooltip: boolean;
 }) {
-  const { onFinish, isFinishing } = useFinishOrderChange(state.pendingChange);
+  const { onFinish, isFinishing } = useFinishOrderChange(state.readyChanges);
 
   if (!state.finishLabel) {
     return null;

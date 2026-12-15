@@ -12115,10 +12115,6 @@ msgstr "Tout afficher"
 msgid "{period} · partial"
 msgstr "{period} · période partielle"
 
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Cancel pending · {countdown}"
-msgstr "Annulation en attente · {countdown}"
-
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "Tous les codes valides vous donnent droit à une réduction d’au moins 5 %. Les affiliés premium (niveaux 2/3) offrent une réduction de 10 %. Le pourcentage exact de la réduction s’affichera une fois le code appliqué."
@@ -12818,10 +12814,6 @@ msgstr "Ordres au marché"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting failed"
 msgstr "Échec de l'arrêt de l'acquisition progressive"
-
-#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
-msgid "Edit pending · {countdown}"
-msgstr "Modification en attente · {countdown}"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buying"
