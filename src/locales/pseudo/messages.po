@@ -1630,6 +1630,10 @@ msgstr ""
 msgid "Price impact and fees from your trade."
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the short token, including markets outside this history."
+msgstr ""
+
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Error:"
@@ -6133,6 +6137,10 @@ msgstr ""
 msgid "Direction"
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
+msgid "Positive funding fees are automatically claimed when you change your position size or adjust collateral."
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
 msgstr ""
@@ -7686,6 +7694,10 @@ msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Toros"
+msgstr ""
+
+#: src/components/Claims/Claims.tsx
+msgid "Auto Claimed"
 msgstr ""
 
 #: src/components/PositionDropdown/PositionDropdown.tsx
@@ -9623,6 +9635,7 @@ msgstr ""
 msgid "Join {0} users earning real yield"
 msgstr ""
 
+#: src/components/Claims/ClaimsHistory.tsx
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Action"
@@ -9689,6 +9702,10 @@ msgstr ""
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "View results in Swap"
 msgstr "[!! View results in Swap !!]"
+
+#: src/components/Claims/ClaimHistoryRow/ClaimCollateralHistoryRow.tsx
+msgid "Auto claimed funding fees"
+msgstr ""
 
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
@@ -11542,6 +11559,10 @@ msgstr ""
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
+msgstr ""
+
+#: src/components/Claims/ClaimsHistory.tsx
+msgid "Unable to load claims history."
 msgstr ""
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
@@ -13938,6 +13959,7 @@ msgstr ""
 msgid "Arrives"
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Accrued"

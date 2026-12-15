@@ -1630,6 +1630,10 @@ msgstr "Количество {0}"
 msgid "Price impact and fees from your trade."
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the short token, including markets outside this history."
+msgstr "Плата за финансирование, полученная автоматически в токене короткой стороны, включая рынки, не показанные в этой истории."
+
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Error:"
@@ -6133,6 +6137,10 @@ msgstr "Создание стоп-лосса"
 msgid "Direction"
 msgstr "Направление"
 
+#: src/components/Claims/Claims.tsx
+msgid "Positive funding fees are automatically claimed when you change your position size or adjust collateral."
+msgstr "Положительная плата за финансирование получается автоматически при изменении размера позиции или залога."
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
 msgstr "Базовый фактор заимствования лонг"
@@ -7687,6 +7695,10 @@ msgstr "Не может исполниться: пул {poolName} закрыт �
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Toros"
 msgstr "Toros"
+
+#: src/components/Claims/Claims.tsx
+msgid "Auto Claimed"
+msgstr "Получено автоматически"
 
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Select market"
@@ -9623,6 +9635,7 @@ msgstr "Для вывода средств нужна подпись, котор
 msgid "Join {0} users earning real yield"
 msgstr "Присоединяйтесь к {0} пользователям, получающим реальную доходность"
 
+#: src/components/Claims/ClaimsHistory.tsx
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Action"
@@ -9689,6 +9702,10 @@ msgstr "Получено на кошелёк до закрытия"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "View results in Swap"
 msgstr "Посмотреть результаты в разделе «Своп»"
+
+#: src/components/Claims/ClaimHistoryRow/ClaimCollateralHistoryRow.tsx
+msgid "Auto claimed funding fees"
+msgstr "Автоматическое получение платы за финансирование"
 
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
@@ -11543,6 +11560,10 @@ msgstr "30Д"
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
 msgstr "Показать позиции на графике"
+
+#: src/components/Claims/ClaimsHistory.tsx
+msgid "Unable to load claims history."
+msgstr "Не удалось загрузить историю получения."
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Best return after fees, or instant when Paxos saves less than {minSaving}"
@@ -13938,6 +13959,7 @@ msgstr "ПРИВЛЕЧЁННЫЕ ТРЕЙДЕРЫ"
 msgid "Arrives"
 msgstr "Поступление"
 
+#: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Accrued"
