@@ -253,6 +253,18 @@ describe("order editor receive mode PRO-4070", () => {
     expect(getBatch(max)?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(FULL);
   });
 
+  it("keeps a fixed stop when the position shrinks to less than $1 above it during editing TRD-306", () => {
+    const size = expandDecimals(19995, 29);
+    const state = makeState({ chainId: ARBITRUM, mode: NoSwap, ...SL, size: 1999.5, orderSize: size });
+    expect(selectOrderEditorPositionOrderError(state)).toEqual(noChange);
+
+    const edited = { ...state, orderEditor: { ...state.orderEditor, triggerPriceInputValue: "1850" } };
+    expect(selectOrderEditorPositionOrderError(edited)).toBeUndefined();
+    const batch = makeSelectOrderEditorOrderBatch(size, true, true, undefined)(edited);
+    expect(batch?.updateOrderParams[0].triggerPrice).toBe(expandDecimals(1850, 30));
+    expect(batch?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(size);
+  });
+
   it("encodes the edited EVM trigger with the stored size, payout, time and fee top-up", () => {
     const state = makeState({ chainId: ARBITRUM, mode: NoSwap, orderSize: FULL });
     const order = state.globals.ordersInfo.ordersInfoData!["0xorder"];

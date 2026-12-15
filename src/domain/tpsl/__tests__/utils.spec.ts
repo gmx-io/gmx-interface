@@ -81,7 +81,8 @@ describe("getEditedOrderSizeDeltaUsd", () => {
       false,
       usdFromCents(200),
     ],
-    ["new size within dust", OrderType.LimitDecrease, usdFromCents(200), usdFromCents(400), false, MaxUint256],
+    ["typed size within dust", OrderType.LimitDecrease, usdFromCents(200), usdFromCents(400), false, usdFromCents(400)],
+    ["typed position size", OrderType.StopLossDecrease, usdFromCents(200), position, false, position],
     ["limit increase", OrderType.LimitIncrease, usdFromCents(200), position, true, position],
   ] as const)("%s TRD-306", (_, orderType, sizeDeltaUsd, inputSizeUsd, isMaxSelected, expected) => {
     expect(

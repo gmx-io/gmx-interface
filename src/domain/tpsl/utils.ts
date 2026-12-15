@@ -81,14 +81,15 @@ export function getEditedOrderSizeDeltaUsd({
 }) {
   if (!isTriggerDecreaseOrderType(order.orderType)) return inputSizeUsd;
 
-  const isFullClose = inputSizeUsd > 0n && isFullPositionCloseSizeDeltaUsd(inputSizeUsd, positionSizeUsd);
-  if (isMaxSelected && isFullClose) return FULL_POSITION_CLOSE_SIZE_DELTA_USD;
-
-  if (inputSizeUsd === getPositionCloseSizeDeltaUsdForDisplay(order.sizeDeltaUsd, positionSizeUsd)) {
-    return order.sizeDeltaUsd;
+  if (isMaxSelected && inputSizeUsd > 0n && isFullPositionCloseSizeDeltaUsd(inputSizeUsd, positionSizeUsd)) {
+    return FULL_POSITION_CLOSE_SIZE_DELTA_USD;
   }
 
-  return getPositionCloseSizeDeltaUsdForPayload(inputSizeUsd, isFullClose);
+  return getPositionCloseSizeDeltaUsdForUpdate({
+    inputSizeDeltaUsd: inputSizeUsd,
+    storedSizeDeltaUsd: order.sizeDeltaUsd,
+    positionSizeUsd,
+  });
 }
 
 export function isTriggerBeyondLiquidation({
