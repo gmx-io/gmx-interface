@@ -837,54 +837,57 @@ export const selectOrderEditorIsQuoteUnavailable = createSelector((q) => {
     : q(selectOrderEditorDecreaseAmounts) === undefined;
 });
 
-export const selectOrderEditorPositionOrderError = createSelector((q) => {
-  const order = q(selectOrderEditorOrder);
+export const makeSelectOrderEditorFormError = createSelectorFactory((hasSizeChange: boolean) =>
+  createSelector((q) => {
+    const order = q(selectOrderEditorOrder);
 
-  if (!order || isSwapOrderType(order.orderType)) {
-    return;
-  }
+    if (!order || isSwapOrderType(order.orderType)) {
+      return;
+    }
 
-  if (q(selectOrderEditorIsQuoteUnavailable)) {
-    return t`Unable to calculate this order`;
-  }
+    if (q(selectOrderEditorIsQuoteUnavailable)) {
+      return t`Unable to calculate this order`;
+    }
 
-  const positionOrder = order as PositionOrderInfo;
+    const positionOrder = order as PositionOrderInfo;
 
-  const markPrice = q(selectOrderEditorMarkPrice);
-  const sizeDeltaUsd = q(selectOrderEditorSizeDeltaUsd);
-  const triggerPrice = q(selectOrderEditorTriggerPrice);
-  const acceptablePrice = q(selectOrderEditorAcceptablePrice);
-  const existingPosition = q(selectOrderEditorExistingPosition);
-  const nextPositionValuesForIncrease = q(selectOrderEditorNextPositionValuesWithoutPnlForIncrease);
-  const maxAllowedLeverage = q(selectOrderEditorMaxAllowedLeverage);
-  const marginDepositProjections = q(selectOrderEditorMarginDepositProjections);
-  let unpaidCostUsd: bigint | undefined;
-  // with an editable receive mode the projection settles the mode that will be signed, as in the max leverage check
-  if (q(selectOrderEditorReceiveTokens)) {
-    const decreaseProjection = q(selectOrderEditorDecreaseProjection);
-    unpaidCostUsd = decreaseProjection?.marginState ? decreaseProjection.decreaseAmounts.unpaidCostUsd : undefined;
-  } else {
-    unpaidCostUsd = q(
-      makeSelectOrderDecreaseRemainingPositionMarginState(order.key, triggerPrice, sizeDeltaUsd)
-    )?.unpaidCostUsd;
-  }
+    const markPrice = q(selectOrderEditorMarkPrice);
+    const sizeDeltaUsd = q(selectOrderEditorSizeDeltaUsd);
+    const triggerPrice = q(selectOrderEditorTriggerPrice);
+    const acceptablePrice = q(selectOrderEditorAcceptablePrice);
+    const existingPosition = q(selectOrderEditorExistingPosition);
+    const nextPositionValuesForIncrease = q(selectOrderEditorNextPositionValuesWithoutPnlForIncrease);
+    const maxAllowedLeverage = q(selectOrderEditorMaxAllowedLeverage);
+    const marginDepositProjections = q(selectOrderEditorMarginDepositProjections);
+    let unpaidCostUsd: bigint | undefined;
+    // with an editable receive mode the projection settles the mode that will be signed, as in the max leverage check
+    if (q(selectOrderEditorReceiveTokens)) {
+      const decreaseProjection = q(selectOrderEditorDecreaseProjection);
+      unpaidCostUsd = decreaseProjection?.marginState ? decreaseProjection.decreaseAmounts.unpaidCostUsd : undefined;
+    } else {
+      unpaidCostUsd = q(
+        makeSelectOrderDecreaseRemainingPositionMarginState(order.key, triggerPrice, sizeDeltaUsd)
+      )?.unpaidCostUsd;
+    }
 
-  return getPositionOrderError({
-    positionOrder,
-    markPrice,
-    sizeDeltaUsd,
-    triggerPrice,
-    acceptablePrice,
-    existingPosition,
-    nextPositionValuesForIncrease,
-    maxAllowedLeverage,
-    resultingPositionMarginState: q(selectOrderEditorIncreaseResultingPositionMarginState),
-    isResultingPositionCheckBlocking: q(selectOrderEditorIsIncreaseExecutableNow),
-    marginDepositNextLiqPrice: marginDepositProjections?.nextLiqPrice,
-    isCostUnpayable: (unpaidCostUsd ?? 0n) > 0n,
-    decreasePositionSwapType: q(selectOrderEditorDecreasePositionSwapType),
-  });
-});
+    return getPositionOrderError({
+      positionOrder,
+      hasSizeChange,
+      markPrice,
+      sizeDeltaUsd,
+      triggerPrice,
+      acceptablePrice,
+      existingPosition,
+      nextPositionValuesForIncrease,
+      maxAllowedLeverage,
+      resultingPositionMarginState: q(selectOrderEditorIncreaseResultingPositionMarginState),
+      isResultingPositionCheckBlocking: q(selectOrderEditorIsIncreaseExecutableNow),
+      marginDepositNextLiqPrice: marginDepositProjections?.nextLiqPrice,
+      isCostUnpayable: (unpaidCostUsd ?? 0n) > 0n,
+      decreasePositionSwapType: q(selectOrderEditorDecreasePositionSwapType),
+    });
+  })
+);
 
 export const selectOrderEditorTpSlLiqPriceWarning = createSelector((q) => {
   const order = q(selectOrderEditorOrder);

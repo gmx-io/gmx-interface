@@ -54,6 +54,29 @@ export function getPositionCloseSizeDeltaUsdForPayload(sizeDeltaUsd: bigint, isF
   return isFullClose ? FULL_POSITION_CLOSE_SIZE_DELTA_USD : sizeDeltaUsd;
 }
 
+export function getEditedOrderSizeDeltaUsd({
+  order,
+  inputSizeUsd,
+  positionSizeUsd,
+  isMaxSelected,
+}: {
+  order: Pick<OrderInfo, "orderType" | "sizeDeltaUsd">;
+  inputSizeUsd: bigint;
+  positionSizeUsd: bigint | undefined;
+  isMaxSelected: boolean;
+}) {
+  if (!isTriggerDecreaseOrderType(order.orderType)) return inputSizeUsd;
+
+  const isFullClose = inputSizeUsd > 0n && isFullPositionCloseSizeDeltaUsd(inputSizeUsd, positionSizeUsd);
+  if (isMaxSelected && isFullClose) return FULL_POSITION_CLOSE_SIZE_DELTA_USD;
+
+  if (inputSizeUsd === getPositionCloseSizeDeltaUsdForDisplay(order.sizeDeltaUsd, positionSizeUsd)) {
+    return order.sizeDeltaUsd;
+  }
+
+  return getPositionCloseSizeDeltaUsdForPayload(inputSizeUsd, isFullClose);
+}
+
 export function isTriggerBeyondLiquidation({
   triggerPrice,
   liquidationPrice,

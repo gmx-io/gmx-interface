@@ -26,7 +26,7 @@ import {
   selectOrderEditorDecreasePositionSwapType,
   selectOrderEditorExecutionFee,
   selectOrderEditorIsReceiveSeparated,
-  selectOrderEditorPositionOrderError,
+  makeSelectOrderEditorFormError,
   selectOrderEditorReceiveOutputs,
 } from "../orderEditorSelectors";
 
@@ -224,16 +224,22 @@ describe("order editor receive mode PRO-4070", () => {
     if (p.noPosition) expect(selectOrderEditorReceiveOutputs(state)).toEqual([]);
     expect(selectOrderEditorIsReceiveSeparated(state)).toBe(p.separated ?? p.mode === NoSwap);
     expect(selectOrderEditorDecreasePositionSwapType(state)).toBe(sentMode);
-    expect(selectOrderEditorPositionOrderError(state)).toEqual(isNoChange ? noChange : undefined);
+    expect(makeSelectOrderEditorFormError(false)(state)).toEqual(isNoChange ? noChange : undefined);
     expect(gas(state) - gas(makeState({ ...p, separated: undefined }))).toBe(extraSwaps * MOCK_GAS_LIMITS.singleSwap);
+  });
+
+  it("allows Max alone to convert an exact-size fixed stop to full close TRD-306", () => {
+    const state = makeState({ mode: NoSwap, ...SL, size: 2000 });
+    expect(makeSelectOrderEditorFormError(false)(state)).toEqual(noChange);
+    expect(makeSelectOrderEditorFormError(true)(state)).toBeUndefined();
   });
 
   it("still checks a new trigger or size against the mark for a pending take-profit", () => {
     const order = { mode: NoSwap, noPosition: true, trigger: 1900, separated: false };
     const editedPrice = makeState(order);
     editedPrice.orderEditor.triggerPriceInputValue = "1950";
-    expect(selectOrderEditorPositionOrderError(editedPrice)).toMatch(/above mark price/);
-    expect(selectOrderEditorPositionOrderError(makeState({ ...order, orderSize: USD_200, size: 100 }))).toMatch(
+    expect(makeSelectOrderEditorFormError(false)(editedPrice)).toMatch(/above mark price/);
+    expect(makeSelectOrderEditorFormError(false)(makeState({ ...order, orderSize: USD_200, size: 100 }))).toMatch(
       /above mark price/
     );
   });

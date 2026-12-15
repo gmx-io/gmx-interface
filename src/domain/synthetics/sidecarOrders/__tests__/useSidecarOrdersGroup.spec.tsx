@@ -47,7 +47,7 @@ import {
 const usd = (value: number) => expandDecimals(value, USD_DECIMALS);
 const POSITION_SIZE_USD = usd(2000);
 const oldOrder = { key: "0xold" } as PositionOrderInfo;
-const newOrder = { key: "0xnew" } as PositionOrderInfo;
+const newOrder = { key: "0xnew", triggerPrice: usd(120) } as PositionOrderInfo;
 
 const keepEntry = (entry: SidecarSlTpOrderEntry) => entry;
 
@@ -152,6 +152,13 @@ describe("useSidecarOrdersGroup carryOver", () => {
       initialEntries: newPositionOrderEntries,
       keepTypedPrice: true,
       expected: { price: "120", txnType: null, orderKey: "0xnew", sizeUsd: POSITION_SIZE_USD },
+    },
+    {
+      name: "keeps the typed price when the same order refreshes its coverage",
+      entry: makeEntry({ price: "110", txnType: "update", order: { ...newOrder, sizeDeltaUsd: usd(2500) } }),
+      initialEntries: newPositionOrderEntries,
+      keepTypedPrice: true,
+      expected: { price: "110", txnType: "update", orderKey: "0xnew", sizeUsd: POSITION_SIZE_USD },
     },
     {
       name: "clears a typed price after a market change",

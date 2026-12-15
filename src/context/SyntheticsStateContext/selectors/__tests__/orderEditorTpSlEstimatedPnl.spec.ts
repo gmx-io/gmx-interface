@@ -9,7 +9,7 @@ import { OrderType, PositionOrderInfo } from "sdk/utils/orders/types";
 import type { PositionInfo } from "sdk/utils/positions/types";
 
 import {
-  selectOrderEditorPositionOrderError,
+  makeSelectOrderEditorFormError,
   selectOrderEditorTpSlEstimatedPnl,
   selectOrderEditorTriggerPrice,
 } from "../orderEditorSelectors";
@@ -132,7 +132,7 @@ describe("selectOrderEditorTpSlEstimatedPnl", () => {
     const state = makeState(position, order, triggerPriceInputValue, "5000");
 
     expect(selectOrderEditorTpSlEstimatedPnl(state)).toBeUndefined();
-    expect(selectOrderEditorPositionOrderError(state)).toBe(error);
+    expect(makeSelectOrderEditorFormError(false)(state)).toBe(error);
   });
 });
 

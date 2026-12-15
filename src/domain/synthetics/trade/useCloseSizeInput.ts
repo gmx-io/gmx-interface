@@ -20,6 +20,7 @@ interface UseCloseSizeInputReturn {
   closeSizeInput: string;
   closeSizeUsd: bigint;
   closePercentage: number;
+  isMaxSelected: boolean;
   showSizeInTokens: boolean;
   tokenLabel: string;
   inputDecimals: number;
@@ -235,6 +236,7 @@ export function useCloseSizeInput({
     closeSizeInput,
     closeSizeUsd,
     closePercentage,
+    isMaxSelected: trackedPercentage === 100,
     showSizeInTokens,
     tokenLabel,
     inputDecimals,

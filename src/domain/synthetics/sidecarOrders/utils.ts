@@ -83,14 +83,30 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
   initialEntries: T[];
   keepTypedPrice: boolean;
 }): T[] {
+  if (!keepTypedPrice) return initialEntries;
+
+  if (initialEntries.some((entry) => entry.order)) {
+    return initialEntries.map((initialEntry) => {
+      const order = initialEntry.order;
+      if (!order) return initialEntry;
+
+      const edited = entries.find((entry) => entry.order?.key === order.key && entry.txnType === "update");
+      if (
+        edited?.order?.triggerPrice === order.triggerPrice &&
+        edited?.price.input &&
+        edited.price.value !== order.triggerPrice
+      ) {
+        return { ...initialEntry, price: edited.price, txnType: "update" };
+      }
+      return initialEntry;
+    });
+  }
+
   const [initialEntry] = initialEntries;
   const typedEntry = entries.find(
     (entry) => (entry.txnType === "create" || entry.txnType === "update") && entry.price.input
   );
-
-  if (!keepTypedPrice || !typedEntry || !initialEntry || initialEntries.some((entry) => entry.order)) {
-    return initialEntries;
-  }
+  if (!typedEntry || !initialEntry) return initialEntries;
 
   return [{ ...initialEntry, price: typedEntry.price, txnType: "create" }];
 }

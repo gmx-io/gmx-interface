@@ -51,7 +51,7 @@ import {
   selectOrderEditorIsIncreaseExecutableNow,
   selectOrderEditorNextPositionValuesWithoutPnlForIncrease,
   selectOrderEditorPositionKey,
-  selectOrderEditorPositionOrderError,
+  makeSelectOrderEditorFormError,
   selectOrderEditorIsQuoteUnavailable,
   selectOrderEditorTpSlEstimatedPnl,
   selectOrderEditorTpSlLiqPriceWarning,
@@ -122,8 +122,7 @@ import { TokensRatioAndSlippage } from "domain/tokens";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
   getPositionCloseSizeDeltaUsdForDisplay,
-  getPositionCloseSizeDeltaUsdForPayload,
-  isFullPositionCloseSizeDeltaUsd,
+  getEditedOrderSizeDeltaUsd,
 } from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
@@ -211,7 +210,6 @@ export function OrderEditor(p: Props) {
   const isMarginDeposit = isMarginDepositOrder(p.order);
 
   const sizeDeltaUsd = useSelector(selectOrderEditorSizeDeltaUsd);
-  const positionOrderError = useSelector(selectOrderEditorPositionOrderError);
   const isQuoteUnavailable = useSelector(selectOrderEditorIsQuoteUnavailable);
   const triggerPrice = useSelector(selectOrderEditorTriggerPrice);
   const liqPriceWarning = useSelector(selectOrderEditorTpSlLiqPriceWarning);
@@ -341,6 +339,16 @@ export function OrderEditor(p: Props) {
     indexToken: positionIndexToken,
     onCloseSizeUsdChange: isTriggerDecrease ? setSizeInputValue : undefined,
   });
+
+  const updateSizeDeltaUsd = isMarginDeposit
+    ? 0n
+    : getEditedOrderSizeDeltaUsd({
+        order: p.order,
+        inputSizeUsd: isTriggerDecrease ? closeSize.closeSizeUsd : sizeDeltaUsd ?? p.order.sizeDeltaUsd,
+        positionSizeUsd: existingPosition?.sizeInUsd,
+        isMaxSelected: closeSize.isMaxSelected,
+      });
+  const positionOrderError = useSelector(makeSelectOrderEditorFormError(updateSizeDeltaUsd !== p.order.sizeDeltaUsd));
 
   const findSwapPath = useSelector(selectOrderEditorFindSwapPath);
 
@@ -528,19 +536,6 @@ export function OrderEditor(p: Props) {
       };
     } else {
       const positionOrder = p.order as PositionOrderInfo;
-      const nextSizeDeltaUsd = isTriggerDecrease ? closeSize.closeSizeUsd : sizeDeltaUsd ?? positionOrder.sizeDeltaUsd;
-      const keepStoredSize =
-        isTriggerDecrease &&
-        nextSizeDeltaUsd ===
-          getPositionCloseSizeDeltaUsdForDisplay(positionOrder.sizeDeltaUsd, existingPosition?.sizeInUsd);
-      const isFullClose =
-        isTriggerDecrease && isFullPositionCloseSizeDeltaUsd(nextSizeDeltaUsd, existingPosition?.sizeInUsd);
-      const updateSizeDeltaUsd = isMarginDeposit
-        ? 0n
-        : keepStoredSize
-          ? positionOrder.sizeDeltaUsd
-          : getPositionCloseSizeDeltaUsdForPayload(nextSizeDeltaUsd, isFullClose);
-
       return {
         createOrderParams: [],
         updateOrderParams: [
@@ -565,20 +560,17 @@ export function OrderEditor(p: Props) {
       };
     }
   }, [
-    closeSize.closeSizeUsd,
+    updateSizeDeltaUsd,
     isQuoteUnavailable,
     signer,
     tokensData,
     executionFee?.gasLimit,
     marketsInfoData,
     p.order,
-    existingPosition,
-    isMarginDeposit,
     isTriggerDecrease,
     swapTriggerPrice,
     triggerPrice,
     chainId,
-    sizeDeltaUsd,
     acceptablePrice,
     minOutputAmount,
     decreasePositionSwapType,
@@ -1091,7 +1083,11 @@ export function OrderEditor(p: Props) {
                       ? closeSize.setMaxCloseSize
                       : undefined
                   }
-                  isMaxSelected={sizeUsd === positionSize}
+                  isMaxSelected={
+                    isTriggerDecrease
+                      ? updateSizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD
+                      : sizeUsd === positionSize
+                  }
                   maxDecimals={isTriggerDecrease ? closeSize.inputDecimals : USD_DECIMALS}
                 >
                   {isTriggerDecrease && existingPosition ? (

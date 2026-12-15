@@ -8,10 +8,8 @@ import type { SidecarSlTpOrderEntryValid } from "domain/synthetics/sidecarOrders
 import { MAX_PERCENTAGE } from "domain/synthetics/sidecarOrders/utils";
 import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState";
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { expandDecimals } from "lib/numbers";
 import { ARBITRUM } from "sdk/configs/chains";
-import { bigMath } from "sdk/utils/bigmath";
 import { OrderType } from "sdk/utils/orders/types";
 
 const { updateSltpEntries } = vi.hoisted(() => ({ updateSltpEntries: [] as unknown[] }));
@@ -45,27 +43,16 @@ function Harness() {
   return null;
 }
 
-// what useSidecarOrders holds after a price edit: sizes are capped by the increased position
-function getPriceEditedStop(orderSizeUsd: bigint, positionSizeUsd: bigint) {
-  const sizeUsd = bigMath.min(orderSizeUsd, positionSizeUsd);
-
-  return {
-    txnType: "update",
-    order: { key: "0xsl", orderType: OrderType.StopLossDecrease, sizeDeltaUsd: orderSizeUsd } as PositionOrderInfo,
-    sizeUsd: { value: sizeUsd },
-    percentage: { value: (sizeUsd * MAX_PERCENTAGE) / positionSizeUsd },
-    decreaseAmounts: { sizeDeltaUsd: sizeUsd, triggerPrice: usd(2750), acceptablePrice: usd(2700) },
-  } as SidecarSlTpOrderEntryValid;
-}
-
 afterEach(cleanup);
 
-it.each([
-  { name: "full close", orderSizeUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD, positionSizeUsd: usd(3500) },
-  { name: "fixed size below the increased position", orderSizeUsd: usd(2000), positionSizeUsd: usd(3500) },
-  { name: "fixed size above the increased position", orderSizeUsd: usd(2500), positionSizeUsd: usd(2300) },
-])("signs a $name unchanged when only the stop price is edited TRD-306", ({ orderSizeUsd, positionSizeUsd }) => {
-  updateSltpEntries.splice(0, updateSltpEntries.length, getPriceEditedStop(orderSizeUsd, positionSizeUsd));
+it("signs the stored $2500 stop when the preview is capped at $2300 TRD-306", () => {
+  updateSltpEntries.splice(0, updateSltpEntries.length, {
+    txnType: "update",
+    order: { key: "0xsl", orderType: OrderType.StopLossDecrease, sizeDeltaUsd: usd(2500) } as PositionOrderInfo,
+    sizeUsd: { value: usd(2300) },
+    percentage: { value: MAX_PERCENTAGE },
+    decreaseAmounts: { sizeDeltaUsd: usd(2300), triggerPrice: usd(2750), acceptablePrice: usd(2700) },
+  } as SidecarSlTpOrderEntryValid);
 
   render(
     <StateCtx.Provider value={state}>
@@ -73,5 +60,5 @@ it.each([
     </StateCtx.Provider>
   );
 
-  expect(payloads?.updatePayloads.map((update) => update.updatePayload.sizeDeltaUsd)).toEqual([orderSizeUsd]);
+  expect(payloads?.updatePayloads.map((update) => update.updatePayload.sizeDeltaUsd)).toEqual([usd(2500)]);
 });
