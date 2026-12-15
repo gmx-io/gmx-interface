@@ -8079,6 +8079,7 @@ msgid "Your funds are safe in LayerZero on the destination chain. Retry the rece
 msgstr "Ваши средства в безопасности в LayerZero в целевой сети. Повторите транзакцию получения в LayerZero Scan или обратитесь в службу поддержки."
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Pending"
 msgstr "Ожидает"
 

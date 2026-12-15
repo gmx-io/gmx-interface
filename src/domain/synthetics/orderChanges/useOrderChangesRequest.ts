@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 
 import { tryGetContract } from "config/contracts";
 import { useSyntheticsEvents } from "context/SyntheticsEvents/SyntheticsEventsProvider";
+import { metrics } from "lib/metrics";
 import { useMulticall } from "lib/multicall";
 import type { ContractCallConfig } from "lib/multicall/types";
 import { CONFIG_UPDATE_INTERVAL, FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
@@ -16,7 +17,11 @@ import {
   pendingOrderChangeKey,
   updateOrderFeatureDisabledKey,
 } from "sdk/configs/dataStore";
-import type { OrderChangeConfig, PendingOrderChangesData } from "sdk/utils/orderChanges/types";
+import {
+  PendingOrderChangeKind,
+  type OrderChangeConfig,
+  type PendingOrderChangesData,
+} from "sdk/utils/orderChanges/types";
 import { DELAYED_ORDER_TYPES, isDelayedOrderType, parsePendingOrderChange } from "sdk/utils/orderChanges/utils";
 import { isTwapOrder } from "sdk/utils/orders";
 import type { Order, OrdersInfoData } from "sdk/utils/orders/types";
@@ -136,6 +141,10 @@ export function useOrderChangesRequest(
           triggerPrice: read("triggerPrice"),
         });
 
+        if (change?.kind === PendingOrderChangeKind.Unknown) {
+          reportUnknownPendingOrderChange(orderKey, read("kind"));
+        }
+
         if (change) {
           result[orderKey] = change;
         }
@@ -176,6 +185,18 @@ export function useOrderChangesRequest(
     () => ({ config, pendingOrderChanges, mutatePendingOrderChanges: () => void mutate() }),
     [config, mutate, pendingOrderChanges]
   );
+}
+
+const reportedUnknownChanges = new Set<string>();
+
+// pending changes are read every few seconds: one report per order and kind
+function reportUnknownPendingOrderChange(orderKey: string, kind: bigint) {
+  const id = `${orderKey}:${kind}`;
+
+  if (!reportedUnknownChanges.has(id)) {
+    reportedUnknownChanges.add(id);
+    metrics.pushError(new Error(`Unknown pending order change kind ${kind}`), "orderChanges", { orderKey });
+  }
 }
 
 function filterByOrderKeys(pendingOrderChanges: PendingOrderChangesData, orderKeys: string[]) {

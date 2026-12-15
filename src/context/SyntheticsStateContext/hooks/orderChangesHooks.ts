@@ -97,7 +97,7 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
     const orderTypes =
       "orders" in order && order.isTwap ? order.orders.map((part) => part.orderType) : [order.orderType];
     const orderTypeName = getNameByOrderType(order.orderType, order.isTwap);
-    const isPaused = (kind: PendingOrderChange["kind"]) =>
+    const isPaused = (kind: PendingOrderChangeKind.Cancel | PendingOrderChangeKind.Update) =>
       orderTypes.some((orderType) => getIsOrderChangePaused({ config, orderType, kind }));
 
     return {
@@ -110,8 +110,9 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
     };
   }, [config, order, pendingChange]);
 
+  // the app cannot finish a change of a kind it does not know
   const finishLabel =
-    pendingChange && status === PendingOrderChangeStatus.Ready
+    pendingChange && pendingChange.kind !== PendingOrderChangeKind.Unknown && status === PendingOrderChangeStatus.Ready
       ? getFinishOrderChangeLabel(pendingChange.kind)
       : undefined;
 
@@ -128,6 +129,7 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
       .filter(
         (change): change is PendingOrderChange =>
           change !== undefined &&
+          change.kind !== PendingOrderChangeKind.Unknown &&
           getPendingOrderChangeStatus({ effectiveTime: change.effectiveTime, maxOraclePriceAge, nowInSeconds }) ===
             PendingOrderChangeStatus.Ready
       );

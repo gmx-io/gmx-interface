@@ -135,6 +135,21 @@ describe("useOrderChangeUiState", () => {
     });
   });
 
+  it("blocks an order with a change of unknown kind and never offers to finish it", () => {
+    vi.setSystemTime(Number(EFFECTIVE_TIME + 400n) * 1000);
+    const unknown = change(LIMIT_KEY, { kind: PendingOrderChangeKind.Unknown });
+    setState({ order: LIMIT_ORDER, pendingOrderChanges: { [LIMIT_KEY]: unknown } });
+
+    expect(renderUiState(LIMIT_ORDER).current).toMatchObject({
+      label: "Pending",
+      description: "A change is already pending for this order",
+      editDisabledReason: "A change is already pending for this order",
+      cancelDisabledReason: "A change is already pending for this order",
+      finishLabel: undefined,
+      readyChanges: [],
+    });
+  });
+
   it("blocks only the paused kind of change", () => {
     setState({ order: LIMIT_ORDER, config: { ...CONFIG, pausedCancelOrderTypes: [OrderType.LimitDecrease] } });
 

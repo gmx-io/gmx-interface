@@ -66,10 +66,21 @@ export function parsePendingOrderChange(
   orderKey: string,
   raw: { kind: bigint; effectiveTime: bigint; sizeDeltaUsd: bigint; triggerPrice: bigint }
 ): PendingOrderChange | undefined {
+  if (raw.kind === BigInt(PendingOrderChangeKind.None)) {
+    return undefined;
+  }
+
   const kind = Number(raw.kind);
 
   if (kind !== PendingOrderChangeKind.Cancel && kind !== PendingOrderChangeKind.Update) {
-    return undefined;
+    // a newer handler's change the app does not know: the handler refuses another change while it is pending
+    return {
+      orderKey,
+      kind: PendingOrderChangeKind.Unknown,
+      effectiveTime: raw.effectiveTime,
+      sizeDeltaUsd: 0n,
+      triggerPrice: 0n,
+    };
   }
 
   return {

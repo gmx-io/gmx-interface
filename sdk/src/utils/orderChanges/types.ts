@@ -5,11 +5,13 @@ export enum PendingOrderChangeKind {
   None = 0,
   Cancel = 1,
   Update = 2,
+  // not a contract value: a kind the app does not know, which still blocks the order (gmsol's pending_change above 2)
+  Unknown = -1,
 }
 
 export type PendingOrderChange = {
   orderKey: string;
-  kind: PendingOrderChangeKind.Cancel | PendingOrderChangeKind.Update;
+  kind: PendingOrderChangeKind.Cancel | PendingOrderChangeKind.Update | PendingOrderChangeKind.Unknown;
   effectiveTime: bigint;
   // requested values of an update in contract units, zero for a cancel; the UI shows only these
   sizeDeltaUsd: bigint;

@@ -25,6 +25,10 @@ export function getPendingOrderChangeLabel({
   kind: PendingOrderChange["kind"];
   status: PendingOrderChangeStatus;
 }) {
+  if (kind === PendingOrderChangeKind.Unknown) {
+    return t`Pending`;
+  }
+
   const isCancel = kind === PendingOrderChangeKind.Cancel;
 
   if (status === PendingOrderChangeStatus.Ready) {
@@ -68,6 +72,10 @@ export function getPendingOrderChangeDescription({
   change: PendingOrderChange;
   status: PendingOrderChangeStatus;
 }) {
+  if (change.kind === PendingOrderChangeKind.Unknown) {
+    return getOrderChangePendingMessage();
+  }
+
   const isCancel = change.kind === PendingOrderChangeKind.Cancel;
 
   if (status === PendingOrderChangeStatus.Ready) {

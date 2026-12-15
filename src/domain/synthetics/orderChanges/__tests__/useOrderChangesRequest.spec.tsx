@@ -19,6 +19,9 @@ import type { OrdersInfoData } from "sdk/utils/orders/types";
 
 import { type OrderChangesResult, useOrderChangesRequest } from "../useOrderChangesRequest";
 
+const pushError = vi.hoisted(() => vi.fn());
+
+vi.mock("lib/metrics", () => ({ metrics: { pushError } }));
 vi.mock("lib/multicall", () => ({ useMulticall: vi.fn() }));
 vi.mock("context/SyntheticsEvents/SyntheticsEventsProvider", () => ({
   useSyntheticsEvents: () => ({ orderStatuses: {} }),
@@ -138,6 +141,29 @@ describe("useOrderChangesRequest", () => {
       effectiveTime: 2000n,
     });
     expect(readKeys).not.toContain(pendingOrderChangeKey(MARKET_KEY, "kind"));
+  });
+
+  it("keeps a change of a kind the app does not know pending and reports it once", () => {
+    mockDataStore({
+      [ORDER_CHANGE_DELAY_KEY]: 300n,
+      [pendingOrderChangeKey(LIMIT_KEY, "kind")]: 3n,
+      [pendingOrderChangeKey(LIMIT_KEY, "effectiveTime")]: 1000n,
+      [pendingOrderChangeKey(LIMIT_KEY, "triggerPrice")]: 5n,
+    });
+
+    for (let poll = 0; poll < 2; poll++) {
+      expect(readOrderChanges().pendingOrderChanges).toEqual({
+        [LIMIT_KEY]: {
+          orderKey: LIMIT_KEY,
+          kind: PendingOrderChangeKind.Unknown,
+          effectiveTime: 1000n,
+          sizeDeltaUsd: 0n,
+          triggerPrice: 0n,
+        },
+      });
+    }
+    expect(pushError).toHaveBeenCalledTimes(1);
+    expect(pushError).toHaveBeenCalledWith(expect.any(Error), "orderChanges", { orderKey: LIMIT_KEY });
   });
 
   it("keeps reading a change requested before the delay was set back to 0", () => {
