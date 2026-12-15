@@ -36,12 +36,8 @@ export default function usePagination<T>(
 ) {
   const total = totalItems ?? items.length;
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [totalPages, setTotalPages] = useState<number>(Math.ceil(total / size));
+  const totalPages = Math.ceil(total / size);
   const prevPaginationKey = usePrevious(paginationKey);
-
-  useEffect(() => {
-    setTotalPages(Math.ceil(total / size));
-  }, [size, total]);
 
   useEffect(() => {
     if (paginationKey !== prevPaginationKey) {
