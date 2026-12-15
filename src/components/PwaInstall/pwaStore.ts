@@ -12,8 +12,6 @@ export type NudgeMemory = {
   hiddenUntil: number | null;
 };
 
-export type NotificationsState = "off" | "on" | "blocked";
-
 type PersistedState = {
   installCard: NudgeMemory;
   notificationsOffer: NudgeMemory;
@@ -23,21 +21,16 @@ type PersistedState = {
   /** When the welcome card first showed in the installed app. It shows during that first launch only. */
   welcomeShownAt: number | null;
   isWelcomeClosed: boolean;
-  /**
-   * Placeholder for the Notifications tab's state (useNotificationsContext): the offer shows only while that
-   * status is "notAsked"; "blocked" (the person refused the browser's prompt) ends the offer for good.
-   */
-  notifications: NotificationsState;
-  /** Placeholder count of positions opened on Arbitrum. The build task takes it from the connected account's history. */
-  arbitrumPositionsOpened: number;
 };
 
 /** Reset when the page reloads and when the connected account changes. */
 type SessionState = {
   /** An order executed in this session for the connected account, or a return visit by someone who traded before. */
   hasCompletedTrade: boolean;
-  /** A position opened on Arbitrum in this session for the connected account. */
-  hasOpenArbitrumPosition: boolean;
+  /** Order keys of the positions the connected account opened on Arbitrum in this session. */
+  arbitrumPositionsOpenedThisSession: string[];
+  /** "Turn on notifications" on the offer was tapped; set to "running" once the turn-on starts, cleared when it ends. */
+  offerTurnOn: "requested" | "running" | undefined;
   /** A nudge was closed or acted on in this session, so no other nudge follows until the next session. */
   isNudgeDoneThisSession: boolean;
   /** The first launch's session, in which the welcome card stays until closed. */
@@ -58,13 +51,12 @@ const DEFAULT_PERSISTED: PersistedState = {
   hasInstalled: false,
   welcomeShownAt: null,
   isWelcomeClosed: false,
-  notifications: "off",
-  arbitrumPositionsOpened: 0,
 };
 
 export const DEFAULT_SESSION: SessionState = {
   hasCompletedTrade: false,
-  hasOpenArbitrumPosition: false,
+  arbitrumPositionsOpenedThisSession: [],
+  offerTurnOn: undefined,
   isNudgeDoneThisSession: false,
   isWelcomeSessionActive: false,
   isInstallSheetOpen: false,
@@ -90,8 +82,6 @@ function writePersisted(state: PwaState) {
       hasInstalled: state.hasInstalled,
       welcomeShownAt: state.welcomeShownAt,
       isWelcomeClosed: state.isWelcomeClosed,
-      notifications: state.notifications,
-      arbitrumPositionsOpened: state.arbitrumPositionsOpened,
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
   } catch {

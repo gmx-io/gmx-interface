@@ -22,7 +22,6 @@ import {
   dismissInstallCard,
   dismissNotificationsOffer,
   startInstall,
-  turnOnNotifications,
 } from "./pwaActions";
 import { PwaCardHeader, PwaFloatingCard } from "./PwaCard";
 import { getIsAndroidUserAgent, PwaPlatform } from "./pwaPlatform";
@@ -104,7 +103,7 @@ export function CopyLinkCard({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function NotificationsOfferCard() {
+export function NotificationsOfferCard({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <PwaFloatingCard qa="pwa-notifications-offer">
       <PwaCardHeader
@@ -115,7 +114,7 @@ export function NotificationsOfferCard() {
         }
         onClose={dismissNotificationsOffer}
       />
-      <Button variant="primary" size="medium" className="w-full" onClick={turnOnNotifications}>
+      <Button variant="primary" size="medium" className="w-full" onClick={onTurnOn}>
         <Trans>Turn on notifications</Trans>
       </Button>
     </PwaFloatingCard>
@@ -123,13 +122,12 @@ export function NotificationsOfferCard() {
 }
 
 export function NotificationsOnCard() {
-  const { setIsSettingsVisible } = useSettings();
+  const { openSettingsTab } = useSettings();
 
-  // Build task: open Settings on the Notifications tab (openSettingsTab("notifications")).
   const handleOpenSettings = useCallback(() => {
     closeNotificationsOnCard();
-    setIsSettingsVisible(true);
-  }, [setIsSettingsVisible]);
+    openSettingsTab("notifications", "notificationsOffer");
+  }, [openSettingsTab]);
 
   return (
     <PwaFloatingCard qa="pwa-notifications-on">

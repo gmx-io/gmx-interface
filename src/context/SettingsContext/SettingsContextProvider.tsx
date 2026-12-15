@@ -52,7 +52,7 @@ export type BuySellIconsMode = "off" | "current" | "all";
 export type SettingsTab = "trading" | "display" | "notifications" | "debug";
 
 /** Where Settings opened from, when not from a Settings button. */
-export type SettingsTabSource = "walletMenu" | "gmxAccountModal";
+export type SettingsTabSource = "walletMenu" | "gmxAccountModal" | "notificationsOffer";
 
 export type SettingsTabRequest = { tab: SettingsTab; source?: SettingsTabSource };
 
