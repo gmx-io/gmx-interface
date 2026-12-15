@@ -65,6 +65,7 @@ import { isContractsV2_2_1 } from "sdk/configs/contracts";
 import { getWrappedToken } from "sdk/configs/tokens";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
 import { getByKey } from "sdk/utils/objects";
+import { isDelayedOrderType } from "sdk/utils/orderChanges/utils";
 import { getCollateralAmountInIndexTokens } from "sdk/utils/positions";
 import { getIsIncreaseOrderExecutableNow } from "sdk/utils/prices";
 import type { UserReferralInfo } from "sdk/utils/referrals/types";
@@ -100,6 +101,7 @@ import {
   selectUiFlags,
   selectUserReferralInfo,
 } from "./globalSelectors";
+import { selectOrderChangeApplyFee } from "./orderChangesSelectors";
 import {
   makeSelectOrderDecreaseRemainingPositionMarginState,
   makeSelectOrderExistingPosition,
@@ -761,10 +763,14 @@ export const selectOrderEditorExecutionFee = createSelector((q) => {
 export const selectOrderEditorAdditionalExecutionFee = createSelector((q) => {
   const order = q(selectOrderEditorOrder);
   const executionFee = q(selectOrderEditorExecutionFee);
-  if (!order || !executionFee || order.executionFee >= executionFee.feeTokenAmount) return undefined;
+  if (!order || !executionFee) return undefined;
+
+  const applyFee = isDelayedOrderType(order.orderType) ? q(selectOrderChangeApplyFee) ?? 0n : 0n;
+  const requiredFee = executionFee.feeTokenAmount + applyFee;
+  if (order.executionFee >= requiredFee) return undefined;
 
   const feeToken = executionFee.feeToken;
-  const feeTokenAmount = executionFee.feeTokenAmount - order.executionFee;
+  const feeTokenAmount = requiredFee - order.executionFee;
   const feeTokenData = getTokenData(q(selectTokensData), feeToken.address);
   return {
     feeToken,

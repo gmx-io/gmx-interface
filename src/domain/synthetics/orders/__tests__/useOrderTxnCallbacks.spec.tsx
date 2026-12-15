@@ -119,6 +119,7 @@ const batchParams = buildTriggerOrdersBatch({
     executionGasLimit: 1n,
   })),
   userReferralCode: undefined,
+  orderChangeApplyFee: undefined,
 }).orderBatch.evmTxnParams!;
 
 let callback: ReturnType<ReturnType<typeof useOrderTxnCallbacks>["makeOrderTxnCallback"]>;

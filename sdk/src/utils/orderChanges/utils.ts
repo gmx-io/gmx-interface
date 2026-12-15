@@ -19,6 +19,10 @@ export const DELAYED_ORDER_TYPES: readonly OrderType[] = [
   OrderType.StopLossDecrease,
 ];
 
+// applyOrderUpdate pays its keeper from the order's execution fee and can leave it below the minimum,
+// so an edit tops up this much on top of it; ~391k gas measured on Arbitrum Sepolia
+export const ORDER_CHANGE_APPLY_GAS_LIMIT = 500_000n;
+
 export function isDelayedOrderType(orderType: OrderType): boolean {
   return DELAYED_ORDER_TYPES.includes(orderType);
 }

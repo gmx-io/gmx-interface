@@ -26,7 +26,10 @@ import {
   selectMarketsInfoData,
   selectSrcChainId,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
-import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
+import {
+  selectOrderChangeApplyFee,
+  selectOrderChangeConfig,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import {
   selectBreakdownNetPriceImpactEnabled,
@@ -824,6 +827,7 @@ export function AddTPSLModal({
   const isExpressAvailable = useSelector(selectIsExpressTransactionAvailable);
   const isGmxAccountExpressUnavailable = isGmxAccount && !isExpressAvailable;
 
+  const orderChangeApplyFee = useSelector(selectOrderChangeApplyFee);
   const triggerBatch = useMemo(() => {
     if (
       !account ||
@@ -880,6 +884,7 @@ export function AddTPSLModal({
         },
       ],
       userReferralCode: userReferralInfo?.referralCodeForTxn,
+      orderChangeApplyFee,
     });
   }, [
     position,
@@ -903,6 +908,7 @@ export function AddTPSLModal({
     isGmxAccount,
     isGmxAccountPosition,
     isOrdersLoading,
+    orderChangeApplyFee,
   ]);
 
   const orderBatch = triggerBatch?.orderBatch;
