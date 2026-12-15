@@ -335,7 +335,13 @@ export function TradeHistory(p: Props) {
           <thead>
             <TableTheadTr>
               <TableTh className="w-[16%]">
-                {isSolana ? <Trans>ACTION</Trans> : <ActionFilter value={actionFilter} onChange={setActionFilter} />}
+                {isSolana ? (
+                  <span className="uppercase">
+                    <Trans>Action</Trans>
+                  </span>
+                ) : (
+                  <ActionFilter value={actionFilter} onChange={setActionFilter} />
+                )}
               </TableTh>
               <TableTh className="w-[16%]">
                 <MarketFilterLongShort
