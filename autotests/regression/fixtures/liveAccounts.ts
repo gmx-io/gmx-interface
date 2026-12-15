@@ -13,10 +13,12 @@ import {
 } from "viem";
 import { arbitrum, avalanche } from "viem/chains";
 
+import { abis } from "../../../sdk/src/abis";
 import { getApiUrl } from "../../../sdk/src/configs/api";
 import { getContract } from "../../../sdk/src/configs/contracts";
 import { MARKETS } from "../../../sdk/src/configs/markets";
 import { convertTokenAddress, getToken, getTokens, isValidTokenSafe } from "../../../sdk/src/configs/tokens";
+import { hashData, hashString } from "../../../sdk/src/utils/hash";
 import { HttpClient } from "../../../sdk/src/utils/http/http";
 import { formatBalanceAmount } from "../../../sdk/src/utils/numbers/utils";
 import { fetchApiPositionsInfo } from "../../../sdk/src/utils/positions/api";
@@ -158,7 +160,8 @@ const fields: Record<Exclude<LiveProfile, FinancialProfile>, string> = {
   liquidationBoundary: `positions(limit: 60, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, isLong_eq: true, collateralToken_in: STABLE_TOKENS, sizeInUsd_gt: "${5n * 10n ** 30n}"}) { account positionKey }`,
   liquidationLeverageLong:
     'positions(limit: 40, orderBy: openedAt_ASC, where: {isSnapshot_eq: false, isLong_eq: true, collateralToken_not_in: STABLE_TOKENS, sizeInUsd_gt: "0"}) { account positionKey }',
-  liquidationLeverageShort: `positions(limit: 60, orderBy: unrealizedPriceImpact_DESC, where: {isSnapshot_eq: false, isLong_eq: false, collateralToken_in: STABLE_TOKENS, sizeInUsd_gt: "${250n * 10n ** 30n}"}) { account positionKey }`,
+  liquidationLeverageShort:
+    'positions(limit: 1000, orderBy: sizeInUsd_DESC, where: {isSnapshot_eq: false, isLong_eq: false, market_in: SHORT_EXIT_MARKETS, collateralToken_in: STABLE_TOKENS, sizeInUsd_gt: "0"}) { account positionKey sizeInTokens }',
   liquidationTrackingShort:
     'positions(limit: 40, orderBy: sizeInUsd_DESC, where: {isSnapshot_eq: false, isLong_eq: false, collateralToken_not_in: STABLE_TOKENS, sizeInUsd_gt: "0"}) { account positionKey }',
   keepLeverage:
@@ -240,11 +243,43 @@ export class LiveAccounts {
     return result.data;
   }
 
+  private async rankShortCandidates(rows: Record<string, string | number>[], scan: BoundaryScan) {
+    if (!rows.length) return rows;
+    const field = hashString("PENDING_IMPACT_AMOUNT");
+    const amounts = await scan.rpc.multicall({
+      blockNumber: scan.blockNumber,
+      batchSize: 16_384,
+      contracts: rows.map((row) => ({
+        address: getContract(this.chainId, "DataStore"),
+        abi: abis.DataStore,
+        functionName: "getInt" as const,
+        args: [hashData(["bytes32", "bytes32"], [row.positionKey, field]) as Hex],
+      })),
+    });
+    // Rank by the pending impact per index token. The Reader still measures the actual exit contribution.
+    return rows
+      .flatMap((row, i) => {
+        const amount = amounts[i];
+        if (amount.status === "success" && amount.result >= 0n) {
+          scan.reject("non-negative pending impact");
+          return [];
+        }
+        const size = BigInt(row.sizeInTokens);
+        const priority = amount.status === "success" && size > 0n ? (-amount.result * 10n ** 30n) / size : 0n;
+        return [{ row, priority }];
+      })
+      .sort((a, b) => (a.priority > b.priority ? -1 : a.priority < b.priority ? 1 : 0))
+      .map(({ row }) => row);
+  }
+
   async select(profile: LiveProfile): Promise<LiveAccount> {
     if (profile === "account" || profile === "funding" || profile === "rebate")
       return selectFinancialAccount(this, profile);
+    let scan: BoundaryScan | undefined;
+    let marketSummary = "";
     let pool = this.candidates.get(profile);
-    const fresh = profile === "history" || profile === "claims" || profile === "fees";
+    const fresh =
+      profile === "liquidationLeverageShort" || profile === "history" || profile === "claims" || profile === "fees";
     if (!pool || fresh || Date.now() - Date.parse(pool.at) > 300_000) {
       let selection =
         profile === "glv"
@@ -253,6 +288,20 @@ export class LiveAccounts {
               `where: {glvAddress_in: ${JSON.stringify(readRegressionGlvs(this.chainId))},`
             )
           : fields[profile].replace("TRANSFER_CUTOFF", String(transferCutoff()));
+      if (profile === "liquidationLeverageShort") {
+        const markets = await fetchApiMarketsInfo(this);
+        // Closing a short can improve the balance only when short open interest exceeds long open interest.
+        const eligible = markets.filter(
+          (m) =>
+            m.maxPositionImpactFactorPositive > 0n &&
+            m.positionImpactFactorPositive > 0n &&
+            (m.useOpenInterestInTokensForBalance
+              ? m.shortInterestInTokens > m.longInterestInTokens
+              : m.shortInterestUsd > m.longInterestUsd)
+        );
+        marketSummary = `; short-heavy markets ${eligible.length}/${markets.length}`;
+        selection = selection.replace("SHORT_EXIT_MARKETS", JSON.stringify(eligible.map((m) => m.marketTokenAddress)));
+      }
       if (selection.includes("STABLE_TOKENS")) {
         const stable = getTokens(this.chainId)
           .filter((token) => token.isStable)
@@ -278,7 +327,13 @@ export class LiveAccounts {
             )
           : (result[entities[profile]] as Record<string, string | number>[]);
       assert.ok(Array.isArray(values), "Invalid candidate response");
-      const mapped = values.map(
+      let ranked = values;
+      if (profile === "liquidationLeverageShort") {
+        scan = await beginBoundaryScan(this);
+        marketSummary += `; indexer rows ${values.length}`;
+        ranked = await this.rankShortCandidates(values, scan);
+      }
+      const mapped = ranked.map(
         (row): Candidate => ({
           account: getAddress(
             String(
@@ -333,7 +388,7 @@ export class LiveAccounts {
       };
       this.candidates.set(profile, pool);
     }
-    const scan = isBoundaryProfile(profile) ? await beginBoundaryScan(this) : undefined;
+    if (!scan && isBoundaryProfile(profile)) scan = await beginBoundaryScan(this);
     const deadline = Date.now() + 60_000;
     let lastError: unknown;
     let checked = 0;
@@ -344,10 +399,14 @@ export class LiveAccounts {
       try {
         const code = await (scan?.rpc ?? this.rpc).getCode({ address: row.account, blockNumber: scan?.blockNumber });
         const delegatedEoa = scan && code?.startsWith("0xef0100") && code.length === 48;
-        if (code && code !== "0x" && !delegatedEoa) continue;
+        if (code && code !== "0x" && !delegatedEoa) {
+          scan?.reject("contract account");
+          continue;
+        }
         verified = await this.verify(profile, row, scan);
       } catch (error) {
         if (!scan) throw error;
+        scan.reject("candidate read failed");
         lastError = error;
         continue;
       }
@@ -364,8 +423,11 @@ export class LiveAccounts {
       };
     }
     this.candidates.delete(profile);
+    const diagnostic = scan
+      ? `; rejected ${JSON.stringify(scan.rejections)}; unchecked ${pool.rows.length - checked}`
+      : "";
     throw new Error(
-      `LIVE_DATA_UNAVAILABLE: no current ${profile} account among ${checked} checked indexer candidates on ${this.chainId}; no mock fallback`,
+      `LIVE_DATA_UNAVAILABLE: no current ${profile} account among ${checked} checked indexer candidates on ${this.chainId}${marketSummary}${diagnostic}; no mock fallback`,
       { cause: lastError }
     );
   }
@@ -385,7 +447,8 @@ export class LiveAccounts {
     if (profile === "position" || isBoundaryProfile(profile) || profile === "accrued" || profile === "keepLeverage") {
       const positions = await fetchApiPositionsInfo(this, { address: row.account });
       const position = positions.find((p) => p.contractKey === row.key && p.sizeInUsd > 0n);
-      if (isBoundaryProfile(profile) && scan && position) {
+      if (isBoundaryProfile(profile) && scan) {
+        if (!position) return scan.reject("position closed or absent from API");
         const liquidationBoundary = await findLiquidationBoundary(scan, position, profile);
         return liquidationBoundary ? { position, liquidationBoundary } : undefined;
       }
