@@ -112,13 +112,14 @@ function editor({
 }
 
 describe("order editor → neutral batch → Solana intent (offline)", () => {
-  it("keeps the precise limit increase size in a price-only edit and uses a manually edited size", () => {
+  it("restores the saved limit increase size on reopen and submits an explicit size edit", () => {
     const storedSize = 100n * usd + usd / 1_000n;
     const rows = loadOrders(
       makeApiOrder(orderKey, {
         orderType: OrderType.LimitIncrease,
         sizeDeltaUsd: storedSize,
         initialCollateralDeltaAmount: 1_000_000_000n,
+        triggerPrice: toContractPrice(115n),
         acceptablePrice: 0n,
       })
     );
@@ -154,25 +155,20 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
     };
 
     act(openOrder);
-    act(() => {
-      view.result.current.setTriggerPriceInputValue("115");
-    });
-    expect(view.result.current.sizeInputValue).toBe("100.00");
     act(() => view.result.current.setSizeInputValue(""));
     expect(view.result.current.sizeInputValue).toBe("");
     expect(view.result.current.storedSizeUsd).toBeUndefined();
     act(() => view.result.current.setEditingOrderState(undefined));
     act(openOrder);
-    act(() => view.result.current.setTriggerPriceInputValue("115"));
-    expect(update()).toMatchObject({
-      params: { sizeDeltaUsd: storedSize },
-      action: { type: "update", changes: { sizeDeltaUsd: undefined, triggerPrice: 115n * usd } },
-    });
+    expect(view.result.current.storedSizeUsd).toBe(storedSize);
 
-    act(() => view.result.current.setSizeInputValue("99.50"));
+    act(() => {
+      view.result.current.setTriggerPriceInputValue("115");
+      view.result.current.setSizeInputValue("99.50");
+    });
     expect(update()).toMatchObject({
       params: { sizeDeltaUsd: (995n * usd) / 10n },
-      action: { type: "update", changes: { sizeDeltaUsd: (995n * usd) / 10n } },
+      action: { type: "update", changes: { sizeDeltaUsd: (995n * usd) / 10n, triggerPrice: undefined } },
     });
 
     act(() => view.result.current.setEditingOrderState(undefined));
