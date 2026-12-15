@@ -37,7 +37,7 @@ import {
   useTokensFavorites,
 } from "context/TokensFavoritesContext/TokensFavoritesContextProvider";
 import { PreferredTradeTypePickStrategy } from "domain/synthetics/markets/chooseSuitableMarket";
-import { getTradfiSubtitle } from "domain/synthetics/markets/tradfiSubtitles";
+import { getTradfiAssetInfo } from "domain/synthetics/markets/tradfiAssetInfo";
 import { useMarketsListingDates } from "domain/synthetics/markets/useMarketsListingDates";
 import { getMarketBaseName, getMarketPoolName } from "domain/synthetics/markets/utils";
 import { IndexTokensStats } from "domain/synthetics/stats/marketsInfoDataToIndexTokensStats";
@@ -69,6 +69,8 @@ import { ButtonRowScrollFadeContainer } from "components/TableScrollFade/TableSc
 import Tabs from "components/Tabs/Tabs";
 import type { Option as TabOption } from "components/Tabs/types";
 import TokenIcon from "components/TokenIcon/TokenIcon";
+import StandardTooltip from "components/Tooltip/StandardTooltip";
+import { TooltipContent, TooltipText, TooltipTitle } from "components/Tooltip/TooltipBlocks";
 
 import ChevronDownIcon from "img/ic_chevron_down.svg?react";
 import LongIcon from "img/long.svg?react";
@@ -787,7 +789,7 @@ function MarketListItem({
 }) {
   const getMaxLongShortLiquidityPool = useSelector(selectTradeboxGetMaxLongShortLiquidityPool);
   const { _ } = useLingui();
-  const subtitle = isSwap ? undefined : getTradfiSubtitle(token);
+  const assetInfo = isSwap ? undefined : getTradfiAssetInfo(token);
 
   const { maxLongLiquidityPool, maxShortLiquidityPool } = getMaxLongShortLiquidityPool(token);
 
@@ -891,6 +893,22 @@ function MarketListItem({
               <MarketLabel token={token} />
             </span>
           </span>
+          {/* A sibling of the name, so on narrow screens it wraps next to the leverage badge instead of overflowing */}
+          {assetInfo && (
+            <StandardTooltip
+              className="shrink-0"
+              variant="iconStroke"
+              iconClassName="!size-14 text-typography-secondary"
+              position="bottom-start"
+              shouldStopPropagation
+              content={
+                <TooltipContent>
+                  <TooltipTitle>{_(assetInfo.title)}</TooltipTitle>
+                  <TooltipText>{_(assetInfo.text)}</TooltipText>
+                </TooltipContent>
+              }
+            />
+          )}
           {!(isMobile && isClosed) && (
             <span className="rounded-full bg-slate-700 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-typography-secondary numbers">
               {maxLeverage ? `${maxLeverage}x` : "-"}
@@ -898,15 +916,6 @@ function MarketListItem({
           )}
           {isClosed && <MarketClosedBadge />}
         </div>
-        {subtitle && (
-          <div
-            className={cx("mt-2 truncate pl-22 text-12 leading-[1.25] text-typography-secondary", {
-              "max-w-[22ch]": isMobile,
-            })}
-          >
-            {_(subtitle)}
-          </div>
-        )}
       </td>
 
       <td className={tdClassName}>
