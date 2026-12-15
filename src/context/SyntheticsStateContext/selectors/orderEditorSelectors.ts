@@ -287,6 +287,31 @@ export const selectOrderEditorExistingPosition = createSelector((q) => {
   return positionInfo;
 });
 
+export const selectOrderEditorCloseSizeInputState = createSelector((q) => {
+  const input = q((s) => s.orderEditor.closeSizeInputState);
+  const order = q(selectOrderEditorOrder);
+  if (
+    input.value ||
+    !order ||
+    !isPositionOrder(order) ||
+    !isTriggerDecreaseOrderType(order.orderType) ||
+    order.isTwap ||
+    order.marketInfo.tradeMath === "gmsol"
+  ) {
+    return input;
+  }
+
+  if (order.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
+    return { ...input, value: { kind: "percentage" as const, percent: 100 } };
+  }
+
+  const usd = getPositionCloseSizeDeltaUsdForDisplay(
+    order.sizeDeltaUsd,
+    q(selectOrderEditorExistingPosition)?.sizeInUsd
+  );
+  return { ...input, value: { kind: "usd" as const, usd } };
+});
+
 export const selectOrderEditorReceiveTokens = createSelector((q) => {
   const order = q(selectOrderEditorOrder);
   if (!order || !isPositionOrder(order) || !isTriggerDecreaseOrderType(order.orderType) || order.swapPath.length > 0) {

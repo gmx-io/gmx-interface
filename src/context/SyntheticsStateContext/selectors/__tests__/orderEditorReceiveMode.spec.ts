@@ -24,6 +24,7 @@ import type { TokenData } from "sdk/utils/tokens/types";
 
 import {
   makeSelectOrderEditorOrderBatch,
+  selectOrderEditorCloseSizeInputState,
   selectOrderEditorIsWaitingForPosition,
   selectOrderEditorReceiveTokens,
   selectOrderEditorDecreasePositionSwapType,
@@ -263,6 +264,24 @@ describe("order editor receive mode PRO-4070", () => {
     const batch = makeSelectOrderEditorOrderBatch(size, true, true, undefined)(edited);
     expect(batch?.updateOrderParams[0].triggerPrice).toBe(expandDecimals(1850, 30));
     expect(batch?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(size);
+  });
+
+  it("refreshes the displayed cap of an untouched stop without changing its fixed size TRD-306", () => {
+    const orderSize = expandDecimals(2500, 30);
+    const params = { chainId: ARBITRUM, mode: NoSwap, ...SL, orderSize };
+    const opened = makeState({ ...params, size: 1000 });
+    Object.values(opened.globals.positionsInfo.positionsInfoData!)[0].sizeInUsd = expandDecimals(1000, 30);
+    opened.orderEditor.closeSizeInputState = { value: undefined, onChange: vi.fn() };
+    expect(selectOrderEditorCloseSizeInputState(opened).value).toEqual({ kind: "usd", usd: expandDecimals(1000, 30) });
+
+    const grown = makeState(params);
+    grown.orderEditor.closeSizeInputState = opened.orderEditor.closeSizeInputState;
+    const displayed = expandDecimals(2000, 30);
+    expect(selectOrderEditorCloseSizeInputState(grown).value).toEqual({ kind: "usd", usd: displayed });
+    expect(selectOrderEditorPositionOrderError(grown)).toEqual(noChange);
+    const edited = { ...grown, orderEditor: { ...grown.orderEditor, triggerPriceInputValue: "1850" } };
+    const batch = makeSelectOrderEditorOrderBatch(displayed, true, true, undefined)(edited);
+    expect(batch?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(orderSize);
   });
 
   it("encodes the edited EVM trigger with the stored size, payout, time and fee top-up", () => {

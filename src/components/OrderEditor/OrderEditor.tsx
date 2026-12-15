@@ -35,6 +35,7 @@ import {
   selectOrderEditorReceiveTokens,
   selectOrderEditorDecreaseAmounts,
   selectOrderEditorDefaultAllowedSwapSlippageBps,
+  selectOrderEditorCloseSizeInputState,
   selectOrderEditorExistingPosition,
   selectOrderEditorFindSwapPath,
   selectOrderEditorFromToken,
@@ -207,7 +208,7 @@ export function OrderEditor(p: Props) {
   const [isSubmitting, acquireSubmission] = useOrderEditorIsSubmittingState();
   const isCurrentDraft = useSelector((s) => s.orderEditor.isCurrentDraft);
   const beginInitialization = useSelector((s) => s.orderEditor.beginInitialization);
-  const closeSizeInputState = useSelector((s) => s.orderEditor.closeSizeInputState);
+  const closeSizeInputState = useSelector(selectOrderEditorCloseSizeInputState);
   const openedTriggerPrice = useSelector((s) => s.orderEditor.openedInitial?.triggerPrice);
 
   const [sizeInputValue, setSizeInputValue] = useOrderEditorSizeInputValueState();
@@ -875,22 +876,18 @@ export function OrderEditor(p: Props) {
       } else {
         const positionOrder = p.order as PositionOrderInfo;
 
-        if (isTriggerDecrease && positionOrder.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
-          closeSize.setMaxCloseSize();
-        } else if (isTriggerDecrease) {
-          const orderSizeDeltaUsd = positionOrder.sizeDeltaUsd ?? 0n;
-
-          const displaySizeDeltaUsd = getPositionCloseSizeDeltaUsdForDisplay(
-            orderSizeDeltaUsd,
-            existingPosition?.sizeInUsd
-          );
-          const clampedSizeDeltaUsd =
-            existingPosition && displaySizeDeltaUsd > existingPosition.sizeInUsd
-              ? existingPosition.sizeInUsd
-              : displaySizeDeltaUsd;
-          closeSize.setFromUsd(clampedSizeDeltaUsd);
-        } else {
+        if (!isTriggerDecrease) {
           setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
+        } else if (!isEvmNetwork) {
+          if (positionOrder.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
+            closeSize.setMaxCloseSize();
+          } else {
+            const size = getPositionCloseSizeDeltaUsdForDisplay(
+              positionOrder.sizeDeltaUsd ?? 0n,
+              existingPosition?.sizeInUsd
+            );
+            closeSize.setFromUsd(existingPosition ? bigMath.min(size, existingPosition.sizeInUsd) : size);
+          }
         }
         if (triggerPriceInputValue === "") {
           const price = openedTriggerPrice ?? positionOrder.triggerPrice ?? 0n;
@@ -911,6 +908,7 @@ export function OrderEditor(p: Props) {
       closeSize,
       existingPosition,
       beginInitialization,
+      isEvmNetwork,
       isTriggerDecrease,
       openedTriggerPrice,
       p.order,
