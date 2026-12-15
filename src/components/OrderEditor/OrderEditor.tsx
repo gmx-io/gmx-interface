@@ -885,13 +885,11 @@ export function OrderEditor(p: Props) {
               ? existingPosition.sizeInUsd
               : displaySizeDeltaUsd;
           closeSize.setFromUsd(clampedSizeDeltaUsd);
-        } else {
-          const sizeUsd = positionOrder.sizeDeltaUsd ?? 0n;
-          if (isLimitIncreaseOrderType(positionOrder.orderType) && positionOrder.marketInfo.tradeMath === "gmsol") {
-            setSizeInputValue(sizeUsd);
-          } else {
-            setSizeInputValue(formatAmountFree(sizeUsd, USD_DECIMALS));
-          }
+        } else if (
+          !isLimitIncreaseOrderType(positionOrder.orderType) ||
+          positionOrder.marketInfo.tradeMath !== "gmsol"
+        ) {
+          setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
         }
         if (triggerPriceInputValue === "") {
           const price = openedTriggerPrice ?? positionOrder.triggerPrice ?? 0n;

@@ -155,10 +155,15 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
 
     act(openOrder);
     act(() => {
-      view.result.current.setSizeInputValue(storedSize);
       view.result.current.setTriggerPriceInputValue("115");
     });
     expect(view.result.current.sizeInputValue).toBe("100.00");
+    act(() => view.result.current.setSizeInputValue(""));
+    expect(view.result.current.sizeInputValue).toBe("");
+    expect(view.result.current.storedSizeUsd).toBeUndefined();
+    act(() => view.result.current.setEditingOrderState(undefined));
+    act(openOrder);
+    act(() => view.result.current.setTriggerPriceInputValue("115"));
     expect(update()).toMatchObject({
       params: { sizeDeltaUsd: storedSize },
       action: { type: "update", changes: { sizeDeltaUsd: undefined, triggerPrice: 115n * usd } },
@@ -172,7 +177,7 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
 
     act(() => view.result.current.setEditingOrderState(undefined));
     act(openOrder);
-    expect(view.result.current.storedSizeUsd).toBeUndefined();
+    expect(view.result.current.storedSizeUsd).toBe(storedSize);
     view.unmount();
   });
 

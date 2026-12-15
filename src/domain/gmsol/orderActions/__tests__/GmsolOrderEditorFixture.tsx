@@ -71,8 +71,9 @@ function OpenOrder({ children }: PropsWithChildren) {
 export default function GmsolOrderEditorFixture({
   storedTriggerUsd,
   limitIncrease = false,
+  offline = false,
   children,
-}: PropsWithChildren<{ storedTriggerUsd: number; limitIncrease?: boolean }>) {
+}: PropsWithChildren<{ storedTriggerUsd: number; limitIncrease?: boolean; offline?: boolean }>) {
   const [ready, setReady] = useState(false);
   const [requests, setRequests] = useState<Outgoing[]>([]);
   const [signRequests, setSignRequests] = useState(0);
@@ -104,7 +105,9 @@ export default function GmsolOrderEditorFixture({
       return {
         ...lease,
         submit(action, options) {
-          const submission = lease.submit(action, options);
+          const submission = offline
+            ? Promise.reject(new Error("Offline order editor test"))
+            : lease.submit(action, options);
           const entry: Outgoing =
             action.type === "update"
               ? {
@@ -128,7 +131,7 @@ export default function GmsolOrderEditorFixture({
       setIsSolanaNetworkSelected(previouslySelected);
       setAbFlagEnabled("solanaNetwork", previouslyEnabled);
     };
-  }, [wallet]);
+  }, [offline, wallet]);
 
   const orders = useMemo(
     () =>

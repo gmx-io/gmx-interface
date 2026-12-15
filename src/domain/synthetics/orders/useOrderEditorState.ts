@@ -11,6 +11,7 @@ import { getAddressKey, isSameAddress } from "sdk/utils/address";
 import { bigMath } from "sdk/utils/bigmath";
 import {
   isIncreaseOrderType,
+  isLimitIncreaseOrderType,
   isPositionOrder,
   isStopIncreaseOrderType,
   isStopLossOrderType,
@@ -47,14 +48,7 @@ export function useOrderEditorState(
   const [cancellingOrdersKeys, setCancellingOrdersKeys] = useState<string[]>([]);
   const [editingOrderState, setEditingOrderState] = useState<EditingOrderState>();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [sizeInput, setSizeInput] = useState<{ value: string; storedSizeUsd?: bigint }>();
-  const setSizeInputValue = useCallback((value: string | bigint) => {
-    if (typeof value === "bigint") {
-      setSizeInput({ value: formatAmount(value, USD_DECIMALS, 2), storedSizeUsd: value });
-    } else {
-      setSizeInput(value ? { value } : undefined);
-    }
-  }, []);
+  const [sizeInput, setSizeInput] = useState<string>();
   const [closeSizeValue, setCloseSizeValue] = useState<CloseSizeInputValue>();
   const [customPriceImpactBps, setCustomPriceImpactBps] = useState<bigint>();
   const [triggerPriceInput, setTriggerPriceInput] = useState<{ value: string; storedPrice?: bigint }>();
@@ -144,6 +138,14 @@ export function useOrderEditorState(
   }, [storedAcceptablePrice]);
   const draft = currentDraft.current;
   const openedTriggerPrice = draft?.initial?.triggerPrice;
+  const usesOpenedSize =
+    !!positionOrder &&
+    draft?.key === positionOrder.key &&
+    draft.session === session &&
+    isLimitIncreaseOrderType(positionOrder.orderType) &&
+    positionOrder.marketInfo.tradeMath === "gmsol";
+  const storedSizeUsd = usesOpenedSize && sizeInput === undefined ? draft?.initial?.sizeDeltaUsd : undefined;
+  const sizeInputValue = sizeInput ?? (storedSizeUsd === undefined ? "" : formatAmount(storedSizeUsd, USD_DECIMALS, 2));
   const storedTriggerPrice = openedTriggerPrice ?? positionOrder?.triggerPrice;
   const visualMultiplier = positionOrder?.indexToken?.visualMultiplier;
   const triggerPriceInputValue = useMemo(() => {
@@ -248,9 +250,9 @@ export function useOrderEditorState(
       beginInitialization,
       closeSizeInputState,
       openedInitial: draft?.initial,
-      sizeInputValue: sizeInput?.value ?? "",
-      storedSizeUsd: sizeInput?.storedSizeUsd,
-      setSizeInputValue,
+      sizeInputValue,
+      storedSizeUsd,
+      setSizeInputValue: setSizeInput,
       triggerPriceInputValue,
       isTriggerPriceEdited,
       setTriggerPriceInputValue,
@@ -286,8 +288,9 @@ export function useOrderEditorState(
     initialAcceptablePriceImpactBps,
     isSubmitting,
     setAcceptablePriceImpactBps,
-    sizeInput,
-    setSizeInputValue,
+    sizeInputValue,
+    storedSizeUsd,
+    setSizeInput,
     triggerPriceInputValue,
     isTriggerPriceEdited,
     setTriggerPriceInputValue,

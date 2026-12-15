@@ -22,27 +22,11 @@ afterEach(() => {
 it("opens a Solana limit increase with a rounded size and omits size from a price-only update", async () => {
   i18n.load("en", {});
   i18n.activate("en");
-  const [{ default: Fixture }, { gmsolOrderSubmitter }] = await Promise.all([
-    import("domain/gmsol/orderActions/__tests__/GmsolOrderEditorFixture"),
-    import("domain/gmsol/transactions/GmsolOrderSubmitter"),
-  ]);
-  // The fixture observes the actual dispatch. Refuse execution before any RPC or wallet prompt.
-  const acquire = gmsolOrderSubmitter.acquire.bind(gmsolOrderSubmitter);
-  vi.spyOn(gmsolOrderSubmitter, "acquire").mockImplementation((request) => {
-    const lease = acquire(request);
-    return (
-      lease && {
-        ...lease,
-        submit: async () => {
-          throw new Error("Offline order editor test");
-        },
-      }
-    );
-  });
+  const { default: Fixture } = await import("domain/gmsol/orderActions/__tests__/GmsolOrderEditorFixture");
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline order editor test")));
 
   const view = render(
-    <Fixture storedTriggerUsd={95} limitIncrease>
+    <Fixture storedTriggerUsd={95} limitIncrease offline>
       <OrderEditorContainer />
     </Fixture>
   );
