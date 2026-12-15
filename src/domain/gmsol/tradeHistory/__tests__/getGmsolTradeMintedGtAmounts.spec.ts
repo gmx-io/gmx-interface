@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import type { IHttp } from "sdk/utils/http/types";
+
+import { fetchGmsolTradeMintedGtAmounts } from "../fetchGmsolTradeMintedGtAmounts";
 import { getGmsolTradeMintedGtAmounts } from "../getGmsolTradeMintedGtAmounts";
 
 describe("getGmsolTradeMintedGtAmounts", () => {
@@ -30,5 +33,34 @@ describe("getGmsolTradeMintedGtAmounts", () => {
         ["trade-4", 0n],
       ])
     );
+  });
+  it("keeps attribution unknown when an indexed mint is missing its relation", () => {
+    const amounts = getGmsolTradeMintedGtAmounts(
+      [{ id: "trade" }],
+      [{ id: "mint", kind: "Mint", receiverDelta: "90000" }],
+      [{ innerId: "trade", innerType: "TradeEvent", parentId: "parent", txHash: "tx" }]
+    );
+
+    expect(amounts.get("trade")).toBeUndefined();
+  });
+  it("keeps a sub-cent mint below the display threshold before rounding", async () => {
+    const postJson = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { gtUpdateds: [{ id: "mint", kind: "Mint", receiverDelta: "90000" }] } })
+      .mockResolvedValueOnce({
+        data: {
+          instructionRelations: [
+            { innerId: "trade", innerType: "TradeEvent", parentId: "parent", txHash: "tx" },
+            { innerId: "mint", innerType: "GtUpdated", parentId: "parent", txHash: "tx" },
+          ],
+        },
+      });
+    const result = await fetchGmsolTradeMintedGtAmounts({
+      account: "owner",
+      events: [{ id: "trade", timestamp: 1 }],
+      api: { postJson } as Pick<IHttp, "postJson">,
+    });
+
+    expect(result.get("trade")).toBe("< 0.01");
   });
 });

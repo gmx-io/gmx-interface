@@ -15452,13 +15452,17 @@ msgid "Success"
 msgstr "Éxito"
 
 #: src/components/TradeHistory/TradeHistory.tsx
-msgid "Realized PnL including price impact, before fees and discounts"
-msgstr "PnL realizado incluido el impacto en el precio, antes de comisiones y descuentos"
-
-#: src/components/TradeHistory/TradeHistory.tsx
 msgid "MINT GT"
 msgstr ""
 
 #: src/components/TradeHistory/TradeHistory.tsx
-msgid "Net action-level fees. Hover the value to see the breakdown."
-msgstr "Comisiones netas de la operación. Pasa el cursor sobre el valor para ver el desglose."
+msgid "Load more trades"
+msgstr "Cargar más operaciones"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Some trade history is unavailable."
+msgstr "Parte del historial de operaciones no está disponible."
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "Cambio neto del margen"

@@ -4,6 +4,8 @@ import type { IHttp } from "sdk/utils/http/types";
 import type { MarketInfo } from "sdk/utils/markets";
 import { OrderType } from "sdk/utils/orders";
 
+import { getFeesBreakdown } from "components/TradeHistory/TradeHistoryRow/utils/position";
+
 import { fetchGmsolTradeActions } from "../fetchGmsolTradeActions";
 
 const OWNER = "vNwtfG2iBVjr8txWMEEayFD423A8FrC7AbNJyps3YfE";
@@ -42,6 +44,7 @@ function tradeEvent(id = TRADE_ID, overrides: Record<string, string> = {}) {
     afterCollateralAmount: "0",
     pnlPnl: "-81499842692315805696",
     priceImpactValue: "4510128955912542926",
+    priceImpactDiff: "1000000000000000000",
     feesOrderFeeForPoolAmount: "1620",
     feesOrderFeeForReceiverAmount: "160328",
     feesTotalBorrowingFeeAmount: "235794",
@@ -103,12 +106,12 @@ describe("fetchGmsolTradeActions", () => {
       isLong: true,
       sizeDeltaUsd: 44975999999999995805696n * GMSOL_USD_SCALE,
       executionPrice: 152503479053858n * 10n ** 8n * GMSOL_USD_SCALE,
-      basePnlUsd: (-81499842692315805696n + 4510128955912542926n) * GMSOL_USD_SCALE,
+      basePnlUsd: -81499842692315805696n * GMSOL_USD_SCALE,
+      priceImpactUsd: 3510128955912542926n * GMSOL_USD_SCALE,
       positionFeeAmount: 1620n + 160328n,
       transactionHash: TX_HASH,
       timestamp: Date.parse("2026-12-14T13:28:54Z") / 1000,
     });
-    expect(result.tradeActions[0]).not.toHaveProperty("priceImpactUsd");
     expect(api.postJson).toHaveBeenCalledTimes(2);
   });
 
@@ -232,19 +235,87 @@ describe("fetchGmsolTradeActions", () => {
     ]);
   });
 
-  it("does not silently return an empty history when the index lacks an order kind", async () => {
-    const api = createApi([tradeEvent()], { orderKind: "missing" });
-    await expect(
-      fetchGmsolTradeActions({
-        account: OWNER,
-        cursor: undefined,
-        pageSize: 10,
-        fromTxTimestamp: undefined,
-        toTxTimestamp: undefined,
-        marketsInfoData,
-        marketsDirectionsFilter: undefined,
-        api,
-      })
-    ).rejects.toThrow("Missing Solana order kind");
+  const page = (api: Pick<IHttp, "postJson">, overrides: Partial<Parameters<typeof fetchGmsolTradeActions>[0]> = {}) =>
+    fetchGmsolTradeActions({
+      account: OWNER,
+      cursor: undefined,
+      pageSize: 10,
+      fromTxTimestamp: undefined,
+      toTxTimestamp: undefined,
+      marketsInfoData,
+      marketsDirectionsFilter: undefined,
+      api,
+      ...overrides,
+    });
+
+  it("keeps healthy rows when order or numeric data is absent", async () => {
+    const result = await page(
+      createApi([
+        tradeEvent(),
+        { ...tradeEvent("missing-order"), order: "unrelated-order" },
+        { ...tradeEvent("missing-value"), executionPrice: null } as unknown as ReturnType<typeof tradeEvent>,
+      ])
+    );
+    expect(result.isPartial).toBe(true);
+    expect(result.tradeActions.map(({ id }) => id)).toEqual([TRADE_ID]);
+
+    const missingKind = await page(createApi([tradeEvent()], { orderKind: "missing" }));
+    expect(missingKind).toMatchObject({ tradeActions: [], isPartial: true });
+  });
+
+  it.each([
+    ["MarketIncrease", "7", "11000000", 1_000_000n],
+    ["MarketDecrease", "3", "9000000", 1_000_000n],
+  ])("preserves an executed %s with the same size when collateral moves", async (orderKind, flags, after, delta) => {
+    const result = await page(
+      createApi(
+        [
+          tradeEvent(TRADE_ID, {
+            flags,
+            afterSizeInUsd: "10",
+            beforeSizeInUsd: "10",
+            beforeCollateralAmount: "10000000",
+            afterCollateralAmount: after,
+          }),
+        ],
+        { orderKind }
+      )
+    );
+    expect(result.tradeActions).toEqual([
+      expect.objectContaining({ sizeDeltaUsd: 0n, initialCollateralDeltaAmount: delta }),
+    ]);
+  });
+
+  it("preserves paid funding without rounding a second asset back into the collateral token", async () => {
+    const result = await page(
+      createApi([
+        tradeEvent(TRADE_ID, {
+          flags: "3",
+          pricesLongMin: "100000000000000",
+          pricesShortMin: "125000000000",
+          feesFundingFeeAmount: "2000000",
+          feesClaimableFundingFeeShortTokenAmount: "1",
+          feesOrderFeeForPoolAmount: "0",
+          feesOrderFeeForReceiverAmount: "0",
+          feesTotalBorrowingFeeAmount: "0",
+          priceImpactValue: "0",
+          priceImpactDiff: "0",
+        }),
+      ])
+    );
+    const trade = result.tradeActions[0];
+    if (trade.type !== "position") throw new Error("Expected a position trade");
+    expect(getFeesBreakdown(trade).totalUsd).toBe(-2n * 10n ** 30n + 125n * 10n ** 19n);
+  });
+
+  it("bounds sparse searches and keeps a continuation cursor on an empty batch", async () => {
+    const events = Array.from({ length: 100 }, (_, index) => tradeEvent(`event-${String(index).padStart(3, "0")}`));
+    const api = createApi(events);
+    const result = await page(api, {
+      pageSize: 100,
+      marketsDirectionsFilter: [{ marketAddress: "another-market", direction: "long" }],
+    });
+    expect(result).toMatchObject({ tradeActions: [], nextCursor: "event-000", isPartial: false });
+    expect(api.postJson).toHaveBeenCalledTimes(2);
   });
 });

@@ -28,7 +28,8 @@ export function getGmsolTradeMintedGtAmounts(
   for (const gtUpdate of gtUpdates) {
     if (gtUpdate.kind !== "Mint") continue;
     const relation = relationsByEventId.get(gtUpdate.id);
-    if (!relation || relation.innerType !== "GtUpdated") continue;
+    // Without the execution relation the mint cannot be attributed to any row in this batch.
+    if (!relation || relation.innerType !== "GtUpdated") return mintedGtAmounts;
 
     const executionKey = getExecutionKey(relation.txHash, relation.parentId);
     mintedAmountsByExecution.set(

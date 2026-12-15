@@ -15452,13 +15452,17 @@ msgid "Success"
 msgstr "성공"
 
 #: src/components/TradeHistory/TradeHistory.tsx
-msgid "Realized PnL including price impact, before fees and discounts"
-msgstr "가격 영향을 포함하고 수수료와 할인을 제외한 실현 손익"
-
-#: src/components/TradeHistory/TradeHistory.tsx
 msgid "MINT GT"
 msgstr ""
 
 #: src/components/TradeHistory/TradeHistory.tsx
-msgid "Net action-level fees. Hover the value to see the breakdown."
-msgstr "액션 순 수수료입니다. 값에 마우스를 올리면 내역을 볼 수 있습니다."
+msgid "Load more trades"
+msgstr "거래 더 불러오기"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Some trade history is unavailable."
+msgstr "일부 거래 내역을 사용할 수 없습니다."
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "증거금 순변동"

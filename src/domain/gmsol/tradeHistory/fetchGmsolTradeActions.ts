@@ -1,31 +1,30 @@
 import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
+import { queryGmsolIndexer } from "domain/gmsol/indexer/queryGmsolIndexer";
+import { decodeTradeEventFlags } from "domain/gmsol/indexer/tradeEvent";
 import { bigMath } from "sdk/utils/bigmath";
 import { gmsolUnitPriceToAppTokenPrice, gmsolUsdToAppUsd } from "sdk/utils/gmsol/units";
 import { HttpClient } from "sdk/utils/http/http";
 import type { IHttp } from "sdk/utils/http/types";
 import type { MarketInfo } from "sdk/utils/markets";
 import { OrderType } from "sdk/utils/orders";
-import { convertToTokenAmount, convertToUsd } from "sdk/utils/tokens";
+import { convertToUsd } from "sdk/utils/tokens";
 import { TradeActionType, type PositionTradeAction, type TradeAction } from "sdk/utils/tradeHistory/types";
 
 import { fetchGmsolSwapTradeActions, type GmsolCompletedSwap } from "./fetchGmsolSwapTradeActions";
 
 const PAGE_SIZE = 100;
-const LONG_FLAG = 1n;
-const LONG_COLLATERAL_FLAG = 2n;
-const INCREASE_FLAG = 4n;
 
-type GmsolOrderKind =
-  | "Liquidation"
-  | "AutoDeleveraging"
-  | "MarketSwap"
-  | "MarketIncrease"
-  | "MarketDecrease"
-  | "LimitSwap"
-  | "LimitIncrease"
-  | "LimitDecrease"
-  | "StopLossDecrease";
+const POSITION_ORDER_TYPES = {
+  Liquidation: OrderType.Liquidation,
+  MarketIncrease: OrderType.MarketIncrease,
+  MarketDecrease: OrderType.MarketDecrease,
+  LimitIncrease: OrderType.LimitIncrease,
+  LimitDecrease: OrderType.LimitDecrease,
+  StopLossDecrease: OrderType.StopLossDecrease,
+};
+
+type GmsolOrderKind = keyof typeof POSITION_ORDER_TYPES | "AutoDeleveraging" | "MarketSwap" | "LimitSwap";
 
 type GmsolTradeEvent = {
   id: string;
@@ -44,6 +43,7 @@ type GmsolTradeEvent = {
   afterCollateralAmount: string;
   pnlPnl: string;
   priceImpactValue: string;
+  priceImpactDiff: string | null;
   feesOrderFeeForPoolAmount: string;
   feesOrderFeeForReceiverAmount: string;
   feesTotalBorrowingFeeAmount: string;
@@ -61,26 +61,20 @@ type GmsolTradeEvent = {
 
 type GmsolOrderRemoved = { order: string; kind: GmsolOrderKind };
 type GmsolInstructionRelation = { innerId: string; txHash: string };
-type GraphQlResult<T> = { data?: T; errors?: { message: string }[] };
 type GmsolTradeHistoryResponse = { tradeEvents?: GmsolTradeEvent[]; completedSwaps?: GmsolCompletedSwap[] };
 type GmsolRelatedHistoryResponse = {
   orderRemoveds?: GmsolOrderRemoved[];
   instructionRelations?: GmsolInstructionRelation[];
 };
-export type GmsolTradeActionPage = { tradeActions: TradeAction[]; nextCursor: string | undefined };
-
-const ORDER_TYPES: Partial<Record<GmsolOrderKind, OrderType>> = {
-  Liquidation: OrderType.Liquidation,
-  MarketIncrease: OrderType.MarketIncrease,
-  MarketDecrease: OrderType.MarketDecrease,
-  LimitIncrease: OrderType.LimitIncrease,
-  LimitDecrease: OrderType.LimitDecrease,
-  StopLossDecrease: OrderType.StopLossDecrease,
+export type GmsolTradeActionPage = {
+  tradeActions: TradeAction[];
+  nextCursor?: string;
+  isPartial?: boolean;
 };
 
 function toTimestamp(value: string): number {
   const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) throw new Error(`Invalid Solana trade timestamp: ${value}`);
+  if (!Number.isFinite(timestamp)) throw new RangeError(`Invalid Solana trade timestamp: ${value}`);
   return Math.floor(timestamp / 1000);
 }
 
@@ -100,14 +94,13 @@ function toTradeAction(
   transactionHash: string | undefined,
   marketsInfoData: Record<string, MarketInfo>
 ): PositionTradeAction | undefined {
-  const orderType = ORDER_TYPES[orderKind];
+  const orderType = Object.prototype.hasOwnProperty.call(POSITION_ORDER_TYPES, orderKind)
+    ? POSITION_ORDER_TYPES[orderKind as keyof typeof POSITION_ORDER_TYPES]
+    : undefined;
   const marketInfo = marketsInfoData[event.marketToken];
   if (!orderType || !marketInfo) return undefined;
 
-  const flags = BigInt(event.flags);
-  const isLong = (flags & LONG_FLAG) !== 0n;
-  const isLongCollateral = (flags & LONG_COLLATERAL_FLAG) !== 0n;
-  const isIncrease = (flags & INCREASE_FLAG) !== 0n;
+  const { isLong, isLongCollateral, isIncrease } = decodeTradeEventFlags(event.flags);
   const isLiquidation = orderKind === "Liquidation";
   const collateralToken = isLongCollateral ? marketInfo.longToken : marketInfo.shortToken;
   const indexToken = marketInfo.indexToken;
@@ -115,7 +108,14 @@ function toTradeAction(
   const afterSizeUsd = BigInt(event.afterSizeInUsd);
   const signedSizeDeltaUsd = afterSizeUsd - beforeSizeUsd;
   const signedSizeDeltaTokens = BigInt(event.afterSizeInTokens) - BigInt(event.beforeSizeInTokens);
-  if ((isIncrease && signedSizeDeltaUsd <= 0n) || (!isIncrease && signedSizeDeltaUsd >= 0n)) return undefined;
+  const collateralDeltaAmount = BigInt(event.afterCollateralAmount) - BigInt(event.beforeCollateralAmount);
+  if ((isIncrease && signedSizeDeltaUsd < 0n) || (!isIncrease && signedSizeDeltaUsd > 0n)) return undefined;
+  if (signedSizeDeltaUsd === 0n) {
+    const isMarginAdjustment = isIncrease
+      ? orderType === OrderType.MarketIncrease && collateralDeltaAmount > 0n
+      : orderType === OrderType.MarketDecrease && collateralDeltaAmount < 0n;
+    if (!isMarginAdjustment) return undefined;
+  }
 
   const indexMinPrice = toAppTokenPrice(event.pricesIndexMin, indexToken.decimals);
   const indexMaxPrice = toAppTokenPrice(event.pricesIndexMax, indexToken.decimals);
@@ -123,24 +123,17 @@ function toTradeAction(
   const shortMinPrice = toAppTokenPrice(event.pricesShortMin, marketInfo.shortToken.decimals);
   const collateralPriceMin = isLongCollateral ? longMinPrice : shortMinPrice;
   const orderFeeAmount = BigInt(event.feesOrderFeeForPoolAmount) + BigInt(event.feesOrderFeeForReceiverAmount);
-  const negativeFundingFeeUsd = convertToUsd(
+  const paidFundingUsd = convertToUsd(
     BigInt(event.feesFundingFeeAmount),
     collateralToken.decimals,
     collateralPriceMin
-  );
-  const positiveFundingFeeUsd =
+  )!;
+  const claimableFundingUsd =
     convertToUsd(BigInt(event.feesClaimableFundingFeeLongTokenAmount), marketInfo.longToken.decimals, longMinPrice)! +
     convertToUsd(BigInt(event.feesClaimableFundingFeeShortTokenAmount), marketInfo.shortToken.decimals, shortMinPrice)!;
-  const fundingFeeUsd = negativeFundingFeeUsd === undefined ? undefined : negativeFundingFeeUsd - positiveFundingFeeUsd;
-  const fundingFeeAmount =
-    fundingFeeUsd === undefined
-      ? undefined
-      : convertToTokenAmount(fundingFeeUsd, collateralToken.decimals, collateralPriceMin);
   const priceImpactUsd = toSignedAppUsd(event.priceImpactValue);
-  const realizedPnlUsd = isIncrease ? undefined : toSignedAppUsd(event.pnlPnl) + priceImpactUsd;
-  const collateralDeltaAmount = isIncrease
-    ? BigInt(event.afterCollateralAmount) - BigInt(event.beforeCollateralAmount)
-    : BigInt(event.beforeCollateralAmount) - BigInt(event.afterCollateralAmount);
+  const priceImpactDiffUsd = event.priceImpactDiff == null ? undefined : toSignedAppUsd(event.priceImpactDiff);
+  const basePnlUsd = signedSizeDeltaUsd < 0n ? toSignedAppUsd(event.pnlPnl) : undefined;
 
   return {
     type: "position",
@@ -157,7 +150,8 @@ function toTradeAction(
     positionKey: event.position,
     positionSizeInUsd: gmsolUsdToAppUsd(afterSizeUsd),
     positionSizeInTokens: BigInt(event.afterSizeInTokens),
-    initialCollateralDeltaAmount: collateralDeltaAmount,
+    initialCollateralDeltaAmount: isIncrease ? collateralDeltaAmount : -collateralDeltaAmount,
+    netCollateralDeltaAmount: signedSizeDeltaUsd === 0n ? undefined : collateralDeltaAmount,
     sizeDeltaUsd: gmsolUsdToAppUsd(bigMath.abs(signedSizeDeltaUsd)),
     sizeDeltaInTokens: bigMath.abs(signedSizeDeltaTokens),
     indexTokenPriceMin: indexMinPrice,
@@ -171,14 +165,10 @@ function toTradeAction(
     minOutputAmount: 0n,
     positionFeeAmount: orderFeeAmount,
     borrowingFeeAmount: BigInt(event.feesTotalBorrowingFeeAmount),
-    fundingFeeAmount:
-      fundingFeeAmount === undefined || fundingFeeUsd === undefined
-        ? undefined
-        : fundingFeeUsd > 0n
-          ? -fundingFeeAmount
-          : fundingFeeAmount,
-    pnlUsd: realizedPnlUsd,
-    basePnlUsd: realizedPnlUsd,
+    fundingFeeUsd: paidFundingUsd - claimableFundingUsd,
+    priceImpactUsd: priceImpactUsd - (priceImpactDiffUsd ?? 0n),
+    pnlUsd: basePnlUsd,
+    basePnlUsd,
     orderType,
     orderKey: event.order,
     isLong,
@@ -200,7 +190,7 @@ function createTradeEventsQuery(): string {
     }) @include(if: $includePositions) {
       id timestamp flags marketToken user position order executionPrice
       beforeSizeInTokens beforeSizeInUsd beforeCollateralAmount
-      afterSizeInTokens afterSizeInUsd afterCollateralAmount pnlPnl priceImpactValue
+      afterSizeInTokens afterSizeInUsd afterCollateralAmount pnlPnl priceImpactValue priceImpactDiff
       feesOrderFeeForPoolAmount feesOrderFeeForReceiverAmount feesTotalBorrowingFeeAmount
       feesFundingFeeAmount feesClaimableFundingFeeLongTokenAmount feesClaimableFundingFeeShortTokenAmount
       feesLiquidationFeeAmount pricesIndexMin pricesIndexMax pricesLongMin pricesLongMax pricesShortMin pricesShortMax
@@ -221,17 +211,6 @@ function createRelatedEventsQuery(orders: string[], eventIds: string[]): string 
       innerId txHash
     }
   }`;
-}
-
-async function query<T>(
-  api: Pick<IHttp, "postJson">,
-  body: { query: string; variables?: Record<string, unknown> }
-): Promise<T> {
-  const result = await api.postJson<GraphQlResult<T>>("", body);
-  if (result.errors?.length || !result.data) {
-    throw new Error(result.errors?.map((error) => error.message).join("; ") || "Missing Solana trade history data");
-  }
-  return result.data;
 }
 
 export async function fetchGmsolTradeActions({
@@ -257,6 +236,7 @@ export async function fetchGmsolTradeActions({
 }): Promise<GmsolTradeActionPage> {
   if (!account || !marketsInfoData) return { tradeActions: [], nextCursor: undefined };
 
+  let isPartial = false;
   let cursor = initialCursor;
   let hasMore = true;
   const tradeActions: TradeAction[] = [];
@@ -268,8 +248,10 @@ export async function fetchGmsolTradeActions({
     !marketsDirectionsFilter?.length ||
     marketsDirectionsFilter.some(({ direction }) => direction === "any" || direction === "swap");
 
-  while (tradeActions.length < pageSize && hasMore) {
-    const events = await query<GmsolTradeHistoryResponse>(api, {
+  // Bound index work per request even when the selected market has sparse history.
+  const maxBatches = Math.ceil(pageSize / PAGE_SIZE);
+  for (let batch = 0; batch < maxBatches && hasMore; batch++) {
+    const events = await queryGmsolIndexer<GmsolTradeHistoryResponse>(api, {
       query: createTradeEventsQuery(),
       variables: { owner: account, store: GMSOL_STORE_ADDRESS, cursor, from, to, includePositions, includeSwaps },
     });
@@ -288,44 +270,74 @@ export async function fetchGmsolTradeActions({
       throw new Error("Invalid Solana trade history cursor");
     }
 
-    const actionsById = swaps.length
-      ? new Map<string, TradeAction>(
-          await fetchGmsolSwapTradeActions(swaps, account, GMSOL_STORE_ADDRESS, marketsInfoData, (body) =>
-            query(api, body)
+    const actionsById = new Map<string, TradeAction>();
+    let enrichmentError: unknown;
+    const [swapResult, positionResult] = await Promise.allSettled([
+      swaps.length
+        ? fetchGmsolSwapTradeActions(swaps, account, GMSOL_STORE_ADDRESS, marketsInfoData, (body) =>
+            queryGmsolIndexer(api, body)
           )
-        )
-      : new Map<string, TradeAction>();
-    if (pageEvents.length > 0) {
-      const related = await query<GmsolRelatedHistoryResponse>(api, {
-        query: createRelatedEventsQuery(
-          [...new Set(pageEvents.map((event) => event.order))],
-          pageEvents.map((event) => event.id)
-        ),
-      });
-      if (!related.orderRemoveds || !related.instructionRelations) {
-        throw new Error("Missing Solana trade history relations");
+        : undefined,
+      pageEvents.length
+        ? queryGmsolIndexer<GmsolRelatedHistoryResponse>(api, {
+            query: createRelatedEventsQuery(
+              [...new Set(pageEvents.map((event) => event.order))],
+              pageEvents.map((event) => event.id)
+            ),
+          })
+        : undefined,
+    ]);
+    if (swapResult.status === "rejected") {
+      enrichmentError = swapResult.reason;
+    } else if (swapResult.value) {
+      for (const [id, action] of swapResult.value) actionsById.set(id, action);
+      isPartial = isPartial || swapResult.value.size < swaps.length;
+    }
+
+    if (positionResult.status === "rejected") {
+      enrichmentError = enrichmentError ?? positionResult.reason;
+    } else if (positionResult.value) {
+      const { orderRemoveds, instructionRelations } = positionResult.value;
+      if (!orderRemoveds || !instructionRelations) {
+        enrichmentError = enrichmentError ?? new Error("Missing Solana trade history relations");
+      } else {
+        const orderKinds = new Map(orderRemoveds.map(({ order, kind }) => [order, kind]));
+        const transactionHashes = new Map(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
+        for (const event of pageEvents) {
+          const orderKind = orderKinds.get(event.order);
+          if (!orderKind || !marketsInfoData[event.marketToken]) {
+            isPartial = true;
+            continue;
+          }
+          try {
+            const action = toTradeAction(event, orderKind, transactionHashes.get(event.id), marketsInfoData);
+            if (action) actionsById.set(event.id, action);
+          } catch (error) {
+            if (!(error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError))
+              throw error;
+            isPartial = true;
+          }
+        }
       }
-      const orderKinds = new Map(related.orderRemoveds.map(({ order, kind }) => [order, kind]));
-      const transactionHashes = new Map(related.instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
-      for (const event of pageEvents) {
-        const orderKind = orderKinds.get(event.order);
-        if (!orderKind) throw new Error(`Missing Solana order kind for order ${event.order}`);
-        const action = toTradeAction(event, orderKind, transactionHashes.get(event.id), marketsInfoData);
-        if (action) actionsById.set(event.id, action);
-      }
+    }
+    if (enrichmentError) {
+      if (!actionsById.size && !tradeActions.length) throw enrichmentError;
+      isPartial = true;
     }
 
     for (const { id } of page) {
       const action = actionsById.get(id);
       if (!action || !matchesFilter(action, marketsDirectionsFilter)) continue;
       tradeActions.push(action);
-      if (tradeActions.length === pageSize) return { tradeActions, nextCursor: id };
+      if (tradeActions.length === pageSize) {
+        return { tradeActions, nextCursor: id !== lastEventId || hasMore ? id : undefined, isPartial };
+      }
     }
 
     cursor = lastEventId;
   }
 
-  return { tradeActions, nextCursor: hasMore ? cursor : undefined };
+  return { tradeActions, nextCursor: hasMore ? cursor : undefined, isPartial };
 }
 
 function matchesFilter(

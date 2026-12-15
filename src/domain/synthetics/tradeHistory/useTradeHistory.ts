@@ -8,6 +8,8 @@ import type { Address } from "viem";
 import { isSolanaNetwork } from "config/chains";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { selectMarketsInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { GmsolTradeActionPage } from "domain/gmsol/tradeHistory/fetchGmsolTradeActions";
 import { OrderType } from "domain/synthetics/orders";
 import { useChainId } from "lib/chains";
@@ -28,6 +30,9 @@ export type TradeHistoryResult = {
   isLoading: boolean;
   error: Error | undefined;
   hasMorePages: boolean;
+  isPartial: boolean;
+  isValidating: boolean;
+  retry?: () => void;
   pageIndex: number;
   setPageIndex: (...args: Parameters<SWRInfiniteResponse["setSize"]>) => void;
 };
@@ -129,6 +134,7 @@ export function useTradeHistory(
     positionLifecycleId,
   } = p;
   const marketsInfoData = useMarketsInfoData();
+  const marketsInfoError = useSelector(selectMarketsInfoError);
   const tokensData = useTokensData();
   const { showDebugValues } = useSettings();
   const { networkId } = useChainId();
@@ -136,27 +142,29 @@ export function useTradeHistory(
   const client = getSubsquidGraphClient(chainId);
 
   const isSolana = isSolanaNetwork(networkId);
-  type HistoryPage = RawTradeActionsResult | GmsolTradeActionPage | undefined;
-  const getKey = (index: number, previous?: HistoryPage) => {
-    const cursor = previous && "nextCursor" in previous ? previous.nextCursor : undefined;
-    if (isSolana && index > 0 && !cursor) return null;
-    if (isSolana ? marketsInfoData && account : client && (account || forAllAccounts)) {
-      return [
-        isSolana ? networkId : chainId,
-        "useTradeHistory",
-        account,
-        forAllAccounts,
-        fromTxTimestamp,
-        toTxTimestamp,
-        orderEventCombinations,
-        positionLifecycleId,
-        marketsDirectionsFilter,
-        cursor,
-        index,
-        pageSize,
-      ] as const;
+  const marketAddresses = useMemo(
+    () => (isSolana && marketsInfoData ? Object.keys(marketsInfoData).sort().join(",") : undefined),
+    [isSolana, marketsInfoData]
+  );
+  type HistoryPage = ({ source: "solana" } & GmsolTradeActionPage) | ({ source: "evm" } & RawTradeActionsResult);
+  const getKey = (index: number, previous?: HistoryPage | null) => {
+    const common = { account, pageSize, fromTxTimestamp, toTxTimestamp, marketsDirectionsFilter };
+    if (isSolana) {
+      const cursor = previous?.source === "solana" ? previous.nextCursor : undefined;
+      if (!account || !marketsInfoData || (index > 0 && !cursor)) return null;
+      return { ...common, source: "solana", networkId, cursor, marketAddresses } as const;
     }
-    return null;
+    if (!client || (!account && !forAllAccounts)) return null;
+    return {
+      ...common,
+      source: "evm",
+      chainId,
+      pageIndex: index,
+      forAllAccounts,
+      orderEventCombinations,
+      positionLifecycleId,
+      showDebugValues,
+    } as const;
   };
 
   const swrParams: SWRConfiguration = {};
@@ -168,76 +176,50 @@ export function useTradeHistory(
   const {
     data,
     error,
+    isValidating,
+    mutate,
     size: pageIndex,
     setSize: setPageIndex,
-  } = useInfiniteSwr(getKey, {
+  } = useInfiniteSwr<HistoryPage | undefined, Error, typeof getKey>(getKey, {
     fetcher: async (key) => {
-      const pageIndex = key.at(-2) as number;
-
-      if (isSolana) {
+      if (key.source === "solana") {
         const { fetchGmsolTradeActions } = await import("domain/gmsol/tradeHistory/fetchGmsolTradeActions");
-        return fetchGmsolTradeActions({
-          account,
-          cursor: key[9],
-          pageSize,
-          fromTxTimestamp,
-          toTxTimestamp,
-          marketsInfoData,
-          marketsDirectionsFilter,
-        });
+        return { source: "solana", ...(await fetchGmsolTradeActions({ ...key, marketsInfoData })) };
       }
-
-      return fetchRawTradeActions({
-        chainId,
-        pageIndex,
-        pageSize,
-        includeTotalCount: pageIndex === 0,
-        marketsDirectionsFilter,
-        forAllAccounts,
-        account,
-        fromTxTimestamp,
-        toTxTimestamp,
-        orderEventCombinations,
-        positionLifecycleId,
-        showDebugValues,
-      });
+      const page = await fetchRawTradeActions({ ...key, includeTotalCount: key.pageIndex === 0 });
+      return page && { source: "evm", ...page };
     },
     ...swrParams,
   });
 
-  const hasPopulatedData = data !== undefined && data.every((p) => p !== undefined);
-  const isLoading = (!error && !hasPopulatedData) || !marketsInfoData || !tokensData;
+  const historyError = error ?? (isSolana && !marketsInfoData ? marketsInfoError : undefined);
+  const isLoading =
+    !historyError && (data === undefined || data.some((page) => page === undefined) || !marketsInfoData || !tokensData);
 
   const tradeActions = useMemo(() => {
-    if (isSolana) return data?.flatMap((page) => (page && "nextCursor" in page ? page.tradeActions : []));
-    const allRawData = data?.flatMap((page) => (page && !("nextCursor" in page) ? page.tradeActions : []));
-
-    return processRawTradeActions({
-      chainId,
-      rawActions: allRawData,
-      marketsInfoData,
-      tokensData,
-      marketsDirectionsFilter,
-    });
+    if (isSolana) return data?.flatMap((page) => (page?.source === "solana" ? page.tradeActions : []));
+    const rawActions = data?.flatMap((page) => (page?.source === "evm" ? page.tradeActions : []));
+    return processRawTradeActions({ chainId, rawActions, marketsInfoData, tokensData, marketsDirectionsFilter });
   }, [data, marketsInfoData, tokensData, marketsDirectionsFilter, chainId, isSolana]);
 
-  const totalCount = data?.flatMap((page) =>
-    page && "totalCount" in page && page.totalCount !== undefined ? [page.totalCount] : []
-  )[0];
-  const loadedRawActionsCount = data?.reduce((count, page) => count + (page?.tradeActions.length ?? 0), 0) ?? 0;
+  const firstPage = data?.[0];
+  const totalCount = firstPage?.source === "evm" ? firstPage.totalCount : undefined;
   const lastPage = data?.at(-1);
   const hasMorePages = isSolana
-    ? Boolean(lastPage && "nextCursor" in lastPage && lastPage.nextCursor)
+    ? lastPage?.source === "solana" && Boolean(lastPage.nextCursor)
     : totalCount !== undefined
-      ? loadedRawActionsCount < totalCount
-      : data?.at(-1)?.tradeActions.length === pageSize;
+      ? (data?.reduce((count, page) => count + (page?.tradeActions.length ?? 0), 0) ?? 0) < totalCount
+      : lastPage?.tradeActions.length === pageSize;
 
   return {
     tradeActions,
     totalCount,
     isLoading,
-    error,
+    error: historyError,
     hasMorePages,
+    isValidating,
+    isPartial: data?.some((page) => page?.source === "solana" && page.isPartial) ?? false,
+    retry: isSolana && marketsInfoData && account ? () => void mutate() : undefined,
     pageIndex,
     setPageIndex,
   };

@@ -59,7 +59,7 @@ type ActionFilter = {
 };
 
 type Props = {
-  account: Address | null | undefined;
+  account: string | null | undefined;
   forAllAccounts?: boolean;
   hideDashboardLink?: boolean;
   viewPositionHistory?: Pick<Position, "contractKey" | "increasedAtTime">;
@@ -80,8 +80,8 @@ export function TradeHistory(p: Props) {
   const chainId = useSelector(selectChainId);
   const { networkId } = useChainId();
   const isSolana = isSolanaNetwork(networkId);
-  const { address: solanaAccount } = useSolanaWalletSession();
-  const historyAccount = isSolana ? solanaAccount : account;
+  const { isRestoring } = useSolanaWalletSession();
+  const isRestoringWallet = isSolana && isRestoring;
   const showDebugValues = useShowDebugValues();
   const [localStartDate, localEndDate, setLocalDateRange] = useDateRange();
   const hasExternalDateRange = p.dateRange !== undefined;
@@ -118,9 +118,12 @@ export function TradeHistory(p: Props) {
     isLoading: isHistoryLoading,
     error: historyError,
     hasMorePages,
+    isPartial,
+    isValidating,
+    retry,
     setPageIndex: setTradeActionsPageIndex,
   } = useTradeHistory(chainId, {
-    account: historyAccount,
+    account,
     forAllAccounts,
     pageSize: TRADE_HISTORY_PREFETCH_SIZE,
     fromTxTimestamp,
@@ -134,7 +137,7 @@ export function TradeHistory(p: Props) {
     () =>
       JSON.stringify([
         isSolana ? networkId : chainId,
-        historyAccount,
+        account,
         forAllAccounts,
         fromTxTimestamp,
         toTxTimestamp,
@@ -151,7 +154,7 @@ export function TradeHistory(p: Props) {
       marketsDirectionsFilter,
       networkId,
       effectivePositionLifecycleId,
-      historyAccount,
+      account,
       toTxTimestamp,
     ]
   );
@@ -165,31 +168,30 @@ export function TradeHistory(p: Props) {
   const currentPageTradeEvents = currentPageData
     .filter(isPositionTradeAction)
     .map(({ id, timestamp }) => ({ id, timestamp }));
-  const { mintedGtAmounts, isMintGtLoading } = useTradeMintedGtAmounts(
-    historyAccount,
-    currentPageTradeEvents,
-    isSolana
-  );
+  const { mintedGtAmounts, isMintGtLoading } = useTradeMintedGtAmounts(account, currentPageTradeEvents, isSolana);
 
   const usdgPartialCloseSwapLegsById = useUsdgPartialCloseSwapLegs(chainId, isSolana ? [] : currentPageData);
 
   // Prefetch the next chunk as the user nears the end of the loaded pages.
   useEffect(() => {
-    if (!hasMorePages) {
+    if (isSolana || !hasMorePages) {
       return;
     }
 
     if (pageCount < currentPage + 2) {
       setTradeActionsPageIndex((prevIndex) => prevIndex + 1);
     }
-  }, [currentPage, pageCount, hasMorePages, setTradeActionsPageIndex]);
+  }, [currentPage, pageCount, hasMorePages, isSolana, setTradeActionsPageIndex]);
 
-  const isConnected = Boolean(historyAccount);
+  const isConnected = Boolean(account);
   const isLoading =
-    (forAllAccounts || isConnected) &&
-    (isResolvingLifecycle ||
-      (!isSolana && minCollateralUsd === undefined) ||
-      (isHistoryLoading && tradeActions === undefined));
+    isRestoringWallet ||
+    ((forAllAccounts || isConnected) &&
+      (isResolvingLifecycle ||
+        (!isSolana && minCollateralUsd === undefined) ||
+        (isHistoryLoading && tradeActions === undefined)));
+  const canLoadMore = isSolana && hasMorePages && !historyError;
+  const showHistoryNotice = isSolana && (isPartial || Boolean(historyError));
 
   const isEmpty = !isLoading && !currentPageData.length;
 
@@ -214,11 +216,11 @@ export function TradeHistory(p: Props) {
   }, []);
 
   const pnlAnalysisButton = useMemo(() => {
-    if (!historyAccount || hideDashboardLink || isSolana) {
+    if (!account || hideDashboardLink || isSolana) {
       return null;
     }
 
-    const url = buildAccountDashboardUrl(historyAccount, chainId, 2);
+    const url = buildAccountDashboardUrl(account as Address, chainId, 2);
 
     return (
       <Button variant="ghost" to={url}>
@@ -227,10 +229,10 @@ export function TradeHistory(p: Props) {
         <Trans>PnL analysis</Trans>
       </Button>
     );
-  }, [historyAccount, chainId, hideDashboardLink, isSolana]);
+  }, [account, chainId, hideDashboardLink, isSolana]);
 
   const historyExport = useDownloadAsCsv({
-    account: historyAccount,
+    account,
     forAllAccounts,
     startDate,
     endDate,
@@ -272,7 +274,7 @@ export function TradeHistory(p: Props) {
       {!isSolana && (
         <Button
           variant="ghost"
-          disabled={!historyAccount && !forAllAccounts}
+          disabled={!account && !forAllAccounts}
           onClick={() => historyExport.setIsModalVisible(true)}
           className="flex items-center gap-4"
         >
@@ -349,25 +351,14 @@ export function TradeHistory(p: Props) {
                 <Trans>PRICE</Trans>
               </TableTh>
               <TableTh className="w-[10%]">
-                <StandardTooltip
-                  variant="iconStroke"
-                  content={
-                    isSolana
-                      ? t`Realized PnL including price impact, before fees and discounts`
-                      : t`Realized PnL before fees, discounts and price impact`
-                  }
-                >
+                <StandardTooltip variant="iconStroke" content={t`Realized PnL before fees, discounts and price impact`}>
                   <Trans>RPNL</Trans>
                 </StandardTooltip>
               </TableTh>
               <TableTh className="w-[10%]">
                 <StandardTooltip
                   variant="iconStroke"
-                  content={
-                    isSolana
-                      ? t`Net action-level fees. Hover the value to see the breakdown.`
-                      : t`Net total of action-level fees, and price impact. Hover the value to see the breakdown.`
-                  }
+                  content={t`Net total of action-level fees, and price impact. Hover the value to see the breakdown.`}
                 >
                   <Trans>FEES</Trans>
                 </StandardTooltip>
@@ -402,25 +393,48 @@ export function TradeHistory(p: Props) {
             )}
           </tbody>
         </table>
-        {isEmpty && Boolean(historyError) && (
+        {isEmpty && Boolean(historyError) && !isSolana && (
           <EmptyTableContent
             isLoading={false}
             isEmpty={isEmpty}
             emptyText={<Trans>Failed to load trade history</Trans>}
           />
         )}
-        {isEmpty && !historyError && hasFilters && (
+        {isEmpty && !historyError && !canLoadMore && !isPartial && hasFilters && (
           <EmptyTableContent
             isLoading={false}
             isEmpty={isEmpty}
             emptyText={<Trans>No trades match the selected filters</Trans>}
           />
         )}
-        {isEmpty && !historyError && !hasFilters && !isLoading && (
+        {isEmpty && !historyError && !canLoadMore && !isPartial && !hasFilters && (
           <EmptyTableContent isLoading={false} isEmpty={isEmpty} emptyText={<Trans>No trades yet</Trans>} />
         )}
       </TableScrollFadeContainer>
 
+      {(showHistoryNotice || canLoadMore) && (
+        <div className="flex flex-wrap items-center justify-center gap-8 p-8 text-typography-secondary">
+          {historyError ? (
+            <Trans>Failed to load trade history</Trans>
+          ) : isPartial ? (
+            <Trans>Some trade history is unavailable.</Trans>
+          ) : null}
+          {showHistoryNotice && retry ? (
+            <Button variant="secondary" disabled={isValidating} onClick={retry}>
+              <Trans>Retry</Trans>
+            </Button>
+          ) : null}
+          {canLoadMore && (
+            <Button
+              variant="secondary"
+              disabled={isValidating}
+              onClick={() => void setTradeActionsPageIndex((size) => size + 1)}
+            >
+              {isValidating ? <Trans>Loading...</Trans> : <Trans>Load more trades</Trans>}
+            </Button>
+          )}
+        </div>
+      )}
       <BottomTablePagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
     </div>
   );
