@@ -19,7 +19,7 @@ export function useGmsolOrderTxnCallbacks({
   return useCallback<GmsolOrderTxnCallback>(
     (event) => {
       if (event.event === TxnEventName.Simulated || event.event === TxnEventName.Sending) return;
-      const { batchId, origin, session, step, transaction } = event.data;
+      const { automaticRecovery, batchId, origin, session, step, transaction } = event.data;
       const stepKey = step.batch ? batchId : `${batchId}:${step.index}`;
       const trackExecution = step.batch ? step.batch.trackExecution : step.trackExecution;
       const isLastTransaction = !transaction || transaction.index === transaction.count - 1;
@@ -31,7 +31,7 @@ export function useGmsolOrderTxnCallbacks({
           sdk,
           trackExecution,
           error: event.data.error,
-          onPrepared: onNativePayWrapped && (() => onNativePayWrapped(origin)),
+          onPrepared: !automaticRecovery && onNativePayWrapped ? () => onNativePayWrapped(origin) : undefined,
         });
         return;
       }
@@ -46,6 +46,7 @@ export function useGmsolOrderTxnCallbacks({
             orders: step.batch ? step.batch.titles : step.titles,
             trackExecution,
             isBatch: Boolean(step.batch),
+            automaticRecovery,
           });
           return;
         case TxnEventName.Sent:

@@ -452,6 +452,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         balances={balances}
         selectedMarketAddress={tradeboxState.marketAddress}
         tradeboxIsMarket={selectTradeboxTradeFlags(state).isMarket}
+        recoverPendingOnConnect
       >
         {children}
       </GmsolOrderTxnSenderProvider>
