@@ -1024,7 +1024,7 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       indexTokenAddress: "0x2DA32e7a977f3d24D6D492321f5E9536362c3D53",
       longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
-      listingDate: new Date("2026-12-10"),
+      listingDate: new Date("2026-12-15"),
     },
     // EWY/USD [WETH-USDC]
     "0x5175E48c9616490852896D8b2e8E643b74eE48C4": {
@@ -1032,7 +1032,7 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       indexTokenAddress: "0x1a3eEd987FaB6Ac89A6E70eF17ffDa342412a2F1",
       longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
-      listingDate: new Date("2026-12-10"),
+      listingDate: new Date("2026-12-15"),
     },
     // US100/USD [WETH-USDC]
     "0x5A88bBD49F6705b40BBc7D8FBE318b00FE9556EC": {
@@ -1040,7 +1040,7 @@ export const MARKETS: Record<ContractsChainId, MarketsConfigMap> = {
       indexTokenAddress: "0x8826eDF9c608F35782A61b5C76B09f39433a7904",
       longTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
       shortTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
-      listingDate: new Date("2026-12-10"),
+      listingDate: new Date("2026-12-15"),
     },
     // QQQ/USD [WETH-USDC]
     "0x1C132E43029efCd57435eE79ceA98006C6227A6f": {
