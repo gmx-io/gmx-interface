@@ -74,27 +74,39 @@ describe("buildOrderTransactions", () => {
         payWithNativeSol: false,
       },
       {
+        name: "native SOL pays USDC collateral for a market increase in BTC/USD [USDC-USDC]",
+        kind: "MarketIncrease" as const,
+        payToken: GMSOL_NATIVE_TOKEN.wrappedAddress!,
+        swapPath: [solMarket.marketTokenAddress],
+        payWithNativeSol: true,
+        positionMarket: GMSOL_MARKETS.find(
+          (item) => item.marketTokenAddress === "Dqq58gS1TgRMDouUbdvhhzc51XXTNHG921WLxH9X2eB8"
+        ),
+      },
+      {
         name: "native SOL pays WBTC collateral through two markets for a limit increase",
         kind: "LimitIncrease" as const,
         payToken: GMSOL_NATIVE_TOKEN.wrappedAddress!,
         swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg", "7RNev94wKusSmFEqo3gvv1d1zMweP6sa2LtjJjroAvym"],
         payWithNativeSol: true,
       },
-    ])("builds $name", async ({ kind, payToken, swapPath, payWithNativeSol }) => {
-      const positionMarket = GMSOL_MARKETS.find(
-        (item) =>
-          item.longTokenAddress === item.shortTokenAddress &&
-          item.longTokenAddress === "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"
-      )!;
+    ])("builds $name", async ({ kind, payToken, swapPath, payWithNativeSol, positionMarket }) => {
+      const market =
+        positionMarket ??
+        GMSOL_MARKETS.find(
+          (item) =>
+            item.longTokenAddress === item.shortTokenAddress &&
+            item.longTokenAddress === "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"
+        )!;
       const routedOrder = {
-        ...order(kind, true, positionMarket),
+        ...order(kind, true, market),
         payToken,
         payWithNativeSol,
         swapPath,
         minOutput: 700_000n,
         unwrapNative: payWithNativeSol,
       };
-      const plan = await build([routedOrder], false, await frozenTables(positionMarket));
+      const plan = await build([routedOrder], false, await frozenTables(market));
       const costs = await validateGmsolTransactionPlan(plan);
       const createInstruction = instructionsOf(plan)
         .flat()

@@ -14,6 +14,7 @@ import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { OrderType } from "sdk/utils/orders/types";
 import { getPositionKey } from "sdk/utils/positions";
 import { TradeMode, type DecreasePositionAmounts, type IncreasePositionAmounts } from "sdk/utils/trade/types";
@@ -238,31 +239,55 @@ describe("TradeBox raw and encoded order batches", () => {
     expect(batch).toBeUndefined();
   });
 
-  it("rejects a swap strategy even if it supplies an empty path", () => {
-    setMarket(true);
-    inputs.increase = {
-      ...inputs.increase,
-      swapStrategy: {
-        ...inputs.increase.swapStrategy,
-        type: "internalSwap",
-        externalSwapQuote: undefined,
-        swapPathStats: {
-          swapPath: [],
-          swapSteps: [],
-          tokenInAddress: solanaCollateral,
-          tokenOutAddress: solanaCollateral,
-          totalSwapPriceImpactDeltaUsd: 0n,
-          totalSwapFeeUsd: 0n,
-          totalFeesDeltaUsd: 0n,
-          usdOut: 10n * usd,
-          amountOut: 10_000_000n,
+  it.each([
+    { mode: TradeMode.Market, swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"], amountOut: 5_500_000n },
+    { mode: TradeMode.Limit, swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"], amountOut: 5_500_000n },
+    { mode: TradeMode.Market, swapPath: [], amountOut: 5_500_000n },
+    { mode: TradeMode.Market, swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"], amountOut: 0n },
+  ])(
+    "builds Solana $mode orders only with a usable collateral swap quote ($swapPath, $amountOut)",
+    ({ mode, swapPath, amountOut }) => {
+      setMarket(true, mode);
+      inputs.state.tradebox.fromTokenAddress = NATIVE_TOKEN_ADDRESS;
+      inputs.increase = {
+        ...inputs.increase,
+        swapStrategy: {
+          ...inputs.increase.swapStrategy,
+          type: "internalSwap",
+          externalSwapQuote: undefined,
+          amountOut,
+          swapPathStats: {
+            swapPath,
+            swapSteps: [],
+            tokenInAddress: NATIVE_TOKEN_ADDRESS,
+            tokenOutAddress: solanaCollateral,
+            totalSwapPriceImpactDeltaUsd: 0n,
+            totalSwapFeeUsd: 0n,
+            totalFeesDeltaUsd: 0n,
+            usdOut: 10n * usd,
+            amountOut,
+          },
         },
-      },
-    };
-    expect(selectTradeboxDraftError(inputs.state)).toBe("Pay with the selected collateral token");
-    render(<Probe />);
-    expect(batch).toBeUndefined();
-  });
+      };
+      render(<Probe />);
+      if (swapPath.length === 0 || amountOut === 0n) {
+        expect(selectTradeboxDraftError(inputs.state)).toBe("No swap path found");
+        expect(batch).toBeUndefined();
+        return;
+      }
+      expect(selectTradeboxDraftError(inputs.state)).toBeUndefined();
+      expect(batch?.createOrderParams).toMatchObject([
+        {
+          orderType: mode === TradeMode.Market ? OrderType.MarketIncrease : OrderType.LimitIncrease,
+          payTokenAddress: NATIVE_TOKEN_ADDRESS,
+          payTokenAmount: 10_000_000n,
+          collateralTokenAddress: solanaCollateral,
+          minOutputAmount: amountOut,
+          swapPath,
+        },
+      ]);
+    }
+  );
 
   it.each([undefined, "another-owner", owner])(
     "builds a standalone Solana trigger only for its owner (%s)",

@@ -68,7 +68,13 @@ export const selectTradeboxDraftError = createSelector((q): string | undefined =
   if (!isIncrease) return t`This order type is not supported on Solana`;
   const amounts = q(selectTradeboxIncreasePositionAmounts);
   if (!amounts) return undefined;
-  if (amounts.swapStrategy.type !== "noSwap") return t`Pay with the selected collateral token`;
+  const { swapStrategy } = amounts;
+  if (swapStrategy.type === "externalSwap") return t`This order type is not supported on Solana`;
+  if (
+    swapStrategy.type === "internalSwap" &&
+    (!swapStrategy.swapPathStats.swapPath.length || swapStrategy.amountOut <= 0n)
+  )
+    return t`No swap path found`;
   const isMatchingMode = isMarket
     ? amounts.limitOrderType === undefined
     : q(selectTradeboxTradeMode) === TradeMode.Limit && amounts.limitOrderType === OrderType.LimitIncrease;
@@ -192,7 +198,9 @@ const selectTradeboxIncreaseOrderParams = createSelector((q) => {
     fromTokenAddress,
     increaseAmounts,
     minimumCollateralOutput:
-      isGmsol && increaseAmounts.swapStrategy.type !== "noSwap" ? increaseAmounts.swapStrategy.amountOut : undefined,
+      isGmsol && increaseAmounts.swapStrategy.type === "internalSwap"
+        ? increaseAmounts.swapStrategy.amountOut
+        : undefined,
     isLong,
     isLimit,
     triggerPrice: isGmsol ? increaseAmounts.triggerPrice : triggerPrice,
