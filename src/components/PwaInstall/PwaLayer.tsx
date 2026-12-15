@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { ARBITRUM } from "config/chains";
 import { useNotificationsContext } from "context/NotificationsContext/NotificationsContextProvider";
@@ -45,7 +46,7 @@ const WELCOME_SETTLE_MS = 1500;
  * 1. Welcome card, during the first launch of the installed app only (one line instead if everything is already set up).
  * 2. "Notifications are on", right after turning them on.
  * 3. Copy link, when a wallet or messenger browser opens "Install app" from the menu.
- * 4. Notifications offer, when a position opens on Arbitrum, from the 5th one.
+ * 4. Notifications offer, when a position opens on Arbitrum, from the 5th one, or on the trade page once 5 have opened.
  * 5. Install card (Copy link in wallet browsers) after a completed trade or on a return visit by someone who traded
  *    before. Never on the first visit.
  * Once a nudge is closed or acted on, no other nudge follows in that session. Nudges wait while a transaction toast or a
@@ -59,6 +60,8 @@ export function PwaLayer() {
   const isInstallUiEnabled = getIsPwaInstallUiEnabled();
   const { status: notificationsStatus, turnOn } = useNotificationsContext();
   const { openSettingsTab } = useSettings();
+  const { networkId } = useChainId();
+  const { pathname } = useLocation();
   const isToastVisible = useIsToastVisible();
   const isOrderPending = useIsAutoReloadBlocked();
   // Support chat pop-ups sit where the cards are.
@@ -120,11 +123,14 @@ export function PwaLayer() {
   );
 
   // Only while the browser has never answered GMX's prompt. A refused prompt makes it "blocked", which ends the offer.
+  // The trade page also checks the count, for a 5th opening that wasn't seen live (another page, in the background, or
+  // before a reload).
   const isOfferCandidate =
     !state.isNudgeDoneThisSession &&
+    networkId === ARBITRUM &&
     getCanUseNotifications(platform, isInstalled) &&
     notificationsStatus === "notAsked" &&
-    orderKeysOpenedThisSession.length > 0 &&
+    (orderKeysOpenedThisSession.length > 0 || pathname.startsWith("/trade")) &&
     !getIsNudgeHidden(state.notificationsOffer);
   const positionsOpenedBefore = useArbitrumPositionsOpened({
     account: env.account,
