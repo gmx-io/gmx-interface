@@ -129,30 +129,6 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
       undefined
     );
     const openOrder = () => view.result.current.setEditingOrderState({ orderKey, source: "OrdersModal" });
-    const update = () => {
-      const orderEditor = view.result.current;
-      const batch = makeSelectOrderEditorOrderBatch(
-        0n,
-        false,
-        true,
-        orderEditor.openedInitial
-      )({
-        ...state,
-        orderEditor,
-      });
-      if (!batch) throw new Error("Expected an update batch");
-      const { steps, refusals } = buildGmsolOrderSteps({
-        orderBatch: batch,
-        session: { owner },
-        marketsInfoData,
-        tokensData,
-        positionsInfoData: {},
-        ordersInfoData: rows,
-        closedMarkets: undefined,
-      });
-      expect(refusals).toEqual([]);
-      return { params: batch.updateOrderParams[0], action: steps[0].action };
-    };
 
     act(openOrder);
     act(() => view.result.current.setSizeInputValue(""));
@@ -166,10 +142,28 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
       view.result.current.setTriggerPriceInputValue("115");
       view.result.current.setSizeInputValue("99.50");
     });
-    expect(update()).toMatchObject({
-      params: { sizeDeltaUsd: (995n * usd) / 10n },
-      action: { type: "update", changes: { sizeDeltaUsd: (995n * usd) / 10n, triggerPrice: undefined } },
+
+    const orderEditor = view.result.current;
+    const batch = makeSelectOrderEditorOrderBatch(
+      0n,
+      false,
+      true,
+      orderEditor.openedInitial
+    )({ ...state, orderEditor });
+    if (!batch) throw new Error("Expected an update batch");
+    const { steps, refusals } = buildGmsolOrderSteps({
+      orderBatch: batch,
+      session: { owner },
+      marketsInfoData,
+      tokensData,
+      positionsInfoData: {},
+      ordersInfoData: rows,
+      closedMarkets: undefined,
     });
+    expect(refusals).toEqual([]);
+    expect(steps.map(({ action }) => action)).toMatchObject([
+      { type: "update", changes: { sizeDeltaUsd: (995n * usd) / 10n, triggerPrice: undefined } },
+    ]);
 
     act(() => view.result.current.setEditingOrderState(undefined));
     act(openOrder);
