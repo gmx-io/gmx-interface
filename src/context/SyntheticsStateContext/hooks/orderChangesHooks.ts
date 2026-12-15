@@ -26,6 +26,7 @@ import {
   makeSelectIsOrderChangeLoading,
   makeSelectOrderPendingChange,
   selectCompletedOrderKeys,
+  selectFinishOrderChanges,
   selectMutatePendingOrderChanges,
   selectOrderChangeConfig,
   selectPendingOrderChanges,
@@ -171,12 +172,31 @@ export function useFinishOrderChange(changes: PendingOrderChange[]) {
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
   const mutatePendingOrderChanges = useSelector(selectMutatePendingOrderChanges);
+  const finishOrderChanges = useSelector(selectFinishOrderChanges);
   const { signer } = useWallet();
   const { setPendingTxns } = usePendingTxns();
   const [isFinishing, setIsFinishing] = useState(false);
 
   const onFinish = useCallback(async () => {
-    if (!changes.length || !signer) {
+    if (!changes.length) {
+      return;
+    }
+
+    if (finishOrderChanges) {
+      setIsFinishing(true);
+
+      try {
+        await finishOrderChanges(changes);
+      } catch (error) {
+        reportHandledRejection("orderChanges.finish")(error);
+      } finally {
+        setIsFinishing(false);
+      }
+
+      return;
+    }
+
+    if (!signer) {
       return;
     }
 
@@ -201,7 +221,7 @@ export function useFinishOrderChange(changes: PendingOrderChange[]) {
     } finally {
       setIsFinishing(false);
     }
-  }, [chainId, changes, mutatePendingOrderChanges, setPendingTxns, signer, srcChainId]);
+  }, [chainId, changes, finishOrderChanges, mutatePendingOrderChanges, setPendingTxns, signer, srcChainId]);
 
   return { onFinish, isFinishing };
 }

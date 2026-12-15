@@ -8,13 +8,21 @@ import { OrderType } from "sdk/utils/orders/types";
 import type { OrderInfo } from "sdk/utils/orders/types";
 import { convertToContractPrice } from "sdk/utils/tokens";
 
-import { type OrderChangeUiState, useOrderChangeUiState } from "../orderChangesHooks";
+import { type OrderChangeUiState, useFinishOrderChange, useOrderChangeUiState } from "../orderChangesHooks";
 
 const state = vi.hoisted(() => ({ current: {} as object }));
 
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: (s: object) => unknown) => selector(state.current),
+}));
+
+const finishOrderChangeTxn = vi.hoisted(() => vi.fn());
+
+vi.mock("domain/synthetics/orderChanges/finishOrderChangeTxn", () => ({ finishOrderChangeTxn }));
+vi.mock("lib/wallets/useWallet", () => ({ default: () => ({ signer: undefined }) }));
+vi.mock("context/PendingTxnsContext/PendingTxnsContext", () => ({
+  usePendingTxns: () => ({ setPendingTxns: vi.fn() }),
 }));
 
 const LIMIT_KEY = "0x0000000000000000000000000000000000000000000000000000000000000001";
@@ -229,5 +237,40 @@ describe("useOrderChangeUiState", () => {
 
     // formatUsd puts a narrow space after the currency sign
     expect(renderUiState(order).current?.description?.replace(/\$\s/g, "$")).toContain(text);
+  });
+});
+
+describe("useFinishOrderChange", () => {
+  afterEach(cleanup);
+
+  it("finishes through the chain's own call when the state gives one, without an EVM signer", async () => {
+    const finishOrderChanges = vi.fn().mockResolvedValue(undefined);
+    state.current = {
+      globals: {
+        chainId: 42161,
+        srcChainId: undefined,
+        orderChanges: {
+          config: CONFIG,
+          pendingOrderChanges: {},
+          mutatePendingOrderChanges: vi.fn(),
+          finishOrderChanges,
+        },
+      },
+    };
+    const changes = [change(LIMIT_KEY)];
+    const result: { current?: ReturnType<typeof useFinishOrderChange> } = {};
+
+    function Probe() {
+      result.current = useFinishOrderChange(changes);
+
+      return null;
+    }
+
+    render(<Probe />);
+    await act(() => result.current!.onFinish());
+
+    expect(finishOrderChanges).toHaveBeenCalledWith(changes);
+    expect(finishOrderChangeTxn).not.toHaveBeenCalled();
+    expect(result.current?.isFinishing).toBe(false);
   });
 });

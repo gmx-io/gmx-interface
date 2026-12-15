@@ -20,6 +20,7 @@ import {
 import {
   PendingOrderChangeKind,
   type OrderChangeConfig,
+  type PendingOrderChange,
   type PendingOrderChangesData,
 } from "sdk/utils/orderChanges/types";
 import { DELAYED_ORDER_TYPES, isDelayedOrderType, parsePendingOrderChange } from "sdk/utils/orderChanges/utils";
@@ -36,6 +37,8 @@ export type OrderChangesResult = {
   // completed changes that stay shown until the order list catches up: they can't be finished again
   completedOrderKeys: ReadonlySet<string>;
   mutatePendingOrderChanges: () => Promise<unknown> | void;
+  // a chain whose finish is not a call to OrderChangeHandler (Solana)
+  finishOrderChanges?: (changes: PendingOrderChange[]) => Promise<void>;
 };
 
 const EMPTY_PENDING_ORDER_CHANGES: PendingOrderChangesData = {};

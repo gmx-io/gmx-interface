@@ -505,6 +505,7 @@ msgid "FAQ"
 msgstr "常見問題"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order updated"
 msgstr ""
 
@@ -2603,6 +2604,8 @@ msgstr "將止盈價格設為低於限價"
 msgid "Which side did you take more often?"
 msgstr "你更常站在哪一邊？"
 
+
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
 msgstr "完成編輯失敗"
@@ -3267,6 +3270,7 @@ msgid "Secure & permissionless"
 msgstr "安全且無需許可"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order executed"
 msgstr "訂單已執行"
 
@@ -3998,6 +4002,7 @@ msgstr "不含激勵獎勵"
 msgid "GMX Chinese Community Group"
 msgstr "GMX 中文社群群組"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish cancel failed"
 msgstr "完成取消失敗"
@@ -4982,6 +4987,8 @@ msgid "The Legacy vault is paused. Try again later."
 msgstr "Legacy 金庫已暫停，請稍後再試。"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Request cannot be canceled yet. Try again after the cancellation delay."
 msgstr "請求暫時無法取消。請在取消延遲結束後重試。"
 
@@ -5403,6 +5410,7 @@ msgid "Stop vesting & withdraw"
 msgstr "停止歸屬並提取"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Position not found. It may have been closed."
 msgstr "找不到倉位。可能已平倉。"
 
@@ -5626,6 +5634,7 @@ msgstr "堆疊長條圖"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order canceled"
 msgstr "訂單已取消"
 
@@ -6661,6 +6670,7 @@ msgid "What people are building."
 msgstr "大家正在打造的專案。"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "The change hasn't taken effect yet. Try again later"
 msgstr "變更尚未生效。請稍後再試"
 
@@ -10625,6 +10635,14 @@ msgstr "賣出 GLV"
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "將網路切換到 Arbitrum，然後連接錢包"
 
+
+#: src/pages/Download/DownloadPage.tsx
+#: src/pages/Download/DownloadPage.tsx
+msgid "Or use the browser menu"
+msgstr ""
+
+
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "Change these orders one at a time"
 msgstr "請逐一更改這些訂單"
@@ -11190,6 +11208,7 @@ msgid "Receive to wallet"
 msgstr "接收至錢包"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Cancel request sent. Takes effect at {time}"
 msgstr "已送出取消請求。將於 {time} 生效"
 
@@ -12222,6 +12241,7 @@ msgstr "以 USD 顯示線條數值"
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "未平倉量（<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>）"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Edit request failed"
@@ -13898,6 +13918,7 @@ msgstr "Top 20 · 所有時間"
 msgid "EVM networks only"
 msgstr "僅限 EVM 網路"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Cancel finished"
 msgstr "取消已完成"
@@ -14239,6 +14260,7 @@ msgstr "快照"
 msgid "All chains"
 msgstr "所有鏈"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Cancel request failed"
@@ -15607,6 +15629,7 @@ msgid "{typeString} Short Market"
 msgstr "{typeString} 做空市價"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Order changes are no longer delayed. Refresh and try again"
 msgstr "訂單變更已不再延遲。請重新整理後再試"
 
@@ -15623,6 +15646,7 @@ msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "設定了較高的可接受價格影響。目前影響：{0}。"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Edit request sent. Takes effect at {time}"
 msgstr "已送出編輯請求。將於 {time} 生效"
 
@@ -16482,6 +16506,7 @@ msgstr "提取已提交"
 msgid "Deposits paused"
 msgstr "存入已暫停"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Edit finished"
 msgstr "編輯已完成"

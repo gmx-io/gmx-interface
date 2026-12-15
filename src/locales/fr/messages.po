@@ -505,6 +505,7 @@ msgid "FAQ"
 msgstr "FAQ"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order updated"
 msgstr ""
 
@@ -2603,6 +2604,8 @@ msgstr "Définissez le prix TP en dessous du prix limite"
 msgid "Which side did you take more often?"
 msgstr "Quel côté as-tu pris le plus souvent ?"
 
+
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
 msgstr "Échec de la finalisation de la modification"
@@ -3267,6 +3270,7 @@ msgid "Secure & permissionless"
 msgstr "Sécurisé et sans autorisation"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order executed"
 msgstr "Ordre exécuté"
 
@@ -3998,6 +4002,7 @@ msgstr "Hors incitations"
 msgid "GMX Chinese Community Group"
 msgstr "Groupe de la communauté chinoise de GMX"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish cancel failed"
 msgstr "Échec de la finalisation de l'annulation"
@@ -4982,6 +4987,8 @@ msgid "The Legacy vault is paused. Try again later."
 msgstr "Le vault Legacy est en pause. Réessayez plus tard."
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Request cannot be canceled yet. Try again after the cancellation delay."
 msgstr "La requête ne peut pas encore être annulée. Réessayez après le délai d'annulation."
 
@@ -5403,6 +5410,7 @@ msgid "Stop vesting & withdraw"
 msgstr "Arrêter l'acquisition progressive et retirer"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Position not found. It may have been closed."
 msgstr "Position introuvable. Elle a peut-être été clôturée."
 
@@ -5626,6 +5634,7 @@ msgstr "Barres empilées"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order canceled"
 msgstr "Ordre annulé"
 
@@ -6661,6 +6670,7 @@ msgid "What people are building."
 msgstr "Ce que les gens construisent."
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "The change hasn't taken effect yet. Try again later"
 msgstr "La modification n'a pas encore pris effet. Réessayez plus tard"
 
@@ -10625,6 +10635,14 @@ msgstr "Vendre GLV"
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "Passez au réseau Arbitrum, puis connectez un portefeuille"
 
+
+#: src/pages/Download/DownloadPage.tsx
+#: src/pages/Download/DownloadPage.tsx
+msgid "Or use the browser menu"
+msgstr ""
+
+
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "Change these orders one at a time"
 msgstr "Modifiez ces ordres un par un"
@@ -11190,6 +11208,7 @@ msgid "Receive to wallet"
 msgstr "Recevoir sur le portefeuille"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Cancel request sent. Takes effect at {time}"
 msgstr "Demande d'annulation envoyée. Prend effet à {time}"
 
@@ -12222,6 +12241,7 @@ msgstr "Afficher les valeurs de ligne en USD"
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "Positions ouvertes (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Edit request failed"
@@ -13898,6 +13918,7 @@ msgstr "Top 20 · depuis le début"
 msgid "EVM networks only"
 msgstr "Réseaux EVM uniquement"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Cancel finished"
 msgstr "Annulation finalisée"
@@ -14239,6 +14260,7 @@ msgstr "APERÇU"
 msgid "All chains"
 msgstr "Toutes les chaînes"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Cancel request failed"
@@ -15607,6 +15629,7 @@ msgid "{typeString} Short Market"
 msgstr "{typeString} Short au marché"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Order changes are no longer delayed. Refresh and try again"
 msgstr "Les modifications d'ordres ne sont plus différées. Actualisez et réessayez"
 
@@ -15623,6 +15646,7 @@ msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "Impact sur le prix acceptable défini à un niveau élevé. Impact actuel : {0}."
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Edit request sent. Takes effect at {time}"
 msgstr "Demande de modification envoyée. Prend effet à {time}"
 
@@ -16482,6 +16506,7 @@ msgstr "Retrait soumis"
 msgid "Deposits paused"
 msgstr "Dépôts en pause"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Edit finished"
 msgstr "Modification finalisée"

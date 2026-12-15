@@ -505,6 +505,7 @@ msgid "FAQ"
 msgstr "ЧаВО"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order updated"
 msgstr ""
 
@@ -2603,6 +2604,8 @@ msgstr "Укажите цену TP ниже лимитной цены"
 msgid "Which side did you take more often?"
 msgstr "Какую сторону вы занимали чаще?"
 
+
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
 msgstr "Не удалось завершить изменение"
@@ -3267,6 +3270,7 @@ msgid "Secure & permissionless"
 msgstr "Безопасно и без разрешений"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order executed"
 msgstr "Ордер исполнен"
 
@@ -3998,6 +4002,7 @@ msgstr "Без учёта бонусов"
 msgid "GMX Chinese Community Group"
 msgstr "Китайское сообщество GMX"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish cancel failed"
 msgstr "Не удалось завершить отмену"
@@ -4982,6 +4987,8 @@ msgid "The Legacy vault is paused. Try again later."
 msgstr "Хранилище Legacy приостановлено. Попробуйте позже."
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Request cannot be canceled yet. Try again after the cancellation delay."
 msgstr "Запрос пока нельзя отменить. Попробуйте снова после задержки отмены."
 
@@ -5403,6 +5410,7 @@ msgid "Stop vesting & withdraw"
 msgstr "Остановить вестинг и вывести"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Position not found. It may have been closed."
 msgstr "Позиция не найдена. Возможно, она была закрыта."
 
@@ -5626,6 +5634,7 @@ msgstr "Столбцы с накоплением"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order canceled"
 msgstr "Ордер отменён"
 
@@ -6661,6 +6670,7 @@ msgid "What people are building."
 msgstr "Что строят на GMX."
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "The change hasn't taken effect yet. Try again later"
 msgstr "Изменение ещё не вступило в силу. Попробуйте позже"
 
@@ -10625,6 +10635,14 @@ msgstr "Продать GLV"
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "Переключите сеть на Arbitrum, затем подключите кошелёк"
 
+
+#: src/pages/Download/DownloadPage.tsx
+#: src/pages/Download/DownloadPage.tsx
+msgid "Or use the browser menu"
+msgstr ""
+
+
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "Change these orders one at a time"
 msgstr "Изменяйте эти ордера по одному"
@@ -11190,6 +11208,7 @@ msgid "Receive to wallet"
 msgstr "Получить на кошелёк"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Cancel request sent. Takes effect at {time}"
 msgstr "Запрос отмены отправлен. Вступит в силу в {time}"
 
@@ -12222,6 +12241,7 @@ msgstr "Показать значения линий в USD"
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "Открытый интерес (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Edit request failed"
@@ -13898,6 +13918,7 @@ msgstr "Top 20 · за все время"
 msgid "EVM networks only"
 msgstr "Только сети EVM"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Cancel finished"
 msgstr "Отмена завершена"
@@ -14239,6 +14260,7 @@ msgstr "СНИМОК"
 msgid "All chains"
 msgstr "Все сети"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Cancel request failed"
@@ -15607,6 +15629,7 @@ msgid "{typeString} Short Market"
 msgstr "{typeString} Рыночный шорт"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Order changes are no longer delayed. Refresh and try again"
 msgstr "Изменения ордеров больше не выполняются с задержкой. Обновите страницу и попробуйте снова"
 
@@ -15623,6 +15646,7 @@ msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "Установлено высокое допустимое влияние на цену. Текущее влияние: {0}."
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Edit request sent. Takes effect at {time}"
 msgstr "Запрос изменения отправлен. Вступит в силу в {time}"
 
@@ -16482,6 +16506,7 @@ msgstr "Вывод отправлен"
 msgid "Deposits paused"
 msgstr "Депозиты приостановлены"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Edit finished"
 msgstr "Изменение завершено"

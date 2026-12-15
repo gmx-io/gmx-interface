@@ -1,6 +1,7 @@
 import { t } from "@lingui/macro";
 
 import { getGmsolTradeboxErrorMessage } from "domain/gmsol/tradebox/tradeboxErrorMessages";
+import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 
 import type { GmsolOrderStepRefusalReason } from "./buildGmsolOrderSteps";
 
@@ -31,6 +32,12 @@ export function getGmsolOrderStepRefusalMessage(reason: GmsolOrderStepRefusalRea
       return t`Loading...`;
     case "prepare":
       return t`Unable to prepare order`;
+    case "orderChangePending":
+      return getOrderChangePendingMessage();
+    case "requestNotExpired":
+      return t`Request cannot be canceled yet. Try again after the cancellation delay.`;
+    case "orderChangeReplace":
+      return t`Change these orders one at a time`;
     default:
       return getGmsolTradeboxErrorMessage(reason);
   }

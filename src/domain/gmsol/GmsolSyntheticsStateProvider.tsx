@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import { getKeepLeverageKey } from "config/localStorage";
@@ -13,7 +13,6 @@ import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermits
 import { useGmsolWalletBalances } from "domain/gmsol/useGmsolWalletBalances";
 import { useInitExternalSwapState } from "domain/synthetics/externalSwaps/useInitExternalSwapState";
 import type { MarketsInfoResult, MarketsResult } from "domain/synthetics/markets";
-import { EMPTY_ORDER_CHANGES_RESULT } from "domain/synthetics/orderChanges/useOrderChangesRequest";
 import { useOrderEditorState } from "domain/synthetics/orders/useOrderEditorState";
 import type { AggregatedOrdersDataResult } from "domain/synthetics/orders/useOrdersInfo";
 import type { PositionsInfoResult } from "domain/synthetics/positions";
@@ -37,6 +36,8 @@ import { composeGmsolMarkets } from "./markets/composeGmsolMarkets";
 import { fetchGmsol24hVolumes } from "./markets/fetchGmsol24hVolumes";
 import { getAccountGapError, GmsolMarketsUnavailableError } from "./markets/gmsolMarketsUnavailable";
 import { GmsolOrderTxnSenderProvider } from "./orderActions/GmsolOrderTxnSenderProvider";
+import { _debugGmsolOrderChanges } from "./orderChanges/_debug";
+import { useGmsolOrderChanges } from "./orderChanges/useGmsolOrderChanges";
 import { composeGmsolOrdersInfo, getGmsolOrdersInfoResult } from "./orders/composeGmsolOrdersInfo";
 import { resolveGmsolAccountSnapshot } from "./resolveGmsolAccountSnapshot";
 import { buildGmsolSwapRouting } from "./swapRouting";
@@ -47,6 +48,9 @@ import { useGmsolFeeDiscount, useGmsolOrders, useGmsolPositions } from "./useGms
 import { useGmsolRawMarketsInfo } from "./useGmsolRawMarketsInfo";
 
 const EMPTY_MARKETS: MarketsResult = {};
+const subscribeToDebugOrderChanges = (listener: () => void) =>
+  _debugGmsolOrderChanges?.subscribe(listener) ?? (() => undefined);
+const getDebugOrderOutcomes = () => _debugGmsolOrderChanges?.getOutcomes();
 const noopSetGasPaymentTokenReplacement = () => undefined;
 
 function composePositions({
@@ -81,7 +85,9 @@ function composePositions({
 // EVM-only fields hold neutral values; everything persisted or cached is keyed by networkId.
 export default function GmsolSyntheticsStateProvider({ children }: { children: ReactNode }) {
   const { chainId, networkId } = useChainId();
-  const { address: owner } = useSolanaWalletSession();
+  const { address: sessionOwner } = useSolanaWalletSession();
+  // a debug view of another wallet never signs: the order sender takes its owner from the session
+  const owner = sessionOwner ?? _debugGmsolOrderChanges?.getOwner();
 
   useEffect(() => {
     if (owner) preloadGmsolSdk();
@@ -268,19 +274,34 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     marketsUnavailable,
   ]);
 
+  const debugOrderOutcomes = useSyncExternalStore(subscribeToDebugOrderChanges, getDebugOrderOutcomes);
   const ordersInfo = useMemo((): AggregatedOrdersDataResult => {
     if (!owner) {
       return { isLoading: false };
     }
 
-    return getGmsolOrdersInfoResult({
+    const result = getGmsolOrdersInfoResult({
       composed: composedOrders,
       cached: lastOrdersRef.current?.owner === owner ? lastOrdersRef.current.data : undefined,
       requestError: ordersRequest.error,
       isSyncing: ordersRequest.isSyncing,
       marketsUnavailable,
     });
-  }, [owner, composedOrders, ordersRequest.error, ordersRequest.isSyncing, marketsUnavailable]);
+
+    if (!debugOrderOutcomes || !result.ordersInfoData) {
+      return result;
+    }
+
+    return {
+      ...result,
+      ordersInfoData: _debugGmsolOrderChanges!.applyToOrders(result.ordersInfoData, debugOrderOutcomes),
+      freshOrdersInfoData:
+        result.freshOrdersInfoData &&
+        _debugGmsolOrderChanges!.applyToOrders(result.freshOrdersInfoData, debugOrderOutcomes),
+    };
+  }, [owner, composedOrders, ordersRequest.error, ordersRequest.isSyncing, marketsUnavailable, debugOrderOutcomes]);
+
+  const gmsolOrderChanges = useGmsolOrderChanges({ owner, ordersInfoData: ordersInfo.ordersInfoData });
 
   const positionsInfoData = positionsInfo.positionsInfoData;
 
@@ -340,7 +361,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         markets,
         marketsInfo,
         ordersInfo,
-        orderChanges: EMPTY_ORDER_CHANGES_RESULT,
+        orderChanges: gmsolOrderChanges.orderChanges,
         positionsConstants: {
           minCollateralUsd: undefined,
           minPositionSizeUsd: undefined,
@@ -383,7 +404,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         isFirstOrder: false,
         blockTimestampData: undefined,
 
-        oracleSettings: undefined,
+        oracleSettings: gmsolOrderChanges.oracleSettings,
 
         jitLiquidityData: { jitLiquidityMap: undefined },
         closedMarkets: undefined,
@@ -420,6 +441,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     markets,
     marketsInfo,
     ordersInfo,
+    gmsolOrderChanges,
     positionsInfo,
     tokensDataResult,
     feeDiscount,
@@ -451,6 +473,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     <StateCtx.Provider value={state}>
       <GmsolOrderTxnSenderProvider
         globals={state.globals}
+        orderChanges={gmsolOrderChanges.state}
         balances={balances}
         selectedMarketAddress={tradeboxState.marketAddress}
         tradeboxIsMarket={selectTradeboxTradeFlags(state).isMarket}

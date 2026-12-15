@@ -10,6 +10,12 @@ import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { GmsolMarketsUnavailableError } from "domain/gmsol/markets/gmsolMarketsUnavailable";
+import { DISABLED_GMSOL_ORDER_CHANGES } from "domain/gmsol/orderChanges/orderChangesSource";
+import {
+  sendGmsolOrderChangeRequests,
+  splitGmsolOrderChangeSteps,
+} from "domain/gmsol/orderChanges/sendOrderChangeRequests";
+import type { GmsolOrderChangesState } from "domain/gmsol/orderChanges/types";
 import { withGmsolOrderTxnMetrics } from "domain/gmsol/orderTracking/gmsolOrderTxnMetrics";
 import { useGmsolOrderTxnCallbacks } from "domain/gmsol/orderTracking/useGmsolOrderTxnCallbacks";
 import {
@@ -188,6 +194,48 @@ function getPlanError({
   return undefined;
 }
 
+/**
+ * The other steps of the batch (creates of a TP/SL edit, market order cancels) go first, as on EVM, and the delayed
+ * cancels and edits follow as requests only once they all are sent.
+ */
+async function sendWithOrderChangeRequests({
+  requestSteps,
+  otherSteps,
+  entryCount,
+  sendOtherSteps,
+  owner,
+  orderChanges,
+}: {
+  requestSteps: Parameters<typeof sendGmsolOrderChangeRequests>[0]["requestSteps"];
+  otherSteps: GmsolOrderStep[];
+  entryCount: number;
+  sendOtherSteps: (entryCount: number) => ReturnType<typeof sendGmsolOrderTxn>;
+  owner: string;
+  orderChanges: GmsolOrderChangesState;
+}) {
+  const requestEntryCount = requestSteps.reduce((count, { step }) => count + step.entries.length, 0);
+  const otherEntryCount = entryCount - requestEntryCount;
+  const otherResult = otherSteps.length ? await sendOtherSteps(otherEntryCount) : undefined;
+
+  // a refused cancel is counted in entryCount but has no step, so only the steps tell whether all were sent
+  const otherStepEntryCount = otherSteps.reduce((count, step) => count + step.entries.length, 0);
+
+  if (otherResult && otherResult.sentEntries.length < otherStepEntryCount) {
+    return otherResult;
+  }
+
+  const requestEntries = await sendGmsolOrderChangeRequests({ owner, requestSteps, txns: orderChanges.txns });
+  orderChanges.mutatePendingOrderChanges();
+
+  const sentEntries = [...(otherResult?.sentEntries ?? []), ...requestEntries];
+  const status = sentEntries.length === entryCount ? ("success" as const) : ("failed" as const);
+
+  return {
+    sentEntries,
+    wait: async () => ({ transactionHash: undefined, blockNumber: undefined, relayStatus: undefined, status }),
+  };
+}
+
 function showSkippedOrders(refusals: GmsolOrderStepRefusal[], count: number) {
   const ordersText = plural(count, { one: "Order", other: "# Orders" });
   helperToast.error(
@@ -204,12 +252,14 @@ function showSkippedOrders(refusals: GmsolOrderStepRefusal[], count: number) {
 
 export function GmsolOrderTxnSenderProvider({
   globals,
+  orderChanges = DISABLED_GMSOL_ORDER_CHANGES,
   balances,
   selectedMarketAddress,
   tradeboxIsMarket,
   children,
 }: {
   globals: OrderGlobals;
+  orderChanges?: GmsolOrderChangesState;
   balances: Balances;
   selectedMarketAddress: string | undefined;
   tradeboxIsMarket: boolean;
@@ -423,6 +473,7 @@ export function GmsolOrderTxnSenderProvider({
         freshOrdersInfoData: ordersInfo.freshOrdersInfoData,
         tokensData,
         closedMarkets,
+        orderChanges,
       });
       const error = getPlanError({
         plan,
@@ -447,12 +498,15 @@ export function GmsolOrderTxnSenderProvider({
       balances.error,
       tokensData,
       ordersInfo.freshOrdersInfoData,
+      orderChanges,
     ]
   );
   const current = useLatest({
     owner,
     readinessError,
     prepare,
+    orderChanges,
+    ordersInfoData,
     getOrderDataError,
     getAccountDataError,
     tradeboxIsMarket,
@@ -569,14 +623,38 @@ export function GmsolOrderTxnSenderProvider({
 
       const entryCount =
         orderBatch.createOrderParams.length + orderBatch.updateOrderParams.length + orderBatch.cancelOrderParams.length;
-      const result = await sendGmsolOrderTxn({ ...submission, steps, entryCount, canSend, shouldSkipStep });
+      const { requestSteps, otherSteps } = splitGmsolOrderChangeSteps({
+        steps,
+        orderBatch,
+        ordersInfoData: current.current.ordersInfoData,
+        config: current.current.orderChanges.config,
+      });
+      const result = requestSteps.length
+        ? await sendWithOrderChangeRequests({
+            requestSteps,
+            otherSteps,
+            entryCount,
+            sendOtherSteps: (otherEntryCount) =>
+              sendGmsolOrderTxn({
+                ...submission,
+                steps: otherSteps,
+                entryCount: otherEntryCount,
+                canSend,
+                shouldSkipStep,
+              }),
+            owner: session.owner,
+            orderChanges: current.current.orderChanges,
+          })
+        : await sendGmsolOrderTxn({ ...submission, steps, entryCount, canSend, shouldSkipStep });
       // A failure or reconciliation has its own toast. Name skipped cancels last only after all sendable ones confirmed.
       if (
         skippedCancels?.length &&
         solanaActiveSession.getIsCurrent(session) &&
         result.sentEntries.length === entryCount - skippedCancels.length
       ) {
-        showSkippedOrders(skippedCancels, result.sentEntries.length);
+        // a delayed cancel is only requested and has its own toast, so it is not counted as canceled
+        const requestedEntries = new Set(requestSteps.flatMap(({ step }) => step.entries));
+        showSkippedOrders(skippedCancels, result.sentEntries.filter((entry) => !requestedEntries.has(entry)).length);
       }
       return result;
     },

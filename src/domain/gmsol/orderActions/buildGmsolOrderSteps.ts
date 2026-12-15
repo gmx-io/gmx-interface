@@ -3,6 +3,11 @@ import { maxUint256, zeroAddress } from "viem";
 import { GMSOL_MARKETS } from "config/gmsol/markets";
 import { getGmsolToken, getGmsolWrappedToken } from "config/gmsol/tokenLookup";
 import {
+  getGmsolMarketOrderCancelableAt,
+  getIsGmsolDelayedChange,
+} from "domain/gmsol/orderChanges/gmsolOrderChangeState";
+import type { GmsolOrderChangesState } from "domain/gmsol/orderChanges/types";
+import {
   getGmsolCreateOrderTitles,
   getGmsolOrderTitle,
   getGmsolSwapOrderTitles,
@@ -39,6 +44,7 @@ import { DecreasePositionSwapType, OrderType, type OrdersInfoData } from "sdk/ut
 import type { DecreasePositionOrderParams, OrderPayoutAddresses, SwapOrderParams } from "sdk/utils/orderTransactions";
 import { getPositionKey } from "sdk/utils/positions";
 import type { PositionInfo, PositionsInfoData } from "sdk/utils/positions/types";
+import { nowInSeconds } from "sdk/utils/time";
 import type { TokensData } from "sdk/utils/tokens/types";
 import { TradeMode } from "sdk/utils/trade/types";
 
@@ -64,6 +70,8 @@ export type GmsolOrderStepsInput = {
   // When the display snapshot contains retained rows, only the fresh subset can authorize their mutation.
   freshOrdersInfoData?: OrdersInfoData;
   closedMarkets: ClosedMarkets | undefined;
+  // undefined while delayed order changes are off for Solana: the batch is built as before PROT-341
+  orderChanges?: Pick<GmsolOrderChangesState, "settings" | "config" | "pendingOrderChanges">;
 };
 
 export type GmsolOrderStepRefusalReason =
@@ -80,7 +88,10 @@ export type GmsolOrderStepRefusalReason =
   | "order"
   | "position"
   | "loading"
-  | "prepare";
+  | "prepare"
+  | "orderChangePending"
+  | "requestNotExpired"
+  | "orderChangeReplace";
 
 export type GmsolOrderStepRefusal = {
   entry: OrderBatchEntryRef;
@@ -198,6 +209,12 @@ function buildExistingStep(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
   checkPayout(order, session.owner);
   checkPayout(params, session.owner);
   requireInput(orderBatch.target.orderKey === undefined || orderBatch.target.orderKey === order.key, "order");
+  // one pending change per order, which can be neither withdrawn nor replaced (RequestChangePending)
+  requireInput(!input.orderChanges?.pendingOrderChanges[order.key], "orderChangePending");
+  if (isCancel) {
+    const cancelableAt = getGmsolMarketOrderCancelableAt({ settings: input.orderChanges?.settings, order });
+    requireInput(cancelableAt === undefined || BigInt(nowInSeconds()) >= cancelableAt, "requestNotExpired");
+  }
 
   let action: GmsolOrderAction;
   if (isCancel) {
@@ -623,6 +640,8 @@ function pairTriggerSteps(input: GmsolOrderStepsInput, steps: GmsolOrderStep[]):
     requireInput(row.change, "tpsl");
     ordered.push(row.change);
     if (row.cancel) {
+      // the new order is created at once while the replaced one can still fill until its cancel takes effect
+      requireInput(!getIsGmsolDelayedChange(input.orderChanges?.config, kind), "orderChangeReplace");
       requireInput(
         row.change.action.type === "create" && row.change.action.orders[0].sizeDeltaUsd === position.sizeInUsd,
         "tpsl"
