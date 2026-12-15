@@ -3,13 +3,7 @@ import { getAddress, parseUnits } from "viem";
 import { MARKETS } from "../../../sdk/src/configs/markets";
 import type { ApiPositionInfo } from "../../../sdk/src/utils/positions/types";
 import { getToken } from "../../../sdk/src/configs/tokens";
-import {
-  calculateDisplayDecimals,
-  formatAmount,
-  formatDeltaUsd,
-  formatUsd,
-  USD_DECIMALS,
-} from "../../../sdk/src/utils/numbers/utils";
+import { formatAmount, formatDeltaUsd, formatUsd, USD_DECIMALS } from "../../../sdk/src/utils/numbers/utils";
 import { test } from "../fixtures/liveWallet";
 import type { LiveAccount } from "../fixtures/liveAccounts";
 import { hasLiquidationPrice, recordPositionRows } from "../fixtures/liquidationPrice";
@@ -352,7 +346,12 @@ test(
   }
 );
 
-for (const liveProfile of ["liquidationBoundary", "liquidationLeverageLong", "liquidationLeverageShort"] as const) {
+for (const liveProfile of [
+  "liquidationBoundary",
+  "liquidationLeverageLong",
+  "liquidationLeverageShort",
+  "liquidationTrackingShort",
+] as const) {
   test.describe(liveProfile, () => {
     test.use({ liveProfile });
 
@@ -367,10 +366,10 @@ for (const liveProfile of ["liquidationBoundary", "liquidationLeverageLong", "li
         const display = (await cell.innerText()).replace(/[$,\s]/g, "");
         const multiplier = BigInt(boundary.visualMultiplier);
         const price = parseUnits(display, USD_DECIMALS) / multiplier;
-        const decimals = calculateDisplayDecimals(boundary.indexMinPrice, USD_DECIMALS, boundary.visualMultiplier);
-        expect(display.split(".")[1]?.length ?? 0).toBe(decimals);
-        const tick = 10n ** BigInt(USD_DECIMALS - decimals) / multiplier;
-        const delta = tick + boundary.feePriceDelta + price / 10_000n;
+        expect(display.split(".")[1]?.length ?? 0).toBe(boundary.displayDecimals);
+        const delta = boundary.toleranceAt(price);
+        const exitPriceShift =
+          liveProfile === "liquidationLeverageShort" ? await boundary.exitShiftAt(price) : undefined;
         expect(price).toBeGreaterThan(delta);
         const isLong = liveAccount.position!.isLong;
         expect(price - delta).toBeLessThan(isLong ? boundary.mark : boundary.adverse);
@@ -385,13 +384,14 @@ for (const liveProfile of ["liquidationBoundary", "liquidationLeverageLong", "li
             adverse: String(boundary.adverse),
             isLong,
             collateralMovesWithIndex: boundary.collateralMovesWithIndex,
-            exitOffsetsPending: boundary.exitOffsetsPending,
+            exitPriceShift: exitPriceShift?.toString(),
             pendingFeePriceDelta: String(boundary.feePriceDelta),
             displayed: display,
             delta: String(delta),
             states,
           }),
         });
+        if (exitPriceShift !== undefined) expect(exitPriceShift).toBeGreaterThan(2n * delta);
         expect(states, "Reader at the lower and upper prices").toEqual([isLong, !isLong]);
       }
     );

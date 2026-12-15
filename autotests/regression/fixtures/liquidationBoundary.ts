@@ -1,13 +1,18 @@
-import { getAddress, zeroAddress, type Hex } from "viem";
+import { createPublicClient, getAddress, http, zeroAddress, type Hex } from "viem";
 
 import { abis } from "../../../sdk/src/abis";
 import SyntheticsReaderV2_2_1 from "../../../sdk/src/abis/SyntheticsReaderV2_2_1";
 import { getContract } from "../../../sdk/src/configs/contracts";
-import { cumulativeBorrowingFactorKey } from "../../../sdk/src/configs/dataStore";
+import { cumulativeBorrowingFactorKey, maxPositionImpactFactorKey } from "../../../sdk/src/configs/dataStore";
 import { MARKETS } from "../../../sdk/src/configs/markets";
 import { convertTokenAddress, getToken } from "../../../sdk/src/configs/tokens";
 import { hashData, hashString } from "../../../sdk/src/utils/hash";
-import { applyFactor, roundUpDivision } from "../../../sdk/src/utils/numbers/utils";
+import {
+  applyFactor,
+  calculateDisplayDecimals,
+  roundUpDivision,
+  USD_DECIMALS,
+} from "../../../sdk/src/utils/numbers/utils";
 import type { ApiPositionInfo } from "../../../sdk/src/utils/positions/types";
 import { fetchApiTokenPrices } from "../../../sdk/src/utils/prices/api";
 import {
@@ -15,27 +20,58 @@ import {
   getIsEquivalentTokens,
   getIsTokenTrackingPrice,
 } from "../../../sdk/src/utils/tokens/utils";
+import { bigMath } from "../../../sdk/src/utils/bigmath";
 import type { LiveAccounts } from "./liveAccounts";
 
-export type BoundaryProfile = "liquidationBoundary" | "liquidationLeverageLong" | "liquidationLeverageShort";
+export type BoundaryProfile =
+  | "liquidationBoundary"
+  | "liquidationLeverageLong"
+  | "liquidationLeverageShort"
+  | "liquidationTrackingShort";
 
 export function isBoundaryProfile(profile: string): profile is BoundaryProfile {
   return (
-    profile === "liquidationBoundary" || profile === "liquidationLeverageLong" || profile === "liquidationLeverageShort"
+    profile === "liquidationBoundary" ||
+    profile === "liquidationLeverageLong" ||
+    profile === "liquidationLeverageShort" ||
+    profile === "liquidationTrackingShort"
   );
 }
 
+export async function beginBoundaryScan(live: LiveAccounts) {
+  const chain = live.rpc.chain;
+  // A public RPC can send Retry-After longer than the entire Playwright test.
+  const backup =
+    live.chainId === 42161 ? "https://arbitrum-one-rpc.publicnode.com" : "https://avalanche-c-chain-rpc.publicnode.com";
+  const getBlock = async (url: string) => {
+    const rpc = createPublicClient({ chain, transport: http(url, { retryCount: 0, timeout: 5_000 }) });
+    return { rpc, blockNumber: await rpc.getBlockNumber() };
+  };
+  try {
+    const [{ prices }, block] = await Promise.all([
+      fetchApiTokenPrices(live),
+      getBlock(chain.rpcUrls.default.http[0]).catch(() => getBlock(backup)),
+    ]);
+    return { chainId: live.chainId, prices, ...block };
+  } catch (cause) {
+    throw new Error(`LIVE_DATA_UNAVAILABLE: cannot start liquidation scan on ${live.chainId}`, { cause });
+  }
+}
+
+export type BoundaryScan = Awaited<ReturnType<typeof beginBoundaryScan>>;
+
 /** Select by Reader verdicts before seeing the UI or the SDK liquidation price. */
-export async function findLiquidationBoundary(live: LiveAccounts, position: ApiPositionInfo, profile: BoundaryProfile) {
-  const { chainId } = live;
+export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiPositionInfo, profile: BoundaryProfile) {
+  const { chainId, prices, blockNumber, rpc } = scan;
   const market = MARKETS[chainId][getAddress(position.marketAddress)];
   if (!market) return;
   const { isLong } = position;
   const collateral = getToken(chainId, position.collateralTokenAddress);
   const index = getToken(chainId, convertTokenAddress(chainId, market.indexTokenAddress, "wrapped"));
   const tracking = getIsEquivalentTokens(collateral, index) || getIsTokenTrackingPrice(collateral, index);
-  if (profile === "liquidationLeverageLong" ? !tracking : !collateral.isStable) return;
-  const [{ prices }, blockNumber] = await Promise.all([fetchApiTokenPrices(live), live.rpc.getBlockNumber()]);
+  const needsTracking = profile === "liquidationLeverageLong" || profile === "liquidationTrackingShort";
+  if (needsTracking ? !tracking : !collateral.isStable) return;
+  if (profile === "liquidationLeverageShort" && position.pendingImpactAmount >= 0n) return;
   const pricesFor = (address: string) => prices[address] ?? prices[convertTokenAddress(chainId, address, "native")];
   const indexPrices = pricesFor(index.address);
   const mark = isLong ? indexPrices?.minPrice : indexPrices?.maxPrice;
@@ -69,7 +105,7 @@ export async function findLiquidationBoundary(live: LiveAccounts, position: ApiP
     shortTokenPrice: pricesAt(market.shortTokenAddress, price),
   });
   const probe = (indexPrices: bigint[]) =>
-    live.rpc.multicall({
+    rpc.multicall({
       blockNumber,
       allowFailure: false,
       contracts: indexPrices.map((price) => ({
@@ -79,7 +115,7 @@ export async function findLiquidationBoundary(live: LiveAccounts, position: ApiP
       })),
     });
   const adverse = isLong ? mark / 2n : mark * 4n;
-  const [[atMark, , threshold], [atAdverse]] = await probe([mark, adverse]);
+  const [[atMark, , threshold], [atAdverse, , adverseThreshold]] = await probe([mark, adverse]);
   if (atMark || !atAdverse) return;
   const floorDominates = threshold.minCollateralUsd > threshold.minCollateralUsdForLeverage;
   if (
@@ -91,7 +127,7 @@ export async function findLiquidationBoundary(live: LiveAccounts, position: ApiP
 
   // isPositionLiquidatable charges stored fees. Bound fees accrued since the update to one basis point
   // of the minimum notional in the bracket, independently of the displayed liquidation price.
-  const [{ position: stored, fees, executionPriceResult }, borrowingFactor, fundingPerSize] = await live.rpc.multicall({
+  const [{ position: stored, fees }, borrowingFactor, fundingPerSize] = await rpc.multicall({
     blockNumber,
     allowFailure: false,
     contracts: [
@@ -125,18 +161,44 @@ export async function findLiquidationBoundary(live: LiveAccounts, position: ApiP
     (fees.funding.fundingFeeAmount - storedFunding) * pricesAt(position.collateralTokenAddress, mark).min;
   const feePriceDelta = roundUpDivision(pendingFeesUsd * 10n ** BigInt(index.decimals), BigInt(sizeInTokens));
   if (feePriceDelta > (isLong ? adverse : mark) / 10_000n) return;
+  const visualMultiplier = index.visualMultiplier ?? 1;
+  const displayDecimals = calculateDisplayDecimals(indexPrices.minPrice, USD_DECIMALS, visualMultiplier);
+  const tick = 10n ** BigInt(USD_DECIMALS - displayDecimals) / BigInt(visualMultiplier);
+  const toleranceAt = (price: bigint) => tick + feePriceDelta + price / 10_000n;
+  // Express the effective exit impact per index token so it can be compared with the price tolerance.
+  const exitShiftAt = async (price: bigint) => {
+    const [info, negativeFactor, positiveFactor] = await rpc.multicall({
+      blockNumber,
+      allowFailure: false,
+      contracts: [
+        { ...reader, functionName: "getPositionInfo", args: [...key, marketPrices(price), 0n, zeroAddress, true] },
+        { ...store, args: [maxPositionImpactFactorKey(marketTokens.marketToken, false)] },
+        { ...store, args: [maxPositionImpactFactorKey(marketTokens.marketToken, true)] },
+      ],
+    });
+    const { proportionalPendingImpactUsd: pending, priceImpactUsd: exit } = info.executionPriceResult;
+    const clampImpact = (usd: bigint) => bigMath.max(-applyFactor(sizeInUsd, negativeFactor), bigMath.min(usd, 0n));
+    const offset = bigMath.min(bigMath.max(exit, 0n), applyFactor(sizeInUsd, positiveFactor));
+    return ((clampImpact(pending + offset) - clampImpact(pending)) * 10n ** BigInt(index.decimals)) / sizeInTokens;
+  };
+  if (profile === "liquidationLeverageShort") {
+    const margin = threshold.remainingCollateralUsd - threshold.minCollateralUsdForLeverage;
+    const range = threshold.remainingCollateralUsd - adverseThreshold.remainingCollateralUsd;
+    const nearBoundary = mark + ((adverse - mark) * margin) / range;
+    if ((await exitShiftAt(nearBoundary)) <= 2n * toleranceAt(nearBoundary)) return;
+  }
   const liquidatableAt = async (prices: bigint[]) => (await probe(prices)).map(([liquidatable]) => liquidatable);
   return {
     blockNumber,
     mark,
     adverse,
     feePriceDelta,
-    indexMinPrice: indexPrices.minPrice,
+    request: rpc.request,
     collateralMovesWithIndex: tracking,
-    exitOffsetsPending:
-      executionPriceResult.priceImpactUsd > sizeInUsd / 10_000n &&
-      executionPriceResult.proportionalPendingImpactUsd < -(sizeInUsd / 10_000n),
-    visualMultiplier: index.visualMultiplier ?? 1,
+    exitShiftAt,
+    toleranceAt,
+    displayDecimals,
+    visualMultiplier,
     liquidatableAt,
   };
 }

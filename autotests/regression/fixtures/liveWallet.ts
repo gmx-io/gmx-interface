@@ -65,7 +65,8 @@ export const test = browserTest.extend<
         allowedOrigin: new URL(baseURL!).origin,
         request: readOnlyWalletHandler(async (request, chainId) => {
           if (chainId !== liveAccounts.chainId) throw new Error("Live account read attempted on a different chain");
-          return liveAccounts.rpc.request(request as Parameters<typeof liveAccounts.rpc.request>[0]);
+          const rpcRequest = liveAccount.liquidationBoundary?.request ?? liveAccounts.rpc.request;
+          return rpcRequest(request as Parameters<typeof rpcRequest>[0]);
         }, rejected),
       });
       await use({
