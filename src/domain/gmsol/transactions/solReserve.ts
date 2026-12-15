@@ -79,6 +79,7 @@ export function getGmsolIncreaseSolCosts({
   hasPosition,
   userAccountRentNeeded,
   missingWalletTokenAccounts,
+  extraPayTokenEscrows = 0,
 }: {
   orderCount: number;
   isPureMarket: boolean;
@@ -86,6 +87,8 @@ export function getGmsolIncreaseSolCosts({
   userAccountRentNeeded: boolean;
   // Unknown without a market: both pool mints.
   missingWalletTokenAccounts: number | undefined;
+  // A routed increase needs a pay-token escrow in addition to the market-token escrows.
+  extraPayTokenEscrows?: number;
 }): GmsolTransactionSolCost[] {
   const preparation = getGmsolPositionPreparationCost(isPureMarket);
   const prepared = hasPosition ? createEmptyGmsolCreatedAccounts() : preparation.createdAccounts;
@@ -98,6 +101,7 @@ export function getGmsolIncreaseSolCosts({
       tokenAccount:
         (missingWalletTokenAccounts ?? (isPureMarket ? 1 : 2)) +
         (isPureMarket ? 1 : 2) * orderCount +
+        extraPayTokenEscrows +
         prepared.tokenAccount,
       user: userAccountRentNeeded ? 1 : 0,
       position: prepared.position,
