@@ -1,9 +1,10 @@
 import { address, getAddressDecoder } from "@solana/kit";
 
 import { GMSOL_STORE_ADDRESS, GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
+import { metrics } from "lib/metrics";
 import { SOLANA_RPC_TIMEOUT_MS } from "lib/solana/constants";
 import { getSolanaRpc } from "lib/solana/rpc";
-import type { PendingOrderChangesData } from "sdk/utils/orderChanges/types";
+import { PendingOrderChangeKind, type PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import type { OrderInfo } from "sdk/utils/orders/types";
 
 import { GmsolPendingChange, parseGmsolPendingChange, type GmsolRawPendingChange } from "./gmsolOrderChangeState";
@@ -109,6 +110,18 @@ async function getMultipleAccounts(addresses: string[]): Promise<RpcAccount[]> {
   return value;
 }
 
+const reportedUnknownChanges = new Set<string>();
+
+// pending changes are read every few seconds: one report per order and value
+function reportUnknownPendingChange(orderKey: string, pendingChange: number) {
+  const id = `${orderKey}:${pendingChange}`;
+
+  if (!reportedUnknownChanges.has(id)) {
+    reportedUnknownChanges.add(id);
+    metrics.pushError(new Error(`Unknown gmsol pending_change ${pendingChange}`), "solana.orderChanges", { orderKey });
+  }
+}
+
 type PendingUpdate = { order: OrderInfo; effectiveAt: bigint };
 
 // the OrderUpdate address takes the order's id at the request, which only the order account holds
@@ -188,6 +201,10 @@ export const GMSOL_LIVE_ORDER_CHANGES_SOURCE: GmsolOrderChangesSource = {
         pendingEffectiveAt: effectiveAt,
         update: updates[order.key],
       });
+
+      if (change?.kind === PendingOrderChangeKind.Unknown) {
+        reportUnknownPendingChange(order.key, pendingChange);
+      }
 
       if (change) {
         data[order.key] = change;

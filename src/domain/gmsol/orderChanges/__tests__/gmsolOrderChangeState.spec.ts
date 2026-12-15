@@ -14,6 +14,16 @@ const order = {
 const settings = { requestChangeDelay: 5n, oracleMaxAge: 3600n, requestExpiration: 3600n };
 
 describe("parseGmsolPendingChange", () => {
+  it("keeps a pending change of a kind the app does not know, so the order stays blocked", () => {
+    expect(parseGmsolPendingChange(order, { pendingChange: 3, pendingEffectiveAt: 10n })).toEqual({
+      orderKey: order.key,
+      kind: PendingOrderChangeKind.Unknown,
+      effectiveTime: 10n,
+      sizeDeltaUsd: 0n,
+      triggerPrice: 0n,
+    });
+  });
+
   it("reads no change or a cancel with its effective time and no requested values", () => {
     expect(parseGmsolPendingChange(order, { pendingChange: 0, pendingEffectiveAt: 0n })).toBeUndefined();
     expect(parseGmsolPendingChange(order, { pendingChange: 1, pendingEffectiveAt: 1_765_000_000n })).toEqual({

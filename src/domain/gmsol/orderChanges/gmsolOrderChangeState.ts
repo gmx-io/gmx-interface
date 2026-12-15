@@ -64,7 +64,18 @@ export function parseGmsolPendingChange(
     };
   }
 
-  return undefined;
+  if (raw.pendingChange === GmsolPendingChange.None) {
+    return undefined;
+  }
+
+  // a newer program's change the app does not know: the store refuses another change while it is pending
+  return {
+    orderKey: order.key,
+    kind: PendingOrderChangeKind.Unknown,
+    effectiveTime: raw.pendingEffectiveAt,
+    sizeDeltaUsd: 0n,
+    triggerPrice: 0n,
+  };
 }
 
 /** gmsol has no per-type pause of order changes like the EVM handler */

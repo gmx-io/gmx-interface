@@ -10,6 +10,9 @@ import { loadOrders, makeApiOrder, owner as OWNER, usd } from "../../orderAction
 import { GMSOL_LIVE_ORDER_CHANGES_SOURCE } from "../liveOrderChangesSource";
 
 const accounts = vi.hoisted(() => ({ byAddress: new Map<string, Uint8Array>(), failing: false }));
+const pushError = vi.hoisted(() => vi.fn());
+
+vi.mock("lib/metrics", () => ({ metrics: { pushError } }));
 
 vi.mock("lib/solana/rpc", () => ({
   getSolanaRpc: () => ({
@@ -148,5 +151,20 @@ describe("GMSOL_LIVE_ORDER_CHANGES_SOURCE", () => {
       [CANCEL_ORDER]: cancel,
       [UPDATE_ORDER]: update(ACTIVE_SIZE),
     });
+  });
+
+  it("keeps a change of a kind the app does not know pending and reports it once", async () => {
+    const UNKNOWN_ORDER = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
+    const [unknownOrder] = Object.values(
+      loadOrders(makeApiOrder(UNKNOWN_ORDER, { pendingChange: 3, pendingEffectiveAt: EFFECTIVE_AT }))
+    );
+
+    for (let poll = 0; poll < 2; poll++) {
+      expect(
+        await GMSOL_LIVE_ORDER_CHANGES_SOURCE.fetchPendingChanges({ owner: OWNER, orders: [unknownOrder] })
+      ).toEqual({ [UNKNOWN_ORDER]: { ...cancel, orderKey: UNKNOWN_ORDER, kind: PendingOrderChangeKind.Unknown } });
+    }
+    expect(pushError).toHaveBeenCalledTimes(1);
+    expect(pushError).toHaveBeenCalledWith(expect.any(Error), "solana.orderChanges", { orderKey: UNKNOWN_ORDER });
   });
 });
