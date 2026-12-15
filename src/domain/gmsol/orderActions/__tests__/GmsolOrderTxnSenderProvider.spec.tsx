@@ -1373,10 +1373,7 @@ describe("Solana order sender contract", () => {
       sidecarEntries: [],
       swapTokenAddresses: [sol.address, usdc.address] as const,
     };
-    const mountWallet = (
-      preparedWallet: { hasUser: boolean; tokenMints: string[] },
-      userAccount?: "loading" | Error
-    ) =>
+    const mountWallet = (preparedWallet: { hasUser: boolean; tokenMints: string[] }, userAccount?: "loading" | Error) =>
       mount({
         withSigner: true,
         rentLoaded: true,

@@ -128,8 +128,7 @@ function getSwapFeeReserve({
   return getGmsolSolReserve(
     getGmsolSwapSolCosts({
       hasUser,
-      missingWalletTokenAccounts:
-        swapMints && new Set(swapMints.filter((mint) => !tokenMints.includes(mint))).size,
+      missingWalletTokenAccounts: swapMints && new Set(swapMints.filter((mint) => !tokenMints.includes(mint))).size,
     }),
     rent
   );
