@@ -10,6 +10,7 @@ it("uses the next arrow to load from the cursor even before a second page exists
   const changePage = vi.fn();
   const view = render(<BottomTablePagination page={1} pageCount={0} onPageChange={changePage} nextPage={nextPage} />);
 
+  expect(view.queryByRole("button", { name: "2" })).toBeNull();
   fireEvent.click(view.getByRole("button", { name: "Load more trades" }));
   expect(loadMore).toHaveBeenCalledTimes(1);
   expect(changePage).not.toHaveBeenCalled();

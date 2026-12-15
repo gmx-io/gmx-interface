@@ -18,7 +18,7 @@ export type PaginationProps = {
 };
 
 function getPageNumbers(current: number, max = 1) {
-  if (max === 1) return [];
+  if (max <= 1) return [];
   if (current === 1) {
     return max >= 3 ? [1, 2, 3] : [1, 2];
   } else if (current === max) {
