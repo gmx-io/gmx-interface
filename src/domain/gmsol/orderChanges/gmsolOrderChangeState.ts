@@ -77,7 +77,8 @@ export function getGmsolOrderChangeConfig(
 
   return {
     delay: settings.requestChangeDelay,
-    maxOraclePriceAge: settings.oracleMaxAge,
+    // request_change_completion_delay: the owner finishes at once while the delay is 0
+    maxOraclePriceAge: settings.requestChangeDelay > 0n ? settings.oracleMaxAge : 0n,
     pausedCancelOrderTypes: [],
     pausedUpdateOrderTypes: [],
   };

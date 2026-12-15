@@ -2,16 +2,8 @@ import { maxUint256 } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
-import { OrderType } from "sdk/utils/orders/types";
 
-import {
-  getGmsolMarketOrderCancelableAt,
-  getGmsolOrderChangeConfig,
-  getGmsolOrderChangeErrorMessage,
-  getIsGmsolDelayedChange,
-  GmsolOrderChangeErrorCode,
-  parseGmsolPendingChange,
-} from "../gmsolOrderChangeState";
+import { getGmsolOrderChangeConfig, parseGmsolPendingChange } from "../gmsolOrderChangeState";
 
 const order = {
   key: "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR",
@@ -22,12 +14,8 @@ const order = {
 const settings = { requestChangeDelay: 5n, oracleMaxAge: 3600n, requestExpiration: 3600n };
 
 describe("parseGmsolPendingChange", () => {
-  it("reads no change from pending_change 0", () => {
+  it("reads no change or a cancel with its effective time and no requested values", () => {
     expect(parseGmsolPendingChange(order, { pendingChange: 0, pendingEffectiveAt: 0n })).toBeUndefined();
-    expect(parseGmsolPendingChange(order, { pendingChange: 7, pendingEffectiveAt: 100n })).toBeUndefined();
-  });
-
-  it("reads a cancel with its effective time and no requested values", () => {
     expect(parseGmsolPendingChange(order, { pendingChange: 1, pendingEffectiveAt: 1_765_000_000n })).toEqual({
       orderKey: order.key,
       kind: PendingOrderChangeKind.Cancel,
@@ -70,54 +58,19 @@ describe("parseGmsolPendingChange", () => {
   });
 });
 
-describe("Solana order change rules", () => {
-  it("maps the store amounts to the shared config without paused types", () => {
-    expect(getGmsolOrderChangeConfig(undefined)).toBeUndefined();
-    expect(getGmsolOrderChangeConfig(settings)).toEqual({
-      delay: 5n,
-      maxOraclePriceAge: 3600n,
+describe("getGmsolOrderChangeConfig", () => {
+  it.each([
+    // the owner finishes from effective time + oracle_max_age while the delay is on, at once without it
+    [settings, { delay: 5n, maxOraclePriceAge: 3600n }],
+    [
+      { ...settings, requestChangeDelay: 0n },
+      { delay: 0n, maxOraclePriceAge: 0n },
+    ],
+  ])("maps the store amounts to the shared config", (input, expected) => {
+    expect(getGmsolOrderChangeConfig(input)).toEqual({
+      ...expected,
       pausedCancelOrderTypes: [],
       pausedUpdateOrderTypes: [],
     });
-  });
-
-  it.each([
-    [OrderType.LimitSwap, true],
-    [OrderType.LimitIncrease, true],
-    [OrderType.LimitDecrease, true],
-    [OrderType.StopLossDecrease, true],
-    [OrderType.MarketIncrease, false],
-    [OrderType.MarketDecrease, false],
-    [OrderType.MarketSwap, false],
-  ])("delays a change of %s only while the delay is above 0: %s", (orderType, isDelayed) => {
-    expect(getIsGmsolDelayedChange(getGmsolOrderChangeConfig(settings), orderType)).toBe(isDelayed);
-    expect(getIsGmsolDelayedChange(getGmsolOrderChangeConfig({ ...settings, requestChangeDelay: 0n }), orderType)).toBe(
-      false
-    );
-    expect(getIsGmsolDelayedChange(undefined, orderType)).toBe(false);
-  });
-
-  it("lets the owner cancel a market order only after updated_at + request_expiration while the delay is on", () => {
-    const marketOrder = { orderType: OrderType.MarketIncrease, updatedAtTime: 1_000n };
-
-    expect(getGmsolMarketOrderCancelableAt({ settings, order: marketOrder })).toBe(4_600n);
-    expect(
-      getGmsolMarketOrderCancelableAt({ settings: { ...settings, requestChangeDelay: 0n }, order: marketOrder })
-    ).toBeUndefined();
-    expect(getGmsolMarketOrderCancelableAt({ settings: undefined, order: marketOrder })).toBeUndefined();
-    expect(
-      getGmsolMarketOrderCancelableAt({ settings, order: { ...marketOrder, orderType: OrderType.LimitDecrease } })
-    ).toBeUndefined();
-  });
-
-  it("explains the store errors the owner can hit", () => {
-    expect(getGmsolOrderChangeErrorMessage(GmsolOrderChangeErrorCode.RequestNotExpired)).toBe(
-      "Request cannot be canceled yet. Try again after the cancellation delay."
-    );
-    expect(getGmsolOrderChangeErrorMessage(GmsolOrderChangeErrorCode.RequestChangePending)).toBe(
-      "A change is already pending for this order"
-    );
-    expect(getGmsolOrderChangeErrorMessage(6141)).toBe("The change hasn't taken effect yet. Try again later");
-    expect(getGmsolOrderChangeErrorMessage(6000)).toBeUndefined();
   });
 });

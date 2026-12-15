@@ -86,19 +86,29 @@ function getRequest({
   };
 }
 
-/** Each request is its own transaction, so one failure leaves the others sent */
+/**
+ * Each request is its own transaction, so one failure leaves the others sent. Like the other steps, each one is
+ * checked again before its wallet prompt: canSend stops the batch, shouldSkipStep skips a cancel that changed.
+ */
 export async function sendGmsolOrderChangeRequests({
   owner,
   requestSteps,
   txns,
+  canSend,
+  shouldSkipStep,
 }: {
   owner: string;
   requestSteps: GmsolOrderChangeRequestStep[];
   txns: GmsolOrderChangeTxns;
+  canSend: (step: GmsolOrderStep) => boolean;
+  shouldSkipStep?: (step: GmsolOrderStep) => boolean;
 }): Promise<OrderBatchEntryRef[]> {
   const sentEntries: OrderBatchEntryRef[] = [];
 
   for (const { step, request } of requestSteps) {
+    if (!canSend(step)) break;
+    if (shouldSkipStep?.(step)) continue;
+
     const isCancel = request.kind === "cancel";
 
     let effectiveTime: bigint;

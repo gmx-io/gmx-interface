@@ -22,6 +22,7 @@ export function getGmsolOrderChangeTxns(): GmsolOrderChangeTxns {
 
 // no delay read: cancels and edits stay as before PROT-341
 export const DISABLED_GMSOL_ORDER_CHANGES: GmsolOrderChangesState = {
+  isActive: false,
   settings: undefined,
   config: undefined,
   pendingOrderChanges: {},

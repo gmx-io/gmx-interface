@@ -39,6 +39,7 @@ import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/ut
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, isFullClosePositionOrder } from "domain/tpsl/utils";
 import type { ActiveSolanaSession } from "lib/solana/activeSession";
 import type { MarketsInfoData } from "sdk/utils/markets/types";
+import { getIsOrderChangeEnabled } from "sdk/utils/orderChanges/utils";
 import { getOrderInfo } from "sdk/utils/orders";
 import { DecreasePositionSwapType, OrderType, type OrdersInfoData } from "sdk/utils/orders/types";
 import type { DecreasePositionOrderParams, OrderPayoutAddresses, SwapOrderParams } from "sdk/utils/orderTransactions";
@@ -71,7 +72,7 @@ export type GmsolOrderStepsInput = {
   freshOrdersInfoData?: OrdersInfoData;
   closedMarkets: ClosedMarkets | undefined;
   // undefined while delayed order changes are off for Solana: the batch is built as before PROT-341
-  orderChanges?: Pick<GmsolOrderChangesState, "settings" | "config" | "pendingOrderChanges">;
+  orderChanges?: Pick<GmsolOrderChangesState, "isActive" | "settings" | "config" | "pendingOrderChanges">;
 };
 
 export type GmsolOrderStepRefusalReason =
@@ -209,8 +210,13 @@ function buildExistingStep(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
   checkPayout(order, session.owner);
   checkPayout(params, session.owner);
   requireInput(orderBatch.target.orderKey === undefined || orderBatch.target.orderKey === order.key, "order");
-  // one pending change per order, which can be neither withdrawn nor replaced (RequestChangePending)
-  requireInput(!input.orderChanges?.pendingOrderChanges[order.key], "orderChangePending");
+  // until the delay is known a change could go to an instruction the store refuses
+  requireInput(!input.orderChanges?.isActive || input.orderChanges.settings, "loading");
+  // one pending change per order while the delay is on; with no delay the store lets the owner close or update directly
+  requireInput(
+    !getIsOrderChangeEnabled(input.orderChanges?.config) || !input.orderChanges?.pendingOrderChanges[order.key],
+    "orderChangePending"
+  );
   if (isCancel) {
     const cancelableAt = getGmsolMarketOrderCancelableAt({ settings: input.orderChanges?.settings, order });
     requireInput(cancelableAt === undefined || BigInt(nowInSeconds()) >= cancelableAt, "requestNotExpired");

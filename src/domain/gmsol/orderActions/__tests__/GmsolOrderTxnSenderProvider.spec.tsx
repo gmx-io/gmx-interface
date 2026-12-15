@@ -49,7 +49,7 @@ import { solanaActiveSession } from "lib/solana/activeSession";
 import { Storage } from "lib/storage/Storage";
 import { TxnEventName } from "lib/transactions/types";
 import { SolanaWalletSessionContext } from "lib/wallets/solanaWalletSession";
-import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
+import { PendingOrderChangeKind, type PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import { OrderType } from "sdk/utils/orders/types";
 import { getPositionKey } from "sdk/utils/positions";
 
@@ -725,65 +725,95 @@ describe("Solana order sender contract", () => {
     }
   );
 
-  it("names a refused bulk cancel without counting the delayed cancels it only requested as canceled", async () => {
+  describe("delayed cancels", () => {
     const [requested, pending] = [
       "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR",
       "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
     ];
-    const api = [
-      makeApiOrder(requested, { orderType: OrderType.LimitDecrease }),
-      makeApiOrder(pending, { orderType: OrderType.StopLossDecrease }),
-    ];
-    const composed = composeGmsolOrdersInfo(api, { marketsInfoData, tokensData, previousData: undefined });
     const settings = { requestChangeDelay: 60n, oracleMaxAge: 3600n, requestExpiration: 3600n };
-    const txns = { request: vi.fn().mockResolvedValue({ effectiveTime: 1_765_000_060n }), finish: vi.fn() };
-    const state: ProviderState = {
-      globals: {
-        ...globals,
-        marketsInfo: { isLoading: false, marketsInfoData },
-        tokensDataResult: { tokensData },
-        ordersInfo: getGmsolOrdersInfoResult({
-          composed,
-          cached: composed.data,
-          requestError: undefined,
-          isSyncing: false,
-          marketsUnavailable: undefined,
-        }),
-      },
-      balances: loadingBalances,
-      selectedMarketAddress: undefined,
-      orderChanges: {
-        settings,
-        config: getGmsolOrderChangeConfig(settings),
-        pendingOrderChanges: {
-          [pending]: {
-            orderKey: pending,
-            kind: PendingOrderChangeKind.Cancel,
-            effectiveTime: 1_765_000_030n,
-            sizeDeltaUsd: 0n,
-            triggerPrice: 0n,
-          },
-        },
-        txns,
-        mutatePendingOrderChanges: vi.fn(),
-      },
-    };
-    const view = mount({ state, withSigner: true });
-    const notice = vi.spyOn(helperToast, "error");
-    const batch = buildCancelOrdersBatch({ orders: [composed.data[requested], composed.data[pending]], isEvm: false });
 
-    let result!: Awaited<ReturnType<OrderTxnSender["sendOrderTxn"]>>;
-    await act(async () => {
-      result = await view.result.current.sendOrderTxn({ ...request, orderBatch: batch });
+    function mountDelayed(pendingOrderChanges: PendingOrderChangesData) {
+      const api = [
+        makeApiOrder(requested, { orderType: OrderType.LimitDecrease }),
+        makeApiOrder(pending, { orderType: OrderType.StopLossDecrease }),
+      ];
+      const composed = composeGmsolOrdersInfo(api, { marketsInfoData, tokensData, previousData: undefined });
+      const txns = { request: vi.fn().mockResolvedValue({ effectiveTime: 1_765_000_060n }), finish: vi.fn() };
+      const state: ProviderState = {
+        globals: {
+          ...globals,
+          marketsInfo: { isLoading: false, marketsInfoData },
+          tokensDataResult: { tokensData },
+          ordersInfo: getGmsolOrdersInfoResult({
+            composed,
+            cached: composed.data,
+            requestError: undefined,
+            isSyncing: false,
+            marketsUnavailable: undefined,
+          }),
+        },
+        balances: loadingBalances,
+        selectedMarketAddress: undefined,
+        orderChanges: {
+          isActive: true,
+          settings,
+          config: getGmsolOrderChangeConfig(settings),
+          pendingOrderChanges,
+          txns,
+          mutatePendingOrderChanges: vi.fn(),
+        },
+      };
+      const view = mount({ state, withSigner: true });
+      const batch = buildCancelOrdersBatch({
+        orders: [composed.data[requested], composed.data[pending]],
+        isEvm: false,
+      });
+      return { view, txns, batch };
+    }
+
+    it("names a refused one without counting the cancels it only requested as canceled", async () => {
+      const { view, txns, batch } = mountDelayed({
+        [pending]: {
+          orderKey: pending,
+          kind: PendingOrderChangeKind.Cancel,
+          effectiveTime: 1_765_000_030n,
+          sizeDeltaUsd: 0n,
+          triggerPrice: 0n,
+        },
+      });
+      const notice = vi.spyOn(helperToast, "error");
+
+      let result!: Awaited<ReturnType<OrderTxnSender["sendOrderTxn"]>>;
+      await act(async () => {
+        result = await view.result.current.sendOrderTxn({ ...request, orderBatch: batch });
+      });
+
+      expect(txns.request).toHaveBeenCalledOnce();
+      expect(txns.request.mock.calls[0][0].request).toMatchObject({ kind: "cancel", orderKey: requested });
+      expect(result.sentEntries).toEqual([{ list: OrderBatchEntryList.Cancel, index: 0 }]);
+      const content = notice.mock.lastCall?.[0];
+      if (typeof content === "function") throw new Error("Expected a cancellation notice");
+      const { container } = render(<>{content}</>);
+      expect(container.textContent).toMatch(/^Not sent: .*A change is already pending for this order$/);
     });
 
-    expect(txns.request).toHaveBeenCalledOnce();
-    expect(txns.request.mock.calls[0][0].request).toMatchObject({ kind: "cancel", orderKey: requested });
-    expect(result.sentEntries).toEqual([{ list: OrderBatchEntryList.Cancel, index: 0 }]);
-    const content = notice.mock.lastCall?.[0];
-    if (typeof content === "function") throw new Error("Expected a cancellation notice");
-    const { container } = render(<>{content}</>);
-    expect(container.textContent).toMatch(/^Not sent: .*A change is already pending for this order$/);
+    it("stops requesting when the wallet switches during the batch", async () => {
+      const { view, txns, batch } = mountDelayed({});
+      txns.request.mockImplementationOnce(async () => {
+        solanaActiveSession.publishWallet({
+          address: undefined,
+          signTransaction: undefined,
+          signAllTransactions: undefined,
+        });
+        return { effectiveTime: 1_765_000_060n };
+      });
+
+      await act(async () => {
+        await view.result.current.sendOrderTxn({ ...request, orderBatch: batch });
+      });
+
+      expect(txns.request).toHaveBeenCalledOnce();
+    });
   });
 
   it("explains the signing requirement and refuses a new order before acquiring a submission", async () => {

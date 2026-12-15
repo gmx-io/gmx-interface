@@ -47,6 +47,8 @@ export type GmsolOrderChangeTxns = {
 };
 
 export type GmsolOrderChangesState = {
+  // a source serves the delay: until its settings load, no cancel or edit can be routed
+  isActive: boolean;
   settings: GmsolOrderChangeSettings | undefined;
   config: OrderChangeConfig | undefined;
   pendingOrderChanges: PendingOrderChangesData;

@@ -32,7 +32,7 @@ const sl = "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi";
 const market = "CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8";
 const START = 1_765_000_000;
 const settings = { requestChangeDelay: 5n, oracleMaxAge: 3600n, requestExpiration: 3600n };
-const enabled = { settings, config: getGmsolOrderChangeConfig(settings), pendingOrderChanges: {} };
+const enabled = { isActive: true, settings, config: getGmsolOrderChangeConfig(settings), pendingOrderChanges: {} };
 
 function loadFixture() {
   return loadOrders(
@@ -73,12 +73,17 @@ describe("Solana order change steps", () => {
     const orders = loadFixture();
     const batch = buildCancelOrdersBatch({ orders: [orders[tp], orders[market]], isEvm: false });
 
-    expect(build(batch, orders, { settings: undefined, config: undefined, pendingOrderChanges: {} })).toEqual(
-      build(batch, orders)
-    );
+    const off = { isActive: false, settings: undefined, config: undefined, pendingOrderChanges: {} };
+
+    expect(build(batch, orders, off)).toEqual(build(batch, orders));
+    // a live source whose settings are not loaded yet routes nothing
+    expect(build(batch, orders, { ...off, isActive: true }).refusals).toMatchObject([
+      { reason: "loading" },
+      { reason: "loading" },
+    ]);
   });
 
-  it("refuses a second change of an order with a pending change", () => {
+  it("refuses a second change of an order with a pending change only while the delay is on, as the store", () => {
     const orders = loadFixture();
     const pendingOrderChanges: PendingOrderChangesData = {
       [tp]: {
@@ -97,6 +102,11 @@ describe("Solana order change steps", () => {
     expect(
       build(makeUpdate(orders[tp], { triggerPrice: 127n * usd }), orders, { ...enabled, pendingOrderChanges })
     ).toMatchObject({ steps: [], refusals: [{ reason: "orderChangePending" }] });
+
+    // with no delay close_order_v2 and update_order_v2 take the order and drop the pending change
+    const noDelay = { ...settings, requestChangeDelay: 0n };
+    const off = { isActive: true, settings: noDelay, config: getGmsolOrderChangeConfig(noDelay), pendingOrderChanges };
+    expect(build(cancel, orders, off)).toMatchObject({ refusals: [], steps: [{}, {}] });
   });
 
   it("refuses a market order cancel before updated_at + request_expiration only while the delay is on", () => {
@@ -173,7 +183,7 @@ describe("Solana order change steps", () => {
       finish: vi.fn(),
     };
 
-    const sent = await sendGmsolOrderChangeRequests({ owner: "o", requestSteps, txns });
+    const sent = await sendGmsolOrderChangeRequests({ owner: "o", requestSteps, txns, canSend: () => true });
 
     expect(sent).toEqual(requestSteps[1].step.entries);
     expect(helperToast.error).toHaveBeenCalledWith("A change is already pending for this order", {
@@ -182,19 +192,33 @@ describe("Solana order change steps", () => {
     expect(vi.mocked(helperToast.success).mock.calls[0][0]).toMatch(/^Cancel request sent\. Takes effect at /);
   });
 
-  it("falls back to the request failed text for other errors", async () => {
+  it.each([
+    ["stops the batch when the session is no longer current", [true, false], [false, false], [tp]],
+    ["skips a cancel that changed since the batch was built", [true, true], [true, false], [sl]],
+  ])("checks each request again before its wallet prompt: %s", async (_, canSendResults, skipResults, sentKeys) => {
     const orders = loadFixture();
-    const batch = makeUpdate(orders[tp], { triggerPrice: 127n * usd });
-    const { steps } = build(batch, orders, enabled);
+    const batch = buildCancelOrdersBatch({ orders: [orders[tp], orders[sl]], isEvm: false });
     const { requestSteps } = splitGmsolOrderChangeSteps({
-      steps,
+      steps: build(batch, orders, enabled).steps,
       orderBatch: batch,
       ordersInfoData: orders,
       config: enabled.config,
     });
-    const txns: GmsolOrderChangeTxns = { request: vi.fn().mockRejectedValue(new Error("rejected")), finish: vi.fn() };
+    const request = vi.fn().mockResolvedValue({ effectiveTime: BigInt(START + 5) });
+    const canSend = vi.fn();
+    canSendResults.forEach((result) => canSend.mockReturnValueOnce(result));
+    const shouldSkipStep = vi.fn();
+    skipResults.forEach((result) => shouldSkipStep.mockReturnValueOnce(result));
 
-    expect(await sendGmsolOrderChangeRequests({ owner: "o", requestSteps, txns })).toEqual([]);
-    expect(helperToast.error).toHaveBeenCalledWith("Edit request failed", { keepOtherToasts: true });
+    const sent = await sendGmsolOrderChangeRequests({
+      owner: "o",
+      requestSteps,
+      txns: { request, finish: vi.fn() },
+      canSend,
+      shouldSkipStep,
+    });
+
+    expect(request.mock.calls.map(([{ request }]) => request.orderKey)).toEqual(sentKeys);
+    expect(sent).toHaveLength(sentKeys.length);
   });
 });

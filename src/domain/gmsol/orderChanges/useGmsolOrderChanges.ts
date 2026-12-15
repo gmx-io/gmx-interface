@@ -50,8 +50,11 @@ export function useGmsolOrderChanges({
     .map((order) => order.key)
     .sort()
     .join(",");
-  // the list is the source of truth: a change of an order that is no longer there is not read
-  const shouldReadPending = Boolean(source && owner && settings && delayedOrders.length > 0);
+  // the list is the source of truth: a change of an order that is no longer there is not read. With no delay the app
+  // stays as before: the store lets the owner close or update an order directly, also one with a pending change
+  const shouldReadPending = Boolean(
+    source && owner && settings && settings.requestChangeDelay > 0n && delayedOrders.length > 0
+  );
 
   const { data: pendingData, mutate } = useSWR(
     shouldReadPending ? ["gmsolPendingOrderChanges", source!.id, owner!, orderKeys] : null,
@@ -67,11 +70,13 @@ export function useGmsolOrderChanges({
 
   const finishOrderChanges = useCallback(
     async (changes: PendingOrderChange[]) => {
+      if (!owner) return;
+
       for (const change of changes) {
         const isCancel = change.kind === PendingOrderChangeKind.Cancel;
 
         try {
-          await txns.finish({ owner: owner!, change });
+          await txns.finish({ owner, change });
           helperToast.success(isCancel ? t`Cancel finished` : t`Edit finished`);
         } catch (error) {
           helperToast.error(isCancel ? t`Finish cancel failed` : t`Finish edit failed`);
@@ -88,6 +93,7 @@ export function useGmsolOrderChanges({
     if (!source) {
       return {
         state: {
+          isActive: false,
           settings: undefined,
           config: undefined,
           pendingOrderChanges: EMPTY_PENDING_ORDER_CHANGES,
@@ -102,7 +108,7 @@ export function useGmsolOrderChanges({
     const isDelayed = config !== undefined && config.delay > 0n;
 
     return {
-      state: { settings, config, pendingOrderChanges, txns, mutatePendingOrderChanges },
+      state: { isActive: true, settings, config, pendingOrderChanges, txns, mutatePendingOrderChanges },
       orderChanges: { config, pendingOrderChanges, mutatePendingOrderChanges, finishOrderChanges },
       // market orders show "Cancellable in" until updated_at + request_expiration, only while the delay is on
       oracleSettings: isDelayed && settings ? { requestExpirationTime: settings.requestExpiration } : undefined,

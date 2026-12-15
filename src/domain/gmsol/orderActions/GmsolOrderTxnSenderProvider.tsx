@@ -205,6 +205,8 @@ async function sendWithOrderChangeRequests({
   sendOtherSteps,
   owner,
   orderChanges,
+  canSend,
+  shouldSkipStep,
 }: {
   requestSteps: Parameters<typeof sendGmsolOrderChangeRequests>[0]["requestSteps"];
   otherSteps: GmsolOrderStep[];
@@ -212,6 +214,8 @@ async function sendWithOrderChangeRequests({
   sendOtherSteps: (entryCount: number) => ReturnType<typeof sendGmsolOrderTxn>;
   owner: string;
   orderChanges: GmsolOrderChangesState;
+  canSend: (step: GmsolOrderStep) => boolean;
+  shouldSkipStep: ((step: GmsolOrderStep) => boolean) | undefined;
 }) {
   const requestEntryCount = requestSteps.reduce((count, { step }) => count + step.entries.length, 0);
   const otherEntryCount = entryCount - requestEntryCount;
@@ -224,7 +228,13 @@ async function sendWithOrderChangeRequests({
     return otherResult;
   }
 
-  const requestEntries = await sendGmsolOrderChangeRequests({ owner, requestSteps, txns: orderChanges.txns });
+  const requestEntries = await sendGmsolOrderChangeRequests({
+    owner,
+    requestSteps,
+    txns: orderChanges.txns,
+    canSend,
+    shouldSkipStep,
+  });
   orderChanges.mutatePendingOrderChanges();
 
   const sentEntries = [...(otherResult?.sentEntries ?? []), ...requestEntries];
@@ -644,6 +654,8 @@ export function GmsolOrderTxnSenderProvider({
               }),
             owner: session.owner,
             orderChanges: current.current.orderChanges,
+            canSend,
+            shouldSkipStep,
           })
         : await sendGmsolOrderTxn({ ...submission, steps, entryCount, canSend, shouldSkipStep });
       // A failure or reconciliation has its own toast. Name skipped cancels last only after all sendable ones confirmed.
