@@ -15459,10 +15459,6 @@ msgstr "MINT GT"
 msgid "Load more trades"
 msgstr "Load more trades"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Some trade history is unavailable."
-msgstr "Some trade history is unavailable."
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "Net margin change"

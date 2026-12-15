@@ -14,6 +14,7 @@ export type PaginationProps = {
   pageCount: number;
   onPageChange: (page: number) => void;
   topMargin?: boolean;
+  nextPage?: { label: string; onClick: () => void; disabled: boolean };
 };
 
 function getPageNumbers(current: number, max = 1) {
@@ -27,11 +28,13 @@ function getPageNumbers(current: number, max = 1) {
   }
 }
 
-export default function Pagination({ page, pageCount, topMargin = true, onPageChange }: PaginationProps) {
-  if (pageCount <= 1) {
+export default function Pagination({ page, pageCount, topMargin = true, onPageChange, nextPage }: PaginationProps) {
+  if (pageCount <= 1 && !nextPage) {
     return <></>;
   }
 
+  const canGoToNextPage = page < pageCount;
+  const loadNextPage = canGoToNextPage ? undefined : nextPage;
   const middleButtons = getPageNumbers(page, pageCount).map((pageNumber) => {
     return (
       <Button
@@ -70,9 +73,10 @@ export default function Pagination({ page, pageCount, topMargin = true, onPageCh
         <div className="flex gap-8">{middleButtons}</div>
         <Button
           variant="secondary"
-          onClick={() => onPageChange(page + 1)}
+          onClick={loadNextPage ? loadNextPage.onClick : () => onPageChange(page + 1)}
+          aria-label={loadNextPage?.label}
           className="h-32 w-32 !p-0"
-          disabled={page >= pageCount}
+          disabled={loadNextPage ? loadNextPage.disabled : !canGoToNextPage}
         >
           <ChevronRightIcon className="ml-2 size-14 shrink-0" />
         </Button>

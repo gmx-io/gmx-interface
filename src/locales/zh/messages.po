@@ -15459,10 +15459,6 @@ msgstr ""
 msgid "Load more trades"
 msgstr "加载更多成交"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Some trade history is unavailable."
-msgstr "部分成交记录暂不可用。"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "保证金净变化"

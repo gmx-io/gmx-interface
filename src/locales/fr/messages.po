@@ -15459,10 +15459,6 @@ msgstr ""
 msgid "Load more trades"
 msgstr "Charger plus de transactions"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Some trade history is unavailable."
-msgstr "Une partie de l’historique des transactions est indisponible."
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "Variation nette de la marge"

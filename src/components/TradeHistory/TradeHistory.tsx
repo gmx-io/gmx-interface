@@ -190,8 +190,21 @@ export function TradeHistory(p: Props) {
       (isResolvingLifecycle ||
         (!isSolana && minCollateralUsd === undefined) ||
         (isHistoryLoading && tradeActions === undefined)));
-  const canLoadMore = isSolana && hasMorePages && !historyError;
-  const showHistoryNotice = isSolana && (isPartial || Boolean(historyError));
+  const canLoadMore = isSolana && hasMorePages;
+  const nextPage = useMemo(
+    () =>
+      canLoadMore
+        ? {
+            label: historyError ? t`Retry` : t`Load more trades`,
+            disabled: isValidating || Boolean(historyError && !retry),
+            onClick: () => {
+              if (historyError) retry?.();
+              else void setTradeActionsPageIndex((size) => size + 1);
+            },
+          }
+        : undefined,
+    [canLoadMore, historyError, isValidating, retry, setTradeActionsPageIndex]
+  );
 
   const isEmpty = !isLoading && !currentPageData.length;
 
@@ -399,7 +412,7 @@ export function TradeHistory(p: Props) {
             )}
           </tbody>
         </table>
-        {isEmpty && Boolean(historyError) && !isSolana && (
+        {isEmpty && (historyError || (isPartial && !canLoadMore)) && (
           <EmptyTableContent
             isLoading={false}
             isEmpty={isEmpty}
@@ -418,30 +431,12 @@ export function TradeHistory(p: Props) {
         )}
       </TableScrollFadeContainer>
 
-      {(showHistoryNotice || canLoadMore) && (
-        <div className="flex flex-wrap items-center justify-center gap-8 p-8 text-typography-secondary">
-          {historyError ? (
-            <Trans>Failed to load trade history</Trans>
-          ) : isPartial ? (
-            <Trans>Some trade history is unavailable.</Trans>
-          ) : null}
-          {showHistoryNotice && retry ? (
-            <Button variant="secondary" disabled={isValidating} onClick={retry}>
-              <Trans>Retry</Trans>
-            </Button>
-          ) : null}
-          {canLoadMore && (
-            <Button
-              variant="secondary"
-              disabled={isValidating}
-              onClick={() => void setTradeActionsPageIndex((size) => size + 1)}
-            >
-              {isValidating ? <Trans>Loading...</Trans> : <Trans>Load more trades</Trans>}
-            </Button>
-          )}
-        </div>
-      )}
-      <BottomTablePagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
+      <BottomTablePagination
+        page={currentPage}
+        pageCount={pageCount}
+        onPageChange={setCurrentPage}
+        nextPage={nextPage}
+      />
     </div>
   );
 }

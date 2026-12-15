@@ -15459,10 +15459,6 @@ msgstr ""
 msgid "Load more trades"
 msgstr "取引をさらに読み込む"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Some trade history is unavailable."
-msgstr "一部の取引履歴を表示できません。"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "証拠金の純増減"
