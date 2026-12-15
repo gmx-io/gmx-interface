@@ -109,7 +109,14 @@ export function useGmsolOrderChanges({
 
     return {
       state: { isActive: true, settings, config, pendingOrderChanges, txns, mutatePendingOrderChanges },
-      orderChanges: { config, pendingOrderChanges, mutatePendingOrderChanges, finishOrderChanges },
+      // oracle_max_age is an hour by default, so the keeper wait shows when Finish becomes available
+      orderChanges: {
+        config,
+        pendingOrderChanges,
+        mutatePendingOrderChanges,
+        finishOrderChanges,
+        showsFinishTime: true,
+      },
       // market orders show "Cancellable in" until updated_at + request_expiration, only while the delay is on
       oracleSettings: isDelayed && settings ? { requestExpirationTime: settings.requestExpiration } : undefined,
     };

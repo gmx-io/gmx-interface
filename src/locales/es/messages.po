@@ -2149,6 +2149,10 @@ msgstr "Retire todos los tokens de los vaults de periodo de consolidación de GM
 msgid "Go to affiliate dashboard"
 msgstr "Ir al panel de afiliados"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "La edición entró en vigor. Esperando a un keeper. Si ninguno la completa, puedes completarla a las {time}."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "Este importe aún no está listo para retirar. Disponible ahora: {executableAmountText} GMX / esGMX"
@@ -16416,6 +16420,10 @@ msgstr "Únase a un chat anónimo individual para compartir su experiencia"
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "Las posiciones {longOrShort} {fundingAction} una comisión de financiación de {fundingRate} por hora y no pagan comisión de préstamo"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "La cancelación entró en vigor. Esperando a un keeper. Si ninguno la completa, puedes completarla a las {time}."
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"

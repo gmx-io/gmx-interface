@@ -2149,6 +2149,10 @@ msgstr "Перед переводом выведите все токены из 
 msgid "Go to affiliate dashboard"
 msgstr "Перейти на партнёрскую панель управления"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "Изменение вступило в силу. Ожидание кипера. Если он его не завершит, вы сможете завершить его в {time}."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "Эту сумму пока нельзя вывести. Доступно сейчас: {executableAmountText} GMX / esGMX"
@@ -16416,6 +16420,10 @@ msgstr "Присоединитесь к анонимному индивидуа�
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "Позиции {longOrShort} {fundingAction} комиссию за финансирование в размере {fundingRate} в час и не платят комиссию за заимствование"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "Отмена вступила в силу. Ожидание кипера. Если он её не завершит, вы сможете завершить её в {time}."
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"

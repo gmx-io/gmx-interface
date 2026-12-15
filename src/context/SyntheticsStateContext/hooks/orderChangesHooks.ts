@@ -30,6 +30,7 @@ import {
   selectMutatePendingOrderChanges,
   selectOrderChangeConfig,
   selectPendingOrderChanges,
+  selectShowsOrderChangeFinishTime,
 } from "../selectors/orderChangesSelectors";
 import { useSelector } from "../utils";
 
@@ -94,10 +95,18 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
       : computedStatus;
   const label = pendingChange && status ? getPendingOrderChangeLabel({ kind: pendingChange.kind, status }) : undefined;
 
+  const showsFinishTime = useSelector(selectShowsOrderChangeFinishTime);
   const description = useMemo(
     () =>
-      pendingChange && status ? getPendingOrderChangeDescription({ order, change: pendingChange, status }) : undefined,
-    [order, pendingChange, status]
+      pendingChange && status
+        ? getPendingOrderChangeDescription({
+            order,
+            change: pendingChange,
+            status,
+            finishTime: showsFinishTime ? pendingChange.effectiveTime + maxOraclePriceAge : undefined,
+          })
+        : undefined,
+    [maxOraclePriceAge, order, pendingChange, showsFinishTime, status]
   );
 
   const { editDisabledReason, cancelDisabledReason } = useMemo(() => {

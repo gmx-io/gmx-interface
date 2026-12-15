@@ -2149,6 +2149,10 @@ msgstr "送金前にGMXとGLPのベスティングボールトからすべての
 msgid "Go to affiliate dashboard"
 msgstr "アフィリエイトダッシュボードへ移動"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "編集が適用されました。キーパーを待っています。完了されない場合は、{time}に自分で完了できます。"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "この金額はまだ出金できません。現在出金可能: {executableAmountText} GMX / esGMX"
@@ -16416,6 +16420,10 @@ msgstr "匿名の1対1チャットに参加して体験を共有しましょう"
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "{longOrShort}ポジションは1時間あたり{fundingRate}のファンディング手数料を{fundingAction}、借入手数料は発生しません"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "キャンセルが適用されました。キーパーを待っています。完了されない場合は、{time}に自分で完了できます。"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"

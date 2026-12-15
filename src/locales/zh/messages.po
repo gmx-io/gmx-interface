@@ -2149,6 +2149,10 @@ msgstr "转账前请从 GMX 和 GLP 归属期金库中提取所有代币"
 msgid "Go to affiliate dashboard"
 msgstr "前往推广者仪表盘"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "编辑已生效。正在等待 keeper。如果没有 keeper 完成，您可以在 {time} 自行完成。"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "该数量尚不可提取。当前可提取：{executableAmountText} GMX / esGMX"
@@ -16416,6 +16420,10 @@ msgstr "加入匿名一对一聊天分享您的体验"
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "{longOrShort} 仓位每小时{fundingAction} {fundingRate} 的资金费用，且无需支付借贷费用"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "取消已生效。正在等待 keeper。如果没有 keeper 完成，您可以在 {time} 自行完成。"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"

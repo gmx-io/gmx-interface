@@ -1,6 +1,7 @@
 import { plural, t } from "@lingui/macro";
+import { isToday } from "date-fns";
 
-import { formatTimeOfDay } from "lib/dates";
+import { formatDateTime, formatTimeOfDay } from "lib/dates";
 import { calculateDisplayDecimals, formatUsd, MaxUint256 } from "lib/numbers";
 import { PendingOrderChangeKind, PendingOrderChangeStatus } from "sdk/utils/orderChanges/types";
 import type { PendingOrderChange } from "sdk/utils/orderChanges/types";
@@ -67,10 +68,13 @@ export function getPendingOrderChangeDescription({
   order,
   change,
   status,
+  finishTime,
 }: {
   order: OrderInfo;
   change: PendingOrderChange;
   status: PendingOrderChangeStatus;
+  // when the owner can finish the change without a keeper
+  finishTime?: bigint;
 }) {
   if (change.kind === PendingOrderChangeKind.Unknown) {
     return getOrderChangePendingMessage();
@@ -85,6 +89,16 @@ export function getPendingOrderChangeDescription({
   }
 
   if (status === PendingOrderChangeStatus.Completing) {
+    if (finishTime !== undefined) {
+      const finishAt = Number(finishTime);
+      // the store's oracle_max_age can move it past midnight
+      const time = isToday(finishAt * 1000) ? formatTimeOfDay(finishAt) : formatDateTime(finishAt);
+
+      return isCancel
+        ? t`Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at ${time}.`
+        : t`Edit took effect. Waiting for a keeper. If none completes it, you can finish it at ${time}.`;
+    }
+
     return isCancel ? t`Cancel took effect. Waiting for a keeper` : t`Edit took effect. Waiting for a keeper`;
   }
 

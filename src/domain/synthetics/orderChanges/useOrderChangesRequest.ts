@@ -39,6 +39,8 @@ export type OrderChangesResult = {
   mutatePendingOrderChanges: () => Promise<unknown> | void;
   // a chain whose finish is not a call to OrderChangeHandler (Solana)
   finishOrderChanges?: (changes: PendingOrderChange[]) => Promise<void>;
+  // a keeper window long enough to look stuck (Solana's oracle_max_age) names when the owner can finish
+  showsFinishTime?: boolean;
 };
 
 const EMPTY_PENDING_ORDER_CHANGES: PendingOrderChangesData = {};

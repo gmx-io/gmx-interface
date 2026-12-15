@@ -67,12 +67,14 @@ function setState({
   loadingOrderKeys = new Set(),
   completedOrderKeys = new Set(),
   config = CONFIG,
+  showsFinishTime,
 }: {
   order: OrderInfo;
   pendingOrderChanges?: PendingOrderChangesData;
   loadingOrderKeys?: ReadonlySet<string>;
   completedOrderKeys?: ReadonlySet<string>;
   config?: OrderChangeConfig;
+  showsFinishTime?: boolean;
 }) {
   state.current = {
     globals: {
@@ -83,6 +85,7 @@ function setState({
         loadingOrderKeys,
         completedOrderKeys,
         mutatePendingOrderChanges: () => undefined,
+        showsFinishTime,
       },
     },
   };
@@ -141,6 +144,24 @@ describe("useOrderChangeUiState", () => {
       finishLabel: undefined,
       readyChanges: [],
     });
+  });
+
+  it.each([
+    { effectiveAt: [12, 0], finishAt: "1:00 PM" },
+    { effectiveAt: [23, 30], finishAt: "16 Jan 2026, 12:30 AM" },
+  ])("names when Finish becomes available after the keeper window: $finishAt", ({ effectiveAt, finishAt }) => {
+    const effectiveTime = BigInt(new Date(2026, 0, 15, effectiveAt[0], effectiveAt[1]).getTime() / 1000);
+    vi.setSystemTime(Number(effectiveTime + 60n) * 1000);
+    setState({
+      order: LIMIT_ORDER,
+      pendingOrderChanges: { [LIMIT_KEY]: change(LIMIT_KEY, { effectiveTime }) },
+      config: { ...CONFIG, maxOraclePriceAge: 3600n },
+      showsFinishTime: true,
+    });
+
+    expect(renderUiState(LIMIT_ORDER).current?.description).toBe(
+      `Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at ${finishAt}.`
+    );
   });
 
   it("finishes every ready TWAP part", () => {

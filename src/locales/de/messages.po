@@ -2149,6 +2149,10 @@ msgstr "Heben Sie vor der Übertragung alle Token aus den GMX- und GLP-Vesting-V
 msgid "Go to affiliate dashboard"
 msgstr "Zum Affiliate Dashboard"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "Änderung ist wirksam. Warten auf einen Keeper. Wenn keiner sie abschließt, kannst du sie um {time} abschließen."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "Dieser Betrag kann noch nicht abgehoben werden. Jetzt verfügbar: {executableAmountText} GMX / esGMX"
@@ -16416,6 +16420,10 @@ msgstr "Nehmen Sie an einem anonymen Einzelgespräch teil, um Ihre Erfahrungen z
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "{longOrShort}-Positionen {fundingAction} eine Finanzierungsgebühr von {fundingRate} pro Stunde und zahlen keine Leihgebühr"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "Stornierung ist wirksam. Warten auf einen Keeper. Wenn keiner sie abschließt, kannst du sie um {time} abschließen."
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"
