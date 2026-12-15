@@ -28,6 +28,17 @@ export function getIsOrderChangeEnabled(config: OrderChangeConfig | undefined): 
   return config !== undefined && config.delay > 0n;
 }
 
+/** A cancel or edit of this order type goes to the order change routers */
+export function getIsDelayedOrderChange({
+  isOrderChangeEnabled,
+  orderType,
+}: {
+  isOrderChangeEnabled: boolean;
+  orderType: OrderType;
+}): boolean {
+  return isOrderChangeEnabled && isDelayedOrderType(orderType);
+}
+
 export function getIsOrderChangePaused({
   config,
   orderType,
@@ -92,7 +103,7 @@ export function getPendingOrderChangeStatus({
 /**
  * The order change routers take only changes of the delayed order types, and a batch is atomic: one other
  * change reverts all of it. OrderChangeRouter, the wallet router, can't create orders, the relay routers can.
- * A cancel without a known order type is treated as not delayed.
+ * A cancel without an order type can go to neither router safely, so it makes the batch unsupported.
  */
 export function getOrderChangeBatchRoute({
   batchParams,
@@ -111,8 +122,14 @@ export function getOrderChangeBatchRoute({
     ...batchParams.updateOrderParams.map((update) => update.params.orderType),
     ...batchParams.cancelOrderParams.map((cancel) => cancel.orderType),
   ];
-  const delayedCount = changeOrderTypes.filter(
-    (orderType) => orderType !== undefined && isDelayedOrderType(orderType)
+  const knownOrderTypes = changeOrderTypes.filter((orderType): orderType is OrderType => orderType !== undefined);
+
+  if (knownOrderTypes.length !== changeOrderTypes.length) {
+    return OrderChangeBatchRoute.Unsupported;
+  }
+
+  const delayedCount = knownOrderTypes.filter((orderType) =>
+    getIsDelayedOrderChange({ isOrderChangeEnabled, orderType })
   ).length;
 
   if (delayedCount === 0) {

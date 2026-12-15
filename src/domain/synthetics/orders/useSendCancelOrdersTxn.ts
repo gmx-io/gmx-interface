@@ -20,7 +20,7 @@ import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/ord
 import { useChainId } from "lib/chains";
 import { helperToast } from "lib/helperToast";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
-import { isDelayedOrderType } from "sdk/utils/orderChanges/utils";
+import { getIsDelayedOrderChange } from "sdk/utils/orderChanges/utils";
 import { isPositionOrder } from "sdk/utils/orders";
 import type { OrderInfo } from "sdk/utils/orders/types";
 
@@ -165,9 +165,9 @@ export function useSendCancelOrdersTxn() {
 
       // the order change routers take only delayed order types and a batch is atomic, so a mixed selection
       // goes out as two transactions
-      const groups = isOrderChangeEnabled
-        ? partition(sendableOrders, (order) => isDelayedOrderType(order.orderType)).filter((group) => group.length > 0)
-        : [sendableOrders];
+      const groups = partition(sendableOrders, (order) =>
+        getIsDelayedOrderChange({ isOrderChangeEnabled, orderType: order.orderType })
+      ).filter((group) => group.length > 0);
 
       if (groups.length === 1) {
         return sendCancelBatch({ orders: groups[0], isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });

@@ -57,7 +57,7 @@ export type UpdateOrderTxnParams = {
 
 export type CancelOrderTxnParams = {
   orderKey: string;
-  /** Picks the router for a cancel of a delayed order type; undefined is routed as not delayed */
+  /** Picks the router while order changes are delayed; a batch with a cancel without it is refused then */
   orderType?: OrderType;
 } & OrderPayoutAddresses;
 

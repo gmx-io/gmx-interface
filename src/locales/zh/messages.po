@@ -2222,6 +2222,10 @@ msgstr "发送许可"
 msgid "V1 interface"
 msgstr "V1 界面"
 
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Wait until the previous deposit cancel completes"
+msgstr "请等待上一笔存入的取消完成"
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "How do I know if a code is good?"
 msgstr "如何判断邀请码是否有效？"
@@ -6176,6 +6180,7 @@ msgstr "正向因子"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "全部平仓"
@@ -9041,6 +9046,7 @@ msgstr "确保可用流动性。"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/multichain/useWithdrawBlockedError.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -12676,6 +12682,10 @@ msgstr "卖出 {operationTokenSymbol}"
 msgid "This close"
 msgstr "本次平仓"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill with size {activeSize}."
+msgstr "编辑将于 {time} 生效。届时规模为 {requestedSize}。在此之前，订单仍可能以 {activeSize} 的规模成交。"
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "开启后，手动设置杠杆，并由杠杆决定保证金和仓位规模。关闭后，可自由设置保证金和仓位规模，并据此计算杠杆。"
@@ -13396,6 +13406,10 @@ msgstr "纯 {indexSymbol} 做多。敞口仅来自仓位。"
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"
 msgstr "投资组合总价值"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "编辑将于 {time} 生效。届时规模为 {requestedSize}，触发价格为 {requested}。在此之前，订单仍可能以 {activeSize} 的规模按 {active} 成交。"
 
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "GLV buys and sells are unavailable while any market in this GLV is closed."

@@ -7,6 +7,7 @@ import { getSwapDebugSettings } from "config/externalSwaps";
 import { ExpressTxnParams } from "domain/synthetics/express";
 import { buildAndSignExpressBatchOrderTxn } from "domain/synthetics/express/expressOrderUtils";
 import { GlvShiftParam } from "domain/synthetics/jit/utils";
+import { routeOrderChangeBatch } from "domain/synthetics/orderChanges/orderChangeBatch";
 import { isLimitOrderType, isTriggerDecreaseOrderType } from "domain/synthetics/orders";
 import { TokensData } from "domain/tokens";
 import { checkTokenPermitsBeforeSend, getWalletTxnTokenPermits } from "domain/tokens/checkTokenPermitsBeforeSend";
@@ -21,6 +22,7 @@ import { TxnCallback, TxnEventBuilder } from "lib/transactions/types";
 import { BlockTimestampData } from "lib/useBlockTimestampRequest";
 import { WalletSigner } from "lib/wallets";
 import { isPermanentRelayError } from "sdk/utils/express";
+import { OrderChangeBatchRoute, type OrderChangeConfig } from "sdk/utils/orderChanges/types";
 import {
   BatchOrderTxnParams,
   getBatchOrderMulticallPayload,
@@ -248,42 +250,61 @@ export async function estimateWalletBatchOrderTxnCost({
   chainId,
   account,
   batchParams,
+  orderChangeConfig,
 }: {
   chainId: ContractsChainId;
   account: string;
   batchParams: BatchOrderTxnParams;
+  orderChangeConfig: OrderChangeConfig | undefined;
 }): Promise<WalletTxnCostEstimate | undefined> {
-  const { callData, value } = getBatchOrderMulticallPayload({
-    chainId,
-    params: encodeJitBatchOrderMetadata(batchParams, undefined),
-  });
+  // the same transactions `useEvmOrderTxnSender` sends: ExchangeRouter rejects delayed changes while they are delayed
+  const routing = routeOrderChangeBatch({ batchParams, config: orderChangeConfig, canCreateOrders: false });
 
-  const [gasLimitResult, gasPriceData] = await Promise.all([
-    estimateWalletTransactionGasLimit({
-      chainId,
-      from: account,
-      to: getBatchOrderWalletRouterAddress(chainId, batchParams),
-      callData,
-      value,
-    }).then(
-      (gasLimit) => ({ gasLimit, isInsufficientFunds: false }),
-      (error) => ({
-        gasLimit: undefined,
-        isInsufficientFunds: parseError(error as ErrorLike)?.txErrorType === TxErrorType.NotEnoughFunds,
+  if (routing.route === OrderChangeBatchRoute.Unsupported) {
+    return undefined;
+  }
+
+  const txnParamsList = routing.delayedChangesBatchParams
+    ? [routing.batchParams, routing.delayedChangesBatchParams]
+    : [routing.batchParams];
+
+  const [gasLimitResults, gasPriceData] = await Promise.all([
+    Promise.all(
+      txnParamsList.map((txnParams) => {
+        const { callData, value } = getBatchOrderMulticallPayload({
+          chainId,
+          params: encodeJitBatchOrderMetadata(txnParams, undefined),
+        });
+
+        return estimateWalletTransactionGasLimit({
+          chainId,
+          from: account,
+          to: getBatchOrderWalletRouterAddress(chainId, txnParams),
+          callData,
+          value,
+        }).then(
+          (gasLimit) => ({ gasLimit, isInsufficientFunds: false }),
+          (error) => ({
+            gasLimit: undefined,
+            isInsufficientFunds: parseError(error as ErrorLike)?.txErrorType === TxErrorType.NotEnoughFunds,
+          })
+        );
       })
     ),
     getGasPrice(getProvider(undefined, chainId), chainId).catch(() => undefined),
   ]);
 
-  if (gasLimitResult.isInsufficientFunds) {
+  if (gasLimitResults.some((result) => result.isInsufficientFunds)) {
     return { isInsufficientFunds: true };
   }
 
-  const { gasLimit } = gasLimitResult;
+  const gasLimits = gasLimitResults.map((result) => result.gasLimit);
 
-  if (gasLimit === undefined || gasPriceData === undefined) {
+  if (!gasLimits.every((gasLimit): gasLimit is bigint => gasLimit !== undefined) || gasPriceData === undefined) {
     return undefined;
   }
+
+  const gasLimit = gasLimits.reduce((total, txnGasLimit) => total + txnGasLimit, 0n);
 
   return {
     gasCost: gasLimit * ("gasPrice" in gasPriceData ? gasPriceData.gasPrice : gasPriceData.maxFeePerGas),

@@ -492,6 +492,11 @@ export function incentiveVesterTransferFeatureDisabledKey(vester: string) {
   return hashData(["bytes32", "address"], [INCENTIVE_VESTER_TRANSFER_FEATURE_DISABLED_KEY, vester]);
 }
 
+/** OrderStoreUtils keeps each order field under its own key */
+export function orderTypeKey(orderKey: string) {
+  return hashData(["bytes32", "bytes32"], [orderKey, hashString("ORDER_TYPE")]);
+}
+
 export function pendingOrderChangeKey(orderKey: string, field: keyof typeof PENDING_ORDER_CHANGE_FIELD_KEYS) {
   return hashData(["bytes32", "bytes32"], [orderKey, PENDING_ORDER_CHANGE_FIELD_KEYS[field]]);
 }

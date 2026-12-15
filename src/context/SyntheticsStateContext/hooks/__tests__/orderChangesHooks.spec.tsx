@@ -1,0 +1,169 @@
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
+import type { OrderChangeConfig, PendingOrderChange, PendingOrderChangesData } from "sdk/utils/orderChanges/types";
+import { OrderType } from "sdk/utils/orders/types";
+import type { OrderInfo } from "sdk/utils/orders/types";
+import { convertToContractPrice } from "sdk/utils/tokens";
+
+import { type OrderChangeUiState, useOrderChangeUiState } from "../orderChangesHooks";
+
+const state = vi.hoisted(() => ({ current: {} as object }));
+
+vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSelector: (selector: (s: object) => unknown) => selector(state.current),
+}));
+
+const LIMIT_KEY = "0x0000000000000000000000000000000000000000000000000000000000000001";
+const PART_1 = "0x0000000000000000000000000000000000000000000000000000000000000002";
+const PART_2 = "0x0000000000000000000000000000000000000000000000000000000000000003";
+const USD = 10n ** 30n;
+const EFFECTIVE_TIME = 1_000_000n;
+const CONFIG: OrderChangeConfig = {
+  delay: 300n,
+  maxOraclePriceAge: 300n,
+  pausedCancelOrderTypes: [],
+  pausedUpdateOrderTypes: [],
+};
+const INDEX_TOKEN = { decimals: 18, visualMultiplier: 1 };
+
+const LIMIT_ORDER = {
+  key: LIMIT_KEY,
+  orderType: OrderType.LimitDecrease,
+  isTwap: false,
+  sizeDeltaUsd: 1000n * USD,
+  triggerPrice: 2000n * USD,
+  triggerThresholdType: ">",
+  indexToken: INDEX_TOKEN,
+} as unknown as OrderInfo;
+
+const TWAP_ORDER = {
+  key: "twap",
+  orderType: OrderType.LimitSwap,
+  isTwap: true,
+  orders: [
+    { key: PART_1, orderType: OrderType.LimitSwap },
+    { key: PART_2, orderType: OrderType.LimitSwap },
+  ],
+} as unknown as OrderInfo;
+
+function change(orderKey: string, p: Partial<PendingOrderChange> = {}): PendingOrderChange {
+  return {
+    orderKey,
+    kind: PendingOrderChangeKind.Cancel,
+    effectiveTime: EFFECTIVE_TIME,
+    sizeDeltaUsd: 0n,
+    triggerPrice: 0n,
+    ...p,
+  };
+}
+
+function setState({
+  order,
+  pendingOrderChanges = {},
+  config = CONFIG,
+}: {
+  order: OrderInfo;
+  pendingOrderChanges?: PendingOrderChangesData;
+  config?: OrderChangeConfig;
+}) {
+  state.current = {
+    globals: {
+      ordersInfo: { ordersInfoData: { [order.key]: order } },
+      orderChanges: { config, pendingOrderChanges, mutatePendingOrderChanges: () => undefined },
+    },
+  };
+}
+
+function renderUiState(order: OrderInfo) {
+  const result: { current?: OrderChangeUiState } = {};
+
+  function Probe() {
+    result.current = useOrderChangeUiState(order);
+
+    return null;
+  }
+
+  render(<Probe />);
+
+  return result;
+}
+
+describe("useOrderChangeUiState", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Number(EFFECTIVE_TIME - 60n) * 1000);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("shows one canceling state until the keeper window ends, then offers Finish without new data", () => {
+    setState({ order: LIMIT_ORDER, pendingOrderChanges: { [LIMIT_KEY]: change(LIMIT_KEY) } });
+    const result = renderUiState(LIMIT_ORDER);
+
+    expect(result.current).toMatchObject({ label: "Canceling...", finishLabel: undefined, readyChanges: [] });
+
+    // at the effective time a keeper can still complete it
+    act(() => void vi.advanceTimersByTime(61_000));
+    expect(result.current).toMatchObject({ label: "Canceling...", finishLabel: undefined });
+
+    act(() => void vi.advanceTimersByTime(300_000));
+    expect(result.current).toMatchObject({ label: "Cancel ready", finishLabel: "Finish cancel" });
+    expect(result.current?.readyChanges).toEqual([change(LIMIT_KEY)]);
+  });
+
+  it("finishes every ready TWAP part", () => {
+    vi.setSystemTime(Number(EFFECTIVE_TIME + 400n) * 1000);
+    const pendingOrderChanges = { [PART_1]: change(PART_1), [PART_2]: change(PART_2) };
+    setState({ order: TWAP_ORDER, pendingOrderChanges });
+
+    expect(renderUiState(TWAP_ORDER).current?.readyChanges).toEqual([change(PART_1), change(PART_2)]);
+  });
+
+  it("blocks edit and cancel of an order with a pending change", () => {
+    setState({ order: LIMIT_ORDER, pendingOrderChanges: { [LIMIT_KEY]: change(LIMIT_KEY) } });
+
+    expect(renderUiState(LIMIT_ORDER).current).toMatchObject({
+      editDisabledReason: "A change is already pending for this order",
+      cancelDisabledReason: "A change is already pending for this order",
+    });
+  });
+
+  it("blocks only the paused kind of change", () => {
+    setState({ order: LIMIT_ORDER, config: { ...CONFIG, pausedCancelOrderTypes: [OrderType.LimitDecrease] } });
+
+    expect(renderUiState(LIMIT_ORDER).current).toMatchObject({
+      label: undefined,
+      editDisabledReason: undefined,
+      cancelDisabledReason: "Cancels of Take-Profit orders are paused",
+    });
+  });
+
+  it.each([
+    {
+      name: "size",
+      requested: { sizeDeltaUsd: 500n * USD, triggerPrice: 2000n },
+      text: "Then the size is $500.00. Until then, the order can still fill with size $1,000.00.",
+    },
+    {
+      name: "size and trigger price",
+      requested: { sizeDeltaUsd: 500n * USD, triggerPrice: 2100n },
+      text: "Then the size is $500.00 and the trigger price is > $2,100.00. Until then, the order can still fill with size $1,000.00 at > $2,000.00.",
+    },
+  ])("shows the requested $name of an edit next to the active values", ({ requested, text }) => {
+    const pendingEdit = change(LIMIT_KEY, {
+      kind: PendingOrderChangeKind.Update,
+      sizeDeltaUsd: requested.sizeDeltaUsd,
+      triggerPrice: convertToContractPrice(requested.triggerPrice * USD, INDEX_TOKEN.decimals),
+    });
+    setState({ order: LIMIT_ORDER, pendingOrderChanges: { [LIMIT_KEY]: pendingEdit } });
+
+    // formatUsd puts a narrow space after the currency sign
+    expect(renderUiState(LIMIT_ORDER).current?.description?.replace(/\$\s/g, "$")).toContain(text);
+  });
+});

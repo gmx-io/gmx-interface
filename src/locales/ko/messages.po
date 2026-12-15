@@ -2222,6 +2222,10 @@ msgstr "Permit 전송"
 msgid "V1 interface"
 msgstr "V1 인터페이스"
 
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Wait until the previous deposit cancel completes"
+msgstr "이전 입금 취소가 완료될 때까지 기다리세요"
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "How do I know if a code is good?"
 msgstr "유효한 코드인지 어떻게 알 수 있습니까?"
@@ -6176,6 +6180,7 @@ msgstr "양수 팩터"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "포지션 전체 종료"
@@ -9041,6 +9046,7 @@ msgstr "유동성 확보를 보장합니다."
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/multichain/useWithdrawBlockedError.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -12676,6 +12682,10 @@ msgstr "{operationTokenSymbol} 판매"
 msgid "This close"
 msgstr "이번 종료"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill with size {activeSize}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 크기는 {requestedSize}입니다. 그때까지 주문은 {activeSize} 크기로 체결될 수 있습니다."
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "활성화하면 레버리지를 직접 설정하며, 이 값에 따라 증거금과 포지션 규모가 결정됩니다. 비활성화하면 증거금과 규모를 자유롭게 설정하며, 이에 따라 레버리지가 산출됩니다."
@@ -13396,6 +13406,10 @@ msgstr "순수 {indexSymbol} 롱. 익스포저는 포지션에서만 발생합�
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"
 msgstr "총 포트폴리오 가치"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 크기는 {requestedSize}, 트리거 가격은 {requested}입니다. 그때까지 주문은 {activeSize} 크기로 {active}에 체결될 수 있습니다."
 
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "GLV buys and sells are unavailable while any market in this GLV is closed."

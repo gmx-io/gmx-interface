@@ -5,13 +5,15 @@ import { getNameByOrderType } from "domain/synthetics/positions/utils";
 import { OrderChangeBatchRoute, PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
 import type { OrderChangeConfig, PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import {
+  getIsDelayedOrderChange,
   getIsOrderChangeEnabled,
   getIsOrderChangePaused,
   getOrderChangeBatchRoute,
   isDelayedOrderType,
 } from "sdk/utils/orderChanges/utils";
 import { isTwapOrder } from "sdk/utils/orders";
-import type { OrderInfo, OrderType } from "sdk/utils/orders/types";
+import { OrderType } from "sdk/utils/orders/types";
+import type { OrderInfo } from "sdk/utils/orders/types";
 import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 
 import { getOrderChangePausedMessage, getOrderChangePendingMessage } from "./orderChangeTexts";
@@ -43,8 +45,9 @@ export function routeOrderChangeBatch({
   }
 
   // OrderChangeRouter, the wallet router, can't create orders or take other changes
-  if (route === OrderChangeBatchRoute.Unsupported && !canCreateOrders) {
-    const isDelayed = (orderType: OrderType | undefined) => orderType !== undefined && isDelayedOrderType(orderType);
+  if (route === OrderChangeBatchRoute.Unsupported && !canCreateOrders && !getHasCancelWithoutOrderType(batchParams)) {
+    const isDelayed = (orderType: OrderType | undefined) =>
+      orderType !== undefined && getIsDelayedOrderChange({ isOrderChangeEnabled: true, orderType });
     const [delayedUpdates, otherUpdates] = partition(batchParams.updateOrderParams, (update) =>
       isDelayed(update.params.orderType)
     );
@@ -65,6 +68,10 @@ export function routeOrderChangeBatch({
   }
 
   return { batchParams, route, delayedChangesBatchParams: undefined };
+}
+
+function getHasCancelWithoutOrderType(batchParams: BatchOrderTxnParams) {
+  return batchParams.cancelOrderParams.some((cancel) => cancel.orderType === undefined);
 }
 
 export function getOrderChangeBatchError({
@@ -103,13 +110,36 @@ export function getOrderChangeBatchError({
     return t`Loading...`;
   }
 
+  // the new order is created at once while the old one can still fill until the cancel takes effect
+  const replacedCancel = batchParams.cancelOrderParams.find(
+    (cancel) =>
+      cancel.orderType !== undefined &&
+      isDelayedOrderType(cancel.orderType) &&
+      batchParams.createOrderParams.some((create) => create.orderPayload.orderType === cancel.orderType)
+  );
+  // editing a margin deposit replaces it; the rule of isMarginDepositOrder, whose module imports the positions
+  // barrel and so an import cycle through the order senders
+  const isMarginDepositReplace =
+    replacedCancel !== undefined &&
+    batchParams.createOrderParams.some(
+      ({ orderPayload }) =>
+        orderPayload.orderType === OrderType.LimitIncrease &&
+        orderPayload.numbers.sizeDeltaUsd === 0n &&
+        orderPayload.numbers.initialCollateralDeltaAmount > 0n
+    );
+
   // a change requested while the delay was above 0 still blocks the order after the delay is set back to 0
   if (changes.some((change) => pendingOrderChanges[change.orderKey] !== undefined)) {
-    return getOrderChangePendingMessage();
+    return isMarginDepositReplace ? getMarginDepositReplaceMessage() : getOrderChangePendingMessage();
   }
 
   if (!getIsOrderChangeEnabled(config)) {
     return undefined;
+  }
+
+  // the router of a cancel depends on its order type
+  if (getHasCancelWithoutOrderType(batchParams)) {
+    return t`Loading...`;
   }
 
   for (const change of changes) {
@@ -124,13 +154,9 @@ export function getOrderChangeBatchError({
     }
   }
 
-  // the new order is created at once while the old one can still fill until the cancel takes effect
-  const replacedCancel = batchParams.cancelOrderParams.find(
-    (cancel) =>
-      cancel.orderType !== undefined &&
-      isDelayedOrderType(cancel.orderType) &&
-      batchParams.createOrderParams.some((create) => create.orderPayload.orderType === cancel.orderType)
-  );
+  if (isMarginDepositReplace) {
+    return getMarginDepositReplaceMessage();
+  }
 
   if (replacedCancel?.orderType !== undefined) {
     const orderTypeName = getNameByOrderType(replacedCancel.orderType, false);
@@ -143,6 +169,10 @@ export function getOrderChangeBatchError({
   }
 
   return undefined;
+}
+
+function getMarginDepositReplaceMessage() {
+  return t`Wait until the previous deposit cancel completes`;
 }
 
 /** A TWAP counts as pending when any of its parts is */

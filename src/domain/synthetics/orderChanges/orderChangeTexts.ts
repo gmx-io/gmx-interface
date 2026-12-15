@@ -1,7 +1,7 @@
 import { plural, t } from "@lingui/macro";
 
 import { formatTimeOfDay } from "lib/dates";
-import { formatUsd } from "lib/numbers";
+import { formatUsd, MaxUint256 } from "lib/numbers";
 import { PendingOrderChangeKind, PendingOrderChangeStatus } from "sdk/utils/orderChanges/types";
 import type { PendingOrderChange } from "sdk/utils/orderChanges/types";
 import { isSwapOrderType, isTwapOrder } from "sdk/utils/orders";
@@ -51,6 +51,11 @@ function formatTriggerPrice(order: PositionOrderInfo, price: bigint) {
   })}`;
 }
 
+// a full-close order stores MaxUint256 as its size
+function formatOrderSize(sizeDeltaUsd: bigint) {
+  return sizeDeltaUsd === MaxUint256 ? t`Full position close` : formatUsd(sizeDeltaUsd);
+}
+
 export function getPendingOrderChangeDescription({
   order,
   change,
@@ -82,11 +87,22 @@ export function getPendingOrderChangeDescription({
   if (!isTwapOrder(order) && !isSwapOrderType(order.orderType)) {
     const positionOrder = order as PositionOrderInfo;
     const requestedTriggerPrice = parseContractPrice(change.triggerPrice, positionOrder.indexToken.decimals);
+    const isPriceChanged = requestedTriggerPrice !== positionOrder.triggerPrice;
+    const isSizeChanged = change.sizeDeltaUsd !== positionOrder.sizeDeltaUsd;
+    const requested = formatTriggerPrice(positionOrder, requestedTriggerPrice);
+    const active = formatTriggerPrice(positionOrder, positionOrder.triggerPrice);
+    const requestedSize = formatOrderSize(change.sizeDeltaUsd);
+    const activeSize = formatOrderSize(positionOrder.sizeDeltaUsd);
 
-    if (requestedTriggerPrice !== positionOrder.triggerPrice) {
-      const requested = formatTriggerPrice(positionOrder, requestedTriggerPrice);
-      const active = formatTriggerPrice(positionOrder, positionOrder.triggerPrice);
+    if (isPriceChanged && isSizeChanged) {
+      return t`Edit takes effect at ${time}. Then the size is ${requestedSize} and the trigger price is ${requested}. Until then, the order can still fill with size ${activeSize} at ${active}.`;
+    }
 
+    if (isSizeChanged) {
+      return t`Edit takes effect at ${time}. Then the size is ${requestedSize}. Until then, the order can still fill with size ${activeSize}.`;
+    }
+
+    if (isPriceChanged) {
       return t`Edit takes effect at ${time}. Then the trigger price is ${requested}. Until then, the order can still fill at ${active}.`;
     }
   }

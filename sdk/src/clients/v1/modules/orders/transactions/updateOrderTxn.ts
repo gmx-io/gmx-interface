@@ -11,6 +11,8 @@ import {
 } from "utils/orderTransactions/utils";
 import { Token } from "utils/tokens/types";
 
+import { getDelayedOrderKeys } from "./orderChangeRouting";
+
 export type UpdateOrderParams = {
   orderKey: string;
   orderType: OrderType;
@@ -25,7 +27,7 @@ export type UpdateOrderParams = {
   autoCancel: boolean;
 };
 
-export function updateOrderTxn(sdk: GmxSdk, p: UpdateOrderParams): Promise<Address> {
+export async function updateOrderTxn(sdk: GmxSdk, p: UpdateOrderParams): Promise<Address> {
   const {
     orderKey,
     orderType,
@@ -39,7 +41,9 @@ export function updateOrderTxn(sdk: GmxSdk, p: UpdateOrderParams): Promise<Addre
     decreasePositionSwapType,
   } = p;
 
-  const router = getContract(sdk.chainId, "ExchangeRouter");
+  // OrderChangeRouter takes updateOrder and multicall with the ExchangeRouter selectors
+  const isDelayed = (await getDelayedOrderKeys(sdk, [orderKey])).has(orderKey);
+  const router = getContract(sdk.chainId, isDelayed ? "OrderChangeRouter" : "ExchangeRouter");
 
   const encodedPayload = createUpdateEncodedPayload({
     sdk,

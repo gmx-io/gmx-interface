@@ -1,39 +1,60 @@
 import { t } from "@lingui/macro";
-import { ethers, type Signer } from "ethers";
+import { encodeFunctionData, type Hex } from "viem";
 
 import { getContract } from "config/contracts";
 import type { SetPendingTransactions } from "context/PendingTxnsContext/PendingTxnsContext";
-import { callContract } from "lib/contracts";
+import { showCallContractToast } from "lib/contracts/callContract";
+import { helperToast } from "lib/helperToast";
+import { sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
+import type { WalletSigner } from "lib/wallets";
+import OrderChangeHandlerAbi from "sdk/abis/OrderChangeHandler";
 import type { ContractsChainId } from "sdk/configs/chains";
 import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
 import type { PendingOrderChange } from "sdk/utils/orderChanges/types";
 
-// only these two calls, the full handler ABI is too large for the `abis` registry type
-const ORDER_CHANGE_HANDLER_FINISH_ABI = [
-  "function completeCancelOrder(bytes32 key)",
-  "function applyOrderUpdate(bytes32 key)",
-];
+import { getErrorMessage } from "components/Errors/errorToasts";
 
 /**
  * Anyone can finish a change from effectiveTime + MAX_ORACLE_PRICE_AGE. It is a direct call with the wallet's own
  * signature and gas for every account type: the routers have no relay call for it
  */
-export function finishOrderChangeTxn(
+export async function finishOrderChangeTxn(
   chainId: ContractsChainId,
-  signer: Signer,
+  signer: WalletSigner,
   { change, setPendingTxns }: { change: PendingOrderChange; setPendingTxns: SetPendingTransactions }
 ) {
-  const handler = new ethers.Contract(
-    getContract(chainId, "OrderChangeHandler"),
-    ORDER_CHANGE_HANDLER_FINISH_ABI,
-    signer
-  );
   const isCancel = change.kind === PendingOrderChangeKind.Cancel;
 
-  return callContract(chainId, handler, isCancel ? "completeCancelOrder" : "applyOrderUpdate", [change.orderKey], {
-    sentMsg: isCancel ? t`Finishing cancel...` : t`Finishing edit...`,
-    successMsg: isCancel ? t`Cancel finished` : t`Edit finished`,
-    failMsg: isCancel ? t`Finish cancel failed` : t`Finish edit failed`,
-    setPendingTxns,
-  });
+  try {
+    const result = await sendWalletTransaction({
+      chainId,
+      signer,
+      to: getContract(chainId, "OrderChangeHandler"),
+      callData: encodeFunctionData({
+        abi: OrderChangeHandlerAbi,
+        functionName: isCancel ? "completeCancelOrder" : "applyOrderUpdate",
+        args: [change.orderKey as Hex],
+      }),
+    });
+    const hash = result.transactionHash;
+
+    if (hash) {
+      showCallContractToast({ chainId, sentMsg: isCancel ? t`Finishing cancel...` : t`Finishing edit...`, hash });
+      setPendingTxns((pendingTxns) => [
+        ...pendingTxns,
+        { hash, chainId, message: isCancel ? t`Cancel finished` : t`Edit finished` },
+      ]);
+    }
+
+    return result;
+  } catch (error) {
+    const { failMsg, autoCloseToast } = getErrorMessage(
+      chainId,
+      error,
+      isCancel ? t`Finish cancel failed` : t`Finish edit failed`
+    );
+    helperToast.error(failMsg, { autoClose: autoCloseToast });
+
+    throw error;
+  }
 }

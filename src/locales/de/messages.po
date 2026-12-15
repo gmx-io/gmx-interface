@@ -2222,6 +2222,10 @@ msgstr "Genehmigung senden"
 msgid "V1 interface"
 msgstr "V1-Oberfläche"
 
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Wait until the previous deposit cancel completes"
+msgstr "Warte, bis die Stornierung der vorherigen Einzahlung abgeschlossen ist"
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "How do I know if a code is good?"
 msgstr "Wie erkenne ich, ob ein Code gut ist?"
@@ -6176,6 +6180,7 @@ msgstr "Positiver Faktor"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "Vollständige Positionsschließung"
@@ -9041,6 +9046,7 @@ msgstr "Stellt verfügbare Liquidität sicher."
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/multichain/useWithdrawBlockedError.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -12676,6 +12682,10 @@ msgstr "{operationTokenSymbol} verkaufen"
 msgid "This close"
 msgstr "Diese Schließung"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill with size {activeSize}."
+msgstr "Die Änderung wird um {time} wirksam. Dann ist die Größe {requestedSize}. Bis dahin kann die Order noch mit der Größe {activeSize} ausgeführt werden."
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "Wenn aktiviert, wird der Hebel manuell festgelegt und bestimmt Margin und Positionsgröße. Wenn deaktiviert, können Margin und Größe frei festgelegt werden, und der Hebel wird daraus abgeleitet."
@@ -13396,6 +13406,10 @@ msgstr "Reiner {indexSymbol} Long. Das Exposure stammt ausschließlich aus der P
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"
 msgstr "Gesamtwert des Portfolios"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "Die Änderung wird um {time} wirksam. Dann ist die Größe {requestedSize} und der Triggerpreis {requested}. Bis dahin kann die Order noch mit der Größe {activeSize} zu {active} ausgeführt werden."
 
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "GLV buys and sells are unavailable while any market in this GLV is closed."

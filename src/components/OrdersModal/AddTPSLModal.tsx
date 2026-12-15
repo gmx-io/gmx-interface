@@ -110,7 +110,8 @@ import {
 import { bigMath } from "sdk/utils/bigmath";
 import { getCappedPriceImpactPercentageFromFees } from "sdk/utils/fees";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
-import { getIsOrderChangeEnabled, isDelayedOrderType } from "sdk/utils/orderChanges/utils";
+import { OrderChangeBatchRoute } from "sdk/utils/orderChanges/types";
+import { getIsOrderChangeEnabled, getOrderChangeBatchRoute } from "sdk/utils/orderChanges/utils";
 import { getBatchTotalExecutionFee } from "sdk/utils/orderTransactions";
 
 import { useActiveForm } from "components/ActiveFormScope/ActiveFormScope";
@@ -943,11 +944,11 @@ export function AddTPSLModal({
   // an edit or cancel of an existing TP/SL in this batch waits for the delay
   const orderChangeDelay =
     orderBatch?.evmTxnParams &&
-    getIsOrderChangeEnabled(orderChangeConfig) &&
-    [
-      ...orderBatch.evmTxnParams.updateOrderParams.map((update) => update.params.orderType),
-      ...orderBatch.evmTxnParams.cancelOrderParams.map((cancel) => cancel.orderType),
-    ].some((orderType) => orderType !== undefined && isDelayedOrderType(orderType))
+    getOrderChangeBatchRoute({
+      batchParams: orderBatch.evmTxnParams,
+      isOrderChangeEnabled: getIsOrderChangeEnabled(orderChangeConfig),
+      canCreateOrders: true,
+    }) !== OrderChangeBatchRoute.Default
       ? orderChangeConfig?.delay
       : undefined;
 

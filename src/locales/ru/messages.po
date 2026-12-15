@@ -2222,6 +2222,10 @@ msgstr "Отправить разрешение"
 msgid "V1 interface"
 msgstr "Интерфейс V1"
 
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Wait until the previous deposit cancel completes"
+msgstr "Дождитесь завершения отмены предыдущего депозита"
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "How do I know if a code is good?"
 msgstr "Как понять, насколько выгоден код?"
@@ -6176,6 +6180,7 @@ msgstr "Положительный коэффициент"
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 #: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "Полное закрытие позиции"
@@ -9041,6 +9046,7 @@ msgstr "Обеспечивает доступную ликвидность."
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/multichain/useWithdrawBlockedError.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -12676,6 +12682,10 @@ msgstr "Продать {operationTokenSymbol}"
 msgid "This close"
 msgstr "Это закрытие"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill with size {activeSize}."
+msgstr "Изменение вступит в силу в {time}. После этого размер будет {requestedSize}. До этого ордер ещё может исполниться с размером {activeSize}."
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "Если параметр включён, кредитное плечо задаётся вручную и определяет маржу и размер позиции. Если параметр выключен, маржа и размер задаются независимо, а кредитное плечо рассчитывается автоматически."
@@ -13396,6 +13406,10 @@ msgstr "Чистый лонг {indexSymbol}. Экспозиция только �
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"
 msgstr "Общая стоимость портфеля"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "Изменение вступит в силу в {time}. После этого размер будет {requestedSize}, а цена срабатывания {requested}. До этого ордер ещё может исполниться с размером {activeSize} по {active}."
 
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "GLV buys and sells are unavailable while any market in this GLV is closed."

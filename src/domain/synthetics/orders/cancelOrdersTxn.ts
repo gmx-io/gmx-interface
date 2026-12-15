@@ -11,7 +11,7 @@ import { helperToast } from "lib/helperToast";
 import { abis } from "sdk/abis";
 import type { ContractsChainId } from "sdk/configs/chains";
 import { ORDER_CHANGE_DELAY_KEY, pendingOrderChangeKey } from "sdk/configs/dataStore";
-import { isDelayedOrderType } from "sdk/utils/orderChanges/utils";
+import { getIsDelayedOrderChange } from "sdk/utils/orderChanges/utils";
 import { isTwapOrder } from "sdk/utils/orders";
 
 import { OrderParams } from "./types";
@@ -34,8 +34,9 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
     ? new ethers.Contract(getContract(chainId, "DataStore"), abis.DataStore, signer)
     : undefined;
   const orderChangeDelay: bigint = dataStore ? BigInt(await dataStore.getUint(ORDER_CHANGE_DELAY_KEY)) : 0n;
-  const [requestedParts, otherParts] =
-    orderChangeDelay > 0n ? partition(parts, (o) => isDelayedOrderType(o.orderType)) : [[], parts];
+  const [requestedParts, otherParts] = partition(parts, (o) =>
+    getIsDelayedOrderChange({ isOrderChangeEnabled: orderChangeDelay > 0n, orderType: o.orderType })
+  );
   const delayedParts = dataStore ? await filterNotPendingParts(dataStore, requestedParts) : requestedParts;
 
   if (delayedParts.length === 0 && otherParts.length === 0) {

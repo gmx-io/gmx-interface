@@ -17,11 +17,11 @@ const CONFIG: OrderChangeConfig = {
   pausedUpdateOrderTypes: [],
 };
 
-function create(orderType: OrderType) {
-  return { orderPayload: { orderType } } as BatchOrderTxnParams["createOrderParams"][number];
+function create(orderType: OrderType, numbers = { sizeDeltaUsd: 10n ** 30n, initialCollateralDeltaAmount: 0n }) {
+  return { orderPayload: { orderType, numbers } } as BatchOrderTxnParams["createOrderParams"][number];
 }
 
-function cancel(orderKey: string, orderType: OrderType) {
+function cancel(orderKey: string, orderType: OrderType | undefined) {
   return { orderKey, orderType } as BatchOrderTxnParams["cancelOrderParams"][number];
 }
 
@@ -149,6 +149,38 @@ describe("getOrderChangeBatchError", () => {
       getError({ batchParams: { ...replaceBatch, createOrderParams: [create(OrderType.LimitDecrease)] } })
     ).toBeUndefined();
     expect(getError({ batchParams: replaceBatch, config: { ...CONFIG, delay: 0n } })).toBeUndefined();
+  });
+
+  it("asks to wait for the previous deposit when a margin deposit is edited", () => {
+    const depositEdit: BatchOrderTxnParams = {
+      createOrderParams: [create(OrderType.LimitIncrease, { sizeDeltaUsd: 0n, initialCollateralDeltaAmount: 5n })],
+      updateOrderParams: [],
+      cancelOrderParams: [cancel(DEPOSIT_KEY, OrderType.LimitIncrease)],
+    };
+    const pendingOrderChanges: PendingOrderChangesData = {
+      [DEPOSIT_KEY]: {
+        orderKey: DEPOSIT_KEY,
+        kind: PendingOrderChangeKind.Cancel,
+        effectiveTime: 1000n,
+        sizeDeltaUsd: 0n,
+        triggerPrice: 0n,
+      },
+    };
+    const message = "Wait until the previous deposit cancel completes";
+
+    expect(getError({ batchParams: depositEdit })).toBe(message);
+    expect(getError({ batchParams: depositEdit, pendingOrderChanges })).toBe(message);
+    expect(getError({ batchParams: depositEdit, config: { ...CONFIG, delay: 0n } })).toBeUndefined();
+  });
+
+  it("blocks a cancel whose order type is unknown while the delay is on", () => {
+    const unknownCancel: BatchOrderTxnParams = { ...CLOSE_BATCH, cancelOrderParams: [cancel(DEPOSIT_KEY, undefined)] };
+
+    expect(getError({ batchParams: unknownCancel, canCreateOrders: false })).toBe("Loading...");
+    expect(getError({ batchParams: unknownCancel, config: { ...CONFIG, delay: 0n } })).toBeUndefined();
+    expect(routeOrderChangeBatch({ batchParams: unknownCancel, config: CONFIG, canCreateOrders: false }).route).toBe(
+      OrderChangeBatchRoute.Unsupported
+    );
   });
 
   it("blocks delayed and market changes in one Express batch", () => {
