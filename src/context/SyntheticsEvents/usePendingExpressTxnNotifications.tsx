@@ -99,6 +99,7 @@ export function usePendingExpressTxnNotifications({
                 estimatedExecutionFee: pendingExpressTxn.estimatedExecutionFee,
                 estimatedExecutionGasLimit: pendingExpressTxn.estimatedExecutionGasLimit,
                 estimatedOrders: pendingExpressTxn.estimatedOrders,
+                spikeBufferGasPrice: pendingExpressTxn.spikeBufferGasPrice,
                 txUrl: undefined,
                 errorMessage: executionFeeErrorParams.errorData.errorMessage,
                 shouldOfferExpress: false,

@@ -141,6 +141,7 @@ function events(mode: "wallet" | "express" | "one-click" | "gmx-account", tokenP
             isGmxAccount: mode === "gmx-account",
             gasPaymentParams: { gasPaymentTokenAddress: position.collateralTokenAddress, gasPaymentTokenAmount: 1n },
             gasLimit: 1n,
+            gasPrice: 26000000n,
             relayParamsPayload: { tokenPermits, externalCalls: { externalCallDataList: [] } },
             subaccount: mode === "one-click" ? { signedApproval: {} } : undefined,
           } as unknown as BatchOrderTxnCtx["expressParams"]),

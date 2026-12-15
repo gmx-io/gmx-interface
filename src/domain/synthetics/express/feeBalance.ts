@@ -3,7 +3,7 @@ import { zeroAddress } from "viem";
 import { isSettlementChain } from "config/multichain";
 import type { TokensData } from "domain/tokens";
 import { getByKey } from "lib/objects";
-import { getIsValidExpressParams } from "sdk/utils/express";
+import { getIsValidExpressParams, type GasPaymentParams } from "sdk/utils/express";
 import type { Order } from "sdk/utils/orders/types";
 
 import type { ExpressTxnParams } from "./types";
@@ -24,6 +24,11 @@ export type FeeBalanceDecision = {
 };
 
 export type FeeBalancePayability = "can" | "cannot" | "unknown";
+
+// what the batch would cost as a Classic transaction, where there is no spike buffer
+export function getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(gasPaymentParams: GasPaymentParams): bigint {
+  return gasPaymentParams.totalRelayerFeeTokenAmount - (gasPaymentParams.executionFeeSpikeBufferAmount ?? 0n);
+}
 
 export function getIsGmxAccountOrder(order: Pick<Order, "srcChainId">): boolean {
   return order.srcChainId !== 0n;
@@ -98,7 +103,7 @@ export function getFeeBalancePayability({
   }
 
   const canPayClassic = expressParams
-    ? nativeTokenBalance >= expressParams.gasPaymentParams.totalRelayerFeeTokenAmount
+    ? nativeTokenBalance >= getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(expressParams.gasPaymentParams)
     : nativeTokenBalance > 0n;
 
   return canPayClassic ? "can" : "cannot";
