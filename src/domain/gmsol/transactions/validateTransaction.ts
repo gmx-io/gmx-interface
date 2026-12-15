@@ -5,6 +5,7 @@ import {
   getCompiledTransactionMessageDecoder,
   getTransactionDecoder,
   getTransactionEncoder,
+  type Instruction,
 } from "@solana/kit";
 
 import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
@@ -158,6 +159,20 @@ async function getExpectedCreateOrderAccounts(order: GmsolCreateOrder, owner: st
     program,
     swapMarkets: await Promise.all(order.swapPath.map((marketToken) => getGmsolMarketAddress(marketToken))),
   };
+}
+
+function assertSwapPathAccounts(accounts: Instruction["accounts"], extraCount: number, swapMarkets: readonly string[]) {
+  requireGmsol(extraCount === swapMarkets.length, "Unexpected swap path accounts");
+  if (!extraCount) return;
+  const extras = accounts?.slice(-extraCount);
+  requireGmsol(
+    extras?.every(
+      (account, index) =>
+        account.address === swapMarkets[index] &&
+        (account.role === AccountRole.READONLY || account.role === AccountRole.WRITABLE)
+    ),
+    "Unexpected swap path accounts"
+  );
 }
 
 function assertAccounts(actual: Record<string, string>, expected: Record<string, string>) {
@@ -611,16 +626,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           const expected = await expectedSwapAccounts(action.order, owner, nonce);
           assertAccounts(a, expected.accounts);
           // The store reads the path markets, in order, from the remaining accounts; none may sign.
-          const extras = (ix.accounts ?? []).slice(accounts.length - decoded.extraAccounts.length);
-          requireGmsol(
-            extras.length === expected.swapMarkets.length &&
-              extras.every(
-                (account, index) =>
-                  account.address === expected.swapMarkets[index] &&
-                  (account.role === AccountRole.READONLY || account.role === AccountRole.WRITABLE)
-              ),
-            "Unexpected swap path accounts"
-          );
+          assertSwapPathAccounts(ix.accounts, decoded.extraAccounts.length, expected.swapMarkets);
           orders.push(a.order);
           keeperLamports += GMSOL_EXECUTION_LAMPORTS;
           createdAccounts.order++;
@@ -633,16 +639,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
           const expected = await getExpectedCreateOrderAccounts(order, owner, nonce);
           const { swapMarkets, ...expectedAccounts } = expected;
           assertAccounts(a, expectedAccounts);
-          const extras = (ix.accounts ?? []).slice(accounts.length - decoded.extraAccounts.length);
-          requireGmsol(
-            extras.length === swapMarkets.length &&
-              extras.every(
-                (account, index) =>
-                  account.address === swapMarkets[index] &&
-                  (account.role === AccountRole.READONLY || account.role === AccountRole.WRITABLE)
-              ),
-            "Unexpected increase swap path accounts"
-          );
+          assertSwapPathAccounts(ix.accounts, decoded.extraAccounts.length, swapMarkets);
           requireGmsol(!orders.includes(a.order), "Duplicate order account");
           orders.push(a.order);
           keeperLamports += GMSOL_EXECUTION_LAMPORTS;

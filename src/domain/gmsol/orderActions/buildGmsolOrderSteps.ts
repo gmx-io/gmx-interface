@@ -414,6 +414,7 @@ function buildSingleCreate(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
     if ("payTokenAddress" in p) {
       requireInput(
         p.orderType === OrderType.MarketIncrease &&
+          p.swapPath.length === 0 &&
           payToken?.address === p.payTokenAddress &&
           p.payTokenAmount === p.collateralDeltaAmount,
         "fields"
@@ -423,8 +424,6 @@ function buildSingleCreate(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
         payToken,
         amount: p.payTokenAmount,
         allowedSlippage: p.allowedSlippage,
-        swapPath: p.swapPath,
-        minOutputAmount: p.minOutputAmount ?? 0n,
       });
     } else {
       requireInput(
@@ -555,7 +554,7 @@ function buildTradeboxIncrease(input: GmsolOrderStepsInput, entries: OrderBatchE
       triggerPrice: p.triggerPrice,
       limitOrderType: p.orderType === OrderType.LimitIncrease ? p.orderType : undefined,
       swapPath: p.swapPath,
-      minOutputAmount: p.minOutputAmount ?? 0n,
+      minCollateralOutput: p.minCollateralOutput ?? 0n,
     },
   });
   // Match selectTradeboxExistingPositionForPreview: a limit beyond liquidation opens a new position.

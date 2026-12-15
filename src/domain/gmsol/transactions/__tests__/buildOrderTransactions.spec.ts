@@ -13,9 +13,11 @@ import {
 import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { makePosition, sol, wsol } from "domain/gmsol/orderActions/__tests__/orderBatchScenario";
 import { buildGmsolDepositAction } from "domain/gmsol/orderActions/buildOrderActions";
+import { buildGmsolAttachedTrigger } from "domain/gmsol/tradebox/buildTradeboxOrderAction";
 import { decodeGmsolStoreInstruction, readCreateOrderParams } from "domain/gmsol/transactions/decodeInstruction";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { mockMarginCheckMarketInfo, mockTokensData } from "sdk/test/mock";
+import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 import { getAcceptablePriceInfo } from "sdk/utils/prices";
 
 import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
@@ -103,7 +105,7 @@ describe("buildOrderTransactions", () => {
         payToken,
         payWithNativeSol,
         swapPath,
-        minOutput: 700_000n,
+        minOutput: kind === "LimitIncrease" ? 0n : 700_000n,
         unwrapNative: payWithNativeSol,
       };
       const plan = await build([routedOrder], false, await frozenTables(market));
@@ -118,7 +120,7 @@ describe("buildOrderTransactions", () => {
 
       expect(costs.orderAddresses).toHaveLength(1);
       expect(createParams?.swapPathLength).toBe(BigInt(swapPath.length));
-      expect(createParams?.minOutput).toBe(700_000n);
+      expect(createParams?.minOutput ?? 0n).toBe(routedOrder.minOutput);
       expect(GMSOL_MAX_SWAP_PATH_LENGTH).toBeGreaterThanOrEqual(swapPath.length);
     });
 
@@ -137,22 +139,34 @@ describe("buildOrderTransactions", () => {
         swapPath: [swapMarket.marketTokenAddress],
         minOutput: 700_000n,
       };
-      const plan = await build(
-        [primary, order("LimitDecrease", true, positionMarket), order("StopLossDecrease", true, positionMarket)],
-        true,
-        await frozenTables(positionMarket)
+      const triggers = ([OrderType.LimitDecrease, OrderType.StopLossDecrease] as const).map((triggerOrderType) =>
+        buildGmsolAttachedTrigger({
+          primary,
+          existingPositionSizeUsd: undefined,
+          decrease: {
+            triggerOrderType,
+            sizeDeltaUsd: primary.sizeDeltaUsd,
+            collateralDeltaAmount: 0n,
+            triggerPrice: 90000n * 10n ** 30n,
+            acceptablePrice: 100000n * 10n ** 30n,
+            decreaseSwapType: DecreasePositionSwapType.NoSwap,
+          },
+        })
       );
+      const plan = await build([primary, ...triggers], true, await frozenTables(positionMarket));
 
       const costs = await validateGmsolTransactionPlan(plan);
-      const routeLength = instructionsOf(plan)
+      const routeLengths = instructionsOf(plan)
         .flat()
-        .map((ix) => ({ ix, decoded: decodeGmsolStoreInstruction(ix, { allowExtraAccounts: true }) }))
-        .find(({ decoded }) => decoded?.name === "create_order_v2")?.decoded;
-      routeLength?.reader.read(32);
+        .flatMap((ix) => {
+          const decoded = decodeGmsolStoreInstruction(ix, { allowExtraAccounts: true });
+          if (decoded?.name !== "create_order_v2") return [];
+          decoded.reader.read(32);
+          return [readCreateOrderParams(decoded.reader).swapPathLength];
+        });
 
       expect(costs.orderAddresses).toHaveLength(3);
-      if (!routeLength) throw new Error("Expected a routed increase order");
-      expect(readCreateOrderParams(routeLength.reader).swapPathLength).toBe(1n);
+      expect(routeLengths).toEqual([1n, 0n, 0n]);
     });
 
     it.each([

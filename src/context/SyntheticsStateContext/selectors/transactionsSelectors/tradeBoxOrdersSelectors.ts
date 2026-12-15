@@ -3,6 +3,7 @@ import { t } from "@lingui/macro";
 import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { buildTradeboxIncreaseParams, buildTradeboxTriggerParams } from "domain/synthetics/orders/tradeboxOrderBatch";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { OrderType } from "sdk/utils/orders/types";
 import {
   buildDecreaseOrderPayload,
@@ -12,6 +13,7 @@ import {
   type CommonOrderParams,
   SwapOrderParams,
 } from "sdk/utils/orderTransactions";
+import { applySlippageToMinOut } from "sdk/utils/trade/trade";
 import { TradeMode } from "sdk/utils/trade/types";
 import { getIsValidTwapParams } from "sdk/utils/twap";
 
@@ -27,9 +29,11 @@ import {
 import { makeSelectOrdersByPositionKey } from "../orderSelectors";
 import {
   selectTradeboxAllowedSlippage,
+  selectTradeboxCollateralToken,
   selectTradeboxCollateralTokenAddress,
   selectTradeboxDecreasePositionAmounts,
   selectTradeboxExecutionFee,
+  selectTradeboxFromToken,
   selectTradeboxFromTokenAddress,
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxMarketAddress,
@@ -75,10 +79,26 @@ export const selectTradeboxDraftError = createSelector((q): string | undefined =
     (!swapStrategy.swapPathStats.swapPath.length || swapStrategy.amountOut <= 0n)
   )
     return t`No swap path found`;
+  if (swapStrategy.type === "noSwap") {
+    const payToken = q(selectTradeboxFromToken);
+    const collateral = q(selectTradeboxCollateralToken);
+    if (payToken && collateral && getWrappedTokenAddress(payToken) !== collateral.address) {
+      return t`No swap path found`;
+    }
+  }
   const isMatchingMode = isMarket
     ? amounts.limitOrderType === undefined
     : q(selectTradeboxTradeMode) === TradeMode.Limit && amounts.limitOrderType === OrderType.LimitIncrease;
   return isMatchingMode ? undefined : t`This order type is not supported on Solana`;
+});
+
+export const selectTradeboxMinCollateralOutput = createSelector((q): bigint | undefined => {
+  if (!q(selectTradeboxIsGmsol) || !q(selectTradeboxTradeFlags).isMarket) return undefined;
+  const strategy = q(selectTradeboxIncreasePositionAmounts)?.swapStrategy;
+  if (strategy?.type !== "internalSwap" || !strategy.swapPathStats.swapPath.length || strategy.amountOut <= 0n) {
+    return undefined;
+  }
+  return applySlippageToMinOut(q(selectTradeboxAllowedSlippage), strategy.amountOut);
 });
 
 export const selectTradeboxPrimaryOrder = createSelector((q) => {
@@ -197,15 +217,15 @@ const selectTradeboxIncreaseOrderParams = createSelector((q) => {
     collateralTokenAddress,
     fromTokenAddress,
     increaseAmounts,
-    minimumCollateralOutput:
-      isGmsol && increaseAmounts.swapStrategy.type === "internalSwap"
-        ? increaseAmounts.swapStrategy.amountOut
-        : undefined,
     isLong,
     isLimit,
     triggerPrice: isGmsol ? increaseAmounts.triggerPrice : triggerPrice,
   });
-  if (isGmsol) return { params, evmPayloads: undefined };
+  if (isGmsol) {
+    // Limit entries execute against future prices, so the current quote does not set their collateral floor.
+    const minCollateralOutput = q(selectTradeboxMinCollateralOutput);
+    return { params: { ...params, minCollateralOutput }, evmPayloads: undefined };
+  }
 
   if (isTwap) {
     if (!getIsValidTwapParams(duration, numberOfParts)) {

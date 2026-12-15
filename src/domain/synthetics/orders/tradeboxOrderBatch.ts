@@ -3,15 +3,10 @@ import type { SidecarOrderEntry } from "domain/synthetics/sidecarOrders/types";
 import { buildTpSlCreateParams, type TpSlCreatePayloadEntry } from "domain/tpsl/sidecar";
 import type { MarketInfo } from "sdk/utils/markets/types";
 import { OrderType } from "sdk/utils/orders/types";
-import type {
-  BatchOrderTxnParams,
-  CommonOrderParams,
-  DecreasePositionOrderParams,
-  IncreasePositionOrderParams,
-} from "sdk/utils/orderTransactions";
+import type { BatchOrderTxnParams, CommonOrderParams, DecreasePositionOrderParams } from "sdk/utils/orderTransactions";
 import type { DecreasePositionAmounts, IncreasePositionAmounts } from "sdk/utils/trade/types";
 
-import { OrderTxnOrigin, type OrderBatch } from "./orderBatch";
+import { OrderTxnOrigin, type OrderBatch, type OrderBatchIncreaseParams } from "./orderBatch";
 import { orderBatchFromEvmParams } from "./positionOrderBatches";
 
 // The ExchangeRouter encoder and the protocol-specific sender consume the same form-derived params.
@@ -22,11 +17,10 @@ export function buildTradeboxIncreaseParams(p: {
   collateralTokenAddress: string;
   fromTokenAddress: string;
   increaseAmounts: IncreasePositionAmounts;
-  minimumCollateralOutput?: bigint;
   isLong: boolean;
   isLimit: boolean;
   triggerPrice: bigint | undefined;
-}): IncreasePositionOrderParams {
+}): OrderBatchIncreaseParams {
   const amounts = p.increaseAmounts;
   return {
     ...p.commonParams,
@@ -34,7 +28,6 @@ export function buildTradeboxIncreaseParams(p: {
     payTokenAmount: amounts.initialCollateralAmount,
     collateralTokenAddress: p.collateralTokenAddress,
     collateralDeltaAmount: amounts.collateralDeltaAmount,
-    ...(p.minimumCollateralOutput !== undefined && { minOutputAmount: p.minimumCollateralOutput }),
     swapPath: amounts.swapStrategy.swapPathStats?.swapPath ?? [],
     externalSwapQuote: amounts.swapStrategy.externalSwapQuote,
     sizeDeltaUsd: amounts.sizeDeltaUsd,
