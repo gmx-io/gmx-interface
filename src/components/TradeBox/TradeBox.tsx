@@ -78,11 +78,7 @@ import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
 import { useShowGmxAccountPayTokens } from "domain/multichain/useShowGmxAccountPayTokens";
 import { useSolanaUnwrapAll } from "domain/solana/solanaSwap";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
-import {
-  getNetworkFeeSource,
-  GMX_ACCOUNT_NETWORK_FEE_SOURCE,
-  WALLET_NETWORK_FEE_SOURCE,
-} from "domain/synthetics/fees/networkFeeSource";
+import { getNetworkFeeSource, GMX_ACCOUNT_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { getExpressExecutionFeeAmount, getExpressGasPrice } from "domain/synthetics/fees/utils/executionFee";
 import { getMarketIndexName, MarketInfo, OFF_HOURS_DOCS_URL } from "domain/synthetics/markets";
 import { OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
@@ -93,7 +89,10 @@ import { getTwapRecommendation } from "domain/synthetics/trade/twapRecommendatio
 import { useCloseSizeInput } from "domain/synthetics/trade/useCloseSizeInput";
 import { useMaxAutoCancelOrdersState } from "domain/synthetics/trade/useMaxAutoCancelOrdersState";
 import { usePriceImpactWarningState } from "domain/synthetics/trade/usePriceImpactWarningState";
-import { getInsufficientFeeButtonMessage } from "domain/synthetics/trade/utils/validation";
+import {
+  getInsufficientFeeButtonMessage,
+  getInsufficientWalletGasAndNativeTokenButtonMessage,
+} from "domain/synthetics/trade/utils/validation";
 import { getConvertFirstPayAmount, getIsOrderStepGasCovered } from "domain/synthetics/usdgPools/orderAutoSubmit";
 import { MissedCoinsPlace } from "domain/synthetics/userFeedback";
 import { Token } from "domain/tokens";
@@ -520,10 +519,15 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       const orderStepGasError =
         isOrderStepGasMissing && orderStepGasPaymentParams
           ? {
-              text: getInsufficientFeeButtonMessage({
-                tokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
-                feeSource: isFromTokenGmxAccount ? GMX_ACCOUNT_NETWORK_FEE_SOURCE : WALLET_NETWORK_FEE_SOURCE,
-              }),
+              text: isFromTokenGmxAccount
+                ? getInsufficientFeeButtonMessage({
+                    tokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
+                    feeSource: GMX_ACCOUNT_NETWORK_FEE_SOURCE,
+                  })
+                : getInsufficientWalletGasAndNativeTokenButtonMessage({
+                    chainId,
+                    gasTokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
+                  }),
               disabled: true,
             }
           : undefined;
@@ -547,6 +551,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
     return gmxSubmitButtonState;
   }, [
+    chainId,
     isEvmSwapRouteEnabled,
     gmxSubmitButtonState,
     isConvertStepShown,

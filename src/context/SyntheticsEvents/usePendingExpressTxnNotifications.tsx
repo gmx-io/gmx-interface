@@ -159,6 +159,7 @@ export function usePendingExpressTxnNotifications({
                 ? {
                     gasPaymentTokenAddress: pendingExpressTxn.gasPaymentTokenAddress,
                     isGmxAccount: Boolean(pendingExpressTxn.isGmxAccount),
+                    shouldSuggestNativeToken: pendingExpressTxn.shouldSuggestNativeToken,
                     payTokenAddresses: Object.keys(payAmounts),
                     possiblyInsufficientTokenAddresses: getPossiblyInsufficientPayTokens({
                       payAmounts,

@@ -5,6 +5,7 @@ import { getNetworkFeatures } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChartHeaderInfo } from "context/SyntheticsStateContext/selectors/chartSelectors";
+import { selectSettlementChainGasPaymentToken } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -51,6 +52,7 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { useUserReferralCode } from "domain/referrals";
 import type { ExpressTxnParams } from "domain/synthetics/express";
+import { getIsFeeInPayToken } from "domain/synthetics/express/gasPaymentTokenFallback";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
   getExpressParamsForSubmit,
@@ -120,6 +122,7 @@ export function useTradeboxTransactions({
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const fromToken = useSelector(selectTradeboxFromToken);
   const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
+  const settlementChainGasPaymentToken = useSelector(selectSettlementChainGasPaymentToken);
   const toTokenAddress = useSelector(selectTradeboxToTokenAddress);
   const marketInfo = useSelector(selectTradeboxMarketInfo);
   const collateralToken = useSelector(selectTradeboxCollateralToken);
@@ -396,6 +399,12 @@ export function useTradeboxTransactions({
           additionalErrorContent: undefined,
           actionName,
           collateralSymbol,
+          canFallBackToClassic: !getIsFeeInPayToken({
+            expressParams: fulfilledExpressParams,
+            gasPaymentTokenAddress: settlementChainGasPaymentToken?.address,
+            payTokenAddress: isSwap || isIncrease ? fromToken?.address : undefined,
+            isGmxAccount: isFromTokenGmxAccount,
+          }),
           onInternalSwapFallback: () => {
             if (!isCurrentTarget()) return;
             setShouldFallbackToInternalSwap(true);
@@ -417,6 +426,7 @@ export function useTradeboxTransactions({
       srcChainId,
       classicTokenPermits,
       collateralToken?.symbol,
+      fromToken?.address,
       fromToken?.symbol,
       initOrderMetricData,
       isCurrentTarget,
@@ -430,6 +440,7 @@ export function useTradeboxTransactions({
       marketsInfoData,
       setShouldFallbackToInternalSwap,
       setShouldForceExternalSwap,
+      settlementChainGasPaymentToken?.address,
       shouldDisableValidationForTesting,
       slippageInputId,
       tokensData,

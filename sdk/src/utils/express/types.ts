@@ -86,6 +86,7 @@ export type ExpressTxnParams = {
   l1GasLimit: bigint;
   gasPrice: bigint;
   executionFeeAmount: bigint;
+  classicExecutionFeeAmount: bigint;
   executionGasLimit: bigint;
   estimationMethod: ExpressParamsEstimationMethod;
   gasPaymentValidations: GasPaymentValidations;
@@ -103,6 +104,7 @@ export type ExpressTransactionEstimatorParams = {
   account: string;
   gasPaymentTokenAsCollateralAmount: bigint;
   executionFeeAmount: bigint;
+  classicExecutionFeeAmount?: bigint;
   executionGasLimit: bigint;
   transactionPayloadGasLimit: bigint;
   transactionExternalCalls: ExternalCallsPayload | undefined;

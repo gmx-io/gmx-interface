@@ -96,6 +96,7 @@ export enum ValidationBannerErrorName {
   insufficientNativeTokenBalance = "insufficientNativeTokenBalance",
   insufficientNativeTokenForApproval = "insufficientNativeTokenForApproval",
   insufficientWalletGasTokenBalance = "insufficientWalletGasTokenBalance",
+  insufficientWalletGasAndNativeTokenBalance = "insufficientWalletGasAndNativeTokenBalance",
   insufficientGmxAccountCurrentGasTokenBalance = "insufficientGmxAccountCurrentGasTokenBalance",
   insufficientGmxAccountWntBalance = "insufficientGmxAccountWntBalance",
   insufficientSourceChainNativeTokenBalance = "insufficientSourceChainNativeTokenBalance",
@@ -119,6 +120,17 @@ export function getInsufficientFeeButtonMessage({
       return t`Insufficient ${tokenSymbol} on ${chainName}`;
     }
   }
+}
+
+export function getInsufficientWalletGasAndNativeTokenButtonMessage({
+  chainId,
+  gasTokenSymbol,
+}: {
+  chainId: number;
+  gasTokenSymbol: string;
+}): string {
+  const nativeTokenSymbol = getNativeToken(chainId).symbol;
+  return t`Insufficient ${gasTokenSymbol} or ${nativeTokenSymbol} in wallet`;
 }
 
 export type ValidationResult =
@@ -153,6 +165,19 @@ export function getCommonError(p: { chainId: number; isConnected: boolean; hasOu
   return {};
 }
 
+export function getIsInsufficientNativeTokenBalance(
+  expressParams: ExpressTxnParams,
+  tokensData: TokensData | undefined
+): boolean {
+  const walletBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+
+  return (
+    walletBalance === undefined ||
+    walletBalance <
+      bigMath.max(expressParams.gasPaymentParams.totalRelayerFeeTokenAmount, expressParams.classicExecutionFeeAmount)
+  );
+}
+
 export function getExpressError(p: {
   expressParams: ExpressTxnParams | undefined;
   tokensData: TokensData | undefined;
@@ -177,24 +202,28 @@ export function getExpressError(p: {
     };
   }
 
-  const nativeToken = getByKey(tokensData, zeroAddress);
-
-  const isInsufficientNativeTokenBalance =
-    nativeToken?.walletBalance === undefined ||
-    nativeToken.walletBalance < expressParams.gasPaymentParams.totalRelayerFeeTokenAmount;
-
   const isNativeExpressError =
     expressParams.gasPaymentValidations.isOutGasTokenBalance &&
-    (isInsufficientNativeTokenBalance || !canFallBackToClassic);
+    (!canFallBackToClassic || getIsInsufficientNativeTokenBalance(expressParams, tokensData));
 
-  if (isNativeExpressError) {
+  if (!isNativeExpressError) {
+    return {};
+  }
+
+  if (!canFallBackToClassic) {
     return {
       buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: WALLET_NETWORK_FEE_SOURCE }),
       bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
     };
   }
 
-  return {};
+  return {
+    buttonErrorMessage: getInsufficientWalletGasAndNativeTokenButtonMessage({
+      chainId: expressParams.chainId,
+      gasTokenSymbol: tokenSymbol,
+    }),
+    bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
+  };
 }
 
 export function getSwapError(p: {

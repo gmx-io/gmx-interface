@@ -841,6 +841,8 @@ describe("getExpressError", () => {
         gasPaymentToken: tokensData.USDC,
         totalRelayerFeeTokenAmount: expandDecimals(1, 18),
       },
+      // on Arbitrum a Classic execution fee also pays the priority allowance that Express leaves out
+      classicExecutionFeeAmount: expandDecimals(11, 17),
     }) as unknown as ExpressTxnParams;
 
   const withNativeWalletBalance = (walletBalance: bigint) => ({
@@ -864,7 +866,7 @@ describe("getExpressError", () => {
     });
   });
 
-  it("names the gas token and the wallet when the wallet lacks both the gas token and native token", () => {
+  it("names the gas token, the native token and the wallet when the wallet lacks both", () => {
     const walletTokensData = withNativeWalletBalance(expandDecimals(1, 17));
 
     expect(
@@ -873,8 +875,22 @@ describe("getExpressError", () => {
         tokensData: walletTokensData,
       })
     ).toEqual({
-      buttonErrorMessage: "Insufficient USDC in wallet",
-      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
+      buttonErrorMessage: "Insufficient USDC or ETH in wallet",
+      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
+    });
+  });
+
+  it("names the gas token and the native token when the native token covers the Express fee but not the Classic execution fee TRD-323", () => {
+    const walletTokensData = withNativeWalletBalance(expandDecimals(11, 17) - 1n);
+
+    expect(
+      getExpressError({
+        expressParams: makeExpressParams({ isGmxAccount: false, isOutGasTokenBalance: true }),
+        tokensData: walletTokensData,
+      })
+    ).toEqual({
+      buttonErrorMessage: "Insufficient USDC or ETH in wallet",
+      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
     });
   });
 

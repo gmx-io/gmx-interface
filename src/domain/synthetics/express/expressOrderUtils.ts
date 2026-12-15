@@ -162,12 +162,14 @@ function getBatchExpressEstimatorParams({
 }): ExpressTransactionEstimatorParams | undefined {
   const payAmounts = getBatchTotalPayCollateralAmount(batchParams);
   const gasPaymentTokenAsCollateralAmount = getByKey(payAmounts, gasPaymentToken.address) ?? 0n;
+  const allowEmptyBatch = estimationMethod === "approximate";
   const executionFeeAmount = getBatchTotalExecutionFee({
     batchParams: getExpressBatchOrderParams(chainId, batchParams),
     chainId,
     tokensData,
-    allowEmptyBatch: estimationMethod === "approximate",
+    allowEmptyBatch,
   });
+  const classicExecutionFee = getBatchTotalExecutionFee({ batchParams, chainId, tokensData, allowEmptyBatch });
   const transactionExternalCalls = getBatchExternalCalls(batchParams);
   const subaccountActions = getBatchRequiredActions(batchParams);
   const transactionPayloadGasLimit = estimateBatchGasLimit({
@@ -179,7 +181,7 @@ function getBatchExpressEstimatorParams({
     isGmxAccount,
   });
 
-  if (!executionFeeAmount) {
+  if (!executionFeeAmount || !classicExecutionFee) {
     return undefined;
   }
 
@@ -207,6 +209,7 @@ function getBatchExpressEstimatorParams({
     account: signer.address,
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount: executionFeeAmount.feeTokenAmount,
+    classicExecutionFeeAmount: classicExecutionFee.feeTokenAmount,
     executionGasLimit: executionFeeAmount.gasLimit,
     transactionPayloadGasLimit,
     transactionExternalCalls,

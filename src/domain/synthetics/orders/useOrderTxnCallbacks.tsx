@@ -20,6 +20,7 @@ import {
 } from "context/TokensBalancesContext/TokensBalancesContextProvider";
 import { getPositionKey } from "domain/synthetics/positions/utils";
 import { getRemainingSubaccountActions, Subaccount } from "domain/synthetics/subaccount";
+import { getIsInsufficientNativeTokenBalance } from "domain/synthetics/trade/utils/validation";
 import { TokenBalanceType } from "domain/tokens";
 import { getTokenPermitIssueType, useTokenPermitTxnHandlers } from "domain/tokens/useTokenPermitTxnHandlers";
 import { sendAddressablePixelEventForOrder } from "lib/addressablePixel";
@@ -79,6 +80,7 @@ export type CallbackUiCtx = {
   actionName?: TradingActionName;
   collateralSymbol?: string;
   requestedReceiveTokenAddress?: string;
+  canFallBackToClassic?: boolean;
 };
 
 export function useOrderTxnCallbacks() {
@@ -113,6 +115,10 @@ export function useOrderTxnCallbacks() {
 
       const { expressParams, batchParams, batchId } = e.data;
       const isSubaccount = Boolean(expressParams?.subaccount);
+      const shouldSuggestNativeToken =
+        expressParams !== undefined &&
+        ctx.canFallBackToClassic !== false &&
+        getIsInsufficientNativeTokenBalance(expressParams, tokensData);
       const sentTokenPermits = expressParams?.relayParamsPayload.tokenPermits ?? e.data.walletTokenPermits ?? [];
 
       const actionsCount = getBatchRequiredActions(batchParams);
@@ -243,6 +249,7 @@ export function useOrderTxnCallbacks() {
             errorMessage,
             isGmxAccount: expressParams.isGmxAccount,
             gasPaymentTokenAddress: expressParams.gasPaymentParams.gasPaymentTokenAddress,
+            shouldSuggestNativeToken,
           });
         }
       };
@@ -430,6 +437,7 @@ export function useOrderTxnCallbacks() {
               ? {
                   gasPaymentTokenAddress: expressParams.gasPaymentParams.gasPaymentTokenAddress,
                   isGmxAccount: expressParams.isGmxAccount,
+                  shouldSuggestNativeToken,
                   payTokenAddresses: Object.keys(payAmounts),
                   possiblyInsufficientTokenAddresses: getPossiblyInsufficientPayTokens({
                     payAmounts,

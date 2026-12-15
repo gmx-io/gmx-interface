@@ -8132,6 +8132,10 @@ msgstr "포지션 선택"
 msgid "GMX on Solana (GMTrade) is served from a separate domain"
 msgstr "Solana의 GMX(GMTrade)는 별도의 도메인에서 제공됩니다"
 
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Insufficient {gasTokenSymbol} or {nativeTokenSymbol} in wallet"
+msgstr "지갑의 {gasTokenSymbol} 또는 {nativeTokenSymbol}이(가) 부족합니다"
+
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Active, no expiry, unlimited actions"
 msgstr "활성, 만료 없음, 작업 무제한"
@@ -13761,6 +13765,10 @@ msgstr "주문을 {targetPoolName} 풀로 이동"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Optimal usage factor long"
 msgstr "최적 사용률 롱"
+
+#: src/components/Errors/gasErrors.tsx
+msgid "Not enough {gasTokenSymbol} or {nativeTokenSymbol} in your wallet to pay the network fee. <0>Swap</0> or <1>bridge</1> {gasTokenSymbol} or {nativeTokenSymbol}."
+msgstr "네트워크 수수료를 지불할 {gasTokenSymbol} 또는 {nativeTokenSymbol}이(가) 지갑에 부족합니다. {gasTokenSymbol} 또는 {nativeTokenSymbol}을(를) <0>스왑</0>하거나 <1>브릿지</1>하십시오."
 
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
