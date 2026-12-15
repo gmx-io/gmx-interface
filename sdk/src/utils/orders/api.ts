@@ -1,6 +1,6 @@
 import { getSolanaResponseHandler } from "utils/http/solana";
 import type { IHttp, SolanaReadOptions } from "utils/http/types";
-import { assertApiRecords, readApiString, readApiUnsignedInteger } from "utils/http/validation";
+import { assertApiRecords, readApiString, readApiUnsignedBigInt, readApiUnsignedInteger } from "utils/http/validation";
 import { deserializeBigIntsInObject } from "utils/numbers";
 import { isRecord } from "utils/objects";
 
@@ -52,6 +52,10 @@ function getSolanaFieldReaders(endpoint: string): {
         shortToken: readNullableString(tokens.shortToken, `${name}.shortToken`),
       };
     },
+    pendingChange: (value, name) =>
+      value === undefined ? undefined : readApiUnsignedInteger({ record: { [name]: value }, name, endpoint }),
+    pendingEffectiveAt: (value, name) =>
+      value === undefined ? undefined : readApiUnsignedBigInt({ record: { [name]: value }, name, endpoint }),
   };
 }
 

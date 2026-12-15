@@ -46,8 +46,9 @@ export function useGmsolOrderChanges({
     () => Object.values(ordersInfoData ?? {}).filter((order) => isDelayedOrderType(order.orderType)),
     [ordersInfoData]
   );
+  // the API's pending fields are part of the key, so a change the chain reports is read at once
   const orderKeys = delayedOrders
-    .map((order) => order.key)
+    .map((order) => `${order.key}:${order.solana?.pendingChange ?? 0}:${order.solana?.pendingEffectiveAt ?? 0n}`)
     .sort()
     .join(",");
   // the list is the source of truth: a change of an order that is no longer there is not read. With no delay the app

@@ -1,14 +1,20 @@
 import { _debugGmsolOrderChanges } from "./_debug";
+import { GMSOL_LIVE_ORDER_CHANGES_SOURCE } from "./liveOrderChangesSource";
 import type { GmsolOrderChangesSource, GmsolOrderChangesState, GmsolOrderChangeTxns } from "./types";
 
+// the gmsol SDK does not build the PROT-341 instructions yet and devnet runs no store program with them (PROT-397)
+const CAN_SEND_ORDER_CHANGES = false;
+
 /**
- * Off until the gmsol SDK builds the PROT-341 instructions and devnet runs a store program with them (PROT-397).
  * Without a source the order changes stay as before PROT-341: no delay is read and cancels and edits go to
- * close_order_v2 and update_order_v2. The live source reads pending_change, pending_effective_at and the order's
- * OrderUpdate from gmx-api's Solana host, and the store amounts once for all wallets.
+ * close_order_v2 and update_order_v2.
  */
 export function getGmsolOrderChangesSource(): GmsolOrderChangesSource | undefined {
-  return _debugGmsolOrderChanges?.getIsActive() ? _debugGmsolOrderChanges.source : undefined;
+  if (_debugGmsolOrderChanges?.getIsActive()) {
+    return _debugGmsolOrderChanges.source;
+  }
+
+  return CAN_SEND_ORDER_CHANGES ? GMSOL_LIVE_ORDER_CHANGES_SOURCE : undefined;
 }
 
 const UNAVAILABLE_TXNS: GmsolOrderChangeTxns = {
