@@ -15,10 +15,9 @@ import type { AbiId } from "sdk/abis";
 import { debugLog, getIsMulticallBatchingDisabled } from "./debug";
 import { executeMulticallMainThread } from "./executeMulticallMainThread";
 import { executeMulticallWorker } from "./executeMulticallWorker";
+import { MulticallBatchError } from "./MulticallBatchError";
 import type { ContractCallResult, MulticallError, MulticallRequestConfig, MulticallResult } from "./types";
 import { getCallId, getCallsCountBucket, getContractAbiKey } from "./utils";
-
-export class MulticallBatchError extends Error {}
 
 type Destination = { callGroupName: string; callName: string };
 
@@ -113,11 +112,12 @@ async function executeChainMulticall(
 
     const batchStartTime = performance.now();
 
+    let cause: unknown;
     let responseOrFailure: MulticallResult<any> | undefined;
     try {
       responseOrFailure = await executeWorkerOrMainThread(chainId, requestConfig, callCount);
-    } catch {
-      responseOrFailure = undefined;
+    } catch (error) {
+      cause = error;
     }
 
     const batchDuration = performance.now() - batchStartTime;
@@ -156,7 +156,7 @@ async function executeChainMulticall(
         callChunk.flatMap(([, call]) => Object.values(call.handlers).map(({ reject }) => reject))
       );
       for (const reject of requests) {
-        reject(new MulticallBatchError("Multicall failed"));
+        reject(new MulticallBatchError(cause));
       }
       return;
     }

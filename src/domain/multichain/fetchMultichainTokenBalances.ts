@@ -8,7 +8,8 @@ import {
   MULTI_CHAIN_TOKEN_MAPPING,
   MultichainTokenMapping,
 } from "config/multichain";
-import { executeMulticall, MulticallBatchError } from "lib/multicall/executeMulticall";
+import { executeMulticall } from "lib/multicall/executeMulticall";
+import { MulticallBatchError } from "lib/multicall/MulticallBatchError";
 import type { MulticallRequestConfig } from "lib/multicall/types";
 
 export async function fetchMultichainTokenBalances({

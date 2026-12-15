@@ -143,17 +143,18 @@ export function MarketGraphs({
   const aprSnapshotsByAddress = aprRequest.aprSnapshots?.[address] ?? EMPTY_ARRAY;
 
   const marketToken = isGlv ? glvOrMarketInfo.glvToken : getByKey(marketTokensData, address);
-  const { isTokenLoading, hiddenState, isValueLoading } = getMarketGraphRequestState({
+  const { chart, isValueLoading } = getMarketGraphRequestState({
     marketGraphType,
     isGlv,
     hasMarketTokensData: marketTokensData !== undefined,
     marketTokensError,
     isPriceInvalid: marketToken && getIsPoolTokenPriceInvalid(glvOrMarketInfo, marketToken),
+    performanceRequest,
+    priceRequest,
+    aprRequest,
     isPerformanceLoading,
     isApyLoading: (isGlv ? glvApyInfoData : marketsTokensApyData) === undefined && apyError === undefined,
   });
-
-  const chartRequest = { performance: performanceRequest, price: priceRequest, feeApr: aprRequest }[marketGraphType];
 
   const isMobile = usePoolsIsMobilePage();
 
@@ -206,7 +207,7 @@ export function MarketGraphs({
           <div className={cx("grid", { "grid-cols-1": isMobile, "grid-cols-2": !isMobile })}>
             <GraphValue
               value={
-                hiddenState
+                chart.hiddenState
                   ? undefined
                   : getGraphValue({
                       marketGraphType,
@@ -220,7 +221,7 @@ export function MarketGraphs({
               isLoading={isValueLoading}
               label={graphTitleLabelMap[marketGraphType]}
               valueClassName={cx("normal-nums", {
-                "text-green-300": !hiddenState && marketGraphType === "performance" && performance[address] > 0n,
+                "text-green-300": !chart.hiddenState && marketGraphType === "performance" && performance[address] > 0n,
               })}
             />
             {!isMobile ? <div className="ml-auto">{poolsTabs}</div> : null}
@@ -230,9 +231,7 @@ export function MarketGraphs({
             priceSnapshots={priceRequest.priceSnapshots}
             marketGraphType={marketGraphType}
             aprSnapshots={aprSnapshotsByAddress}
-            hiddenState={hiddenState}
-            isLoading={isTokenLoading || chartRequest.isLoading}
-            hasError={Boolean(chartRequest.error)}
+            {...chart}
           />
         </div>
       </div>

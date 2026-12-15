@@ -25,6 +25,7 @@ import type { TokenChainData } from "domain/multichain/types";
 import { convertToUsd, getMidPrice, useTokenRecentPricesRequest, useTokensDataRequest } from "domain/synthetics/tokens";
 import { TokenPricesData, TokensData } from "domain/tokens";
 import { useChainId } from "lib/chains";
+import { MULTICALL_ERROR_RETRY_DELAY, MulticallBatchError } from "lib/multicall/MulticallBatchError";
 import { EMPTY_OBJECT } from "lib/objects";
 import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import { getToken } from "sdk/configs/tokens";
@@ -182,6 +183,7 @@ const subscribeMultichainTokenBalances: SWRSubscription<
   let isCancelled = false;
 
   const fetchAndScheduleNext = () => {
+    let nextInterval = FREQUENT_UPDATE_INTERVAL;
     fetchMultichainTokenBalances({
       settlementChainId,
       account,
@@ -202,11 +204,12 @@ const subscribeMultichainTokenBalances: SWRSubscription<
         }
       })
       .catch((error) => {
+        if (error instanceof MulticallBatchError) nextInterval = MULTICALL_ERROR_RETRY_DELAY;
         if (!isCancelled) options.next(error);
       })
       .finally(() => {
         if (isCancelled) return;
-        timeoutId = window.setTimeout(fetchAndScheduleNext, FREQUENT_UPDATE_INTERVAL);
+        timeoutId = window.setTimeout(fetchAndScheduleNext, nextInterval);
       });
   };
 

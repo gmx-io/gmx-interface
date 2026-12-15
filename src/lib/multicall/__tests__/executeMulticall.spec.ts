@@ -23,7 +23,8 @@ const balanceRequest = { balances: { ...token, calls: balances } };
 const supplyRequest = { token: { ...token, calls: { supply: { methodName: "totalSupply", params: [] } } } };
 
 it("settles requests independently when one RPC batch fails TRD-336", async () => {
-  vi.mocked(executeMulticallWorker).mockRejectedValueOnce(new Error("RPC failed")).mockResolvedValueOnce(undefined);
+  const cause = new Error("RPC 429");
+  vi.mocked(executeMulticallWorker).mockRejectedValueOnce(cause).mockResolvedValueOnce(undefined);
   vi.mocked(executeMulticallMainThread).mockImplementation(async (_, request) => {
     const [contractKey, config] = Object.entries(request)[0];
     const callKey = Object.keys(config.calls)[0];
@@ -41,6 +42,11 @@ it("settles requests independently when one RPC batch fails TRD-336", async () =
       executeMulticall(ARBITRUM, supplyRequest),
     ]);
     expect(result.map(({ status }) => status)).toEqual(["rejected", "rejected", "fulfilled"]);
+    for (const failed of result.slice(0, 2)) {
+      expect(failed).toMatchObject({
+        reason: { name: "MulticallBatchError", cause: attempt === 0 ? cause : undefined },
+      });
+    }
     expect(result[2]).toMatchObject({ value: { success: true, data: { token: { supply: { returnValues: [7n] } } } } });
   }
 });

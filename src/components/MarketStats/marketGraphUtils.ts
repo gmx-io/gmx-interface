@@ -12,6 +12,8 @@ export const MARKET_GRAPHS_TYPES = ["performance", "price", "feeApr"] as const;
 
 export type MarketGraphType = (typeof MARKET_GRAPHS_TYPES)[number];
 
+type GraphHistoryRequest = { isLoading: boolean; error?: unknown };
+
 export function getMarketGraphRequestState({
   marketGraphType,
   isGlv,
@@ -20,6 +22,9 @@ export function getMarketGraphRequestState({
   isPriceInvalid,
   isPerformanceLoading,
   isApyLoading,
+  performanceRequest,
+  priceRequest,
+  aprRequest,
 }: {
   marketGraphType: MarketGraphType;
   isGlv: boolean;
@@ -28,6 +33,9 @@ export function getMarketGraphRequestState({
   isPriceInvalid: boolean | undefined;
   isPerformanceLoading: boolean;
   isApyLoading: boolean;
+  performanceRequest: GraphHistoryRequest;
+  priceRequest: GraphHistoryRequest;
+  aprRequest: GraphHistoryRequest;
 }) {
   const isTokenLoading = !isGlv && !hasMarketTokensData && !marketTokensError;
   let hiddenState: "empty" | "error" | undefined;
@@ -41,7 +49,11 @@ export function getMarketGraphRequestState({
       (marketGraphType === "performance" && isPerformanceLoading) ||
       (marketGraphType === "feeApr" && isApyLoading));
 
-  return { isTokenLoading, hiddenState, isValueLoading };
+  const request = { performance: performanceRequest, price: priceRequest, feeApr: aprRequest }[marketGraphType];
+  return {
+    chart: { hiddenState, isLoading: isTokenLoading || request.isLoading, hasError: Boolean(request.error) },
+    isValueLoading,
+  };
 }
 
 export function getMarketGraphState({
