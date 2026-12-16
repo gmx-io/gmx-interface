@@ -126,7 +126,7 @@ if (!fs.existsSync(reportPath)) {
 }
 lines.push(
   "",
-  "Only the listed tests ran. Counts are test cases, not a checklist coverage percentage. UI and landing checks use public data; live-state discovers public accounts through Subsquid and uses live API/RPC data with a read-only injected provider; connected-state checks substitute account state and cannot sign or send transactions. Mobile checks emulate Chromium on Android. Harness unit/runtime checks do not add application checklist coverage. Funded settlement, real wallet extensions and physical devices require separate validation.",
+  "Only the listed tests ran. Counts are test cases, not a checklist coverage percentage. UI and landing checks use public data; live-state discovers public accounts through the Envio indexer and uses live API/RPC data with a read-only injected provider; connected-state checks substitute account state and cannot sign or send transactions. Mobile checks emulate Chromium on Android. Harness unit/runtime checks do not add application checklist coverage. Funded settlement, real wallet extensions and physical devices require separate validation.",
   ""
 );
 const summary = lines.join("\n");

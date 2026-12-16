@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import useSWR from "swr";
 
+import { ARBITRUM, AVALANCHE, AVALANCHE_FUJI, MEGAETH } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
-import { getIndexerUrl } from "config/indexers";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
 import { useSelector } from "context/SyntheticsStateContext/utils";
@@ -19,6 +19,8 @@ import { useMarketTokensData } from "./useMarketTokensData";
 import { useTokensDataRequest } from "../tokens";
 
 type MarketEarnings = { total: bigint; recent: bigint };
+
+const GM_EARNINGS_CHAIN_IDS: ContractsChainId[] = [ARBITRUM, AVALANCHE, AVALANCHE_FUJI, MEGAETH];
 
 export const useUserEarnings = (chainId: ContractsChainId, srcChainId: SourceChainId | undefined) => {
   const { tokensData } = useTokensDataRequest(chainId, srcChainId);
@@ -37,7 +39,7 @@ export const useUserEarnings = (chainId: ContractsChainId, srcChainId: SourceCha
     period: "7d",
   });
 
-  const isSupported = Boolean(sdk) && Boolean(getIndexerUrl(chainId, "syntheticsStats"));
+  const isSupported = Boolean(sdk) && GM_EARNINGS_CHAIN_IDS.includes(chainId);
   const key = isSupported && account ? ["gmUserEarnings", chainId, account] : null;
 
   const { data, error, isLoading } = useSWR<Record<string, MarketEarnings> | null>(key, {
