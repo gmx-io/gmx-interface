@@ -213,7 +213,9 @@ export function playCardWave(
   ghost: HTMLElement,
   look: CardWaveLook,
   // called once when the wave is over (played out, or stopped by a newer tap)
-  onEnd?: () => void
+  onEnd?: () => void,
+  // another length than the story steps' (the Glow menu item, GlowNavItem.tsx)
+  durationMs: number = CARD_WAVE_MS
 ) {
   const box = card.getBoundingClientRect();
   const W = box.width,
@@ -348,7 +350,7 @@ export function playCardWave(
 
   // for design review recordings: window.__ditherWaveSlow = 4 plays it 4 times slower
   const slow = (window as unknown as { __ditherWaveSlow?: number }).__ditherWaveSlow || 1;
-  const ms = CARD_WAVE_MS * slow;
+  const ms = durationMs * slow;
   const start = performance.now();
   const tick = (now: number) => {
     if (isDone) return;

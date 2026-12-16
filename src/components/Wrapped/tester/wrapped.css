@@ -763,3 +763,48 @@
     animation: none;
   }
 }
+
+/* menu item option B "Shine" (GlowNavItem.tsx), 2026-12-16 design review: the item's highlighted zone is the story's wallet pill (.wrapped-label): navy fill, the turning
+   1.5 px blue ring, near-white text and icon, with the menu's 8 px corners; in both themes, as a brand moment. The light sweeping the
+   ring is a small trail of pixels drawn on a canvas (colours below). Padding loses the ring's 1.5 px, so the item
+   keeps its height */
+.wrapped-shine-item button > div {
+  border: 1.5px solid transparent;
+  border-radius: 8px; /* as the menu's selected item (Trade), not a full pill */
+  padding: 8.5px 10.5px;
+  color: #eef0ff !important;
+  background:
+    radial-gradient(ellipse 70% 120% at 50% 50%, #161d5c 0%, #0b1033 100%) padding-box,
+    conic-gradient(
+        from var(--wrapped-label-angle),
+        #c9dbff 0deg,
+        #95a2fe 45deg,
+        #3b62f6 110deg,
+        #2d42fc 180deg,
+        #3b62f6 250deg,
+        #749eff 315deg,
+        #c9dbff 360deg
+      )
+      border-box;
+  animation: wrapped-label-turn 6s linear infinite;
+  transition: filter 120ms ease;
+}
+
+.wrapped-shine-item button:hover > div {
+  filter: brightness(1.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-shine-item button > div {
+    animation: none;
+  }
+}
+
+/* the light's colour by step, head first: white → light blue → cobalt (on the navy pill in both themes) */
+.wrapped-shine-pixels {
+  --wrapped-shine-1: #fafafa;
+  --wrapped-shine-2: #c9d6ff;
+  --wrapped-shine-3: #749eff;
+  --wrapped-shine-4: #3b62f6;
+  --wrapped-shine-5: #3b62f6;
+}

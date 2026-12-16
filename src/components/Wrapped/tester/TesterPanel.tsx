@@ -10,6 +10,7 @@ import {
   CardEdge,
   EndCard,
   EntryMode,
+  MenuItemLook,
   GuessMode,
   MixTribe,
   ReferralCase,
@@ -144,6 +145,16 @@ export function WrappedTesterPanel() {
           options={[
             { value: "a", label: "A · Menu item" },
             { value: "b", label: "B · + Announcement" },
+          ]}
+        />
+      </Row>
+      <Row label="Menu item">
+        <Segmented<MenuItemLook>
+          value={settings.menuItem}
+          onChange={(menuItem) => set({ menuItem })}
+          options={[
+            { value: "star", label: "A · Gift + star" },
+            { value: "glow", label: "B · Shine" },
           ]}
         />
       </Row>

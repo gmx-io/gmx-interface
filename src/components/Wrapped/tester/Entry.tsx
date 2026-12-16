@@ -7,6 +7,7 @@ import { AnnouncementBanner } from "components/AnnouncementBanner/AnnouncementBa
 
 import sparkleIcon from "img/sparkle.svg";
 
+import { GlowNavItem } from "./GlowNavItem";
 import { useWrappedState, wrapped } from "./store";
 
 export function WrappedGiftIcon({ className }: { className?: string }) {
@@ -47,15 +48,24 @@ export function WrappedNavEntry({
   isCollapsed: boolean | undefined;
   onMenuItemClick?: () => void;
 }) {
+  const { settings } = useWrappedState();
   if (!isDevelopment()) return null;
-  return (
+  // 2026-12-16 design review: two looks (Tester "Menu item"). A: gift + blue star, as before. B: "Shine": no star,
+  // the wallet pill look, in with the story's pixel step wave, then a pixel trail of light sweeps its ring (GlowNavItem.tsx).
+  // anything but A, so a saved older value ("garland") shows B too
+  const isGlow = settings.menuItem !== "star";
+  const item = (
     <NavItem
       icon={<WrappedGiftIcon className="size-20" />}
       label={
-        <span className="inline-flex items-center gap-4">
-          Wrapped 2026
-          <img className="h-10" src={sparkleIcon} alt="" />
-        </span>
+        isGlow ? (
+          "Wrapped 2026"
+        ) : (
+          <span className="inline-flex items-center gap-4">
+            Wrapped 2026
+            <img className="h-10" src={sparkleIcon} alt="" />
+          </span>
+        )
       }
       isCollapsed={isCollapsed}
       onClick={() => {
@@ -64,6 +74,7 @@ export function WrappedNavEntry({
       }}
     />
   );
+  return isGlow ? <GlowNavItem>{item}</GlowNavItem> : item;
 }
 
 // Way in B: Wrapped joins the app's top-right message slot (one message at a time) as a campaign card.

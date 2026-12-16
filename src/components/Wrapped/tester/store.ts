@@ -14,6 +14,9 @@ export type WalletMode = "connected" | "disconnected";
 export type DataMode = "full" | "short" | "none" | "loading" | "error";
 export type GuessMode = "max5" | "plain" | "all";
 export type EntryMode = "a" | "b";
+// 2026-12-16 design review: menu item A · gift + star (as before), B · Shine (wallet pill look, pixel wave in,
+// then a small pixel trail of light sweeps its ring)
+export type MenuItemLook = "star" | "glow";
 // Fix 5 (PM feedback 1, point 4): how the share window picks the tall or the wide image
 export type ShareChooser = "tabs" | "both";
 // 2026-12-15 team decision: two share formats, Story (9:16) and Square (1:1); the wide Post is gone
@@ -42,6 +45,7 @@ export type TesterSettings = {
   guesses: GuessMode;
   comparisons: boolean;
   entry: EntryMode;
+  menuItem: MenuItemLook;
   shareChooser: ShareChooser;
   wideLayout: WideLayout;
   dare: DareMode;
@@ -86,6 +90,8 @@ const DEFAULT_SETTINGS: TesterSettings = {
   guesses: "all",
   comparisons: true,
   entry: "b",
+  // the newest option, so it shows first; A stays one tap away
+  menuItem: "glow",
   shareChooser: "tabs",
   wideLayout: "story",
   dare: "closing",
