@@ -18,16 +18,14 @@ jobs:
     # Playwright 1.58 cannot install Chromium on ubuntu-latest (26.04)
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
-    outputs:
-      test-outcome: ${{ steps.tests.outcome }}
-      report-artifact-id: ${{ steps.report.outputs.artifact-id }}
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v3
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v3
         with:
           node-version: "22"
           cache: "yarn"
@@ -46,85 +44,23 @@ jobs:
           NODE_OPTIONS: "--max-old-space-size=8192"
 
       - name: Upload test report artifact
-        id: report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        continue-on-error: true
         with:
           name: playwright-ct-report
           path: playwright-report/
           retention-days: 30
-          if-no-files-found: error
-          overwrite: true
-
-      - name: Fail if tests failed
-        if: ${{ steps.tests.outcome == 'failure' }}
-        run: exit 1
-
-  publish-report:
-    name: Publish Playwright Component Test Report
-    needs: component-tests
-    if: ${{ !cancelled() && (needs.component-tests.outputs.test-outcome == 'success' || needs.component-tests.outputs.test-outcome == 'failure') }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - name: Check report artifact
-        if: ${{ needs.component-tests.outputs.report-artifact-id == '' }}
-        run: |
-          echo "::error::The component test job did not upload a report. Rerun that job to generate one."
-          exit 1
-
-      - name: Download test report artifact
-        uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.component-tests.outputs.report-artifact-id }}
-          path: playwright-report
-          merge-multiple: true
-
-      - name: Checkout GitHub Pages branch
-        uses: actions/checkout@v4
-        with:
-          ref: gh-pages
-          path: pages
-          fetch-depth: 1
 
       - name: Deploy report to GitHub Pages
-        working-directory: pages
-        shell: bash
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          report_dir="ct-report/pr-${PR_NUMBER}"
-
-          for attempt in 1 2 3; do
-            git fetch --depth=1 origin refs/heads/gh-pages
-            pages_head=$(git rev-parse FETCH_HEAD)
-            git checkout --detach "$pages_head"
-            mkdir -p "$report_dir"
-            rsync -a --delete ../playwright-report/ "$report_dir/"
-            git add --all -- "$report_dir"
-
-            if git diff --cached --quiet; then
-              exit 0
-            fi
-            git commit -m "Publish component test report for PR #${PR_NUMBER} (${PR_HEAD_SHA})"
-            if git push origin HEAD:refs/heads/gh-pages; then
-              exit 0
-            fi
-
-            remote_head=$(git ls-remote --exit-code origin refs/heads/gh-pages | cut -f1)
-            if [[ "$remote_head" == "$pages_head" || "$attempt" == 3 ]]; then
-              exit 1
-            fi
-            echo "GitHub Pages advanced during publication. Retrying against the updated branch."
-          done
+        if: ${{ !cancelled() }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./playwright-report
+          destination_dir: ct-report/pr-${{ github.event.pull_request.number }}
 
       - name: Find existing report comment
+        if: ${{ !cancelled() }}
         uses: peter-evans/find-comment@v3
         id: find-comment
         with:
@@ -132,17 +68,33 @@ jobs:
           comment-author: "github-actions[bot]"
           body-includes: "Playwright Component Test Report"
 
+      - name: Delete previous report comment
+        if: ${{ !cancelled() && steps.find-comment.outputs.comment-id != '' }}
+        uses: actions/github-script@v7
+        env:
+          COMMENT_ID: ${{ steps.find-comment.outputs.comment-id }}
+        with:
+          script: |
+            await github.rest.issues.deleteComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: process.env.COMMENT_ID
+            });
+
       - name: Post report link
+        if: ${{ !cancelled() }}
         uses: peter-evans/create-or-update-comment@v4
         with:
           issue-number: ${{ github.event.pull_request.number }}
-          comment-id: ${{ steps.find-comment.outputs.comment-id }}
-          edit-mode: replace
           body: |
             ## Playwright Component Test Report
 
-            ${{ needs.component-tests.outputs.test-outcome == 'success' && '**All tests passed.**' || '**Some tests failed.** Check the report for details.' }}
+            ${{ steps.tests.outcome == 'success' && '**All tests passed.**' || '**Some tests failed.** Check the report for details.' }}
 
             [View Report](https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/ct-report/pr-${{ github.event.pull_request.number }}/)
 
             <sub>Commit ${{ github.event.pull_request.head.sha }}</sub>
+
+      - name: Fail if tests failed
+        if: ${{ steps.tests.outcome == 'failure' }}
+        run: exit 1
