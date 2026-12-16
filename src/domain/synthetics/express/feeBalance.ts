@@ -75,15 +75,18 @@ export function getCanWalletPayClassic({
   expressParams,
   tokensData,
 }: {
-  expressParams: Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount">;
+  expressParams: Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnGasCost">;
   tokensData: TokensData | undefined;
 }): boolean {
   const nativeTokenBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+  const { gasPaymentParams, classicExecutionFeeAmount, classicTxnGasCost } = expressParams;
 
   return (
     nativeTokenBalance !== undefined &&
     nativeTokenBalance >=
-      bigMath.max(expressParams.gasPaymentParams.totalRelayerFeeTokenAmount, expressParams.classicExecutionFeeAmount)
+      (classicTxnGasCost === undefined
+        ? bigMath.max(gasPaymentParams.totalRelayerFeeTokenAmount, classicExecutionFeeAmount)
+        : classicExecutionFeeAmount + classicTxnGasCost)
   );
 }
 

@@ -1,5 +1,5 @@
 import type { TokensAllowanceData } from "domain/tokens";
-import type { BuiltGlobalExpressParams } from "sdk/utils/express";
+import type { BuiltGlobalExpressParams, ExpressTxnParams as SdkExpressTxnParams } from "sdk/utils/express";
 
 export type {
   BuiltGlobalExpressParams,
@@ -7,7 +7,6 @@ export type {
   ExpressTransactionBuilder,
   ExpressTransactionEstimatorParams,
   ExpressTxnData,
-  ExpressTxnParams,
   GasPaymentParams,
   GasPaymentValidations,
   OracleParamsPayload,
@@ -18,6 +17,10 @@ export type {
   Subaccount,
   SubaccountValidations,
 } from "sdk/utils/express";
+
+export type ExpressTxnParams = SdkExpressTxnParams & {
+  classicTxnGasCost?: bigint;
+};
 
 export type GlobalExpressParams = BuiltGlobalExpressParams & {
   gasPaymentAllowanceData: TokensAllowanceData;

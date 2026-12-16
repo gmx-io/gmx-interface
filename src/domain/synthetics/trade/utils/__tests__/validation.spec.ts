@@ -903,6 +903,51 @@ describe("getExpressError", () => {
     });
   });
 
+  it.each([
+    {
+      case: "1 wei short of the Classic execution fee and gas",
+      classicExecutionFeeAmount: expandDecimals(11, 17),
+      classicTxnGasCost: expandDecimals(1, 17),
+      walletEth: expandDecimals(12, 17) - 1n,
+      isBlocked: true,
+    },
+    {
+      case: "covering the Classic execution fee and gas",
+      classicExecutionFeeAmount: expandDecimals(11, 17),
+      classicTxnGasCost: expandDecimals(1, 17),
+      walletEth: expandDecimals(12, 17),
+      isBlocked: false,
+    },
+    {
+      case: "below the Express fee, covering the Classic execution fee and gas",
+      classicExecutionFeeAmount: expandDecimals(5, 17),
+      classicTxnGasCost: expandDecimals(1, 17),
+      walletEth: expandDecimals(6, 17),
+      isBlocked: false,
+    },
+    {
+      case: "below the Express fee, without a Classic gas estimate",
+      classicExecutionFeeAmount: expandDecimals(5, 17),
+      classicTxnGasCost: undefined,
+      walletEth: expandDecimals(6, 17),
+      isBlocked: true,
+    },
+  ])(
+    "blocks the wallet by what a Classic send needs: native token $case TRD-323",
+    ({ classicExecutionFeeAmount, classicTxnGasCost, walletEth, isBlocked }) => {
+      const { bannerErrorName } = getExpressError({
+        expressParams: {
+          ...makeExpressParams({ isGmxAccount: false, isOutGasTokenBalance: true }),
+          classicExecutionFeeAmount,
+          classicTxnGasCost,
+        },
+        tokensData: withNativeWalletBalance(walletEth),
+      });
+
+      expect(bannerErrorName === ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance).toBe(isBlocked);
+    }
+  );
+
   it("returns no error for the wallet when the native token covers the fee", () => {
     const walletTokensData = withNativeWalletBalance(expandDecimals(10, 18));
 

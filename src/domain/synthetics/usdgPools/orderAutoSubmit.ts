@@ -141,7 +141,9 @@ export function getOrderAutoSubmitStep(p: {
 export function getIsOrderStepGasCovered(p: {
   chainId: number;
   tokensData: TokensData | undefined;
-  orderExpressParams: Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount"> | undefined;
+  orderExpressParams:
+    | Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnGasCost">
+    | undefined;
   conversionGasPaymentParams: GasPaymentParams | undefined;
   payTokenAddress: string;
   payAmount: bigint;
