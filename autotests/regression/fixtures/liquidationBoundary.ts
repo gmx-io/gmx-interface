@@ -1,9 +1,9 @@
-import { createPublicClient, getAddress, http, zeroAddress, type Hex } from "viem";
+import { createPublicClient, getAddress, zeroAddress, type Hex } from "viem";
 
 import { abis } from "../../../sdk/src/abis";
 import SyntheticsReaderV2_2_1 from "../../../sdk/src/abis/SyntheticsReaderV2_2_1";
 import { getContract } from "../../../sdk/src/configs/contracts";
-import { cumulativeBorrowingFactorKey, maxPositionImpactFactorKey } from "../../../sdk/src/configs/dataStore";
+import { cumulativeBorrowingFactorKey } from "../../../sdk/src/configs/dataStore";
 import { MARKETS } from "../../../sdk/src/configs/markets";
 import { convertTokenAddress, getToken } from "../../../sdk/src/configs/tokens";
 import { hashData, hashString } from "../../../sdk/src/utils/hash";
@@ -20,58 +20,38 @@ import {
   getIsEquivalentTokens,
   getIsTokenTrackingPrice,
 } from "../../../sdk/src/utils/tokens/utils";
-import { bigMath } from "../../../sdk/src/utils/bigmath";
+import { liveReadTransport, readLiveBlock } from "./liveRpc";
+import { pendingImpactRejection, exitImpactFactorReads, getExitImpactUsd } from "./liquidationSelection";
 import type { LiveAccounts } from "./liveAccounts";
 
 export type BoundaryProfile =
   | "liquidationBoundary"
   | "liquidationLeverageLong"
   | "liquidationLeverageShort"
-  | "liquidationTrackingShort";
+  | "liquidationTrackingShort"
+  | "liquidationExitImpact";
 
 export function isBoundaryProfile(profile: string): profile is BoundaryProfile {
   return (
     profile === "liquidationBoundary" ||
     profile === "liquidationLeverageLong" ||
     profile === "liquidationLeverageShort" ||
-    profile === "liquidationTrackingShort"
+    profile === "liquidationTrackingShort" ||
+    profile === "liquidationExitImpact"
   );
 }
 
 export async function beginBoundaryScan(live: LiveAccounts) {
   const chain = live.rpc.chain;
-  const getBlock = async (url: string) => {
-    const rpc = createPublicClient({ chain, transport: http(url, { retryCount: 0, timeout: 5_000 }) });
-    return { rpc, url, blockNumber: await rpc.getBlockNumber() };
-  };
-  const getScanBlock = async () => {
-    const primary = getBlock(chain.rpcUrls.default.http[0]);
-    // The Arbitrum backup cannot serve the pinned block after the page loads.
-    return live.chainId === 43114
-      ? primary.catch(() => getBlock("https://avalanche-c-chain-rpc.publicnode.com"))
-      : primary;
-  };
   try {
-    const [{ prices }, block] = await Promise.all([fetchApiTokenPrices(live), getScanBlock()]);
+    const [{ prices }, block] = await Promise.all([fetchApiTokenPrices(live), readLiveBlock(chain)]);
     const probeRpc = createPublicClient({
-      chain,
-      transport: http(block.url, {
-        retryCount: 1,
-        retryDelay: 500,
-        timeout: 5_000,
-        fetchFn: async (...args) => {
-          const response = await fetch(...args);
-          // Keep viem's transient-error handling, but bound the retry to the test's time budget.
-          if (response.ok || !response.headers.has("Retry-After")) return response;
-          const headers = new Headers(response.headers);
-          headers.delete("Retry-After");
-          return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-        },
-      }),
+      chain: block.rpc.chain,
+      transport: liveReadTransport(block.url),
     });
     const rejections: Record<string, number> = {};
-    const reject = (reason: string) => {
-      rejections[reason] = (rejections[reason] ?? 0) + 1;
+    const reject = (reason: string, count = 1) => {
+      rejections[reason] = (rejections[reason] ?? 0) + count;
       return undefined;
     };
     return { chainId: live.chainId, prices, ...block, probeRpc, rejections, reject };
@@ -144,7 +124,7 @@ export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiP
   if (
     profile === "liquidationBoundary"
       ? !floorDominates
-      : threshold.minCollateralUsdForLeverage <= threshold.minCollateralUsd
+      : profile !== "liquidationExitImpact" && threshold.minCollateralUsdForLeverage <= threshold.minCollateralUsd
   )
     return scan.reject("wrong collateral threshold");
 
@@ -172,11 +152,10 @@ export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiP
       },
     ],
   });
-  const { sizeInUsd, sizeInTokens, pendingImpactAmount } = stored.numbers;
-  if (profile === "liquidationLeverageShort") {
-    if (pendingImpactAmount >= 0n) return scan.reject("non-negative pending impact");
-    // On a stable-collateral short, negative pending impact bounds the positive exit contribution.
-    if (-pendingImpactAmount * 10_000n <= 2n * sizeInTokens) return scan.reject("pending impact at most 2 bp");
+  const { sizeInUsd, sizeInTokens } = stored.numbers;
+  if (profile === "liquidationExitImpact") {
+    const reason = pendingImpactRejection(stored.numbers, { mark, maxPrice: indexPrices.maxPrice });
+    if (reason) return scan.reject(reason);
   }
   const storedBorrowing = applyFactor(sizeInUsd, BigInt(borrowingFactor) - BigInt(stored.numbers.borrowingFactor));
   const storedFunding = roundUpDivision(
@@ -193,28 +172,52 @@ export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiP
   const displayDecimals = calculateDisplayDecimals(indexPrices.minPrice, USD_DECIMALS, visualMultiplier);
   const tick = 10n ** BigInt(USD_DECIMALS - displayDecimals) / BigInt(visualMultiplier);
   const toleranceAt = (price: bigint) => tick + feePriceDelta + price / 10_000n;
-  // Express the effective exit impact per index token so it can be compared with the price tolerance.
-  const exitShiftAt = async (price: bigint, client = rpc) => {
-    const [info, negativeFactor, positiveFactor] = await client.multicall({
+  const exitImpactUsdAt = async (price: bigint, client = rpc) => {
+    const [info, ...impactFactors] = await client.multicall({
       blockNumber,
       allowFailure: false,
       contracts: [
         { ...reader, functionName: "getPositionInfo", args: [...key, marketPrices(price), 0n, zeroAddress, true] },
-        { ...store, args: [maxPositionImpactFactorKey(marketTokens.marketToken, false)] },
-        { ...store, args: [maxPositionImpactFactorKey(marketTokens.marketToken, true)] },
+        ...exitImpactFactorReads(marketTokens.marketToken, store.address),
       ],
     });
-    const { proportionalPendingImpactUsd: pending, priceImpactUsd: exit } = info.executionPriceResult;
-    const clampImpact = (usd: bigint) => bigMath.max(-applyFactor(sizeInUsd, negativeFactor), bigMath.min(usd, 0n));
-    const offset = bigMath.min(bigMath.max(exit, 0n), applyFactor(sizeInUsd, positiveFactor));
-    return ((clampImpact(pending + offset) - clampImpact(pending)) * 10n ** BigInt(index.decimals)) / sizeInTokens;
+    return getExitImpactUsd({
+      ...info.executionPriceResult,
+      sizeInUsd,
+      impactFactors,
+    });
   };
-  if (profile === "liquidationLeverageShort") {
-    const margin = threshold.remainingCollateralUsd - threshold.minCollateralUsdForLeverage;
+  const perToken = (usd: bigint) => (usd * 10n ** BigInt(index.decimals)) / sizeInTokens;
+  const minCollateralUsd = floorDominates ? threshold.minCollateralUsd : threshold.minCollateralUsdForLeverage;
+  const withoutExitMarginAt = async (price: bigint) => {
+    const [[[, , info]], benefit] = await Promise.all([probe([price]), exitImpactUsdAt(price)]);
+    return info.remainingCollateralUsd - minCollateralUsd - benefit;
+  };
+  let controlPrice: bigint | undefined;
+  if (profile === "liquidationExitImpact") {
+    const margin = threshold.remainingCollateralUsd - minCollateralUsd;
     const range = threshold.remainingCollateralUsd - adverseThreshold.remainingCollateralUsd;
     const nearBoundary = mark + ((adverse - mark) * margin) / range;
-    if ((await exitShiftAt(nearBoundary)) <= 2n * toleranceAt(nearBoundary))
-      return scan.reject("exit shift within twice the tolerance");
+    const shift = perToken(await exitImpactUsdAt(nearBoundary));
+    if (shift <= toleranceAt(nearBoundary)) return scan.reject("exit shift within tolerance");
+    if (shift <= 2n * toleranceAt(nearBoundary)) {
+      // Locate the threshold without exit impact, then certify it within one display tick using Reader margins.
+      const direction = isLong ? 1n : -1n;
+      const guess = nearBoundary + direction * shift;
+      const price = guess - direction * perToken(await withoutExitMarginAt(guess));
+      if (price <= tick) return scan.reject("no positive control price");
+      const [below, above] = await Promise.all([withoutExitMarginAt(price - tick), withoutExitMarginAt(price + tick)]);
+      const bracketsThreshold = isLong ? below < 0n && above >= 0n : above < 0n && below >= 0n;
+      if (!bracketsThreshold) return scan.reject("unconfirmed no-exit threshold");
+      // Even at the edge of the control interval, a displayed no-exit price must fail the normal Reader bracket.
+      const padding = 2n * tick + feePriceDelta;
+      const radius = padding + toleranceAt(price + padding);
+      if (price <= radius) return scan.reject("no positive control bracket");
+      const control = await probe([price - radius, price + radius]);
+      if (control.some(([liquidatable]) => liquidatable))
+        return scan.reject("Reader accepts the no-exit price bracket");
+      controlPrice = price;
+    }
   }
   const liquidatableAt = async (prices: bigint[]) =>
     (await probe(prices, scan.probeRpc)).map(([liquidatable]) => liquidatable);
@@ -225,7 +228,8 @@ export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiP
     feePriceDelta,
     request: scan.probeRpc.request,
     collateralMovesWithIndex: tracking,
-    exitShiftAt: (price: bigint) => exitShiftAt(price, scan.probeRpc),
+    controlPrice,
+    exitShiftAt: async (price: bigint) => perToken(await exitImpactUsdAt(price, scan.probeRpc)),
     toleranceAt,
     displayDecimals,
     visualMultiplier,

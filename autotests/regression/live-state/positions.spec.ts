@@ -351,6 +351,7 @@ for (const liveProfile of [
   "liquidationLeverageLong",
   "liquidationLeverageShort",
   "liquidationTrackingShort",
+  "liquidationExitImpact",
 ] as const) {
   test.describe(liveProfile, () => {
     test.use({ liveProfile });
@@ -368,8 +369,7 @@ for (const liveProfile of [
         const price = parseUnits(display, USD_DECIMALS) / multiplier;
         expect(display.split(".")[1]?.length ?? 0).toBe(boundary.displayDecimals);
         const delta = boundary.toleranceAt(price);
-        const exitPriceShift =
-          liveProfile === "liquidationLeverageShort" ? await boundary.exitShiftAt(price) : undefined;
+        const exitPriceShift = liveProfile === "liquidationExitImpact" ? await boundary.exitShiftAt(price) : undefined;
         expect(price).toBeGreaterThan(delta);
         const isLong = liveAccount.position!.isLong;
         expect(price - delta).toBeLessThan(isLong ? boundary.mark : boundary.adverse);
@@ -385,13 +385,24 @@ for (const liveProfile of [
             isLong,
             collateralMovesWithIndex: boundary.collateralMovesWithIndex,
             exitPriceShift: exitPriceShift?.toString(),
+            noExitControlPrice: boundary.controlPrice?.toString(),
             pendingFeePriceDelta: String(boundary.feePriceDelta),
             displayed: display,
             delta: String(delta),
             states,
           }),
         });
-        if (exitPriceShift !== undefined) expect(exitPriceShift).toBeGreaterThan(2n * delta);
+        if (exitPriceShift !== undefined) {
+          expect(exitPriceShift).toBeGreaterThan(boundary.controlPrice === undefined ? 2n * delta : delta);
+          if (boundary.controlPrice !== undefined) {
+            const control = boundary.controlPrice;
+            const controlDelta = boundary.toleranceAt(control);
+            expect(await boundary.liquidatableAt([control - controlDelta, control + controlDelta])).toEqual([
+              false,
+              false,
+            ]);
+          }
+        }
         expect(states, "Reader at the lower and upper prices").toEqual([isLong, !isLong]);
       }
     );
