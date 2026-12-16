@@ -1,4 +1,7 @@
+import type { OrderInfo } from "domain/synthetics/orders/types";
+
 import {
+  makeSelectOrderEditorOrderBatch,
   selectCancellingOrdersKeys,
   selectEditingOrderState,
   selectSetCancellingOrdersKeys,
@@ -10,11 +13,25 @@ import {
   selectOrderEditorTriggerPriceInputValue,
   selectOrderEditorTriggerRatioInputValue,
   selectOrderEditorIsSubmitting,
-  selectOrderEditorSetIsSubmitting,
+  selectOrderEditorAcquireSubmission,
   selectOrderEditorIsReceiveSeparated,
   selectOrderEditorSetIsReceiveSeparated,
 } from "../selectors/orderEditorSelectors";
 import { useSelector } from "../utils";
+
+export function useOrderEditorOrderBatch(
+  order: OrderInfo,
+  closeSizeUsd: bigint,
+  isEvmNetwork: boolean,
+  isWalletReady: boolean
+) {
+  const initial = useSelector((s) =>
+    s.orderEditor.editingOrderState?.orderKey === order.key && s.globals.account === order.account
+      ? s.orderEditor.openedInitial
+      : undefined
+  );
+  return useSelector(makeSelectOrderEditorOrderBatch(closeSizeUsd, isEvmNetwork, isWalletReady, initial));
+}
 
 export const useCancellingOrdersKeysState = () => {
   const cancellingOrdersKeys = useSelector(selectCancellingOrdersKeys);
@@ -30,8 +47,8 @@ export const useEditingOrderState = () => {
 
 export const useOrderEditorIsSubmittingState = () => {
   const isSubmitting = useSelector(selectOrderEditorIsSubmitting);
-  const setIsSubmitting = useSelector(selectOrderEditorSetIsSubmitting);
-  return [isSubmitting, setIsSubmitting] as const;
+  const acquireSubmission = useSelector(selectOrderEditorAcquireSubmission);
+  return [isSubmitting, acquireSubmission] as const;
 };
 
 export const useOrderEditorSizeInputValueState = () => {

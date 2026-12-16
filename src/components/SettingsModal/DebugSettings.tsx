@@ -17,9 +17,10 @@ import { SettingsSection } from "./shared";
 
 interface DebugSettingsProps {
   isSettingsVisible: boolean;
+  expressSupported: boolean;
 }
 
-export function DebugSettings({ isSettingsVisible }: DebugSettingsProps) {
+export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSettingsProps) {
   const settings = useSettings();
   const [isWrappedFixtureEnabled, setIsWrappedFixtureEnabled] = useLocalStorageSerializeKey(
     DEBUG_WRAPPED_FIXTURE_KEY,
@@ -40,12 +41,14 @@ export function DebugSettings({ isSettingsVisible }: DebugSettingsProps) {
           <Trans>Show error boundary debug trigger</Trans>
         </ToggleSwitch>
 
-        <ToggleSwitch
-          isChecked={settings.shouldDisableValidationForTesting}
-          setIsChecked={settings.setShouldDisableValidationForTesting}
-        >
-          <Trans>Disable validation for testing</Trans>
-        </ToggleSwitch>
+        {expressSupported && (
+          <ToggleSwitch
+            isChecked={settings.shouldDisableValidationForTesting}
+            setIsChecked={settings.setShouldDisableValidationForTesting}
+          >
+            <Trans>Disable validation for testing</Trans>
+          </ToggleSwitch>
+        )}
 
         <ToggleSwitch
           isChecked={settings.shouldDisableShareModalPnlCheck}
