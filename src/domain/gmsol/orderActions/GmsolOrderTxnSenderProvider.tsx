@@ -170,7 +170,8 @@ function getPlanError({
       swapMints: undefined,
     });
     if (reserve !== undefined && action.lamports + reserve > balance) {
-      return t`Not enough SOL for network fees, keeper fees and account rent`;
+      const tokenSymbol = GMSOL_NATIVE_TOKEN.symbol;
+      return t`Insufficient ${tokenSymbol} in your wallet for gas.`;
     }
     return undefined;
   }

@@ -1534,7 +1534,7 @@ describe("Solana order sender contract", () => {
         isGmxAccount: false,
         requiresSettledTradeData: true,
       }).buttonErrorMessage
-    ).toBe("Not enough SOL for network fees, keeper fees and account rent");
+    ).toBe("Insufficient SOL in your wallet for gas.");
     withoutExisting.unmount();
   });
 
