@@ -99,18 +99,6 @@ function isSafeSwapCashflow(cashflow: CsvRow | undefined): cashflow is CsvRow {
   );
 }
 
-function isSafeTransferCashflow(cashflow: CsvRow): boolean {
-  const sentAmount = getCsvString(cashflow, "sent_amount");
-  const sentCurrency = getCashflowCurrency(cashflow, "sent");
-  const receivedAmount = getCsvString(cashflow, "received_amount");
-  const receivedCurrency = getCashflowCurrency(cashflow, "received");
-  const hasCompleteSentSide = Boolean(sentAmount && sentCurrency);
-  const hasCompleteReceivedSide = Boolean(receivedAmount && receivedCurrency);
-  const hasIncompleteSide =
-    Boolean(sentAmount) !== Boolean(sentCurrency) || Boolean(receivedAmount) !== Boolean(receivedCurrency);
-
-  return !hasIncompleteSide && (hasCompleteSentSide || hasCompleteReceivedSide);
-}
 
 function getActionRows(rows: CsvRow[]): CsvRow[] {
   return rows.filter((row) => getCsvString(row, "row_type") === "action");
@@ -414,47 +402,9 @@ function isExecuted(row: CsvRow): boolean {
   return getCsvString(row, "status") === "executed";
 }
 
-function isCollateralOnly(row: CsvRow): boolean {
-  return getCsvString(row, "size_delta_usd") === "0" || getCsvString(row, "size_delta_usd") === "-0";
-}
-
-function buildKoinlyTransfer(row: CsvRow, cashflow: CsvRow): CsvRow {
-  const result = createCsvRow(KOINLY_CSV_HEADERS);
-  result.Date = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "iso");
-  result["Sent Amount"] = getCsvString(cashflow, "sent_amount");
-  result["Sent Currency"] = getCashflowCurrency(cashflow, "sent");
-  result["Received Amount"] = getCsvString(cashflow, "received_amount");
-  result["Received Currency"] = getCashflowCurrency(cashflow, "received");
-  result.TxHash = getCsvString(row, "transaction_hash");
-  result.Description = `${getTransactionDescription(row)} collateral transfer`;
-  return result;
-}
-
-function buildCoinTrackerTransfer(row: CsvRow, cashflow: CsvRow): CsvRow {
-  const result = createCsvRow(COINTRACKER_CSV_HEADERS);
-  result.Date = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-  result["Received Quantity"] = getCsvString(cashflow, "received_amount");
-  result["Received Currency"] = getCashflowCurrency(cashflow, "received");
-  result["Sent Quantity"] = getCsvString(cashflow, "sent_amount");
-  result["Sent Currency"] = getCashflowCurrency(cashflow, "sent");
-  // CoinTracker's CSV guide: leave Tag blank for transfers.
-  return result;
-}
-
-function buildCoinLedgerTransfer(row: CsvRow, cashflow: CsvRow): CsvRow {
-  const result = createCsvRow(COINLEDGER_UNIVERSAL_CSV_HEADERS);
-  const isDeposit = Boolean(getCsvString(cashflow, "received_amount"));
-  result["Date (UTC)"] = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-  result.Platform = "GMX";
-  result["Asset Sent"] = getCashflowCurrency(cashflow, "sent");
-  result["Amount Sent"] = getCsvString(cashflow, "sent_amount");
-  result["Asset Received"] = getCashflowCurrency(cashflow, "received");
-  result["Amount Received"] = getCsvString(cashflow, "received_amount");
-  result.Type = isDeposit ? "Deposit" : "Withdrawal";
-  result.Description = `${getTransactionDescription(row)} collateral transfer`;
-  result.TxHash = getCsvString(row, "transaction_hash");
-  return result;
-}
+// Collateral deposits and withdrawals are left out of the provider exports on purpose (TRD-395):
+// collateral stays the trader's, so moving it is not a tax event, and the tools treated these rows
+// as unmatched sends with a gain. Fees and realized results of those actions are still exported.
 
 export function buildKoinlyTradeExport(canonicalRows: CsvRow[]): ProviderResult {
   const cashflows = getCashflowByActionId(canonicalRows);
@@ -465,11 +415,7 @@ export function buildKoinlyTradeExport(canonicalRows: CsvRow[]): ProviderResult 
       if (!isSafeSwapCashflow(cashflow)) return [];
       return [buildKoinlySwap(row, cashflow)];
     }
-    const providerRows = getKoinlyPositionRows(row);
-    if (isCollateralOnly(row) && cashflow && isSafeTransferCashflow(cashflow)) {
-      providerRows.unshift(buildKoinlyTransfer(row, cashflow));
-    }
-    return providerRows;
+    return getKoinlyPositionRows(row);
   });
   return toProviderResult(KOINLY_CSV_HEADERS, rows, KOINLY_AMOUNT_COLUMNS);
 }
@@ -483,11 +429,7 @@ export function buildCoinTrackerTradeExport(canonicalRows: CsvRow[]): ProviderRe
       if (!isSafeSwapCashflow(cashflow)) return [];
       return [buildCoinTrackerSwap(row, cashflow)];
     }
-    const providerRows = getCoinTrackerPositionRows(row);
-    if (isCollateralOnly(row) && cashflow && isSafeTransferCashflow(cashflow)) {
-      providerRows.unshift(buildCoinTrackerTransfer(row, cashflow));
-    }
-    return providerRows;
+    return getCoinTrackerPositionRows(row);
   });
   return toProviderResult(COINTRACKER_CSV_HEADERS, rows, COINTRACKER_AMOUNT_COLUMNS);
 }
@@ -502,9 +444,6 @@ export function buildCoinLedgerTradeExport(canonicalRows: CsvRow[]): ProviderRes
       if (!isSafeSwapCashflow(cashflow)) continue;
       rows.push(buildCoinLedgerSwap(row, cashflow));
       continue;
-    }
-    if (isCollateralOnly(row) && cashflow && isSafeTransferCashflow(cashflow)) {
-      rows.push(buildCoinLedgerTransfer(row, cashflow));
     }
     const margin = buildCoinLedgerMarginRow(row);
     if (margin) rows.push(margin);

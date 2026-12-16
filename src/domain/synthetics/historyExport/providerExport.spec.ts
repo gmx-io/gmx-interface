@@ -146,7 +146,7 @@ describe("provider exports", () => {
     expect(roundProviderAmount("-2.123456789")).toBe("-2.12345679");
   });
 
-  it("leaves the CoinTracker tag blank on collateral transfers", () => {
+  it("leaves collateral deposits out of every provider export", () => {
     const deposit: CsvRow = {
       ...settledDecrease,
       action_id: "42161:deposit",
@@ -159,11 +159,13 @@ describe("provider exports", () => {
       funding_fee_amount: "",
       funding_fee_usd: "",
     };
-    const rows = buildCoinTrackerTradeExport([
+    const input: CsvRow[] = [
       deposit,
       { row_type: "cashflow", action_id: "42161:deposit", sent_amount: "1000", sent_currency: "USDC" },
-    ]).rows;
-    expect(rows).toEqual([expect.objectContaining({ "Sent Quantity": "1000", Tag: "" })]);
+    ];
+    expect(buildKoinlyTradeExport(input).rows).toHaveLength(0);
+    expect(buildCoinTrackerTradeExport(input).rows).toHaveLength(0);
+    expect(buildCoinLedgerTradeExport(input).rows).toHaveLength(0);
   });
 
   it("omits non-economic claim lifecycle rows", () => {
