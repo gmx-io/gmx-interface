@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { createPublicClient, getAddress, zeroAddress, type Hex } from "viem";
 
 import { abis } from "../../../sdk/src/abis";
@@ -21,7 +22,12 @@ import {
   getIsTokenTrackingPrice,
 } from "../../../sdk/src/utils/tokens/utils";
 import { liveReadTransport, readLiveBlock } from "./liveRpc";
-import { pendingImpactRejection, exitImpactFactorReads, getExitImpactUsd } from "./liquidationSelection";
+import {
+  hasMaterialExitShift,
+  pendingImpactRejection,
+  exitImpactFactorReads,
+  getExitImpactUsd,
+} from "./liquidationSelection";
 import type { LiveAccounts } from "./liveAccounts";
 
 export type BoundaryProfile =
@@ -54,7 +60,14 @@ export async function beginBoundaryScan(live: LiveAccounts) {
       rejections[reason] = (rejections[reason] ?? 0) + count;
       return undefined;
     };
-    return { chainId: live.chainId, prices, ...block, probeRpc, rejections, reject };
+    const refresh = async () => {
+      const [blockNumber, { prices }] = await Promise.all([
+        probeRpc.getBlockNumber({ cacheTime: 0 }),
+        fetchApiTokenPrices(live),
+      ]);
+      return { blockNumber, prices, rpc: probeRpc };
+    };
+    return { chainId: live.chainId, prices, ...block, probeRpc, rejections, reject, refresh };
   } catch (cause) {
     throw new Error(`LIVE_DATA_UNAVAILABLE: cannot start liquidation scan on ${live.chainId}`, { cause });
   }
@@ -62,8 +75,7 @@ export async function beginBoundaryScan(live: LiveAccounts) {
 
 export type BoundaryScan = Awaited<ReturnType<typeof beginBoundaryScan>>;
 
-/** Select by Reader verdicts before seeing the UI or the SDK liquidation price. */
-export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiPositionInfo, profile: BoundaryProfile) {
+async function readBoundarySnapshot(scan: BoundaryScan, position: ApiPositionInfo, profile: BoundaryProfile) {
   const { chainId, prices, blockNumber, rpc } = scan;
   const market = MARKETS[chainId][getAddress(position.marketAddress)];
   if (!market) return scan.reject("unknown market");
@@ -188,51 +200,82 @@ export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiP
     });
   };
   const perToken = (usd: bigint) => (usd * 10n ** BigInt(index.decimals)) / sizeInTokens;
-  const minCollateralUsd = floorDominates ? threshold.minCollateralUsd : threshold.minCollateralUsdForLeverage;
-  const withoutExitMarginAt = async (price: bigint) => {
-    const [[[, , info]], benefit] = await Promise.all([probe([price]), exitImpactUsdAt(price)]);
-    return info.remainingCollateralUsd - minCollateralUsd - benefit;
-  };
-  let controlPrice: bigint | undefined;
   if (profile === "liquidationExitImpact") {
+    const minCollateralUsd = floorDominates ? threshold.minCollateralUsd : threshold.minCollateralUsdForLeverage;
     const margin = threshold.remainingCollateralUsd - minCollateralUsd;
     const range = threshold.remainingCollateralUsd - adverseThreshold.remainingCollateralUsd;
     const nearBoundary = mark + ((adverse - mark) * margin) / range;
-    const shift = perToken(await exitImpactUsdAt(nearBoundary));
-    if (shift <= toleranceAt(nearBoundary)) return scan.reject("exit shift within tolerance");
-    if (shift <= 2n * toleranceAt(nearBoundary)) {
-      // Locate the threshold without exit impact, then certify it within one display tick using Reader margins.
-      const direction = isLong ? 1n : -1n;
-      const guess = nearBoundary + direction * shift;
-      const price = guess - direction * perToken(await withoutExitMarginAt(guess));
-      if (price <= tick) return scan.reject("no positive control price");
-      const [below, above] = await Promise.all([withoutExitMarginAt(price - tick), withoutExitMarginAt(price + tick)]);
-      const bracketsThreshold = isLong ? below < 0n && above >= 0n : above < 0n && below >= 0n;
-      if (!bracketsThreshold) return scan.reject("unconfirmed no-exit threshold");
-      // Even at the edge of the control interval, a displayed no-exit price must fail the normal Reader bracket.
-      const padding = 2n * tick + feePriceDelta;
-      const radius = padding + toleranceAt(price + padding);
-      if (price <= radius) return scan.reject("no positive control bracket");
-      const control = await probe([price - radius, price + radius]);
-      if (control.some(([liquidatable]) => liquidatable))
-        return scan.reject("Reader accepts the no-exit price bracket");
-      controlPrice = price;
-    }
+    if (!hasMaterialExitShift(perToken(await exitImpactUsdAt(nearBoundary)), toleranceAt(nearBoundary)))
+      return scan.reject("exit shift within twice the tolerance");
   }
-  const liquidatableAt = async (prices: bigint[]) =>
-    (await probe(prices, scan.probeRpc)).map(([liquidatable]) => liquidatable);
   return {
     blockNumber,
     mark,
     adverse,
     feePriceDelta,
-    request: scan.probeRpc.request,
     collateralMovesWithIndex: tracking,
-    controlPrice,
-    exitShiftAt: async (price: bigint) => perToken(await exitImpactUsdAt(price, scan.probeRpc)),
     toleranceAt,
+    exitShiftAt: async (price: bigint) => perToken(await exitImpactUsdAt(price, scan.probeRpc)),
+    liquidatableAt: async (prices: bigint[]) =>
+      (await probe(prices, scan.probeRpc)).map(([liquidatable]) => liquidatable),
     displayDecimals,
     visualMultiplier,
-    liquidatableAt,
+  };
+}
+
+type BoundarySnapshot = NonNullable<Awaited<ReturnType<typeof readBoundarySnapshot>>>;
+
+export async function readLiquidationBracket({
+  profile,
+  price,
+  selected,
+  refresh,
+}: {
+  profile: BoundaryProfile;
+  price: bigint;
+  selected: BoundarySnapshot;
+  refresh: () => Promise<BoundarySnapshot>;
+}) {
+  const checkExit = profile === "liquidationExitImpact";
+  const snapshot = checkExit ? await refresh() : selected;
+  const delta = snapshot.toleranceAt(price);
+  assert(price > delta, "Displayed price must exceed the Reader tolerance");
+  const [states, exitPriceShift] = await Promise.all([
+    snapshot.liquidatableAt([price - delta, price + delta]),
+    checkExit ? snapshot.exitShiftAt(price) : undefined,
+  ]);
+  if (exitPriceShift !== undefined)
+    assert(
+      hasMaterialExitShift(exitPriceShift, delta),
+      `Exit shift ${exitPriceShift} must exceed twice the tolerance ${delta} at block ${snapshot.blockNumber}`
+    );
+  return { snapshot, delta, states, exitPriceShift };
+}
+
+/** Select by Reader verdicts before seeing the UI or the SDK liquidation price. */
+export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiPositionInfo, profile: BoundaryProfile) {
+  const selected = await readBoundarySnapshot(scan, position, profile);
+  if (!selected) return;
+  const refresh = async () => {
+    const current = await scan.refresh();
+    const snapshot = await readBoundarySnapshot(
+      {
+        ...scan,
+        ...current,
+        reject: (reason) => {
+          throw new Error(`LIVE_DATA_UNAVAILABLE: ${position.contractKey} at block ${current.blockNumber}: ${reason}`);
+        },
+      },
+      position,
+      profile
+    );
+    assert(snapshot, "Reader snapshot missing");
+    return snapshot;
+  };
+  return {
+    blockNumber: selected.blockNumber,
+    visualMultiplier: selected.visualMultiplier,
+    request: scan.probeRpc.request,
+    readBracket: (price: bigint) => readLiquidationBracket({ profile, price, selected, refresh }),
   };
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { maxPositionImpactFactorKey } from "../../../sdk/src/configs/dataStore";
+import { readLiquidationBracket, type BoundaryProfile } from "./liquidationBoundary";
 import {
   exitImpactFactorReads,
   exitMarketSide,
@@ -76,5 +77,49 @@ test("effective exit impact uses the DataStore cap for each sign", () => {
       }),
       expected
     );
+  }
+});
+
+test("the exit bracket uses the block at display time and requires more than two tolerances", async () => {
+  for (const isLong of [true, false]) {
+    function snapshot(blockNumber: bigint, shift: bigint, delta: bigint) {
+      const threshold = 1000n + (isLong ? -1n : 1n) * shift;
+      return {
+        blockNumber,
+        mark: 1000n,
+        adverse: isLong ? 500n : 4000n,
+        feePriceDelta: 0n,
+        visualMultiplier: 1,
+        displayDecimals: 0,
+        collateralMovesWithIndex: false,
+        toleranceAt: () => delta,
+        exitShiftAt: async () => shift,
+        liquidatableAt: async (quotes: bigint[]) =>
+          quotes.map((quote) => (isLong ? quote < threshold : quote > threshold)),
+      };
+    }
+    const read = (profile: BoundaryProfile, price: bigint, currentShift: bigint) =>
+      readLiquidationBracket({
+        profile,
+        price,
+        selected: snapshot(1n, 80n, 5n),
+        refresh: async () => {
+          assert.equal(profile, "liquidationExitImpact");
+          return snapshot(2n, currentShift, 10n);
+        },
+      });
+    const sign = isLong ? -1n : 1n;
+    for (const shift of [10n, 15n, 20n])
+      await assert.rejects(read("liquidationExitImpact", 1000n + sign * shift, shift), /must exceed twice/);
+    const valid = await read("liquidationExitImpact", 1000n + sign * 21n, 21n);
+    assert.deepEqual(valid.states, [isLong, !isLong]);
+    for (const offset of [-10n, 0n, 10n])
+      assert.notDeepEqual((await read("liquidationExitImpact", 1000n + offset, 21n)).states, valid.states);
+    const ordinary = await read("liquidationLeverageShort", 1000n + sign * 80n, 0n);
+    assert.equal(ordinary.snapshot.blockNumber, 1n);
+    assert.equal(ordinary.exitPriceShift, undefined);
+    assert.equal(valid.snapshot.blockNumber, 2n);
+    assert.equal(valid.delta, 10n);
+    assert.deepEqual(ordinary.states, valid.states);
   }
 });

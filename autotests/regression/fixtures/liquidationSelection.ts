@@ -77,3 +77,7 @@ export function getExitImpactUsd({
   const offset = bigMath.min(bigMath.max(exit, 0n), applyFactor(sizeInUsd, positiveFactor));
   return clamp(pending + offset) - clamp(pending);
 }
+
+export function hasMaterialExitShift(shift: bigint, tolerance: bigint) {
+  return shift > 2n * tolerance;
+}

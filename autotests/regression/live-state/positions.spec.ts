@@ -367,42 +367,28 @@ for (const liveProfile of [
         const display = (await cell.innerText()).replace(/[$,\s]/g, "");
         const multiplier = BigInt(boundary.visualMultiplier);
         const price = parseUnits(display, USD_DECIMALS) / multiplier;
-        expect(display.split(".")[1]?.length ?? 0).toBe(boundary.displayDecimals);
-        const delta = boundary.toleranceAt(price);
-        const exitPriceShift = liveProfile === "liquidationExitImpact" ? await boundary.exitShiftAt(price) : undefined;
-        expect(price).toBeGreaterThan(delta);
+        const { snapshot, delta, states, exitPriceShift } = await boundary.readBracket(price);
+        expect(display.split(".")[1]?.length ?? 0).toBe(snapshot.displayDecimals);
         const isLong = liveAccount.position!.isLong;
-        expect(price - delta).toBeLessThan(isLong ? boundary.mark : boundary.adverse);
-        expect(price + delta).toBeGreaterThan(isLong ? boundary.adverse : boundary.mark);
-        const states = await boundary.liquidatableAt([price - delta, price + delta]);
+        expect(price - delta).toBeLessThan(isLong ? snapshot.mark : snapshot.adverse);
+        expect(price + delta).toBeGreaterThan(isLong ? snapshot.adverse : snapshot.mark);
         await testInfo.attach("reader-liquidation-boundary", {
           contentType: "application/json",
           body: JSON.stringify({
-            block: String(boundary.blockNumber),
+            selectionBlock: String(boundary.blockNumber),
+            block: String(snapshot.blockNumber),
             position: liveAccount.key,
-            mark: String(boundary.mark),
-            adverse: String(boundary.adverse),
+            mark: String(snapshot.mark),
+            adverse: String(snapshot.adverse),
             isLong,
-            collateralMovesWithIndex: boundary.collateralMovesWithIndex,
+            collateralMovesWithIndex: snapshot.collateralMovesWithIndex,
             exitPriceShift: exitPriceShift?.toString(),
-            noExitControlPrice: boundary.controlPrice?.toString(),
-            pendingFeePriceDelta: String(boundary.feePriceDelta),
+            pendingFeePriceDelta: String(snapshot.feePriceDelta),
             displayed: display,
             delta: String(delta),
             states,
           }),
         });
-        if (exitPriceShift !== undefined) {
-          expect(exitPriceShift).toBeGreaterThan(boundary.controlPrice === undefined ? 2n * delta : delta);
-          if (boundary.controlPrice !== undefined) {
-            const control = boundary.controlPrice;
-            const controlDelta = boundary.toleranceAt(control);
-            expect(await boundary.liquidatableAt([control - controlDelta, control + controlDelta])).toEqual([
-              false,
-              false,
-            ]);
-          }
-        }
         expect(states, "Reader at the lower and upper prices").toEqual([isLong, !isLong]);
       }
     );
