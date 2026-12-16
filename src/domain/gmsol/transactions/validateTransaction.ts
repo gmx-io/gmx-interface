@@ -594,7 +594,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
         })!;
         const r = decoded.reader;
         const a = decoded.accounts;
-        // Only a swap order's create instruction may carry trailing (swap-path) accounts.
+        // Only create_order_v2 may carry trailing swap-path accounts.
         requireGmsol(
           decoded.extraAccounts.length === 0 || decoded.name === "create_order_v2",
           "Unexpected instruction account count"

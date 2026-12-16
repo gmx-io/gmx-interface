@@ -1553,10 +1553,7 @@ describe("Solana order sender contract", () => {
       sidecarEntries: [],
       swapTokenAddresses: [sol.address, usdc.address] as const,
     };
-    const mountWallet = (
-      preparedWallet: { hasUser: boolean; tokenMints: string[] },
-      userAccount?: "loading" | Error
-    ) =>
+    const mountWallet = (preparedWallet: { hasUser: boolean; tokenMints: string[] }, userAccount?: "loading" | Error) =>
       mount({
         withSigner: true,
         rentLoaded: true,
@@ -1717,7 +1714,7 @@ describe("Solana order sender contract", () => {
         isGmxAccount: false,
         requiresSettledTradeData: true,
       }).buttonErrorMessage
-    ).toBe("Not enough SOL for network fees, keeper fees and account rent");
+    ).toBe("Insufficient SOL in your wallet for gas.");
     withoutExisting.unmount();
   });
 
