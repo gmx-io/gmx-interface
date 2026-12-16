@@ -926,6 +926,14 @@ export type WalletBatchEvent = {
   };
 };
 
+export type WalletEmptyErrorCrashEvent = {
+  event: "wallet.emptyErrorCrash";
+  isError: false;
+  data: {
+    method: string;
+  };
+};
+
 export type WalletCapabilitiesEvent = {
   event: "wallet.capabilities";
   isError: false;
