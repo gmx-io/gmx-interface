@@ -1,11 +1,14 @@
 import type { TokensAllowanceData } from "domain/tokens";
-import type { BuiltGlobalExpressParams, ExpressTxnParams as SdkExpressTxnParams } from "sdk/utils/express";
+import type {
+  BuiltGlobalExpressParams,
+  ExpressTransactionEstimatorParams as SdkExpressTransactionEstimatorParams,
+  ExpressTxnParams as SdkExpressTxnParams,
+} from "sdk/utils/express";
 
 export type {
   BuiltGlobalExpressParams,
   ExpressParamsEstimationMethod,
   ExpressTransactionBuilder,
-  ExpressTransactionEstimatorParams,
   ExpressTxnData,
   GasPaymentParams,
   GasPaymentValidations,
@@ -18,7 +21,12 @@ export type {
   SubaccountValidations,
 } from "sdk/utils/express";
 
+export type ExpressTransactionEstimatorParams = SdkExpressTransactionEstimatorParams & {
+  classicExecutionFeeAmount: bigint;
+};
+
 export type ExpressTxnParams = SdkExpressTxnParams & {
+  classicExecutionFeeAmount: bigint;
   classicTxnGasCost?: bigint;
 };
 

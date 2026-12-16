@@ -246,7 +246,7 @@ export async function estimateExpressParams({
   rpc?: IRpc;
   stateOverride?: StateOverrideEntry[];
 }): Promise<ExpressTxnParams | undefined> {
-  return sdkEstimateExpressParams({
+  const expressParams = await sdkEstimateExpressParams({
     chainId,
     isGmxAccount,
     transactionParams,
@@ -263,6 +263,8 @@ export async function estimateExpressParams({
     getSubaccountValidations,
     metrics,
   });
+
+  return expressParams && { ...expressParams, classicExecutionFeeAmount: transactionParams.classicExecutionFeeAmount };
 }
 
 export {
