@@ -47,6 +47,8 @@ describe("order change texts of a low-priced token", () => {
     expect(plain(description)).toContain(
       "Then the trigger price is < $0.024900. Until then, the order can still fill at < $0.025485."
     );
+    // the request takes effect seconds after it is sent, so the time shows seconds
+    expect(description).toMatch(/^Edit takes effect at \d{1,2}:\d{2}:\d{2} [AP]M\./);
     expect(plain(getOrderChangeFillRiskMessage(DOGE_STOP_LOSS))).toBe(
       "Until then, the order can still fill at $0.025485."
     );
