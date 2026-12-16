@@ -13,7 +13,7 @@ import { CONFIG_UPDATE_INTERVAL, FREQUENT_UPDATE_INTERVAL } from "lib/timeConsta
 import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
 import type { PendingOrderChange, PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import { isDelayedOrderType } from "sdk/utils/orderChanges/utils";
-import type { OrdersInfoData } from "sdk/utils/orders/types";
+import type { OrderInfo, OrdersInfoData } from "sdk/utils/orders/types";
 
 import { getGmsolOrderChangeConfig } from "./gmsolOrderChangeState";
 import { getGmsolOrderChangesSource, getGmsolOrderChangeTxns } from "./orderChangesSource";
@@ -21,6 +21,7 @@ import type { GmsolOrderChangeSettings, GmsolOrderChangesState } from "./types";
 
 const EMPTY_PENDING_ORDER_CHANGES: PendingOrderChangesData = {};
 const EMPTY_ORDER_KEYS: ReadonlySet<string> = new Set();
+const NO_ORDERS: OrderInfo[] = [];
 
 export function useGmsolOrderChanges({
   owner,
@@ -75,13 +76,13 @@ export function useGmsolOrderChanges({
   useEffect(() => source?.subscribe?.(() => void mutate()), [mutate, source]);
 
   const loadingOrderKeys = useMemo(() => {
-    if (!source || !owner || delayedOrders.length === 0 || settingsError) {
+    if (!source || !owner || delayedOrders.length === 0) {
       return EMPTY_ORDER_KEYS;
     }
 
     // until the delay is read it is not known whether an order can have a pending change
     if (!settings) {
-      return new Set(delayedOrders.map((order) => order.key));
+      return settingsError ? EMPTY_ORDER_KEYS : new Set(delayedOrders.map((order) => order.key));
     }
 
     // a failed read doesn't lock the orders: the store refuses a request for an order with a pending change
@@ -114,7 +115,11 @@ export function useGmsolOrderChanges({
     return result;
   }, [delayedOrders, pendingData, shouldReadPending]);
 
-  const completedOrderChanges = useCompletedOrderChanges(readPendingOrderChanges, delayedOrders);
+  // with no read (delay set to 0) nothing is kept: a change that stopped being read did not complete
+  const completedOrderChanges = useCompletedOrderChanges(
+    readPendingOrderChanges,
+    shouldReadPending ? delayedOrders : NO_ORDERS
+  );
   const completedOrderKeys = useMemo(() => {
     const keys = Object.keys(completedOrderChanges);
     return keys.length > 0 ? new Set(keys) : EMPTY_ORDER_KEYS;

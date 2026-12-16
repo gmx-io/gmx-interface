@@ -45,11 +45,13 @@ function makeSource(requestChangeDelay: bigint): GmsolOrderChangesSource {
   };
 }
 
-function renderHook(owner: string | undefined) {
-  const result: { current?: ReturnType<typeof useGmsolOrderChanges> } = {};
+function renderHook(owner: string | undefined, input: { orders: OrdersInfoData } = { orders: ORDERS }) {
+  const result: { current?: ReturnType<typeof useGmsolOrderChanges>; rerender: () => void } = {
+    rerender: () => undefined,
+  };
 
   function Probe() {
-    result.current = useGmsolOrderChanges({ owner, ordersInfoData: ORDERS });
+    result.current = useGmsolOrderChanges({ owner, ordersInfoData: input.orders });
 
     return null;
   }
@@ -57,7 +59,8 @@ function renderHook(owner: string | undefined) {
   const swrConfig = { provider: () => new Map(), dedupingInterval: 0 };
   const wrapper = ({ children }: PropsWithChildren) => <SWRConfig value={swrConfig}>{children}</SWRConfig>;
 
-  render(<Probe />, { wrapper });
+  const { rerender } = render(<Probe />, { wrapper });
+  result.rerender = () => act(() => rerender(<Probe />));
 
   return result;
 }
@@ -122,7 +125,8 @@ describe("useGmsolOrderChanges", () => {
       .mockResolvedValueOnce({ [LIMIT]: update })
       .mockResolvedValue({});
     sourceState.source = source;
-    const result = renderHook("owner");
+    const input = { orders: ORDERS };
+    const result = renderHook("owner", input);
 
     await waitFor(() => expect(result.current?.orderChanges.config).toBeDefined());
     await waitFor(() => expect(result.current?.orderChanges.pendingOrderChanges).toEqual({ [LIMIT]: update }));
@@ -132,6 +136,46 @@ describe("useGmsolOrderChanges", () => {
     await act(async () => void (await result.current?.orderChanges.mutatePendingOrderChanges()));
     expect(result.current?.orderChanges.completedOrderKeys).toEqual(new Set([LIMIT]));
     expect(result.current?.orderChanges.pendingOrderChanges).toEqual({ [LIMIT]: update });
+
+    // apply_order_update moves updated_at to the apply time
+    input.orders = { ...ORDERS, [LIMIT]: { ...ORDERS[LIMIT], updatedAtTime: 100n } } as OrdersInfoData;
+    result.rerender();
+    expect(result.current?.orderChanges.completedOrderKeys.size).toBe(0);
+    expect(result.current?.orderChanges.pendingOrderChanges).toEqual({});
+  });
+
+  it("keeps a completed cancel shown until the order leaves the list", async () => {
+    const source = makeSource(5n);
+    vi.mocked(source.fetchPendingChanges)
+      .mockResolvedValueOnce({ [LIMIT]: CANCEL })
+      .mockResolvedValue({});
+    sourceState.source = source;
+    const input = { orders: ORDERS };
+    const result = renderHook("owner", input);
+
+    await waitFor(() => expect(result.current?.orderChanges.config).toBeDefined());
+    await waitFor(() => expect(result.current?.orderChanges.pendingOrderChanges).toEqual({ [LIMIT]: CANCEL }));
+    await act(async () => void (await result.current?.orderChanges.mutatePendingOrderChanges()));
+    expect(result.current?.orderChanges.completedOrderKeys).toEqual(new Set([LIMIT]));
+
+    input.orders = { [MARKET]: ORDERS[MARKET] } as OrdersInfoData;
+    result.rerender();
+    expect(result.current?.orderChanges.completedOrderKeys.size).toBe(0);
+    expect(result.current?.orderChanges.pendingOrderChanges).toEqual({});
+  });
+
+  it("drops a pending change once the delay is set to 0 instead of keeping it as completed", async () => {
+    sourceState.source = makeSource(5n);
+    const result = renderHook("owner");
+
+    await waitFor(() => expect(result.current?.orderChanges.config).toBeDefined());
+    await waitFor(() => expect(result.current?.orderChanges.pendingOrderChanges).toEqual({ [LIMIT]: CANCEL }));
+
+    sourceState.source = makeSource(0n);
+    result.rerender();
+    await waitFor(() => expect(result.current?.orderChanges.config?.delay).toBe(0n));
+    expect(result.current?.orderChanges.completedOrderKeys.size).toBe(0);
+    expect(result.current?.orderChanges.pendingOrderChanges).toEqual({});
   });
 
   it("finishes a change only after the pending state is read again", async () => {
