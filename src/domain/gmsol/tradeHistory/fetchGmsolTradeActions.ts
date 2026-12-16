@@ -305,7 +305,7 @@ export async function fetchGmsolTradeActions({
         const transactionHashes = new Map(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
         for (const event of pageEvents) {
           const orderKind = orderKinds.get(event.order);
-          if (!orderKind || !marketsInfoData[event.marketToken]) {
+          if (!orderKind || orderKind === "AutoDeleveraging" || !marketsInfoData[event.marketToken]) {
             isPartial = true;
             continue;
           }
