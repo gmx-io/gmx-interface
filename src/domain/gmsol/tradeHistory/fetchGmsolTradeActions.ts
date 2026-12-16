@@ -12,22 +12,18 @@ import { convertToUsd } from "sdk/utils/tokens";
 import { TradeActionType, type PositionTradeAction, type TradeAction } from "sdk/utils/tradeHistory/types";
 
 import { fetchGmsolSwapTradeActions, type GmsolCompletedSwap } from "./fetchGmsolSwapTradeActions";
-import {
-  fetchGmsolOrderHistoryActions,
-  ORDER_HISTORY_FIELDS,
-  POSITION_HISTORY_ORDER_TYPES,
-  SWAP_HISTORY_ORDER_TYPES,
-  type GmsolOrderCancellation,
-  type GmsolOrderUpdate,
-} from "./gmsolOrderHistory";
 import type { GmsolPositionLifecycle } from "./gmsolPositionLifecycle";
 
 const PAGE_SIZE = 100;
-const ORDER_UPDATE_PAGE_SIZE = 20;
 
 const POSITION_ORDER_TYPES = {
   Liquidation: OrderType.Liquidation,
-  ...POSITION_HISTORY_ORDER_TYPES,
+  MarketIncrease: OrderType.MarketIncrease,
+  MarketDecrease: OrderType.MarketDecrease,
+  LimitIncrease: OrderType.LimitIncrease,
+  LimitDecrease: OrderType.LimitDecrease,
+  StopLossDecrease: OrderType.StopLossDecrease,
+  StopIncrease: OrderType.StopIncrease,
 };
 
 type GmsolOrderKind = keyof typeof POSITION_ORDER_TYPES | "AutoDeleveraging" | "MarketSwap" | "LimitSwap";
@@ -70,8 +66,6 @@ type GmsolInstructionRelation = { innerId: string; txHash: string };
 type GmsolTradeHistoryResponse = {
   tradeEvents?: GmsolTradeEvent[];
   completedSwaps?: GmsolCompletedSwap[];
-  orderUpdates?: GmsolOrderUpdate[];
-  cancellations?: GmsolOrderCancellation[];
 };
 type GmsolRelatedHistoryResponse = {
   orderRemoveds?: GmsolOrderRemoved[];
@@ -194,7 +188,7 @@ function toTradeAction(
 function createTradeEventsQuery(): string {
   return `query SolanaTradeHistory(
     $owner: String!, $store: String!, $cursor: String, $from: DateTime, $to: DateTime,
-    $includePositions: Boolean!, $includeSwaps: Boolean!, $orderKinds: [String!]!, $includeOrders: Boolean!,
+    $includePositions: Boolean!, $includeSwaps: Boolean!,
     $position: String, $opening: String, $end: String
   ) {
     tradeEvents(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
@@ -212,14 +206,6 @@ function createTradeEventsQuery(): string {
       owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
       kind_in: ["MarketSwap", "LimitSwap"], state_eq: "Completed"
     }) @include(if: $includeSwaps) { id order kind }
-    orderUpdates: orderUpdateds(limit: ${ORDER_UPDATE_PAGE_SIZE}, orderBy: id_DESC, where: {
-      owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
-      paramsKind_in: $orderKinds
-    }) @include(if: $includeOrders) { ${ORDER_HISTORY_FIELDS} }
-    cancellations: orderRemoveds(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
-      owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
-      kind_in: $orderKinds, state_eq: "Cancelled", reason_eq: "cancelled"
-    }) @include(if: $includeOrders) { id timestamp order marketToken kind }
   }`;
 }
 
@@ -280,11 +266,6 @@ export async function fetchGmsolTradeActions({
     (!marketsDirectionsFilter?.length ||
       marketsDirectionsFilter.some(({ direction }) => direction === "any" || direction === "swap"));
 
-  const orderKinds = [
-    ...(includePositions ? Object.keys(POSITION_HISTORY_ORDER_TYPES) : []),
-    ...(includeSwaps ? Object.keys(SWAP_HISTORY_ORDER_TYPES) : []),
-  ];
-
   // Bound index work per request even when the selected market has sparse history.
   const maxBatches = Math.ceil(pageSize / PAGE_SIZE);
   for (let batch = 0; batch < maxBatches && hasMore; batch++) {
@@ -298,8 +279,6 @@ export async function fetchGmsolTradeActions({
         to,
         includePositions,
         includeSwaps,
-        orderKinds,
-        includeOrders: !positionLifecycle,
         position: positionLifecycle?.positionKey,
         opening: positionLifecycle?.openingId,
         end: positionLifecycle?.endId,
@@ -308,37 +287,20 @@ export async function fetchGmsolTradeActions({
     if ((includePositions && !events.tradeEvents) || (includeSwaps && !events.completedSwaps)) {
       throw new Error("Missing Solana trade events");
     }
-    if (!positionLifecycle && (!events.orderUpdates || !events.cancellations)) {
-      throw new Error("Missing Solana order history");
-    }
-    const orderHistoryById = new Map(
-      [...(events.orderUpdates ?? []), ...(events.cancellations ?? [])].map((event) => [event.id, event])
+    const candidates = [...(events.tradeEvents ?? []), ...(events.completedSwaps ?? [])].sort((left, right) =>
+      left.id > right.id ? -1 : 1
     );
-    const candidates = [
-      ...(events.tradeEvents ?? []),
-      ...(events.completedSwaps ?? []),
-      ...orderHistoryById.values(),
-    ].sort((left, right) => (left.id > right.id ? -1 : 1));
     // A full source may have unseen records below its last ID. Merge only the
     // prefix whose ordering is known across all sources before advancing the cursor.
-    const sourcePages = [
-      { rows: events.tradeEvents, limit: PAGE_SIZE },
-      { rows: events.completedSwaps, limit: PAGE_SIZE },
-      { rows: events.orderUpdates, limit: ORDER_UPDATE_PAGE_SIZE },
-      { rows: events.cancellations, limit: PAGE_SIZE },
-    ];
+    const sourcePages = [events.tradeEvents, events.completedSwaps];
     let mergeBoundary: string | undefined;
-    for (const { rows, limit } of sourcePages) {
-      const lastId = rows && rows.length >= limit ? rows.at(-1)?.id : undefined;
+    for (const rows of sourcePages) {
+      const lastId = rows && rows.length >= PAGE_SIZE ? rows.at(-1)?.id : undefined;
       if (lastId && (!mergeBoundary || lastId > mergeBoundary)) mergeBoundary = lastId;
     }
     const page = candidates.filter(({ id }) => mergeBoundary === undefined || id >= mergeBoundary).slice(0, PAGE_SIZE);
     const pageEvents = page.filter((event): event is GmsolTradeEvent => "flags" in event);
-    const swaps = page.filter((event): event is GmsolCompletedSwap => "kind" in event && !("marketToken" in event));
-    const orderHistory = page.flatMap(({ id }) => {
-      const event = orderHistoryById.get(id);
-      return event ? [event] : [];
-    });
+    const swaps = page.filter((event): event is GmsolCompletedSwap => "kind" in event);
     hasMore = mergeBoundary !== undefined || candidates.length > page.length;
     const lastEventId = page.at(-1)?.id;
     if (hasMore && (!lastEventId || (cursor && lastEventId >= cursor))) {
@@ -347,7 +309,7 @@ export async function fetchGmsolTradeActions({
 
     const actionsById = new Map<string, TradeAction>();
     let enrichmentError: unknown;
-    const [swapResult, positionResult, orderHistoryResult] = await Promise.allSettled([
+    const [swapResult, positionResult] = await Promise.allSettled([
       swaps.length
         ? fetchGmsolSwapTradeActions(swaps, account, GMSOL_STORE_ADDRESS, marketsInfoData, (body) =>
             queryGmsolIndexer(api, body)
@@ -359,15 +321,6 @@ export async function fetchGmsolTradeActions({
               [...new Set(pageEvents.map((event) => event.order))],
               deferSignatures ? [] : pageEvents.map((event) => event.id)
             ),
-          })
-        : undefined,
-      orderHistory.length
-        ? fetchGmsolOrderHistoryActions({
-            events: orderHistory,
-            account,
-            markets: marketsInfoData,
-            api,
-            deferSignatures,
           })
         : undefined,
     ]);
@@ -407,13 +360,6 @@ export async function fetchGmsolTradeActions({
         }
       }
     }
-    if (orderHistoryResult.status === "rejected") {
-      enrichmentError = enrichmentError ?? orderHistoryResult.reason;
-    } else if (orderHistoryResult.value) {
-      for (const [id, action] of orderHistoryResult.value) actionsById.set(id, action);
-      isPartial = isPartial || orderHistoryResult.value.size < orderHistory.length;
-    }
-
     if (enrichmentError) {
       if (throwOnEnrichmentError || (!actionsById.size && !tradeActions.length)) throw enrichmentError;
       isPartial = true;
@@ -421,7 +367,7 @@ export async function fetchGmsolTradeActions({
 
     for (const { id } of page) {
       const action = actionsById.get(id);
-      if (!action || !matchesFilter(action, marketsDirectionsFilter, orderHistoryById.get(id)?.marketToken)) continue;
+      if (!action || !matchesFilter(action, marketsDirectionsFilter)) continue;
       tradeActions.push(action);
       if (tradeActions.length === pageSize) {
         return { tradeActions, nextCursor: id !== lastEventId || hasMore ? id : undefined, isPartial };
@@ -438,15 +384,14 @@ function matchesFilter(
   action: TradeAction,
   filters:
     | { marketAddress: string; direction: "long" | "short" | "any" | "swap"; collateralAddress?: string }[]
-    | undefined,
-  orderMarketToken?: string | null
+    | undefined
 ) {
   if (!filters?.length) return true;
   return filters.some(
     (filter) =>
       (filter.marketAddress === "any" ||
         (action.type === "swap"
-          ? orderMarketToken === filter.marketAddress || action.swapPath.includes(filter.marketAddress)
+          ? action.swapPath.includes(filter.marketAddress)
           : filter.marketAddress === action.marketAddress)) &&
       (filter.direction === "any" ||
         filter.direction === (action.type === "swap" ? "swap" : action.isLong ? "long" : "short")) &&
