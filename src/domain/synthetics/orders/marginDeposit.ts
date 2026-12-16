@@ -1,5 +1,6 @@
 import { maxUint256 } from "viem";
 
+import { PendingOrderChangeKind, type PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import {
   getOrderPayoutAddresses,
   type CancelOrderTxnParams,
@@ -33,10 +34,14 @@ export function isMarginDepositOrder(order: MarginDepositOrderLike): boolean {
 
 /** Contracts auto-cancel only decrease orders, so a full close cancels margin deposits in the same batch. */
 export function getMarginDepositCancelOrderParams(
-  positionOrders: (MarginDepositOrderLike & OrderPayoutAddresses & { key: string })[]
+  positionOrders: (MarginDepositOrderLike & OrderPayoutAddresses & { key: string })[],
+  pendingOrderChanges: PendingOrderChangesData
 ): CancelOrderTxnParams[] {
+  // a deposit with a pending cancel is cancelled already, and a second cancel request would revert
+  const isCancelPending = (orderKey: string) => pendingOrderChanges[orderKey]?.kind === PendingOrderChangeKind.Cancel;
+
   return positionOrders
-    .filter((order) => isMarginDepositOrder(order))
+    .filter((order) => isMarginDepositOrder(order) && !isCancelPending(order.key))
     .map((order) => ({ orderKey: order.key, orderType: order.orderType, ...getOrderPayoutAddresses(order) }));
 }
 

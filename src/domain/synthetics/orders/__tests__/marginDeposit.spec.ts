@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { mockPositionInfo } from "domain/synthetics/testUtils/mocks";
 import { expandDecimals } from "lib/numbers";
 import { mockMarketsInfoData, mockTokensData } from "sdk/test/mock";
+import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
 
 import {
   getMarginDepositCancelOrderParams,
@@ -105,23 +106,34 @@ describe("getMarginDepositCancelOrderParams", () => {
 
   it("cancels only margin deposits, leaving TP/SL and regular increases untouched", () => {
     expect(
-      getMarginDepositCancelOrderParams([stopLossOrder, depositOrder, limitIncreaseOrder, twapDepositLikeOrder])
+      getMarginDepositCancelOrderParams([stopLossOrder, depositOrder, limitIncreaseOrder, twapDepositLikeOrder], {})
     ).toEqual([{ orderKey: "0xdeposit", orderType: OrderType.LimitIncrease }]);
   });
 
   it("cancels every margin deposit of the position", () => {
-    expect(getMarginDepositCancelOrderParams([depositOrder, { ...depositOrder, key: "0xdeposit2" }])).toEqual([
+    expect(getMarginDepositCancelOrderParams([depositOrder, { ...depositOrder, key: "0xdeposit2" }], {})).toEqual([
       { orderKey: "0xdeposit", orderType: OrderType.LimitIncrease },
       { orderKey: "0xdeposit2", orderType: OrderType.LimitIncrease },
     ]);
   });
 
   it("cancels nothing when the position has no margin deposits", () => {
-    expect(getMarginDepositCancelOrderParams([stopLossOrder, limitIncreaseOrder])).toEqual([]);
+    expect(getMarginDepositCancelOrderParams([stopLossOrder, limitIncreaseOrder], {})).toEqual([]);
   });
 
   it("cancels nothing when the position has no orders", () => {
-    expect(getMarginDepositCancelOrderParams([])).toEqual([]);
+    expect(getMarginDepositCancelOrderParams([], {})).toEqual([]);
+  });
+
+  it("skips a deposit whose cancel is pending, keeping one with a pending update", () => {
+    const pendingChange = { effectiveTime: 1000n, sizeDeltaUsd: 0n, triggerPrice: 0n };
+
+    expect(
+      getMarginDepositCancelOrderParams([depositOrder, { ...depositOrder, key: "0xdeposit2" }], {
+        "0xdeposit": { ...pendingChange, orderKey: "0xdeposit", kind: PendingOrderChangeKind.Cancel },
+        "0xdeposit2": { ...pendingChange, orderKey: "0xdeposit2", kind: PendingOrderChangeKind.Update },
+      })
+    ).toEqual([{ orderKey: "0xdeposit2", orderType: OrderType.LimitIncrease }]);
   });
 });
 
