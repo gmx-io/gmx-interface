@@ -317,7 +317,13 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
   const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
   const OTHER_ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
   const GAS_COST = RELAYER_FEE / 10n;
-  const estimate = (cost: WalletClassicTxnCost["cost"], account = ACCOUNT) => ({ chainId: ARBITRUM, account, cost });
+  const PERMIT = "USDC permit";
+  const estimate = (cost: WalletClassicTxnCost["cost"], account = ACCOUNT, permitsKey = "") => ({
+    chainId: ARBITRUM,
+    account,
+    permitsKey,
+    cost,
+  });
 
   it.each([
     { case: "waits for the first estimate", walletEth: CLASSIC_EXECUTION_FEE, estimates: [], expected: "pending" },
@@ -358,6 +364,28 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "can",
     },
     {
+      // the estimate without the permit reverts on the missing allowance
+      case: "waits for an estimate with a newly signed permit",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      permitsKey: PERMIT,
+      estimates: [estimate(undefined)],
+      expected: "pending",
+    },
+    {
+      case: "checks the fees without gas when the estimate with the permit fails",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      permitsKey: PERMIT,
+      estimates: [estimate(undefined), estimate(undefined, ACCOUNT, PERMIT)],
+      expected: "can",
+    },
+    {
+      case: "keeps the last estimate when a permit is signed",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n,
+      permitsKey: PERMIT,
+      estimates: [estimate({ gasCost: GAS_COST })],
+      expected: "cannot",
+    },
+    {
       case: "needs no estimate below the Classic fee",
       walletEth: CLASSIC_EXECUTION_FEE - 1n,
       estimates: [],
@@ -378,7 +406,7 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       estimates: [],
       expected: "pending",
     },
-  ])("$case", ({ walletEth, estimates, canPayFee = false, isGasPaymentTokenSpentFirst = false, expected }) => {
+  ])("$case", ({ walletEth, estimates, canPayFee = false, isGasPaymentTokenSpentFirst = false, ...row }) => {
     const expressParams = makeExpressParams({ isGmxAccount: false, canPay: canPayFee });
     const tokensData = makeTokensData(walletEth);
     const result = getWithWalletClassicTxnCost(
@@ -388,6 +416,7 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
         classicTxnCost: estimates.reduce<WalletClassicTxnCost | undefined>(getNextWalletClassicTxnCost, undefined),
         chainId: ARBITRUM,
         account: ACCOUNT,
+        permitsKey: row.permitsKey ?? "",
       }
     );
 
@@ -397,6 +426,6 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
         : getCanWalletPayClassic({ expressParams: result.expressParams, tokensData })
           ? "can"
           : "cannot"
-    ).toBe(expected);
+    ).toBe(row.expected);
   });
 });

@@ -248,14 +248,17 @@ export async function estimateWalletBatchOrderTxnCost({
   chainId,
   account,
   batchParams,
+  tokenPermits,
 }: {
   chainId: ContractsChainId;
   account: string;
   batchParams: BatchOrderTxnParams;
+  tokenPermits?: SignedTokenPermit[];
 }): Promise<WalletTxnCostEstimate | undefined> {
   const { callData, value } = getBatchOrderMulticallPayload({
     chainId,
     params: encodeJitBatchOrderMetadata(batchParams, undefined),
+    tokenPermits,
   });
 
   const [gasLimitResult, gasPriceData] = await Promise.all([

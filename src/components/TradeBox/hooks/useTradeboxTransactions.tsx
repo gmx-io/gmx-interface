@@ -193,6 +193,7 @@ export function useTradeboxTransactions({
     gasPaymentTokenFallback: "skipApproval",
     payTokenFeeToken,
     isGasPaymentTokenSpentFirst: isUsdgConvertFirst,
+    classicTokenPermits,
   });
   const expressParams = express ? quote.expressParams : undefined;
   const fastExpressParams = express ? quote.fastExpressParams : undefined;

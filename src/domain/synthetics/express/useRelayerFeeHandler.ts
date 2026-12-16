@@ -19,12 +19,13 @@ import {
   type WalletTxnCostEstimate,
 } from "domain/synthetics/orders/sendBatchOrderTxn";
 import type { TokenData, TokensData } from "domain/tokens";
+import { getRelayTokenPermits } from "domain/tokens/permitUtils";
 import { useChainId } from "lib/chains";
 import { FAST_EXPRESS_PARAMS_TIMEOUT_ERROR } from "lib/errors/customErrors";
 import { throttleLog } from "lib/logging";
 import { metrics } from "lib/metrics";
 import { roundBigIntToDecimals } from "lib/numbers";
-import { getByKey } from "lib/objects";
+import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { useJsonRpcProvider } from "lib/rpc";
 import { sleep } from "lib/sleep";
 import { usePrevious } from "lib/usePrevious";
@@ -42,6 +43,7 @@ import {
   getBatchTotalPayCollateralAmount,
   getIsEmptyBatch,
 } from "sdk/utils/orderTransactions";
+import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import { ExpressTxnParams } from ".";
 import { estimateBatchExpressParams } from "./expressOrderUtils";
@@ -140,6 +142,7 @@ function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined,
 export type WalletClassicTxnCost = {
   chainId: number;
   account: string;
+  permitsKey: string;
   cost: WalletTxnCostEstimate | undefined;
 };
 
@@ -184,18 +187,24 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
     classicTxnCost,
     chainId,
     account,
+    permitsKey,
   }: {
     isNeeded: boolean;
     classicTxnCost: WalletClassicTxnCost | undefined;
     chainId: number;
     account: string | undefined;
+    permitsKey: string;
   }
 ): T {
   if (!isNeeded || !result.expressParams) {
     return result;
   }
 
-  if (classicTxnCost?.chainId !== chainId || classicTxnCost.account !== account) {
+  if (
+    classicTxnCost?.chainId !== chainId ||
+    classicTxnCost.account !== account ||
+    (classicTxnCost.cost === undefined && classicTxnCost.permitsKey !== permitsKey)
+  ) {
     return { ...result, expressParams: undefined, isLoading: true };
   }
 
@@ -206,7 +215,12 @@ export function getNextWalletClassicTxnCost(
   last: WalletClassicTxnCost | undefined,
   next: WalletClassicTxnCost
 ): WalletClassicTxnCost {
-  return next.cost === undefined && last?.chainId === next.chainId && last.account === next.account ? last : next;
+  return next.cost === undefined &&
+    last?.cost !== undefined &&
+    last.chainId === next.chainId &&
+    last.account === next.account
+    ? last
+    : next;
 }
 
 export function useExpressOrdersParams({
@@ -217,6 +231,7 @@ export function useExpressOrdersParams({
   gasPaymentTokenFallback,
   payTokenFeeToken,
   isGasPaymentTokenSpentFirst = false,
+  classicTokenPermits = EMPTY_ARRAY,
 }: {
   orderParams: BatchOrderTxnParams | undefined;
   totalExecutionFee?: bigint;
@@ -226,6 +241,7 @@ export function useExpressOrdersParams({
   gasPaymentTokenFallback?: GasPaymentTokenFallback;
   payTokenFeeToken?: PayTokenFeeToken;
   isGasPaymentTokenSpentFirst?: boolean;
+  classicTokenPermits?: SignedTokenPermit[];
 }): ExpressOrdersParamsResult {
   const { chainId } = useChainId();
 
@@ -448,6 +464,14 @@ export function useExpressOrdersParams({
       tokensData: globalExpressParams?.tokensData,
       isGasPaymentTokenSpentFirst,
     });
+  const classicTxnTokenPermits = getRelayTokenPermits({
+    chainId,
+    isGmxAccount,
+    tokenPermits: classicTokenPermits,
+    spentTokenAddresses: Object.keys(payAmounts),
+  });
+  const classicTxnPermitsKey = classicTxnTokenPermits.map((permit) => `${permit.token}:${permit.r}:${permit.s}`).join();
+  const prevClassicTxnPermitsKey = usePrevious(classicTxnPermitsKey);
   const lastClassicTxnCostRef = useRef<WalletClassicTxnCost>();
   const { data: classicTxnCost } = useThrottledAsync(
     async ({ params: p }) => {
@@ -456,19 +480,35 @@ export function useExpressOrdersParams({
       return getNextWalletClassicTxnCost(lastClassicTxnCostRef.current, {
         chainId: p.chainId,
         account: p.account,
+        permitsKey: p.permitsKey,
         cost,
       });
     },
     {
       params:
-        isClassicTxnCostNeeded && account && orderParams ? { chainId, account, batchParams: orderParams } : undefined,
-      forceRecalculate,
+        isClassicTxnCostNeeded && account && orderParams
+          ? {
+              chainId,
+              account,
+              batchParams: orderParams,
+              tokenPermits: classicTxnTokenPermits,
+              permitsKey: classicTxnPermitsKey,
+            }
+          : undefined,
+      forceRecalculate: forceRecalculate || classicTxnPermitsKey !== prevClassicTxnPermitsKey,
     }
   );
   lastClassicTxnCostRef.current = classicTxnCost;
   const resultWithClassicTxnCost = useMemo(
-    () => getWithWalletClassicTxnCost(result, { isNeeded: isClassicTxnCostNeeded, classicTxnCost, chainId, account }),
-    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account]
+    () =>
+      getWithWalletClassicTxnCost(result, {
+        isNeeded: isClassicTxnCostNeeded,
+        classicTxnCost,
+        chainId,
+        account,
+        permitsKey: classicTxnPermitsKey,
+      }),
+    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account, classicTxnPermitsKey]
   );
 
   useEffect(() => recordExpressParams(result.expressParams), [recordExpressParams, result.expressParams]);
