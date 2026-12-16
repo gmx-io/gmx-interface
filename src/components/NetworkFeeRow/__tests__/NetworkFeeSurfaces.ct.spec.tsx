@@ -1,9 +1,13 @@
 import type { Locator } from "@playwright/experimental-ct-core";
 import { test, expect } from "@playwright/experimental-ct-react";
+import { decodeFunctionData, isHex } from "viem";
 
 import { hashString, MOCK_ACCOUNT_PRIVATE_KEY, MockChain } from "domain/testUtils/rpc/mockChain";
 import { collectRpcHoles, installRpcResponder } from "domain/testUtils/rpc/playwrightAdapter";
 import { getDataQALocator } from "lib/__tests__/testUtils";
+import { BREAKPOINTS } from "lib/breakpoints";
+import { getAbi } from "sdk/abis/getAbi";
+import { ARBITRUM } from "sdk/configs/chains";
 
 import { NetworkFeeSurfaceStory, type BalanceShape } from "./NetworkFeeSurfaces.ct.stories";
 
@@ -373,6 +377,351 @@ test.describe("Network fee row: token, USD and paying balance (FEDEV-4282)", () 
         .locator("..");
       await expect(networkFeeLine).toContainText(/-[\d.,<]+\sETH\s\(-\$\s?[\d.,<]+\)/, { timeout: 20_000 });
       await expect(sourceIcon(networkFeeLine, "Wallet")).toBeVisible();
+    });
+
+    test("a rejected first wallet prompt leaves the order open for both Update and Enter", async ({ mount, page }) => {
+      const chain = createChain();
+      chain.rejectSendTransaction = true;
+      chain.rejectMessageSign = true;
+      chain.rejectTypedDataSign = true;
+      await installRpcResponder(page, chain);
+      await mount(<NetworkFeeSurfaceStory surface="orderEditor" />);
+      await page.locator(getDataQALocator("open-order-editor")).click();
+
+      const trigger = page.locator(getDataQALocator("trigger-price-input-input"));
+      const update = page.getByRole("button", { name: /^Update /i });
+      await expect(async () => {
+        await page.locator(getDataQALocator("amount-input-input")).fill("2000");
+        await trigger.fill("1700");
+        await expect(update).toBeEnabled();
+      }).toPass();
+
+      const rejectedWalletRequests = () =>
+        chain.rpcLog.filter(
+          (entry) => entry.method === "eth_sendTransaction" && entry.error === "User rejected the request."
+        );
+      await update.click();
+      await expect.poll(rejectedWalletRequests).toHaveLength(1);
+      await expect(update).toBeEnabled();
+      await expect(trigger).toHaveValue("1700");
+      await trigger.press("Enter");
+      await expect.poll(rejectedWalletRequests).toHaveLength(2);
+      await expect(update).toBeEnabled();
+      await expect(trigger).toHaveValue("1700");
+      expect(chain.sentTransactions).toHaveLength(0);
+    });
+
+    test("a responsive remount retains the Classic wallet request; an old rejection cannot unlock another draft", async ({
+      mount,
+      page,
+    }) => {
+      const chain = createChain();
+      chain.rejectSendTransaction = chain.rejectMessageSign = chain.rejectTypedDataSign = true;
+      const handle = chain.handle.bind(chain);
+      const prompts: (() => void)[] = [];
+      chain.handle = async (id, req) => {
+        if (req.method === "eth_sendTransaction") {
+          const gate = Promise.withResolvers<void>();
+          prompts.push(gate.resolve);
+          await gate.promise;
+        }
+        return handle(id, req);
+      };
+      await installRpcResponder(page, chain);
+      await page.setViewportSize({ width: BREAKPOINTS.tablet + 1, height: 900 });
+      await mount(<NetworkFeeSurfaceStory surface="responsiveOrderEditor" />);
+      await page.locator(getDataQALocator("open-order-editor")).click();
+      const trigger = page.locator(getDataQALocator("trigger-price-input-input"));
+      const size = page.locator(getDataQALocator("amount-input-input"));
+      const update = page.getByRole("button", { name: /^Update /i });
+      const busy = page.getByRole("button", { name: /Updating order/i });
+      const edit = async () => {
+        await expect(async () => {
+          await size.fill("2000");
+          await trigger.fill("1700");
+          await expect(update).toBeEnabled();
+        }).toPass();
+      };
+      try {
+        await edit();
+        const desktopInput = await trigger.elementHandle();
+        await update.click();
+        await expect.poll(() => prompts.length).toBe(1);
+        await page.setViewportSize({ width: BREAKPOINTS.tablet, height: 900 });
+        await expect(page.locator(getDataQALocator("trade-table-small"))).toHaveCount(1);
+        await expect.poll(() => desktopInput!.evaluate((input) => input.isConnected)).toBe(false);
+        await expect(trigger).toHaveValue("1700");
+        await expect(size).toHaveValue("2000");
+        await trigger.press("Enter");
+        await expect(busy).toBeDisabled();
+        expect(prompts).toHaveLength(1);
+
+        prompts[0]();
+        await expect(update).toBeEnabled();
+        await trigger.press("Enter");
+        await expect.poll(() => prompts.length).toBe(2);
+        await trigger.press("Escape");
+        await expect(trigger).toHaveCount(0);
+        await page.getByRole("button", { name: "Open other order" }).click();
+        await edit();
+        await update.click();
+        await expect.poll(() => prompts.length).toBe(3);
+        prompts[1]();
+        await expect
+          .poll(() => chain.rpcLog.filter((e) => e.method === "eth_sendTransaction" && e.error).length)
+          .toBe(2);
+        await trigger.press("Enter");
+        await expect(busy).toBeDisabled();
+        prompts[2]();
+        await expect(update).toBeEnabled();
+        expect(prompts).toHaveLength(3);
+        expect(chain.sentTransactions).toHaveLength(0);
+      } finally {
+        prompts.forEach((resume) => resume());
+      }
+    });
+
+    for (const replacement of ["none", "same order reopened", "different order"] as const) {
+      test(`Classic approval after responsive remount dismisses only the submitted draft: ${replacement}`, async ({
+        mount,
+        page,
+      }) => {
+        const chain = createChain();
+        chain.rejectMessageSign = chain.rejectTypedDataSign = true;
+        const wallet = Promise.withResolvers<void>();
+        const handle = chain.handle.bind(chain);
+        let requests = 0;
+        chain.handle = async (id, req) => {
+          if (req.method === "eth_sendTransaction") {
+            requests++;
+            await wallet.promise;
+          }
+          return handle(id, req);
+        };
+        await installRpcResponder(page, chain);
+        await page.setViewportSize({ width: BREAKPOINTS.tablet + 1, height: 900 });
+        await mount(<NetworkFeeSurfaceStory surface="responsiveOrderEditor" />);
+        const open = page.locator(getDataQALocator("open-order-editor"));
+        const trigger = page.locator(getDataQALocator("trigger-price-input-input"));
+        const size = page.locator(getDataQALocator("amount-input-input"));
+        const update = page.getByRole("button", { name: /^Update /i });
+        try {
+          await open.click();
+          await expect(async () => {
+            await size.fill("2000");
+            await trigger.fill("1700");
+            await expect(update).toBeEnabled();
+          }).toPass();
+          const oldInput = await trigger.elementHandle();
+          await update.click();
+          await expect.poll(() => requests).toBe(1);
+          await page.setViewportSize({ width: BREAKPOINTS.tablet, height: 900 });
+          await expect(page.locator(getDataQALocator("trade-table-small"))).toHaveCount(1);
+          await expect.poll(() => oldInput!.evaluate((input) => input.isConnected)).toBe(false);
+          await expect(page.getByRole("button", { name: /Updating order/i })).toBeDisabled();
+          await trigger.press("Enter");
+          if (replacement !== "none") {
+            await trigger.press("Escape");
+            await expect(trigger).toHaveCount(0);
+            await (
+              replacement === "same order reopened" ? open : page.getByRole("button", { name: "Open other order" })
+            ).click();
+            await trigger.fill("1750");
+            await expect(update).toBeEnabled();
+          }
+          // The offline MockChain accepts the held request. Receipt polling begins only after the actual Sent callback.
+          wallet.resolve();
+          await expect
+            .poll(() => chain.rpcLog.some((entry) => entry.method === "eth_getTransactionReceipt" && !entry.error))
+            .toBe(true);
+          if (replacement === "none") {
+            await expect(trigger).toHaveCount(0);
+            await page.keyboard.press("Enter");
+          } else {
+            await expect(trigger).toHaveValue("1750");
+            await expect(update).toBeEnabled();
+          }
+          expect(requests).toBe(1);
+          expect(chain.sentTransactions).toHaveLength(1);
+        } finally {
+          wallet.resolve();
+        }
+      });
+    }
+
+    test("a pinned account view never revives or settles the old Classic edit after wallet A → B → A", async ({
+      mount,
+      page,
+    }) => {
+      const chain = createChain();
+      const owner = chain.account;
+      const other = "0x1111111111111111111111111111111111111111";
+      let connected = owner;
+      const handle = chain.handle.bind(chain);
+      const prompts: (() => void)[] = [];
+      chain.rejectMessageSign = chain.rejectTypedDataSign = true;
+      chain.handle = async (id, req) => {
+        if (req.method === "eth_accounts") return [connected];
+        if (req.method === "eth_sendTransaction") {
+          const gate = Promise.withResolvers<void>();
+          prompts.push(gate.resolve);
+          await gate.promise;
+        }
+        return handle(id, req);
+      };
+      await installRpcResponder(page, chain);
+      await mount(<NetworkFeeSurfaceStory surface="pinnedAccountOrderEditor" />);
+      const path = page.locator(getDataQALocator("pinned-editor-path"));
+      const viewed = page.locator(getDataQALocator("viewed-editor-account"));
+      const wallet = page.locator(getDataQALocator("connected-editor-account"));
+      const trigger = page.locator(getDataQALocator("trigger-price-input-input"));
+      const update = page.getByRole("button", { name: /^Update /i });
+      const busy = page.getByRole("button", { name: /Updating order/i });
+      try {
+        await expect(path).toHaveText(`/traders/${owner}`);
+        await expect(viewed).toHaveText(owner);
+        await expect(wallet).toHaveText(owner);
+        await page.locator(getDataQALocator("open-order-editor")).click();
+        await expect(async () => {
+          await page.locator(getDataQALocator("amount-input-input")).fill("2000");
+          await trigger.fill("1700");
+          await expect(update).toBeEnabled();
+        }).toPass();
+        await update.click();
+        await expect.poll(() => prompts.length).toBe(1);
+
+        connected = other;
+        await page.locator(getDataQALocator("other-editor-wallet")).dispatchEvent("click");
+        await expect(wallet).toHaveText(other);
+        await expect(viewed).toHaveText(owner);
+        await expect(trigger).toHaveValue(/^1,?800(?:\.0+)?$/);
+        await expect(busy).toHaveCount(0);
+        await trigger.fill("1725");
+        await trigger.press("Enter");
+
+        connected = owner;
+        await page.locator(getDataQALocator("owner-editor-wallet")).dispatchEvent("click");
+        await expect(wallet).toHaveText(owner);
+        await expect(viewed).toHaveText(owner);
+        await expect(path).toHaveText(`/traders/${owner}`);
+        await expect(trigger).toHaveValue(/^1,?800(?:\.0+)?$/);
+        expect(prompts).toHaveLength(1);
+        await trigger.fill("1750");
+        await expect(update).toBeEnabled();
+        await update.click();
+        await expect.poll(() => prompts.length).toBe(2);
+
+        prompts[0]();
+        await expect
+          .poll(() => chain.rpcLog.some((entry) => entry.method === "eth_getTransactionReceipt" && !entry.error))
+          .toBe(true);
+        await expect(trigger).toHaveValue("1750");
+        await expect(busy).toBeDisabled();
+        await trigger.press("Enter");
+        expect(prompts).toHaveLength(2);
+        chain.rejectSendTransaction = true;
+        prompts[1]();
+        await expect(update).toBeEnabled();
+        await expect(trigger).toHaveValue("1750");
+        expect(chain.sentTransactions).toHaveLength(1);
+        expect(prompts).toHaveLength(2);
+      } finally {
+        prompts.forEach((resume) => resume());
+      }
+    });
+
+    for (const transition of ["responsive remount", "pinned wallet round trip"] as const) {
+      test(`Classic protection price on the actual update after a ${transition}`, async ({ mount, page }) => {
+        const chain = createChain();
+        chain.rejectTypedDataSign = chain.rejectMessageSign = true;
+        const handle = chain.handle.bind(chain);
+        let connected = chain.account;
+        chain.handle = (id, req) => (req.method === "eth_accounts" ? Promise.resolve([connected]) : handle(id, req));
+        await installRpcResponder(page, chain);
+        await page.setViewportSize({ width: BREAKPOINTS.tablet + 1, height: 900 });
+        const responsive = transition === "responsive remount";
+        await mount(
+          <NetworkFeeSurfaceStory
+            surface={responsive ? "responsiveOrderEditor" : "pinnedAccountOrderEditor"}
+            enableEditorPriceImpact
+          />
+        );
+        await page.locator(getDataQALocator("open-order-editor")).click();
+        const trigger = page.locator(getDataQALocator("trigger-price-input-input"));
+        const impact = page.getByText("Acceptable price impact", { exact: true }).locator("..").locator("input");
+        const update = page.getByRole("button", { name: /^Update /i });
+        await trigger.fill("1750");
+        await impact.fill("1.25");
+        await expect(impact).toHaveValue("1.25");
+        if (responsive) {
+          const previous = await trigger.elementHandle();
+          await page.setViewportSize({ width: BREAKPOINTS.tablet, height: 900 });
+          await expect(page.locator(getDataQALocator("trade-table-small"))).toHaveCount(1);
+          await expect.poll(() => previous!.evaluate((input) => input.isConnected)).toBe(false);
+          await expect(impact).toHaveValue("1.25");
+        } else {
+          const wallet = page.locator(getDataQALocator("connected-editor-account"));
+          const path = page.locator(getDataQALocator("pinned-editor-path"));
+          connected = "0x1111111111111111111111111111111111111111";
+          await page.locator(getDataQALocator("other-editor-wallet")).dispatchEvent("click");
+          await expect(wallet).toHaveText(connected);
+          await expect(path).toHaveText(`/traders/${chain.account}`);
+          connected = chain.account;
+          await page.locator(getDataQALocator("owner-editor-wallet")).dispatchEvent("click");
+          await expect(wallet).toHaveText(connected);
+          await expect(trigger).toHaveValue(/^1,?800(?:\.0+)?$/);
+        }
+        // After the transition, change only the trigger; decode the actual Classic wallet request.
+        await trigger.fill("1700");
+        await expect(update).toBeEnabled();
+        await update.click();
+        await expect.poll(() => chain.sentTransactions.length).toBe(1);
+        const { data } = chain.sentTransactions[0];
+        if (!isHex(data)) throw new Error("Expected wallet calldata");
+        const abi = getAbi(ARBITRUM, "ExchangeRouter");
+        const batch = decodeFunctionData({ abi, data });
+        if (batch.functionName !== "multicall") throw new Error("Expected an ExchangeRouter multicall");
+        const updates = batch.args[0].flatMap((data) => {
+          const call = decodeFunctionData({ abi, data });
+          return call.functionName === "updateOrder" ? [[call.args[1], call.args[2], call.args[3]]] : [];
+        });
+        // Stored $1,900/$1,800 gives 555 bps (floor). Custom 125 bps vs stored 555 bps,
+        // applied to $1,700, gives $1,721.25 vs $1,794.35 at 12 contract-price decimals.
+        expect(updates).toEqual([
+          [2000n * 10n ** 30n, responsive ? 1_721_250_000_000_000n : 1_794_350_000_000_000n, 1700n * 10n ** 12n],
+        ]);
+      });
+    }
+
+    test("one-click dismisses the editor while its single subaccount request is still pending", async ({
+      mount,
+      page,
+    }) => {
+      const chain = createChain();
+      chain.rejectSendTransaction = true;
+      chain.rejectMessageSign = true;
+      chain.rejectTypedDataSign = true;
+      await installRpcResponder(page, chain);
+      await mount(<NetworkFeeSurfaceStory surface="orderEditor" express holdEditorOneClickRequest />);
+      const open = page.locator(getDataQALocator("open-order-editor"));
+      await open.click();
+      const trigger = page.locator(getDataQALocator("trigger-price-input-input"));
+      const update = page.getByRole("button", { name: /^Update /i });
+      await expect(async () => {
+        await page.locator(getDataQALocator("amount-input-input")).fill("2000");
+        await trigger.fill("1700");
+        await expect(update).toBeEnabled();
+      }).toPass();
+      await update.click();
+
+      const reject = page.getByRole("button", { name: "Reject held one-click request (1)" });
+      await expect(reject).toBeEnabled();
+      await expect(trigger).toHaveCount(0);
+      await reject.click();
+      await expect(reject).toBeDisabled();
+      await open.click();
+      await expect(trigger).toBeVisible();
+      expect(chain.sentTransactions).toHaveLength(0);
     });
 
     test("GMX Account without the gas token: the update is blocked and the banner offers a deposit of that token (FEDEV-3924)", async ({

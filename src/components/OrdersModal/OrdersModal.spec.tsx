@@ -1,12 +1,18 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
+import { zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import type { OrderStatuses, PendingOrderData, RelayTaskStatus } from "context/SyntheticsEvents/types";
+import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
+import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHistory/orderStatusesBackfill";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
+import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
+import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
 import { expandDecimals } from "lib/numbers";
 import { StatusCode } from "sdk/utils/express";
@@ -23,6 +29,12 @@ const state = vi.hoisted(() => ({
   isMobile: false,
   editingOrder: vi.fn(),
   cancelOrder: vi.fn(),
+  send: vi.fn(),
+  estimate: vi.fn(),
+  makeCallback: vi.fn(),
+  toast: vi.fn(),
+  evmWallet: true,
+  networkId: 42161,
   setBatches: (update: (batches: PendingTpSlOrderBatch[]) => PendingTpSlOrderBatch[]) => {
     state.batches = update(state.batches);
   },
@@ -56,11 +68,23 @@ vi.mock("context/SyntheticsStateContext/hooks/orderHooks", () => ({
   usePositionOrdersWithErrors: () => Object.values(state.orders ?? {}).map((order) => ({ order })),
   useCancelOrder: () => [false, state.cancelOrder],
 }));
-vi.mock("domain/synthetics/orders/useOrderTxnCallbacks", () => ({
-  useOrderTxnCallbacks: () => ({ makeOrderTxnCallback: vi.fn() }),
+vi.mock("domain/synthetics/orders/useOrderTxnSender", () => ({
+  useOrderTxnSender: () => ({ sendOrderTxn: state.send, makeOrderTxnCallback: state.makeCallback }),
 }));
-vi.mock("lib/rpc", async (importOriginal) => ({ ...(await importOriginal<object>()), useJsonRpcProvider: () => ({}) }));
-vi.mock("lib/wallets/useEthersSigner", () => ({ useEthersSigner: () => undefined }));
+vi.mock("domain/synthetics/express/useOrdersActionExpressParams", () => ({
+  useEstimateOrdersActionExpressParams: () => state.estimate,
+}));
+vi.mock("lib/chains", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChainId: () => ({ chainId: 42161, networkId: state.networkId, srcChainId: undefined }),
+}));
+vi.mock("domain/synthetics/orders/EvmOrderTxnSenderProvider", () => ({
+  useEvmOrderTxnSenderContext: () =>
+    state.evmWallet ? { signer: { address: position.account }, provider: {} } : undefined,
+}));
+vi.mock("lib/helperToast", () => ({
+  helperToast: { error: state.toast, success: vi.fn(), info: vi.fn() },
+}));
 vi.mock("lib/useBreakpoints", () => ({ useBreakpoints: () => ({ isTablet: state.isMobile }) }));
 vi.mock("components/Modal/Modal", () => ({
   default: ({ isVisible, children }: { isVisible: boolean; children: ReactNode }) =>
@@ -148,9 +172,140 @@ beforeEach(() => {
   state.orders = {};
   state.orderStatuses = {};
   state.relayTaskStatuses = {};
+  state.evmWallet = true;
+  state.networkId = ARBITRUM;
+  state.estimate.mockReset().mockResolvedValue({ isGmxAccount: false, expressParams: undefined });
+  state.makeCallback.mockReset().mockImplementation(() => ({
+    network: state.networkId === ARBITRUM ? "evm" : "solana",
+    callback: vi.fn(),
+  }));
+  state.send.mockReset();
   vi.clearAllMocks();
 });
 afterEach(cleanup);
+
+describe("release cancel hook through the selected sender", () => {
+  it("sends one Classic cancellation and passes the EVM receipt waiter through", async () => {
+    const order = confirmed("first");
+    const wait = vi.fn().mockResolvedValue({ status: "success" });
+    state.send.mockResolvedValue({ sentEntries: [{ list: OrderBatchEntryList.Cancel, index: 0 }], wait });
+    const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+    const onDeselect = vi.fn();
+    const sent = await result.current({ orders: [order], collateralSymbol: "USDC", onDeselect });
+    expect(state.send).toHaveBeenCalledTimes(1);
+    expect(state.makeCallback).toHaveBeenCalledWith({ actionName: "Cancel Order", collateralSymbol: "USDC" });
+    expect(state.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBatch: expect.objectContaining({
+          origin: OrderTxnOrigin.Cancel,
+          cancelOrderParams: [expect.objectContaining({ orderKey: "first" })],
+        }),
+        callback: state.makeCallback.mock.results[0].value,
+        expressParams: undefined,
+      })
+    );
+    expect(onDeselect).toHaveBeenCalledTimes(1);
+    expect(sent?.wait).toBe(wait);
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it("only EVM's rejected single-row attempt runs its release selection cleanup", async () => {
+    const onDeselect = vi.fn();
+    const refused = new Error("Request rejected");
+    state.send.mockRejectedValue(refused);
+    const { result, rerender } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+    const orders = [confirmed("current")];
+    await expect(result.current({ orders, collateralSymbol: undefined, onDeselect })).rejects.toBe(refused);
+    expect(onDeselect).toHaveBeenCalledTimes(1);
+    state.evmWallet = false;
+    state.networkId = SOLANA_NETWORK_ID;
+    rerender();
+    await expect(result.current({ orders, collateralSymbol: undefined, onDeselect })).rejects.toBe(refused);
+    expect(onDeselect).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks an outdated EVM list/chart action before quoting, but does not impose that guard on modal cancel-all", async () => {
+    const orders = [confirmed("current")];
+    state.send.mockResolvedValue({ sentEntries: [{ list: OrderBatchEntryList.Cancel, index: 0 }], wait: vi.fn() });
+    const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+    await result.current({ orders, collateralSymbol: undefined, blockOutdatedEvmUi: true });
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    expect(state.estimate).not.toHaveBeenCalled();
+    expect(state.send).not.toHaveBeenCalled();
+    await result.current({ orders, collateralSymbol: undefined });
+    expect(state.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("quotes and sends one 1CT batch for a selected TWAP plus a normal order, preserving each payout", async () => {
+    const [first, second, last] = ["first", "second", "last"].map((key, index) => ({
+      ...confirmed(key),
+      receiver: position.account,
+      cancellationReceiver: index === 1 ? position.account : zeroAddress,
+      callbackContract: zeroAddress,
+    }));
+    const orders = [
+      { ...first, key: "parent", isTwap: true as const, orders: [first, second], twapId: "twap", numberOfParts: 2 },
+      last,
+    ];
+    const cancels = [first, second, last].map(({ key, receiver, cancellationReceiver, callbackContract }) => ({
+      orderKey: key,
+      receiver,
+      cancellationReceiver,
+      callbackContract,
+    }));
+    const expressParams = { subaccount: createMockSubaccount(), gasPaymentValidations: { isValid: true } };
+    state.estimate.mockResolvedValue({ isGmxAccount: true, expressParams });
+    state.send.mockResolvedValue({
+      sentEntries: [0, 1, 2].map((index) => ({ list: OrderBatchEntryList.Cancel, index })),
+      wait: vi.fn(),
+    });
+    const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+    const resultForSelection = await result.current({ orders, collateralSymbol: undefined });
+    expect(resultForSelection?.sentEntries).toHaveLength(3);
+    expect(state.estimate).toHaveBeenCalledTimes(1);
+    const encoded = { createOrderParams: [], updateOrderParams: [], cancelOrderParams: cancels };
+    expect(state.estimate).toHaveBeenCalledWith(expect.objectContaining({ orders, batchParams: encoded }));
+    expect(state.send).toHaveBeenCalledTimes(1);
+    expect(state.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expressParams,
+        isGmxAccount: true,
+        orderBatch: expect.objectContaining({ cancelOrderParams: cancels, evmTxnParams: encoded }),
+      })
+    );
+  });
+
+  it("needs no EVM signer or quote for a partial Solana cancel and never claims the refused entry", async () => {
+    state.networkId = SOLANA_NETWORK_ID;
+    state.evmWallet = false;
+    const orders = ["sendable", "gone"].map((key) => ({
+      ...confirmed(key),
+      marketInfo: { ...position.marketInfo!, tradeMath: "gmsol" as const },
+    }));
+    const sentEntries = [{ list: OrderBatchEntryList.Cancel, index: 0 }];
+    const wait = vi.fn().mockResolvedValue({ status: "failed" });
+    state.send.mockResolvedValue({ sentEntries, wait });
+    const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+    const onDeselect = vi.fn();
+    const sent = await result.current({ orders, collateralSymbol: undefined, blockOutdatedEvmUi: true, onDeselect });
+    expect(state.toast).not.toHaveBeenCalled();
+    expect(state.estimate).not.toHaveBeenCalled();
+    expect(state.send).toHaveBeenCalledTimes(1);
+    expect(state.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBatch: expect.objectContaining({
+          evmTxnParams: undefined,
+          cancelOrderParams: [
+            expect.objectContaining({ orderKey: "sendable" }),
+            expect.objectContaining({ orderKey: "gone" }),
+          ],
+        }),
+      })
+    );
+    expect(sent).toEqual({ sentEntries, wait });
+    expect(onDeselect).not.toHaveBeenCalled();
+  });
+});
 
 describe.each([false, true])("orders modal (mobile: %s)", (isMobile) => {
   beforeEach(() => {
@@ -210,6 +365,24 @@ describe.each([false, true])("orders modal (mobile: %s)", (isMobile) => {
     expect(state.editingOrder).toHaveBeenCalledWith({ orderKey: "existing", source: "OrdersModal" });
     fireEvent.click(cancelButton);
     expect(state.cancelOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends Cancel all once for the displayed tab and keeps pending rows until data changes", async () => {
+    state.orders = { existing: confirmed("existing"), stop: confirmed("stop", sl) };
+    state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+    const setIsVisible = vi.fn();
+    const view = render(modal({ setIsVisible }));
+    fireEvent.click(view.getByRole("button", { name: /Take-Profit/ }));
+    fireEvent.click(view.getByRole("button", { name: "Cancel all" }));
+    await waitFor(() => expect(state.send).toHaveBeenCalledTimes(1));
+    expect(state.send.mock.calls[0][0].orderBatch.cancelOrderParams).toMatchObject([{ orderKey: "existing" }]);
+    expect(setIsVisible).not.toHaveBeenCalled();
+    expect(view.getByRole("status")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Cancel all" })).toBeTruthy();
+    state.orders = { stop: confirmed("stop", sl) };
+    view.rerender(modal({ setIsVisible }));
+    expect(view.queryByRole("button", { name: "Cancel all" })).toBeNull();
+    expect(view.getByRole("status")).toBeTruthy();
   });
 
   it("waits for fetched data, then replaces each row and unlocks Add TP/SL", () => {

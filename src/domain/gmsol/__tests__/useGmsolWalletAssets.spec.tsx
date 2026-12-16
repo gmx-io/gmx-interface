@@ -16,7 +16,12 @@ import { getSolanaBalancesKey } from "../useGmsolWalletBalances";
 const source = vi.hoisted(() => ({ balances: vi.fn(), prices: vi.fn(), networkId: -501 }));
 
 vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: source.networkId }) }));
-vi.mock("lib/solana/balances", () => ({ fetchSolanaBalances: source.balances }));
+vi.mock("lib/solana/balances", () => ({
+  fetchSolanaWalletState: async (...args: unknown[]) => ({
+    balances: await source.balances(...args),
+    initializedTokenMints: [],
+  }),
+}));
 vi.mock("lib/oracleKeeperFetcher", () => ({
   useOracleKeeperFetcher: () => ({ url: "https://keeper", fetchTickers: source.prices }),
 }));

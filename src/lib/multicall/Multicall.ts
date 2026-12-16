@@ -23,6 +23,7 @@ import { _debugMulticall, type MulticallDebugEventType, type MulticallDebugState
 import { isContractRevert } from "./utils";
 
 export const MAX_PRIMARY_TIMEOUT = 20_000;
+const MULTICALL_TIMEOUT_ERROR = "multicall timeout";
 
 export class Multicall {
   static instances: {
@@ -67,7 +68,8 @@ export class Multicall {
     providerUrls: CurrentRpcEndpoints,
     request: MulticallRequestConfig<any>,
     isLargeAccount: boolean,
-    debugState?: MulticallDebugState
+    debugState?: MulticallDebugState,
+    signal?: AbortSignal
   ) {
     const originalKeys: {
       contractKey: string;
@@ -221,6 +223,8 @@ export class Multicall {
     return withFallback({
       endpoints: [providerUrl, ...providerUrls.fallbacks],
       fn: async (providerUrl: string, { isLastAttempt }) => {
+        signal?.throwIfAborted();
+
         const isFallback = providerUrl !== providerUrls.primary;
 
         const rpcProviderName = getProviderNameFromUrl(providerUrl);
@@ -239,6 +243,7 @@ export class Multicall {
         const debugShouldTimeout = !isFallback && isWebWorker && debugState?.triggerPrimaryTimeoutInWorker;
 
         const timeoutController = new AbortController();
+        signal?.addEventListener("abort", () => timeoutController.abort(), { once: true });
 
         const batchSize =
           typeof BATCH_CONFIGS[this.chainId]?.client?.multicall === "object"
@@ -280,11 +285,6 @@ export class Multicall {
           sleepWithSignal(debugShouldTimeout ? 100 : MAX_PRIMARY_TIMEOUT, timeoutController.signal).then(() => {
             sendDebugEvent("primary-timeout", { providerUrl });
 
-            emitReportEndpointFailure({
-              endpoint: providerUrl,
-              trackerKey: providerUrls.trackerKey,
-            });
-
             sendCounterEvent("timeout", {
               requestType: isFallback ? "retry" : "initial",
               rpcProvider: rpcProviderName,
@@ -299,18 +299,17 @@ export class Multicall {
                   isInMainThread: !isWebWorker,
                   requestType: isFallback ? "retry" : "initial",
                   rpcProvider: rpcProviderName,
-                  errorMessage: "multicall timeout",
+                  errorMessage: MULTICALL_TIMEOUT_ERROR,
                 },
               });
             }
 
-            return Promise.reject(new Error("multicall timeout"));
+            return Promise.reject(new Error(MULTICALL_TIMEOUT_ERROR));
           }),
           executeCalls(),
         ])
+          .finally(() => timeoutController.abort())
           .then((response) => {
-            timeoutController.abort();
-
             sendTiming({
               time: Math.round(performance.now() - durationStart),
               requestType: isFallback ? "retry" : "initial",
@@ -343,6 +342,11 @@ export class Multicall {
             }
           })
           .catch((_viemError) => {
+            // Nobody waits for a cancelled request, so it must not report metrics or endpoint failures
+            if (signal?.aborted) {
+              throw _viemError;
+            }
+
             const e = Object.assign(new Error(_viemError.message.slice(0, 150)), { cause: _viemError });
 
             if (isLastAttempt && !isWebWorker) {
@@ -354,7 +358,7 @@ export class Multicall {
               console.groupEnd();
             }
 
-            const isTimeoutError = _viemError.message === "multicall timeout";
+            const isTimeoutError = _viemError.message === MULTICALL_TIMEOUT_ERROR;
 
             if (!isTimeoutError) {
               if (isLastAttempt) {

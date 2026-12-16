@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { chooseSuitableMarket } from "domain/synthetics/markets/chooseSuitableMarket";
 import type { PositionInfo, PositionsInfoData } from "domain/synthetics/positions";
+import { MOCK_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
+import { ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS } from "domain/testUtils/mockTokens";
+import { expandDecimals } from "lib/numbers";
+import { OrderType, type PositionOrderInfo } from "sdk/utils/orders/types";
 import { TradeType } from "sdk/utils/trade/types";
 
 type Input = Parameters<typeof chooseSuitableMarket>[0];
@@ -142,6 +146,28 @@ describe("chooseSuitableMarket", () => {
     };
 
     describe("1. existing position or order wins", () => {
+      it("selects the position collateral of a long limit order paid with a different token TRD-293", () => {
+        const order = {
+          orderType: OrderType.LimitIncrease,
+          isLong: true,
+          sizeDeltaUsd: expandDecimals(1000, 30),
+          marketAddress: MOCK_MARKET_ADDRESS,
+          indexToken: ETH_TOKEN,
+          initialCollateralTokenAddress: USDC_ADDRESS,
+          swapPath: [MOCK_MARKET_ADDRESS],
+          targetCollateralToken: ETH_TOKEN,
+        } as PositionOrderInfo;
+
+        const result = chooseSuitableMarket({
+          indexTokenAddress: ETH_ADDRESS,
+          preferredTradeType: TradeType.Long,
+          positionsInfo: {},
+          ordersInfo: { limit: order },
+        });
+
+        expect(result?.collateralTokenAddress).toBe(ETH_ADDRESS);
+      });
+
       it("should choose the pool with an existing position over the remembered selection", () => {
         const result = chooseSuitableMarket({
           ...baseInput,

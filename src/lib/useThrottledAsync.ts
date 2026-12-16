@@ -20,6 +20,14 @@ export type AsyncResult<T> = {
 
 const RETRY_SYMBOL = Symbol("retry");
 
+const INITIAL_STATE: AsyncResult<never> = {
+  data: undefined,
+  isLoading: false,
+  error: undefined,
+  promise: undefined,
+  lastEstimated: 0,
+};
+
 type RetryResult<T> = {
   retry: typeof RETRY_SYMBOL;
   delay?: number;
@@ -37,6 +45,7 @@ export function useThrottledAsync<T, D extends object>(
     throttleMs = 5000,
     forceRecalculate = false,
     resetOnForceRecalculate = false,
+    resetWithoutParams = false,
     withLoading = false,
     leading = true,
     trailing = false,
@@ -45,18 +54,13 @@ export function useThrottledAsync<T, D extends object>(
     throttleMs?: number;
     forceRecalculate?: boolean;
     resetOnForceRecalculate?: boolean;
+    resetWithoutParams?: boolean;
     withLoading?: boolean;
     leading?: boolean;
     trailing?: boolean;
   }
 ) {
-  const [state, setState] = useState<AsyncResult<T>>({
-    data: undefined,
-    isLoading: false,
-    error: undefined,
-    promise: undefined,
-    lastEstimated: 0,
-  });
+  const [state, setState] = useState<AsyncResult<T>>(INITIAL_STATE);
 
   const [dynamicThrottleMs, setDynamicThrottleMs] = useState(throttleMs);
 
@@ -67,6 +71,7 @@ export function useThrottledAsync<T, D extends object>(
   const throttledFnRef = useRef<ReturnType<typeof throttle>>();
 
   const isRetryRef = useRef(false);
+  const resetCountRef = useRef(0);
 
   useEffect(() => {
     setDynamicThrottleMs(throttleMs);
@@ -74,6 +79,8 @@ export function useThrottledAsync<T, D extends object>(
 
   useEffect(() => {
     latestHandlerRef.current = async (args: D) => {
+      const resetCount = resetCountRef.current;
+
       if (isRetryRef.current) {
         setDynamicThrottleMs(throttleMs);
         isRetryRef.current = false;
@@ -96,6 +103,10 @@ export function useThrottledAsync<T, D extends object>(
 
         const result = await estimatorPromise;
 
+        if (resetCount !== resetCountRef.current) {
+          return;
+        }
+
         if (isRetryResult(result)) {
           setDynamicThrottleMs(result.delay ?? 0);
           isRetryRef.current = true;
@@ -115,6 +126,10 @@ export function useThrottledAsync<T, D extends object>(
           });
         }
       } catch (error) {
+        if (resetCount !== resetCountRef.current) {
+          return;
+        }
+
         setState((prev) => ({
           ...prev,
           data: undefined,
@@ -135,13 +150,7 @@ export function useThrottledAsync<T, D extends object>(
   useEffect(() => {
     if (forceRecalculate && params) {
       if (resetOnForceRecalculate) {
-        setState({
-          data: undefined,
-          isLoading: false,
-          error: undefined,
-          promise: undefined,
-          lastEstimated: 0,
-        });
+        setState(INITIAL_STATE);
       }
       latestHandlerRef.current?.(params);
     }
@@ -149,11 +158,19 @@ export function useThrottledAsync<T, D extends object>(
 
   useEffect(() => {
     if (!params) {
+      if (resetWithoutParams) {
+        if (trailing) {
+          throttledFnRef.current?.cancel();
+        }
+        resetCountRef.current += 1;
+        setState(INITIAL_STATE);
+      }
+
       return;
     }
 
     throttledFnRef.current?.(params);
-  }, [params]);
+  }, [params, resetWithoutParams, trailing]);
 
   return state;
 }
