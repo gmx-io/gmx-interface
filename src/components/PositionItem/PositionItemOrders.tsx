@@ -145,7 +145,9 @@ function PositionItemOrder({
 
   const orderChange = useOrderChangeUiState(order);
   // plain lines in the slot of order errors: this list sits in a tooltip on desktop
-  const orderChangeLine = orderChange.label ?? orderChange.editDisabledReason ?? orderChange.cancelDisabledReason;
+  const orderChangeLine =
+    orderChange.label ??
+    (orderChange.isLoading ? undefined : orderChange.editDisabledReason ?? orderChange.cancelDisabledReason);
 
   const isDisabled =
     isCancelling || Boolean(disabledCancelMarketOrderMessage) || Boolean(orderChange.cancelDisabledReason);

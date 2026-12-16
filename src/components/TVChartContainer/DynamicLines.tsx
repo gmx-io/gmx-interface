@@ -10,6 +10,7 @@ import {
 import { selectOrdersInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectOrderChangeConfig,
+  selectLoadingOrderKeys,
   selectPendingOrderChanges,
 } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import {
@@ -52,6 +53,7 @@ export function DynamicLines({
   const { pendingOrdersUpdates } = useSyntheticsEvents();
   const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
   const hasOutdatedUi = useHasOutdatedUi();
 
   const onCancelOrder = useCallback(
@@ -116,7 +118,7 @@ export function DynamicLines({
   );
 
   return lines.map(({ updatedAtTime: _, ...line }) => {
-    const hasPendingChange = line.id in pendingOrderChanges;
+    const hasPendingChange = line.id in pendingOrderChanges || loadingOrderKeys.has(line.id);
     const isPaused = (kind: PendingOrderChangeKind.Cancel | PendingOrderChangeKind.Update) =>
       getIsOrderChangePaused({ config: orderChangeConfig, orderType: line.orderType, kind });
 

@@ -1,3 +1,4 @@
+import { t } from "@lingui/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
@@ -22,6 +23,7 @@ import type { OrderInfo } from "sdk/utils/orders/types";
 
 import { selectChainId, selectOrdersInfoData, selectSrcChainId } from "../selectors/globalSelectors";
 import {
+  makeSelectIsOrderChangeLoading,
   makeSelectOrderPendingChange,
   selectMutatePendingOrderChanges,
   selectOrderChangeConfig,
@@ -36,6 +38,8 @@ export type OrderChangeUiState = {
   label: string | undefined;
   // the tooltip of the label, a visible line on mobile
   description: string | undefined;
+  // the pending change is not read yet: edit and cancel wait, without a visible line
+  isLoading: boolean;
   // a disabled edit, cancel or selection explains itself with these
   editDisabledReason: string | undefined;
   cancelDisabledReason: string | undefined;
@@ -70,6 +74,7 @@ function useNowInSeconds(boundaries: number[]) {
 
 export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
   const pendingChange = useSelector(makeSelectOrderPendingChange(order.key));
+  const isLoading = useSelector(makeSelectIsOrderChangeLoading(order.key));
   const config = useSelector(selectOrderChangeConfig);
   const maxOraclePriceAge = config?.maxOraclePriceAge ?? 0n;
   const nowInSeconds = useNowInSeconds(
@@ -94,6 +99,10 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
       return { editDisabledReason: message, cancelDisabledReason: message };
     }
 
+    if (isLoading) {
+      return { editDisabledReason: t`Loading...`, cancelDisabledReason: t`Loading...` };
+    }
+
     const orderTypes =
       "orders" in order && order.isTwap ? order.orders.map((part) => part.orderType) : [order.orderType];
     const orderTypeName = getNameByOrderType(order.orderType, order.isTwap);
@@ -108,7 +117,7 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
         ? getOrderChangePausedMessage({ kind: PendingOrderChangeKind.Cancel, orderTypeName })
         : undefined,
     };
-  }, [config, order, pendingChange]);
+  }, [config, isLoading, order, pendingChange]);
 
   // the app cannot finish a change of a kind it does not know
   const finishLabel =
@@ -140,6 +149,7 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
     status,
     label,
     description,
+    isLoading,
     editDisabledReason,
     cancelDisabledReason,
     finishLabel,

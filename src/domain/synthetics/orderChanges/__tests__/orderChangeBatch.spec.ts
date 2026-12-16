@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { OrderChangeBatchRoute, PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
 import type { OrderChangeConfig, PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import { OrderType } from "sdk/utils/orders/types";
+import type { OrderInfo } from "sdk/utils/orders/types";
 import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 
-import { getOrderChangeBatchError, routeOrderChangeBatch } from "../orderChangeBatch";
+import { getIsOrderCancelBlocked, getOrderChangeBatchError, routeOrderChangeBatch } from "../orderChangeBatch";
 
 const DEPOSIT_KEY = "0x1111111111111111111111111111111111111111111111111111111111111111";
 const MARKET_KEY = "0x2222222222222222222222222222222222222222222222222222222222222222";
@@ -38,6 +39,7 @@ function getError(p: Partial<Parameters<typeof getOrderChangeBatchError>[0]>) {
     config: CONFIG,
     isOrderChangeAvailable: true,
     pendingOrderChanges: {},
+    loadingOrderKeys: new Set(),
     canCreateOrders: true,
     ...p,
   });
@@ -105,6 +107,11 @@ describe("getOrderChangeBatchError", () => {
   it("waits for the delay before a change on a chain with the contracts", () => {
     expect(getError({ config: undefined })).toBe("Loading...");
     expect(getError({ config: undefined, isOrderChangeAvailable: false })).toBeUndefined();
+  });
+
+  it("waits until the pending change of each changed order is read", () => {
+    expect(getError({ loadingOrderKeys: new Set([DEPOSIT_KEY]) })).toBe("Loading...");
+    expect(getError({ loadingOrderKeys: new Set([MARKET_KEY]) })).toBeUndefined();
   });
 
   it("blocks a second change of an order with a pending one, also after the delay is back to 0", () => {
@@ -192,5 +199,32 @@ describe("getOrderChangeBatchError", () => {
 
     expect(getError({ batchParams: mixed, canCreateOrders: true })).toBe("Change these orders one at a time");
     expect(getError({ batchParams: mixed, canCreateOrders: false })).toBeUndefined();
+  });
+});
+
+describe("getIsOrderCancelBlocked", () => {
+  const limit = { key: "0xlimit", orderType: OrderType.LimitDecrease, isTwap: false } as unknown as OrderInfo;
+  const twap = {
+    key: "0xtwap",
+    orderType: OrderType.LimitIncrease,
+    isTwap: true,
+    orders: [
+      { key: "0xpart1", orderType: OrderType.LimitIncrease },
+      { key: "0xpart2", orderType: OrderType.LimitIncrease },
+    ],
+  } as unknown as OrderInfo;
+  const isBlocked = (order: OrderInfo, loadingOrderKeys: string[]) =>
+    getIsOrderCancelBlocked({
+      order,
+      pendingOrderChanges: {},
+      loadingOrderKeys: new Set(loadingOrderKeys),
+      config: CONFIG,
+    });
+
+  it("keeps an order out of select all until its pending change is read, a TWAP until every part is", () => {
+    expect(isBlocked(limit, ["0xlimit"])).toBe(true);
+    expect(isBlocked(limit, ["0xpart1"])).toBe(false);
+    expect(isBlocked(twap, ["0xpart2"])).toBe(true);
+    expect(isBlocked(twap, [])).toBe(false);
   });
 });

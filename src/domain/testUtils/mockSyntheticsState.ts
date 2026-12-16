@@ -106,7 +106,12 @@ export function createMockSyntheticsState(overrides: MockSyntheticsStateOverride
       },
       positionsInfo: { positionsInfoData, isLoading: isPositionsLoading },
       ordersInfo: { ordersInfoData },
-      orderChanges: { config: undefined, pendingOrderChanges: {}, mutatePendingOrderChanges: () => undefined },
+      orderChanges: {
+        config: undefined,
+        pendingOrderChanges: {},
+        loadingOrderKeys: new Set(),
+        mutatePendingOrderChanges: () => undefined,
+      },
       uiFeeFactor,
       proDiscountFactor,
       jitLiquidityData: {},

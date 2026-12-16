@@ -1040,11 +1040,13 @@ function OrderItemSmall({
             )}
           </div>
           {/* the pending reason is the visible line above; a paused type has no line, so it shows here */}
-          {!orderChange.pendingChange && (orderChange.editDisabledReason || orderChange.cancelDisabledReason) && (
-            <div className="mt-8 text-12 text-typography-secondary">
-              {orderChange.editDisabledReason ?? orderChange.cancelDisabledReason}
-            </div>
-          )}
+          {!orderChange.pendingChange &&
+            !orderChange.isLoading &&
+            (orderChange.editDisabledReason || orderChange.cancelDisabledReason) && (
+              <div className="mt-8 text-12 text-typography-secondary">
+                {orderChange.editDisabledReason ?? orderChange.cancelDisabledReason}
+              </div>
+            )}
         </AppCardSection>
       )}
     </AppCard>

@@ -51,6 +51,7 @@ vi.mock("context/SyntheticsStateContext/selectors/orderChangesSelectors", async 
   ...(await importOriginal<object>()),
   selectOrderChangeConfig: () => undefined,
   selectPendingOrderChanges: () => ({}),
+  selectLoadingOrderKeys: () => new Set(),
 }));
 vi.mock("context/SyntheticsStateContext/selectors/settingsSelectors", async (importOriginal) => ({
   ...(await importOriginal<object>()),

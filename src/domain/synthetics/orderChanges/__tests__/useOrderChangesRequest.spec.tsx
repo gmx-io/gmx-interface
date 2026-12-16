@@ -47,8 +47,11 @@ const ORDERS = {
 
 type Storage = Record<string, bigint | boolean>;
 
-/** Runs each multicall request against DataStore values stored by key; a request with a null key reads nothing */
-function mockDataStore(storage: Storage) {
+/**
+ * Runs each multicall request against DataStore values stored by key; a request with a null key reads nothing.
+ * `responses` answers a request by its name instead, e.g. with undefined while it loads
+ */
+function mockDataStore(storage: Storage, responses: Record<string, unknown> = {}, errors: Record<string, Error> = {}) {
   const readKeys: string[] = [];
 
   type Params = {
@@ -64,6 +67,10 @@ function mockDataStore(storage: Storage) {
   ) => {
     if (key === null) {
       return { data: undefined, mutate: vi.fn() };
+    }
+
+    if (_name in responses) {
+      return { data: responses[_name], error: errors[_name], mutate: vi.fn() };
     }
 
     const { dataStore } = request();
@@ -177,6 +184,47 @@ describe("useOrderChangesRequest", () => {
 
     expect(readOrderChanges().pendingOrderChanges).toEqual({});
     expect(readKeys).not.toContain(pendingOrderChangeKey(LIMIT_KEY, "kind"));
+  });
+
+  it("keeps the delayed orders loading until their pending changes are read", () => {
+    const delayedKeys = [LIMIT_KEY, TWAP_PART_KEY];
+
+    mockDataStore({ [ORDER_CHANGE_DELAY_KEY]: 300n }, { useOrderChangeConfig: undefined });
+    expect([...readOrderChanges().loadingOrderKeys].sort()).toEqual(delayedKeys);
+    cleanup();
+
+    mockDataStore({ [ORDER_CHANGE_DELAY_KEY]: 300n }, { usePendingOrderChanges: undefined });
+    expect([...readOrderChanges().loadingOrderKeys].sort()).toEqual(delayedKeys);
+    cleanup();
+
+    // a failed read doesn't lock the orders
+    mockDataStore(
+      { [ORDER_CHANGE_DELAY_KEY]: 300n },
+      { usePendingOrderChanges: undefined },
+      { usePendingOrderChanges: new Error("rpc") }
+    );
+    expect(readOrderChanges().loadingOrderKeys.size).toBe(0);
+    cleanup();
+
+    // the read kept from before the TWAP was created
+    mockDataStore(
+      { [ORDER_CHANGE_DELAY_KEY]: 300n },
+      { usePendingOrderChanges: { changes: {}, orderKeys: [LIMIT_KEY] } }
+    );
+    expect([...readOrderChanges().loadingOrderKeys]).toEqual([TWAP_PART_KEY]);
+    cleanup();
+
+    mockDataStore({ [ORDER_CHANGE_DELAY_KEY]: 300n });
+    expect(readOrderChanges().loadingOrderKeys.size).toBe(0);
+    cleanup();
+
+    // nothing to read while the delay is 0 and no change is stored
+    mockDataStore({});
+    expect(readOrderChanges().loadingOrderKeys.size).toBe(0);
+    cleanup();
+
+    mockDataStore({ [ORDER_CHANGE_DELAY_KEY]: 300n }, { useOrderChangeConfig: undefined });
+    expect(readOrderChanges(ARBITRUM).loadingOrderKeys.size).toBe(0);
   });
 
   it("reads nothing on a chain without the order change contracts", () => {

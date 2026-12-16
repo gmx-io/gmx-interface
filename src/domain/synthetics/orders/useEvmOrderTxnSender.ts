@@ -10,6 +10,7 @@ import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectOrderChangeConfig,
+  selectLoadingOrderKeys,
   selectPendingOrderChanges,
 } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
@@ -56,6 +57,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
   const { makeOrderTxnCallback } = useOrderTxnCallbacks();
   const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
   const isExpressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
   const isOrderChangeAvailable = tryGetContract(chainId, "OrderChangeHandler") !== undefined;
   // The verification-chain round trip replaces the wallet signer, but not the order's owner or settlement network.
@@ -129,6 +131,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
               config: orderChangeConfig,
               isOrderChangeAvailable,
               pendingOrderChanges,
+              loadingOrderKeys,
               // only a relay router creates orders next to a delayed change; Express can still fall back to Classic
               canCreateOrders: isGmxAccount || isExpressOrdersEnabled,
             })
@@ -235,6 +238,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
       isExpressOrdersEnabled,
       isOrderChangeAvailable,
       isWalletOwner,
+      loadingOrderKeys,
       makeOrderTxnCallback,
       matchesWallet,
       orderChangeConfig,

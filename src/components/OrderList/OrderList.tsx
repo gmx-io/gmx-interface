@@ -14,6 +14,7 @@ import {
   selectOrdersInfoError,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
+  selectLoadingOrderKeys,
   selectOrderChangeConfig,
   selectPendingOrderChanges,
 } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
@@ -105,11 +106,15 @@ export function OrderList({
 
   const cancellableOrderKeys = useCancellableOrderKeys(selectedOrdersKeys ?? EMPTY_ARRAY);
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
   const orderChangeConfig = useSelector(selectOrderChangeConfig);
 
   const selectableOrders = useMemo(
-    () => orders.filter((order) => !getIsOrderCancelBlocked({ order, pendingOrderChanges, config: orderChangeConfig })),
-    [orderChangeConfig, orders, pendingOrderChanges]
+    () =>
+      orders.filter(
+        (order) => !getIsOrderCancelBlocked({ order, pendingOrderChanges, loadingOrderKeys, config: orderChangeConfig })
+      ),
+    [loadingOrderKeys, orderChangeConfig, orders, pendingOrderChanges]
   );
 
   const [onlySomeOrdersSelected, areAllOrdersSelected] = useMemo(() => {

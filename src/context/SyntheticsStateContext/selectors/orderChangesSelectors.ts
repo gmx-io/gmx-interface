@@ -11,6 +11,7 @@ import { createSelector, createSelectorFactory, PER_ORDER_SELECTOR_CACHE_SIZE } 
 export const selectOrderChangeConfig = (s: SyntheticsState) => s.globals.orderChanges.config;
 export const selectPendingOrderChanges = (s: SyntheticsState) => s.globals.orderChanges.pendingOrderChanges;
 export const selectMutatePendingOrderChanges = (s: SyntheticsState) => s.globals.orderChanges.mutatePendingOrderChanges;
+export const selectLoadingOrderKeys = (s: SyntheticsState) => s.globals.orderChanges.loadingOrderKeys;
 
 export const selectIsOrderChangeEnabled = createSelector(function selectIsOrderChangeEnabled(q) {
   return getIsOrderChangeEnabled(q(selectOrderChangeConfig));
@@ -55,6 +56,24 @@ export const makeSelectOrderPendingChange = createSelectorFactory(
       }
 
       return latest;
+    }),
+  PER_ORDER_SELECTOR_CACHE_SIZE
+);
+
+/** A TWAP waits until every part is read */
+export const makeSelectIsOrderChangeLoading = createSelectorFactory(
+  (orderKey: string) =>
+    createSelector(function selectIsOrderChangeLoading(q) {
+      const order = q((s) => getByKey(s.globals.ordersInfo.ordersInfoData, orderKey));
+      const loadingOrderKeys = q(selectLoadingOrderKeys);
+
+      if (!order || loadingOrderKeys.size === 0) {
+        return false;
+      }
+
+      const keys = isTwapOrder(order) ? order.orders.map((part) => part.key) : [order.key];
+
+      return keys.some((key) => loadingOrderKeys.has(key));
     }),
   PER_ORDER_SELECTOR_CACHE_SIZE
 );

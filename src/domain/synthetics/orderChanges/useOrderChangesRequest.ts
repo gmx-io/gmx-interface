@@ -31,15 +31,19 @@ import { _debugOrderChanges } from "./_debug";
 export type OrderChangesResult = {
   config: OrderChangeConfig | undefined;
   pendingOrderChanges: PendingOrderChangesData;
+  // orders whose pending change is not read yet
+  loadingOrderKeys: ReadonlySet<string>;
   mutatePendingOrderChanges: () => void;
 };
 
 const EMPTY_PENDING_ORDER_CHANGES: PendingOrderChangesData = {};
+const EMPTY_ORDER_KEYS: ReadonlySet<string> = new Set();
 
 // for state providers without EVM order changes (Solana, tests)
 export const EMPTY_ORDER_CHANGES_RESULT: OrderChangesResult = {
   config: undefined,
   pendingOrderChanges: EMPTY_PENDING_ORDER_CHANGES,
+  loadingOrderKeys: EMPTY_ORDER_KEYS,
   mutatePendingOrderChanges: () => undefined,
 };
 
@@ -113,7 +117,11 @@ export function useOrderChangesRequest(
   const hasPendingChanges = Boolean(configData && (configData.config.delay > 0n || configData.pendingCount > 0n));
   const shouldReadPending = Boolean(handlerAddress && account && hasPendingChanges && orderKeys.length > 0);
 
-  const { data: pendingData, mutate } = useMulticall(chainId, "usePendingOrderChanges", {
+  const {
+    data: pendingData,
+    error: pendingError,
+    mutate,
+  } = useMulticall(chainId, "usePendingOrderChanges", {
     key: shouldReadPending ? [account!, orderKeys.join(",")] : null,
     refreshInterval: FREQUENT_UPDATE_INTERVAL,
     keepPreviousData: true,
@@ -150,13 +158,39 @@ export function useOrderChangesRequest(
         }
       }
 
-      return result;
+      return { changes: result, orderKeys };
     },
   });
 
-  const pendingOrderChanges = useMemo(() => {
+  const loadingOrderKeys = useMemo(() => {
+    if (!handlerAddress || !account || orderKeys.length === 0) {
+      return EMPTY_ORDER_KEYS;
+    }
+
+    // until the delay is read it is not known whether an order can have a pending change
+    if (!configData) {
+      return new Set(orderKeys);
+    }
+
+    // a failed read doesn't lock the orders: a request for one with a pending change only reverts
+    if (!shouldReadPending || pendingError) {
+      return EMPTY_ORDER_KEYS;
+    }
+
+    // the previous read is kept while the order list changes, so a new order waits for its own read
+    const readOrderKeys = new Set(pendingData?.orderKeys);
+    const unreadOrderKeys = orderKeys.filter((orderKey) => !readOrderKeys.has(orderKey));
+
+    return unreadOrderKeys.length > 0 ? new Set(unreadOrderKeys) : EMPTY_ORDER_KEYS;
+  }, [account, configData, handlerAddress, orderKeys, pendingData?.orderKeys, pendingError, shouldReadPending]);
+
+  const readPendingOrderChanges = useMemo(
     // the order list is the source of truth: a stored change of an executed or cancelled order is ignored
-    const pending = shouldReadPending && pendingData ? filterByOrderKeys(pendingData, orderKeys) : undefined;
+    () => (shouldReadPending && pendingData ? filterByOrderKeys(pendingData.changes, orderKeys) : undefined),
+    [orderKeys, pendingData, shouldReadPending]
+  );
+  const pendingOrderChanges = useMemo(() => {
+    const pending = readPendingOrderChanges;
 
     if (_debugOrderChanges) {
       return _debugOrderChanges.getPendingOrderChanges(
@@ -167,7 +201,7 @@ export function useOrderChangesRequest(
     }
 
     return pending ?? EMPTY_PENDING_ORDER_CHANGES;
-  }, [config?.maxOraclePriceAge, delayedOrders, orderKeys, pendingData, shouldReadPending]);
+  }, [config?.maxOraclePriceAge, delayedOrders, readPendingOrderChanges]);
 
   // a request or a completion seen in the events is read at once instead of on the next poll
   const { orderStatuses } = useSyntheticsEvents();
@@ -182,8 +216,13 @@ export function useOrderChangesRequest(
   }, [mutate, orderChangeEventsKey, shouldReadPending]);
 
   return useMemo(
-    () => ({ config, pendingOrderChanges, mutatePendingOrderChanges: () => void mutate() }),
-    [config, mutate, pendingOrderChanges]
+    () => ({
+      config,
+      pendingOrderChanges,
+      loadingOrderKeys,
+      mutatePendingOrderChanges: () => void mutate(),
+    }),
+    [config, loadingOrderKeys, mutate, pendingOrderChanges]
   );
 }
 

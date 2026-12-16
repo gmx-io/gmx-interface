@@ -64,16 +64,23 @@ function change(orderKey: string, p: Partial<PendingOrderChange> = {}): PendingO
 function setState({
   order,
   pendingOrderChanges = {},
+  loadingOrderKeys = new Set(),
   config = CONFIG,
 }: {
   order: OrderInfo;
   pendingOrderChanges?: PendingOrderChangesData;
+  loadingOrderKeys?: ReadonlySet<string>;
   config?: OrderChangeConfig;
 }) {
   state.current = {
     globals: {
       ordersInfo: { ordersInfoData: { [order.key]: order } },
-      orderChanges: { config, pendingOrderChanges, mutatePendingOrderChanges: () => undefined },
+      orderChanges: {
+        config,
+        pendingOrderChanges,
+        loadingOrderKeys,
+        mutatePendingOrderChanges: () => undefined,
+      },
     },
   };
 }
@@ -132,6 +139,17 @@ describe("useOrderChangeUiState", () => {
     expect(renderUiState(LIMIT_ORDER).current).toMatchObject({
       editDisabledReason: "A change is already pending for this order",
       cancelDisabledReason: "A change is already pending for this order",
+    });
+  });
+
+  it("blocks edit and cancel without a visible line until the pending change of the order is read", () => {
+    setState({ order: LIMIT_ORDER, loadingOrderKeys: new Set([LIMIT_KEY]) });
+
+    expect(renderUiState(LIMIT_ORDER).current).toMatchObject({
+      isLoading: true,
+      label: undefined,
+      editDisabledReason: "Loading...",
+      cancelDisabledReason: "Loading...",
     });
   });
 

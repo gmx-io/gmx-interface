@@ -474,6 +474,7 @@ function TPSLOrderCard({
       {orderChange.description ? (
         <OrderChangeDescription state={orderChange} />
       ) : (
+        !orderChange.isLoading &&
         (orderChange.editDisabledReason || orderChange.cancelDisabledReason) && (
           <div className="text-12 text-typography-secondary">
             {orderChange.editDisabledReason ?? orderChange.cancelDisabledReason}

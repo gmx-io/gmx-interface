@@ -7,6 +7,7 @@ import { getNetworkFeatures } from "config/features";
 import {
   selectIsOrderChangeEnabled,
   selectOrderChangeConfig,
+  selectLoadingOrderKeys,
   selectPendingOrderChanges,
 } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
@@ -41,6 +42,7 @@ export function useSendCancelOrdersTxn() {
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
   const isOrderChangeEnabled = useSelector(selectIsOrderChangeEnabled);
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
   const orderChangeConfig = useSelector(selectOrderChangeConfig);
 
   const sendCancelBatch = useCallback(
@@ -74,6 +76,7 @@ export function useSendCancelOrdersTxn() {
               config: orderChangeConfig,
               isOrderChangeAvailable: tryGetContract(chainId, "OrderChangeHandler") !== undefined,
               pendingOrderChanges,
+              loadingOrderKeys,
               canCreateOrders: false,
             })
           : undefined;
@@ -122,6 +125,7 @@ export function useSendCancelOrdersTxn() {
     [
       chainId,
       estimateOrdersActionExpressParams,
+      loadingOrderKeys,
       orderChangeConfig,
       pendingOrderChanges,
       provider,

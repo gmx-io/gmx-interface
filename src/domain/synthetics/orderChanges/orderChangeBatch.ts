@@ -79,6 +79,7 @@ export function getOrderChangeBatchError({
   config,
   isOrderChangeAvailable,
   pendingOrderChanges,
+  loadingOrderKeys,
   canCreateOrders,
 }: {
   batchParams: BatchOrderTxnParams;
@@ -86,6 +87,7 @@ export function getOrderChangeBatchError({
   // the chain has the order change contracts
   isOrderChangeAvailable: boolean;
   pendingOrderChanges: PendingOrderChangesData;
+  loadingOrderKeys: ReadonlySet<string>;
   canCreateOrders: boolean;
 }): string | undefined {
   const changes = [
@@ -105,8 +107,9 @@ export function getOrderChangeBatchError({
     return undefined;
   }
 
-  // until the delay is known a change could go to a router that no longer takes it
-  if (!config) {
+  // until the delay is known a change could go to a router that no longer takes it; until the pending changes are
+  // read a change could follow one that is pending and revert
+  if (!config || changes.some((change) => loadingOrderKeys.has(change.orderKey))) {
     return t`Loading...`;
   }
 
@@ -186,16 +189,20 @@ export function getIsOrderChangePending(order: OrderInfo, pendingOrderChanges: P
 export function getIsOrderCancelBlocked({
   order,
   pendingOrderChanges,
+  loadingOrderKeys,
   config,
 }: {
   order: OrderInfo;
   pendingOrderChanges: PendingOrderChangesData;
+  loadingOrderKeys: ReadonlySet<string>;
   config: OrderChangeConfig | undefined;
 }) {
-  const orderTypes = isTwapOrder(order) ? order.orders.map((part) => part.orderType) : [order.orderType];
+  const parts = isTwapOrder(order) ? order.orders : [order];
+  const orderTypes = parts.map((part) => part.orderType);
 
   return (
     getIsOrderChangePending(order, pendingOrderChanges) ||
+    parts.some((part) => loadingOrderKeys.has(part.key)) ||
     orderTypes.some((orderType) => getIsOrderChangePaused({ config, orderType, kind: PendingOrderChangeKind.Cancel }))
   );
 }
