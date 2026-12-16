@@ -1,5 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
@@ -19,6 +20,7 @@ import {
 import { createZipBlob } from "domain/synthetics/historyExport/zip";
 import { OrderType } from "domain/synthetics/orders/types";
 import { TradeActionType } from "domain/synthetics/tradeHistory";
+import { useChainId } from "lib/chains";
 import { downloadFile } from "lib/csv";
 import { sleep } from "lib/sleep";
 
@@ -55,11 +57,42 @@ export function useDownloadAsCsv({
   positionLifecycleId?: string;
 }) {
   const chainId = useSelector(selectChainId);
+  const { networkId } = useChainId();
+  const isSolana = isSolanaNetwork(networkId);
   const marketsInfoData = useMarketsInfoData();
   const tokensData = useTokensData();
 
   const generate = useCallback(
     async (format: HistoryExportFormat, signal: AbortSignal, onProgress: (progress: HistoryExportProgress) => void) => {
+      const filenameParams = {
+        surface: "trade-history" as const,
+        account,
+        forAllAccounts: isSolana ? false : forAllAccounts,
+        chainId: isSolana ? networkId : chainId,
+        fromDate: startDate,
+        toDate: endDate,
+        fromTimestamp: fromTxTimestamp,
+        toTimestamp: toTxTimestamp,
+        schemaVersion: HISTORY_EXPORT_SCHEMA_VERSION,
+      };
+
+      if (isSolana) {
+        if (format !== "gmx-detailed" || !account || !marketsInfoData) {
+          throw new Error("Missing Solana trade export data or unsupported format");
+        }
+        const { generateGmsolTradeCsv } = await import("domain/gmsol/tradeHistory/gmsolTradeCsv");
+        const { csv, isPartial } = await generateGmsolTradeCsv(
+          { account, marketsInfoData, marketsDirectionsFilter, fromTxTimestamp, toTxTimestamp },
+          signal,
+          onProgress
+        );
+        await sleep(0);
+        throwIfExportAborted(signal);
+        const filename = getHistoryExportFilename({ ...filenameParams, format, extension: "csv" });
+        downloadFile(isPartial ? filename.replace(/\.csv$/, "-partial.csv") : filename, csv, csv.type);
+        return;
+      }
+
       if ((!account && !forAllAccounts) || !marketsInfoData || !tokensData) {
         throw new Error("Required market/token data not loaded yet");
       }
@@ -81,17 +114,6 @@ export function useDownloadAsCsv({
       // Yield so a pending cancel click is handled before the synchronous provider projection
       await sleep(0);
       throwIfExportAborted(signal);
-      const filenameParams = {
-        surface: "trade-history" as const,
-        account,
-        forAllAccounts,
-        chainId,
-        fromDate: startDate,
-        toDate: endDate,
-        fromTimestamp: fromTxTimestamp,
-        toTimestamp: toTxTimestamp,
-        schemaVersion: HISTORY_EXPORT_SCHEMA_VERSION,
-      };
 
       if (format === "gmx-detailed") {
         const filename = getHistoryExportFilename({
@@ -143,8 +165,10 @@ export function useDownloadAsCsv({
       endDate,
       forAllAccounts,
       fromTxTimestamp,
+      isSolana,
       marketsDirectionsFilter,
       marketsInfoData,
+      networkId,
       orderEventCombinations,
       positionLifecycleId,
       startDate,
@@ -153,5 +177,9 @@ export function useDownloadAsCsv({
     ]
   );
 
-  return useHistoryExport({ generate });
+  const historyExport = useHistoryExport({ generate });
+  const { setIsModalVisible } = historyExport;
+  useEffect(() => () => setIsModalVisible(false), [account, networkId, setIsModalVisible]);
+
+  return historyExport;
 }

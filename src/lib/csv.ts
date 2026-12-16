@@ -42,13 +42,13 @@ function escapeCsvCell(value: CsvCell): string {
   return cell;
 }
 
-export function serializeCsv(headers: readonly string[], data: readonly CsvRow[]): string {
-  const header = headers.map(escapeCsvCell).join(CSV_SEPARATOR);
+export function serializeCsv(headers: readonly string[], data: readonly CsvRow[], withHeader = true): string {
+  const header = withHeader ? headers.map(escapeCsvCell).join(CSV_SEPARATOR) + CSV_LINE_BREAK : "";
   const values = data
     .map((row) => headers.map((key) => escapeCsvCell(row[key])).join(CSV_SEPARATOR))
     .join(CSV_LINE_BREAK);
 
-  return values ? `${header}${CSV_LINE_BREAK}${values}${CSV_LINE_BREAK}` : `${header}${CSV_LINE_BREAK}`;
+  return values ? `${header}${values}${CSV_LINE_BREAK}` : header;
 }
 
 export function convertToCSV<T>(data: Partial<T>[], customHeaders?: Partial<Record<keyof T, string>>): string {
