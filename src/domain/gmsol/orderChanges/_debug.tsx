@@ -62,7 +62,12 @@ type StoredRequest = {
   triggerPrice: string;
 };
 
-type StoredOutcome = { result: "cancelled" | "filled" | "applied"; sizeDeltaUsd?: string; triggerPrice?: string };
+type StoredOutcome = {
+  result: "cancelled" | "filled" | "applied";
+  sizeDeltaUsd?: string;
+  triggerPrice?: string;
+  updatedAt?: string;
+};
 
 type GmsolOrderChangesDebugState = {
   mode: GmsolOrderChangesDebugMode;
@@ -198,7 +203,13 @@ export class GmsolOrderChangesDebug {
       orderKey,
       request.kind === PendingOrderChangeKind.Cancel
         ? { result: "cancelled" }
-        : { result: "applied", sizeDeltaUsd: request.sizeDeltaUsd, triggerPrice: request.triggerPrice }
+        : {
+            result: "applied",
+            sizeDeltaUsd: request.sizeDeltaUsd,
+            triggerPrice: request.triggerPrice,
+            // apply_order_update sets updated_at to the apply time, at or after the effective time
+            updatedAt: nowInSeconds().toString(),
+          }
     );
   }
 
@@ -272,6 +283,7 @@ export class GmsolOrderChangesDebug {
         result[key] = {
           ...order,
           sizeDeltaUsd: BigInt(outcome.sizeDeltaUsd!),
+          updatedAtTime: outcome.updatedAt ? BigInt(outcome.updatedAt) : order.updatedAtTime,
           contractTriggerPrice,
           triggerPrice: parseContractPrice(contractTriggerPrice, order.indexToken.decimals),
         };

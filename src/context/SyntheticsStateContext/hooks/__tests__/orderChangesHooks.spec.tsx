@@ -154,7 +154,7 @@ describe("useOrderChangeUiState", () => {
   });
 
   it.each([
-    { effectiveAt: [12, 0], finishAt: "1:00 PM" },
+    { effectiveAt: [12, 0], finishAt: "1:00:00 PM" },
     { effectiveAt: [23, 30], finishAt: "16 Jan 2026, 12:30 AM" },
   ])("names when Finish becomes available after the keeper window: $finishAt", ({ effectiveAt, finishAt }) => {
     const effectiveTime = BigInt(new Date(2026, 0, 15, effectiveAt[0], effectiveAt[1]).getTime() / 1000);

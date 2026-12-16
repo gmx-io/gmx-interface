@@ -55,5 +55,5 @@ export type GmsolOrderChangesState = {
   config: OrderChangeConfig | undefined;
   pendingOrderChanges: PendingOrderChangesData;
   txns: GmsolOrderChangeTxns;
-  mutatePendingOrderChanges: () => void;
+  mutatePendingOrderChanges: () => Promise<unknown> | void;
 };

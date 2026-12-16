@@ -1,10 +1,10 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
-import type { PendingOrderChange } from "sdk/utils/orderChanges/types";
+import type { PendingOrderChange, PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import { OrderType } from "sdk/utils/orders/types";
 import type { OrderInfo, OrdersInfoData } from "sdk/utils/orders/types";
 
@@ -16,6 +16,8 @@ const sourceState = vi.hoisted(() => ({
   txns: undefined as GmsolOrderChangeTxns | undefined,
 }));
 
+vi.mock("lib/helperToast", () => ({ helperToast: { success: vi.fn(), error: vi.fn() } }));
+
 vi.mock("../orderChangesSource", () => ({
   getGmsolOrderChangesSource: () => sourceState.source,
   getGmsolOrderChangeTxns: () => sourceState.txns,
@@ -24,7 +26,7 @@ vi.mock("../orderChangesSource", () => ({
 const LIMIT = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
 const MARKET = "CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8";
 const ORDERS = {
-  [LIMIT]: { key: LIMIT, orderType: OrderType.LimitDecrease },
+  [LIMIT]: { key: LIMIT, orderType: OrderType.LimitDecrease, updatedAtTime: 50n },
   [MARKET]: { key: MARKET, orderType: OrderType.MarketIncrease },
 } as unknown as OrdersInfoData;
 const CANCEL: PendingOrderChange = {
@@ -96,5 +98,65 @@ describe("useGmsolOrderChanges", () => {
     expect(source.fetchPendingChanges).not.toHaveBeenCalled();
     expect(result.current?.orderChanges.pendingOrderChanges).toEqual({});
     expect(result.current?.oracleSettings).toBeUndefined();
+  });
+
+  it("keeps a delayed order disabled until its pending read resolves and unlocks it when the read fails", async () => {
+    const source = makeSource(5n);
+    let rejectRead: (error: Error) => void = () => undefined;
+    vi.mocked(source.fetchPendingChanges).mockReturnValue(new Promise((_, reject) => (rejectRead = reject)));
+    sourceState.source = source;
+    const result = renderHook("owner");
+
+    expect(result.current?.orderChanges.loadingOrderKeys).toEqual(new Set([LIMIT]));
+    await waitFor(() => expect(source.fetchPendingChanges).toHaveBeenCalled());
+    expect(result.current?.orderChanges.loadingOrderKeys).toEqual(new Set([LIMIT]));
+
+    await act(async () => rejectRead(new Error("rpc")));
+    await waitFor(() => expect(result.current?.orderChanges.loadingOrderKeys.size).toBe(0));
+  });
+
+  it("keeps a completed update shown until the order list shows the applied values", async () => {
+    const update: PendingOrderChange = { ...CANCEL, kind: PendingOrderChangeKind.Update, effectiveTime: 100n };
+    const source = makeSource(5n);
+    vi.mocked(source.fetchPendingChanges)
+      .mockResolvedValueOnce({ [LIMIT]: update })
+      .mockResolvedValue({});
+    sourceState.source = source;
+    const result = renderHook("owner");
+
+    await waitFor(() => expect(result.current?.orderChanges.config).toBeDefined());
+    await waitFor(() => expect(result.current?.orderChanges.pendingOrderChanges).toEqual({ [LIMIT]: update }));
+    expect(result.current?.orderChanges.loadingOrderKeys.size).toBe(0);
+
+    // the order in the list still has updatedAtTime below the effective time
+    await act(async () => void (await result.current?.orderChanges.mutatePendingOrderChanges()));
+    expect(result.current?.orderChanges.completedOrderKeys).toEqual(new Set([LIMIT]));
+    expect(result.current?.orderChanges.pendingOrderChanges).toEqual({ [LIMIT]: update });
+  });
+
+  it("finishes a change only after the pending state is read again", async () => {
+    const source = makeSource(5n);
+    sourceState.source = source;
+    const result = renderHook("owner");
+    await waitFor(() => expect(result.current?.orderChanges.config).toBeDefined());
+    await waitFor(() => expect(result.current?.orderChanges.pendingOrderChanges).toEqual({ [LIMIT]: CANCEL }));
+
+    let resolveRead: (value: PendingOrderChangesData) => void = () => undefined;
+    vi.mocked(source.fetchPendingChanges).mockReturnValue(new Promise((resolve) => (resolveRead = resolve)));
+    let finished = false;
+    let finishing: Promise<void> | undefined;
+    act(() => {
+      finishing = result.current!.orderChanges.finishOrderChanges!([CANCEL]).then(() => void (finished = true));
+    });
+
+    await waitFor(() => expect(source.fetchPendingChanges).toHaveBeenCalledTimes(2));
+    expect(sourceState.txns!.finish).toHaveBeenCalledWith({ owner: "owner", change: CANCEL });
+    expect(finished).toBe(false);
+
+    await act(async () => {
+      resolveRead({});
+      await finishing;
+    });
+    expect(finished).toBe(true);
   });
 });

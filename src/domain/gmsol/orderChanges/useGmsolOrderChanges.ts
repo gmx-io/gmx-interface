@@ -6,6 +6,7 @@ import type { OracleSettingsData } from "domain/synthetics/common/useOracleSetti
 import {
   EMPTY_ORDER_CHANGES_RESULT,
   type OrderChangesResult,
+  useCompletedOrderChanges,
 } from "domain/synthetics/orderChanges/useOrderChangesRequest";
 import { helperToast } from "lib/helperToast";
 import { CONFIG_UPDATE_INTERVAL, FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
@@ -19,6 +20,7 @@ import { getGmsolOrderChangesSource, getGmsolOrderChangeTxns } from "./orderChan
 import type { GmsolOrderChangeSettings, GmsolOrderChangesState } from "./types";
 
 const EMPTY_PENDING_ORDER_CHANGES: PendingOrderChangesData = {};
+const EMPTY_ORDER_KEYS: ReadonlySet<string> = new Set();
 
 export function useGmsolOrderChanges({
   owner,
@@ -57,17 +59,77 @@ export function useGmsolOrderChanges({
     source && owner && settings && settings.requestChangeDelay > 0n && delayedOrders.length > 0
   );
 
-  const { data: pendingData, mutate } = useSWR(
+  const {
+    data: pendingData,
+    error: pendingError,
+    mutate,
+  } = useSWR(
     shouldReadPending ? ["gmsolPendingOrderChanges", source!.id, owner!, orderKeys] : null,
-    () => source!.fetchPendingChanges({ owner: owner!, orders: delayedOrders }),
+    async () => ({
+      changes: await source!.fetchPendingChanges({ owner: owner!, orders: delayedOrders }),
+      orderKeys: delayedOrders.map((order) => order.key),
+    }),
     { refreshInterval: FREQUENT_UPDATE_INTERVAL, keepPreviousData: true }
   );
 
   useEffect(() => source?.subscribe?.(() => void mutate()), [mutate, source]);
 
-  const pendingOrderChanges = (shouldReadPending && pendingData) || EMPTY_PENDING_ORDER_CHANGES;
+  const loadingOrderKeys = useMemo(() => {
+    if (!source || !owner || delayedOrders.length === 0 || settingsError) {
+      return EMPTY_ORDER_KEYS;
+    }
+
+    // until the delay is read it is not known whether an order can have a pending change
+    if (!settings) {
+      return new Set(delayedOrders.map((order) => order.key));
+    }
+
+    // a failed read doesn't lock the orders: the store refuses a request for an order with a pending change
+    if (!shouldReadPending || pendingError) {
+      return EMPTY_ORDER_KEYS;
+    }
+
+    // the previous read is kept while the order list changes, so a new order waits for its own read
+    const readOrderKeys = new Set(pendingData?.orderKeys);
+    const unreadOrderKeys = delayedOrders.map((order) => order.key).filter((key) => !readOrderKeys.has(key));
+
+    return unreadOrderKeys.length > 0 ? new Set(unreadOrderKeys) : EMPTY_ORDER_KEYS;
+  }, [delayedOrders, owner, pendingData?.orderKeys, pendingError, settings, settingsError, shouldReadPending, source]);
+
+  const readPendingOrderChanges = useMemo(() => {
+    if (!shouldReadPending || !pendingData) {
+      return undefined;
+    }
+
+    const result: PendingOrderChangesData = {};
+
+    for (const order of delayedOrders) {
+      const change = pendingData.changes[order.key];
+
+      if (change) {
+        result[order.key] = change;
+      }
+    }
+
+    return result;
+  }, [delayedOrders, pendingData, shouldReadPending]);
+
+  const completedOrderChanges = useCompletedOrderChanges(readPendingOrderChanges, delayedOrders);
+  const completedOrderKeys = useMemo(() => {
+    const keys = Object.keys(completedOrderChanges);
+    return keys.length > 0 ? new Set(keys) : EMPTY_ORDER_KEYS;
+  }, [completedOrderChanges]);
+
+  const pendingOrderChanges = useMemo(() => {
+    if (completedOrderKeys.size === 0) {
+      return readPendingOrderChanges ?? EMPTY_PENDING_ORDER_CHANGES;
+    }
+
+    return { ...completedOrderChanges, ...readPendingOrderChanges };
+  }, [completedOrderChanges, completedOrderKeys, readPendingOrderChanges]);
+
   const config = useMemo(() => getGmsolOrderChangeConfig(settings), [settings]);
-  const mutatePendingOrderChanges = useCallback(() => void mutate(), [mutate]);
+  const mutatePendingOrderChanges = useCallback(() => mutate(), [mutate]);
 
   const finishOrderChanges = useCallback(
     async (changes: PendingOrderChange[]) => {
@@ -83,7 +145,8 @@ export function useGmsolOrderChanges({
           helperToast.error(isCancel ? t`Finish cancel failed` : t`Finish edit failed`);
           throw error;
         } finally {
-          mutatePendingOrderChanges();
+          // Finish stays disabled until the re-read drops the finished change
+          await mutatePendingOrderChanges();
         }
       }
     },
@@ -114,6 +177,8 @@ export function useGmsolOrderChanges({
       orderChanges: {
         config,
         pendingOrderChanges,
+        loadingOrderKeys,
+        completedOrderKeys,
         mutatePendingOrderChanges,
         finishOrderChanges,
         showsFinishTime: true,
@@ -122,8 +187,10 @@ export function useGmsolOrderChanges({
       oracleSettings: isDelayed && settings ? { requestExpirationTime: settings.requestExpiration } : undefined,
     };
   }, [
+    completedOrderKeys,
     config,
     finishOrderChanges,
+    loadingOrderKeys,
     mutatePendingOrderChanges,
     pendingOrderChanges,
     settings,
