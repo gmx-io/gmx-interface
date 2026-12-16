@@ -228,8 +228,12 @@ function createRelatedEventsQuery(orders: string[], eventIds: string[]): string 
   const eventValues = eventIds.map((eventId) => JSON.stringify(eventId)).join(", ");
   return `query SolanaTradeHistoryRelated {
     orderRemoveds(limit: ${PAGE_SIZE}, where: { order_in: [${orderValues}] }) { order kind }
-    instructionRelations(limit: ${PAGE_SIZE}, where: { innerId_in: [${eventValues}], innerType_eq: "TradeEvent" }) {
+    ${
+      eventIds.length
+        ? `instructionRelations(limit: ${PAGE_SIZE}, where: { innerId_in: [${eventValues}], innerType_eq: "TradeEvent" }) {
       innerId txHash
+    }`
+        : ""
     }
   }`;
 }
@@ -244,6 +248,7 @@ export async function fetchGmsolTradeActions({
   marketsDirectionsFilter,
   positionLifecycle,
   throwOnEnrichmentError = false,
+  deferSignatures = false,
   api = new HttpClient(GMSOL_GRAPHQL_URL),
 }: {
   account: string | null | undefined;
@@ -257,6 +262,7 @@ export async function fetchGmsolTradeActions({
     | undefined;
   api?: Pick<IHttp, "postJson">;
   throwOnEnrichmentError?: boolean;
+  deferSignatures?: boolean;
   positionLifecycle?: GmsolPositionLifecycle;
 }): Promise<GmsolTradeActionPage> {
   if (!account || !marketsInfoData) return { tradeActions: [], nextCursor: undefined };
@@ -351,12 +357,18 @@ export async function fetchGmsolTradeActions({
         ? queryGmsolIndexer<GmsolRelatedHistoryResponse>(api, {
             query: createRelatedEventsQuery(
               [...new Set(pageEvents.map((event) => event.order))],
-              pageEvents.map((event) => event.id)
+              deferSignatures ? [] : pageEvents.map((event) => event.id)
             ),
           })
         : undefined,
       orderHistory.length
-        ? fetchGmsolOrderHistoryActions({ events: orderHistory, account, markets: marketsInfoData, api })
+        ? fetchGmsolOrderHistoryActions({
+            events: orderHistory,
+            account,
+            markets: marketsInfoData,
+            api,
+            deferSignatures,
+          })
         : undefined,
     ]);
     if (swapResult.status === "rejected") {
@@ -370,11 +382,11 @@ export async function fetchGmsolTradeActions({
       enrichmentError = enrichmentError ?? positionResult.reason;
     } else if (positionResult.value) {
       const { orderRemoveds, instructionRelations } = positionResult.value;
-      if (!orderRemoveds || !instructionRelations) {
+      if (!orderRemoveds || (!deferSignatures && !instructionRelations)) {
         enrichmentError = enrichmentError ?? new Error("Missing Solana trade history relations");
       } else {
         const orderKinds = new Map(orderRemoveds.map(({ order, kind }) => [order, kind]));
-        const transactionHashes = new Map(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
+        const transactionHashes = new Map(instructionRelations?.map(({ innerId, txHash }) => [innerId, txHash]));
         for (const event of pageEvents) {
           const orderKind = orderKinds.get(event.order);
           if (!orderKind || orderKind === "AutoDeleveraging" || !marketsInfoData[event.marketToken]) {

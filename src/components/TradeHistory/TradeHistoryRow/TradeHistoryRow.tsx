@@ -69,6 +69,7 @@ type Props = {
   minCollateralUsd: bigint;
   shouldDisplayAccount?: boolean;
   showDebugValues?: boolean;
+  transactionHash?: string;
   onSelectPositionLifecycle?: (tradeAction: PositionTradeAction) => void;
   usdgPartialCloseSwapLegsById?: Record<string, LifecycleSwapLeg>;
 };
@@ -335,6 +336,7 @@ export function TradeHistoryRow({
   tradeAction,
   shouldDisplayAccount,
   showDebugValues,
+  transactionHash = tradeAction.transactionHash,
   onSelectPositionLifecycle,
   usdgPartialCloseSwapLegsById,
   isSolanaExecution = false,
@@ -498,10 +500,10 @@ export function TradeHistoryRow({
                   {msg.action}
                 </span>
               )}
-              {tradeAction.transactionHash && (
+              {transactionHash && (
                 <ExternalLink
                   className="TradeHistoryRow-external-link size-12"
-                  href={`${getExplorerUrl(isSolanaExecution ? networkId : chainId)}tx/${tradeAction.transactionHash}`}
+                  href={`${getExplorerUrl(isSolanaExecution ? networkId : chainId)}tx/${transactionHash}`}
                 >
                   <NewLinkIconThin />
                 </ExternalLink>

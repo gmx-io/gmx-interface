@@ -214,6 +214,18 @@ export function TradeHistory(p: Props) {
     pageCount,
   } = usePagination(paginationKey, tradeActions, ENTITIES_PER_PAGE);
   const currentPage = isSolana ? Math.min(selectedPage, Math.max(1, pageCount)) : selectedPage;
+  const unsignedSolanaIds =
+    isSolana && !isSolanaLifecyclePending
+      ? currentPageData.filter(({ transactionHash }) => !transactionHash).map(({ id }) => id)
+      : [];
+  const { data: solanaSignatures } = useSWR(
+    unsignedSolanaIds.length ? (["solanaTradeSignatures", unsignedSolanaIds] as const) : null,
+    async ([, ids]) => {
+      const { fetchGmsolTradeSignatures } = await import("domain/gmsol/tradeHistory/fetchGmsolTradeSignatures");
+      return fetchGmsolTradeSignatures(ids);
+    },
+    { revalidateOnFocus: false, shouldRetryOnError: false }
+  );
   usePrefetchTradeHistory(isSolana && !isRestoringWallet, currentPage, pageCount, history);
 
   useEffect(() => {
@@ -445,6 +457,7 @@ export function TradeHistory(p: Props) {
                 <TradeHistoryRow
                   key={tradeAction.id}
                   tradeAction={tradeAction}
+                  transactionHash={solanaSignatures?.get(tradeAction.id) ?? tradeAction.transactionHash}
                   minCollateralUsd={isSolana ? 0n : minCollateralUsd!}
                   isSolanaExecution={isSolana}
                   showDebugValues={showDebugValues}

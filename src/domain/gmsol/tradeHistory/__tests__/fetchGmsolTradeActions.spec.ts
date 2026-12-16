@@ -555,6 +555,35 @@ describe("fetchGmsolTradeActions", () => {
     expect(postJson.mock.calls.some(([, { query }]) => query.includes('id_lt: "event-04"'))).toBe(true);
   });
 
+  it("loads fills and order updates for the table without waiting for their signatures", async () => {
+    const postJson = vi.fn(async (_path: string, { query }: { query: string }) => {
+      if (query.includes("query SolanaTradeHistory(")) {
+        return {
+          data: {
+            tradeEvents: [tradeEvent("event-02")],
+            completedSwaps: [],
+            orderUpdates: [snapshot],
+            cancellations: [],
+          },
+        };
+      }
+      if (query.includes("instructionRelations") || query.includes("SolanaOrderHistoryDetails")) {
+        throw new Error("Unexpected signature lookup");
+      }
+      return { data: { orderRemoveds: [{ order: ORDER, kind: "MarketDecrease" }] } };
+    });
+    const api = { postJson } as unknown as Pick<IHttp, "postJson">;
+
+    expect(await page(api, { deferSignatures: true })).toMatchObject({
+      isPartial: false,
+      tradeActions: [
+        { id: "event-02", eventName: TradeActionType.OrderExecuted, transactionHash: "" },
+        { id: snapshot.id, eventName: TradeActionType.OrderCreated, transactionHash: "" },
+      ],
+    });
+    expect(postJson).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps unseen order updates ahead of older fills when the order source reaches its limit", async () => {
     const eventId = (index: number) => `event-${String(index).padStart(2, "0")}`;
     const updates = Array.from({ length: 26 }, (_, index) => ({ ...snapshot, id: eventId(91 - index) }));
@@ -590,7 +619,9 @@ describe("fetchGmsolTradeActions", () => {
   });
 
   it("bounds sparse searches and keeps a continuation cursor on an empty batch", async () => {
-    const events = Array.from({ length: 100 }, (_, index) => tradeEvent(`event-${String(99 - index).padStart(3, "0")}`));
+    const events = Array.from({ length: 100 }, (_, index) =>
+      tradeEvent(`event-${String(99 - index).padStart(3, "0")}`)
+    );
     const api = createApi(events);
     const result = await page(api, {
       pageSize: 100,

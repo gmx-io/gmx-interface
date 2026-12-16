@@ -86,6 +86,8 @@ it("prefetches at the penultimate page, continues through sparse batches, and un
   expect(rows.textContent).toBe("g,h");
   expect(view.queryByRole("button", { name: "5" })).toBeNull();
 
+  expect(fetchPage.mock.calls.filter(([key]) => !key.cursor)).toHaveLength(1);
+
   failLastPage = false;
   await act(async () => fireEvent.click(retry));
   expect(rows.textContent).toBe("g,h");
