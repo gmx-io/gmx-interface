@@ -799,7 +799,9 @@ async function signPreparedBatch({
 }): Promise<Uint8Array[]> {
   if (!prepared.length) return [];
   if (signAllTransactions && prepared.length > 1) {
-    const signed = await withSolanaWalletPromptTimeout(signAllTransactions(prepared.map((item) => item.bytes.slice())));
+    const signed = await withSolanaWalletPromptTimeout(
+      signAllTransactions(prepared.map((item) => item.bytes.slice()))
+    );
     requireGmsol(signed.length === prepared.length, "Wallet returned an unexpected number of signed transactions");
     return signed;
   }
@@ -1002,10 +1004,7 @@ export async function sendGmsolOrderPlanBatch({
     const prepared: PreparedGmsolPlanTransaction[] = [];
     for (const [itemIndex, plan] of plans.entries()) {
       requireGmsol(plan.owner === owner, "Batch order owner mismatch");
-      requireGmsol(
-        plan.groups.length === 1 && plan.groups[0].length === 1,
-        "Batch signing requires single-transaction plans"
-      );
+      requireGmsol(plan.groups.length === 1 && plan.groups[0].length === 1, "Batch signing requires single-transaction plans");
       requireMatchingLookupTables(plan, liveTables);
       const emitProgress = getProgressObserver(items[itemIndex].onProgress, progress.refreshErrors);
       prepared.push(

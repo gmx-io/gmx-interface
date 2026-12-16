@@ -66,11 +66,7 @@ export default function SolanaWalletSessionSync({
               const signable = getSignV0Feature(wallet);
               if (!signable) throw new Error(getUnsupportedSolanaSignerMessage());
               const results = await signable.feature.signTransaction(
-                ...transactions.map((transaction) => ({
-                  account: signable.account,
-                  transaction,
-                  chain: chain as `${string}:${string}`,
-                }))
+                ...transactions.map((transaction) => ({ account: signable.account, transaction, chain: chain as `${string}:${string}` }))
               );
               if (results.length !== transactions.length) {
                 throw new Error(getUnsupportedSolanaSignerMessage());

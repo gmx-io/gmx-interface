@@ -500,46 +500,46 @@ describe("GMSOL order notifications from transaction events", () => {
   it.each([
     { outcome: "closed-without-position-trade" as const, expectedExecution: "executed" as const },
     { outcome: "cancelled" as const, expectedExecution: "cancelled" as const },
-  ])(
-    "tracks MarketSwap $outcome through watchSubmittedOrders into the toast TRD-110",
-    async ({ outcome, expectedExecution }) => {
-      observeOrderTracking();
-      const created = createdOrders.getCreatedOrderActions({ ...creation, receipt: creationReceipt });
-      const marketSwapOrder = {
-        ...created.orders[0],
-        kind: "MarketSwap" as const,
-        positionAddress: undefined,
-      };
-      vi.spyOn(createdOrders, "getCreatedOrderActions").mockReturnValue({
-        orders: [marketSwapOrder],
-        evidence: created.evidence,
-      });
-      vi.spyOn(lifecycle, "readOrderLifecycle").mockResolvedValue({
-        action: marketSwapOrder,
-        submission: "submitted",
-        execution: outcome,
-        closure: "closed",
-        removed: {
-          signature: executionReceipt.transaction.signatures[0],
-          event: {
-            name: "OrderRemoved",
-            outerIndex: 0,
-            innerIndex: 0,
-            fields: { slot: executionReceipt.slot },
-          } as never,
-        },
-      });
-      const { emit, state } = mount();
-      const swap = events({ step: { operation: "swap", trackExecution: true } });
-      emit(swap.Submitted());
-      emit(swap.Confirmed({ ...creation, trackingRequest: creation }));
-      await waitFor(() =>
-        expect(state()).toMatchObject({
-          execution: expectedExecution,
-          executionSignature: executionReceipt.transaction.signatures[0],
-          isTracking: false,
-        })
-      );
-    }
-  );
+  ])("tracks MarketSwap $outcome through watchSubmittedOrders into the toast TRD-110", async ({
+    outcome,
+    expectedExecution,
+  }) => {
+    observeOrderTracking();
+    const created = createdOrders.getCreatedOrderActions({ ...creation, receipt: creationReceipt });
+    const marketSwapOrder = {
+      ...created.orders[0],
+      kind: "MarketSwap" as const,
+      positionAddress: undefined,
+    };
+    vi.spyOn(createdOrders, "getCreatedOrderActions").mockReturnValue({
+      orders: [marketSwapOrder],
+      evidence: created.evidence,
+    });
+    vi.spyOn(lifecycle, "readOrderLifecycle").mockResolvedValue({
+      action: marketSwapOrder,
+      submission: "submitted",
+      execution: outcome,
+      closure: "closed",
+      removed: {
+        signature: executionReceipt.transaction.signatures[0],
+        event: {
+          name: "OrderRemoved",
+          outerIndex: 0,
+          innerIndex: 0,
+          fields: { slot: executionReceipt.slot },
+        } as never,
+      },
+    });
+    const { emit, state } = mount();
+    const swap = events({ step: { operation: "swap", trackExecution: true } });
+    emit(swap.Submitted());
+    emit(swap.Confirmed({ ...creation, trackingRequest: creation }));
+    await waitFor(() =>
+      expect(state()).toMatchObject({
+        execution: expectedExecution,
+        executionSignature: executionReceipt.transaction.signatures[0],
+        isTracking: false,
+      })
+    );
+  });
 });

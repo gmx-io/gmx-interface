@@ -2278,9 +2278,7 @@ describe("sendOrderTransactions", () => {
 
   describe("swap and wrap fee-error and pending handling", () => {
     async function actionFixture(kind: "swap" | "wrap") {
-      const wsolUsdc = GMSOL_MARKETS.find(
-        (m) => m.marketTokenAddress === "BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"
-      )!;
+      const wsolUsdc = GMSOL_MARKETS.find((m) => m.marketTokenAddress === "BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg")!;
       const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
       const action =
         kind === "wrap"
