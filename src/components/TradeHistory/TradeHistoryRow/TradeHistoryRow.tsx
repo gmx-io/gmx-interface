@@ -346,7 +346,8 @@ export function TradeHistoryRow({
 
   const swapMarkets = isSwapTradeAction(tradeAction) ? marketsInfoData : undefined;
   const msg = useMemo(() => {
-    const priceSource = isSolanaExecution ? "execution" : "order";
+    const priceSource =
+      isSolanaExecution && tradeAction.eventName === TradeActionType.OrderExecuted ? "execution" : "order";
     return isSwapTradeAction(tradeAction)
       ? formatSwapMessage(tradeAction, swapMarkets, true, priceSource)
       : formatPositionMessage(tradeAction, minCollateralUsd, true, priceSource);

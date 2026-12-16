@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IHttp } from "sdk/utils/http/types";
 import type { MarketInfo } from "sdk/utils/markets";
 import { OrderType } from "sdk/utils/orders";
+import { TradeActionType } from "sdk/utils/tradeHistory/types";
 
 import { getFeesBreakdown } from "components/TradeHistory/TradeHistoryRow/utils/position";
 
@@ -64,7 +65,8 @@ function tradeEvent(id = TRADE_ID, overrides: Record<string, string> = {}) {
 
 function createApi(events: ReturnType<typeof tradeEvent>[], options?: { orderKind?: string; txHash?: string }) {
   const postJson = vi.fn(async (_path: string, body: { query: string }) => {
-    if (body.query.includes("tradeEvents")) return { data: { tradeEvents: events, completedSwaps: [] } };
+    if (body.query.includes("tradeEvents"))
+      return { data: { tradeEvents: events, completedSwaps: [], orderUpdates: [], cancellations: [] } };
     return {
       data: {
         orderRemoveds:
@@ -209,7 +211,13 @@ describe("fetchGmsolTradeActions", () => {
           },
         };
       }
-      return { data: { completedSwaps: [{ id: removalId, order: ORDER, kind: "MarketSwap" }] } };
+      return {
+        data: {
+          completedSwaps: [{ id: removalId, order: ORDER, kind: "MarketSwap" }],
+          orderUpdates: [],
+          cancellations: [],
+        },
+      };
     });
     const result = await fetchGmsolTradeActions({
       account: OWNER,
@@ -262,7 +270,7 @@ describe("fetchGmsolTradeActions", () => {
       const api = {
         postJson: vi.fn(async (_path: string, { query }: { query: string }) =>
           query.includes("tradeEvents")
-            ? { data: { tradeEvents: events, completedSwaps: [] } }
+            ? { data: { tradeEvents: events, completedSwaps: [], orderUpdates: [], cancellations: [] } }
             : {
                 data: {
                   orderRemoveds: [
@@ -339,6 +347,76 @@ describe("fetchGmsolTradeActions", () => {
     const trade = result.tradeActions[0];
     if (trade.type !== "position") throw new Error("Expected a position trade");
     expect(getFeesBreakdown(trade).totalUsd).toBe(-2n * 10n ** 30n + 125n * 10n ** 19n);
+  });
+
+  it("merges order history with fills and uses the last snapshot before cancellation", async () => {
+    const snapshot = {
+      id: "event-01",
+      order: ORDER,
+      timestamp: "2026-12-14T13:28:54Z",
+      marketToken: MARKET,
+      paramsKind: "LimitIncrease",
+      isCreate: "true",
+      paramsPosition: POSITION,
+      paramsIsLong: "true",
+      paramsCollateralToken: "USDC",
+      paramsInitialCollateralToken: null,
+      paramsInitialCollateralDeltaAmount: "5000000",
+      paramsSizeDeltaValue: "1000000000000000000000",
+      paramsTriggerPrice: "150000000000000",
+      paramsAcceptablePrice: "151000000000000",
+      paramsMinOutput: "0",
+    };
+    const updated = { ...snapshot, id: "event-03", isCreate: "false", paramsSizeDeltaValue: "1200000000000000000000" };
+    const removed = {
+      id: "event-04",
+      order: ORDER,
+      marketToken: MARKET,
+      timestamp: snapshot.timestamp,
+      kind: "LimitIncrease",
+    };
+    const postJson = vi.fn(async (_path: string, body: { query: string; variables: { cursor?: string } }) => {
+      if (body.query.includes("query SolanaTradeHistory(")) {
+        const cursor = body.variables.cursor;
+        return {
+          data: {
+            tradeEvents: !cursor || "event-02" < cursor ? [tradeEvent("event-02")] : [],
+            completedSwaps: [],
+            orderUpdates: [snapshot, updated].filter(({ id }) => !cursor || id < cursor),
+            cancellations: !cursor || removed.id < cursor ? [removed] : [],
+          },
+        };
+      }
+      if (body.query.includes("SolanaOrderHistoryDetails")) {
+        return { data: { snapshot0: [updated], instructionRelations: [{ innerId: removed.id, txHash: TX_HASH }] } };
+      }
+      return { data: { orderRemoveds: [{ order: ORDER, kind: "LimitIncrease" }], instructionRelations: [] } };
+    });
+    const api = { postJson } as unknown as Pick<IHttp, "postJson">;
+    const first = await page(api, { pageSize: 2 });
+    const second = await page(api, { cursor: first.nextCursor, pageSize: 2 });
+    expect(first).toMatchObject({
+      isPartial: false,
+      nextCursor: updated.id,
+      tradeActions: [
+        {
+          id: removed.id,
+          eventName: TradeActionType.OrderCancelled,
+          sizeDeltaUsd: 12n * 10n ** 30n,
+          transactionHash: TX_HASH,
+        },
+        { id: updated.id, eventName: TradeActionType.OrderUpdated },
+      ],
+    });
+    expect(second).toMatchObject({
+      isPartial: false,
+      tradeActions: [
+        { id: "event-02", eventName: TradeActionType.OrderExecuted },
+        { id: snapshot.id, eventName: TradeActionType.OrderCreated, sizeDeltaUsd: 10n * 10n ** 30n },
+      ],
+    });
+    expect(postJson.mock.calls[0][1].query).toContain('state_eq: "Cancelled", reason_eq: "cancelled"');
+    expect(postJson.mock.calls.some(([, { query }]) => query.includes('id_lt: "event-04"'))).toBe(true);
   });
 
   it("bounds sparse searches and keeps a continuation cursor on an empty batch", async () => {
