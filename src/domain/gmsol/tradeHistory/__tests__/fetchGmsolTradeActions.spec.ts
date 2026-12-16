@@ -91,6 +91,32 @@ describe("generateGmsolTradeCsv", () => {
     toTxTimestamp: 1_800_000_000,
   };
 
+  it("uses the same single-position event bounds for Trades and CSV", async () => {
+    const api = createApi([tradeEvent()]);
+    const positionLifecycle = { positionKey: POSITION, openingId: TRADE_ID, endId: TRADE_ID };
+    const page = await fetchGmsolTradeActions({ ...query, api, positionLifecycle, cursor: undefined, pageSize: 100 });
+    await generateGmsolTradeCsv({ ...query, api, positionLifecycle }, new AbortController().signal, vi.fn());
+
+    const expectedScope = {
+      position: POSITION,
+      opening: TRADE_ID,
+      end: TRADE_ID,
+      includeOrders: false,
+      includeSwaps: false,
+    };
+    expect(api.postJson).toHaveBeenNthCalledWith(
+      1,
+      "",
+      expect.objectContaining({ variables: expect.objectContaining(expectedScope) })
+    );
+    expect(api.postJson).toHaveBeenNthCalledWith(
+      3,
+      "",
+      expect.objectContaining({ variables: expect.objectContaining(expectedScope) })
+    );
+    expect(page.tradeActions).toMatchObject([{ id: TRADE_ID, positionLifecycleId: TRADE_ID }]);
+  });
+
   it("continues after an empty filtered batch and writes prices, identifiers and the header exactly once", async () => {
     const skipped = Array.from({ length: 100 }, (_, index) =>
       tradeEvent(`z-${String(index).padStart(3, "0")}`, { marketToken: "unmapped-market" })

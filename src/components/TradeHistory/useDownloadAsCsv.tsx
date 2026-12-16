@@ -4,6 +4,7 @@ import { isSolanaNetwork } from "config/chains";
 import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import type { GmsolPositionLifecycle } from "domain/gmsol/tradeHistory/gmsolPositionLifecycle";
 import { HISTORY_EXPORT_SCHEMA_VERSION } from "domain/synthetics/historyExport/csvSchemas";
 import {
   buildCoinLedgerTradeExport,
@@ -38,6 +39,8 @@ export function useDownloadAsCsv({
   toTxTimestamp,
   orderEventCombinations,
   positionLifecycleId,
+  gmsolPositionLifecycle,
+  isSolanaLifecyclePending,
 }: {
   marketsDirectionsFilter: MarketFilterLongShortItemData[] | undefined;
   forAllAccounts: boolean | undefined;
@@ -55,6 +58,8 @@ export function useDownloadAsCsv({
       }[]
     | undefined;
   positionLifecycleId?: string;
+  gmsolPositionLifecycle?: GmsolPositionLifecycle;
+  isSolanaLifecyclePending?: boolean;
 }) {
   const chainId = useSelector(selectChainId);
   const { networkId } = useChainId();
@@ -77,12 +82,19 @@ export function useDownloadAsCsv({
       };
 
       if (isSolana) {
-        if (format !== "gmx-detailed" || !account || !marketsInfoData) {
+        if (format !== "gmx-detailed" || !account || !marketsInfoData || isSolanaLifecyclePending) {
           throw new Error("Missing Solana trade export data or unsupported format");
         }
         const { generateGmsolTradeCsv } = await import("domain/gmsol/tradeHistory/gmsolTradeCsv");
         const { csv, isPartial } = await generateGmsolTradeCsv(
-          { account, marketsInfoData, marketsDirectionsFilter, fromTxTimestamp, toTxTimestamp },
+          {
+            account,
+            marketsInfoData,
+            marketsDirectionsFilter,
+            fromTxTimestamp,
+            toTxTimestamp,
+            positionLifecycle: gmsolPositionLifecycle,
+          },
           signal,
           onProgress
         );
@@ -165,7 +177,9 @@ export function useDownloadAsCsv({
       endDate,
       forAllAccounts,
       fromTxTimestamp,
+      gmsolPositionLifecycle,
       isSolana,
+      isSolanaLifecyclePending,
       marketsDirectionsFilter,
       marketsInfoData,
       networkId,
@@ -179,7 +193,10 @@ export function useDownloadAsCsv({
 
   const historyExport = useHistoryExport({ generate });
   const { setIsModalVisible } = historyExport;
-  useEffect(() => () => setIsModalVisible(false), [account, networkId, setIsModalVisible]);
+  useEffect(
+    () => () => setIsModalVisible(false),
+    [account, gmsolPositionLifecycle, isSolanaLifecyclePending, networkId, setIsModalVisible]
+  );
 
   return historyExport;
 }

@@ -11,6 +11,7 @@ import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContex
 import { selectMarketsInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { GmsolTradeActionPage } from "domain/gmsol/tradeHistory/fetchGmsolTradeActions";
+import type { GmsolPositionLifecycle } from "domain/gmsol/tradeHistory/gmsolPositionLifecycle";
 import { OrderType } from "domain/synthetics/orders";
 import { useChainId } from "lib/chains";
 import { definedOrThrow } from "lib/guards";
@@ -115,6 +116,8 @@ export function useTradeHistory(
     marketsDirectionsFilter?: MarketFilterLongShortItemData[];
     refreshInterval?: number;
     positionLifecycleId?: string;
+    gmsolPositionLifecycle?: GmsolPositionLifecycle;
+    isResolvingGmsolPositionLifecycle?: boolean;
     orderEventCombinations?: {
       eventName?: TradeActionType;
       orderType?: OrderType[];
@@ -133,6 +136,8 @@ export function useTradeHistory(
     orderEventCombinations,
     refreshInterval,
     positionLifecycleId,
+    gmsolPositionLifecycle,
+    isResolvingGmsolPositionLifecycle,
   } = p;
   const marketsInfoData = useMarketsInfoData();
   const marketsInfoError = useSelector(selectMarketsInfoError);
@@ -152,8 +157,15 @@ export function useTradeHistory(
     const common = { account, pageSize, fromTxTimestamp, toTxTimestamp, marketsDirectionsFilter };
     if (isSolana) {
       const cursor = previous?.source === "solana" ? previous.nextCursor : undefined;
-      if (!account || !marketsInfoData || (index > 0 && !cursor)) return null;
-      return { ...common, source: "solana", networkId, cursor, marketAddresses } as const;
+      if (!account || !marketsInfoData || isResolvingGmsolPositionLifecycle || (index > 0 && !cursor)) return null;
+      return {
+        ...common,
+        source: "solana",
+        networkId,
+        cursor,
+        marketAddresses,
+        positionLifecycle: gmsolPositionLifecycle,
+      } as const;
     }
     if (!client || (!account && !forAllAccounts)) return null;
     return {

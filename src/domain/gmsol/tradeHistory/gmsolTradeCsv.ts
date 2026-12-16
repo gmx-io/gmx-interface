@@ -26,7 +26,13 @@ const EXPORT_BATCH_SIZE = 100;
 
 type ExportQuery = Pick<
   Parameters<typeof fetchGmsolTradeActions>[0],
-  "account" | "marketsInfoData" | "marketsDirectionsFilter" | "fromTxTimestamp" | "toTxTimestamp" | "api"
+  | "account"
+  | "marketsInfoData"
+  | "marketsDirectionsFilter"
+  | "fromTxTimestamp"
+  | "toTxTimestamp"
+  | "api"
+  | "positionLifecycle"
 >;
 
 export async function generateGmsolTradeCsv(
@@ -123,6 +129,7 @@ function toCsvRow(action: TradeAction): TradeCsvRow {
     market_address: action.marketAddress,
     is_long: action.isLong,
     position_key: action.positionKey,
+    position_lifecycle_id: action.positionLifecycleId,
     size_delta_usd: action.sizeDeltaUsd === MaxUint256 ? "" : formatUsdDecimal(action.sizeDeltaUsd * sizeSign),
     size_delta_tokens:
       action.sizeDeltaInTokens === undefined

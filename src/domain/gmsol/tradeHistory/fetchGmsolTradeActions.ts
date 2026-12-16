@@ -20,6 +20,7 @@ import {
   type GmsolOrderCancellation,
   type GmsolOrderUpdate,
 } from "./gmsolOrderHistory";
+import type { GmsolPositionLifecycle } from "./gmsolPositionLifecycle";
 
 const PAGE_SIZE = 100;
 
@@ -68,8 +69,8 @@ type GmsolInstructionRelation = { innerId: string; txHash: string };
 type GmsolTradeHistoryResponse = {
   tradeEvents?: GmsolTradeEvent[];
   completedSwaps?: GmsolCompletedSwap[];
-  orderUpdates: GmsolOrderUpdate[];
-  cancellations: GmsolOrderCancellation[];
+  orderUpdates?: GmsolOrderUpdate[];
+  cancellations?: GmsolOrderCancellation[];
 };
 type GmsolRelatedHistoryResponse = {
   orderRemoveds?: GmsolOrderRemoved[];
@@ -192,10 +193,12 @@ function toTradeAction(
 function createTradeEventsQuery(): string {
   return `query SolanaTradeHistory(
     $owner: String!, $store: String!, $cursor: String, $from: DateTime, $to: DateTime,
-    $includePositions: Boolean!, $includeSwaps: Boolean!, $orderKinds: [String!]!
+    $includePositions: Boolean!, $includeSwaps: Boolean!, $orderKinds: [String!]!, $includeOrders: Boolean!,
+    $position: String, $opening: String, $end: String
   ) {
     tradeEvents(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
-      user_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to
+      user_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
+      position_eq: $position, id_gte: $opening, id_lte: $end
     }) @include(if: $includePositions) {
       id timestamp flags marketToken user position order executionPrice
       beforeSizeInTokens beforeSizeInUsd beforeCollateralAmount
@@ -211,11 +214,11 @@ function createTradeEventsQuery(): string {
     orderUpdates: orderUpdateds(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
       owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
       paramsKind_in: $orderKinds
-    }) { ${ORDER_HISTORY_FIELDS} }
+    }) @include(if: $includeOrders) { ${ORDER_HISTORY_FIELDS} }
     cancellations: orderRemoveds(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
       owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
       kind_in: $orderKinds, state_eq: "Cancelled", reason_eq: "cancelled"
-    }) { id timestamp order marketToken kind }
+    }) @include(if: $includeOrders) { id timestamp order marketToken kind }
   }`;
 }
 
@@ -238,6 +241,7 @@ export async function fetchGmsolTradeActions({
   toTxTimestamp,
   marketsInfoData,
   marketsDirectionsFilter,
+  positionLifecycle,
   throwOnEnrichmentError = false,
   api = new HttpClient(GMSOL_GRAPHQL_URL),
 }: {
@@ -252,6 +256,7 @@ export async function fetchGmsolTradeActions({
     | undefined;
   api?: Pick<IHttp, "postJson">;
   throwOnEnrichmentError?: boolean;
+  positionLifecycle?: GmsolPositionLifecycle;
 }): Promise<GmsolTradeActionPage> {
   if (!account || !marketsInfoData) return { tradeActions: [], nextCursor: undefined };
 
@@ -264,8 +269,9 @@ export async function fetchGmsolTradeActions({
   const includePositions =
     !marketsDirectionsFilter?.length || marketsDirectionsFilter.some(({ direction }) => direction !== "swap");
   const includeSwaps =
-    !marketsDirectionsFilter?.length ||
-    marketsDirectionsFilter.some(({ direction }) => direction === "any" || direction === "swap");
+    !positionLifecycle &&
+    (!marketsDirectionsFilter?.length ||
+      marketsDirectionsFilter.some(({ direction }) => direction === "any" || direction === "swap"));
 
   const orderKinds = [
     ...(includePositions ? Object.keys(POSITION_HISTORY_ORDER_TYPES) : []),
@@ -286,14 +292,20 @@ export async function fetchGmsolTradeActions({
         includePositions,
         includeSwaps,
         orderKinds,
+        includeOrders: !positionLifecycle,
+        position: positionLifecycle?.positionKey,
+        opening: positionLifecycle?.openingId,
+        end: positionLifecycle?.endId,
       },
     });
     if ((includePositions && !events.tradeEvents) || (includeSwaps && !events.completedSwaps)) {
       throw new Error("Missing Solana trade events");
     }
-    if (!events.orderUpdates || !events.cancellations) throw new Error("Missing Solana order history");
+    if (!positionLifecycle && (!events.orderUpdates || !events.cancellations)) {
+      throw new Error("Missing Solana order history");
+    }
     const orderHistoryById = new Map(
-      [...events.orderUpdates, ...events.cancellations].map((event) => [event.id, event])
+      [...(events.orderUpdates ?? []), ...(events.cancellations ?? [])].map((event) => [event.id, event])
     );
     const candidates = [
       ...(events.tradeEvents ?? []),
@@ -357,7 +369,10 @@ export async function fetchGmsolTradeActions({
           }
           try {
             const action = toTradeAction(event, orderKind, transactionHashes.get(event.id), marketsInfoData);
-            if (action) actionsById.set(event.id, action);
+            if (action) {
+              if (positionLifecycle) action.positionLifecycleId = positionLifecycle.openingId;
+              actionsById.set(event.id, action);
+            }
           } catch (error) {
             if (!(error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError))
               throw error;
