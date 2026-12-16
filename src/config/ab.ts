@@ -23,13 +23,14 @@ const abFlagsConfig = {
 
 export type AbFlag = keyof typeof abFlagsConfig;
 
+// index.html mirrors these defaults before the app loads. Regression uses the same build at a hash URL.
 const RELEASE_DEFAULT_FLAGS: readonly AbFlag[] = ["abSdk3", "solanaNetwork", "abWebsocket"];
 
 export const AB_FLAG_NAMES = Object.keys(abFlagsConfig) as readonly AbFlag[];
 
 let abStorage: AbStorage;
 
-const enableReleaseExperiments = import.meta.env.VITE_APP_BUILD_BRANCH === "release" && isDevelopment();
+const enableReleaseExperiments = self.location.hostname === "release.gmx-interface.pages.dev" && isDevelopment();
 
 function rollAbFlag(flag: AbFlag): AbFlagValue {
   return { enabled: Math.random() < abFlagsConfig[flag] };
@@ -57,8 +58,6 @@ function loadAbStorage(): void {
       let changed = false;
 
       for (const flag of AB_FLAG_NAMES) {
-        if (enableReleaseExperiments && abStorage[flag]?.isOverride) continue;
-
         if (!abStorage[flag]) {
           abStorage[flag] = rollAbFlag(flag);
           changed = true;

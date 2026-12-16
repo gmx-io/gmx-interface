@@ -6,12 +6,12 @@ async function importAbConfig() {
 
 describe("AB flags", () => {
   beforeEach(() => {
-    vi.stubEnv("VITE_APP_BUILD_BRANCH", "release");
+    vi.stubGlobal("location", new URL("https://release.gmx-interface.pages.dev"));
     localStorage.clear();
     vi.resetModules();
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => vi.unstubAllGlobals());
 
   it.each([undefined, { abSdk3: { enabled: false }, useTestApi: { enabled: false } }])(
     "applies release defaults until overridden with previous flags %j",
@@ -35,11 +35,11 @@ describe("AB flags", () => {
     }
   );
 
-  it("drops release defaults but keeps manual choices on the same origin TRD-385", async () => {
+  it("keeps only manual choices when the same build runs at a regression URL TRD-385", async () => {
     const release = await importAbConfig();
     release.setAbFlagEnabled("useTestApi", true);
 
-    vi.stubEnv("VITE_APP_BUILD_BRANCH", "release-140");
+    vi.stubGlobal("location", new URL("https://8f7f52ef.gmx-interface.pages.dev"));
     vi.resetModules();
     const regression = await importAbConfig();
     expect(regression.getAbFlags()).toMatchObject({
@@ -50,11 +50,14 @@ describe("AB flags", () => {
     });
   });
 
-  it.each(["release-139-1", "test", "feature-branch", ""])("keeps experiments opt-in on branch %j", async (branch) => {
-    vi.stubEnv("VITE_APP_BUILD_BRANCH", branch);
-    const abConfig = await importAbConfig();
-    expect(abConfig.getIsFlagEnabled("abSdk3")).toBe(false);
-  });
+  it.each(["release-139-1.gmx-interface.pages.dev", "feature.gmx-interface.pages.dev", "app.gmx.io", "localhost"])(
+    "keeps experiments opt-in on %s",
+    async (host) => {
+      vi.stubGlobal("location", new URL(`https://${host}`));
+      const abConfig = await importAbConfig();
+      expect(abConfig.getIsFlagEnabled("abSdk3")).toBe(false);
+    }
+  );
 
   it("clears a hand-set zero-probability flag on a deployed build", async () => {
     localStorage.setItem("production-preview", "true");

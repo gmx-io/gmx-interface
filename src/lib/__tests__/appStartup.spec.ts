@@ -15,10 +15,11 @@ const CALLDATA = `0xa9059cbb${"0".repeat(24)}${WALLET.slice(2)}${"0".repeat(63)}
 const [KEEPER, ...FALLBACK_KEEPERS] = [getOracleKeeperUrl(ARBITRUM), ...getOracleKeeperFallbackUrls(ARBITRUM)].map(
   (host) => `${host}/report/ui/batch_report`
 );
+const HTML = readFileSync(`${cwd()}/index.html`, "utf8");
+const AB_SCRIPT = HTML.match(/<script>\s*(window\.__getStartupAbFlags[\s\S]*?)<\/script>/)?.[1] ?? "";
+const PREFETCH_SCRIPT = HTML.match(/<script>\s*(\/\/ Warms ui-flags[\s\S]*?)<\/script>/)?.[1] ?? "";
 const REPORTER_SCRIPT =
-  readFileSync(`${cwd()}/index.html`, "utf8").match(
-    /<script>\s*(\/\/ Reports a failed start[\s\S]*?)<\/script>/
-  )?.[1] ?? "";
+  AB_SCRIPT + (HTML.match(/<script>\s*(\/\/ Reports a failed start[\s\S]*?)<\/script>/)?.[1] ?? "");
 const NO_WALLET = new RegExp(`${WALLET.slice(2, 10)}|${OTHER_WALLET.slice(-12)}`, "i");
 
 const fetchMock = vi.fn();
@@ -128,6 +129,30 @@ describe("app load failure report", () => {
       for (const fields of [replayed, live]) {
         expect(fields).toMatchObject({ errorKind: direct.errorKind, errorFingerprint: direct.errorFingerprint });
       }
+    }
+  );
+
+  it.each([
+    ["release", false, true],
+    ["release", true, false],
+    ["8f7f52ef", false, false],
+  ] as const)(
+    "uses effective flags for prefetch and startup errors on %s with opt-out %s TRD-385",
+    async (host, optOut, solana) => {
+      vi.stubGlobal("location", new URL(`https://${host}.gmx-interface.pages.dev`));
+      localStorage.setItem("SELECTED_SOLANA_NETWORK", "true");
+      const { getAbFlags, setAbFlagEnabled } = await import("config/ab");
+      if (optOut) setAbFlagEnabled("solanaNetwork", false);
+      fetchMock.mockImplementation(async () => new Response("{}"));
+      new Function(PREFETCH_SCRIPT)();
+      expect(fetchMock).toHaveBeenCalledTimes(solana ? 0 : 2);
+      delete window.__uiFlagsPrefetch;
+      fetchMock.mockClear();
+
+      const { showAppLoadError } = await import("lib/appStartup");
+      showAppLoadError(createError("Failed to start"));
+      await flush();
+      expect(getSent()[0].customFields.abFlags).toEqual(getAbFlags());
     }
   );
 
