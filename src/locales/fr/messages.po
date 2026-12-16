@@ -15488,10 +15488,6 @@ msgid "Success"
 msgstr "Succès"
 
 #: src/components/TradeHistory/TradeHistory.tsx
-msgid "MINT GT"
-msgstr ""
-
-#: src/components/TradeHistory/TradeHistory.tsx
 msgid "Load more trades"
 msgstr "Charger plus de transactions"
 

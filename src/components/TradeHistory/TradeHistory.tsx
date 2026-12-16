@@ -17,7 +17,6 @@ import {
   useTradeHistory,
 } from "domain/synthetics/tradeHistory";
 import { usePositionLifecycleIdByKey } from "domain/synthetics/tradeHistory/usePositionLifecycleIdByKey";
-import { useTradeMintedGtAmounts } from "domain/synthetics/tradeHistory/useTradeMintedGtAmounts";
 import { useUsdgPartialCloseSwapLegs } from "domain/synthetics/tradeHistory/useUsdgPartialCloseSwapLegs";
 import { useChainId } from "lib/chains";
 import { normalizeDateRange, normalizeDateRangeToUtcDays, useDateRange } from "lib/dates";
@@ -172,11 +171,6 @@ export function TradeHistory(p: Props) {
       setCurrentPage(currentPage);
     }
   }, [currentPage, isSolana, selectedPage, setCurrentPage, tradeActions]);
-
-  const currentPageTradeEvents = currentPageData
-    .filter(isPositionTradeAction)
-    .map(({ id, timestamp }) => ({ id, timestamp }));
-  const { mintedGtAmounts, isMintGtLoading } = useTradeMintedGtAmounts(account, currentPageTradeEvents, isSolana);
 
   const usdgPartialCloseSwapLegsById = useUsdgPartialCloseSwapLegs(chainId, isSolana ? [] : currentPageData);
 
@@ -335,9 +329,7 @@ export function TradeHistory(p: Props) {
             <col className="TradeHistorySynthetics-price-column" />
             <col className="TradeHistorySynthetics-pnl-column" />
             <col className="TradeHistorySynthetics-fees-column" />
-            <col
-              className={isSolana ? "TradeHistorySynthetics-mint-gt-column" : "TradeHistorySynthetics-actions-column"}
-            />
+            {!isSolana && <col className="TradeHistorySynthetics-actions-column" />}
           </colgroup>
           <thead>
             <TableTheadTr>
@@ -376,18 +368,12 @@ export function TradeHistory(p: Props) {
                   <Trans>FEES</Trans>
                 </StandardTooltip>
               </TableTh>
-              {isSolana ? (
-                <TableTh>
-                  <Trans>MINT GT</Trans>
-                </TableTh>
-              ) : (
-                <TableTh className="w-[132px]" />
-              )}
+              {!isSolana && <TableTh className="w-[132px]" />}
             </TableTheadTr>
           </thead>
           <tbody>
             {isLoading ? (
-              <TradesHistorySkeleton withTimestamp={forAllAccounts} withMintGt={isSolana} />
+              <TradesHistorySkeleton withTimestamp={forAllAccounts} withActions={!isSolana} />
             ) : (
               currentPageData.map((tradeAction) => (
                 <TradeHistoryRow
@@ -395,8 +381,6 @@ export function TradeHistory(p: Props) {
                   tradeAction={tradeAction}
                   minCollateralUsd={isSolana ? 0n : minCollateralUsd!}
                   isSolanaExecution={isSolana}
-                  mintGtAmount={mintedGtAmounts?.get(tradeAction.id)}
-                  isMintGtLoading={isMintGtLoading && isPositionTradeAction(tradeAction)}
                   showDebugValues={showDebugValues}
                   shouldDisplayAccount={forAllAccounts}
                   onSelectPositionLifecycle={effectivePositionLifecycleId ? undefined : handleSelectPositionLifecycle}
