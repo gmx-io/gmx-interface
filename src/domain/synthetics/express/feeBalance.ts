@@ -3,6 +3,7 @@ import { zeroAddress } from "viem";
 import { isSettlementChain } from "config/multichain";
 import type { TokensData } from "domain/tokens";
 import { getByKey } from "lib/objects";
+import { bigMath } from "sdk/utils/bigmath";
 import { getIsValidExpressParams } from "sdk/utils/express";
 import type { Order } from "sdk/utils/orders/types";
 
@@ -70,6 +71,22 @@ export function getOrdersActionFeeBalance({
   };
 }
 
+export function getCanWalletPayClassic({
+  expressParams,
+  tokensData,
+}: {
+  expressParams: Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount">;
+  tokensData: TokensData | undefined;
+}): boolean {
+  const nativeTokenBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+
+  return (
+    nativeTokenBalance !== undefined &&
+    nativeTokenBalance >=
+      bigMath.max(expressParams.gasPaymentParams.totalRelayerFeeTokenAmount, expressParams.classicExecutionFeeAmount)
+  );
+}
+
 export function getFeeBalancePayability({
   isGmxAccount,
   expressParams,
@@ -97,9 +114,7 @@ export function getFeeBalancePayability({
     return "unknown";
   }
 
-  const canPayClassic = expressParams
-    ? nativeTokenBalance >= expressParams.gasPaymentParams.totalRelayerFeeTokenAmount
-    : nativeTokenBalance > 0n;
+  const canPayClassic = expressParams ? getCanWalletPayClassic({ expressParams, tokensData }) : nativeTokenBalance > 0n;
 
   return canPayClassic ? "can" : "cannot";
 }

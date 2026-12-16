@@ -3,7 +3,7 @@ import { zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { ARBITRUM } from "config/chains";
-import type { GasPaymentParams } from "domain/synthetics/express/types";
+import type { ExpressTxnParams, GasPaymentParams } from "domain/synthetics/express/types";
 import type { TokenData, TokensData } from "domain/tokens";
 import { expandDecimals } from "lib/numbers";
 import { getTokenBySymbol } from "sdk/configs/tokens";
@@ -88,12 +88,19 @@ function gasParams(data: TokensData, amount: bigint, tokenAddress = USDC_ADDRESS
   } as GasPaymentParams;
 }
 
+function orderParams(data: TokensData, amount: bigint, tokenAddress = USDC_ADDRESS) {
+  return {
+    gasPaymentParams: gasParams(data, amount, tokenAddress),
+    classicExecutionFeeAmount: expandDecimals(2, 15),
+  } as ExpressTxnParams;
+}
+
 describe("getIsOrderStepGasCovered", () => {
   const check = (data: TokensData, payAmount: number, isGmxAccount = false) =>
     getIsOrderStepGasCovered({
       chainId: ARBITRUM,
       tokensData: data,
-      orderGasPaymentParams: gasParams(data, usdc(1)),
+      orderExpressParams: orderParams(data, usdc(1)),
       conversionGasPaymentParams: gasParams(data, usdc(1)),
       payTokenAddress: USDC_ADDRESS,
       payAmount: usdc(payAmount),
@@ -116,6 +123,10 @@ describe("getIsOrderStepGasCovered", () => {
     expect(check(tokensData({ usdc: 100, eth: expandDecimals(1, 16) }), 99)).toBe(true);
   });
 
+  it("isn't covered by wallet ETH that pays the Express fee but not the Classic execution fee TRD-323", () => {
+    expect(check(tokensData({ usdc: 100, eth: expandDecimals(2, 15) - 1n }), 99)).toBe(false);
+  });
+
   it("doesn't count wallet ETH for a GMX Account order", () => {
     expect(check(tokensData({ usdc: 100, eth: expandDecimals(1, 16), isGmxAccount: true }), 99, true)).toBe(false);
   });
@@ -127,7 +138,7 @@ describe("getIsOrderStepGasCovered", () => {
       getIsOrderStepGasCovered({
         chainId: ARBITRUM,
         tokensData: data,
-        orderGasPaymentParams: gasParams(data, usdc(1), USDT_ADDRESS),
+        orderExpressParams: orderParams(data, usdc(1), USDT_ADDRESS),
         conversionGasPaymentParams: gasParams(data, usdc(1), USDT_ADDRESS),
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(100),
@@ -141,7 +152,7 @@ describe("getIsOrderStepGasCovered", () => {
       getIsOrderStepGasCovered({
         chainId: ARBITRUM,
         tokensData: tokensData({ usdc: 100 }),
-        orderGasPaymentParams: undefined,
+        orderExpressParams: undefined,
         conversionGasPaymentParams: undefined,
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(100),

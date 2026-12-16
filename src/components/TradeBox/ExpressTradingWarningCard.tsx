@@ -53,6 +53,7 @@ export function ExpressTradingWarningCard({
   isGmxAccount,
   onAfterAction,
   showExternalSwapWarnings = false,
+  canFallBackToClassic,
 }: {
   expressParams: ExpressTxnParams | undefined;
   payTokenAddress: string | undefined;
@@ -61,6 +62,7 @@ export function ExpressTradingWarningCard({
   isGmxAccount: boolean;
   onAfterAction?: () => void;
   showExternalSwapWarnings?: boolean;
+  canFallBackToClassic?: boolean;
 }) {
   const [isVisible, setIsVisible] = useState(true);
   const updateSubaccountSettings = useSelector(selectUpdateSubaccountSettings);
@@ -179,6 +181,7 @@ export function ExpressTradingWarningCard({
     isWrapOrUnwrap,
     isGmxAccount,
     showExternalSwapWarnings,
+    canFallBackToClassic,
   });
 
   const conflictToken = tradeFlags?.isSwap ? swapToToken : collateralToken;

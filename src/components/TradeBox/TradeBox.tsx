@@ -507,7 +507,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     !getIsOrderStepGasCovered({
       chainId,
       tokensData,
-      orderGasPaymentParams: orderStepGasPaymentParams,
+      orderExpressParams: gmxSubmitButtonState.expressParams,
       conversionGasPaymentParams: usdgConversion.expressParams?.gasPaymentParams,
       payTokenAddress: fromTokenAddress,
       payAmount: fromTokenAmount,
@@ -1588,6 +1588,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
               isGmxAccount={isFromTokenGmxAccount}
               // the instant-limit banner already offers the way out, so a second red card would only compete
               showExternalSwapWarnings={(tradeFlags.isSwap || tradeFlags.isIncrease) && !isUsdgConversionTooLarge}
+              canFallBackToClassic={!submitButtonState.isFeeInPayToken}
             />
           )}
           {twapRecommendation && !twapRecommendationDismissed && closedMarketOrderState !== "blocked" && (

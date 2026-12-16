@@ -16,6 +16,8 @@ type Balance = "gmxAccount" | "wallet";
 
 const ONE_ETH = 10n ** 18n;
 const RELAYER_FEE = ONE_ETH / 10_000n;
+// on Arbitrum a Classic execution fee also pays the priority allowance that Express leaves out
+const CLASSIC_EXECUTION_FEE = 2n * RELAYER_FEE;
 
 function makeExpressParams({
   isGmxAccount,
@@ -29,6 +31,7 @@ function makeExpressParams({
   return {
     isGmxAccount,
     gasPaymentParams: { totalRelayerFeeTokenAmount: RELAYER_FEE },
+    classicExecutionFeeAmount: CLASSIC_EXECUTION_FEE,
     gasPaymentValidations: {
       isValid: canPay,
       isOutGasTokenBalance: !canPay,
@@ -162,9 +165,18 @@ describe("fee balance of position and order actions TRD-44", () => {
       own: "wallet",
       gmx: SETTLED_CAN,
       wallet: SETTLED_CANNOT,
-      walletEth: RELAYER_FEE,
+      walletEth: CLASSIC_EXECUTION_FEE,
       canUseOther: true,
       payer: "own",
+    },
+    // TRD-323: the ETH covers the Express fee, but the order would go as Classic
+    {
+      own: "wallet",
+      gmx: SETTLED_CAN,
+      wallet: SETTLED_CANNOT,
+      walletEth: RELAYER_FEE,
+      canUseOther: true,
+      payer: "other",
     },
     { own: "wallet", gmx: SETTLED_CAN, wallet: SETTLED_CANNOT, walletEth: 1n, canUseOther: true, payer: "other" },
     {

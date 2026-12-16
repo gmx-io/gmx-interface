@@ -18,6 +18,7 @@ import {
 } from "config/factors";
 import { getMappedTokenId } from "config/multichain";
 import { isDepositDisabledMarket, isShiftIntoDisabledMarket } from "config/static/markets";
+import { getCanWalletPayClassic } from "domain/synthetics/express/feeBalance";
 import { ExpressTxnParams } from "domain/synthetics/express/types";
 import {
   GMX_ACCOUNT_NETWORK_FEE_SOURCE,
@@ -58,7 +59,6 @@ import {
   formatUsd,
   roundWithDecimals,
 } from "lib/numbers";
-import { getByKey } from "lib/objects";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
 import { getNativeToken, getWrappedToken } from "sdk/configs/tokens";
 import { MAX_TWAP_NUMBER_OF_PARTS, MIN_TWAP_NUMBER_OF_PARTS } from "sdk/configs/twap";
@@ -165,19 +165,6 @@ export function getCommonError(p: { chainId: number; isConnected: boolean; hasOu
   return {};
 }
 
-export function getIsInsufficientNativeTokenBalance(
-  expressParams: ExpressTxnParams,
-  tokensData: TokensData | undefined
-): boolean {
-  const walletBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
-
-  return (
-    walletBalance === undefined ||
-    walletBalance <
-      bigMath.max(expressParams.gasPaymentParams.totalRelayerFeeTokenAmount, expressParams.classicExecutionFeeAmount)
-  );
-}
-
 export function getExpressError(p: {
   expressParams: ExpressTxnParams | undefined;
   tokensData: TokensData | undefined;
@@ -204,7 +191,7 @@ export function getExpressError(p: {
 
   const isNativeExpressError =
     expressParams.gasPaymentValidations.isOutGasTokenBalance &&
-    (!canFallBackToClassic || getIsInsufficientNativeTokenBalance(expressParams, tokensData));
+    (!canFallBackToClassic || !getCanWalletPayClassic({ expressParams, tokensData }));
 
   if (!isNativeExpressError) {
     return {};

@@ -1,7 +1,6 @@
-import { zeroAddress } from "viem";
-
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
-import type { GasPaymentParams } from "domain/synthetics/express/types";
+import { getCanWalletPayClassic } from "domain/synthetics/express/feeBalance";
+import type { ExpressTxnParams, GasPaymentParams } from "domain/synthetics/express/types";
 import { findNextGasPaymentToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import type { SidecarOrderEntryBase } from "domain/synthetics/sidecarOrders/types";
 import type { IncreasePositionAmounts } from "domain/synthetics/trade";
@@ -142,18 +141,20 @@ export function getOrderAutoSubmitStep(p: {
 export function getIsOrderStepGasCovered(p: {
   chainId: number;
   tokensData: TokensData | undefined;
-  orderGasPaymentParams: GasPaymentParams | undefined;
+  orderExpressParams: Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount"> | undefined;
   conversionGasPaymentParams: GasPaymentParams | undefined;
   payTokenAddress: string;
   payAmount: bigint;
   isGmxAccount: boolean;
 }): boolean {
-  const { orderGasPaymentParams, conversionGasPaymentParams } = p;
+  const { orderExpressParams, conversionGasPaymentParams } = p;
 
   // a classic order pays in ETH, which the conversion doesn't spend from the pay balance
-  if (!orderGasPaymentParams) {
+  if (!orderExpressParams) {
     return true;
   }
+
+  const orderGasPaymentParams = orderExpressParams.gasPaymentParams;
 
   const gasPaymentTokenAddress = orderGasPaymentParams.gasPaymentTokenAddress;
   const gasPaymentToken = getByKey(p.tokensData, gasPaymentTokenAddress);
@@ -184,11 +185,5 @@ export function getIsOrderStepGasCovered(p: {
     return true;
   }
 
-  const nativeWalletBalance = getByKey(p.tokensData, zeroAddress)?.walletBalance;
-
-  return (
-    !p.isGmxAccount &&
-    nativeWalletBalance !== undefined &&
-    nativeWalletBalance >= orderGasPaymentParams.totalRelayerFeeTokenAmount
-  );
+  return !p.isGmxAccount && getCanWalletPayClassic({ expressParams: orderExpressParams, tokensData: p.tokensData });
 }

@@ -20,7 +20,6 @@ import {
 } from "context/TokensBalancesContext/TokensBalancesContextProvider";
 import { getPositionKey } from "domain/synthetics/positions/utils";
 import { getRemainingSubaccountActions, Subaccount } from "domain/synthetics/subaccount";
-import { getIsInsufficientNativeTokenBalance } from "domain/synthetics/trade/utils/validation";
 import { TokenBalanceType } from "domain/tokens";
 import { getTokenPermitIssueType, useTokenPermitTxnHandlers } from "domain/tokens/useTokenPermitTxnHandlers";
 import { sendAddressablePixelEventForOrder } from "lib/addressablePixel";
@@ -66,6 +65,7 @@ import { getTxnErrorToast } from "components/Errors/errorToasts";
 import { getIsDecreaseBatch } from "./getIsDecreaseBatch";
 import { getIsSizeIncreaseBatch } from "./getIsSizeIncreaseBatch";
 import { BatchOrderTxnCtx } from "./sendBatchOrderTxn";
+import { getCanWalletPayClassic } from "../express/feeBalance";
 import { getPossiblyInsufficientPayTokens } from "../express/insufficientPayTokens";
 import { ExpressTxnParams } from "../express/types";
 
@@ -118,7 +118,7 @@ export function useOrderTxnCallbacks() {
       const shouldSuggestNativeToken =
         expressParams !== undefined &&
         ctx.canFallBackToClassic !== false &&
-        getIsInsufficientNativeTokenBalance(expressParams, tokensData);
+        !getCanWalletPayClassic({ expressParams, tokensData });
       const sentTokenPermits = expressParams?.relayParamsPayload.tokenPermits ?? e.data.walletTokenPermits ?? [];
 
       const actionsCount = getBatchRequiredActions(batchParams);
