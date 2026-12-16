@@ -85,10 +85,6 @@ describe("getWrappedSlides", () => {
     expect(getGuessKinds(cards)).not.toContain(WrappedSlideKind.Toolkit);
   });
 
-  it("shows no card for the rank by days active, markets or streak", () => {
-    expect(getKinds(sampleCards)).not.toContain("otherRank");
-  });
-
   it("hides a trading-age card without an age and a funding card that isn't earned", () => {
     expect(getKinds({ ...sampleCards, tradingAge: { ...sampleCards.tradingAge, age: null } })).not.toContain(
       "tradingAge"

@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { forwardRef, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { getReferralCodeLinkParam } from "domain/referrals/utils/referralCode";
-import { WrappedTraderType } from "domain/wrapped/types";
+import type { WrappedTraderType } from "domain/wrapped/types";
 import { getWrappedShareLinkParams, getWrappedSharePost } from "domain/wrapped/wrappedShareLink";
 import { WrappedSlideKind } from "domain/wrapped/wrappedStory";
 import { useChainId } from "lib/chains";
@@ -693,9 +693,4 @@ export function WrappedShareMenu({
       </div>
     </div>
   );
-}
-
-/** A referral code from the trader type (Night Owl → NIGHTOWL) for "Create your code", the same in every language */
-export function getWrappedSuggestedCode(type: WrappedTraderType) {
-  return type.toUpperCase();
 }

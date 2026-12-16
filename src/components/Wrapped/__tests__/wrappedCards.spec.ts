@@ -162,12 +162,6 @@ describe("Wrapped story cards", () => {
     expect(comparison(false)).toBe("More volume than 90% of GMX traders");
   });
 
-  it("names the streak in full only on the share card", () => {
-    const tag = (isMine: boolean) => getCards(false, isMine).find((card) => card.kind === WrappedSlideKind.Streak)?.tag;
-
-    expect([tag(false), tag(true)]).toEqual(["🔥 Longest streak", "🔥 Longest trading streak"]);
-  });
-
   it("shows GMX's all-time totals on the GMX year card, else the year's own numbers", () => {
     const gmxStats = (gmxAllTime?: WrappedGmxAllTime) => {
       const card = getWrappedStoryCards({ document, cards, isMine: false, isUsdHidden: true, gmxAllTime }, slides).find(

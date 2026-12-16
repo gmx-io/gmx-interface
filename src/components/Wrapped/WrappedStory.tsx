@@ -20,7 +20,7 @@ import { WRAPPED_WISH_KEY } from "config/localStorage";
 import type { WrappedDocument } from "domain/wrapped/types";
 import type { WrappedGmxAllTime } from "domain/wrapped/useWrappedGmxAllTime";
 import type { WrappedAnswer } from "domain/wrapped/wrappedGuesses";
-import type { WrappedSharedLink } from "domain/wrapped/wrappedShareLink";
+import { getWrappedSuggestedCode, type WrappedSharedLink } from "domain/wrapped/wrappedShareLink";
 import { MAX_WRAPPED_WISH_LENGTH, WrappedSlideKind, type WrappedSlide } from "domain/wrapped/wrappedStory";
 import { getWrappedWishEventProps } from "domain/wrapped/wrappedWish";
 import { helperToast } from "lib/helperToast";
@@ -88,7 +88,7 @@ import {
   WRAPPED_STORY_PICTURES_CAP_MS,
   withWrappedCap,
 } from "./wrappedPreload";
-import { getWrappedSuggestedCode, WrappedShareMenu } from "./WrappedShareMenu";
+import { WrappedShareMenu } from "./WrappedShareMenu";
 import { playWrappedSound } from "./wrappedSound";
 import { cardWaveLook, playCardWave, playDitherWave, type CardWaveLook } from "./wrappedWave";
 
@@ -1090,7 +1090,7 @@ export function WrappedStory({
                 wishText={sentWish}
                 score={card.type === "closing" ? score : undefined}
                 traderType={summaryType}
-                suggestedCode={summaryType ? getWrappedSuggestedCode(summaryType) : undefined}
+                suggestedCode={summaryType && evmAccount ? getWrappedSuggestedCode(summaryType, evmAccount) : undefined}
                 onShareMethod={trackShareMethod}
                 onClose={() => setIsMenuOpen(false)}
               />

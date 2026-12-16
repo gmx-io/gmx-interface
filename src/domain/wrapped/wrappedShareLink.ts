@@ -76,3 +76,11 @@ export function parseWrappedSharedLink(search: string): WrappedSharedLink {
 export function getIsWrappedSharedLink(link: WrappedSharedLink) {
   return link.score !== undefined || link.traderType !== undefined;
 }
+
+/**
+ * "Create your code" suggestion: the trader type and the wallet's last 4 characters (NIGHTOWL_0272), the same in every
+ * language. The type alone was one code for every trader of that type, so it was taken for all after the first
+ */
+export function getWrappedSuggestedCode(type: WrappedTraderType, account: string) {
+  return `${type.toUpperCase()}_${account.slice(-4).toUpperCase()}`;
+}

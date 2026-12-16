@@ -81,15 +81,15 @@ export class WrappedPassTracker {
     private readonly now: () => number = Date.now
   ) {}
 
-  private getStoryProps(): WrappedStoryEventProps {
+  getStoryProps(): WrappedStoryEventProps {
     return { passNumber: this.passNumber, cardsTotal: this.slides.length, population: this.population };
   }
 
-  private getDurationSec() {
+  getDurationSec() {
     return Math.round((this.now() - this.startedAt) / 1000);
   }
 
-  private startPass() {
+  startPass() {
     this.passNumber += 1;
     this.startedAt = this.now();
     this.seen = new Set();
@@ -99,7 +99,7 @@ export class WrappedPassTracker {
     this.isBounced = false;
   }
 
-  private getCard(index: number) {
+  getCard(index: number) {
     const slide = this.slides[index];
 
     return slide ? { cardName: getWrappedCardName(slide.kind), cardIndex: index + 1 } : undefined;

@@ -8,6 +8,7 @@ import {
   getIsWrappedSharedLink,
   getWrappedShareLinkParams,
   getWrappedSharePost,
+  getWrappedSuggestedCode,
   parseWrappedSharedLink,
   parseWrappedShareScore,
 } from "../wrappedShareLink";
@@ -78,6 +79,17 @@ describe("getWrappedSharePost", () => {
 
     expect(getWrappedSharePost(link, 2026)).toBe(
       `Here's my @GMX_IO Wrapped 2026. Check out yours 👇\n\n${link}\n\n#GMXWrapped`
+    );
+  });
+});
+
+describe("getWrappedSuggestedCode", () => {
+  it("suggests a different code to two traders of one type", () => {
+    expect(getWrappedSuggestedCode(WrappedTraderType.Whale, "0x0d40fB7816B01b0C4e5a829aD45e76341Eef0272")).toBe(
+      "WHALE_0272"
+    );
+    expect(getWrappedSuggestedCode(WrappedTraderType.Whale, "0x02d39afDA2D371E1975728935524C6c984c260B8")).toBe(
+      "WHALE_60B8"
     );
   });
 });

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import { useProtocolStatsSummary } from "domain/protocolStats/useProtocolStatsSummary";
+import { getProtocolStatsCompleteTotals } from "domain/protocolStats/utils";
 import { STATS_PAGE_SWR_OPTIONS } from "domain/stats/statsPage/useStatsPageChart";
 import type { ProtocolStatsSummaryResponse } from "sdk/utils/stats/types";
 
@@ -9,17 +10,13 @@ export type WrappedGmxAllTime = { users: number; volumeUsd: string; feesUsd: str
 
 /** undefined while loading, on error, or when a source is missing (the Stats page then shows a dash too) */
 export function getWrappedGmxAllTime(summary: ProtocolStatsSummaryResponse | undefined): WrappedGmxAllTime | undefined {
-  if (!summary || summary.meta.sources.some((source) => source.health === "missing")) {
+  const totals = getProtocolStatsCompleteTotals(summary);
+
+  if (!totals || totals.users.all === null) {
     return undefined;
   }
 
-  const { users, volume, fees } = summary.totals;
-
-  if (users.all === null) {
-    return undefined;
-  }
-
-  return { users: users.all, volumeUsd: volume.total, feesUsd: fees.total };
+  return { users: totals.users.all, volumeUsd: totals.volume.total, feesUsd: totals.fees.total };
 }
 
 export function useWrappedGmxAllTime() {

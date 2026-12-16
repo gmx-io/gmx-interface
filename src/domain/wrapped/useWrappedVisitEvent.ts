@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { getIsFlagEnabled } from "config/ab";
 import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
 import { WRAPPED_UTM_SOURCE } from "lib/shareImage";
 import { userAnalytics } from "lib/userAnalytics";
@@ -20,7 +21,7 @@ export function getWrappedVisitData(location: Pick<Location, "pathname" | "searc
 
 export function useWrappedVisitEvent() {
   // read on the first render: the app drops ?ref= and redirects /wrapped before effects run
-  const visit = useRef(getWrappedVisitData(window.location)).current;
+  const visit = useRef(getIsFlagEnabled("wrapped2026") ? getWrappedVisitData(window.location) : undefined).current;
 
   useEffect(() => {
     if (!visit) return;
