@@ -1,6 +1,8 @@
 import { createClient, custom, type Account, type Chain, type Client, type Transport } from "viem";
 
 import { getErrorText } from "lib/errors";
+import { emitMetricEvent } from "lib/metrics/emitMetricEvent";
+import type { WalletEmptyErrorCrashEvent } from "lib/metrics/types";
 
 type WalletRequestError = Error & { code?: unknown; data?: unknown };
 
@@ -10,20 +12,29 @@ const EMPTY_ERROR_MESSAGE_ACCESS_REGEXPS = [
   /^can't access property "message", .+ is (?:null|undefined)$/,
 ];
 
-function getWalletErrorText(value: unknown) {
+function getIsEmptyErrorCrash(value: unknown) {
   const text = getErrorText(value);
 
-  return text !== undefined && EMPTY_ERROR_MESSAGE_ACCESS_REGEXPS.some((regexp) => regexp.test(text))
-    ? undefined
-    : text;
+  return text !== undefined && EMPTY_ERROR_MESSAGE_ACCESS_REGEXPS.some((regexp) => regexp.test(text));
 }
 
-export function normalizeWalletRequestError(error: unknown): unknown {
-  if (typeof error !== "object" || error === null) {
+function getWalletErrorText(value: unknown) {
+  return getIsEmptyErrorCrash(value) ? undefined : getErrorText(value);
+}
+
+export function normalizeWalletRequestError(error: unknown, method: string): unknown {
+  const isErrorObject = typeof error === "object" && error !== null;
+  const message = isErrorObject ? (error as { message?: unknown }).message : error;
+
+  if (getIsEmptyErrorCrash(message)) {
+    emitMetricEvent<WalletEmptyErrorCrashEvent>({ event: "wallet.emptyErrorCrash", isError: false, data: { method } });
+  }
+
+  if (!isErrorObject) {
     return new Error(getWalletErrorText(error) ?? "Unknown error");
   }
 
-  const { message, code, data } = error as { message?: unknown; code?: unknown; data?: { message?: unknown } };
+  const { code, data } = error as { code?: unknown; data?: { message?: unknown } };
 
   if (getWalletErrorText(message) !== undefined || getErrorText(data?.message) !== undefined) {
     return error;
@@ -46,7 +57,7 @@ export function withNormalizedWalletRequestErrors(client: Client<Transport, Chai
           try {
             return await client.transport.request(args);
           } catch (error) {
-            throw normalizeWalletRequestError(error);
+            throw normalizeWalletRequestError(error, args.method);
           }
         },
       },
