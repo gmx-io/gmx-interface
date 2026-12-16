@@ -41,6 +41,13 @@ async function installOfflineEditorRpc(page: Page) {
   return { chain, solanaCalls };
 }
 
+test("opens a fixed $250 Solana order at the $200 position size TRD-306", async ({ mount, page }) => {
+  await installOfflineEditorRpc(page);
+  await mount(<OrderEditorResponsiveStory storedTriggerUsd={120} storedSizeUsd={250} />);
+  await page.getByRole("button", { name: "Open order", exact: true }).click();
+  await expect(page.locator(getDataQALocator("amount-input-input"))).toHaveValue("200");
+});
+
 test("refetch 120 → 125 then resize across the tablet breakpoint: no old trigger reaches the sender", async ({
   mount,
   page,

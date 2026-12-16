@@ -14,6 +14,7 @@ import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import { MaxUint256 } from "lib/numbers";
 import { OrderType } from "sdk/utils/orders/types";
 import { getPositionKey } from "sdk/utils/positions";
 import { TradeMode, type DecreasePositionAmounts, type IncreasePositionAmounts } from "sdk/utils/trade/types";
@@ -150,6 +151,15 @@ function Probe() {
 }
 
 describe("TradeBox raw and encoded order batches", () => {
+  it("encodes a new 100% stop loss as a full-position close TRD-306", () => {
+    setMarket(false);
+    const stop = entry("create", OrderType.StopLossDecrease);
+    stop.percentage.value = 100n;
+    inputs.entries = [stop];
+    render(<Probe />);
+    expect(batch?.evmTxnParams?.createOrderParams[1].orderPayload.numbers.sizeDeltaUsd).toBe(MaxUint256);
+  });
+
   it("signs the stored $2500 stop when the preview is capped at $2300 TRD-306", () => {
     setMarket(false);
     const stop = entry("update", OrderType.StopLossDecrease);

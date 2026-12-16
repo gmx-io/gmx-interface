@@ -101,7 +101,7 @@ function renderGroup(entry: SidecarSlTpOrderEntry | undefined, initialEntries?: 
     view.entries = entries;
     selectorValues.set("ordersState", [entries, setEntries]);
     view.group = useSidecarOrdersGroup<SidecarSlTpOrderEntry>({
-      prefix: "tp",
+      prefix: entry?.order?.orderType === OrderType.StopLossDecrease ? "sl" : "tp",
       errorHandler: keepEntry,
       initialEntries,
       canAddEntry: false,
@@ -146,13 +146,27 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("useSidecarOrdersGroup carryOver", () => {
+  const stop = { ...newOrder, orderType: OrderType.StopLossDecrease };
+  const partial = { ...stop, key: "partial", sizeDeltaUsd: usd(500) };
+
   it.each([
-    ["cancelled", {}, "110", "create"],
-    ["partial", { [newOrder.key]: { ...newOrder, sizeDeltaUsd: usd(500) } }, "", null],
-    ["replaced by a partial stop", { other: { ...newOrder, key: "other", sizeDeltaUsd: usd(500) } }, "", null],
-  ] as const)("handles a typed price when the stop becomes %s TRD-306", (_, orders, input, txnType) => {
-    selectorValues.set(selectOrdersInfoData, { [newOrder.key]: newOrder });
-    const group = renderGroup(makeEntry({ price: "110", txnType: "update", order: newOrder }), []);
+    ["cancelled", {}, {}, "110", "create"],
+    ["partial", {}, { [stop.key]: { ...stop, sizeDeltaUsd: usd(500) } }, "", null],
+    ["replaced by a partial stop", {}, { partial }, "", null],
+    [
+      "cancelled alongside unrelated orders",
+      { partial },
+      {
+        partial,
+        tp: { ...partial, key: "tp", orderType: OrderType.LimitDecrease },
+        other: { ...partial, key: "other", isLong: true },
+      },
+      "110",
+      "create",
+    ],
+  ] as const)("handles a typed price when the stop becomes %s TRD-306", (_, previous, orders, input, txnType) => {
+    selectorValues.set(selectOrdersInfoData, { [stop.key]: stop, ...previous });
+    const group = renderGroup(makeEntry({ price: "110", txnType: "update", order: stop }), []);
     selectorValues.set(selectOrdersInfoData, orders);
     group.rerender();
     act(() => group.group.carryOver({ keepTypedPrice: true }));
