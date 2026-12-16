@@ -26,7 +26,10 @@ import {
   selectPoolsDetailsPaySource,
   selectPoolsDetailsShortTokenAddress,
 } from "context/PoolsDetailsContext/selectors";
-import { selectDepositWithdrawalAmounts } from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
+import {
+  selectDepositWithdrawalAmounts,
+  selectPoolsDetailsSourceChainBridgedToken,
+} from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
 import { selectPoolsDetailsParams } from "context/PoolsDetailsContext/selectors/selectPoolsDetailsParams";
 import {
   selectGmxAccountExpressFeeTokenAddress,
@@ -40,6 +43,7 @@ import {
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { getPlatformTokenBridgeUnit } from "domain/multichain/platformTokenBridgeUnit";
 import { useSourceChainNativeFeeError } from "domain/multichain/useSourceChainNetworkFeeError";
 import { ExpressEstimationInsufficientGasPaymentTokenBalanceError } from "domain/synthetics/express/expressOrderUtils";
 import type { GasPaymentValidations } from "domain/synthetics/express/types";
@@ -62,7 +66,7 @@ import {
   ValidationResult,
 } from "domain/synthetics/trade/utils/validation";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
-import { adjustForDecimals, formatBalanceAmount } from "lib/numbers";
+import { adjustForDecimals, formatAmountFree, formatBalanceAmount } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
@@ -141,6 +145,7 @@ export const useGmSwapSubmitState = ({
   const directDepositAccess = useSelector(selectPoolsDetailsDirectDepositAccess);
   const isDirectDepositBlocked = useSelector(selectPoolsDetailsIsDirectDepositBlocked);
   const amounts = useSelector(selectDepositWithdrawalAmounts);
+  const sourceChainBridgedToken = useSelector(selectPoolsDetailsSourceChainBridgedToken);
   const poolsDetailsParams = useSelector(selectPoolsDetailsParams);
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
@@ -239,6 +244,25 @@ export const useGmSwapSubmitState = ({
     feeTokenAddress: gmxAccountGasPaymentTokenAddress,
     enabled: paySource === "gmxAccount" && hasInput,
   });
+
+  const bridgeUnitError = useMemo((): ValidationResult | undefined => {
+    if (!sourceChainBridgedToken || !amounts || !hasInput) {
+      return undefined;
+    }
+
+    const bridgedAmount =
+      sourceChainBridgedToken.address === glvToken?.address ? amounts.glvTokenAmount : amounts.marketTokenAmount;
+
+    if (bridgedAmount > 0n) {
+      return undefined;
+    }
+
+    const { decimals } = sourceChainBridgedToken;
+
+    return {
+      buttonErrorMessage: t`Minimum ${formatAmountFree(getPlatformTokenBridgeUnit(decimals), decimals)} ${sourceChainBridgedToken.symbol}`,
+    };
+  }, [amounts, glvToken?.address, hasInput, sourceChainBridgedToken]);
 
   const collateralSwapError = useMemo((): ValidationResult | undefined => {
     if (!collateralSwapTokens || isTransitRoute || !hasInput || isDirectDepositBlocked) {
@@ -385,6 +409,7 @@ export const useGmSwapSubmitState = ({
   const error = takeValidationResult(
     commonError,
     multipleWalletExtensionsChainError,
+    bridgeUnitError,
     collateralSwapError,
     swapError,
     depositMinOutputError,
