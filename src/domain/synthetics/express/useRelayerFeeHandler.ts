@@ -2,6 +2,7 @@ import isEqual from "lodash/isEqual";
 import { useEffect, useMemo, useRef } from "react";
 import { zeroAddress } from "viem";
 
+import { getContract } from "config/contracts";
 import { useShowDebugValues } from "context/SyntheticsStateContext/hooks/settingsHooks";
 import {
   selectGmxAccountExpressGlobalParams,
@@ -18,6 +19,7 @@ import {
   estimateWalletBatchOrderTxnCost,
   type WalletTxnCostEstimate,
 } from "domain/synthetics/orders/sendBatchOrderTxn";
+import { getNeedTokenApprove, useTokensAllowanceData } from "domain/synthetics/tokens";
 import type { TokenData, TokensData } from "domain/tokens";
 import { getRelayTokenPermits } from "domain/tokens/permitUtils";
 import { useChainId } from "lib/chains";
@@ -142,7 +144,7 @@ function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined,
 export type WalletClassicTxnCost = {
   chainId: number;
   account: string;
-  permitsKey: string;
+  isApprovalPending: boolean | undefined;
   cost: WalletTxnCostEstimate | undefined;
 };
 
@@ -187,13 +189,13 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
     classicTxnCost,
     chainId,
     account,
-    permitsKey,
+    isApprovalPending,
   }: {
     isNeeded: boolean;
     classicTxnCost: WalletClassicTxnCost | undefined;
     chainId: number;
     account: string | undefined;
-    permitsKey: string;
+    isApprovalPending: boolean | undefined;
   }
 ): T {
   if (!isNeeded || !result.expressParams) {
@@ -203,7 +205,8 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
   if (
     classicTxnCost?.chainId !== chainId ||
     classicTxnCost.account !== account ||
-    (classicTxnCost.cost === undefined && classicTxnCost.permitsKey !== permitsKey)
+    (classicTxnCost.cost === undefined &&
+      (isApprovalPending === undefined || classicTxnCost.isApprovalPending !== isApprovalPending))
   ) {
     return { ...result, expressParams: undefined, isLoading: true };
   }
@@ -464,14 +467,30 @@ export function useExpressOrdersParams({
       tokensData: globalExpressParams?.tokensData,
       isGasPaymentTokenSpentFirst,
     });
+  const spentTokenAddresses = Object.keys(payAmounts);
+  const { tokensAllowanceData: classicTxnTokensAllowanceData, isLoading: isClassicTxnAllowanceLoading } =
+    useTokensAllowanceData(chainId, {
+      spenderAddress: getContract(chainId, "SyntheticsRouter"),
+      tokenAddresses: spentTokenAddresses,
+      skip: isGmxAccount,
+    });
   const classicTxnTokenPermits = getRelayTokenPermits({
     chainId,
     isGmxAccount,
     tokenPermits: classicTokenPermits,
-    spentTokenAddresses: Object.keys(payAmounts),
+    spentTokenAddresses,
   });
-  const classicTxnPermitsKey = classicTxnTokenPermits.map((permit) => `${permit.token}:${permit.r}:${permit.s}`).join();
-  const prevClassicTxnPermitsKey = usePrevious(classicTxnPermitsKey);
+  const isClassicTxnApprovalPending = isClassicTxnAllowanceLoading
+    ? undefined
+    : spentTokenAddresses.some((tokenAddress) =>
+        getNeedTokenApprove(
+          classicTxnTokensAllowanceData,
+          tokenAddress,
+          payAmounts[tokenAddress],
+          classicTxnTokenPermits
+        )
+      );
+  const prevIsClassicTxnApprovalPending = usePrevious(isClassicTxnApprovalPending);
   const lastClassicTxnCostRef = useRef<WalletClassicTxnCost>();
   const { data: classicTxnCost } = useThrottledAsync(
     async ({ params: p }) => {
@@ -480,7 +499,7 @@ export function useExpressOrdersParams({
       return getNextWalletClassicTxnCost(lastClassicTxnCostRef.current, {
         chainId: p.chainId,
         account: p.account,
-        permitsKey: p.permitsKey,
+        isApprovalPending: p.isApprovalPending,
         cost,
       });
     },
@@ -492,10 +511,10 @@ export function useExpressOrdersParams({
               account,
               batchParams: orderParams,
               tokenPermits: classicTxnTokenPermits,
-              permitsKey: classicTxnPermitsKey,
+              isApprovalPending: isClassicTxnApprovalPending,
             }
           : undefined,
-      forceRecalculate: forceRecalculate || classicTxnPermitsKey !== prevClassicTxnPermitsKey,
+      forceRecalculate: forceRecalculate || isClassicTxnApprovalPending !== prevIsClassicTxnApprovalPending,
     }
   );
   lastClassicTxnCostRef.current = classicTxnCost;
@@ -506,9 +525,9 @@ export function useExpressOrdersParams({
         classicTxnCost,
         chainId,
         account,
-        permitsKey: classicTxnPermitsKey,
+        isApprovalPending: isClassicTxnApprovalPending,
       }),
-    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account, classicTxnPermitsKey]
+    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account, isClassicTxnApprovalPending]
   );
 
   useEffect(() => recordExpressParams(result.expressParams), [recordExpressParams, result.expressParams]);

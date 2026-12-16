@@ -317,11 +317,10 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
   const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
   const OTHER_ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
   const GAS_COST = RELAYER_FEE / 10n;
-  const PERMIT = "USDC permit";
-  const estimate = (cost: WalletClassicTxnCost["cost"], account = ACCOUNT, permitsKey = "") => ({
+  const estimate = (cost: WalletClassicTxnCost["cost"], account = ACCOUNT, isApprovalPending = false) => ({
     chainId: ARBITRUM,
     account,
-    permitsKey,
+    isApprovalPending,
     cost,
   });
 
@@ -352,6 +351,12 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "cannot",
     },
     {
+      case: "takes the newest estimate",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST,
+      estimates: [estimate({ gasCost: GAS_COST + 1n }), estimate({ gasCost: GAS_COST })],
+      expected: "can",
+    },
+    {
       case: "keeps the last estimate when the next one fails",
       walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n,
       estimates: [estimate({ gasCost: GAS_COST }), estimate(undefined)],
@@ -364,25 +369,36 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "can",
     },
     {
-      // the estimate without the permit reverts on the missing allowance
-      case: "waits for an estimate with a newly signed permit",
+      // the estimate reverts until the pay token is approved
+      case: "checks the fees without gas while the pay token waits for approval",
       walletEth: CLASSIC_EXECUTION_FEE,
-      permitsKey: PERMIT,
-      estimates: [estimate(undefined)],
-      expected: "pending",
-    },
-    {
-      case: "checks the fees without gas when the estimate with the permit fails",
-      walletEth: CLASSIC_EXECUTION_FEE,
-      permitsKey: PERMIT,
-      estimates: [estimate(undefined), estimate(undefined, ACCOUNT, PERMIT)],
+      isApprovalPending: true,
+      estimates: [estimate(undefined, ACCOUNT, true)],
       expected: "can",
     },
     {
-      case: "keeps the last estimate when a permit is signed",
+      case: "waits for a new estimate once the pay token is approved",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      estimates: [estimate(undefined, ACCOUNT, true)],
+      expected: "pending",
+    },
+    {
+      case: "checks the fees without gas when the estimate after the approval fails",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      estimates: [estimate(undefined, ACCOUNT, true), estimate(undefined)],
+      expected: "can",
+    },
+    {
+      case: "waits for the allowance of the pay token",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      isAllowanceLoading: true,
+      estimates: [{ ...estimate(undefined), isApprovalPending: undefined }],
+      expected: "pending",
+    },
+    {
+      case: "keeps the last estimate once the pay token is approved",
       walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n,
-      permitsKey: PERMIT,
-      estimates: [estimate({ gasCost: GAS_COST })],
+      estimates: [estimate({ gasCost: GAS_COST }, ACCOUNT, true)],
       expected: "cannot",
     },
     {
@@ -416,7 +432,7 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
         classicTxnCost: estimates.reduce<WalletClassicTxnCost | undefined>(getNextWalletClassicTxnCost, undefined),
         chainId: ARBITRUM,
         account: ACCOUNT,
-        permitsKey: row.permitsKey ?? "",
+        isApprovalPending: row.isAllowanceLoading ? undefined : row.isApprovalPending ?? false,
       }
     );
 
