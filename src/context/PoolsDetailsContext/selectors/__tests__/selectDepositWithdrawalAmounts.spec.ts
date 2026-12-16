@@ -4,10 +4,12 @@ import { ARBITRUM } from "config/chains";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { getDepositAmounts } from "domain/synthetics/trade/utils/deposit";
 import { getWithdrawalAmounts } from "domain/synthetics/trade/utils/withdrawal";
+import type { DepositAmounts, WithdrawalAmounts } from "sdk/utils/trade/types";
 
 import {
   selectDepositWithdrawalAmounts,
   selectPoolsDetailsBridgedAmountMinimum,
+  selectPoolsDetailsSourceChainBridgedAmount,
 } from "../selectDepositWithdrawalAmounts";
 
 type TestState = {
@@ -92,30 +94,49 @@ function makeState(state: Partial<TestState>): SyntheticsState {
   } as unknown as SyntheticsState;
 }
 
-type AmountsParams = { strategy: string; marketTokenAmount: bigint; glvTokenAmount?: bigint };
+const ZERO_DEPOSIT_AMOUNTS: DepositAmounts = {
+  marketTokenAmount: 0n,
+  marketTokenUsd: 0n,
+  longTokenAmount: 0n,
+  longTokenUsd: 0n,
+  glvTokenAmount: 0n,
+  glvTokenUsd: 0n,
+  shortTokenAmount: 0n,
+  shortTokenUsd: 0n,
+  swapFeeUsd: 0n,
+  uiFeeUsd: 0n,
+  swapPriceImpactDeltaUsd: 0n,
+};
+
+const ZERO_WITHDRAWAL_AMOUNTS: WithdrawalAmounts = {
+  ...ZERO_DEPOSIT_AMOUNTS,
+  longTokenBeforeSwapAmount: 0n,
+  longTokenSwapPathStats: undefined,
+  shortTokenBeforeSwapAmount: 0n,
+  shortTokenSwapPathStats: undefined,
+};
 
 // GM and GLV a quote from a typed receive amount returns
 let receiveQuote = { marketTokenAmount: 0n, glvTokenAmount: 0n };
 
-function mockWithdrawalAmounts(p: AmountsParams) {
+function mockWithdrawalAmounts(p: Parameters<typeof getWithdrawalAmounts>[0]): WithdrawalAmounts {
   if (p.strategy !== "byMarketToken") {
-    return receiveQuote;
+    return { ...ZERO_WITHDRAWAL_AMOUNTS, ...receiveQuote };
   }
 
-  return { marketTokenAmount: p.marketTokenAmount, glvTokenAmount: p.glvTokenAmount ?? 0n };
+  return { ...ZERO_WITHDRAWAL_AMOUNTS, marketTokenAmount: p.marketTokenAmount, glvTokenAmount: p.glvTokenAmount ?? 0n };
 }
 
-function mockDepositAmounts(p: AmountsParams) {
-  return { marketTokenAmount: p.strategy === "byMarketToken" ? receiveQuote.marketTokenAmount : p.marketTokenAmount };
+function mockDepositAmounts(p: Parameters<typeof getDepositAmounts>[0]): DepositAmounts {
+  return {
+    ...ZERO_DEPOSIT_AMOUNTS,
+    marketTokenAmount: p.strategy === "byMarketToken" ? receiveQuote.marketTokenAmount : p.marketTokenAmount,
+  };
 }
 
 beforeEach(() => {
-  vi.mocked(getDepositAmounts)
-    .mockReset()
-    .mockImplementation(mockDepositAmounts as never);
-  vi.mocked(getWithdrawalAmounts)
-    .mockReset()
-    .mockImplementation(mockWithdrawalAmounts as never);
+  vi.mocked(getDepositAmounts).mockReset().mockImplementation(mockDepositAmounts);
+  vi.mocked(getWithdrawalAmounts).mockReset().mockImplementation(mockWithdrawalAmounts);
 });
 
 const GLV_SALE = { isGlv: true };
@@ -146,9 +167,10 @@ describe("selectDepositWithdrawalAmounts for GM and GLV bridged from a source ch
         ] as const
     ),
   ] as const)("quotes a typed %s with the amount the bridge delivers", (_, state, field, expected) => {
-    const amounts = selectDepositWithdrawalAmounts(makeState(state as Partial<TestState>));
+    const testState = makeState(state as Partial<TestState>);
 
-    expect(amounts?.[field]).toBe(expected);
+    expect(selectDepositWithdrawalAmounts(testState)?.[field]).toBe(expected);
+    expect(selectPoolsDetailsSourceChainBridgedAmount(testState)).toBe("paySource" in state ? undefined : expected);
   });
 
   it.each([
@@ -202,7 +224,8 @@ describe("selectDepositWithdrawalAmounts for GM and GLV bridged from a source ch
     (_, getAmounts, state, quote, requoteStrategy, field, expected) => {
       receiveQuote = quote;
 
-      const amounts = selectDepositWithdrawalAmounts(makeState(state as Partial<TestState>));
+      const testState = makeState(state as Partial<TestState>);
+      const amounts = selectDepositWithdrawalAmounts(testState);
       const requotes = vi
         .mocked(getAmounts)
         .mock.calls.slice(1)
@@ -212,6 +235,7 @@ describe("selectDepositWithdrawalAmounts for GM and GLV bridged from a source ch
         requoteStrategy ? [expect.objectContaining({ strategy: requoteStrategy, [field]: expected })] : []
       );
       expect(amounts?.[field as "marketTokenAmount"]).toBe(expected);
+      expect(selectPoolsDetailsSourceChainBridgedAmount(testState)).toBe(expected);
     }
   );
 

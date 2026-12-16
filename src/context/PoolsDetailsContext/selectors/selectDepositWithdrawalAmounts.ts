@@ -81,6 +81,22 @@ export const selectPoolsDetailsBridgedAmountMinimum = createSelector((q): bigint
   return typedAmount > 0n && typedAmount < unit ? unit : undefined;
 });
 
+// A quote from a typed receive amount is repeated with the bridged amount rounded up to the next whole unit
+function requoteWithDeliverableAmount<T>(
+  amounts: T,
+  bridgedAmount: bigint,
+  bridgeDecimals: number | undefined,
+  requote: (deliverableAmount: bigint) => T
+): T {
+  if (bridgeDecimals === undefined) {
+    return amounts;
+  }
+
+  const deliverableAmount = roundToPlatformTokenBridgeUnit(bridgedAmount, bridgeDecimals, "up");
+
+  return deliverableAmount === bridgedAmount ? amounts : requote(deliverableAmount);
+}
+
 export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts | WithdrawalAmounts | undefined => {
   const chainId = q(selectChainId);
   const uiFeeFactor = q(selectUiFeeFactor);
@@ -148,6 +164,8 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
     }
   }
 
+  const requoteBridgeDecimals = bridgedToken && !isBridgedAmountTyped ? bridgedToken.decimals : undefined;
+
   if (isDeposit) {
     const isPaidWithTransitAmountOut =
       collateralSwapTokens !== undefined && isTransitRoute && transitAmountOut !== undefined;
@@ -197,25 +215,12 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
     };
     const depositAmounts = getDepositAmounts(depositParams);
 
-    if (!bridgedToken || isBridgedAmountTyped) {
-      return depositAmounts;
-    }
-
-    const deliverableMarketTokenAmount = roundToPlatformTokenBridgeUnit(
+    return requoteWithDeliverableAmount(
+      depositAmounts,
       depositAmounts.marketTokenAmount,
-      bridgedToken.decimals,
-      "up"
+      requoteBridgeDecimals,
+      (marketTokenAmount) => getDepositAmounts({ ...depositParams, marketTokenAmount, strategy: "byCollaterals" })
     );
-
-    if (deliverableMarketTokenAmount === depositAmounts.marketTokenAmount) {
-      return depositAmounts;
-    }
-
-    return getDepositAmounts({
-      ...depositParams,
-      marketTokenAmount: deliverableMarketTokenAmount,
-      strategy: "byCollaterals",
-    });
   } else if (isWithdrawal) {
     let strategy: "byMarketToken" | "byLongCollateral" | "byShortCollateral" | "byCollaterals" = "byMarketToken";
     if (focusedInput === "market") {
@@ -245,25 +250,34 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
     };
     const withdrawalAmounts = getWithdrawalAmounts(withdrawalParams);
 
-    if (!bridgedToken || isBridgedAmountTyped) {
-      return withdrawalAmounts;
-    }
-
-    const bridgedAmount = isBridgedGlv ? withdrawalAmounts.glvTokenAmount : withdrawalAmounts.marketTokenAmount;
-    const deliverableAmount = roundToPlatformTokenBridgeUnit(bridgedAmount, bridgedToken.decimals, "up");
-
-    if (deliverableAmount === bridgedAmount) {
-      return withdrawalAmounts;
-    }
-
-    return getWithdrawalAmounts({
-      ...withdrawalParams,
-      ...(isBridgedGlv ? { glvTokenAmount: deliverableAmount } : { marketTokenAmount: deliverableAmount }),
-      strategy: "byMarketToken",
-    });
+    return requoteWithDeliverableAmount(
+      withdrawalAmounts,
+      isBridgedGlv ? withdrawalAmounts.glvTokenAmount : withdrawalAmounts.marketTokenAmount,
+      requoteBridgeDecimals,
+      (deliverableAmount) =>
+        getWithdrawalAmounts({
+          ...withdrawalParams,
+          ...(isBridgedGlv ? { glvTokenAmount: deliverableAmount } : { marketTokenAmount: deliverableAmount }),
+          strategy: "byMarketToken",
+        })
+    );
   }
 
   return undefined;
+});
+
+// The GM or GLV amount a source chain bridges, as quoted and signed
+export const selectPoolsDetailsSourceChainBridgedAmount = createSelector((q): bigint | undefined => {
+  const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
+  const amounts = q(selectDepositWithdrawalAmounts);
+
+  if (!bridgedToken || !amounts) {
+    return undefined;
+  }
+
+  return bridgedToken.address === q(selectPoolsDetailsGlvInfo)?.glvTokenAddress
+    ? amounts.glvTokenAmount
+    : amounts.marketTokenAmount;
 });
 
 export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector((q): bigint | undefined => {

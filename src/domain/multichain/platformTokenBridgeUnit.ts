@@ -1,7 +1,5 @@
+import { PLATFORM_TOKEN_OFT_SHARED_DECIMALS } from "config/multichain";
 import { expandDecimals, roundUpDivision } from "lib/numbers";
-
-// Every GM and GLV OFT has sharedDecimals = 6: `send` delivers whole units of 10^(decimals - 6) and keeps the rest
-const PLATFORM_TOKEN_OFT_SHARED_DECIMALS = 6;
 
 export function getPlatformTokenBridgeUnit(decimals: number): bigint {
   return expandDecimals(1, decimals - PLATFORM_TOKEN_OFT_SHARED_DECIMALS);
