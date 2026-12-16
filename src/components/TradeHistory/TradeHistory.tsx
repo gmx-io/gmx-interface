@@ -45,7 +45,7 @@ import { ActionFilter } from "./filters/ActionFilter";
 import { PositionLifecycleFilterHeader } from "./PositionLifecycleFilterHeader";
 import { TradeHistoryRow } from "./TradeHistoryRow/TradeHistoryRow";
 import { useDownloadAsCsv } from "./useDownloadAsCsv";
-import { useTradeHistoryPageNavigation } from "./useTradeHistoryPageNavigation";
+import { usePrefetchTradeHistory } from "./usePrefetchTradeHistory";
 
 import "./TradeHistorySynthetics.scss";
 
@@ -165,14 +165,7 @@ export function TradeHistory(p: Props) {
     pageCount,
   } = usePagination(paginationKey, tradeActions, ENTITIES_PER_PAGE);
   const currentPage = isSolana ? Math.min(selectedPage, Math.max(1, pageCount)) : selectedPage;
-  const { changePage, nextPage } = useTradeHistoryPageNavigation({
-    paginationKey,
-    currentPage,
-    pageCount,
-    setCurrentPage,
-    history,
-    enabled: isSolana,
-  });
+  usePrefetchTradeHistory(isSolana && !isRestoringWallet, currentPage, pageCount, history);
 
   useEffect(() => {
     if (isSolana && tradeActions && selectedPage !== currentPage) {
@@ -204,7 +197,8 @@ export function TradeHistory(p: Props) {
     ((forAllAccounts || isConnected) &&
       (isResolvingLifecycle ||
         (!isSolana && minCollateralUsd === undefined) ||
-        (isHistoryLoading && tradeActions === undefined)));
+        (isHistoryLoading && tradeActions === undefined) ||
+        (isSolana && hasMorePages && !historyError && !tradeActions?.length)));
   const canLoadMore = isSolana && hasMorePages;
   const isEmpty = !isLoading && !currentPageData.length;
 
@@ -431,16 +425,24 @@ export function TradeHistory(p: Props) {
         )}
       </TableScrollFadeContainer>
 
-      {isSolana && historyError && !isEmpty && (
-        <div role="status" className="px-8 pt-8 text-center text-typography-secondary">
-          <Trans>Failed to load trade history</Trans>
+      {isSolana && historyError && (
+        <div className="flex items-center justify-center gap-8 px-8 pt-8 text-typography-secondary">
+          {!isEmpty && (
+            <span role="status">
+              <Trans>Failed to load trade history</Trans>
+            </span>
+          )}
+          {history.retry && (
+            <Button variant="secondary" onClick={history.retry} disabled={history.isValidating}>
+              <Trans>Retry</Trans>
+            </Button>
+          )}
         </div>
       )}
       <BottomTablePagination
         page={currentPage}
         pageCount={pageCount}
-        onPageChange={isSolana ? changePage : setCurrentPage}
-        nextPage={nextPage}
+        onPageChange={setCurrentPage}
         hideEdgeButtons={isSolana}
       />
     </div>

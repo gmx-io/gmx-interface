@@ -1,6 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-
-import { usePrevious } from "lib/usePrevious";
+import { useCallback, useMemo, useState } from "react";
 
 type PaginateParams = {
   total: number;
@@ -37,13 +35,11 @@ export default function usePagination<T>(
   const total = totalItems ?? items.length;
   const [currentPage, setCurrentPage] = useState<number>(1);
   const totalPages = Math.ceil(total / size);
-  const prevPaginationKey = usePrevious(paginationKey);
-
-  useEffect(() => {
-    if (paginationKey !== prevPaginationKey) {
-      setCurrentPage(1);
-    }
-  }, [paginationKey, prevPaginationKey]);
+  const [previousKey, setPreviousKey] = useState(paginationKey);
+  if (previousKey !== paginationKey) {
+    setPreviousKey(paginationKey);
+    setCurrentPage(1);
+  }
 
   const getCurrentData = useCallback((): T[] => {
     const { start, end } = paginate({ total, current: currentPage, size });
