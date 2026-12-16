@@ -141,7 +141,7 @@ export async function estimateWithApproximateFallback(
   return simulated ?? estimate("approximate");
 }
 
-function getBatchExpressEstimatorParams({
+export function getBatchExpressEstimatorParams({
   signer,
   batchParams,
   gasLimits,
