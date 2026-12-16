@@ -1,5 +1,8 @@
 import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
 import { cleanup, render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -240,9 +243,18 @@ it.each([
   state.callbackCtx = { canFallBackToClassic: p.canFallBackToClassic };
   const builder = events("express");
   callback(builder.Sending());
+  callback(builder.Error(new Error("execution reverted: ERC20: transfer amount exceeds balance")));
 
   expect(state.setPendingExpressTxn).toHaveBeenCalledWith(
     expect.objectContaining({ shouldSuggestNativeToken: expected })
+  );
+  const toastText = render(
+    <I18nProvider i18n={i18n}>
+      <MemoryRouter>{state.errorToast.mock.calls[0][0] as ReactNode}</MemoryRouter>
+    </I18nProvider>
+  ).container.textContent;
+  expect(toastText).toContain(
+    expected ? "Not enough USDC or ETH in your wallet to pay the network fee" : "Insufficient USDC in your Wallet"
   );
 });
 

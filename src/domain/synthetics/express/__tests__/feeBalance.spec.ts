@@ -6,11 +6,18 @@ import { ARBITRUM, MEGAETH, SOURCE_BASE_MAINNET } from "sdk/configs/chainIds";
 
 import {
   estimateWithOtherFeeBalanceFallback,
+  getCanWalletPayClassic,
   getFeeBalanceDecision,
   getIsPositionActionGmxAccount,
   getOrdersActionFeeBalance,
 } from "../feeBalance";
 import type { ExpressTxnParams } from "../types";
+import {
+  getIsWalletClassicTxnCostNeeded,
+  getNextWalletClassicTxnCost,
+  getWithWalletClassicTxnCost,
+  type WalletClassicTxnCost,
+} from "../useRelayerFeeHandler";
 
 type Balance = "gmxAccount" | "wallet";
 
@@ -304,4 +311,92 @@ describe("fee balance of position and order actions TRD-44", () => {
       expect(estimatedBalances).toEqual(estimated);
     }
   );
+});
+
+describe("wallet Classic cost of the order forms TRD-323", () => {
+  const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+  const OTHER_ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+  const GAS_COST = RELAYER_FEE / 10n;
+  const estimate = (cost: WalletClassicTxnCost["cost"], account = ACCOUNT) => ({ chainId: ARBITRUM, account, cost });
+
+  it.each([
+    { case: "waits for the first estimate", walletEth: CLASSIC_EXECUTION_FEE, estimates: [], expected: "pending" },
+    {
+      case: "waits for an estimate of the current account",
+      walletEth: ONE_ETH,
+      estimates: [estimate({ gasCost: GAS_COST }, OTHER_ACCOUNT)],
+      expected: "pending",
+    },
+    {
+      case: "blocks 1 wei short of the Classic fee and gas",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n,
+      estimates: [estimate({ gasCost: GAS_COST })],
+      expected: "cannot",
+    },
+    {
+      case: "allows the Classic fee and gas",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST,
+      estimates: [estimate({ gasCost: GAS_COST })],
+      expected: "can",
+    },
+    {
+      case: "blocks when the node refuses the estimate for funds",
+      walletEth: ONE_ETH,
+      estimates: [estimate({ isInsufficientFunds: true })],
+      expected: "cannot",
+    },
+    {
+      case: "keeps the last estimate when the next one fails",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n,
+      estimates: [estimate({ gasCost: GAS_COST }), estimate(undefined)],
+      expected: "cannot",
+    },
+    {
+      case: "checks the fees without gas when no estimate succeeds",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      estimates: [estimate(undefined)],
+      expected: "can",
+    },
+    {
+      case: "needs no estimate below the Classic fee",
+      walletEth: CLASSIC_EXECUTION_FEE - 1n,
+      estimates: [],
+      expected: "cannot",
+    },
+    {
+      case: "needs no estimate while the fee token pays",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      canPayFee: true,
+      estimates: [],
+      expected: "can",
+    },
+    {
+      case: "waits for an estimate when a conversion spends the fee token first",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      canPayFee: true,
+      isGasPaymentTokenSpentFirst: true,
+      estimates: [],
+      expected: "pending",
+    },
+  ])("$case", ({ walletEth, estimates, canPayFee = false, isGasPaymentTokenSpentFirst = false, expected }) => {
+    const expressParams = makeExpressParams({ isGmxAccount: false, canPay: canPayFee });
+    const tokensData = makeTokensData(walletEth);
+    const result = getWithWalletClassicTxnCost(
+      { expressParams, isLoading: false },
+      {
+        isNeeded: getIsWalletClassicTxnCostNeeded({ expressParams, tokensData, isGasPaymentTokenSpentFirst }),
+        classicTxnCost: estimates.reduce<WalletClassicTxnCost | undefined>(getNextWalletClassicTxnCost, undefined),
+        chainId: ARBITRUM,
+        account: ACCOUNT,
+      }
+    );
+
+    expect(
+      result.isLoading || !result.expressParams
+        ? "pending"
+        : getCanWalletPayClassic({ expressParams: result.expressParams, tokensData })
+          ? "can"
+          : "cannot"
+    ).toBe(expected);
+  });
 });

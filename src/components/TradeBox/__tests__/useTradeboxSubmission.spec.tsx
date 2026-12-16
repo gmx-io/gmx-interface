@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useMemo } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { zeroHash } from "viem";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import { selectTradeboxSelectedPositionKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
@@ -279,3 +279,28 @@ it.each(["wallet-first", "timer-first"])(
     expect(view.getByLabelText("curtain").textContent).toBe("open");
   }
 );
+
+it("tells the failed-send toast that the native token can't stand in for a fee moved to the pay token TRD-323", async () => {
+  // the fee token picked in settings is WETH; the estimate moved the fee to the USDC being paid
+  const savedGasPaymentTokenAddress = base.settings.gasPaymentTokenAddress;
+  base.settings.gasPaymentTokenAddress = ETH_TOKEN.address;
+  onTestFinished(() => {
+    base.settings.gasPaymentTokenAddress = savedGasPaymentTokenAddress;
+  });
+  const quote = oneClickQuote();
+  estimate = Promise.resolve({
+    ...quote,
+    gasPaymentParams: {
+      ...quote.gasPaymentParams,
+      gasPaymentToken: USDC_TOKEN,
+      gasPaymentTokenAddress: USDC_TOKEN.address,
+    },
+  });
+  send.mockResolvedValue(confirmed);
+  const { submit } = renderForm();
+  await act(async () => {
+    await submit();
+  });
+
+  expect(makeOrderTxnCallback).toHaveBeenLastCalledWith(expect.objectContaining({ canFallBackToClassic: false }));
+});

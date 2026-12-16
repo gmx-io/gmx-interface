@@ -142,7 +142,7 @@ export function getIsOrderStepGasCovered(p: {
   chainId: number;
   tokensData: TokensData | undefined;
   orderExpressParams:
-    | Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnGasCost">
+    | Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnCost">
     | undefined;
   conversionGasPaymentParams: GasPaymentParams | undefined;
   payTokenAddress: string;

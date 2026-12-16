@@ -44,6 +44,7 @@ import {
   selectTradeboxTwapDuration,
   selectTradeboxTwapNumberOfParts,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import { selectTradeboxIsUsdgConvertFirst } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import {
   selectTradeboxIsGmsol,
   selectTradeboxPrimaryOrder,
@@ -118,6 +119,7 @@ export function useTradeboxTransactions({
   const blockTimestampData = useSelector(selectBlockTimestampData);
   const isLeverageSliderEnabled = useSelector(selectIsLeverageSliderEnabled);
   const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
+  const isUsdgConvertFirst = useSelector(selectTradeboxIsUsdgConvertFirst);
   const swapAmounts = useSelector(selectTradeboxSwapAmounts);
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const fromToken = useSelector(selectTradeboxFromToken);
@@ -190,6 +192,7 @@ export function useTradeboxTransactions({
     canSwitchGasPaymentToken,
     gasPaymentTokenFallback: "skipApproval",
     payTokenFeeToken,
+    isGasPaymentTokenSpentFirst: isUsdgConvertFirst,
   });
   const expressParams = express ? quote.expressParams : undefined;
   const fastExpressParams = express ? quote.fastExpressParams : undefined;

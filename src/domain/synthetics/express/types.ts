@@ -1,3 +1,4 @@
+import type { WalletTxnCostEstimate } from "domain/synthetics/orders/sendBatchOrderTxn";
 import type { TokensAllowanceData } from "domain/tokens";
 import type {
   BuiltGlobalExpressParams,
@@ -27,7 +28,7 @@ export type ExpressTransactionEstimatorParams = SdkExpressTransactionEstimatorPa
 
 export type ExpressTxnParams = SdkExpressTxnParams & {
   classicExecutionFeeAmount: bigint;
-  classicTxnGasCost?: bigint;
+  classicTxnCost?: WalletTxnCostEstimate;
 };
 
 export type GlobalExpressParams = BuiltGlobalExpressParams & {

@@ -1,5 +1,5 @@
 import isEqual from "lodash/isEqual";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { zeroAddress } from "viem";
 
 import { useShowDebugValues } from "context/SyntheticsStateContext/hooks/settingsHooks";
@@ -14,8 +14,11 @@ import {
   selectRawSubaccountForSettlementChainAction,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { estimateWalletBatchOrderTxnCost } from "domain/synthetics/orders/sendBatchOrderTxn";
-import type { TokenData } from "domain/tokens";
+import {
+  estimateWalletBatchOrderTxnCost,
+  type WalletTxnCostEstimate,
+} from "domain/synthetics/orders/sendBatchOrderTxn";
+import type { TokenData, TokensData } from "domain/tokens";
 import { useChainId } from "lib/chains";
 import { FAST_EXPRESS_PARAMS_TIMEOUT_ERROR } from "lib/errors/customErrors";
 import { throttleLog } from "lib/logging";
@@ -134,15 +137,76 @@ function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined,
   return expressParams;
 }
 
-function withClassicTxnGasCost(expressParams: ExpressTxnParams, classicTxnGasCost: bigint): ExpressTxnParams {
-  const withGasCost = { ...expressParams, classicTxnGasCost };
+export type WalletClassicTxnCost = {
+  chainId: number;
+  account: string;
+  cost: WalletTxnCostEstimate | undefined;
+};
+
+function withClassicTxnCost(
+  expressParams: ExpressTxnParams,
+  classicTxnCost: WalletTxnCostEstimate | undefined
+): ExpressTxnParams {
+  const withCost = { ...expressParams, classicTxnCost };
   const request = expressParamsRequests.get(expressParams);
 
   if (request) {
-    expressParamsRequests.set(withGasCost, request);
+    expressParamsRequests.set(withCost, request);
   }
 
-  return withGasCost;
+  return withCost;
+}
+
+export function getIsWalletClassicTxnCostNeeded({
+  expressParams,
+  tokensData,
+  isGasPaymentTokenSpentFirst,
+}: {
+  expressParams: ExpressTxnParams | undefined;
+  tokensData: TokensData | undefined;
+  isGasPaymentTokenSpentFirst: boolean;
+}): boolean {
+  const nativeTokenBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+
+  return (
+    expressParams !== undefined &&
+    !expressParams.isGmxAccount &&
+    (isGasPaymentTokenSpentFirst || getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)) &&
+    nativeTokenBalance !== undefined &&
+    nativeTokenBalance >= expressParams.classicExecutionFeeAmount
+  );
+}
+
+export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsResult, "expressParams" | "isLoading">>(
+  result: T,
+  {
+    isNeeded,
+    classicTxnCost,
+    chainId,
+    account,
+  }: {
+    isNeeded: boolean;
+    classicTxnCost: WalletClassicTxnCost | undefined;
+    chainId: number;
+    account: string | undefined;
+  }
+): T {
+  if (!isNeeded || !result.expressParams) {
+    return result;
+  }
+
+  if (classicTxnCost?.chainId !== chainId || classicTxnCost.account !== account) {
+    return { ...result, expressParams: undefined, isLoading: true };
+  }
+
+  return { ...result, expressParams: withClassicTxnCost(result.expressParams, classicTxnCost.cost) };
+}
+
+export function getNextWalletClassicTxnCost(
+  last: WalletClassicTxnCost | undefined,
+  next: WalletClassicTxnCost
+): WalletClassicTxnCost {
+  return next.cost === undefined && last?.chainId === next.chainId && last.account === next.account ? last : next;
 }
 
 export function useExpressOrdersParams({
@@ -152,6 +216,7 @@ export function useExpressOrdersParams({
   canSwitchGasPaymentToken,
   gasPaymentTokenFallback,
   payTokenFeeToken,
+  isGasPaymentTokenSpentFirst = false,
 }: {
   orderParams: BatchOrderTxnParams | undefined;
   totalExecutionFee?: bigint;
@@ -160,6 +225,7 @@ export function useExpressOrdersParams({
   canSwitchGasPaymentToken: boolean;
   gasPaymentTokenFallback?: GasPaymentTokenFallback;
   payTokenFeeToken?: PayTokenFeeToken;
+  isGasPaymentTokenSpentFirst?: boolean;
 }): ExpressOrdersParamsResult {
   const { chainId } = useChainId();
 
@@ -374,45 +440,35 @@ export function useExpressOrdersParams({
   ]);
 
   const account = signer?.address;
-  const walletExpressParams = isGmxAccount ? undefined : result.expressParams;
-  const walletNativeBalance = getByKey(globalExpressParams?.tokensData, zeroAddress)?.walletBalance;
+  const isClassicTxnCostNeeded =
+    account !== undefined &&
+    !getIsEmptyBatch(orderParams) &&
+    getIsWalletClassicTxnCostNeeded({
+      expressParams: isGmxAccount ? undefined : result.expressParams,
+      tokensData: globalExpressParams?.tokensData,
+      isGasPaymentTokenSpentFirst,
+    });
+  const lastClassicTxnCostRef = useRef<WalletClassicTxnCost>();
   const { data: classicTxnCost } = useThrottledAsync(
-    async ({ params: { estimationKey, ...p } }) => {
+    async ({ params: p }) => {
       const cost = await estimateWalletBatchOrderTxnCost(p);
 
-      return {
+      return getNextWalletClassicTxnCost(lastClassicTxnCostRef.current, {
         chainId: p.chainId,
         account: p.account,
-        estimationKey,
-        gasCost: cost && "gasCost" in cost ? cost.gasCost : undefined,
-      };
+        cost,
+      });
     },
     {
       params:
-        account &&
-        orderParams &&
-        !getIsEmptyBatch(orderParams) &&
-        walletExpressParams &&
-        getIsConfirmedOutOfGasPaymentTokenBalance(walletExpressParams.gasPaymentValidations) &&
-        walletNativeBalance !== undefined &&
-        walletNativeBalance >= walletExpressParams.classicExecutionFeeAmount
-          ? { chainId, account, batchParams: orderParams, estimationKey }
-          : undefined,
+        isClassicTxnCostNeeded && account && orderParams ? { chainId, account, batchParams: orderParams } : undefined,
       forceRecalculate,
     }
   );
-  const classicTxnGasCost =
-    classicTxnCost?.chainId === chainId &&
-    classicTxnCost.account === account &&
-    classicTxnCost.estimationKey === estimationKey
-      ? classicTxnCost.gasCost
-      : undefined;
-  const resultWithClassicTxnGasCost = useMemo(
-    () =>
-      walletExpressParams && classicTxnGasCost !== undefined
-        ? { ...result, expressParams: withClassicTxnGasCost(walletExpressParams, classicTxnGasCost) }
-        : result,
-    [result, walletExpressParams, classicTxnGasCost]
+  lastClassicTxnCostRef.current = classicTxnCost;
+  const resultWithClassicTxnCost = useMemo(
+    () => getWithWalletClassicTxnCost(result, { isNeeded: isClassicTxnCostNeeded, classicTxnCost, chainId, account }),
+    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account]
   );
 
   useEffect(() => recordExpressParams(result.expressParams), [recordExpressParams, result.expressParams]);
@@ -435,5 +491,5 @@ export function useExpressOrdersParams({
     });
   }
 
-  return resultWithClassicTxnGasCost;
+  return resultWithClassicTxnCost;
 }

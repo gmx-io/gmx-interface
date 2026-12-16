@@ -907,39 +907,46 @@ describe("getExpressError", () => {
     {
       case: "1 wei short of the Classic execution fee and gas",
       classicExecutionFeeAmount: expandDecimals(11, 17),
-      classicTxnGasCost: expandDecimals(1, 17),
+      classicTxnCost: { gasCost: expandDecimals(1, 17) },
       walletEth: expandDecimals(12, 17) - 1n,
       isBlocked: true,
     },
     {
       case: "covering the Classic execution fee and gas",
       classicExecutionFeeAmount: expandDecimals(11, 17),
-      classicTxnGasCost: expandDecimals(1, 17),
+      classicTxnCost: { gasCost: expandDecimals(1, 17) },
       walletEth: expandDecimals(12, 17),
       isBlocked: false,
     },
     {
       case: "below the Express fee, covering the Classic execution fee and gas",
       classicExecutionFeeAmount: expandDecimals(5, 17),
-      classicTxnGasCost: expandDecimals(1, 17),
+      classicTxnCost: { gasCost: expandDecimals(1, 17) },
       walletEth: expandDecimals(6, 17),
       isBlocked: false,
     },
     {
       case: "below the Express fee, without a Classic gas estimate",
       classicExecutionFeeAmount: expandDecimals(5, 17),
-      classicTxnGasCost: undefined,
+      classicTxnCost: undefined,
       walletEth: expandDecimals(6, 17),
+      isBlocked: true,
+    },
+    {
+      case: "the node refused the Classic gas estimate for funds",
+      classicExecutionFeeAmount: expandDecimals(5, 17),
+      classicTxnCost: { isInsufficientFunds: true as const },
+      walletEth: expandDecimals(10, 18),
       isBlocked: true,
     },
   ])(
     "blocks the wallet by what a Classic send needs: native token $case TRD-323",
-    ({ classicExecutionFeeAmount, classicTxnGasCost, walletEth, isBlocked }) => {
+    ({ classicExecutionFeeAmount, classicTxnCost, walletEth, isBlocked }) => {
       const { bannerErrorName } = getExpressError({
         expressParams: {
           ...makeExpressParams({ isGmxAccount: false, isOutGasTokenBalance: true }),
           classicExecutionFeeAmount,
-          classicTxnGasCost,
+          classicTxnCost,
         },
         tokensData: withNativeWalletBalance(walletEth),
       });
