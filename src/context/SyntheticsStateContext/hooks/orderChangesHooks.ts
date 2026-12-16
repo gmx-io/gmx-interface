@@ -25,6 +25,7 @@ import { selectChainId, selectOrdersInfoData, selectSrcChainId } from "../select
 import {
   makeSelectIsOrderChangeLoading,
   makeSelectOrderPendingChange,
+  selectCompletedOrderKeys,
   selectMutatePendingOrderChanges,
   selectOrderChangeConfig,
   selectPendingOrderChanges,
@@ -81,9 +82,15 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
     pendingChange ? [Number(pendingChange.effectiveTime), Number(pendingChange.effectiveTime + maxOraclePriceAge)] : []
   );
 
-  const status = pendingChange
+  const completedOrderKeys = useSelector(selectCompletedOrderKeys);
+  const computedStatus = pendingChange
     ? getPendingOrderChangeStatus({ effectiveTime: pendingChange.effectiveTime, maxOraclePriceAge, nowInSeconds })
     : undefined;
+  // a change completed after its keeper window, e.g. finished by the user, is shown until the order list catches up
+  const status =
+    pendingChange && computedStatus === PendingOrderChangeStatus.Ready && completedOrderKeys.has(pendingChange.orderKey)
+      ? PendingOrderChangeStatus.Completing
+      : computedStatus;
   const label = pendingChange && status ? getPendingOrderChangeLabel({ kind: pendingChange.kind, status }) : undefined;
 
   const description = useMemo(
@@ -139,10 +146,11 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
         (change): change is PendingOrderChange =>
           change !== undefined &&
           change.kind !== PendingOrderChangeKind.Unknown &&
+          !completedOrderKeys.has(change.orderKey) &&
           getPendingOrderChangeStatus({ effectiveTime: change.effectiveTime, maxOraclePriceAge, nowInSeconds }) ===
             PendingOrderChangeStatus.Ready
       );
-  }, [finishLabel, maxOraclePriceAge, nowInSeconds, order, pendingOrderChanges]);
+  }, [completedOrderKeys, finishLabel, maxOraclePriceAge, nowInSeconds, order, pendingOrderChanges]);
 
   return {
     pendingChange,
@@ -186,7 +194,8 @@ export function useFinishOrderChange(changes: PendingOrderChange[]) {
         const txn = await finishOrderChangeTxn(chainId, signer, { change, setPendingTxns });
         await txn?.wait();
       }
-      mutatePendingOrderChanges();
+      // until the read returns, the finished change is still read as ready to finish
+      await mutatePendingOrderChanges();
     } catch (error) {
       reportHandledRejection("orderChanges.finish")(error);
     } finally {

@@ -110,6 +110,7 @@ export function createMockSyntheticsState(overrides: MockSyntheticsStateOverride
         config: undefined,
         pendingOrderChanges: {},
         loadingOrderKeys: new Set(),
+        completedOrderKeys: new Set(),
         mutatePendingOrderChanges: () => undefined,
       },
       uiFeeFactor,

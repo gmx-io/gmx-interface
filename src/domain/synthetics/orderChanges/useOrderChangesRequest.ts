@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { tryGetContract } from "config/contracts";
 import { useSyntheticsEvents } from "context/SyntheticsEvents/SyntheticsEventsProvider";
@@ -33,7 +33,9 @@ export type OrderChangesResult = {
   pendingOrderChanges: PendingOrderChangesData;
   // orders whose pending change is not read yet
   loadingOrderKeys: ReadonlySet<string>;
-  mutatePendingOrderChanges: () => void;
+  // completed changes that stay shown until the order list catches up: they can't be finished again
+  completedOrderKeys: ReadonlySet<string>;
+  mutatePendingOrderChanges: () => Promise<unknown> | void;
 };
 
 const EMPTY_PENDING_ORDER_CHANGES: PendingOrderChangesData = {};
@@ -44,6 +46,7 @@ export const EMPTY_ORDER_CHANGES_RESULT: OrderChangesResult = {
   config: undefined,
   pendingOrderChanges: EMPTY_PENDING_ORDER_CHANGES,
   loadingOrderKeys: EMPTY_ORDER_KEYS,
+  completedOrderKeys: EMPTY_ORDER_KEYS,
   mutatePendingOrderChanges: () => undefined,
 };
 
@@ -189,8 +192,20 @@ export function useOrderChangesRequest(
     () => (shouldReadPending && pendingData ? filterByOrderKeys(pendingData.changes, orderKeys) : undefined),
     [orderKeys, pendingData, shouldReadPending]
   );
+  const completedOrderChanges = useCompletedOrderChanges(readPendingOrderChanges, delayedOrders);
+  const completedOrderKeys = useMemo(
+    () =>
+      completedOrderChanges === EMPTY_PENDING_ORDER_CHANGES
+        ? EMPTY_ORDER_KEYS
+        : new Set(Object.keys(completedOrderChanges)),
+    [completedOrderChanges]
+  );
+
   const pendingOrderChanges = useMemo(() => {
-    const pending = readPendingOrderChanges;
+    const pending =
+      completedOrderChanges === EMPTY_PENDING_ORDER_CHANGES
+        ? readPendingOrderChanges
+        : { ...completedOrderChanges, ...readPendingOrderChanges };
 
     if (_debugOrderChanges) {
       return _debugOrderChanges.getPendingOrderChanges(
@@ -201,7 +216,7 @@ export function useOrderChangesRequest(
     }
 
     return pending ?? EMPTY_PENDING_ORDER_CHANGES;
-  }, [config?.maxOraclePriceAge, delayedOrders, readPendingOrderChanges]);
+  }, [completedOrderChanges, config?.maxOraclePriceAge, delayedOrders, readPendingOrderChanges]);
 
   // a request or a completion seen in the events is read at once instead of on the next poll
   const { orderStatuses } = useSyntheticsEvents();
@@ -220,10 +235,53 @@ export function useOrderChangesRequest(
       config,
       pendingOrderChanges,
       loadingOrderKeys,
-      mutatePendingOrderChanges: () => void mutate(),
+      completedOrderKeys,
+      mutatePendingOrderChanges: () => mutate(),
     }),
-    [config, loadingOrderKeys, mutate, pendingOrderChanges]
+    [completedOrderKeys, config, loadingOrderKeys, mutate, pendingOrderChanges]
   );
+}
+
+/**
+ * A change that a keeper completed stays shown until the order list shows its result: the orders are read on their
+ * own interval, so the row would show the old values, or a cancelled order as active, for a few seconds
+ */
+export function useCompletedOrderChanges(pendingOrderChanges: PendingOrderChangesData | undefined, orders: Order[]) {
+  const previousPendingRef = useRef<PendingOrderChangesData | undefined>(undefined);
+  const completedRef = useRef<PendingOrderChangesData>(EMPTY_PENDING_ORDER_CHANGES);
+
+  return useMemo(() => {
+    const ordersByKey = new Map(orders.map((order) => [order.key, order]));
+    const candidates = { ...completedRef.current };
+
+    for (const [orderKey, change] of Object.entries(previousPendingRef.current ?? {})) {
+      if (!pendingOrderChanges?.[orderKey]) {
+        candidates[orderKey] = change;
+      }
+    }
+
+    const completed: PendingOrderChangesData = {};
+
+    for (const [orderKey, change] of Object.entries(candidates)) {
+      const order = ordersByKey.get(orderKey);
+
+      // an applied update moves updatedAtTime to at least its effectiveTime; a cancelled order leaves the list
+      const isListBehind =
+        order !== undefined &&
+        !pendingOrderChanges?.[orderKey] &&
+        (change.kind === PendingOrderChangeKind.Cancel ||
+          (change.kind === PendingOrderChangeKind.Update && order.updatedAtTime < change.effectiveTime));
+
+      if (isListBehind) {
+        completed[orderKey] = change;
+      }
+    }
+
+    previousPendingRef.current = pendingOrderChanges;
+    completedRef.current = Object.keys(completed).length > 0 ? completed : EMPTY_PENDING_ORDER_CHANGES;
+
+    return completedRef.current;
+  }, [orders, pendingOrderChanges]);
 }
 
 const reportedUnknownChanges = new Set<string>();

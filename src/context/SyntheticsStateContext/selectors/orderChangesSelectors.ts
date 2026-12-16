@@ -12,6 +12,7 @@ export const selectOrderChangeConfig = (s: SyntheticsState) => s.globals.orderCh
 export const selectPendingOrderChanges = (s: SyntheticsState) => s.globals.orderChanges.pendingOrderChanges;
 export const selectMutatePendingOrderChanges = (s: SyntheticsState) => s.globals.orderChanges.mutatePendingOrderChanges;
 export const selectLoadingOrderKeys = (s: SyntheticsState) => s.globals.orderChanges.loadingOrderKeys;
+export const selectCompletedOrderKeys = (s: SyntheticsState) => s.globals.orderChanges.completedOrderKeys;
 
 export const selectIsOrderChangeEnabled = createSelector(function selectIsOrderChangeEnabled(q) {
   return getIsOrderChangeEnabled(q(selectOrderChangeConfig));

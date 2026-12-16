@@ -65,11 +65,13 @@ function setState({
   order,
   pendingOrderChanges = {},
   loadingOrderKeys = new Set(),
+  completedOrderKeys = new Set(),
   config = CONFIG,
 }: {
   order: OrderInfo;
   pendingOrderChanges?: PendingOrderChangesData;
   loadingOrderKeys?: ReadonlySet<string>;
+  completedOrderKeys?: ReadonlySet<string>;
   config?: OrderChangeConfig;
 }) {
   state.current = {
@@ -79,6 +81,7 @@ function setState({
         config,
         pendingOrderChanges,
         loadingOrderKeys,
+        completedOrderKeys,
         mutatePendingOrderChanges: () => undefined,
       },
     },
@@ -123,6 +126,21 @@ describe("useOrderChangeUiState", () => {
     act(() => void vi.advanceTimersByTime(300_000));
     expect(result.current).toMatchObject({ label: "Cancel ready", finishLabel: "Finish cancel" });
     expect(result.current?.readyChanges).toEqual([change(LIMIT_KEY)]);
+  });
+
+  it("offers no Finish for a completed change that stays shown until the order list catches up", () => {
+    vi.setSystemTime(Number(EFFECTIVE_TIME + 400n) * 1000);
+    setState({
+      order: LIMIT_ORDER,
+      pendingOrderChanges: { [LIMIT_KEY]: change(LIMIT_KEY) },
+      completedOrderKeys: new Set([LIMIT_KEY]),
+    });
+
+    expect(renderUiState(LIMIT_ORDER).current).toMatchObject({
+      label: "Canceling...",
+      finishLabel: undefined,
+      readyChanges: [],
+    });
   });
 
   it("finishes every ready TWAP part", () => {

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, ARBITRUM_SEPOLIA } from "config/chains";
 import { getContract } from "config/contracts";
+import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import { useMulticall } from "lib/multicall";
 import type { ContractsChainId } from "sdk/configs/chains";
 import {
@@ -14,10 +15,11 @@ import {
   updateOrderFeatureDisabledKey,
 } from "sdk/configs/dataStore";
 import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
+import type { PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import { OrderType } from "sdk/utils/orders/types";
-import type { OrdersInfoData } from "sdk/utils/orders/types";
+import type { Order, OrdersInfoData } from "sdk/utils/orders/types";
 
-import { type OrderChangesResult, useOrderChangesRequest } from "../useOrderChangesRequest";
+import { type OrderChangesResult, useCompletedOrderChanges, useOrderChangesRequest } from "../useOrderChangesRequest";
 
 const pushError = vi.hoisted(() => vi.fn());
 
@@ -232,5 +234,51 @@ describe("useOrderChangesRequest", () => {
 
     expect(readOrderChanges(ARBITRUM)).toMatchObject({ config: undefined, pendingOrderChanges: {} });
     expect(readKeys).toEqual([]);
+  });
+});
+
+describe("useCompletedOrderChanges", () => {
+  const order = (updatedAtTime: bigint) => ({ key: LIMIT_KEY, updatedAtTime }) as Order;
+  const change = (kind: PendingOrderChangeKind.Cancel | PendingOrderChangeKind.Update) => ({
+    orderKey: LIMIT_KEY,
+    kind,
+    effectiveTime: 1000n,
+    sizeDeltaUsd: 0n,
+    triggerPrice: 0n,
+  });
+  const renderCompletedOrderChanges = (initialProps: { pending: PendingOrderChangesData; orders: Order[] }) =>
+    renderHookProbe(({ pending, orders }) => useCompletedOrderChanges(pending, orders), initialProps);
+
+  it("keeps an applied update until the order list shows the order updated at its effective time", () => {
+    const update = change(PendingOrderChangeKind.Update);
+    const { result, rerender } = renderCompletedOrderChanges({
+      pending: { [LIMIT_KEY]: update },
+      orders: [order(900n)],
+    });
+
+    expect(result.current).toEqual({});
+
+    rerender({ pending: {}, orders: [order(900n)] });
+    expect(result.current).toEqual({ [LIMIT_KEY]: update });
+
+    rerender({ pending: {}, orders: [order(999n)] });
+    expect(result.current).toEqual({ [LIMIT_KEY]: update });
+
+    rerender({ pending: {}, orders: [order(1000n)] });
+    expect(result.current).toEqual({});
+  });
+
+  it("keeps a completed cancel until the order leaves the list", () => {
+    const cancel = change(PendingOrderChangeKind.Cancel);
+    const { result, rerender } = renderCompletedOrderChanges({
+      pending: { [LIMIT_KEY]: cancel },
+      orders: [order(900n)],
+    });
+
+    rerender({ pending: {}, orders: [order(900n)] });
+    expect(result.current).toEqual({ [LIMIT_KEY]: cancel });
+
+    rerender({ pending: {}, orders: [] });
+    expect(result.current).toEqual({});
   });
 });
