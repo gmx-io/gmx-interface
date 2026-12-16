@@ -9055,6 +9055,8 @@ msgstr "유동성 확보를 보장합니다."
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
@@ -12553,10 +12555,6 @@ msgstr "현재 가격에서 포지션이 청산될 수 있습니다"
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0>With a 75.5% majority vote, GMX has selected LayerZero as its messaging partner for multichain expansion! The integration brings GMX:</0><1><2>The ability to expand to 125+ chains</2><3>Full ownership of all contracts and security</3><4>Fast, zero-slippage transfers</4><5>Battle-tested rails already trusted by billions of dollars in assets and hundreds of applications... <6>see more</6></5></1>"
 msgstr "<0>75.5%의 다수 투표로 GMX는 멀티체인 확장을 위한 메시징 파트너로 LayerZero를 선택했습니다! 이 통합으로 GMX는 다음을 얻게 됩니다:</0><1><2>125+ 체인으로 확장할 수 있는 능력</2><3>모든 컨트랙트 및 보안에 대한 완전한 소유권</3><4>빠르고 슬리피지 없는 전송</4><5>수십억 달러 규모의 자산과 수백 개의 애플리케이션이 이미 신뢰하는 검증된 인프라... <6>더 보기</6></5></1>"
-
-#: src/domain/synthetics/orders/cancelOrdersTxn.ts
-msgid "Cancel request sent"
-msgstr "취소 요청을 보냈습니다"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting submitted"

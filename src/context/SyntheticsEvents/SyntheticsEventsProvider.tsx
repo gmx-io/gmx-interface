@@ -18,6 +18,10 @@ import { MarketsInfoData, useMarketsInfoRequest } from "domain/synthetics/market
 import { isGlvEnabled } from "domain/synthetics/markets/glv";
 import { useGlvMarketsInfo } from "domain/synthetics/markets/useGlvMarkets";
 import {
+  dismissOrderChangeRequestToast,
+  markOrderChangeRequestConfirmed,
+} from "domain/synthetics/orderChanges/orderChangeRequestToasts";
+import {
   isDecreaseOrderType,
   isIncreaseOrderType,
   isLiquidationOrderType,
@@ -222,6 +226,9 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
 
     // the order keeps its active values until the change takes effect
     setPendingOrdersUpdates((old) => deleteByKey(old, key));
+
+    markOrderChangeRequestConfirmed(txnParams.transactionHash);
+    dismissOrderChangeRequestToast(key);
 
     const time = formatTimeOfDay(Number(eventData.uintItems.items.effectiveTime));
 

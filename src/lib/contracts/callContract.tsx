@@ -241,6 +241,7 @@ export function showCallContractToast({
   sentMsg,
   detailsMsg,
   toastId,
+  onOpen,
   keepOtherToasts,
 }: {
   chainId: number;
@@ -248,6 +249,7 @@ export function showCallContractToast({
   sentMsg: string;
   detailsMsg?: React.ReactNode;
   toastId?: string;
+  onOpen?: () => void;
   keepOtherToasts?: boolean;
 }) {
   helperToast.success(
@@ -272,6 +274,7 @@ export function showCallContractToast({
     </div>,
     {
       toastId,
+      onOpen,
       keepOtherToasts,
     }
   );

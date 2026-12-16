@@ -5,7 +5,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM_SEPOLIA } from "config/chains";
 import { getContract } from "config/contracts";
-import { callContract } from "lib/contracts";
+import { markOrderChangeRequestConfirmed } from "domain/synthetics/orderChanges/orderChangeRequestToasts";
+import { callContract, showCallContractToast } from "lib/contracts";
 import { helperToast } from "lib/helperToast";
 import { abis } from "sdk/abis";
 import { ORDER_CHANGE_DELAY_KEY, pendingOrderChangeKey } from "sdk/configs/dataStore";
@@ -27,7 +28,10 @@ vi.mock("ethers", async (importOriginal) => {
 
   return { ...ethers, Contract, ethers: { ...ethers.ethers, Contract } };
 });
-vi.mock("lib/contracts", () => ({ callContract: vi.fn(async () => ({ hash: "0xhash" })) }));
+vi.mock("lib/contracts", () => ({
+  callContract: vi.fn(async () => ({ hash: "0xhash" })),
+  showCallContractToast: vi.fn(),
+}));
 vi.mock("lib/helperToast", () => ({ helperToast: { error: vi.fn() } }));
 
 const LIMIT_KEY = "0x0000000000000000000000000000000000000000000000000000000000000001";
@@ -83,6 +87,35 @@ describe("cancelOrdersTxn from a toast", () => {
     ]);
     // the second transaction's toasts keep the first one's
     expect(vi.mocked(callContract).mock.calls.map(([, , , , opts]) => opts?.keepOtherToasts)).toEqual([false, true]);
+    // the request's own toasts are hidden: its event toast with the effective time must not be replaced
+    expect(
+      vi.mocked(callContract).mock.calls.map(([, , , , opts]) => [opts?.hideSentMsg, opts?.hideSuccessMsg])
+    ).toEqual([
+      [false, false],
+      [true, true],
+    ]);
+    expect(showCallContractToast).toHaveBeenCalledTimes(1);
+    expect(showCallContractToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sentMsg: "Requesting cancel...",
+        hash: "0xhash",
+        toastId: `order-change-request-${LIMIT_KEY}`,
+        keepOtherToasts: true,
+      })
+    );
+  });
+
+  it("shows no requesting toast when the request event arrived before the transaction hash", async () => {
+    storage.values = { [ORDER_CHANGE_DELAY_KEY]: 300n };
+    vi.mocked(callContract).mockImplementationOnce(async () => {
+      markOrderChangeRequestConfirmed("0xconfirmed");
+      return { hash: "0xconfirmed" };
+    });
+
+    await cancel([order(LIMIT_KEY, OrderType.LimitDecrease)]);
+
+    expect(getSentTxns()).toEqual([[ORDER_CHANGE_ROUTER, [LIMIT_KEY]]]);
+    expect(showCallContractToast).not.toHaveBeenCalled();
   });
 
   it("sends nothing and says why when every order already has a pending change", async () => {

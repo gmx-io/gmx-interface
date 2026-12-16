@@ -3,10 +3,12 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PendingTransaction } from "context/PendingTxnsContext/PendingTxnsContext";
+import { markOrderChangeRequestConfirmed } from "domain/synthetics/orderChanges/orderChangeRequestToasts";
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
+import { helperToast } from "lib/helperToast";
 import { sendTokenPermitMetric } from "lib/metrics/tokenPermitMetrics";
 import { expandDecimals } from "lib/numbers";
 import { TxnEventBuilder } from "lib/transactions";
@@ -129,12 +131,16 @@ function Harness() {
   return null;
 }
 
-function events(mode: "wallet" | "express" | "one-click" | "gmx-account", tokenPermits: SignedTokenPermit[] = []) {
+function events(
+  mode: "wallet" | "express" | "one-click" | "gmx-account",
+  tokenPermits: SignedTokenPermit[] = [],
+  params: BatchOrderTxnCtx["batchParams"] = batchParams
+) {
   state.srcChainId = mode === "gmx-account" ? 1 : undefined;
   render(<Harness />);
   return new TxnEventBuilder<BatchOrderTxnCtx>({
     batchId: "batch",
-    batchParams,
+    batchParams: params,
     signer: {} as BatchOrderTxnCtx["signer"],
     walletTokenPermits: mode === "wallet" ? tokenPermits : undefined,
     expressParams:
@@ -217,6 +223,34 @@ it.each(["wallet", "express"] as const)("clears only the rejected %s batch and p
   } else {
     expect(state.updatePendingExpressTxn).not.toHaveBeenCalled();
   }
+});
+
+describe("delayed cancel request toast", () => {
+  const ORDER_KEY = "0x0000000000000000000000000000000000000000000000000000000000000001";
+  const cancelBatch = {
+    createOrderParams: [],
+    updateOrderParams: [],
+    cancelOrderParams: [{ orderKey: ORDER_KEY, orderType: OrderType.LimitDecrease }],
+    isDelayedOrderChange: true,
+  } as unknown as BatchOrderTxnCtx["batchParams"];
+
+  it("shows the requesting toast under the order's id, so the request event replaces it", () => {
+    const builder = events("wallet", [], cancelBatch);
+    callback(builder.Sent({ type: "wallet", transactionHash: "0xsent" }));
+
+    expect(helperToast.success).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toastId: `order-change-request-${ORDER_KEY}` })
+    );
+  });
+
+  it("shows no requesting toast once the request event arrived before the transaction hash", () => {
+    markOrderChangeRequestConfirmed("0xconfirmed");
+    const builder = events("wallet", [], cancelBatch);
+    callback(builder.Sent({ type: "wallet", transactionHash: "0xconfirmed" }));
+
+    expect(helperToast.success).not.toHaveBeenCalled();
+  });
 });
 
 it("removes a wallet batch when receipt polling reports an on-chain failure", () => {

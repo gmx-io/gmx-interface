@@ -9055,6 +9055,8 @@ msgstr "Stellt verfügbare Liquidität sicher."
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
@@ -12553,10 +12555,6 @@ msgstr "Die Position wäre bei den aktuellen Preisen liquidierbar"
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0>With a 75.5% majority vote, GMX has selected LayerZero as its messaging partner for multichain expansion! The integration brings GMX:</0><1><2>The ability to expand to 125+ chains</2><3>Full ownership of all contracts and security</3><4>Fast, zero-slippage transfers</4><5>Battle-tested rails already trusted by billions of dollars in assets and hundreds of applications... <6>see more</6></5></1>"
 msgstr "<0>Mit einer Mehrheit von 75,5 % hat GMX LayerZero als Messaging-Partner für die Multichain-Erweiterung ausgewählt! Die Integration bringt GMX:</0><1><2>Die Möglichkeit zur Expansion auf 125+ Chains</2><3>Volles Eigentum an allen Contracts und volle Kontrolle über die Sicherheit</3><4>Schnelle Transfers ohne Slippage</4><5>Praxiserprobte Infrastruktur, der bereits Assets im Wert von Milliarden Dollar und Hunderte von Anwendungen vertrauen... <6>mehr anzeigen</6></5></1>"
-
-#: src/domain/synthetics/orders/cancelOrdersTxn.ts
-msgid "Cancel request sent"
-msgstr "Stornierungsanfrage gesendet"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting submitted"

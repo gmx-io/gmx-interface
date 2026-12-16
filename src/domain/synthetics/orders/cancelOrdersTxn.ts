@@ -5,8 +5,12 @@ import { ReactNode } from "react";
 import { encodeFunctionData } from "viem";
 
 import { getContract, tryGetContract } from "config/contracts";
+import {
+  getIsOrderChangeRequestConfirmed,
+  getOrderChangeRequestToastOptions,
+} from "domain/synthetics/orderChanges/orderChangeRequestToasts";
 import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
-import { callContract } from "lib/contracts";
+import { callContract, showCallContractToast } from "lib/contracts";
 import { helperToast } from "lib/helperToast";
 import { abis } from "sdk/abis";
 import type { ContractsChainId } from "sdk/configs/chains";
@@ -64,17 +68,32 @@ export async function cancelOrdersTxn(chainId: ContractsChainId, signer: Signer,
       })
     );
     const isDelayed = group.contractName === "OrderChangeRouter";
+    // the toasts of the second transaction keep the ones of the first
+    const keepOtherToasts = index > 0;
 
     result = await callContract(chainId, router, "multicall", [multicall], {
-      sentMsg: isDelayed ? t`Requesting cancel...` : t`Canceling ${ordersText}...`,
-      successMsg: isDelayed ? t`Cancel request sent` : t`${ordersText} canceled`,
+      sentMsg: t`Canceling ${ordersText}...`,
+      successMsg: t`${ordersText} canceled`,
+      // a request is confirmed by its event toast with the effective time, which these toasts must not replace
+      hideSentMsg: isDelayed,
+      hideSuccessMsg: isDelayed,
       setPendingTxns: p.setPendingTxns,
       detailsMsg: p.detailsMsg,
       // the caller decides how a failure is shown
       hideErrorMsg: true,
-      // the toasts of the second transaction keep the ones of the first
-      keepOtherToasts: index > 0,
+      keepOtherToasts,
     });
+
+    if (isDelayed && !getIsOrderChangeRequestConfirmed(result.hash)) {
+      showCallContractToast({
+        chainId,
+        sentMsg: t`Requesting cancel...`,
+        detailsMsg: p.detailsMsg,
+        hash: result.hash,
+        ...getOrderChangeRequestToastOptions(group.keys[0]),
+        keepOtherToasts,
+      });
+    }
   }
 
   return result;

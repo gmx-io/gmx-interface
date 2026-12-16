@@ -18,6 +18,10 @@ import {
   TokenBalanceUpdate,
   useTokensBalancesUpdates,
 } from "context/TokensBalancesContext/TokensBalancesContextProvider";
+import {
+  getIsOrderChangeRequestConfirmed,
+  getOrderChangeRequestToastOptions,
+} from "domain/synthetics/orderChanges/orderChangeRequestToasts";
 import { getPositionKey } from "domain/synthetics/positions/utils";
 import { getRemainingSubaccountActions, Subaccount } from "domain/synthetics/subaccount";
 import { TokenBalanceType } from "domain/tokens";
@@ -196,7 +200,7 @@ export function useOrderTxnCallbacks() {
               setPendingPosition(pendingPositions[0]);
             }
           }
-        } else {
+        } else if (!(isDelayedOrderChange && getIsOrderChangeRequestConfirmed(transactionHash))) {
           if (pendingOrderUpdate) {
             setPendingOrderUpdate(pendingOrderUpdate);
           }
@@ -210,7 +214,13 @@ export function useOrderTxnCallbacks() {
             isDelayedOrderChange
           );
 
-          helperToast.success(operationMessage, { keepOtherToasts: ctx.keepOtherToasts });
+          const changedOrderKey =
+            batchParams.updateOrderParams[0]?.params.orderKey ?? batchParams.cancelOrderParams[0]?.orderKey;
+
+          helperToast.success(operationMessage, {
+            keepOtherToasts: ctx.keepOtherToasts,
+            ...(isDelayedOrderChange && changedOrderKey ? getOrderChangeRequestToastOptions(changedOrderKey) : {}),
+          });
         }
 
         const successMessage = getOperationMessage(
