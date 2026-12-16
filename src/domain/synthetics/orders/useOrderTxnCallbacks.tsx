@@ -12,7 +12,11 @@ import {
   PendingPositionUpdate,
   useSyntheticsEvents,
 } from "context/SyntheticsEvents";
-import { selectOrdersInfoData, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectGasPrice,
+  selectOrdersInfoData,
+  selectTokensData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import {
   TokenBalanceUpdate,
@@ -98,6 +102,7 @@ export function useOrderTxnCallbacks() {
   const { chainId, srcChainId } = useChainId();
   const { showDebugValues, setIsSettingsVisible } = useSettings();
   const ordersInfoData = useSelector(selectOrdersInfoData);
+  const gasPrice = useSelector(selectGasPrice);
   const { addOptimisticTokensBalancesUpdates, optimisticTokensBalancesUpdates, websocketTokenBalancesUpdates } =
     useTokensBalancesUpdates();
   const { removeTokenPermits, forgetSentTokenPermits, getTokenPermitsExecutedHandler, handleTokenPermitsError } =
@@ -343,7 +348,17 @@ export function useOrderTxnCallbacks() {
               taskId: e.data.relayTaskId,
             });
           } else if (e.data.type === "wallet") {
+            const { createOrderParams, updateOrderParams } = e.data.batchParams;
             const estimatedOrders = getBatchExecutionFeeEstimates(e.data.batchParams);
+            const editGasLimit = updateOrderParams[0]?.params.executionGasLimit;
+            const editGasEstimate =
+              createOrderParams.length === 0 &&
+              gasPrice !== undefined &&
+              editGasLimit !== undefined &&
+              editGasLimit > 0n &&
+              updateOrderParams.every(({ params }) => params.executionGasLimit === editGasLimit)
+                ? { gasPrice, gasLimit: editGasLimit }
+                : undefined;
 
             const pendingTxn: PendingTransaction = {
               hash: e.data.transactionHash,
@@ -360,6 +375,7 @@ export function useOrderTxnCallbacks() {
               message: getOperationMessage(mainActionType, "success", actionsCount, undefined, setIsSettingsVisible),
               metricId: ctx.metricId,
               actionName: ctx.actionName,
+              editGasEstimate,
               data: estimatedOrders.length
                 ? {
                     estimatedExecutionFee: estimatedOrders.reduce((sum, order) => sum + order.executionFee, 0n),
@@ -499,6 +515,7 @@ export function useOrderTxnCallbacks() {
       chainId,
       srcChainId,
       invalidateSubaccountApproval,
+      gasPrice,
       ordersInfoData,
       orderStatuses,
       setPendingTpSlOrderBatches,

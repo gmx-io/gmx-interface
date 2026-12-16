@@ -15,6 +15,7 @@ import { sendTokenPermitMetric } from "lib/metrics/tokenPermitMetrics";
 import { expandDecimals } from "lib/numbers";
 import { TxnEventBuilder } from "lib/transactions";
 import { OrderType } from "sdk/utils/orders/types";
+import { buildUpdateOrderPayload } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import { buildTriggerOrdersBatch } from "../positionOrderBatches";
@@ -86,6 +87,7 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   useSelector: (selector: (s: unknown) => unknown) =>
     selector({
       globals: {
+        gasPrice: 1_330_000_000n,
         ordersInfo: { ordersInfoData: {} },
         tokensDataResult: { tokensData: { [zeroAddress]: { walletBalance: state.nativeWalletBalance } } },
       },
@@ -256,6 +258,31 @@ it.each([
   expect(toastText).toContain(
     expected ? "Not enough USDC or ETH in your wallet to pay the network fee" : "Insufficient USDC in your Wallet"
   );
+});
+
+it.each([1, 2])("carries the UI gas quote into the pending transaction for %i Classic edits TRD-334", (count) => {
+  const builder = events("wallet");
+  const gasLimit = 4_123_486n;
+  const updates = [OrderType.LimitDecrease, OrderType.StopLossDecrease].slice(0, count).map((orderType) =>
+    buildUpdateOrderPayload({
+      chainId: 42161,
+      orderType,
+      orderKey: String(orderType),
+      indexTokenAddress: position.indexToken.address,
+      sizeDeltaUsd: position.sizeInUsd,
+      triggerPrice: expandDecimals(2000, 30),
+      acceptablePrice: 0n,
+      minOutputAmount: 0n,
+      autoCancel: true,
+      validFromTime: 0n,
+      decreasePositionSwapType: 0,
+      executionFeeTopUp: 0n,
+      executionGasLimit: gasLimit,
+    })
+  );
+  builder.ctx.batchParams = { createOrderParams: [], updateOrderParams: updates, cancelOrderParams: [] };
+  callback(builder.Sent({ type: "wallet", transactionHash: "edit" }));
+  expect(state.pendingTxns[0].editGasEstimate).toEqual({ gasPrice: 1_330_000_000n, gasLimit });
 });
 
 it("removes a wallet batch when receipt polling reports an on-chain failure", () => {
