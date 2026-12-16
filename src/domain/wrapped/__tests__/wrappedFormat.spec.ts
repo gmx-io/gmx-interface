@@ -25,6 +25,11 @@ describe("formatWrappedUsd", () => {
     [usd(4210.4), false, "$4,210"],
     [usd(24_500), false, "$24.5k"],
     [usd(1_240_000), false, "$1.24m"],
+    [usd(4_200_000), false, "$4.2m"],
+    [usd(96_000_000_000), false, "$96b"],
+    [usd(30_000), false, "$30k"],
+    [usd(9_999.49), false, "$9,999"],
+    [usd(9_999.5), false, "$10k"],
     [usd(640), true, "+$640"],
     [-usd(640), true, "-$640"],
   ])("%s reads %s", (value, isSigned, expected) => {

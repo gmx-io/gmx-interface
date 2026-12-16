@@ -8,6 +8,8 @@ import { getIsFlagEnabled } from "config/ab";
 import { getNetworkFeatures } from "config/features";
 import { useTheme } from "context/ThemeContext/ThemeContext";
 import { useMegaethPointsActive } from "domain/synthetics/common/useMegaethPointsActive";
+import { sendWrappedAction } from "domain/wrapped/wrappedAnalytics";
+import { WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useChainId } from "lib/chains";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 
@@ -234,7 +236,7 @@ export function MenuSection({
             icon: <GiftIcon className="size-20" />,
             label: (
               <span className="inline-flex items-center gap-4">
-                {t`Wrapped 2026`}
+                {t`Wrapped ${WRAPPED_YEAR}`}
                 <img className="h-10" src={sparkleIcon} alt="" />
               </span>
             ),
@@ -246,6 +248,11 @@ export function MenuSection({
   ];
 
   const { pathname } = useLocation();
+
+  const handleWrappedClick = useCallback(() => {
+    sendWrappedAction({ action: "wrappedClick", source: "menu" });
+    onMenuItemClick?.();
+  }, [onMenuItemClick]);
 
   return (
     <ul className="flex list-none flex-col px-0">
@@ -259,7 +266,7 @@ export function MenuSection({
             isActive={pathname === item.to || pathname.startsWith(`${item.to}/`)}
             isCollapsed={isCollapsed}
             to={item.to}
-            onClick={onMenuItemClick}
+            onClick={item.key === "wrapped" ? handleWrappedClick : onMenuItemClick}
           />
         ))}
     </ul>

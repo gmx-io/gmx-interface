@@ -1,165 +1,521 @@
-.wrapped-gradient-text {
-  background: radial-gradient(ellipse at 50% 30%, #f7f8ff 0%, #c6cdff 50%, #95a2fe 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 12px rgba(250, 250, 250, 0.24));
+/* Inter for the whole story: one variable file (latin subset, SIL Open Font License), every weight for the numbers */
+@font-face {
+  font-family: "WrappedInter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../fonts/inter/inter-latin-variable.woff2") format("woff2");
 }
 
-.wrapped-positive-text {
-  background: radial-gradient(ellipse at 50% 30%, #f3fffa 0%, #b6f5dc 50%, #6ee7b7 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 12px rgba(250, 250, 250, 0.24));
+.wrapped-root {
+  font-family: "WrappedInter", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-touch-callout: none;
+  color: #fafafa;
 }
 
-/* background-clip: text paints only inside the padding box, and the tight line-height and negative tracking leave
-   descenders, accents and the last glyph's edge outside it. The padding grows that box and the margin gives the room back */
-.wrapped-gradient-text,
-.wrapped-positive-text {
-  padding: 0.15em 0.1em;
-  margin: -0.15em -0.1em;
+.wrapped-root img {
+  -webkit-user-drag: none;
 }
 
-.wrapped-progress-fill {
-  animation-name: wrapped-progress;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-
-@keyframes wrapped-progress {
+@keyframes wrapped-in {
   from {
-    transform: scaleX(0);
+    opacity: 0;
+    transform: translateY(14px);
   }
   to {
-    transform: scaleX(1);
+    opacity: 1;
+    transform: none;
   }
 }
 
-.wrapped-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
+.wrapped-in {
+  animation: wrapped-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.wrapped-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 9999px;
-  background: #eef0ff;
-  box-shadow: 0 0 12px rgba(250, 250, 250, 0.4);
-  cursor: grab;
+.wrapped-d1 {
+  animation-delay: 200ms;
+  --wrapped-at: 200ms;
+}
+.wrapped-d2 {
+  animation-delay: 400ms;
+  --wrapped-at: 400ms;
+}
+.wrapped-d3 {
+  animation-delay: 600ms;
+  --wrapped-at: 600ms;
+}
+.wrapped-d4 {
+  animation-delay: 800ms;
+  --wrapped-at: 800ms;
 }
 
-.wrapped-slider::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 9999px;
-  background: #eef0ff;
-  box-shadow: 0 0 12px rgba(250, 250, 250, 0.4);
-  cursor: grab;
-}
-
-.wrapped-backdrop-layer {
-  position: absolute;
-  top: -6%;
-  left: -6%;
-  width: 112%;
-  height: 112%;
-  max-width: none;
-  object-fit: cover;
-  user-select: none;
-  will-change: transform, opacity;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-}
-
-/* the first glow stays under the others so the card never goes black between fades */
-.wrapped-backdrop-layer:nth-child(1) {
-  animation-name: wrapped-backdrop-drift-a;
-  animation-duration: 10s;
-  animation-direction: alternate;
-  animation-delay: var(--wrapped-backdrop-start, 0ms);
-}
-
-/* the other glows take turns, 6 s apart, over an 18 s cycle */
-.wrapped-backdrop-layer:nth-child(n + 2) {
-  opacity: 0;
-  animation-duration: 13s, 18s;
-  animation-direction: alternate, normal;
-}
-
-.wrapped-backdrop-layer:nth-child(2) {
-  animation-name: wrapped-backdrop-drift-b, wrapped-backdrop-fade;
-  animation-delay: var(--wrapped-backdrop-start, 0ms);
-}
-
-.wrapped-backdrop-layer:nth-child(3) {
-  animation-name: wrapped-backdrop-drift-c, wrapped-backdrop-fade;
-  animation-delay: calc(var(--wrapped-backdrop-start, 0ms) - 6s);
-}
-
-.wrapped-backdrop-layer:nth-child(4) {
-  animation-name: wrapped-backdrop-drift-a, wrapped-backdrop-fade;
-  animation-delay: calc(var(--wrapped-backdrop-start, 0ms) - 12s);
-}
-
-/* up to 4.5% of the layer each way stays inside its 6% overhang, so the card edges stay covered */
-@keyframes wrapped-backdrop-drift-a {
+/* text appears word by word, each word soft at first, then in focus; its opacity runs ahead of its blur and nothing
+   moves, so the lines keep their shape. Words: WrappedParts genWords */
+@keyframes wrapped-gen {
   from {
-    transform: translate3d(-3%, -4.5%, 0) scale(1);
+    opacity: 0;
+    filter: blur(0.3em);
+  }
+  35% {
+    opacity: 1;
   }
   to {
-    transform: translate3d(3%, 4.5%, 0) scale(1.05);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.wrapped-in .wrapped-word {
+  animation: wrapped-gen 600ms cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation-delay: calc(var(--wrapped-at, 0ms) + var(--wi, 0) * 45ms);
+}
+/* the text block itself stays still: only its words appear */
+.wrapped-in.wrapped-gen,
+.wrapped-in:has(> .wrapped-gen) {
+  animation: none;
+}
+
+@keyframes wrapped-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.7;
   }
 }
 
-@keyframes wrapped-backdrop-drift-b {
-  from {
-    transform: translate3d(3%, 4.5%, 0) scale(1.04);
-  }
-  to {
-    transform: translate3d(-3%, -4.5%, 0) scale(1);
-  }
+.wrapped-skeleton {
+  animation: wrapped-pulse 1.4s ease-in-out infinite;
+  background: rgba(250, 250, 250, 0.28);
 }
 
-@keyframes wrapped-backdrop-drift-c {
-  from {
-    transform: translate3d(-2%, 4%, 0) scale(1.05);
-  }
-  to {
-    transform: translate3d(3%, -4%, 0) scale(1);
-  }
-}
-
-@keyframes wrapped-backdrop-fade {
+@keyframes wrapped-pop {
   0% {
     opacity: 0;
+    transform: scale(0.9);
   }
-  15% {
+  60% {
     opacity: 1;
-  }
-  40% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 0;
+    transform: scale(1.05);
   }
   100% {
+    transform: scale(1);
+  }
+}
+
+.wrapped-pop {
+  animation: wrapped-pop 460ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes wrapped-cell {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.wrapped-cell {
+  animation: wrapped-cell 320ms ease-out both;
+}
+
+/* a long-side square starts in the short colour, then turns on with a small pop, filling the bar up to the long share */
+@keyframes wrapped-sweep {
+  0% {
+    fill: var(--wrapped-from);
+    transform: none;
+  }
+  35% {
+    fill: var(--wrapped-from);
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.wrapped-sweep {
+  animation: wrapped-sweep 420ms ease-out both;
+}
+
+@keyframes wrapped-sheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.wrapped-sheet {
+  animation: wrapped-sheet 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes wrapped-fade {
+  from {
     opacity: 0;
   }
+  to {
+    opacity: 1;
+  }
+}
+
+.wrapped-fade {
+  animation: wrapped-fade 220ms ease-out both;
+}
+
+@keyframes wrapped-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wrapped-spin {
+  animation: wrapped-spin 0.9s linear infinite;
+}
+
+/* Guess slider: the native range input stays on top, see-through, for drag, tap and keys; the look is drawn below it */
+.wrapped-range-hit {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: -12px 0;
+  z-index: 1;
+  width: 100%;
+  height: calc(100% + 24px);
+  margin: 0;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.wrapped-range-hit::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 40px;
+}
+
+.wrapped-range-hit::-moz-range-thumb {
+  width: 24px;
+  height: 40px;
+  border: 0;
+}
+
+/* the native thumb is as wide as the drawn handle plus its 2px insets */
+.wrapped-range-hit--pill::-webkit-slider-thumb {
+  width: 32px;
+  height: 56px;
+}
+
+.wrapped-range-hit--pill::-moz-range-thumb {
+  width: 32px;
+  height: 56px;
+}
+
+.wrapped-slider-track {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#1a27a8, #1a27a8) padding-box,
+    linear-gradient(to bottom, #192d9b, #44529f) border-box;
+}
+
+.wrapped-textarea::placeholder {
+  color: rgba(250, 250, 250, 0.5);
+}
+
+/* the glow around the desktop card: a wide soft halo and a closer rim turn slowly the other way round; the card covers
+   the middle, so only the glow outside it shows */
+/* each conic gradient sits on a big rotating square clipped to the blurred halo or rim, so the turn runs on the
+   compositor; turning the gradient itself repainted the 40px blur every frame. data-paused stops a glow nobody sees */
+@keyframes wrapped-beam-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+@keyframes wrapped-beam-breathe {
+  from {
+    opacity: 0.32;
+    transform: scale(0.995);
+  }
+  to {
+    opacity: 0.48;
+    transform: scale(1.008);
+  }
+}
+.wrapped-beam-halo,
+.wrapped-beam-rim {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wrapped-beam-halo {
+  inset: -14px;
+  border-radius: 30px;
+  filter: blur(40px);
+  animation: wrapped-beam-breathe 8s ease-in-out infinite alternate;
+}
+.wrapped-beam-rim {
+  inset: -3px;
+  border-radius: 19px;
+  filter: blur(4px);
+  opacity: 0.4;
+}
+/* the square is wider than the card's diagonal, so it covers the whole shape at every angle */
+.wrapped-beam-halo > i,
+.wrapped-beam-rim > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 250%;
+  aspect-ratio: 1;
+  will-change: transform;
+  animation: wrapped-beam-spin 32s linear infinite;
+}
+.wrapped-beam-halo > i {
+  background: conic-gradient(#2e48e6, #749eff, #03d1cf, #3b62f6, #4e09f8, #2e48e6);
+}
+.wrapped-beam-rim > i {
+  background: conic-gradient(
+    from 90deg,
+    transparent 0deg,
+    #749eff 40deg,
+    #03d1cf 70deg,
+    transparent 120deg,
+    transparent 180deg,
+    #4e09f8 220deg,
+    #3b62f6 250deg,
+    transparent 300deg
+  );
+  animation-direction: reverse;
+}
+.wrapped-beam[data-paused] * {
+  animation-play-state: paused;
+}
+/* the page under the full-screen story isn't drawn while the story is open; toasts stay visible */
+#root.wrapped-under {
+  visibility: hidden;
+}
+#root.wrapped-under .Toastify {
+  visibility: visible;
+}
+
+/* the slider handle swings once after the slider has come in, to show it can be moved; stops on the first touch */
+@property --wrapped-nudge {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@keyframes wrapped-nudge {
+  0% {
+    --wrapped-nudge: 0px;
+  }
+  30% {
+    --wrapped-nudge: 8px;
+  }
+  70% {
+    --wrapped-nudge: -8px;
+  }
+  100% {
+    --wrapped-nudge: 0px;
+  }
+}
+.wrapped-nudge {
+  animation: wrapped-nudge 1800ms ease-in-out 1200ms both;
+}
+
+/* Start grows sideways from half the row to the full row (within the row's padding) to draw the eye; it stays full */
+@keyframes wrapped-start-grow {
+  from {
+    width: 50%;
+    opacity: 0;
+  }
+  5% {
+    width: 50%;
+    opacity: 1;
+  }
+  to {
+    width: 100%;
+    opacity: 1;
+  }
+}
+.wrapped-start-grow {
+  /* an even pace, so the growth stays visible the whole time */
+  animation: wrapped-start-grow 10s cubic-bezier(0.25, 0.1, 0.4, 1) 600ms backwards;
+}
+
+/* the still copy of the card that's fading out: no entrances replaying, can't be tapped */
+.wrapped-ghost,
+.wrapped-ghost * {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wrapped-backdrop-layer:nth-child(n) {
+  .wrapped-beam-halo,
+  .wrapped-beam-halo > i,
+  .wrapped-beam-rim > i,
+  .wrapped-nudge,
+  .wrapped-start-grow,
+  .wrapped-in,
+  .wrapped-in .wrapped-word,
+  .wrapped-pop,
+  .wrapped-cell,
+  .wrapped-sweep,
+  .wrapped-sheet,
+  .wrapped-fade {
     animation: none;
   }
+}
 
-  .wrapped-backdrop-layer:nth-child(n + 2) {
-    display: none;
+/* the title look: a radial gradient fill; its glow and two 1px inner shadows come from the SVG filter
+   #wrapped-title-fx, as text-shadow can't draw inner shadows */
+.wrapped-title-fx {
+  --title-fill: radial-gradient(ellipse 81.4% 217% at 50% 19%, #f7f8ff 0%, #95a2fe 100%);
+  background-image: var(--title-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: url(#wrapped-title-fx);
+}
+
+.wrapped-button-light {
+  box-shadow:
+    0 0 24px rgb(250 250 250 / 0.24),
+    inset 0 -1px 2px #9faae3,
+    inset 0 1px 1px #ffffff;
+}
+
+/* money gained: the title look in mint */
+.wrapped-title-fx.wrapped-title-gain {
+  --title-fill: radial-gradient(ellipse 81.4% 217% at 50% 19%, #f7fffd 0%, #95fed9 100%);
+}
+
+/* split into words (useWordFill): each word draws its piece of the block's one fill */
+.wrapped-title-fx:has(.wrapped-word) {
+  background-image: none;
+}
+.wrapped-title-fx .wrapped-word {
+  background-image: var(--title-fill);
+  background-repeat: no-repeat;
+  background-size: var(--fill-w, 100%) var(--fill-h, 100%);
+  background-position: var(--fill-x, 0) var(--fill-y, 0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+/* a lit tile (the right answer, the trader's tool or tribe): the title gradient with ink text */
+.wrapped-tile-lit {
+  border: 1px solid #cfcfd3;
+  background-image: radial-gradient(ellipse 81.4% 217% at 50% 19%, #f7f8ff 0%, #95a2fe 100%);
+  color: #12141b;
+}
+
+/* the light part of the ring travels slowly round the pill; reduced motion keeps it still */
+@property --wrapped-label-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes wrapped-label-turn {
+  to {
+    --wrapped-label-angle: 360deg;
+  }
+}
+.wrapped-label {
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(ellipse 70% 120% at 50% 50%, #161d5c 0%, #0b1033 100%) padding-box,
+    conic-gradient(
+        from var(--wrapped-label-angle),
+        #c9dbff 0deg,
+        #95a2fe 45deg,
+        #3b62f6 110deg,
+        #2d42fc 180deg,
+        #3b62f6 250deg,
+        #749eff 315deg,
+        #c9dbff 360deg
+      )
+      border-box;
+  animation: wrapped-label-turn 6s linear infinite;
+}
+/* a tag that also fades in keeps both: the fade (with its step delay) and the turning ring */
+.wrapped-label.wrapped-in {
+  animation:
+    wrapped-in 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--wrapped-at, 0ms) both,
+    wrapped-label-turn 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-label,
+  .wrapped-label.wrapped-in {
+    animation: none;
+  }
+}
+
+/* tile hairlines are drawn on a masked layer, so they also work on see-through tiles; the tile keeps a transparent
+   1px border for its size */
+.wrapped-ring-guess {
+  --wrapped-ring: linear-gradient(to bottom, rgba(25, 45, 155, 0.24), rgba(68, 82, 159, 0.24));
+  box-shadow: inset 0 -8px 24px 4px rgba(10, 38, 255, 0.24);
+}
+.wrapped-ring-tribe {
+  --wrapped-ring: linear-gradient(to bottom, rgba(90, 108, 206, 0.24), rgba(55, 73, 167, 0.24));
+}
+.wrapped-ring-guess,
+.wrapped-ring-tribe {
+  position: relative;
+  border-color: transparent; /* this app's Tailwind has no border-transparent */
+}
+.wrapped-ring-guess::before,
+.wrapped-ring-tribe::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--wrapped-ring);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* the tip over "Share my code" pops up once the card is in, growing out of its point */
+@keyframes wrapped-tip-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.wrapped-tip {
+  animation: wrapped-tip-pop 450ms cubic-bezier(0.22, 1, 0.36, 1) 1100ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-tip {
+    animation: none;
   }
 }

@@ -12,7 +12,8 @@ type Params = {
   chainId: ContractsChainId;
   account: string | undefined;
   isOpen: boolean;
-  source: SharePositionActionSource;
+  /** null: the caller sends its own analytics events */
+  source: SharePositionActionSource | null;
   createdReferralCode?: string | null;
   setCreatedReferralCode?: (code: string | null) => void;
 };
@@ -91,6 +92,8 @@ export function useShareReferralCodeState({
   const handleReferralCodeSuccess = useCallback(
     (code: string) => {
       setCreatedReferralCode(code);
+
+      if (source === null) return;
 
       userAnalytics.pushEvent<SharePositionActionEvent>({
         event: "SharePositionAction",

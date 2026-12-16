@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 
 import { getIsFlagEnabled } from "config/ab";
 import { WRAPPED_ANNOUNCEMENT_DISMISSED_KEY } from "config/localStorage";
+import { sendWrappedAction } from "domain/wrapped/wrappedAnalytics";
 import { WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 
@@ -11,7 +12,11 @@ import { AnnouncementBanner } from "components/AnnouncementBanner/AnnouncementBa
 
 import GiftIcon from "img/ic_gift.svg?react";
 
-const OPEN_WRAPPED_LINK = { text: <Trans>Open Wrapped</Trans>, to: "/wrapped" };
+const OPEN_WRAPPED_LINK = {
+  text: <Trans>Open Wrapped</Trans>,
+  to: "/wrapped",
+  onClick: () => sendWrappedAction({ action: "wrappedClick", source: "campaignCard" }),
+};
 
 export function useWrappedAnnouncement() {
   const { pathname } = useLocation();

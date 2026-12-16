@@ -40,6 +40,7 @@ export const DEBUG_PAXOS_TRANSIT_THRESHOLD_USD_KEY = "debug-paxos-transit-thresh
 export const DEBUG_PAXOS_TRANSIT_FORCE_STANDARD_KEY = "debug-paxos-transit-force-standard";
 export const DEBUG_WRAPPED_FIXTURE_KEY = "debug-wrapped-fixture";
 export const WRAPPED_WISH_KEY = "wrapped-wish";
+export const WRAPPED_SOUND_KEY = "wrapped-sound";
 export const PAXOS_TRANSIT_ROUTE_PROGRESS_KEY = "paxos-transit-route-progress";
 const USDG_ADD_MARGIN_RETURN_POSITION_KEY = "usdg-add-margin-return-position";
 export const PAXOS_TRANSIT_APPROVAL_PROPOSALS_KEY = "paxos-transit-approval-proposals";

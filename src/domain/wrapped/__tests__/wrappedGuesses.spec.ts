@@ -1,41 +1,62 @@
 import { describe, expect, it } from "vitest";
 
-import type { WrappedDocument } from "../types";
-import { getIsGuessCorrect, getWrappedGuess } from "../wrappedGuesses";
-import { WrappedSlideKind } from "../wrappedStory";
-import sample from "./wrappedSample.json";
+import {
+  getIsWrappedGuessAbove,
+  getIsWrappedGuessKnown,
+  getWrappedGrade,
+  type WrappedGuessSpec,
+} from "../wrappedGuesses";
 
-const document = sample as WrappedDocument;
-const cards = document.cards!;
+const days: WrappedGuessSpec = { type: "slider", min: 1, max: 101, answer: 50 };
+const range: WrappedGuessSpec = { type: "range", optionIds: ["a", "b", "c", "d"], answerId: "b" };
+const pick: WrappedGuessSpec = { type: "pick", optionIds: ["a", "b", "c"], answerId: "b" };
 
-function withLongShare(longShareBps: number): WrappedDocument {
-  return { ...document, cards: { ...cards, longShort: { ...cards.longShort, longShareBps } } };
-}
+const number = (value: number) => ({ kind: "number", value }) as const;
+const option = (id: string) => ({ kind: "option", id }) as const;
 
-describe("getWrappedGuess", () => {
-  it("answers bull above a 50% long share and bear below", () => {
-    expect(getWrappedGuess(WrappedSlideKind.LongShort, withLongShare(5001))).toMatchObject({ answerId: "bull" });
-    expect(getWrappedGuess(WrappedSlideKind.LongShort, withLongShare(4999))).toMatchObject({ answerId: "bear" });
+describe("getWrappedGrade", () => {
+  it.each([
+    [50, "right"],
+    [62, "close"],
+    [38, "close"],
+    [63, "far"],
+    [1, "far"],
+  ] as const)("slider guess %s for 50 of 1..101 is %s", (value, expected) => {
+    expect(getWrappedGrade(days, number(value))).toBe(expected);
   });
 
-  it("doesn't always list the answer first", () => {
-    const kinds = [WrappedSlideKind.Toolkit, WrappedSlideKind.TraderType, WrappedSlideKind.Tribe];
-    const answerPositions = kinds.map((kind) => {
-      const guess = getWrappedGuess(kind, document);
+  it.each([
+    ["b", "right"],
+    ["a", "close"],
+    ["c", "close"],
+    ["d", "far"],
+  ] as const)("range guess %s for b is %s", (id, expected) => {
+    expect(getWrappedGrade(range, option(id))).toBe(expected);
+  });
 
-      return guess?.type === "options" ? guess.options.findIndex((option) => option.id === guess.answerId) : -1;
-    });
-
-    expect(answerPositions.every((position) => position >= 0)).toBe(true);
-    expect(answerPositions.some((position) => position > 0)).toBe(true);
+  it("grades any other pick as wrong, even the next option", () => {
+    expect(getWrappedGrade(pick, option("b"))).toBe("right");
+    expect(getWrappedGrade(pick, option("a"))).toBe("wrong");
+    expect(getWrappedGrade(pick, option("c"))).toBe("wrong");
   });
 });
 
-describe("getIsGuessCorrect", () => {
-  it("counts a close days guess as known and a far one as wrong", () => {
-    const guess = getWrappedGuess(WrappedSlideKind.DaysActive, document)!;
+describe("getIsWrappedGuessAbove", () => {
+  it("compares the number or the option's place in a range", () => {
+    expect(getIsWrappedGuessAbove(days, number(51))).toBe(true);
+    expect(getIsWrappedGuessAbove(days, number(49))).toBe(false);
+    expect(getIsWrappedGuessAbove(range, option("c"))).toBe(true);
+    expect(getIsWrappedGuessAbove(range, option("a"))).toBe(false);
+  });
+});
 
-    expect(getIsGuessCorrect(guess, cards.daysActive.days + 5)).toBe(true);
-    expect(getIsGuessCorrect(guess, cards.daysActive.days + 40)).toBe(false);
+describe("getIsWrappedGuessKnown", () => {
+  it("counts right and close guesses as known", () => {
+    expect(["right", "close", "far", "wrong"].map((grade) => getIsWrappedGuessKnown(grade as never))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 });

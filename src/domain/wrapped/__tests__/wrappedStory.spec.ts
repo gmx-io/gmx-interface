@@ -2,27 +2,40 @@ import { describe, expect, it } from "vitest";
 
 import type { WrappedCards, WrappedDocument } from "../types";
 import {
-  getSliderGuessResult,
+  getShuffledOptions,
   getWinRateOptionIndex,
-  getWrappedHeatmapMonths,
+  getWrappedHeatmapDays,
   getWrappedSlides,
   getWrappedWindowDays,
+  WRAPPED_HEATMAP_ACTIVE,
+  WRAPPED_HEATMAP_AFTER_DATA,
+  WRAPPED_HEATMAP_IDLE,
+  WrappedSlideKind,
 } from "../wrappedStory";
 import sample from "./wrappedSample.json";
 
-const sampleCards = (sample as WrappedDocument).cards as WrappedCards;
+const sampleDocument = sample as WrappedDocument;
+const sampleCards = sampleDocument.cards as WrappedCards;
+
+function withCards(cards: WrappedCards) {
+  return { ...sampleDocument, cards };
+}
+
+function getKinds(cards: WrappedCards) {
+  return getWrappedSlides(withCards(cards)).map((slide) => slide.kind);
+}
 
 function getGuessKinds(cards: WrappedCards) {
-  return getWrappedSlides(cards)
+  return getWrappedSlides(withCards(cards))
     .filter((slide) => slide.isGuess)
     .map((slide) => slide.kind);
 }
 
 describe("getWrappedSlides", () => {
-  it("asks at most 5 guesses and shows the 6th guess card plain", () => {
-    expect(getGuessKinds(sampleCards)).toEqual(["daysActive", "winRate", "longShort", "toolkit", "traderType"]);
-    expect(getWrappedSlides(sampleCards).find((slide) => slide.kind === "tribe")).toEqual({
-      kind: "tribe",
+  it("asks the design's favourite guesses first, at most 5, and shows the rest plain", () => {
+    expect(getGuessKinds(sampleCards)).toEqual(["daysActive", "winRate", "longShort", "traderType", "tribe"]);
+    expect(getWrappedSlides(sampleDocument).find((slide) => slide.kind === "tradingAge")).toEqual({
+      kind: "tradingAge",
       isGuess: false,
     });
   });
@@ -34,30 +47,53 @@ describe("getWrappedSlides", () => {
       streak: { ...sampleCards.streak, show: false },
     };
 
-    expect(getGuessKinds(cards).slice(0, 3)).toEqual(["daysActive", "winRate", "toolkit"]);
+    expect(getGuessKinds(cards)).toEqual(["daysActive", "winRate", "toolkit", "traderType", "tribe"]);
   });
 
-  it("ends with the wish and the closing card, the closing card only when the summary is shown", () => {
+  it("never asks about funding", () => {
+    expect(getKinds(sampleCards)).toContain("funding");
+    expect(getGuessKinds(sampleCards)).not.toContain("funding");
+  });
+
+  it("ends with the wish, GMX's year and the closing card", () => {
+    expect(getKinds(sampleCards).slice(-3)).toEqual(["wish", "gmxYear", "closing"]);
     expect(
-      getWrappedSlides(sampleCards)
+      getWrappedSlides({ ...sampleDocument, gmxYear: undefined })
         .slice(-2)
         .map((slide) => slide.kind)
     ).toEqual(["wish", "closing"]);
-    expect(getWrappedSlides({ ...sampleCards, summary: { ...sampleCards.summary, show: false } }).at(-1)?.kind).toBe(
-      "wish"
-    );
+    expect(getKinds({ ...sampleCards, summary: { ...sampleCards.summary, show: false } }).at(-1)).toBe("gmxYear");
+  });
+
+  it.each([
+    [4949, true],
+    [4950, false],
+    [5049, false],
+    [5050, true],
+  ])("asks bull or bear for a long share of %i bps: %s", (longShareBps, isAsked) => {
+    const cards = { ...sampleCards, longShort: { ...sampleCards.longShort, longShareBps } };
+
+    expect(getGuessKinds(cards).includes(WrappedSlideKind.LongShort)).toBe(isAsked);
+  });
+
+  it("asks no guess with a single option left", () => {
+    const cards = {
+      ...sampleCards,
+      toolkit: { ...sampleCards.toolkit, options: sampleCards.toolkit.options.slice(0, 1) },
+    };
+
+    expect(getGuessKinds(cards)).not.toContain(WrappedSlideKind.Toolkit);
+  });
+
+  it("shows no card for the rank by days active, markets or streak", () => {
+    expect(getKinds(sampleCards)).not.toContain("otherRank");
   });
 
   it("hides a trading-age card without an age and a funding card that isn't earned", () => {
-    const kinds = (cards: WrappedCards) => getWrappedSlides(cards).map((slide) => slide.kind);
-
-    expect(kinds({ ...sampleCards, tradingAge: { ...sampleCards.tradingAge, show: true, age: null } })).not.toContain(
+    expect(getKinds({ ...sampleCards, tradingAge: { ...sampleCards.tradingAge, age: null } })).not.toContain(
       "tradingAge"
     );
-    expect(kinds({ ...sampleCards, tradingAge: { ...sampleCards.tradingAge, show: true, age: 31 } })).toContain(
-      "tradingAge"
-    );
-    expect(kinds({ ...sampleCards, funding: { ...sampleCards.funding, isEarned: false } })).not.toContain("funding");
+    expect(getKinds({ ...sampleCards, funding: { ...sampleCards.funding, isEarned: false } })).not.toContain("funding");
   });
 });
 
@@ -75,32 +111,37 @@ describe("getWinRateOptionIndex", () => {
   });
 });
 
-describe("getSliderGuessResult", () => {
-  it.each([
-    [121, 121, "exact"],
-    [110, 121, "close"],
-    [100, 121, "far"],
-    [3, 5, "close"],
-    [2, 5, "far"],
-  ] as const)("guess %s for answer %s is %s", (guess, answer, expected) => {
-    expect(getSliderGuessResult(guess, answer)).toBe(expected);
+describe("story calendar", () => {
+  it("counts a full year as 365 days", () => {
+    expect(getWrappedWindowDays({ from: "2026-01-01", dataThrough: "2026-12-31" })).toBe(365);
+    expect(getWrappedWindowDays({ from: "2026-01-01", dataThrough: "2026-01-01" })).toBe(1);
+  });
+
+  it("marks active days, idle days and the days after the data", () => {
+    const days = getWrappedHeatmapDays(2026, ["2026-01-02", "2026-03-01"], "2026-11-30");
+
+    expect(days).toHaveLength(365);
+    expect(days.slice(0, 3)).toEqual([WRAPPED_HEATMAP_IDLE, WRAPPED_HEATMAP_ACTIVE, WRAPPED_HEATMAP_IDLE]);
+    expect(days[59]).toBe(WRAPPED_HEATMAP_ACTIVE);
+    expect(days[333]).toBe(WRAPPED_HEATMAP_IDLE);
+    expect(days[334]).toBe(WRAPPED_HEATMAP_AFTER_DATA);
   });
 });
 
-describe("story calendar", () => {
-  it("counts a full year as 365 days and starts January 2026 on its Thursday", () => {
-    expect(getWrappedWindowDays({ from: "2026-01-01", dataThrough: "2026-12-31" })).toBe(365);
+describe("getShuffledOptions", () => {
+  it("keeps every option and gives the same order for the same seed", () => {
+    const options = ["a", "b", "c", "d"];
+    const shuffled = getShuffledOptions(options, "0x1:tribe");
 
-    const january = getWrappedHeatmapMonths(2026, ["2026-01-02"])[0];
-    expect(january.cells.slice(0, 5)).toEqual([
-      null,
-      null,
-      null,
-      { day: "2026-01-01", isActive: false },
-      {
-        day: "2026-01-02",
-        isActive: true,
-      },
-    ]);
+    expect([...shuffled].sort()).toEqual(options);
+    expect(getShuffledOptions(options, "0x1:tribe")).toEqual(shuffled);
+  });
+
+  // the stats app lists the answer first, so without a shuffle the first tile would always be right
+  it("moves the first option for some seeds", () => {
+    const options = ["answer", "b", "c", "d"];
+    const firsts = new Set(Array.from({ length: 20 }, (_, i) => getShuffledOptions(options, `0x${i}:tribe`)[0]));
+
+    expect(firsts.size).toBeGreaterThan(1);
   });
 });

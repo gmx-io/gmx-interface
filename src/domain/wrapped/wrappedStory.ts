@@ -1,4 +1,5 @@
 import type { WrappedCards, WrappedDocument } from "./types";
+import { getWrappedLongShortPercents } from "./wrappedFormat";
 
 export enum WrappedSlideKind {
   Volume = "volume",
@@ -12,12 +13,12 @@ export enum WrappedSlideKind {
   Toolkit = "toolkit",
   ReferralSavings = "referralSavings",
   VolumeRank = "volumeRank",
-  OtherRank = "otherRank",
   GmxShare = "gmxShare",
   TraderType = "traderType",
   TradingAge = "tradingAge",
   Tribe = "tribe",
   Wish = "wish",
+  GmxYear = "gmxYear",
   Closing = "closing",
 }
 
@@ -31,7 +32,13 @@ export const MAX_WRAPPED_GUESSES_IN_A_ROW = 2;
 
 export const MAX_WRAPPED_WISH_LENGTH = 1000;
 
-const SLIDE_ORDER: Exclude<WrappedSlideKind, WrappedSlideKind.Wish | WrappedSlideKind.Closing>[] = [
+type DataSlideKind = Exclude<
+  WrappedSlideKind,
+  WrappedSlideKind.Wish | WrappedSlideKind.GmxYear | WrappedSlideKind.Closing
+>;
+
+// The design dropped card 12 (rank by days active, markets or streak), so otherRank has no slide
+const SLIDE_ORDER: DataSlideKind[] = [
   WrappedSlideKind.Volume,
   WrappedSlideKind.DaysActive,
   WrappedSlideKind.Heatmap,
@@ -43,28 +50,55 @@ const SLIDE_ORDER: Exclude<WrappedSlideKind, WrappedSlideKind.Wish | WrappedSlid
   WrappedSlideKind.Toolkit,
   WrappedSlideKind.ReferralSavings,
   WrappedSlideKind.VolumeRank,
-  WrappedSlideKind.OtherRank,
   WrappedSlideKind.GmxShare,
   WrappedSlideKind.TraderType,
   WrappedSlideKind.TradingAge,
   WrappedSlideKind.Tribe,
 ];
 
-function getIsSlideShown(kind: (typeof SLIDE_ORDER)[number], cards: WrappedCards) {
-  if (kind === WrappedSlideKind.TradingAge) {
-    return cards.tradingAge.show && cards.tradingAge.age !== null;
-  }
+// The design's pick of the most fun guesses, asked first while the limits allow
+const GUESS_PRIORITY: DataSlideKind[] = [
+  WrappedSlideKind.TraderType,
+  WrappedSlideKind.Tribe,
+  WrappedSlideKind.DaysActive,
+  WrappedSlideKind.WinRate,
+  WrappedSlideKind.LongShort,
+  WrappedSlideKind.TradingAge,
+  WrappedSlideKind.Toolkit,
+];
 
-  // the card's copy only fits funding earned; a paid-funding card from the API stays hidden
-  if (kind === WrappedSlideKind.Funding) {
-    return cards.funding.show && cards.funding.isEarned === true;
+function getIsSlideShown(kind: DataSlideKind, cards: WrappedCards) {
+  switch (kind) {
+    case WrappedSlideKind.TradingAge:
+      return cards.tradingAge.show && cards.tradingAge.age !== null;
+    // the card's copy only fits funding earned; a paid-funding card from the API stays hidden
+    case WrappedSlideKind.Funding:
+      return cards.funding.show && cards.funding.isEarned === true && cards.funding.netUsd !== null;
+    case WrappedSlideKind.MarketBalancer:
+      return (
+        cards.marketBalancer.show && cards.marketBalancer.trades !== null && cards.marketBalancer.earnedUsd !== null
+      );
+    case WrappedSlideKind.ReferralSavings:
+      return cards.referralSavings.show && cards.referralSavings.savedUsd !== null;
+    case WrappedSlideKind.VolumeRank:
+      return cards.volumeRank.show && cards.volumeRank.topBps !== null;
+    case WrappedSlideKind.GmxShare:
+      return cards.gmxShare.show && cards.gmxShare.month !== null && cards.gmxShare.shareBps !== null;
+    case WrappedSlideKind.Toolkit:
+      return cards.toolkit.show && cards.toolkit.tool !== null;
+    case WrappedSlideKind.Tribe:
+      return cards.tribe.show && cards.tribe.tribe !== null;
+    case WrappedSlideKind.WinRate:
+      return cards.winRate.show && cards.winRate.winRateBps !== null;
+    case WrappedSlideKind.LongShort:
+      return cards.longShort.show && cards.longShort.longShareBps !== null;
+    default:
+      return cards[kind].show;
   }
-
-  return cards[kind].show;
 }
 
 // Funding has no guess: the document shows only funding earned, so its answer is known before asking
-function getCanGuess(kind: WrappedSlideKind, cards: WrappedCards) {
+function getCanGuess(kind: DataSlideKind, cards: WrappedCards) {
   switch (kind) {
     case WrappedSlideKind.DaysActive:
     case WrappedSlideKind.TradingAge:
@@ -72,39 +106,65 @@ function getCanGuess(kind: WrappedSlideKind, cards: WrappedCards) {
     case WrappedSlideKind.WinRate:
       return getWinRateOptionIndex(cards.winRate) !== undefined;
     case WrappedSlideKind.LongShort:
-      return cards.longShort.isGuess && cards.longShort.longShareBps !== null && cards.longShort.longShareBps !== 5000;
+      // a book that reads 50% / 50% has no side to guess, even when the raw share leans a few bps
+      return (
+        cards.longShort.isGuess &&
+        cards.longShort.longShareBps !== null &&
+        getWrappedLongShortPercents(cards.longShort.longShareBps).long !== 50
+      );
     case WrappedSlideKind.Toolkit:
-      return cards.toolkit.tool !== null && cards.toolkit.options.length > 1;
+      return cards.toolkit.options.length > 1;
     case WrappedSlideKind.TraderType:
       return cards.traderType.options.length > 1;
     case WrappedSlideKind.Tribe:
-      return cards.tribe.tribe !== null && cards.tribe.options.length > 1;
+      return cards.tribe.options.length > 1;
     default:
       return false;
   }
 }
 
-export function getWrappedSlides(cards: WrappedCards): WrappedSlide[] {
-  const slides: WrappedSlide[] = [];
-  let guesses = 0;
-  let guessesInARow = 0;
+function getLongestGuessRun(order: DataSlideKind[], guesses: Set<DataSlideKind>) {
+  let longest = 0;
+  let run = 0;
 
-  for (const kind of SLIDE_ORDER) {
-    if (!getIsSlideShown(kind, cards)) {
-      continue;
-    }
-
-    const isGuess =
-      getCanGuess(kind, cards) && guesses < MAX_WRAPPED_GUESSES && guessesInARow < MAX_WRAPPED_GUESSES_IN_A_ROW;
-
-    slides.push({ kind, isGuess });
-    guesses += isGuess ? 1 : 0;
-    guessesInARow = isGuess ? guessesInARow + 1 : 0;
+  for (const kind of order) {
+    run = guesses.has(kind) ? run + 1 : 0;
+    longest = Math.max(longest, run);
   }
 
-  // the wish needs no data, so it comes only with a story of at least one card
+  return longest;
+}
+
+export function getWrappedSlides(document: Pick<WrappedDocument, "cards" | "gmxYear">): WrappedSlide[] {
+  const { cards } = document;
+
+  if (!cards) {
+    return [];
+  }
+
+  const order = SLIDE_ORDER.filter((kind) => getIsSlideShown(kind, cards));
+  const guesses = new Set<DataSlideKind>();
+
+  for (const kind of GUESS_PRIORITY) {
+    if (guesses.size === MAX_WRAPPED_GUESSES) break;
+    if (!order.includes(kind) || !getCanGuess(kind, cards)) continue;
+
+    guesses.add(kind);
+
+    if (getLongestGuessRun(order, guesses) > MAX_WRAPPED_GUESSES_IN_A_ROW) {
+      guesses.delete(kind);
+    }
+  }
+
+  const slides: WrappedSlide[] = order.map((kind) => ({ kind, isGuess: guesses.has(kind) }));
+
+  // the wish and GMX's own year need no data of the wallet, so they come only with a story of at least one card
   if (slides.length > 0) {
     slides.push({ kind: WrappedSlideKind.Wish, isGuess: false });
+
+    if (document.gmxYear?.show) {
+      slides.push({ kind: WrappedSlideKind.GmxYear, isGuess: false });
+    }
   }
 
   if (cards.summary.show) {
@@ -127,19 +187,6 @@ export function getWinRateOptionIndex(winRate: WrappedCards["winRate"]): number 
   return index === -1 ? undefined : index;
 }
 
-export type WrappedSliderResult = "exact" | "close" | "far";
-
-// "Close" is within 15% of the answer, and at least 2 either way so small answers are not exact-only
-export function getSliderGuessResult(guess: number, answer: number): WrappedSliderResult {
-  const distance = Math.abs(guess - answer);
-
-  if (distance === 0) {
-    return "exact";
-  }
-
-  return distance <= Math.max(2, Math.round(answer * 0.15)) ? "close" : "far";
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function parseUtcDay(day: string) {
@@ -151,28 +198,27 @@ export function getWrappedWindowDays(document: Pick<WrappedDocument, "from" | "d
   return Math.max(1, Math.round((parseUtcDay(document.dataThrough) - parseUtcDay(document.from)) / DAY_MS) + 1);
 }
 
-export type WrappedHeatmapMonth = {
-  /** 0-based month */
-  month: number;
-  /** a week per row from Monday; null pads the days of other months */
-  cells: ({ day: string; isActive: boolean } | null)[];
-};
+export const WRAPPED_HEATMAP_ACTIVE = 1;
+export const WRAPPED_HEATMAP_IDLE = 0;
+export const WRAPPED_HEATMAP_AFTER_DATA = -1;
 
-export function getWrappedHeatmapMonths(year: number, activeDays: string[]): WrappedHeatmapMonth[] {
+/** One value per day of the year from 1 January: active, idle, or after the document's last day */
+export function getWrappedHeatmapDays(year: number, activeDays: string[], dataThrough: string): number[] {
   const active = new Set(activeDays);
+  const lastDay = parseUtcDay(dataThrough);
+  const days: number[] = [];
 
-  return Array.from({ length: 12 }, (_, month) => {
-    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    const leadingBlanks = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
-    const cells: WrappedHeatmapMonth["cells"] = Array.from({ length: leadingBlanks }, () => null);
+  for (let time = Date.UTC(year, 0, 1); time < Date.UTC(year + 1, 0, 1); time += DAY_MS) {
+    const day = new Date(time).toISOString().slice(0, 10);
 
-    for (let date = 1; date <= daysInMonth; date++) {
-      const day = `${year}-${String(month + 1).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
-      cells.push({ day, isActive: active.has(day) });
+    if (time > lastDay) {
+      days.push(WRAPPED_HEATMAP_AFTER_DATA);
+    } else {
+      days.push(active.has(day) ? WRAPPED_HEATMAP_ACTIVE : WRAPPED_HEATMAP_IDLE);
     }
+  }
 
-    return { month, cells };
-  });
+  return days;
 }
 
 function hashSeed(seed: string) {

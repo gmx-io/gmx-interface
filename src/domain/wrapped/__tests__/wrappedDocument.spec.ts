@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { WrappedCards, WrappedDocument } from "../types";
 import { parseWrappedDocument } from "../wrappedDocument";
-import { getWrappedGuess } from "../wrappedGuesses";
-import { getWrappedSlides, WrappedSlideKind } from "../wrappedStory";
+import { getWrappedSlides } from "../wrappedStory";
 import sample from "./wrappedSample.json";
 
 const document = sample as WrappedDocument;
@@ -25,15 +24,11 @@ describe("parseWrappedDocument", () => {
         orders: { ...cards.toolkit.orders, futureTool: 9 },
       },
     });
-    const guessIds = (kind: WrappedSlideKind) => {
-      const guess = getWrappedGuess(kind, parsed);
+    const parsedCards = parsed.cards as WrappedCards;
 
-      return guess?.type === "options" ? guess.options.map((option) => option.id).sort() : [];
-    };
-
-    expect(guessIds(WrappedSlideKind.Tribe)).toEqual(["blueChipper", "ethMaxi"]);
-    expect(guessIds(WrappedSlideKind.TraderType)).toEqual([cards.traderType.type]);
-    expect(guessIds(WrappedSlideKind.Toolkit)).toEqual([cards.toolkit.tool]);
+    expect(parsedCards.tribe.options).toEqual(["blueChipper", "ethMaxi"]);
+    expect(parsedCards.traderType.options).toEqual([cards.traderType.type]);
+    expect(parsedCards.toolkit.options).toEqual([cards.toolkit.tool]);
   });
 
   it("hides a card whose answer this build doesn't know and drops a closing rank it can't name", () => {
@@ -41,15 +36,12 @@ describe("parseWrappedDocument", () => {
       tribe: { ...cards.tribe, tribe: "futureTribe", options: ["futureTribe", "ethMaxi", "btcMaxi"] },
       traderType: { ...cards.traderType, type: "futureType" },
       toolkit: { ...cards.toolkit, tool: "futureTool" },
-      otherRank: { ...cards.otherRank, by: "futureRank" },
       summary: { ...cards.summary, topRank: { by: "futureRank", topBps: 100 } },
     });
-    const kinds = getWrappedSlides(parsed.cards!).map((slide) => slide.kind);
+    const kinds = (doc: WrappedDocument) => getWrappedSlides(doc).map((slide) => slide.kind);
 
-    expect(kinds.filter((kind) => ["tribe", "traderType", "toolkit", "otherRank"].includes(kind))).toEqual([]);
+    expect(kinds(parsed).filter((kind) => ["tribe", "traderType", "toolkit"].includes(kind))).toEqual([]);
     expect((parsed.cards as WrappedCards).summary.topRank).toBeNull();
-    expect(getWrappedSlides(cards).map((slide) => slide.kind)).toEqual(
-      expect.arrayContaining(["tribe", "traderType", "toolkit", "otherRank"])
-    );
+    expect(kinds(document)).toEqual(expect.arrayContaining(["tribe", "traderType", "toolkit"]));
   });
 });

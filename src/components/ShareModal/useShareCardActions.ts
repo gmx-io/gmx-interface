@@ -7,7 +7,7 @@ import { getReferralCodeLinkParam } from "domain/referrals/utils/referralCode";
 import { shareOrCopyElementAsImage } from "lib/copyElementAsImage";
 import { helperToast } from "lib/helperToast";
 import { getTwitterIntentURL } from "lib/legacy";
-import { getShareURL, uploadElementAsShareImage } from "lib/shareImage";
+import { getShareURL, ShareImageSize, uploadElementAsShareImage, WrappedShareLinkParams } from "lib/shareImage";
 import { useBreakpoints } from "lib/useBreakpoints";
 import { userAnalytics } from "lib/userAnalytics";
 import { SharePositionActionEvent, SharePositionActionSource } from "lib/userAnalytics/types";
@@ -15,11 +15,16 @@ import { SharePositionActionEvent, SharePositionActionSource } from "lib/userAna
 type Params = {
   cardRef: React.RefObject<HTMLDivElement>;
   shareAffiliateCode: AffiliateCodesState;
-  source: SharePositionActionSource;
+  /** null: the caller sends its own analytics events */
+  source: SharePositionActionSource | null;
   fileName: string;
   tweetText: string;
   onShareAction?: () => void;
   onUploadingChange?: (isUploading: boolean) => void;
+  /** the size the image is uploaded and copied at; the uploaded image is the link preview */
+  imageSize?: ShareImageSize;
+  /** links to the Wrapped page instead of the position share */
+  wrappedLinkParams?: WrappedShareLinkParams;
 };
 
 export function useShareCardActions({
@@ -30,6 +35,8 @@ export function useShareCardActions({
   tweetText,
   onShareAction,
   onUploadingChange,
+  imageSize,
+  wrappedLinkParams,
 }: Params) {
   const hasReferralCode = Boolean(shareAffiliateCode.code);
   const [isUploading, setIsUploading] = useState(false);
@@ -37,6 +44,17 @@ export function useShareCardActions({
   const [, copyToClipboard] = useCopyToClipboard();
   const { isMobile } = useBreakpoints();
   const pendingOperationsCount = useRef(0);
+
+  const trackAction = useCallback(
+    (action: SharePositionActionEvent["data"]["action"], isInstant = false) => {
+      if (source === null) return;
+      userAnalytics.pushEvent<SharePositionActionEvent>(
+        { event: "SharePositionAction", data: { action, source, hasReferralCode } },
+        { instantSend: isInstant }
+      );
+    },
+    [hasReferralCode, source]
+  );
 
   const startOperation = useCallback(() => {
     pendingOperationsCount.current += 1;
@@ -60,12 +78,14 @@ export function useShareCardActions({
     setUploadError(null);
     element.classList.add("image-capture-in-progress");
     try {
-      const imageInfo = await uploadElementAsShareImage(element);
+      const imageInfo = await uploadElementAsShareImage(element, imageSize);
       const ref =
         shareAffiliateCode.success && shareAffiliateCode.code
           ? getReferralCodeLinkParam(shareAffiliateCode.code)
           : undefined;
-      return getShareURL(imageInfo.id, ref, source === "wrapped" ? "wrapped" : undefined);
+      return wrappedLinkParams
+        ? getShareURL(imageInfo.id, ref, "wrapped", wrappedLinkParams)
+        : getShareURL(imageInfo.id, ref);
     } catch {
       setUploadError(t`Image generation failed. Refresh and try again.`);
       return undefined;
@@ -73,61 +93,37 @@ export function useShareCardActions({
       element.classList.remove("image-capture-in-progress");
       finishOperation();
     }
-  }, [cardRef, finishOperation, shareAffiliateCode, source, startOperation]);
+  }, [cardRef, finishOperation, imageSize, shareAffiliateCode, startOperation, wrappedLinkParams]);
 
   const handleCopyImage = useCallback(async () => {
     const element = cardRef.current;
     onShareAction?.();
     if (!element) return;
-    userAnalytics.pushEvent<SharePositionActionEvent>({
-      event: "SharePositionAction",
-      data: {
-        action: isMobile ? "ShareImage" : "CopyImage",
-        source,
-        hasReferralCode,
-      },
-    });
+    trackAction(isMobile ? "ShareImage" : "CopyImage");
 
     startOperation();
     try {
-      await shareOrCopyElementAsImage({ element, isMobile, fileName });
+      await shareOrCopyElementAsImage({ element, isMobile, fileName, extraOptions: imageSize });
     } finally {
       finishOperation();
     }
-  }, [cardRef, fileName, finishOperation, hasReferralCode, isMobile, onShareAction, source, startOperation]);
+  }, [cardRef, fileName, finishOperation, imageSize, isMobile, onShareAction, startOperation, trackAction]);
 
   const handleCopy = useCallback(async () => {
     onShareAction?.();
 
-    userAnalytics.pushEvent<SharePositionActionEvent>({
-      event: "SharePositionAction",
-      data: {
-        action: "Copy",
-        source,
-        hasReferralCode,
-      },
-    });
+    trackAction("Copy");
 
     const url = await uploadAndGetShareUrl();
     if (url) {
       copyToClipboard(url);
       helperToast.success(t`Link copied to clipboard`);
     }
-  }, [copyToClipboard, hasReferralCode, onShareAction, source, uploadAndGetShareUrl]);
+  }, [copyToClipboard, onShareAction, trackAction, uploadAndGetShareUrl]);
 
   const handleShareTwitter = useCallback(async () => {
     onShareAction?.();
-    userAnalytics.pushEvent<SharePositionActionEvent>(
-      {
-        event: "SharePositionAction",
-        data: {
-          action: "ShareTwitter",
-          source,
-          hasReferralCode,
-        },
-      },
-      { instantSend: true }
-    );
+    trackAction("ShareTwitter", true);
 
     const url = await uploadAndGetShareUrl();
     if (!url) {
@@ -136,21 +132,11 @@ export function useShareCardActions({
 
     const tweetLink = getTwitterIntentURL(tweetText, url);
     window.open(tweetLink, "_blank", "noopener,noreferrer");
-  }, [hasReferralCode, onShareAction, source, tweetText, uploadAndGetShareUrl]);
+  }, [onShareAction, trackAction, tweetText, uploadAndGetShareUrl]);
 
   const handleShareTelegram = useCallback(async () => {
     onShareAction?.();
-    userAnalytics.pushEvent<SharePositionActionEvent>(
-      {
-        event: "SharePositionAction",
-        data: {
-          action: "ShareTelegram",
-          source,
-          hasReferralCode,
-        },
-      },
-      { instantSend: true }
-    );
+    trackAction("ShareTelegram", true);
 
     const url = await uploadAndGetShareUrl();
     if (!url) {
@@ -159,7 +145,7 @@ export function useShareCardActions({
 
     const telegramLink = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(tweetText)}`;
     window.open(telegramLink, "_blank", "noopener,noreferrer");
-  }, [hasReferralCode, onShareAction, source, tweetText, uploadAndGetShareUrl]);
+  }, [onShareAction, trackAction, tweetText, uploadAndGetShareUrl]);
 
   return { isUploading, uploadError, handleCopy, handleCopyImage, handleShareTwitter, handleShareTelegram };
 }

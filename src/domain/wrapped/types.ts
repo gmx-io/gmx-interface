@@ -1,7 +1,7 @@
 // The Wrapped document of the stats app (gmx-apps apps/stats/src/domain/wrapped/wrappedDocument.ts, version 6).
 // Kept in the wire shape: USD values are bigint strings with 30 decimals, shares are bps, days are YYYY-MM-DD,
-// and values a hidden card would only bring as bad news are null. The biggestWin card and the tribe's topMarket line
-// have no UI yet and are left out.
+// and values a hidden card would only bring as bad news are null. The biggestWin card has no UI (the design dropped it)
+// and is left out.
 
 export enum WrappedTraderType {
   Whale = "whale",
@@ -119,7 +119,14 @@ export type WrappedCards = {
     stopLossShareBps: number | null;
   };
   /** the Blue Chipper's share is of BTC and ETH together */
-  tribe: { show: boolean; tribe: WrappedTribe | null; shareBps: number | null; options: WrappedTribe[] };
+  tribe: {
+    show: boolean;
+    tribe: WrappedTribe | null;
+    shareBps: number | null;
+    options: WrappedTribe[];
+    /** the market with the most of the wallet's volume; absent before version 6 */
+    topMarket?: { show: boolean; market: string | null; volumeUsd: string | null };
+  };
   summary: {
     show: boolean;
     volumeUsd: string;
@@ -132,6 +139,9 @@ export type WrappedCards = {
   };
 };
 
+/** GMX-wide numbers of the year, the same for every wallet */
+export type WrappedGmxYear = { show: boolean; traders: number; volumeUsd: string; markets: number };
+
 export type WrappedDocument = {
   version: number;
   year: number;
@@ -143,5 +153,7 @@ export type WrappedDocument = {
   isTrader: boolean;
   networks: string[];
   hourlyTradesUtc: number[] | null;
+  /** absent before version 6 */
+  gmxYear?: WrappedGmxYear;
   cards: WrappedCards | null;
 };

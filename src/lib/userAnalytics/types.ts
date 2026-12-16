@@ -270,12 +270,7 @@ export type SharePositionClickEvent = {
   };
 };
 
-export type SharePositionActionSource =
-  | "auto-prompt"
-  | "positions-list"
-  | "trade-history-list"
-  | "account-dashboard"
-  | "wrapped";
+export type SharePositionActionSource = "auto-prompt" | "positions-list" | "trade-history-list" | "account-dashboard";
 
 export type SharePositionActionEvent = {
   event: "SharePositionAction";
@@ -286,7 +281,6 @@ export type SharePositionActionEvent = {
       | "ShareImage"
       | "ShareTwitter"
       | "ShareTelegram"
-      | "SaveImage"
       | "PromptShown"
       | "PromptClose"
       | "ReferralCodeCreated";
@@ -303,8 +297,60 @@ export type WrappedWishEvent = {
     wish: string;
     wishParts: number;
     year: number;
-    population: "evm" | "solana";
+    population: WrappedPopulation;
   } & Record<`wish_${number}`, string>;
+};
+
+export type WrappedPopulation = "evm" | "solana";
+
+export type WrappedStoryEventProps = {
+  passNumber: number;
+  cardsTotal: number;
+  population: WrappedPopulation;
+};
+
+export type WrappedShareMethod = "telegram" | "x" | "copyImage" | "downloadImage" | "copyLink" | "nativeShare";
+
+export type WrappedExitType = "closeButton" | "navigateAway" | "tabClosed";
+
+export type WrappedActionData =
+  | { action: "wrappedClick"; source: "menu" | "campaignCard" }
+  | ({
+      action: "cardView";
+      cardName: string;
+      cardIndex: number;
+      cardMode: "guess" | "show";
+      isRevisit: boolean;
+    } & WrappedStoryEventProps)
+  | ({ action: "shareClick"; cardName: string; cardIndex: number } & WrappedStoryEventProps)
+  | ({
+      action: "shareMethodClick";
+      cardName: string;
+      cardIndex: number;
+      shareMethod: WrappedShareMethod;
+      hasReferralCode: boolean;
+    } & WrappedStoryEventProps)
+  | ({
+      action: "wrappedFinish";
+      durationSec: number;
+      cardsViewed: number;
+      sharesCount: number;
+    } & WrappedStoryEventProps)
+  | ({
+      action: "wrappedBounce";
+      lastCardName: string;
+      lastCardIndex: number;
+      exitType: WrappedExitType;
+      durationSec: number;
+      cardsViewed: number;
+      sharesCount: number;
+    } & WrappedStoryEventProps)
+  | ({ action: "replayClick"; cardName: string } & WrappedStoryEventProps)
+  | { action: "visitFromWrapped"; hasReferralCode: boolean; landingPage: string };
+
+export type WrappedActionEvent = {
+  event: "wrapped2026Action";
+  data: WrappedActionData;
 };
 
 export type ReferralCreateCodeEvent = {

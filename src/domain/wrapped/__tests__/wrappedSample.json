@@ -11,6 +11,12 @@
   "hourlyTradesUtc": [
     130, 120, 110, 140, 150, 146, 30, 20, 20, 20, 20, 20, 20, 20, 30, 30, 20, 20, 30, 30, 40, 40, 44, 34
   ],
+  "gmxYear": {
+    "show": true,
+    "traders": 68412,
+    "volumeUsd": "96000000000000000000000000000000000000000",
+    "markets": 122
+  },
   "cards": {
     "volume": {
       "show": true,
@@ -278,7 +284,12 @@
       "show": true,
       "tribe": "blueChipper",
       "shareBps": 8100,
-      "options": ["blueChipper", "ethMaxi", "btcMaxi", "goldBug"]
+      "options": ["blueChipper", "ethMaxi", "btcMaxi", "goldBug"],
+      "topMarket": {
+        "show": true,
+        "market": "ETH/USD",
+        "volumeUsd": "1596000000000000000000000000000000000"
+      }
     },
     "summary": {
       "show": true,
@@ -292,6 +303,12 @@
         "by": "volume",
         "topBps": 400
       }
+    },
+    "biggestWin": {
+      "show": true,
+      "profitUsd": "4820000000000000000000000000000000",
+      "market": "GOLD/USD",
+      "closeDay": "2026-08-14"
     }
   }
 }
