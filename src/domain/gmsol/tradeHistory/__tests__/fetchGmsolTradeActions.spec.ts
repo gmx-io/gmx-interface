@@ -248,6 +248,39 @@ describe("fetchGmsolTradeActions", () => {
       ...overrides,
     });
 
+  it.each([{ visibleIds: [] }, { visibleIds: [TRADE_ID] }])(
+    "marks an ADL reduction as partial with visible trades $visibleIds",
+    async ({ visibleIds }) => {
+      const adlOrder = "adl-order";
+      const adl = tradeEvent("adl-trade", {
+        order: adlOrder,
+        flags: "3",
+        afterSizeInTokens: "2000000000",
+        afterSizeInUsd: "30000000000000000000000",
+      });
+      const events = [adl, ...visibleIds.map((id) => tradeEvent(id))];
+      const api = {
+        postJson: vi.fn(async (_path: string, { query }: { query: string }) =>
+          query.includes("tradeEvents")
+            ? { data: { tradeEvents: events, completedSwaps: [] } }
+            : {
+                data: {
+                  orderRemoveds: [
+                    { order: adlOrder, kind: "AutoDeleveraging" },
+                    { order: ORDER, kind: "MarketDecrease" },
+                  ],
+                  instructionRelations: [],
+                },
+              }
+        ),
+      } as unknown as Pick<IHttp, "postJson">;
+
+      const result = await page(api);
+      expect(result.isPartial).toBe(true);
+      expect(result.tradeActions.map(({ id }) => id)).toEqual(visibleIds);
+    }
+  );
+
   it("keeps healthy rows when order or numeric data is absent", async () => {
     const result = await page(
       createApi([
