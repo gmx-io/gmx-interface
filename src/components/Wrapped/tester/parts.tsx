@@ -39,6 +39,11 @@ export type SegmentState = "seen" | "current" | "next";
 // The wide share image (fix 5): every card laid out in the wide shape, text beside or above its picture
 export const WideContext = createContext(false);
 
+// 2026-12-16 design review (Figma "Share cards · Poster", the designer's example cards): the wide share image. Two
+// cards take their own wide shape there: Long vs short sets its picture beside the words, the heatmap runs its months
+// in two rows of six
+export const WideShareContext = createContext(false);
+
 // Fits a block drawn for the 342px phone text column into its box. It measures the drawn squares and labels
 // (not the empty column around them), scales them up to maxScale to fill the box and centres them.
 export function FitBox({
@@ -344,7 +349,7 @@ export function Line({ children, className }: { children: ReactNode; className?:
 // is 88, a number with a word ("121 Days", "Night Owl") 64, a long line ("121 squares lit") 48. Shrinks to fit the
 // width on small phones.
 type ValueSize = "big" | "medium" | "small" | "title";
-// 2026-12-15 Figma "Square" share image: the number is set a quarter larger there (286 Days: 64 → 80 px before the
+// 2026-12-15 Figma "Square" share image (wide since 2026-12-16): the number is set a quarter larger there (286 Days: 64 → 80 px before the
 // image's own scale)
 export const ValueBoostContext = createContext(1);
 const VALUE_SIZES: Record<ValueSize, { max: number; min: number; lineHeight: number }> = {

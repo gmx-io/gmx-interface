@@ -67,7 +67,7 @@ function parseShot(): Shot | null {
     cardId: params.get("wcard") ?? undefined,
     state: (params.get("wstate") as ShotState | null) ?? undefined,
     answer,
-    format: fmt === "story" || fmt === "square" ? fmt : undefined,
+    format: fmt === "story" || fmt === "wide" ? fmt : undefined,
     score,
     answers,
     settings,

@@ -19,8 +19,9 @@ export type EntryMode = "a" | "b";
 export type MenuItemLook = "star" | "glow";
 // Fix 5 (PM feedback 1, point 4): how the share window picks the tall or the wide image
 export type ShareChooser = "tabs" | "both";
-// 2026-12-15 team decision: two share formats, Story (9:16) and Square (1:1); the wide Post is gone
-export type ShareFormat = "story" | "square";
+// 2026-12-15 team decision: two share formats, Story (9:16) and Square (1:1); the wide Post is gone.
+// 2026-12-16 design review: the Square is wide now (1.91:1): posted on X, its link preview cut the square to a wide strip
+export type ShareFormat = "story" | "wide";
 // Fix 5, decision 2: the wide image follows each card's story layout (A) or keeps one split on every card (B)
 export type WideLayout = "story" | "split";
 // Fix 5, decision 3 + PM feedback 3 point 7: the guess score and the dare sit on the closing card (A) or get their own card (B)

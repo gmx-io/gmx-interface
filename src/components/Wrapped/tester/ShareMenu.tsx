@@ -1,13 +1,15 @@
 // Wrapped prototype (design review only): the share window.
 // Fix 5 (PM feedback 1, point 4): every card shares as a tall story image (9:16) or, since the 2026-12-15 team
-// decision (Figma 706:4169 Story, 706:4194 Square), a square image (1:1) in place of the wide post image.
-// Tester A/B: A = Story / Square switch over one big preview, B = both previews side by side, tap one.
-// The buttons follow the format: Story = the image buttons, Square = X, Telegram, the link and the image.
+// decision (Figma 706:4169 Story, 706:4194 Square), a square image (1:1) in place of the wide post image. Since the
+// 2026-12-16 design review it is wide again (1.91:1, the link-preview shape) in the same poster style: shared on X,
+// the link preview showed the square cut to a wide strip, losing the top and bottom of the card.
+// Tester A/B: A = Wide / Story switch over one big preview, B = both previews side by side, tap one. Wide comes
+// first and is the default (PM feedback 2026-12-16: only it has the X and Telegram buttons).
+// The buttons follow the format: Story = the image buttons, Wide = X, Telegram, the link and the image.
 import cx from "classnames";
 import { toBlob } from "html-to-image";
 import { QRCodeSVG } from "qrcode.react";
 import { forwardRef, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useMedia } from "react-use";
 
 import { getReferralCodeLinkParam } from "domain/referrals/utils/referralCode";
 import { helperToast } from "lib/helperToast";
@@ -22,7 +24,7 @@ import InfoIcon from "img/ic_info.svg?react";
 import ShareArrowOutlineIcon from "img/ic_share_arrow_outline.svg?react";
 import XIcon from "img/ic_x.svg?react";
 
-import GmxLogo from "./assets/gmx_logo.svg?react";
+import GmxLogoColor from "img/logo_GMX.svg?react";
 import CloseIcon from "./assets/ic_close.svg?react";
 import DownloadIcon from "./assets/ic_download.svg?react";
 import TelegramIcon from "./assets/ic_telegram.svg?react";
@@ -40,19 +42,19 @@ import {
 } from "./contents";
 import { EXAMPLE_REFERRAL_CODE, EXAMPLE_USED_REFERRAL_CODE, PostFacts, StoryCard } from "./data";
 import { cardToMyForm, MyFormContext } from "./myForm";
-import { FitBox, Spinner, ValueBoostContext } from "./parts";
+import { FitBox, Spinner, ValueBoostContext, WideShareContext } from "./parts";
 import { ReferralCodeBox } from "./ReferralCodeBox";
 import { ReferralCase, ShareFormat, useWrappedState } from "./store";
 import { paintCentreShade } from "./StoryBackground";
 import { CardBg, renderStill } from "./storyBg";
 
-// Story: drawn at 360×640, saved at 3× = 1080 × 1920. Square: drawn at 640×640, saved at 1.6875× = 1080 × 1080.
+// Story: drawn at 360×640, saved at 3× = 1080 × 1920. Wide: drawn at 800×420, saved at 1.5× = 1200 × 630.
 const SIZE: Record<ShareFormat, { width: number; height: number; pixelRatio: number }> = {
   story: { width: 360, height: 640, pixelRatio: 3 },
-  square: { width: 640, height: 640, pixelRatio: 1080 / 640 },
+  wide: { width: 800, height: 420, pixelRatio: 1.5 },
 };
 
-const FORMAT_LABEL: Record<ShareFormat, string> = { story: "Story", square: "Square" };
+const FORMAT_LABEL: Record<ShareFormat, string> = { story: "Story", wide: "Wide" };
 
 // A: the preview box keeps one height for both formats, so the switch never jumps
 const PREVIEW_HEIGHT = 300;
@@ -161,64 +163,102 @@ function referralLink(
   return `${window.location.origin}/wrapped${query ? `?${query}` : ""}`;
 }
 
-// Figma 706:4169 / 706:4194: the logo a little larger on the square, its "Wrapped 2026" a little smaller
-function BrandRow({ size }: { size: ShareFormat }) {
-  const isStory = size === "story";
-  return (
-    <div className={cx("flex items-center", isStory ? "gap-[9px]" : "gap-16")}>
-      <GmxLogo className={isStory ? "h-[18px] w-[67px]" : "h-[20px] w-[75px]"} />
-      <span
-        className={cx(
-          "font-medium text-white/85",
-          isStory ? "text-[14px] leading-[18px]" : "text-[12px] leading-[15px]"
-        )}
-      >
-        Wrapped 2026
-      </span>
-    </div>
-  );
-}
-
 // Figma "QR · referral link": a white tile, the code inset by 8% of the tile
 function ReferralQr({ code, size }: { code?: string; size: number }) {
   const inset = Math.round(size * 0.08);
   return (
     <div
       className="shrink-0 bg-white"
-      style={{ width: size, height: size, padding: inset, borderRadius: size > 140 ? 14 : 12 }}
+      style={{ width: size, height: size, padding: inset, borderRadius: Math.round(size * 0.107) }}
     >
       <QRCodeSVG size={size - 2 * inset} value={referralLink(code)} level="M" className="block" />
     </div>
   );
 }
 
-// 2026-12-15 Figma (706:4169 / 706:4194): only the code next to the QR, no "See your own Wrapped" line; with no code
-// that line stays, so the QR isn't left unexplained (design call)
-function ReferralText({ referral, size }: { referral: Referral; size: ShareFormat }) {
+// ---------- Code panel ----------
+// 2026-12-16 design review (Figma "Code panel · Wide" 809:1969 / "Code panel · Story" 814:2121, from the designer's
+// example cards): the brand, the QR and the code leave the corners and sit together in one navy glass panel, on the
+// right of the wide image and along the bottom of the story image. No brand row at the top any more: the card's
+// content gets the space.
+type Rect = { left: number; top: number; width: number; height: number };
+
+// The glass: the picture behind it blurred, a navy fill at 80% and a blue hairline that fades out downwards. The blur
+// is a blurred copy of the picture (not backdrop-filter), so the saved image keeps it.
+const GLASS_BLEED = 24;
+function GlassPanel({
+  bgSrc,
+  image,
+  rect,
+  className,
+  children,
+}: {
+  bgSrc: string;
+  image: { width: number; height: number };
+  rect: Rect;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex shrink-0 flex-col items-start gap-4">
+    <div className="absolute overflow-hidden rounded-16" style={rect}>
+      <img
+        src={bgSrc}
+        alt=""
+        className="absolute max-w-none"
+        style={{
+          left: -rect.left - GLASS_BLEED,
+          top: -rect.top - GLASS_BLEED,
+          width: image.width + 2 * GLASS_BLEED,
+          height: image.height + 2 * GLASS_BLEED,
+          filter: "blur(20px)",
+        }}
+      />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,20,64,0.8),rgba(6,9,32,0.8))]" />
+      <div className={cx("relative size-full", className)}>{children}</div>
+      {/* the hairline: its own layer, faded downwards with a mask */}
+      <div className="pointer-events-none absolute inset-0 rounded-16 border border-solid border-[#3B62F6]/[0.55] [mask-image:linear-gradient(180deg,#000,transparent)]" />
+    </div>
+  );
+}
+
+function PanelBrand({ format }: { format: ShareFormat }) {
+  const isWide = format === "wide";
+  return (
+    <div className={cx("flex flex-col", isWide ? "items-center gap-8" : "items-start gap-6")}>
+      <GmxLogoColor className={cx("w-auto text-white", isWide ? "h-[31px]" : "h-[21px]")} />
+      <p
+        className={cx(
+          "font-medium uppercase tracking-[0.08em] text-[#EEF0FF]/[0.72]",
+          isWide ? "text-[13px] leading-[17px]" : "text-[10px] leading-[14px]"
+        )}
+      >
+        Wrapped 2026
+      </p>
+    </div>
+  );
+}
+
+// The caption says what the code gives the friend, for the trader's own code and the one they joined with alike; with
+// no code the panel says where the QR goes, so it isn't left unexplained (design call)
+function PanelCode({ referral, isCentred }: { referral: Referral; isCentred?: boolean }) {
+  return (
+    <div className={cx("flex max-w-full flex-col gap-4", isCentred ? "items-center text-center" : "items-start")}>
       {referral.code ? (
         <>
-          {/* 2026-12-16 design review (Figma): the caption says what the code gives the friend, for the trader's own
-              code and the one they joined with alike */}
-          <p className="text-[10px] font-medium uppercase leading-[14px] text-[#FAFAFA]/60">Lower fees with code</p>
-          <p
-            className={cx(
-              "font-medium text-[#FAFAFA]",
-              size === "story" ? "text-[20px] leading-[24px]" : "text-[24px] leading-[28px]"
-            )}
-          >
-            {referral.code}
+          <p className="text-[10px] font-medium uppercase leading-[13px] tracking-[0.06em] text-[#A0A3C4]">
+            Lower fees with code
           </p>
+          <p className="max-w-full break-all text-[20px] font-medium leading-[26px] text-[#EEF0FF]">{referral.code}</p>
         </>
       ) : (
-        <p className="text-[14px] font-medium leading-[18px] text-white/85">See your own Wrapped</p>
+        <p className="text-[14px] font-medium leading-[18px] text-[#EEF0FF]">See your own Wrapped</p>
       )}
     </div>
   );
 }
 
-// The tall story image: brand row at the top, the content centred and fitted between it and the QR row
+// The tall story image: the content centred in the space above the code panel (Figma: 38 px higher than with the
+// old brand row and QR row), the panel 14 px from the edges
 export const ShareImage = forwardRef<HTMLDivElement, ImageProps>(function ShareImage(
   { card, bg, hideUsd, wishText, referral, score },
   ref
@@ -231,49 +271,94 @@ export const ShareImage = forwardRef<HTMLDivElement, ImageProps>(function ShareI
       style={{ width: SIZE.story.width, height: SIZE.story.height }}
     >
       <img src={bgSrc} alt="" className="absolute inset-0 size-full object-cover" />
-      <div className="absolute inset-0 flex flex-col p-24">
-        <BrandRow size="story" />
-        <FitBox className="mb-32 mt-[18px] min-h-0 w-full flex-1">
-          <ShareContent card={card} hideUsd={hideUsd} wishText={wishText} score={score} />
-        </FitBox>
-        <div className="flex items-center gap-16">
-          <ReferralQr code={referral.code} size={100} />
-          <ReferralText referral={referral} size="story" />
+      <FitBox className="absolute inset-x-24 top-24 h-[420px]">
+        <ShareContent card={card} hideUsd={hideUsd} wishText={wishText} score={score} />
+      </FitBox>
+      <GlassPanel
+        bgSrc={bgSrc}
+        image={SIZE.story}
+        rect={{ left: 14, top: 494, width: 332, height: 132 }}
+        className="flex items-center justify-between gap-16 p-16"
+      >
+        <div className="flex min-w-0 flex-col gap-16">
+          <PanelBrand format="story" />
+          <PanelCode referral={referral} />
         </div>
-      </div>
+        <ReferralQr code={referral.code} size={100} />
+      </GlassPanel>
     </div>
   );
 });
 
-// 2026-12-15 Figma "Square" (706:4194): the brand row top-left, the card's content lined up on the left and set larger
-// (the number a quarter larger again), the QR and the code bottom-left; brand, content and QR share one 40 px edge
-export const SquareShareImage = forwardRef<HTMLDivElement, ImageProps>(function SquareShareImage(
+// 2026-12-16 design review (Figma "Share cards · Poster", the designer's example cards): on the wide image the
+// text-led cards line up on the left at 40 px, the picture-led cards sit centred in the space left of the panel and
+// a little larger, Long vs short and the heatmap take their own wide shape (WideShareContext)
+const WIDE_START_CARDS = ["volume", "days", "streak", "win-rate", "funding", "toolkit", "referral", "age", "big-win"];
+
+function getWideFit(card: StoryCard) {
+  if (card.kind === "heatmap") return { box: "left-40 top-[60px] h-[300px] w-[518px]", maxScale: 1, isStart: true };
+  if (card.kind === "guess" && card.reveal.icon) {
+    return { box: "left-40 top-[62px] h-[296px] w-[466px]", maxScale: 4 / 3, isStart: true };
+  }
+  if (WIDE_START_CARDS.includes(card.id)) {
+    return { box: "wrapped-share-start left-40 top-40 h-[340px] w-[500px]", maxScale: 4 / 3, isStart: true };
+  }
+  return { box: "left-30 top-[46px] h-[328px] w-[500px]", maxScale: 1.5, isStart: false };
+}
+
+// The wide image, 1200 × 630, the shape link previews show whole: the content on the left, the code panel on the
+// right over a band that blurs the picture more and more towards the edge (Figma: progressive blur 0 → 16 px and a
+// dark wash). X lays the site's title over the preview's bottom-left corner, so nothing important sits there.
+export const WideShareImage = forwardRef<HTMLDivElement, ImageProps>(function WideShareImage(
   { card, bg, hideUsd, wishText, referral, score },
   ref
 ) {
-  const bgSrc = useStillUrl(bg, 1080, 1080);
+  const bgSrc = useStillUrl(bg, 1200, 630);
+  const fit = getWideFit(card);
   return (
     <div
       ref={ref}
-      // its own size box, like the story image: the card's spacing reads 640 px tall here on every screen (on a tall
-      // desktop window it used to read the story card's height and spread out)
+      // its own size box, like the story image: the card's spacing reads this image's height on every screen
       className="wrapped-root relative overflow-hidden bg-[#1f35c9] [container-type:size]"
-      style={{ width: SIZE.square.width, height: SIZE.square.height }}
+      style={{ width: SIZE.wide.width, height: SIZE.wide.height }}
     >
       <img src={bgSrc} alt="" className="absolute inset-0 size-full object-cover" />
-      <div className="absolute left-40 top-30">
-        <BrandRow size="square" />
+      <WideShareContext.Provider value={true}>
+        <ValueBoostContext.Provider value={1.25}>
+          <FitBox className={cx("absolute", fit.box)} maxScale={fit.maxScale} align={fit.isStart ? "start" : "center"}>
+            <ShareContent card={card} hideUsd={hideUsd} wishText={wishText} score={score} />
+          </FitBox>
+        </ValueBoostContext.Provider>
+      </WideShareContext.Provider>
+      <div className="absolute inset-y-0 left-[540px] w-[260px] overflow-hidden">
+        <div className="absolute inset-0 [mask-image:linear-gradient(90deg,transparent,#000)]">
+          <img
+            src={bgSrc}
+            alt=""
+            className="absolute max-w-none"
+            style={{
+              left: -540 - GLASS_BLEED,
+              top: -GLASS_BLEED,
+              width: SIZE.wide.width + 2 * GLASS_BLEED,
+              height: SIZE.wide.height + 2 * GLASS_BLEED,
+              filter: "blur(16px)",
+            }}
+          />
+        </div>
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,5,13,0),rgba(4,5,13,0.45))]" />
       </div>
-      <ValueBoostContext.Provider value={1.25}>
-        {/* 2026-12-15 design review: the card content sits centred, like on the story; logo and QR stay on the left */}
-        <FitBox className="absolute left-40 top-[90px] h-[394px] w-[560px]" maxScale={4 / 3}>
-          <ShareContent card={card} hideUsd={hideUsd} wishText={wishText} score={score} />
-        </FitBox>
-      </ValueBoostContext.Provider>
-      <div className="absolute bottom-24 left-40 flex items-center gap-16">
-        <ReferralQr code={referral.code} size={100} />
-        <ReferralText referral={referral} size="square" />
-      </div>
+      <GlassPanel
+        bgSrc={bgSrc}
+        image={SIZE.wide}
+        rect={{ left: 580, top: 20, width: 200, height: 380 }}
+        className="flex flex-col items-center justify-center gap-32 px-20 py-24"
+      >
+        <PanelBrand format="wide" />
+        <div className="flex max-w-full flex-col items-center gap-16">
+          <ReferralQr code={referral.code} size={120} />
+          <PanelCode referral={referral} isCentred />
+        </div>
+      </GlassPanel>
     </div>
   );
 });
@@ -344,17 +429,17 @@ function FormatIcon({ format }: { format: ShareFormat }) {
       aria-hidden
       className={cx(
         "border-current inline-block shrink-0 rounded-[2px] border-[1.5px]",
-        format === "story" ? "h-[14px] w-[9px]" : "size-[12px]"
+        format === "story" ? "h-[14px] w-[9px]" : "h-[9px] w-[16px]"
       )}
     />
   );
 }
 
-// A: Story / Square switch
+// A: Wide / Story switch (wide first, PM feedback 2026-12-16)
 function FormatSwitch({ value, onChange }: { value: ShareFormat; onChange: (format: ShareFormat) => void }) {
   return (
     <div role="tablist" aria-label="Image format" className="flex rounded-full bg-white/10 p-4">
-      {(["story", "square"] as const).map((format) => (
+      {(["wide", "story"] as const).map((format) => (
         <button
           key={format}
           type="button"
@@ -478,18 +563,18 @@ export function ShareMenu({
   onClose: () => void;
 }) {
   const { isMobile } = useBreakpoints();
-  const isPhone = useMedia("(max-width: 767px)");
   const { settings, createdReferralCode } = useWrappedState();
   const isSwitch = settings.shareChooser === "tabs";
   const referral = getReferral(settings.referral, createdReferralCode);
-  // phones start on the story image, computers on the square image
-  const [format, setFormat] = useState<ShareFormat>(shot?.format ?? (isPhone ? "story" : "square"));
+  // 2026-12-16 PM feedback: the story image has no X or Telegram buttons, so the wide image comes first and is chosen
+  // by default on every screen (phones started on the story before)
+  const [format, setFormat] = useState<ShareFormat>(shot?.format ?? "wide");
   // 2026-12-16 PM feedback 6.4 + design review "A · Hidden at first": $ amounts start hidden ($••••) on both images, so
   // pseudonymous traders and whales don't drop out here; one tap on the switch shows them (was on by default, 2026-12-14)
   const [showUsd, setShowUsd] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const storyRef = useRef<HTMLDivElement>(null);
-  const squareRef = useRef<HTMLDivElement>(null);
+  const wideRef = useRef<HTMLDivElement>(null);
   const [areaRef, areaWidth] = useWidth<HTMLDivElement>();
   const hasUsd = cardHasUsd(card);
   // fix 5 decision 3: the card that carries the guess score turns the share into a dare
@@ -532,7 +617,7 @@ export function ShareMenu({
   const text = getPostText(postFacts, dareScore);
 
   const renderFile = useCallback(async () => {
-    const node = (format === "story" ? storyRef : squareRef).current;
+    const node = (format === "story" ? storyRef : wideRef).current;
     if (!node) throw new Error("no image");
     const blob = await toBlob(node, { pixelRatio: SIZE[format].pixelRatio, cacheBust: true });
     if (!blob) throw new Error("no image");
@@ -643,7 +728,7 @@ export function ShareMenu({
         ];
 
   const storyImage = <ShareImage ref={storyRef} {...imageProps} />;
-  const squareImage = <SquareShareImage ref={squareRef} {...imageProps} />;
+  const wideImage = <WideShareImage ref={wideRef} {...imageProps} />;
 
   let previews: ReactNode = null;
   if (areaWidth > 0 && isSwitch) {
@@ -654,8 +739,8 @@ export function ShareMenu({
             {storyImage}
           </Scaled>
         ) : (
-          <Scaled format="square" width={Math.min(areaWidth, PREVIEW_HEIGHT)}>
-            {squareImage}
+          <Scaled format="wide" width={Math.min(areaWidth, (PREVIEW_HEIGHT * SIZE.wide.width) / SIZE.wide.height)}>
+            {wideImage}
           </Scaled>
         )}
         {isGenerating && <GeneratingBadge />}
@@ -663,18 +748,20 @@ export function ShareMenu({
     );
   } else if (areaWidth > 0) {
     // tiles add 3px around each preview; 12px between them; both previews the same height
-    const storyWidth = Math.floor((areaWidth - 24) / (1 + SIZE.story.height / SIZE.story.width));
-    const squareWidth = Math.floor((storyWidth * SIZE.story.height) / SIZE.story.width);
+    const storyRatio = SIZE.story.height / SIZE.story.width;
+    const wideRatio = SIZE.wide.width / SIZE.wide.height;
+    const storyWidth = Math.floor((areaWidth - 24) / (1 + storyRatio * wideRatio));
+    const wideWidth = Math.floor(storyWidth * storyRatio * wideRatio);
     previews = (
       <div className="relative flex items-end justify-between">
+        <PreviewTile format="wide" isSelected={format === "wide"} onSelect={() => setFormat("wide")}>
+          <Scaled format="wide" width={wideWidth}>
+            {wideImage}
+          </Scaled>
+        </PreviewTile>
         <PreviewTile format="story" isSelected={format === "story"} onSelect={() => setFormat("story")}>
           <Scaled format="story" width={storyWidth}>
             {storyImage}
-          </Scaled>
-        </PreviewTile>
-        <PreviewTile format="square" isSelected={format === "square"} onSelect={() => setFormat("square")}>
-          <Scaled format="square" width={squareWidth}>
-            {squareImage}
           </Scaled>
         </PreviewTile>
         {isGenerating && <GeneratingBadge />}

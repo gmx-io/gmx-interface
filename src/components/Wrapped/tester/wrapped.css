@@ -769,28 +769,29 @@
    ring is a small trail of pixels drawn on a canvas (colours below). The pill is its own layer under the label, so the
    entrance wave brings in only the pill and its pixels; the label and icon stay (design review). Padding loses the
    ring's 1.5 px, so the item keeps its height */
+/* 2026-12-16 design review (more subtle, option A · calmer): the same pill, quieter next to trading. The ring
+   turns at less than half the speed (one lap in 14 s, was 6 s), its light part is periwinkle instead of near-white, the
+   navy fill is a touch darker, hover lifts less. The story's own tags keep their brighter ring */
 .wrapped-shine-pill {
   border: 1.5px solid transparent;
   border-radius: 8px; /* as the menu's selected item (Trade), not a full pill */
   background:
-    radial-gradient(ellipse 70% 120% at 50% 50%, #161d5c 0%, #0b1033 100%) padding-box,
+    radial-gradient(ellipse 70% 120% at 50% 50%, #121848 0%, #0b1033 100%) padding-box,
     conic-gradient(
         from var(--wrapped-label-angle),
-        #c9dbff 0deg,
-        #95a2fe 45deg,
-        #3b62f6 110deg,
-        #2d42fc 180deg,
-        #3b62f6 250deg,
-        #749eff 315deg,
-        #c9dbff 360deg
+        #7d8ff0 0deg,
+        #4f66d8 60deg,
+        #2a3aa8 180deg,
+        #4f66d8 300deg,
+        #7d8ff0 360deg
       )
       border-box;
-  animation: wrapped-label-turn 6s linear infinite;
+  animation: wrapped-label-turn 14s linear infinite;
   transition: filter 120ms ease;
 }
 
 .wrapped-shine-item:hover .wrapped-shine-pill {
-  filter: brightness(1.25);
+  filter: brightness(1.15);
 }
 
 /* the menu's own zone: no fill of its own (the pill is behind it), same size as before; its label keeps the menu's
@@ -811,11 +812,24 @@
   }
 }
 
-/* the light's colour by step, head first: white → light blue → cobalt (on the navy pill in both themes) */
+/* the light's colour by step, head first: light blue → periwinkle → cobalt (on the navy pill in both themes).
+   2026-12-16 calmer (option A): the head is light blue, no longer white */
 .wrapped-shine-pixels {
-  --wrapped-shine-1: #fafafa;
-  --wrapped-shine-2: #c9d6ff;
+  --wrapped-shine-1: #c9d6ff;
+  --wrapped-shine-2: #95a2fe;
   --wrapped-shine-3: #749eff;
   --wrapped-shine-4: #3b62f6;
   --wrapped-shine-5: #3b62f6;
+}
+
+/* 2026-12-16 design review (Figma wide share cards): text-led cards line up on the left on the wide share image.
+   Only columns and centred text change; rows keep their vertical centring (chips, tags). */
+.wrapped-share-start .text-center {
+  text-align: left;
+}
+.wrapped-share-start .flex-col.items-center {
+  align-items: flex-start;
+}
+.wrapped-share-start .flex:not(.flex-col).justify-center {
+  justify-content: flex-start;
 }

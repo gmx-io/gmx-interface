@@ -22,14 +22,17 @@ const APPEAR_DELAY = 250; // ms after the item mounts (page load, phone menu ope
 const APPEAR_MS = 2800;
 // the shine starts when the wave has nearly passed
 const SHINE_DELAY = APPEAR_DELAY + APPEAR_MS * 0.75;
-// the band's centre runs from 50 px before the item to past it, 55 px a second, tilted 18°
+// the band's centre runs from 50 px before the item to past it, tilted 18°. 2026-12-16 design review (more subtle,
+// option A · calmer): 35 px a second (was 55), then a 6 s rest with no light before the next lap
 const SHINE_FROM = -50;
-const SHINE_PAST = 76; // far enough that the tail clears the item before the next lap
-const SHINE_SPEED = 55;
+const SHINE_PAST = 60; // far enough that the tail clears the item before the rest
+const SHINE_SPEED = 35;
+const SHINE_REST = 6; // s
+const SHINE_ALPHA = 0.7; // the brightest pixel's opacity (was 1)
 const TILT = (18 * Math.PI) / 180;
-// the trail along the band's direction: a sharp head, then a tail fading out over ~9 pixels behind it
+// the trail along the band's direction: a sharp head, then a tail fading out behind it
 const HEAD = 3;
-const TAIL = 56; // about 18 pixels
+const TAIL = 40; // about 13 pixels (was 18)
 const CELL = 3; // px between pixels along the ring
 const PIXEL = 2; // px, one pixel (1 px gap)
 const PAD = 4; // the canvas reaches this far past the item, so ring pixels on its edge aren't cut
@@ -187,7 +190,8 @@ export function GlowNavItem({ children }: { children: ReactNode }) {
       ctx.clearRect(-PAD, -PAD, w + 2 * PAD, h + 2 * PAD);
       const t = (now - start) / 1000;
       if (t >= 0) {
-        const c = SHINE_FROM + ((t * SHINE_SPEED) % span);
+        // one lap, then the rest: the band's centre is past the item for SHINE_REST seconds
+        const c = SHINE_FROM + (t % (span / SHINE_SPEED + SHINE_REST)) * SHINE_SPEED;
         // one colour per step, head first (wrapped.css: --wrapped-shine-1 … 5)
         const css = getComputedStyle(canvas);
         const ramp = [1, 2, 3, 4, 5].map((i) => css.getPropertyValue(`--wrapped-shine-${i}`).trim());
@@ -195,7 +199,7 @@ export function GlowNavItem({ children }: { children: ReactNode }) {
           const lit = shineAt(p.px, p.py, c, h);
           if (!lit) continue;
           ctx.fillStyle = ramp[Math.round((1 - lit) * 5)] || ramp[4];
-          ctx.globalAlpha = lit;
+          ctx.globalAlpha = lit * SHINE_ALPHA;
           ctx.fillRect(p.x, p.y, PIXEL, PIXEL);
         }
         ctx.globalAlpha = 1;

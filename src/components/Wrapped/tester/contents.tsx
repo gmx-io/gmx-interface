@@ -8,7 +8,18 @@ import { isStillShot } from "./capture";
 import type { ClosingCard, GuessCard, GuessOption, HeatmapCard, RankCard, Reveal, ShowCard, StoryCard } from "./data";
 import { formatCount, HIDDEN_USD } from "./format";
 import { MyFormContext, toMyForm } from "./myForm";
-import { BigValue, Chip, FitBox, Line, Tag, Title, VisualView, WideContext } from "./parts";
+import {
+  BigValue,
+  Chip,
+  FitBox,
+  Line,
+  Tag,
+  Title,
+  ValueBoostContext,
+  VisualView,
+  WideContext,
+  WideShareContext,
+} from "./parts";
 import type { CardLayout } from "./pictures";
 import { PictureView, RankSteps } from "./pictures";
 import { PixelGlyph } from "./pixelGlyphs";
@@ -645,6 +656,7 @@ export function RevealContent({
   animate?: boolean;
 }) {
   const isWide = useContext(WideContext);
+  const isWideShare = useContext(WideShareContext);
   // the plain version (no guess) of 09 Toolkit: the four tools as tiles, the answer lit (Figma design, 2026-12-10)
   if (reveal.tiles && !isWide) {
     return (
@@ -658,6 +670,22 @@ export function RevealContent({
     );
   }
   const isCenter = reveal.layout === "center";
+  // 2026-12-16 design review (Figma 06 wide share card): the bull or bear on the left, the words and the split bar
+  // left-aligned beside it
+  if (isWideShare && reveal.icon) {
+    return (
+      <div className="flex items-center gap-16">
+        <VisualView visual={reveal.icon} size={272} />
+        <div className="flex w-[342px] shrink-0 flex-col items-start gap-16 text-left">
+          <Title>{withBreaks(result ?? reveal.lead)}</Title>
+          <BigValue size={reveal.valueSize} isGain={reveal.isGain}>
+            {reveal.usd && hideUsd ? HIDDEN_USD : reveal.value}
+          </BigValue>
+          {reveal.picture && <PictureView picture={reveal.picture} hideUsd={hideUsd} />}
+        </div>
+      </div>
+    );
+  }
   const picture = reveal.picture ? (
     <PictureView picture={reveal.picture} guess={guess} hideUsd={hideUsd} animate={animate} />
   ) : reveal.visual ? (
@@ -926,7 +954,18 @@ function levelClass(trades: number) {
   return "bg-[#FAFAFA]";
 }
 
-export function HeatmapGrid({ days, highlight, animate }: { days: number[]; highlight?: number; animate?: boolean }) {
+export function HeatmapGrid({
+  days,
+  highlight,
+  animate,
+  columns = 4,
+}: {
+  days: number[];
+  highlight?: number;
+  animate?: boolean;
+  // 6: the wide share image (two rows of six months)
+  columns?: 4 | 6;
+}) {
   let dayIndex = 0;
   const months = MONTHS.map((label, month) => {
     const first = new Date(Date.UTC(2026, month, 1));
@@ -939,7 +978,10 @@ export function HeatmapGrid({ days, highlight, animate }: { days: number[]; high
   });
 
   return (
-    <div className="grid w-full grid-cols-4 gap-x-10 gap-y-8" aria-label="Trading days in 2026">
+    <div
+      className={cx("grid w-full gap-x-10 gap-y-8", columns === 6 ? "grid-cols-6" : "grid-cols-4")}
+      aria-label="Trading days in 2026"
+    >
       {months.map((m, mi) => (
         <div key={m.label} className="flex flex-col gap-4">
           <span className="text-[11px] leading-[14px] text-white/70">{m.label}</span>
@@ -969,6 +1011,22 @@ export function HeatmapGrid({ days, highlight, animate }: { days: number[]; high
 
 export function HeatmapContent({ card, animate }: { card: HeatmapCard; animate?: boolean }) {
   const isWide = useContext(WideContext);
+  const isWideShare = useContext(WideShareContext);
+  // 2026-12-16 design review (Figma 03 wide share card): the twelve months in two rows of six (the month squares
+  // keep their size), the number and its line smaller under them
+  if (isWideShare && !isWide) {
+    return (
+      <div className="flex w-[518px] flex-col items-center gap-12 text-center">
+        <HeatmapGrid days={card.days} highlight={card.highlight} columns={6} />
+        <ValueBoostContext.Provider value={0.75}>
+          <div className="w-full pt-6">
+            <BigValue size="small">{card.value}</BigValue>
+          </div>
+        </ValueBoostContext.Provider>
+        <Line className="!text-[12px] !leading-[20px]">{card.line}</Line>
+      </div>
+    );
+  }
   if (isWide) {
     return (
       <WideBody
