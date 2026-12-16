@@ -88,10 +88,17 @@ function gasParams(data: TokensData, amount: bigint, tokenAddress = USDC_ADDRESS
   } as GasPaymentParams;
 }
 
-function orderParams(data: TokensData, amount: bigint, tokenAddress = USDC_ADDRESS) {
+function orderParams(
+  data: TokensData,
+  amount: bigint,
+  tokenAddress = USDC_ADDRESS,
+  p: Partial<Pick<ExpressTxnParams, "classicTxnCost">> & { isValid?: boolean } = {}
+) {
   return {
     gasPaymentParams: gasParams(data, amount, tokenAddress),
+    gasPaymentValidations: { isValid: p.isValid ?? true },
     classicExecutionFeeAmount: expandDecimals(2, 15),
+    classicTxnCost: p.classicTxnCost,
   } as ExpressTxnParams;
 }
 
@@ -101,7 +108,7 @@ describe("getIsOrderStepGasCovered", () => {
       chainId: ARBITRUM,
       tokensData: data,
       orderExpressParams: orderParams(data, usdc(1)),
-      conversionGasPaymentParams: gasParams(data, usdc(1)),
+      conversionExpressParams: orderParams(data, usdc(1)),
       payTokenAddress: USDC_ADDRESS,
       payAmount: usdc(payAmount),
       isGmxAccount,
@@ -127,6 +134,61 @@ describe("getIsOrderStepGasCovered", () => {
     expect(check(tokensData({ usdc: 100, eth: expandDecimals(2, 15) - 1n }), 99)).toBe(false);
   });
 
+  it.each([
+    {
+      name: "the relayer takes the conversion",
+      isValid: true,
+      eth: expandDecimals(2, 15) + expandDecimals(1, 14),
+      expected: true,
+    },
+    {
+      name: "the conversion goes Classic and leaves less ETH than the order's Classic fee and gas",
+      isValid: false,
+      eth: expandDecimals(4, 15) + 2n * expandDecimals(1, 14) - 1n,
+      expected: false,
+    },
+    {
+      name: "the conversion goes Classic and leaves the order's Classic fee and gas",
+      isValid: false,
+      eth: expandDecimals(4, 15) + 2n * expandDecimals(1, 14),
+      expected: true,
+    },
+  ])("counts the wallet ETH a Classic conversion spends before the order step when $name TRD-323", (p) => {
+    const data = tokensData({ usdc: 100, eth: p.eth });
+    const classicTxnCost = { gasCost: expandDecimals(1, 14) };
+
+    expect(
+      getIsOrderStepGasCovered({
+        chainId: ARBITRUM,
+        tokensData: data,
+        orderExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, { classicTxnCost }),
+        conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, { classicTxnCost, isValid: p.isValid }),
+        payTokenAddress: USDC_ADDRESS,
+        payAmount: usdc(99),
+        isGmxAccount: false,
+      })
+    ).toBe(p.expected);
+  });
+
+  it("isn't covered when the node refuses the Classic conversion for funds TRD-323", () => {
+    const data = tokensData({ usdc: 100, eth: expandDecimals(1, 16) });
+
+    expect(
+      getIsOrderStepGasCovered({
+        chainId: ARBITRUM,
+        tokensData: data,
+        orderExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, { classicTxnCost: { gasCost: 1n } }),
+        conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, {
+          classicTxnCost: { isInsufficientFunds: true },
+          isValid: false,
+        }),
+        payTokenAddress: USDC_ADDRESS,
+        payAmount: usdc(99),
+        isGmxAccount: false,
+      })
+    ).toBe(false);
+  });
+
   it("doesn't count wallet ETH for a GMX Account order", () => {
     expect(check(tokensData({ usdc: 100, eth: expandDecimals(1, 16), isGmxAccount: true }), 99, true)).toBe(false);
   });
@@ -139,7 +201,7 @@ describe("getIsOrderStepGasCovered", () => {
         chainId: ARBITRUM,
         tokensData: data,
         orderExpressParams: orderParams(data, usdc(1), USDT_ADDRESS),
-        conversionGasPaymentParams: gasParams(data, usdc(1), USDT_ADDRESS),
+        conversionExpressParams: orderParams(data, usdc(1), USDT_ADDRESS),
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(100),
         isGmxAccount: false,
@@ -153,7 +215,7 @@ describe("getIsOrderStepGasCovered", () => {
         chainId: ARBITRUM,
         tokensData: tokensData({ usdc: 100 }),
         orderExpressParams: undefined,
-        conversionGasPaymentParams: undefined,
+        conversionExpressParams: undefined,
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(100),
         isGmxAccount: false,

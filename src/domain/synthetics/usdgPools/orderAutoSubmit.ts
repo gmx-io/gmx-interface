@@ -1,12 +1,15 @@
+import { zeroAddress } from "viem";
+
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
-import { getCanWalletPayClassic } from "domain/synthetics/express/feeBalance";
-import type { ExpressTxnParams, GasPaymentParams } from "domain/synthetics/express/types";
+import { getWalletClassicNativeAmount } from "domain/synthetics/express/feeBalance";
+import type { ExpressTxnParams } from "domain/synthetics/express/types";
 import { findNextGasPaymentToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import type { SidecarOrderEntryBase } from "domain/synthetics/sidecarOrders/types";
 import type { IncreasePositionAmounts } from "domain/synthetics/trade";
 import type { TokensData } from "domain/tokens";
 import { getByKey } from "lib/objects";
 import { bigMath } from "sdk/utils/bigmath";
+import { getIsValidExpressParams } from "sdk/utils/express";
 
 const SIZE_FIT_MARGIN_BPS = 10n;
 const CONVERSION_DRIFT_BPS = 10n;
@@ -144,12 +147,18 @@ export function getIsOrderStepGasCovered(p: {
   orderExpressParams:
     | Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnCost">
     | undefined;
-  conversionGasPaymentParams: GasPaymentParams | undefined;
+  conversionExpressParams:
+    | Pick<
+        ExpressTxnParams,
+        "gasPaymentParams" | "gasPaymentValidations" | "classicExecutionFeeAmount" | "classicTxnCost"
+      >
+    | undefined;
   payTokenAddress: string;
   payAmount: bigint;
   isGmxAccount: boolean;
 }): boolean {
-  const { orderExpressParams, conversionGasPaymentParams } = p;
+  const { orderExpressParams, conversionExpressParams } = p;
+  const conversionGasPaymentParams = conversionExpressParams?.gasPaymentParams;
 
   // a classic order pays in ETH, which the conversion doesn't spend from the pay balance
   if (!orderExpressParams) {
@@ -187,5 +196,21 @@ export function getIsOrderStepGasCovered(p: {
     return true;
   }
 
-  return !p.isGmxAccount && getCanWalletPayClassic({ expressParams: orderExpressParams, tokensData: p.tokensData });
+  if (p.isGmxAccount) {
+    return false;
+  }
+
+  const nativeBalance = getByKey(p.tokensData, zeroAddress)?.walletBalance;
+  const orderNativeAmount = getWalletClassicNativeAmount(orderExpressParams);
+  const conversionNativeAmount =
+    conversionExpressParams && !getIsValidExpressParams(conversionExpressParams)
+      ? getWalletClassicNativeAmount(conversionExpressParams)
+      : 0n;
+
+  return (
+    nativeBalance !== undefined &&
+    orderNativeAmount !== undefined &&
+    conversionNativeAmount !== undefined &&
+    nativeBalance >= conversionNativeAmount + orderNativeAmount
+  );
 }

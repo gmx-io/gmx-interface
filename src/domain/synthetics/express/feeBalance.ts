@@ -71,6 +71,18 @@ export function getOrdersActionFeeBalance({
   };
 }
 
+export function getWalletClassicNativeAmount({
+  gasPaymentParams,
+  classicExecutionFeeAmount,
+  classicTxnCost,
+}: Pick<ExpressTxnParams, "gasPaymentParams" | "classicExecutionFeeAmount" | "classicTxnCost">): bigint | undefined {
+  if (classicTxnCost === undefined) {
+    return bigMath.max(gasPaymentParams.totalRelayerFeeTokenAmount, classicExecutionFeeAmount);
+  }
+
+  return "isInsufficientFunds" in classicTxnCost ? undefined : classicExecutionFeeAmount + classicTxnCost.gasCost;
+}
+
 export function getCanWalletPayClassic({
   expressParams,
   tokensData,
@@ -79,18 +91,9 @@ export function getCanWalletPayClassic({
   tokensData: TokensData | undefined;
 }): boolean {
   const nativeTokenBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
-  const { gasPaymentParams, classicExecutionFeeAmount, classicTxnCost } = expressParams;
+  const nativeAmount = getWalletClassicNativeAmount(expressParams);
 
-  if (nativeTokenBalance === undefined || (classicTxnCost !== undefined && "isInsufficientFunds" in classicTxnCost)) {
-    return false;
-  }
-
-  return (
-    nativeTokenBalance >=
-    (classicTxnCost === undefined
-      ? bigMath.max(gasPaymentParams.totalRelayerFeeTokenAmount, classicExecutionFeeAmount)
-      : classicExecutionFeeAmount + classicTxnCost.gasCost)
-  );
+  return nativeTokenBalance !== undefined && nativeAmount !== undefined && nativeTokenBalance >= nativeAmount;
 }
 
 export function getFeeBalancePayability({

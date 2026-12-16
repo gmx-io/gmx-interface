@@ -508,7 +508,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       chainId,
       tokensData,
       orderExpressParams: gmxSubmitButtonState.expressParams,
-      conversionGasPaymentParams: usdgConversion.expressParams?.gasPaymentParams,
+      conversionExpressParams: usdgConversion.expressParams,
       payTokenAddress: fromTokenAddress,
       payAmount: fromTokenAmount,
       isGmxAccount: isFromTokenGmxAccount,
