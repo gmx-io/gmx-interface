@@ -7,6 +7,8 @@ import {
   formatChartPrice,
   formatCountdown,
   formatGt,
+  formatGtMintingTooltipAmount,
+  formatGtMintingTooltipPrice,
   formatMinStakeAmount,
   formatTableDateTime,
   formatUtcDay,
@@ -16,10 +18,11 @@ import {
   getCombinedFeeDiscount,
   getGtReferralLink,
   getMinStakeAmount,
+  getValidGtMintingPoints,
   getVipProgress,
   shortenSolanaAddress,
 } from "../gtPointsFormat";
-import { GT_DECIMALS } from "../gtPointsTypes";
+import { GT_DECIMALS, type GtMintingPoint } from "../gtPointsTypes";
 
 const gt = (value: number) => BigInt(Math.round(value * 10 ** GT_DECIMALS));
 
@@ -308,5 +311,55 @@ describe("getChartDayPattern", () => {
   it("formats the axis day with the short year", () => {
     expect(formatUtcDay(newYear[0]!.timestamp, getChartDayPattern(newYear, false))).toBe("20 Dec '25");
     expect(formatUtcDay(sameYear[1]!.timestamp, getChartDayPattern(sameYear, false))).toBe("7 Nov");
+  });
+});
+
+describe("GT minting chart periods, null gaps and tooltip guards", () => {
+  const day = 86_400;
+  const startDay = 20_000 * day;
+  const fullSeries: GtMintingPoint[] = Array.from({ length: 200 }, (_, index) => ({
+    timestamp: startDay + index * day,
+    totalMinted: index === 10 ? null : 10_000_000 + index * 100_000,
+    mintingPrice: index === 10 ? null : 1 + index * 0.01,
+    provisional: index === 10 || index === 199,
+  }));
+
+  it("slices 30d / 90d / 180d / All locally without truncating historical cumulative totals", () => {
+    for (const [days, expectedLen, expectedFirstMinted] of [
+      [30, 30, 10_000_000 + 170 * 100_000],
+      [90, 90, 10_000_000 + 110 * 100_000],
+      [180, 180, 10_000_000 + 20 * 100_000],
+      [undefined, 200, 10_000_000],
+    ] as const) {
+      const sliced = filterChartPeriod(fullSeries, days);
+      expect(sliced).toHaveLength(expectedLen);
+      expect(sliced[0]!.totalMinted).toBe(expectedFirstMinted);
+      expect(sliced[sliced.length - 1]!.totalMinted).toBe(10_000_000 + 199 * 100_000);
+    }
+  });
+
+  it("filters null gap days before getPairedChartAxes and yields empty valid points on all-null windows", () => {
+    const validAll = getValidGtMintingPoints(fullSeries);
+    expect(validAll).toHaveLength(199);
+
+    const axes = getPairedChartAxes(
+      validAll.map((point) => point.totalMinted),
+      validAll.map((point) => point.mintingPrice)
+    );
+    expect(axes.left?.domain[0]).toBeGreaterThan(0);
+    expect(axes.right?.domain[0]).toBeGreaterThan(0);
+
+    const allNullWindow: GtMintingPoint[] = [
+      { timestamp: startDay, totalMinted: null, mintingPrice: null, provisional: true },
+      { timestamp: startDay + day, totalMinted: null, mintingPrice: null, provisional: true },
+    ];
+    expect(getValidGtMintingPoints(allNullWindow)).toEqual([]);
+  });
+
+  it("renders N/A for null tooltip values instead of 0 GT or throwing on toFixed", () => {
+    expect(formatGtMintingTooltipAmount(null)).toBe("N/A");
+    expect(formatGtMintingTooltipPrice(null)).toBe("N/A");
+    expect(formatGtMintingTooltipAmount(61_571_232.8297708)).toBe("61,571,233 GT");
+    expect(formatGtMintingTooltipPrice(4.4110545783219)).toBe("$4.4111/GT");
   });
 });

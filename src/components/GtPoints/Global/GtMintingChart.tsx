@@ -32,44 +32,65 @@ import {
   filterChartPeriod,
   formatChartAmount,
   formatChartPrice,
+  formatGtMintingTooltipAmount,
+  formatGtMintingTooltipPrice,
   formatUtcDay,
   getChartDayPattern,
   getAxisWidth,
   getPairedChartAxes,
+  getValidGtMintingPoints,
 } from "../gtPointsFormat";
 import type { GtMintingPoint } from "../gtPointsTypes";
 
 function ChartTooltip({ active, payload }: TooltipProps<number, string>) {
   if (!active || !payload?.length) return null;
-  const point = payload[0]!.payload as GtMintingPoint;
+  const point = payload[0]!.payload as GtMintingPoint | undefined;
+  if (!point) return null;
+
+  const dateText = formatUtcDay(point.timestamp, "dd MMM yyyy");
+  const isProvisionalPoint =
+    Boolean(point.provisional) && (point.totalMinted !== null || point.mintingPrice !== null);
 
   return (
     <div className="text-body-small z-50 rounded-8 bg-slate-800 px-12 py-8 shadow-lg backdrop-blur-sm">
       <TooltipRows>
-        <TooltipRow label={t`Date`} value={formatUtcDay(point.timestamp, "dd MMM yyyy")} />
-        <TooltipRow label={t`Total minted`} value={`${Math.round(point.totalMinted).toLocaleString("en-US")} GT`} />
-        <TooltipRow label={t`Minting price`} value={`$${point.mintingPrice.toFixed(4)}/GT`} />
+        <TooltipRow label={t`Date`} value={isProvisionalPoint ? `${dateText} (${t`Provisional`})` : dateText} />
+        <TooltipRow label={t`Total minted`} value={formatGtMintingTooltipAmount(point.totalMinted)} />
+        <TooltipRow label={t`Minting price`} value={formatGtMintingTooltipPrice(point.mintingPrice)} />
       </TooltipRows>
     </div>
   );
 }
 
-export function GtMintingChart({ points, isLoading }: { points: GtMintingPoint[] | undefined; isLoading: boolean }) {
+export function GtMintingChart({
+  points,
+  isLoading,
+  isStale = false,
+  isUnavailable = false,
+  hasRefreshError = false,
+}: {
+  points: GtMintingPoint[] | undefined;
+  isLoading: boolean;
+  isStale?: boolean;
+  isUnavailable?: boolean;
+  hasRefreshError?: boolean;
+}) {
   const { isMobile } = useBreakpoints();
   const [period, setPeriod] = useState<ChartPeriod>("all");
 
   const data = useMemo(() => filterChartPeriod(points ?? [], CHART_PERIOD_DAYS[period]), [points, period]);
+  const validData = useMemo(() => getValidGtMintingPoints(data), [data]);
   const dayPattern = useMemo(() => getChartDayPattern(data, period === "all"), [data, period]);
 
-  // Each axis fits the selected period on round steps; both use the same number of steps,
+  // Each axis fits the selected period's non-null points on round steps; both use the same number of steps,
   // so their labels share rows and the grid lines.
   const axes = useMemo(
     () =>
       getPairedChartAxes(
-        data.map((point) => point.totalMinted),
-        data.map((point) => point.mintingPrice)
+        validData.map((point) => point.totalMinted),
+        validData.map((point) => point.mintingPrice)
       ),
-    [data]
+    [validData]
   );
   const mintedAxis = axes.left;
   const priceAxis = axes.right;
@@ -104,10 +125,24 @@ export function GtMintingChart({ points, isLoading }: { points: GtMintingPoint[]
         </div>
       </div>
 
-      {data.length === 0 ? (
+      {!isUnavailable && validData.length > 0 && (isStale || hasRefreshError) ? (
+        <div role="status" className="text-body-small px-20 pt-8 text-yellow-300">
+          {hasRefreshError ? (
+            <Trans>Unable to refresh minting history. Data may be out of date.</Trans>
+          ) : (
+            <Trans>Minting history may be out of date.</Trans>
+          )}
+        </div>
+      ) : null}
+
+      {isUnavailable || validData.length === 0 ? (
         // Blank while loading, like the buyback chart: the same height, no "No data" flash
-        <div className="flex min-h-[280px] items-center justify-center text-typography-secondary">
-          {isLoading ? null : <Trans>No data available</Trans>}
+        <div className="flex min-h-[280px] items-center justify-center px-20 text-center text-typography-secondary">
+          {isLoading ? null : isUnavailable ? (
+            <Trans>Minting history is temporarily unavailable</Trans>
+          ) : (
+            <Trans>No data available</Trans>
+          )}
         </div>
       ) : (
         <div className="relative min-h-[280px] grow">
@@ -116,6 +151,7 @@ export function GtMintingChart({ points, isLoading }: { points: GtMintingPoint[]
               <ComposedChart data={data} margin={CHART_MARGIN}>
                 <CartesianGrid vertical={false} syncWithTicks {...CHART_GRID_PROPS} />
                 <RechartsTooltip
+                  filterNull={false}
                   cursor={CHART_CURSOR_PROPS}
                   content={<ChartTooltip />}
                   wrapperStyle={CHART_TOOLTIP_WRAPPER_STYLE}
@@ -124,6 +160,7 @@ export function GtMintingChart({ points, isLoading }: { points: GtMintingPoint[]
                   yAxisId="minted"
                   type="stepAfter"
                   dataKey="totalMinted"
+                  connectNulls={false}
                   stroke="var(--color-blue-300)"
                   strokeWidth={2}
                   dot={false}
@@ -134,6 +171,7 @@ export function GtMintingChart({ points, isLoading }: { points: GtMintingPoint[]
                   yAxisId="price"
                   type="stepAfter"
                   dataKey="mintingPrice"
+                  connectNulls={false}
                   stroke="var(--color-slate-100)"
                   strokeWidth={2}
                   dot={false}

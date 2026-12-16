@@ -4126,6 +4126,10 @@ msgstr "Ayúdenos a mejorar GMX. Por seguridad, no le contactaremos primero. Env
 msgid "Cancel margin deposit"
 msgstr "Cancelar depósito de margen"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history may be out of date."
+msgstr "El historial de acuñación puede no estar actualizado."
+
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
@@ -7426,6 +7430,10 @@ msgstr "App deshabilitada, pendiente de la actualización de {0}"
 msgid "v:"
 msgstr "v:"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Provisional"
+msgstr "Provisional"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
@@ -8395,6 +8403,10 @@ msgstr "Importe elegible"
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Market Increase"
 msgstr "Market Increase fallido"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history is temporarily unavailable"
+msgstr "El historial de acuñación no está disponible temporalmente"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
@@ -17147,6 +17159,10 @@ msgstr "Cancelación completada: {ordersText}"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Loading"
 msgstr "Cargando"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Unable to refresh minting history. Data may be out of date."
+msgstr "No se pudo actualizar el historial de acuñación. Los datos pueden no estar actualizados."
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx

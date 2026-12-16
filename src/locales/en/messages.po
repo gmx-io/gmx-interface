@@ -4126,6 +4126,10 @@ msgstr "Help us improve GMX. For security, we won't contact you first. Send \"I 
 msgid "Cancel margin deposit"
 msgstr "Cancel margin deposit"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history may be out of date."
+msgstr "Minting history may be out of date."
+
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
@@ -7426,6 +7430,10 @@ msgstr "App disabled, pending {0} upgrade"
 msgid "v:"
 msgstr "v:"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Provisional"
+msgstr "Provisional"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
@@ -8395,6 +8403,10 @@ msgstr "Eligible amount"
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Market Increase"
 msgstr "Failed Market Increase"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history is temporarily unavailable"
+msgstr "Minting history is temporarily unavailable"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
@@ -17147,6 +17159,10 @@ msgstr "{ordersText} canceled"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Loading"
 msgstr "Loading"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Unable to refresh minting history. Data may be out of date."
+msgstr "Unable to refresh minting history. Data may be out of date."
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx

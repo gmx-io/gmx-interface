@@ -69,6 +69,6 @@ export function getGtMarketGtMintingEnabledKey(marketToken: string) {
   return [`${GT_POINTS_SWR_PREFIX}:marketGtMinting`, SOLANA_NETWORK_ID, marketToken] as const;
 }
 
-export function getGtMintingHistoryKey() {
-  return [`${GT_POINTS_SWR_PREFIX}:mintingHistory`, SOLANA_NETWORK_ID] as const;
+export function getGtMintingHistoryKey(apiCacheKey: string) {
+  return [`${GT_POINTS_SWR_PREFIX}:mintingHistory`, SOLANA_NETWORK_ID, apiCacheKey] as const;
 }
