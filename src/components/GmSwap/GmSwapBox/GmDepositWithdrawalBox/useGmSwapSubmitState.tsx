@@ -28,6 +28,7 @@ import {
 } from "context/PoolsDetailsContext/selectors";
 import {
   selectDepositWithdrawalAmounts,
+  selectPoolsDetailsBridgedAmountMinimum,
   selectPoolsDetailsSourceChainBridgedToken,
 } from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
 import { selectPoolsDetailsParams } from "context/PoolsDetailsContext/selectors/selectPoolsDetailsParams";
@@ -43,7 +44,6 @@ import {
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { getPlatformTokenBridgeUnit } from "domain/multichain/platformTokenBridgeUnit";
 import { useSourceChainNativeFeeError } from "domain/multichain/useSourceChainNetworkFeeError";
 import { ExpressEstimationInsufficientGasPaymentTokenBalanceError } from "domain/synthetics/express/expressOrderUtils";
 import type { GasPaymentValidations } from "domain/synthetics/express/types";
@@ -146,6 +146,7 @@ export const useGmSwapSubmitState = ({
   const isDirectDepositBlocked = useSelector(selectPoolsDetailsIsDirectDepositBlocked);
   const amounts = useSelector(selectDepositWithdrawalAmounts);
   const sourceChainBridgedToken = useSelector(selectPoolsDetailsSourceChainBridgedToken);
+  const bridgedAmountMinimum = useSelector(selectPoolsDetailsBridgedAmountMinimum);
   const poolsDetailsParams = useSelector(selectPoolsDetailsParams);
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
@@ -246,23 +247,14 @@ export const useGmSwapSubmitState = ({
   });
 
   const bridgeUnitError = useMemo((): ValidationResult | undefined => {
-    if (!sourceChainBridgedToken || !amounts || !hasInput) {
+    if (bridgedAmountMinimum === undefined || !sourceChainBridgedToken) {
       return undefined;
     }
-
-    const bridgedAmount =
-      sourceChainBridgedToken.address === glvToken?.address ? amounts.glvTokenAmount : amounts.marketTokenAmount;
-
-    if (bridgedAmount > 0n) {
-      return undefined;
-    }
-
-    const { decimals } = sourceChainBridgedToken;
 
     return {
-      buttonErrorMessage: t`Minimum ${formatAmountFree(getPlatformTokenBridgeUnit(decimals), decimals)} ${sourceChainBridgedToken.symbol}`,
+      buttonErrorMessage: t`Minimum ${formatAmountFree(bridgedAmountMinimum, sourceChainBridgedToken.decimals)} ${sourceChainBridgedToken.symbol}`,
     };
-  }, [amounts, glvToken?.address, hasInput, sourceChainBridgedToken]);
+  }, [bridgedAmountMinimum, sourceChainBridgedToken]);
 
   const collateralSwapError = useMemo((): ValidationResult | undefined => {
     if (!collateralSwapTokens || isTransitRoute || !hasInput || isDirectDepositBlocked) {

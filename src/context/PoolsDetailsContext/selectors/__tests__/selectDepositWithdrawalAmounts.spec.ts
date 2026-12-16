@@ -5,10 +5,13 @@ import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsS
 import { getDepositAmounts } from "domain/synthetics/trade/utils/deposit";
 import { getWithdrawalAmounts } from "domain/synthetics/trade/utils/withdrawal";
 
-import { selectDepositWithdrawalAmounts } from "../selectDepositWithdrawalAmounts";
+import {
+  selectDepositWithdrawalAmounts,
+  selectPoolsDetailsBridgedAmountMinimum,
+} from "../selectDepositWithdrawalAmounts";
 
 type TestState = {
-  paySource: "sourceChain" | "gmxAccount";
+  paySource: "sourceChain" | "gmxAccount" | "settlementChain";
   isDeposit: boolean;
   focusedInput: "market" | "first" | "second";
   isGlv: boolean;
@@ -89,22 +92,21 @@ function makeState(state: Partial<TestState>): SyntheticsState {
   } as unknown as SyntheticsState;
 }
 
-const RECEIVE_DRIVEN_AMOUNT = 7n * UNIT + DUST;
-
 type AmountsParams = { strategy: string; marketTokenAmount: bigint; glvTokenAmount?: bigint };
 
-// Echo the pay amount; a quote from a typed receive amount returns a GM or GLV amount with dust
-function mockWithdrawalAmounts(p: AmountsParams) {
-  const isTypedReceive = p.strategy !== "byMarketToken";
+// GM and GLV a quote from a typed receive amount returns
+let receiveQuote = { marketTokenAmount: 0n, glvTokenAmount: 0n };
 
-  return {
-    marketTokenAmount: isTypedReceive ? RECEIVE_DRIVEN_AMOUNT : p.marketTokenAmount,
-    glvTokenAmount: isTypedReceive ? RECEIVE_DRIVEN_AMOUNT : p.glvTokenAmount ?? 0n,
-  };
+function mockWithdrawalAmounts(p: AmountsParams) {
+  if (p.strategy !== "byMarketToken") {
+    return receiveQuote;
+  }
+
+  return { marketTokenAmount: p.marketTokenAmount, glvTokenAmount: p.glvTokenAmount ?? 0n };
 }
 
 function mockDepositAmounts(p: AmountsParams) {
-  return { marketTokenAmount: p.strategy === "byMarketToken" ? RECEIVE_DRIVEN_AMOUNT : p.marketTokenAmount };
+  return { marketTokenAmount: p.strategy === "byMarketToken" ? receiveQuote.marketTokenAmount : p.marketTokenAmount };
 }
 
 beforeEach(() => {
@@ -116,94 +118,115 @@ beforeEach(() => {
     .mockImplementation(mockWithdrawalAmounts as never);
 });
 
+const GLV_SALE = { isGlv: true };
+const GLV_PURCHASE = { isDeposit: true, isGlv: true, isMarketTokenDeposit: true };
+
 describe("selectDepositWithdrawalAmounts for GM and GLV bridged from a source chain TRD-307", () => {
-  it("quotes a typed GM sale with the amount the bridge delivers", () => {
-    const amounts = selectDepositWithdrawalAmounts(makeState({ marketOrGlvTokenAmount: 5n * UNIT + DUST }));
+  it.each([
+    ["GM sale", { marketOrGlvTokenAmount: 5n * UNIT + DUST }, "marketTokenAmount", 5n * UNIT],
+    ["GLV sale", { ...GLV_SALE, marketOrGlvTokenAmount: 5n * UNIT + DUST }, "glvTokenAmount", 5n * UNIT],
+    ...(["first", "second"] as const).map(
+      (focusedInput) =>
+        [
+          `GLV purchase paid with GM focused on ${focusedInput}`,
+          { ...GLV_PURCHASE, focusedInput, firstTokenAmount: 5n * UNIT + DUST },
+          "marketTokenAmount",
+          5n * UNIT,
+        ] as const
+    ),
+    ["exactly transferable GM sale", { marketOrGlvTokenAmount: 5n * UNIT }, "marketTokenAmount", 5n * UNIT],
+    ["GM sale below one unit", { marketOrGlvTokenAmount: UNIT - 1n }, "marketTokenAmount", 0n],
+    ...(["gmxAccount", "settlementChain"] as const).map(
+      (paySource) =>
+        [
+          `${paySource} GM sale`,
+          { paySource, marketOrGlvTokenAmount: 5n * UNIT + DUST },
+          "marketTokenAmount",
+          5n * UNIT + DUST,
+        ] as const
+    ),
+  ] as const)("quotes a typed %s with the amount the bridge delivers", (_, state, field, expected) => {
+    const amounts = selectDepositWithdrawalAmounts(makeState(state as Partial<TestState>));
 
-    expect(amounts?.marketTokenAmount).toBe(5n * UNIT);
+    expect(amounts?.[field]).toBe(expected);
   });
 
-  it("quotes a typed GLV sale with the amount the bridge delivers", () => {
-    const amounts = selectDepositWithdrawalAmounts(
-      makeState({ isGlv: true, marketOrGlvTokenAmount: 5n * UNIT + DUST })
-    );
+  it.each([
+    [
+      "GM sale",
+      getWithdrawalAmounts,
+      { focusedInput: "first", firstTokenAmount: 1n },
+      { marketTokenAmount: 11n * UNIT + DUST, glvTokenAmount: 0n },
+      "byMarketToken",
+      "marketTokenAmount",
+      12n * UNIT,
+    ],
+    [
+      "GLV sale",
+      getWithdrawalAmounts,
+      { ...GLV_SALE, focusedInput: "second", firstTokenAmount: 1n },
+      { marketTokenAmount: 11n * UNIT + DUST, glvTokenAmount: 7n * UNIT + DUST },
+      "byMarketToken",
+      "glvTokenAmount",
+      8n * UNIT,
+    ],
+    [
+      "GLV purchase paid with GM",
+      getDepositAmounts,
+      { ...GLV_PURCHASE, focusedInput: "market", marketOrGlvTokenAmount: 3n * UNIT },
+      { marketTokenAmount: 7n * UNIT + DUST, glvTokenAmount: 0n },
+      "byCollaterals",
+      "marketTokenAmount",
+      8n * UNIT,
+    ],
+    [
+      "exactly transferable GM sale",
+      getWithdrawalAmounts,
+      { focusedInput: "first", firstTokenAmount: 1n },
+      { marketTokenAmount: 7n * UNIT, glvTokenAmount: 0n },
+      undefined,
+      "marketTokenAmount",
+      7n * UNIT,
+    ],
+    [
+      "exactly transferable GLV purchase paid with GM",
+      getDepositAmounts,
+      { ...GLV_PURCHASE, focusedInput: "market", marketOrGlvTokenAmount: 3n * UNIT },
+      { marketTokenAmount: 7n * UNIT, glvTokenAmount: 0n },
+      undefined,
+      "marketTokenAmount",
+      7n * UNIT,
+    ],
+  ] as const)(
+    "quotes a %s typed by receive amount with the next transferable amount",
+    (_, getAmounts, state, quote, requoteStrategy, field, expected) => {
+      receiveQuote = quote;
 
-    expect(amounts?.glvTokenAmount).toBe(5n * UNIT);
-  });
+      const amounts = selectDepositWithdrawalAmounts(makeState(state as Partial<TestState>));
+      const requotes = vi
+        .mocked(getAmounts)
+        .mock.calls.slice(1)
+        .map(([params]) => params);
 
-  it("keeps an exactly transferable amount whole", () => {
-    const amounts = selectDepositWithdrawalAmounts(makeState({ marketOrGlvTokenAmount: 5n * UNIT }));
+      expect(requotes).toEqual(
+        requoteStrategy ? [expect.objectContaining({ strategy: requoteStrategy, [field]: expected })] : []
+      );
+      expect(amounts?.[field as "marketTokenAmount"]).toBe(expected);
+    }
+  );
 
-    expect(amounts?.marketTokenAmount).toBe(5n * UNIT);
-    expect(getWithdrawalAmounts).toHaveBeenCalledTimes(1);
-  });
-
-  it("quotes a GM sale typed by receive amount again with the next transferable GM amount", () => {
-    const amounts = selectDepositWithdrawalAmounts(makeState({ focusedInput: "first", firstTokenAmount: 1n }));
-
-    expect(getWithdrawalAmounts).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(getWithdrawalAmounts).mock.calls[1][0]).toMatchObject({
-      strategy: "byMarketToken",
-      marketTokenAmount: 8n * UNIT,
-    });
-    expect(amounts?.marketTokenAmount).toBe(8n * UNIT);
-  });
-
-  it("quotes a GLV sale typed by receive amount again with the next transferable GLV amount", () => {
-    const amounts = selectDepositWithdrawalAmounts(
-      makeState({ isGlv: true, focusedInput: "second", firstTokenAmount: 1n })
-    );
-
-    expect(vi.mocked(getWithdrawalAmounts).mock.calls[1][0]).toMatchObject({
-      strategy: "byMarketToken",
-      glvTokenAmount: 8n * UNIT,
-    });
-    expect(amounts?.glvTokenAmount).toBe(8n * UNIT);
-  });
-
-  it("quotes a GLV purchase paid with typed GM with the amount the bridge delivers", () => {
-    const amounts = selectDepositWithdrawalAmounts(
-      makeState({
-        isDeposit: true,
-        isGlv: true,
-        isMarketTokenDeposit: true,
-        focusedInput: "first",
-        firstTokenAmount: 5n * UNIT + DUST,
-      })
-    );
-
-    expect(amounts?.marketTokenAmount).toBe(5n * UNIT);
-  });
-
-  it("quotes a GLV purchase typed by GLV amount again with the next transferable GM amount", () => {
-    const amounts = selectDepositWithdrawalAmounts(
-      makeState({
-        isDeposit: true,
-        isGlv: true,
-        isMarketTokenDeposit: true,
-        focusedInput: "market",
-        marketOrGlvTokenAmount: 3n * UNIT,
-      })
-    );
-
-    expect(vi.mocked(getDepositAmounts).mock.calls[1][0]).toMatchObject({
-      strategy: "byCollaterals",
-      marketTokenAmount: 8n * UNIT,
-    });
-    expect(amounts?.marketTokenAmount).toBe(8n * UNIT);
-  });
-
-  it("drops a typed amount below one transferable unit to zero", () => {
-    const amounts = selectDepositWithdrawalAmounts(makeState({ marketOrGlvTokenAmount: UNIT - 1n }));
-
-    expect(amounts?.marketTokenAmount).toBe(0n);
-  });
-
-  it("leaves GMX Account sales unchanged", () => {
-    const amounts = selectDepositWithdrawalAmounts(
-      makeState({ paySource: "gmxAccount", marketOrGlvTokenAmount: 5n * UNIT + DUST })
-    );
-
-    expect(amounts?.marketTokenAmount).toBe(5n * UNIT + DUST);
+  it.each([
+    ["GM sale below one unit", { marketOrGlvTokenAmount: UNIT - 1n }, UNIT],
+    [
+      "GLV purchase paid with GM below one unit",
+      { ...GLV_PURCHASE, focusedInput: "second", firstTokenAmount: 1n },
+      UNIT,
+    ],
+    ["GM sale of one unit", { marketOrGlvTokenAmount: UNIT }, undefined],
+    ["empty GM sale", { marketOrGlvTokenAmount: 0n }, undefined],
+    ["GM sale typed by receive amount", { focusedInput: "first", marketOrGlvTokenAmount: 1n }, undefined],
+    ["GMX Account GM sale below one unit", { paySource: "gmxAccount", marketOrGlvTokenAmount: 1n }, undefined],
+  ] as const)("asks for the bridge minimum on a %s", (_, state, expected) => {
+    expect(selectPoolsDetailsBridgedAmountMinimum(makeState(state as Partial<TestState>))).toBe(expected);
   });
 });

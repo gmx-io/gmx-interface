@@ -30,7 +30,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { makeSelectFindSwapPath } from "context/SyntheticsStateContext/selectors/tradeSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
-import { roundToPlatformTokenBridgeUnit } from "domain/multichain/platformTokenBridgeUnit";
+import { getPlatformTokenBridgeUnit, roundToPlatformTokenBridgeUnit } from "domain/multichain/platformTokenBridgeUnit";
 import { convertToUsd, TokenData } from "domain/synthetics/tokens";
 import { getDepositAmounts } from "domain/synthetics/trade/utils/deposit";
 import { getWithdrawalAmounts } from "domain/synthetics/trade/utils/withdrawal";
@@ -39,7 +39,6 @@ import { bigMath } from "sdk/utils/bigmath";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { DepositAmounts, FindSwapPath, WithdrawalAmounts } from "sdk/utils/trade/types";
 
-/** GM or GLV the source chain pay source bridges into the GMX Account for this action */
 export const selectPoolsDetailsSourceChainBridgedToken = createSelector((q): TokenData | undefined => {
   if (q(selectPoolsDetailsPaySource) !== "sourceChain") {
     return undefined;
@@ -57,6 +56,29 @@ export const selectPoolsDetailsSourceChainBridgedToken = createSelector((q): Tok
   }
 
   return undefined;
+});
+
+// Typed on Pay it is the user's amount; typed on Receive it comes from the quote
+const selectPoolsDetailsIsBridgedAmountTyped = createSelector((q) => {
+  const { isDeposit } = q(selectPoolsDetailsFlags);
+  const focusedInput = q(selectPoolsDetailsFocusedInput);
+
+  return isDeposit ? focusedInput !== "market" : focusedInput === "market";
+});
+
+// Smallest amount the bridge delivers, set only while the typed amount is above zero but below it
+export const selectPoolsDetailsBridgedAmountMinimum = createSelector((q): bigint | undefined => {
+  const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
+
+  if (!bridgedToken || !q(selectPoolsDetailsIsBridgedAmountTyped)) {
+    return undefined;
+  }
+
+  const { isDeposit } = q(selectPoolsDetailsFlags);
+  const typedAmount = isDeposit ? q(selectPoolsDetailsFirstTokenAmount) : q(selectPoolsDetailsMarketOrGlvTokenAmount);
+  const unit = getPlatformTokenBridgeUnit(bridgedToken.decimals);
+
+  return typedAmount > 0n && typedAmount < unit ? unit : undefined;
 });
 
 export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts | WithdrawalAmounts | undefined => {
@@ -93,6 +115,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
   const withdrawalFindSwapPath = q(selectPoolsDetailsWithdrawalFindSwapPath);
 
   const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
+  const isBridgedAmountTyped = q(selectPoolsDetailsIsBridgedAmountTyped);
 
   if (!marketInfo || !marketToken || !marketTokensData) {
     return undefined;
@@ -116,7 +139,6 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
   }
 
   // The bridge delivers whole units only: a typed pay amount drops the rest, a typed receive amount pays the next unit
-  const isBridgedAmountTyped = isDeposit ? focusedInput !== "market" : focusedInput === "market";
   const isBridgedGlv = bridgedToken !== undefined && bridgedToken.address === glvInfo?.glvTokenAddress;
   if (bridgedToken && isBridgedAmountTyped) {
     if (isBridgedGlv) {
