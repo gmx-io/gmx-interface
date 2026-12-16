@@ -102,6 +102,8 @@ export const CLOSING_POOLS_NOTICE_SEEN_KEY_PREFIX = "closing-pools-notice-seen";
 export const GMX_ACCOUNT_CONNECTED_BANNER_DISMISSED_KEY = "gmx-account-connected-banner-dismissed";
 export const CLOSING_POOLS_LP_NOTICE_DISMISSED_KEY = "closing-pools-lp-notice-dismissed";
 export const WRAPPED_ANNOUNCEMENT_DISMISSED_KEY = "wrapped-2026-announcement-dismissed";
+export const WRAPPED_MENU_ITEM_CLICKED_KEY = "wrapped-2026-menu-item-clicked";
+export const WRAPPED_MENU_ITEM_INTRO_SEEN_KEY = "wrapped-2026-menu-item-intro-seen";
 
 const DEBUG_MULTICALL_BATCHING_KEY = "debug-multicall-batching";
 // older builds set it on any permit error and never cleared it

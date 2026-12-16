@@ -2,11 +2,11 @@ import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { QRCodeSVG } from "qrcode.react";
 import { forwardRef, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useMedia } from "react-use";
 
 import { getReferralCodeLinkParam } from "domain/referrals/utils/referralCode";
 import { WrappedTraderType } from "domain/wrapped/types";
 import { getWrappedShareLinkParams, getWrappedSharePost } from "domain/wrapped/wrappedShareLink";
+import { WrappedSlideKind } from "domain/wrapped/wrappedStory";
 import { useChainId } from "lib/chains";
 import { downloadBlob, renderElementToBlob } from "lib/copyElementAsImage";
 import { helperToast } from "lib/helperToast";
@@ -26,6 +26,7 @@ import InfoIcon from "img/ic_info.svg?react";
 import ShareArrowOutlineIcon from "img/ic_share_arrow_outline.svg?react";
 import TelegramIcon from "img/ic_telegram.svg?react";
 import XIcon from "img/ic_x.svg?react";
+import GmxLogo from "img/logo_GMX.svg?react";
 import CloseIcon from "img/wrapped/wrapped_ic_close.svg?react";
 
 import { renderStill, type CardBg } from "./wrappedBackgroundRender";
@@ -37,19 +38,22 @@ import {
   WrappedWishThanksContent,
 } from "./WrappedCardContents";
 import type { WrappedGuessScore, WrappedStoryCard } from "./wrappedCards";
-import { FitBox, Spinner, ValueBoostContext, WrappedBrand } from "./WrappedParts";
+import { FitBox, Spinner, ValueBoostContext, WideShareContext } from "./WrappedParts";
 
-type ShareFormat = "story" | "square";
+type ShareFormat = "story" | "wide";
 
-// Story: drawn at 360×640, saved as 1080×1920. Square: drawn at 640×640, saved and uploaded as 1080×1080
+// Story: drawn at 360×640, saved as 1080×1920. Wide: drawn at 800×420, saved and uploaded as 1200×630, the 1.91:1
+// shape X (summary_large_image) and Telegram show uncropped in a link preview
 const SIZE: Record<ShareFormat, { width: number; height: number }> = {
   story: { width: 360, height: 640 },
-  square: { width: 640, height: 640 },
+  wide: { width: 800, height: 420 },
 };
 const IMAGE_SIZE: Record<ShareFormat, ShareImageSize> = {
   story: { canvasWidth: 1080, canvasHeight: 1920, pixelRatio: 1 },
-  square: { canvasWidth: 1080, canvasHeight: 1080, pixelRatio: 1 },
+  wide: { canvasWidth: 1200, canvasHeight: 630, pixelRatio: 1 },
 };
+// wide first: only it has the X and Telegram buttons
+const FORMATS: ShareFormat[] = ["wide", "story"];
 // the preview keeps one height for both formats, so the switch never jumps
 const PREVIEW_HEIGHT = 300;
 const PREVIEW_STYLE = { height: PREVIEW_HEIGHT };
@@ -100,7 +104,10 @@ function getWrappedLink(code?: string) {
 
 function ReferralQr({ code, size }: { code?: string; size: number }) {
   const inset = Math.round(size * 0.08);
-  const style = useMemo(() => ({ width: size, height: size, padding: inset, borderRadius: 12 }), [inset, size]);
+  const style = useMemo(
+    () => ({ width: size, height: size, padding: inset, borderRadius: Math.round(size * 0.107) }),
+    [inset, size]
+  );
   return (
     <div className="shrink-0 bg-white" style={style}>
       <QRCodeSVG size={size - 2 * inset} value={getWrappedLink(code)} level="M" className="block" />
@@ -108,31 +115,83 @@ function ReferralQr({ code, size }: { code?: string; size: number }) {
   );
 }
 
-function ReferralText({ code, format }: { code?: string; format: ShareFormat }) {
+type Rect = { left: number; top: number; width: number; height: number };
+
+// the picture behind the panel blurred: a blurred copy, not backdrop-filter, so the saved image keeps it
+const GLASS_BLEED = 24;
+
+/** The navy glass panel that holds the brand, the QR and the code */
+function GlassPanel({
+  bgSrc,
+  image,
+  rect,
+  className,
+  children,
+}: {
+  bgSrc: string;
+  image: { width: number; height: number };
+  rect: Rect;
+  className?: string;
+  children: ReactNode;
+}) {
+  const blurStyle = useMemo(
+    () => ({
+      left: -rect.left - GLASS_BLEED,
+      top: -rect.top - GLASS_BLEED,
+      width: image.width + 2 * GLASS_BLEED,
+      height: image.height + 2 * GLASS_BLEED,
+      filter: "blur(20px)",
+    }),
+    [image.height, image.width, rect.left, rect.top]
+  );
   return (
-    <div className="flex shrink-0 flex-col items-start gap-4">
+    <div className="absolute overflow-hidden rounded-16" style={rect}>
+      <img src={bgSrc} alt="" className="absolute max-w-none" style={blurStyle} />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(14,20,64,0.8),rgba(6,9,32,0.8))]" />
+      <div className={cx("relative size-full", className)}>{children}</div>
+      <div className="pointer-events-none absolute inset-0 rounded-16 border border-solid border-[#3B62F6]/[0.55] [mask-image:linear-gradient(180deg,#000,transparent)]" />
+    </div>
+  );
+}
+
+function PanelBrand({ format, year }: { format: ShareFormat; year: number }) {
+  const isWide = format === "wide";
+  return (
+    <div className={cx("flex flex-col", isWide ? "items-center gap-8" : "items-start gap-6")}>
+      <GmxLogo className={cx("w-auto text-white", isWide ? "h-[31px]" : "h-[21px]")} aria-label="GMX" />
+      <p
+        className={cx(
+          "font-medium uppercase tracking-[0.08em] text-[#EEF0FF]/[0.72]",
+          isWide ? "text-[13px] leading-[17px]" : "text-[10px] leading-[14px]"
+        )}
+      >
+        <Trans>Wrapped {year}</Trans>
+      </p>
+    </div>
+  );
+}
+
+// with no code the panel says where the QR goes, so it isn't left unexplained
+function PanelCode({ code, isCentred }: { code?: string; isCentred?: boolean }) {
+  return (
+    <div className={cx("flex max-w-full flex-col gap-4", isCentred ? "items-center text-center" : "items-start")}>
       {code ? (
         <>
-          <p className="text-[10px] font-medium uppercase leading-[14px] text-[#FAFAFA]/60">
+          <p className="text-[10px] font-medium uppercase leading-[13px] tracking-[0.06em] text-[#A0A3C4]">
             <Trans>Lower fees with code</Trans>
           </p>
-          <p
-            className={cx(
-              "font-medium text-[#FAFAFA]",
-              format === "story" ? "text-[20px] leading-[24px]" : "text-[24px] leading-[28px]"
-            )}
-          >
-            {code}
-          </p>
+          <p className="max-w-full break-all text-[20px] font-medium leading-[26px] text-[#EEF0FF]">{code}</p>
         </>
       ) : (
-        <p className="text-[14px] font-medium leading-[18px] text-white/85">
+        <p className="text-[14px] font-medium leading-[18px] text-[#EEF0FF]">
           <Trans>See your own Wrapped</Trans>
         </p>
       )}
     </div>
   );
 }
+
+const STORY_PANEL_RECT: Rect = { left: 14, top: 494, width: 332, height: 132 };
 
 const StoryShareImage = forwardRef<HTMLDivElement, ImageProps>(function StoryShareImage(
   { bg, year, referralCode, ...content },
@@ -146,44 +205,101 @@ const StoryShareImage = forwardRef<HTMLDivElement, ImageProps>(function StorySha
       style={SIZE.story}
     >
       <img src={bgSrc} alt="" className="absolute inset-0 size-full object-cover" />
-      <div className="absolute inset-0 flex flex-col p-24">
-        <WrappedBrand year={year} />
-        <FitBox className="mb-32 mt-[18px] min-h-0 w-full flex-1">
-          <ShareContent {...content} />
-        </FitBox>
-        <div className="flex items-center gap-16">
-          <ReferralQr code={referralCode} size={100} />
-          <ReferralText code={referralCode} format="story" />
+      <FitBox className="absolute inset-x-24 top-24 h-[420px]">
+        <ShareContent {...content} />
+      </FitBox>
+      <GlassPanel
+        bgSrc={bgSrc}
+        image={SIZE.story}
+        rect={STORY_PANEL_RECT}
+        className="flex items-center justify-between gap-16 p-16"
+      >
+        <div className="flex min-w-0 flex-col gap-16">
+          <PanelBrand format="story" year={year} />
+          <PanelCode code={referralCode} />
         </div>
-      </div>
+        <ReferralQr code={referralCode} size={100} />
+      </GlassPanel>
     </div>
   );
 });
 
-const SquareShareImage = forwardRef<HTMLDivElement, ImageProps>(function SquareShareImage(
+// text-led cards line up on the left of the wide image; picture-led ones sit centred left of the panel
+const WIDE_START_KINDS: WrappedSlideKind[] = [
+  WrappedSlideKind.Volume,
+  WrappedSlideKind.DaysActive,
+  WrappedSlideKind.Streak,
+  WrappedSlideKind.WinRate,
+  WrappedSlideKind.Funding,
+  WrappedSlideKind.Toolkit,
+  WrappedSlideKind.ReferralSavings,
+  WrappedSlideKind.TradingAge,
+];
+
+function getWideFit(card: WrappedStoryCard) {
+  if (card.type === "heatmap") return { box: "left-40 top-[60px] h-[300px] w-[518px]", maxScale: 1, isStart: true };
+  if ((card.type === "guess" || card.type === "show") && card.view.icon) {
+    return { box: "left-40 top-[62px] h-[296px] w-[466px]", maxScale: 4 / 3, isStart: true };
+  }
+  if (WIDE_START_KINDS.includes(card.kind)) {
+    return { box: "wrapped-share-start left-40 top-40 h-[340px] w-[500px]", maxScale: 4 / 3, isStart: true };
+  }
+  return { box: "left-30 top-[46px] h-[328px] w-[500px]", maxScale: 1.5, isStart: false };
+}
+
+const WIDE_PANEL_RECT: Rect = { left: 580, top: 20, width: 200, height: 380 };
+const WIDE_EDGE_LEFT = 540;
+
+// the content on the left, the code panel on the right over a band that blurs the picture towards the edge. X lays
+// the site's title over the preview's bottom-left corner, so nothing important sits there
+const WideShareImage = forwardRef<HTMLDivElement, ImageProps>(function WideShareImage(
   { bg, year, referralCode, ...content },
   ref
 ) {
-  const bgSrc = useStillUrl(bg, 1080, 1080);
+  const bgSrc = useStillUrl(bg, 1200, 630);
+  const fit = getWideFit(content.card);
+  const edgeStyle = useMemo(
+    () => ({
+      left: -WIDE_EDGE_LEFT - GLASS_BLEED,
+      top: -GLASS_BLEED,
+      width: SIZE.wide.width + 2 * GLASS_BLEED,
+      height: SIZE.wide.height + 2 * GLASS_BLEED,
+      filter: "blur(16px)",
+    }),
+    []
+  );
   return (
     <div
       ref={ref}
       className="wrapped-root relative overflow-hidden bg-[#1f35c9] [container-type:size]"
-      style={SIZE.square}
+      style={SIZE.wide}
     >
       <img src={bgSrc} alt="" className="absolute inset-0 size-full object-cover" />
-      <div className="absolute left-40 top-30">
-        <WrappedBrand year={year} isLarge />
+      <WideShareContext.Provider value={true}>
+        <ValueBoostContext.Provider value={1.25}>
+          <FitBox className={cx("absolute", fit.box)} maxScale={fit.maxScale} align={fit.isStart ? "start" : "center"}>
+            <ShareContent {...content} />
+          </FitBox>
+        </ValueBoostContext.Provider>
+      </WideShareContext.Provider>
+      <div className="absolute inset-y-0 left-[540px] w-[260px] overflow-hidden">
+        <div className="absolute inset-0 [mask-image:linear-gradient(90deg,transparent,#000)]">
+          <img src={bgSrc} alt="" className="absolute max-w-none" style={edgeStyle} />
+        </div>
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(4,5,13,0),rgba(4,5,13,0.45))]" />
       </div>
-      <ValueBoostContext.Provider value={1.25}>
-        <FitBox className="absolute left-40 top-[90px] h-[394px] w-[560px]" maxScale={4 / 3}>
-          <ShareContent {...content} />
-        </FitBox>
-      </ValueBoostContext.Provider>
-      <div className="absolute bottom-24 left-40 flex items-center gap-16">
-        <ReferralQr code={referralCode} size={100} />
-        <ReferralText code={referralCode} format="square" />
-      </div>
+      <GlassPanel
+        bgSrc={bgSrc}
+        image={SIZE.wide}
+        rect={WIDE_PANEL_RECT}
+        className="flex flex-col items-center justify-center gap-32 px-20 py-24"
+      >
+        <PanelBrand format="wide" year={year} />
+        <div className="flex max-w-full flex-col items-center gap-16">
+          <ReferralQr code={referralCode} size={120} />
+          <PanelCode code={referralCode} isCentred />
+        </div>
+      </GlassPanel>
     </div>
   );
 });
@@ -222,17 +338,17 @@ function FormatIcon({ format }: { format: ShareFormat }) {
       aria-hidden
       className={cx(
         "border-current inline-block shrink-0 rounded-[2px] border-[1.5px]",
-        format === "story" ? "h-[14px] w-[9px]" : "size-[12px]"
+        format === "story" ? "h-[14px] w-[9px]" : "h-[9px] w-[16px]"
       )}
     />
   );
 }
 
 function FormatSwitch({ value, onChange }: { value: ShareFormat; onChange: (format: ShareFormat) => void }) {
-  const labels: Record<ShareFormat, string> = { story: t`Story`, square: t`Square` };
+  const labels: Record<ShareFormat, string> = { story: t`Story`, wide: t`Wide` };
   return (
     <div role="tablist" aria-label={t`Image format`} className="flex rounded-full bg-white/10 p-4">
-      {(["story", "square"] as const).map((format) => (
+      {FORMATS.map((format) => (
         <button
           key={format}
           type="button"
@@ -307,13 +423,12 @@ export function WrappedShareMenu({
 }) {
   const { chainId } = useChainId();
   const { isMobile } = useBreakpoints();
-  const isPhone = useMedia("(max-width: 767px)");
-  const [format, setFormat] = useState<ShareFormat>(isPhone ? "story" : "square");
+  const [format, setFormat] = useState<ShareFormat>("wide");
   // $ amounts start hidden, so pseudonymous traders and whales don't drop out here
   const [isUsdShown, setIsUsdShown] = useState(false);
   const [isRendering, setIsRendering] = useState(false);
   const storyRef = useRef<HTMLDivElement>(null);
-  const squareRef = useRef<HTMLDivElement>(null);
+  const wideRef = useRef<HTMLDivElement>(null);
   const [areaRef, areaWidth] = useWidth<HTMLDivElement>();
   const card = useMemo(() => getCard(!isUsdShown), [getCard, isUsdShown]);
   const isEvm = account !== undefined;
@@ -337,19 +452,19 @@ export function WrappedShareMenu({
   );
 
   const { isUploading, uploadError, handleCopy, handleShareTwitter, handleShareTelegram } = useShareCardActions({
-    cardRef: squareRef,
+    cardRef: wideRef,
     shareAffiliateCode,
     source: null,
     fileName,
     tweetText: getPost,
-    imageSize: IMAGE_SIZE.square,
+    imageSize: IMAGE_SIZE.wide,
     wrappedLinkParams,
   });
 
   const trackShareMethod = (method: WrappedShareMethod) => onShareMethod(method, Boolean(referralCode));
 
   const renderFile = useCallback(async () => {
-    const node = (format === "story" ? storyRef : squareRef).current;
+    const node = (format === "story" ? storyRef : wideRef).current;
     if (!node) throw new Error("no share image");
     const blob = await renderElementToBlob(node, { ...IMAGE_SIZE[format], type: "image/png" });
     return new File([blob], fileName, { type: "image/png" });
@@ -490,8 +605,8 @@ export function WrappedShareMenu({
         <StoryShareImage ref={storyRef} {...imageProps} />
       </Scaled>
     ) : (
-      <Scaled format="square" width={Math.min(areaWidth, PREVIEW_HEIGHT)}>
-        <SquareShareImage ref={squareRef} {...imageProps} />
+      <Scaled format="wide" width={Math.min(areaWidth, (PREVIEW_HEIGHT * SIZE.wide.width) / SIZE.wide.height)}>
+        <WideShareImage ref={wideRef} {...imageProps} />
       </Scaled>
     ));
 

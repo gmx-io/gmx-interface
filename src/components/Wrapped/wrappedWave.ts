@@ -206,7 +206,8 @@ export function playCardWave(
   ghost: HTMLElement,
   look: CardWaveLook,
   // called once when the wave is over (played out, or stopped by a newer tap)
-  onEnd?: () => void
+  onEnd?: () => void,
+  durationMs = CARD_WAVE_MS
 ) {
   const box = card.getBoundingClientRect();
   const W = box.width,
@@ -339,7 +340,7 @@ export function playCardWave(
     }
   };
 
-  const ms = CARD_WAVE_MS;
+  const ms = durationMs;
   const start = performance.now();
   const tick = (now: number) => {
     if (isDone) return;

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import sample from "domain/wrapped/__tests__/wrappedSample.json";
 import { type WrappedCards, type WrappedDocument, WrappedTraderType } from "domain/wrapped/types";
+import type { WrappedGmxAllTime } from "domain/wrapped/useWrappedGmxAllTime";
 import { getWrappedSlides, WrappedSlideKind } from "domain/wrapped/wrappedStory";
 
 import {
@@ -159,5 +160,43 @@ describe("Wrapped story cards", () => {
 
     expect(comparison(true)).toBeUndefined();
     expect(comparison(false)).toBe("More volume than 90% of GMX traders");
+  });
+
+  it("names the streak in full only on the share card", () => {
+    const tag = (isMine: boolean) => getCards(false, isMine).find((card) => card.kind === WrappedSlideKind.Streak)?.tag;
+
+    expect([tag(false), tag(true)]).toEqual(["🔥 Longest streak", "🔥 Longest trading streak"]);
+  });
+
+  it("shows GMX's all-time totals on the GMX year card, else the year's own numbers", () => {
+    const gmxStats = (gmxAllTime?: WrappedGmxAllTime) => {
+      const card = getWrappedStoryCards({ document, cards, isMine: false, isUsdHidden: true, gmxAllTime }, slides).find(
+        (item) => item.kind === WrappedSlideKind.GmxYear
+      );
+      return card?.type === "show" ? { caption: card.view.statsCaption, stats: card.view.stats } : undefined;
+    };
+
+    expect(
+      gmxStats({
+        users: 712345,
+        volumeUsd: "350120000000000000000000000000000000000000",
+        feesUsd: "4" + "0".repeat(38),
+      })
+    ).toEqual({
+      caption: "All time",
+      stats: [
+        { label: "Users", value: "712k" },
+        { label: "Volume", value: "$350b" },
+        { label: "Fees", value: "$400m" },
+      ],
+    });
+    expect(gmxStats(undefined)).toEqual({
+      caption: undefined,
+      stats: [
+        { label: "Traders", value: "68,412" },
+        { label: "Volume", value: "$96b" },
+        { label: "Markets", value: "122" },
+      ],
+    });
   });
 });

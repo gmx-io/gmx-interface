@@ -519,3 +519,14 @@
     animation: none;
   }
 }
+
+/* the wide share image: text-led cards line up on the left; rows keep their vertical centring (chips, tags) */
+.wrapped-share-start .text-center {
+  text-align: left;
+}
+.wrapped-share-start .flex-col.items-center {
+  align-items: flex-start;
+}
+.wrapped-share-start .flex:not(.flex-col).justify-center {
+  justify-content: flex-start;
+}

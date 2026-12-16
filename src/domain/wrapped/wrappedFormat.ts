@@ -63,3 +63,12 @@ export function getWrappedLongShortPercents(longShareBps: number) {
 export function formatWrappedCount(value: number) {
   return formatAmount(BigInt(Math.round(value)), 0, 0, true);
 }
+
+/** 808k, $578b, $503m: whole numbers in the short form, so three totals fit one row */
+export function formatWrappedShortCount(value: number) {
+  return formatAmountHuman(BigInt(Math.round(value)), 0, false, 0);
+}
+
+export function formatWrappedShortUsd(usd: string) {
+  return `$${formatAmountHuman(BigInt(usd), USD_DECIMALS, false, 0)}`;
+}

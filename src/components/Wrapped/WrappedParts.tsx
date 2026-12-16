@@ -39,10 +39,13 @@ export function FitBox({
   children,
   className,
   maxScale = 1,
+  align = "center",
 }: {
   children: ReactNode;
   className?: string;
   maxScale?: number;
+  /** start: the drawn content lines up with the box's left edge */
+  align?: "center" | "start";
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -97,8 +100,11 @@ export function FitBox({
         bottom = height;
       }
       const scale = Math.min(maxScale, box.clientWidth / (right - left), box.clientHeight / (bottom - top));
-      // the inner block scales around its centre, so move the drawn content's centre into place
-      const x = (width / 2 - (left + right) / 2) * scale;
+      // the inner block scales around its centre, so move the drawn content's centre (or left edge) into place
+      const x =
+        align === "start"
+          ? -box.clientWidth / 2 - (left - width / 2) * scale
+          : (width / 2 - (left + right) / 2) * scale;
       const y = (height / 2 - (top + bottom) / 2) * scale;
       setFit((prev) => (prev.scale === scale && prev.x === x && prev.y === y ? prev : { scale, x, y }));
     };
@@ -107,7 +113,7 @@ export function FitBox({
     observer.observe(box);
     observer.observe(inner);
     return () => observer.disconnect();
-  }, [maxScale]);
+  }, [align, maxScale]);
 
   const fitStyle = useMemo(
     () => ({ transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.scale})` }),
@@ -148,22 +154,6 @@ function SoundButton() {
     >
       {isOn ? <SoundOnIcon className="size-24" /> : <SoundOffIcon className="size-24" />}
     </button>
-  );
-}
-
-export function WrappedBrand({ year, isLarge }: { year: number; isLarge?: boolean }) {
-  return (
-    <div className={cx("flex items-center", isLarge ? "gap-16" : "gap-[9px]")}>
-      <GmxLogo className={isLarge ? "h-[20px] w-[75px]" : "h-[18px] w-[67px]"} aria-label="GMX" />
-      <span
-        className={cx(
-          "font-medium text-white/85",
-          isLarge ? "text-[12px] leading-[15px]" : "text-[14px] leading-[18px]"
-        )}
-      >
-        <Trans>Wrapped {year}</Trans>
-      </span>
-    </div>
   );
 }
 
@@ -322,8 +312,10 @@ export function Line({ children, className }: { children: ReactNode; className?:
 }
 
 type ValueSize = "big" | "medium" | "small" | "title";
-// the Square share image sets the number a quarter larger
+// the wide share image sets the number a quarter larger
 export const ValueBoostContext = createContext(1);
+// the wide share image: Long vs short sets its picture beside the words, the heatmap runs in two rows of six months
+export const WideShareContext = createContext(false);
 const VALUE_SIZES: Record<ValueSize, { max: number; min: number; lineHeight: number }> = {
   big: { max: 88, min: 56, lineHeight: 1 },
   medium: { max: 64, min: 36, lineHeight: 1.2 },

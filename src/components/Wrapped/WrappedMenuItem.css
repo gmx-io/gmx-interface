@@ -1,0 +1,54 @@
+/* the menu item until it is clicked (WrappedMenuItemShine.tsx): the story's wallet pill look, navy in both themes,
+   with a slow turning blue ring; the pill is its own layer under the label, so the entrance wave brings in only it */
+@property --wrapped-shine-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes wrapped-shine-turn {
+  to {
+    --wrapped-shine-angle: 360deg;
+  }
+}
+.wrapped-shine-pill {
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse 70% 120% at 50% 50%, #121848 0%, #0b1033 100%) padding-box,
+    conic-gradient(
+        from var(--wrapped-shine-angle),
+        #7d8ff0 0deg,
+        #4f66d8 60deg,
+        #2a3aa8 180deg,
+        #4f66d8 300deg,
+        #7d8ff0 360deg
+      )
+      border-box;
+  animation: wrapped-shine-turn 14s linear infinite;
+  transition: filter 120ms ease;
+}
+.wrapped-shine-item:hover .wrapped-shine-pill {
+  filter: brightness(1.15);
+}
+/* the menu's own zone draws no fill over the pill; the padding gives up the ring's 1.5 px, so the height stays */
+.wrapped-shine-item button > div {
+  border: 1.5px solid transparent;
+  padding: 8.5px 10.5px;
+  background: none !important;
+}
+.wrapped-shine-lit button > div {
+  color: #eef0ff !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-shine-pill {
+    animation: none;
+  }
+}
+/* the shine's colour by step, head first */
+.wrapped-shine-pixels {
+  --wrapped-shine-1: #c9d6ff;
+  --wrapped-shine-2: #95a2fe;
+  --wrapped-shine-3: #749eff;
+  --wrapped-shine-4: #3b62f6;
+  --wrapped-shine-5: #3b62f6;
+}

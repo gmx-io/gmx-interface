@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useContext, useEffect, useMemo, useState } from "react";
 
 import { formatWrappedCount } from "domain/wrapped/wrappedFormat";
 import { WRAPPED_HEATMAP_ACTIVE, WRAPPED_HEATMAP_AFTER_DATA } from "domain/wrapped/wrappedStory";
@@ -16,7 +16,18 @@ import type {
   WrappedRankCard,
   WrappedStat,
 } from "./wrappedCards";
-import { BigValue, Chip, Line, Tag, Title, VisualView, withBreaks, withoutBreaks } from "./WrappedParts";
+import {
+  BigValue,
+  Chip,
+  Line,
+  Tag,
+  Title,
+  ValueBoostContext,
+  VisualView,
+  WideShareContext,
+  withBreaks,
+  withoutBreaks,
+} from "./WrappedParts";
 import { WrappedPictureView, WrappedRankSteps, WrappedSocratesFace } from "./WrappedPictures";
 import { playWrappedSound } from "./wrappedSound";
 import { WrappedTraderIcon } from "./WrappedTraderIcon";
@@ -194,7 +205,12 @@ function CardBody({
       {leadAndValue}
       {!view.isLineTitle && !view.subLead && lineView}
       {view.stats && (
-        <div className={cx("w-full", anim(animate, 3))}>
+        <div className={cx("flex w-full flex-col items-center gap-8", anim(animate, 3))}>
+          {view.statsCaption && (
+            <p className="text-[11px] font-medium uppercase leading-[14px] tracking-[0.08em] text-white/70">
+              {view.statsCaption}
+            </p>
+          )}
           <StatGrid stats={view.stats} />
         </div>
       )}
@@ -225,7 +241,25 @@ export function WrappedAnswerContent({
   const counted = view.countUp ? /^(\d+)(\D.*)?$/.exec(view.value) : null;
   const count = useCountUp(counted ? Number(counted[1]) : 0, animate && Boolean(counted));
   const value = counted ? `${count.value}${counted[2] ?? ""}` : view.value;
+  const isWideShare = useContext(WideShareContext);
   const isCenter = view.layout === "center";
+
+  // the wide share image: the bull or bear on the left, the words and the split bar beside it
+  if (isWideShare && view.icon) {
+    return (
+      <div className="flex items-center gap-16">
+        <VisualView visual={view.icon} size={272} />
+        <div className="flex w-[342px] shrink-0 flex-col items-start gap-16 text-left">
+          <Title>{withBreaks(result ?? view.lead)}</Title>
+          <BigValue size={view.valueSize} isGain={view.isGain}>
+            {withBreaks(value)}
+          </BigValue>
+          {view.picture && <WrappedPictureView picture={view.picture} />}
+        </div>
+      </div>
+    );
+  }
+
   const picture = view.picture ? (
     <WrappedPictureView picture={view.picture} animate={animate} />
   ) : view.visual ? (
@@ -411,7 +445,17 @@ function getHeatmapCellClass(day: number) {
   return "bg-white/10";
 }
 
-function HeatmapGrid({ year, days, animate }: { year: number; days: number[]; animate?: boolean }) {
+function HeatmapGrid({
+  year,
+  days,
+  animate,
+  columns = 4,
+}: {
+  year: number;
+  days: number[];
+  animate?: boolean;
+  columns?: 4 | 6;
+}) {
   const months = useMemo(() => {
     let dayIndex = 0;
     return Array.from({ length: 12 }, (_, month) => {
@@ -427,7 +471,11 @@ function HeatmapGrid({ year, days, animate }: { year: number; days: number[]; an
   }, [days, year]);
 
   return (
-    <div className="grid w-full grid-cols-4 gap-x-10 gap-y-8" aria-label={t`Trading days in ${year}`} role="img">
+    <div
+      className={cx("grid w-full gap-x-10 gap-y-8", columns === 6 ? "grid-cols-6" : "grid-cols-4")}
+      aria-label={t`Trading days in ${year}`}
+      role="img"
+    >
       {months.map((month, monthIndex) => (
         <div key={monthIndex} className="flex flex-col gap-4">
           <span className="text-[11px] leading-[14px] text-white/70">{month.label}</span>
@@ -451,6 +499,22 @@ function HeatmapGrid({ year, days, animate }: { year: number; days: number[]; an
 }
 
 export function WrappedHeatmapContent({ card, animate }: { card: WrappedHeatmapCard; animate?: boolean }) {
+  const isWideShare = useContext(WideShareContext);
+  // the wide share image: the twelve months in two rows of six, the number and its line smaller under them
+  if (isWideShare) {
+    return (
+      <div className="flex w-[518px] flex-col items-center gap-12 text-center">
+        <HeatmapGrid year={card.year} days={card.days} columns={6} />
+        <ValueBoostContext.Provider value={0.75}>
+          <div className="w-full pt-6">
+            <BigValue size="small">{card.value}</BigValue>
+          </div>
+        </ValueBoostContext.Provider>
+        <Line className="!text-[12px] !leading-[20px]">{card.line}</Line>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center gap-16 text-center">
       <HeatmapGrid year={card.year} days={card.days} animate={animate} />

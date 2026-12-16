@@ -465,6 +465,7 @@ msgstr "Au prix"
 
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
@@ -533,6 +534,7 @@ msgstr "Solde du pool insuffisant pour récupérer ces frais de financement"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
@@ -826,6 +828,10 @@ msgstr "Les frais Express sont payés avec le jeton de paiement du Gas de votre 
 msgid "Swap Market"
 msgstr "Swap Market"
 
+#: src/components/Wrapped/wrappedCards.ts
+msgid "🔥 Longest trading streak"
+msgstr "🔥 Plus longue série de trading"
+
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable swap impact"
 msgstr "Impact de prix acceptable de l'échange"
@@ -977,10 +983,6 @@ msgstr "Développer"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Stop Market: {suffix}"
 msgstr "Modifier l’ordre stop au marché : {suffix}"
-
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "Square"
-msgstr "Carré"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Bear season, every season"
@@ -5491,6 +5493,10 @@ msgstr "Mon outil favori"
 msgid "USDG issuer, separate transaction, usually 2–10 min"
 msgstr "Émetteur de l'USDG, transaction séparée, généralement 2–10 min"
 
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Wide"
+msgstr "Large"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed TWAP Swap part"
 msgstr "Partie TWAP Swap échouée"
@@ -7019,7 +7025,7 @@ msgid "Network"
 msgstr "Réseau"
 
 #: src/components/Wrapped/WrappedParts.tsx
-#: src/components/Wrapped/WrappedParts.tsx
+#: src/components/Wrapped/WrappedShareMenu.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Wrapped {year}"
@@ -8197,6 +8203,10 @@ msgstr "Effacer le filtre d'historique de position"
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "Cliquez sur l'icône à gauche de la barre d'adresse → Notifications → Autoriser"
 
+#: src/components/Wrapped/wrappedCards.ts
+msgid "Users"
+msgstr "Utilisateurs"
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -9219,6 +9229,7 @@ msgstr "Vendez des GM contre {0} et {1} jusqu'aux plafonds ci-dessous. Les jeton
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
 #: src/pages/Stats/StatsOverview.tsx

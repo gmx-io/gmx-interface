@@ -7,6 +7,7 @@ import { DEBUG_WRAPPED_FIXTURE_KEY } from "config/localStorage";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useUserReferralCode } from "domain/referrals/hooks";
 import { useWrappedDocument } from "domain/wrapped/useWrappedDocument";
+import { useWrappedGmxAllTime } from "domain/wrapped/useWrappedGmxAllTime";
 import { useWrappedSharerReferralCode } from "domain/wrapped/useWrappedSharerReferralCode";
 import { getIsWrappedSharedLink, parseWrappedSharedLink } from "domain/wrapped/wrappedShareLink";
 import { getWrappedSlides, WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
@@ -47,6 +48,7 @@ export function WrappedPage() {
 
   const { document, error, isLoading, isValidating, mutate } = useWrappedDocument({ address, isSample, isFixture });
   const slides = useMemo(() => (document ? getWrappedSlides(document) : []), [document]);
+  const gmxAllTime = useWrappedGmxAllTime();
   const evmAccount = isSolana ? undefined : account;
   // the code attached on-chain, or the stored ?ref= code once its owner is confirmed; Solana has no referral codes
   const { userReferralCodeString: referralCode } = useUserReferralCode(chainId, evmAccount);
@@ -105,6 +107,7 @@ export function WrappedPage() {
       referralCode={referralCode}
       sharerReferralCode={sharerReferralCode}
       sharedLink={sharedLink}
+      gmxAllTime={gmxAllTime}
       onStart={handleStart}
       onConnect={handleConnect}
       onDare={handleDare}

@@ -465,6 +465,7 @@ msgstr "指定價格"
 
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
@@ -533,6 +534,7 @@ msgstr "池餘額不足，無法領取此筆資金費用"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
@@ -826,6 +828,10 @@ msgstr "Express 費用以您錢包中的 Gas 支付代幣支付。可在設定�
 msgid "Swap Market"
 msgstr "Swap Market"
 
+#: src/components/Wrapped/wrappedCards.ts
+msgid "🔥 Longest trading streak"
+msgstr "🔥 最長連續交易天數"
+
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable swap impact"
 msgstr "可接受的兌換價格影響"
@@ -977,10 +983,6 @@ msgstr "展開"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Stop Market: {suffix}"
 msgstr "編輯觸發市價單：{suffix}"
-
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "Square"
-msgstr "方形"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Bear season, every season"
@@ -5491,6 +5493,10 @@ msgstr "我的常用工具"
 msgid "USDG issuer, separate transaction, usually 2–10 min"
 msgstr "USDG 發行方，獨立交易，通常需 2–10 分鐘"
 
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Wide"
+msgstr "寬幅"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed TWAP Swap part"
 msgstr "TWAP 兌換部分失敗"
@@ -7019,7 +7025,7 @@ msgid "Network"
 msgstr "網路"
 
 #: src/components/Wrapped/WrappedParts.tsx
-#: src/components/Wrapped/WrappedParts.tsx
+#: src/components/Wrapped/WrappedShareMenu.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Wrapped {year}"
@@ -8197,6 +8203,10 @@ msgstr "清除倉位歷史記錄篩選器"
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "點擊網址列左側的圖示 →「通知」→「允許」"
 
+#: src/components/Wrapped/wrappedCards.ts
+msgid "Users"
+msgstr "使用者"
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -9219,6 +9229,7 @@ msgstr "賣出 GM 換取 {0} 和 {1}，上限如下。剩餘代幣保留給未�
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
 #: src/pages/Stats/StatsOverview.tsx

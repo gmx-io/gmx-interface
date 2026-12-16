@@ -465,6 +465,7 @@ msgstr "指定価格"
 
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
@@ -533,6 +534,7 @@ msgstr "この資金調達料を受け取るためのプール残高が不足し
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
@@ -826,6 +828,10 @@ msgstr "Expressの手数料はウォレットのGas支払いトークンで支�
 msgid "Swap Market"
 msgstr "Swap Market"
 
+#: src/components/Wrapped/wrappedCards.ts
+msgid "🔥 Longest trading streak"
+msgstr "🔥 最長連続取引記録"
+
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable swap impact"
 msgstr "許容スワップインパクト"
@@ -977,10 +983,6 @@ msgstr "展開"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Stop Market: {suffix}"
 msgstr "ストップ成行注文を編集：{suffix}"
-
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "Square"
-msgstr "スクエア"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Bear season, every season"
@@ -5491,6 +5493,10 @@ msgstr "私の定番ツール"
 msgid "USDG issuer, separate transaction, usually 2–10 min"
 msgstr "USDG発行体、別トランザクション、通常2–10分"
 
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Wide"
+msgstr "ワイド"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed TWAP Swap part"
 msgstr "TWAP スワップパート失敗"
@@ -7019,7 +7025,7 @@ msgid "Network"
 msgstr "ネットワーク"
 
 #: src/components/Wrapped/WrappedParts.tsx
-#: src/components/Wrapped/WrappedParts.tsx
+#: src/components/Wrapped/WrappedShareMenu.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Wrapped {year}"
@@ -8197,6 +8203,10 @@ msgstr "ポジション履歴フィルターをクリア"
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "アドレスバーの左にあるアイコン → 通知 → 許可 をクリックしてください"
 
+#: src/components/Wrapped/wrappedCards.ts
+msgid "Users"
+msgstr "ユーザー"
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -9219,6 +9229,7 @@ msgstr "以下の上限まで、GMを売却して{0}および{1}を受け取る�
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
 #: src/pages/Stats/StatsOverview.tsx

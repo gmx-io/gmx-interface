@@ -6,6 +6,7 @@ import { Link, useLocation } from "react-router-dom";
 
 import { getIsFlagEnabled } from "config/ab";
 import { getNetworkFeatures } from "config/features";
+import { WRAPPED_MENU_ITEM_CLICKED_KEY, WRAPPED_MENU_ITEM_INTRO_SEEN_KEY } from "config/localStorage";
 import { useTheme } from "context/ThemeContext/ThemeContext";
 import { useMegaethPointsActive } from "domain/synthetics/common/useMegaethPointsActive";
 import { sendWrappedAction } from "domain/wrapped/wrappedAnalytics";
@@ -16,6 +17,7 @@ import { useLocalStorageSerializeKey } from "lib/localStorage";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import ModalWithPortal from "components/Modal/ModalWithPortal";
 import LanguageModalContent from "components/NetworkDropdown/LanguageModalContent";
+import { WrappedMenuItemShine } from "components/Wrapped/WrappedMenuItemShine";
 
 import DashboardIcon from "img/dashboard.svg?react";
 import DatabaseIcon from "img/database.svg?react";
@@ -117,6 +119,8 @@ export interface NavItemProps {
   onClick?: () => void;
   to?: string;
   external?: boolean;
+  /** wraps the item inside its list row (a highlight around it) */
+  renderContent?: (content: ReactNode) => ReactNode;
 }
 
 export function NavItem({
@@ -128,6 +132,7 @@ export function NavItem({
   onClick,
   to,
   external,
+  renderContent,
 }: NavItemProps) {
   const button = (
     <button
@@ -177,7 +182,7 @@ export function NavItem({
     button
   );
 
-  return <li className="p-0 first:-mt-4">{content}</li>;
+  return <li className="p-0 first:-mt-4">{renderContent ? renderContent(content) : content}</li>;
 }
 
 export function MenuSection({
@@ -234,12 +239,7 @@ export function MenuSection({
       ? [
           {
             icon: <GiftIcon className="size-20" />,
-            label: (
-              <span className="inline-flex items-center gap-4">
-                {t`Wrapped ${WRAPPED_YEAR}`}
-                <img className="h-10" src={sparkleIcon} alt="" />
-              </span>
-            ),
+            label: t`Wrapped ${WRAPPED_YEAR}`,
             key: "wrapped",
             to: "/wrapped",
           },
@@ -248,11 +248,27 @@ export function MenuSection({
   ];
 
   const { pathname } = useLocation();
+  // highlighted until the first click in this browser; its entrance plays once
+  const [isWrappedClicked, setIsWrappedClicked] = useLocalStorageSerializeKey(WRAPPED_MENU_ITEM_CLICKED_KEY, false);
+  const [isWrappedIntroSeen, setIsWrappedIntroSeen] = useLocalStorageSerializeKey(
+    WRAPPED_MENU_ITEM_INTRO_SEEN_KEY,
+    false
+  );
 
   const handleWrappedClick = useCallback(() => {
     sendWrappedAction({ action: "wrappedClick", source: "menu" });
+    setIsWrappedClicked(true);
     onMenuItemClick?.();
-  }, [onMenuItemClick]);
+  }, [onMenuItemClick, setIsWrappedClicked]);
+  const handleWrappedIntroStart = useCallback(() => setIsWrappedIntroSeen(true), [setIsWrappedIntroSeen]);
+  const renderWrappedShine = useCallback(
+    (content: ReactNode) => (
+      <WrappedMenuItemShine isIntroSeen={Boolean(isWrappedIntroSeen)} onIntroStart={handleWrappedIntroStart}>
+        {content}
+      </WrappedMenuItemShine>
+    ),
+    [handleWrappedIntroStart, isWrappedIntroSeen]
+  );
 
   return (
     <ul className="flex list-none flex-col px-0">
@@ -267,6 +283,7 @@ export function MenuSection({
             isCollapsed={isCollapsed}
             to={item.to}
             onClick={item.key === "wrapped" ? handleWrappedClick : onMenuItemClick}
+            renderContent={item.key === "wrapped" && !isWrappedClicked ? renderWrappedShine : undefined}
           />
         ))}
     </ul>

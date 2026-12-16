@@ -18,6 +18,7 @@ import {
 
 import { WRAPPED_WISH_KEY } from "config/localStorage";
 import type { WrappedDocument } from "domain/wrapped/types";
+import type { WrappedGmxAllTime } from "domain/wrapped/useWrappedGmxAllTime";
 import type { WrappedAnswer } from "domain/wrapped/wrappedGuesses";
 import type { WrappedSharedLink } from "domain/wrapped/wrappedShareLink";
 import { MAX_WRAPPED_WISH_LENGTH, WrappedSlideKind, type WrappedSlide } from "domain/wrapped/wrappedStory";
@@ -643,6 +644,8 @@ type Props = {
   /** the friend's page code: the stored ?ref= code with a confirmed owner, known without a wallet */
   sharerReferralCode?: string;
   sharedLink: WrappedSharedLink;
+  /** GMX's all-time totals for the GMX year card */
+  gmxAllTime?: WrappedGmxAllTime;
   onStart: () => void;
   onConnect: () => void;
   /** a friend's dare: connect if needed, then straight into their own story */
@@ -662,6 +665,7 @@ export function WrappedStory({
   referralCode,
   sharerReferralCode,
   sharedLink,
+  gmxAllTime,
   onStart,
   onConnect,
   onDare,
@@ -672,9 +676,12 @@ export function WrappedStory({
   const cards = useMemo(
     () =>
       document?.cards
-        ? getWrappedStoryCards({ document, cards: document.cards, isMine: false, isUsdHidden: false }, slides)
+        ? getWrappedStoryCards(
+            { document, cards: document.cards, isMine: false, isUsdHidden: false, gmxAllTime },
+            slides
+          )
         : [],
-    [document, slides]
+    [document, gmxAllTime, slides]
   );
   const [index, setIndex] = useState(0);
   const [replayKey, setReplayKey] = useState(0);
@@ -894,8 +901,8 @@ export function WrappedStory({
     if (!document || !shareCards || !card) return undefined;
     const slide = slides.find((s) => s.kind === card.kind) ?? { kind: card.kind, isGuess: false };
     return (isUsdHidden: boolean) =>
-      getWrappedStoryCard(slide, { document, cards: shareCards, slides, isMine: true, isUsdHidden });
-  }, [card, document, slides]);
+      getWrappedStoryCard(slide, { document, cards: shareCards, slides, isMine: true, isUsdHidden, gmxAllTime });
+  }, [card, document, gmxAllTime, slides]);
   const summaryType = document?.cards ? getWrappedSummaryTraderType(document.cards) : undefined;
   const guessCount = slides.filter((slide) => slide.isGuess).length;
   const nextYear = year + 1;

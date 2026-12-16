@@ -465,6 +465,7 @@ msgstr "At price"
 
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
@@ -533,6 +534,7 @@ msgstr "Insufficient pool balance to claim this funding fee"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/TradeFeesRow/TradeFeesRow.tsx
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
@@ -826,6 +828,10 @@ msgstr "Express fees are paid in your Wallet gas payment token. Change it in Set
 msgid "Swap Market"
 msgstr "Swap Market"
 
+#: src/components/Wrapped/wrappedCards.ts
+msgid "🔥 Longest trading streak"
+msgstr "🔥 Longest trading streak"
+
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable swap impact"
 msgstr "Acceptable swap impact"
@@ -977,10 +983,6 @@ msgstr "Expand"
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Stop Market: {suffix}"
 msgstr "Edit Stop Market: {suffix}"
-
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "Square"
-msgstr "Square"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Bear season, every season"
@@ -5491,6 +5493,10 @@ msgstr "My go-to tool"
 msgid "USDG issuer, separate transaction, usually 2–10 min"
 msgstr "USDG issuer, separate transaction, usually 2–10 min"
 
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Wide"
+msgstr "Wide"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed TWAP Swap part"
 msgstr "Failed TWAP Swap part"
@@ -7019,7 +7025,7 @@ msgid "Network"
 msgstr "Network"
 
 #: src/components/Wrapped/WrappedParts.tsx
-#: src/components/Wrapped/WrappedParts.tsx
+#: src/components/Wrapped/WrappedShareMenu.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Wrapped {year}"
@@ -8197,6 +8203,10 @@ msgstr "Clear position history filter"
 msgid "Click the icon to the left of the address bar → Notifications → Allow"
 msgstr "Click the icon to the left of the address bar → Notifications → Allow"
 
+#: src/components/Wrapped/wrappedCards.ts
+msgid "Users"
+msgstr "Users"
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -9219,6 +9229,7 @@ msgstr "Sell GM for {0} and {1} up to the caps below. Remaining tokens are reser
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
 #: src/components/DateRangeSelect/DateRangeSelect.tsx
+#: src/components/Wrapped/wrappedCards.ts
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
 #: src/pages/Stats/StatsOverview.tsx

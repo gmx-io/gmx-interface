@@ -8,10 +8,13 @@ import {
   type WrappedCards,
   type WrappedDocument,
 } from "domain/wrapped/types";
+import type { WrappedGmxAllTime } from "domain/wrapped/useWrappedGmxAllTime";
 import { getIsKnownWrappedTraderType } from "domain/wrapped/wrappedDocument";
 import {
   formatWrappedBps,
   formatWrappedCount,
+  formatWrappedShortCount,
+  formatWrappedShortUsd,
   formatWrappedUsd,
   getWrappedLongShortPercents,
   getWrappedPercent,
@@ -83,6 +86,8 @@ export type WrappedAnswerView = {
   isTagless?: boolean;
   countUp?: boolean;
   stats?: WrappedStat[];
+  /** a caption over the stats ("All time") */
+  statsCaption?: string;
   /** the share image's headline, by range of the trader's own number */
   shareLead?: string;
 };
@@ -154,6 +159,8 @@ export type WrappedCardContext = {
   /** a share image speaks as the sharer ("my trades"); the story speaks to the trader ("your trades") */
   isMine: boolean;
   isUsdHidden: boolean;
+  /** GMX's all-time totals for the GMX year card; without them it shows the document's numbers for the year */
+  gmxAllTime?: WrappedGmxAllTime;
 };
 
 export function getWrappedMonthLabel(month: string) {
@@ -506,7 +513,8 @@ export function getWrappedStoryCard(slide: WrappedSlide, ctx: WrappedCardContext
       return {
         type: "show",
         kind: slide.kind,
-        tag: t`🔥 Longest streak`,
+        // the share card names it in full; the story keeps the short tag
+        tag: isMine ? t`🔥 Longest trading streak` : t`🔥 Longest streak`,
         hasUsd: false,
         view: {
           value: plural(cards.streak.days, { one: "# day", other: "# days" }),
@@ -823,7 +831,8 @@ export function getWrappedStoryCard(slide: WrappedSlide, ctx: WrappedCardContext
     case WrappedSlideKind.Wish:
       return { type: "wish", kind: slide.kind, tag: t`Wish for ${document.year + 1}`, hasUsd: false };
     case WrappedSlideKind.GmxYear: {
-      const gmxYear = document.gmxYear;
+      const { gmxYear } = document;
+      const { gmxAllTime } = ctx;
       const nextYear = document.year + 1;
 
       return {
@@ -835,14 +844,21 @@ export function getWrappedStoryCard(slide: WrappedSlide, ctx: WrappedCardContext
           value: t`Leverage\nthe world`,
           valueSize: "medium",
           line: t`Congrats on making it through a tough year. Rest up. More markets to trade in ${nextYear}.`,
-          stats: gmxYear
+          // GMX's own numbers, so they stay when the trader hides their $ amounts
+          stats: gmxAllTime
             ? [
-                { label: t`Traders`, value: formatWrappedCount(gmxYear.traders) },
-                // GMX's own number, so it stays when the trader hides their $ amounts
-                { label: t`Volume`, value: formatWrappedUsd(gmxYear.volumeUsd) },
-                { label: t`Markets`, value: formatWrappedCount(gmxYear.markets) },
+                { label: t`Users`, value: formatWrappedShortCount(gmxAllTime.users) },
+                { label: t`Volume`, value: formatWrappedShortUsd(gmxAllTime.volumeUsd) },
+                { label: t`Fees`, value: formatWrappedShortUsd(gmxAllTime.feesUsd) },
               ]
-            : undefined,
+            : gmxYear
+              ? [
+                  { label: t`Traders`, value: formatWrappedCount(gmxYear.traders) },
+                  { label: t`Volume`, value: formatWrappedUsd(gmxYear.volumeUsd) },
+                  { label: t`Markets`, value: formatWrappedCount(gmxYear.markets) },
+                ]
+              : undefined,
+          statsCaption: gmxAllTime ? t`All time` : undefined,
           layout: "center",
         },
       };
