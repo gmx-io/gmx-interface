@@ -10599,6 +10599,10 @@ msgstr "켜면 이 기기에서 청산 및 주문 알림을 받을 수 있습니
 msgid "Insufficient {nativeTokenSymbol} in your Wallet for gas on {chainName}. <0>Swap</0> or <1>bridge</1> {nativeTokenSymbol}."
 msgstr "{chainName}에서 Gas로 사용할 {nativeTokenSymbol}이(가) 지갑에 부족합니다. {nativeTokenSymbol}을(를) <0>스왑</0>하거나 <1>브릿지</1>하십시오."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was BTC and ETH"
+msgstr "거래량의 {share}가 BTC와 ETH"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "The choice is fixed when only one option can handle the amount or a conversion is in progress."
 msgstr "하나의 옵션만 해당 금액을 처리할 수 있거나 변환이 진행 중인 경우 선택이 고정됩니다."
@@ -10613,6 +10617,10 @@ msgstr "-"
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
 msgid "liquidation"
 msgstr "청산"
+
+#: src/domain/wrapped/wrappedLabels.ts
+msgid "Blue Chipper"
+msgstr "블루칩 마니아"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx

@@ -10599,6 +10599,10 @@ msgstr "Turn them on to get liquidation and order notifications on this device. 
 msgid "Insufficient {nativeTokenSymbol} in your Wallet for gas on {chainName}. <0>Swap</0> or <1>bridge</1> {nativeTokenSymbol}."
 msgstr "Insufficient {nativeTokenSymbol} in your Wallet for gas on {chainName}. <0>Swap</0> or <1>bridge</1> {nativeTokenSymbol}."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was BTC and ETH"
+msgstr "{share} of your volume was BTC and ETH"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "The choice is fixed when only one option can handle the amount or a conversion is in progress."
 msgstr "The choice is fixed when only one option can handle the amount or a conversion is in progress."
@@ -10613,6 +10617,10 @@ msgstr "-"
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
 msgid "liquidation"
 msgstr "liquidation"
+
+#: src/domain/wrapped/wrappedLabels.ts
+msgid "Blue Chipper"
+msgstr "Blue Chipper"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx

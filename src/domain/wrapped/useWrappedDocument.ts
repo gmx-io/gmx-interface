@@ -4,6 +4,7 @@ import { getStatsPageApiUrl } from "config/api";
 import { HttpClient } from "sdk/utils/http/http";
 
 import type { WrappedDocument } from "./types";
+import { parseWrappedDocument } from "./wrappedDocument";
 
 // A document changes at most once a day and the story is read once: no polling, focus or retry refetches
 const WRAPPED_SWR_OPTIONS = {
@@ -12,21 +13,6 @@ const WRAPPED_SWR_OPTIONS = {
   revalidateIfStale: false,
   shouldRetryOnError: false,
 };
-
-function parseWrappedDocument(json: unknown): WrappedDocument {
-  const document = json as Partial<WrappedDocument> | null;
-
-  if (
-    !document ||
-    typeof document.isTrader !== "boolean" ||
-    typeof document.dataThrough !== "string" ||
-    (document.isTrader && (typeof document.cards !== "object" || document.cards === null))
-  ) {
-    throw new Error("Unexpected Wrapped document");
-  }
-
-  return document as WrappedDocument;
-}
 
 async function loadWrappedFixture() {
   // a lazy chunk: the fixture stays out of the main bundle and is fetched only when the debug toggle is on

@@ -10599,6 +10599,10 @@ msgstr "Schalten Sie sie ein, um auf diesem Gerät Benachrichtigungen zu Liquida
 msgid "Insufficient {nativeTokenSymbol} in your Wallet for gas on {chainName}. <0>Swap</0> or <1>bridge</1> {nativeTokenSymbol}."
 msgstr "Nicht genügend {nativeTokenSymbol} in Ihrer Wallet für Gas auf {chainName}. <0>Tauschen</0> oder <1>bridgen</1> Sie {nativeTokenSymbol}."
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was BTC and ETH"
+msgstr "{share} deines Volumens war BTC und ETH"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "The choice is fixed when only one option can handle the amount or a conversion is in progress."
 msgstr "Die Auswahl ist festgelegt, wenn nur eine Option den Betrag abwickeln kann oder eine Umwandlung läuft."
@@ -10613,6 +10617,10 @@ msgstr "-"
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
 msgid "liquidation"
 msgstr "Liquidation"
+
+#: src/domain/wrapped/wrappedLabels.ts
+msgid "Blue Chipper"
+msgstr "Blue-Chip-Fan"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx

@@ -35,4 +35,14 @@ describe("getWrappedSlideContent", () => {
 
     expect(content.caption).toBe("1,284 trades, about 3.5 a day");
   });
+
+  it("names the Blue Chipper and its BTC and ETH share", () => {
+    const content = getWrappedSlideContent(WrappedSlideKind.Tribe, {
+      document,
+      cards: { ...cards, tribe: { ...cards.tribe, tribe: "blueChipper", shareBps: 8100 } },
+      formatUsd: createWrappedUsdFormatter(false),
+    });
+
+    expect(content).toMatchObject({ value: "Blue Chipper", caption: "81% of your volume was BTC and ETH" });
+  });
 });

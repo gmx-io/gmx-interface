@@ -1,23 +1,37 @@
-// The Wrapped document of the stats app (gmx-apps apps/stats/src/domain/wrapped/wrappedDocument.ts, version 4).
+// The Wrapped document of the stats app (gmx-apps apps/stats/src/domain/wrapped/wrappedDocument.ts, version 6).
 // Kept in the wire shape: USD values are bigint strings with 30 decimals, shares are bps, days are YYYY-MM-DD,
-// and values a hidden card would only bring as bad news are null.
+// and values a hidden card would only bring as bad news are null. The biggestWin card and the tribe's topMarket line
+// have no UI yet and are left out.
 
-export type WrappedTraderType =
-  | "whale"
-  | "sniper"
-  | "scalper"
-  | "diamondHands"
-  | "nightOwl"
-  | "contrarian"
-  | "explorer"
-  | "phoenix"
-  | "tourist";
+export const WRAPPED_TRADER_TYPES = [
+  "whale",
+  "sniper",
+  "scalper",
+  "diamondHands",
+  "nightOwl",
+  "contrarian",
+  "explorer",
+  "phoenix",
+  "tourist",
+] as const;
+export type WrappedTraderType = (typeof WRAPPED_TRADER_TYPES)[number];
 
-export type WrappedTribe = "ethMaxi" | "btcMaxi" | "altHunter" | "memeLord" | "goldBug" | "rwaExplorer";
+export const WRAPPED_TRIBES = [
+  "ethMaxi",
+  "btcMaxi",
+  "altHunter",
+  "memeLord",
+  "goldBug",
+  "rwaExplorer",
+  "blueChipper",
+] as const;
+export type WrappedTribe = (typeof WRAPPED_TRIBES)[number];
 
-export type WrappedOrderTool = "limit" | "takeProfit" | "stopLoss" | "twap";
+export const WRAPPED_ORDER_TOOLS = ["limit", "takeProfit", "stopLoss", "twap"] as const;
+export type WrappedOrderTool = (typeof WRAPPED_ORDER_TOOLS)[number];
 
-export type WrappedOtherRankKey = "daysActive" | "markets" | "streak";
+export const WRAPPED_OTHER_RANK_KEYS = ["daysActive", "markets", "streak"] as const;
+export type WrappedOtherRankKey = (typeof WRAPPED_OTHER_RANK_KEYS)[number];
 
 export type WrappedComparison = { show: boolean; beatsBps: number | null };
 
@@ -99,6 +113,7 @@ export type WrappedCards = {
     medianHoldSeconds: number | null;
     stopLossShareBps: number | null;
   };
+  /** the Blue Chipper's share is of BTC and ETH together */
   tribe: { show: boolean; tribe: WrappedTribe | null; shareBps: number | null; options: WrappedTribe[] };
   summary: {
     show: boolean;

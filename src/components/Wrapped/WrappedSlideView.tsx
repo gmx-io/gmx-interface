@@ -3,6 +3,7 @@ import cx from "classnames";
 import { useMemo, useState } from "react";
 
 import type { WrappedCards, WrappedDocument, WrappedOtherRankKey } from "domain/wrapped/types";
+import { getIsKnownWrappedTraderType } from "domain/wrapped/wrappedDocument";
 import { formatWrappedBps } from "domain/wrapped/wrappedFormat";
 import { getGuessReaction, getWrappedGuess, type WrappedGuessPick } from "domain/wrapped/wrappedGuesses";
 import { getTraderTypeLabel } from "domain/wrapped/wrappedLabels";
@@ -95,17 +96,19 @@ export function WrappedClosingTraderType({
           <Trans>My {year} on GMX</Trans>
         </WrappedTag>
       )}
-      <div className="flex items-center gap-12">
-        <WrappedTraderTypeIcon type={cards.summary.traderType} size={isCompact ? 40 : 64} />
-        <div className="flex flex-col items-start">
-          <span className="text-12 font-medium uppercase tracking-[0.08em] text-[#fafafab3]">
-            <Trans>Trader type</Trans>
-          </span>
-          <WrappedValue size="medium" className={cx("text-left", isCompact && "!text-[32px]")}>
-            {getTraderTypeLabel(cards.summary.traderType)}
-          </WrappedValue>
+      {getIsKnownWrappedTraderType(cards.summary.traderType) && (
+        <div className="flex items-center gap-12">
+          <WrappedTraderTypeIcon type={cards.summary.traderType} size={isCompact ? 40 : 64} />
+          <div className="flex flex-col items-start">
+            <span className="text-12 font-medium uppercase tracking-[0.08em] text-[#fafafab3]">
+              <Trans>Trader type</Trans>
+            </span>
+            <WrappedValue size="medium" className={cx("text-left", isCompact && "!text-[32px]")}>
+              {getTraderTypeLabel(cards.summary.traderType)}
+            </WrappedValue>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

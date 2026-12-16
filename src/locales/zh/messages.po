@@ -10599,6 +10599,10 @@ msgstr "开启后，即可在此设备上接收清算和订单通知。浏览器
 msgid "Insufficient {nativeTokenSymbol} in your Wallet for gas on {chainName}. <0>Swap</0> or <1>bridge</1> {nativeTokenSymbol}."
 msgstr "您钱包中用于支付 {chainName} 上 Gas 的 {nativeTokenSymbol} 不足。请<0>兑换</0>或<1>通过跨链桥转入</1> {nativeTokenSymbol}。"
 
+#: src/components/Wrapped/wrappedContent.ts
+msgid "{share} of your volume was BTC and ETH"
+msgstr "你 {share} 的交易量是 BTC 和 ETH"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "The choice is fixed when only one option can handle the amount or a conversion is in progress."
 msgstr "当只有一个选项能处理该金额或转换正在进行时，选择将被固定。"
@@ -10613,6 +10617,10 @@ msgstr "-"
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
 msgid "liquidation"
 msgstr "清算"
+
+#: src/domain/wrapped/wrappedLabels.ts
+msgid "Blue Chipper"
+msgstr "蓝筹迷"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx

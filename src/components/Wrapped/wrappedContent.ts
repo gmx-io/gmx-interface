@@ -55,6 +55,8 @@ function getTribeShareLine(tribe: WrappedTribe, share: string) {
       return t`${share} of your volume was gold`;
     case "rwaExplorer":
       return t`${share} of your volume was real-world assets`;
+    case "blueChipper":
+      return t`${share} of your volume was BTC and ETH`;
   }
 }
 

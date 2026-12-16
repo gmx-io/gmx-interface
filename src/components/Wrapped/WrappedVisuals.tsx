@@ -49,6 +49,7 @@ const TRIBE_TOKENS: Record<WrappedTribe, string[]> = {
   memeLord: ["DOGE", "PEPE", "SHIB"],
   goldBug: ["XAUT"],
   rwaExplorer: ["SPY", "QQQ"],
+  blueChipper: ["BTC", "ETH"],
 };
 
 export function WrappedTribeIcons({ tribe }: { tribe: WrappedTribe }) {
@@ -63,12 +64,13 @@ export function WrappedTribeIcons({ tribe }: { tribe: WrappedTribe }) {
 
 export function WrappedTribeGrid({ tribe }: { tribe: WrappedTribe }) {
   return (
-    <div className="grid w-full grid-cols-3 gap-6">
+    // rows of 3, the 7th tribe centered on a row of its own
+    <div className="flex w-full flex-wrap justify-center gap-6">
       {(Object.keys(TRIBE_TOKENS) as WrappedTribe[]).map((item) => (
         <div
           key={item}
           className={cx(
-            "flex flex-col items-start gap-6 rounded-12 border px-10 py-8 text-12",
+            "flex w-[calc((100%-12px)/3)] flex-col items-start gap-6 rounded-12 border px-10 py-8 text-12",
             item === tribe
               ? "border-[#cfcfd3] bg-[radial-gradient(ellipse_at_30%_20%,#ffffff_0%,#dce0ff_55%,#aab4f5_100%)] text-[#12141b]"
               : "border-[#fafafa1a] bg-[#08134e80] text-[#dce0ff99]"

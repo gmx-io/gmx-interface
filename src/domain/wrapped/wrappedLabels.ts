@@ -39,6 +39,8 @@ export function getTribeLabel(tribe: WrappedTribe) {
       return t`Gold Bug`;
     case "rwaExplorer":
       return t`RWA Explorer`;
+    case "blueChipper":
+      return t`Blue Chipper`;
   }
 }
 

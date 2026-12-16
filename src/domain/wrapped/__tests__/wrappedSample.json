@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 6,
   "year": 2026,
   "address": "0x0000000000000000000000000000000000000001",
   "population": "evm",
@@ -276,9 +276,9 @@
     },
     "tribe": {
       "show": true,
-      "tribe": "goldBug",
-      "shareBps": 3800,
-      "options": ["goldBug", "ethMaxi", "btcMaxi", "altHunter"]
+      "tribe": "blueChipper",
+      "shareBps": 8100,
+      "options": ["blueChipper", "ethMaxi", "btcMaxi", "goldBug"]
     },
     "summary": {
       "show": true,
@@ -287,7 +287,7 @@
       "daysActive": 147,
       "longestStreakDays": 23,
       "traderType": "nightOwl",
-      "tribe": "goldBug",
+      "tribe": "blueChipper",
       "topRank": {
         "by": "volume",
         "topBps": 400
