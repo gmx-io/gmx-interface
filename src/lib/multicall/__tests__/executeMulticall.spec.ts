@@ -5,6 +5,7 @@ import { ARBITRUM } from "config/chains";
 import { executeMulticall } from "../executeMulticall";
 import { executeMulticallMainThread } from "../executeMulticallMainThread";
 import { executeMulticallWorker } from "../executeMulticallWorker";
+import { MulticallBatchError } from "../MulticallBatchError";
 import type { MulticallRequestConfig } from "../types";
 
 vi.mock("../executeMulticallMainThread", () => ({ executeMulticallMainThread: vi.fn() }));
@@ -46,6 +47,7 @@ it("settles requests independently when one RPC batch fails TRD-336", async () =
       expect(failed).toMatchObject({
         reason: { name: "MulticallBatchError", cause: attempt === 0 ? cause : undefined },
       });
+      expect((failed as PromiseRejectedResult).reason).toBeInstanceOf(MulticallBatchError);
     }
     expect(result[2]).toMatchObject({ value: { success: true, data: { token: { supply: { returnValues: [7n] } } } } });
   }

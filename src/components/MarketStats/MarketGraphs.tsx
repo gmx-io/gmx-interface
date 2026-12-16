@@ -104,11 +104,8 @@ export function MarketGraphs({
 
   const { chainId, srcChainId } = useChainId();
 
-  const {
-    marketsTokensApyData,
-    glvApyInfoData,
-    error: apyError,
-  } = useGmMarketsApy(chainId, srcChainId, { period: timeRange });
+  const apyRequest = useGmMarketsApy(chainId, srcChainId, { period: timeRange });
+  const { marketsTokensApyData, glvApyInfoData } = apyRequest;
 
   const { marketTokensData, error: marketTokensError } = useMarketTokensData(chainId, srcChainId, {
     isDeposit: true,
@@ -153,7 +150,7 @@ export function MarketGraphs({
     priceRequest,
     aprRequest,
     isPerformanceLoading,
-    isApyLoading: (isGlv ? glvApyInfoData : marketsTokensApyData) === undefined && apyError === undefined,
+    apyRequest,
   });
 
   const isMobile = usePoolsIsMobilePage();

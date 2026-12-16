@@ -12,7 +12,7 @@ export const MARKET_GRAPHS_TYPES = ["performance", "price", "feeApr"] as const;
 
 export type MarketGraphType = (typeof MARKET_GRAPHS_TYPES)[number];
 
-type GraphHistoryRequest = { isLoading: boolean; error?: unknown };
+type GraphHistoryRequest<Data extends string> = Record<Data, unknown> & { isLoading: boolean; error?: unknown };
 
 export function getMarketGraphRequestState({
   marketGraphType,
@@ -21,7 +21,7 @@ export function getMarketGraphRequestState({
   marketTokensError,
   isPriceInvalid,
   isPerformanceLoading,
-  isApyLoading,
+  apyRequest,
   performanceRequest,
   priceRequest,
   aprRequest,
@@ -32,10 +32,10 @@ export function getMarketGraphRequestState({
   marketTokensError: Error | undefined;
   isPriceInvalid: boolean | undefined;
   isPerformanceLoading: boolean;
-  isApyLoading: boolean;
-  performanceRequest: GraphHistoryRequest;
-  priceRequest: GraphHistoryRequest;
-  aprRequest: GraphHistoryRequest;
+  apyRequest: { glvApyInfoData: unknown; marketsTokensApyData?: unknown; error: unknown };
+  performanceRequest: GraphHistoryRequest<"performanceSnapshots">;
+  priceRequest: GraphHistoryRequest<"priceSnapshots">;
+  aprRequest: GraphHistoryRequest<"aprSnapshots">;
 }) {
   const isTokenLoading = !isGlv && !hasMarketTokensData && !marketTokensError;
   let hiddenState: "empty" | "error" | undefined;
@@ -43,6 +43,8 @@ export function getMarketGraphRequestState({
     if (isPriceInvalid === undefined) hiddenState = "error";
     else if (isPriceInvalid) hiddenState = "empty";
   }
+  const apyData = isGlv ? apyRequest.glvApyInfoData : apyRequest.marketsTokensApyData;
+  const isApyLoading = apyData === undefined && apyRequest.error === undefined;
   const isValueLoading =
     !hiddenState &&
     (isTokenLoading ||

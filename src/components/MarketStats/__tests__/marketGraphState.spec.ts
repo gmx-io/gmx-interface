@@ -11,10 +11,10 @@ it("shows the pool chart loading and error states until history is available TRD
     marketTokensError: undefined,
     isPriceInvalid: undefined,
     isPerformanceLoading: false,
-    isApyLoading: true,
-    performanceRequest: { isLoading: false },
-    priceRequest: { isLoading: false },
-    aprRequest: { isLoading: false },
+    apyRequest: { glvApyInfoData: undefined, marketsTokensApyData: undefined, error: undefined as unknown },
+    performanceRequest: { performanceSnapshots: undefined, isLoading: false },
+    priceRequest: { priceSnapshots: undefined, isLoading: false },
+    aprRequest: { aprSnapshots: undefined, isLoading: false },
   };
   const error = new Error("RPC failed");
   const ready = { ...pending, hasMarketTokensData: true, isPriceInvalid: false };
@@ -30,20 +30,33 @@ it("shows the pool chart loading and error states until history is available TRD
   const glv = { ...pending, isGlv: true, isPriceInvalid: false };
   expect(getMarketGraphRequestState(glv)).toEqual(visible);
   expect(getMarketGraphRequestState({ ...glv, marketGraphType: "performance" })).toEqual(visible);
-  expect(getMarketGraphRequestState({ ...glv, marketGraphType: "feeApr" }).isValueLoading).toBe(true);
-  expect(getMarketGraphRequestState({ ...glv, marketGraphType: "feeApr", isApyLoading: false })).toEqual(visible);
+  for (const [isGlv, apy, isValueLoading] of [
+    [true, {}, true],
+    [true, { marketsTokensApyData: {} }, true],
+    [true, { glvApyInfoData: {} }, false],
+    [true, { error }, false],
+    [false, { glvApyInfoData: {} }, true],
+    [false, { marketsTokensApyData: {} }, false],
+  ] as const) {
+    const apyRequest = { ...pending.apyRequest, ...apy };
+    expect(getMarketGraphRequestState({ ...ready, isGlv, marketGraphType: "feeApr", apyRequest })).toEqual({
+      chart,
+      isValueLoading,
+    });
+  }
   for (const [marketGraphType, history] of [
     ["performance", "performanceRequest"],
     ["price", "priceRequest"],
     ["feeApr", "aprRequest"],
   ] as const) {
-    const input = { ...ready, marketGraphType, isPerformanceLoading: true, isApyLoading: false };
+    const apyRequest = { ...pending.apyRequest, marketsTokensApyData: {} };
+    const input = { ...ready, marketGraphType, isPerformanceLoading: true, apyRequest };
     expect(getMarketGraphRequestState(input).isValueLoading).toBe(marketGraphType === "performance");
-    expect(getMarketGraphRequestState({ ...input, [history]: { isLoading: true } }).chart).toEqual({
+    expect(getMarketGraphRequestState({ ...input, [history]: { ...input[history], isLoading: true } }).chart).toEqual({
       ...chart,
       isLoading: true,
     });
-    expect(getMarketGraphRequestState({ ...input, [history]: { isLoading: false, error } }).chart).toEqual({
+    expect(getMarketGraphRequestState({ ...input, [history]: { ...input[history], error } }).chart).toEqual({
       ...chart,
       hasError: true,
     });
