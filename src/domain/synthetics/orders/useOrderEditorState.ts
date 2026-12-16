@@ -1,10 +1,11 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "react-use";
 
-import type { NetworkId, SourceChainId } from "config/chains";
+import { isSolanaNetwork, type NetworkId, type SourceChainId } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import type { CloseSizeInputValue } from "domain/synthetics/trade/useCloseSizeInput";
+import { getPositionCloseSizeDeltaUsdForDisplay } from "domain/tpsl/utils";
 import { BN_ZERO, getBasisPoints, MaxUint256, parseValue } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { getAddressKey, isSameAddress } from "sdk/utils/address";
@@ -15,6 +16,7 @@ import {
   isStopIncreaseOrderType,
   isStopLossOrderType,
   isSwapOrderType,
+  isTriggerDecreaseOrderType,
 } from "sdk/utils/orders";
 import { applySlippageToPrice } from "sdk/utils/trade";
 
@@ -164,11 +166,26 @@ export function useOrderEditorState(
     () => draft !== undefined && currentDraft.current === draft && liveSession.current === draft.session,
     [draft]
   );
-  const beginInitialization = useCallback(() => {
-    if (!draft?.hasOrder || !isCurrentDraft() || draft.initialized) return false;
-    draft.initialized = true;
-    return true;
-  }, [draft, isCurrentDraft]);
+  const beginInitialization = useCallback(
+    (positionSizeUsd: bigint | undefined) => {
+      if (!draft?.hasOrder || !isCurrentDraft() || draft.initialized) return false;
+      draft.initialized = true;
+      if (isSolanaNetwork(networkId) && positionOrder && isTriggerDecreaseOrderType(positionOrder.orderType)) {
+        const size = positionOrder.sizeDeltaUsd;
+        if (size === MaxUint256) {
+          setCloseSizeValue({ kind: "percentage", percent: 100 });
+        } else {
+          const usd = getPositionCloseSizeDeltaUsdForDisplay(size, positionSizeUsd);
+          setCloseSizeValue({
+            kind: "usd",
+            usd: positionSizeUsd === undefined ? usd : bigMath.min(usd, positionSizeUsd),
+          });
+        }
+      }
+      return true;
+    },
+    [draft, isCurrentDraft, networkId, positionOrder]
+  );
   const changeCloseSize = useCallback(
     (value: CloseSizeInputValue) => {
       if (isCurrentDraft()) setCloseSizeValue(value);

@@ -51,7 +51,13 @@ import {
 const usd = (value: number) => expandDecimals(value, USD_DECIMALS);
 const POSITION_SIZE_USD = usd(2000);
 const oldOrder = { key: "0xold", orderType: OrderType.LimitDecrease, isLong: true } as PositionOrderInfo;
-const newOrder = { key: "0xnew", triggerPrice: usd(120) } as PositionOrderInfo;
+const newOrder = {
+  ...oldOrder,
+  key: "0xnew",
+  isLong: false,
+  triggerPrice: usd(120),
+  sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD,
+};
 
 const keepEntry = (entry: SidecarSlTpOrderEntry) => entry;
 
@@ -146,6 +152,23 @@ describe("useSidecarOrdersGroup carryOver", () => {
   });
 
   it.each([
+    ["same key", newOrder.key],
+    ["replacement key", "0xreplaced"],
+  ])("carries the typed price onto the refreshed full close with the %s TRD-306", (_, key) => {
+    const order = { ...newOrder, key, sizeDeltaUsd: usd(2500) };
+    const group = renderGroup(makeEntry({ price: "110", txnType: "update", order }), newPositionOrderEntries);
+    act(() => group.group.carryOver({ keepTypedPrice: true }));
+    expect(group.entries).toMatchObject([
+      {
+        price: { input: "110" },
+        txnType: "update",
+        order: { key: newOrder.key, sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD },
+        sizeUsd: { value: POSITION_SIZE_USD },
+      },
+    ]);
+  });
+
+  it.each([
     {
       name: "keeps a typed price as a full-position order after a switch to the other side",
       entry: makeEntry({ price: "105", txnType: "create" }),
@@ -166,11 +189,11 @@ describe("useSidecarOrdersGroup carryOver", () => {
       expected: { price: "120", txnType: null, orderKey: "0xnew", sizeUsd: POSITION_SIZE_USD },
     },
     {
-      name: "keeps the typed price when the same order refreshes its coverage",
-      entry: makeEntry({ price: "110", txnType: "update", order: { ...newOrder, sizeDeltaUsd: usd(2500) } }),
+      name: "does not transfer a typed price to the opposite side at the same trigger",
+      entry: makeEntry({ price: "110", txnType: "update", order: { ...oldOrder, triggerPrice: usd(120) } }),
       initialEntries: newPositionOrderEntries,
       keepTypedPrice: true,
-      expected: { price: "110", txnType: "update", orderKey: "0xnew", sizeUsd: POSITION_SIZE_USD },
+      expected: { price: "120", txnType: null, orderKey: "0xnew", sizeUsd: POSITION_SIZE_USD },
     },
     {
       name: "uses the confirmed price when the same order changes its trigger elsewhere",

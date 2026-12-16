@@ -124,7 +124,7 @@ import {
 } from "domain/synthetics/trade/utils/warnings";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { TokensRatioAndSlippage } from "domain/tokens";
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, getPositionCloseSizeDeltaUsdForDisplay } from "domain/tpsl/utils";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
@@ -857,7 +857,7 @@ export function OrderEditor(p: Props) {
 
   useEffect(
     function initValues() {
-      if (!beginInitialization()) return;
+      if (!beginInitialization(existingPosition?.sizeInUsd)) return;
 
       if (isSwapOrderType(p.order.orderType)) {
         const ratio = (p.order as SwapOrderInfo).triggerRatio as TokensRatioAndSlippage;
@@ -878,16 +878,6 @@ export function OrderEditor(p: Props) {
 
         if (!isTriggerDecrease) {
           setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
-        } else if (!isEvmNetwork) {
-          if (positionOrder.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
-            closeSize.setMaxCloseSize();
-          } else {
-            const size = getPositionCloseSizeDeltaUsdForDisplay(
-              positionOrder.sizeDeltaUsd ?? 0n,
-              existingPosition?.sizeInUsd
-            );
-            closeSize.setFromUsd(existingPosition ? bigMath.min(size, existingPosition.sizeInUsd) : size);
-          }
         }
         if (triggerPriceInputValue === "") {
           const price = openedTriggerPrice ?? positionOrder.triggerPrice ?? 0n;
@@ -905,10 +895,8 @@ export function OrderEditor(p: Props) {
       }
     },
     [
-      closeSize,
-      existingPosition,
+      existingPosition?.sizeInUsd,
       beginInitialization,
-      isEvmNetwork,
       isTriggerDecrease,
       openedTriggerPrice,
       p.order,

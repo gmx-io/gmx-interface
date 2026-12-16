@@ -92,7 +92,13 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
       const order = initialEntry.order;
       if (!order) return initialEntry;
 
-      const edited = entries.find((entry) => entry.order?.key === order.key && entry.txnType === "update");
+      const edited = entries.find(
+        (entry) =>
+          entry.txnType === "update" &&
+          entry.order &&
+          (entry.order.key === order.key ||
+            (entry.order.orderType === order.orderType && getOrderPositionKey(entry.order) === positionKey))
+      );
       if (
         edited?.order?.triggerPrice === order.triggerPrice &&
         edited?.price.input &&
