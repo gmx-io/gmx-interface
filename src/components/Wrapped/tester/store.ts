@@ -9,8 +9,6 @@ import type { BgStyle, BgTone } from "./storyBg";
 // a voice AI interface, a wave, the gradient changes colours, outside the card, slower") a slow glow in GMX colours
 // that travels around the card's edge
 export type CardEdge = "line" | "glow" | "beam";
-// 2026-12-14 design review ("carousel effect like here … but don't twist"): how the story moves between cards
-export type CardSwitch = "carousel" | "fade";
 
 export type WalletMode = "connected" | "disconnected";
 export type DataMode = "full" | "short" | "none" | "loading" | "error";
@@ -18,11 +16,15 @@ export type GuessMode = "max5" | "plain" | "all";
 export type EntryMode = "a" | "b";
 // Fix 5 (PM feedback 1, point 4): how the share window picks the tall or the wide image
 export type ShareChooser = "tabs" | "both";
-export type ShareFormat = "story" | "post";
+// 2026-12-15 team decision: two share formats, Story (9:16) and Square (1:1); the wide Post is gone
+export type ShareFormat = "story" | "square";
 // Fix 5, decision 2: the wide image follows each card's story layout (A) or keeps one split on every card (B)
 export type WideLayout = "story" | "split";
 // Fix 5, decision 3 + PM feedback 3 point 7: the guess score and the dare sit on the closing card (A) or get their own card (B)
 export type DareMode = "closing" | "card";
+// PM feedback 5 point 4: whose referral code the share uses, like the live position share (Tester only):
+// own = the trader's own code, used = the code they joined with, none = no code (the share window offers to make one)
+export type ReferralCase = "own" | "used" | "none";
 // PM feedback 2 point 3 + PM feedback 3 point 4: which tribe the made-up trader lands in (Tester only)
 export type TribeCase = "gold" | "ethMaxi" | "mix";
 // A trader whose volume is mostly BTC and ETH, with no coin at 60%+: a 7th tribe, "Blue Chipper" (A), or no tribe card (B)
@@ -43,6 +45,7 @@ export type TesterSettings = {
   shareChooser: ShareChooser;
   wideLayout: WideLayout;
   dare: DareMode;
+  referral: ReferralCase;
   tribeCase: TribeCase;
   mixTribe: MixTribe;
   bigWin: BigWin;
@@ -50,7 +53,6 @@ export type TesterSettings = {
   bgTone: BgTone;
   bgStyle: BgStyle;
   cardEdge: CardEdge;
-  cardSwitch: CardSwitch;
   // 2026-12-10 design review: "more darker color in the center bg where I have content" (Figma swatch #050B2E)
   centreShade: CentreShade;
   centreDark: boolean;
@@ -67,6 +69,8 @@ type State = {
   isSessionConnected: boolean;
   wish: { text: string; date: string } | null;
   isEntryDismissed: boolean;
+  // a code made in the share window (simulated, no transaction); cleared when the Tester case changes
+  createdReferralCode: string | null;
 };
 
 // Saved settings win over defaults, so the key changes when a pick becomes a default, to show it in browsers that
@@ -85,6 +89,7 @@ const DEFAULT_SETTINGS: TesterSettings = {
   shareChooser: "tabs",
   wideLayout: "story",
   dare: "closing",
+  referral: "own",
   tribeCase: "gold",
   mixTribe: "blueChip",
   // 2026-12-14 design review: "remove this proposal" (05b Biggest win), off by default; the Tester switch stays
@@ -95,7 +100,6 @@ const DEFAULT_SETTINGS: TesterSettings = {
   bgStyle: "experiment",
   // 2026-12-11 design review picked B · blue glow; 2026-12-14 asked for C · moving glow
   cardEdge: "beam",
-  cardSwitch: "carousel",
   // 2026-12-10 later: design review removed the two blurred ovals in Figma ("remove it everywhere"); the Tester switch stays
   centreDark: false,
   // 2026-12-10 design review picked A: the palette navy centre (Deep Cobalt -> Midnight Ink)
@@ -257,6 +261,7 @@ let state: State = {
   isSessionConnected: false,
   wish: readRaw(WISH_KEY, null),
   isEntryDismissed: readRaw(ENTRY_KEY, false),
+  createdReferralCode: null,
 };
 
 const listeners = new Set<() => void>();
@@ -288,7 +293,10 @@ export const wrapped = {
   setSettings(next: Partial<TesterSettings>) {
     const settings = { ...state.settings, ...next };
     write(SETTINGS_KEY, settings);
-    setState({ settings });
+    setState(next.referral ? { settings, createdReferralCode: null } : { settings });
+  },
+  createReferralCode(code: string) {
+    setState({ createdReferralCode: code });
   },
   saveWish(text: string) {
     const wish = { text, date: "08 Dec 2026" };

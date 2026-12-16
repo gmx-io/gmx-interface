@@ -11,6 +11,8 @@ import type { CardBg } from "./storyBg";
 
 export const EXAMPLE_ADDRESS = "0x1234…cdef";
 export const EXAMPLE_REFERRAL_CODE = "GMXFRIEND";
+// the code the made-up trader joined with (Tester "Joined with a code")
+export const EXAMPLE_USED_REFERRAL_CODE = "TRADEWITHGMX";
 // Local time (PM feedback 2 point 1 + PM feedback 3 point 1): every hour and day in the story is the trader's own
 // time zone, like Spotify, so the note needs no "(UTC)". Dev note: trades stay in UTC; the app sends the browser's
 // time zone name and the backend counts Night Owl hours, days active, the day squares, the streak and this date in
@@ -37,6 +39,8 @@ export type Reveal = {
   usd?: boolean;
   line: string;
   comparison?: string;
+  // 2026-12-15 Figma (15): the comparison in the Tag look instead of the Chip
+  isComparisonTag?: boolean;
   visual?: Visual;
   // an icon over the answer besides the picture (06 Long vs short, 2026-12-14 design review: the bull or bear)
   icon?: Visual;
@@ -109,6 +113,8 @@ export type GuessCard = Base & {
   kind: "guess";
   guessKind: "slider" | "range" | "thisOrThat" | "oneOfFour";
   question: string;
+  // the question at 26 px, so a long second line still fits the card on every phone (05 Win rate)
+  isQuestionCompact?: boolean;
   // slider
   min?: number;
   max?: number;
@@ -154,6 +160,8 @@ export type ClosingCard = Base & {
   kind: "closing";
   typeName: string;
   glyph: GlyphName;
+  // a small line under the type (2026-12-15 Figma, Closing: "only 7% of GMX traders")
+  typeNote?: string;
   stats: { label: string; value: string; usd?: boolean }[];
 };
 
@@ -336,23 +344,24 @@ export function longestStreakRange(days: number[]) {
 }
 
 // ---------- Trader types and market tribes ----------
-export const TRADER_TYPES: { name: string; glyph: GlyphName; line: string }[] = [
-  { name: "Whale", glyph: "whale", line: "Your average position was $480K. The market felt every move." },
-  { name: "Sniper", glyph: "sniper", line: "71% of your trades closed in profit. You wait, then strike." },
-  { name: "Scalper", glyph: "scalper", line: "Your typical position lasted 14 minutes. Blink and you'd miss it." },
-  { name: "Diamond Hands", glyph: "diamond", line: "Your typical position stayed open 23 days. Nothing shakes you." },
-  // midnight to 6am in the trader's own time zone (see DATA_NOTE)
-  // 2026-12-14 Figma (14): the line breaks after "between"
-  { name: "Night Owl", glyph: "moon", line: "62% of your trades were between\nmidnight and 6am" },
-  {
-    name: "Contrarian",
-    glyph: "contrarian",
-    line: "68% of your volume went against the crowd. When they zig, you zag.",
-  },
-  // 2026-12-14 Figma (14; its ",  You" read as a new sentence)
-  { name: "Explorer", glyph: "flag", line: "You traded 23 markets, from BTC to gold. You saw most corners of GMX." },
+// 2026-12-15 Figma (14 answers): one short proof line each, shown in a chip under the type (Tourist keeps its two
+// sentences as a plain line: too long for a chip)
+export const TRADER_TYPES: { name: string; glyph: GlyphName; line: string; isLongLine?: boolean }[] = [
+  { name: "Whale", glyph: "whale", line: "Your average position was $480K" },
+  { name: "Sniper", glyph: "sniper", line: "71% of your trades closed in profit" },
+  { name: "Scalper", glyph: "scalper", line: "Your typical position lasted 14 minutes" },
+  { name: "Diamond Hands", glyph: "diamond", line: "Your typical position stayed open 23 days" },
+  // at night in the trader's own time zone (see DATA_NOTE)
+  { name: "Night Owl", glyph: "moon", line: "62% of your trades were at night" },
+  { name: "Contrarian", glyph: "contrarian", line: "68% of your volume bucked the crowd" },
+  { name: "Explorer", glyph: "flag", line: "You traded 23 markets, from BTC to gold" },
   { name: "Phoenix", glyph: "flame", line: "Down in May. Up by December." },
-  { name: "Tourist", glyph: "camera", line: "You came, you looked around. 2027 is the year to stay." },
+  {
+    name: "Tourist",
+    glyph: "camera",
+    line: "You came, you looked around.\n2027 is the year to stay.",
+    isLongLine: true,
+  },
 ];
 
 // Market tribes (card list, card 16: shown when a tribe's rule is met).
@@ -364,8 +373,10 @@ export const TRADER_TYPES: { name: string; glyph: GlyphName; line: string }[] = 
 // Without it (option B) that trader meets no rule and gets no tribe card.
 export type MarketTribe = { name: string; symbols: string[]; line: string; topMarket: string; isNew?: boolean };
 export const MARKET_TRIBES: MarketTribe[] = [
-  { name: "ETH Maxi", symbols: ["ETH"], line: "72% of your volume was on Ethereum", topMarket: "ETH/USD" },
-  { name: "BTC Maxi", symbols: ["BTC"], line: "64% of your volume was leveraging Bitcoin", topMarket: "BTC/USD" },
+  // 2026-12-15 Figma (16): a line that names the top market is the chip itself, with no second "top market" chip.
+  // 2026-12-15 design review (picked A): chip lines short enough for one line on a 375 px phone (297 px of text)
+  { name: "ETH Maxi", symbols: ["ETH"], line: "72% of your volume was on ETH/USD", topMarket: "ETH/USD" },
+  { name: "BTC Maxi", symbols: ["BTC"], line: "64% of your volume was on BTC/USD", topMarket: "BTC/USD" },
   {
     name: "Blue Chipper",
     symbols: ["BTC", "ETH"],
@@ -377,36 +388,38 @@ export const MARKET_TRIBES: MarketTribe[] = [
   {
     name: "Alt Hunter",
     symbols: ["SOL", "ARB", "WIF"],
-    line: "41% of your volume was beyond BTC and ETH",
+    line: "41% of your volume was on altcoins",
     topMarket: "SOL/USD",
   },
   {
     name: "Meme Lord",
     symbols: ["DOGE", "PEPE", "BONK"],
-    line: "35% of your volume was on meme markets.",
+    line: "35% of your volume was on memecoins",
     topMarket: "DOGE/USD",
   },
   {
     name: "Gold Bug",
     symbols: ["GOLD"],
-    line: "38% of your volume was on gold, the old-school safe haven asset.",
+    line: "38% of your volume was on GOLD/USD",
     topMarket: "GOLD/USD",
   },
   {
     name: "RWA Explorer",
     symbols: ["SPY", "GOLD"],
-    line: "44% of your volume was on GMX's stocks, indices, and metals perps",
+    line: "44% of your volume was on GMX's stocks",
     topMarket: "SPY/USD",
   },
 ];
 
 function tribeReveal(name: string, line?: string): Reveal {
   const tribe = MARKET_TRIBES.find((t) => t.name === name)!;
+  const shown = line ?? tribe.line;
   return {
     value: tribe.name,
     valueSize: "medium",
-    line: line ?? tribe.line,
-    comparison: `${tribe.topMarket} was your top market`,
+    // 2026-12-15 Figma (16, every tribe): the tribe's line is the chip, with no line over it and no "top market" chip
+    line: "",
+    comparison: shown,
     // 2026-12-14 design review (A · only my tribe): only your tribe's coins, not all the tiles
     picture: { kind: "tribe", symbols: tribe.symbols },
     layout: "pictureFirst",
@@ -422,9 +435,10 @@ const TRIBE_CASES: Record<TribeCase, { answer: string; options: string[] }> = {
 };
 
 // 2026-12-14 Figma (14 answers)
+// 2026-12-15 Figma (14 wrong pick): "Almost!" / "Your trades point to:"
 const TYPE_RESULTS: ResultCopy = {
   right: "Yes indeed!",
-  wrong: "Not a {guess} this year.\nYour trades point to a:",
+  wrong: "Almost!\nYour trades point to:",
 };
 
 // 2026-12-14 Figma (16 answers)
@@ -433,7 +447,11 @@ const TRIBE_RESULTS: ResultCopy = {
   wrong: "Not this time.\nYou picked {guess}.",
 };
 
-const traderLine = (name: string) => TRADER_TYPES.find((t) => t.name === name)!.line;
+// the trader type's proof: a chip, or a plain line when it is too long for one (Tourist)
+const traderProof = (name: string): Pick<Reveal, "line" | "comparison"> => {
+  const type = TRADER_TYPES.find((t) => t.name === name)!;
+  return type.isLongLine ? { line: type.line } : { line: "", comparison: type.line };
+};
 const tribeLine = (name: string) => MARKET_TRIBES.find((t) => t.name === name)!.line;
 
 function typeOption(name: string): GuessOption {
@@ -548,7 +566,9 @@ export const shareLeads = {
       [35, "Leaning bear"],
       [0, "Bear season, every season"],
     ]),
-  funding: (usd: number) => (usd > 0 ? "Funding paid off" : "Funding took its cut"),
+  // 2026-12-15 design review: no share image when funding cost you ("we don't need this share card"), so only the
+  // "paid you" headline is left; a funding cost shows on the 07 card but isn't offered as a share image
+  funding: () => "Funding paid off",
   tool: (toolId: string) =>
     ({
       "stop-loss": "Safety first",
@@ -556,7 +576,6 @@ export const shareLeads = {
       limit: "Patience pays",
       twap: "Slow and steady",
     })[toolId] ?? "Your go-to tool",
-  type: () => "Certified",
   age: (years: number) =>
     byRange(years, [
       [60, "Old soul, steady hands"],
@@ -598,22 +617,26 @@ function fullStory(): CardDraft[] {
       guessKind: "slider",
       tag: "Days active",
       // 2026-12-14 Figma (02 guess)
-      question: "Guess how many days you showed up to trade in 2026?",
+      // "in 2026?" stays together, as it breaks in Figma
+      question: "Guess how many days you showed up to trade in\u00A02026?",
       unit: "days",
       min: 0,
       max: DATA_DAY_INDEX + 1,
       answerNumber: activeDays,
-      sameAsRank: "days",
+      // 2026-12-15 Figma (02 answers): the comparison is a chip now; it stays on even when card 12 shows the days rank
+      // (it was always shown as the line before), so no sameAsRank here
       // 2026-12-14 Figma (02 answers): only the exact day count is "Spot on"; 118 for 121 is "So close!"
       results: {
         right: "Spot on.\nYou know your year.",
         close: "So close!\nYou said {guess}.",
         far: "You said {guess}.\nNot quite that often.",
       },
-      // Figma design, 2026-12-10: "121 Days", the comparison as the line, no ruler picture
+      // Figma design, 2026-12-10: "121 Days", no ruler picture
+      // 2026-12-15 Figma (02 answers): the comparison moved from the line into a chip under the number
       reveal: {
         value: `${activeDays} Days`,
-        line: "More days than 89% of GMX traders",
+        line: "",
+        comparison: "More days than 89% of GMX traders",
         shareLead: shareLeads.days(activeDays),
         layout: "valueFirst",
       },
@@ -634,7 +657,8 @@ function fullStory(): CardDraft[] {
       kind: "show",
       // Figma design, 2026-12-10: fire in the tag, "8 Days", no comparison chip
       tag: "🔥 Longest streak",
-      value: `${streak} Days`,
+      // 2026-12-15 Figma (04): "8 days" in lower case
+      value: `${streak} days`,
       countUp: true,
       line: "In a row, no days off",
       sameAsRank: "streak",
@@ -649,12 +673,16 @@ function fullStory(): CardDraft[] {
       tag: "Win rate",
       // 2026-12-14 design review (Figma 05 Win rate, "the whole win rate block changed"): asked as wins out of
       // every 10 trades, tiles 4 / 5 / 6 / 7+ (was 40–50%, 50–60%, 60–70%, 70% or more), the answer is the number
-      question: "Out of every 10 trades, how many closed in profit?",
+      // 2026-12-15 design review: the line breaks after "trades,"
+      question: "Out of every 10 trades,\nhow many closed in profit?",
+      // 2026-12-15 design review (picked A): 26 px, so "how many closed in profit?" stays on one line (30 px wraps it)
+      isQuestionCompact: true,
       options: [
         { id: "4", label: "4" },
         { id: "5", label: "5" },
         { id: "6", label: "6" },
-        { id: "7", label: "7+", spoken: "7 or more" },
+        // 2026-12-15 Figma (05 far answer): "You picked 7+" (was "7 or more")
+        { id: "7", label: "7+" },
       ],
       answerId: "5",
       hint: "Be honest. Only you see your guess.",
@@ -662,7 +690,9 @@ function fullStory(): CardDraft[] {
       results: {
         right: "That's right!",
         close: "Close!\nYou picked {guess}.",
-        farAbove: "A little optimistic. You picked {guess}",
+        // 2026-12-15 Figma (05 far answer): breaks after the first sentence
+        // copy check 2026-12-16: two sentences keep their periods, like "Close!\nYou picked 4."
+        farAbove: "A little optimistic.\nYou picked {guess}.",
       },
       reveal: {
         // 58% of trades closed in profit = 5 out of every 10
@@ -689,9 +719,10 @@ function fullStory(): CardDraft[] {
       ],
       answerId: "bull",
       // 2026-12-14 Figma (06 answers)
+      // 2026-12-15 design review (Figma 06 answer): the wrong line breaks after the comma
       results: {
         right: { bull: "Spot on.\nYou're a bull at heart.", bear: "Exactly right!\nEmbrace that bear." },
-        wrong: "You picked {guess}, but your trades say {answer}:",
+        wrong: "You picked {guess},\nbut your trades say {answer}:",
       },
       reveal: {
         value: "68% long",
@@ -709,7 +740,8 @@ function fullStory(): CardDraft[] {
       kind: "guess",
       guessKind: "thisOrThat",
       tag: "Funding",
-      question: "Did funding pay you or cost you?",
+      // 2026-12-15 Figma (07): the questions and leads break as drawn
+      question: "Did funding pay you\nor cost you?",
       options: [
         { id: "paid", label: "Paid me" },
         { id: "cost", label: "Cost me" },
@@ -717,12 +749,12 @@ function fullStory(): CardDraft[] {
       answerId: "paid",
       reveal: {
         value: "+$640",
-        shareLead: shareLeads.funding(640),
+        shareLead: shareLeads.funding(),
         usd: true,
         isGain: true,
         // Figma design, 2026-12-10: the plain version asks the question as its title, no months chart
         // 2026-12-14 Figma (07 Funding)
-        lead: "Did funding pay you to hold?",
+        lead: "Did funding pay you\nto hold?",
         line: "earned by being on the less crowded side.",
         layout: "valueFirst",
       },
@@ -732,13 +764,16 @@ function fullStory(): CardDraft[] {
       no: 8,
       kind: "show",
       tag: "Market balancer",
-      // Figma design, 2026-12-10: one sentence in two steps, no seesaw picture and no chip. 2026-12-14 the
-      // Figma (08 · Market balancer): the number first, then Title 20 lines ("You balanced the market / … / and earned")
+      // Figma design, 2026-12-10: no seesaw picture and no chip
+      // 2026-12-15 Figma (08): the count is the lead, then "+$90" with a Title 20 line 12 px under it
       isTagless: true,
-      value: "37 times",
-      line: "you took the side the market needed.",
+      lead: "37 times you took the side the market needed.",
+      value: `+${formatUsdShort(90)}`,
+      usd: true,
+      isGain: true,
+      valueSize: "medium",
+      line: "is how much GMX paid you for balancing the pools.",
       isLineTitle: true,
-      then: { lead: "For balancing the pools, GMX paid you:", leadSize: "tiny", value: "$90", usd: true, isGain: true },
       layout: "valueFirst",
     },
     {
@@ -748,19 +783,21 @@ function fullStory(): CardDraft[] {
       guessKind: "oneOfFour",
       tag: "Toolkit",
       // 2026-12-14 Figma (09 guess + answers)
-      question: "Which tool did you reach for most?",
+      question: "Which tool\ndid you reach for most?",
       options: TOOL_OPTIONS,
       answerId: "stop-loss",
       results: {
         right: "Correct!",
-        wrong: "Not quite. You picked {guess}, but your go-to tool was:",
+        // 2026-12-15 Figma (09 wrong pick)
+        wrong: "Not quite.\nYour go-to tool was:",
       },
       reveal: {
         value: "Stop-loss",
         shareLead: shareLeads.tool("stop-loss"),
         valueSize: "medium",
-        line: "On 72% of your trades",
-        comparison: "Plus 312 limits and 14 TWAPs",
+        // 2026-12-15 Figma (09 answers): the share is the chip; the second chip (other tools) is gone
+        line: "",
+        comparison: "On 72% of your trades",
         // PM, 2026-12-11: the trader picks a tool, the answer gives the numbers (option A, picked in design review).
         // The answer looks like every other answer card and never repeats the question: no tiles, no "?"
         lead: "Your go-to tool",
@@ -778,7 +815,7 @@ function fullStory(): CardDraft[] {
       isGain: true,
       isTagless: true,
       // 2026-12-14 Figma (10): a lead names the card, no line; the note is a tip over "Share my code"
-      lead: "Your referral code saved you:",
+      lead: "Your referral code\nsaved you:",
       line: "",
       action: "shareCode",
       layout: "valueFirst",
@@ -792,22 +829,12 @@ function fullStory(): CardDraft[] {
       rank: 1284,
       outOf: ALL_TRADERS,
       // Figma design, 2026-12-10: "Top 2%" as the big number, the ladder under the line
-      // 2026-12-14 Figma (11): the line says the rank in words, "1 in 50" from the same Top 2%
-      line: `Only 1 in ${Math.round(100 / Math.ceil((1284 / ALL_TRADERS) * 100))} GMX traders did more volume than you`,
+      // 2026-12-14 Figma (11): the line says the rank in words, "1 in 50" from the same Top 2%; it breaks after
+      // "traders" (2026-12-15 Figma)
+      line: `Only 1 in ${Math.round(100 / Math.ceil((1284 / ALL_TRADERS) * 100))} GMX traders\ndid more volume than you`,
       comparison: "Top 2%",
     },
-    {
-      id: "rank-days",
-      no: 12,
-      kind: "rank",
-      rankOf: "days",
-      tag: "Rank by days active",
-      rank: 7525,
-      outOf: ALL_TRADERS,
-      // Figma design, 2026-12-10: "Top 11%" as the big number, no picture
-      line: "by days active",
-      comparison: "Top 11%",
-    },
+    // 12 Rank by days active: taken out of the story (2026-12-15 Figma: the frame is faded out)
     {
       id: "share",
       no: 13,
@@ -819,7 +846,7 @@ function fullStory(): CardDraft[] {
       leadSize: "small",
       isLeadSoft: true,
       value: "0.8%",
-      line: "of all GMX volume was yours!",
+      line: "of all GMX volume\nwas yours!",
       isLineBig: true,
       picture: { kind: "share", squares: 8, label: "You · 0.8%" },
       layout: "pictureFirst",
@@ -831,16 +858,17 @@ function fullStory(): CardDraft[] {
       guessKind: "oneOfFour",
       tag: "Trader type",
       // 2026-12-14 Figma (14)
-      question: "What kind of trader were you in 2026?",
+      question: "What kind of trader\nwere you in 2026?",
       results: TYPE_RESULTS,
       options: typeOptions("Night Owl", ["Scalper", "Night Owl", "Phoenix", "Contrarian"]),
       answerId: "Night Owl",
       reveal: {
         value: "Night Owl",
         valueSize: "medium",
-        shareLead: shareLeads.type(),
-        line: traderLine("Night Owl"),
-        comparison: "Only 7% of GMX traders are Night Owls",
+        // no share headline and no tag: the type's name and picture say it, like 16 Market tribe (design review, 2026-12-15)
+        isTagless: true,
+        // 2026-12-15 Figma (14 answers): the proof line is the chip (the "Only 7% … Night Owls" chip is gone)
+        ...traderProof("Night Owl"),
         visual: { type: "glyph", glyph: "moon" },
         layout: "center",
       },
@@ -856,8 +884,9 @@ function fullStory(): CardDraft[] {
       results: {
         right: "Exactly right!",
         close: "Close! You said {guess}.",
-        farBelow: "You said {guess}, but your trades are a lot more grown-up:",
-        farAbove: "You said {guess}, but your trades are a lot younger:",
+        // 2026-12-15 Figma (15 far answer): no "You said …" part
+        farBelow: "Your trades are a lot more grown-up:",
+        farAbove: "Your trades are a lot younger:",
       },
       unit: "years",
       min: 18,
@@ -866,7 +895,10 @@ function fullStory(): CardDraft[] {
       reveal: {
         value: "62",
         shareLead: shareLeads.age(62),
-        line: "You trade like a pension fund",
+        // 2026-12-15 Figma (15 answers): the line is a tag under the number
+        line: "",
+        comparison: "You trade like a pension fund",
+        isComparisonTag: true,
         // 2026-12-10 Figma design: no ruler under the answer
         layout: "valueFirst",
       },
@@ -877,15 +909,17 @@ function fullStory(): CardDraft[] {
       kind: "guess",
       guessKind: "oneOfFour",
       tag: "Market tribe",
-      // 2026-12-14 Figma (16)
-      question: "Find your tribe: where did most of your volume go?",
+      // 2026-12-15 Figma (16 guess)
+      question: "What's your trading tribe?",
       results: TRIBE_RESULTS,
       options: [tribeOption("BTC Maxi"), tribeOption("ETH Maxi"), tribeOption("Meme Lord"), tribeOption("Gold Bug")],
       answerId: "Gold Bug",
       reveal: {
         value: "Gold Bug",
         valueSize: "medium",
-        line: tribeLine("Gold Bug"),
+        // 2026-12-15 Figma (16 answer): the line names the market, so it is the chip
+        line: "",
+        comparison: tribeLine("Gold Bug"),
         picture: { kind: "tribe", symbols: ["GOLD"] },
         layout: "pictureFirst",
         isTagless: true,
@@ -899,10 +933,11 @@ function fullStory(): CardDraft[] {
       tag: "My 2026 on GMX",
       typeName: "Night Owl",
       glyph: "moon",
+      // 2026-12-15 Figma (Closing): the big trader picture, the type, how rare it is, then two tiles (no volume rank)
+      typeNote: "only 7% of GMX traders",
       stats: [
         { label: "Volume", value: formatUsdShort(volume), usd: true },
         { label: "Trades", value: formatCount(trades) },
-        { label: "Volume rank", value: "Top 2%" },
       ],
     },
   ];
@@ -943,16 +978,17 @@ function shortStory(): CardDraft[] {
       guessKind: "oneOfFour",
       tag: "Trader type",
       // 2026-12-14 Figma (14)
-      question: "What kind of trader were you in 2026?",
+      question: "What kind of trader\nwere you in 2026?",
       results: TYPE_RESULTS,
       options: typeOptions("Tourist", ["Tourist", "Sniper", "Phoenix", "Night Owl"]),
       answerId: "Tourist",
       reveal: {
         value: "Tourist",
-        shareLead: shareLeads.type(),
+        // no share headline and no tag: the type's name and picture say it, like 16 Market tribe (design review, 2026-12-15)
+        isTagless: true,
         valueSize: "medium",
-        line: traderLine("Tourist"),
-        comparison: "1 of 9 trader types",
+        // 2026-12-15 Figma (14 Tourist): its two sentences as a plain line, no chip
+        ...traderProof("Tourist"),
         visual: { type: "glyph", glyph: "camera" },
         layout: "center",
       },
@@ -964,8 +1000,8 @@ function shortStory(): CardDraft[] {
       guessKind: "oneOfFour",
       isObvious: true,
       tag: "Market tribe",
-      // 2026-12-14 Figma (16)
-      question: "Find your tribe: where did most of your volume go?",
+      // 2026-12-15 Figma (16 guess)
+      question: "What's your trading tribe?",
       results: TRIBE_RESULTS,
       options: [tribeOption("BTC Maxi"), tribeOption("ETH Maxi"), tribeOption("Meme Lord"), tribeOption("Gold Bug")],
       answerId: "ETH Maxi",
@@ -995,6 +1031,32 @@ function shortStory(): CardDraft[] {
 }
 
 const COMPARISON_CARDS = new Set([1, 2, 4, 5]);
+
+// 2026-12-16 PM feedback 6.1: the "Create your code" box comes filled in with a code made from the trader's type
+// (Night Owl → NIGHTOWL), so one tap makes them a referrer. Dev note: check it's free (the app's code-taken check) and
+// add a number when it isn't (NIGHTOWL7).
+export function suggestReferralCode(cards: StoryCard[]) {
+  const closing = cards.find((card) => card.kind === "closing");
+  const name = closing?.kind === "closing" ? closing.typeName : "";
+  return name
+    .toUpperCase()
+    .replace(/[^A-Z0-9_]/g, "")
+    .slice(0, 20);
+}
+
+// 2026-12-16 PM feedback 6.5: the X / Telegram post comes written, with who the trader is: their type and, when it's a
+// brag, their volume rank ("Top 2%"). design call: the rank goes in only for the top 10%
+export type PostFacts = { typeName?: string; volumeTop?: number };
+
+export function getPostFacts(cards: StoryCard[]): PostFacts {
+  const closing = cards.find((card) => card.kind === "closing");
+  const rank = cards.find((card): card is RankCard => card.kind === "rank" && card.rankOf === "volume");
+  const top = Number(rank?.comparison.match(/^Top (\d+)%$/)?.[1]);
+  return {
+    typeName: closing?.kind === "closing" ? closing.typeName : undefined,
+    volumeTop: top > 0 && top <= 10 ? top : undefined,
+  };
+}
 
 export function buildStory(
   settings: Pick<TesterSettings, "guesses" | "comparisons" | "dare" | "tribeCase" | "mixTribe" | "bigWin" | "endCard">,

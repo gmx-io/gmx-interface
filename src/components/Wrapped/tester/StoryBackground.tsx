@@ -70,43 +70,25 @@ export function paintCentreShade(ctx: CanvasRenderingContext2D, width: number, h
   ctx.restore();
 }
 
-// 2026-12-14 design review "switch faster between steps": 400 ms (was 800 ms)
-const BG_FADE_MS = 400;
-// carousel: how often the main card's moving background is copied for its faint copy (the one that leaves on a turn)
-const RING_FRAME_EVERY_MS = 500;
-
-// 2026-12-14 carousel, design review: "when the main card goes down I see for a second very hard color switching". Every faint
-// card shows its own card's background (it showed one shared picture of the main card, which switched to the next
-// card's colours mid-move). `looks` are drawn ahead as stills; while a story card is in the middle (`frameKey`) its
-// live frame is copied now and then, so the copy that leaves carries the frame it left on.
-export type RingPictures = {
-  looks: { key: string; bg: CardBg }[];
-  frameKey?: string;
-  // the card is swinging in from the side (its faint copy showed its own colours, so its look switches at once)
-  isTurning?: boolean;
-  onPicture: (key: string, url: string) => void;
-};
-
+// 2026-12-14 design review "switch faster between steps": 400 ms (was 800 ms). 2026-12-15 design review ("bg image
+// change really bad (sharp)"): the card still switches in 250 ms, but the background now drifts over to the next look
+// in 1.2 s behind it (a quick tap again starts from the half-faded frame, so it never jumps)
+const BG_FADE_MS = 1200;
 export function StoryBackground({
   bg,
   isPaused,
   backdropRef,
   isCentreDark,
   centreShade = "off",
-  onSnapshot,
   onReady,
-  ring,
 }: {
   bg: CardBg;
   isPaused: boolean;
   backdropRef?: RefObject<HTMLDivElement>;
   isCentreDark?: boolean;
   centreShade?: CentreShade;
-  // 2026-12-14 carousel: a picture of the current frame, for the faint cards beside the main one
-  onSnapshot?: (url: string) => void;
   // 2026-12-14 preload: the first frame is drawn (the story's first screen waits for it, preload.ts)
   onReady?: () => void;
-  ring?: RingPictures;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const workerRef = useRef<Worker | null>(null);
@@ -115,12 +97,8 @@ export function StoryBackground({
   // shot mode: the frame as a picture (Figma can't read a canvas drawn by a worker)
   const [snapshot, setSnapshot] = useState<string | null>(null);
   const isStill = usePrefersReducedMotion();
-  const onSnapshotRef = useRef(onSnapshot);
-  onSnapshotRef.current = onSnapshot;
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
-  const ringRef = useRef(ring);
-  ringRef.current = ring;
 
   // canvases are made here (not in JSX) because a canvas can be handed to a worker only once
   useEffect(() => {
@@ -149,27 +127,7 @@ export function StoryBackground({
         reader.onload = () => resolve(String(reader.result));
         reader.readAsDataURL(blob);
       });
-    worker.onmessage = (event: MessageEvent<{ type: string; blob?: Blob; mirrorBlob?: Blob; key?: string }>) => {
-      if (event.data.type === "picture" && event.data.blob && event.data.key) {
-        const { blob, key } = event.data;
-        // shot mode keeps pictures as data URLs (Figma reads those); otherwise a blob URL, decoded before it's handed
-        // over, so a card that switches to it shows it on the very next frame
-        if (isStillShot) {
-          void toDataUrl(blob).then((url) => ringRef.current?.onPicture(key, url));
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.src = url;
-        img
-          .decode()
-          .catch(() => undefined)
-          .then(() => {
-            if (ringRef.current) ringRef.current.onPicture(key, url);
-            else URL.revokeObjectURL(url);
-          });
-        return;
-      }
+    worker.onmessage = (event: MessageEvent<{ type: string; blob?: Blob; mirrorBlob?: Blob }>) => {
       if (event.data.type === "ready") {
         setHasFrame(true);
         // the worker's frame reaches the screen a frame or two after its message: wait for it, so the first screen
@@ -184,7 +142,6 @@ export function StoryBackground({
         const { blob, mirrorBlob } = event.data;
         void toDataUrl(blob).then((url) => {
           setSnapshot(url);
-          onSnapshotRef.current?.(url);
           canvas.style.display = "none";
         });
         if (mirrorBlob && backdrop && mirrorCanvas) {
@@ -250,8 +207,6 @@ export function StoryBackground({
     const isNewLook = lastBg.current !== null && lastBg.current !== bg;
     lastBg.current = bg;
     const fadeMs = isNewLook && !isStillShot ? BG_FADE_MS : 0;
-    const frameKey = ringRef.current?.frameKey;
-    const cut = Boolean(ringRef.current?.isTurning);
     workerRef.current.postMessage({
       type: "start",
       bg,
@@ -260,28 +215,8 @@ export function StoryBackground({
       isStill,
       scale,
       fadeMs,
-      // carousel turn: the card flies in from the side in its own colours (its faint copy showed them), so its look
-      // switches at once; only the blurred backdrop behind it fades
-      cut,
-      frameKey,
-      framesEveryMs: frameKey && !isStill && !isStillShot ? RING_FRAME_EVERY_MS : 0,
     });
   }, [bg, size, isStill]);
-
-  // carousel: every card's look as a still, at the card's size (each is drawn once; the worker skips ones it has sent).
-  // They start a second after the first frame, so the opening screen's background never waits for them.
-  const ringLooks = ring?.looks;
-  useEffect(() => {
-    const worker = workerRef.current;
-    if (!size || !worker || !hasFrame || !ringLooks?.length) return;
-    // the worker uses the scale only for the Experiment style, as for the main card
-    const scale = Math.min(2, window.devicePixelRatio || 1);
-    const timer = window.setTimeout(
-      () => worker.postMessage({ type: "stills", looks: ringLooks, width: size.width, height: size.height, scale }),
-      isStillShot ? 0 : 1000
-    );
-    return () => window.clearTimeout(timer);
-  }, [ringLooks, size, hasFrame]);
 
   useEffect(() => {
     workerRef.current?.postMessage({ type: isPaused ? "pause" : "resume" });

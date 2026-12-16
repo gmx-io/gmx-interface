@@ -2,7 +2,7 @@
 // User pick A (2026-12-09): pixel squares, like the rank steps. Every square stands for something
 // (a trade, a day, 1% of trades…); a short caption says what when the picture alone doesn't.
 import cx from "classnames";
-import { useContext, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { usePrefersReducedMotion } from "lib/usePrefersReducedMotion";
@@ -10,12 +10,14 @@ import { usePrefersReducedMotion } from "lib/usePrefersReducedMotion";
 import TokenIcon from "components/TokenIcon/TokenIcon";
 
 import { formatCount } from "./format";
-import { HoldContext } from "./parts";
+import { useYouLabel } from "./myForm";
 
 // Pictures are drawn on the text column of a 390 px phone (342 wide) and scale to the column
 const W = 342;
 const INK = "#FAFAFA";
 const DARK = "#12141B";
+// 2026-12-15 Figma (11, 13): your own squares are blue, the rest stay white
+const YOU_BLUE = "#758CF4";
 
 export type Picture =
   | { kind: "months"; up: number[]; down?: number[]; caption?: string; legend?: [string, string] }
@@ -50,6 +52,7 @@ function Cell({
   color = INK,
   animate,
   delay = 0,
+  sweepFrom,
 }: {
   x: number;
   y: number;
@@ -58,11 +61,16 @@ function Cell({
   color?: string;
   animate?: boolean;
   delay?: number;
+  // the colour the square starts in before it lights up (06 Long vs short), in place of the pop in
+  sweepFrom?: string;
 }) {
   const isFilled = look !== "line";
-  const pops = Boolean(animate) && isFilled;
+  const sweeps = Boolean(animate) && isFilled && Boolean(sweepFrom);
+  const pops = Boolean(animate) && isFilled && !sweeps;
   const style: CSSProperties = { transition: "fill-opacity 220ms ease-out, stroke-opacity 220ms ease-out" };
-  if (pops) Object.assign(style, { animationDelay: `${delay}ms`, transformBox: "fill-box", transformOrigin: "center" });
+  if (pops || sweeps)
+    Object.assign(style, { animationDelay: `${delay}ms`, transformBox: "fill-box", transformOrigin: "center" });
+  if (sweeps) Object.assign(style, { "--wrapped-from": sweepFrom });
   return (
     <rect
       x={x + 0.5}
@@ -75,7 +83,7 @@ function Cell({
       stroke={INK}
       strokeOpacity={isFilled ? 0 : 0.4}
       strokeWidth={1}
-      className={pops ? "wrapped-cell" : undefined}
+      className={sweeps ? "wrapped-sweep" : pops ? "wrapped-cell" : undefined}
       style={style}
     />
   );
@@ -143,9 +151,10 @@ type RankPictureProps = {
 function SidePill({ label, isOn, style }: { label: string; isOn: boolean; style: CSSProperties }) {
   return (
     <span className={cx("absolute transition-opacity", isOn ? "opacity-100" : "opacity-0")} style={style}>
+      {/* 2026-12-15 Figma (11, 13): the "You · …" label is the regular chip (was a small white pill) */}
       <span
         className={cx(
-          "block whitespace-nowrap rounded-full bg-[#FAFAFA] px-10 py-4 text-[12px] font-medium leading-[16px] text-[#12141B]",
+          "wrapped-label block whitespace-nowrap rounded-full px-[13.5px] py-[7.5px] text-[15px] font-medium leading-[20px] text-[#EEF0FF]",
           isOn && "wrapped-pop"
         )}
       >
@@ -166,6 +175,7 @@ function getStepIndex(topPct: number) {
 }
 
 export function RankSteps({ topPct, label, progress, isDone }: RankPictureProps) {
+  const you = useYouLabel();
   const rows = STEP_TOPS.length;
   const yourRow = getStepIndex(topPct);
   const rowsToLight = rows - yourRow;
@@ -192,12 +202,13 @@ export function RankSteps({ topPct, label, progress, isDone }: RankPictureProps)
               y={row * (STEP_CELL + STEP_GAP)}
               size={STEP_CELL}
               look={!isLit ? "line" : row === yourRow ? "lit" : "half"}
+              color={row === yourRow ? YOU_BLUE : undefined}
             />
           ));
         })}
       </svg>
       <SidePill
-        label={`You · ${label}`}
+        label={`${you} · ${label}`}
         isOn={isDone}
         style={{
           left: `${((rowWidth(yourRow) + 12) / W) * 100}%`,
@@ -215,13 +226,14 @@ const LINE_CELL = 14;
 const LINE_GAP = (W - LINE_SQUARES * LINE_CELL) / (LINE_SQUARES - 1);
 
 export function RankLine({ topPct, label, progress, isDone, ends }: RankPictureProps & { ends: [string, string] }) {
+  const you = useYouLabel();
   const yourIndex = Math.min(LINE_SQUARES - 1, Math.max(0, Math.round((1 - topPct / 100) * (LINE_SQUARES - 1))));
   const lit = Math.round(progress * (yourIndex + 1));
   const centerPct = ((yourIndex * (LINE_CELL + LINE_GAP) + LINE_CELL / 2) / W) * 100;
 
   return (
     <div className="flex w-full flex-col" aria-hidden>
-      <Pin centerPct={centerPct} label={`You · ${label}`} isOn={isDone} />
+      <Pin centerPct={centerPct} label={`${you} · ${label}`} isOn={isDone} />
       <svg viewBox={`0 0 ${W} ${LINE_CELL}`} className="block w-full">
         {Array.from({ length: LINE_SQUARES }, (_, i) => (
           <Cell
@@ -542,6 +554,10 @@ const SPLIT_COLS = 20;
 const SPLIT_ROWS = 5;
 const SPLIT_CELL = 14;
 const SPLIT_GAP = (W - SPLIT_COLS * SPLIT_CELL) / (SPLIT_COLS - 1);
+// 2026-12-15 design review ("add animation for these squares"): the bar shows all dark, then once it is in (the
+// picture comes in at 600 ms) the long side lights up square by square, column by column, each with a small pop
+const SPLIT_START = 800;
+const SPLIT_STEP = 14;
 
 function SplitBar({
   leftPct,
@@ -577,7 +593,8 @@ function SplitBar({
               look="lit"
               color={isLeft ? color : emptyColor}
               animate={animate && isLeft}
-              delay={150 + col * 35}
+              delay={SPLIT_START + i * SPLIT_STEP}
+              sweepFrom={emptyColor}
             />
           );
         })}
@@ -599,13 +616,12 @@ const sawX = (col: number) => 1 + col * SAW_STEP;
 function Seesaw({ animate }: { animate?: boolean }) {
   const reduced = usePrefersReducedMotion();
   const shouldMove = Boolean(animate) && !reduced;
-  const isHeld = useContext(HoldContext);
   const [isLevel, setIsLevel] = useState(!shouldMove);
   useEffect(() => {
-    if (!shouldMove || isHeld) return;
+    if (!shouldMove) return;
     const timer = window.setTimeout(() => setIsLevel(true), 900);
     return () => window.clearTimeout(timer);
-  }, [shouldMove, isHeld]);
+  }, [shouldMove]);
 
   const beamY = 3 * SAW_STEP;
   const pivotTop = beamY + SAW;
@@ -772,8 +788,11 @@ function ShareGrid({
     const row = SHARE_BLOCK.row + Math.floor(k / SHARE_BLOCK.width);
     yours.set(row * SHARE_COLS + SHARE_BLOCK.col + (k % SHARE_BLOCK.width), k);
   }
-  const pillLeft = (SHARE_BLOCK.col + SHARE_BLOCK.width) * SHARE_STEP + 8;
-  const pillTop = (SHARE_BLOCK.row + Math.ceil(squares / SHARE_BLOCK.width) / 2) * SHARE_STEP - SHARE_STEP / 2;
+  // 2026-12-15 design review ("align the pill properly", Figma 13): the chip sits 7 after your last square and is
+  // centred on your squares (it was half a square high and 10 away)
+  const blockRows = Math.ceil(squares / SHARE_BLOCK.width);
+  const pillLeft = (SHARE_BLOCK.col + SHARE_BLOCK.width - 1) * SHARE_STEP + SHARE_CELL + 7;
+  const pillTop = SHARE_BLOCK.row * SHARE_STEP + (blockRows * SHARE_STEP - (SHARE_STEP - SHARE_CELL)) / 2;
 
   return (
     <div className="flex w-full flex-col gap-8">
@@ -788,6 +807,7 @@ function ShareGrid({
                 y={Math.floor(i / SHARE_COLS) * SHARE_STEP}
                 size={SHARE_CELL}
                 look={k === undefined ? "faint" : "lit"}
+                color={k === undefined ? undefined : YOU_BLUE}
                 animate={animate && k !== undefined}
                 delay={500 + (k ?? 0) * 70}
               />

@@ -1,20 +1,24 @@
 // Wrapped prototype (design review only): the share window.
-// Fix 5 (PM feedback 1, point 4): every card shares as a tall story image (9:16) or a wide post image (today's GMX
-// share card shape). Tester A/B: A = Story / Post switch over one big preview, B = both previews side by side, tap one.
-// The buttons follow the format: an X or Telegram post shows the link preview, which is always the wide image.
+// Fix 5 (PM feedback 1, point 4): every card shares as a tall story image (9:16) or, since the 2026-12-15 team
+// decision (Figma 706:4169 Story, 706:4194 Square), a square image (1:1) in place of the wide post image.
+// Tester A/B: A = Story / Square switch over one big preview, B = both previews side by side, tap one.
+// The buttons follow the format: Story = the image buttons, Square = X, Telegram, the link and the image.
 import cx from "classnames";
 import { toBlob } from "html-to-image";
 import { QRCodeSVG } from "qrcode.react";
 import { forwardRef, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMedia } from "react-use";
 
+import { getReferralCodeLinkParam } from "domain/referrals/utils/referralCode";
 import { helperToast } from "lib/helperToast";
 import { useBreakpoints } from "lib/useBreakpoints";
 
+import { ColorfulBanner } from "components/ColorfulBanner/ColorfulBanner";
 import ToggleSwitch from "components/ToggleSwitch/ToggleSwitch";
 
 import CheckIcon from "img/ic_check.svg?react";
 import CopyStrokeIcon from "img/ic_copy_stroke.svg?react";
+import InfoIcon from "img/ic_info.svg?react";
 import ShareArrowOutlineIcon from "img/ic_share_arrow_outline.svg?react";
 import XIcon from "img/ic_x.svg?react";
 
@@ -34,24 +38,21 @@ import {
   ShowContent,
   WishThanksContent,
 } from "./contents";
-import { DATA_NOTE, EXAMPLE_REFERRAL_CODE, StoryCard } from "./data";
-import { NoteText, Spinner, WideContext } from "./parts";
-import { ShareFormat, useWrappedState } from "./store";
+import { EXAMPLE_REFERRAL_CODE, EXAMPLE_USED_REFERRAL_CODE, PostFacts, StoryCard } from "./data";
+import { cardToMyForm, MyFormContext } from "./myForm";
+import { FitBox, Spinner, ValueBoostContext } from "./parts";
+import { ReferralCodeBox } from "./ReferralCodeBox";
+import { ReferralCase, ShareFormat, useWrappedState } from "./store";
 import { paintCentreShade } from "./StoryBackground";
 import { CardBg, renderStill } from "./storyBg";
 
-// Story: drawn at 360×640, saved at 3× = 1080 × 1920. Post: drawn at 736×384 (the 460 × 240 share card shape),
-// saved at 1.25× = 920 × 480.
+// Story: drawn at 360×640, saved at 3× = 1080 × 1920. Square: drawn at 640×640, saved at 1.6875× = 1080 × 1080.
 const SIZE: Record<ShareFormat, { width: number; height: number; pixelRatio: number }> = {
   story: { width: 360, height: 640, pixelRatio: 3 },
-  post: { width: 736, height: 384, pixelRatio: 1.25 },
+  square: { width: 640, height: 640, pixelRatio: 1080 / 640 },
 };
 
-const FORMAT_LABEL: Record<ShareFormat, string> = { story: "Story", post: "Post" };
-const FORMAT_HINT: Record<ShareFormat, string> = {
-  story: "For stories · 1080 × 1920",
-  post: "For posts · your shared link shows this image",
-};
+const FORMAT_LABEL: Record<ShareFormat, string> = { story: "Story", square: "Square" };
 
 // A: the preview box keeps one height for both formats, so the switch never jumps
 const PREVIEW_HEIGHT = 300;
@@ -63,17 +64,24 @@ export function cardHasUsd(card: StoryCard) {
   return false;
 }
 
-function ShareContent({
-  card,
-  hideUsd,
-  wishText,
-  score,
-}: {
+type ShareContentProps = {
   card: StoryCard;
   hideUsd: boolean;
   wishText?: string;
   score?: GuessScore;
-}) {
+};
+
+// 2026-12-16 PM feedback 6.9: the share image speaks as the sharer ("62% of my trades were at night")
+function ShareContent({ card, ...props }: ShareContentProps) {
+  const myCard = useMemo(() => cardToMyForm(card), [card]);
+  return (
+    <MyFormContext.Provider value={true}>
+      <ShareContentBody card={myCard} {...props} />
+    </MyFormContext.Provider>
+  );
+}
+
+function ShareContentBody({ card, hideUsd, wishText, score }: ShareContentProps) {
   switch (card.kind) {
     case "show":
       return <ShowContent card={card} hideUsd={hideUsd} />;
@@ -109,33 +117,110 @@ function useStillUrl(bg: CardBg, width: number, height: number) {
 }
 
 // score: the guess score shown with the dare (closing card in option A, score card in option B)
-type ImageProps = {
+export type ImageProps = {
   card: StoryCard;
   bg: CardBg;
   hideUsd: boolean;
   wishText?: string;
-  referralCode: string;
+  referral: Referral;
   score?: GuessScore;
 };
 
-function ReferralCode({ code }: { code: string }) {
+// 2026-12-15 PM feedback 5 point 4 + design review "A · Like the position share": whose code the share carries, same
+// order as the live position share (useShareReferralCodeState): the trader's own code, else the code they joined with,
+// else none (the link just opens Wrapped and the image shows no code)
+type Referral = { code?: string };
+
+function getReferral(referralCase: ReferralCase, createdCode: string | null): Referral {
+  if (createdCode) return { code: createdCode };
+  if (referralCase === "own") return { code: EXAMPLE_REFERRAL_CODE };
+  if (referralCase === "used") return { code: EXAMPLE_USED_REFERRAL_CODE };
+  return {};
+}
+
+// 2026-12-15 PM feedback 5 + design review "Poster" (Figma "Share cards · Poster"): the card's own picture, the
+// brand row top-left on every card, the card's content fitted in the middle, a big QR with the sharer's referral link
+// and the code. No data note on the image.
+function referralLink(
+  code?: string,
+  score?: GuessScore,
+  shared?: { cardId: string; isUsdShown: boolean; typeName?: string }
+) {
+  const params = new URLSearchParams();
+  // 2026-12-16 PM feedback 6.6 + design review "A · Picture on top": the link opens on the card that was shared.
+  // Dev note: in the app the share saves its image under a short id (/wrapped/s/<id>); that page's link preview
+  // (og:image) is the same picture and the page shows it on top
+  if (shared) params.set("card", shared.cardId);
+  if (shared?.isUsdShown) params.set("usd", "1");
+  // 2026-12-16 PM feedback 6.7: the page names who shared it ("A Night Owl knew themselves 3 of 5")
+  if (shared?.typeName) params.set("type", shared.typeName);
+  if (code) params.set("ref", getReferralCodeLinkParam(code));
+  // the link carries the score, so the friend's page can say "They knew themselves 3 of 5"
+  if (score) params.set("score", `${score.known}-${score.total}`);
+  const query = params.toString();
+  return `${window.location.origin}/wrapped${query ? `?${query}` : ""}`;
+}
+
+// Figma 706:4169 / 706:4194: the logo a little larger on the square, its "Wrapped 2026" a little smaller
+function BrandRow({ size }: { size: ShareFormat }) {
+  const isStory = size === "story";
   return (
-    <div className="flex shrink-0 flex-col gap-4">
-      <p className="text-[11px] font-medium uppercase leading-[14px] tracking-[0.08em] text-white/70">Referral code</p>
-      <p className="text-[16px] font-medium leading-[20px] text-[#FAFAFA]">{code}</p>
+    <div className={cx("flex items-center", isStory ? "gap-[9px]" : "gap-16")}>
+      <GmxLogo className={isStory ? "h-[18px] w-[67px]" : "h-[20px] w-[75px]"} />
+      <span
+        className={cx(
+          "font-medium text-white/85",
+          isStory ? "text-[14px] leading-[18px]" : "text-[12px] leading-[15px]"
+        )}
+      >
+        Wrapped 2026
+      </span>
     </div>
   );
 }
 
-function ReferralQr({ code }: { code: string }) {
+// Figma "QR · referral link": a white tile, the code inset by 8% of the tile
+function ReferralQr({ code, size }: { code?: string; size: number }) {
+  const inset = Math.round(size * 0.08);
   return (
-    <QRCodeSVG size={44} value={`${window.location.origin}/?ref=${code}`} className="shrink-0 rounded-4 bg-white p-4" />
+    <div
+      className="shrink-0 bg-white"
+      style={{ width: size, height: size, padding: inset, borderRadius: size > 140 ? 14 : 12 }}
+    >
+      <QRCodeSVG size={size - 2 * inset} value={referralLink(code)} level="M" className="block" />
+    </div>
   );
 }
 
-// The tall story image
+// 2026-12-15 Figma (706:4169 / 706:4194): only the code next to the QR, no "See your own Wrapped" line; with no code
+// that line stays, so the QR isn't left unexplained (design call)
+function ReferralText({ referral, size }: { referral: Referral; size: ShareFormat }) {
+  return (
+    <div className="flex shrink-0 flex-col items-start gap-4">
+      {referral.code ? (
+        <>
+          {/* 2026-12-16 design review (Figma): the caption says what the code gives the friend, for the trader's own
+              code and the one they joined with alike */}
+          <p className="text-[10px] font-medium uppercase leading-[14px] text-[#FAFAFA]/60">Lower fees with code</p>
+          <p
+            className={cx(
+              "font-medium text-[#FAFAFA]",
+              size === "story" ? "text-[20px] leading-[24px]" : "text-[24px] leading-[28px]"
+            )}
+          >
+            {referral.code}
+          </p>
+        </>
+      ) : (
+        <p className="text-[14px] font-medium leading-[18px] text-white/85">See your own Wrapped</p>
+      )}
+    </div>
+  );
+}
+
+// The tall story image: brand row at the top, the content centred and fitted between it and the QR row
 export const ShareImage = forwardRef<HTMLDivElement, ImageProps>(function ShareImage(
-  { card, bg, hideUsd, wishText, referralCode, score },
+  { card, bg, hideUsd, wishText, referral, score },
   ref
 ) {
   const bgSrc = useStillUrl(bg, 720, 1280);
@@ -146,65 +231,83 @@ export const ShareImage = forwardRef<HTMLDivElement, ImageProps>(function ShareI
       style={{ width: SIZE.story.width, height: SIZE.story.height }}
     >
       <img src={bgSrc} alt="" className="absolute inset-0 size-full object-cover" />
-      <div className="absolute inset-0 flex flex-col px-20 pb-16 pt-20">
-        <div className="flex items-center gap-8">
-          <GmxLogo className="h-[15px] w-[56px]" />
-          <span className="text-[13px] font-medium leading-[16px] text-white/85">Wrapped 2026</span>
-        </div>
-        {/* 2026-12-14 design review: "the content part should be centred here": centred between the logo row and the
-            referral row (was pushed down onto the referral row) */}
-        <div className="flex min-h-0 flex-1 flex-col justify-center py-24">
+      <div className="absolute inset-0 flex flex-col p-24">
+        <BrandRow size="story" />
+        <FitBox className="mb-32 mt-[18px] min-h-0 w-full flex-1">
           <ShareContent card={card} hideUsd={hideUsd} wishText={wishText} score={score} />
+        </FitBox>
+        <div className="flex items-center gap-16">
+          <ReferralQr code={referral.code} size={100} />
+          <ReferralText referral={referral} size="story" />
         </div>
-        <div className="flex items-end justify-between gap-12">
-          <ReferralCode code={referralCode} />
-          <ReferralQr code={referralCode} />
-        </div>
-        <p className="mt-12 text-[10px] leading-[14px] text-white/70">
-          <NoteText text={DATA_NOTE} />
-        </p>
       </div>
     </div>
   );
 });
 
-// The wide post image: the same parts, with the text on the left and the card's picture on the right
-export const WideShareImage = forwardRef<HTMLDivElement, ImageProps>(function WideShareImage(
-  { card, bg, hideUsd, wishText, referralCode, score },
+// 2026-12-15 Figma "Square" (706:4194): the brand row top-left, the card's content lined up on the left and set larger
+// (the number a quarter larger again), the QR and the code bottom-left; brand, content and QR share one 40 px edge
+export const SquareShareImage = forwardRef<HTMLDivElement, ImageProps>(function SquareShareImage(
+  { card, bg, hideUsd, wishText, referral, score },
   ref
 ) {
-  const bgSrc = useStillUrl(bg, 920, 480);
+  const bgSrc = useStillUrl(bg, 1080, 1080);
   return (
     <div
       ref={ref}
-      className="wrapped-root relative overflow-hidden bg-[#1f35c9]"
-      style={{ width: SIZE.post.width, height: SIZE.post.height }}
+      // its own size box, like the story image: the card's spacing reads 640 px tall here on every screen (on a tall
+      // desktop window it used to read the story card's height and spread out)
+      className="wrapped-root relative overflow-hidden bg-[#1f35c9] [container-type:size]"
+      style={{ width: SIZE.square.width, height: SIZE.square.height }}
     >
       <img src={bgSrc} alt="" className="absolute inset-0 size-full object-cover" />
-      <div className="absolute inset-0 flex flex-col px-32 pb-20 pt-24">
-        <div className="flex items-center gap-10">
-          <GmxLogo className="h-[20px] w-[75px]" />
-          <span className="text-[17px] font-medium leading-[20px] text-white/85">Wrapped 2026</span>
-        </div>
-        <div className="flex min-h-0 flex-1 items-center py-12">
-          <WideContext.Provider value>
-            <ShareContent card={card} hideUsd={hideUsd} wishText={wishText} score={score} />
-          </WideContext.Provider>
-        </div>
-        <div className="flex items-end gap-16">
-          <ReferralCode code={referralCode} />
-          <p className="min-w-0 flex-1 pb-2 text-right text-[11px] leading-[14px] text-white/70">
-            <NoteText text={DATA_NOTE} />
-          </p>
-          <ReferralQr code={referralCode} />
-        </div>
+      <div className="absolute left-40 top-30">
+        <BrandRow size="square" />
+      </div>
+      <ValueBoostContext.Provider value={1.25}>
+        {/* 2026-12-15 design review: the card content sits centred, like on the story; logo and QR stay on the left */}
+        <FitBox className="absolute left-40 top-[90px] h-[394px] w-[560px]" maxScale={4 / 3}>
+          <ShareContent card={card} hideUsd={hideUsd} wishText={wishText} score={score} />
+        </FitBox>
+      </ValueBoostContext.Provider>
+      <div className="absolute bottom-24 left-40 flex items-center gap-16">
+        <ReferralQr code={referral.code} size={100} />
+        <ReferralText referral={referral} size="square" />
       </div>
     </div>
   );
 });
 
+function getPostText(facts: PostFacts = {}, score?: GuessScore) {
+  const { typeName, volumeTop } = facts;
+  const who = [
+    typeName && (volumeTop ? `Certified ${typeName}.` : `Certified ${typeName} on GMX.`),
+    volumeTop && `Top ${volumeTop}% by volume on GMX.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const end = score
+    ? `I knew myself ${score.known} of ${score.total}. Can you ${getDareVerb(score)} that?`
+    : "See your own GMX Wrapped 2026:";
+  return who ? `${who} ${end}` : end;
+}
+
+// 2026-12-16 PM feedback 6.2: "Skip creating a referral code? Earn rewards by sharing your referral code" was
+// confusing; now it says what skipping costs. 5% = the trader rebate of a new code (tier 1), same as "Create your code".
+// Dev note: the live SkipReferralCodeBanner (position + performance share) could take the same text.
+function SkipCodeNote({ onClose }: { onClose: () => void }) {
+  return (
+    <ColorfulBanner color="blue" icon={InfoIcon} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <span className="font-medium text-blue-300">Share without a code?</span>
+        <span className="text-blue-100">Friends who join through you won't earn you 5% back.</span>
+      </div>
+    </ColorfulBanner>
+  );
+}
+
 // ---------- Share window parts ----------
-function useWidth<T extends HTMLElement>() {
+export function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -241,17 +344,17 @@ function FormatIcon({ format }: { format: ShareFormat }) {
       aria-hidden
       className={cx(
         "border-current inline-block shrink-0 rounded-[2px] border-[1.5px]",
-        format === "story" ? "h-[14px] w-[9px]" : "h-[9px] w-[16px]"
+        format === "story" ? "h-[14px] w-[9px]" : "size-[12px]"
       )}
     />
   );
 }
 
-// A: Story / Post switch
+// A: Story / Square switch
 function FormatSwitch({ value, onChange }: { value: ShareFormat; onChange: (format: ShareFormat) => void }) {
   return (
     <div role="tablist" aria-label="Image format" className="flex rounded-full bg-white/10 p-4">
-      {(["story", "post"] as const).map((format) => (
+      {(["story", "square"] as const).map((format) => (
         <button
           key={format}
           type="button"
@@ -360,25 +463,33 @@ export function ShareMenu({
   bg,
   wishText,
   score,
+  suggestedCode,
+  postFacts,
   onClose,
 }: {
   card: StoryCard;
   bg: CardBg;
   wishText?: string;
   score?: GuessScore;
+  // a code made from the trader's type, filled into "Create your code"
+  suggestedCode?: string;
+  // who the trader is, for the X / Telegram post
+  postFacts?: PostFacts;
   onClose: () => void;
 }) {
   const { isMobile } = useBreakpoints();
   const isPhone = useMedia("(max-width: 767px)");
-  const { settings } = useWrappedState();
+  const { settings, createdReferralCode } = useWrappedState();
   const isSwitch = settings.shareChooser === "tabs";
-  // phones start on the story image, computers on the post image
-  const [format, setFormat] = useState<ShareFormat>(shot?.format ?? (isPhone ? "story" : "post"));
-  // 2026-12-14 design review: "make this toggle on by default", $ amounts are on the image unless turned off
-  const [showUsd, setShowUsd] = useState(true);
+  const referral = getReferral(settings.referral, createdReferralCode);
+  // phones start on the story image, computers on the square image
+  const [format, setFormat] = useState<ShareFormat>(shot?.format ?? (isPhone ? "story" : "square"));
+  // 2026-12-16 PM feedback 6.4 + design review "A · Hidden at first": $ amounts start hidden ($••••) on both images, so
+  // pseudonymous traders and whales don't drop out here; one tap on the switch shows them (was on by default, 2026-12-14)
+  const [showUsd, setShowUsd] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const storyRef = useRef<HTMLDivElement>(null);
-  const postRef = useRef<HTMLDivElement>(null);
+  const squareRef = useRef<HTMLDivElement>(null);
   const [areaRef, areaWidth] = useWidth<HTMLDivElement>();
   const hasUsd = cardHasUsd(card);
   // fix 5 decision 3: the card that carries the guess score turns the share into a dare
@@ -389,19 +500,39 @@ export function ShareMenu({
     bg,
     hideUsd: hasUsd && !showUsd,
     wishText,
-    referralCode: EXAMPLE_REFERRAL_CODE,
+    referral,
     score: dareScore,
   };
-  // the link carries the score, so the friend's page can say "They knew themselves 3 of 5"
-  const link = `${window.location.origin}/wrapped?ref=${EXAMPLE_REFERRAL_CODE}${
-    dareScore ? `&score=${dareScore.known}-${dareScore.total}` : ""
-  }`;
-  const text = dareScore
-    ? `I knew myself ${dareScore.known} of ${dareScore.total} on GMX Wrapped 2026. Can you ${getDareVerb(dareScore)} that?`
-    : "My GMX Wrapped 2026";
+  // the X / Telegram / copied link: the trader's code (if any) and the dare score
+  const link = referralLink(referral.code, dareScore, {
+    cardId: card.id,
+    isUsdShown: hasUsd && showUsd,
+    typeName: postFacts?.typeName,
+  });
+  // like the position share: with no code, the first tap on any share button asks once ("Skip creating a referral
+  // code?") and the next tap shares; closing that note stops the ask (the app remembers it in local storage)
+  const hasNoCode = !referral.code;
+  const [isAskShown, setIsAskShown] = useState(false);
+  const [isAskClosed, setIsAskClosed] = useState(false);
+  // on short phones the note pushes the buttons below the edge: bring them back into view
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (isAskShown && sheet) sheet.scrollTo({ top: sheet.scrollHeight, behavior: "smooth" });
+  }, [isAskShown]);
+  const askFirst = (action: () => void) => () => {
+    if (hasNoCode && !isAskShown && !isAskClosed) {
+      setIsAskShown(true);
+      return;
+    }
+    action();
+  };
+  // 2026-12-16 PM feedback 6.5: the post comes written, e.g. "Certified Night Owl. Top 2% by volume on GMX. I knew
+  // myself 3 of 5. Can you beat that?" + the link (X and Telegram add it at the end)
+  const text = getPostText(postFacts, dareScore);
 
   const renderFile = useCallback(async () => {
-    const node = (format === "story" ? storyRef : postRef).current;
+    const node = (format === "story" ? storyRef : squareRef).current;
     if (!node) throw new Error("no image");
     const blob = await toBlob(node, { pixelRatio: SIZE[format].pixelRatio, cacheBust: true });
     if (!blob) throw new Error("no image");
@@ -409,7 +540,7 @@ export function ShareMenu({
   }, [format]);
 
   // iPhone Safari lets share() and clipboard.write() run only right after the tap, so the image is made ahead of it
-  const readyKey = `${format}-${showUsd}`;
+  const readyKey = `${format}-${showUsd}-${referral.code ?? ""}`;
   const [ready, setReady] = useState<{ key: string; file: File }>();
   useEffect(() => {
     let isActive = true;
@@ -450,7 +581,7 @@ export function ShareMenu({
         return;
       }
       try {
-        await navigator.share({ files: [file], title: text });
+        await navigator.share({ files: [file], title: text, text: `${text} ${link}` });
       } catch (e) {
         // the browser refused the share (too long after the tap): save the image instead
         if ((e as Error)?.name === "NotAllowedError") download(file);
@@ -512,7 +643,7 @@ export function ShareMenu({
         ];
 
   const storyImage = <ShareImage ref={storyRef} {...imageProps} />;
-  const postImage = <WideShareImage ref={postRef} {...imageProps} />;
+  const squareImage = <SquareShareImage ref={squareRef} {...imageProps} />;
 
   let previews: ReactNode = null;
   if (areaWidth > 0 && isSwitch) {
@@ -523,17 +654,17 @@ export function ShareMenu({
             {storyImage}
           </Scaled>
         ) : (
-          <Scaled format="post" width={areaWidth}>
-            {postImage}
+          <Scaled format="square" width={Math.min(areaWidth, PREVIEW_HEIGHT)}>
+            {squareImage}
           </Scaled>
         )}
         {isGenerating && <GeneratingBadge />}
       </div>
     );
   } else if (areaWidth > 0) {
-    // tiles add 3px around each preview; 12px between them
-    const storyWidth = Math.round(areaWidth * 0.28);
-    const postWidth = areaWidth - storyWidth - 24;
+    // tiles add 3px around each preview; 12px between them; both previews the same height
+    const storyWidth = Math.floor((areaWidth - 24) / (1 + SIZE.story.height / SIZE.story.width));
+    const squareWidth = Math.floor((storyWidth * SIZE.story.height) / SIZE.story.width);
     previews = (
       <div className="relative flex items-end justify-between">
         <PreviewTile format="story" isSelected={format === "story"} onSelect={() => setFormat("story")}>
@@ -541,9 +672,9 @@ export function ShareMenu({
             {storyImage}
           </Scaled>
         </PreviewTile>
-        <PreviewTile format="post" isSelected={format === "post"} onSelect={() => setFormat("post")}>
-          <Scaled format="post" width={postWidth}>
-            {postImage}
+        <PreviewTile format="square" isSelected={format === "square"} onSelect={() => setFormat("square")}>
+          <Scaled format="square" width={squareWidth}>
+            {squareImage}
           </Scaled>
         </PreviewTile>
         {isGenerating && <GeneratingBadge />}
@@ -555,6 +686,7 @@ export function ShareMenu({
     <div className="absolute inset-0 z-40" data-wrapped-interactive>
       <div className="wrapped-fade absolute inset-0 bg-black/50" onClick={onClose} />
       <div
+        ref={sheetRef}
         role="dialog"
         aria-label="Share"
         className="wrapped-sheet absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-16 overflow-y-auto rounded-t-16 bg-[#121421] px-16 pb-[max(20px,env(safe-area-inset-bottom))] pt-12 text-[#FAFAFA] shadow-[0_-8px_40px_rgba(0,0,0,0.4)]"
@@ -573,12 +705,13 @@ export function ShareMenu({
 
         {isSwitch && <FormatSwitch value={format} onChange={setFormat} />}
 
-        <div className="flex flex-col gap-10">
-          <div ref={areaRef} className="w-full">
-            {previews}
-          </div>
-          <p className="text-center text-[13px] leading-[18px] text-white/70">{FORMAT_HINT[format]}</p>
+        {/* 2026-12-15 PM feedback 5: no captions under the preview (size / "your shared link shows this image") */}
+        <div ref={areaRef} className="w-full">
+          {previews}
         </div>
+
+        {/* like the position share: no code yet → offer to make one, right under the image */}
+        {hasNoCode && <ReferralCodeBox suggestedCode={suggestedCode} />}
 
         {hasUsd && (
           <div className="flex flex-col gap-2 rounded-12 bg-white/[0.06] px-12 py-10" data-wrapped-interactive>
@@ -591,13 +724,15 @@ export function ShareMenu({
           </div>
         )}
 
+        {hasNoCode && isAskShown && !isAskClosed && <SkipCodeNote onClose={() => setIsAskClosed(true)} />}
+
         <div className="flex justify-center gap-8">
           {actions.map((action) => (
             <ShareAction
               key={action.key}
               icon={action.icon}
               label={action.label}
-              onClick={action.onClick}
+              onClick={askFirst(action.onClick)}
               disabled={isGenerating}
             />
           ))}

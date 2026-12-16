@@ -10,6 +10,7 @@ import {
   MouseEvent,
   ReactNode,
   RefObject,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -37,15 +38,6 @@ export type SegmentState = "seen" | "current" | "next";
 
 // The wide share image (fix 5): every card laid out in the wide shape, text beside or above its picture
 export const WideContext = createContext(false);
-
-// 2026-12-14 carousel: the faint cards beside the main one show their final state, quietly (no counting, sounds or
-// confetti)
-export const StillContext = createContext(false);
-
-// 2026-12-14 design review: "start the animation on the card once it stops moving; now I click the arrow and the counting sound
-// starts almost at once, while the card is still moving". True while the new main card swings into place in the
-// carousel: its own animations (text, count-up and its sounds, pictures, confetti) wait until it has landed.
-export const HoldContext = createContext(false);
 
 // Fits a block drawn for the 342px phone text column into its box. It measures the drawn squares and labels
 // (not the empty column around them), scales them up to maxScale to fill the box and centres them.
@@ -248,16 +240,25 @@ export function TopBar({
 // 2026-12-14 design review: text appears word by word, soft first, then in focus (a "text generate" effect).
 // Every word is its own span; the words only animate inside an entrance (.wrapped-in, wrapped.css › wrapped-gen),
 // so still shots and share images show the plain text.
+// 2026-12-16 design review ("don't end the line with 'the', move it to the next one"): a short word (an article,
+// a short preposition, and/or, my) sticks to the word after it with a no-break space, so no line ends on it.
+// Plain spaces only: a forced line break ("\n") stays a break.
+const SHORT_WORD = /\b(the|a|an|of|to|in|on|at|by|for|and|or|my) +(?=\S)/gi;
+export function keepShortWords(text: string) {
+  return text.replace(SHORT_WORD, "$1\u00A0");
+}
+
 export function genWords(node: ReactNode): ReactNode {
   let index = 0;
   const walk = (children: ReactNode): ReactNode =>
     Children.map(children, (child) => {
       if (typeof child === "string" || typeof child === "number") {
-        return String(child)
-          .split(/(\s+)/)
+        // a no-break space stays inside its word's span: between two word spans it would not hold the line together
+        return keepShortWords(String(child))
+          .split(/([^\S\u00A0]+)/)
           .filter(Boolean)
           .map((part, k) =>
-            /^\s+$/.test(part) ? (
+            /^[^\S\u00A0]+$/.test(part) ? (
               part
             ) : (
               <span key={k} className="wrapped-word" style={{ "--wi": index++ } as CSSProperties}>
@@ -343,6 +344,9 @@ export function Line({ children, className }: { children: ReactNode; className?:
 // is 88, a number with a word ("121 Days", "Night Owl") 64, a long line ("121 squares lit") 48. Shrinks to fit the
 // width on small phones.
 type ValueSize = "big" | "medium" | "small" | "title";
+// 2026-12-15 Figma "Square" share image: the number is set a quarter larger there (286 Days: 64 → 80 px before the
+// image's own scale)
+export const ValueBoostContext = createContext(1);
 const VALUE_SIZES: Record<ValueSize, { max: number; min: number; lineHeight: number }> = {
   big: { max: 88, min: 56, lineHeight: 1 },
   medium: { max: 64, min: 36, lineHeight: 1.2 },
@@ -368,12 +372,16 @@ export function BigValue({
 }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const picked = size ?? (/[A-Za-z]{2,}/.test(textOf(children)) ? "medium" : "big");
-  const { max, min } = VALUE_SIZES[picked];
+  const boost = useContext(ValueBoostContext);
+  const max = Math.round(VALUE_SIZES[picked].max * boost);
+  const min = Math.round(VALUE_SIZES[picked].min * boost);
   // a value broken into lines ("Leverage / the World") sets solid, so the card still fits a small phone
   const isMultiLine = Children.toArray(children).some((child) => typeof child === "object");
   const lineHeight = isMultiLine ? 1 : VALUE_SIZES[picked].lineHeight;
   // 2026-12-14 design review: money lost ("−$210", the minus sign) is red ("Wrapped/Title fill loss")
   const isLoss = /^[−-]\$/.test(textOf(children));
+  // the app's table digits (tabular-nums) set Inter's hyphen as wide as a digit: "Stop-loss" read "Stop - loss"
+  const isHyphenWord = /[A-Za-z]-[A-Za-z]/.test(textOf(children));
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -412,6 +420,7 @@ export function BigValue({
         "wrapped-title-fx wrapped-gen relative whitespace-nowrap font-bold tracking-[-0.02em] text-[#FAFAFA]",
         isGain && "wrapped-title-gain",
         isLoss && "wrapped-title-loss",
+        isHyphenWord && "proportional-nums",
         className
       )}
       style={{ fontSize: max, lineHeight: `${Math.round(max * lineHeight)}px` }}
@@ -421,9 +430,11 @@ export function BigValue({
   );
 }
 
-// Lead: questions, guess results and lines like "You traded". 32 Medium, line 120%, -4% letter spacing
-// (2026-12-14 design review: "Wrapped/Lead 32", was 36 px / -2%)
-// size "small": 28 px ("Wrapped/Lead 28", Figma design 2026-12-10); "tiny": 20 px, line 24 ("Wrapped/Title 20", 08);
+// Lead: questions, guess results and lines like "You traded". 30 Medium, line 120%, -4% letter spacing
+// (2026-12-14 design review: "Wrapped/Lead 32", was 36 px / -2%; 2026-12-15 design review: 30 px, the style is now "Wrapped/Lead 30")
+// size "small": 28 px ("Wrapped/Lead 28", Figma design 2026-12-10); "tiny": 18 px, line 24 ("Wrapped/Option 18", 08;
+// was 20 px "Wrapped/Title 20" until the 2026-12-15 design review);
+// "compact": 26 px, otherwise the Lead (05 Win rate question, 2026-12-15 design review);
 // isSoft: periwinkle #DCE0FF with no title look
 export function Title({
   children,
@@ -432,7 +443,7 @@ export function Title({
   className,
 }: {
   children: ReactNode;
-  size?: "small" | "tiny";
+  size?: "small" | "tiny" | "compact";
   isSoft?: boolean;
   className?: string;
 }) {
@@ -444,10 +455,12 @@ export function Title({
       className={cx(
         "wrapped-gen relative font-medium",
         size === "tiny"
-          ? "text-[20px] leading-[24px]"
+          ? "text-[18px] leading-[24px]"
           : size === "small"
             ? "text-[28px] leading-[1.2] tracking-[-0.02em]"
-            : "text-[32px] leading-[1.2] tracking-[-0.04em]",
+            : size === "compact"
+              ? "text-[26px] leading-[1.2] tracking-[-0.04em]"
+              : "text-[30px] leading-[1.2] tracking-[-0.04em]",
         isSoft ? "text-[#DCE0FF]" : "wrapped-title-fx text-[#FAFAFA]",
         className
       )}

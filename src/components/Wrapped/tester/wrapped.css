@@ -146,6 +146,29 @@
   animation: wrapped-cell 320ms ease-out both;
 }
 
+/* 06 Long vs short (2026-12-15 design review "add animation for these squares"): a long-side square starts in the
+   dark short colour, then turns on with a small pop; one after another they fill the bar up to the long share */
+@keyframes wrapped-sweep {
+  0% {
+    fill: var(--wrapped-from);
+    transform: none;
+  }
+  35% {
+    fill: var(--wrapped-from);
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.wrapped-sweep {
+  animation: wrapped-sweep 420ms ease-out both;
+}
+
 @keyframes wrapped-sheet {
   from {
     transform: translateY(100%);
@@ -469,23 +492,6 @@
 .wrapped-beam[data-paused] * {
   animation-play-state: paused;
 }
-/* 2026-12-14 design review: "start the animation on the card once it stops moving". While the new card swings into place its
-   own animations wait at their first frame (text still hidden, pictures not yet drawn), then play from the start once
-   it has landed (StoryOverlay › HoldContext; the count-up, its sounds and the confetti wait in JS) */
-.wrapped-hold *,
-.wrapped-hold *::before,
-.wrapped-hold *::after {
-  animation-play-state: paused !important;
-}
-
-/* 2026-12-14 performance: the faint side cards of the carousel are still pictures: nothing inside them animates
-   (the heatmap's 365 squares, words, rings), so their blur is drawn once instead of every frame. They show the
-   finished state, as before. StoryOverlay › CardRing */
-.wrapped-ring-shell *,
-.wrapped-ring-shell *::before,
-.wrapped-ring-shell *::after {
-  animation: none !important;
-}
 /* 2026-12-14 performance: the page under the full-screen story isn't drawn while the story is open (it was still
    painting price ticks under it); toasts stay visible. StoryOverlay */
 #root.wrapped-under {
@@ -577,6 +583,7 @@
   .wrapped-in .wrapped-word,
   .wrapped-pop,
   .wrapped-cell,
+  .wrapped-sweep,
   .wrapped-sheet,
   .wrapped-fade {
     animation: none;

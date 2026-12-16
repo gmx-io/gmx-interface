@@ -8,11 +8,11 @@ import {
   DareMode,
   DataMode,
   CardEdge,
-  CardSwitch,
   EndCard,
   EntryMode,
   GuessMode,
   MixTribe,
+  ReferralCase,
   ShareChooser,
   TesterSettings,
   TribeCase,
@@ -177,6 +177,17 @@ export function WrappedTesterPanel() {
           ]}
         />
       </Row>
+      <Row label="Referral code (PM feedback 5)">
+        <Segmented<ReferralCase>
+          value={settings.referral}
+          onChange={(referral) => set({ referral })}
+          options={[
+            { value: "own", label: "Own code" },
+            { value: "used", label: "Joined with a code" },
+            { value: "none", label: "No code" },
+          ]}
+        />
+      </Row>
       <Row label="Market tribe (made-up trader)">
         <Segmented<TribeCase>
           value={settings.tribeCase}
@@ -216,16 +227,6 @@ export function WrappedTesterPanel() {
           options={[
             { value: "pixels", label: "A · Pixels" },
             { value: "experiment", label: "B · Experiment (picked)" },
-          ]}
-        />
-      </Row>
-      <Row label="Card switch">
-        <Segmented<CardSwitch>
-          value={settings.cardSwitch}
-          onChange={(cardSwitch) => set({ cardSwitch })}
-          options={[
-            { value: "carousel", label: "A · Carousel (new)" },
-            { value: "fade", label: "B · Fade" },
           ]}
         />
       </Row>

@@ -3,20 +3,21 @@ import cx from "classnames";
 import {
   createContext,
   MouseEvent,
+  MutableRefObject,
   ReactNode,
+  RefObject,
   useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
-  memo,
 } from "react";
 import { useHistory } from "react-router-dom";
 
 import { helperToast } from "lib/helperToast";
-import { usePrefersReducedMotion } from "lib/usePrefersReducedMotion";
 
 import Portal from "components/Portal/Portal";
 
@@ -42,18 +43,26 @@ import {
   SliderInput,
   WishThanksContent,
 } from "./contents";
-import { buildStory, EXAMPLE_ADDRESS, EXAMPLE_REFERRAL_CODE, getCardBg, GuessCard, STORY_BG, StoryCard } from "./data";
-import { playDitherWave } from "./ditherWave";
+import {
+  buildStory,
+  EXAMPLE_ADDRESS,
+  EXAMPLE_REFERRAL_CODE,
+  getCardBg,
+  getPostFacts,
+  GuessCard,
+  STORY_BG,
+  StoryCard,
+  suggestReferralCode,
+} from "./data";
+import { CardWaveLook, cardWaveLook, playCardWave, playDitherWave } from "./ditherWave";
 import {
   ArrowButton,
   Chip,
   Line,
   PillButton,
   ProgressBar,
-  HoldContext,
   ShareCodePill,
   SharePill,
-  StillContext,
   Tag,
   genWords,
   Title,
@@ -73,11 +82,10 @@ import {
   STORY_PICTURES_CAP_MS,
   withCap,
 } from "./preload";
-import { ShareMenu } from "./ShareMenu";
+import { ImageProps, ShareImage, ShareMenu, useWidth } from "./ShareMenu";
 import { playSound } from "./sound";
 import { useWrappedState, wrapped } from "./store";
-import { RingPictures, StoryBackground } from "./StoryBackground";
-import { CardBg } from "./storyBg";
+import { StoryBackground } from "./StoryBackground";
 import "./wrapped.css";
 
 type Screen = "intro" | "loading" | "error" | "story" | "noTrades" | "shared";
@@ -171,14 +179,15 @@ function TitleFxFilter() {
   );
 }
 
-function BigTitle({ children, className }: { children: ReactNode; className?: string }) {
+function BigTitle({ children, className, isSmall }: { children: ReactNode; className?: string; isSmall?: boolean }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useWordFill(ref, true, children);
   return (
     <p
       ref={ref}
       className={cx(
-        "wrapped-title-fx wrapped-gen relative text-[52px] font-medium leading-[54px] tracking-[-0.02em] text-[#FAFAFA]",
+        "wrapped-title-fx wrapped-gen relative font-medium tracking-[-0.02em] text-[#FAFAFA]",
+        isSmall ? "text-[32px] leading-[36px]" : "text-[52px] leading-[54px]",
         className
       )}
     >
@@ -195,23 +204,64 @@ const CARD_FADE_MS = 250;
 // a second next/back press inside this window is ignored (a double tap used to skip a card)
 const NAV_LOCK_MS = 400;
 
-function CardSwap({ swapKey, isGhostOff, children }: { swapKey: string; isGhostOff?: boolean; children: ReactNode }) {
+const isReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function CardSwap({
+  swapKey,
+  children,
+  waveRef,
+  cardRef,
+}: {
+  swapKey: string;
+  children: ReactNode;
+  // 2026-12-15 design review: when set, this swap is the one-wave pixel transition from there (ditherWave.ts); else the fade
+  waveRef?: MutableRefObject<CardWaveLook | null>;
+  cardRef?: RefObject<HTMLDivElement>;
+}) {
   const liveRef = useRef<HTMLDivElement>(null);
   const ghostHostRef = useRef<HTMLDivElement>(null);
   const lastKey = useRef(swapKey);
   const ghost = useRef<HTMLElement | null>(null);
+  const stopWave = useRef<(() => void) | null>(null);
+  // 2026-12-15 design review ("waves working together with animation on the next screen … should work one by one, wave
+  // and then appear content"): while a wave runs, the next card's content waits; it mounts (and plays its own entrance
+  // animations) once the wave has passed
+  const heldKey = useRef<string | null>(null);
+  const [, showHeld] = useReducer((n: number) => n + 1, 0);
   if (lastKey.current !== swapKey) {
     lastKey.current = swapKey;
-    // the carousel shows the old card turning away itself, so no fading copy then
-    if (liveRef.current && !isStillShot && !isGhostOff) ghost.current = liveRef.current.cloneNode(true) as HTMLElement;
+    // a tap during the wave ends it first, so the copy below isn't half hidden
+    stopWave.current?.();
+    stopWave.current = null;
+    if (liveRef.current && !isStillShot) ghost.current = liveRef.current.cloneNode(true) as HTMLElement;
+    const isWave = Boolean(waveRef?.current && ghost.current) && !isReducedMotion();
+    heldKey.current = isWave ? swapKey : null;
   }
   useLayoutEffect(() => {
     const copy = ghost.current;
     const host = ghostHostRef.current;
+    const look = waveRef?.current ?? null;
+    if (waveRef) waveRef.current = null;
     ghost.current = null;
-    if (!copy || !host || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const key = swapKey;
+    // only this swap's own wave lets its content in (a newer swap has already put its own key here)
+    const show = () => {
+      if (heldKey.current !== key) return;
+      heldKey.current = null;
+      showHeld();
+    };
+    if (!copy || !host || isReducedMotion()) {
+      show();
+      return;
+    }
     copy.classList.add("wrapped-ghost");
     host.appendChild(copy);
+    if (look && cardRef?.current && liveRef.current) {
+      const stop = playCardWave(cardRef.current, liveRef.current, copy, look, show);
+      stopWave.current = stop;
+      return stop;
+    }
+    show();
     const fadeOut = copy.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: CARD_FADE_MS,
       easing: "ease-out",
@@ -223,43 +273,12 @@ function CardSwap({ swapKey, isGhostOff, children }: { swapKey: string; isGhostO
   return (
     <>
       <div key={swapKey} ref={liveRef} className="absolute inset-0">
-        {children}
+        {heldKey.current === swapKey ? null : children}
       </div>
       <div ref={ghostHostRef} aria-hidden className="pointer-events-none absolute inset-0" />
     </>
   );
 }
-
-// ---------- Carousel (2026-12-14 design review) ----------
-// Design review: "carousel effect like here … but don't twist; besides the main card the others should be barely visible
-// (transparent, a little on screen); the switching animation looks beautiful", then "not a drum: a spiral from top to
-// bottom". The cards stand on a spiral (the cards themselves stay flat, not bent): the main card in front, the next one
-// up and to the right, the one before down and to the left, each turned 36° and set back, faint (12%) and blurred,
-// peeking out beside it on tablet and desktop (on a phone the main card fills the screen, so they show only while it
-// turns). Next turns the spiral one step down: the old card swings down-left and fades, the next one comes down from
-// the top right into place; back goes the other way.
-// user 2026-12-14: "make switching between steps a bit slower, now it's too fast and a bit buggy". Was 600 ms on a steep
-// ease-out (60% of the way in the first 100 ms, so it read as a snap); now 850 ms on an even ease-out (a third of the way
-// in 100 ms, half by 200 ms), still answering the click at once
-const RING_MS = 850;
-const RING_EASE = "cubic-bezier(0.33, 1, 0.68, 1)";
-// the new card has stopped moving by then (99.5% of the way, under 4 px left): its own animations start (HoldContext)
-const RING_LANDED_MS = 710;
-const RING_STEP_DEG = 36;
-// the spiral's radius, in card widths, and how far it rises per card, in card heights
-const RING_RADIUS = 1.35;
-// design review: "the bottom card 50% lower, the top one 50% higher" (0.45 → 0.675), then "lower / higher again" (→ 0.9)
-const RING_RISE = 0.9;
-const RING_SIDE_OPACITY = 0.12;
-// and blurred, so their words don't compete with the main card (design review: "a bit more blur": 3 → 6 px)
-const RING_SIDE_BLUR = "blur(6px)";
-
-// a card `step` places along the spiral from the main one (+ = later cards, up and to the right)
-const ringTransform = (step: number, frame: { width: number; height: number }) => {
-  const radius = frame.width * RING_RADIUS;
-  const rise = -step * frame.height * RING_RISE;
-  return `translateY(${rise}px) translateZ(${-radius}px) rotateY(${step * RING_STEP_DEG}deg) translateZ(${radius}px)`;
-};
 
 // the moving glow around the card on tablet and desktop (wrapped.css › .wrapped-beam-halo / -rim)
 function Beam({ className, isPaused }: { className?: string; isPaused?: boolean }) {
@@ -275,108 +294,23 @@ function Beam({ className, isPaused }: { className?: string; isPaused?: boolean 
   );
 }
 
-// 2026-12-14 performance: memo, so the side cards only render again when the story moves or an answer changes
-const CardRing = memo(function CardRing({
-  cards,
-  index,
-  frame,
-  bgOf,
-  hasGlow,
-  arriving,
-  renderCard,
-}: {
-  cards: StoryCard[];
-  index: number;
-  // the card swinging into the middle right now (null once it has landed)
-  arriving: number | null;
-  frame: { width: number; height: number };
-  // each card's own background picture (StoryBackground › RingPictures)
-  bgOf: (at: number) => string | null;
-  hasGlow: boolean;
-  renderCard: (card: StoryCard) => ReactNode;
-}) {
-  const reduced = usePrefersReducedMotion();
-  const transitionOf = (props: string[]) =>
-    reduced ? undefined : props.map((p) => `${p} ${RING_MS}ms ${RING_EASE}`).join(", ");
-  const transition = transitionOf(["transform", "opacity", "filter"]);
-  const shells: ReactNode[] = [];
-  for (let offset = -2; offset <= 2; offset++) {
-    const at = index + offset;
-    const card = cards[at];
-    if (!card) continue;
-    const distance = Math.abs(offset);
-    const bgUrl = bgOf(at);
-    // design review: "I don't like that the glowing part stays in the middle, it should move with the cards". Each card near
-    // the middle carries its own glow: the old card takes its glow away as it leaves, the new one brings its own in.
-    if (hasGlow && distance <= 1) {
-      shells.push(
-        <div
-          key={`glow-${at}`}
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-1/2 max-md:hidden"
-          style={{
-            width: frame.width,
-            height: frame.height,
-            marginLeft: -frame.width / 2,
-            marginTop: -frame.height / 2,
-            transform: ringTransform(offset, frame),
-            opacity: distance === 0 ? 1 : 0,
-            zIndex: 0,
-            transition,
-          }}
-        >
-          <Beam className="absolute inset-0" isPaused={distance !== 0} />
+// 2026-12-16 PM feedback 6.6 + design review "A · Picture on top": a shared link opens on the picture that was shared
+// (the same image as the link preview), above the message. It shrinks on short screens so the buttons stay in view.
+function SharedPicture(props: ImageProps) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  return (
+    <div
+      ref={ref}
+      className="wrapped-in relative aspect-[9/16] h-[clamp(160px,calc(100cqh-470px),400px)] overflow-hidden rounded-12 shadow-[0_10px_36px_rgba(0,0,0,0.6)]"
+    >
+      {width > 0 && (
+        <div className="absolute left-0 top-0 origin-top-left" style={{ transform: `scale(${width / 360})` }}>
+          <ShareImage {...props} />
         </div>
-      );
-    }
-    shells.push(
-      <div
-        key={at}
-        aria-hidden
-        ref={(el) => el?.setAttribute("inert", "")}
-        className="wrapped-ring-shell pointer-events-none absolute left-1/2 top-1/2 overflow-hidden bg-[#08134E] [container-type:size] md:rounded-16 md:shadow-[0_0_0_1px_rgba(255,255,255,0.1)]"
-        style={{
-          width: frame.width,
-          height: frame.height,
-          marginLeft: -frame.width / 2,
-          marginTop: -frame.height / 2,
-          transform: ringTransform(offset, frame),
-          // the one in the middle sits right behind the main card, so it can leave from there in full. While a card
-          // swings in, its copy fades out instead: the main card brings it in, and a second copy slipped out from
-          // behind it as a ghost (design review: "a bit buggy"). Once it has landed the copy is back in full at once, unseen.
-          opacity: distance === 0 ? (at === arriving ? 0 : 1) : distance === 1 ? RING_SIDE_OPACITY : 0,
-          filter: distance === 0 ? "blur(0px)" : RING_SIDE_BLUR,
-          zIndex: 3 - distance,
-          transition: distance === 0 && at !== arriving ? transitionOf(["transform", "filter"]) : transition,
-          // 2026-12-14 performance: the two cards out of sight aren't painted. Laid out ahead, so the one coming
-          // into view costs no layout at the moment of the click (content-visibility skipped that too, and the
-          // first frame of the turn had to catch up)
-          visibility: distance === 2 ? "hidden" : undefined,
-        }}
-      >
-        {bgUrl && (
-          <img src={bgUrl} alt="" className="absolute inset-0 size-full object-cover [image-rendering:pixelated]" />
-        )}
-        <TopBar
-          progress={<ProgressBar count={cards.length} index={at} fill={{ mode: "full", key: "ring" }} />}
-          onClose={noop}
-        />
-        <StillContext.Provider value={true}>
-          <StoryNavContext.Provider value={RING_NAV}>
-            <div className="absolute inset-0">{renderCard(card)}</div>
-          </StoryNavContext.Provider>
-        </StillContext.Provider>
-      </div>
-    );
-  }
-  return <>{shells}</>;
-});
-
-const noop = () => undefined;
-const RING_NAV = {
-  prev: <ArrowButton direction="prev" onClick={noop} />,
-  next: <ArrowButton direction="next" onClick={noop} />,
-};
+      )}
+    </div>
+  );
+}
 
 function ReferralBlock() {
   const copy = async () => {
@@ -421,15 +355,14 @@ function GuessStoryView({
   card: GuessCard;
   answer?: Answer;
   onAnswer: (answer: Answer) => void;
-  onShare: () => void;
+  onShare?: () => void;
   // graded result line, worked out over the whole story so no line repeats
   result?: string;
 }) {
   const [sliderValue, setSliderValue] = useState(() => Math.round(((card.min ?? 0) + (card.max ?? 100)) / 2));
   // 2026-12-14 design review: pixel confetti on a right answer, once, when it is given (not when coming back to the card)
   const [wasAnsweredOnOpen] = useState(() => Boolean(answer));
-  const isQuiet = useContext(StillContext);
-  const hasConfetti = Boolean(answer) && !wasAnsweredOnOpen && !isStillShot && !isQuiet && isRightGuess(card, answer);
+  const hasConfetti = Boolean(answer) && !wasAnsweredOnOpen && !isStillShot && isRightGuess(card, answer);
 
   if (card.isPlain || answer) {
     return (
@@ -444,7 +377,7 @@ function GuessStoryView({
               animate
             />
           }
-          action={<SharePill onClick={onShare} />}
+          action={onShare && <SharePill onClick={onShare} />}
         />
         {hasConfetti && <PixelConfetti />}
       </>
@@ -512,7 +445,8 @@ function WishStoryView({
       content={
         // a question names its card, so no tag; centred like the other cards (Figma design, 2026-12-10)
         <div className="flex flex-col items-center gap-24 text-center" data-wrapped-interactive>
-          <Title className="wrapped-in wrapped-d1">One wish for GMX in 2027. What is it?</Title>
+          {/* 2026-12-16 Figma (17 · Wish): "Your wish", as on the card */}
+          <Title className="wrapped-in wrapped-d1">Your wish for GMX in 2027. What is it?</Title>
           <div className="wrapped-in wrapped-d2 relative w-full">
             <textarea
               value={text}
@@ -571,8 +505,8 @@ function StoryCardView({
   isDareOnClosing: boolean;
   result?: string;
 }) {
-  const isQuiet = useContext(StillContext);
-  const isHeld = useContext(HoldContext);
+  // 2026-12-16 design review: "we decided to leave sharing button on all screen as we had" (undoes the 9-card
+  // limit of PM feedback 6.8): every card has Share again, card 10 its "Share my code"
   const share = <SharePill onClick={onShare} />;
   const dare = <SharePill label="Dare a friend" onClick={onShare} />;
   switch (card.kind) {
@@ -593,7 +527,7 @@ function StoryCardView({
       return (
         <>
           <StoryLayout content={<RankContent card={card} animate />} action={share} />
-          {!isStillShot && !isQuiet && !isHeld && (card.rank / card.outOf) * 100 <= 10 && (
+          {!isStillShot && (card.rank / card.outOf) * 100 <= 10 && (
             <PixelConfetti delayMs={RANK_CONFETTI_DELAY_MS} originY={card.rankOf === "volume" ? 0.33 : 0.42} />
           )}
         </>
@@ -745,140 +679,8 @@ export function StoryOverlay() {
 
   const card = cards[index];
   const isStory = screen === "story";
-  const isRing = isStory && settings.cardSwitch === "carousel" && !isFigmaCapture;
-  // the main card's size, for the faint cards beside it
-  const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
-  // carousel: each faint card shows its own background (StoryBackground › RingPictures): a still per look, and for a
-  // card that has been in the middle, the last copy of its moving frame
-  const isRingMode = settings.cardSwitch === "carousel" && !isFigmaCapture;
-  const [ringStills, setRingStills] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const ringFrames = useRef(new Map<string, string>());
-  const ringUrls = useRef(new Set<string>());
-  const ringLooks = useMemo(() => {
-    const byCard = cards.map((_, at) => {
-      const bg: CardBg = { ...getCardBg(cards, at), tone: settings.bgTone, style: settings.bgStyle };
-      return { key: JSON.stringify(bg), bg };
-    });
-    const unique = [...new Map(byCard.map((look) => [look.key, look])).values()];
-    return { keys: byCard.map((look) => look.key), unique };
-  }, [cards, settings.bgTone, settings.bgStyle]);
-  const onRingPicture = useCallback((key: string, url: string) => {
-    if (url.startsWith("blob:")) ringUrls.current.add(url);
-    if (!key.startsWith("card:")) {
-      setRingStills((prev) => new Map(prev).set(key, url));
-      return;
-    }
-    // a newer copy of a card's frame: no render needed, the next turn picks it up
-    const old = ringFrames.current.get(key);
-    ringFrames.current.set(key, url);
-    if (old) {
-      URL.revokeObjectURL(old);
-      ringUrls.current.delete(old);
-    }
-  }, []);
-  useEffect(() => {
-    const urls = ringUrls.current;
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
-  }, []);
-  const ringBgOf = useCallback(
-    (at: number) =>
-      ringFrames.current.get(`card:${at}:${ringLooks.keys[at]}`) ?? ringStills.get(ringLooks.keys[at]) ?? null,
-    [ringLooks, ringStills]
-  );
-  useLayoutEffect(() => {
-    const el = cardRef.current;
-    if (!el) return;
-    const measure = () =>
-      setFrame((prev) =>
-        prev && prev.width === el.offsetWidth && prev.height === el.offsetHeight
-          ? prev
-          : { width: el.offsetWidth, height: el.offsetHeight }
-      );
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  // The card swinging into place (HoldContext): set in the same render that moves to it (React's "adjust state when a
-  // prop changes" pattern), so its animations never start early; cleared once it has landed
-  const reducedMotion = usePrefersReducedMotion();
-  const [arriving, setArriving] = useState<number | null>(null);
-  const [ringFrom, setRingFrom] = useState({ index, replayKey });
-  if (ringFrom.index !== index || ringFrom.replayKey !== replayKey) {
-    setRingFrom({ index, replayKey });
-    const turns =
-      isRing &&
-      Boolean(frame) &&
-      Math.abs(index - ringFrom.index) === 1 &&
-      replayKey === ringFrom.replayKey &&
-      !isStillShot &&
-      !reducedMotion;
-    setArriving(turns ? index : null);
-  }
-  const isTurning = arriving === index;
-  const ringPictures = useMemo<RingPictures | undefined>(
-    () =>
-      isRingMode
-        ? {
-            looks: ringLooks.unique,
-            frameKey: isRing ? `card:${index}:${ringLooks.keys[index]}` : undefined,
-            isTurning,
-            onPicture: onRingPicture,
-          }
-        : undefined,
-    [index, isRing, isRingMode, isTurning, onRingPicture, ringLooks]
-  );
-
-  // carousel: the new main card swings in from where it stood on the ring, as the ring turns one step
-  const lastRingIndex = useRef(index);
-  const lastRingReplay = useRef(replayKey);
-  useLayoutEffect(() => {
-    const step = index - lastRingIndex.current;
-    const isReplay = replayKey !== lastRingReplay.current;
-    lastRingIndex.current = index;
-    lastRingReplay.current = replayKey;
-    const el = cardRef.current;
-    if (!isRing || !frame || !el || isReplay || Math.abs(step) !== 1 || isStillShot || reducedMotion) {
-      setArriving(null);
-      return;
-    }
-    el.animate(
-      [
-        { transform: ringTransform(step, frame), opacity: RING_SIDE_OPACITY, filter: RING_SIDE_BLUR },
-        { opacity: 1, filter: "blur(0px)", offset: 0.4 },
-        { transform: ringTransform(0, frame), opacity: 1, filter: "blur(0px)" },
-      ],
-      { duration: RING_MS, easing: RING_EASE }
-    );
-    // on the animation clock (not a timer), so it stays in step with the move even when frames are slow
-    const landed = el.animate([], { duration: RING_LANDED_MS });
-    landed.onfinish = () => setArriving((at) => (at === index ? null : at));
-    return () => landed.cancel();
-    // only a move between cards turns the ring
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, replayKey]);
   const score = useMemo(() => shot?.score ?? getGuessScore(cards, answers), [cards, answers]);
   const resultLines = useMemo(() => getResultLines(cards, answers), [cards, answers]);
-  const isDareOnClosing = settings.dare === "closing";
-  // the side cards of the carousel (stable, so the memoised ring skips renders that change nothing for it)
-  const renderRingCard = useCallback(
-    (c: StoryCard) => (
-      <StoryCardView
-        card={c}
-        answer={answers[c.id]}
-        onAnswer={noop}
-        onShare={noop}
-        onSkip={noop}
-        onReplay={noop}
-        score={score}
-        isDareOnClosing={isDareOnClosing}
-        result={resultLines[c.id]}
-      />
-    ),
-    [answers, score, isDareOnClosing, resultLines]
-  );
-
   const phase: "input" | "play" | "end" = useMemo(() => {
     if (!card) return "end";
     if (card.kind === "closing") return "end";
@@ -979,10 +781,15 @@ export function StoryOverlay() {
   // 2026-12-14 debug ("sometimes it skipped a step"): the next card's arrow shows at once in the same spot, so a double
   // tap moved two cards. A second press while the card is still switching is ignored.
   const lastMoveAt = useRef(0);
+  const cardWaveRef = useRef<CardWaveLook | null>(null);
+  // 2026-12-15 design review: every card change is the one-wave pixel transition (ditherWave.ts), each step with its own
+  // shape and starting point; going back plays that step's wave in reverse
+  const aimWave = (step: number, isBack = false) => {
+    cardWaveRef.current = isStillShot ? null : cardWaveLook(step, isBack);
+  };
   const canMove = () => {
     const now = performance.now();
-    // in the carousel, until the card has landed: a press mid-turn made the new card jump back to the side
-    if (now - lastMoveAt.current < (isRing ? RING_LANDED_MS : NAV_LOCK_MS)) return false;
+    if (now - lastMoveAt.current < NAV_LOCK_MS) return false;
     lastMoveAt.current = now;
     return true;
   };
@@ -993,6 +800,7 @@ export function StoryOverlay() {
     if (!isStory || !card || phase === "input") return;
     if (index < cards.length - 1 && canMove()) {
       playSound("next");
+      aimWave(index);
       setIndex(index + 1);
       setIsSpacePaused(false);
     }
@@ -1001,6 +809,7 @@ export function StoryOverlay() {
   const goPrev = useCallback(() => {
     if (!isStory || !canMove()) return;
     playSound("back");
+    aimWave(index - 1, true);
     if (index > 0) {
       setIndex(index - 1);
     } else {
@@ -1010,6 +819,7 @@ export function StoryOverlay() {
   }, [index, isStory]);
 
   const replay = useCallback(() => {
+    aimWave(0);
     setAnswers({});
     setIndex(0);
     setReplayKey((k) => k + 1);
@@ -1129,7 +939,7 @@ export function StoryOverlay() {
         content={
           <div className="flex flex-col items-center gap-16 text-center">
             <Tag className="wrapped-in">Wrapped 2026</Tag>
-            <BigTitle className="wrapped-in wrapped-d1">Your GMX story starts in 2027.</BigTitle>
+            <BigTitle className="wrapped-in wrapped-d1">Your GMX story starts in 2027</BigTitle>
             <Line className="wrapped-in wrapped-d2">This referral code lowers your fees from your first trade:</Line>
             <ReferralBlock />
             <Chip className="wrapped-in wrapped-d3">Wallet {EXAMPLE_ADDRESS}</Chip>
@@ -1153,6 +963,28 @@ export function StoryOverlay() {
     const sharedScore = isNonTrader
       ? undefined
       : shot?.score ?? parseScore(new URLSearchParams(window.location.search).get("score"));
+    // the card that was shared (?card=volume), shown on top as the picture they posted; no card → the plain page
+    const linkParams = new URLSearchParams(window.location.search);
+    const sharedCardId = shot?.screen === "shared" ? shot.cardId : linkParams.get("card") ?? undefined;
+    const sharedIndex = cards.findIndex((c) => c.id === sharedCardId && c.kind !== "wish");
+    // 2026-12-16 PM feedback 6.7: the title names the sharer's trader type, "A Night Owl knew themselves 3 of 5"
+    // (shot mode: the example trader's type)
+    const closingCard = cards.find((c) => c.kind === "closing");
+    const sharerType =
+      linkParams.get("type") ?? (shot && closingCard?.kind === "closing" ? closingCard.typeName : undefined);
+    const sharer = sharerType ? `${/^[AEIOU]/i.test(sharerType) ? "An" : "A"} ${sharerType}` : undefined;
+    const sharedPicture: ImageProps | undefined =
+      sharedIndex < 0
+        ? undefined
+        : {
+            card: cards[sharedIndex],
+            bg: getCardBg(cards, sharedIndex),
+            hideUsd: linkParams.get("usd") !== "1",
+            referral: { code: EXAMPLE_REFERRAL_CODE },
+            score: sharedScore,
+          };
+    const isDareOnPicture = sharedPicture?.card.kind === "closing" && Boolean(sharedScore);
+    const dareAsk = sharedScore && !isDareOnPicture ? `Can you ${getDareVerb(sharedScore)} it? ` : "";
     const startTrading = (
       <PillButton
         variant={isSessionConnected ? "primary" : "ghost"}
@@ -1168,40 +1000,58 @@ export function StoryOverlay() {
       <StoryLayout
         content={
           <div className="flex flex-col items-center gap-16 text-center">
-            {sharedScore && (
+            {sharedScore && !sharedPicture && (
               <span className="wrapped-in text-[#FAFAFA]">
                 <PixelGlyph name="socrates" size={96} />
               </span>
             )}
             <Tag className="wrapped-in">Shared with you</Tag>
-            <BigTitle className="wrapped-in wrapped-d1">
+            {sharedPicture && <SharedPicture {...sharedPicture} />}
+            <BigTitle className="wrapped-in wrapped-d1" isSmall={Boolean(sharedPicture)}>
               {isNonTrader
                 ? "No GMX trades in 2026"
                 : sharedScore
-                  ? `They knew themselves ${formatScore(sharedScore)}`
-                  : "A GMX trader shared their 2026"}
+                  ? `${sharer ?? "They"} knew themselves ${formatScore(sharedScore)}`
+                  : `${sharer ?? "A GMX trader"} shared their 2026`}
             </BigTitle>
             <Line className="wrapped-in wrapped-d2">
+              {/* 2026-12-16 PM feedback 6.10 (design call): the closing picture on top already asks "Can you beat
+                  that?", so the line under it doesn't ask again */}
               {!isSessionConnected
                 ? sharedScore
-                  ? `Can you ${getDareVerb(sharedScore)} it? Connect your wallet to guess your own 2026, or start trading with their referral code`
+                  ? `${dareAsk}Connect your wallet to guess your own 2026, or start trading with their referral code`
                   : "Connect your wallet to see your own Wrapped, or start trading with their referral code"
                 : isNonTrader
                   ? "Start 2027 with a fee discount: use their referral code"
                   : sharedScore
-                    ? `Can you ${getDareVerb(sharedScore)} it? Your own Wrapped is ready`
+                    ? `${dareAsk}Your own Wrapped is ready`
                     : "Your own Wrapped is ready too"}
             </Line>
-            {(!isSessionConnected || isNonTrader) && <ReferralBlock />}
+            {/* design call: with the picture on top, its QR + code stand in for the code box (and the link applies
+                the code), so the buttons stay in view on short phones */}
+            {(!isSessionConnected || isNonTrader) && !sharedPicture && <ReferralBlock />}
           </div>
         }
         action={
           !isSessionConnected ? (
             <div className="flex gap-12">
               {startTrading}
-              <PillButton icon={<WalletPillIcon />} onClick={connect}>
-                Connect wallet
-              </PillButton>
+              {/* 2026-12-16 PM feedback 6.7: on a dare the main button is the dare (it connects the wallet first) */}
+              {sharedScore ? (
+                <PillButton
+                  onClick={() => {
+                    // one tap: connect, then straight into their own story to take the dare
+                    wrapped.connect();
+                    startLoading();
+                  }}
+                >
+                  Take the dare
+                </PillButton>
+              ) : (
+                <PillButton icon={<WalletPillIcon />} onClick={connect}>
+                  Connect wallet
+                </PillButton>
+              )}
             </div>
           ) : isNonTrader ? (
             startTrading
@@ -1222,7 +1072,7 @@ export function StoryOverlay() {
           };
     content = (
       <StoryNavContext.Provider value={nav}>
-        <CardSwap swapKey={`${index}-${replayKey}`} isGhostOff={isRing}>
+        <CardSwap swapKey={`${index}-${replayKey}`} waveRef={cardWaveRef} cardRef={cardRef}>
           <StoryCardView
             card={card}
             answer={answers[card.id]}
@@ -1234,6 +1084,7 @@ export function StoryOverlay() {
             onShare={() => setIsMenuOpen(true)}
             onSkip={() => {
               playSound("next");
+              if (index < cards.length - 1) aimWave(index);
               setIndex((i) => Math.min(cards.length - 1, i + 1));
             }}
             onReplay={replay}
@@ -1286,31 +1137,15 @@ export function StoryOverlay() {
           <div className="absolute inset-0 bg-black/60" />
         </div>
 
-        <div
-          className={cx("relative flex h-full items-center justify-center", isRing && "overflow-hidden")}
-          style={isRing && frame ? { perspective: Math.round(frame.width * 3) } : undefined}
-        >
-          {isRing && frame && (
-            <CardRing
-              cards={cards}
-              index={index}
-              frame={frame}
-              bgOf={ringBgOf}
-              hasGlow={settings.cardEdge === "beam"}
-              arriving={arriving}
-              renderCard={renderRingCard}
-            />
-          )}
+        <div className="relative flex h-full items-center justify-center">
           {/* C · moving glow: sits behind the card at its exact size, so only the part outside the card shows */}
-          {/* (in the carousel each card carries its own glow, see CardRing) */}
-          {settings.cardEdge === "beam" && !isRing && (
+          {settings.cardEdge === "beam" && (
             <Beam className="absolute left-1/2 top-1/2 aspect-[9/16] h-[min(824px,calc(100dvh-76px))] -translate-x-1/2 -translate-y-1/2 max-md:hidden" />
           )}
           <div
             ref={cardRef}
             tabIndex={-1}
             className={cx(
-              isRing && "z-10",
               "relative h-full w-full touch-manipulation overflow-hidden bg-[#1f35c9] outline-none [container-type:size] md:aspect-[9/16] md:h-[min(824px,calc(100dvh-76px))] md:w-auto md:rounded-16",
               // the card's own edge, so it doesn't melt into the blurred copy of its background behind it
               {
@@ -1329,18 +1164,16 @@ export function StoryOverlay() {
               backdropRef={backdropRef}
               isCentreDark={settings.centreDark}
               centreShade={settings.centreShade}
-              ring={ringPictures}
               onReady={onBgReady}
             />
             <TopBar progress={progress} onClose={close} isBrandHidden={screen === "intro"} />
-            {/* while the card swings in, its own animations wait at their start (wrapped.css › .wrapped-hold) */}
-            <HoldContext.Provider value={arriving === index}>
-              <div className={cx("contents", arriving === index && "wrapped-hold")}>{content}</div>
-            </HoldContext.Provider>
+            {content}
             {isMenuOpen && card && isStory && (
               <ShareMenu
                 card={card}
                 bg={currentBg}
+                suggestedCode={suggestReferralCode(cards)}
+                postFacts={getPostFacts(cards)}
                 wishText={wish?.text}
                 score={score}
                 onClose={() => setIsMenuOpen(false)}

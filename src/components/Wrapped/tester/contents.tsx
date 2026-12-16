@@ -7,7 +7,8 @@ import { usePrefersReducedMotion } from "lib/usePrefersReducedMotion";
 import { isStillShot } from "./capture";
 import type { ClosingCard, GuessCard, GuessOption, HeatmapCard, RankCard, Reveal, ShowCard, StoryCard } from "./data";
 import { formatCount, HIDDEN_USD } from "./format";
-import { BigValue, Chip, FitBox, HoldContext, Line, StillContext, Tag, Title, VisualView, WideContext } from "./parts";
+import { MyFormContext, toMyForm } from "./myForm";
+import { BigValue, Chip, FitBox, Line, Tag, Title, VisualView, WideContext } from "./parts";
 import type { CardLayout } from "./pictures";
 import { PictureView, RankSteps } from "./pictures";
 import { PixelGlyph } from "./pixelGlyphs";
@@ -122,6 +123,35 @@ function StatGrid({
   );
 }
 
+// 2026-12-15 Figma (Closing): one tile per number, side by side, 8 apart (167 x 80 on a 390 phone)
+function StatTiles({
+  stats,
+  hideUsd,
+  className,
+}: {
+  stats: { label: string; value: string; usd?: boolean }[];
+  hideUsd?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={cx("flex w-full gap-8", className)}>
+      {stats.map((stat) => (
+        <div
+          key={stat.label}
+          className="wrapped-ring-guess flex min-w-0 flex-1 flex-col items-center gap-4 rounded-24 border bg-[#08134E] px-20 py-12 [@container_(max-width:380px)]:px-12"
+        >
+          <p className="text-[11px] font-medium uppercase leading-[14px] tracking-[0.08em] text-white/70">
+            {stat.label}
+          </p>
+          <p className="max-w-full truncate text-[24px] font-medium leading-[28px] text-[#FAFAFA]">
+            {stat.usd && hideUsd ? HIDDEN_USD : stat.value}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function CardBody({
   layout = "valueFirst",
   tag,
@@ -133,6 +163,7 @@ function CardBody({
   line,
   extra,
   comparison,
+  isComparisonTag,
   isStrip,
   animate,
   leadSize,
@@ -156,6 +187,8 @@ function CardBody({
   // under the line (a stats row)
   extra?: ReactNode;
   comparison?: string;
+  // the comparison in the Tag look (16 px) instead of the Chip (2026-12-15 Figma, 15 Trading age)
+  isComparisonTag?: boolean;
   // the picture is a long, low strip (ruler, streak): the wide image can run it the full width
   isStrip?: boolean;
   animate?: boolean;
@@ -191,7 +224,7 @@ function CardBody({
       </Title>
     ) : isLineBig ? (
       <Title size="small" isSoft className={anim(animate, 2)}>
-        {line}
+        {typeof line === "string" ? withBreaks(line) : line}
       </Title>
     ) : (
       <Line className={anim(animate, 2)}>{typeof line === "string" ? withBreaks(line) : line}</Line>
@@ -205,14 +238,40 @@ function CardBody({
       {valueView}
       {isLineTitle && lineView}
     </div>
+  ) : subLead ? (
+    // 2026-12-15 Figma (01): "You traded", the number and the line sit 16 px apart as one group, 24 px under the lead;
+    // the line at 80%
+    <>
+      {resultView}
+      <div className="flex w-full flex-col items-center gap-16">
+        {subLeadView}
+        {valueView}
+        {lineView && <div className="opacity-80">{lineView}</div>}
+      </div>
+    </>
+  ) : isLineTitle ? (
+    // 2026-12-15 Figma (08, design review update): the lead, 32 px over the number (24 px on short screens and the
+    // share image), the number with its 18 px line 8 px under it
+    <div className="flex w-full flex-col items-center gap-32 [@container_(max-height:820px)]:gap-24">
+      {resultView}
+      <div className="flex w-full flex-col items-center gap-8">
+        {valueView}
+        {lineView}
+      </div>
+    </div>
   ) : (
     <>
       {resultView}
-      {subLeadView}
       {valueView}
     </>
   );
-  const chipView = comparison && <Chip className={anim(animate, 3)}>{comparison}</Chip>;
+  const chipView =
+    comparison &&
+    (isComparisonTag ? (
+      <Tag className={anim(animate, 3)}>{comparison}</Tag>
+    ) : (
+      <Chip className={anim(animate, 3)}>{comparison}</Chip>
+    ));
 
   if (isWide) {
     return (
@@ -228,7 +287,7 @@ function CardBody({
         value={valueView}
         details={
           <>
-            {lineView}
+            {subLead && lineView ? <div className="opacity-80">{lineView}</div> : lineView}
             {then}
             {!picture && extra}
             {chipView}
@@ -279,7 +338,7 @@ function CardBody({
       {iconView}
       {layout !== "valueFirst" && pictureView}
       {leadAndValue}
-      {!(then && isLineTitle) && lineView}
+      {!isLineTitle && !subLead && lineView}
       {then}
       {extra && <div className={cx("w-full", anim(animate, 3))}>{extra}</div>}
       {layout === "valueFirst" && pictureView}
@@ -438,7 +497,9 @@ export function getResultLines(cards: StoryCard[], answers: Record<string, Answe
       continue;
     }
     used.add(word);
-    lines[card.id] = isExact ? word : `${word} ${guess}.`;
+    // 2026-12-15 design review (Figma 07 "Other way round."): the verdict sits on its own line, the guess under it,
+    // like the cards' own lines ("Close!\nYou picked 5.")
+    lines[card.id] = isExact ? word : `${word}\n${guess}.`;
   }
   return lines;
 }
@@ -513,27 +574,33 @@ export function ScoreRow({
   className?: string;
 }) {
   const isWide = size === "wide";
+  const isMine = useContext(MyFormContext);
   return (
-    <div className={cx("flex w-full items-center gap-14", className)}>
-      <span className="text-[#FAFAFA]">
-        <PixelGlyph name="socrates" size={isWide ? 40 : 52} />
-      </span>
-      <div className="flex min-w-0 flex-col gap-2">
+    // 2026-12-15 Figma (Closing): on the story card the row is centred, with no picture
+    <div className={cx("flex w-full items-center gap-14", !isWide && "justify-center text-center", className)}>
+      {isWide && (
+        <span className="text-[#FAFAFA]">
+          <PixelGlyph name="socrates" size={40} />
+        </span>
+      )}
+      <div className={cx("flex min-w-0 flex-col gap-2", !isWide && "items-center")}>
         <p className="text-[12px] font-medium uppercase leading-[16px] tracking-[0.08em] text-white/70">Guess score</p>
         <p
           className={cx(
             "font-medium text-[#FAFAFA]",
-            isWide ? "text-[18px] leading-[24px]" : "text-[20px] leading-[26px]"
+            isWide ? "text-[18px] leading-[24px]" : "text-[20px] leading-[24px]"
           )}
         >
           {/* 2026-12-14 Figma (18 Closing) */}
-          You know yourself: {`${score.known}\u00A0out\u00A0of\u00A0${score.total}`}.
+          {isMine ? "I know myself" : "You know yourself"}: {`${score.known}\u00A0out\u00A0of\u00A0${score.total}`}.
           <br />
-          Do your friends..?
+          {/* 2026-12-16 PM feedback 6.10: on the share image the friend reading it is dared ("Can you beat that?");
+              the story keeps asking the trader about their friends */}
+          {isMine ? `Can you ${getDareVerb(score)} that?` : "Do your friends..?"}
         </p>
         {score.known === 0 && (
           <p className={cx("text-white/70", isWide ? "text-[14px] leading-[20px]" : "text-[16px] leading-[22px]")}>
-            {SOCRATES_LINE}
+            {isMine ? toMyForm(SOCRATES_LINE) : SOCRATES_LINE}
           </p>
         )}
       </div>
@@ -543,6 +610,8 @@ export function ScoreRow({
 
 // Option B: its own card before the closing card
 export function ScoreContent({ score, animate }: { score: GuessScore; animate?: boolean }) {
+  const isMine = useContext(MyFormContext);
+  const line = score.known === 0 ? SOCRATES_LINE : "Guesses you got right";
   return (
     <CardBody
       layout="center"
@@ -553,7 +622,7 @@ export function ScoreContent({ score, animate }: { score: GuessScore; animate?: 
         </span>
       }
       value={<BigValue>{formatScore(score)}</BigValue>}
-      line={score.known === 0 ? SOCRATES_LINE : "Guesses you got right"}
+      line={isMine ? toMyForm(line) : line}
       animate={animate}
     />
   );
@@ -609,6 +678,7 @@ export function RevealContent({
       }
       line={result && reveal.isLinePlainOnly ? "" : reveal.line}
       comparison={reveal.comparison}
+      isComparisonTag={reveal.isComparisonTag}
       isStrip={isStripPicture(reveal.picture)}
       icon={reveal.icon && <VisualView visual={reveal.icon} size={112} />}
       animate={animate}
@@ -745,13 +815,21 @@ export function SliderInput({
   return (
     // the question names the card, so no tag (Figma design, 2026-12-10, card 2)
     <div className="flex flex-col items-center gap-24 text-center [@container_(max-height:820px)]:gap-16">
-      <Title className="wrapped-in wrapped-d1">{card.question}</Title>
+      <Title size={card.isQuestionCompact ? "compact" : undefined} className="wrapped-in wrapped-d1">
+        {withBreaks(card.question)}
+      </Title>
       <div className="wrapped-in wrapped-d2 w-full">
         <BigValue size="big">{formatCount(value)}</BigValue>
       </div>
       {/* Figma design: 36px under the number (the 24px gap + 12) */}
       <div data-wrapped-interactive className="wrapped-in wrapped-d3 mt-12 w-full">
-        <PillSlider label={card.question} min={min} max={max} value={value} onChange={onChange} />
+        <PillSlider
+          label={(card.question ?? "").replace(/\n/g, " ")}
+          min={min}
+          max={max}
+          value={value}
+          onChange={onChange}
+        />
       </div>
     </div>
   );
@@ -765,11 +843,16 @@ export function OptionsInput({ card, onPick }: { card: GuessCard; onPick: (id: s
 
   return (
     <div className="flex flex-col items-center gap-24 text-center [@container_(max-height:820px)]:gap-16">
-      <Title className="wrapped-in wrapped-d1">{card.question}</Title>
-      {card.subtitle && (
-        // Body 16, "Button light" #DCE0FF, in with the question (Figma 06 Long vs short guess)
-        <p className="wrapped-in wrapped-d1 text-[16px] leading-[26px] text-[#DCE0FF]">{card.subtitle}</p>
-      )}
+      {/* 2026-12-15 Figma (06 guess): the question and its short line sit together, 8 apart */}
+      <div className="flex flex-col items-center gap-8">
+        <Title size={card.isQuestionCompact ? "compact" : undefined} className="wrapped-in wrapped-d1">
+          {withBreaks(card.question)}
+        </Title>
+        {card.subtitle && (
+          // Body 16, "Button light" #DCE0FF, in with the question (Figma 06 Long vs short guess)
+          <p className="wrapped-in wrapped-d1 text-[16px] leading-[26px] text-[#DCE0FF]">{card.subtitle}</p>
+        )}
+      </div>
       <div
         data-wrapped-interactive
         // 2026-12-14 design review: "make appear of such blocks one by one": each option comes in on its own (below)
@@ -926,15 +1009,12 @@ const COUNT_UP_MS = 1400;
 
 function useCountUp(target: number, animate: boolean | undefined) {
   const reduced = usePrefersReducedMotion();
-  const isQuiet = useContext(StillContext);
-  const isHeld = useContext(HoldContext);
-  const hasCounted = Boolean(animate) && !reduced && !isStillShot && !isQuiet && target > 0;
+  const hasCounted = Boolean(animate) && !reduced && !isStillShot && target > 0;
   const [value, setValue] = useState(hasCounted ? 0 : target);
   const [isDone, setIsDone] = useState(!hasCounted);
 
   useEffect(() => {
-    // shows 0 while the card swings in, counts once it has landed
-    if (!hasCounted || isHeld) return;
+    if (!hasCounted) return;
     let frame = 0;
     let shown = 0;
     const start = performance.now() + COUNT_UP_DELAY_MS;
@@ -955,7 +1035,7 @@ function useCountUp(target: number, animate: boolean | undefined) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [hasCounted, isHeld, target]);
+  }, [hasCounted, target]);
 
   return { value, isDone, hasCounted };
 }
@@ -970,14 +1050,12 @@ const DRUMROLL_TICK_GAP_MS = 60;
 
 function useDrumroll(target: number, animate: boolean | undefined, outOf: number) {
   const reduced = usePrefersReducedMotion();
-  const isQuiet = useContext(StillContext);
-  const isHeld = useContext(HoldContext);
-  const shouldAnimate = Boolean(animate) && !reduced && !isQuiet;
+  const shouldAnimate = Boolean(animate) && !reduced;
   const [value, setValue] = useState(shouldAnimate ? DRUMROLL_FROM : target);
   const [isDone, setIsDone] = useState(!shouldAnimate);
 
   useEffect(() => {
-    if (!shouldAnimate || isHeld) return;
+    if (!shouldAnimate) return;
     let frame = 0;
     let lastPct = 100;
     let lastTickAt = 0;
@@ -1002,7 +1080,7 @@ function useDrumroll(target: number, animate: boolean | undefined, outOf: number
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [shouldAnimate, isHeld, target, outOf]);
+  }, [shouldAnimate, target, outOf]);
 
   return { value, isDone };
 }
@@ -1027,7 +1105,7 @@ export function RankContent({ card, animate }: { card: RankCard; animate?: boole
       <WideBody
         head={null}
         value={number}
-        details={<Line>{card.line}</Line>}
+        details={<Line>{withBreaks(card.line)}</Line>}
         picture={hasLadder ? <RankSteps topPct={topPct} label={card.comparison} progress={1} isDone /> : undefined}
       />
     );
@@ -1036,9 +1114,10 @@ export function RankContent({ card, animate }: { card: RankCard; animate?: boole
   return (
     <div className="flex flex-col items-center gap-24 text-center [@container_(max-height:820px)]:gap-16">
       {number}
-      <Line className={anim(animate, 1)}>{card.line}</Line>
+      <Line className={anim(animate, 1)}>{withBreaks(card.line)}</Line>
       {hasLadder && (
-        <div className={cx("w-full", anim(animate, 2))}>
+        // 2026-12-15 Figma (11): 48 between the text and the ladder (24 more than the card's gap; 16 more on short phones)
+        <div className={cx("mt-24 w-full [@container_(max-height:820px)]:mt-16", anim(animate, 2))}>
           <RankSteps topPct={topPct} label={card.comparison} progress={progress} isDone={isDone} />
         </div>
       )}
@@ -1049,6 +1128,9 @@ export function RankContent({ card, animate }: { card: RankCard; animate?: boole
 // ---------- Wish thank-you (card 17) ----------
 export function WishThanksContent({ text, animate }: { text: string; animate?: boolean }) {
   const isWide = useContext(WideContext);
+  const sentLine = useContext(MyFormContext)
+    ? "My wish is on its way to GMX's builders"
+    : "Your wish is on its way to GMX's builders";
   if (isWide) {
     return (
       <WideBody
@@ -1058,7 +1140,7 @@ export function WishThanksContent({ text, animate }: { text: string; animate?: b
             <BigValue size="medium">Thank you</BigValue>
           </div>
         }
-        details={<Line>Your wish is on its way to GMX's builders</Line>}
+        details={<Line>{sentLine}</Line>}
         picture={
           <div className="w-full rounded-16 border border-white/[0.24] bg-white/[0.12] p-16 text-[18px] leading-[24px] text-[#FAFAFA]">
             <p className="break-words">“{text}”</p>
@@ -1073,7 +1155,7 @@ export function WishThanksContent({ text, animate }: { text: string; animate?: b
       <div className={cx("w-full", anim(animate, 1))}>
         <BigValue size="medium">Thank you</BigValue>
       </div>
-      <Line className={anim(animate, 2)}>Your wish is on its way to GMX's builders</Line>
+      <Line className={anim(animate, 2)}>{sentLine}</Line>
       <div
         className={cx(
           "w-full rounded-16 border border-white/[0.24] bg-white/[0.12] p-16 text-[16px] leading-[22px] text-[#FAFAFA]",
@@ -1136,21 +1218,25 @@ export function ClosingContent({
     );
   }
   return (
-    // 24 between the rows, as in the Figma design Closing (2026-12-10)
-    <div className="flex flex-col items-start gap-24">
+    // 2026-12-15 Figma (Closing): all centred, 24 between the rows; the big trader picture over the type, how rare
+    // the type is under it, the stats as separate tiles
+    <div className="flex flex-col items-center gap-24 text-center [@container_(max-height:820px)]:gap-16">
       <Tag className={anim(animate)}>{card.tag}</Tag>
-      <div className={cx("flex w-full items-center gap-16", anim(animate, 1))}>
-        <span className="text-[#FAFAFA]">
-          <TraderIcon name={card.glyph} size={64} />
+      <div className={cx("flex w-full flex-col items-center gap-16", anim(animate, 1))}>
+        {/* short phones: a smaller picture, so the whole card still fits */}
+        <span className="flex size-[191px] items-center justify-center text-[#FAFAFA] [&>*]:size-full [@container_(max-height:740px)]:size-[136px]">
+          <TraderIcon name={card.glyph} size={191} />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-medium uppercase leading-[16px] tracking-[0.08em] text-white/70">
-            Trader type
-          </p>
+        <div className="flex w-full flex-col items-center gap-16">
           <BigValue size="title">{card.typeName}</BigValue>
+          {card.typeNote && (
+            <p className="text-[12px] font-medium uppercase leading-[16px] tracking-[0.08em] text-white/70">
+              {card.typeNote}
+            </p>
+          )}
         </div>
       </div>
-      <StatGrid stats={card.stats} hideUsd={hideUsd} className={anim(animate, 2)} />
+      <StatTiles stats={card.stats} hideUsd={hideUsd} className={anim(animate, 2)} />
       {score && <ScoreRow score={score} className={anim(animate, 3)} />}
     </div>
   );

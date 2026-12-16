@@ -6,9 +6,6 @@ type InitMessage = { type: "init"; canvas: OffscreenCanvas; mirror?: OffscreenCa
 // scale: canvas pixels per CSS pixel (2 for the Experiment style, so its dots and sand stay round and fine)
 // fadeMs (2026-12-14 design review, "transition between steps a bit slower", A · soft cross-fade): the last frame
 // fades out over the new look instead of a cut
-// carousel (2026-12-14 design review: "very hard colour switching" on the card coming in): `cut` switches the card's look at once
-// (it flies in from the side, faint and blurred, so it arrives in its own colours) and only the blurred backdrop fades;
-// `frameKey` + `framesEveryMs` send the live frame back now and then, for the card's copy that leaves when the ring turns
 type StartMessage = {
   type: "start";
   bg: CardBg;
@@ -17,25 +14,8 @@ type StartMessage = {
   isStill: boolean;
   scale?: number;
   fadeMs?: number;
-  cut?: boolean;
-  frameKey?: string;
-  framesEveryMs?: number;
 };
-// carousel: each card's own look as a still picture (its first frame, the one the live card starts on), for its copy
-type StillsMessage = {
-  type: "stills";
-  looks: { key: string; bg: CardBg }[];
-  width: number;
-  height: number;
-  scale: number;
-};
-type Message =
-  | InitMessage
-  | StartMessage
-  | StillsMessage
-  | { type: "pause" }
-  | { type: "resume" }
-  | { type: "snapshot" };
+type Message = InitMessage | StartMessage | { type: "pause" } | { type: "resume" } | { type: "snapshot" };
 
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<Message>) => void) | null;
@@ -44,8 +24,6 @@ const scope = self as unknown as {
 
 const FIELD_RES = 220;
 const FPS = 24;
-// stills are drawn one at a time with a pause between, so the moving background never stalls for long
-const STILL_GAP_MS = 120;
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let canvas: OffscreenCanvas | null = null;
@@ -65,17 +43,8 @@ type Job = {
 };
 let job: Job | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
-// the previous look, drawn over the new one with less and less opacity (only over the backdrop when `mirrorOnly`)
-let fade: { image: OffscreenCanvas; startedAt: number; ms: number; mirrorOnly: boolean } | null = null;
-// live frames for the carousel (see StartMessage)
-let liveKey: string | undefined;
-let framesEveryMs = 0;
-let lastFrameAt = 0;
-let isCapturing = false;
-// stills already sent (by look and size), and the ones still to draw, one per task so the live frames keep going
-const stillsSent = new Set<string>();
-let stillsQueue: { key: string; bg: CardBg; width: number; height: number; scale: number }[] = [];
-let stillsTimer: ReturnType<typeof setTimeout> | undefined;
+// the previous look, drawn over the new one with less and less opacity
+let fade: { image: OffscreenCanvas; startedAt: number; ms: number } | null = null;
 
 function makeJob(bg: CardBg, width: number, height: number, scale0: number, isStill: boolean): Job {
   const S = makeBgState(bg);
@@ -124,31 +93,6 @@ function paint(j: Job, target: OffscreenCanvasRenderingContext2D, pos: number) {
   } else target.putImageData(j.image, 0, 0);
 }
 
-function drawNextStill() {
-  stillsTimer = undefined;
-  const next = stillsQueue.shift();
-  if (!next) return;
-  const j = makeJob(next.bg, next.width, next.height, next.scale, true);
-  const still = new OffscreenCanvas(j.W, j.H);
-  paint(j, still.getContext("2d")!, 0);
-  void still.convertToBlob({ type: "image/jpeg", quality: 0.92 }).then((blob) => {
-    scope.postMessage({ type: "picture", key: next.key, blob });
-  });
-  if (stillsQueue.length) stillsTimer = setTimeout(drawNextStill, STILL_GAP_MS);
-}
-
-function captureFrame() {
-  if (!canvas || isCapturing || liveKey === undefined) return;
-  isCapturing = true;
-  const key = liveKey;
-  // the bitmap is copied right here, so the picture and its key always belong together
-  void canvas
-    .convertToBlob({ type: "image/jpeg", quality: 0.92 })
-    .then((blob) => scope.postMessage({ type: "picture", key, blob }))
-    .finally(() => {
-      isCapturing = false;
-    });
-}
 let isPaused = false;
 let loopPos = 0;
 let lastTick = 0;
@@ -167,19 +111,12 @@ function draw() {
     if (t >= 1) fade = null;
     else fadeAlpha = 1 - t * t * (3 - 2 * t);
   }
-  if (fade && !fade.mirrorOnly) {
+  if (fade) {
     ctx.globalAlpha = fadeAlpha;
     ctx.drawImage(fade.image, 0, 0, job.W, job.H);
     ctx.globalAlpha = 1;
   }
-  if (mirror && mirrorCtx) {
-    mirrorCtx.drawImage(canvas, 0, 0, mirror.width, mirror.height);
-    if (fade && fade.mirrorOnly) {
-      mirrorCtx.globalAlpha = fadeAlpha;
-      mirrorCtx.drawImage(fade.image, 0, 0, mirror.width, mirror.height);
-      mirrorCtx.globalAlpha = 1;
-    }
-  }
+  if (mirror && mirrorCtx) mirrorCtx.drawImage(canvas, 0, 0, mirror.width, mirror.height);
   statMs += performance.now() - t0;
   statFrames += 1;
   if (statFrames === 48) {
@@ -196,14 +133,10 @@ function tick() {
   if (!job.isStill) loopPos = (loopPos + (now - lastTick) / 1000 / LOOP_SEC) % 1;
   lastTick = now;
   draw();
-  if (framesEveryMs && now - lastFrameAt >= framesEveryMs) {
-    lastFrameAt = now;
-    captureFrame();
-  }
   if (job.isStill) return;
   const spent = performance.now() - now;
-  // a smoother frame rate while the previous look fades out
-  timer = setTimeout(tick, Math.max(4, 1000 / (fade ? 40 : FPS) - spent));
+  // a smoother frame rate while the previous look fades out (2026-12-15: 60 fps, 40 showed small steps)
+  timer = setTimeout(tick, Math.max(4, 1000 / (fade ? 60 : FPS) - spent));
 }
 
 scope.onmessage = (event) => {
@@ -219,18 +152,13 @@ scope.onmessage = (event) => {
     if (!canvas) return;
     // keep the frame on screen now, before the canvas is resized (which clears it)
     fade = null;
-    if (msg.fadeMs && job && !msg.isStill) {
-      const image = new OffscreenCanvas(canvas.width, canvas.height);
-      image.getContext("2d")!.drawImage(canvas, 0, 0);
-      fade = { image, startedAt: performance.now(), ms: msg.fadeMs, mirrorOnly: Boolean(msg.cut) };
-    }
+    const fadeImage = msg.fadeMs && job && !msg.isStill ? new OffscreenCanvas(canvas.width, canvas.height) : null;
+    fadeImage?.getContext("2d")!.drawImage(canvas, 0, 0);
     job = makeJob(msg.bg, msg.width, msg.height, msg.scale ?? 1, msg.isStill);
+    // the fade's clock starts once the new look is built, so none of it is spent on a frozen frame
+    if (fadeImage && msg.fadeMs) fade = { image: fadeImage, startedAt: performance.now(), ms: msg.fadeMs };
     canvas.width = job.W;
     canvas.height = job.H;
-    liveKey = msg.frameKey;
-    framesEveryMs = msg.framesEveryMs ?? 0;
-    // the first copy of this card's frame comes after a while (until then its still is the same picture)
-    lastFrameAt = performance.now();
     loopPos = 0;
     lastTick = performance.now();
     if (timer) clearTimeout(timer);
@@ -238,16 +166,6 @@ scope.onmessage = (event) => {
     if (isPaused) draw();
     else tick();
     scope.postMessage({ type: "ready" });
-    return;
-  }
-  if (msg.type === "stills") {
-    for (const look of msg.looks) {
-      const id = `${look.key}@${Math.round(msg.width)}x${Math.round(msg.height)}x${msg.scale}`;
-      if (stillsSent.has(id)) continue;
-      stillsSent.add(id);
-      stillsQueue.push({ ...look, width: msg.width, height: msg.height, scale: msg.scale });
-    }
-    if (stillsQueue.length && !stillsTimer) stillsTimer = setTimeout(drawNextStill, STILL_GAP_MS);
     return;
   }
   // shot mode (Figma capture): hand back the current frame as a picture
