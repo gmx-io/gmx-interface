@@ -6,8 +6,7 @@ import { useMedia } from "react-use";
 
 import { getReferralCodeLinkParam } from "domain/referrals/utils/referralCode";
 import { WrappedTraderType } from "domain/wrapped/types";
-import { getTraderTypeLabel } from "domain/wrapped/wrappedLabels";
-import { getWrappedShareLinkParams } from "domain/wrapped/wrappedShareLink";
+import { getWrappedShareLinkParams, getWrappedSharePost } from "domain/wrapped/wrappedShareLink";
 import { useChainId } from "lib/chains";
 import { downloadBlob, renderElementToBlob } from "lib/copyElementAsImage";
 import { helperToast } from "lib/helperToast";
@@ -189,28 +188,6 @@ const SquareShareImage = forwardRef<HTMLDivElement, ImageProps>(function SquareS
   );
 });
 
-export type WrappedPostFacts = { traderType?: WrappedTraderType; volumeTopPct?: number };
-
-function getPostText(facts: WrappedPostFacts, year: number, score?: WrappedGuessScore) {
-  const typeName = facts.traderType ? getTraderTypeLabel(facts.traderType) : undefined;
-  // the rank is a brag only in the top 10%
-  const top = facts.volumeTopPct !== undefined && facts.volumeTopPct <= 10 ? `${facts.volumeTopPct}%` : undefined;
-  const who = typeName
-    ? top
-      ? t`Certified ${typeName}. Top ${top} by volume on GMX.`
-      : t`Certified ${typeName} on GMX.`
-    : top
-      ? t`Top ${top} by volume on GMX.`
-      : undefined;
-  const end = score
-    ? score.known === score.total
-      ? t`I knew myself ${score.known} of ${score.total}. Can you match that?`
-      : t`I knew myself ${score.known} of ${score.total}. Can you beat that?`
-    : t`See your own GMX Wrapped ${year}:`;
-
-  return who ? `${who} ${end}` : end;
-}
-
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
@@ -308,7 +285,7 @@ export function WrappedShareMenu({
   account,
   wishText,
   score,
-  postFacts,
+  traderType,
   suggestedCode,
   onShareMethod,
   onClose,
@@ -322,7 +299,7 @@ export function WrappedShareMenu({
   wishText?: string;
   /** the guess score, on the card that carries the dare */
   score?: WrappedGuessScore;
-  postFacts: WrappedPostFacts;
+  traderType?: WrappedTraderType;
   /** a code made from the trader's type, filled into "Create your code" */
   suggestedCode?: string;
   onShareMethod: (method: WrappedShareMethod, hasReferralCode: boolean) => void;
@@ -353,10 +330,10 @@ export function WrappedShareMenu({
   } = useShareReferralCodeState({ chainId, account, isOpen: true, source: null });
   const referralCode = isEvm ? code : undefined;
   const fileName = `gmx-wrapped-${year}-${format}.png`;
-  const text = getPostText(postFacts, year, score);
+  const getPost = useCallback((url: string) => getWrappedSharePost(url, year), [year]);
   const wrappedLinkParams = useMemo(
-    () => getWrappedShareLinkParams(card.kind, postFacts.traderType, score),
-    [card.kind, postFacts.traderType, score]
+    () => getWrappedShareLinkParams(card.kind, traderType, score),
+    [card.kind, traderType, score]
   );
 
   const { isUploading, uploadError, handleCopy, handleShareTwitter, handleShareTelegram } = useShareCardActions({
@@ -364,7 +341,7 @@ export function WrappedShareMenu({
     shareAffiliateCode,
     source: null,
     fileName,
-    tweetText: text,
+    tweetText: getPost,
     imageSize: IMAGE_SIZE.square,
     wrappedLinkParams,
   });

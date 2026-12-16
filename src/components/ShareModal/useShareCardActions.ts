@@ -18,7 +18,8 @@ type Params = {
   /** null: the caller sends its own analytics events */
   source: SharePositionActionSource | null;
   fileName: string;
-  tweetText: string;
+  /** a function gets the share link and returns the whole post with the link in it */
+  tweetText: string | ((url: string) => string);
   onShareAction?: () => void;
   onUploadingChange?: (isUploading: boolean) => void;
   /** the size the image is uploaded and copied at; the uploaded image is the link preview */
@@ -26,6 +27,19 @@ type Params = {
   /** links to the Wrapped page instead of the position share */
   wrappedLinkParams?: WrappedShareLinkParams;
 };
+
+export function getShareIntentURLs(url: string, tweetText: Params["tweetText"]) {
+  if (typeof tweetText === "function") {
+    // X and Telegram put their url param before or after the text: a post that holds the link keeps its own order
+    const post = tweetText(url);
+    return { x: getTwitterIntentURL(post), telegram: `https://t.me/share/url?url=${encodeURIComponent(post)}` };
+  }
+
+  return {
+    x: getTwitterIntentURL(tweetText, url),
+    telegram: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(tweetText)}`,
+  };
+}
 
 export function useShareCardActions({
   cardRef,
@@ -130,8 +144,7 @@ export function useShareCardActions({
       return;
     }
 
-    const tweetLink = getTwitterIntentURL(tweetText, url);
-    window.open(tweetLink, "_blank", "noopener,noreferrer");
+    window.open(getShareIntentURLs(url, tweetText).x, "_blank", "noopener,noreferrer");
   }, [onShareAction, trackAction, tweetText, uploadAndGetShareUrl]);
 
   const handleShareTelegram = useCallback(async () => {
@@ -143,8 +156,7 @@ export function useShareCardActions({
       return;
     }
 
-    const telegramLink = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(tweetText)}`;
-    window.open(telegramLink, "_blank", "noopener,noreferrer");
+    window.open(getShareIntentURLs(url, tweetText).telegram, "_blank", "noopener,noreferrer");
   }, [onShareAction, trackAction, tweetText, uploadAndGetShareUrl]);
 
   return { isUploading, uploadError, handleCopy, handleCopyImage, handleShareTwitter, handleShareTelegram };

@@ -7,6 +7,7 @@ import {
   formatWrappedShareScore,
   getIsWrappedSharedLink,
   getWrappedShareLinkParams,
+  getWrappedSharePost,
   parseWrappedSharedLink,
   parseWrappedShareScore,
 } from "../wrappedShareLink";
@@ -68,5 +69,15 @@ describe("getWrappedShareLinkParams", () => {
       score: undefined,
       type: undefined,
     });
+  });
+});
+
+describe("getWrappedSharePost", () => {
+  it("puts the text, the link and the hashtag in that order, with the link as given", () => {
+    const link = "https://share.gmx.io/api/s?id=img1&ref=snakether&page=wrapped&utm_source=wrapped2026&card=volume";
+
+    expect(getWrappedSharePost(link, 2026)).toBe(
+      `Here's my @GMX_IO Wrapped 2026. Check out yours 👇\n\n${link}\n\n#GMXWrapped`
+    );
   });
 });

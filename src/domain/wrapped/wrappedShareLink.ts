@@ -1,3 +1,5 @@
+import { t } from "@lingui/macro";
+
 import type { WrappedShareLinkParams } from "lib/shareImage";
 
 import { WrappedTraderType } from "./types";
@@ -44,6 +46,17 @@ export function getWrappedShareLinkParams(
     score: card === WrappedSlideKind.Closing && score ? formatWrappedShareScore(score) : undefined,
     type: traderType,
   };
+}
+
+const GMX_X_HANDLE = "@GMX_IO";
+const WRAPPED_HASHTAG = "#GMXWrapped";
+
+/** The X and Telegram post: text, link, hashtag. The handle, the hashtag and "Wrapped {year}" are never translated */
+export function getWrappedSharePost(link: string, year: number) {
+  const handle = GMX_X_HANDLE;
+  const wrapped = `Wrapped ${year}`;
+
+  return `${t`Here's my ${handle} ${wrapped}. Check out yours 👇`}\n\n${link}\n\n${WRAPPED_HASHTAG}`;
 }
 
 // checked against the enum values, so a key like "constructor" never matches

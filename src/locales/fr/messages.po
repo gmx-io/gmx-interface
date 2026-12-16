@@ -2016,10 +2016,6 @@ msgstr "Solde du jeton de paiement du Gas insuffisant dans votre GMX Account pou
 msgid "Paused until {reopenTime}"
 msgstr "En pause jusqu'à {reopenTime}"
 
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "Certified {typeName} on GMX."
-msgstr "{typeName} certifié sur GMX."
-
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Rest of supply"
 msgstr "Reste de l'offre"
@@ -2411,10 +2407,6 @@ msgstr "Passer"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "1inch"
 msgstr "1inch"
-
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "Certified {typeName}. Top {top} by volume on GMX."
-msgstr "{typeName} certifié. Top {top} en volume sur GMX."
 
 #: src/components/ToastifyDebug/ToastifyDebug.tsx
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
@@ -9426,10 +9418,6 @@ msgstr "Valeur de la position après PnL et tous les frais"
 msgid "Y"
 msgstr "A"
 
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "Top {top} by volume on GMX."
-msgstr "Top {top} en volume sur GMX."
-
 #: src/components/Claims/ClaimHistoryRow/ClaimFundingFeesHistoryRow.tsx
 #: src/components/Claims/filters/ActionFilter.tsx
 msgid "Requested settlement of funding fees"
@@ -9743,6 +9731,10 @@ msgstr "T"
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execute"
 msgstr "Exécuter"
+
+#: src/domain/wrapped/wrappedShareLink.ts
+msgid "Here's my {handle} {wrapped}. Check out yours 👇"
+msgstr "Voici mon {handle} {wrapped}. Découvre le tien 👇"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "Gross fees by chain; funding is excluded."
@@ -11012,10 +11004,6 @@ msgstr "Le destinataire n’a jamais staké de tokens GLP auparavant"
 msgid "Already live"
 msgstr "Déjà en ligne"
 
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "See your own GMX Wrapped {year}:"
-msgstr "Découvre ton propre GMX Wrapped {year} :"
-
 #: src/components/Referrals/shared/cards/ClaimableRebatesCard.tsx
 msgid "Claim rebates"
 msgstr "Récupérer les rétrocommissions"
@@ -11598,10 +11586,6 @@ msgstr "Après le transfert, le compte destinataire aurait {count} demandes d’
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "No swap path available"
 msgstr "Aucun chemin d'échange disponible"
-
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "I knew myself {0} of {1}. Can you beat that?"
-msgstr "Je me connaissais à {0} sur {1}. Tu peux faire mieux ?"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Execute Stop-Loss"
@@ -16122,10 +16106,6 @@ msgstr "Bridge des fonds vers..."
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Network fee"
 msgstr "Frais de réseau"
-
-#: src/components/Wrapped/WrappedShareMenu.tsx
-msgid "I knew myself {0} of {1}. Can you match that?"
-msgstr "Je me connaissais à {0} sur {1}. Tu peux faire pareil ?"
 
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Used for Express and One-Click fees only, paid from the balance the action uses. Bridges pay gas in {srcChainNativeTokenSymbol} from your {srcChainName} wallet."

@@ -896,15 +896,7 @@ export function WrappedStory({
     return (isUsdHidden: boolean) =>
       getWrappedStoryCard(slide, { document, cards: shareCards, slides, isMine: true, isUsdHidden });
   }, [card, document, slides]);
-  const volumeRank = cards.find((c) => c.type === "rank");
   const summaryType = document?.cards ? getWrappedSummaryTraderType(document.cards) : undefined;
-  const postFacts = useMemo(
-    () => ({
-      traderType: summaryType,
-      volumeTopPct: volumeRank?.type === "rank" ? volumeRank.topPct : undefined,
-    }),
-    [summaryType, volumeRank]
-  );
   const guessCount = slides.filter((slide) => slide.isGuess).length;
   const nextYear = year + 1;
   const isConnected = Boolean(address);
@@ -1090,7 +1082,7 @@ export function WrappedStory({
                 account={evmAccount}
                 wishText={sentWish}
                 score={card.type === "closing" ? score : undefined}
-                postFacts={postFacts}
+                traderType={summaryType}
                 suggestedCode={summaryType ? getWrappedSuggestedCode(summaryType) : undefined}
                 onShareMethod={trackShareMethod}
                 onClose={() => setIsMenuOpen(false)}
