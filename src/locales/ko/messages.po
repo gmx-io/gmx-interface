@@ -506,10 +506,6 @@ msgstr "이 펀딩 수수료를 수령하기에는 풀 잔액이 부족합니다
 msgid "Fees"
 msgstr "수수료"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CoinLedger 증거금 수익 수동 CSV"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "구매 가능"
@@ -11889,6 +11885,7 @@ msgstr "판매 요청이 전송되었습니다"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "지갑에 Gas용 {tokenSymbol}이(가) 부족합니다."
 

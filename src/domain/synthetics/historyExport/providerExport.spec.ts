@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import { CsvRow } from "lib/csv";
 
+import { COINLEDGER_UNIVERSAL_CSV_HEADERS } from "./csvSchemas";
 import {
+  buildCoinLedgerClaimsExport,
   buildCoinLedgerTradeExport,
   buildCoinTrackerTradeExport,
   buildCoinTrackerClaimsExport,
   buildKoinlyTradeExport,
+  roundProviderAmount,
 } from "./providerExport";
 
 const settledDecrease: CsvRow = {
@@ -58,14 +61,14 @@ describe("provider exports", () => {
       Description: "GMX UI fee",
     });
 
-    expect(buildCoinLedgerTradeExport([withUiFee]).margin.rows[0]).toMatchObject({ Amount: "244.4" });
+    expect(buildCoinLedgerTradeExport([withUiFee]).rows[0]).toMatchObject({ "Amount Received": "244.4" });
   });
 
   it("never folds the claimable price impact diff into a provider result", () => {
     const withClaimableDiff = { ...settledDecrease, claimable_price_impact_diff_usd: "40" };
 
     expect(buildKoinlyTradeExport([withClaimableDiff]).rows[0]).toMatchObject({ "Received Amount": "248.6" });
-    expect(buildCoinLedgerTradeExport([withClaimableDiff]).margin.rows[0]).toMatchObject({ Amount: "245.9" });
+    expect(buildCoinLedgerTradeExport([withClaimableDiff]).rows[0]).toMatchObject({ "Amount Received": "245.9" });
   });
 
   it("labels CoinLedger universal swap rows as trades", () => {
@@ -90,21 +93,77 @@ describe("provider exports", () => {
       },
     ]);
 
-    expect(result.universal.rows).toEqual([
+    expect(result.rows).toEqual([
       expect.objectContaining({ Type: "Trade", "Asset Sent": "USDC", "Asset Received": "ETH" }),
     ]);
-    expect(result.margin.rows).toHaveLength(0);
   });
 
-  it("nets settled components once for CoinLedger manual rows", () => {
+  it("writes a CoinLedger position gain as a Universal Margin Gain row on the Received side", () => {
     const result = buildCoinLedgerTradeExport([settledDecrease]);
-    expect(result.margin.rows).toHaveLength(1);
-    expect(result.margin.rows[0]).toMatchObject({
-      Result: "Gain",
-      Amount: "245.9",
-      "Net Worth USD": "245.9",
-      "Entry Method": "Manual Margin Gain",
+    expect(result.csv.split("\r\n")[0]).toBe(COINLEDGER_UNIVERSAL_CSV_HEADERS.join(","));
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]).toMatchObject({
+      Type: "Margin Gain",
+      "Asset Received": "USDC",
+      "Amount Received": "245.9",
+      "Asset Sent": "",
+      "Amount Sent": "",
     });
+  });
+
+  it("writes a CoinLedger position loss on the Sent side with a positive amount", () => {
+    const loss = { ...settledDecrease, base_pnl_usd: "-100", position_price_impact_usd: "" };
+    const [row] = buildCoinLedgerTradeExport([loss]).rows;
+    expect(row).toMatchObject({
+      Type: "Margin Gain",
+      "Asset Sent": "USDC",
+      "Amount Sent": "102.7",
+      "Asset Received": "",
+      "Amount Received": "",
+    });
+  });
+
+  it("writes CoinLedger claims as Universal Margin Gain rows", () => {
+    const result = buildCoinLedgerClaimsExport([
+      {
+        status: "executed",
+        timestamp_utc: "2026-07-02T12:00:00Z",
+        event_name: "ClaimFunding",
+        market_name: "ETH/USD",
+        amount: "-1.5",
+        token_symbol: "USDC",
+        transaction_hash: "0xclaim",
+      },
+    ]);
+    expect(result.csv.split("\r\n")[0]).toBe(COINLEDGER_UNIVERSAL_CSV_HEADERS.join(","));
+    expect(result.rows[0]).toMatchObject({ Type: "Margin Gain", "Asset Sent": "USDC", "Amount Sent": "1.5" });
+  });
+
+  it("rounds provider amounts to 8 decimals and keeps dust instead of writing 0", () => {
+    expect(roundProviderAmount("0.040059288551602352")).toBe("0.04005929");
+    expect(roundProviderAmount("1262.46913568901234567890123456789")).toBe("1262.46913569");
+    expect(roundProviderAmount("0.000000001")).toBe("0.000000001");
+    expect(roundProviderAmount("-2.123456789")).toBe("-2.12345679");
+  });
+
+  it("leaves the CoinTracker tag blank on collateral transfers", () => {
+    const deposit: CsvRow = {
+      ...settledDecrease,
+      action_id: "42161:deposit",
+      order_type: "MarketIncrease",
+      size_delta_usd: "0",
+      base_pnl_usd: "",
+      position_price_impact_usd: "",
+      position_fee_amount: "",
+      position_fee_usd: "",
+      funding_fee_amount: "",
+      funding_fee_usd: "",
+    };
+    const rows = buildCoinTrackerTradeExport([
+      deposit,
+      { row_type: "cashflow", action_id: "42161:deposit", sent_amount: "1000", sent_currency: "USDC" },
+    ]).rows;
+    expect(rows).toEqual([expect.objectContaining({ "Sent Quantity": "1000", Tag: "" })]);
   });
 
   it("omits non-economic claim lifecycle rows", () => {
@@ -195,7 +254,7 @@ describe("provider exports", () => {
 
     expect(buildKoinlyTradeExport(rows).rows).toHaveLength(3);
     expect(buildCoinTrackerTradeExport(rows).rows).toHaveLength(3);
-    expect(buildCoinLedgerTradeExport(rows).margin.rows).toHaveLength(1);
+    expect(buildCoinLedgerTradeExport(rows).rows).toHaveLength(1);
   });
 
   it("uses USD when a swap fee cannot be converted to its fee token", () => {

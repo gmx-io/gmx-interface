@@ -506,10 +506,6 @@ msgstr "池余额不足，无法领取此笔资金费"
 msgid "Fees"
 msgstr "费用"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CoinLedger 保证金收益手动 CSV"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "可购买"
@@ -11889,6 +11885,7 @@ msgstr "卖出请求已发送"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "您钱包中用于 Gas 的 {tokenSymbol} 不足。"
 

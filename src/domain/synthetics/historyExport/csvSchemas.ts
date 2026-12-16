@@ -156,22 +156,6 @@ export const COINLEDGER_UNIVERSAL_CSV_HEADERS = [
   "TxHash",
 ] as const;
 
-export const COINLEDGER_MARGIN_CSV_HEADERS = [
-  "Date (UTC)",
-  "Platform",
-  "Result",
-  "Asset",
-  "Amount",
-  "Net Worth USD",
-  "Source Event",
-  "Market",
-  "Position Side",
-  "Description",
-  "TxHash",
-  "GMX Record ID",
-  "Entry Method",
-] as const;
-
 export const HISTORY_EXPORT_SCHEMA_VERSION = 1;
 
 export type TradeCsvHeader = (typeof TRADE_CSV_HEADERS)[number];

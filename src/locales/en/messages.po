@@ -506,10 +506,6 @@ msgstr "Insufficient pool balance to claim this funding fee"
 msgid "Fees"
 msgstr "Fees"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CoinLedger Margin Gain manual CSV"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "Buyable"
@@ -11889,6 +11885,7 @@ msgstr "Sell request sent"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Insufficient {tokenSymbol} in your wallet for gas."
 

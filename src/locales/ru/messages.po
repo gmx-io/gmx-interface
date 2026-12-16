@@ -506,10 +506,6 @@ msgstr "Недостаточный баланс пула для получени
 msgid "Fees"
 msgstr "Комиссии"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CoinLedger: CSV прибыли по марже для ручного импорта"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "Доступно для покупки"
@@ -11889,6 +11885,7 @@ msgstr "Запрос на продажу отправлен"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Недостаточно {tokenSymbol} в вашем кошельке для оплаты Gas."
 

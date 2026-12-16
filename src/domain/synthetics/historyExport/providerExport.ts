@@ -2,24 +2,20 @@ import { parseUnits, formatUnits } from "viem";
 
 import { CsvRow, serializeCsv } from "lib/csv";
 
-import {
-  COINLEDGER_MARGIN_CSV_HEADERS,
-  COINLEDGER_UNIVERSAL_CSV_HEADERS,
-  COINTRACKER_CSV_HEADERS,
-  KOINLY_CSV_HEADERS,
-} from "./csvSchemas";
+import { COINLEDGER_UNIVERSAL_CSV_HEADERS, COINTRACKER_CSV_HEADERS, KOINLY_CSV_HEADERS } from "./csvSchemas";
 import { absDecimal, createCsvRow, formatProviderTimestamp, getCsvString } from "./utils";
 
 const DECIMAL_PRECISION = 30;
+// Tax tools round or reject very long decimals; 8 places keeps satoshi-level precision.
+const PROVIDER_AMOUNT_DECIMALS = 8;
+
+const KOINLY_AMOUNT_COLUMNS = ["Sent Amount", "Received Amount", "Fee Amount"] as const;
+const COINTRACKER_AMOUNT_COLUMNS = ["Received Quantity", "Sent Quantity", "Fee Amount"] as const;
+const COINLEDGER_AMOUNT_COLUMNS = ["Amount Sent", "Amount Received", "Fee Amount"] as const;
 
 type ProviderResult = {
   csv: string;
   rows: CsvRow[];
-};
-
-type CoinLedgerTradeResult = {
-  universal: ProviderResult;
-  margin: ProviderResult;
 };
 
 function parseDecimal(value: string): bigint {
@@ -28,6 +24,30 @@ function parseDecimal(value: string): bigint {
 
 function formatDecimal(value: bigint): string {
   return formatUnits(value, DECIMAL_PRECISION);
+}
+
+// Rounds half up to PROVIDER_AMOUNT_DECIMALS. A non-zero amount that would round to 0 keeps its
+// original value, because the tax tools reject a 0 amount.
+export function roundProviderAmount(value: string): string {
+  if (!value) return value;
+  const raw = parseDecimal(value);
+  const step = 10n ** BigInt(DECIMAL_PRECISION - PROVIDER_AMOUNT_DECIMALS);
+  const abs = raw < 0n ? -raw : raw;
+  const rounded = ((abs + step / 2n) / step) * step;
+  if (rounded === 0n) return value;
+  return formatDecimal(raw < 0n ? -rounded : rounded);
+}
+
+function toProviderResult(headers: readonly string[], rows: CsvRow[], amountColumns: readonly string[]): ProviderResult {
+  const roundedRows = rows.map((row) => {
+    const result: CsvRow = { ...row };
+    for (const column of amountColumns) {
+      const value = getCsvString(row, column);
+      if (value) result[column] = roundProviderAmount(value);
+    }
+    return result;
+  });
+  return { rows: roundedRows, csv: serializeCsv(headers, roundedRows) };
 }
 
 function sumDecimalValues(values: string[]): string {
@@ -345,22 +365,44 @@ function buildCoinLedgerMarginRow(row: CsvRow): CsvRow | undefined {
     return undefined;
   }
 
-  const result = createCsvRow(COINLEDGER_MARGIN_CSV_HEADERS);
-  const isGain = parseDecimal(netUsd) > 0n;
-  result["Date (UTC)"] = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
+  const { amount, currency } = getProviderAmountForUsd(row, netUsd);
+  return buildCoinLedgerMarginGainRow({
+    timestampUtc: getCsvString(row, "timestamp_utc"),
+    isGain: parseDecimal(netUsd) > 0n,
+    amount,
+    currency,
+    description: [`Net settled result for ${getTransactionDescription(row)}`, getPositionSide(row)]
+      .filter(Boolean)
+      .join(" "),
+    txHash: getCsvString(row, "transaction_hash"),
+  });
+}
+
+// CoinLedger Universal template: "Margin Gain" fills only one side. A gain uses the Received
+// columns, a loss uses the Sent columns, both with a positive amount.
+function buildCoinLedgerMarginGainRow({
+  timestampUtc,
+  isGain,
+  amount,
+  currency,
+  description,
+  txHash,
+}: {
+  timestampUtc: string;
+  isGain: boolean;
+  amount: string;
+  currency: string;
+  description: string;
+  txHash: string;
+}): CsvRow {
+  const result = createCsvRow(COINLEDGER_UNIVERSAL_CSV_HEADERS);
+  result["Date (UTC)"] = formatProviderTimestamp(timestampUtc, "us");
   result.Platform = "GMX";
-  result.Result = isGain ? "Gain" : "Loss";
-  const providerAmount = getProviderAmountForUsd(row, netUsd);
-  result.Asset = providerAmount.currency;
-  result.Amount = providerAmount.amount;
-  result["Net Worth USD"] = absDecimal(netUsd);
-  result["Source Event"] = getCsvString(row, "order_type") || getCsvString(row, "event_name");
-  result.Market = getCsvString(row, "market_name");
-  result["Position Side"] = getPositionSide(row);
-  result.Description = `Net settled result for ${getTransactionDescription(row)}`;
-  result.TxHash = getCsvString(row, "transaction_hash");
-  result["GMX Record ID"] = getCsvString(row, "record_id");
-  result["Entry Method"] = "Manual Margin Gain";
+  result[isGain ? "Asset Received" : "Asset Sent"] = currency;
+  result[isGain ? "Amount Received" : "Amount Sent"] = absDecimal(amount);
+  result.Type = "Margin Gain";
+  result.Description = description;
+  result.TxHash = txHash;
   return result;
 }
 
@@ -395,7 +437,7 @@ function buildCoinTrackerTransfer(row: CsvRow, cashflow: CsvRow): CsvRow {
   result["Received Currency"] = getCashflowCurrency(cashflow, "received");
   result["Sent Quantity"] = getCsvString(cashflow, "sent_amount");
   result["Sent Currency"] = getCashflowCurrency(cashflow, "sent");
-  result.Tag = "transfer";
+  // CoinTracker's CSV guide: leave Tag blank for transfers.
   return result;
 }
 
@@ -429,7 +471,7 @@ export function buildKoinlyTradeExport(canonicalRows: CsvRow[]): ProviderResult 
     }
     return providerRows;
   });
-  return { rows, csv: serializeCsv(KOINLY_CSV_HEADERS, rows) };
+  return toProviderResult(KOINLY_CSV_HEADERS, rows, KOINLY_AMOUNT_COLUMNS);
 }
 
 export function buildCoinTrackerTradeExport(canonicalRows: CsvRow[]): ProviderResult {
@@ -447,32 +489,28 @@ export function buildCoinTrackerTradeExport(canonicalRows: CsvRow[]): ProviderRe
     }
     return providerRows;
   });
-  return { rows, csv: serializeCsv(COINTRACKER_CSV_HEADERS, rows) };
+  return toProviderResult(COINTRACKER_CSV_HEADERS, rows, COINTRACKER_AMOUNT_COLUMNS);
 }
 
-export function buildCoinLedgerTradeExport(canonicalRows: CsvRow[]): CoinLedgerTradeResult {
+export function buildCoinLedgerTradeExport(canonicalRows: CsvRow[]): ProviderResult {
   const cashflows = getCashflowByActionId(canonicalRows);
-  const universalRows: CsvRow[] = [];
-  const marginRows: CsvRow[] = [];
+  const rows: CsvRow[] = [];
   for (const row of getActionRows(canonicalRows)) {
     if (!isExecuted(row)) continue;
     const cashflow = cashflows.get(getCsvString(row, "action_id"));
     if (isPureSwap(row)) {
       if (!isSafeSwapCashflow(cashflow)) continue;
-      universalRows.push(buildCoinLedgerSwap(row, cashflow));
+      rows.push(buildCoinLedgerSwap(row, cashflow));
       continue;
     }
     if (isCollateralOnly(row) && cashflow && isSafeTransferCashflow(cashflow)) {
-      universalRows.push(buildCoinLedgerTransfer(row, cashflow));
+      rows.push(buildCoinLedgerTransfer(row, cashflow));
     }
     const margin = buildCoinLedgerMarginRow(row);
-    if (margin) marginRows.push(margin);
+    if (margin) rows.push(margin);
   }
 
-  return {
-    universal: { rows: universalRows, csv: serializeCsv(COINLEDGER_UNIVERSAL_CSV_HEADERS, universalRows) },
-    margin: { rows: marginRows, csv: serializeCsv(COINLEDGER_MARGIN_CSV_HEADERS, marginRows) },
-  };
+  return toProviderResult(COINLEDGER_UNIVERSAL_CSV_HEADERS, rows, COINLEDGER_AMOUNT_COLUMNS);
 }
 
 function getClaimsEconomicRows(canonicalRows: CsvRow[]): CsvRow[] {
@@ -509,7 +547,7 @@ export function buildKoinlyClaimsExport(canonicalRows: CsvRow[]): ProviderResult
     result.Description = `GMX ${getCsvString(row, "event_name")} ${getCsvString(row, "market_name")}`;
     return result;
   });
-  return { rows, csv: serializeCsv(KOINLY_CSV_HEADERS, rows) };
+  return toProviderResult(KOINLY_CSV_HEADERS, rows, KOINLY_AMOUNT_COLUMNS);
 }
 
 export function buildCoinTrackerClaimsExport(canonicalRows: CsvRow[]): ProviderResult {
@@ -526,27 +564,21 @@ export function buildCoinTrackerClaimsExport(canonicalRows: CsvRow[]): ProviderR
     result.Tag = direction === "gain" ? "margin gain" : "margin loss";
     return result;
   });
-  return { rows, csv: serializeCsv(COINTRACKER_CSV_HEADERS, rows) };
+  return toProviderResult(COINTRACKER_CSV_HEADERS, rows, COINTRACKER_AMOUNT_COLUMNS);
 }
 
 export function buildCoinLedgerClaimsExport(canonicalRows: CsvRow[]): ProviderResult {
-  const rows = getClaimsEconomicRows(canonicalRows).map((row) => {
-    const result = createCsvRow(COINLEDGER_MARGIN_CSV_HEADERS);
-    const direction = getClaimDirection(row);
-    result["Date (UTC)"] = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-    result.Platform = "GMX";
-    result.Result = direction === "gain" ? "Gain" : "Loss";
-    result.Asset = getAssetIdentifier(row, "token_symbol", "token_address");
-    result.Amount = absDecimal(getCsvString(row, "amount"));
-    result["Net Worth USD"] = absDecimal(getCsvString(row, "amount_usd"));
-    result["Source Event"] = getCsvString(row, "event_name");
-    result.Market = getCsvString(row, "market_name");
-    result["Position Side"] = getPositionSide(row);
-    result.Description = `GMX ${getCsvString(row, "event_name")}`;
-    result.TxHash = getCsvString(row, "transaction_hash");
-    result["GMX Record ID"] = getCsvString(row, "record_id");
-    result["Entry Method"] = "Manual Margin Gain";
-    return result;
-  });
-  return { rows, csv: serializeCsv(COINLEDGER_MARGIN_CSV_HEADERS, rows) };
+  const rows = getClaimsEconomicRows(canonicalRows).map((row) =>
+    buildCoinLedgerMarginGainRow({
+      timestampUtc: getCsvString(row, "timestamp_utc"),
+      isGain: getClaimDirection(row) === "gain",
+      amount: getCsvString(row, "amount"),
+      currency: getAssetIdentifier(row, "token_symbol", "token_address"),
+      description: ["GMX", getCsvString(row, "event_name"), getCsvString(row, "market_name")]
+        .filter(Boolean)
+        .join(" "),
+      txHash: getCsvString(row, "transaction_hash"),
+    })
+  );
+  return toProviderResult(COINLEDGER_UNIVERSAL_CSV_HEADERS, rows, COINLEDGER_AMOUNT_COLUMNS);
 }

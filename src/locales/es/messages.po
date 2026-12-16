@@ -506,10 +506,6 @@ msgstr "Saldo insuficiente en el pool para reclamar esta comisión de financiaci
 msgid "Fees"
 msgstr "Comisiones"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CSV manual de ganancias de margen de CoinLedger"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "Comprable"
@@ -11889,6 +11885,7 @@ msgstr "Solicitud de venta enviada"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "{tokenSymbol} insuficiente en su monedero para Gas."
 
