@@ -1,7 +1,6 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import { ReactNode, useCallback, useMemo, useState } from "react";
-import Skeleton from "react-loading-skeleton";
 import { Link } from "react-router-dom";
 import type { Address } from "viem";
 
@@ -33,7 +32,6 @@ import Button from "components/Button/Button";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { MarketWithDirectionLabel } from "components/MarketWithDirectionLabel/MarketWithDirectionLabel";
 import { NumericText } from "components/NumericValue/NumericValue";
-import { TableSkeletonTheme } from "components/Skeleton/Skeleton";
 import { SwapMarketIcons, SwapMarketLabel } from "components/SwapMarketLabel/SwapMarketLabel";
 import { TableTd, TableTr } from "components/Table/Table";
 import TokenIcon from "components/TokenIcon/TokenIcon";
@@ -73,8 +71,6 @@ type Props = {
   showDebugValues?: boolean;
   onSelectPositionLifecycle?: (tradeAction: PositionTradeAction) => void;
   usdgPartialCloseSwapLegsById?: Record<string, LifecycleSwapLeg>;
-  mintGtAmount?: string;
-  isMintGtLoading?: boolean;
 };
 
 function LineSpan({ span }: { span: TooltipString }) {
@@ -341,8 +337,6 @@ export function TradeHistoryRow({
   showDebugValues,
   onSelectPositionLifecycle,
   usdgPartialCloseSwapLegsById,
-  mintGtAmount,
-  isMintGtLoading,
   isSolanaExecution = false,
 }: Props & { isSolanaExecution?: boolean }) {
   const chainId = useSelector(selectChainId);
@@ -620,22 +614,7 @@ export function TradeHistoryRow({
             <NumericText text={msg.fees} className="numbers" />
           )}
         </TableTd>
-        {isSolanaExecution ? (
-          <TableTd>
-            <div className="flex items-center justify-end">
-              {isMintGtLoading ? (
-                <TableSkeletonTheme>
-                  <Skeleton width={48} height={10} />
-                </TableSkeletonTheme>
-              ) : (
-                <NumericText
-                  text={mintGtAmount ?? "—"}
-                  className={cx("numbers", { muted: mintGtAmount === undefined })}
-                />
-              )}
-            </div>
-          </TableTd>
-        ) : (
+        {!isSolanaExecution && (
           <TableTd>
             <div className="flex items-center justify-end gap-4">
               {shouldDisplayShareButton ? (
