@@ -603,6 +603,47 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
     expect(cached.getBatch()).toBeUndefined();
   });
 
+  it.each([
+    ["full", 1000n],
+    ["fixed", 1000n],
+    ["fixed", 0n],
+  ] as const)("initializes a %s Solana stop on a $%s position TRD-306", (kind, dollars) => {
+    const position = { ...makePosition(), sizeInUsd: dollars * usd, sizeInTokens: dollars * 10_000_000n };
+    const { state } = editor({
+      storedSize: kind === "full" ? FULL : 2500n * usd,
+      positions: { [position.key]: position },
+    });
+    const view = renderHookProbe(() => {
+      const draft = useOrderEditorState(state.globals.ordersInfo.ordersInfoData, {
+        viewedAccount: owner,
+        walletAccount: owner,
+        networkId: SOLANA_NETWORK_ID,
+      });
+      const size = useCloseSizeInput({
+        positionSizeInUsd: position.sizeInUsd,
+        positionSizeInTokens: position.sizeInTokens,
+        indexToken: position.indexToken,
+        inputState: draft.closeSizeInputState,
+        onCloseSizeUsdChange: draft.setSizeInputValue,
+      });
+      return { draft, size };
+    }, undefined);
+    act(() => view.result.current.draft.setEditingOrderState({ orderKey, source: "OrdersModal" }));
+    act(() => {
+      view.result.current.draft.beginInitialization(position.sizeInUsd);
+      view.result.current.draft.setTriggerPriceInputValue("120");
+    });
+    const { draft, size } = view.result.current;
+    expect(draft.closeSizeInputState.value).toEqual(
+      kind === "full" ? { kind: "percentage", percent: 100 } : { kind: "usd", usd: position.sizeInUsd }
+    );
+    expect(size.closeSizeUsd).toBe(position.sizeInUsd);
+    if (dollars > 0n) {
+      expect(selectOrderEditorPositionOrderError({ ...state, orderEditor: draft })).toBe("Enter a new size or price");
+    }
+    view.unmount();
+  });
+
   it("keeps a price-only edit full-close before and after the owner's position shrinks", () => {
     const position = makePosition();
     const shrunk = { ...position, sizeInUsd: position.sizeInUsd / 2n, sizeInTokens: position.sizeInTokens / 2n };

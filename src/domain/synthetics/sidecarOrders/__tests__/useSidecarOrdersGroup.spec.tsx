@@ -3,13 +3,14 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { USD_DECIMALS } from "config/factors";
+import { selectOrdersInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { getOrderPositionKey, type PositionOrderInfo } from "domain/synthetics/orders";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { expandDecimals } from "lib/numbers";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 
 const { selectorValues } = vi.hoisted(() => ({
-  selectorValues: new Map<string, unknown>(),
+  selectorValues: new Map<unknown, unknown>(),
 }));
 
 // selectors are mocked to plain keys that useSelector reads from a test-controlled map
@@ -34,7 +35,7 @@ vi.mock("context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeb
 
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("context/SyntheticsStateContext/utils")>()),
-  useSelector: (key: string) => selectorValues.get(key),
+  useSelector: (key: unknown) => selectorValues.get(key),
 }));
 
 import type { InitialEntry, SidecarOrderEntryGroupBase, SidecarSlTpOrderEntry } from "../types";
@@ -133,7 +134,8 @@ function getStopEntries(sizeDeltaUsd: bigint, overrides: Partial<PositionOrderIn
 }
 
 beforeEach(() => {
-  selectorValues.set("positionKey", getOrderPositionKey({ ...oldOrder, isLong: false }));
+  selectorValues.set("positionKey", getOrderPositionKey(newOrder));
+  selectorValues.set(selectOrdersInfoData, {});
   selectorValues.set("isUntouched", false);
   selectorValues.set("setIsUntouched", vi.fn());
   selectorValues.set("totalSizeUsd", POSITION_SIZE_USD);
@@ -144,19 +146,43 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("useSidecarOrdersGroup carryOver", () => {
-  it("does not turn a draft into a new full close when the same position's stop becomes partial TRD-306", () => {
-    selectorValues.set("positionKey", getOrderPositionKey(oldOrder));
-    const group = renderGroup(makeEntry({ price: "110", txnType: "update", order: oldOrder }), []);
+  it.each([
+    ["cancelled", {}, "110", "create"],
+    ["partial", { [newOrder.key]: { ...newOrder, sizeDeltaUsd: usd(500) } }, "", null],
+    ["replaced by a partial stop", { other: { ...newOrder, key: "other", sizeDeltaUsd: usd(500) } }, "", null],
+  ] as const)("handles a typed price when the stop becomes %s TRD-306", (_, orders, input, txnType) => {
+    selectorValues.set(selectOrdersInfoData, { [newOrder.key]: newOrder });
+    const group = renderGroup(makeEntry({ price: "110", txnType: "update", order: newOrder }), []);
+    selectorValues.set(selectOrdersInfoData, orders);
+    group.rerender();
     act(() => group.group.carryOver({ keepTypedPrice: true }));
-    expect(group.entries).toMatchObject([{ price: { input: "" }, txnType: null, order: null }]);
+    expect(group.entries).toMatchObject([
+      { price: { input }, txnType, order: null, percentage: { value: MAX_PERCENTAGE } },
+    ]);
   });
+
+  it.each([usd(2000), FULL_POSITION_CLOSE_SIZE_DELTA_USD])(
+    "does not transfer the cancelled stop's draft to a surviving order of size %s TRD-306",
+    (sizeDeltaUsd) => {
+      const edited = { ...newOrder, key: "0xedited", sizeDeltaUsd };
+      selectorValues.set(selectOrdersInfoData, { [edited.key]: edited, [newOrder.key]: newOrder });
+      const group = renderGroup(makeEntry({ price: "110", txnType: "update", order: edited }), newPositionOrderEntries);
+      selectorValues.set(selectOrdersInfoData, { [newOrder.key]: newOrder });
+      group.rerender();
+      act(() => group.group.carryOver({ keepTypedPrice: true }));
+      expect(group.entries).toMatchObject([{ price: { input: "120" }, txnType: null, order: newOrder }]);
+    }
+  );
 
   it.each([
     ["same key", newOrder.key],
     ["replacement key", "0xreplaced"],
   ])("carries the typed price onto the refreshed full close with the %s TRD-306", (_, key) => {
     const order = { ...newOrder, key, sizeDeltaUsd: usd(2500) };
+    selectorValues.set(selectOrdersInfoData, { [key]: order });
     const group = renderGroup(makeEntry({ price: "110", txnType: "update", order }), newPositionOrderEntries);
+    selectorValues.set(selectOrdersInfoData, { [newOrder.key]: newOrder });
+    group.rerender();
     act(() => group.group.carryOver({ keepTypedPrice: true }));
     expect(group.entries).toMatchObject([
       {

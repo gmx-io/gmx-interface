@@ -2,7 +2,12 @@ import { t } from "@lingui/macro";
 import uniqueId from "lodash/uniqueId";
 
 import { USD_DECIMALS } from "config/factors";
-import { DecreasePositionSwapType, getOrderPositionKey, PositionOrderInfo } from "domain/synthetics/orders";
+import {
+  DecreasePositionSwapType,
+  getOrderPositionKey,
+  type OrdersInfoData,
+  PositionOrderInfo,
+} from "domain/synthetics/orders";
 import type { PositionInfo } from "domain/synthetics/positions";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
@@ -79,45 +84,52 @@ export function getCarriedOverEntries<T extends SidecarOrderEntryBase>({
   initialEntries,
   keepTypedPrice,
   positionKey,
+  orders,
+  previousOrders,
 }: {
   entries: T[];
   initialEntries: T[];
   keepTypedPrice: boolean;
   positionKey: string | undefined;
+  orders: OrdersInfoData | undefined;
+  previousOrders: OrdersInfoData | undefined;
 }): T[] {
   if (!keepTypedPrice) return initialEntries;
 
-  if (initialEntries.some((entry) => entry.order)) {
-    return initialEntries.map((initialEntry) => {
-      const order = initialEntry.order;
-      if (!order) return initialEntry;
-
-      const edited = entries.find(
-        (entry) =>
-          entry.txnType === "update" &&
-          entry.order &&
-          (entry.order.key === order.key ||
-            (entry.order.orderType === order.orderType && getOrderPositionKey(entry.order) === positionKey))
-      );
-      if (
-        edited?.order?.triggerPrice === order.triggerPrice &&
-        edited?.price.input &&
-        edited.price.value !== order.triggerPrice
-      ) {
-        return { ...initialEntry, price: edited.price, txnType: "update" };
-      }
-      return initialEntry;
-    });
-  }
-
-  const [initialEntry] = initialEntries;
-  const typedEntry = entries.find(
+  const typed = entries.find(
     (entry) => (entry.txnType === "create" || entry.txnType === "update") && entry.price.input
   );
-  if (!typedEntry || !initialEntry) return initialEntries;
-  if (typedEntry.order && getOrderPositionKey(typedEntry.order) === positionKey) return initialEntries;
+  const [initial] = initialEntries;
+  if (!typed || !initial) return initialEntries;
 
-  return [{ ...initialEntry, price: typedEntry.price, txnType: "create" }];
+  const edited = typed.order;
+  const samePosition = edited && getOrderPositionKey(edited) === positionKey;
+  const removed = edited && orders && !orders[edited.key];
+  const order = initial.order;
+
+  if (!order) {
+    if (samePosition) {
+      if (!removed || !previousOrders) return initialEntries;
+      const replacedByPartial = Object.values(orders).some(
+        (candidate) =>
+          !previousOrders[candidate.key] &&
+          candidate.orderType === edited.orderType &&
+          getOrderPositionKey(candidate) === positionKey
+      );
+      if (replacedByPartial) return initialEntries;
+    }
+    return [{ ...initial, price: typed.price, txnType: "create" }];
+  }
+
+  if (!edited || edited.triggerPrice !== order.triggerPrice || typed.price.value === order.triggerPrice) {
+    return initialEntries;
+  }
+
+  const replaced =
+    samePosition && removed && edited.orderType === order.orderType && previousOrders && !previousOrders[order.key];
+  if (edited.key !== order.key && !replaced) return initialEntries;
+
+  return [{ ...initial, price: typed.price, txnType: "update" }];
 }
 
 export function prepareInitialEntries({

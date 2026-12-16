@@ -1,6 +1,7 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useMemo } from "react";
 
 import { USD_DECIMALS } from "config/factors";
+import { selectOrdersInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectSelectedMarketVisualMultiplier } from "context/SyntheticsStateContext/selectors/statsSelectors";
 import { selectTradeboxSelectedPositionKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import {
@@ -40,6 +41,8 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   const setIsUntouched = useSelector(selectTradeboxSidecarEntriesSetIsUntouched);
   const totalPositionSizeUsd = useSelector(selectTradeboxSidecarOrdersTotalSizeUsd);
   const positionKey = useSelector(selectTradeboxSelectedPositionKey);
+  const orders = useSelector(selectOrdersInfoData);
+  const previousOrders = usePrevious(orders);
 
   const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
 
@@ -203,13 +206,30 @@ export function useSidecarOrdersGroup<T extends SidecarOrderEntryBase>({
   const carryOver = useCallback(
     ({ keepTypedPrice }: { keepTypedPrice: boolean }) => {
       setEntries((prevEntries) =>
-        getCarriedOverEntries({ entries: prevEntries, initialEntries: initialState, keepTypedPrice, positionKey }).map(
-          (entry) => errorHandler(recalculateEntryByField(entry, entry.mode === "keepSize" ? "sizeUsd" : "percentage"))
+        getCarriedOverEntries({
+          entries: prevEntries,
+          initialEntries: initialState,
+          keepTypedPrice,
+          positionKey,
+          orders,
+          previousOrders,
+        }).map((entry) =>
+          errorHandler(recalculateEntryByField(entry, entry.mode === "keepSize" ? "sizeUsd" : "percentage"))
         )
       );
       setIsUntouched(prefix, false);
     },
-    [errorHandler, initialState, recalculateEntryByField, setEntries, setIsUntouched, prefix, positionKey]
+    [
+      errorHandler,
+      initialState,
+      recalculateEntryByField,
+      setEntries,
+      setIsUntouched,
+      prefix,
+      positionKey,
+      orders,
+      previousOrders,
+    ]
   );
 
   const deleteEntry = useCallback(
