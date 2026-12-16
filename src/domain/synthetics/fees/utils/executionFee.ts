@@ -63,41 +63,26 @@ export function getMaxPriorityFeePerGas(chainId: number, onChainMaxPriorityFeePe
   );
 }
 
+export type EditGasEstimate = { gasPrice: bigint; gasLimit: bigint };
+
 export function getMinimumExecutionFeeBufferBps(p: {
   minExecutionFee: bigint;
   executionFee: bigint;
   estimatedExecutionFee: bigint | undefined;
   estimatedExecutionGasLimit: bigint | undefined;
   estimatedOrders?: ExecutionFeeEstimate[];
+  editGasEstimate?: EditGasEstimate;
   currentBufferBps: bigint;
   premium: bigint;
 }) {
-  const {
-    minExecutionFee,
-    executionFee,
-    estimatedExecutionFee,
-    estimatedExecutionGasLimit,
-    estimatedOrders,
-    currentBufferBps,
-    premium,
-  } = p;
-
-  if (currentBufferBps === 0n) {
-    return undefined;
-  }
-
-  const orderGasLimit = getReportedOrderGasLimit({
-    executionFee,
-    estimatedExecutionFee,
-    estimatedExecutionGasLimit,
-    estimatedOrders,
-  });
+  const { minExecutionFee, executionFee, editGasEstimate, currentBufferBps, premium } = p;
+  const orderGasLimit = editGasEstimate?.gasLimit ?? getReportedOrderGasLimit(p);
 
   if (orderGasLimit === undefined || orderGasLimit === 0n) {
     return undefined;
   }
 
-  const estimatedGasPriceWithBuffer = executionFee / orderGasLimit - premium;
+  const estimatedGasPriceWithBuffer = (editGasEstimate?.gasPrice ?? executionFee / orderGasLimit) - premium;
 
   const baseGasPrice =
     (estimatedGasPriceWithBuffer * BASIS_POINTS_DIVISOR_BIGINT) / (BASIS_POINTS_DIVISOR_BIGINT + currentBufferBps);
@@ -121,7 +106,7 @@ function getReportedOrderGasLimit(p: {
   executionFee: bigint;
   estimatedExecutionFee: bigint | undefined;
   estimatedExecutionGasLimit: bigint | undefined;
-  estimatedOrders: ExecutionFeeEstimate[] | undefined;
+  estimatedOrders?: ExecutionFeeEstimate[];
 }) {
   const { executionFee, estimatedExecutionFee, estimatedExecutionGasLimit, estimatedOrders } = p;
 
