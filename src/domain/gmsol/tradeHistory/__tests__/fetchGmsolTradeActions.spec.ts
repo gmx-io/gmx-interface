@@ -119,7 +119,7 @@ describe("generateGmsolTradeCsv", () => {
 
   it("continues after an empty filtered batch and writes prices, identifiers and the header exactly once", async () => {
     const skipped = Array.from({ length: 100 }, (_, index) =>
-      tradeEvent(`z-${String(index).padStart(3, "0")}`, { marketToken: "unmapped-market" })
+      tradeEvent(`z-${String(99 - index).padStart(3, "0")}`, { marketToken: "unmapped-market" })
     );
     const postJson = vi.fn(async (_path: string, body: { query: string; variables?: { cursor?: string } }) => {
       if (body.query.includes("query SolanaTradeHistory(")) {
@@ -484,24 +484,25 @@ describe("fetchGmsolTradeActions", () => {
     expect(getFeesBreakdown(trade).totalUsd).toBe(-2n * 10n ** 30n + 125n * 10n ** 19n);
   });
 
+  const snapshot = {
+    id: "event-01",
+    order: ORDER,
+    timestamp: "2026-12-14T13:28:54Z",
+    marketToken: MARKET,
+    paramsKind: "LimitIncrease",
+    isCreate: "true",
+    paramsPosition: POSITION,
+    paramsIsLong: "true",
+    paramsCollateralToken: "USDC",
+    paramsInitialCollateralToken: null,
+    paramsInitialCollateralDeltaAmount: "5000000",
+    paramsSizeDeltaValue: "1000000000000000000000",
+    paramsTriggerPrice: "150000000000000",
+    paramsAcceptablePrice: "151000000000000",
+    paramsMinOutput: "0",
+  };
+
   it("merges order history with fills and uses the last snapshot before cancellation", async () => {
-    const snapshot = {
-      id: "event-01",
-      order: ORDER,
-      timestamp: "2026-12-14T13:28:54Z",
-      marketToken: MARKET,
-      paramsKind: "LimitIncrease",
-      isCreate: "true",
-      paramsPosition: POSITION,
-      paramsIsLong: "true",
-      paramsCollateralToken: "USDC",
-      paramsInitialCollateralToken: null,
-      paramsInitialCollateralDeltaAmount: "5000000",
-      paramsSizeDeltaValue: "1000000000000000000000",
-      paramsTriggerPrice: "150000000000000",
-      paramsAcceptablePrice: "151000000000000",
-      paramsMinOutput: "0",
-    };
     const updated = { ...snapshot, id: "event-03", isCreate: "false", paramsSizeDeltaValue: "1200000000000000000000" };
     const removed = {
       id: "event-04",
@@ -554,8 +555,42 @@ describe("fetchGmsolTradeActions", () => {
     expect(postJson.mock.calls.some(([, { query }]) => query.includes('id_lt: "event-04"'))).toBe(true);
   });
 
+  it("keeps unseen order updates ahead of older fills when the order source reaches its limit", async () => {
+    const eventId = (index: number) => `event-${String(index).padStart(2, "0")}`;
+    const updates = Array.from({ length: 26 }, (_, index) => ({ ...snapshot, id: eventId(91 - index) }));
+    const fill = tradeEvent(eventId(60));
+    const postJson = vi.fn(async (_path: string, body: { query: string; variables: { cursor?: string } }) => {
+      if (body.query.includes("query SolanaTradeHistory(")) {
+        const { cursor } = body.variables;
+        return {
+          data: {
+            tradeEvents: !cursor || fill.id < cursor ? [fill] : [],
+            completedSwaps: [],
+            orderUpdates: updates.filter(({ id }) => !cursor || id < cursor).slice(0, 20),
+            cancellations: [],
+          },
+        };
+      }
+      return {
+        data: {
+          orderRemoveds: [{ order: ORDER, kind: "MarketDecrease" }],
+          instructionRelations: [],
+        },
+      };
+    });
+    const api = { postJson } as unknown as Pick<IHttp, "postJson">;
+    const first = await page(api, { pageSize: 100 });
+    const second = await page(api, { pageSize: 100, cursor: first.nextCursor });
+
+    expect(postJson.mock.calls[0][1].query).toContain("orderUpdateds(limit: 20");
+    expect(first.nextCursor).toBe(updates[19].id);
+    expect(first.tradeActions.map(({ id }) => id)).toEqual(updates.slice(0, 20).map(({ id }) => id));
+    expect(second.tradeActions.map(({ id }) => id)).toEqual([...updates.slice(20).map(({ id }) => id), fill.id]);
+    expect(second.nextCursor).toBeUndefined();
+  });
+
   it("bounds sparse searches and keeps a continuation cursor on an empty batch", async () => {
-    const events = Array.from({ length: 100 }, (_, index) => tradeEvent(`event-${String(index).padStart(3, "0")}`));
+    const events = Array.from({ length: 100 }, (_, index) => tradeEvent(`event-${String(99 - index).padStart(3, "0")}`));
     const api = createApi(events);
     const result = await page(api, {
       pageSize: 100,

@@ -23,6 +23,7 @@ import {
 import type { GmsolPositionLifecycle } from "./gmsolPositionLifecycle";
 
 const PAGE_SIZE = 100;
+const ORDER_UPDATE_PAGE_SIZE = 20;
 
 const POSITION_ORDER_TYPES = {
   Liquidation: OrderType.Liquidation,
@@ -211,7 +212,7 @@ function createTradeEventsQuery(): string {
       owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
       kind_in: ["MarketSwap", "LimitSwap"], state_eq: "Completed"
     }) @include(if: $includeSwaps) { id order kind }
-    orderUpdates: orderUpdateds(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
+    orderUpdates: orderUpdateds(limit: ${ORDER_UPDATE_PAGE_SIZE}, orderBy: id_DESC, where: {
       owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
       paramsKind_in: $orderKinds
     }) @include(if: $includeOrders) { ${ORDER_HISTORY_FIELDS} }
@@ -312,14 +313,27 @@ export async function fetchGmsolTradeActions({
       ...(events.completedSwaps ?? []),
       ...orderHistoryById.values(),
     ].sort((left, right) => (left.id > right.id ? -1 : 1));
-    const page = candidates.slice(0, PAGE_SIZE);
+    // A full source may have unseen records below its last ID. Merge only the
+    // prefix whose ordering is known across all sources before advancing the cursor.
+    const sourcePages = [
+      { rows: events.tradeEvents, limit: PAGE_SIZE },
+      { rows: events.completedSwaps, limit: PAGE_SIZE },
+      { rows: events.orderUpdates, limit: ORDER_UPDATE_PAGE_SIZE },
+      { rows: events.cancellations, limit: PAGE_SIZE },
+    ];
+    let mergeBoundary: string | undefined;
+    for (const { rows, limit } of sourcePages) {
+      const lastId = rows && rows.length >= limit ? rows.at(-1)?.id : undefined;
+      if (lastId && (!mergeBoundary || lastId > mergeBoundary)) mergeBoundary = lastId;
+    }
+    const page = candidates.filter(({ id }) => mergeBoundary === undefined || id >= mergeBoundary).slice(0, PAGE_SIZE);
     const pageEvents = page.filter((event): event is GmsolTradeEvent => "flags" in event);
     const swaps = page.filter((event): event is GmsolCompletedSwap => "kind" in event && !("marketToken" in event));
     const orderHistory = page.flatMap(({ id }) => {
       const event = orderHistoryById.get(id);
       return event ? [event] : [];
     });
-    hasMore = candidates.length >= PAGE_SIZE;
+    hasMore = mergeBoundary !== undefined || candidates.length > page.length;
     const lastEventId = page.at(-1)?.id;
     if (hasMore && (!lastEventId || (cursor && lastEventId >= cursor))) {
       throw new Error("Invalid Solana trade history cursor");
