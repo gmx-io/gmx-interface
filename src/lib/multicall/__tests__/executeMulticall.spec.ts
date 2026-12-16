@@ -73,16 +73,23 @@ it("fails an unbatched request with MulticallBatchError only when its RPC batch 
   const cause = new Error("RPC 429");
   vi.mocked(executeMulticallMainThread)
     .mockRejectedValueOnce(cause)
-    .mockResolvedValueOnce({ ...respond(supplyRequest), success: false });
+    .mockResolvedValueOnce({ ...respond(supplyRequest), success: false })
+    .mockResolvedValueOnce(respond(supplyRequest));
   vi.mocked(executeMulticallWorker).mockResolvedValueOnce(undefined);
-  const errors: any[] = [];
-  for (const request of [supplyRequest, balanceRequest, supplyRequest]) {
-    errors.push(await executeMulticall(ARBITRUM, request, "urgent", "unbatched", true).catch((error) => error));
+  const outcomes: unknown[] = [];
+  for (const request of [supplyRequest, balanceRequest, supplyRequest, supplyRequest]) {
+    outcomes.push(
+      await executeMulticall(ARBITRUM, request, "urgent", "unbatched", true).then(
+        (result) => result,
+        (error) => [error instanceof MulticallBatchError, error.cause, error.message]
+      )
+    );
   }
-  expect(errors.map((error) => [error instanceof MulticallBatchError, error.cause])).toEqual([
-    [true, cause],
-    [true, undefined],
-    [false, undefined],
+  expect(outcomes).toEqual([
+    [true, cause, "Multicall failed"],
+    [true, undefined, "Multicall failed"],
+    [false, undefined, "executeMulticall disableBatching request failed: unbatched"],
+    respond(supplyRequest),
   ]);
 });
 
