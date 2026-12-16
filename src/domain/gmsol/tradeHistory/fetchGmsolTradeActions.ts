@@ -12,16 +12,20 @@ import { convertToUsd } from "sdk/utils/tokens";
 import { TradeActionType, type PositionTradeAction, type TradeAction } from "sdk/utils/tradeHistory/types";
 
 import { fetchGmsolSwapTradeActions, type GmsolCompletedSwap } from "./fetchGmsolSwapTradeActions";
+import {
+  fetchGmsolOrderHistoryActions,
+  ORDER_HISTORY_FIELDS,
+  POSITION_HISTORY_ORDER_TYPES,
+  SWAP_HISTORY_ORDER_TYPES,
+  type GmsolOrderCancellation,
+  type GmsolOrderUpdate,
+} from "./gmsolOrderHistory";
 
 const PAGE_SIZE = 100;
 
 const POSITION_ORDER_TYPES = {
   Liquidation: OrderType.Liquidation,
-  MarketIncrease: OrderType.MarketIncrease,
-  MarketDecrease: OrderType.MarketDecrease,
-  LimitIncrease: OrderType.LimitIncrease,
-  LimitDecrease: OrderType.LimitDecrease,
-  StopLossDecrease: OrderType.StopLossDecrease,
+  ...POSITION_HISTORY_ORDER_TYPES,
 };
 
 type GmsolOrderKind = keyof typeof POSITION_ORDER_TYPES | "AutoDeleveraging" | "MarketSwap" | "LimitSwap";
@@ -61,7 +65,12 @@ type GmsolTradeEvent = {
 
 type GmsolOrderRemoved = { order: string; kind: GmsolOrderKind };
 type GmsolInstructionRelation = { innerId: string; txHash: string };
-type GmsolTradeHistoryResponse = { tradeEvents?: GmsolTradeEvent[]; completedSwaps?: GmsolCompletedSwap[] };
+type GmsolTradeHistoryResponse = {
+  tradeEvents?: GmsolTradeEvent[];
+  completedSwaps?: GmsolCompletedSwap[];
+  orderUpdates: GmsolOrderUpdate[];
+  cancellations: GmsolOrderCancellation[];
+};
 type GmsolRelatedHistoryResponse = {
   orderRemoveds?: GmsolOrderRemoved[];
   instructionRelations?: GmsolInstructionRelation[];
@@ -183,7 +192,7 @@ function toTradeAction(
 function createTradeEventsQuery(): string {
   return `query SolanaTradeHistory(
     $owner: String!, $store: String!, $cursor: String, $from: DateTime, $to: DateTime,
-    $includePositions: Boolean!, $includeSwaps: Boolean!
+    $includePositions: Boolean!, $includeSwaps: Boolean!, $orderKinds: [String!]!
   ) {
     tradeEvents(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
       user_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to
@@ -199,6 +208,14 @@ function createTradeEventsQuery(): string {
       owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
       kind_in: ["MarketSwap", "LimitSwap"], state_eq: "Completed"
     }) @include(if: $includeSwaps) { id order kind }
+    orderUpdates: orderUpdateds(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
+      owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
+      paramsKind_in: $orderKinds
+    }) { ${ORDER_HISTORY_FIELDS} }
+    cancellations: orderRemoveds(limit: ${PAGE_SIZE}, orderBy: id_DESC, where: {
+      owner_eq: $owner, store_eq: $store, id_lt: $cursor, timestamp_gte: $from, timestamp_lte: $to,
+      kind_in: $orderKinds, state_eq: "Cancelled", reason_eq: "cancelled"
+    }) { id timestamp order marketToken kind }
   }`;
 }
 
@@ -248,22 +265,46 @@ export async function fetchGmsolTradeActions({
     !marketsDirectionsFilter?.length ||
     marketsDirectionsFilter.some(({ direction }) => direction === "any" || direction === "swap");
 
+  const orderKinds = [
+    ...(includePositions ? Object.keys(POSITION_HISTORY_ORDER_TYPES) : []),
+    ...(includeSwaps ? Object.keys(SWAP_HISTORY_ORDER_TYPES) : []),
+  ];
+
   // Bound index work per request even when the selected market has sparse history.
   const maxBatches = Math.ceil(pageSize / PAGE_SIZE);
   for (let batch = 0; batch < maxBatches && hasMore; batch++) {
     const events = await queryGmsolIndexer<GmsolTradeHistoryResponse>(api, {
       query: createTradeEventsQuery(),
-      variables: { owner: account, store: GMSOL_STORE_ADDRESS, cursor, from, to, includePositions, includeSwaps },
+      variables: {
+        owner: account,
+        store: GMSOL_STORE_ADDRESS,
+        cursor,
+        from,
+        to,
+        includePositions,
+        includeSwaps,
+        orderKinds,
+      },
     });
     if ((includePositions && !events.tradeEvents) || (includeSwaps && !events.completedSwaps)) {
       throw new Error("Missing Solana trade events");
     }
-    const candidates = [...(events.tradeEvents ?? []), ...(events.completedSwaps ?? [])].sort((left, right) =>
-      left.id > right.id ? -1 : 1
+    if (!events.orderUpdates || !events.cancellations) throw new Error("Missing Solana order history");
+    const orderHistoryById = new Map(
+      [...events.orderUpdates, ...events.cancellations].map((event) => [event.id, event])
     );
+    const candidates = [
+      ...(events.tradeEvents ?? []),
+      ...(events.completedSwaps ?? []),
+      ...orderHistoryById.values(),
+    ].sort((left, right) => (left.id > right.id ? -1 : 1));
     const page = candidates.slice(0, PAGE_SIZE);
-    const pageEvents = page.filter((event): event is GmsolTradeEvent => "marketToken" in event);
-    const swaps = page.filter((event): event is GmsolCompletedSwap => "kind" in event);
+    const pageEvents = page.filter((event): event is GmsolTradeEvent => "flags" in event);
+    const swaps = page.filter((event): event is GmsolCompletedSwap => "kind" in event && !("marketToken" in event));
+    const orderHistory = page.flatMap(({ id }) => {
+      const event = orderHistoryById.get(id);
+      return event ? [event] : [];
+    });
     hasMore = candidates.length >= PAGE_SIZE;
     const lastEventId = page.at(-1)?.id;
     if (hasMore && (!lastEventId || (cursor && lastEventId >= cursor))) {
@@ -272,7 +313,7 @@ export async function fetchGmsolTradeActions({
 
     const actionsById = new Map<string, TradeAction>();
     let enrichmentError: unknown;
-    const [swapResult, positionResult] = await Promise.allSettled([
+    const [swapResult, positionResult, orderHistoryResult] = await Promise.allSettled([
       swaps.length
         ? fetchGmsolSwapTradeActions(swaps, account, GMSOL_STORE_ADDRESS, marketsInfoData, (body) =>
             queryGmsolIndexer(api, body)
@@ -285,6 +326,9 @@ export async function fetchGmsolTradeActions({
               pageEvents.map((event) => event.id)
             ),
           })
+        : undefined,
+      orderHistory.length
+        ? fetchGmsolOrderHistoryActions({ events: orderHistory, account, markets: marketsInfoData, api })
         : undefined,
     ]);
     if (swapResult.status === "rejected") {
@@ -320,6 +364,13 @@ export async function fetchGmsolTradeActions({
         }
       }
     }
+    if (orderHistoryResult.status === "rejected") {
+      enrichmentError = enrichmentError ?? orderHistoryResult.reason;
+    } else if (orderHistoryResult.value) {
+      for (const [id, action] of orderHistoryResult.value) actionsById.set(id, action);
+      isPartial = isPartial || orderHistoryResult.value.size < orderHistory.length;
+    }
+
     if (enrichmentError) {
       if (!actionsById.size && !tradeActions.length) throw enrichmentError;
       isPartial = true;
@@ -327,7 +378,7 @@ export async function fetchGmsolTradeActions({
 
     for (const { id } of page) {
       const action = actionsById.get(id);
-      if (!action || !matchesFilter(action, marketsDirectionsFilter)) continue;
+      if (!action || !matchesFilter(action, marketsDirectionsFilter, orderHistoryById.get(id)?.marketToken)) continue;
       tradeActions.push(action);
       if (tradeActions.length === pageSize) {
         return { tradeActions, nextCursor: id !== lastEventId || hasMore ? id : undefined, isPartial };
@@ -344,14 +395,15 @@ function matchesFilter(
   action: TradeAction,
   filters:
     | { marketAddress: string; direction: "long" | "short" | "any" | "swap"; collateralAddress?: string }[]
-    | undefined
+    | undefined,
+  orderMarketToken?: string | null
 ) {
   if (!filters?.length) return true;
   return filters.some(
     (filter) =>
       (filter.marketAddress === "any" ||
         (action.type === "swap"
-          ? action.swapPath.includes(filter.marketAddress)
+          ? orderMarketToken === filter.marketAddress || action.swapPath.includes(filter.marketAddress)
           : filter.marketAddress === action.marketAddress)) &&
       (filter.direction === "any" ||
         filter.direction === (action.type === "swap" ? "swap" : action.isLong ? "long" : "short")) &&
