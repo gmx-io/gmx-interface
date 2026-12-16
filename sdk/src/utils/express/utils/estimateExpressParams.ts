@@ -150,7 +150,7 @@ export async function estimateExpressParams({
     expressTransactionBuilder,
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount,
-    classicExecutionFeeAmount = executionFeeAmount,
+    classicExecutionFeeAmount,
     executionGasLimit,
     transactionPayloadGasLimit,
     transactionExternalCalls,

@@ -78,7 +78,11 @@ import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
 import { useShowGmxAccountPayTokens } from "domain/multichain/useShowGmxAccountPayTokens";
 import { useSolanaUnwrapAll } from "domain/solana/solanaSwap";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
-import { getNetworkFeeSource, GMX_ACCOUNT_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
+import {
+  getNetworkFeeSource,
+  GMX_ACCOUNT_NETWORK_FEE_SOURCE,
+  WALLET_NETWORK_FEE_SOURCE,
+} from "domain/synthetics/fees/networkFeeSource";
 import { getExpressExecutionFeeAmount, getExpressGasPrice } from "domain/synthetics/fees/utils/executionFee";
 import { getMarketIndexName, MarketInfo, OFF_HOURS_DOCS_URL } from "domain/synthetics/markets";
 import { OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
@@ -519,15 +523,16 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       const orderStepGasError =
         isOrderStepGasMissing && orderStepGasPaymentParams
           ? {
-              text: isFromTokenGmxAccount
-                ? getInsufficientFeeButtonMessage({
-                    tokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
-                    feeSource: GMX_ACCOUNT_NETWORK_FEE_SOURCE,
-                  })
-                : getInsufficientWalletGasAndNativeTokenButtonMessage({
-                    chainId,
-                    gasTokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
-                  }),
+              text:
+                isFromTokenGmxAccount || gmxSubmitButtonState.isFeeInPayToken
+                  ? getInsufficientFeeButtonMessage({
+                      tokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
+                      feeSource: isFromTokenGmxAccount ? GMX_ACCOUNT_NETWORK_FEE_SOURCE : WALLET_NETWORK_FEE_SOURCE,
+                    })
+                  : getInsufficientWalletGasAndNativeTokenButtonMessage({
+                      chainId,
+                      gasTokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
+                    }),
               disabled: true,
             }
           : undefined;

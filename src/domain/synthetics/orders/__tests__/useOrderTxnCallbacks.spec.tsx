@@ -1,5 +1,6 @@
 import { i18n } from "@lingui/core";
 import { cleanup, render } from "@testing-library/react";
+import { zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PendingTransaction } from "context/PendingTxnsContext/PendingTxnsContext";
@@ -15,12 +16,14 @@ import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import { buildTriggerOrdersBatch } from "../positionOrderBatches";
 import type { BatchOrderTxnCtx } from "../sendBatchOrderTxn";
-import { useOrderTxnCallbacks } from "../useOrderTxnCallbacks";
+import { type CallbackUiCtx, useOrderTxnCallbacks } from "../useOrderTxnCallbacks";
 
 const state = vi.hoisted(() => ({
   batches: [] as PendingTpSlOrderBatch[],
   pendingTxns: [] as PendingTransaction[],
   srcChainId: undefined as number | undefined,
+  nativeWalletBalance: undefined as bigint | undefined,
+  callbackCtx: {} as CallbackUiCtx,
   setPendingOrder: vi.fn(),
   setPendingExpressTxn: vi.fn(),
   updatePendingExpressTxn: vi.fn(),
@@ -78,7 +81,12 @@ vi.mock("context/TokensBalancesContext/TokensBalancesContextProvider", () => ({
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: (s: unknown) => unknown) =>
-    selector({ globals: { ordersInfo: { ordersInfoData: {} }, tokensDataResult: {} } }),
+    selector({
+      globals: {
+        ordersInfo: { ordersInfoData: {} },
+        tokensDataResult: { tokensData: { [zeroAddress]: { walletBalance: state.nativeWalletBalance } } },
+      },
+    }),
 }));
 vi.mock("lib/chains", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -123,7 +131,7 @@ const batchParams = buildTriggerOrdersBatch({
 
 let callback: ReturnType<ReturnType<typeof useOrderTxnCallbacks>["makeOrderTxnCallback"]>;
 function Harness() {
-  callback = useOrderTxnCallbacks().makeOrderTxnCallback({ actionName: "Add TP/SL" });
+  callback = useOrderTxnCallbacks().makeOrderTxnCallback({ actionName: "Add TP/SL", ...state.callbackCtx });
   return null;
 }
 
@@ -140,7 +148,12 @@ function events(mode: "wallet" | "express" | "one-click" | "gmx-account", tokenP
         ? undefined
         : ({
             isGmxAccount: mode === "gmx-account",
-            gasPaymentParams: { gasPaymentTokenAddress: position.collateralTokenAddress, gasPaymentTokenAmount: 1n },
+            gasPaymentParams: {
+              gasPaymentTokenAddress: position.collateralTokenAddress,
+              gasPaymentTokenAmount: 1n,
+              totalRelayerFeeTokenAmount: 1n,
+            },
+            classicExecutionFeeAmount: 2n,
             gasLimit: 1n,
             relayParamsPayload: { tokenPermits, externalCalls: { externalCallDataList: [] } },
             subaccount: mode === "one-click" ? { signedApproval: {} } : undefined,
@@ -154,6 +167,8 @@ beforeEach(() => {
   state.batches = [];
   state.pendingTxns = [];
   state.isPermitSignatureErrorOnSimulation = false;
+  state.nativeWalletBalance = undefined;
+  state.callbackCtx = {};
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -204,6 +219,31 @@ it.each(["wallet", "express"] as const)("clears only the rejected %s batch and p
   } else {
     expect(state.updatePendingExpressTxn).not.toHaveBeenCalled();
   }
+});
+
+it.each([
+  {
+    name: "ETH can't pay the Classic execution fee",
+    nativeWalletBalance: 1n,
+    canFallBackToClassic: undefined,
+    expected: true,
+  },
+  {
+    name: "ETH pays the Classic execution fee",
+    nativeWalletBalance: 2n,
+    canFallBackToClassic: undefined,
+    expected: false,
+  },
+  { name: "the order can't go Classic", nativeWalletBalance: 1n, canFallBackToClassic: false, expected: false },
+])("lets the failure toast of an Express send suggest ETH only when $name TRD-323", ({ expected, ...p }) => {
+  state.nativeWalletBalance = p.nativeWalletBalance;
+  state.callbackCtx = { canFallBackToClassic: p.canFallBackToClassic };
+  const builder = events("express");
+  callback(builder.Sending());
+
+  expect(state.setPendingExpressTxn).toHaveBeenCalledWith(
+    expect.objectContaining({ shouldSuggestNativeToken: expected })
+  );
 });
 
 it("removes a wallet batch when receipt polling reports an on-chain failure", () => {

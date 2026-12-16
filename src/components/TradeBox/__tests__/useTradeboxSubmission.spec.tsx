@@ -85,10 +85,14 @@ const confirmed: OrderTxnResult = {
   wait: async () => ({ status: "success", transactionHash: undefined, blockNumber: undefined }),
 };
 const send = vi.fn<OrderTxnSender["sendOrderTxn"]>();
+const makeOrderTxnCallback = vi.fn<OrderTxnSender["makeOrderTxnCallback"]>(() => ({
+  network: "evm",
+  callback: vi.fn(),
+}));
 const sender = {
   getIsOrderBatchSendable: (batch) => Boolean(batch?.evmTxnParams?.createOrderParams.length),
   sendOrderTxn: send,
-  makeOrderTxnCallback: () => ({ network: "evm", callback: vi.fn() }),
+  makeOrderTxnCallback,
 } satisfies Pick<OrderTxnSender, "getIsOrderBatchSendable" | "sendOrderTxn" | "makeOrderTxnCallback">;
 const sidecars = { isEnabled: false, entries: [], exceedsPosition: false, hasError: false };
 let lastSubmit: Promise<boolean>;
@@ -256,6 +260,7 @@ it.each(["wallet-first", "timer-first"])(
       await estimate;
     });
     expect(send.mock.calls[0][0].expressParams?.subaccount?.address).toBe(finalQuote.subaccount?.address);
+    expect(makeOrderTxnCallback).toHaveBeenLastCalledWith(expect.objectContaining({ canFallBackToClassic: true }));
     toggle();
     toggle();
     if (ordering === "wallet-first") wallet.resolve(confirmed);

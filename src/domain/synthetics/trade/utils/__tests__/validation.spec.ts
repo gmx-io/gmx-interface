@@ -2,7 +2,7 @@
 import { zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 
-import { ARBITRUM, SOURCE_BASE_MAINNET } from "config/chains";
+import { ARBITRUM, AVALANCHE, SOURCE_BASE_MAINNET } from "config/chains";
 import { selectTradeboxReusableWrappedTokenBalance } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { ExpressTxnParams } from "domain/synthetics/express";
@@ -826,9 +826,9 @@ describe("getInsufficientFeeButtonMessage", () => {
 });
 
 describe("getExpressError", () => {
-  const makeExpressParams = (overrides: { isGmxAccount: boolean; isOutGasTokenBalance: boolean }) =>
+  const makeExpressParams = (overrides: { isGmxAccount: boolean; isOutGasTokenBalance: boolean; chainId?: number }) =>
     ({
-      chainId: ARBITRUM,
+      chainId: overrides.chainId ?? ARBITRUM,
       isGmxAccount: overrides.isGmxAccount,
       gasPaymentValidations: {
         isGasPaymentTokenBalanceLoaded: true,
@@ -878,6 +878,15 @@ describe("getExpressError", () => {
       buttonErrorMessage: "Insufficient USDC or ETH in wallet",
       bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
     });
+  });
+
+  it("names the chain's native token TRD-323", () => {
+    expect(
+      getExpressError({
+        expressParams: makeExpressParams({ isGmxAccount: false, isOutGasTokenBalance: true, chainId: AVALANCHE }),
+        tokensData: withNativeWalletBalance(0n),
+      }).buttonErrorMessage
+    ).toBe("Insufficient USDC or AVAX in wallet");
   });
 
   it("names the gas token and the native token when the native token covers the Express fee but not the Classic execution fee TRD-323", () => {
