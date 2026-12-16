@@ -11,7 +11,7 @@ afterEach(() => {
 
 it("backs off retries after a failed RPC batch TRD-336", () => {
   vi.useFakeTimers();
-  const config = { ...SWRConfig.defaultValue, errorRetryInterval: 5_000 };
+  const config = { ...SWRConfig.defaultValue, errorRetryInterval: 0 };
   const schedule = (error: Error, retryCount: number) => {
     const revalidate = vi.fn();
     SWRConfigProp.onErrorRetry!(error, "key", config, revalidate, { retryCount, dedupe: true });
@@ -21,12 +21,13 @@ it("backs off retries after a failed RPC batch TRD-336", () => {
   const firstRetry = schedule(new MulticallBatchError(), 1);
   const laterRetry = schedule(new MulticallBatchError(), 2);
 
-  vi.advanceTimersByTime(15_000);
+  vi.advanceTimersByTime(14_999);
   expect(otherError).toHaveBeenCalledOnce();
   expect(firstRetry).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(45_000);
+  vi.advanceTimersByTime(1);
   expect(firstRetry).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(44_999);
   expect(laterRetry).not.toHaveBeenCalled();
-  vi.runAllTimers();
+  vi.advanceTimersByTime(1);
   expect(laterRetry).toHaveBeenCalledOnce();
 });

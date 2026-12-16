@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 
@@ -12,6 +12,10 @@ vi.mock("../executeMulticallMainThread", () => ({ executeMulticallMainThread: vi
 vi.mock("../executeMulticallWorker", () => ({ executeMulticallWorker: vi.fn() }));
 vi.mock("lib/metrics/emitMetricEvent", () => ({ emitMetricCounter: vi.fn(), emitMetricTiming: vi.fn() }));
 vi.mock("lib/rpc/fetchRpc", () => ({ assertEvmRpcActive: vi.fn() }));
+
+afterEach(() => {
+  vi.resetAllMocks();
+});
 
 const token = { abiId: "Token" as const, contractAddress: "0x1111111111111111111111111111111111111111" };
 const balances = Object.fromEntries(
