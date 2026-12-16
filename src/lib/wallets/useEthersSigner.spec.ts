@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import { parseError } from "lib/errors";
+import { METRIC_EVENT_DISPATCH_NAME } from "lib/metrics/emitMetricEvent";
 import { getViemChain } from "sdk/configs/chains";
 
 import { clientToSigner } from "./useEthersSigner";
@@ -86,12 +87,21 @@ describe("clientToSigner", () => {
       transport: custom({ request }, { retryCount: 0 }),
     });
     const signer = clientToSigner(client, account);
+    const metricEvents: unknown[] = [];
+    const onMetricEvent = (event: Event) => metricEvents.push((event as CustomEvent).detail);
+    globalThis.addEventListener(METRIC_EVENT_DISPATCH_NAME, onMetricEvent);
 
     try {
       const error = await signer.provider.send("eth_sendTransaction", [{ from: account, to: account }]).catch((e) => e);
 
       expect(parseError(error)).toMatchObject(expected);
+      expect(metricEvents).toEqual(
+        rejection instanceof TypeError
+          ? [{ event: "wallet.emptyErrorCrash", isError: false, data: { method: "eth_sendTransaction" } }]
+          : []
+      );
     } finally {
+      globalThis.removeEventListener(METRIC_EVENT_DISPATCH_NAME, onMetricEvent);
       signer.provider.destroy();
     }
   });
