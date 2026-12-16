@@ -72,7 +72,10 @@ export type GmsolOrderStepsInput = {
   freshOrdersInfoData?: OrdersInfoData;
   closedMarkets: ClosedMarkets | undefined;
   // undefined while delayed order changes are off for Solana: the batch is built as before PROT-341
-  orderChanges?: Pick<GmsolOrderChangesState, "isActive" | "settings" | "config" | "pendingOrderChanges">;
+  orderChanges?: Pick<
+    GmsolOrderChangesState,
+    "isActive" | "settings" | "settingsError" | "config" | "pendingOrderChanges"
+  >;
 };
 
 export type GmsolOrderStepRefusalReason =
@@ -89,6 +92,7 @@ export type GmsolOrderStepRefusalReason =
   | "order"
   | "position"
   | "loading"
+  | "orderChangeSettings"
   | "prepare"
   | "orderChangePending"
   | "requestNotExpired"
@@ -211,7 +215,10 @@ function buildExistingStep(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
   checkPayout(params, session.owner);
   requireInput(orderBatch.target.orderKey === undefined || orderBatch.target.orderKey === order.key, "order");
   // until the delay is known a change could go to an instruction the store refuses
-  requireInput(!input.orderChanges?.isActive || input.orderChanges.settings, "loading");
+  requireInput(
+    !input.orderChanges?.isActive || input.orderChanges.settings,
+    input.orderChanges?.settingsError ? "orderChangeSettings" : "loading"
+  );
   // one pending change per order while the delay is on; with no delay the store lets the owner close or update directly
   requireInput(
     !getIsOrderChangeEnabled(input.orderChanges?.config) || !input.orderChanges?.pendingOrderChanges[order.key],

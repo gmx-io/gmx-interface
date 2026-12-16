@@ -16,7 +16,7 @@ import type { OrdersInfoData } from "sdk/utils/orders/types";
 
 import { getGmsolOrderChangeConfig } from "./gmsolOrderChangeState";
 import { getGmsolOrderChangesSource, getGmsolOrderChangeTxns } from "./orderChangesSource";
-import type { GmsolOrderChangesState } from "./types";
+import type { GmsolOrderChangeSettings, GmsolOrderChangesState } from "./types";
 
 const EMPTY_PENDING_ORDER_CHANGES: PendingOrderChangesData = {};
 
@@ -34,7 +34,7 @@ export function useGmsolOrderChanges({
   const source = getGmsolOrderChangesSource();
   const txns = getGmsolOrderChangeTxns();
 
-  const { data: settings } = useSWR(
+  const { data: settings, error: settingsError } = useSWR<GmsolOrderChangeSettings, Error>(
     source ? ["gmsolOrderChangeSettings", source.id] : null,
     () => source!.fetchSettings(),
     {
@@ -109,7 +109,7 @@ export function useGmsolOrderChanges({
     const isDelayed = config !== undefined && config.delay > 0n;
 
     return {
-      state: { isActive: true, settings, config, pendingOrderChanges, txns, mutatePendingOrderChanges },
+      state: { isActive: true, settings, settingsError, config, pendingOrderChanges, txns, mutatePendingOrderChanges },
       // oracle_max_age is an hour by default, so the keeper wait shows when Finish becomes available
       orderChanges: {
         config,
@@ -121,5 +121,14 @@ export function useGmsolOrderChanges({
       // market orders show "Cancellable in" until updated_at + request_expiration, only while the delay is on
       oracleSettings: isDelayed && settings ? { requestExpirationTime: settings.requestExpiration } : undefined,
     };
-  }, [config, finishOrderChanges, mutatePendingOrderChanges, pendingOrderChanges, settings, source, txns]);
+  }, [
+    config,
+    finishOrderChanges,
+    mutatePendingOrderChanges,
+    pendingOrderChanges,
+    settings,
+    settingsError,
+    source,
+    txns,
+  ]);
 }

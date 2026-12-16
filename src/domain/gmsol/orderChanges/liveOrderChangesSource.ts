@@ -113,12 +113,16 @@ async function getMultipleAccounts(addresses: string[]): Promise<RpcAccount[]> {
 const reportedUnknownChanges = new Set<string>();
 
 // pending changes are read every few seconds: one report per order and value
-function reportUnknownPendingChange(orderKey: string, pendingChange: number) {
-  const id = `${orderKey}:${pendingChange}`;
+function reportUnknownPendingChange(orderKey: string, pendingChange: number, effectiveAt: bigint | undefined) {
+  const id = `${orderKey}:${pendingChange}:${effectiveAt}`;
 
   if (!reportedUnknownChanges.has(id)) {
     reportedUnknownChanges.add(id);
-    metrics.pushError(new Error(`Unknown gmsol pending_change ${pendingChange}`), "solana.orderChanges", { orderKey });
+    const message =
+      effectiveAt === undefined
+        ? `gmsol pending_change ${pendingChange} without pending_effective_at`
+        : `Unknown gmsol pending_change ${pendingChange}`;
+    metrics.pushError(new Error(message), "solana.orderChanges", { orderKey });
   }
 }
 
@@ -181,14 +185,16 @@ export const GMSOL_LIVE_ORDER_CHANGES_SOURCE: GmsolOrderChangesSource = {
     // an API without the fields serves no pending change
     const pending = orders.flatMap((order) => {
       const { pendingChange, pendingEffectiveAt } = order.solana ?? {};
-      return pendingChange ? [{ order, pendingChange, effectiveAt: pendingEffectiveAt ?? 0n }] : [];
+      return pendingChange ? [{ order, pendingChange, effectiveAt: pendingEffectiveAt }] : [];
     });
 
     let updates: Record<string, GmsolRawPendingChange["update"]> = {};
     try {
       updates = await readOrderUpdates(
         owner,
-        pending.filter(({ pendingChange }) => pendingChange === GmsolPendingChange.Update)
+        pending.flatMap(({ order, pendingChange, effectiveAt }) =>
+          pendingChange === GmsolPendingChange.Update && effectiveAt !== undefined ? [{ order, effectiveAt }] : []
+        )
       );
     } catch {
       // the pending update still blocks a new change; without its values the text names only the effective time
@@ -203,7 +209,7 @@ export const GMSOL_LIVE_ORDER_CHANGES_SOURCE: GmsolOrderChangesSource = {
       });
 
       if (change?.kind === PendingOrderChangeKind.Unknown) {
-        reportUnknownPendingChange(order.key, pendingChange);
+        reportUnknownPendingChange(order.key, pendingChange, effectiveAt);
       }
 
       if (change) {

@@ -78,6 +78,7 @@ describe("useGmsolOrderChanges", () => {
     await waitFor(() => expect(result.current?.orderChanges.config).toBeDefined());
     await waitFor(() => expect(result.current?.orderChanges.pendingOrderChanges).toEqual({ [LIMIT]: CANCEL }));
     expect(result.current?.orderChanges.config).toMatchObject({ delay: 5n, maxOraclePriceAge: 3600n });
+    expect(result.current?.orderChanges.showsFinishTime).toBe(true);
     expect(vi.mocked(source.fetchPendingChanges).mock.calls[0][0]).toEqual({
       owner: "owner",
       orders: [ORDERS[LIMIT] as OrderInfo],

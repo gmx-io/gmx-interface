@@ -56,13 +56,16 @@ const store = account("8230f7f4b6bf1e1a", 10232, (view) => {
   view.setBigUint64(AMOUNTS + 72, 30n, true);
 });
 const order = account("86addfb94d561c33", 2472, (view) => view.setBigUint64(16, ORDER_ID, true));
-const orderUpdate = ({ effectiveAt = EFFECTIVE_AT } = {}) =>
+// a unit price (USD 10^20 per smallest unit)
+const REQUESTED_TRIGGER_PRICE = 123n * 10n ** 15n;
+const orderUpdate = ({ effectiveAt = EFFECTIVE_AT, owner = OWNER } = {}) =>
   account("30e44d092bd7e598", 8 + 288, (view, bytes) => {
-    // SizeDeltaValue and AcceptablePrice are set, TriggerPrice is not
-    view.setUint8(8 + 1, 0b011);
+    // SizeDeltaValue, AcceptablePrice and TriggerPrice are set, each a u128 after the size
+    view.setUint8(8 + 1, 0b111);
     view.setBigUint64(8 + 176 + 16, 999n, true);
+    view.setBigUint64(8 + 176 + 32, REQUESTED_TRIGGER_PRICE, true);
     bytes.set(copySolanaBytes(getAddressEncoder().encode(address(UPDATE_ORDER))), 8 + 72);
-    bytes.set(copySolanaBytes(getAddressEncoder().encode(address(OWNER))), 8 + 104);
+    bytes.set(copySolanaBytes(getAddressEncoder().encode(address(owner))), 8 + 104);
     view.setBigUint64(8 + 136, ORDER_ID, true);
     view.setBigUint64(8 + 168, effectiveAt, true);
     const size = 500n * 10n ** 20n; // a u128
@@ -104,12 +107,12 @@ const cancel = {
   sizeDeltaUsd: 0n,
   triggerPrice: 0n,
 };
-const update = (sizeDeltaUsd: bigint) => ({
+const update = (sizeDeltaUsd: bigint, triggerPrice = ACTIVE_TRIGGER_PRICE) => ({
   orderKey: UPDATE_ORDER,
   kind: PendingOrderChangeKind.Update,
   effectiveTime: EFFECTIVE_AT,
   sizeDeltaUsd,
-  triggerPrice: ACTIVE_TRIGGER_PRICE,
+  triggerPrice,
 });
 
 describe("GMSOL_LIVE_ORDER_CHANGES_SOURCE", () => {
@@ -130,18 +133,19 @@ describe("GMSOL_LIVE_ORDER_CHANGES_SOURCE", () => {
     await expect(GMSOL_LIVE_ORDER_CHANGES_SOURCE.fetchSettings()).rejects.toThrow("store");
   });
 
-  it("takes the pending kind and time from the API and the requested size from the order's OrderUpdate", async () => {
+  it("takes the pending kind and time from the API and the requested values from the order's OrderUpdate", async () => {
     accounts.byAddress.set(UPDATE_ORDER, order);
     accounts.byAddress.set(await getOrderUpdateAddress(), orderUpdate());
 
     expect(await GMSOL_LIVE_ORDER_CHANGES_SOURCE.fetchPendingChanges({ owner: OWNER, orders })).toEqual({
       [CANCEL_ORDER]: cancel,
-      [UPDATE_ORDER]: update(500n * 10n ** 30n),
+      [UPDATE_ORDER]: update(500n * 10n ** 30n, REQUESTED_TRIGGER_PRICE * 10n ** 10n),
     });
   });
 
   it.each([
     { name: "an OrderUpdate of another request", setup: async () => orderUpdate({ effectiveAt: EFFECTIVE_AT - 1n }) },
+    { name: "an OrderUpdate of another owner", setup: async () => orderUpdate({ owner: OTHER_ORDER }) },
     { name: "a failed read", setup: async () => ((accounts.failing = true), orderUpdate()) },
   ])("keeps an update pending with the active values after $name", async ({ setup }) => {
     accounts.byAddress.set(UPDATE_ORDER, order);

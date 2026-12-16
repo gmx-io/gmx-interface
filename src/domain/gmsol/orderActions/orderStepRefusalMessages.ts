@@ -32,6 +32,8 @@ export function getGmsolOrderStepRefusalMessage(reason: GmsolOrderStepRefusalRea
       return t`Loading...`;
     case "prepare":
       return t`Unable to prepare order`;
+    case "orderChangeSettings":
+      return t`Unable to load trading data`;
     case "orderChangePending":
       return getOrderChangePendingMessage();
     case "requestNotExpired":

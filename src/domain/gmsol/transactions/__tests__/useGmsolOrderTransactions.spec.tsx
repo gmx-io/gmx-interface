@@ -13,6 +13,7 @@ import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider, useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { fetchGmsolOrders, fetchGmsolPositions } from "domain/gmsol/api/fetchGmsolAccountAtSlot";
 import { GmsolOrderTxnSenderProvider } from "domain/gmsol/orderActions/GmsolOrderTxnSenderProvider";
+import { DISABLED_GMSOL_ORDER_CHANGES } from "domain/gmsol/orderChanges/orderChangesSource";
 import { classifyOrderFailure } from "domain/gmsol/orderTracking/classifyOrderFailure";
 import { buildGmsolTokensData } from "domain/gmsol/tokens/buildGmsolTokensData";
 import { SolanaOrderTxnSenderContext } from "domain/solana/solanaOrderTxnSender";
@@ -95,6 +96,7 @@ function SenderProbe({ children, ...props }: Partial<ComponentProps<typeof Gmsol
         selectedMarketAddress={undefined}
         tradeboxIsMarket={true}
         balances={idleBalances}
+        orderChanges={DISABLED_GMSOL_ORDER_CHANGES}
         {...props}
       >
         <Probe />

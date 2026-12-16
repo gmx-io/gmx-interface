@@ -524,6 +524,7 @@ describe("PositionSeller pending quote target", () => {
   it.each(["full", "partial", "pending Check"] as const)("preserves the Solana %s close path", async (mode) => {
     const [
       { GmsolOrderTxnSenderProvider },
+      { DISABLED_GMSOL_ORDER_CHANGES },
       { makePosition, tokensData, usd },
       { gmsolOrderSubmitter },
       pending,
@@ -531,6 +532,7 @@ describe("PositionSeller pending quote target", () => {
       { SolanaWalletSessionContext },
     ] = await Promise.all([
       import("domain/gmsol/orderActions/GmsolOrderTxnSenderProvider"),
+      import("domain/gmsol/orderChanges/orderChangesSource"),
       import("domain/gmsol/orderActions/__tests__/orderBatchScenario"),
       import("domain/gmsol/transactions/GmsolOrderSubmitter"),
       import("domain/gmsol/transactions/pendingSubmission"),
@@ -581,6 +583,7 @@ describe("PositionSeller pending quote target", () => {
             <SolanaWalletSessionContext.Provider value={wallet}>
               <GmsolOrderTxnSenderProvider
                 globals={state.globals}
+                orderChanges={DISABLED_GMSOL_ORDER_CHANGES}
                 balances={loadingBalances}
                 selectedMarketAddress={position.marketAddress}
                 tradeboxIsMarket={false}

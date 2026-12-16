@@ -178,6 +178,12 @@ describe("Solana API reads", () => {
     expect(parseApiOrders([order({ pendingChange: 2, pendingEffectiveAt: "1765800000" })], "/v1/orders")).toStrictEqual(
       [{ ...solana, pendingChange: 2, pendingEffectiveAt: 1765800000n }]
     );
+    expect(
+      parseApiOrders(
+        [order({ pendingChange: null, pendingEffectiveAt: null }), { ...evm, pendingChange: 1 }],
+        "/v1/orders"
+      )
+    ).toStrictEqual([solana, { key: address, sizeDeltaUsd: BigInt(amount), pendingChange: 1 }]);
     vi.mocked(fetch).mockResolvedValueOnce(
       response([{ key: address, positionValueInUsd: amount, relatedOrders: [order()] }])
     );

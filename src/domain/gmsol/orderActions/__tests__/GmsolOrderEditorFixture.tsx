@@ -7,6 +7,7 @@ import { getIsSolanaNetworkSelected, setIsSolanaNetworkSelected } from "config/s
 import { selectSetEditingOrderState } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { GmsolOrderTxnSenderProvider } from "domain/gmsol/orderActions/GmsolOrderTxnSenderProvider";
+import { DISABLED_GMSOL_ORDER_CHANGES } from "domain/gmsol/orderChanges/orderChangesSource";
 import { gmsolOrderSubmitter } from "domain/gmsol/transactions/GmsolOrderSubmitter";
 import type { GmsolOrderAction } from "domain/gmsol/transactions/types";
 import { CtAppProviders } from "domain/testUtils/CtAppProviders";
@@ -55,6 +56,7 @@ function OpenOrder({ children }: PropsWithChildren) {
   return (
     <GmsolOrderTxnSenderProvider
       globals={globals}
+      orderChanges={DISABLED_GMSOL_ORDER_CHANGES}
       balances={balances}
       selectedMarketAddress={marketInfo.marketTokenAddress}
       tradeboxIsMarket={false}

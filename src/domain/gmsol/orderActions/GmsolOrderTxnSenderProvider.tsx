@@ -10,10 +10,10 @@ import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { GmsolMarketsUnavailableError } from "domain/gmsol/markets/gmsolMarketsUnavailable";
-import { DISABLED_GMSOL_ORDER_CHANGES } from "domain/gmsol/orderChanges/orderChangesSource";
 import {
   sendGmsolOrderChangeRequests,
   splitGmsolOrderChangeSteps,
+  type GmsolOrderChangeRequestStep,
 } from "domain/gmsol/orderChanges/sendOrderChangeRequests";
 import type { GmsolOrderChangesState } from "domain/gmsol/orderChanges/types";
 import { withGmsolOrderTxnMetrics } from "domain/gmsol/orderTracking/gmsolOrderTxnMetrics";
@@ -22,6 +22,7 @@ import {
   getIsGmsolOrderSubmitting,
   gmsolOrderSubmitter,
   subscribeToGmsolOrderSubmitter,
+  type GmsolOrderSubmission,
   type GmsolSubmissionRequest,
 } from "domain/gmsol/transactions/GmsolOrderSubmitter";
 import { getPendingGmsolSubmission, type GmsolSubmissionOrigin } from "domain/gmsol/transactions/pendingSubmission";
@@ -45,7 +46,7 @@ import { getSolanaBalancesKey } from "domain/gmsol/useGmsolWalletBalances";
 import { useSolanaTradingEnabled } from "domain/gmsol/useSolanaTradingEnabled";
 import { SolanaOrderTxnSenderContext } from "domain/solana/solanaOrderTxnSender";
 import { getOrderStatusTitle } from "domain/synthetics/orders/getOrderStatusTitle";
-import { OrderTxnOrigin, type OrderBatch } from "domain/synthetics/orders/orderBatch";
+import { OrderTxnOrigin, type OrderBatch, type OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
 import type { OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
 import { isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import { helperToast } from "lib/helperToast";
@@ -204,15 +205,17 @@ async function sendWithOrderChangeRequests({
   entryCount,
   sendOtherSteps,
   owner,
+  acquire,
   orderChanges,
   canSend,
   shouldSkipStep,
 }: {
-  requestSteps: Parameters<typeof sendGmsolOrderChangeRequests>[0]["requestSteps"];
+  requestSteps: GmsolOrderChangeRequestStep[];
   otherSteps: GmsolOrderStep[];
   entryCount: number;
   sendOtherSteps: (entryCount: number) => ReturnType<typeof sendGmsolOrderTxn>;
   owner: string;
+  acquire: (request: GmsolSubmissionRequest) => GmsolOrderSubmission | undefined;
   orderChanges: GmsolOrderChangesState;
   canSend: (step: GmsolOrderStep) => boolean;
   shouldSkipStep: ((step: GmsolOrderStep) => boolean) | undefined;
@@ -228,14 +231,24 @@ async function sendWithOrderChangeRequests({
     return otherResult;
   }
 
-  const requestEntries = await sendGmsolOrderChangeRequests({
-    owner,
-    requestSteps,
-    txns: orderChanges.txns,
-    canSend,
-    shouldSkipStep,
-  });
-  orderChanges.mutatePendingOrderChanges();
+  // the same lease as the other steps, so a second click or another order waits for these wallet prompts
+  const lease = acquire({ owner, holder: "send" });
+  let requestEntries: OrderBatchEntryRef[] = [];
+
+  if (lease) {
+    try {
+      requestEntries = await sendGmsolOrderChangeRequests({
+        owner,
+        requestSteps,
+        txns: orderChanges.txns,
+        canSend: (step) => lease.isActive() && canSend(step),
+        shouldSkipStep,
+      });
+    } finally {
+      lease.release();
+    }
+    orderChanges.mutatePendingOrderChanges();
+  }
 
   const sentEntries = [...(otherResult?.sentEntries ?? []), ...requestEntries];
   const status = sentEntries.length === entryCount ? ("success" as const) : ("failed" as const);
@@ -262,14 +275,15 @@ function showSkippedOrders(refusals: GmsolOrderStepRefusal[], count: number) {
 
 export function GmsolOrderTxnSenderProvider({
   globals,
-  orderChanges = DISABLED_GMSOL_ORDER_CHANGES,
+  orderChanges,
   balances,
   selectedMarketAddress,
   tradeboxIsMarket,
   children,
 }: {
   globals: OrderGlobals;
-  orderChanges?: GmsolOrderChangesState;
+  // DISABLED_GMSOL_ORDER_CHANGES keeps cancels and edits as before PROT-341
+  orderChanges: GmsolOrderChangesState;
   balances: Balances;
   selectedMarketAddress: string | undefined;
   tradeboxIsMarket: boolean;
@@ -653,6 +667,7 @@ export function GmsolOrderTxnSenderProvider({
                 shouldSkipStep,
               }),
             owner: session.owner,
+            acquire: submission.acquire,
             orderChanges: current.current.orderChanges,
             canSend,
             shouldSkipStep,

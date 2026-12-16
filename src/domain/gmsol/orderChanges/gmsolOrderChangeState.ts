@@ -2,7 +2,7 @@ import { t } from "@lingui/macro";
 import { maxUint256 } from "viem";
 
 import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
-import { gmsolUsdToAppUsd, U128_MAX } from "sdk/utils/gmsol/units";
+import { APP_TO_GMSOL_USD_DIVISOR, gmsolUsdToAppUsd, U128_MAX } from "sdk/utils/gmsol/units";
 import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
 import type { OrderChangeConfig, PendingOrderChange } from "sdk/utils/orderChanges/types";
 import { getIsOrderChangeEnabled, isDelayedOrderType } from "sdk/utils/orderChanges/utils";
@@ -18,15 +18,13 @@ export enum GmsolPendingChange {
   Update = 2,
 }
 
-const APP_TO_GMSOL_PRICE_MULTIPLIER = 10n ** 10n;
-
 /**
  * An order account's pending_change and pending_effective_at, and for an update the set fields of its OrderUpdate
  * account in gmsol units (USD × 10^20, unit prices). An unset field keeps the order's active value.
  */
 export type GmsolRawPendingChange = {
   pendingChange: number;
-  pendingEffectiveAt: bigint;
+  pendingEffectiveAt: bigint | undefined;
   update?: { sizeDeltaValue: bigint | undefined; triggerPrice: bigint | undefined };
 };
 
@@ -39,28 +37,30 @@ export function parseGmsolPendingChange(
   order: Pick<Order, "key" | "sizeDeltaUsd" | "contractTriggerPrice">,
   raw: GmsolRawPendingChange
 ): PendingOrderChange | undefined {
-  if (raw.pendingChange === GmsolPendingChange.Cancel) {
+  const effectiveTime = raw.pendingEffectiveAt;
+
+  if (raw.pendingChange === GmsolPendingChange.Cancel && effectiveTime !== undefined) {
     return {
       orderKey: order.key,
       kind: PendingOrderChangeKind.Cancel,
-      effectiveTime: raw.pendingEffectiveAt,
+      effectiveTime,
       sizeDeltaUsd: 0n,
       triggerPrice: 0n,
     };
   }
 
-  if (raw.pendingChange === GmsolPendingChange.Update) {
+  if (raw.pendingChange === GmsolPendingChange.Update && effectiveTime !== undefined) {
     const { sizeDeltaValue, triggerPrice } = raw.update ?? {};
 
     return {
       orderKey: order.key,
       kind: PendingOrderChangeKind.Update,
-      effectiveTime: raw.pendingEffectiveAt,
+      effectiveTime,
       sizeDeltaUsd: sizeDeltaValue === undefined ? order.sizeDeltaUsd : toAppLimit(sizeDeltaValue, gmsolUsdToAppUsd),
       triggerPrice:
         triggerPrice === undefined
           ? order.contractTriggerPrice
-          : toAppLimit(triggerPrice, (price) => price * APP_TO_GMSOL_PRICE_MULTIPLIER),
+          : toAppLimit(triggerPrice, (price) => price * APP_TO_GMSOL_USD_DIVISOR),
     };
   }
 
@@ -68,11 +68,12 @@ export function parseGmsolPendingChange(
     return undefined;
   }
 
-  // a newer program's change the app does not know: the store refuses another change while it is pending
+  // a newer program's change the app does not know, or one without its effective time: the store refuses another
+  // change while it is pending, and with no time the app cannot tell when Finish is allowed
   return {
     orderKey: order.key,
     kind: PendingOrderChangeKind.Unknown,
-    effectiveTime: raw.pendingEffectiveAt,
+    effectiveTime: effectiveTime ?? 0n,
     sizeDeltaUsd: 0n,
     triggerPrice: 0n,
   };

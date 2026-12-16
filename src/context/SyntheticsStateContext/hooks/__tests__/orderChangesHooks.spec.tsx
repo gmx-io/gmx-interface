@@ -8,9 +8,16 @@ import { OrderType } from "sdk/utils/orders/types";
 import type { OrderInfo } from "sdk/utils/orders/types";
 import { convertToContractPrice } from "sdk/utils/tokens";
 
-import { type OrderChangeUiState, useOrderChangeUiState } from "../orderChangesHooks";
+import { type OrderChangeUiState, useFinishOrderChange, useOrderChangeUiState } from "../orderChangesHooks";
 
 const state = vi.hoisted(() => ({ current: {} as object }));
+const finishOrderChangeTxn = vi.hoisted(() => vi.fn());
+
+vi.mock("domain/synthetics/orderChanges/finishOrderChangeTxn", () => ({ finishOrderChangeTxn }));
+vi.mock("lib/wallets/useWallet", () => ({ default: () => ({ signer: {} }) }));
+vi.mock("context/PendingTxnsContext/PendingTxnsContext", () => ({
+  usePendingTxns: () => ({ setPendingTxns: vi.fn() }),
+}));
 
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -251,4 +258,26 @@ describe("useOrderChangeUiState", () => {
     // formatUsd puts a narrow space after the currency sign
     expect(renderUiState(order).current?.description?.replace(/\$\s/g, "$")).toContain(text);
   });
+});
+
+it("finishes a Solana change through its own finish only, even with an EVM signer connected", async () => {
+  const finishOrderChanges = vi.fn().mockResolvedValue(undefined);
+  const pendingChange = change(LIMIT_KEY);
+  state.current = {
+    globals: { chainId: 42161, orderChanges: { mutatePendingOrderChanges: () => undefined, finishOrderChanges } },
+  };
+  const result: { current?: ReturnType<typeof useFinishOrderChange> } = {};
+
+  function Probe() {
+    result.current = useFinishOrderChange([pendingChange]);
+
+    return null;
+  }
+
+  render(<Probe />);
+  await act(() => result.current!.onFinish());
+
+  expect(finishOrderChanges).toHaveBeenCalledWith([pendingChange]);
+  expect(finishOrderChangeTxn).not.toHaveBeenCalled();
+  cleanup();
 });

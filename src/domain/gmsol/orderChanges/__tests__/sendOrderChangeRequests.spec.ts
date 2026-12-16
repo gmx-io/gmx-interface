@@ -81,6 +81,11 @@ describe("Solana order change steps", () => {
       { reason: "loading" },
       { reason: "loading" },
     ]);
+    // a failed read of the delay is shown as such, not as loading
+    expect(build(batch, orders, { ...off, isActive: true, settingsError: new Error() }).refusals).toMatchObject([
+      { reason: "orderChangeSettings" },
+      { reason: "orderChangeSettings" },
+    ]);
   });
 
   it("refuses a second change of an order with a pending change only while the delay is on, as the store", () => {

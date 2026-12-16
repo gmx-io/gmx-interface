@@ -50,6 +50,8 @@ export type GmsolOrderChangesState = {
   // a source serves the delay: until its settings load, no cancel or edit can be routed
   isActive: boolean;
   settings: GmsolOrderChangeSettings | undefined;
+  // the last read of the settings failed: the delay is unknown, which is not the same as still loading
+  settingsError?: Error;
   config: OrderChangeConfig | undefined;
   pendingOrderChanges: PendingOrderChangesData;
   txns: GmsolOrderChangeTxns;
