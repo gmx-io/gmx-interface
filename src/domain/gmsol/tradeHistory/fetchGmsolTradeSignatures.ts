@@ -8,7 +8,7 @@ export async function fetchGmsolTradeSignatures(ids: string[]) {
   }>(new HttpClient(GMSOL_GRAPHQL_URL), {
     query: `query SolanaTradeSignatures($ids: [String!]!, $limit: Int!) {
       instructionRelations(limit: $limit, where: {
-        innerId_in: $ids, innerType_in: ["TradeEvent", "OrderUpdated", "OrderRemoved"]
+        innerId_in: $ids, innerType_eq: "TradeEvent"
       }) { innerId txHash }
     }`,
     variables: { ids, limit: ids.length },
