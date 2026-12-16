@@ -27,7 +27,11 @@ import type { Position } from "sdk/utils/positions/types";
 
 import Button from "components/Button/Button";
 import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableContent";
-import { HistoryExportModal, TRADE_EXPORT_OPTIONS } from "components/HistoryExport/HistoryExportModal";
+import {
+  HistoryExportModal,
+  SOLANA_TRADE_EXPORT_OPTIONS,
+  TRADE_EXPORT_OPTIONS,
+} from "components/HistoryExport/HistoryExportModal";
 import { BottomTablePagination } from "components/Pagination/BottomTablePagination";
 import usePagination from "components/Pagination/usePagination";
 import { TradesHistorySkeleton } from "components/Skeleton/Skeleton";
@@ -272,17 +276,15 @@ export function TradeHistory(p: Props) {
         timezone={hasExternalDateRange ? "utc" : "device"}
       />
 
-      {!isSolana && (
-        <Button
-          variant="ghost"
-          disabled={!account && !forAllAccounts}
-          onClick={() => historyExport.setIsModalVisible(true)}
-          className="flex items-center gap-4"
-        >
-          <DownloadIcon className="size-16" />
-          <Trans>CSV</Trans>
-        </Button>
-      )}
+      <Button
+        variant="ghost"
+        disabled={!account && (isSolana || !forAllAccounts)}
+        onClick={() => historyExport.setIsModalVisible(true)}
+        className="flex items-center gap-4"
+      >
+        <DownloadIcon className="size-16" />
+        <Trans>CSV</Trans>
+      </Button>
     </>
   );
 
@@ -294,7 +296,14 @@ export function TradeHistory(p: Props) {
         isVisible={historyExport.isModalVisible}
         setIsVisible={historyExport.setIsModalVisible}
         title={t`Export trade history`}
-        options={TRADE_EXPORT_OPTIONS}
+        options={isSolana ? SOLANA_TRADE_EXPORT_OPTIONS : TRADE_EXPORT_OPTIONS}
+        notice={
+          isSolana ? (
+            <Trans>
+              Solana exports include indexed records. Some historical records and fields may be unavailable.
+            </Trans>
+          ) : undefined
+        }
         isGenerating={historyExport.isGenerating}
         activeFormat={historyExport.activeFormat}
         progress={historyExport.progress}

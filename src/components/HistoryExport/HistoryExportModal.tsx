@@ -20,6 +20,7 @@ export function HistoryExportModal({
   setIsVisible,
   title,
   options,
+  notice,
   isGenerating,
   activeFormat,
   progress,
@@ -31,6 +32,7 @@ export function HistoryExportModal({
   setIsVisible: (isVisible: boolean) => void;
   title: string;
   options: ExportOption[];
+  notice?: ReactNode;
   isGenerating: boolean;
   activeFormat?: HistoryExportFormat;
   progress?: HistoryExportProgress;
@@ -72,9 +74,11 @@ export function HistoryExportModal({
             </AlertInfo>
           ) : (
             <AlertInfo type="info" noMargin>
-              <Trans>
-                Exports are for record-keeping and tax-software compatibility; they do not constitute tax advice.
-              </Trans>
+              {notice ?? (
+                <Trans>
+                  Exports are for record-keeping and tax-software compatibility; they do not constitute tax advice.
+                </Trans>
+              )}
             </AlertInfo>
           )}
         </div>
@@ -97,8 +101,12 @@ export function HistoryExportModal({
   );
 }
 
-export const TRADE_EXPORT_OPTIONS: ExportOption[] = [
+export const SOLANA_TRADE_EXPORT_OPTIONS: ExportOption[] = [
   { format: "gmx-detailed", label: <Trans>GMX detailed CSV</Trans> },
+];
+
+export const TRADE_EXPORT_OPTIONS: ExportOption[] = [
+  ...SOLANA_TRADE_EXPORT_OPTIONS,
   { format: "koinly", label: "Koinly" },
   { format: "cointracker", label: "CoinTracker" },
   { format: "coinledger", label: "CoinLedger" },

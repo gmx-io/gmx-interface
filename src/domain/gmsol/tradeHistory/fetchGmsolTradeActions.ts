@@ -238,6 +238,7 @@ export async function fetchGmsolTradeActions({
   toTxTimestamp,
   marketsInfoData,
   marketsDirectionsFilter,
+  throwOnEnrichmentError = false,
   api = new HttpClient(GMSOL_GRAPHQL_URL),
 }: {
   account: string | null | undefined;
@@ -250,6 +251,7 @@ export async function fetchGmsolTradeActions({
     | { marketAddress: string; direction: "long" | "short" | "any" | "swap"; collateralAddress?: string }[]
     | undefined;
   api?: Pick<IHttp, "postJson">;
+  throwOnEnrichmentError?: boolean;
 }): Promise<GmsolTradeActionPage> {
   if (!account || !marketsInfoData) return { tradeActions: [], nextCursor: undefined };
 
@@ -372,7 +374,7 @@ export async function fetchGmsolTradeActions({
     }
 
     if (enrichmentError) {
-      if (!actionsById.size && !tradeActions.length) throw enrichmentError;
+      if (throwOnEnrichmentError || (!actionsById.size && !tradeActions.length)) throw enrichmentError;
       isPartial = true;
     }
 
