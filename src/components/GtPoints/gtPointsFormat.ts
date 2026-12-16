@@ -16,6 +16,7 @@ import {
   SOL_DECIMALS,
   VIP_TIERS,
   type GtBuybackPool,
+  type GtMintingPoint,
   type GtWalletLpToken,
   type VipTier,
 } from "./gtPointsTypes";
@@ -163,6 +164,30 @@ export function filterChartPeriod<T extends { timestamp: number }>(points: T[], 
   if (!days || points.length === 0) return points;
   const lastDay = Math.floor(points[points.length - 1].timestamp / 86_400);
   return points.filter((point) => Math.floor(point.timestamp / 86_400) > lastDay - days);
+}
+
+export type GtValidMintingPoint = GtMintingPoint & {
+  totalMinted: number;
+  mintingPrice: number;
+};
+
+/** Filters out missing daily points (`null`) before fitting chart Y axes */
+export function getValidGtMintingPoints(points: readonly GtMintingPoint[]): GtValidMintingPoint[] {
+  return points.filter(
+    (point): point is GtValidMintingPoint =>
+      point.totalMinted !== null &&
+      point.mintingPrice !== null &&
+      Number.isFinite(point.totalMinted) &&
+      Number.isFinite(point.mintingPrice)
+  );
+}
+
+export function formatGtMintingTooltipAmount(totalMinted: number | null): string {
+  return totalMinted === null ? "N/A" : `${Math.round(totalMinted).toLocaleString("en-US")} GT`;
+}
+
+export function formatGtMintingTooltipPrice(mintingPrice: number | null): string {
+  return mintingPrice === null ? "N/A" : `$${mintingPrice.toFixed(4)}/GT`;
 }
 
 const UTC = { in: tz("UTC") };

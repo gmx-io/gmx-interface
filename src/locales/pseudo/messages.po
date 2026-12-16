@@ -4295,6 +4295,10 @@ msgstr ""
 msgid "Cancel margin deposit"
 msgstr ""
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history may be out of date."
+msgstr ""
+
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
@@ -7799,6 +7803,10 @@ msgstr ""
 msgid "v:"
 msgstr ""
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Provisional"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
@@ -8794,6 +8802,10 @@ msgstr ""
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Market Increase"
+msgstr ""
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history is temporarily unavailable"
 msgstr ""
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
@@ -18039,6 +18051,9 @@ msgstr ""
 
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Loading"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Unable to refresh minting history. Data may be out of date."
 msgstr ""
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx

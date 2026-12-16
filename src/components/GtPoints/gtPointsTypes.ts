@@ -74,12 +74,22 @@ export const GT_CYCLE_SIZE = 210_000n * 10n ** BigInt(GT_DECIMALS);
 export const SOL_DECIMALS = 9;
 
 export type GtMintingPoint = {
-  /** Unix seconds */
+  /** Unix seconds (UTC 00:00:00) */
   timestamp: number;
-  /** All GT minted so far */
-  totalMinted: number;
-  /** Minting price, $/GT */
-  mintingPrice: number;
+  /** All GT minted so far; null when a daily point is missing */
+  totalMinted: number | null;
+  /** Minting price, $/GT; null when a daily point is missing */
+  mintingPrice: number | null;
+  /** True while the UTC day is still open / finalizing, or missing */
+  provisional?: boolean;
+};
+
+export type GtMintingChartData = {
+  points: GtMintingPoint[] | undefined;
+  isLoading: boolean;
+  isStale: boolean;
+  isUnavailable: boolean;
+  hasRefreshError: boolean;
 };
 
 export type GtHolder = {
@@ -103,8 +113,6 @@ export type GtPointsGlobalData = {
   totalMinted: bigint;
   /** On-chain GT decimals (`store.gt.decimals`) */
   gtDecimals?: number;
-  /** One point per UTC day, oldest first; undefined while TRD-344 minting-history endpoint is unavailable */
-  chart: GtMintingPoint[] | undefined;
   /** Top 1,000 holders; undefined while loading or unavailable */
   holders: GtHolder[] | undefined;
 };
@@ -271,6 +279,7 @@ export type GtPointsData = {
   isLoading: boolean;
   my: GtPointsMyData | undefined;
   global: GtPointsGlobalData | undefined;
+  mintingHistory: GtMintingChartData;
   buyback: GtPointsBuybackData | undefined;
   stake: GtPointsStakeData | undefined;
 };
