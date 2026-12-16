@@ -146,6 +146,45 @@ describe("provider exports", () => {
     expect(roundProviderAmount("-2.123456789")).toBe("-2.12345679");
   });
 
+  it("pins Koinly currencies to their contract address, but not native or ambiguous symbols", () => {
+    const usdc = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+    const result = buildKoinlyTradeExport([
+      { ...settledDecrease, collateral_token_address: usdc },
+      {
+        row_type: "action",
+        status: "executed",
+        order_type: "MarketSwap",
+        action_id: "42161:swap",
+        timestamp_utc: "2026-07-02T13:00:00Z",
+        data_completeness: "complete",
+      },
+      {
+        row_type: "cashflow",
+        action_id: "42161:swap",
+        sent_amount: "100",
+        sent_currency: "USDC",
+        sent_token_address: usdc,
+        received_amount: "0.03",
+        received_currency: "ETH",
+        received_token_address: "0x0000000000000000000000000000000000000000",
+      },
+    ]);
+    const pinned = `USDC:${usdc.toLowerCase()}`;
+    expect(result.rows[0]).toMatchObject({ "Received Currency": pinned, Tags: "realized gain" });
+    expect(result.rows[1]).toMatchObject({ "Sent Currency": pinned });
+    expect(result.rows[3]).toMatchObject({ "Sent Currency": pinned, "Received Currency": "ETH" });
+
+    const ambiguous = buildKoinlyTradeExport([
+      { ...settledDecrease, collateral_token_address: usdc },
+      {
+        ...settledDecrease,
+        action_id: "42161:other",
+        collateral_token_address: "0xff970a61a04b1ca14834a43f5de4533ebddb5cc8",
+      },
+    ]);
+    expect(ambiguous.rows[0]).toMatchObject({ "Received Currency": "USDC" });
+  });
+
   it("leaves collateral deposits out of every provider export", () => {
     const deposit: CsvRow = {
       ...settledDecrease,

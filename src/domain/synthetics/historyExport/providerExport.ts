@@ -1,4 +1,4 @@
-import { parseUnits, formatUnits } from "viem";
+import { formatUnits, isAddress, parseUnits, zeroAddress } from "viem";
 
 import { CsvRow, serializeCsv } from "lib/csv";
 
@@ -38,7 +38,11 @@ export function roundProviderAmount(value: string): string {
   return formatDecimal(raw < 0n ? -rounded : rounded);
 }
 
-function toProviderResult(headers: readonly string[], rows: CsvRow[], amountColumns: readonly string[]): ProviderResult {
+function toProviderResult(
+  headers: readonly string[],
+  rows: CsvRow[],
+  amountColumns: readonly string[]
+): ProviderResult {
   const roundedRows = rows.map((row) => {
     const result: CsvRow = { ...row };
     for (const column of amountColumns) {
@@ -85,6 +89,50 @@ function getAssetIdentifier(row: CsvRow, symbolKey: string, addressKey: string):
   return getCsvString(row, symbolKey) || getCsvString(row, addressKey);
 }
 
+const TOKEN_SYMBOL_ADDRESS_KEYS = [
+  ["collateral_token_symbol", "collateral_token_address"],
+  ["sent_currency", "sent_token_address"],
+  ["received_currency", "received_token_address"],
+  ["token_symbol", "token_address"],
+] as const;
+
+const KOINLY_CURRENCY_COLUMNS = ["Sent Currency", "Received Currency", "Fee Currency"] as const;
+
+// Koinly picks the most popular token for a bare symbol, so a shared symbol can import as the
+// wrong token. Its "extended symbol notation" (SYMBOL:CONTRACT_ADDRESS) pins the exact token.
+// Native tokens (zero address) and symbols seen with more than one address stay as plain symbols.
+function getKoinlyCurrencyBySymbol(canonicalRows: CsvRow[]): Map<string, string> {
+  const addressesBySymbol = new Map<string, Set<string>>();
+  for (const row of canonicalRows) {
+    for (const [symbolKey, addressKey] of TOKEN_SYMBOL_ADDRESS_KEYS) {
+      const symbol = getCsvString(row, symbolKey);
+      const address = getCsvString(row, addressKey).toLowerCase();
+      if (!symbol || !isAddress(address) || address === zeroAddress) continue;
+      const addresses = addressesBySymbol.get(symbol) ?? new Set<string>();
+      addresses.add(address);
+      addressesBySymbol.set(symbol, addresses);
+    }
+  }
+
+  const result = new Map<string, string>();
+  for (const [symbol, addresses] of addressesBySymbol) {
+    if (addresses.size === 1) result.set(symbol, `${symbol}:${[...addresses][0]}`);
+  }
+  return result;
+}
+
+function withKoinlyContractNotation(rows: CsvRow[], canonicalRows: CsvRow[]): CsvRow[] {
+  const currencyBySymbol = getKoinlyCurrencyBySymbol(canonicalRows);
+  return rows.map((row) => {
+    const result: CsvRow = { ...row };
+    for (const column of KOINLY_CURRENCY_COLUMNS) {
+      const extended = currencyBySymbol.get(getCsvString(row, column));
+      if (extended) result[column] = extended;
+    }
+    return result;
+  });
+}
+
 function getCashflowCurrency(cashflow: CsvRow, direction: "sent" | "received"): string {
   return getAssetIdentifier(cashflow, `${direction}_currency`, `${direction}_token_address`);
 }
@@ -98,7 +146,6 @@ function isSafeSwapCashflow(cashflow: CsvRow | undefined): cashflow is CsvRow {
       getCashflowCurrency(cashflow, "received")
   );
 }
-
 
 function getActionRows(rows: CsvRow[]): CsvRow[] {
   return rows.filter((row) => getCsvString(row, "row_type") === "action");
@@ -417,7 +464,7 @@ export function buildKoinlyTradeExport(canonicalRows: CsvRow[]): ProviderResult 
     }
     return getKoinlyPositionRows(row);
   });
-  return toProviderResult(KOINLY_CSV_HEADERS, rows, KOINLY_AMOUNT_COLUMNS);
+  return toProviderResult(KOINLY_CSV_HEADERS, withKoinlyContractNotation(rows, canonicalRows), KOINLY_AMOUNT_COLUMNS);
 }
 
 export function buildCoinTrackerTradeExport(canonicalRows: CsvRow[]): ProviderResult {
@@ -486,7 +533,7 @@ export function buildKoinlyClaimsExport(canonicalRows: CsvRow[]): ProviderResult
     result.Description = `GMX ${getCsvString(row, "event_name")} ${getCsvString(row, "market_name")}`;
     return result;
   });
-  return toProviderResult(KOINLY_CSV_HEADERS, rows, KOINLY_AMOUNT_COLUMNS);
+  return toProviderResult(KOINLY_CSV_HEADERS, withKoinlyContractNotation(rows, canonicalRows), KOINLY_AMOUNT_COLUMNS);
 }
 
 export function buildCoinTrackerClaimsExport(canonicalRows: CsvRow[]): ProviderResult {
@@ -513,9 +560,7 @@ export function buildCoinLedgerClaimsExport(canonicalRows: CsvRow[]): ProviderRe
       isGain: getClaimDirection(row) === "gain",
       amount: getCsvString(row, "amount"),
       currency: getAssetIdentifier(row, "token_symbol", "token_address"),
-      description: ["GMX", getCsvString(row, "event_name"), getCsvString(row, "market_name")]
-        .filter(Boolean)
-        .join(" "),
+      description: ["GMX", getCsvString(row, "event_name"), getCsvString(row, "market_name")].filter(Boolean).join(" "),
       txHash: getCsvString(row, "transaction_hash"),
     })
   );
