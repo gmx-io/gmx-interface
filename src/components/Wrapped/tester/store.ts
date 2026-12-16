@@ -73,6 +73,8 @@ type State = {
   isSessionConnected: boolean;
   wish: { text: string; date: string } | null;
   isEntryDismissed: boolean;
+  // 2026-12-16 design review: the trader went through Wrapped (reached the closing card); the menu item turns plain
+  isSeen: boolean;
   // a code made in the share window (simulated, no transaction); cleared when the Tester case changes
   createdReferralCode: string | null;
 };
@@ -82,6 +84,7 @@ type State = {
 const SETTINGS_KEY = "wrapped-tester-state-v4";
 const WISH_KEY = "wrapped-tester-wish-v1";
 const ENTRY_KEY = "wrapped-tester-entry-dismissed-v2";
+const SEEN_KEY = "wrapped-tester-seen";
 
 const DEFAULT_SETTINGS: TesterSettings = {
   wallet: "connected",
@@ -267,6 +270,7 @@ let state: State = {
   isSessionConnected: false,
   wish: readRaw(WISH_KEY, null),
   isEntryDismissed: readRaw(ENTRY_KEY, false),
+  isSeen: readRaw(SEEN_KEY, false),
   createdReferralCode: null,
 };
 
@@ -320,5 +324,10 @@ export const wrapped = {
   resetEntry() {
     write(ENTRY_KEY, false);
     setState({ isEntryDismissed: false });
+  },
+  setSeen(isSeen: boolean) {
+    if (state.isSeen === isSeen) return;
+    write(SEEN_KEY, isSeen);
+    setState({ isSeen });
   },
 };

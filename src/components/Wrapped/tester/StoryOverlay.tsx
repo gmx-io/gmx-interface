@@ -689,6 +689,12 @@ export function StoryOverlay() {
     return "play";
   }, [answers, card, wish]);
 
+  // 2026-12-16 design review: reaching the closing card counts as having gone through Wrapped; from then on the menu
+  // item is a plain one, no star or shine (Entry.tsx)
+  useEffect(() => {
+    if (isStory && card?.kind === "closing" && !shot) wrapped.setSeen(true);
+  }, [isStory, card]);
+
   const isPaused = isSpacePaused || isMenuOpen || isHidden || Boolean(shot);
   const currentBg = useMemo(
     () => ({

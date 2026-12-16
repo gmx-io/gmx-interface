@@ -766,13 +766,12 @@
 
 /* menu item option B "Shine" (GlowNavItem.tsx), 2026-12-16 design review: the item's highlighted zone is the story's wallet pill (.wrapped-label): navy fill, the turning
    1.5 px blue ring, near-white text and icon, with the menu's 8 px corners; in both themes, as a brand moment. The light sweeping the
-   ring is a small trail of pixels drawn on a canvas (colours below). Padding loses the ring's 1.5 px, so the item
-   keeps its height */
-.wrapped-shine-item button > div {
+   ring is a small trail of pixels drawn on a canvas (colours below). The pill is its own layer under the label, so the
+   entrance wave brings in only the pill and its pixels; the label and icon stay (design review). Padding loses the
+   ring's 1.5 px, so the item keeps its height */
+.wrapped-shine-pill {
   border: 1.5px solid transparent;
   border-radius: 8px; /* as the menu's selected item (Trade), not a full pill */
-  padding: 8.5px 10.5px;
-  color: #eef0ff !important;
   background:
     radial-gradient(ellipse 70% 120% at 50% 50%, #161d5c 0%, #0b1033 100%) padding-box,
     conic-gradient(
@@ -790,12 +789,24 @@
   transition: filter 120ms ease;
 }
 
-.wrapped-shine-item button:hover > div {
+.wrapped-shine-item:hover .wrapped-shine-pill {
   filter: brightness(1.25);
 }
 
+/* the menu's own zone: no fill of its own (the pill is behind it), same size as before; its label keeps the menu's
+   colour and the near-white copy on top (.wrapped-shine-lit) shows where the pill is */
+.wrapped-shine-item button > div {
+  border: 1.5px solid transparent;
+  padding: 8.5px 10.5px;
+  background: none !important;
+}
+
+.wrapped-shine-lit button > div {
+  color: #eef0ff !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .wrapped-shine-item button > div {
+  .wrapped-shine-pill {
     animation: none;
   }
 }

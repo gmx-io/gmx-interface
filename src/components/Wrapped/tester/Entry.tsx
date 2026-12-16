@@ -48,17 +48,20 @@ export function WrappedNavEntry({
   isCollapsed: boolean | undefined;
   onMenuItemClick?: () => void;
 }) {
-  const { settings } = useWrappedState();
+  const { settings, isSeen } = useWrappedState();
   if (!isDevelopment()) return null;
   // 2026-12-16 design review: two looks (Tester "Menu item"). A: gift + blue star, as before. B: "Shine": no star,
   // the wallet pill look, in with the story's pixel step wave, then a pixel trail of light sweeps its ring (GlowNavItem.tsx).
   // anything but A, so a saved older value ("garland") shows B too
-  const isGlow = settings.menuItem !== "star";
+  // Once the trader has gone through Wrapped (reached the closing card), every decoration goes: a plain menu item with
+  // the line gift, like the others (2026-12-16 design review; Tester "Watched Wrapped")
+  const isGlow = !isSeen && settings.menuItem !== "star";
+  const isStar = !isSeen && settings.menuItem === "star";
   const item = (
     <NavItem
       icon={<WrappedGiftIcon className="size-20" />}
       label={
-        isGlow ? (
+        !isStar ? (
           "Wrapped 2026"
         ) : (
           <span className="inline-flex items-center gap-4">

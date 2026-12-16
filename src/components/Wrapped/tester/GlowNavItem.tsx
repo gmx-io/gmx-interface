@@ -1,7 +1,10 @@
 // Wrapped prototype (design review only): menu item option B "Shine" (2026-12-16 design review).
 // The item has the story's wallet pill look (wrapped.css .wrapped-shine-item): navy fill, the turning 1.5 px blue
-// ring, near-white text and icon, with the menu's 8 px corners. It appears once with the story's step transition
-// (ditherWave.ts › playCardWave, the left → right sweep, 2.8 s, twice the story step so it reads as an entrance).
+// ring, near-white text and icon, with the menu's 8 px corners. The pill (navy fill + ring) appears once with the
+// story's step transition (ditherWave.ts › playCardWave, the left → right sweep, 2.8 s, twice the story step so it
+// reads as an entrance); the label and icon stay in front the whole time and turn near-white right where the pill
+// comes in (a near-white copy of the item on top, masked like the pill) (2026-12-16 design review: the entrance is
+// for the blue part and the pixels only).
 // Then light sweeps its ring like a shine on a button stroke: a band tilted 18° crosses it left → right at a steady
 // 55 px a second, lighting the top and bottom edges together, then the end, looping with no pause. The light is drawn
 // as a small trail of square pixels on the ring (2 px, 3 px apart): a white head and a tail that fades over 56 px in
@@ -80,14 +83,23 @@ export function shineAt(px: number, py: number, c: number, h: number) {
 }
 
 export function GlowNavItem({ children }: { children: ReactNode }) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const liveRef = useRef<HTMLDivElement>(null);
+  const itemRef = useRef<HTMLDivElement>(null);
+  // the layer under the label that holds the pill and the wave's pixels
+  const backRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+  // the near-white copy of the item over the menu's own one, shown where the pill is
+  const litRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isStill = usePrefersReducedMotion();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
+  // the copy can't take focus or clicks (React 18 has no inert prop)
   useLayoutEffect(() => {
-    const el = liveRef.current;
+    litRef.current?.setAttribute("inert", "");
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = itemRef.current;
     if (!el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
@@ -101,24 +113,53 @@ export function GlowNavItem({ children }: { children: ReactNode }) {
     return () => ro.disconnect();
   }, []);
 
-  // appear once: hidden until the wave starts, then revealed behind its band
+  // appear once: the pill is hidden until the wave starts, then revealed behind its band; the near-white copy of
+  // the label follows the same mask, so the label turns light exactly where the pill is; the label never hides
   useLayoutEffect(() => {
-    const card = cardRef.current,
-      live = liveRef.current;
-    if (!card || !live || isStill) return;
-    live.style.opacity = "0";
+    const back = backRef.current,
+      pill = pillRef.current,
+      lit = litRef.current;
+    if (!back || !pill || !lit || isStill) return;
+    const mirror = () => {
+      for (const prop of ["mask-image", "-webkit-mask-image"]) {
+        const value = pill.style.getPropertyValue(prop);
+        if (value) lit.style.setProperty(prop, value);
+        else lit.style.removeProperty(prop);
+      }
+      lit.style.opacity = pill.style.opacity;
+    };
+    pill.style.opacity = "0";
+    mirror();
     let stop: (() => void) | undefined;
+    let raf = 0;
     const timer = window.setTimeout(() => {
       const ghost = document.createElement("div");
       ghost.style.cssText = "position:absolute;inset:0;pointer-events:none";
-      card.appendChild(ghost);
-      live.style.opacity = "";
-      stop = playCardWave(card, live, ghost, { shape: "sweep", angle: 90 }, undefined, APPEAR_MS);
+      back.appendChild(ghost);
+      pill.style.opacity = "";
+      const follow = () => {
+        mirror();
+        raf = requestAnimationFrame(follow);
+      };
+      follow();
+      stop = playCardWave(
+        back,
+        pill,
+        ghost,
+        { shape: "sweep", angle: 90 },
+        () => {
+          cancelAnimationFrame(raf);
+          mirror();
+        },
+        APPEAR_MS
+      );
     }, APPEAR_DELAY);
     return () => {
       window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
       stop?.();
-      live.style.opacity = "";
+      pill.style.opacity = "";
+      mirror();
     };
   }, [isStill]);
 
@@ -166,18 +207,27 @@ export function GlowNavItem({ children }: { children: ReactNode }) {
   }, [size, isStill]);
 
   return (
-    <div ref={cardRef} className="relative">
-      <div ref={liveRef} className="wrapped-shine-item relative">
-        {children}
-        {size && (
-          <canvas
-            ref={canvasRef}
-            aria-hidden
-            className="wrapped-shine-pixels pointer-events-none absolute"
-            style={{ left: -PAD, top: -PAD, width: size.w + 2 * PAD, height: size.h + 2 * PAD }}
-          />
-        )}
+    <div ref={itemRef} className="wrapped-shine-item relative">
+      <div ref={backRef} aria-hidden className="pointer-events-none absolute inset-0 z-0">
+        <div
+          ref={pillRef}
+          className="wrapped-shine-pill absolute inset-x-0"
+          style={{ top: INSET_Y, bottom: INSET_Y }}
+        />
       </div>
+      <div className="relative z-[1]">{children}</div>
+      {/* the near-white copy: not focusable, not read out, clicks go to the item below */}
+      <div ref={litRef} aria-hidden className="wrapped-shine-lit pointer-events-none absolute inset-0 z-[1]">
+        {children}
+      </div>
+      {size && (
+        <canvas
+          ref={canvasRef}
+          aria-hidden
+          className="wrapped-shine-pixels pointer-events-none absolute z-[2]"
+          style={{ left: -PAD, top: -PAD, width: size.w + 2 * PAD, height: size.h + 2 * PAD }}
+        />
+      )}
     </div>
   );
 }

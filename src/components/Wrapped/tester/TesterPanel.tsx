@@ -64,7 +64,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 export function WrappedTesterPanel() {
   const history = useHistory();
-  const { settings } = useWrappedState();
+  const { settings, isSeen } = useWrappedState();
   const set = (next: Partial<TesterSettings>) => wrapped.setSettings(next);
 
   if (!settings.isPanelOpen) {
@@ -155,6 +155,16 @@ export function WrappedTesterPanel() {
           options={[
             { value: "star", label: "A · Gift + star" },
             { value: "glow", label: "B · Shine" },
+          ]}
+        />
+      </Row>
+      <Row label="Watched Wrapped (menu item turns plain)">
+        <Segmented<boolean>
+          value={isSeen}
+          onChange={(seen) => wrapped.setSeen(seen)}
+          options={[
+            { value: false, label: "Not yet" },
+            { value: true, label: "Watched" },
           ]}
         />
       </Row>
