@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import { parseError } from "lib/errors";
+import { METRIC_EVENT_DISPATCH_NAME } from "lib/metrics/emitMetricEvent";
 import { getViemChain } from "sdk/configs/chains";
 
 import { clientToSigner } from "./useEthersSigner";
@@ -58,7 +59,23 @@ describe("clientToSigner", () => {
       { code: -32603, data: { message: "wallet text" } },
       { errorMessage: expect.stringContaining("wallet text") },
     ],
-  ])("TRD-33 parses the error when the wallet rejects with %s", async (_, rejection, expected) => {
+    // WalletConnect SignClient reads `error.message` in its catch, so an empty rejection reaches the app as a TypeError
+    [
+      "a WebKit crash on an empty error",
+      new TypeError("null is not an object (evaluating 'r.message')"),
+      { errorMessage: "Unknown error" },
+    ],
+    [
+      "a V8 crash on an empty error",
+      new TypeError("Cannot read properties of null (reading 'message')"),
+      { errorMessage: "Unknown error" },
+    ],
+    [
+      "a SpiderMonkey crash on an empty error",
+      new TypeError(`can't access property "message", r is null`),
+      { errorMessage: "Unknown error" },
+    ],
+  ])("TRD-33 TRD-360 parses the error when the wallet rejects with %s", async (_, rejection, expected) => {
     const account = "0x1111111111111111111111111111111111111111";
     const request = vi.fn(async ({ method }: { method: string }) => {
       if (method === "eth_chainId") return "0xa4b1";
@@ -70,12 +87,21 @@ describe("clientToSigner", () => {
       transport: custom({ request }, { retryCount: 0 }),
     });
     const signer = clientToSigner(client, account);
+    const metricEvents: unknown[] = [];
+    const onMetricEvent = (event: Event) => metricEvents.push((event as CustomEvent).detail);
+    globalThis.addEventListener(METRIC_EVENT_DISPATCH_NAME, onMetricEvent);
 
     try {
       const error = await signer.provider.send("eth_sendTransaction", [{ from: account, to: account }]).catch((e) => e);
 
       expect(parseError(error)).toMatchObject(expected);
+      expect(metricEvents).toEqual(
+        rejection instanceof TypeError
+          ? [{ event: "wallet.emptyErrorCrash", isError: false, data: { method: "eth_sendTransaction" } }]
+          : []
+      );
     } finally {
+      globalThis.removeEventListener(METRIC_EVENT_DISPATCH_NAME, onMetricEvent);
       signer.provider.destroy();
     }
   });
