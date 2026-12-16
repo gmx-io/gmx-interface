@@ -3,35 +3,40 @@
 // and values a hidden card would only bring as bad news are null. The biggestWin card and the tribe's topMarket line
 // have no UI yet and are left out.
 
-export const WRAPPED_TRADER_TYPES = [
-  "whale",
-  "sniper",
-  "scalper",
-  "diamondHands",
-  "nightOwl",
-  "contrarian",
-  "explorer",
-  "phoenix",
-  "tourist",
-] as const;
-export type WrappedTraderType = (typeof WRAPPED_TRADER_TYPES)[number];
+export enum WrappedTraderType {
+  Whale = "whale",
+  Sniper = "sniper",
+  Scalper = "scalper",
+  DiamondHands = "diamondHands",
+  NightOwl = "nightOwl",
+  Contrarian = "contrarian",
+  Explorer = "explorer",
+  Phoenix = "phoenix",
+  Tourist = "tourist",
+}
 
-export const WRAPPED_TRIBES = [
-  "ethMaxi",
-  "btcMaxi",
-  "altHunter",
-  "memeLord",
-  "goldBug",
-  "rwaExplorer",
-  "blueChipper",
-] as const;
-export type WrappedTribe = (typeof WRAPPED_TRIBES)[number];
+export enum WrappedTribe {
+  EthMaxi = "ethMaxi",
+  BtcMaxi = "btcMaxi",
+  AltHunter = "altHunter",
+  MemeLord = "memeLord",
+  GoldBug = "goldBug",
+  RwaExplorer = "rwaExplorer",
+  BlueChipper = "blueChipper",
+}
 
-export const WRAPPED_ORDER_TOOLS = ["limit", "takeProfit", "stopLoss", "twap"] as const;
-export type WrappedOrderTool = (typeof WRAPPED_ORDER_TOOLS)[number];
+export enum WrappedOrderTool {
+  Limit = "limit",
+  TakeProfit = "takeProfit",
+  StopLoss = "stopLoss",
+  Twap = "twap",
+}
 
-export const WRAPPED_OTHER_RANK_KEYS = ["daysActive", "markets", "streak"] as const;
-export type WrappedOtherRankKey = (typeof WRAPPED_OTHER_RANK_KEYS)[number];
+export enum WrappedOtherRankKey {
+  DaysActive = "daysActive",
+  Markets = "markets",
+  Streak = "streak",
+}
 
 export type WrappedComparison = { show: boolean; beatsBps: number | null };
 

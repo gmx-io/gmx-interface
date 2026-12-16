@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react";
 import cx from "classnames";
 import { useMemo } from "react";
 
-import type { WrappedTraderType, WrappedTribe } from "domain/wrapped/types";
+import { WrappedTraderType, WrappedTribe } from "domain/wrapped/types";
 import { formatWrappedBps, getWrappedLongShortPercents } from "domain/wrapped/wrappedFormat";
 import { getTribeLabel } from "domain/wrapped/wrappedLabels";
 import { getWrappedHeatmapMonths } from "domain/wrapped/wrappedStory";
@@ -23,15 +23,15 @@ import touristImg from "img/wrapped/wrapped_trader_tourist.png";
 import whaleImg from "img/wrapped/wrapped_trader_whale.png";
 
 const TRADER_TYPE_IMAGES: Record<WrappedTraderType, string> = {
-  whale: whaleImg,
-  sniper: sniperImg,
-  scalper: scalperImg,
-  diamondHands: diamondHandsImg,
-  nightOwl: nightOwlImg,
-  contrarian: contrarianImg,
-  explorer: explorerImg,
-  phoenix: phoenixImg,
-  tourist: touristImg,
+  [WrappedTraderType.Whale]: whaleImg,
+  [WrappedTraderType.Sniper]: sniperImg,
+  [WrappedTraderType.Scalper]: scalperImg,
+  [WrappedTraderType.DiamondHands]: diamondHandsImg,
+  [WrappedTraderType.NightOwl]: nightOwlImg,
+  [WrappedTraderType.Contrarian]: contrarianImg,
+  [WrappedTraderType.Explorer]: explorerImg,
+  [WrappedTraderType.Phoenix]: phoenixImg,
+  [WrappedTraderType.Tourist]: touristImg,
 };
 
 export function WrappedTraderTypeIcon({ type, size }: { type: WrappedTraderType; size: number }) {
@@ -43,13 +43,13 @@ export function WrappedBullBearIcon({ side }: { side: "bull" | "bear" }) {
 }
 
 const TRIBE_TOKENS: Record<WrappedTribe, string[]> = {
-  ethMaxi: ["ETH"],
-  btcMaxi: ["BTC"],
-  altHunter: ["SOL", "LINK", "ARB"],
-  memeLord: ["DOGE", "PEPE", "SHIB"],
-  goldBug: ["XAUT"],
-  rwaExplorer: ["SPY", "QQQ"],
-  blueChipper: ["BTC", "ETH"],
+  [WrappedTribe.EthMaxi]: ["ETH"],
+  [WrappedTribe.BtcMaxi]: ["BTC"],
+  [WrappedTribe.AltHunter]: ["SOL", "LINK", "ARB"],
+  [WrappedTribe.MemeLord]: ["DOGE", "PEPE", "SHIB"],
+  [WrappedTribe.GoldBug]: ["XAUT"],
+  [WrappedTribe.RwaExplorer]: ["SPY", "QQQ"],
+  [WrappedTribe.BlueChipper]: ["BTC", "ETH"],
 };
 
 export function WrappedTribeIcons({ tribe }: { tribe: WrappedTribe }) {

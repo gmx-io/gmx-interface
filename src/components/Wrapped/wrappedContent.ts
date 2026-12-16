@@ -1,13 +1,13 @@
 import { i18n } from "@lingui/core";
 import { plural, t } from "@lingui/macro";
 
-import type {
-  WrappedCards,
-  WrappedDocument,
+import {
   WrappedOrderTool,
   WrappedOtherRankKey,
   WrappedTraderType,
   WrappedTribe,
+  type WrappedCards,
+  type WrappedDocument,
 } from "domain/wrapped/types";
 import {
   formatWrappedBps,
@@ -20,66 +20,66 @@ import { getWrappedWindowDays, WrappedSlideKind } from "domain/wrapped/wrappedSt
 
 function getTraderTypeRarityLine(type: WrappedTraderType, share: string) {
   switch (type) {
-    case "whale":
+    case WrappedTraderType.Whale:
       return t`Only ${share} of GMX traders are Whales`;
-    case "sniper":
+    case WrappedTraderType.Sniper:
       return t`Only ${share} of GMX traders are Snipers`;
-    case "scalper":
+    case WrappedTraderType.Scalper:
       return t`Only ${share} of GMX traders are Scalpers`;
-    case "diamondHands":
+    case WrappedTraderType.DiamondHands:
       return t`Only ${share} of GMX traders have Diamond Hands`;
-    case "nightOwl":
+    case WrappedTraderType.NightOwl:
       return t`Only ${share} of GMX traders are Night Owls`;
-    case "contrarian":
+    case WrappedTraderType.Contrarian:
       return t`Only ${share} of GMX traders are Contrarians`;
-    case "explorer":
+    case WrappedTraderType.Explorer:
       return t`Only ${share} of GMX traders are Explorers`;
-    case "phoenix":
+    case WrappedTraderType.Phoenix:
       return t`Only ${share} of GMX traders are Phoenixes`;
-    case "tourist":
+    case WrappedTraderType.Tourist:
       return undefined;
   }
 }
 
 function getTribeShareLine(tribe: WrappedTribe, share: string) {
   switch (tribe) {
-    case "ethMaxi":
+    case WrappedTribe.EthMaxi:
       return t`${share} of your volume was ETH`;
-    case "btcMaxi":
+    case WrappedTribe.BtcMaxi:
       return t`${share} of your volume was BTC`;
-    case "altHunter":
+    case WrappedTribe.AltHunter:
       return t`${share} of your volume was altcoins`;
-    case "memeLord":
+    case WrappedTribe.MemeLord:
       return t`${share} of your volume was memecoins`;
-    case "goldBug":
+    case WrappedTribe.GoldBug:
       return t`${share} of your volume was gold`;
-    case "rwaExplorer":
+    case WrappedTribe.RwaExplorer:
       return t`${share} of your volume was real-world assets`;
-    case "blueChipper":
+    case WrappedTribe.BlueChipper:
       return t`${share} of your volume was BTC and ETH`;
   }
 }
 
 function getToolCountLabel(tool: WrappedOrderTool, count: number) {
   switch (tool) {
-    case "stopLoss":
+    case WrappedOrderTool.StopLoss:
       return plural(count, { one: "# stop-loss", other: "# stop-losses" });
-    case "takeProfit":
+    case WrappedOrderTool.TakeProfit:
       return plural(count, { one: "# take-profit", other: "# take-profits" });
-    case "limit":
+    case WrappedOrderTool.Limit:
       return plural(count, { one: "# limit", other: "# limits" });
-    case "twap":
+    case WrappedOrderTool.Twap:
       return plural(count, { one: "# TWAP", other: "# TWAPs" });
   }
 }
 
 function getOtherRankLine(by: WrappedOtherRankKey) {
   switch (by) {
-    case "daysActive":
+    case WrappedOtherRankKey.DaysActive:
       return t`by days active`;
-    case "markets":
+    case WrappedOtherRankKey.Markets:
       return t`by markets traded`;
-    case "streak":
+    case WrappedOtherRankKey.Streak:
       return t`by longest streak`;
   }
 }
@@ -103,7 +103,7 @@ function formatDuration(seconds: number) {
 function getTraderTypeLine(cards: WrappedCards, formatUsd: (usd: string) => string) {
   const { type, meetsRule, measures } = cards.traderType;
 
-  if (type === "tourist") {
+  if (type === WrappedTraderType.Tourist) {
     return t`You came, you looked around. 2027 is the year to stay.`;
   }
 
@@ -113,35 +113,35 @@ function getTraderTypeLine(cards: WrappedCards, formatUsd: (usd: string) => stri
   }
 
   switch (type) {
-    case "whale":
+    case WrappedTraderType.Whale:
       return measures.averagePositionSizeUsd
         ? t`Your average position was ${formatUsd(measures.averagePositionSizeUsd)}`
         : undefined;
-    case "sniper":
+    case WrappedTraderType.Sniper:
       return typeof measures.winRateBps === "number"
         ? t`${formatWrappedBps(measures.winRateBps, "floor")} of your trades closed green`
         : undefined;
-    case "scalper":
+    case WrappedTraderType.Scalper:
       return typeof measures.medianHoldSeconds === "number"
         ? t`Half your trades closed within ${formatDuration(measures.medianHoldSeconds)}`
         : undefined;
-    case "diamondHands":
+    case WrappedTraderType.DiamondHands:
       return typeof measures.medianHeldSeconds === "number"
         ? t`Half your positions stayed open for ${formatDuration(measures.medianHeldSeconds)} or more`
         : undefined;
-    case "nightOwl":
+    case WrappedTraderType.NightOwl:
       return typeof measures.nightShareBps === "number"
         ? t`${formatWrappedBps(measures.nightShareBps)} of your trades were between midnight and 6am UTC`
         : undefined;
-    case "contrarian":
+    case WrappedTraderType.Contrarian:
       return typeof measures.balancingVolumeShareBps === "number"
         ? t`${formatWrappedBps(measures.balancingVolumeShareBps)} of your volume balanced the market`
         : undefined;
-    case "explorer":
+    case WrappedTraderType.Explorer:
       return typeof measures.markets === "number"
         ? plural(measures.markets, { one: "You traded # market", other: "You traded # markets" })
         : undefined;
-    case "phoenix":
+    case WrappedTraderType.Phoenix:
       return measures.pnlLowMonth ? t`You rose again after ${getMonthLabel(measures.pnlLowMonth)}` : undefined;
   }
 }
@@ -320,7 +320,7 @@ export function getWrappedSlideContent(kind: WrappedSlideKind, ctx: WrappedConte
         value: getTraderTypeLabel(type),
         caption: getTraderTypeLine(cards, (usd) => formatUsd(usd)),
         chip:
-          type === "tourist"
+          type === WrappedTraderType.Tourist
             ? t`1 of 9 trader types`
             : rarityBps !== null
               ? getTraderTypeRarityLine(type, formatWrappedBps(rarityBps))

@@ -1,58 +1,58 @@
 import { t } from "@lingui/macro";
 
-import type { WrappedOrderTool, WrappedTraderType, WrappedTribe } from "./types";
+import { WrappedOrderTool, WrappedTraderType, WrappedTribe } from "./types";
 
 export function getTraderTypeLabel(type: WrappedTraderType) {
   switch (type) {
-    case "whale":
+    case WrappedTraderType.Whale:
       return t`Whale`;
-    case "sniper":
+    case WrappedTraderType.Sniper:
       return t`Sniper`;
-    case "scalper":
+    case WrappedTraderType.Scalper:
       return t`Scalper`;
-    case "diamondHands":
+    case WrappedTraderType.DiamondHands:
       return t`Diamond Hands`;
-    case "nightOwl":
+    case WrappedTraderType.NightOwl:
       return t`Night Owl`;
-    case "contrarian":
+    case WrappedTraderType.Contrarian:
       return t`Contrarian`;
-    case "explorer":
+    case WrappedTraderType.Explorer:
       return t`Explorer`;
-    case "phoenix":
+    case WrappedTraderType.Phoenix:
       return t`Phoenix`;
-    case "tourist":
+    case WrappedTraderType.Tourist:
       return t`Tourist`;
   }
 }
 
 export function getTribeLabel(tribe: WrappedTribe) {
   switch (tribe) {
-    case "ethMaxi":
+    case WrappedTribe.EthMaxi:
       return t`ETH Maxi`;
-    case "btcMaxi":
+    case WrappedTribe.BtcMaxi:
       return t`BTC Maxi`;
-    case "altHunter":
+    case WrappedTribe.AltHunter:
       return t`Alt Hunter`;
-    case "memeLord":
+    case WrappedTribe.MemeLord:
       return t`Meme Lord`;
-    case "goldBug":
+    case WrappedTribe.GoldBug:
       return t`Gold Bug`;
-    case "rwaExplorer":
+    case WrappedTribe.RwaExplorer:
       return t`RWA Explorer`;
-    case "blueChipper":
+    case WrappedTribe.BlueChipper:
       return t`Blue Chipper`;
   }
 }
 
 export function getToolLabel(tool: WrappedOrderTool) {
   switch (tool) {
-    case "stopLoss":
+    case WrappedOrderTool.StopLoss:
       return t`Stop-loss`;
-    case "takeProfit":
+    case WrappedOrderTool.TakeProfit:
       return t`Take-profit`;
-    case "limit":
+    case WrappedOrderTool.Limit:
       return t`Limit order`;
-    case "twap":
+    case WrappedOrderTool.Twap:
       return t`TWAP`;
   }
 }

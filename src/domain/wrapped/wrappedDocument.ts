@@ -1,19 +1,18 @@
 import {
-  WRAPPED_ORDER_TOOLS,
-  WRAPPED_OTHER_RANK_KEYS,
-  WRAPPED_TRADER_TYPES,
-  WRAPPED_TRIBES,
+  WrappedOrderTool,
+  WrappedOtherRankKey,
+  WrappedTraderType,
+  WrappedTribe,
   type WrappedCards,
   type WrappedDocument,
-  type WrappedTraderType,
 } from "./types";
 
-function getIsKnownKey(known: readonly string[], key: string) {
-  return known.includes(key);
+function getIsKnownKey(known: Record<string, string>, key: string) {
+  return Object.values(known).includes(key);
 }
 
 export function getIsKnownWrappedTraderType(type: string): type is WrappedTraderType {
-  return getIsKnownKey(WRAPPED_TRADER_TYPES, type);
+  return getIsKnownKey(WrappedTraderType, type);
 }
 
 /**
@@ -23,14 +22,14 @@ export function getIsKnownWrappedTraderType(type: string): type is WrappedTrader
  */
 function getCardsWithKnownKeys(cards: WrappedCards): WrappedCards {
   const { toolkit, traderType, tribe, otherRank, summary } = cards;
-  const isKnownRank = (by: string) => by === "volume" || getIsKnownKey(WRAPPED_OTHER_RANK_KEYS, by);
+  const isKnownRank = (by: string) => by === "volume" || getIsKnownKey(WrappedOtherRankKey, by);
 
   return {
     ...cards,
     toolkit: {
       ...toolkit,
-      show: toolkit.show && (toolkit.tool === null || getIsKnownKey(WRAPPED_ORDER_TOOLS, toolkit.tool)),
-      options: toolkit.options.filter((tool) => getIsKnownKey(WRAPPED_ORDER_TOOLS, tool)),
+      show: toolkit.show && (toolkit.tool === null || getIsKnownKey(WrappedOrderTool, toolkit.tool)),
+      options: toolkit.options.filter((tool) => getIsKnownKey(WrappedOrderTool, tool)),
     },
     traderType: {
       ...traderType,
@@ -39,8 +38,8 @@ function getCardsWithKnownKeys(cards: WrappedCards): WrappedCards {
     },
     tribe: {
       ...tribe,
-      show: tribe.show && (tribe.tribe === null || getIsKnownKey(WRAPPED_TRIBES, tribe.tribe)),
-      options: tribe.options.filter((option) => getIsKnownKey(WRAPPED_TRIBES, option)),
+      show: tribe.show && (tribe.tribe === null || getIsKnownKey(WrappedTribe, tribe.tribe)),
+      options: tribe.options.filter((option) => getIsKnownKey(WrappedTribe, option)),
     },
     otherRank: { ...otherRank, show: otherRank.show && (otherRank.by === null || isKnownRank(otherRank.by)) },
     summary: { ...summary, topRank: summary.topRank && isKnownRank(summary.topRank.by) ? summary.topRank : null },

@@ -2,7 +2,7 @@ import { i18n } from "@lingui/core";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import sample from "domain/wrapped/__tests__/wrappedSample.json";
-import type { WrappedDocument } from "domain/wrapped/types";
+import { WrappedTribe, type WrappedDocument } from "domain/wrapped/types";
 import { getWrappedSlides, WrappedSlideKind } from "domain/wrapped/wrappedStory";
 
 import { createWrappedUsdFormatter, getWrappedSlideContent } from "../wrappedContent";
@@ -39,7 +39,7 @@ describe("getWrappedSlideContent", () => {
   it("names the Blue Chipper and its BTC and ETH share", () => {
     const content = getWrappedSlideContent(WrappedSlideKind.Tribe, {
       document,
-      cards: { ...cards, tribe: { ...cards.tribe, tribe: "blueChipper", shareBps: 8100 } },
+      cards: { ...cards, tribe: { ...cards.tribe, tribe: WrappedTribe.BlueChipper, shareBps: 8100 } },
       formatUsd: createWrappedUsdFormatter(false),
     });
 

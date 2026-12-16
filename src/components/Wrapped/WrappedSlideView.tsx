@@ -2,7 +2,7 @@ import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { useMemo, useState } from "react";
 
-import type { WrappedCards, WrappedDocument, WrappedOtherRankKey } from "domain/wrapped/types";
+import { WrappedOtherRankKey, type WrappedCards, type WrappedDocument } from "domain/wrapped/types";
 import { getIsKnownWrappedTraderType } from "domain/wrapped/wrappedDocument";
 import { formatWrappedBps } from "domain/wrapped/wrappedFormat";
 import { getGuessReaction, getWrappedGuess, type WrappedGuessPick } from "domain/wrapped/wrappedGuesses";
@@ -32,11 +32,11 @@ function getRankLabel(by: "volume" | WrappedOtherRankKey) {
   switch (by) {
     case "volume":
       return t`Volume rank`;
-    case "daysActive":
+    case WrappedOtherRankKey.DaysActive:
       return t`Days active rank`;
-    case "markets":
+    case WrappedOtherRankKey.Markets:
       return t`Markets rank`;
-    case "streak":
+    case WrappedOtherRankKey.Streak:
       return t`Streak rank`;
   }
 }
