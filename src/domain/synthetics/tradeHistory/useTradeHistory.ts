@@ -33,6 +33,7 @@ export type TradeHistoryResult = {
   isPartial: boolean;
   isValidating: boolean;
   retry?: () => ReturnType<SWRInfiniteResponse["mutate"]>;
+  loadedBatchCount: number;
   pageIndex: number;
   setPageIndex: SWRInfiniteResponse["setSize"];
 };
@@ -220,6 +221,7 @@ export function useTradeHistory(
     isValidating,
     isPartial: data?.some((page) => page?.source === "solana" && page.isPartial) ?? false,
     retry: isSolana && marketsInfoData && account ? () => mutate() : undefined,
+    loadedBatchCount: data?.length ?? 0,
     pageIndex,
     setPageIndex,
   };

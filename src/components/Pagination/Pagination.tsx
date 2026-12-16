@@ -16,7 +16,6 @@ export type PaginationProps = {
   onPageChange: (page: number) => void;
   topMargin?: boolean;
   hideEdgeButtons?: boolean;
-  nextPage?: { label: string; onClick: () => void; disabled: boolean };
 };
 
 function getPageNumbers(current: number, max = 1) {
@@ -35,17 +34,14 @@ export default function Pagination({
   pageCount,
   topMargin = true,
   onPageChange,
-  nextPage,
   hideEdgeButtons,
 }: PaginationProps) {
-  if (pageCount <= 1 && !nextPage) {
+  if (pageCount <= 1) {
     return <></>;
   }
 
   const canGoToNextPage = page < pageCount;
-  const loadNextPage = canGoToNextPage ? undefined : nextPage;
-  const pageNumbers = hideEdgeButtons && pageCount === 1 ? [1] : getPageNumbers(page, pageCount);
-  const middleButtons = pageNumbers.map((pageNumber) => {
+  const middleButtons = getPageNumbers(page, pageCount).map((pageNumber) => {
     return (
       <Button
         variant="secondary"
@@ -67,7 +63,7 @@ export default function Pagination({
         "mt-25": topMargin,
       })}
     >
-      <div className="text-body-medium flex flex-wrap justify-center gap-8 max-md:text-[13px]">
+      <div className="text-body-medium flex gap-8 max-md:text-[13px]">
         {!hideEdgeButtons && (
           <Button variant="secondary" onClick={() => onPageChange(1)} className="h-32 w-32 !p-0" disabled={page <= 1}>
             <div className="size-14">
@@ -87,13 +83,11 @@ export default function Pagination({
         <div className="flex gap-8">{middleButtons}</div>
         <Button
           variant="secondary"
-          onClick={loadNextPage ? () => !loadNextPage.disabled && loadNextPage.onClick() : () => onPageChange(page + 1)}
-          className={cx("h-32", loadNextPage ? "gap-4 px-8 aria-disabled:opacity-50" : "w-32 !p-0")}
-          disabled={!loadNextPage && !canGoToNextPage}
-          aria-disabled={loadNextPage?.disabled || undefined}
-          aria-label={loadNextPage ? undefined : t`Next`}
+          onClick={() => onPageChange(page + 1)}
+          className="h-32 w-32 !p-0"
+          disabled={!canGoToNextPage}
+          aria-label={t`Next`}
         >
-          {loadNextPage?.label}
           <ChevronRightIcon className="ml-2 size-14 shrink-0" />
         </Button>
         {!hideEdgeButtons && (

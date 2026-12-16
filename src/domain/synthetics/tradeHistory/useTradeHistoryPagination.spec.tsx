@@ -7,7 +7,7 @@ import type { TradeAction } from "sdk/utils/tradeHistory/types";
 
 import { BottomTablePagination } from "components/Pagination/BottomTablePagination";
 import usePagination from "components/Pagination/usePagination";
-import { useTradeHistoryPageNavigation } from "components/TradeHistory/useTradeHistoryPageNavigation";
+import { usePrefetchTradeHistory } from "components/TradeHistory/usePrefetchTradeHistory";
 
 import { useTradeHistory } from "./useTradeHistory";
 
@@ -32,28 +32,20 @@ const SWR_TEST_CONFIG = { provider: () => new Map(), shouldRetryOnError: false, 
 
 afterEach(cleanup);
 
-function PaginatedHistory({ account = "owner" }: { account?: string }) {
-  const history = useTradeHistory(42161, { account, pageSize: 100 });
-  const { currentPage, currentData, pageCount, setCurrentPage } = usePagination(account, history.tradeActions, 2);
-  const { changePage, nextPage } = useTradeHistoryPageNavigation({
-    paginationKey: account,
-    currentPage,
-    pageCount,
-    setCurrentPage,
-    history,
-    enabled: true,
-  });
+function PaginatedHistory({ account = "owner", fromTxTimestamp }: { account?: string; fromTxTimestamp?: number }) {
+  const history = useTradeHistory(42161, { account, pageSize: 100, fromTxTimestamp });
+  const { currentPage, currentData, pageCount, setCurrentPage } = usePagination(
+    JSON.stringify([account, fromTxTimestamp]),
+    history.tradeActions,
+    2
+  );
+  usePrefetchTradeHistory(true, currentPage, pageCount, history);
 
   return (
     <>
       <div data-testid="rows">{currentData.map(({ id }) => id).join(",")}</div>
-      <BottomTablePagination
-        hideEdgeButtons
-        page={currentPage}
-        pageCount={pageCount}
-        onPageChange={changePage}
-        nextPage={nextPage}
-      />
+      {history.error && <button onClick={history.retry}>Retry</button>}
+      <BottomTablePagination hideEdgeButtons page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
     </>
   );
 }
@@ -64,15 +56,15 @@ function deferBatch() {
   return { promise, resolve };
 }
 
-it("stays on a short page through empty and sparse batches, then opens the next page on a successful retry", async () => {
+it("prefetches at the penultimate page, continues through sparse batches, and unlocks Next after retry", async () => {
   const empty = deferBatch();
   let failLastPage = true;
   fetchPage.mockClear().mockImplementation(({ cursor }) => {
-    if (!cursor) return { tradeActions: [{ id: "a" }], nextCursor: "empty" };
+    if (!cursor) return { tradeActions: "abcdefg".split("").map((id) => ({ id })), nextCursor: "empty" };
     if (cursor === "empty") return empty.promise;
-    if (cursor === "sparse") return { tradeActions: [{ id: "b" }], nextCursor: "last" };
+    if (cursor === "sparse") return { tradeActions: [{ id: "h" }], nextCursor: "last" };
     if (failLastPage) throw new Error("Unavailable");
-    return { tradeActions: [{ id: "c" }] };
+    return { tradeActions: [{ id: "i" }] };
   });
   const view = render(
     <SWRConfig value={SWR_TEST_CONFIG}>
@@ -80,31 +72,28 @@ it("stays on a short page through empty and sparse batches, then opens the next 
     </SWRConfig>
   );
   const rows = view.getByTestId("rows");
-  const continuation = await view.findByRole("button", { name: "Load more trades" });
-  fireEvent.click(continuation);
-  const loading = await view.findByRole("button", { name: "Loading…" });
-  expect(loading.getAttribute("aria-disabled")).toBe("true");
-  fireEvent.click(loading);
+  fireEvent.click(await view.findByRole("button", { name: "2" }));
+  expect(fetchPage.mock.calls.some(([key]) => key.cursor)).toBe(false);
+  fireEvent.click(view.getByRole("button", { name: "3" }));
   await waitFor(() => expect(fetchPage.mock.calls.filter(([key]) => key.cursor === "empty")).toHaveLength(1));
+  fireEvent.click(view.getByRole("button", { name: "Next" }));
+  expect(rows.textContent).toBe("g");
+  expect(view.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
+  expect(view.queryByRole("button", { name: "Load more trades" })).toBeNull();
   await act(async () => empty.resolve({ tradeActions: [], nextCursor: "sparse" }));
-  expect(rows.textContent).toBe("a");
-  expect(view.queryByRole("button", { name: "2" })).toBeNull();
 
-  fireEvent.click(await view.findByRole("button", { name: "Load more trades" }));
-  await waitFor(() => expect(rows.textContent).toBe("a,b"));
-  expect(view.queryByRole("button", { name: "2" })).toBeNull();
-  await act(async () => {
-    fireEvent.click(await view.findByRole("button", { name: "Load more trades" }));
-  });
   const retry = await view.findByRole("button", { name: "Retry" });
-  expect(rows.textContent).toBe("a,b");
+  expect(rows.textContent).toBe("g,h");
+  expect(view.queryByRole("button", { name: "5" })).toBeNull();
 
   failLastPage = false;
   await act(async () => fireEvent.click(retry));
-  await waitFor(() => expect(rows.textContent).toBe("c"));
-  expect(view.getByRole("button", { name: "2" }).getAttribute("aria-current")).toBe("page");
+  expect(rows.textContent).toBe("g,h");
+  expect(view.getByRole("button", { name: "4" }).getAttribute("aria-current")).toBe("page");
+  fireEvent.click(view.getByRole("button", { name: "Next" }));
+  expect(rows.textContent).toBe("i");
   expect(view.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
-  expect(view.queryAllByRole("button")).toHaveLength(4);
+  expect(view.queryAllByRole("button")).toHaveLength(5);
 });
 
 it("retries the initial failure and opens page one even when the first batch fills multiple pages", async () => {
@@ -125,37 +114,38 @@ it("retries the initial failure and opens page one even when the first batch fil
   expect(view.getByRole("button", { name: "1" }).getAttribute("aria-current")).toBe("page");
 });
 
-it.each(["page", "account"])("keeps the user's %s selection when a pending cursor completes", async (change) => {
-  const older = deferBatch();
-  fetchPage.mockImplementation(({ account, cursor }) => {
-    if (account === "other") return { tradeActions: [{ id: "other" }] };
-    if (cursor) return older.promise;
-    return { tradeActions: ["a", "b", "c", "d"].map((id) => ({ id })), nextCursor: "older" };
-  });
-  const view = render(
-    <SWRConfig value={SWR_TEST_CONFIG}>
-      <PaginatedHistory />
-    </SWRConfig>
-  );
-  fireEvent.click(await view.findByRole("button", { name: "Next" }));
-  fireEvent.click(view.getByRole("button", { name: "Load more trades" }));
-  await view.findByRole("button", { name: "Loading…" });
-  if (change === "page") {
-    fireEvent.click(view.getByRole("button", { name: "Previous" }));
-    fireEvent.click(view.getByRole("button", { name: "Next" }));
-  } else {
-    view.rerender(
+it.each(["page", "account", "date filter"])(
+  "preserves the user's %s selection when a cursor completes",
+  async (change) => {
+    const older = deferBatch();
+    fetchPage.mockClear().mockImplementation(({ account, cursor, fromTxTimestamp }) => {
+      if (account === "other" || fromTxTimestamp) return { tradeActions: [{ id: "other" }] };
+      if (cursor) return older.promise;
+      return { tradeActions: "abcdef".split("").map((id) => ({ id })), nextCursor: "older" };
+    });
+    const view = render(
       <SWRConfig value={SWR_TEST_CONFIG}>
-        <PaginatedHistory account="other" />
+        <PaginatedHistory />
       </SWRConfig>
     );
+    fireEvent.click(await view.findByRole("button", { name: "2" }));
+    await waitFor(() => expect(fetchPage.mock.calls.filter(([key]) => key.cursor === "older")).toHaveLength(1));
+    if (change === "page") {
+      fireEvent.click(view.getByRole("button", { name: "Previous" }));
+    } else {
+      view.rerender(
+        <SWRConfig value={SWR_TEST_CONFIG}>
+          <PaginatedHistory
+            account={change === "account" ? "other" : "owner"}
+            fromTxTimestamp={change === "date filter" ? 100 : undefined}
+          />
+        </SWRConfig>
+      );
+    }
+    await act(async () => older.resolve({ tradeActions: [{ id: "g" }] }));
+    expect(view.getByTestId("rows").textContent).toBe(change === "page" ? "a,b" : "other");
   }
-  await act(async () => older.resolve({ tradeActions: [{ id: "e" }] }));
-  await waitFor(() => expect(view.getByTestId("rows").textContent).toBe(change === "page" ? "c,d" : "other"));
-  if (change === "page") {
-    expect(view.getByRole("button", { name: "3" })).toBeTruthy();
-  }
-});
+);
 
 it("continues an empty index batch, keeps loaded history on failure, and retries the requested page", async () => {
   const first = { id: "first" } as TradeAction;
