@@ -205,13 +205,20 @@ export async function executeMulticall<TConfig extends MulticallRequestConfig<an
       0
     );
 
-    const responseOrFailure = await executeWorkerOrMainThread(chainId, request, callsCount);
+    let cause: unknown;
+    const responseOrFailure = await executeWorkerOrMainThread(chainId, request, callsCount).catch((error) => {
+      cause = error;
+    });
 
-    if (responseOrFailure?.success) {
-      return responseOrFailure;
-    } else {
+    if (!responseOrFailure) {
+      throw new MulticallBatchError(cause);
+    }
+
+    if (!responseOrFailure.success) {
       throw new Error(`executeMulticall disableBatching request failed: ${name ?? "unknown"}`);
     }
+
+    return responseOrFailure;
   }
 
   const requestResult: MulticallResult<any> = {

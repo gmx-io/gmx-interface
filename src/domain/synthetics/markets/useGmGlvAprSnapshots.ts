@@ -2,6 +2,7 @@ import { gql } from "@apollo/client";
 import useSWR from "swr";
 
 import { getSubsquidGraphClient } from "lib/indexers";
+import { getRequestState } from "lib/requestState";
 import { AprSnapshot } from "sdk/codegen/subsquid";
 import { queryPaginated } from "sdk/utils/indexers";
 
@@ -74,7 +75,6 @@ export function useAprSnapshots({
 
   return {
     aprSnapshots: data,
-    error: data === undefined ? error : undefined,
-    isLoading: isLoading && !error,
+    ...getRequestState({ data, isLoading, error }),
   };
 }

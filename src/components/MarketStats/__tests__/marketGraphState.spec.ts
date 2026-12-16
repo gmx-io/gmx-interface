@@ -1,6 +1,8 @@
 // @vitest-shared-worker
 import { expect, it } from "vitest";
 
+import { getRequestState } from "lib/requestState";
+
 import { getMarketGraphRequestState, getMarketGraphState } from "../marketGraphUtils";
 
 it("shows the pool chart loading and error states until history is available TRD-336", () => {
@@ -44,6 +46,13 @@ it("shows the pool chart loading and error states until history is available TRD
       isValueLoading,
     });
   }
+  const requestStates = [
+    [[{ data: undefined, isLoading: true }], { isLoading: true }],
+    [[{ data: undefined, isLoading: true, error }], { hasError: true }],
+    [[{ data: {}, error }], {}],
+    [[{ data: {} }, { data: undefined, isLoading: true }], { isLoading: true }],
+    [[{ data: {} }, { data: undefined, error }], { hasError: true }],
+  ] as const;
   for (const [marketGraphType, history] of [
     ["performance", "performanceRequest"],
     ["price", "priceRequest"],
@@ -52,14 +61,10 @@ it("shows the pool chart loading and error states until history is available TRD
     const apyRequest = { ...pending.apyRequest, marketsTokensApyData: {} };
     const input = { ...ready, marketGraphType, isPerformanceLoading: true, apyRequest };
     expect(getMarketGraphRequestState(input).isValueLoading).toBe(marketGraphType === "performance");
-    expect(getMarketGraphRequestState({ ...input, [history]: { ...input[history], isLoading: true } }).chart).toEqual({
-      ...chart,
-      isLoading: true,
-    });
-    expect(getMarketGraphRequestState({ ...input, [history]: { ...input[history], error } }).chart).toEqual({
-      ...chart,
-      hasError: true,
-    });
+    for (const [requests, expected] of requestStates) {
+      const request = { ...input[history], ...getRequestState(...requests) };
+      expect(getMarketGraphRequestState({ ...input, [history]: request }).chart).toEqual({ ...chart, ...expected });
+    }
   }
 
   const request = { hiddenState: undefined, isLoading: false, hasError: false };

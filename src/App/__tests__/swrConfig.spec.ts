@@ -22,12 +22,12 @@ it("backs off retries after a failed RPC batch TRD-336", () => {
   const laterRetry = schedule(new MulticallBatchError(), 2);
 
   vi.advanceTimersByTime(14_999);
-  expect(otherError).toHaveBeenCalledOnce();
+  expect(otherError).toHaveBeenCalledExactlyOnceWith({ retryCount: 1, dedupe: true });
   expect(firstRetry).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);
-  expect(firstRetry).toHaveBeenCalledOnce();
+  expect(firstRetry).toHaveBeenCalledExactlyOnceWith({ retryCount: 1, dedupe: true });
   vi.advanceTimersByTime(44_999);
   expect(laterRetry).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);
-  expect(laterRetry).toHaveBeenCalledOnce();
+  expect(laterRetry).toHaveBeenCalledExactlyOnceWith({ retryCount: 2, dedupe: true });
 });

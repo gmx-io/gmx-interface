@@ -4,6 +4,7 @@ import useSWR from "swr";
 import { defined } from "lib/guards";
 import { parseValue, PRECISION_DECIMALS } from "lib/numbers";
 import { PerformancePeriod, PerformanceSnapshotsResponse, useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
+import { getRequestState } from "lib/requestState";
 import { ContractsChainId } from "sdk/configs/chains";
 
 export type PerformanceSnapshot = {
@@ -56,7 +57,6 @@ export function usePerformanceSnapshots({
 
   return {
     performanceSnapshots,
-    error: data === undefined ? error : undefined,
-    isLoading: isLoading && !error,
+    ...getRequestState({ data, isLoading, error }),
   };
 }

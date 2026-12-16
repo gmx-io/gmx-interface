@@ -4,6 +4,7 @@ import useSWR from "swr";
 
 import { SECONDS_IN_DAY } from "lib/dates";
 import { getSubsquidGraphClient } from "lib/indexers";
+import { getRequestState } from "lib/requestState";
 import { Price } from "sdk/codegen/subsquid";
 import { queryPaginated } from "sdk/utils/indexers";
 
@@ -108,13 +109,11 @@ export function usePriceSnapshots({
     });
   }, [data, firstSnapshotTimestamp, isLoadingFirstSnapshotTimestamp]);
 
-  const loadError =
-    (data === undefined ? error : undefined) ??
-    (firstSnapshotTimestamp === undefined ? firstSnapshotTimestampError : undefined);
-
   return {
     priceSnapshots,
-    error: loadError,
-    isLoading: (isLoading || isLoadingFirstSnapshotTimestamp) && !loadError,
+    ...getRequestState(
+      { data, isLoading, error },
+      { data: firstSnapshotTimestamp, isLoading: isLoadingFirstSnapshotTimestamp, error: firstSnapshotTimestampError }
+    ),
   };
 }

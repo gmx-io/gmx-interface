@@ -57,19 +57,46 @@ it("settles requests independently when one RPC batch fails TRD-336", async () =
   }
 });
 
+const respond = (config: MulticallRequestConfig) => {
+  const data = Object.fromEntries(
+    Object.entries(config).map(([contractKey, group]) => [
+      contractKey,
+      Object.fromEntries(
+        Object.keys(group.calls).map((callKey) => [callKey, { contractKey, callKey, returnValues: [7n] }])
+      ),
+    ])
+  );
+  return { success: true, errors: {}, data };
+};
+
+it("fails an unbatched request with MulticallBatchError only when its RPC batch fails TRD-336", async () => {
+  const cause = new Error("RPC 429");
+  vi.mocked(executeMulticallMainThread)
+    .mockRejectedValueOnce(cause)
+    .mockResolvedValueOnce({ ...respond(supplyRequest), success: false });
+  vi.mocked(executeMulticallWorker).mockResolvedValueOnce(undefined);
+  const errors: any[] = [];
+  for (const request of [supplyRequest, balanceRequest, supplyRequest]) {
+    errors.push(await executeMulticall(ARBITRUM, request, "urgent", "unbatched", true).catch((error) => error));
+  }
+  expect(errors.map((error) => [error instanceof MulticallBatchError, error.cause])).toEqual([
+    [true, cause],
+    [true, undefined],
+    [false, undefined],
+  ]);
+});
+
+it("resolves a request that reads one call under two names TRD-336", async () => {
+  vi.mocked(executeMulticallMainThread).mockImplementationOnce(async (_, config) => respond(config));
+  const result = await executeMulticall(ARBITRUM, { ...supplyRequest, alias: supplyRequest.token });
+  expect(result.data).toMatchObject({
+    token: { supply: { returnValues: [7n] } },
+    alias: { supply: { returnValues: [7n] } },
+  });
+});
+
 it("preserves result order for a request spanning batches that finish in reverse order TRD-336", async () => {
   const delayed = Promise.withResolvers<void>();
-  const respond = (config: MulticallRequestConfig) => {
-    const data = Object.fromEntries(
-      Object.entries(config).map(([contractKey, group]) => [
-        contractKey,
-        Object.fromEntries(
-          Object.keys(group.calls).map((callKey) => [callKey, { contractKey, callKey, returnValues: [7n] }])
-        ),
-      ])
-    );
-    return { success: true, errors: {}, data };
-  };
   vi.mocked(executeMulticallWorker).mockImplementationOnce(async (_, config) => {
     await delayed.promise;
     return respond(config);

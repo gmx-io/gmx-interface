@@ -11,6 +11,7 @@ import { MulticallRequestConfig, useMulticall } from "lib/multicall";
 import { BN_ZERO, expandDecimals, numberToBigint, PRECISION } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { ApyPeriod, useOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
+import { getRequestState } from "lib/requestState";
 import type { ContractsChainId, SourceChainId } from "sdk/configs/chains";
 import { getTokenBySymbolSafe } from "sdk/configs/tokens";
 import { isSameAddress } from "sdk/utils/address";
@@ -356,6 +357,6 @@ export function useGmMarketsApy(
     avgMarketsApy: data?.avgMarketsApy,
     marketsTokensApyData: data?.marketsTokensApyData,
     isLoading,
-    error: error ?? (marketTokensData === undefined ? marketTokensError : undefined),
+    error: getRequestState({ data, error }, { data: marketTokensData, error: marketTokensError }).error,
   };
 }
