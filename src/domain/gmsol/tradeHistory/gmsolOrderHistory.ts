@@ -56,11 +56,13 @@ export async function fetchGmsolOrderHistoryActions({
   account,
   markets,
   api,
+  deferSignatures,
 }: {
   events: OrderHistoryEvent[];
   account: string;
   markets: Record<string, MarketInfo>;
   api: Pick<IHttp, "postJson">;
+  deferSignatures: boolean;
 }): Promise<Map<string, TradeAction>> {
   const cancellations = events.filter((event): event is GmsolOrderCancellation => "kind" in event);
   // Each cancellation needs the last snapshot before that event, even if the order was created on an older page.
@@ -69,24 +71,36 @@ export async function fetchGmsolOrderHistoryActions({
       owner_eq: $owner, store_eq: $store, order_eq: ${JSON.stringify(order)}, id_lt: ${JSON.stringify(id)}
     }) { ${ORDER_HISTORY_FIELDS} }`
   );
-  const { instructionRelations, ...snapshots } = await queryGmsolIndexer<
-    { instructionRelations: { innerId: string; txHash: string }[] } & Record<string, GmsolOrderUpdate[]>
-  >(api, {
-    query: `query SolanaOrderHistoryDetails($ids: [String!]!, $limit: Int!${cancellations.length ? ", $owner: String!, $store: String!" : ""}) {
-      instructionRelations(limit: $limit, where: { innerId_in: $ids, innerType_in: ["OrderUpdated", "OrderRemoved"] }) {
-        innerId txHash
-      }
-      ${snapshotQueries.join("\n")}
-    }`,
-    variables: {
-      ids: events.map(({ id }) => id),
-      limit: events.length,
-      ...(cancellations.length ? { owner: account, store: GMSOL_STORE_ADDRESS } : {}),
-    },
-  });
+  const signatureVariables = deferSignatures ? {} : { ids: events.map(({ id }) => id), limit: events.length };
+  const snapshotVariables = cancellations.length ? { owner: account, store: GMSOL_STORE_ADDRESS } : {};
+  const declarations = [
+    deferSignatures ? "" : "$ids: [String!]!, $limit: Int!",
+    cancellations.length ? "$owner: String!, $store: String!" : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const details = declarations
+    ? await queryGmsolIndexer<{
+        instructionRelations?: { innerId: string; txHash: string }[];
+        [snapshot: `snapshot${number}`]: GmsolOrderUpdate[] | undefined;
+      }>(api, {
+        query: `query SolanaOrderHistoryDetails(${declarations}) {
+          ${
+            deferSignatures
+              ? ""
+              : `instructionRelations(limit: $limit, where: {
+            innerId_in: $ids, innerType_in: ["OrderUpdated", "OrderRemoved"]
+          }) { innerId txHash }`
+          }
+          ${snapshotQueries.join("\n")}
+        }`,
+        variables: { ...signatureVariables, ...snapshotVariables },
+      })
+    : undefined;
+  if (!deferSignatures && !details?.instructionRelations) throw new Error("Missing Solana order signatures");
 
-  const snapshotsById = new Map(cancellations.map(({ id }, index) => [id, snapshots[`snapshot${index}`]?.[0]]));
-  const signatures = new Map(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
+  const snapshotsById = new Map(cancellations.map(({ id }, index) => [id, details?.[`snapshot${index}`]?.[0]]));
+  const signatures = new Map(details?.instructionRelations?.map(({ innerId, txHash }) => [innerId, txHash]));
   const actions = new Map<string, TradeAction>();
   for (const event of events) {
     const isCancellation = "kind" in event;

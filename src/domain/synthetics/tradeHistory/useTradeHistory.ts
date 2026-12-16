@@ -197,12 +197,16 @@ export function useTradeHistory(
     fetcher: async (key) => {
       if (key.source === "solana") {
         const { fetchGmsolTradeActions } = await import("domain/gmsol/tradeHistory/fetchGmsolTradeActions");
-        return { source: "solana", ...(await fetchGmsolTradeActions({ ...key, marketsInfoData })) };
+        return {
+          source: "solana",
+          ...(await fetchGmsolTradeActions({ ...key, marketsInfoData, deferSignatures: true })),
+        };
       }
       const page = await fetchRawTradeActions({ ...key, includeTotalCount: key.pageIndex === 0 });
       return page && { source: "evm", ...page };
     },
     ...swrParams,
+    revalidateFirstPage: !isSolana,
   });
 
   const historyError = error ?? (isSolana && !marketsInfoData ? marketsInfoError : undefined);
