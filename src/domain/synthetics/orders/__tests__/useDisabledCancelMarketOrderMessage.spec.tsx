@@ -23,7 +23,7 @@ afterEach(() => {
 it("counts down from settings that load after the row mounts and clears at expiry", () => {
   const { result, rerender } = renderHookProbe(
     (settings: OracleSettingsData | undefined) => useDisabledCancelMarketOrderMessage(order, settings),
-    undefined
+    undefined as OracleSettingsData | undefined
   );
   expect(result.current).toBeUndefined();
 
