@@ -1,12 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const env = vi.hoisted(() => ({ isDevelopment: true }));
-
-vi.mock("../env", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../env")>()),
-  isDevelopment: () => env.isDevelopment,
-}));
-
 async function importAbConfig() {
   return import("../ab");
 }
@@ -16,28 +9,45 @@ describe("AB flags", () => {
     vi.stubEnv("VITE_APP_BUILD_BRANCH", "release");
     localStorage.clear();
     vi.resetModules();
-    env.isDevelopment = true;
   });
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it("enables experiments for returning testers and keeps their next choice after reload", async () => {
-    localStorage.setItem("ab-flags", JSON.stringify({ abSdk3: { enabled: false }, useTestApi: { enabled: true } }));
-    let abConfig = await importAbConfig();
+  it.each([undefined, { abSdk3: { enabled: false }, useTestApi: { enabled: false } }])(
+    "applies release defaults until overridden with previous flags %j",
+    async (previous) => {
+      if (previous) localStorage.setItem("ab-flags", JSON.stringify(previous));
+      let abConfig = await importAbConfig();
 
-    expect(abConfig.getAbFlags()).toMatchObject({
-      abSdk3: true,
-      useTestApi: true,
-      solanaNetwork: true,
-      abWebsocket: true,
-      keepOrderToastOpen: false,
-    });
-    abConfig.setAbFlagEnabled("abSdk3", false);
+      expect(abConfig.getAbFlags()).toEqual({
+        abSdk3: true,
+        useTestApi: false,
+        solanaNetwork: true,
+        abWebsocket: true,
+        keepOrderToastOpen: false,
+      });
+      abConfig.setAbFlagEnabled("abSdk3", false);
 
+      vi.resetModules();
+      abConfig = await importAbConfig();
+
+      expect(abConfig.getIsFlagEnabled("abSdk3")).toBe(false);
+    }
+  );
+
+  it("drops release defaults but keeps manual choices on the same origin TRD-385", async () => {
+    const release = await importAbConfig();
+    release.setAbFlagEnabled("useTestApi", true);
+
+    vi.stubEnv("VITE_APP_BUILD_BRANCH", "release-140");
     vi.resetModules();
-    abConfig = await importAbConfig();
-
-    expect(abConfig.getIsFlagEnabled("abSdk3")).toBe(false);
+    const regression = await importAbConfig();
+    expect(regression.getAbFlags()).toMatchObject({
+      abSdk3: false,
+      solanaNetwork: false,
+      abWebsocket: false,
+      useTestApi: true,
+    });
   });
 
   it.each(["release-139-1", "test", "feature-branch", ""])("keeps experiments opt-in on branch %j", async (branch) => {
@@ -47,7 +57,7 @@ describe("AB flags", () => {
   });
 
   it("clears a hand-set zero-probability flag on a deployed build", async () => {
-    env.isDevelopment = false;
+    localStorage.setItem("production-preview", "true");
     localStorage.setItem(
       "ab-flags",
       JSON.stringify({
@@ -72,7 +82,7 @@ describe("AB flags", () => {
 
     const abConfig = await importAbConfig();
 
-    expect(abConfig.getAbStorage()).not.toHaveProperty("apiSdk2");
-    expect(abConfig.getAbStorage()).toHaveProperty("abSdk3");
+    expect(abConfig.getAbFlags()).not.toHaveProperty("apiSdk2");
+    expect(abConfig.getAbFlags()).toHaveProperty("abSdk3");
   });
 });

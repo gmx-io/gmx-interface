@@ -23,19 +23,16 @@ const abFlagsConfig = {
 
 export type AbFlag = keyof typeof abFlagsConfig;
 
+const RELEASE_DEFAULT_FLAGS: readonly AbFlag[] = ["abSdk3", "solanaNetwork", "abWebsocket"];
+
 export const AB_FLAG_NAMES = Object.keys(abFlagsConfig) as readonly AbFlag[];
 
 let abStorage: AbStorage;
 
 const enableReleaseExperiments = import.meta.env.VITE_APP_BUILD_BRANCH === "release" && isDevelopment();
 
-function getAbFlagShare(flag: AbFlag): number {
-  if (enableReleaseExperiments && flag !== "useTestApi" && flag !== "keepOrderToastOpen") return 1;
-  return abFlagsConfig[flag];
-}
-
 function rollAbFlag(flag: AbFlag): AbFlagValue {
-  return { enabled: Math.random() < getAbFlagShare(flag) };
+  return { enabled: Math.random() < abFlagsConfig[flag] };
 }
 
 function initAbStorage() {
@@ -65,7 +62,7 @@ function loadAbStorage(): void {
         if (!abStorage[flag]) {
           abStorage[flag] = rollAbFlag(flag);
           changed = true;
-        } else if (getAbFlagShare(flag) === 1 && !abStorage[flag].enabled) {
+        } else if (abFlagsConfig[flag] === 1 && !abStorage[flag].enabled) {
           abStorage[flag] = { enabled: true };
           changed = true;
         } else if (abFlagsConfig[flag] === 0 && abStorage[flag].enabled && !isDevelopment()) {
@@ -95,10 +92,6 @@ function loadAbStorage(): void {
 
 loadAbStorage();
 
-export function getAbStorage() {
-  return abStorage;
-}
-
 export function setAbFlagEnabled(flag: AbFlag, enabled: boolean) {
   abStorage[flag] = enableReleaseExperiments ? { enabled, isOverride: true } : { enabled };
 
@@ -106,7 +99,9 @@ export function setAbFlagEnabled(flag: AbFlag, enabled: boolean) {
 }
 
 export function getIsFlagEnabled(flag: AbFlag): boolean {
-  return Boolean(abStorage[flag]?.enabled);
+  const stored = abStorage[flag];
+  if (enableReleaseExperiments && !stored?.isOverride && RELEASE_DEFAULT_FLAGS.includes(flag)) return true;
+  return Boolean(stored?.enabled);
 }
 
 export function getIsSolanaNetworkEnabled(): boolean {
@@ -114,7 +109,7 @@ export function getIsSolanaNetworkEnabled(): boolean {
 }
 
 export function getAbFlags(): Record<AbFlag, boolean> {
-  return mapValues(abStorage, ({ enabled }) => enabled);
+  return mapValues(abStorage, (_, flag) => getIsFlagEnabled(flag as AbFlag));
 }
 
 // Config for deterministic ab flags based on address
