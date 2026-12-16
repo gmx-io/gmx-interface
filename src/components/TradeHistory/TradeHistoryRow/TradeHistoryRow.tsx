@@ -458,7 +458,9 @@ export function TradeHistoryRow({
 
   const shouldDisplayPositionLifecycleButton =
     isPositionTradeAction(tradeAction) &&
-    Boolean(tradeAction.positionLifecycleId) &&
+    (isSolanaExecution
+      ? tradeAction.eventName === TradeActionType.OrderExecuted && Boolean(tradeAction.positionKey)
+      : Boolean(tradeAction.positionLifecycleId)) &&
     Boolean(onSelectPositionLifecycle);
 
   const handleSelectPositionLifecycleClick = useCallback(() => {
@@ -615,42 +617,40 @@ export function TradeHistoryRow({
             <NumericText text={msg.fees} className="numbers" />
           )}
         </TableTd>
-        {!isSolanaExecution && (
-          <TableTd>
-            <div className="flex items-center justify-end gap-4">
-              {shouldDisplayShareButton ? (
-                <Button variant="ghost" onClick={handleShareClick}>
-                  <NewLinkIconThin className="size-16" />
-                  <Trans>Share</Trans>
-                </Button>
-              ) : null}
-              {shouldDisplayPositionLifecycleButton ? (
-                <StandardTooltip
-                  variant="none"
-                  type="label"
-                  position="bottom-end"
-                  shouldPreventDefault={false}
-                  handle={
-                    <Button
-                      variant="ghost"
-                      onClick={handleSelectPositionLifecycleClick}
-                      className="!min-h-28 !px-8 !py-6"
-                      aria-label={t`View position history`}
-                    >
-                      <FilterHistoryIcon className="size-14" />
-                    </Button>
-                  }
-                  content={t`View position history`}
-                />
-              ) : (
-                // Reserve the button's space so the Share button and layout don't shift between rows/states.
-                <Button variant="ghost" className="invisible !min-h-28 !px-8 !py-6">
-                  <FilterHistoryIcon className="size-14" />
-                </Button>
-              )}
-            </div>
-          </TableTd>
-        )}
+        <TableTd>
+          <div className="flex items-center justify-end gap-4">
+            {shouldDisplayShareButton ? (
+              <Button variant="ghost" onClick={handleShareClick}>
+                <NewLinkIconThin className="size-16" />
+                <Trans>Share</Trans>
+              </Button>
+            ) : null}
+            {shouldDisplayPositionLifecycleButton ? (
+              <StandardTooltip
+                variant="none"
+                type="label"
+                position="bottom-end"
+                shouldPreventDefault={false}
+                handle={
+                  <Button
+                    variant="ghost"
+                    onClick={handleSelectPositionLifecycleClick}
+                    className="!min-h-28 !px-8 !py-6"
+                    aria-label={t`View position history`}
+                  >
+                    <FilterHistoryIcon className="size-14" />
+                  </Button>
+                }
+                content={t`View position history`}
+              />
+            ) : (
+              // Reserve the button's space so the Share button and layout don't shift between rows/states.
+              <Button variant="ghost" className="invisible !min-h-28 !px-8 !py-6">
+                <FilterHistoryIcon className="size-14" />
+              </Button>
+            )}
+          </div>
+        </TableTd>
       </TableTr>
       {shouldDisplayShareButton && isPositionTradeAction(tradeAction) ? (
         <ShareClosedPosition
