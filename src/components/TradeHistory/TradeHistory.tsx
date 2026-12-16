@@ -373,7 +373,7 @@ export function TradeHistory(p: Props) {
           </thead>
           <tbody>
             {isLoading ? (
-              <TradesHistorySkeleton withTimestamp={forAllAccounts} withActions={!isSolana} />
+              <TradesHistorySkeleton withTimestamp={forAllAccounts} hideActions={isSolana} />
             ) : (
               currentPageData.map((tradeAction) => (
                 <TradeHistoryRow
