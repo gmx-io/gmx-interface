@@ -358,7 +358,7 @@ export function GmListItem({
         {showDebugValues && <span style={tokenAddressStyle}>{marketOrGlvTokenAddress}</span>}
       </TableTdActionable>
       <TableTdActionable>
-        {totalSupplyUsd ? (
+        {totalSupplyUsd !== undefined ? (
           <AmountWithUsdHuman
             multiline
             amount={totalSupply}

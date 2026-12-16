@@ -312,6 +312,7 @@ for (const type of ["GM", "GLV"] as const) {
     test.slow();
     const apys = watchApy(page);
     const usdgBoost = watchUsdgBoost(page);
+    const marketsApi = watchMarketsApi(page, chainId);
     await page.goto("/pools");
     // The performance bound below is calibrated on 90d; 30d annualizes a new market's swings far past it.
     await page.getByRole("button", { name: "Last 90d", exact: true }).click();
@@ -352,8 +353,15 @@ for (const type of ["GM", "GLV"] as const) {
               type === "GM"
                 ? labels && { name: labels.name, composition: labels.composition }
                 : { name: "GLV", composition: shown.composition };
-            const tvlUsd = displayedNumber(tvl[0]);
+            const tvlUsd = displayedNumber(tvl[0] ?? "");
             const supply = displayedNumber(tvl[1] ?? "");
+            const pool =
+              type === "GM" ? marketsApi.values?.find((market) => market.marketTokenAddress === address) : undefined;
+            const emptyPool =
+              pool?.longPoolAmount === "0" &&
+              pool.shortPoolAmount === "0" &&
+              pool.poolValueMin === "0" &&
+              pool.poolValueMax === "0";
             const performanceBound = tvlUsd < MIN_TVL_FOR_PERFORMANCE_BOUND ? Infinity : 1000;
             const expectedApy =
               (apy[address]?.baseApy ?? 0) +
@@ -371,7 +379,7 @@ for (const type of ["GM", "GLV"] as const) {
               `performance ${performance}`;
             const problems = [
               JSON.stringify(shown) !== JSON.stringify(expected) && `label ${JSON.stringify(shown)}`,
-              !(tvlUsd > 0) && `tvl ${tvl[0]}`,
+              !(tvl[0]?.includes("$") && (emptyPool ? tvlUsd === 0 : tvlUsd > 0)) && `tvl ${tvl[0]}`,
               !(supply >= 0 && new RegExp(`${type}\\)$`).test(tvl[1] ?? "")) && `supply ${tvl[1]}`,
               !apyOk && `apy ${apyText} vs ${expectedApy * 100}`,
               performanceProblem,
