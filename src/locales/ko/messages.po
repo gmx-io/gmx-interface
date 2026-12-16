@@ -4272,6 +4272,10 @@ msgstr "GMX 개선에 도움을 주십시오. 보안을 위해 당사는 먼저 
 msgid "Cancel margin deposit"
 msgstr "증거금 입금 취소"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history may be out of date."
+msgstr "민팅 내역이 최신 상태가 아닐 수 있습니다."
+
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
@@ -7744,6 +7748,10 @@ msgstr "{0} 업그레이드 대기 중 앱 비활성화"
 msgid "v:"
 msgstr "v:"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Provisional"
+msgstr "잠정치"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
@@ -8731,6 +8739,10 @@ msgstr "적격 수량"
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Market Increase"
 msgstr "Market Increase 실패"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history is temporarily unavailable"
+msgstr "민팅 내역을 일시적으로 사용할 수 없습니다"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
@@ -17897,6 +17909,10 @@ msgstr "{ordersText} 취소됨"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Loading"
 msgstr "로딩 중"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Unable to refresh minting history. Data may be out of date."
+msgstr "민팅 내역을 새로고침할 수 없습니다. 데이터가 최신 상태가 아닐 수 있습니다."
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx

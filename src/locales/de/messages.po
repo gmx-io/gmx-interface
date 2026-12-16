@@ -4272,6 +4272,10 @@ msgstr "Helfen Sie uns, GMX zu verbessern. Aus Sicherheitsgründen werden wir Si
 msgid "Cancel margin deposit"
 msgstr "Einzahlung von Margin abbrechen"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history may be out of date."
+msgstr "Der Prägeverlauf ist möglicherweise nicht aktuell."
+
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
@@ -7744,6 +7748,10 @@ msgstr "App deaktiviert, {0}-Upgrade ausstehend"
 msgid "v:"
 msgstr "v:"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Provisional"
+msgstr "Vorläufig"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
@@ -8731,6 +8739,10 @@ msgstr "Berechtigter Betrag"
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Market Increase"
 msgstr "Market Increase fehlgeschlagen"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history is temporarily unavailable"
+msgstr "Der Prägeverlauf ist vorübergehend nicht verfügbar"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
@@ -17897,6 +17909,10 @@ msgstr "{ordersText} abgebrochen"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Loading"
 msgstr "Wird geladen"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Unable to refresh minting history. Data may be out of date."
+msgstr "Der Prägeverlauf konnte nicht aktualisiert werden. Die Daten sind möglicherweise nicht aktuell."
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx

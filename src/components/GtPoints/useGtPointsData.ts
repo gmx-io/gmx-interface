@@ -9,7 +9,7 @@ import {
 } from "domain/gtPoints";
 import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
 
-import type { GtPointsData, GtPointsGlobalData, GtPointsMyData } from "./gtPointsTypes";
+import type { GtMintingChartData, GtPointsData, GtPointsGlobalData, GtPointsMyData } from "./gtPointsTypes";
 
 export type GtPointsPageScope = "my" | "global" | "buyback" | "stake";
 
@@ -24,7 +24,7 @@ export function useGtPointsData(scope?: GtPointsPageScope): GtPointsData {
   const gtState = useGtBalanceAndPrice(owner);
   const stakeResult = useGtStakeData(owner, { enabled: needMyOrStake });
   const holdersResult = useTopGtHolders({ enabled: needGlobal });
-  const mintingHistory = useGtMintingHistory();
+  const mintingHistoryResult = useGtMintingHistory({ enabled: needGlobal });
   const buybackResult = useGtBuybackData(owner, { enabled: needBuyback });
 
   const my = useMemo<GtPointsMyData | undefined>(() => {
@@ -50,6 +50,23 @@ export function useGtPointsData(scope?: GtPointsPageScope): GtPointsData {
     stakeResult.data?.unclaimedGt,
   ]);
 
+  const mintingHistory = useMemo<GtMintingChartData>(
+    () => ({
+      points: mintingHistoryResult.points,
+      isLoading: mintingHistoryResult.isLoading,
+      isStale: mintingHistoryResult.isStale,
+      isUnavailable: mintingHistoryResult.isUnavailable,
+      hasRefreshError: mintingHistoryResult.hasRefreshError,
+    }),
+    [
+      mintingHistoryResult.hasRefreshError,
+      mintingHistoryResult.isLoading,
+      mintingHistoryResult.isStale,
+      mintingHistoryResult.isUnavailable,
+      mintingHistoryResult.points,
+    ]
+  );
+
   const global = useMemo<GtPointsGlobalData | undefined>(() => {
     if (!gtState.isLoaded || gtState.cycle === undefined || gtState.mintingPriceUsd === undefined) {
       return undefined;
@@ -61,7 +78,6 @@ export function useGtPointsData(scope?: GtPointsPageScope): GtPointsData {
       mintingPriceUsd: gtState.mintingPriceUsd,
       totalMinted: gtState.totalGlobalMinted ?? 0n,
       gtDecimals: gtState.gtDecimals,
-      chart: mintingHistory.points,
       holders: holdersResult.holders,
     };
   }, [
@@ -73,7 +89,6 @@ export function useGtPointsData(scope?: GtPointsPageScope): GtPointsData {
     gtState.mintingPriceUsd,
     gtState.totalGlobalMinted,
     holdersResult.holders,
-    mintingHistory.points,
   ]);
 
   const isLoading = useMemo(() => {
@@ -81,6 +96,7 @@ export function useGtPointsData(scope?: GtPointsPageScope): GtPointsData {
       return Boolean(owner) && (gtState.isLoading || stakeResult.isLoading);
     }
     if (scope === "global") {
+      // The minting chart takes its own loading state from `mintingHistory`, so it does not hold back the holders
       return gtState.isLoading || holdersResult.isLoading;
     }
     if (scope === "buyback") {
@@ -107,9 +123,10 @@ export function useGtPointsData(scope?: GtPointsPageScope): GtPointsData {
       isLoading,
       my,
       global,
+      mintingHistory,
       buyback: buybackResult.data,
       stake: stakeResult.data,
     }),
-    [buybackResult.data, global, isLoading, my, owner, solanaWallet.isRestoring, stakeResult.data]
+    [buybackResult.data, global, isLoading, mintingHistory, my, owner, solanaWallet.isRestoring, stakeResult.data]
   );
 }

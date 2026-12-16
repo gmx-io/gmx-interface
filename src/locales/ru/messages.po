@@ -4272,6 +4272,10 @@ msgstr "Помогите нам улучшить GMX. В целях безопа
 msgid "Cancel margin deposit"
 msgstr "Отмена депозита маржи"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history may be out of date."
+msgstr "История минтинга может быть устаревшей."
+
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Buyback/BuybackHistoryCard.tsx
 #: src/components/GtPoints/Global/GtMintingChart.tsx
@@ -7744,6 +7748,10 @@ msgstr "Приложение отключено, ожидается обновл
 msgid "v:"
 msgstr "v:"
 
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Provisional"
+msgstr "Предварительно"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/GtPoints/Stake/StakePositionsCard.tsx
@@ -8731,6 +8739,10 @@ msgstr "Доступная сумма"
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Market Increase"
 msgstr "Неудачный Market Increase"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Minting history is temporarily unavailable"
+msgstr "История минтинга временно недоступна"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Earn from every referral"
@@ -17897,6 +17909,10 @@ msgstr "Отменено: {ordersText}"
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Loading"
 msgstr "Загрузка"
+
+#: src/components/GtPoints/Global/GtMintingChart.tsx
+msgid "Unable to refresh minting history. Data may be out of date."
+msgstr "Не удалось обновить историю минтинга. Данные могут быть устаревшими."
 
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
