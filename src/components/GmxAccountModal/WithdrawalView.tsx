@@ -71,6 +71,7 @@ import { buildAndSignBridgeOutTxn } from "domain/synthetics/express/expressOrder
 import { ExpressTransactionBuilder, ExpressTxnParams, RawRelayParamsPayload } from "domain/synthetics/express/types";
 import { GMX_ACCOUNT_NETWORK_FEE_SOURCE, WALLET_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { useGasPrice } from "domain/synthetics/fees/useGasPrice";
+import { getIsWntInsufficientForBridgeOut } from "domain/synthetics/markets/feeEstimation/stargateTransferFees";
 import { getBalanceByBalanceType, TokensData, useTokensDataRequest } from "domain/synthetics/tokens";
 import {
   getInsufficientFeeButtonMessage,
@@ -612,8 +613,6 @@ export const WithdrawalView = () => {
 
   const unwrappedSelectedTokenAddress =
     selectedTokenAddress !== undefined ? convertTokenAddress(chainId, selectedTokenAddress, "native") : undefined;
-  const wrappedNativeTokenAddress = getContract(chainId, "NATIVE_TOKEN");
-  const wrappedNativeToken = getByKey(tokensData, wrappedNativeTokenAddress);
 
   const selectedTokenSettlementChainTokenId = unwrappedSelectedTokenAddress
     ? getMultichainTokenId(chainId, unwrappedSelectedTokenAddress)
@@ -1177,37 +1176,13 @@ export const WithdrawalView = () => {
     }
   }, [someGasPaymentTokenAmount]);
 
-  const showWntWarning = useMemo(() => {
-    if (
-      wrappedNativeTokenAddress === zeroAddress ||
-      !wrappedNativeToken ||
-      wrappedNativeToken.gmxAccountBalance === undefined
-    ) {
-      return false;
-    }
-
-    if (wrappedNativeToken.gmxAccountBalance === 0n) {
-      return true;
-    }
-
-    const someWntFee = wntFee ?? lastValidNetworkFees.wntFee ?? baseNativeFee;
-
-    if (someWntFee === undefined) {
-      return false;
-    }
-
-    const value = (unwrappedSelectedTokenAddress === zeroAddress ? inputAmount : 0n) ?? 0n;
-
-    return wrappedNativeToken.gmxAccountBalance - value < someWntFee;
-  }, [
-    baseNativeFee,
-    inputAmount,
-    lastValidNetworkFees.wntFee,
-    unwrappedSelectedTokenAddress,
-    wntFee,
-    wrappedNativeToken,
-    wrappedNativeTokenAddress,
-  ]);
+  const isOutOfWntBalance = getIsWntInsufficientForBridgeOut({
+    chainId,
+    tokensData,
+    bufferedNativeFee: baseNativeFee,
+    gasPaymentParams: (expressTxnParamsAsyncResult.data ?? baseExpressTxnParamsAsyncResult.data)?.gasPaymentParams,
+    bridgedWntAmount: unwrappedSelectedTokenAddress === zeroAddress ? inputAmount : 0n,
+  });
 
   const { gasPaymentTokenForMax, gasPaymentTokenAmountForMax } = useMemo(() => {
     if (isSameChain) {
@@ -1349,6 +1324,9 @@ export const WithdrawalView = () => {
     }
   }, [withdrawalViewChain, isSameChain, expressOrdersEnabled, setExpressOrdersEnabled, setIsSettingsVisible]);
 
+  const estimationError =
+    expressTxnParamsAsyncResult.error ?? (baseNativeFee === undefined ? baseNativeFeeError : undefined);
+
   let buttonState: {
     text: React.ReactNode;
     bannerErrorName?: ValidationBannerErrorName;
@@ -1407,7 +1385,11 @@ export const WithdrawalView = () => {
       text: t`Withdraw`,
       disabled: true,
     };
-  } else if (isNetworkFeeLoading || bridgeOutParams === undefined) {
+  } else if (
+    isNetworkFeeLoading ||
+    bridgeOutParams === undefined ||
+    (!isSameChain && isOutOfWntBalance === undefined && !estimationError)
+  ) {
     buttonState = {
       text: (
         <>
@@ -1436,7 +1418,7 @@ export const WithdrawalView = () => {
         bannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
         disabled: true,
       };
-    } else if (showWntWarning) {
+    } else if (isOutOfWntBalance) {
       buttonState = {
         text: getInsufficientFeeButtonMessage({
           tokenSymbol: getWrappedToken(chainId).symbol,
@@ -1455,11 +1437,11 @@ export const WithdrawalView = () => {
         text: t`Receive amount below minimum`,
         disabled: true,
       };
-    } else if (expressTxnParamsAsyncResult.error) {
+    } else if (estimationError) {
       buttonState = {
         ...getSimulationErrorButtonContent({
           chainId,
-          error: expressTxnParamsAsyncResult.error,
+          error: estimationError,
           fallbackText: t`Error simulating withdrawal`,
         }),
         disabled: true,

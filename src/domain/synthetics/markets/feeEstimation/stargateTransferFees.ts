@@ -49,11 +49,14 @@ export function getIsWntInsufficientForBridgeOut({
   tokensData,
   bufferedNativeFee,
   gasPaymentParams,
+  bridgedWntAmount = 0n,
 }: {
   chainId: ContractsChainId;
   tokensData: TokensData | undefined;
   bufferedNativeFee: bigint | undefined;
   gasPaymentParams: Pick<GasPaymentParams, "gasPaymentTokenAddress" | "gasPaymentTokenAmount"> | undefined;
+  /** Set when WNT itself is withdrawn: the amount leaves the same balance as the fees. */
+  bridgedWntAmount?: bigint;
 }): boolean | undefined {
   const wntAddress = getWrappedToken(chainId).address;
   const wntBalance = getTokenData(tokensData, wntAddress)?.gmxAccountBalance;
@@ -71,7 +74,7 @@ export function getIsWntInsufficientForBridgeOut({
   const networkFee =
     gasPaymentParams?.gasPaymentTokenAddress === wntAddress ? gasPaymentParams.gasPaymentTokenAmount : 0n;
 
-  return wntBalance < nativeFee + networkFee;
+  return wntBalance < bridgedWntAmount + nativeFee + networkFee;
 }
 
 export async function stargateTransferFees({
