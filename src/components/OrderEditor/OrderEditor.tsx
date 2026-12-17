@@ -43,6 +43,7 @@ import {
   selectOrderEditorInitialAcceptablePriceImpactBps,
   selectOrderEditorIsRatioInverted,
   selectOrderEditorIsRemainingPositionAboveMaxLeverage,
+  selectOrderEditorStoredWithdrawalWarning,
   selectOrderEditorMarginDepositProjections,
   selectOrderEditorMarkRatio,
   selectOrderEditorMarkRatioInputValue,
@@ -70,6 +71,7 @@ import {
   selectOrderEditorTriggerRatio,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { isBoundaryAcceptablePrice } from "domain/prices";
 import { useOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -99,6 +101,7 @@ import { formatTriggerPriceInputValue, usesStoredTriggerPrice } from "domain/syn
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import {
   formatAcceptablePriceParts,
+  formatLeverage,
   formatLeverageParts,
   formatLiquidationPriceParts,
   getNameByOrderType,
@@ -224,6 +227,16 @@ export function OrderEditor(p: Props) {
   const liqPriceWarning = useSelector(selectOrderEditorTpSlLiqPriceWarning);
   const tpSlEstimatedPnl = useSelector(selectOrderEditorTpSlEstimatedPnl);
   const isRemainingPositionAboveMaxLeverage = useSelector(selectOrderEditorIsRemainingPositionAboveMaxLeverage);
+  const storedWithdrawalWarning = useSelector(selectOrderEditorStoredWithdrawalWarning);
+  const storedWithdrawalText =
+    storedWithdrawalWarning &&
+    formatBalanceAmount(
+      storedWithdrawalWarning.withdrawalAmount,
+      storedWithdrawalWarning.collateralToken.decimals,
+      storedWithdrawalWarning.collateralToken.symbol,
+      { isStable: storedWithdrawalWarning.collateralToken.isStable }
+    );
+  const storedWithdrawalLeverageText = formatLeverage(storedWithdrawalWarning?.nextLeverage) ?? "-";
   const fromToken = useSelector(selectOrderEditorFromToken);
   const markRatio = useSelector(selectOrderEditorMarkRatio);
   const markRatioInputValue = useSelector(selectOrderEditorMarkRatioInputValue);
@@ -1122,32 +1135,28 @@ export function OrderEditor(p: Props) {
             />
           )}
 
-          {receiveTokens && (
-            <>
-              {receiveTokens.canSwitchMode && (
-                <ToggleSwitch
-                  textClassName="text-typography-secondary"
-                  isChecked={isReceiveSeparated}
-                  setIsChecked={setIsReceiveSeparated}
-                >
-                  <SplitReceiveTokensLabel
-                    profitToken={receiveTokens.pnlToken}
-                    collateralToken={receiveTokens.collateralToken}
-                  />
-                </ToggleSwitch>
-              )}
-              {existingPosition && (
-                <SyntheticsInfoRow
-                  label={t`Receive`}
-                  value={<DecreaseReceiveOutputDisplay outputs={receiveOutputs} layout="stacked" />}
-                />
-              )}
-              {swapFeeWarning && (
-                <AlertInfoCard type="warning" hideClose>
-                  {swapFeeWarning}
-                </AlertInfoCard>
-              )}
-            </>
+          {receiveTokens?.canSwitchMode && (
+            <ToggleSwitch
+              textClassName="text-typography-secondary"
+              isChecked={isReceiveSeparated}
+              setIsChecked={setIsReceiveSeparated}
+            >
+              <SplitReceiveTokensLabel
+                profitToken={receiveTokens.pnlToken}
+                collateralToken={receiveTokens.collateralToken}
+              />
+            </ToggleSwitch>
+          )}
+          {receiveOutputs.length > 0 && (
+            <SyntheticsInfoRow
+              label={t`Receive`}
+              value={<DecreaseReceiveOutputDisplay outputs={receiveOutputs} layout="stacked" />}
+            />
+          )}
+          {swapFeeWarning && (
+            <AlertInfoCard type="warning" hideClose>
+              {swapFeeWarning}
+            </AlertInfoCard>
           )}
 
           {(isLimitIncreaseOrderType(p.order.orderType) || isStopIncreaseOrderType(p.order.orderType)) && (
@@ -1183,18 +1192,19 @@ export function OrderEditor(p: Props) {
             )}
           {!isSwapOrderType(p.order.orderType) && (
             <>
-              {isSetAcceptablePriceImpactEnabled && !isMarginDeposit && (
-                <SyntheticsInfoRow
-                  label={t`Acceptable price`}
-                  value={
-                    <NumericValue
-                      parts={formatAcceptablePriceParts(acceptablePrice, {
-                        visualMultiplier: indexToken?.visualMultiplier,
-                      })}
-                    />
-                  }
-                />
-              )}
+              {(isSetAcceptablePriceImpactEnabled || !isBoundaryAcceptablePrice(acceptablePrice)) &&
+                !isMarginDeposit && (
+                  <SyntheticsInfoRow
+                    label={t`Acceptable price`}
+                    value={
+                      <NumericValue
+                        parts={formatAcceptablePriceParts(acceptablePrice, {
+                          visualMultiplier: indexToken?.visualMultiplier,
+                        })}
+                      />
+                    }
+                  />
+                )}
 
               {existingPositionForPreview && (
                 <SyntheticsInfoRow
@@ -1320,6 +1330,16 @@ export function OrderEditor(p: Props) {
           {liqPriceWarning && (
             <AlertInfoCard type="warning" hideClose>
               {liqPriceWarning}
+            </AlertInfoCard>
+          )}
+
+          {storedWithdrawalWarning && (
+            <AlertInfoCard type="warning" hideClose>
+              <Trans>
+                This order also withdraws {storedWithdrawalText} of collateral, set when it was created. An edit can't
+                change this amount: after execution, leverage will be {storedWithdrawalLeverageText}. To withdraw a
+                different amount, cancel the order and create a new one.
+              </Trans>
             </AlertInfoCard>
           )}
 

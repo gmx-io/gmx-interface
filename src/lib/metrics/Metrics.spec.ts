@@ -41,4 +41,33 @@ describe("Metrics batch sending", () => {
       );
     }
   );
+
+  it("sends a full batch once and leaves only the rest queued TRD-254", async () => {
+    const batches: unknown[][] = [];
+    metrics.fetcher = {
+      fetchPostBatchReport: async ({ items }: { items: unknown[] }) => {
+        batches.push(items);
+        return new Response(null, { status: 200 });
+      },
+    } as unknown as OracleFetcher;
+    metrics.initGlobalPropsRetries = 0;
+    for (let index = 0; index < 150; index++) {
+      metrics.pushCounter<{ event: "test.counter"; data: { index: number } }>("test.counter", { index });
+    }
+    const queued = [...metrics.queue];
+
+    metrics._processQueue();
+    await vi.waitFor(() => expect(batches).toHaveLength(1));
+
+    expect(batches[0]).toHaveLength(100);
+    expect(batches[0]).toEqual(queued.slice(0, 100));
+    expect(metrics.queue).toEqual(queued.slice(100));
+
+    metrics._processQueue();
+    await vi.waitFor(() => expect(batches).toHaveLength(2));
+
+    expect(batches[1]).toEqual(queued.slice(100));
+    expect(batches[1].some((item) => batches[0].includes(item))).toBe(false);
+    expect(metrics.queue).toEqual([]);
+  });
 });

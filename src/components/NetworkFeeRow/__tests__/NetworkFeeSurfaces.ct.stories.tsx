@@ -89,6 +89,7 @@ export type NetworkFeeSurface =
 
 export type NetworkFeeSurfaceStoryProps = {
   surface: NetworkFeeSurface;
+  hasTwapExit?: boolean;
   /** Express available (relay features + sponsored calls) and the Express setting on; off = Classic */
   express?: boolean;
   /** Editor only: observe an authorized subaccount request, then reject it without producing a signature. */
@@ -339,7 +340,7 @@ function createEditorOrder({
 
 function createFixtures(
   balances: BalanceShape,
-  { surface, pendingMarginDeposit }: NetworkFeeSurfaceStoryProps
+  { surface, pendingMarginDeposit, hasTwapExit }: NetworkFeeSurfaceStoryProps
 ): Fixtures {
   const tokensData = buildTokensData(balances);
 
@@ -381,6 +382,24 @@ function createFixtures(
   if (surface === "close" && pendingMarginDeposit) {
     const key = "0x" + "22".repeat(32);
     ordersInfoData[key] = { ...order, key, sizeDeltaUsd: 0n, autoCancel: true };
+  }
+
+  if (hasTwapExit && !order.isSwap && !order.isTwap) {
+    const parts = [false, true].map((autoCancel, i) => ({
+      ...order,
+      key: "0x" + (i + 3).toString().repeat(64),
+      orderType: OrderType.LimitDecrease,
+      autoCancel,
+    }));
+    const group = {
+      ...parts[0],
+      key: "twap-exit",
+      isTwap: true as const,
+      twapId: "1",
+      numberOfParts: 2,
+      orders: parts,
+    };
+    ordersInfoData[group.key] = group;
   }
 
   const rebate: RebateInfoItem = {
@@ -667,6 +686,7 @@ function Surface({
 
 export function NetworkFeeSurfaceStory({
   surface,
+  hasTwapExit = false,
   express = false,
   holdEditorOneClickRequest = false,
   enableEditorPriceImpact = false,
@@ -727,8 +747,9 @@ export function NetworkFeeSurfaceStory({
     return createFixtures(balancesProp ?? { wallet: sharedBalances, gmxAccount: sharedBalances }, {
       surface,
       pendingMarginDeposit,
+      hasTwapExit,
     });
-  }, [balancesProp, marginOnlyBalances, pendingMarginDeposit, surface, zeroBalances]);
+  }, [balancesProp, hasTwapExit, marginOnlyBalances, pendingMarginDeposit, surface, zeroBalances]);
 
   return (
     <CtAppProviders

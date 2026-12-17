@@ -7,7 +7,7 @@ import { claimsDisabledKey, claimTermsKey } from "config/dataStore";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectGlvInfo, selectMarketsInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { ContractCallConfig, MulticallRequestConfig, useMulticall } from "lib/multicall";
 import type { ClaimableAmount } from "sdk/codegen/subsquid";
 import { ContractsChainId } from "sdk/configs/chains";
@@ -60,20 +60,25 @@ export default function useUserClaimableAmounts(chainId: ContractsChainId, accou
   const [claimedDistributionIds, setClaimedDistributionIds] = useState<string[]>([]);
 
   const { data: claimableAmounts, isLoading: isClaimableAmountsLoading } = useSWR([account, chainId], async () => {
-    const subsquidClient = getSubsquidGraphClient(chainId);
+    const client = getEvmEnvioGraphClient(chainId);
 
     const amounts = await queryPaginated<ClaimableAmount>(async (limit, offset) => {
-      const response = await subsquidClient!.query({
+      const response = await client!.query({
         query: gql`
-          query ClaimableTokens($account: String!, $limit: Int, $offset: Int) {
-            claimableAmounts(limit: $limit, offset: $offset, where: { account_eq: $account }) {
+          query ClaimableTokens($chainId: Int!, $account: String!, $limit: Int, $offset: Int) {
+            claimableAmounts: ClaimableAmount(
+              limit: $limit
+              offset: $offset
+              order_by: { id: asc }
+              where: { chainId: { _eq: $chainId }, account: { _eq: $account } }
+            ) {
               amount
               token
               distributionId
             }
           }
         `,
-        variables: { account, limit, offset },
+        variables: { chainId, account, limit, offset },
       });
 
       return response.data?.claimableAmounts ?? [];
