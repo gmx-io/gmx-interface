@@ -86,6 +86,7 @@ export type CallbackUiCtx = {
   collateralSymbol?: string;
   requestedReceiveTokenAddress?: string;
   canFallBackToClassic?: boolean;
+  twapExitCleanup?: PendingOrderData["twapExitCleanup"];
 };
 
 export function useOrderTxnCallbacks() {
@@ -163,6 +164,7 @@ export function useOrderTxnCallbacks() {
             ? {
                 ...order,
                 transactionHash,
+                twapExitCleanup: ctx.twapExitCleanup,
                 ...(ctx.requestedReceiveTokenAddress !== undefined
                   ? { requestedReceiveTokenAddress: ctx.requestedReceiveTokenAddress }
                   : {}),

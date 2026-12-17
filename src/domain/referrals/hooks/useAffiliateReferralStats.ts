@@ -1,6 +1,6 @@
 import useSWR from "swr";
 
-import { getIndexerUrl } from "config/indexers";
+import { getEvmEnvioUrl } from "config/indexers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 import type { Query } from "sdk/codegen/subsquid";
 import graphqlFetcher from "sdk/utils/graphqlFetcher";
@@ -63,8 +63,8 @@ function toOptionalNumber(value: unknown): number | undefined {
 }
 
 const AFFILIATE_STATS_QUERY = /* GraphQL */ `
-  query AffiliateStats($where: AffiliateStatsWhereInput) {
-    affiliateStats(where: $where) {
+  query AffiliateStats($chainId: Int!, $where: AffiliateStatsWhereInput) {
+    affiliateStats(chainId: $chainId, where: $where) {
       affiliate
       from
       to
@@ -104,11 +104,13 @@ const AFFILIATE_STATS_QUERY = /* GraphQL */ `
 
 async function fetchAffiliateReferralStats(params: {
   endpoint: string;
+  chainId: number;
   affiliate: string;
   from: number;
   to: number;
 }): Promise<AffiliateReferralStats> {
   const variables = {
+    chainId: params.chainId,
     where: {
       affiliate: params.affiliate,
       from: params.from,
@@ -162,14 +164,19 @@ async function fetchAffiliateReferralStats(params: {
 }
 
 export function useAffiliateReferralStats(params: { chainId: number; affiliate?: string; from: number; to: number }) {
-  const endpoint = getIndexerUrl(params.chainId, "subsquid");
+  const endpoint = getEvmEnvioUrl(params.chainId);
   const affiliate = params.affiliate?.toLowerCase();
-  const key = affiliate && endpoint ? ["affiliate-referral-stats", endpoint, affiliate, params.from, params.to] : null;
+  // the mainnets share one endpoint, so the chain is part of the key
+  const key =
+    affiliate && endpoint
+      ? ["affiliate-referral-stats", endpoint, params.chainId, affiliate, params.from, params.to]
+      : null;
 
   return useSWR<AffiliateReferralStats>(key, {
     fetcher: () =>
       fetchAffiliateReferralStats({
         endpoint: endpoint!,
+        chainId: params.chainId,
         affiliate: affiliate!,
         from: params.from,
         to: params.to,

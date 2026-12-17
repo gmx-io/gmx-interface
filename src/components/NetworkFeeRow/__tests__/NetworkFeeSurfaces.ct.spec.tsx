@@ -685,11 +685,10 @@ test.describe("Network fee row: token, USD and paying balance (FEDEV-4282)", () 
           const call = decodeFunctionData({ abi, data });
           return call.functionName === "updateOrder" ? [[call.args[1], call.args[2], call.args[3]]] : [];
         });
-        // Stored $1,900/$1,800 gives 555 bps (floor). Custom 125 bps vs stored 555 bps,
-        // applied to $1,700, gives $1,721.25 vs $1,794.35 at 12 contract-price decimals.
-        expect(updates).toEqual([
-          [2000n * 10n ** 30n, responsive ? 1_721_250_000_000_000n : 1_794_350_000_000_000n, 1700n * 10n ** 12n],
-        ]);
+        // A remount keeps the custom 1.25%. A wallet change restores the exact $1,900/$1,800 ratio.
+        const triggerPrice = 1700n * 10n ** 12n;
+        const acceptablePrice = responsive ? 1_721_250_000_000_000n : (triggerPrice * 1900n) / 1800n;
+        expect(updates).toEqual([[2000n * 10n ** 30n, acceptablePrice, triggerPrice]]);
       });
     }
 

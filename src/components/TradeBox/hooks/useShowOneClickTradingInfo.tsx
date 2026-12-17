@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 import {
   EXPRESS_TRADING_ALLOWED_ACTIONS_WARN_HIDDEN_KEY,
   EXPRESS_TRADING_EXPIRED_SUBACCOUNT_WARN_HIDDEN_KEY,
+  EXPRESS_TRADING_LEGACY_SUBACCOUNT_WARN_HIDDEN_KEY,
   EXPRESS_TRADING_NATIVE_TOKEN_WARN_HIDDEN_KEY,
   EXPRESS_TRADING_NONCE_EXPIRED_WARN_HIDDEN_KEY,
   EXPRESS_TRADING_WRAP_OR_UNWRAP_WARN_HIDDEN_KEY,
@@ -11,6 +12,7 @@ import { selectIsExpressTransactionAvailable } from "context/SyntheticsStateCont
 import {
   selectAccount,
   selectChainId,
+  selectIsLegacySubaccountActive,
   selectRawSubaccount,
   selectSrcChainId,
   selectTokensData,
@@ -60,6 +62,7 @@ export function useExpressTradingWarnings({
   const tokensData = useSelector(selectTokensData);
   const isExpressTransactionAvailable = useSelector(selectIsExpressTransactionAvailable);
   const rawSubaccount = useSelector(selectRawSubaccount);
+  const isLegacySubaccountActive = useSelector(selectIsLegacySubaccountActive);
   const isOneClickActiveByUser = useSelector(selectIsOneClickActiveByUser);
   const externalSwapDesirability = useSelector(selectExternalSwapDesirability);
   const rawExternalSwapDesirability = useSelector(selectRawExternalSwapDesirability);
@@ -85,6 +88,9 @@ export function useExpressTradingWarnings({
     EXPRESS_TRADING_NONCE_EXPIRED_WARN_HIDDEN_KEY,
     ""
   );
+  const [legacySubaccountWarningDismissedKey, setLegacySubaccountWarningDismissedKey] =
+    useLocalStorageSerializeKey<string>(EXPRESS_TRADING_LEGACY_SUBACCOUNT_WARN_HIDDEN_KEY, "");
+  const legacySubaccountWarningKey = getOneClickWarningDismissalKey([account, chainId]);
 
   const expiredSubaccountWarningKey = useMemo(
     () =>
@@ -148,6 +154,10 @@ export function useExpressTradingWarnings({
     shouldShowWrapOrUnwrapWarning: isExpressTransactionAvailable && isWrapOrUnwrap && !wrapOrUnwrapWarningHidden,
     shouldShowNativeTokenWarning:
       !tradeFlags?.isTrigger && isExpressTransactionAvailable && isNativePayment && !nativeTokenWarningHidden,
+    shouldShowLegacySubaccountWarning:
+      isExpressTransactionAvailable &&
+      isLegacySubaccountActive &&
+      legacySubaccountWarningDismissedKey !== legacySubaccountWarningKey,
     shouldShowExpiredSubaccountWarning:
       isExpressTransactionAvailable &&
       rawSubaccount &&
@@ -206,6 +216,10 @@ export function useExpressTradingWarnings({
     }
   }, [allowedActionsWarningKey, setAllowedActionsWarningDismissedKey]);
 
+  const dismissLegacySubaccountWarning = useCallback(() => {
+    setLegacySubaccountWarningDismissedKey(legacySubaccountWarningKey);
+  }, [legacySubaccountWarningKey, setLegacySubaccountWarningDismissedKey]);
+
   const dismissNonceExpiredWarning = useCallback(() => {
     if (nonceExpiredWarningKey) {
       setNonceExpiredWarningDismissedKey(nonceExpiredWarningKey);
@@ -218,6 +232,7 @@ export function useExpressTradingWarnings({
     dismissExpiredSubaccountWarning,
     dismissAllowedActionsWarning,
     dismissNonceExpiredWarning,
+    dismissLegacySubaccountWarning,
   };
 }
 

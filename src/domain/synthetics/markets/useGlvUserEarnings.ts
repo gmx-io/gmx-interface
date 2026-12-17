@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import useSWR from "swr";
 
 import { USD_DECIMALS } from "config/factors";
-import { getIndexerUrl } from "config/indexers";
+import { getEvmEnvioUrl } from "config/indexers";
 import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { GMX_DECIMALS } from "lib/legacy";
@@ -26,8 +26,8 @@ export type GlvUserEarningsData = {
   allGlvs: { total: bigint; recent: bigint; expected365d: bigint };
 };
 
-const GLV_USER_EARNINGS_QUERY = `query ($account: String!) {
-  glvUserEarnings(account: $account) {
+const GLV_USER_EARNINGS_QUERY = `query ($chainId: Int!, $account: String!) {
+  glvUserEarnings(chainId: $chainId, account: $account) {
     glvAddress
     lifetimeFeeUsd
     recent7dFeeUsd
@@ -36,24 +36,24 @@ const GLV_USER_EARNINGS_QUERY = `query ($account: String!) {
 
 export function useGlvUserEarnings(chainId: ContractsChainId, srcChainId: SourceChainId | undefined) {
   const { account } = useWallet();
-  const subsquidUrl = getIndexerUrl(chainId, "subsquid");
+  const indexerUrl = getEvmEnvioUrl(chainId);
 
   const { marketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: false, withGlv: true });
   const multichainMarketTokensBalances = useSelector(selectMultichainMarketTokenBalances);
   const { glvApyInfoData, isLoading: isGlvApyLoading } = useGmMarketsApy(chainId, srcChainId, { period: "7d" });
 
-  const key = subsquidUrl && account ? ["glvUserEarnings", chainId, account] : null;
+  const key = indexerUrl && account ? ["glvUserEarnings", chainId, account] : null;
 
   const { data, error, isLoading } = useSWR<Record<string, { total: bigint; recent: bigint }> | null>(key, {
     fetcher: async () => {
-      if (!account || !subsquidUrl) {
+      if (!account || !indexerUrl) {
         return null;
       }
 
       const response = await graphqlFetcher<{ glvUserEarnings: RawGlvUserEarning[] }>(
-        subsquidUrl,
+        indexerUrl,
         GLV_USER_EARNINGS_QUERY,
-        { account }
+        { chainId, account }
       );
 
       if (!response) {
