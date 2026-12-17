@@ -211,7 +211,7 @@ export const selectOrderEditorTotalSwapImpactBps = createSelector((q) => {
 });
 
 export const selectOrderEditorSizeDeltaUsd = createSelector((q) => {
-  return parseValue(q(selectOrderEditorSizeInputValue) || "0", USD_DECIMALS);
+  return q((s) => s.orderEditor.storedSizeUsd) ?? parseValue(q(selectOrderEditorSizeInputValue) || "0", USD_DECIMALS);
 });
 
 export const selectOrderEditorTriggerPrice = createSelector((q) => {

@@ -40,7 +40,8 @@ const adapt = (token: Token | undefined): TokenInfo | undefined => {
 export const formatSwapMessage = (
   tradeAction: SwapTradeAction,
   marketsInfoData?: MarketsInfoData,
-  relativeTimestamp = true
+  relativeTimestamp = true,
+  priceSource: "order" | "execution" = "order"
 ): RowDetails => {
   const tokenIn = tradeAction.initialCollateralToken;
 
@@ -72,7 +73,7 @@ export const formatSwapMessage = (
       : undefined;
 
   const tokensMinRatio =
-    tradeAction.minOutputAmount !== undefined
+    priceSource === "order" && tradeAction.minOutputAmount !== undefined
       ? getTokensRatioByAmounts({
           fromToken: tokenIn,
           toToken: tokenOut,
@@ -345,6 +346,7 @@ export const formatSwapMessage = (
     swapToTokenSymbol: tokenOut.symbol,
     swapFromTokenAmount: fromAmountText,
     ...result!,
+    ...(priceSource === "execution" ? { priceComment: null, acceptablePrice: undefined } : {}),
     ...(fees !== undefined ? { fees } : {}),
     ...(feesTooltip !== undefined ? { feesTooltip } : {}),
     ...(priceImpact !== undefined ? { priceImpact } : {}),

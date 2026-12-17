@@ -130,7 +130,7 @@ describe("useTradeboxState network isolation", () => {
     }
   });
 
-  it("moves an incompatible Pay to native SOL, clears the old token amount, and preserves an explicit WSOL selection", async () => {
+  it("preserves the selected WSOL payment and amount when its swap market temporarily disappears", async () => {
     // Load the protocol registry only for this Solana case, not for EVM state initialization.
     const [{ GMSOL_MARKETS }, { GMSOL_NATIVE_TOKEN }, { buildGmsolTokensData }] = await Promise.all([
       import("config/gmsol/markets"),
@@ -152,36 +152,60 @@ describe("useTradeboxState network isolation", () => {
       longToken: tokensData[wrapped],
       shortToken: tokensData[market.shortTokenAddress],
     });
+    const collateralOnlyMarket = createMockMarketInfo(marketInfo.indexToken, {
+      ...marketInfo,
+      marketTokenAddress: "collateral-only-market",
+      longTokenAddress: market.shortTokenAddress,
+      longToken: tokensData[market.shortTokenAddress],
+    });
+    const marketsWithoutRoute = { [collateralOnlyMarket.marketTokenAddress]: collateralOnlyMarket };
     const data = {
       networkId: SOLANA_NETWORK_ID,
-      marketsInfoData: { [market.marketTokenAddress]: marketInfo },
-      marketsData: createMockMarketsData([marketInfo]),
+      marketsInfoData: { ...marketsWithoutRoute, [market.marketTokenAddress]: marketInfo },
+      marketsData: createMockMarketsData([collateralOnlyMarket, marketInfo]),
       tokensData,
       srcChainId: undefined,
     } satisfies Parameters<typeof useTradeboxState>[2];
-    function NoSwapForm() {
-      tradebox = useTradeboxState(ARBITRUM, true, data);
+    function NoSwapForm({ marketsInfoData = data.marketsInfoData }: { marketsInfoData?: typeof data.marketsInfoData }) {
+      tradebox = useTradeboxState(ARBITRUM, true, { ...data, marketsInfoData });
       return null;
     }
     writeStoredTradeOptions(SOLANA_NETWORK_ID, {
       ...INITIAL_SYNTHETICS_TRADE_OPTIONS_STATE,
       tradeType: TradeType.Long,
       tokens: { fromTokenAddress: market.shortTokenAddress, indexTokenAddress: market.indexTokenAddress },
-      markets: { [market.indexTokenAddress]: { long: market.marketTokenAddress, short: market.marketTokenAddress } },
-      collaterals: { [market.marketTokenAddress]: { long: market.shortTokenAddress } },
+      markets: {
+        [market.indexTokenAddress]: {
+          long: collateralOnlyMarket.marketTokenAddress,
+          short: collateralOnlyMarket.marketTokenAddress,
+        },
+      },
+      collaterals: { [collateralOnlyMarket.marketTokenAddress]: { long: market.shortTokenAddress } },
     });
-    render(
+    const view = render(
       <MemoryRouter>
         <NoSwapForm />
       </MemoryRouter>
     );
-    act(() => tradebox.setFromTokenInputValue("123"));
-    act(() => tradebox.setCollateralAddress(wrapped));
-    expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([native, ""]);
-
     act(() => {
       tradebox.setFromTokenAddress(wrapped);
       tradebox.setFromTokenInputValue("0.12");
+    });
+    await act(async () => {
+      view.rerender(
+        <MemoryRouter>
+          <NoSwapForm marketsInfoData={marketsWithoutRoute} />
+        </MemoryRouter>
+      );
+    });
+    expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([wrapped, "0.12"]);
+
+    await act(async () => {
+      view.rerender(
+        <MemoryRouter>
+          <NoSwapForm />
+        </MemoryRouter>
+      );
     });
     act(() => tradebox.setTradeMode(TradeMode.Limit));
     expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([wrapped, "0.12"]);

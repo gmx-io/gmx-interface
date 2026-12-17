@@ -1630,6 +1630,10 @@ msgstr "Cantidad de {0}"
 msgid "Price impact and fees from your trade."
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the short token, including markets outside this history."
+msgstr "Comisiones de financiación reclamadas automáticamente en el token de posiciones cortas, incluidos los mercados que no aparecen en este historial."
+
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Error:"
@@ -4435,10 +4439,6 @@ msgstr "¿Cómo empezar a ganar?"
 msgid "Insufficient {tokensText} for gas in your GMX Account <0>Deposit {tokensText}</0>"
 msgstr "{tokensText} insuficiente para gas en su GMX Account <0>Depositar {tokensText}</0>"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Failed to load trade history"
-msgstr "Error al cargar el historial de operaciones"
-
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 #: src/components/AllowedSwapSlippageInputRowImpl/AllowedSwapSlippageInputRowImpl.tsx
 msgid "<0>Set recommended impact: {0}</0>."
@@ -6137,6 +6137,10 @@ msgstr "Crear Stop-Loss"
 msgid "Direction"
 msgstr "Dirección"
 
+#: src/components/Claims/Claims.tsx
+msgid "Positive funding fees are automatically claimed when you change your position size or adjust collateral."
+msgstr "Las comisiones de financiación positivas se reclaman automáticamente cuando cambias el tamaño de la posición o ajustas la garantía."
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
 msgstr "Factor base de préstamo para largos"
@@ -7695,6 +7699,10 @@ msgstr "No puede ejecutarse: el pool {poolName} está cerrado a nuevo tamaño. C
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Toros"
 msgstr "Toros"
+
+#: src/components/Claims/Claims.tsx
+msgid "Auto Claimed"
+msgstr "Reclamado automáticamente"
 
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Select market"
@@ -9635,6 +9643,7 @@ msgstr "La retirada requiere una firma que este monedero no puede proporcionar, 
 msgid "Join {0} users earning real yield"
 msgstr "Únase a {0} usuarios que obtienen rendimiento real"
 
+#: src/components/Claims/ClaimsHistory.tsx
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Action"
@@ -9701,6 +9710,10 @@ msgstr "Recibido en el monedero antes del cierre"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "View results in Swap"
 msgstr "Ver resultados en Swap"
+
+#: src/components/Claims/ClaimHistoryRow/ClaimCollateralHistoryRow.tsx
+msgid "Auto claimed funding fees"
+msgstr "Comisiones de financiación reclamadas automáticamente"
 
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
@@ -11555,6 +11568,10 @@ msgstr "30D"
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
 msgstr "Mostrar posiciones en el gráfico"
+
+#: src/components/Claims/ClaimsHistory.tsx
+msgid "Unable to load claims history."
+msgstr "No se pudo cargar el historial de reclamaciones."
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Best return after fees, or instant when Paxos saves less than {minSaving}"
@@ -13950,6 +13967,7 @@ msgstr "TRADERS REFERIDOS"
 msgid "Arrives"
 msgstr "Llega"
 
+#: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Accrued"
@@ -15480,3 +15498,12 @@ msgstr "Error al actualizar {orderText}"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "Éxito"
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "Cambio neto del margen"
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/components/TradeHistory/filters/ActionFilter.tsx
+msgid "Auto-Deleveraging"
+msgstr "Desapalancamiento automático"

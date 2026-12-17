@@ -1,10 +1,55 @@
 import { maxUint256 } from "viem";
 import { describe, expect, it } from "vitest";
 
-import { toGmsolOrderParams, toGmsolUpdateParams } from "../orderInputs";
+import { GMSOL_MARKETS } from "config/gmsol/markets";
+import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
+
+import { assertGmsolTokenSwapPath, toGmsolOrderParams, toGmsolUpdateParams } from "../orderInputs";
 import { order } from "./orderFixtures";
 
 describe("orderInputs", () => {
+  describe("increase swap routes", () => {
+    const wbtc = "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh";
+    const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+    const wsol = GMSOL_NATIVE_TOKEN.wrappedAddress!;
+    const wsolUsdc = GMSOL_MARKETS.find((item) => item.longTokenAddress === wsol && item.shortTokenAddress === usdc)!;
+    const wbtcUsdc = GMSOL_MARKETS.find(
+      (item) =>
+        [item.longTokenAddress, item.shortTokenAddress].includes(wbtc) &&
+        [item.longTokenAddress, item.shortTokenAddress].includes(usdc)
+    )!;
+
+    it("accepts connected one- and two-market pay-token routes", () => {
+      expect(
+        assertGmsolTokenSwapPath({ payToken: usdc, outToken: wbtc, swapPath: [wbtcUsdc.marketTokenAddress] })
+      ).toEqual([wbtcUsdc]);
+      expect(
+        assertGmsolTokenSwapPath({
+          payToken: wsol,
+          outToken: wbtc,
+          swapPath: [wsolUsdc.marketTokenAddress, wbtcUsdc.marketTokenAddress],
+        })
+      ).toEqual([wsolUsdc, wbtcUsdc]);
+    });
+
+    it("rejects disconnected routes and routes that end in a different collateral", () => {
+      expect(() =>
+        assertGmsolTokenSwapPath({
+          payToken: wsol,
+          outToken: wbtc,
+          swapPath: [wbtcUsdc.marketTokenAddress],
+        })
+      ).toThrow(/connected/);
+      expect(() =>
+        assertGmsolTokenSwapPath({
+          payToken: usdc,
+          outToken: wbtc,
+          swapPath: [wbtcUsdc.marketTokenAddress, wsolUsdc.marketTokenAddress],
+        })
+      ).toThrow(/connected|output/);
+    });
+  });
+
   describe("create order inputs", () => {
     it.each([
       ["MarketIncrease", 0n, 0n],

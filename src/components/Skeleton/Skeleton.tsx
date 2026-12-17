@@ -1,4 +1,4 @@
-import { ComponentPropsWithoutRef, ComponentType, FunctionComponent } from "react";
+import { ComponentPropsWithoutRef, ComponentType, FunctionComponent, PropsWithChildren } from "react";
 import { SkeletonTheme } from "react-loading-skeleton";
 
 import AccountPnlSummarySkeletonStructure from "./AccountPnlSummarySkeletonStructure";
@@ -18,6 +18,14 @@ type Props = {
   Structure: ComponentType;
 };
 
+function TableSkeletonTheme({ children }: PropsWithChildren) {
+  return (
+    <SkeletonTheme baseColor="#B4BBFF1A" highlightColor="#B4BBFF1A">
+      {children}
+    </SkeletonTheme>
+  );
+}
+
 function TableListSkeleton({ count = 10, Structure, invisible = false, ...restProps }: Props) {
   if (invisible) {
     return (
@@ -30,11 +38,11 @@ function TableListSkeleton({ count = 10, Structure, invisible = false, ...restPr
   }
 
   return (
-    <SkeletonTheme baseColor="#B4BBFF1A" highlightColor="#B4BBFF1A">
+    <TableSkeletonTheme>
       {Array.from({ length: count }).map((_, index) => (
         <Structure {...restProps} key={index} />
       ))}
-    </SkeletonTheme>
+    </TableSkeletonTheme>
   );
 }
 

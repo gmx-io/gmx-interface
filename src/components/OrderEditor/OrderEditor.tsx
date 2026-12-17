@@ -887,7 +887,10 @@ export function OrderEditor(p: Props) {
               ? existingPosition.sizeInUsd
               : displaySizeDeltaUsd;
           closeSize.setFromUsd(clampedSizeDeltaUsd);
-        } else {
+        } else if (
+          !isLimitIncreaseOrderType(positionOrder.orderType) ||
+          positionOrder.marketInfo.tradeMath !== "gmsol"
+        ) {
           setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
         }
         if (triggerPriceInputValue === "") {

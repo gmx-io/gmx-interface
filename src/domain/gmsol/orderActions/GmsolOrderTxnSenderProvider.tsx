@@ -1,7 +1,7 @@
 import { plural, t } from "@lingui/macro";
 import isEqual from "lodash/isEqual";
 import noop from "lodash/noop";
-import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useLatest } from "react-use";
 import useSWR, { mutate } from "swr";
 
@@ -128,8 +128,7 @@ function getSwapFeeReserve({
   return getGmsolSolReserve(
     getGmsolSwapSolCosts({
       hasUser,
-      missingWalletTokenAccounts:
-        swapMints && new Set(swapMints.filter((mint) => !tokenMints.includes(mint))).size,
+      missingWalletTokenAccounts: swapMints && new Set(swapMints.filter((mint) => !tokenMints.includes(mint))).size,
     }),
     rent
   );
@@ -207,12 +206,14 @@ export function GmsolOrderTxnSenderProvider({
   balances,
   selectedMarketAddress,
   tradeboxIsMarket,
+  recoverPendingOnConnect = false,
   children,
 }: {
   globals: OrderGlobals;
   balances: Balances;
   selectedMarketAddress: string | undefined;
   tradeboxIsMarket: boolean;
+  recoverPendingOnConnect?: boolean;
   children: ReactNode;
 }) {
   const wallet = useSolanaWalletSession();
@@ -459,7 +460,7 @@ export function GmsolOrderTxnSenderProvider({
   });
 
   const getSubmission = useCallback(
-    ({ origin, target }: Pick<OrderBatch, "origin" | "target">, callback = notify) => ({
+    ({ origin, target }: { origin: GmsolSubmissionOrigin; target: OrderBatch["target"] }, callback = notify) => ({
       origin,
       target,
       acquire,
@@ -479,6 +480,24 @@ export function GmsolOrderTxnSenderProvider({
     [getSubmission, owner]
   );
   const isWalletReady = Boolean(owner && !wallet.isRestoring);
+  const recoveredSession = useRef<ActiveSolanaSession>();
+  useEffect(() => {
+    if (
+      !recoverPendingOnConnect ||
+      !isWalletReady ||
+      !owner ||
+      activeSession?.owner !== owner ||
+      !solanaActiveSession.getIsCurrent(activeSession) ||
+      recoveredSession.current === activeSession
+    ) {
+      return;
+    }
+    recoveredSession.current = activeSession;
+    void checkGmsolOrderTxn({ automatic: true, acquire, callback: notify, onCallbackError: reportCallbackError }).catch(
+      reportCallbackError
+    );
+  }, [activeSession, acquire, isWalletReady, notify, owner, recoverPendingOnConnect]);
+
   const signer = wallet.signTransaction;
   const authority = useMemo(
     () => ({ session: activeSession, signer, owner, ready: isWalletReady, retired: false }),
@@ -618,7 +637,14 @@ export function GmsolOrderTxnSenderProvider({
         if (!orderBatch || !isWalletReady || !owner || solanaActiveSession.getSession()?.owner !== owner) return false;
         return Boolean(hasPendingSubmission || solanaActiveSession.getSigner() || getPendingGmsolSubmission(owner));
       },
-      getNativeFeeReserve: ({ action, marketInfo, hasPosition, sidecarEntries, swapTokenAddresses }) => {
+      getNativeFeeReserve: ({
+        action,
+        marketInfo,
+        hasPosition,
+        sidecarEntries,
+        payTokenAddress,
+        swapTokenAddresses,
+      }) => {
         if (action !== "increase") {
           return {
             amount: getSwapFeeReserve({
@@ -641,19 +667,23 @@ export function GmsolOrderTxnSenderProvider({
         } else if (!userAccountError && userAccount.data !== undefined) {
           userAccountRentNeeded = !userAccount.data;
         }
-        const mints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
+        const marketMints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
+        const payMint = payTokenAddress === undefined ? undefined : getSwapMint(payTokenAddress);
+        const extraPayMint = payMint && marketMints && !marketMints.has(payMint) ? payMint : undefined;
+        const walletMints = marketMints && [...marketMints, ...(extraPayMint ? [extraPayMint] : [])];
         return {
           amount:
             rentData && tokenMints && userAccountRentNeeded !== undefined
               ? getIncreaseFeeReserve({
                   rent: rentData,
                   userAccountRentNeeded,
-                  missingWalletTokenAccounts: mints && [...mints].filter((mint) => !tokenMints.includes(mint)).length,
+                  missingWalletTokenAccounts: walletMints?.filter((mint) => !tokenMints.includes(mint)).length,
+                  extraPayTokenEscrows: extraPayMint ? 1 : 0,
                   orderCount: sidecarEntries.reduce(
                     (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
                     1
                   ),
-                  isPureMarket: mints?.size === 1,
+                  isPureMarket: marketMints?.size === 1,
                   hasPosition,
                 })
               : undefined,

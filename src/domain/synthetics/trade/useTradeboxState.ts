@@ -14,13 +14,11 @@ import { getNetworkFeatures } from "config/features";
 import { getKeepLeverageKey, getLeverageKey, MARGIN_DEPOSIT_SUGGESTION_HIDDEN_KEY } from "config/localStorage";
 import { isSettlementChain } from "config/multichain";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
-import {
-  createGetMaxLongShortLiquidityPool,
-  getNoSwapPayTokens,
-} from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import { createGetMaxLongShortLiquidityPool } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useEmptyGmxAccounts } from "domain/multichain/useEmptyGmxAccounts";
 import { JitLiquidityInfo } from "domain/synthetics/jit/utils";
 import { MarketInfo } from "domain/synthetics/markets";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { useSafeState } from "lib/useSafeState";
@@ -714,31 +712,23 @@ export function useTradeboxState(
   );
 
   useEffect(() => {
-    if (
-      !enabled ||
-      syncedNetworkId !== networkId ||
-      // gmsol increases never swap the pay token, even where the Swap tab is available.
-      !tradeFlags.isIncrease ||
-      marketInfo?.tradeMath !== "gmsol"
-    ) {
-      return;
-    }
-    const payTokens = getNoSwapPayTokens(swapTokens, collateralToken);
-    if (payTokens.length === 0 || payTokens.some((token) => token.address === fromTokenAddress)) return;
-    // Changing the unit invalidates the typed amount. Native and wrapped selections that still fit are left alone.
-    setFromTokenAddress((payTokens.find((token) => token.isNative) ?? payTokens[0]).address);
-    setFromTokenInputValue("");
+    if (!enabled || syncedNetworkId !== networkId || !tradeFlags.isIncrease) return;
+    if (marketInfo?.tradeMath !== "gmsol" || !collateralToken || fromTokenAddress) return;
+
+    const native = swapTokens.find(
+      (token) => token.isNative && getWrappedTokenAddress(token) === collateralToken.address
+    );
+    setFromTokenAddress(native?.address ?? collateralToken.address);
   }, [
     enabled,
     syncedNetworkId,
     networkId,
     tradeFlags.isIncrease,
     marketInfo?.tradeMath,
-    swapTokens,
     collateralToken,
     fromTokenAddress,
+    swapTokens,
     setFromTokenAddress,
-    setFromTokenInputValue,
   ]);
 
   useEffect(
@@ -964,7 +954,12 @@ function fallbackPositionTokens({
   const nextIndexTokenAddress = nextState.tokens.indexTokenAddress;
   const nextMarketTokenAdress = nextIndexTokenAddress && nextState.markets[nextIndexTokenAddress]?.[longOrShort];
 
-  const isNextPayTokenValid = nextPayTokenAddress && allowedPayTokensSet.has(nextPayTokenAddress);
+  const isNextPayTokenValid =
+    nextPayTokenAddress &&
+    (allowedPayTokensSet.has(nextPayTokenAddress) ||
+      (isSolanaNetwork(networkId) &&
+        nextPayTokenAddress === prevState.tokens.fromTokenAddress &&
+        getByKey(tokensData, nextPayTokenAddress) !== undefined));
   const isNextIndexTokenValid = nextIndexTokenAddress && allowedIndexTokens.has(nextIndexTokenAddress);
   const isNextMarketTokenValid =
     nextMarketTokenAdress && marketsMap[nextMarketTokenAdress]?.marketTokenAddress === nextMarketTokenAdress;
