@@ -740,7 +740,8 @@ export function getInsufficientExecutionFeeToastContent({
   setIsSettingsVisible: (isVisible: boolean) => void;
 }) {
   const expressBufferBps = BigInt(expressOrdersEnabled ? EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS : 0);
-  const currentBufferBps = getExecutionFeeBufferBps(chainId, executionFeeBufferBps) + expressBufferBps;
+  const userBufferBps = getExecutionFeeBufferBps(chainId, executionFeeBufferBps);
+  const currentBufferBps = userBufferBps + expressBufferBps;
   const minimumBufferBps = getMinimumExecutionFeeBufferBps({
     minExecutionFee,
     executionFee,
@@ -749,7 +750,11 @@ export function getInsufficientExecutionFeeToastContent({
     estimatedOrders,
     editGasEstimate,
     currentBufferBps,
-    premium: getExecutionFeeGasPricePremium(chainId, isExpress) + spikeBufferGasPrice,
+    premium: getExecutionFeeGasPricePremium(chainId, isExpress),
+    spike:
+      isExpress && spikeBufferGasPrice > 0n
+        ? { chainId: chainId as ContractsChainId, signedExtra: spikeBufferGasPrice, bufferBps: Number(userBufferBps) }
+        : undefined,
   });
   const requiredBufferBps = minimumBufferBps !== undefined ? minimumBufferBps - expressBufferBps : undefined;
 

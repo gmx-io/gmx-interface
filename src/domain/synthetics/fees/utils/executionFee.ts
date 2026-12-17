@@ -6,10 +6,12 @@ import {
   getMaxPriorityFeePerGas as getMaxPriorityFeePerGasConfig,
 } from "config/chains";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
+import { getExpressOrderSpikeBuffer } from "sdk/configs/express";
 import { bigMath } from "sdk/utils/bigmath";
 import type { BuiltGlobalExpressParams } from "sdk/utils/express";
 import { estimateBatchMinGasPaymentTokenAmount, getExpressOrderSpikeBufferGasPrice } from "sdk/utils/fees/executionFee";
 import type { ExecutionFee } from "sdk/utils/fees/types";
+import { roundWithDecimals } from "sdk/utils/numbers/utils";
 import type { ExecutionFeeEstimate } from "sdk/utils/orderTransactions";
 import { convertToTokenAmount } from "sdk/utils/tokens";
 
@@ -69,7 +71,12 @@ export function estimateExpressOrderFeeForMax({
   isGmxAccount: boolean;
 }) {
   const gasPrice = getExpressGasPrice(params.chainId, walletGasPrice);
-  const extra = getExpressOrderSpikeBufferGasPrice({ chainId: params.chainId, gasPrice, bufferBps });
+  const { gasPaymentToken, relayFeeToken, gasLimits } = params;
+  const needsSwap = gasPaymentToken.address !== relayFeeToken.address;
+  const extra =
+    needsSwap && !gasLimits.maxRelayFeeSwapUsd
+      ? 0n
+      : getExpressOrderSpikeBufferGasPrice({ chainId: params.chainId, gasPrice, bufferBps });
   const amount = estimateBatchMinGasPaymentTokenAmount({
     ...params,
     gasPrice: gasPrice + extra,
@@ -80,8 +87,7 @@ export function estimateExpressOrderFeeForMax({
       (getExpressExecutionFeeAmount(params.chainId, executionFee) + extra * executionFee.gasLimit) *
       BigInt(createOrdersCount),
   });
-  const { gasPaymentToken, relayFeeToken, gasLimits } = params;
-  if (extra === 0n || gasPaymentToken.address === relayFeeToken.address || gasLimits.maxRelayFeeSwapUsd === undefined) {
+  if (extra === 0n || !needsSwap || gasLimits.maxRelayFeeSwapUsd === undefined) {
     return amount;
   }
   const swapLimit = convertToTokenAmount(
@@ -114,17 +120,19 @@ export function getMinimumExecutionFeeBufferBps(p: {
   estimatedExecutionGasLimit: bigint | undefined;
   estimatedOrders?: ExecutionFeeEstimate[];
   editGasEstimate?: EditGasEstimate;
+  spike?: { chainId: ContractsChainId; signedExtra: bigint; bufferBps: number };
   currentBufferBps: bigint;
   premium: bigint;
 }) {
-  const { minExecutionFee, executionFee, editGasEstimate, currentBufferBps, premium } = p;
+  const { minExecutionFee, executionFee, editGasEstimate, currentBufferBps, premium, spike } = p;
   const orderGasLimit = editGasEstimate?.gasLimit ?? getReportedOrderGasLimit(p);
 
   if (orderGasLimit === undefined || orderGasLimit === 0n) {
     return undefined;
   }
 
-  const estimatedGasPriceWithBuffer = (editGasEstimate?.gasPrice ?? executionFee / orderGasLimit) - premium;
+  const gasPrice = (editGasEstimate?.gasPrice ?? executionFee / orderGasLimit) - (spike?.signedExtra ?? 0n);
+  const estimatedGasPriceWithBuffer = gasPrice - premium;
 
   const baseGasPrice =
     (estimatedGasPriceWithBuffer * BASIS_POINTS_DIVISOR_BIGINT) / (BASIS_POINTS_DIVISOR_BIGINT + currentBufferBps);
@@ -133,14 +141,45 @@ export function getMinimumExecutionFeeBufferBps(p: {
     return undefined;
   }
 
-  // Calculate target gas price (without premium)
-  const targetGasPrice = minExecutionFee / orderGasLimit - premium;
-  const bufferBps = (targetGasPrice * BASIS_POINTS_DIVISOR_BIGINT) / baseGasPrice - BASIS_POINTS_DIVISOR_BIGINT;
+  const withSafetyMargin = (target: bigint) =>
+    ((target - premium) * BASIS_POINTS_DIVISOR_BIGINT) / baseGasPrice - BASIS_POINTS_DIVISOR_BIGINT + 500n;
+  if (!spike) return withSafetyMargin(minExecutionFee / orderGasLimit);
 
-  // Add extra 5% for safety
-  const requiredBufferBps = bufferBps + (BASIS_POINTS_DIVISOR_BIGINT / 100n) * 5n;
+  const config = getExpressOrderSpikeBuffer(spike.chainId);
+  if (
+    !config ||
+    spike.signedExtra !==
+      getExpressOrderSpikeBufferGasPrice({ chainId: spike.chainId, bufferBps: spike.bufferBps, gasPrice })
+  ) {
+    return undefined;
+  }
 
-  return requiredBufferBps;
+  const required = bigMath.divRoundUp(minExecutionFee, orderGasLimit);
+  const cappedPrice = required - config.maxGasPrice;
+  if (spike.signedExtra === config.maxGasPrice) {
+    const expressBps = currentBufferBps - BigInt(spike.bufferBps);
+    const retryBps = roundWithDecimals(withSafetyMargin(cappedPrice) - expressBps, { decimals: 2, displayDecimals: 0 });
+    const retryPrice = estimateExecutionGasPrice({
+      rawGasPrice: baseGasPrice,
+      maxPriorityFeePerGas: 0n,
+      bufferBps: retryBps + expressBps,
+      premium,
+    });
+    const extra = getExpressOrderSpikeBufferGasPrice({
+      chainId: spike.chainId,
+      gasPrice: retryPrice,
+      bufferBps: Number(retryBps),
+    });
+    if (retryPrice + extra >= required) return retryBps + expressBps;
+  }
+
+  const uncappedPrice = bigMath.mulDiv(
+    required,
+    BASIS_POINTS_DIVISOR_BIGINT,
+    BASIS_POINTS_DIVISOR_BIGINT + config.bps,
+    true
+  );
+  return withSafetyMargin(bigMath.max(cappedPrice, uncappedPrice));
 }
 
 // The contract reports a single order's fee: use that order's gas limit, or its share of the batch estimate
