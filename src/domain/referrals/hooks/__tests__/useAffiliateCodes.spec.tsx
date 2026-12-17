@@ -47,7 +47,7 @@ describe("useAffiliateCodes", () => {
     const getResult = setup(false);
 
     expect(mocks.query).not.toHaveBeenCalled();
-    expect(getResult()).toEqual({ code: null, success: false });
+    expect(getResult()).toEqual({ code: null, success: false, isLoading: false, isError: false });
   });
 
   it("queries owned codes case-insensitively without changing the account casing", async () => {
@@ -62,7 +62,7 @@ describe("useAffiliateCodes", () => {
 
     const getResult = setup(true, account);
 
-    await waitFor(() => expect(getResult()).toEqual({ code: "H4X", success: true }));
+    await waitFor(() => expect(getResult()).toEqual({ code: "H4X", success: true, isLoading: false, isError: false }));
 
     const queryOptions = mocks.query.mock.calls[0][0];
     const queryText = print(queryOptions.query);
@@ -83,7 +83,9 @@ describe("useAffiliateCodes", () => {
 
     const getResult = setup();
 
-    await waitFor(() => expect(getResult()).toEqual({ code: "test_12", success: true }));
+    await waitFor(() =>
+      expect(getResult()).toEqual({ code: "test_12", success: true, isLoading: false, isError: false })
+    );
   });
 
   it("returns an owned code that has no historical volume", async () => {
@@ -97,7 +99,9 @@ describe("useAffiliateCodes", () => {
 
     const getResult = setup();
 
-    await waitFor(() => expect(getResult()).toEqual({ code: "new_code", success: true }));
+    await waitFor(() =>
+      expect(getResult()).toEqual({ code: "new_code", success: true, isLoading: false, isError: false })
+    );
   });
 
   it("confirms that the user owns no code even when historical stats exist", async () => {
@@ -110,6 +114,6 @@ describe("useAffiliateCodes", () => {
 
     const getResult = setup();
 
-    await waitFor(() => expect(getResult()).toEqual({ code: null, success: true }));
+    await waitFor(() => expect(getResult()).toEqual({ code: null, success: true, isLoading: false, isError: false }));
   });
 });

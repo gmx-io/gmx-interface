@@ -162,7 +162,14 @@ class UserAnalytics {
 
   pushEvent = async <T extends AnalyticsEventParams = never>(
     params: T,
-    options: { onlyOncePerSession?: boolean; dedupKey?: string; dedupInterval?: number; instantSend?: boolean } = {}
+    options: {
+      onlyOncePerSession?: boolean;
+      dedupKey?: string;
+      dedupInterval?: number;
+      instantSend?: boolean;
+      /** with instantSend: the request outlives the page, for an event sent as the tab closes */
+      keepalive?: boolean;
+    } = {}
   ) => {
     const sessionId = getOrSetSessionId();
 
@@ -198,7 +205,7 @@ class UserAnalytics {
     }
 
     if (options.instantSend) {
-      await metrics.sendBatchItems([item]);
+      await metrics.sendBatchItems([item], { keepalive: options.keepalive });
     } else {
       metrics.pushBatchItem(item);
     }

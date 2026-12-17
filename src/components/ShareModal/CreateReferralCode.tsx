@@ -44,36 +44,42 @@ import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import { ButtonTooltipWrapper } from "components/Tooltip/ButtonTooltipWrapper";
+import StandardTooltip from "components/Tooltip/StandardTooltip";
+import { TooltipContent, TooltipTable, TooltipTableColumn, TooltipText } from "components/Tooltip/TooltipBlocks";
 
 import ReferralsIcon from "img/ic_referrals.svg?react";
 
 type Props = {
   onSuccess: (code: string) => void;
+  /** a code to start the field with */
+  initialCode?: string;
+  /** wrapped: the compact box of the Wrapped share window, with the tiers in a tooltip instead of a docs link */
+  variant?: "wrapped";
 };
 
 const REFERRAL_DOCS_LINK = "https://docs.gmx.io/docs/referrals/";
 
-export function CreateReferralCode({ onSuccess }: Props) {
+export function CreateReferralCode(props: Props) {
   const { srcChainId } = useChainId();
 
   if (srcChainId !== undefined) {
     return (
       <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="referrals">
-        <CreateReferralCodeMultichain onSuccess={onSuccess} />
+        <CreateReferralCodeMultichain {...props} />
       </SyntheticsStateContextProvider>
     );
   }
 
-  return <CreateReferralCodeSettlement onSuccess={onSuccess} />;
+  return <CreateReferralCodeSettlement {...props} />;
 }
 
-function CreateReferralCodeSettlement({ onSuccess }: Props) {
+function CreateReferralCodeSettlement({ onSuccess, initialCode, variant }: Props) {
   const { signer } = useWallet();
   const { openConnectModal } = useConnectModal();
   const { address: account, isConnected } = useAccount();
   const { chainId } = useChainId();
 
-  const [referralCode, setReferralCode] = useState("");
+  const [referralCode, setReferralCode] = useState(initialCode ?? "");
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rpcFailedChains, setRpcFailedChains] = useState<ContractsChainId[]>([]);
@@ -209,16 +215,17 @@ function CreateReferralCodeSettlement({ onSuccess }: Props) {
       isConnected={isConnected}
       buttonState={buttonState}
       inputRef={inputRef}
+      variant={variant}
     />
   );
 }
 
-function CreateReferralCodeMultichain({ onSuccess }: Props) {
+function CreateReferralCodeMultichain({ onSuccess, initialCode, variant }: Props) {
   const { chainId, srcChainId } = useChainId();
   const { account, signer } = useWallet();
   const { openConnectModal } = useConnectModal();
   const { isConnected } = useAccount();
-  const [referralCode, setReferralCode] = useState("");
+  const [referralCode, setReferralCode] = useState(initialCode ?? "");
   const [error, setError] = useState<string | undefined>();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isValidating, setIsValidating] = useState(false);
@@ -504,7 +511,35 @@ function CreateReferralCodeMultichain({ onSuccess }: Props) {
       inputRef={inputRef}
       networkFeeUsd={quoteResult.networkFeeUsd}
       networkFee={quoteResult.networkFee}
+      variant={variant}
     />
+  );
+}
+
+function getReferralTierRows() {
+  return [
+    [t`Tier 1`, "5%", "5%"],
+    [t`Tier 2`, "10%", "10%"],
+    [t`Tier 3`, "15%", "10%"],
+  ];
+}
+
+function getReferralTierColumns(): TooltipTableColumn[] {
+  return [
+    { label: t`Tier` },
+    { label: t`You get back`, align: "right" },
+    { label: t`Friends get off`, align: "right" },
+  ];
+}
+
+function renderReferralTiers() {
+  return (
+    <TooltipContent>
+      <TooltipTable columns={getReferralTierColumns()} rows={getReferralTierRows()} />
+      <TooltipText>
+        <Trans>Higher tiers come with more active traders and weekly volume</Trans>
+      </TooltipText>
+    </TooltipContent>
   );
 }
 
@@ -523,6 +558,7 @@ function CreateReferralCodeLayout({
   inputRef,
   networkFeeUsd,
   networkFee,
+  variant,
 }: {
   chainId: ContractsChainId;
   srcChainId?: SourceChainId;
@@ -543,21 +579,79 @@ function CreateReferralCodeLayout({
   inputRef: React.RefObject<HTMLInputElement>;
   networkFeeUsd?: bigint;
   networkFee?: bigint;
+  variant?: "wrapped";
 }) {
+  const isWrapped = variant === "wrapped";
+  const submitButton = (
+    <ButtonTooltipWrapper content={error} isHandlerDisabled={buttonState.disabled}>
+      <Button
+        type="submit"
+        variant="primary"
+        size={isWrapped ? "small" : undefined}
+        disabled={buttonState.disabled}
+        className={isWrapped ? "h-full shrink-0 justify-center" : "w-full justify-center"}
+      >
+        {buttonState.text}
+      </Button>
+    </ButtonTooltipWrapper>
+  );
+  const input = (
+    <label
+      className={cx(
+        "flex cursor-pointer items-center gap-8 rounded-8 border-1/2 p-8",
+        isWrapped ? "min-w-0 grow bg-white/[0.06]" : "bg-slate-800",
+        error || referralCodeCheckStatus === "taken"
+          ? "border-red-500"
+          : isWrapped
+            ? "border-white/10"
+            : "border-slate-800"
+      )}
+    >
+      <ReferralsIcon className="size-16 shrink-0 text-typography-secondary" />
+      <input
+        ref={inputRef}
+        value={referralCode}
+        disabled={isProcessing || !isConnected}
+        placeholder={isWrapped ? t`Type your code` : t`Enter referral code`}
+        aria-label={isWrapped ? t`Your new referral code` : undefined}
+        className="min-w-0 grow p-0 py-2 text-13 leading-[13px] placeholder:text-typography-secondary"
+        onChange={(event) => {
+          const { value } = event.target;
+          setReferralCode(value);
+        }}
+      />
+    </label>
+  );
+
   return (
-    <div className="flex flex-col gap-16 rounded-12 border border-slate-600/60 bg-slate-900/60 p-16">
+    <div
+      className={cx(
+        "flex flex-col",
+        isWrapped
+          ? "gap-12 rounded-12 bg-white/[0.06] p-12"
+          : "gap-16 rounded-12 border border-slate-600/60 bg-slate-900/60 p-16"
+      )}
+    >
       <div className="flex flex-col gap-4">
         <p className="text-13 font-medium text-typography-primary">
-          <Trans>Earn rewards by sharing your code!</Trans>
+          {isWrapped ? <Trans>Create your code</Trans> : <Trans>Earn rewards by sharing your code!</Trans>}
         </p>
         <p className="text-13 text-typography-secondary">
-          <Trans>
-            Get 5% back and give your community 5% off every trade. Higher referral tiers unlock even more.{" "}
-            <ExternalLink className="font-medium text-blue-300 !no-underline" href={REFERRAL_DOCS_LINK} newTab>
-              <Trans>Read more</Trans>
-            </ExternalLink>
-            .
-          </Trans>
+          {isWrapped ? (
+            <Trans>
+              Get 5% back and give your community 5% off every trade.{" "}
+              <StandardTooltip handle={t`Higher tiers`} renderContent={renderReferralTiers} position="top" /> unlock
+              even more.
+            </Trans>
+          ) : (
+            <Trans>
+              Get 5% back and give your community 5% off every trade. Higher referral tiers unlock even more.{" "}
+              <ExternalLink className="font-medium text-blue-300 !no-underline" href={REFERRAL_DOCS_LINK} newTab>
+                <Trans>Read more</Trans>
+              </ExternalLink>
+              .
+            </Trans>
+          )}
         </p>
       </div>
       <form
@@ -567,25 +661,14 @@ function CreateReferralCodeLayout({
         }}
         className="flex flex-col gap-8"
       >
-        <label
-          className={cx(
-            "flex cursor-pointer items-center gap-8 rounded-8 border-1/2 bg-slate-800 p-8",
-            error || referralCodeCheckStatus === "taken" ? "border-red-500" : "border-slate-800"
-          )}
-        >
-          <ReferralsIcon className="size-16 text-typography-secondary" />
-          <input
-            ref={inputRef}
-            value={referralCode}
-            disabled={isProcessing || !isConnected}
-            placeholder={t`Enter referral code`}
-            className="grow p-0 py-2 text-13 leading-[13px] placeholder:text-typography-secondary"
-            onChange={(event) => {
-              const { value } = event.target;
-              setReferralCode(value);
-            }}
-          />
-        </label>
+        {isWrapped ? (
+          <div className="flex gap-8">
+            {input}
+            {submitButton}
+          </div>
+        ) : (
+          input
+        )}
         {srcChainId !== undefined && networkFee !== undefined && (
           <div className="flex justify-between text-12 text-typography-secondary">
             <span className="whitespace-nowrap">
@@ -633,11 +716,7 @@ function CreateReferralCodeLayout({
             />
           </AlertInfoCard>
         )}
-        <ButtonTooltipWrapper content={error} isHandlerDisabled={buttonState.disabled}>
-          <Button type="submit" variant="primary" disabled={buttonState.disabled} className="w-full justify-center">
-            {buttonState.text}
-          </Button>
-        </ButtonTooltipWrapper>
+        {!isWrapped && submitButton}
       </form>
     </div>
   );
