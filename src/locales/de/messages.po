@@ -1718,6 +1718,7 @@ msgstr "{0}-Preis"
 msgid "Max {0} buyable amount exceeded"
 msgstr "Maximal kaufbarer {0}-Betrag überschritten"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Minimum {0} {1}"
 msgstr "Minimum {0} {1}"
