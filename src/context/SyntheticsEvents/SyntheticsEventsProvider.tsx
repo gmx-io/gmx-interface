@@ -1081,12 +1081,13 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
           }
         );
       },
-      setPendingDeposit: (data: PendingDepositData) => {
+      setPendingDeposit: (data: PendingDepositData, relayResult?: Promise<void>) => {
         const toastId = Date.now();
 
         helperToast.success(
           <GmStatusNotification
             pendingDepositData={data}
+            relayResult={relayResult}
             marketsInfoData={glvAndGmMarketsData}
             tokensData={tokensData}
             toastTimestamp={toastId}
@@ -1097,12 +1098,13 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
           }
         );
       },
-      setPendingWithdrawal: (data: PendingWithdrawalData) => {
+      setPendingWithdrawal: (data: PendingWithdrawalData, relayResult?: Promise<void>) => {
         const toastId = Date.now();
 
         helperToast.success(
           <GmStatusNotification
             pendingWithdrawalData={data}
+            relayResult={relayResult}
             marketsInfoData={glvAndGmMarketsData}
             tokensData={tokensData}
             toastTimestamp={toastId}

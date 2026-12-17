@@ -11,6 +11,7 @@ import {
   getPendingWithdrawalKey,
   useSyntheticsEvents,
 } from "context/SyntheticsEvents";
+import { getRelayOutcomeUnknownMessage, RelayOutcomeUnknownError } from "domain/multichain/waitForRelayTxn";
 import {
   GlvAndGmMarketsInfoData,
   getGlvDisplayName,
@@ -33,6 +34,7 @@ export type Props = {
   pendingDepositData?: PendingDepositData;
   pendingWithdrawalData?: PendingWithdrawalData;
   pendingShiftData?: PendingShiftData;
+  relayResult?: Promise<void>;
   marketsInfoData?: GlvAndGmMarketsInfoData;
   tokensData?: TokensData;
 };
@@ -57,6 +59,7 @@ export function GmStatusNotification({
   pendingDepositData,
   pendingWithdrawalData,
   pendingShiftData,
+  relayResult,
   marketsInfoData,
   tokensData,
 }: Props) {
@@ -83,6 +86,11 @@ export function GmStatusNotification({
   const [depositStatusKey, setDepositStatusKey] = useState<string>();
   const [withdrawalStatusKey, setWithdrawalStatusKey] = useState<string>();
   const [shiftStatusKey, setShiftStatusKey] = useState<string>();
+  const [isRelayOutcomeUnknown, setIsRelayOutcomeUnknown] = useState(false);
+
+  useEffect(() => {
+    relayResult?.catch((error) => setIsRelayOutcomeUnknown(error instanceof RelayOutcomeUnknownError));
+  }, [relayResult]);
 
   const depositStatus = getByKey(depositStatuses, depositStatusKey);
   const withdrawalStatus = getByKey(withdrawalStatuses, withdrawalStatusKey);
@@ -274,8 +282,19 @@ export function GmStatusNotification({
       }
     }
 
+    if (isRelayOutcomeUnknown && !createdTxnHash) {
+      text = getRelayOutcomeUnknownMessage();
+      status = "muted";
+    }
+
     return <TransactionStatus status={status} txnHash={createdTxnHash} text={text} />;
-  }, [depositStatus?.createdTxnHash, operation, shiftStatus?.createdTxnHash, withdrawalStatus?.createdTxnHash]);
+  }, [
+    depositStatus?.createdTxnHash,
+    isRelayOutcomeUnknown,
+    operation,
+    shiftStatus?.createdTxnHash,
+    withdrawalStatus?.createdTxnHash,
+  ]);
 
   const executionStatus = useMemo(() => {
     let text = "";
