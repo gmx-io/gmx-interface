@@ -56,8 +56,8 @@ export function decodeInnermostCustomErrorFromError(error: ErrorLike | undefined
   let customError = decodeCustomErrorFromError(error);
 
   while (customError?.name === CustomErrorName.ExternalCallFailed) {
-    const nestedErrorData = customError.args?.data;
-    customError = typeof nestedErrorData === "string" ? tryDecodeCustomError(nestedErrorData) : undefined;
+    const nestedErrorData = getStringContractErrorArg(customError.args, 0, "data");
+    customError = nestedErrorData ? tryDecodeCustomError(nestedErrorData) : undefined;
   }
 
   return customError;

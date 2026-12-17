@@ -3,7 +3,7 @@ import { Abi, decodeErrorResult } from "viem";
 
 import type { AnyChainId } from "config/chains";
 import { StargateErrorsAbi } from "config/multichain";
-import { parseError } from "lib/errors";
+import { CustomError, parseError } from "lib/errors";
 import {
   decodeInnermostCustomErrorFromError,
   extractErrorRevertData,
@@ -63,8 +63,15 @@ export function toastCustomOrStargateError(
     }
   }
 
-  const customError = decodeInnermostCustomErrorFromError(error);
   const errorData = parseError(error);
+  // a relay refusal has the revert data only in its message, where parseError finds it
+  const customError =
+    decodeInnermostCustomErrorFromError(error) ??
+    (errorData?.contractError
+      ? decodeInnermostCustomErrorFromError(
+          new CustomError({ name: errorData.contractError, message: "", args: errorData.contractErrorArgs })
+        )
+      : undefined);
   const expressTxn = errorInfo?.expressTxn;
 
   const toastContext = getInsufficientBalanceToastBanner({ chainId, errorData, expressTxn })
