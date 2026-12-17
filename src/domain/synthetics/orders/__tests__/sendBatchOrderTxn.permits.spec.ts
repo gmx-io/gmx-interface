@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import type { ExpressTxnParams } from "domain/synthetics/express";
@@ -28,6 +28,7 @@ vi.mock("domain/tokens/checkTokenPermits", async (importOriginal) => ({
 }));
 vi.mock("domain/synthetics/express/expressOrderUtils", () => ({
   buildAndSignExpressBatchOrderTxn: mocks.buildAndSign,
+  GAS_SIMULATION_TIMEOUT_MS: 3_000,
 }));
 vi.mock("lib/transactions/sendExpressTransaction", () => ({ sendExpressTransaction: mocks.sendExpressTransaction }));
 vi.mock("lib/transactions/sendWalletTransaction", () => ({
@@ -275,6 +276,7 @@ describe("Classic gas estimate of a wallet send TRD-323", () => {
   // gas of a market increase with a take-profit on Arbitrum
   const GAS_LIMIT = 2_169_226n;
   const GAS_PRICE = 24_237_600n;
+  const RELAY_GAS_LIMIT = 2_600_000n;
   const usdcPermit = permit(USDC, 100n);
 
   beforeEach(() => {
@@ -304,26 +306,57 @@ describe("Classic gas estimate of a wallet send TRD-323", () => {
       case: "reports the node's refusal for funds",
       tokenPermits: [usdcPermit],
       nodeError: "insufficient funds for gas * price + value",
+      approximateGasLimit: RELAY_GAS_LIMIT,
       expected: { isInsufficientFunds: true },
     },
     { case: "has no estimate for a send that reverts", tokenPermits: [], expected: undefined },
-  ])("$case", async ({ tokenPermits, gasPrice = { gasPrice: GAS_PRICE }, nodeError, expected }) => {
-    mocks.getGasPrice.mockResolvedValue(gasPrice);
-    // like the node: without the permit of the paid USDC the send reverts
-    mocks.estimateWalletTransactionGasLimit.mockImplementation(async ({ callData }: { callData: string }) => {
-      if (nodeError) throw new Error(nodeError);
-      if (callData !== USDC) throw new Error("execution reverted: ERC20: transfer amount exceeds allowance");
-      return GAS_LIMIT;
-    });
+    {
+      case: "prices the approximate gas limit for a send that fails to estimate",
+      tokenPermits: [],
+      approximateGasLimit: RELAY_GAS_LIMIT,
+      expected: { gasCost: RELAY_GAS_LIMIT * GAS_PRICE, isApproximate: true },
+    },
+  ])(
+    "$case",
+    async ({ tokenPermits, gasPrice = { gasPrice: GAS_PRICE }, nodeError, approximateGasLimit, expected }) => {
+      mocks.getGasPrice.mockResolvedValue(gasPrice);
+      // like the node: without the permit of the paid USDC the send reverts
+      mocks.estimateWalletTransactionGasLimit.mockImplementation(async ({ callData }: { callData: string }) => {
+        if (nodeError) throw new Error(nodeError);
+        if (callData !== USDC) throw new Error("execution reverted: ERC20: transfer amount exceeds allowance");
+        return GAS_LIMIT;
+      });
 
-    await expect(
-      estimateWalletBatchOrderTxnCost({
-        chainId: ARBITRUM,
-        account: OWNER,
-        batchParams: makeBatchParams(100n),
-        tokenPermits,
-      })
-    ).resolves.toEqual(expected);
+      await expect(
+        estimateWalletBatchOrderTxnCost({
+          chainId: ARBITRUM,
+          account: OWNER,
+          batchParams: makeBatchParams(100n),
+          tokenPermits,
+          approximateGasLimit,
+        })
+      ).resolves.toEqual(expected);
+    }
+  );
+
+  it("prices the approximate gas limit when the node doesn't answer the estimate in time", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    mocks.getGasPrice.mockResolvedValue({ gasPrice: GAS_PRICE });
+    mocks.estimateWalletTransactionGasLimit.mockReturnValue(new Promise(() => undefined));
+
+    const estimate = estimateWalletBatchOrderTxnCost({
+      chainId: ARBITRUM,
+      account: OWNER,
+      batchParams: makeBatchParams(100n),
+      tokenPermits: [usdcPermit],
+      approximateGasLimit: RELAY_GAS_LIMIT,
+    });
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    await expect(estimate).resolves.toEqual({ gasCost: RELAY_GAS_LIMIT * GAS_PRICE, isApproximate: true });
   });
 
   it.each([

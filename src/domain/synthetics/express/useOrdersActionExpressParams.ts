@@ -19,8 +19,11 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
-import { estimateWalletBatchOrderTxnCost } from "domain/synthetics/orders/sendBatchOrderTxn";
-import type { TokenData } from "domain/tokens";
+import {
+  estimateWalletBatchOrderTxnCost,
+  type WalletTxnCostEstimate,
+} from "domain/synthetics/orders/sendBatchOrderTxn";
+import type { TokenData, TokensData } from "domain/tokens";
 import type { WalletSigner } from "lib/wallets";
 import type { Order } from "sdk/utils/orders/types";
 import { BatchOrderTxnParams, getBatchTotalPayCollateralAmount, getIsEmptyBatch } from "sdk/utils/orderTransactions";
@@ -33,13 +36,34 @@ import {
   getOrdersActionFeeBalance,
 } from "./feeBalance";
 import { estimateWithGmxAccountGasPaymentTokenFallback } from "./gasPaymentTokenFallback";
-import type { GlobalExpressParams } from "./types";
+import type { ExpressTxnParams, GlobalExpressParams } from "./types";
 import { useEstimateBatchExpressParamsWithApprovedGasToken } from "./useGasPaymentTokenFallback";
 import {
   ExpressOrdersParamsResult,
   getIsWalletClassicTxnCostNeeded,
   useExpressOrdersParams,
 } from "./useRelayerFeeHandler";
+
+export async function withWalletOrdersActionClassicTxnCost(
+  expressParams: ExpressTxnParams | undefined,
+  {
+    tokensData,
+    estimateClassicTxnCost,
+  }: {
+    tokensData: TokensData | undefined;
+    estimateClassicTxnCost: (approximateGasLimit: bigint) => Promise<WalletTxnCostEstimate | undefined>;
+  }
+): Promise<ExpressTxnParams | undefined> {
+  return expressParams &&
+    getIsWalletClassicTxnCostNeeded({
+      expressParams,
+      tokensData,
+      isGasPaymentTokenSpentFirst: false,
+      canFallBackToClassic: true,
+    })
+    ? { ...expressParams, classicTxnCost: await estimateClassicTxnCost(expressParams.gasLimit) }
+    : expressParams;
+}
 
 export function useEstimateOrdersActionExpressParams() {
   const calcSelector = useCalcSelector();
@@ -92,24 +116,16 @@ export function useEstimateOrdersActionExpressParams() {
             });
 
           if (!isGmxAccount) {
-            const expressParams = await estimateWith(globalExpressParams);
-
-            return expressParams &&
-              getIsWalletClassicTxnCostNeeded({
-                expressParams,
-                tokensData: globalExpressParams.tokensData,
-                isGasPaymentTokenSpentFirst: false,
-                canFallBackToClassic: true,
-              })
-              ? {
-                  ...expressParams,
-                  classicTxnCost: await estimateWalletBatchOrderTxnCost({
-                    chainId,
-                    account: signer.address,
-                    batchParams,
-                  }),
-                }
-              : expressParams;
+            return withWalletOrdersActionClassicTxnCost(await estimateWith(globalExpressParams), {
+              tokensData: globalExpressParams.tokensData,
+              estimateClassicTxnCost: (approximateGasLimit) =>
+                estimateWalletBatchOrderTxnCost({
+                  chainId,
+                  account: signer.address,
+                  batchParams,
+                  approximateGasLimit,
+                }),
+            });
           }
 
           return estimateWithGmxAccountGasPaymentTokenFallback({

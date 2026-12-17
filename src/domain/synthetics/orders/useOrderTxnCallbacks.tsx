@@ -135,6 +135,7 @@ export function useOrderTxnCallbacks() {
           account: e.data.signer.address,
           batchParams,
           tokenPermits: classicTokenPermits,
+          approximateGasLimit: expressParams.gasLimit,
         }).catch(() => undefined);
 
         return !getCanWalletPayClassic({ expressParams: { ...expressParams, classicTxnCost }, tokensData });

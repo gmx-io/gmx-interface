@@ -167,6 +167,10 @@ function getIsSameWalletClassicTxnBatch(a: WalletClassicTxnBatch | undefined, b:
   );
 }
 
+function getIsWalletTxnCostAnswer(cost: WalletTxnCostEstimate | undefined): cost is WalletTxnCostEstimate {
+  return cost !== undefined && !("gasCost" in cost && cost.isApproximate);
+}
+
 export function getWalletClassicTxnApproval({
   tokensAllowanceData,
   payAmounts,
@@ -250,24 +254,37 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
     return result;
   }
 
-  const isFailedEstimateUsable =
-    classicTxnCost !== undefined &&
-    classicTxnCost.approval === approval &&
-    (approval === "required" ||
-      (approval === "permit" &&
-        classicTxnCost.isTokenPermitRejected &&
-        classicTxnCost.tokenPermitsKey === tokenPermitsKey));
+  const loading = { ...result, expressParams: undefined, isLoading: true };
 
   if (
     classicTxnCost === undefined ||
     account === undefined ||
-    !getIsSameWalletClassicTxnBatch(classicTxnCost, { chainId, account, batchKey }) ||
-    (classicTxnCost.cost === undefined && !isFailedEstimateUsable)
+    !getIsSameWalletClassicTxnBatch(classicTxnCost, { chainId, account, batchKey })
   ) {
-    return { ...result, expressParams: undefined, isLoading: true };
+    return loading;
   }
 
-  return { ...result, expressParams: withClassicTxnCost(result.expressParams, classicTxnCost.cost) };
+  const { cost } = classicTxnCost;
+
+  if (getIsWalletTxnCostAnswer(cost)) {
+    return { ...result, expressParams: withClassicTxnCost(result.expressParams, cost) };
+  }
+
+  if (classicTxnCost.approval !== approval) {
+    return loading;
+  }
+
+  const isApprovalPending =
+    approval === "required" ||
+    (approval === "permit" &&
+      classicTxnCost.isTokenPermitRejected &&
+      classicTxnCost.tokenPermitsKey === tokenPermitsKey);
+
+  if (!isApprovalPending && cost === undefined) {
+    return loading;
+  }
+
+  return { ...result, expressParams: withClassicTxnCost(result.expressParams, isApprovalPending ? undefined : cost) };
 }
 
 export function getNextWalletClassicTxnCost(
@@ -279,7 +296,11 @@ export function getNextWalletClassicTxnCost(
     return last;
   }
 
-  return next.cost === undefined && last?.cost !== undefined && getIsSameWalletClassicTxnBatch(last, next)
+  return !getIsWalletTxnCostAnswer(next.cost) &&
+    last?.cost !== undefined &&
+    "gasCost" in last.cost &&
+    getIsWalletTxnCostAnswer(last.cost) &&
+    getIsSameWalletClassicTxnBatch(last, next)
     ? last
     : next;
 }
@@ -596,6 +617,7 @@ export function useExpressOrdersParams({
               tokenPermits: classicTxnApproval === "allowance" ? EMPTY_ARRAY : classicTxnTokenPermits,
               tokenPermitsKey: classicTxnTokenPermitsKey,
               approval: classicTxnApproval,
+              approximateGasLimit: result.expressParams?.gasLimit,
             }
           : undefined,
       forceRecalculate: forceRecalculate || classicTxnApproval !== prevClassicTxnApproval,

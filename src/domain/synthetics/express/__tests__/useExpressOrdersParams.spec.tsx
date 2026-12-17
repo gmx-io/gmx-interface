@@ -73,6 +73,8 @@ const WETH = getWrappedToken(ARBITRUM);
 const PAY_AMOUNT = expandDecimals(10, USDC.decimals);
 const CLASSIC_EXECUTION_FEE = expandDecimals(2, 14);
 const GAS_COST = expandDecimals(3, 13);
+const RELAY_GAS_LIMIT = 1_500_000n;
+const GAS_PRICE = 24_237_600n;
 
 const batch: BatchOrderTxnParams = {
   createOrderParams: [
@@ -145,6 +147,7 @@ function setUpWalletOutOfFeeToken({ canPayFee = false }: { canPayFee?: boolean }
     gasPaymentParams: { gasPaymentTokenAddress: USDC.address, totalRelayerFeeTokenAmount: CLASSIC_EXECUTION_FEE / 2n },
     gasPaymentValidations: { isOutGasTokenBalance: !canPayFee, isGasPaymentTokenBalanceLoaded: true },
     classicExecutionFeeAmount: CLASSIC_EXECUTION_FEE,
+    gasLimit: RELAY_GAS_LIMIT,
   };
 }
 
@@ -252,11 +255,25 @@ it.each([
     case: "checks the fees without gas when the estimate rejects the stored permit, and waits again for a permit that replaces it",
     isPermitRejected: true,
   },
-  { case: "waits for a new estimate when the estimate with a valid stored permit fails", isPermitRejected: false },
+  {
+    case: "checks the approximate gas of the relay when the estimate with a valid stored permit fails",
+    isPermitRejected: false,
+  },
 ])("$case TRD-323", async ({ isPermitRejected }) => {
   setUpWalletOutOfFeeToken();
-  const classicEstimate = Promise.withResolvers<undefined>();
-  vi.mocked(estimateWalletBatchOrderTxnCost).mockReturnValue(classicEstimate.promise);
+  const classicEstimate = Promise.withResolvers<void>();
+  vi.mocked(estimateWalletBatchOrderTxnCost).mockImplementation(async ({ approximateGasLimit }) => {
+    await classicEstimate.promise;
+
+    if (isPermitRejected) {
+      throw new TokenPermitsCheckError([], [permit]);
+    }
+
+    // the node doesn't answer the estimate, so the given gas limit is priced instead
+    return approximateGasLimit === undefined
+      ? undefined
+      : { gasCost: approximateGasLimit * GAS_PRICE, isApproximate: true };
+  });
 
   const { result, rerender } = renderHookProbe(
     (classicTokenPermits: SignedTokenPermit[]) =>
@@ -271,20 +288,18 @@ it.each([
 
   await waitFor(() => expect(estimateWalletBatchOrderTxnCost).toHaveBeenCalled());
   await act(async () => {
-    if (isPermitRejected) {
-      classicEstimate.reject(new TokenPermitsCheckError([], [permit]));
-    } else {
-      classicEstimate.resolve(undefined);
-    }
+    classicEstimate.resolve();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
   expect(result.current).toMatchObject({
-    isLoading: !isPermitRejected,
-    expressParams: isPermitRejected ? expect.objectContaining({ classicTxnCost: undefined }) : undefined,
+    isLoading: false,
+    expressParams: expect.objectContaining({
+      classicTxnCost: isPermitRejected ? undefined : { gasCost: RELAY_GAS_LIMIT * GAS_PRICE, isApproximate: true },
+    }),
   });
 
-  // a permit signed again, for example in another form
+  // a permit signed again, for example in another form: the estimate hasn't rejected it yet
   rerender([{ ...permit, r: `0x${"33".repeat(32)}` }]);
-  expect(result.current).toMatchObject({ isLoading: true, expressParams: undefined });
+  expect(result.current.isLoading).toBe(isPermitRejected);
 });

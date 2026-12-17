@@ -92,13 +92,25 @@ function orderParams(
   data: TokensData,
   amount: bigint,
   tokenAddress = USDC_ADDRESS,
-  p: Partial<Pick<ExpressTxnParams, "classicTxnCost">> & { isValid?: boolean } = {}
+  {
+    classicTxnCost,
+    isOutGasTokenBalance = false,
+    needGasPaymentTokenApproval = false,
+  }: Partial<Pick<ExpressTxnParams, "classicTxnCost">> & {
+    isOutGasTokenBalance?: boolean;
+    needGasPaymentTokenApproval?: boolean;
+  } = {}
 ) {
   return {
     gasPaymentParams: gasParams(data, amount, tokenAddress),
-    gasPaymentValidations: { isValid: p.isValid ?? true },
+    gasPaymentValidations: {
+      isValid: !isOutGasTokenBalance && !needGasPaymentTokenApproval,
+      isOutGasTokenBalance,
+      needGasPaymentTokenApproval,
+      isGasPaymentTokenBalanceLoaded: true,
+    },
     classicExecutionFeeAmount: expandDecimals(2, 15),
-    classicTxnCost: p.classicTxnCost,
+    classicTxnCost,
   } as ExpressTxnParams;
 }
 
@@ -137,19 +149,24 @@ describe("getIsOrderStepGasCovered", () => {
   it.each([
     {
       name: "the relayer takes the conversion",
-      isValid: true,
+      eth: expandDecimals(2, 15) + expandDecimals(1, 14),
+      expected: true,
+    },
+    {
+      name: "the relayer takes the conversion once the fee token is approved",
+      needGasPaymentTokenApproval: true,
       eth: expandDecimals(2, 15) + expandDecimals(1, 14),
       expected: true,
     },
     {
       name: "the conversion goes Classic and leaves less ETH than the order's Classic fee and gas",
-      isValid: false,
+      isOutGasTokenBalance: true,
       eth: expandDecimals(4, 15) + 2n * expandDecimals(1, 14) - 1n,
       expected: false,
     },
     {
       name: "the conversion goes Classic and leaves the order's Classic fee and gas",
-      isValid: false,
+      isOutGasTokenBalance: true,
       eth: expandDecimals(4, 15) + 2n * expandDecimals(1, 14),
       expected: true,
     },
@@ -162,7 +179,11 @@ describe("getIsOrderStepGasCovered", () => {
         chainId: ARBITRUM,
         tokensData: data,
         orderExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, { classicTxnCost }),
-        conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, { classicTxnCost, isValid: p.isValid }),
+        conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, {
+          classicTxnCost,
+          isOutGasTokenBalance: p.isOutGasTokenBalance,
+          needGasPaymentTokenApproval: p.needGasPaymentTokenApproval,
+        }),
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(99),
         isGmxAccount: false,
@@ -180,7 +201,7 @@ describe("getIsOrderStepGasCovered", () => {
         orderExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, { classicTxnCost: { gasCost: 1n } }),
         conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, {
           classicTxnCost: { isInsufficientFunds: true },
-          isValid: false,
+          isOutGasTokenBalance: true,
         }),
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(99),

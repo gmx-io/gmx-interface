@@ -59,7 +59,7 @@ import { nowInSeconds } from "sdk/utils/time";
 
 import { estimateBatchGasLimit, GasLimitsConfig } from "../fees";
 
-const GAS_SIMULATION_TIMEOUT_MS = 3_000;
+export const GAS_SIMULATION_TIMEOUT_MS = 3_000;
 
 export async function estimateBatchExpressParams({
   signer,

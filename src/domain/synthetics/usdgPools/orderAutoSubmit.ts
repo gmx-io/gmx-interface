@@ -9,7 +9,7 @@ import type { IncreasePositionAmounts } from "domain/synthetics/trade";
 import type { TokensData } from "domain/tokens";
 import { getByKey } from "lib/objects";
 import { bigMath } from "sdk/utils/bigmath";
-import { getIsValidExpressParams } from "sdk/utils/express";
+import { getIsConfirmedOutOfGasPaymentTokenBalance } from "sdk/utils/express";
 
 const SIZE_FIT_MARGIN_BPS = 10n;
 const CONVERSION_DRIFT_BPS = 10n;
@@ -203,7 +203,7 @@ export function getIsOrderStepGasCovered(p: {
   const nativeBalance = getByKey(p.tokensData, zeroAddress)?.walletBalance;
   const orderNativeAmount = getWalletClassicNativeAmount(orderExpressParams);
   const conversionNativeAmount =
-    conversionExpressParams && !getIsValidExpressParams(conversionExpressParams)
+    conversionExpressParams && getIsConfirmedOutOfGasPaymentTokenBalance(conversionExpressParams.gasPaymentValidations)
       ? getWalletClassicNativeAmount(conversionExpressParams)
       : 0n;
 

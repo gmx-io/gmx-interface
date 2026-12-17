@@ -13,6 +13,7 @@ import {
   getOrdersActionFeeBalance,
 } from "../feeBalance";
 import type { ExpressTxnParams } from "../types";
+import { withWalletOrdersActionClassicTxnCost } from "../useOrdersActionExpressParams";
 import {
   getIsWalletClassicTxnCostNeeded,
   getNextWalletClassicTxnCost,
@@ -400,6 +401,18 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "cannot",
     },
     {
+      case: "keeps the last estimate over the approximate cost of a failed one",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n,
+      estimates: [estimate({ gasCost: GAS_COST }), estimate({ gasCost: GAS_COST / 2n, isApproximate: true })],
+      expected: "cannot",
+    },
+    {
+      case: "drops an old refusal for funds when the next estimate fails",
+      walletEth: ONE_ETH,
+      estimates: [estimate({ isInsufficientFunds: true }), estimate({ gasCost: GAS_COST, isApproximate: true })],
+      expected: "can",
+    },
+    {
       case: "waits for an estimate of the batch once it gains an order",
       walletEth: ONE_ETH,
       batchKey: BATCH_WITH_TP,
@@ -451,18 +464,30 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "can",
     },
     {
-      // a node error and a missing approval fail the same way, and the allowance already covers the spend
-      case: "waits for a new estimate when the estimate fails with the pay token approved",
+      case: "waits for a new estimate when the estimate fails without a gas price",
       walletEth: CLASSIC_EXECUTION_FEE,
       estimates: [estimate(undefined)],
       expected: "pending",
+    },
+    {
+      // the relay gas limit stands in for a failed or late estimate, so the wallet doesn't wait for the node
+      case: "blocks 1 wei short of the Classic fee and the approximate gas when the estimate fails",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n,
+      estimates: [estimate({ gasCost: GAS_COST, isApproximate: true })],
+      expected: "cannot",
+    },
+    {
+      case: "allows the Classic fee and the approximate gas when the estimate fails",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST,
+      estimates: [estimate({ gasCost: GAS_COST, isApproximate: true })],
+      expected: "can",
     },
     {
       // the estimate reverts until the pay token is approved
       case: "checks the fees without gas while the pay token waits for approval",
       walletEth: CLASSIC_EXECUTION_FEE,
       approval: "required",
-      estimates: [estimate(undefined, { approval: "required" })],
+      estimates: [estimate({ gasCost: GAS_COST, isApproximate: true }, { approval: "required" })],
       expected: "can",
     },
     {
@@ -474,11 +499,11 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "can",
     },
     {
-      case: "waits for a new estimate when the estimate with a valid stored permit fails",
-      walletEth: CLASSIC_EXECUTION_FEE,
+      case: "blocks 1 wei short of the approximate gas when the estimate with a valid stored permit fails",
+      walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n,
       approval: "permit",
-      estimates: [estimate(undefined, { approval: "permit" })],
-      expected: "pending",
+      estimates: [estimate({ gasCost: GAS_COST, isApproximate: true }, { approval: "permit" })],
+      expected: "cannot",
     },
     {
       case: "waits for a new estimate once the pay token is approved",
@@ -559,6 +584,31 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
           : "cannot"
     ).toBe(row.expected);
   });
+
+  it.each([
+    { walletEth: CLASSIC_EXECUTION_FEE + GAS_COST - 1n, payer: "gmxAccount" },
+    { walletEth: CLASSIC_EXECUTION_FEE + GAS_COST, payer: "wallet" },
+  ])(
+    "a cancel of wallet orders out of the fee token counts the gas of its Classic send: $payer pays with $walletEth wei of ETH",
+    async ({ walletEth, payer }) => {
+      const tokensData = makeTokensData(walletEth);
+
+      const result = await estimateWithOtherFeeBalanceFallback({
+        isGmxAccount: false,
+        canUseOtherBalance: true,
+        tokensData,
+        estimate: async (isGmxAccount) =>
+          isGmxAccount
+            ? makeExpressParams({ isGmxAccount: true, canPay: true })
+            : withWalletOrdersActionClassicTxnCost(makeExpressParams({ isGmxAccount: false, canPay: false }), {
+                tokensData,
+                estimateClassicTxnCost: async () => ({ gasCost: GAS_COST }),
+              }),
+      });
+
+      expect(result.isGmxAccount).toBe(payer === "gmxAccount");
+    }
+  );
 
   const USDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
   const PAY_AMOUNT = 10n ** 7n;
