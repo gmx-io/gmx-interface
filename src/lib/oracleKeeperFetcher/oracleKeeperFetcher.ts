@@ -47,6 +47,10 @@ function validatePerformanceResponse(data: unknown, response: Response) {
   if (!response.ok || !Array.isArray(data)) return new Error("Invalid performance response");
 }
 
+function validateUiFlagsResponse(_data: unknown, response: Response) {
+  if (!response.ok) return new Error("Invalid ui flags response");
+}
+
 export const failsPerMinuteToFallback = 3;
 
 export class OracleKeeperFetcher implements OracleFetcher {
@@ -313,15 +317,16 @@ export class OracleKeeperFetcher implements OracleFetcher {
   }
 
   fetchUiFlags(): Promise<Record<string, UiFlag>> {
+    const request = () => this.request("/ui-flags/v2", { validate: validateUiFlagsResponse });
     const prefetched = consumeUiFlagsPrefetch(
       buildUrl(this.oracleTracker.getCurrentEndpoints().primary, "/ui-flags/v2")
     );
 
     if (prefetched) {
-      return prefetched.then((flags) => (flags ? (flags as Record<string, UiFlag>) : this.request("/ui-flags/v2", {})));
+      return prefetched.then((flags) => (flags ? (flags as Record<string, UiFlag>) : request()));
     }
 
-    return this.request("/ui-flags/v2", {});
+    return request();
   }
 
   fetchMarkets(): Promise<ApiMarket[]> {

@@ -4,11 +4,11 @@ import cx from "classnames";
 import { ReactNode, useCallback, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import { getIsFlagEnabled } from "config/ab";
 import { getNetworkFeatures } from "config/features";
 import { WRAPPED_MENU_ITEM_CLICKED_KEY, WRAPPED_MENU_ITEM_INTRO_SEEN_KEY } from "config/localStorage";
 import { useTheme } from "context/ThemeContext/ThemeContext";
 import { useMegaethPointsActive } from "domain/synthetics/common/useMegaethPointsActive";
+import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
 import { sendWrappedAction } from "domain/wrapped/wrappedAnalytics";
 import { WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useChainId } from "lib/chains";
@@ -195,6 +195,7 @@ export function MenuSection({
   const { networkId } = useChainId();
   const showEvmPages = getNetworkFeatures(networkId).evmOnlyPages;
   const isMegaethPointsActive = useMegaethPointsActive();
+  const { isEnabled: isWrappedEnabled } = useWrappedAvailability();
 
   const withMegaethSparkle = (label: string) =>
     isMegaethPointsActive ? (
@@ -235,7 +236,7 @@ export function MenuSection({
       key: "announcements",
       to: "/announcements",
     },
-    ...(getIsFlagEnabled("wrapped2026")
+    ...(isWrappedEnabled
       ? [
           {
             icon: <GiftIcon className="size-20" />,

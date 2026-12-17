@@ -58,11 +58,13 @@ function EvmAnnouncementToasts({
   appUpdate,
   uiFlagEvents,
   wrappedMessages,
+  isWrappedLoading,
 }: {
   isAnnouncementsPage: boolean;
   appUpdate: TopRightMessage | undefined;
   uiFlagEvents: ActiveUiFlagEvent[];
   wrappedMessages: TopRightMessage[];
+  isWrappedLoading: boolean;
 }) {
   const isWalletInitializing = useIsWalletInitializing();
   const { isLoading: isUiFlagsLoading } = useUiFlagsRequest();
@@ -75,6 +77,7 @@ function EvmAnnouncementToasts({
 
   const isAnySourceLoading =
     isWalletInitializing ||
+    isWrappedLoading ||
     delisting.isLoading ||
     closingPools.isLoading ||
     closingPoolsLp.isLoading ||
@@ -192,6 +195,7 @@ export function WhatsNewToastContainer() {
             appUpdate={appUpdate}
             uiFlagEvents={uiFlagEvents}
             wrappedMessages={wrappedMessages}
+            isWrappedLoading={wrappedAnnouncement.isLoading}
           />
         )}
       </div>

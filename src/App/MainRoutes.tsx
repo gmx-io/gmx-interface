@@ -3,13 +3,14 @@ import { Suspense, lazy, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "react-router-dom";
 import type { Address } from "viem";
 
-import { getIsFlagEnabled } from "config/ab";
 import { ContractsChainId } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getNetworkFeatures } from "config/features";
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
+import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
 import { useChainId } from "lib/chains";
+import { useSettled } from "lib/useSettled";
 import { AccountDashboard } from "pages/AccountDashboard/AccountDashboard";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
 import { NETWORK_QUERY_PARAM, NETWORK_SLUGS_ID_MAP } from "pages/AccountDashboard/constants";
@@ -118,6 +119,18 @@ const WrappedPage = () => (
   </Suspense>
 );
 
+const WRAPPED_FLAG_MAX_WAIT_MS = 10_000;
+
+function WrappedRoute() {
+  const { isEnabled, isPending } = useWrappedAvailability();
+  const isSettled = useSettled(!isPending, WRAPPED_FLAG_MAX_WAIT_MS);
+
+  if (isEnabled) return <WrappedPage />;
+
+  // a friend's link must not be lost to /trade while the flag is on its way
+  return isSettled ? <RedirectWithQuery to="/trade" /> : null;
+}
+
 // EVM features a user reaches by switching the network. /jobs, /ecosystem, /announcements and /parsetx
 // are not listed on purpose (TRD-142): on Solana they render the 404 like unknown paths.
 const EVM_ONLY_PAGE_PATHS = [
@@ -172,7 +185,7 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
         <RpcDebugPage />
       </Route>
       <Route exact path="/wrapped">
-        {getIsFlagEnabled("wrapped2026") ? <WrappedPage /> : <RedirectWithQuery to="/trade" />}
+        <WrappedRoute />
       </Route>
       <Route path={EVM_ONLY_PAGE_PATHS}>
         <EvmNetworksOnlyNotice />
@@ -223,7 +236,7 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
         <StatsPage />
       </Route>
       <Route exact path="/wrapped">
-        {getIsFlagEnabled("wrapped2026") ? <WrappedPage /> : <RedirectWithQuery to="/trade" />}
+        <WrappedRoute />
       </Route>
       <Route exact path="/monitor">
         <SyntheticsStats />

@@ -2,8 +2,8 @@ import { t, Trans } from "@lingui/macro";
 import { useCallback } from "react";
 import { useLocation } from "react-router-dom";
 
-import { getIsFlagEnabled } from "config/ab";
 import { WRAPPED_ANNOUNCEMENT_DISMISSED_KEY } from "config/localStorage";
+import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
 import { sendWrappedAction } from "domain/wrapped/wrappedAnalytics";
 import { WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
@@ -20,11 +20,13 @@ const OPEN_WRAPPED_LINK = {
 
 export function useWrappedAnnouncement() {
   const { pathname } = useLocation();
+  const { isEnabled, isPending } = useWrappedAvailability();
   const [isDismissed, setIsDismissed] = useLocalStorageSerializeKey(WRAPPED_ANNOUNCEMENT_DISMISSED_KEY, false);
   const dismiss = useCallback(() => setIsDismissed(true), [setIsDismissed]);
 
   return {
-    isVisible: getIsFlagEnabled("wrapped2026") && !isDismissed && pathname.startsWith("/trade"),
+    isLoading: isPending && !isDismissed,
+    isVisible: isEnabled && !isDismissed && pathname.startsWith("/trade"),
     dismiss,
   };
 }

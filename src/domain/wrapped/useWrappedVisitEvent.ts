@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 
-import { getIsFlagEnabled } from "config/ab";
 import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
 import { WRAPPED_UTM_SOURCE } from "lib/shareImage";
 import { userAnalytics } from "lib/userAnalytics";
 import type { WrappedActionEvent } from "lib/userAnalytics/types";
+
+import { useWrappedAvailability } from "./useWrappedAvailability";
 
 /** The landing page's first path segment: "wrapped", "trade"; an empty path is "home" */
 export function getWrappedVisitData(location: Pick<Location, "pathname" | "search">) {
@@ -21,13 +22,16 @@ export function getWrappedVisitData(location: Pick<Location, "pathname" | "searc
 
 export function useWrappedVisitEvent() {
   // read on the first render: the app drops ?ref= and redirects /wrapped before effects run
-  const visit = useRef(getIsFlagEnabled("wrapped2026") ? getWrappedVisitData(window.location) : undefined).current;
+  const visit = useRef(getWrappedVisitData(window.location)).current;
+  const { isEnabled } = useWrappedAvailability();
+  const isSent = useRef(false);
 
   useEffect(() => {
-    if (!visit) return;
+    if (!visit || !isEnabled || isSent.current) return;
 
+    isSent.current = true;
     userAnalytics
       .pushEvent<WrappedActionEvent>({ event: "wrapped2026Action", data: visit }, { onlyOncePerSession: true })
       .catch(() => undefined);
-  }, [visit]);
+  }, [isEnabled, visit]);
 }
