@@ -54,9 +54,10 @@ function renderHook<T>(useHook: () => T) {
   return renderHookProbe(useHook, undefined, ({ children }) => <SWRConfig value={swrConfig}>{children}</SWRConfig>);
 }
 
-const PENDING = { isEnabled: false, isPending: true };
-const ON = { isEnabled: true, isPending: false };
-const OFF = { isEnabled: false, isPending: false };
+const PENDING = { isEnabled: false, isPending: true, isConfirmed: false };
+const CACHED_ON = { isEnabled: true, isPending: false, isConfirmed: false };
+const ON = { isEnabled: true, isPending: false, isConfirmed: true };
+const OFF = { isEnabled: false, isPending: false, isConfirmed: false };
 
 suppressConsole();
 
@@ -84,10 +85,10 @@ describe("useWrappedAvailability", () => {
     { networkId: ARBITRUM, arbitrum: "offline", first: PENDING, then: OFF },
     { networkId: ARBITRUM, arbitrum: "never", first: PENDING, then: PENDING },
     { networkId: ARBITRUM, arbitrum: "on", cached: false, first: PENDING, then: ON },
-    { networkId: ARBITRUM, arbitrum: "off", cached: true, first: ON, then: OFF },
-    { networkId: ARBITRUM, arbitrum: "offline", cached: true, first: ON, then: ON },
+    { networkId: ARBITRUM, arbitrum: "off", cached: true, first: CACHED_ON, then: OFF },
+    { networkId: ARBITRUM, arbitrum: "offline", cached: true, first: CACHED_ON, then: CACHED_ON },
     { networkId: AVALANCHE, arbitrum: "on", cached: false, first: PENDING, then: ON },
-    { networkId: AVALANCHE, arbitrum: "off", cached: true, first: ON, then: OFF },
+    { networkId: AVALANCHE, arbitrum: "off", cached: true, first: CACHED_ON, then: OFF },
     { networkId: SOLANA_NETWORK_ID, arbitrum: "on", cached: false, first: PENDING, then: ON },
     { networkId: SOLANA_NETWORK_ID, arbitrum: "error body", first: PENDING, then: OFF },
   ])("network $networkId, keeper $arbitrum, cached $cached", async ({ networkId, cached, first, then, ...row }) => {
@@ -126,19 +127,24 @@ describe("useWrappedAvailability", () => {
       setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
       return controller.signal;
     });
-    network.id = ARBITRUM;
-    arbitrum = "on";
+    network.id = AVALANCHE;
+    arbitrum = "off";
     const { result, rerender } = renderHook(useWrappedAvailability);
-    await act(() => vi.advanceTimersByTimeAsync(100));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(result.current).toEqual(OFF);
+
+    arbitrum = "on";
+    network.id = ARBITRUM;
+    rerender();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
     expect(result.current).toEqual(ON);
 
     arbitrum = "never";
     network.id = AVALANCHE;
     rerender();
     expect(result.current).toEqual(ON);
+    await act(() => vi.advanceTimersByTimeAsync(11_000));
 
-    network.id = ARBITRUM;
-    rerender();
     for (const failure of ["error body", "never"] as const) {
       arbitrum = failure;
       await act(() => vi.advanceTimersByTimeAsync(61_000));

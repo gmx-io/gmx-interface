@@ -27,15 +27,15 @@ const getLandingVisit = once(() => getWrappedVisitData(window.location));
 
 export function useWrappedVisitEvent() {
   const visit = getLandingVisit();
-  const { isEnabled } = useWrappedAvailability();
+  const { isConfirmed } = useWrappedAvailability();
   const isSent = useRef(false);
 
   useEffect(() => {
-    if (!visit || !isEnabled || isSent.current) return;
+    if (!visit || !isConfirmed || isSent.current) return;
 
     isSent.current = true;
     userAnalytics
       .pushEvent<WrappedActionEvent>({ event: "wrapped2026Action", data: visit }, { onlyOncePerSession: true })
       .catch(() => undefined);
-  }, [isEnabled, visit]);
+  }, [isConfirmed, visit]);
 }

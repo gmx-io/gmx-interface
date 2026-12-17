@@ -6,9 +6,13 @@ import { useArbitrumUiFlagsRequest } from "domain/synthetics/uiFlags/useArbitrum
 export function useWrappedAvailability() {
   const { uiFlags, isLoaded, error } = useArbitrumUiFlagsRequest();
 
-  const isEnabled = getIsFlagEnabled("wrapped2026") || getIsWrapped2026Enabled(uiFlags);
+  const isTestSwitchOn = getIsFlagEnabled("wrapped2026");
+  const isEnabled = isTestSwitchOn || getIsWrapped2026Enabled(uiFlags);
   // a persisted "off" may be older than the launch, so only the keeper's answer counts as off
   const isPending = !isEnabled && !isLoaded && !error;
 
-  return { isEnabled, isPending };
+  // a persisted "on" may be older than the switch-off: enough to show Wrapped until the answer, not to count a visit
+  const isConfirmed = isEnabled && (isTestSwitchOn || isLoaded);
+
+  return { isEnabled, isPending, isConfirmed };
 }

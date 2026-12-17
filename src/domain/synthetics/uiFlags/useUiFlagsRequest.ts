@@ -6,6 +6,7 @@ import { useChainId } from "lib/chains";
 import { getOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
+import { getUiFlagsKey } from "./arbitrumUiFlags";
 import { UiFlags, confirmRelayControlFlags, persistApiFlags, readPersistedUiFlags } from "./uiFlags";
 
 export * from "./uiFlags";
@@ -22,7 +23,7 @@ export function useUiFlagsRequest(overrideChainId?: ContractsChainId) {
     error,
     isLoading,
   } = useSWR<UiFlags>(
-    isSolanaNetwork(networkId) ? null : ["uiFlags", chainId],
+    isSolanaNetwork(networkId) ? null : getUiFlagsKey(chainId),
     async () => {
       const result = await confirmRelayControlFlags(chainId, await getOracleKeeperFetcher(chainId).fetchUiFlags());
       persistApiFlags(chainId, result);

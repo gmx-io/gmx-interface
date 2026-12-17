@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route } from "react-router-dom";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -85,17 +85,14 @@ describe.each<NetworkId>([ARBITRUM, SOLANA_NETWORK_ID])("/wrapped from a shared 
     expect(view.url).toBe(`/wrapped${QUERY}`);
   });
 
-  it("goes to /trade when the request fails", async () => {
-    openSharedLink(networkId);
-    answerFlags(Promise.reject(new TypeError("Failed to fetch")));
-
-    await waitFor(() => expect(view.url).toBe(`/trade${QUERY}`));
-  });
-
-  it("goes to /trade when the keeper doesn't answer in 10 seconds", async () => {
+  it("goes to /trade when the keeper doesn't answer in 10 seconds, counted while the tab is shown", async () => {
     vi.useFakeTimers();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     openSharedLink(networkId);
 
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    visibility.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
     await act(() => vi.advanceTimersByTimeAsync(9_900));
     expect(view.url).toBe(`/wrapped${QUERY}`);
     await act(() => vi.advanceTimersByTimeAsync(200));

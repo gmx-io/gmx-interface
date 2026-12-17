@@ -5,7 +5,7 @@ import { ARBITRUM } from "config/chains";
 import { useChainId } from "lib/chains";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
-import { getArbitrumUiFlagsKey, requestArbitrumUiFlags } from "./arbitrumUiFlags";
+import { getUiFlagsKey, requestArbitrumUiFlags } from "./arbitrumUiFlags";
 import { readPersistedUiFlags, type UiFlags } from "./uiFlags";
 import { useUiFlagsRequest } from "./useUiFlagsRequest";
 
@@ -22,7 +22,7 @@ export function useArbitrumUiFlagsRequest() {
   );
 
   const { data: uiFlags, error } = useSWR<UiFlags>(
-    isArbitrumSelected ? null : getArbitrumUiFlagsKey(),
+    isArbitrumSelected ? null : getUiFlagsKey(ARBITRUM),
     requestArbitrumUiFlags,
     { refreshInterval: CONFIG_UPDATE_INTERVAL, fallbackData }
   );

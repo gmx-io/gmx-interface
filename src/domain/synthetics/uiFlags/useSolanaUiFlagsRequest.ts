@@ -1,10 +1,10 @@
 import useSWR from "swr";
 
-import { isSolanaNetwork } from "config/chains";
+import { ARBITRUM, isSolanaNetwork } from "config/chains";
 import { useChainId } from "lib/chains";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
-import { getArbitrumUiFlagsKey, requestArbitrumUiFlags } from "./arbitrumUiFlags";
+import { getUiFlagsKey, requestArbitrumUiFlags } from "./arbitrumUiFlags";
 import type { UiFlags } from "./uiFlags";
 
 // The Solana counterpart of useUiFlagsRequest; the key is null unless Solana is selected, which needs solanaNetwork on
@@ -12,7 +12,7 @@ export function useSolanaUiFlagsRequest() {
   const { networkId } = useChainId();
 
   const { data: uiFlags } = useSWR<UiFlags>(
-    isSolanaNetwork(networkId) ? getArbitrumUiFlagsKey() : null,
+    isSolanaNetwork(networkId) ? getUiFlagsKey(ARBITRUM) : null,
     requestArbitrumUiFlags,
     { refreshInterval: CONFIG_UPDATE_INTERVAL }
   );

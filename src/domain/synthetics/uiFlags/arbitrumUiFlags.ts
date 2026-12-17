@@ -1,4 +1,4 @@
-import { ARBITRUM } from "config/chains";
+import { ARBITRUM, type ContractsChainId } from "config/chains";
 import { getOracleKeeperUrl } from "sdk/configs/oracleKeeper";
 
 import { persistApiFlags, type UiFlags } from "./uiFlags";
@@ -18,8 +18,9 @@ export async function fetchArbitrumUiFlags(): Promise<UiFlags> {
   return (await response.json()) as UiFlags;
 }
 
-export function getArbitrumUiFlagsKey() {
-  return ["arbitrumUiFlags", ARBITRUM] as const;
+// one key for one keeper: an answer read on one network is the latest one on the others too
+export function getUiFlagsKey(chainId: ContractsChainId) {
+  return ["uiFlags", chainId] as const;
 }
 
 export async function requestArbitrumUiFlags(): Promise<UiFlags> {

@@ -10,6 +10,7 @@ import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/S
 import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
 import { useChainId } from "lib/chains";
+import useIsWindowVisible from "lib/useIsWindowVisible";
 import { useSettled } from "lib/useSettled";
 import { AccountDashboard } from "pages/AccountDashboard/AccountDashboard";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
@@ -121,14 +122,21 @@ const WrappedPage = () => (
 
 const WRAPPED_FLAG_MAX_WAIT_MS = 10_000;
 
+function RedirectAfterWait() {
+  const isWaitOver = useSettled(false, WRAPPED_FLAG_MAX_WAIT_MS);
+
+  return isWaitOver ? <RedirectWithQuery to="/trade" /> : null;
+}
+
 function WrappedRoute() {
   const { isEnabled, isPending } = useWrappedAvailability();
-  const isSettled = useSettled(!isPending, WRAPPED_FLAG_MAX_WAIT_MS);
+  const isWindowVisible = useIsWindowVisible();
 
   if (isEnabled) return <WrappedPage />;
+  if (!isPending) return <RedirectWithQuery to="/trade" />;
 
-  // a friend's link must not be lost to /trade while the flag is on its way
-  return isSettled ? <RedirectWithQuery to="/trade" /> : null;
+  // a friend's link must not be lost while the flag is on its way; SWR may not ask for it until the tab is shown
+  return isWindowVisible ? <RedirectAfterWait /> : null;
 }
 
 // EVM features a user reaches by switching the network. /jobs, /ecosystem, /announcements and /parsetx
