@@ -4435,10 +4435,6 @@ msgstr "Comment commencer à gagner ?"
 msgid "Insufficient {tokensText} for gas in your GMX Account <0>Deposit {tokensText}</0>"
 msgstr "{tokensText} insuffisant pour le Gas dans votre GMX Account <0>Déposer {tokensText}</0>"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Failed to load trade history"
-msgstr "Échec du chargement de l'historique des trades"
-
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 #: src/components/AllowedSwapSlippageInputRowImpl/AllowedSwapSlippageInputRowImpl.tsx
 msgid "<0>Set recommended impact: {0}</0>."
@@ -15495,7 +15491,3 @@ msgstr "Variation nette de la marge"
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Auto-Deleveraging"
 msgstr "Réduction automatique du levier"
-
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Some trade history is unavailable"
-msgstr ""

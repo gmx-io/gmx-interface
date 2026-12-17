@@ -4435,10 +4435,6 @@ msgstr "収益を得るには？"
 msgid "Insufficient {tokensText} for gas in your GMX Account <0>Deposit {tokensText}</0>"
 msgstr "GMX AccountのGas代に使う{tokensText}が不足しています <0>{tokensText}を入金</0>"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Failed to load trade history"
-msgstr "取引履歴の読み込みに失敗しました"
-
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 #: src/components/AllowedSwapSlippageInputRowImpl/AllowedSwapSlippageInputRowImpl.tsx
 msgid "<0>Set recommended impact: {0}</0>."
@@ -15495,7 +15491,3 @@ msgstr "証拠金の純増減"
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Auto-Deleveraging"
 msgstr "自動デレバレッジ"
-
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Some trade history is unavailable"
-msgstr ""
