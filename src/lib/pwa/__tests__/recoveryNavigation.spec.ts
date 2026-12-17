@@ -9,12 +9,15 @@ const REFETCH_SCRIPT = INDEX_HTML.match(/<script>\s*(\/\/ While a deploy rolls o
 const BUTTON_HANDLER = INDEX_HTML.match(/<button type="button" onclick="([^"]+)">\s*Reload page/)?.[1] ?? "";
 
 const IMPORTING_FILE = `${window.location.origin}/assets/bootstrap-AbCd1234.js`;
-const BROKEN_FILES = ["react-vendor-AbCd1234.js", "bootstrap-AbCd1234.css"].map(
+const BROKEN_FILES = ["react-vendor-AbCd1234.js", "bootstrap-AbCd1234.css", "web3-AbCd1234.js"].map(
   (file) => `${window.location.origin}/assets/${file}`
 );
+const NOT_FOUND = "404";
 
 function getResponse(contentType: string) {
-  return new Response("", { headers: { "content-type": contentType } });
+  return contentType === NOT_FOUND
+    ? new Response("", { status: 404 })
+    : new Response("", { headers: { "content-type": contentType } });
 }
 
 describe("reload after a failed asset", () => {
@@ -26,7 +29,9 @@ describe("reload after a failed asset", () => {
   beforeEach(() => {
     browserCache = {
       [IMPORTING_FILE]: "application/javascript",
-      ...Object.fromEntries(BROKEN_FILES.map((url) => [url, "text/html; charset=utf-8"])),
+      [BROKEN_FILES[0]]: "text/html; charset=utf-8",
+      [BROKEN_FILES[1]]: "text/html; charset=utf-8",
+      [BROKEN_FILES[2]]: NOT_FOUND,
     };
     networkRequests = [];
     cacheAtReload = undefined;
@@ -73,11 +78,15 @@ describe("reload after a failed asset", () => {
     ["the automatic recovery", () => void recoverFromNetwork("100")],
     ["the error boundary button", () => void reloadPage()],
     ["the button in index.html", () => new Function(BUTTON_HANDLER)()],
-  ])("replaces only the HTML cached for js and css files before %s reloads TRD-407", async (_, reload) => {
+  ])("replaces only the broken cached files before %s reloads TRD-407", async (_, reload) => {
     reload();
 
     await vi.waitFor(() => expect(cacheAtReload).toBeDefined());
-    expect(BROKEN_FILES.map((url) => cacheAtReload?.[url])).toEqual(["application/javascript", "text/css"]);
+    expect(BROKEN_FILES.map((url) => cacheAtReload?.[url])).toEqual([
+      "application/javascript",
+      "text/css",
+      "application/javascript",
+    ]);
     expect(networkRequests).toEqual(BROKEN_FILES);
   });
 

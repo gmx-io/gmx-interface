@@ -109,7 +109,7 @@ export function registerPreloadErrorRecovery(options: PreloadErrorRecoveryOption
       return;
     }
 
-    event.preventDefault();
+    // No event.preventDefault(): it makes Vite go on and request the next file of the import, too late for the refetch
     if (reloadPage) {
       reloadPage(getRecoveryUrl(error.buildId));
     } else {

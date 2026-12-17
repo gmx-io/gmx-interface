@@ -26,7 +26,7 @@ describe("registerPreloadErrorRecovery", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("reloads once when a preload fails", () => {
+  it("reloads once when a preload fails and lets the import reject", () => {
     setDocumentBuildId("100");
     const reloadPage = vi.fn();
     const unregister = registerPreloadErrorRecovery({ isOnline: () => true, reloadPage });
@@ -34,7 +34,7 @@ describe("registerPreloadErrorRecovery", () => {
 
     window.dispatchEvent(event);
 
-    expect(event.defaultPrevented).toBe(true);
+    expect(event.defaultPrevented).toBe(false);
     expect(reloadPage).toHaveBeenCalledTimes(1);
     expect(reloadPage.mock.calls[0][0]).toContain("__gmx_pwa_recovery=100");
     unregister();
@@ -79,10 +79,8 @@ describe("registerPreloadErrorRecovery", () => {
 
     window.dispatchEvent(createPreloadErrorEvent());
     meta.content = "101";
-    const newerBuildEvent = createPreloadErrorEvent();
-    window.dispatchEvent(newerBuildEvent);
+    window.dispatchEvent(createPreloadErrorEvent());
 
-    expect(newerBuildEvent.defaultPrevented).toBe(true);
     expect(reloadPage).toHaveBeenCalledTimes(2);
     unregister();
   });
