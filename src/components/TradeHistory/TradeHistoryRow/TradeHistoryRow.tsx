@@ -477,7 +477,7 @@ export function TradeHistoryRow({
                   handleClassName={cx("TradeHistoryRow-action-handle", {
                     "text-red-500": msg.isActionError,
                   })}
-                  handle={<span className="font-medium">{msg.action}</span>}
+                  handle={<span className="truncate font-medium">{msg.action}</span>}
                   renderContent={renderActionTooltipContent}
                 />
               ) : (
