@@ -12,6 +12,7 @@ import { GM_DECIMALS } from "lib/legacy";
 import { MulticallRequestConfig, useMulticall } from "lib/multicall";
 import { BN_ZERO, expandDecimals, numberToBigint, PRECISION } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
+import { getRequestState } from "lib/requestState";
 import type { ContractsChainId, SourceChainId } from "sdk/configs/chains";
 import { getTokenBySymbolSafe } from "sdk/configs/tokens";
 import { isSameAddress } from "sdk/utils/address";
@@ -34,6 +35,7 @@ type GmGlvTokensAPRResult = {
   marketsTokensApyData?: MarketTokensAPRData;
   avgMarketsApy?: bigint;
   isLoading: boolean;
+  error: unknown;
 };
 
 type SwrResult = {
@@ -242,7 +244,10 @@ export function useGmMarketsApy(
   srcChainId: SourceChainId | undefined,
   { period }: { period: ApiParameterPeriod } | undefined = { period: "total" }
 ): GmGlvTokensAPRResult {
-  const { marketTokensData } = useMarketTokensData(chainId, srcChainId, { isDeposit: false, withGlv: false });
+  const { marketTokensData, error: marketTokensError } = useMarketTokensData(chainId, srcChainId, {
+    isDeposit: false,
+    withGlv: false,
+  });
   const { tokensData } = useTokensDataRequest(chainId, srcChainId);
   const { marketsInfoData: onlyGmMarketsInfoData } = useMarketsInfoRequest(chainId, { tokensData });
   const enabledGlv = isGlvEnabled(chainId);
@@ -273,7 +278,7 @@ export function useGmMarketsApy(
 
   const lidoApr = useLidoStakeApr();
 
-  const { data, isLoading } = useSWR(key, {
+  const { data, isLoading, error } = useSWR(key, {
     fetcher: async (): Promise<SwrResult> => {
       const apys = await sdk!.fetchApy({ period });
       const wstEthToken = getTokenBySymbolSafe(chainId, "wstETH");
@@ -353,5 +358,6 @@ export function useGmMarketsApy(
     avgMarketsApy: data?.avgMarketsApy,
     marketsTokensApyData: data?.marketsTokensApyData,
     isLoading,
+    error: getRequestState({ data, error }, { data: marketTokensData, error: marketTokensError }).error,
   };
 }

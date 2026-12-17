@@ -51,7 +51,7 @@ describe("useAffiliateCodes", () => {
     const getResult = setup(false);
 
     expect(mocks.query).not.toHaveBeenCalled();
-    expect(getResult()).toEqual({ code: null, success: false });
+    expect(getResult()).toEqual({ code: null, success: false, isLoading: false, isError: false });
   });
 
   it("does not query the EVM indexer while Solana is selected", () => {
@@ -59,14 +59,14 @@ describe("useAffiliateCodes", () => {
     const getResult = setup();
 
     expect(mocks.query).not.toHaveBeenCalled();
-    expect(getResult()).toEqual({ code: null, success: false });
+    expect(getResult()).toEqual({ code: null, success: false, isLoading: false, isError: false });
   });
 
   it("does not query or throw for a Solana account", () => {
     const getResult = setup(true, "7QUkPkUeA4fBy2nTsBkX9gb7aMq1hZL3VhXX1ikMTiJF");
 
     expect(mocks.query).not.toHaveBeenCalled();
-    expect(getResult()).toEqual({ code: null, success: false });
+    expect(getResult()).toEqual({ code: null, success: false, isLoading: false, isError: false });
   });
 
   it("matches the affiliate lowercase and the code owner in either spelling", async () => {
@@ -81,7 +81,7 @@ describe("useAffiliateCodes", () => {
 
     const getResult = setup(true, account);
 
-    await waitFor(() => expect(getResult()).toEqual({ code: "H4X", success: true }));
+    await waitFor(() => expect(getResult()).toEqual({ code: "H4X", success: true, isLoading: false, isError: false }));
 
     const queryOptions = mocks.query.mock.calls[0][0];
     const queryText = print(queryOptions.query);
@@ -106,7 +106,9 @@ describe("useAffiliateCodes", () => {
 
     const getResult = setup();
 
-    await waitFor(() => expect(getResult()).toEqual({ code: "test_12", success: true }));
+    await waitFor(() =>
+      expect(getResult()).toEqual({ code: "test_12", success: true, isLoading: false, isError: false })
+    );
   });
 
   it("returns an owned code that has no historical volume", async () => {
@@ -120,7 +122,9 @@ describe("useAffiliateCodes", () => {
 
     const getResult = setup();
 
-    await waitFor(() => expect(getResult()).toEqual({ code: "new_code", success: true }));
+    await waitFor(() =>
+      expect(getResult()).toEqual({ code: "new_code", success: true, isLoading: false, isError: false })
+    );
   });
 
   it("confirms that the user owns no code even when historical stats exist", async () => {
@@ -133,6 +137,6 @@ describe("useAffiliateCodes", () => {
 
     const getResult = setup();
 
-    await waitFor(() => expect(getResult()).toEqual({ code: null, success: true }));
+    await waitFor(() => expect(getResult()).toEqual({ code: null, success: true, isLoading: false, isError: false }));
   });
 });

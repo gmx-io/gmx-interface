@@ -2,6 +2,7 @@ import { gql } from "@apollo/client";
 import useSWR from "swr";
 
 import { getEvmEnvioGraphClient } from "lib/indexers";
+import { getRequestState } from "lib/requestState";
 import { AprSnapshot } from "sdk/codegen/subsquid";
 import { queryPaginated } from "sdk/utils/indexers";
 
@@ -44,7 +45,7 @@ export function useAprSnapshots({
   period: Period;
   tokenAddresses?: string[];
 }) {
-  const { data } = useSWR<AprData | undefined>(
+  const { data, isLoading, error } = useSWR<AprData | undefined>(
     ["useAprSnapshots", period.periodStart, period.periodEnd, tokenAddresses?.join(",")],
     {
       fetcher: async () => {
@@ -78,5 +79,6 @@ export function useAprSnapshots({
 
   return {
     aprSnapshots: data,
+    ...getRequestState({ data, isLoading, error }),
   };
 }

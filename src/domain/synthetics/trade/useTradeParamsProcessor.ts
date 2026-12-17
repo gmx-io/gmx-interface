@@ -3,7 +3,9 @@ import { useEffect, useRef } from "react";
 import { useHistory, useLocation, useParams } from "react-router-dom";
 import { useLatest } from "react-use";
 
+import { isSolanaNetwork } from "config/chains";
 import { getNetworkFeatures } from "config/features";
+import { selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectTradeboxAvailableTokensOptions,
   selectTradeboxCollateralTokenAddress,
@@ -21,6 +23,7 @@ import { limitDecimals } from "lib/numbers";
 import { getMatchingValueFromObject } from "lib/objects";
 import useSearchParams from "lib/useSearchParams";
 import { convertTokenAddress, getTokenBySymbolSafe, isTokenInList } from "sdk/configs/tokens";
+import type { Token } from "sdk/utils/tokens/types";
 import { TradeMode, TradeSearchParams, TradeType } from "sdk/utils/trade/types";
 
 import { MarketInfo, getMarketPoolName } from "../markets";
@@ -73,6 +76,39 @@ export function getTradeLinkTradeType(
   return currentTradeType;
 }
 
+export function resolveTradeLinkToToken({
+  isSolana,
+  chainId,
+  toToken,
+  linkTradeType,
+  indexTokens,
+  swapTokens,
+}: {
+  isSolana: boolean;
+  chainId: number;
+  toToken: string;
+  linkTradeType: TradeType | undefined;
+  indexTokens: Token[];
+  swapTokens: Token[];
+}): Token | undefined {
+  const targetTokens =
+    linkTradeType === TradeType.Swap
+      ? swapTokens
+      : linkTradeType === TradeType.Long || linkTradeType === TradeType.Short
+        ? indexTokens
+        : [];
+  if (!targetTokens.length) return undefined;
+  if (!isSolana) {
+    const toTokenInfo = getTokenBySymbolSafe(chainId, toToken, { version: "v2" });
+    return toTokenInfo && isTokenInList(toTokenInfo, targetTokens) ? toTokenInfo : undefined;
+  }
+  const needle = toToken.toLowerCase();
+  return (
+    targetTokens.find((token) => token.symbol.toLowerCase() === needle) ??
+    targetTokens.find((token) => token.baseSymbol?.toLowerCase() === needle)
+  );
+}
+
 export function getTradeLinkMarket({
   markets,
   toTokenAddress,
@@ -101,6 +137,8 @@ export function useTradeParamsProcessor() {
   const { setFromTokenInputValue, setFocusedInput } = useSelector(selectTradeboxFormState);
   const currentTradeType = useSelector(selectTradeboxTradeType);
   const currentFromTokenAddress = useSelector(selectTradeboxFromTokenAddress);
+  const tokensData = useSelector(selectTokensData);
+  const isSolana = isSolanaNetwork(networkId);
   const pendingSwapAmountRef = useRef<PendingSwapAmount>();
   const armedAmountSearchRef = useRef<string>();
 
@@ -159,11 +197,7 @@ export function useTradeParamsProcessor() {
     }
 
     const features = getNetworkFeatures(networkId);
-    let linkTradeType = getTradeLinkTradeType(tradeType, latestTradeOptions.current.tradeType);
-
-    if (linkTradeType === TradeType.Swap && !features.swap) {
-      linkTradeType = TradeType.Long;
-    }
+    const linkTradeType = getTradeLinkTradeType(tradeType, latestTradeOptions.current.tradeType);
 
     let fromTokenDecimals: number | undefined;
 
@@ -189,10 +223,22 @@ export function useTradeParamsProcessor() {
       }
     }
 
+    // On Solana the SDK token configs hold no tokens and the chain id still names the EVM chain, so a link
+    // resolves its symbols against the network's own tokens.
+    const findLinkToken = (symbol: string, options: { isSynthetic?: boolean }) => {
+      if (!isSolana) {
+        return getTokenBySymbolSafe(chainId, symbol, { version: "v2", ...options });
+      }
+      const needle = symbol.toLowerCase();
+      return Object.values(tokensData ?? {}).find(
+        (token) =>
+          (token.isSynthetic !== true || options.isSynthetic !== false) &&
+          (token.symbol.toLowerCase() === needle || token.baseSymbol?.toLowerCase() === needle)
+      );
+    };
+
     if (fromToken) {
-      const fromTokenInfo = getTokenBySymbolSafe(chainId, fromToken, {
-        version: "v2",
-      });
+      const fromTokenInfo = findLinkToken(fromToken, {});
       if (fromTokenInfo) {
         tradeOptions.fromTokenAddress = fromTokenInfo?.address;
         fromTokenDecimals = fromTokenInfo.decimals;
@@ -200,29 +246,27 @@ export function useTradeParamsProcessor() {
     }
 
     if (collateralToken) {
-      const collateralTokenInfo = getTokenBySymbolSafe(chainId, collateralToken, {
-        version: "v2",
-        isSynthetic: false,
-      });
+      const collateralTokenInfo = findLinkToken(collateralToken, { isSynthetic: false });
       if (collateralTokenInfo) {
-        tradeOptions.collateralAddress = convertTokenAddress(chainId, collateralTokenInfo.address, "wrapped");
+        // The gmsol collateral is keyed by its own address; only the EVM configs wrap a native token by chain.
+        tradeOptions.collateralAddress = isSolana
+          ? collateralTokenInfo.address
+          : convertTokenAddress(chainId, collateralTokenInfo.address, "wrapped");
       }
     }
 
     if (toToken && markets.length > 0) {
-      const toTokenInfo = getTokenBySymbolSafe(chainId, toToken, {
-        version: "v2",
+      const toTokenInfo = resolveTradeLinkToToken({
+        isSolana,
+        chainId,
+        toToken,
+        linkTradeType,
+        indexTokens,
+        swapTokens,
       });
 
       if (toTokenInfo) {
-        const isSwapTrade = linkTradeType === TradeType.Swap;
-        const isLongOrShortTrade = linkTradeType === TradeType.Long || linkTradeType === TradeType.Short;
-        const isTokenInSwapList = isSwapTrade && isTokenInList(toTokenInfo, swapTokens);
-        const isTokenInIndexList = isLongOrShortTrade && isTokenInList(toTokenInfo, indexTokens);
-
-        if (isTokenInSwapList || isTokenInIndexList) {
-          tradeOptions.toTokenAddress = toTokenInfo.address;
-        }
+        tradeOptions.toTokenAddress = toTokenInfo.address;
       }
 
       if (pool) {
@@ -269,6 +313,8 @@ export function useTradeParamsProcessor() {
     indexTokens,
     availableTokensOptions,
     latestTradeOptions,
+    isSolana,
+    tokensData,
   ]);
 
   useEffect(

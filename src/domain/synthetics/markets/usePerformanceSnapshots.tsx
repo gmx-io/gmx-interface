@@ -5,6 +5,7 @@ import { getUiApiCacheKey } from "config/api";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { defined } from "lib/guards";
 import { parseValue, PRECISION_DECIMALS } from "lib/numbers";
+import { getRequestState } from "lib/requestState";
 import type { ContractsChainId } from "sdk/configs/chains";
 import type { PerformanceSnapshots } from "sdk/utils/performance/types";
 import type { ApiParameterPeriod } from "sdk/utils/rates/types";
@@ -55,7 +56,6 @@ export function usePerformanceSnapshots({
 
   return {
     performanceSnapshots,
-    error,
-    isLoading,
+    ...getRequestState({ data, isLoading, error }),
   };
 }

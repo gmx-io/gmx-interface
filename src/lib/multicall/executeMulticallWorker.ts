@@ -160,6 +160,8 @@ export async function executeMulticallWorker(
     const providerUrls = getCurrentRpcUrls(chainId);
 
     if (error.message === "timeout") {
+      executorWorker?.postMessage({ id, isCancel: true });
+
       emitMetricEvent<MulticallTimeoutEvent>({
         event: "multicall.timeout",
         isError: true,

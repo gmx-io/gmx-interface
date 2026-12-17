@@ -19,7 +19,7 @@ export function useWalletPortfolioUsd(): {
   const tokensData = useTokensDataRequest(chainId, undefined);
   const { pricesData } = useTokenRecentPricesRequest(chainId);
 
-  const { data: multichainTokenBalances, isLoading: isMultichainBalancesLoading } = useSWR(
+  const { data: multichainTokenBalances } = useSWR(
     account !== undefined ? ["multichain-trade-tokens-balances-static", chainId, account] : null,
     {
       fetcher: async () =>
@@ -71,6 +71,8 @@ export function useWalletPortfolioUsd(): {
   return {
     walletPortfolioUsd,
     isWalletPortfolioUsdLoading:
-      isMultichainBalancesLoading || !tokensData.isBalancesLoaded || !tokensData.isWalletBalancesLoaded,
+      (account !== undefined && multichainTokenBalances === undefined) ||
+      !tokensData.isBalancesLoaded ||
+      !tokensData.isWalletBalancesLoaded,
   };
 }

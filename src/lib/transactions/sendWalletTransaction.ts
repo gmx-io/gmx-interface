@@ -100,6 +100,7 @@ export async function sendWalletTransaction({
         account: from,
         calls: [...walletCallsBatch.calls, { to: to as Address, data: callData as Hex, value }],
         batch: walletCallsBatch,
+        validateBeforeSend,
       });
 
       callback?.(eventBuilder.Sent({ type: "wallet", transactionHash }));

@@ -1,25 +1,61 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLatest } from "react-use";
 
+import type { NetworkId, SourceChainId } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { isBoundaryAcceptablePrice } from "domain/prices";
+import type { CloseSizeInputValue } from "domain/synthetics/trade/useCloseSizeInput";
 import { BN_ZERO, getBasisPoints, MaxUint256, parseValue } from "lib/numbers";
 import { getByKey } from "lib/objects";
+import { getAddressKey, isSameAddress } from "sdk/utils/address";
 import { bigMath } from "sdk/utils/bigmath";
-import { isIncreaseOrderType, isSwapOrderType } from "sdk/utils/orders";
+import {
+  isIncreaseOrderType,
+  isPositionOrder,
+  isStopIncreaseOrderType,
+  isStopLossOrderType,
+  isSwapOrderType,
+} from "sdk/utils/orders";
 import { applySlippageToPrice } from "sdk/utils/trade";
 
-import { getStoredTriggerPrice } from "./triggerPriceInput";
+import { getOrderBatchUpdateInitial } from "./orderBatchUpdateInitial";
+import { formatTriggerPriceInputValue, getStoredTriggerPrice } from "./triggerPriceInput";
 import { EditingOrderState, OrderInfo, OrdersInfoData, PositionOrderInfo } from "./types";
 
 export type OrderEditorState = ReturnType<typeof useOrderEditorState>;
 
-export function useOrderEditorState(ordersInfoData: OrdersInfoData | undefined) {
+type EditorSession = {
+  viewedAccount: string | undefined;
+  walletAccount: string | undefined;
+  networkId: NetworkId;
+  srcChainId?: SourceChainId;
+};
+
+type OrderEditorDraft = {
+  key: string;
+  session: EditorSession;
+  hasOrder: boolean;
+  initialized: boolean;
+  initial?: ReturnType<typeof getOrderBatchUpdateInitial>;
+  releaseSubmission?: () => void;
+};
+
+export function useOrderEditorState(
+  ordersInfoData: OrdersInfoData | undefined,
+  { viewedAccount, walletAccount, networkId, srcChainId }: EditorSession
+) {
   const [cancellingOrdersKeys, setCancellingOrdersKeys] = useState<string[]>([]);
   const [editingOrderState, setEditingOrderState] = useState<EditingOrderState>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sizeInputValue, setSizeInputValue] = useState("");
-  const [triggerPriceInputValue, setTriggerPriceInputValue] = useState("");
+  const [closeSizeValue, setCloseSizeValue] = useState<CloseSizeInputValue>();
+  const [customPriceImpactBps, setCustomPriceImpactBps] = useState<bigint>();
+  const [triggerPriceInput, setTriggerPriceInput] = useState<{ value: string; storedPrice?: bigint }>();
+  const isTriggerPriceEdited = triggerPriceInput !== undefined && triggerPriceInput.storedPrice === undefined;
+  const setTriggerPriceInputValue = useCallback((value: string, storedPrice?: bigint) => {
+    setTriggerPriceInput(value ? { value, storedPrice } : undefined);
+  }, []);
   const [isReceiveSeparated, setIsReceiveSeparated] = useState<boolean>();
 
   /* eslint-disable react/hook-use-state */
@@ -46,32 +82,122 @@ export function useOrderEditorState(ordersInfoData: OrdersInfoData | undefined) 
     [_setSelectedAllowedSwapSlippageBps]
   );
 
-  const editingOrderKeyRef = useRef<string | undefined>(undefined);
+  const orders = useLatest(ordersInfoData);
+  const viewedAccountKey = viewedAccount && getAddressKey(viewedAccount);
+  const walletAccountKey = walletAccount && getAddressKey(walletAccount);
+  const session = useMemo(
+    () => ({ viewedAccount: viewedAccountKey, walletAccount: walletAccountKey, networkId, srcChainId }),
+    [viewedAccountKey, walletAccountKey, networkId, srcChainId]
+  );
+  const liveSession = useRef<EditorSession | undefined>(session);
+  useLayoutEffect(() => {
+    liveSession.current = session;
+    return () => {
+      liveSession.current = undefined;
+    };
+  }, [session]);
 
-  const updateEditingOrderState = useCallback((nextState: EditingOrderState | undefined) => {
-    // re-targeting the open order, e.g. dragging its chart line, keeps what the editor already filled in
-    const isSameOpenOrder = nextState !== undefined && nextState.orderKey === editingOrderKeyRef.current;
-    editingOrderKeyRef.current = nextState?.orderKey;
+  const currentDraft = useRef<OrderEditorDraft>();
+  const updateEditingOrderState = useCallback(
+    (nextState: EditingOrderState | undefined) => {
+      if (liveSession.current !== session) return;
+      const key = nextState?.orderKey;
+      const order = getByKey(orders.current, key);
+      const previous = currentDraft.current;
+      if (!key || previous?.key !== key || previous.session !== session) {
+        currentDraft.current = key ? { key, session, hasOrder: false, initialized: false } : undefined;
+        setCloseSizeValue(undefined);
+        setCustomPriceImpactBps(undefined);
+        setIsSubmitting(false);
+        setSizeInputValue("");
+        setTriggerPriceInputValue("");
+        _setTriggerRatioInputValue("");
+        setIsReceiveSeparated(undefined);
+        setShouldCalculateMinOutputAmount(false);
+      }
 
-    if (!isSameOpenOrder) {
-      setSizeInputValue("");
-      setTriggerPriceInputValue("");
-      _setTriggerRatioInputValue("");
-      setIsReceiveSeparated(undefined);
-      setShouldCalculateMinOutputAmount(false);
-    }
+      // Chart opens may precede the first account-scoped row. Capture it once, never on a refetch.
+      const next = currentDraft.current;
+      if (next && !next.hasOrder && order && isSameAddress(order.account, session.viewedAccount)) {
+        next.hasOrder = true;
+        if (isPositionOrder(order) && order.marketInfo.tradeMath === "gmsol") {
+          next.initial = getOrderBatchUpdateInitial(order);
+        }
+      }
 
-    setEditingOrderState(nextState);
-  }, []);
+      setEditingOrderState(nextState);
+    },
+    [orders, session, setTriggerPriceInputValue]
+  );
 
   const order = getByKey(ordersInfoData, editingOrderState?.orderKey);
+  const positionOrder = order && isPositionOrder(order) ? order : undefined;
+  const storedAcceptablePrice = positionOrder?.acceptablePrice;
+  useLayoutEffect(() => {
+    setCustomPriceImpactBps(undefined);
+  }, [storedAcceptablePrice, positionOrder?.triggerPrice]);
+  const draft = currentDraft.current;
+  const openedTriggerPrice = draft?.initial?.triggerPrice;
+  const storedTriggerPrice = openedTriggerPrice ?? positionOrder?.triggerPrice;
+  const visualMultiplier = positionOrder?.indexToken?.visualMultiplier;
+  const triggerPriceInputValue = useMemo(() => {
+    if (
+      triggerPriceInput?.storedPrice !== undefined &&
+      storedTriggerPrice !== undefined &&
+      triggerPriceInput.storedPrice !== storedTriggerPrice
+    ) {
+      return formatTriggerPriceInputValue(storedTriggerPrice, visualMultiplier);
+    }
+    return triggerPriceInput?.value ?? "";
+  }, [storedTriggerPrice, triggerPriceInput, visualMultiplier]);
+  useLayoutEffect(() => {
+    if (!draft || !editingOrderState) return;
+    const owned = order && isSameAddress(order.account, session.viewedAccount);
+    if (draft.session !== session || (order && !owned)) {
+      // Changing wallet/network retires the old draft even when the new account has no such order.
+      updateEditingOrderState(owned ? { ...editingOrderState } : undefined);
+    } else if (owned && !draft.hasOrder) {
+      updateEditingOrderState({ ...editingOrderState });
+    }
+  }, [draft, editingOrderState, order, session, updateEditingOrderState]);
+
+  const isCurrentDraft = useCallback(
+    () => draft !== undefined && currentDraft.current === draft && liveSession.current === draft.session,
+    [draft]
+  );
+  const beginInitialization = useCallback(() => {
+    if (!draft?.hasOrder || !isCurrentDraft() || draft.initialized) return false;
+    draft.initialized = true;
+    return true;
+  }, [draft, isCurrentDraft]);
+  const changeCloseSize = useCallback(
+    (value: CloseSizeInputValue) => {
+      if (isCurrentDraft()) setCloseSizeValue(value);
+    },
+    [isCurrentDraft]
+  );
+  const closeSizeInputState = useMemo(
+    () => ({ value: closeSizeValue, onChange: changeCloseSize }),
+    [closeSizeValue, changeCloseSize]
+  );
+
+  const acquireSubmission = useCallback(() => {
+    if (!draft?.hasOrder || !isCurrentDraft() || draft.releaseSubmission) return undefined;
+    if (!draft.session.walletAccount || draft.session.walletAccount !== draft.session.viewedAccount) return undefined;
+    const release = () => {
+      if (draft.releaseSubmission !== release) return;
+      draft.releaseSubmission = undefined;
+      if (isCurrentDraft()) setIsSubmitting(false);
+    };
+    draft.releaseSubmission = release;
+    setIsSubmitting(true);
+    return release;
+  }, [draft, isCurrentDraft]);
 
   const triggerPrice = useMemo(() => {
-    const order = getByKey(ordersInfoData, editingOrderState?.orderKey);
-    const storedTriggerPrice = getStoredTriggerPrice(order, triggerPriceInputValue);
-
-    if (storedTriggerPrice !== undefined) {
-      return storedTriggerPrice;
+    const storedPrice = getStoredTriggerPrice(order, triggerPriceInputValue, isTriggerPriceEdited, openedTriggerPrice);
+    if (storedPrice !== undefined) {
+      return storedPrice;
     }
 
     let triggerPrice = parseValue(triggerPriceInputValue || "0", USD_DECIMALS);
@@ -90,10 +216,19 @@ export function useOrderEditorState(ordersInfoData: OrdersInfoData | undefined) 
     }
 
     return triggerPrice;
-  }, [editingOrderState?.orderKey, ordersInfoData, triggerPriceInputValue]);
+  }, [isTriggerPriceEdited, openedTriggerPrice, order, triggerPriceInputValue]);
 
-  const { acceptablePrice, acceptablePriceImpactBps, initialAcceptablePriceImpactBps, setAcceptablePriceImpactBps } =
-    useAcceptablePrice(order, triggerPrice);
+  const setAcceptablePriceImpactBps = useCallback(
+    (bps: bigint) => {
+      if (isCurrentDraft()) setCustomPriceImpactBps(bps);
+    },
+    [isCurrentDraft]
+  );
+  const { acceptablePrice, acceptablePriceImpactBps, initialAcceptablePriceImpactBps } = useAcceptablePrice(
+    order,
+    triggerPrice,
+    customPriceImpactBps
+  );
 
   return useMemo(() => {
     return {
@@ -102,10 +237,15 @@ export function useOrderEditorState(ordersInfoData: OrdersInfoData | undefined) 
       editingOrderState,
       setEditingOrderState: updateEditingOrderState,
       isSubmitting,
-      setIsSubmitting,
+      acquireSubmission,
+      isCurrentDraft,
+      beginInitialization,
+      closeSizeInputState,
+      openedInitial: draft?.initial,
       sizeInputValue,
       setSizeInputValue,
       triggerPriceInputValue,
+      isTriggerPriceEdited,
       setTriggerPriceInputValue,
       triggerRatioInputValue,
       setTriggerRatioInputValue,
@@ -127,6 +267,11 @@ export function useOrderEditorState(ordersInfoData: OrdersInfoData | undefined) 
     };
   }, [
     acceptablePrice,
+    acquireSubmission,
+    isCurrentDraft,
+    beginInitialization,
+    closeSizeInputState,
+    draft,
     acceptablePriceImpactBps,
     cancellingOrdersKeys,
     editingOrderState,
@@ -136,6 +281,8 @@ export function useOrderEditorState(ordersInfoData: OrdersInfoData | undefined) 
     setAcceptablePriceImpactBps,
     sizeInputValue,
     triggerPriceInputValue,
+    isTriggerPriceEdited,
+    setTriggerPriceInputValue,
     triggerRatioInputValue,
     isReceiveSeparated,
 
@@ -153,12 +300,12 @@ export function useOrderEditorState(ordersInfoData: OrdersInfoData | undefined) 
 
 function useAcceptablePrice(
   order: OrderInfo | undefined,
-  triggerPrice: bigint | undefined
+  triggerPrice: bigint | undefined,
+  customPriceImpactBps: bigint | undefined
 ): {
   acceptablePrice: bigint;
   initialAcceptablePriceImpactBps: bigint;
   acceptablePriceImpactBps: bigint;
-  setAcceptablePriceImpactBps: (bps: bigint) => void;
 } {
   const { isSetAcceptablePriceImpactEnabled } = useSettings();
   const isSwapOrder = order ? isSwapOrderType(order.orderType) : false;
@@ -174,25 +321,7 @@ function useAcceptablePrice(
       initialTriggerPrice === 0n ? 0n : getBasisPoints(initialPriceDelta, initialTriggerPrice);
   }
 
-  const [acceptablePriceImpactBps, setAcceptablePriceImpactBps] = useState(initialAcceptablePriceImpactBps);
-  const storedAcceptablePrice = (order as PositionOrderInfo | undefined)?.acceptablePrice?.toString();
-  // the stored impact is measured from the stored trigger, so a trigger changed elsewhere resets it too
-  const storedTriggerPrice = (order as PositionOrderInfo | undefined)?.triggerPrice?.toString();
-
-  useEffect(() => {
-    if (!order) {
-      setAcceptablePriceImpactBps(initialAcceptablePriceImpactBps);
-    }
-
-    if (initialAcceptablePriceImpactBps === acceptablePriceImpactBps) {
-      return;
-    }
-
-    setAcceptablePriceImpactBps(initialAcceptablePriceImpactBps);
-    // Safety: when user opens edit modal while the request is still in progress
-    // we want to force set value when the request is finished
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storedAcceptablePrice, storedTriggerPrice]);
+  const acceptablePriceImpactBps = customPriceImpactBps ?? initialAcceptablePriceImpactBps;
 
   let acceptablePrice = BN_ZERO;
   if (order && !isSwapOrder) {
@@ -203,7 +332,24 @@ function useAcceptablePrice(
       !isSetAcceptablePriceImpactEnabled || acceptablePriceImpactBps === initialAcceptablePriceImpactBps;
     const isTriggerUntouched = triggerPrice === undefined || triggerPrice === positionOrder.triggerPrice;
 
-    if (isImpactUntouched && isTriggerUntouched) {
+    if (positionOrder.marketInfo.tradeMath === "gmsol") {
+      if (
+        (isTriggerUntouched && acceptablePriceImpactBps === initialAcceptablePriceImpactBps) ||
+        isStopLossOrderType(order.orderType) ||
+        isStopIncreaseOrderType(order.orderType)
+      ) {
+        acceptablePrice = positionOrder.acceptablePrice;
+      } else if (!isSetAcceptablePriceImpactEnabled) {
+        acceptablePrice = isIncrease === order.isLong ? MaxUint256 : 0n;
+      } else {
+        acceptablePrice = applySlippageToPrice(
+          Number(acceptablePriceImpactBps),
+          triggerPrice ?? positionOrder.triggerPrice,
+          isIncrease,
+          order.isLong
+        );
+      }
+    } else if (isImpactUntouched && isTriggerUntouched) {
       // an edit keeps the stored price: a bound set at creation, on another device or by another client
       acceptablePrice = positionOrder.acceptablePrice;
     } else if (isImpactUntouched && isBoundaryAcceptablePrice(positionOrder.acceptablePrice)) {
@@ -226,6 +372,5 @@ function useAcceptablePrice(
     acceptablePrice,
     acceptablePriceImpactBps,
     initialAcceptablePriceImpactBps,
-    setAcceptablePriceImpactBps,
   };
 }
