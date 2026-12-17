@@ -14,7 +14,10 @@ import { getNetworkFeatures } from "config/features";
 import { getKeepLeverageKey, getLeverageKey, MARGIN_DEPOSIT_SUGGESTION_HIDDEN_KEY } from "config/localStorage";
 import { isSettlementChain } from "config/multichain";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
-import { createGetMaxLongShortLiquidityPool } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import {
+  createGetMaxLongShortLiquidityPool,
+  getNoSwapPayTokens,
+} from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useEmptyGmxAccounts } from "domain/multichain/useEmptyGmxAccounts";
 import { JitLiquidityInfo } from "domain/synthetics/jit/utils";
 import { MarketInfo } from "domain/synthetics/markets";
@@ -22,7 +25,8 @@ import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { useSafeState } from "lib/useSafeState";
 import { getContract } from "sdk/configs/contracts";
-import { getToken, isSimilarToken } from "sdk/configs/tokens";
+import { getToken, getV2Tokens, isSimilarToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
+import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import { createTradeFlags } from "sdk/utils/trade";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
 import { TwapDuration } from "sdk/utils/twap/types";
@@ -30,6 +34,7 @@ import { TwapDuration } from "sdk/utils/twap/types";
 import { MarketsData, MarketsInfoData } from "../markets";
 import { chooseSuitableMarket } from "../markets/chooseSuitableMarket";
 import {
+  getOrderPositionCollateralAddress,
   isLimitOrderType,
   isStopIncreaseOrderType,
   isSwapOrder,
@@ -45,7 +50,6 @@ import { TokensData, useTokensAllowanceData } from "../tokens";
 import {
   buildResetTradeOptions,
   INITIAL_SYNTHETICS_TRADE_OPTIONS_STATE,
-  normalizeTradeOptions,
   readStoredTradeOptions,
   resolveStoredTradeOptionsSync,
   type StoredTradeOptions,
@@ -54,11 +58,10 @@ import {
 } from "./tradeboxStorage";
 import { useAvailableTokenOptions } from "./useAvailableTokenOptions";
 import { useSidecarOrdersState } from "./useSidecarOrdersState";
+import { useTradeboxSubmission } from "./useTradeboxSubmission";
 import { getAvailableTradeModes } from "./utils/availableTradeModes";
 
 export type { StoredTradeOptions } from "./tradeboxStorage";
-
-export type TradeStage = "trade" | "processing";
 
 /** A USD size typed in the Size field and the size token input derived from it */
 export type TypedSizeUsd = { sizeInputValue: string; toTokenInputValue: string };
@@ -87,6 +90,7 @@ export function useTradeboxState(
   enabled: boolean,
   p: {
     networkId: NetworkId;
+    walletAccount?: string;
     marketsData?: MarketsData;
     marketsInfoData?: MarketsInfoData;
     positionsInfoData?: PositionsInfoData;
@@ -110,6 +114,7 @@ export function useTradeboxState(
     srcChainId,
     jitLiquidityMap,
   } = p;
+  const { tokenApprovals, gmxAccount: supportsGmxAccount } = getNetworkFeatures(networkId);
 
   const availableTokensOptions = useAvailableTokenOptions(chainId, {
     marketsInfoData,
@@ -152,26 +157,48 @@ export function useTradeboxState(
     return saved;
   });
 
+  // The next state is computed here rather than in a state updater: React can run an updater again on a later render,
+  // and a history.replace in it re-rendered the router until React's update depth limit.
+  const pendingStoredOptionsRef = useRef(storedOptions);
+
+  // A setter kept by an async callback can run after unmount and must not write storage or navigate. Starts true:
+  // child effects (useTradeParamsProcessor) call the setters before this hook's own effects run.
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const setStoredOptionsOnChain = useCallback(
     (args: SetStateAction<StoredTradeOptions>) => {
-      setStoredOptionsWithoutFallbacks((oldState) => {
-        const newState = normalizeTradeOptions(networkId, typeof args === "function" ? args(oldState) : args, oldState);
+      if (!isMountedRef.current) {
+        return;
+      }
 
-        if (isEqual(oldState, newState)) {
-          return oldState;
-        }
+      const oldState = pendingStoredOptionsRef.current;
+      const newState = typeof args === "function" ? args(oldState) : args;
 
-        writeStoredTradeOptions(networkId, newState);
+      if (isEqual(oldState, newState)) {
+        return;
+      }
 
-        if (latestEnabled.current && newState.tradeType !== oldState.tradeType) {
-          latestHistory.current.replace({
-            pathname: `/trade/${newState.tradeType.toLowerCase()}`,
-            // The search still carries deep link params here, they are applied once markets load.
-            search: latestHistory.current.location.search,
-          });
-        }
-        return newState;
-      });
+      pendingStoredOptionsRef.current = newState;
+      setStoredOptionsWithoutFallbacks(newState);
+      writeStoredTradeOptions(networkId, newState);
+
+      const pathname = `/trade/${newState.tradeType.toLowerCase()}`;
+      const currentHistory = latestHistory.current;
+
+      if (
+        latestEnabled.current &&
+        newState.tradeType !== oldState.tradeType &&
+        currentHistory.location.pathname !== pathname
+      ) {
+        // The search still carries deep link params here, they are applied once markets load.
+        currentHistory.replace({ pathname, search: currentHistory.location.search });
+      }
     },
     [latestEnabled, latestHistory, networkId]
   );
@@ -225,11 +252,6 @@ export function useTradeboxState(
       setStoredOptionsOnChain((oldState) => {
         let newState = typeof args === "function" ? args(oldState) : args;
 
-        // Ignore unsupported Swap requests, but let identity updates initialize position tokens and collateral.
-        if (newState.tradeType === TradeType.Swap && !getNetworkFeatures(networkId).swap) {
-          return oldState;
-        }
-
         if (newState && (newState.tradeType === TradeType.Long || newState.tradeType === TradeType.Short)) {
           newState = fallbackPositionTokens({
             chainId,
@@ -261,7 +283,7 @@ export function useTradeboxState(
 
   const [fromTokenInputValue, setFromTokenInputValue] = useSafeState("");
   const [toTokenInputValue, setToTokenInputValue] = useSafeState("");
-  const [stage, setStage] = useState<TradeStage>("trade");
+  const { stage, submitTradeboxTransaction } = useTradeboxSubmission(networkId, enabled ? p.walletAccount : undefined);
   const [focusedInput, setFocusedInput] = useState<"from" | "to">();
   // lives here, not in TradeboxMarginFields, so a desktop ↔ mobile layout switch (a remount) keeps the typed USD size
   const [typedSizeUsd, setTypedSizeUsd] = useState<TypedSizeUsd>();
@@ -347,13 +369,16 @@ export function useTradeboxState(
 
   // Solana has no ERC-20 allowance; its mints must never reach the EVM multicall.
   const tokensAllowance = useTokensAllowanceData(chainId, {
-    spenderAddress: getContract(chainId, "SyntheticsRouter"),
-    tokenAddresses: fromTokenAddress && !isSolanaNetwork(networkId) ? [fromTokenAddress] : EMPTY_ARRAY,
+    spenderAddress: tokenApprovals ? getContract(chainId, "SyntheticsRouter") : undefined,
+    tokenAddresses: fromTokenAddress && tokenApprovals ? [fromTokenAddress] : EMPTY_ARRAY,
   });
   const availableTradeModes = useMemo(() => {
     if (!tradeType) {
       return [];
     }
+
+    const fromToken = getByKey(tokensData, fromTokenAddress);
+    const toToken = getByKey(tokensData, toTokenAddress);
 
     return getAvailableTradeModes({
       chainId,
@@ -361,8 +386,11 @@ export function useTradeboxState(
       tradeType,
       fromTokenAddress,
       toTokenAddress,
+      isWrapOrUnwrap:
+        isSolanaNetwork(networkId) &&
+        Boolean(fromToken && toToken && (getIsWrap(fromToken, toToken) || getIsUnwrap(fromToken, toToken))),
     });
-  }, [chainId, networkId, tradeType, fromTokenAddress, toTokenAddress]);
+  }, [chainId, networkId, tradeType, fromTokenAddress, toTokenAddress, tokensData]);
 
   const getMaxLongShortLiquidityPool = useMemo(
     () => createGetMaxLongShortLiquidityPool(availableTokensOptions.sortedAllMarkets || [], jitLiquidityMap),
@@ -548,7 +576,11 @@ export function useTradeboxState(
             draft.tradeType = TradeType.Swap;
             const marketAddress = order.swapPath[order.swapPath.length - 1];
 
-            draft.tokens.fromTokenAddress = order.initialCollateralToken.address;
+            // gmsol escrows native SOL pay as WSOL, but paying WSOL on Solana only unwraps it: show SOL again.
+            draft.tokens.fromTokenAddress =
+              order.solana !== undefined && order.initialCollateralToken.isWrapped
+                ? NATIVE_TOKEN_ADDRESS
+                : order.initialCollateralToken.address;
             draft.tokens.swapToTokenAddress = order.targetCollateralToken.address;
             draft.markets[marketAddress] = draft.markets[marketAddress] || {};
             set(
@@ -566,7 +598,7 @@ export function useTradeboxState(
             set(
               draft,
               ["collaterals", order.marketAddress, order.isLong ? "long" : "short"],
-              order.initialCollateralToken
+              getOrderPositionCollateralAddress(order)
             );
           }
         });
@@ -681,6 +713,34 @@ export function useTradeboxState(
     [tradeType, tradeMode, availableTradeModes, setTradeMode, enabled]
   );
 
+  useEffect(() => {
+    if (
+      !enabled ||
+      syncedNetworkId !== networkId ||
+      // gmsol increases never swap the pay token, even where the Swap tab is available.
+      !tradeFlags.isIncrease ||
+      marketInfo?.tradeMath !== "gmsol"
+    ) {
+      return;
+    }
+    const payTokens = getNoSwapPayTokens(swapTokens, collateralToken);
+    if (payTokens.length === 0 || payTokens.some((token) => token.address === fromTokenAddress)) return;
+    // Changing the unit invalidates the typed amount. Native and wrapped selections that still fit are left alone.
+    setFromTokenAddress((payTokens.find((token) => token.isNative) ?? payTokens[0]).address);
+    setFromTokenInputValue("");
+  }, [
+    enabled,
+    syncedNetworkId,
+    networkId,
+    tradeFlags.isIncrease,
+    marketInfo?.tradeMath,
+    swapTokens,
+    collateralToken,
+    fromTokenAddress,
+    setFromTokenAddress,
+    setFromTokenInputValue,
+  ]);
+
   useEffect(
     function updateSwapTokens() {
       if (!enabled) {
@@ -743,7 +803,7 @@ export function useTradeboxState(
     });
   }, [advancedOptions, setStoredOptionsOnChain, storedOptions.advanced]);
 
-  const { emptyGmxAccounts } = useEmptyGmxAccounts(getNetworkFeatures(networkId).gmxAccount ? [AVALANCHE] : undefined);
+  const { emptyGmxAccounts } = useEmptyGmxAccounts(supportsGmxAccount ? [AVALANCHE] : undefined);
   const isAvalancheSettlement = chainId === AVALANCHE;
   const isAvalancheEmpty = emptyGmxAccounts?.[AVALANCHE] === true;
   const isEmptyAvalancheGmxAccount = isAvalancheSettlement && isAvalancheEmpty;
@@ -787,7 +847,7 @@ export function useTradeboxState(
     toTokenInputValue,
     setToTokenInputValue,
     stage,
-    setStage,
+    submitTradeboxTransaction,
     focusedInput,
     setFocusedInput,
     typedSizeUsd,
@@ -891,9 +951,9 @@ function fallbackPositionTokens({
   allowedMarkets: MarketInfo[];
 }) {
   const longOrShort = nextState.tradeType === TradeType.Long ? "long" : "short";
-  // The SDK token config has no Solana mints; Solana tokens come from the network's TokensData.
+  // Networks with no SDK token catalogue must wait for their own token data, not borrow the EVM settlement chain's.
   const findToken = (address: string) =>
-    isSolanaNetwork(networkId) ? getByKey(tokensData, address) : getToken(chainId, address);
+    getByKey(tokensData, address) ?? (getV2Tokens(networkId)?.length ? getToken(networkId, address) : undefined);
 
   const allowedPayTokensSet = new Set(allowedPayTokens);
   const allowedIndexTokens = new Set(allowedMarkets.map((m) => m.indexToken.address));

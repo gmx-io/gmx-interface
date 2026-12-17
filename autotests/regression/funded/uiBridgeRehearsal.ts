@@ -40,7 +40,7 @@ export function uiBridgeRehearsal(state: AccountState, usdc: string) {
     deposit(tx: UiTransaction) {
       assert.equal(getAddress(tx.to), basePool);
       const call = decodeFunctionData({ abi: IStargate, data: tx.data });
-      if (call.functionName !== "sendToken") throw new Error("Expected simulated bridge-in");
+      if (call.functionName !== "send") throw new Error("Expected simulated bridge-in");
       const amount = call.args[0].amountLD;
       assert.ok(state.allowances.get(baseUsdc)!.get(basePool)! >= amount);
       assert.equal(state.gmxBalances.get(usdc) ?? 0n, 0n);

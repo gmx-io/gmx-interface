@@ -3,6 +3,7 @@ export const SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY = "SELECTED_NET
 export const SELECTED_SOLANA_NETWORK_LOCAL_STORAGE_KEY = "SELECTED_SOLANA_NETWORK";
 export const SOLANA_WALLET_LOCAL_STORAGE_KEY = "SOLANA_WALLET";
 export const SOLANA_LINKED_EVM_CONNECTORS_LOCAL_STORAGE_KEY = "SOLANA_LINKED_EVM_CONNECTORS";
+export const GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY = "gmsol-pending-submissions";
 export const SELECTED_SETTLEMENT_CHAIN_ID_KEY = "SELECTED_SETTLEMENT_CHAIN_ID";
 export const SHOULD_EAGER_CONNECT_LOCALSTORAGE_KEY = "eagerconnect";
 export const CURRENT_PROVIDER_LOCALSTORAGE_KEY = "currentprovider";
@@ -101,6 +102,7 @@ export const CLOSING_POOLS_LP_NOTICE_DISMISSED_KEY = "closing-pools-lp-notice-di
 const DEBUG_MULTICALL_BATCHING_KEY = "debug-multicall-batching";
 // older builds set it on any permit error and never cleared it
 export const LEGACY_PERMITS_DISABLED_KEY = "permits-disabled";
+export const DEBUG_ALLOW_GLV_ONLY_GM_DEPOSITS_KEY = "debug-allow-glv-only-gm-deposits";
 export const DEBUG_TOKEN_PERMITS_ENABLED_KEY = "debug-token-permits-enabled";
 export const DEBUG_WALLET_BATCHING_ENABLED_KEY = "debug-wallet-batching-enabled";
 
@@ -117,6 +119,8 @@ export const TRADEBOX_SIZE_DENOMINATION_KEY = "tradebox-size-denomination";
 export const CLOSE_SIZE_DENOMINATION_KEY = "close-size-in-tokens";
 
 export const CHART_LINES_SIZE_DENOMINATION_KEY = "chart-lines-size-in-tokens";
+
+export const CHART_HEIGHT_KEY = "chart-height";
 
 export const CONFIRM_ORDER_SIGNATURES_KEY = "confirm-order-signatures";
 

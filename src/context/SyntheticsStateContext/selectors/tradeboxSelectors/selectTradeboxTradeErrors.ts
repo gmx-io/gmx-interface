@@ -16,6 +16,7 @@ import {
   selectTradeboxDecreasePositionAmounts,
   selectTradeboxFees,
   selectTradeboxFromToken,
+  selectTradeboxReusableWrappedTokenBalance,
   selectTradeboxFromTokenAmount,
   selectTradeboxExistingPositionForPreview,
   selectTradeboxIncreasePositionAmounts,
@@ -246,6 +247,7 @@ const selectTradeboxIncreaseTradeError = createSelector((q) => {
     marketInfo,
     indexToken: toToken,
     initialCollateralToken: fromToken,
+    additionalCollateralBalance: q(selectTradeboxReusableWrappedTokenBalance),
     initialCollateralAmount: fromTokenAmount,
     initialCollateralUsd: increaseAmounts?.initialCollateralUsd,
     targetCollateralToken: collateralToken,
@@ -311,7 +313,7 @@ const selectTradeboxDecreaseTradeError = createSelector((q) => {
     numberOfParts,
     remainingPositionMarginState: undefined,
     shouldValidateLeftoverCollateral: true,
-    isInsufficientCollateralForCosts: false,
+    isInsufficientCollateralForCosts: !isTwap && (decreaseAmounts?.unpaidCostUsd ?? 0n) > 0n,
   });
 });
 

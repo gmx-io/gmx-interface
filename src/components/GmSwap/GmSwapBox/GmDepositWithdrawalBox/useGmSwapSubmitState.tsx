@@ -79,6 +79,7 @@ import { useLpTransactions } from "./lpTxn/useLpTransactions";
 import { useTokensToApprove } from "./useTokensToApprove";
 
 interface Props {
+  allowGmDepositForTesting: boolean;
   longTokenLiquidityUsd?: bigint | undefined;
   shortTokenLiquidityUsd?: bigint | undefined;
   shouldDisableValidation?: boolean;
@@ -108,6 +109,7 @@ export type SubmitButtonState = {
 };
 
 export const useGmSwapSubmitState = ({
+  allowGmDepositForTesting,
   logicalFees,
   technicalFees,
   technicalFeesError,
@@ -192,6 +194,7 @@ export const useGmSwapSubmitState = ({
 
   // TODO Make all errors in validation language agnostic
   const swapError = getGmSwapError({
+    allowGmDepositForTesting,
     isDeposit,
     marketInfo,
     glvInfo,

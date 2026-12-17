@@ -119,8 +119,15 @@ export function PositionSellerAdvancedRows({
       wrapped
       contentClassName="flex flex-col gap-14"
     >
-      <ExitPriceRow isSwap={false} fees={fees} price={position.markPrice} isLong={position.isLong} />
-      <TradeFeesRow {...fees} feesType="decrease" />
+      <ExitPriceRow
+        fees={fees}
+        price={position.markPrice}
+        isLong={position.isLong}
+        sizeDeltaInTokens={decreaseAmounts?.sizeDeltaInTokens}
+        indexTokenDecimals={position.indexToken.decimals}
+        visualMultiplier={position.indexToken.visualMultiplier}
+      />
+      <TradeFeesRow {...fees} feesType="decrease" tradeMath={position.marketInfo?.tradeMath} />
       <NetworkFeeRow executionFee={executionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
 
       {isTwap ? (

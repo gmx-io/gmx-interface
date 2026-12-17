@@ -4,9 +4,11 @@ import { useIsApiHealthy } from "domain/api/apiHealthTracker";
 import { useApiDataFallbackState } from "domain/api/useApiDataFallbackState";
 import { useUserReferralInfoRequest } from "domain/referrals";
 import { API_UI_FLAGS, useIsApiSdkEnabled } from "domain/synthetics/uiFlags/useIsApiSdkEnabled";
-import { ApiDataSource } from "lib/metrics/types";
+import { ApiDataSource, FailedDataSource } from "lib/metrics/types";
 import { useApiDataFallbackCounter } from "lib/metrics/useApiDataFallbackCounter";
 import { getByKey } from "lib/objects";
+import { getCurrentRpcUrls } from "lib/rpc/useRpcUrls";
+import { getUrlHost } from "lib/url";
 import { ContractsChainId } from "sdk/configs/chains";
 import { isContractsV2_2_1 } from "sdk/configs/contracts";
 import { ApiPositionInfo, getLiquidationPrice, getPositionInfo, PositionInfo } from "sdk/utils/positions";
@@ -52,10 +54,20 @@ export function composeApiPositionInfo(
   };
 }
 
+function getPrimaryRpcHost(chainId: ContractsChainId) {
+  try {
+    return getUrlHost(getCurrentRpcUrls(chainId).primary);
+  } catch {
+    return undefined;
+  }
+}
+
 export type PositionsInfoResult = {
+  isSyncing?: boolean;
   positionsInfoData?: PositionsInfoData;
   isLoading: boolean;
   error?: Error;
+  failedDataSource?: FailedDataSource;
   dataSource?: ApiDataSource;
   refetch?: () => Promise<unknown>;
 };
@@ -69,9 +81,17 @@ export function usePositionsInfoRequest(
     tokensData?: TokensData;
     showPnlInLeverage: boolean;
     skipLocalReferralCode?: boolean;
+    proDiscountFactor: bigint | undefined;
   }
 ): PositionsInfoResult {
-  const { showPnlInLeverage, marketsInfoData, tokensData, account, skipLocalReferralCode = false } = p;
+  const {
+    showPnlInLeverage,
+    marketsInfoData,
+    tokensData,
+    account,
+    skipLocalReferralCode = false,
+    proDiscountFactor,
+  } = p;
 
   // Stale markets ⇒ gmx-api unhealthy ⇒ positions fall back to RPC globally too.
   const isApiHealthy = useIsApiHealthy(chainId);
@@ -130,6 +150,7 @@ export function usePositionsInfoRequest(
         marketInfo,
         minCollateralUsd,
         userReferralInfo: userReferralInfo ?? undefined,
+        proDiscountFactor,
         showPnlInLeverage,
         uiFeeFactor,
       });
@@ -144,6 +165,7 @@ export function usePositionsInfoRequest(
     marketsInfoData,
     showPnlInLeverage,
     userReferralInfo,
+    proDiscountFactor,
     uiFeeFactor,
   ]);
 
@@ -192,15 +214,18 @@ export function usePositionsInfoRequest(
         original.sizeInTokens !== position.sizeInTokens;
 
       const marketInfo = getByKey(marketsInfoData, position.marketAddress);
+      // gmx-api prices the closing fee without the account's pro tier discount
+      const hasProDiscount = proDiscountFactor !== undefined && proDiscountFactor > 0n;
       if (
         marketInfo &&
-        (wasModifiedByEvent || getIsTokenTrackingPrice(position.collateralToken, position.indexToken))
+        (wasModifiedByEvent || hasProDiscount || getIsTokenTrackingPrice(position.collateralToken, position.indexToken))
       ) {
         result[key] = getPositionInfo({
           position,
           marketInfo,
           minCollateralUsd,
           userReferralInfo: userReferralInfo ?? undefined,
+          proDiscountFactor,
           showPnlInLeverage,
           uiFeeFactor,
         });
@@ -217,6 +242,8 @@ export function usePositionsInfoRequest(
           pendingFundingFeesUsd: convertToUsd(position.fundingFeeAmount, decimals, prices.minPrice)!,
           minCollateralUsd,
           userReferralInfo: userReferralInfo ?? undefined,
+          proDiscountFactor,
+          cappedPnlHistory: position,
         });
         if (liquidationPrice !== position.liquidationPrice) {
           result[key] = { ...position, liquidationPrice };
@@ -236,6 +263,7 @@ export function usePositionsInfoRequest(
     marketsInfoData,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor,
     showPnlInLeverage,
     uiFeeFactor,
   ]);
@@ -277,6 +305,13 @@ export function usePositionsInfoRequest(
       : "rpc"
     : undefined;
   const error = shouldFallbackToRpc ? (fallbackPositionsInfoData ? undefined : rpcError) : apiError;
+  const isRpcError = shouldFallbackToRpc && Boolean(error);
+
+  const failedDataSource = useMemo(
+    (): FailedDataSource | undefined =>
+      isRpcError ? { id: "rpcPositions", host: getPrimaryRpcHost(chainId) } : undefined,
+    [chainId, isRpcError]
+  );
 
   useApiDataFallbackCounter({
     domain: "positions",
@@ -293,6 +328,7 @@ export function usePositionsInfoRequest(
     positionsInfoData,
     isLoading,
     error,
+    failedDataSource,
     dataSource,
   };
 }

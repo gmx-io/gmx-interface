@@ -32,7 +32,7 @@ export const BASELINE_PAGES: { path: string; ready: (page: Page) => Locator }[] 
   { path: "/trade", ready: (page) => page.getByRole("button", { name: /\/USD/ }).first() },
   { path: "/pools", ready: (page) => page.getByText("TVL in vaults and pools", { exact: true }) },
   { path: "/earn/discover", ready: (page) => page.getByText("What is GMX?", { exact: true }) },
-  { path: "/stats", ready: (page) => page.getByTestId("dashboard-page") },
+  { path: "/stats", ready: (page) => page.getByTestId("stats-page") },
   { path: "/leaderboard", ready: (page) => page.getByText("Top addresses", { exact: true }) },
   { path: "/referrals", ready: (page) => page.getByTestId("referrals-page") },
 ];

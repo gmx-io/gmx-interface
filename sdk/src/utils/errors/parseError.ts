@@ -103,7 +103,18 @@ export type ErrorData = {
 const URL_REGEXP =
   /((?:http[s]?:\/\/.)?(?:www\.)?[-a-zA-Z0-9@%._\\+~#=]{2,256}\.[a-z]{2,6}\b(?::\d+)?)(?:[-a-zA-Z0-9@:%_\\+.~#?&\\/\\/=]*)/gi;
 
+// Addresses, hashes and calldata differ per user: they would split one error into many groups and leak into them.
+// The match stops before a following "0x", so the second of two glued values is replaced too.
+const HEX_VALUE_REGEXP = /0[xX](?:(?!0[xX])[0-9a-fA-F]){9,}/g;
+const HEX_VALUE_PLACEHOLDER = "<hex>";
+
 const MAX_ERRORS_DEPTH = 1;
+
+const EMPTY_ERROR_MESSAGES = ["", "null", "undefined", "[object Object]"];
+
+export function getErrorText(message: unknown): string | undefined {
+  return typeof message === "string" && !EMPTY_ERROR_MESSAGES.includes(message.trim()) ? message : undefined;
+}
 
 export function extendError(
   error: ErrorLike,
@@ -156,8 +167,10 @@ export function parseError(error: ErrorLike | string | undefined, errorDepth = 0
 
   try {
     errorMessage = hasMessage(errorInfo)
-      ? errorInfo.message ?? (hasMessage(error) ? error.message : String(error))
-      : String(error);
+      ? errorInfo.message
+      : hasMessage(error) && !error.message
+        ? error.message
+        : String(error);
 
     errorStack = hasStack(error) ? error.stack : undefined;
 
@@ -230,9 +243,14 @@ export function parseError(error: ErrorLike | string | undefined, errorDepth = 0
     //
   }
 
+  if (typeof errorMessage === "string" && getErrorText(errorMessage) === undefined) {
+    errorMessage = "Unknown error";
+  }
+
   if (errorStack) {
-    errorStackHash = cryptoJs.SHA256(errorStack).toString(cryptoJs.enc.Hex);
-    errorStackGroup = errorStack.slice(0, 300);
+    const groupedStack = errorStack.replace(HEX_VALUE_REGEXP, HEX_VALUE_PLACEHOLDER);
+    errorStackHash = cryptoJs.SHA256(groupedStack).toString(cryptoJs.enc.Hex);
+    errorStackGroup = groupedStack.slice(0, 300);
     errorStackGroup = errorStackGroup.replace(URL_REGEXP, "$1");
     errorStackGroup = errorStackGroup.replace(/\d+/g, "XXX");
   }
@@ -240,7 +258,7 @@ export function parseError(error: ErrorLike | string | undefined, errorDepth = 0
   if (txErrorType) {
     errorGroup = `Txn Error: ${txErrorType}`;
   } else if (errorMessage) {
-    errorGroup = errorMessage.slice(0, 300);
+    errorGroup = errorMessage.replace(HEX_VALUE_REGEXP, HEX_VALUE_PLACEHOLDER).slice(0, 300);
     errorGroup = errorGroup.replace(URL_REGEXP, "$1");
     errorGroup = errorGroup.replace(/\d+/g, "XXX");
     errorGroup = errorGroup.slice(0, 50);

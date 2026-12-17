@@ -4,6 +4,8 @@ import type {
   TransitOrder,
   TransitOrderExecution,
   TransitOrderStatus,
+  TransitPrice,
+  TransitPriceParams,
   TransitQuoteParams,
 } from "sdk/utils/paxos/types";
 
@@ -18,8 +20,23 @@ export const MOCK_CONVERSION_MS = PROCESSING_MS;
 const MOCK_FEE_BPS = 1n;
 const MOCK_ZERO_FEE_CAPACITY = 750_000n * 10n ** 6n;
 
-function getMockFee({ offerAmount, feeTier }: TransitQuoteParams) {
+function getMockFee({ offerAmount, feeTier }: TransitPriceParams) {
   return feeTier === "zeroFee" ? 0n : (offerAmount * MOCK_FEE_BPS) / 10_000n;
+}
+
+function getMockPrice(params: TransitPriceParams): TransitPrice {
+  const fee = getMockFee(params);
+
+  return {
+    amountOut: params.offerAmount - fee,
+    protocolFee: fee,
+    fillCostFee: 0n,
+    conversionRateFee: fee,
+    conversionRateHundredthsBps: params.feeTier === "zeroFee" ? 0 : Number(MOCK_FEE_BPS * 100n),
+    integratorFee: 0n,
+    totalFees: fee,
+    estimatedLatencyMs: PROCESSING_MS,
+  };
 }
 
 type MockOrder = { params: TransitQuoteParams; id: string; submittedAt: number };
@@ -127,16 +144,11 @@ export const mockTransitApi: TransitApi & { submitOrder: (params: TransitQuotePa
     zeroFeeExpectedReopenAt: undefined,
   }),
 
+  fetchTransitPrice: async (params) => getMockPrice(params),
+
   fetchTransitQuote: async (params) => ({
     transaction: { to: MOCK_STATION_ADDRESS, data: "0x", value: 0n, functionName: "submitOrder" },
-    amountOut: params.offerAmount - getMockFee(params),
-    protocolFee: getMockFee(params),
-    fillCostFee: 0n,
-    conversionRateFee: getMockFee(params),
-    conversionRateHundredthsBps: params.feeTier === "zeroFee" ? 0 : Number(MOCK_FEE_BPS * 100n),
-    integratorFee: 0n,
-    totalFees: getMockFee(params),
-    estimatedLatencyMs: PROCESSING_MS,
+    ...getMockPrice(params),
   }),
 
   fetchTransitAuthorization: async (params) => ({

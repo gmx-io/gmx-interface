@@ -2,12 +2,12 @@ import { i18n } from "@lingui/core";
 import { plural, t } from "@lingui/macro";
 
 import { DELISTING_ANNOUNCEMENT_DISMISSED_KEY_PREFIX } from "config/localStorage";
-import { isDelistingMarket } from "config/static/markets";
+import { DelistingSchedule, getDelistingSchedule, isDelistingMarket } from "config/static/markets";
 import { getMarketIndexName, getMarketPoolName } from "domain/synthetics/markets";
 import type { MarketInfo, MarketsInfoData } from "domain/synthetics/markets/types";
 import type { PositionsData } from "domain/synthetics/positions";
 import type { TokensData } from "domain/synthetics/tokens";
-import { DAY_MS } from "lib/dates";
+import { DAY_MS, formatDate } from "lib/dates";
 import { getByKey } from "lib/objects";
 
 export function getDelistingMarketLabel(marketInfo: MarketInfo): string {
@@ -22,17 +22,37 @@ export function joinMarketNames(names: string[]): string {
   return new Intl.ListFormat(i18n.locale || "en", { style: "long", type: "conjunction" }).format(names);
 }
 
-export function buildPositionsBodyText(marketNames: string[], positionCount: number): string {
+export function buildPositionsBodyText(marketNames: string[], positionCount: number, deadline?: number): string {
   const markets = joinMarketNames(marketNames);
   const verb = plural(marketNames.length, { one: "is", other: "are" });
   const positionNoun = plural(positionCount, { one: "position", other: "positions" });
+  if (deadline !== undefined) {
+    const date = formatDate(deadline, { timezone: "utc" });
+    return t`${markets} ${verb} being delisted. Close your existing ${positionNoun} by ${date}, as remaining positions may be auto-closed.`;
+  }
   return t`${markets} ${verb} being delisted. Close your existing ${positionNoun} as remaining positions may be auto-closed.`;
 }
 
-export function buildLiquidityBodyText(poolNames: string[]): string {
+export function buildLiquidityBodyText(poolNames: string[], deadline?: number): string {
   const pools = joinMarketNames(poolNames);
   const verb = plural(poolNames.length, { one: "is", other: "are" });
+  if (deadline !== undefined) {
+    const date = formatDate(deadline, { timezone: "utc" });
+    return t`${pools} ${verb} being delisted. Withdraw your liquidity by ${date}.`;
+  }
   return t`${pools} ${verb} being delisted. Withdraw your liquidity as deposits are no longer available, or move it into GLV to keep earning.`;
+}
+
+// The earliest deadline among the affected markets, so a user in several markets is never told a later date.
+export function getEarliestDeadline(
+  chainId: number,
+  marketAddresses: string[],
+  field: keyof DelistingSchedule
+): number | undefined {
+  const deadlines = marketAddresses
+    .map((address) => getDelistingSchedule(chainId, address)?.[field])
+    .filter((deadline): deadline is number => deadline !== undefined);
+  return deadlines.length > 0 ? Math.min(...deadlines) : undefined;
 }
 
 // A market disabled onchain can no longer be traded out of or withdrawn from, so it must drop out of the
@@ -90,6 +110,8 @@ export type DelistingExposure = {
   positionCount: number;
   liquidityMarkets: string[];
   liquidityNames: string[];
+  positionDeadline?: number;
+  liquidityDeadline?: number;
 };
 
 export function getDelistingExposure(params: {
@@ -119,6 +141,8 @@ export function getDelistingExposure(params: {
     positionCount,
     liquidityMarkets,
     liquidityNames: labelOf(liquidityMarkets),
+    positionDeadline: getEarliestDeadline(chainId, positionMarkets, "closePositionsBy"),
+    liquidityDeadline: getEarliestDeadline(chainId, liquidityMarkets, "withdrawLiquidityBy"),
   };
 }
 
@@ -178,7 +202,16 @@ export function getActiveDelistingAnnouncementsForExposure(
     now: number;
   }
 ): DelistingToast[] {
-  const { positionMarkets, positionNames, positionCount, liquidityMarkets, liquidityNames, now } = params;
+  const {
+    positionMarkets,
+    positionNames,
+    positionCount,
+    liquidityMarkets,
+    liquidityNames,
+    positionDeadline,
+    liquidityDeadline,
+    now,
+  } = params;
 
   const toShow: DelistingToast[] = [];
   const title = t`Market delistings`;
@@ -187,7 +220,7 @@ export function getActiveDelistingAnnouncementsForExposure(
     toShow.push({
       id: POSITIONS_TOAST_ID,
       title,
-      bodyText: buildPositionsBodyText(positionNames, positionCount),
+      bodyText: buildPositionsBodyText(positionNames, positionCount, positionDeadline),
       markets: positionMarkets,
       link: { text: t`Close positions`, href: "/trade" },
     });
@@ -197,7 +230,7 @@ export function getActiveDelistingAnnouncementsForExposure(
     toShow.push({
       id: LIQUIDITY_TOAST_ID,
       title,
-      bodyText: buildLiquidityBodyText(liquidityNames),
+      bodyText: buildLiquidityBodyText(liquidityNames, liquidityDeadline),
       markets: liquidityMarkets,
       link: { text: t`Manage liquidity`, href: "/pools" },
     });

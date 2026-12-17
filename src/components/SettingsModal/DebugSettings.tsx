@@ -15,9 +15,10 @@ import { SettingsSection } from "./shared";
 
 interface DebugSettingsProps {
   isSettingsVisible: boolean;
+  expressSupported: boolean;
 }
 
-export function DebugSettings({ isSettingsVisible }: DebugSettingsProps) {
+export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSettingsProps) {
   const settings = useSettings();
 
   return (
@@ -34,18 +35,24 @@ export function DebugSettings({ isSettingsVisible }: DebugSettingsProps) {
           <Trans>Show error boundary debug trigger</Trans>
         </ToggleSwitch>
 
-        <ToggleSwitch
-          isChecked={settings.shouldDisableValidationForTesting}
-          setIsChecked={settings.setShouldDisableValidationForTesting}
-        >
-          <Trans>Disable validation for testing</Trans>
-        </ToggleSwitch>
+        {expressSupported && (
+          <ToggleSwitch
+            isChecked={settings.shouldDisableValidationForTesting}
+            setIsChecked={settings.setShouldDisableValidationForTesting}
+          >
+            <Trans>Disable validation for testing</Trans>
+          </ToggleSwitch>
+        )}
 
         <ToggleSwitch
           isChecked={settings.shouldDisableShareModalPnlCheck}
           setIsChecked={settings.setShouldDisableShareModalPnlCheck}
         >
           <Trans>Disable share modal PnL check</Trans>
+        </ToggleSwitch>
+
+        <ToggleSwitch isChecked={settings.allowGlvOnlyGmDeposits} setIsChecked={settings.setAllowGlvOnlyGmDeposits}>
+          <Trans>Allow buying GM in GLV-only markets</Trans>
         </ToggleSwitch>
 
         <ToggleSwitch

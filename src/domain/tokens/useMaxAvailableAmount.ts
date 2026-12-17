@@ -71,20 +71,25 @@ export function getMaxAvailableTokenAmount({
   chainId,
   fromTokenAddress,
   fromTokenBalance,
+  additionalTokenBalance = 0n,
   feeToken,
   feeTokenAmount,
   fallbackFeeTokenAmount,
   reserveToken,
   isFeeEstimationFailed = false,
+  isFeeUpperBound = false,
 }: {
   chainId: ContractsChainId;
   fromTokenAddress: string | undefined;
   fromTokenBalance: bigint | undefined;
+  /** Reusable wrapped collateral cannot fund native fees. */
+  additionalTokenBalance?: bigint;
   feeToken: TokenData | undefined;
   feeTokenAmount: bigint | undefined;
   fallbackFeeTokenAmount: bigint | undefined;
   reserveToken: TokenData | undefined;
   isFeeEstimationFailed?: boolean;
+  isFeeUpperBound?: boolean;
 }): MaxAvailableTokenAmountDetails {
   if (fromTokenBalance === undefined) {
     return EMPTY_DETAILS;
@@ -100,9 +105,15 @@ export function getMaxAvailableTokenAmount({
       : { ...EMPTY_DETAILS, isFeeLoading: true };
   }
 
-  const feeHoldbackAmount = sameSourceFee ? applyValidMinimalBuffer(effectiveFee!) : 0n;
-  const isInsufficientForFee = sameSourceFee && fromTokenBalance <= feeHoldbackAmount;
-  const maxAvailableAmount = isInsufficientForFee ? 0n : fromTokenBalance - feeHoldbackAmount;
+  const feeHoldbackAmount = sameSourceFee
+    ? isFeeUpperBound
+      ? effectiveFee!
+      : applyValidMinimalBuffer(effectiveFee!)
+    : 0n;
+  const isInsufficientForFee =
+    sameSourceFee &&
+    (fromTokenBalance < feeHoldbackAmount || (fromTokenBalance === feeHoldbackAmount && additionalTokenBalance === 0n));
+  const maxAvailableAmount = isInsufficientForFee ? 0n : fromTokenBalance - feeHoldbackAmount + additionalTokenBalance;
 
   const feeUsd =
     feeToken !== undefined && effectiveFee !== undefined
@@ -326,6 +337,7 @@ export function getMaxActionsTooltips({
 export function useMaxAvailableAmount({
   fromToken,
   fromTokenBalance,
+  additionalTokenBalance = 0n,
   fromTokenAmount = 0n,
   isLoading = false,
   srcChainId,
@@ -334,10 +346,12 @@ export function useMaxAvailableAmount({
   fallbackFeeTokenAmount,
   reserveToken,
   isFeeEstimationFailed = false,
+  isFeeUpperBound = false,
   isGmxAccount = false,
 }: {
   fromToken: TokenData | undefined;
   fromTokenBalance: bigint | undefined;
+  additionalTokenBalance?: bigint;
   fromTokenAmount: bigint | undefined;
   isLoading?: boolean;
   srcChainId?: SourceChainId;
@@ -346,6 +360,7 @@ export function useMaxAvailableAmount({
   fallbackFeeTokenAmount?: bigint;
   reserveToken?: TokenData;
   isFeeEstimationFailed?: boolean;
+  isFeeUpperBound?: boolean;
   isGmxAccount?: boolean;
 }): {
   formattedBalance: string;
@@ -361,11 +376,13 @@ export function useMaxAvailableAmount({
     chainId,
     fromTokenAddress: fromToken?.address,
     fromTokenBalance,
+    additionalTokenBalance,
     feeToken,
     feeTokenAmount,
     fallbackFeeTokenAmount,
     reserveToken,
     isFeeEstimationFailed,
+    isFeeUpperBound,
   });
 
   if (fromToken === undefined || fromTokenBalance === undefined) {
@@ -405,7 +422,7 @@ export function useMaxAvailableAmount({
   const toInputDecimals = (amount: bigint) => adjustForDecimals(amount, decimals, fromToken.decimals);
   const selected = getMaxActionSelection({
     fromTokenAmount,
-    fromTokenBalance: toInputDecimals(fromTokenBalance),
+    fromTokenBalance: toInputDecimals(fromTokenBalance + additionalTokenBalance),
     maxAvailableAmount: toInputDecimals(maxAvailableAmount),
     keepGasAmount: keepGasAmount !== undefined ? toInputDecimals(keepGasAmount) : undefined,
   });

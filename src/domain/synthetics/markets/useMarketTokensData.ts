@@ -33,6 +33,7 @@ import { useMarkets } from "./useMarkets";
 import { getContractMarketPrices } from "./utils";
 
 type MarketTokensDataResult = {
+  error: Error | undefined;
   marketTokensData?: TokensData;
   progressiveMarketTokensData?: ProgressiveTokensData;
 };
@@ -69,8 +70,8 @@ export function useMarketTokensDataRequest(
 
   const isDataLoaded = tokensData && marketsAddresses?.length && isGlvTokensLoaded;
 
-  const { data: marketTokensData } = useMulticall(chainId, "useMarketTokensData", {
-    key: isDataLoaded && enabled ? [account, marketsAddresses.join("-")] : undefined,
+  const { data: marketTokensData, error } = useMulticall(chainId, "useMarketTokensData", {
+    key: isDataLoaded && enabled ? [account, marketsAddresses.join("-"), isDeposit] : undefined,
 
     refreshInterval: FREQUENT_MULTICALL_REFRESH_INTERVAL,
     clearUnusedKeys: true,
@@ -251,6 +252,7 @@ export function useMarketTokensDataRequest(
   }, [chainId, marketsData, marketTokensData]);
 
   return {
+    error,
     marketTokensData: updatedGmAndGlvMarketTokensData,
     progressiveMarketTokensData: updatedGmAndGlvMarketTokensData || progressiveMarketTokensData,
   };

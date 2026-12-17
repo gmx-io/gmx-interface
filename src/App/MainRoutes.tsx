@@ -7,6 +7,7 @@ import { ContractsChainId } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getNetworkFeatures } from "config/features";
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
+import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import { useChainId } from "lib/chains";
 import { AccountDashboard } from "pages/AccountDashboard/AccountDashboard";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
@@ -15,7 +16,6 @@ import BeginAccountTransfer from "pages/AccountTransfer/BeginAccountTransfer/Beg
 import CompleteAccountTransfer from "pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer";
 import { AccountsRouter } from "pages/Actions/ActionsRouter";
 import AnnouncementsPage from "pages/Announcements/Announcements";
-import DashboardV2 from "pages/Dashboard/DashboardV2";
 import { getBuyGmxDeepLinkUrl } from "pages/Earn/buyGmxDeepLink";
 import EarnAdditionalOpportunitiesPage from "pages/Earn/EarnAdditionalOpportunitiesPage";
 import EarnDiscoveryPage from "pages/Earn/EarnDiscoveryPage";
@@ -98,6 +98,13 @@ const LazyDecodeError = lazy(() =>
 const DecodeErrorPage = () => (
   <Suspense fallback={<Trans>Loading...</Trans>}>
     <LazyDecodeError />
+  </Suspense>
+);
+
+const LazyStatsPage = lazy(() => import("pages/Stats/StatsPage").then((module) => ({ default: module.StatsPage })));
+const StatsPage = () => (
+  <Suspense fallback={<Trans>Loading...</Trans>}>
+    <LazyStatsPage />
   </Suspense>
 );
 
@@ -200,9 +207,7 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
         <PriceImpactRebatesStatsPage />
       </Route>
       <Route exact path="/stats">
-        <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="stats">
-          <DashboardV2 />
-        </SyntheticsStateContextProvider>
+        <StatsPage />
       </Route>
       <Route exact path="/monitor">
         <SyntheticsStats />
@@ -244,7 +249,9 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/trade/:tradeType?">
         <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="trade">
-          <SyntheticsPage openSettings={openSettings} />
+          <EvmOrderTxnSenderProvider>
+            <SyntheticsPage openSettings={openSettings} />
+          </EvmOrderTxnSenderProvider>
         </SyntheticsStateContextProvider>
       </Route>
       <Route exact path="/jobs">

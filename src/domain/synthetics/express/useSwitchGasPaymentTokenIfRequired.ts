@@ -1,5 +1,6 @@
 import { t } from "@lingui/macro";
 import { useEffect } from "react";
+import { zeroAddress } from "viem";
 
 import { selectUnavailableGasPaymentTokenAddresses } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
@@ -14,6 +15,7 @@ import {
   selectSetGmxAccountGasPaymentTokenAddress,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import type { WalletTxnCostEstimate } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { getNeedTokenApprove, type TokensAllowanceData } from "domain/synthetics/tokens";
 import { convertToTokenAmount, convertToUsd, TokenData, TokensData } from "domain/tokens";
 import { applyMinimalBuffer } from "domain/tokens/useMaxAvailableAmount";
@@ -23,6 +25,7 @@ import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { getGasPaymentTokens } from "sdk/configs/express";
 import { getIsConfirmedOutOfGasPaymentTokenBalance } from "sdk/utils/express";
 
+import { type FeeBalancePayability, getFeeBalancePayability } from "./feeBalance";
 import { ExpressTxnParams, GasPaymentValidations } from "./types";
 
 const GAS_PAYMENT_TOKEN_SWITCHED_TOAST_ID = "gas-payment-token-switched";
@@ -83,6 +86,68 @@ export function findNextGasPaymentToken({
 
     return !tokensAllowanceData || !getNeedTokenApprove(tokensAllowanceData, tokenAddress, requiredAmount, EMPTY_ARRAY);
   });
+}
+
+/**
+ * Like `getFeeBalancePayability`, but the balance can still pay when another of its gas payment tokens covers
+ * the fee (the fee form switches to it) or when the saved token only lacks an approval.
+ * Without an estimate (the saved wallet token can't pay fees right now), any usable wallet gas token counts as paying,
+ * and otherwise the order goes as a Classic transaction that pays its execution fee and submission gas in the native token
+ */
+export function getFeeBalancePayabilityWithAnyGasToken({
+  chainId,
+  isGmxAccount,
+  expressParams,
+  tokensData,
+  payAmounts,
+  unavailableTokenAddresses,
+  classicExecutionFeeAmount,
+  classicTxnCost,
+}: {
+  chainId: number;
+  isGmxAccount: boolean;
+  expressParams: ExpressTxnParams | undefined;
+  tokensData: TokensData | undefined;
+  payAmounts: Record<string, bigint>;
+  unavailableTokenAddresses: string[];
+  classicExecutionFeeAmount: bigint | undefined;
+  /** the gas to submit the Classic transaction, paid on top of its execution fee */
+  classicTxnCost: WalletTxnCostEstimate | undefined;
+}): FeeBalancePayability {
+  if (!expressParams && !isGmxAccount) {
+    const walletBalances = getGasPaymentTokens(chainId)
+      .filter((tokenAddress) => !unavailableTokenAddresses.includes(tokenAddress))
+      .map((tokenAddress) => getByKey(tokensData, tokenAddress)?.walletBalance);
+
+    if (walletBalances.some((balance) => balance === undefined)) return "unknown";
+    if (walletBalances.some((balance) => (balance ?? 0n) > 0n)) return "can";
+
+    const nativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+    if (nativeBalance === undefined || classicExecutionFeeAmount === undefined) return "unknown";
+    if (nativeBalance < classicExecutionFeeAmount) return "cannot";
+    if (classicTxnCost === undefined) return "unknown";
+    if ("isInsufficientFunds" in classicTxnCost) return "cannot";
+
+    return nativeBalance >= classicExecutionFeeAmount + classicTxnCost.gasCost ? "can" : "cannot";
+  }
+
+  if (!expressParams || !getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)) {
+    return expressParams?.gasPaymentValidations.isGasPaymentTokenBalanceLoaded
+      ? "can"
+      : getFeeBalancePayability({ isGmxAccount, expressParams, tokensData });
+  }
+
+  const anotherGasPaymentToken = findNextGasPaymentToken({
+    chainId,
+    tokensData,
+    gasPaymentToken: expressParams.gasPaymentParams.gasPaymentToken,
+    gasPaymentTokenAmount: expressParams.gasPaymentParams.gasPaymentTokenAmount,
+    payAmounts,
+    isGmxAccount,
+    excludeTokenAddresses: unavailableTokenAddresses,
+  });
+
+  return anotherGasPaymentToken ? "can" : getFeeBalancePayability({ isGmxAccount, expressParams, tokensData });
 }
 
 export function findGasPaymentTokenWithPositiveBalance({

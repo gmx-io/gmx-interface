@@ -125,7 +125,7 @@ export function readRegressionEndpoints() {
 }
 
 export function readRegressionGlvs(chainId: 42161 | 43114) {
-  const { file, object } = readObject("src/config/markets.ts", "GLV_MARKETS");
+  const { file, object } = readObject("sdk/src/configs/markets.ts", "GLV_MARKETS");
   const chainName = chainId === 42161 ? "[ARBITRUM]" : "[AVALANCHE]";
   for (const chain of object.properties) {
     if (

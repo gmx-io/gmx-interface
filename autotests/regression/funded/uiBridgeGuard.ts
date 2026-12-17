@@ -32,8 +32,8 @@ export const bridgeReturnAmount = 2_000_000n;
 export function inspectUiBridgeDeposit(tx: UiTransaction, account: string, nativePrice: bigint) {
   assert.equal(getAddress(tx.to), basePool);
   const call = decodeFunctionData({ abi: IStargate, data: tx.data });
-  assert.equal(call.functionName, "sendToken");
-  if (call.functionName !== "sendToken") throw new Error("Expected Stargate deposit");
+  assert.equal(call.functionName, "send");
+  if (call.functionName !== "send") throw new Error("Expected Stargate deposit");
   const [send, fee, refund] = call.args;
   assert.equal(getAddress(refund), getAddress(account));
   assert.equal(fee.lzTokenFee, 0n);

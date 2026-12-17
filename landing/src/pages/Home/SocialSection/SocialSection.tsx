@@ -16,8 +16,12 @@ export function SocialSection() {
         value: shortFormat(6_100),
       },
       {
-        ...SOCIAL_MAP.Twitter,
+        ...SOCIAL_MAP.X,
         value: shortFormat(230_000),
+      },
+      {
+        ...SOCIAL_MAP.Telegram,
+        value: <Trans>Join</Trans>,
       },
       {
         ...SOCIAL_MAP.Substack,
@@ -46,17 +50,19 @@ export function SocialSection() {
           <div className="flex w-full flex-col-reverse items-center justify-between gap-36 border-t-1/2 border-slate-600 md:flex-row">
             <div className="flex flex-row flex-wrap gap-20 sm:gap-36">
               {links.map((link) => (
-                <div
+                <a
                   key={link.name}
-                  onClick={link.onClick}
-                  className="group flex cursor-pointer flex-col justify-center gap-4 py-0 sm:py-28"
+                  href={link.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex flex-col justify-center gap-4 py-0 sm:py-28"
                 >
                   <div className="leading-body-sm duration-180 flex w-full flex-row gap-4 text-14 -tracking-[0.448px] text-slate-500 transition-colors group-hover:text-blue-300">
                     <link.IconComponent className="size-20" />
                     <span className="duration-180 transition-transform group-hover:translate-x-4">{link.name}</span>
                   </div>
                   <div className="leading-heading-md text-[40px] font-medium -tracking-[1.2px]">{link.value}</div>
-                </div>
+                </a>
               ))}
             </div>
 

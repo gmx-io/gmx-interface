@@ -2,7 +2,7 @@ import { withRetry } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { CONTRACTS_CHAIN_IDS_DEV, isTestnetChain } from "configs/chains";
-import { MARKETS } from "configs/markets";
+import { GLV_MARKETS, MARKETS } from "configs/markets";
 import { getOracleKeeperUrl } from "configs/oracleKeeper";
 
 type KeeperMarket = {
@@ -53,5 +53,16 @@ describe("markets config", () => {
         expect(keeperMarket?.marketToken).toBe(marketAddress);
       });
     });
+  });
+});
+
+describe("listing dates", () => {
+  it("every market and GLV has a valid listing date", () => {
+    const invalid = [...Object.values(MARKETS), ...Object.values(GLV_MARKETS)]
+      .flatMap((configs) => Object.entries(configs))
+      .filter(([, config]) => Number.isNaN(config.listingDate.getTime()))
+      .map(([address]) => address);
+
+    expect(invalid).toEqual([]);
   });
 });

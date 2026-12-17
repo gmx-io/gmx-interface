@@ -63,7 +63,7 @@ import "./SyntheticsStats.scss";
 function Usd({ children }: { children: ReactNode }) {
   return (
     <>
-      <span className="numeric-affix">{USD_SYMBOL}</span>
+      {USD_SYMBOL}
       {children}
     </>
   );
@@ -315,7 +315,7 @@ export function SyntheticsStats() {
                           )}
                         />
                       </div>
-                      <div className="subtext">[{getMarketPoolName(market)}]</div>
+                      <div className="text-12 text-slate-100">[{getMarketPoolName(market)}]</div>
                     </div>
                   );
                 }

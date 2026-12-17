@@ -35,7 +35,7 @@ export function useMaxAutoCancelOrdersState({
     return positionOrders.filter((order) => order.autoCancel);
   }, [positionOrders]);
 
-  if (maxAutoCancelOrders === undefined || !isEnabledAutoCancel) {
+  if (maxAutoCancelOrders === undefined || maxAutoCancelOrders === 0n || !isEnabledAutoCancel) {
     return {
       warning: null,
       autoCancelOrdersLimit: 0,

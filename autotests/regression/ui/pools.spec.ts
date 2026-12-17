@@ -8,7 +8,7 @@ import { test } from "../fixtures/browser";
 import { readObject, readRegressionGlvs } from "../fixtures/deploymentConfig";
 import { displayedNumber } from "../fixtures/displayedNumber";
 import { configuredMarkets, marketLabel } from "../fixtures/marketConfig";
-import { watchMarketsApi } from "../fixtures/marketData";
+import { factor, watchMarketsApi } from "../fixtures/marketData";
 
 type ApyResponse = Record<"markets" | "glvs", Record<string, { baseApy: number }>>;
 
@@ -468,3 +468,30 @@ test("13.08 partial (Earn no longer lists pool APRs): only incentivized pools sh
   expect(bonusChecked, "no incentivized pool on the first page").toBeGreaterThan(0);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+test(
+  "2.30 partial (Stats shows end-of-day GM pool value for EVM and Solana, not per network): Pools TVL equals the pool values the app received",
+  { tag: "@avalanche" },
+  async ({ page, chainId }) => {
+    const api = watchMarketsApi(page, chainId);
+    await page.goto("/pools");
+    const tvl = page.getByText("TVL in vaults and pools", { exact: true }).locator("xpath=preceding-sibling::*[1]");
+    await expect(tvl).toHaveText(/\$\s*[\d,]{7,}/, { timeout: 45_000 });
+    await expect
+      .poll(async () => {
+        if (!api.config || !api.values) return false;
+        // The app sums only enabled markets from its own market config, not every market the API lists.
+        const configured = Object.keys(MARKETS[chainId as 42161]);
+        const enabled = new Set(
+          api.config
+            .filter((m) => !m.isDisabled && configured.includes(m.marketTokenAddress))
+            .map((m) => m.marketTokenAddress)
+        );
+        const expected = api.values
+          .filter((v) => enabled.has(v.marketTokenAddress))
+          .reduce((sum, v) => sum + factor(v.poolValueMax), 0);
+        return Math.abs(displayedNumber(await tvl.innerText()) / expected - 1) < 0.001;
+      })
+      .toBe(true);
+  }
+);

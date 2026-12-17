@@ -93,6 +93,7 @@ import useWallet from "lib/wallets/useWallet";
 import { getContract } from "sdk/configs/contracts";
 import { getGasPaymentTokens } from "sdk/configs/express";
 import { convertTokenAddress } from "sdk/configs/tokens";
+import type { SwapRouting } from "sdk/utils/swap/types";
 
 import { useMultichainMarketTokensBalancesRequest } from "components/GmxAccountModal/hooks";
 
@@ -106,7 +107,6 @@ export type SyntheticsPageType =
   | "pools"
   | "leaderboard"
   | "competitions"
-  | "stats"
   | "earn"
   | "buy"
   | "home"
@@ -178,6 +178,8 @@ export type SyntheticsState = {
     usdgBoostAprResult: UsdgBoostAprResult;
 
     chartDataProvider?: ChartDataProvider;
+    // Set only by the Solana state: its markets are not in the SDK's prebuilt swap routes.
+    swapRouting?: SwapRouting;
   };
   claims: {
     accruedPositionPriceImpactFees: RebateInfoItem[];
@@ -317,6 +319,7 @@ export function SyntheticsStateContextProvider({
     isLoading,
     positionsInfoData,
     error: positionsInfoError,
+    failedDataSource: positionsInfoFailedDataSource,
     dataSource: positionsInfoDataSource,
   } = usePositionsInfoRequest(chainId, {
     account,
@@ -325,6 +328,7 @@ export function SyntheticsStateContextProvider({
     marketsInfoData: marketsInfo.marketsInfoData,
     skipLocalReferralCode,
     tokensData: tokensDataResult.tokensData,
+    proDiscountFactor,
   });
 
   const ordersInfo = useOrdersInfoRequest(chainId, {
@@ -335,6 +339,7 @@ export function SyntheticsStateContextProvider({
 
   const tradeboxState = useTradeboxState(chainId, isTradePage, {
     networkId,
+    walletAccount,
     marketsInfoData: marketsInfo.marketsInfoData,
     marketsData: markets.marketsData,
     tokensData: tokensDataResult.tokensData,
@@ -344,7 +349,12 @@ export function SyntheticsStateContextProvider({
     jitLiquidityMap: jitLiquidityData.jitLiquidityMap,
   });
 
-  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData);
+  const orderEditor = useOrderEditorState(ordersInfo.ordersInfoData, {
+    viewedAccount: account,
+    walletAccount,
+    networkId,
+    srcChainId,
+  });
 
   const timePerios = useMemo(() => getTimePeriodsInSeconds(), []);
 
@@ -408,6 +418,7 @@ export function SyntheticsStateContextProvider({
     positionsInfoData,
     positionsInfoDataSource,
     positionsInfoError,
+    positionsInfoFailedDataSource,
     isCandlesLoaded,
     pageType,
   });

@@ -42,6 +42,7 @@ export function ClaimModal(props: {
   setPendingTxns: SetPendingTransactions;
   totalGmxRewards: bigint | undefined;
   stakingGmxRewards: bigint | undefined;
+  orphanVesterRewards: bigint | undefined;
   gmxVesterRewards: bigint | undefined;
   glpVesterRewards: bigint | undefined;
   totalEsGmxRewards: bigint | undefined;
@@ -60,6 +61,7 @@ export function ClaimModal(props: {
     setPendingTxns,
     totalGmxRewards,
     stakingGmxRewards,
+    orphanVesterRewards,
     gmxVesterRewards,
     glpVesterRewards,
     totalEsGmxRewards,
@@ -208,6 +210,7 @@ export function ClaimModal(props: {
         getIsRewardRouterClaimNeeded({
           shouldClaimGmx: shouldClaimGmxRewards,
           stakingGmxRewards: stakingGmxRewards ?? 0n,
+          orphanVesterRewards: orphanVesterRewards ?? 0n,
           shouldClaimEsGmx: shouldClaimEsGmxRewards,
           esGmxRewards: totalEsGmxRewards ?? 0n,
           shouldClaimNativeToken,
@@ -302,6 +305,7 @@ export function ClaimModal(props: {
     onClaimSuccess,
     totalGmxRewards,
     stakingGmxRewards,
+    orphanVesterRewards,
     gmxVesterRewards,
     glpVesterRewards,
     totalEsGmxRewards,

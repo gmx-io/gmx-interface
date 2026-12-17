@@ -15,7 +15,7 @@ const candidateFiles = {
     throw new Error("Candidate code must not execute");
     const INDEXER_URLS = { [ARBITRUM]: { subsquid: "https://example.com/deployed:prod/api/graphql", syntheticsStats: "https://example.com/deployed-gm" } };
   `,
-  "src/config/markets.ts": `
+  "sdk/src/configs/markets.ts": `
     export const GLV_MARKETS = {
       [ARBITRUM]: { "0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9": {} },
       [AVALANCHE]: { "0x901eE57f7118A7be56ac079cbCDa7F22663A3874": {} }
@@ -88,7 +88,7 @@ test("discovery reads the deployed checkout configuration without executing its 
         hrefs: [],
       },
     ]);
-    writeFileSync(join(root, "src/config/markets.ts"), "const UNKNOWN_CONFIG = {};");
+    writeFileSync(join(root, "sdk/src/configs/markets.ts"), "const UNKNOWN_CONFIG = {};");
     assert.throws(() => readRegressionGlvs(42161), /Missing GLV_MARKETS/);
   } finally {
     if (previousRoot === undefined) delete process.env.REGRESSION_CANDIDATE_ROOT;

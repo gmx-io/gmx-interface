@@ -105,7 +105,7 @@ export async function createGlvWithdrawalTxn({
         method: "simulateExecuteLatestGlvWithdrawal",
         errorTitle: t`Withdrawal error`,
         value: wntAmount,
-        swapPricingType: SwapPricingType.Swap,
+        swapPricingType: SwapPricingType.Withdrawal,
         metricId: metricId,
         blockTimestampData: blockTimestampData,
         preCalls: walletCallsBatch?.calls,

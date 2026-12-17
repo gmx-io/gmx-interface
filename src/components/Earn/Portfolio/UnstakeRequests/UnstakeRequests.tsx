@@ -4,7 +4,8 @@ import { useCallback, useState } from "react";
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import { getRewardRouterContract } from "domain/stake/rewardRouter";
 import { sendStakingActionMetric } from "domain/stake/sendStakingActionMetric";
-import { getReservedForVestingAmount, getUnstakeRequestStatus } from "domain/stake/unstakeRequests";
+import { getUnstakeRequestStatus } from "domain/stake/unstakeRequests";
+import { useReservedForVestingAmount } from "domain/stake/useReservedForVestingAmount";
 import { useSbfGmxBalance } from "domain/stake/useSbfGmxBalance";
 import { useUnstakeRequests } from "domain/stake/useUnstakeRequests";
 import { useChainId } from "lib/chains";
@@ -27,6 +28,11 @@ export function UnstakeRequests({ processedData }: { processedData: StakingProce
   const { setPendingTxns } = usePendingTxns();
   const { unstakeRequestsData } = useUnstakeRequests(chainId, account);
   const sbfGmxBalance = useSbfGmxBalance(chainId, account);
+  const reservedAmount = useReservedForVestingAmount(
+    chainId,
+    account,
+    (processedData?.gmxInStakedGmx ?? 0n) + (processedData?.esGmxInStakedGmx ?? 0n)
+  );
   const [cancellingRequestKey, setCancellingRequestKey] = useState<string>();
   const [isWithdrawModalVisible, setIsWithdrawModalVisible] = useState(false);
 
@@ -137,10 +143,7 @@ export function UnstakeRequests({ processedData }: { processedData: StakingProce
         gmxInStakedGmx={gmxInStakedGmx}
         esGmxInStakedGmx={esGmxInStakedGmx}
         sbfGmxBalance={sbfGmxBalance}
-        reservedAmount={getReservedForVestingAmount({
-          stakedAmount: gmxInStakedGmx + esGmxInStakedGmx,
-          sbfGmxBalance,
-        })}
+        reservedAmount={reservedAmount}
         setPendingTxns={setPendingTxns}
       />
     </section>
