@@ -129,7 +129,11 @@ export function TradeHistory(p: Props) {
       if (!lifecycle) throw new Error("Solana position lifecycle unavailable");
       return lifecycle;
     },
-    { revalidateOnFocus: false, shouldRetryOnError: false }
+    {
+      revalidateOnFocus: false,
+      shouldRetryOnError: false,
+      refreshInterval: solanaAnchor && "tradeId" in solanaAnchor ? 0 : undefined,
+    }
   );
   const gmsolPositionLifecycle = isSolana && solanaAnchor && !incomingPosition ? solanaLifecycle.data : undefined;
   const hasSolanaSelection = Boolean(isSolana && (incomingPosition || solanaAnchor));
@@ -222,7 +226,7 @@ export function TradeHistory(p: Props) {
       const { fetchGmsolTradeSignatures } = await import("domain/gmsol/tradeHistory/fetchGmsolTradeSignatures");
       return fetchGmsolTradeSignatures(ids);
     },
-    { revalidateOnFocus: false, shouldRetryOnError: false }
+    { errorRetryCount: 2 }
   );
   usePrefetchTradeHistory(isSolana && !isRestoringWallet, currentPage, pageCount, history);
 
@@ -448,7 +452,7 @@ export function TradeHistory(p: Props) {
                 <TradeHistoryRow
                   key={tradeAction.id}
                   tradeAction={tradeAction}
-                  transactionHash={solanaSignatures?.get(tradeAction.id) ?? tradeAction.transactionHash}
+                  transactionHash={solanaSignatures?.[tradeAction.id] ?? tradeAction.transactionHash}
                   minCollateralUsd={isSolana ? 0n : minCollateralUsd!}
                   isSolanaExecution={isSolana}
                   showDebugValues={showDebugValues}
@@ -460,7 +464,7 @@ export function TradeHistory(p: Props) {
             )}
           </tbody>
         </table>
-        {isEmpty && (historyError || (isPartial && !canLoadMore)) && (
+        {isEmpty && historyError && (
           <EmptyTableContent
             isLoading={false}
             isEmpty={isEmpty}
@@ -479,11 +483,15 @@ export function TradeHistory(p: Props) {
         )}
       </TableScrollFadeContainer>
 
-      {isSolana && historyError && (
+      {isSolana && (historyError || isPartial) && (
         <div className="flex items-center justify-center gap-8 px-8 pt-8 text-typography-secondary">
-          {!isEmpty && (
+          {(!isEmpty || !historyError) && (
             <span role="status">
-              <Trans>Failed to load trade history</Trans>
+              {historyError ? (
+                <Trans>Failed to load trade history</Trans>
+              ) : (
+                <Trans>Some trade history is unavailable</Trans>
+              )}
             </span>
           )}
           {retryHistory && (

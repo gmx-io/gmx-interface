@@ -18,7 +18,7 @@ type Props = {
   Structure: ComponentType;
 };
 
-export function TableSkeletonTheme({ children }: PropsWithChildren) {
+function TableSkeletonTheme({ children }: PropsWithChildren) {
   return (
     <SkeletonTheme baseColor="#B4BBFF1A" highlightColor="#B4BBFF1A">
       {children}

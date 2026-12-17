@@ -4,7 +4,6 @@ import { TableTd, TableTr } from "components/Table/Table";
 
 type Props = {
   withTimestamp?: boolean;
-  hideActions?: boolean;
 };
 
 export default function TradesHistorySkeletonStructure(props: Props) {
@@ -30,13 +29,11 @@ export default function TradesHistorySkeletonStructure(props: Props) {
       <TableTd>
         <Skeleton width={60} />
       </TableTd>
-      {!props.hideActions && (
-        <TableTd>
-          <div className="flex justify-end">
-            <Skeleton width={96} />
-          </div>
-        </TableTd>
-      )}
+      <TableTd>
+        <div className="flex justify-end">
+          <Skeleton width={96} />
+        </div>
+      </TableTd>
     </TableTr>
   );
 }

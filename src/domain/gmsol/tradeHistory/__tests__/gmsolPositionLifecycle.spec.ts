@@ -50,9 +50,31 @@ describe("fetchGmsolPositionLifecycle", () => {
     ).toBeUndefined();
   });
 
+  it("resolves the clicked revision even after the index has advanced", async () => {
+    const postJson = vi
+      .fn()
+      .mockImplementationOnce((_path, { variables }) => ({
+        data: {
+          matches:
+            variables.tradeId === "4" && variables.slot === "90"
+              ? [{ id: "30", afterSizeInUsd: "100", afterTradeId: "4", afterUpdatedAtSlot: "90" }]
+              : [{ id: "31", afterSizeInUsd: "100", afterTradeId: "4", afterUpdatedAtSlot: "91" }],
+        },
+      }))
+      .mockResolvedValueOnce({ data: { opening: [{ id: "25" }], previousClose: [], close: [], nextOpening: [] } });
+
+    expect(
+      await fetchGmsolPositionLifecycle(owner, { positionKey, tradeId: 4n, updatedAtSlot: 90n }, { postJson } as Pick<
+        IHttp,
+        "postJson"
+      >)
+    ).toEqual({ positionKey, openingId: "25", endId: "30" });
+    expect(postJson.mock.calls[0][1].query).toContain("afterTradeId_eq: $tradeId, afterUpdatedAtSlot_eq: $slot");
+  });
+
   it("does not use a stale current position revision", async () => {
     const postJson = vi.fn().mockResolvedValueOnce({
-      data: { latest: [{ id: "30", afterSizeInUsd: "100", afterTradeId: "4", afterUpdatedAtSlot: "89" }] },
+      data: { matches: [{ id: "30", afterSizeInUsd: "100", afterTradeId: "4", afterUpdatedAtSlot: "89" }] },
     });
     expect(
       await fetchGmsolPositionLifecycle(owner, { positionKey, tradeId: 4n, updatedAtSlot: 90n }, { postJson } as Pick<

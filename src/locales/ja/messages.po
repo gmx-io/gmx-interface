@@ -15487,10 +15487,6 @@ msgstr "{orderText}の更新に失敗しました"
 msgid "Success"
 msgstr "成功"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Load more trades"
-msgstr "取引をさらに読み込む"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "証拠金の純増減"
@@ -15499,3 +15495,7 @@ msgstr "証拠金の純増減"
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Auto-Deleveraging"
 msgstr "自動デレバレッジ"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Some trade history is unavailable"
+msgstr ""
