@@ -174,6 +174,11 @@ export function getWrappedSlides(document: Pick<WrappedDocument, "cards" | "gmxY
   return slides;
 }
 
+/** Without cards the page has only its "no trades" view to show */
+export function getHasWrappedCards(document: WrappedDocument) {
+  return document.isTrader && getWrappedSlides(document).length > 0;
+}
+
 /** The option of card 5 the win rate falls in: the last lower bound it reaches */
 export function getWinRateOptionIndex(winRate: WrappedCards["winRate"]): number | undefined {
   const { winRateBps, guessOptionsBps } = winRate;

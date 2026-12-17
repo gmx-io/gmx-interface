@@ -1,56 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory, useLocation } from "react-router-dom";
 
-import { isSolanaNetwork } from "config/chains";
-import { isDevelopment } from "config/env";
-import { DEBUG_WRAPPED_FIXTURE_KEY } from "config/localStorage";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useUserReferralCode } from "domain/referrals/hooks";
 import { getProtocolReferralCodeType } from "domain/referrals/utils/referralCode";
 import { useWrappedDocument } from "domain/wrapped/useWrappedDocument";
 import { useWrappedGmxAllTime } from "domain/wrapped/useWrappedGmxAllTime";
 import { useWrappedSharerReferralCode } from "domain/wrapped/useWrappedSharerReferralCode";
+import { useWrappedWallet } from "domain/wrapped/useWrappedWallet";
 import { getIsWrappedSharedLink, parseWrappedSharedLink } from "domain/wrapped/wrappedShareLink";
-import { getWrappedSlides, WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
+import { getHasWrappedCards, getWrappedSlides, WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useChainId } from "lib/chains";
-import { useLocalStorageSerializeKey } from "lib/localStorage";
-import { useSolanaWalletSession } from "lib/wallets/solanaWalletSession";
-import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
-import useWallet from "lib/wallets/useWallet";
 
 import { WrappedStory, type WrappedScreen } from "components/Wrapped/WrappedStory";
-
-const SAMPLE_ADDRESS = "0x0000000000000000000000000000000000000001";
 
 export function WrappedPage() {
   const history = useHistory();
   const { search } = useLocation();
-  const { chainId, networkId } = useChainId();
-  const { account } = useWallet();
-  const solanaWallet = useSolanaWalletSession();
-  const isWalletInitializing = useIsWalletInitializing();
+  const { chainId } = useChainId();
   const { openConnectModal } = useConnectModal();
   const [startedAddress, setStartedAddress] = useState<string>();
-  const [isFixtureSetting] = useLocalStorageSerializeKey(DEBUG_WRAPPED_FIXTURE_KEY, false);
   // a friend's link opens on who shared it; the dare or "See my Wrapped" leaves that page for good
   const sharedLink = useRef(parseWrappedSharedLink(search)).current;
   const [isSharedDismissed, setIsSharedDismissed] = useState(false);
   const [isDareWaitingForWallet, setIsDareWaitingForWallet] = useState(false);
 
-  // dev-only ways to see the story without a trading wallet
-  const isFixture = isDevelopment() && Boolean(isFixtureSetting);
-  const isSample = !isFixture && isDevelopment() && new URLSearchParams(search).get("sample") === "1";
-  const isSolana = isSolanaNetwork(networkId);
-  const walletAddress = isSolana ? solanaWallet.address : account;
-  const address = isFixture || isSample ? SAMPLE_ADDRESS : walletAddress;
-  const isWalletRestoring = !address && (isSolana ? solanaWallet.isRestoring : isWalletInitializing);
+  const { address, evmAccount, isSolana, isWalletRestoring, isFixture, isSample } = useWrappedWallet();
   // another wallet gets its own intro and story, not the previous wallet's card and guesses
   const isStarted = address !== undefined && startedAddress === address;
 
   const { document, error, isLoading, isValidating, mutate } = useWrappedDocument({ address, isSample, isFixture });
   const slides = useMemo(() => (document ? getWrappedSlides(document) : []), [document]);
   const gmxAllTime = useWrappedGmxAllTime();
-  const evmAccount = isSolana ? undefined : account;
   // the code attached on-chain, or the stored ?ref= code once its owner is confirmed; Solana has no referral codes
   const { userReferralCodeString, attachedOnChain } = useUserReferralCode(chainId, evmAccount);
   // GMX assigns protocol codes (DIRECT_GMX_DISCOUNT_10): nobody can enter or share one
@@ -94,7 +75,7 @@ export function WrappedPage() {
     screen = "error";
   } else if (isLoading || !document || (error && isValidating)) {
     screen = "loading";
-  } else if (!document.isTrader || !document.cards || slides.length === 0) {
+  } else if (!getHasWrappedCards(document)) {
     screen = "noTrades";
   } else {
     screen = "story";

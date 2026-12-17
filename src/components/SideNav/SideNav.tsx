@@ -8,7 +8,7 @@ import { getNetworkFeatures } from "config/features";
 import { WRAPPED_MENU_ITEM_CLICKED_KEY, WRAPPED_MENU_ITEM_INTRO_SEEN_KEY } from "config/localStorage";
 import { useTheme } from "context/ThemeContext/ThemeContext";
 import { useMegaethPointsActive } from "domain/synthetics/common/useMegaethPointsActive";
-import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
+import { useWrappedInvite } from "domain/wrapped/useWrappedInvite";
 import { sendWrappedAction } from "domain/wrapped/wrappedAnalytics";
 import { WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useChainId } from "lib/chains";
@@ -195,7 +195,7 @@ export function MenuSection({
   const { networkId } = useChainId();
   const showEvmPages = getNetworkFeatures(networkId).evmOnlyPages;
   const isMegaethPointsActive = useMegaethPointsActive();
-  const { isEnabled: isWrappedEnabled } = useWrappedAvailability();
+  const { isShown: isWrappedShown } = useWrappedInvite();
 
   const withMegaethSparkle = (label: string) =>
     isMegaethPointsActive ? (
@@ -236,7 +236,7 @@ export function MenuSection({
       key: "announcements",
       to: "/announcements",
     },
-    ...(isWrappedEnabled
+    ...(isWrappedShown
       ? [
           {
             icon: <GiftIcon className="size-20" />,

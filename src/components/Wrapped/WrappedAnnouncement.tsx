@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { useLocation } from "react-router-dom";
 
 import { WRAPPED_ANNOUNCEMENT_DISMISSED_KEY } from "config/localStorage";
-import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
+import { useWrappedInvite } from "domain/wrapped/useWrappedInvite";
 import { sendWrappedAction } from "domain/wrapped/wrappedAnalytics";
 import { WRAPPED_YEAR } from "domain/wrapped/wrappedStory";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
@@ -20,13 +20,13 @@ const OPEN_WRAPPED_LINK = {
 
 export function useWrappedAnnouncement() {
   const { pathname } = useLocation();
-  const { isEnabled, isPending } = useWrappedAvailability();
+  const { isShown, isPending } = useWrappedInvite();
   const [isDismissed, setIsDismissed] = useLocalStorageSerializeKey(WRAPPED_ANNOUNCEMENT_DISMISSED_KEY, false);
   const dismiss = useCallback(() => setIsDismissed(true), [setIsDismissed]);
 
   return {
     isLoading: isPending && !isDismissed,
-    isVisible: isEnabled && !isDismissed && pathname.startsWith("/trade"),
+    isVisible: isShown && !isDismissed && pathname.startsWith("/trade"),
     dismiss,
   };
 }
