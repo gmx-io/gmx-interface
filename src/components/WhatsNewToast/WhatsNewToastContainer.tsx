@@ -77,12 +77,13 @@ function EvmAnnouncementToasts({
 
   const isAnySourceLoading =
     isWalletInitializing ||
-    isWrappedLoading ||
     delisting.isLoading ||
     closingPools.isLoading ||
     closingPoolsLp.isLoading ||
     whatsNew.isLoading;
-  const isInitialLoadSettled = useSettled(!isAnySourceLoading, INITIAL_LOAD_MAX_WAIT_MS);
+  // the notices about the user's funds rank above the Wrapped banner, so they don't wait for it
+  const isFundsNoticeSettled = useSettled(!isAnySourceLoading, INITIAL_LOAD_MAX_WAIT_MS);
+  const isInitialLoadSettled = useSettled(!isAnySourceLoading && !isWrappedLoading, INITIAL_LOAD_MAX_WAIT_MS);
 
   const outageWarnings: TopRightMessage[] = uiFlagEvents.filter(isOutageWarning).map(toUiFlagEventMessage);
   const isOutageWarningReady = !isUiFlagsLoading && outageWarnings.length > 0;
@@ -127,7 +128,7 @@ function EvmAnnouncementToasts({
       : [];
 
   const message =
-    isInitialLoadSettled || isOutageWarningReady
+    isInitialLoadSettled || isOutageWarningReady || (isFundsNoticeSettled && fundsNotices.length > 0)
       ? [...outageWarnings, ...fundsNotices, ...targetedMessages, ...appHints, ...whatsNewMessages][0]
       : undefined;
 

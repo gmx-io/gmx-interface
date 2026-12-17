@@ -22,11 +22,12 @@ export function useWrappedAnnouncement() {
   const { pathname } = useLocation();
   const { isShown, isPending } = useWrappedInvite();
   const [isDismissed, setIsDismissed] = useLocalStorageSerializeKey(WRAPPED_ANNOUNCEMENT_DISMISSED_KEY, false);
+  const isAllowed = !isDismissed && pathname.startsWith("/trade");
   const dismiss = useCallback(() => setIsDismissed(true), [setIsDismissed]);
 
   return {
-    isLoading: isPending && !isDismissed,
-    isVisible: isShown && !isDismissed && pathname.startsWith("/trade"),
+    isLoading: isPending && isAllowed,
+    isVisible: isShown && isAllowed,
     dismiss,
   };
 }

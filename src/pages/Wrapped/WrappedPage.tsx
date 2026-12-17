@@ -42,26 +42,31 @@ export function WrappedPage() {
   const walletSharerReferralCode = attachedOnChain ? undefined : referralCode;
   const sharerReferralCode = evmAccount ? walletSharerReferralCode : isSolana ? undefined : storedReferralCode;
 
+  const handleStart = useCallback(() => {
+    setStartedAddress(address);
+    // the menu item's check may have failed long before the story is opened
+    if (error) void mutate();
+  }, [address, error, mutate]);
+
   useEffect(() => {
     if (isDareWaitingForWallet && address) {
       setIsDareWaitingForWallet(false);
       setIsSharedDismissed(true);
-      setStartedAddress(address);
+      handleStart();
     }
-  }, [address, isDareWaitingForWallet]);
+  }, [address, handleStart, isDareWaitingForWallet]);
 
   const handleClose = useCallback(() => history.push("/trade"), [history]);
   const handleConnect = useCallback(() => openConnectModal?.(), [openConnectModal]);
-  const handleStart = useCallback(() => setStartedAddress(address), [address]);
   const handleDare = useCallback(() => {
     if (address) {
       setIsSharedDismissed(true);
-      setStartedAddress(address);
+      handleStart();
       return;
     }
     setIsDareWaitingForWallet(true);
     openConnectModal?.();
-  }, [address, openConnectModal]);
+  }, [address, handleStart, openConnectModal]);
   const handleRetry = useCallback(() => void mutate(), [mutate]);
 
   let screen: WrappedScreen;

@@ -4,10 +4,9 @@ import useSWR from "swr";
 import { type ContractsChainId, isSolanaNetwork } from "config/chains";
 import { useChainId } from "lib/chains";
 import { getOracleKeeperFetcher } from "lib/oracleKeeperFetcher";
-import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
-import { getUiFlagsKey } from "./arbitrumUiFlags";
 import { UiFlags, confirmRelayControlFlags, persistApiFlags, readPersistedUiFlags } from "./uiFlags";
+import { getUiFlagsKey, UI_FLAGS_SWR_OPTIONS } from "./uiFlagsSwr";
 
 export * from "./uiFlags";
 
@@ -30,7 +29,7 @@ export function useUiFlagsRequest(overrideChainId?: ContractsChainId) {
       return result;
     },
     {
-      refreshInterval: CONFIG_UPDATE_INTERVAL,
+      ...UI_FLAGS_SWR_OPTIONS,
       fallbackData,
     }
   );

@@ -1,5 +1,5 @@
 import once from "lodash/once";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
 import { WRAPPED_UTM_SOURCE } from "lib/shareImage";
@@ -23,19 +23,18 @@ export function getWrappedVisitData(location: Pick<Location, "pathname" | "searc
 
 // read on the first render, as the app drops ?ref= and redirects /wrapped before effects run, and kept for the page
 // load, as a network switch mounts the app again
-const getLandingVisit = once(() => getWrappedVisitData(window.location));
+const getLandingVisit = once(() => ({ data: getWrappedVisitData(window.location), isSent: false }));
 
 export function useWrappedVisitEvent() {
   const visit = getLandingVisit();
   const { isConfirmed } = useWrappedAvailability();
-  const isSent = useRef(false);
 
   useEffect(() => {
-    if (!visit || !isConfirmed || isSent.current) return;
+    if (!visit.data || !isConfirmed || visit.isSent) return;
 
-    isSent.current = true;
+    visit.isSent = true;
     userAnalytics
-      .pushEvent<WrappedActionEvent>({ event: "wrapped2026Action", data: visit }, { onlyOncePerSession: true })
+      .pushEvent<WrappedActionEvent>({ event: "wrapped2026Action", data: visit.data }, { onlyOncePerSession: true })
       .catch(() => undefined);
   }, [isConfirmed, visit]);
 }

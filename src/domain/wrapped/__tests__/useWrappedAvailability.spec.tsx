@@ -120,7 +120,7 @@ describe("useWrappedAvailability", () => {
     expect(result.current).toEqual(ON);
   });
 
-  it("survives a network switch, a failed and a hung poll, and goes off with the next answer", async () => {
+  it("survives a network switch and an hour of failed and hung polls, and goes off with the next answer", async () => {
     vi.useFakeTimers();
     vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
       const controller = new AbortController();
@@ -145,9 +145,12 @@ describe("useWrappedAvailability", () => {
     expect(result.current).toEqual(ON);
     await act(() => vi.advanceTimersByTimeAsync(11_000));
 
-    for (const failure of ["error body", "never"] as const) {
+    for (const [failure, ms] of [
+      ["error body", 61_000],
+      ["never", 60 * 60_000],
+    ] as const) {
       arbitrum = failure;
-      await act(() => vi.advanceTimersByTimeAsync(61_000));
+      await act(() => vi.advanceTimersByTimeAsync(ms));
       expect(result.current).toEqual(ON);
     }
 

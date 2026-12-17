@@ -3,10 +3,10 @@ import useSWR from "swr";
 
 import { ARBITRUM } from "config/chains";
 import { useChainId } from "lib/chains";
-import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
-import { getUiFlagsKey, requestArbitrumUiFlags } from "./arbitrumUiFlags";
+import { requestArbitrumUiFlags } from "./arbitrumUiFlags";
 import { readPersistedUiFlags, type UiFlags } from "./uiFlags";
+import { getUiFlagsKey, UI_FLAGS_SWR_OPTIONS } from "./uiFlagsSwr";
 import { useUiFlagsRequest } from "./useUiFlagsRequest";
 
 /** The Arbitrum keeper's flags whatever network is selected, for a feature that one flag switches everywhere */
@@ -24,7 +24,7 @@ export function useArbitrumUiFlagsRequest() {
   const { data: uiFlags, error } = useSWR<UiFlags>(
     isArbitrumSelected ? null : getUiFlagsKey(ARBITRUM),
     requestArbitrumUiFlags,
-    { refreshInterval: CONFIG_UPDATE_INTERVAL, fallbackData }
+    { ...UI_FLAGS_SWR_OPTIONS, fallbackData }
   );
 
   if (isArbitrumSelected) return selectedChainRequest;

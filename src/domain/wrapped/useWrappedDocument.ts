@@ -6,10 +6,11 @@ import { HttpClient } from "sdk/utils/http/http";
 import type { WrappedDocument } from "./types";
 import { parseWrappedDocument } from "./wrappedDocument";
 
-// A document changes at most once a day and the story is read once: no polling, focus or retry refetches
+// A document changes at most once a day and the story is read once: no polling, focus, reconnect or retry refetches
 const WRAPPED_SWR_OPTIONS = {
   refreshInterval: 0,
   revalidateOnFocus: false,
+  revalidateOnReconnect: false,
   revalidateIfStale: false,
   shouldRetryOnError: false,
 };
