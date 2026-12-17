@@ -469,8 +469,8 @@ export function TradeHistoryRow({
         })}
       >
         <TableTd>
-          <div className="flex">
-            <div className="flex items-center gap-4">
+          <div className="flex min-w-0">
+            <div className="flex min-w-0 items-center gap-4">
               {msg.actionComment ? (
                 <StandardTooltip
                   className={cx("TradeHistoryRow-action-handle")}
@@ -490,7 +490,7 @@ export function TradeHistoryRow({
                 </span>
               )}
               <ExternalLink
-                className="TradeHistoryRow-external-link size-12"
+                className="TradeHistoryRow-external-link size-12 shrink-0"
                 href={`${getExplorerUrl(chainId)}tx/${tradeAction.transactionHash}`}
               >
                 <NewLinkIconThin />
