@@ -277,8 +277,54 @@
     </div>
     <main id="app-loading" role="status" hidden>
       <p id="app-loading-message">Something went wrong</p>
-      <button type="button" onclick="window.location.reload()">Reload page</button>
+      <button type="button" onclick="window.__refetchBrokenAssets().then(() => window.location.reload())">
+        Reload page
+      </button>
     </main>
+    <script>
+      // While a deploy rolls out, a missing /assets file is answered with the page's HTML. The browser may cache that
+      // answer for hours, and a plain reload reads it again, so it is refetched past the cache first. An error names
+      // only the imported module, not a broken file inside its imports, so every file the page requested is checked.
+      (function () {
+        var REFETCH_TIMEOUT_MS = 5000;
+        var assetUrls = new Set();
+        var collectAssetUrls = function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.name.indexOf(location.origin + "/assets/") === 0 && /\.(js|css)$/.test(entry.name)) {
+              assetUrls.add(entry.name);
+            }
+          });
+        };
+        var observer;
+        try {
+          // performance.getEntriesByType stops at 250 entries, which a long session passes
+          observer = new PerformanceObserver(function (list) {
+            collectAssetUrls(list.getEntries());
+          });
+          observer.observe({ type: "resource", buffered: true });
+        } catch (e) {}
+
+        window.__refetchBrokenAssets = function () {
+          if (observer) collectAssetUrls(observer.takeRecords());
+          var refetches = Array.from(assetUrls, function (url) {
+            // Healthy files are read from the cache, so only the broken ones use the network
+            return fetch(url, { cache: "force-cache" })
+              .then(function (res) {
+                var isHtml = String(res.headers.get("content-type")).indexOf("text/html") !== -1;
+                if (res.ok && !isHtml) return undefined;
+                return fetch(url, { cache: "reload" }).then(function (freshRes) {
+                  return freshRes.arrayBuffer();
+                });
+              })
+              .catch(function () {});
+          });
+          var timeout = new Promise(function (resolve) {
+            setTimeout(resolve, REFETCH_TIMEOUT_MS);
+          });
+          return Promise.race([Promise.all(refetches), timeout]);
+        };
+      })();
+    </script>
     <script>
       // Reports a failed start straight to the keeper, for when the app's metrics never run. The payload follows
       // Metrics.createEventPayload; src/lib/appStartup.ts passes the kind and fingerprint the app computed.

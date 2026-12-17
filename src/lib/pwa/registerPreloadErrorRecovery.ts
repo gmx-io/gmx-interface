@@ -4,7 +4,7 @@ import {
   clearRecoveryQueryParam,
   getIsReloadingFromNetwork,
   getRecoveryUrl,
-  reloadFromNetwork,
+  recoverFromNetwork,
 } from "lib/pwa/recoveryNavigation";
 import { getSessionStorage } from "lib/pwa/sessionStorage";
 
@@ -113,7 +113,7 @@ export function registerPreloadErrorRecovery(options: PreloadErrorRecoveryOption
     if (reloadPage) {
       reloadPage(getRecoveryUrl(error.buildId));
     } else {
-      reloadFromNetwork(error.buildId);
+      void recoverFromNetwork(error.buildId);
     }
   };
 
