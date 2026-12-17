@@ -258,13 +258,6 @@ export function BridgeOutModal({
       return;
     }
 
-    const expressTxnParams = await expressTxnParamsAsyncResult.promise;
-
-    if (expressTxnParams === undefined) {
-      helperToast.error(t`Missing parameters. Refresh and retry`);
-      return;
-    }
-
     const showError = (error: Error) => {
       toastCustomOrStargateError(chainId, error, {
         actionName: "Bridge Withdrawal",
@@ -276,6 +269,13 @@ export function BridgeOutModal({
 
     try {
       setIsCreatingTxn(true);
+      const expressTxnParams = await expressTxnParamsAsyncResult.promise;
+
+      if (expressTxnParams === undefined) {
+        helperToast.error(t`Missing parameters. Refresh and retry`);
+        return;
+      }
+
       await wrapChainAction(bridgeOutChain, setSettlementChainId, (signer) =>
         // caught here because wrapChainAction rejects only after the wallet confirms the switch back
         createBridgeOutTxn({
