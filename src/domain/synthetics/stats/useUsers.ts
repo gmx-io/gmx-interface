@@ -1,12 +1,12 @@
 import { gql } from "@apollo/client";
 import useSWR from "swr";
 
-import { getSyntheticsGraphClient } from "lib/indexers";
+import { getEnvioGraphClient } from "lib/indexers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
 const query = gql`
-  query totalUsers {
-    userStats(where: { id: "total" }) {
+  query totalUsers($chainId: Int!) {
+    PlatformStats_by_pk(id: "total", chainId: $chainId) {
       uniqueUsers
     }
   }
@@ -15,14 +15,14 @@ const query = gql`
 export default function useUsers(chainId: number) {
   async function fetchUsersInfo(chainId: number) {
     try {
-      const client = getSyntheticsGraphClient(chainId);
+      const client = getEnvioGraphClient(chainId);
       const { data } = await client!.query({
         query,
+        variables: { chainId },
         fetchPolicy: "no-cache",
       });
-      const { userStats } = data;
       return {
-        totalUsers: BigInt(userStats[0].uniqueUsers),
+        totalUsers: BigInt(data.PlatformStats_by_pk.uniqueUsers),
       };
     } catch (error) {
       // eslint-disable-next-line no-console
