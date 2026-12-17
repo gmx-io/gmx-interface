@@ -149,6 +149,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
   const [depositStatuses, setDepositStatuses] = useState<DepositStatuses>({});
   const [withdrawalStatuses, setWithdrawalStatuses] = useState<WithdrawalStatuses>({});
   const [shiftStatuses, setShiftStatuses] = useState<ShiftStatuses>({});
+  const latestLpStatusesRef = useLatest({ depositStatuses, withdrawalStatuses });
 
   const { setWebsocketTokenBalancesUpdates, setOptimisticTokensBalancesUpdates } = useTokensBalancesUpdates();
   const [approvalStatuses, setApprovalStatuses] = useState<ApprovalStatuses>({});
@@ -1088,6 +1089,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
           <GmStatusNotification
             pendingDepositData={data}
             relayResult={relayResult}
+            latestStatusesRef={latestLpStatusesRef}
             marketsInfoData={glvAndGmMarketsData}
             tokensData={tokensData}
             toastTimestamp={toastId}
@@ -1105,6 +1107,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
           <GmStatusNotification
             pendingWithdrawalData={data}
             relayResult={relayResult}
+            latestStatusesRef={latestLpStatusesRef}
             marketsInfoData={glvAndGmMarketsData}
             tokensData={tokensData}
             toastTimestamp={toastId}
@@ -1172,6 +1175,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
     marketsInfoData,
     tokensData,
     glvAndGmMarketsData,
+    latestLpStatusesRef,
   ]);
 
   return <SyntheticsEventsContext.Provider value={contextState}>{children}</SyntheticsEventsContext.Provider>;

@@ -1,12 +1,14 @@
 import { Trans, t } from "@lingui/macro";
-import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { useLatest } from "react-use";
 
 import {
+  DepositStatuses,
   PendingDepositData,
   PendingShiftData,
   PendingWithdrawalData,
+  WithdrawalStatuses,
   getPendingDepositKey,
   getPendingShiftKey,
   getPendingWithdrawalKey,
@@ -37,6 +39,8 @@ export type Props = {
   pendingWithdrawalData?: PendingWithdrawalData;
   pendingShiftData?: PendingShiftData;
   relayResult?: Promise<void>;
+  /** Outlives the toast, so a closed one can still tell that its request was created. */
+  latestStatusesRef?: RefObject<{ depositStatuses: DepositStatuses; withdrawalStatuses: WithdrawalStatuses }>;
   marketsInfoData?: GlvAndGmMarketsInfoData;
   tokensData?: TokensData;
 };
@@ -56,12 +60,25 @@ function select<A, B, C>(
   }
 }
 
+function findDepositStatusKey(statuses: DepositStatuses, pendingKey: string | undefined) {
+  return Object.values(statuses).find(
+    (status) => !status.isViewed && status.data && getPendingDepositKey(status.data) === pendingKey
+  )?.key;
+}
+
+function findWithdrawalStatusKey(statuses: WithdrawalStatuses, pendingKey: string | undefined) {
+  return Object.values(statuses).find(
+    (status) => !status.isViewed && status.data && getPendingWithdrawalKey(status.data) === pendingKey
+  )?.key;
+}
+
 export function GmStatusNotification({
   toastTimestamp,
   pendingDepositData,
   pendingWithdrawalData,
   pendingShiftData,
   relayResult,
+  latestStatusesRef,
   marketsInfoData,
   tokensData,
 }: Props) {
@@ -91,28 +108,6 @@ export function GmStatusNotification({
   const [isRelayOutcomeUnknown, setIsRelayOutcomeUnknown] = useState(false);
 
   const isCreatedRef = useLatest(depositStatusKey !== undefined || withdrawalStatusKey !== undefined);
-
-  const isWaitingForRelayRef = useRef(false);
-
-  useEffect(() => {
-    if (!relayResult || isWaitingForRelayRef.current) {
-      return;
-    }
-
-    isWaitingForRelayRef.current = true;
-    relayResult.catch((error) => {
-      if (!(error instanceof RelayOutcomeUnknownError)) {
-        return;
-      }
-
-      setIsRelayOutcomeUnknown(true);
-
-      // any other toast dismisses this one, and then the outcome has to be shown on its own
-      if (!toast.isActive(toastTimestamp) && !isCreatedRef.current) {
-        toastRelayOutcomeUnknown();
-      }
-    });
-  }, [isCreatedRef, relayResult, toastTimestamp]);
 
   const depositStatus = getByKey(depositStatuses, depositStatusKey);
   const withdrawalStatus = getByKey(withdrawalStatuses, withdrawalStatusKey);
@@ -144,6 +139,35 @@ export function GmStatusNotification({
       return getPendingWithdrawalKey(pendingWithdrawalData);
     }
   }, [pendingWithdrawalData]);
+
+  const isWaitingForRelayRef = useRef(false);
+
+  useEffect(() => {
+    if (!relayResult || isWaitingForRelayRef.current) {
+      return;
+    }
+
+    isWaitingForRelayRef.current = true;
+    relayResult.catch((error) => {
+      if (!(error instanceof RelayOutcomeUnknownError)) {
+        return;
+      }
+
+      setIsRelayOutcomeUnknown(true);
+
+      const latestStatuses = latestStatusesRef?.current;
+      const isCreated =
+        isCreatedRef.current ||
+        (latestStatuses &&
+          (findDepositStatusKey(latestStatuses.depositStatuses, pendingDepositKey) ??
+            findWithdrawalStatusKey(latestStatuses.withdrawalStatuses, pendingWithdrawalKey)) !== undefined);
+
+      // any other toast dismisses this one, and then the outcome has to be shown on its own
+      if (!toast.isActive(toastTimestamp) && !isCreated) {
+        toastRelayOutcomeUnknown();
+      }
+    });
+  }, [isCreatedRef, latestStatusesRef, pendingDepositKey, pendingWithdrawalKey, relayResult, toastTimestamp]);
 
   const pendingShiftKey = useMemo(() => {
     if (pendingShiftData) {
@@ -400,9 +424,7 @@ export function GmStatusNotification({
           return;
         }
 
-        const matchedStatusKey = Object.values(depositStatuses).find(
-          (status) => !status.isViewed && status.data && getPendingDepositKey(status.data) === pendingDepositKey
-        )?.key;
+        const matchedStatusKey = findDepositStatusKey(depositStatuses, pendingDepositKey);
 
         if (matchedStatusKey) {
           setDepositStatusKey(matchedStatusKey);
@@ -413,9 +435,7 @@ export function GmStatusNotification({
           return;
         }
 
-        const matchedStatusKey = Object.values(withdrawalStatuses).find(
-          (status) => !status.isViewed && status.data && getPendingWithdrawalKey(status.data) === pendingWithdrawalKey
-        )?.key;
+        const matchedStatusKey = findWithdrawalStatusKey(withdrawalStatuses, pendingWithdrawalKey);
 
         if (matchedStatusKey) {
           setWithdrawalStatusKey(matchedStatusKey);
