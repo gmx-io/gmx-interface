@@ -255,10 +255,26 @@ export async function estimateWalletBatchOrderTxnCost({
   batchParams: BatchOrderTxnParams;
   tokenPermits?: SignedTokenPermit[];
 }): Promise<WalletTxnCostEstimate | undefined> {
+  const params = encodeJitBatchOrderMetadata(batchParams, undefined);
+  const walletTokenPermits = tokenPermits?.length
+    ? await getWalletTxnTokenPermits({
+        chainId,
+        tokenPermits,
+        requiredAmounts: getBatchTotalPayCollateralAmount(params),
+      }).then(
+        ({ validPermits }) => validPermits,
+        () => undefined
+      )
+    : [];
+
+  if (walletTokenPermits === undefined) {
+    return undefined;
+  }
+
   const { callData, value } = getBatchOrderMulticallPayload({
     chainId,
-    params: encodeJitBatchOrderMetadata(batchParams, undefined),
-    tokenPermits,
+    params,
+    tokenPermits: walletTokenPermits,
   });
 
   const [gasLimitResult, gasPriceData] = await Promise.all([
