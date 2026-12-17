@@ -15064,10 +15064,6 @@ msgstr "Min position size"
 msgid "SLOT"
 msgstr "SLOT"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Solana exports include indexed records. Some historical records and fields may be unavailable."
-msgstr "Solana exports include indexed records. Some historical records and fields may be unavailable."
-
 #: src/components/HistoryExport/HistoryExportModal.tsx
 msgid "GMX detailed CSV"
 msgstr "GMX detailed CSV"

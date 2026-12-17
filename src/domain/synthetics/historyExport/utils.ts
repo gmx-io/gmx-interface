@@ -3,7 +3,6 @@ import { formatUnits } from "viem";
 import { getChainSlug } from "config/chains";
 import { CsvCell, CsvRow } from "lib/csv";
 import { USD_DECIMALS } from "lib/numbers";
-import { TradeActionType } from "sdk/utils/tradeHistory/types";
 
 export type HistoryExportSurface = "trade-history" | "claims-history";
 export type HistoryExportFormat = "gmx-detailed" | "gmx-claims" | "koinly" | "cointracker" | "coinledger";
@@ -198,21 +197,4 @@ export function getCsvString(row: CsvRow, key: string): string {
 
 export function absDecimal(value: string): string {
   return value.startsWith("-") || value.startsWith("+") ? value.slice(1) : value;
-}
-
-export function getTradeStatus(eventName: string): string {
-  switch (eventName) {
-    case TradeActionType.OrderCreated:
-      return "created";
-    case TradeActionType.OrderExecuted:
-      return "executed";
-    case TradeActionType.OrderUpdated:
-      return "updated";
-    case TradeActionType.OrderCancelled:
-      return "cancelled";
-    case TradeActionType.OrderFrozen:
-      return "frozen";
-    default:
-      return eventName;
-  }
 }

@@ -40,7 +40,6 @@ import {
   formatUsdDecimal,
   getExportUpperTimestamp,
   getLogIndexFromIndexerId,
-  getTradeStatus,
   throwIfExportAborted,
 } from "./utils";
 
@@ -99,6 +98,23 @@ function getOrderTypeName(orderType: number): string {
 
 function normalizeLookupAddress(address: string): string {
   return normalizeAddress(address);
+}
+
+function getTradeStatus(eventName: string): string {
+  switch (eventName) {
+    case TradeActionType.OrderCreated:
+      return "created";
+    case TradeActionType.OrderExecuted:
+      return "executed";
+    case TradeActionType.OrderUpdated:
+      return "updated";
+    case TradeActionType.OrderCancelled:
+      return "cancelled";
+    case TradeActionType.OrderFrozen:
+      return "frozen";
+    default:
+      return eventName;
+  }
 }
 
 function getTargetTokenAddress({

@@ -29,11 +29,7 @@ import type { Position } from "sdk/utils/positions/types";
 
 import Button from "components/Button/Button";
 import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableContent";
-import {
-  HistoryExportModal,
-  SOLANA_TRADE_EXPORT_OPTIONS,
-  TRADE_EXPORT_OPTIONS,
-} from "components/HistoryExport/HistoryExportModal";
+import { HistoryExportModal, TRADE_EXPORT_OPTIONS } from "components/HistoryExport/HistoryExportModal";
 import { BottomTablePagination } from "components/Pagination/BottomTablePagination";
 import usePagination from "components/Pagination/usePagination";
 import { TradesHistorySkeleton } from "components/Skeleton/Skeleton";
@@ -303,8 +299,6 @@ export function TradeHistory(p: Props) {
   }, [account, chainId, hideDashboardLink, isSolana]);
 
   const historyExport = useDownloadAsCsv({
-    gmsolPositionLifecycle,
-    isSolanaLifecyclePending,
     account,
     forAllAccounts,
     startDate,
@@ -344,15 +338,17 @@ export function TradeHistory(p: Props) {
         timezone={hasExternalDateRange ? "utc" : "device"}
       />
 
-      <Button
-        variant="ghost"
-        disabled={isSolanaLifecyclePending || (!account && (isSolana || !forAllAccounts))}
-        onClick={() => historyExport.setIsModalVisible(true)}
-        className="flex items-center gap-4"
-      >
-        <DownloadIcon className="size-16" />
-        <Trans>CSV</Trans>
-      </Button>
+      {!isSolana && (
+        <Button
+          variant="ghost"
+          disabled={!account && !forAllAccounts}
+          onClick={() => historyExport.setIsModalVisible(true)}
+          className="flex items-center gap-4"
+        >
+          <DownloadIcon className="size-16" />
+          <Trans>CSV</Trans>
+        </Button>
+      )}
     </>
   );
 
@@ -360,25 +356,20 @@ export function TradeHistory(p: Props) {
 
   return (
     <div className="TradeHistorySynthetics flex grow flex-col bg-slate-900">
-      <HistoryExportModal
-        isVisible={historyExport.isModalVisible && !isSolanaLifecyclePending}
-        setIsVisible={historyExport.setIsModalVisible}
-        title={t`Export trade history`}
-        options={isSolana ? SOLANA_TRADE_EXPORT_OPTIONS : TRADE_EXPORT_OPTIONS}
-        notice={
-          isSolana ? (
-            <Trans>
-              Solana exports include indexed records. Some historical records and fields may be unavailable.
-            </Trans>
-          ) : undefined
-        }
-        isGenerating={historyExport.isGenerating}
-        activeFormat={historyExport.activeFormat}
-        progress={historyExport.progress}
-        error={historyExport.error}
-        onSelect={historyExport.start}
-        onCancel={historyExport.cancel}
-      />
+      {!isSolana && (
+        <HistoryExportModal
+          isVisible={historyExport.isModalVisible}
+          setIsVisible={historyExport.setIsModalVisible}
+          title={t`Export trade history`}
+          options={TRADE_EXPORT_OPTIONS}
+          isGenerating={historyExport.isGenerating}
+          activeFormat={historyExport.activeFormat}
+          progress={historyExport.progress}
+          error={historyExport.error}
+          onSelect={historyExport.start}
+          onCancel={historyExport.cancel}
+        />
+      )}
       <div className="flex items-center justify-between gap-8 pl-20 pr-8 pt-8">
         {!isMobile ? (
           <span className="text-body-medium font-medium">
