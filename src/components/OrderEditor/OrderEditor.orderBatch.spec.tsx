@@ -6,6 +6,7 @@ import { ARBITRUM, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
 import { useOrderEditorOrderBatch } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import {
   makeSelectOrderEditorOrderBatch,
+  selectOrderEditorCloseSizeInputState,
   selectOrderEditorExistingPosition,
   selectOrderEditorIsWaitingForPosition,
   selectOrderEditorPositionOrderError,
@@ -19,10 +20,12 @@ import { OrderBatchEntryList, OrderTxnOrigin, type OrderBatch } from "domain/syn
 import { getOrderBatchUpdateInitial } from "domain/synthetics/orders/orderBatchUpdateInitial";
 import { useOrderEditorState } from "domain/synthetics/orders/useOrderEditorState";
 import { useCloseSizeInput } from "domain/synthetics/trade/useCloseSizeInput";
-import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState";
+import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
+import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD as FULL } from "domain/tpsl/utils";
 import { isPositionOrder } from "sdk/utils/orders";
+import { DecreasePositionSwapType, OrderType, type PositionOrderInfo } from "sdk/utils/orders/types";
 
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
   useSettings: () => ({ showCloseSizeInTokens: false }),
@@ -109,6 +112,75 @@ function editor({
   const getPlan = (currentOrders = ordersInfoData) => getPlanForBatch(getBatch(), currentOrders);
   return { order, state, getBatch, getPlan, getPlanForBatch };
 }
+
+it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and only the price changes TRD-306", () => {
+  const account = MOCK_ACCOUNT;
+  const position = createMockPositionInfo({ account });
+  const order = {
+    key: "0xorder",
+    account,
+    marketAddress: position.marketAddress,
+    marketInfo: position.marketInfo,
+    indexToken: position.indexToken,
+    initialCollateralTokenAddress: position.collateralTokenAddress,
+    initialCollateralToken: position.collateralToken,
+    targetCollateralToken: position.collateralToken,
+    isLong: true,
+    orderType: OrderType.StopLossDecrease,
+    decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
+    sizeDeltaUsd: 2500n * usd,
+    triggerPrice: 1800n * usd,
+    acceptablePrice: 0n,
+    swapPath: [],
+    initialCollateralDeltaAmount: 0n,
+    executionFee: 0n,
+    isSwap: false,
+    isTwap: false,
+  } as unknown as PositionOrderInfo;
+  const ordersInfoData = { [order.key]: order };
+  const view = renderHookProbe((sizeInUsd: bigint) => {
+    const orderEditor = useOrderEditorState(ordersInfoData, {
+      viewedAccount: account,
+      walletAccount: account,
+      networkId: ARBITRUM,
+    });
+    const livePosition = createMockPositionInfo({
+      account,
+      sizeInUsd,
+      sizeInTokens: sizeInUsd === 1000n * usd ? 5n * 10n ** 17n : 10n ** 18n,
+    });
+    const state = createMockSyntheticsState({
+      account,
+      ordersInfoData,
+      marketInfo: position.marketInfo,
+      positionsInfoData: { [position.key]: livePosition },
+    });
+    state.orderEditor = orderEditor;
+    const current = selectOrderEditorExistingPosition(state);
+    const size = useCloseSizeInput({
+      positionSizeInUsd: current?.sizeInUsd,
+      positionSizeInTokens: current?.sizeInTokens,
+      indexToken: position.indexToken,
+      inputState: selectOrderEditorCloseSizeInputState(state),
+      onCloseSizeUsdChange: orderEditor.setSizeInputValue,
+    });
+    useLayoutEffect(() => {
+      if (orderEditor.beginInitialization()) orderEditor.setTriggerPriceInputValue("1800");
+    }, [orderEditor]);
+    const batch = makeSelectOrderEditorOrderBatch(size.closeSizeUsd, true, true, undefined)(state);
+    return { orderEditor, size, batch, state };
+  }, 1000n * usd);
+
+  act(() => view.result.current.orderEditor.setEditingOrderState({ orderKey: order.key, source: "OrdersModal" }));
+  expect(view.result.current.size.closeSizeInput).toBe("1000");
+  view.rerender(2000n * usd);
+  expect(view.result.current.size.closeSizeInput).toBe("2000");
+  expect(selectOrderEditorPositionOrderError(view.result.current.state)).toMatch(/^Enter a new/);
+  act(() => view.result.current.orderEditor.setTriggerPriceInputValue("1850"));
+  const update = view.result.current.batch?.evmTxnParams?.updateOrderParams[0];
+  expect(update?.updatePayload).toMatchObject({ triggerPrice: 1850n * 10n ** 12n, sizeDeltaUsd: 2500n * usd });
+  view.unmount();
+});
 
 describe("order editor → neutral batch → Solana intent (offline)", () => {
   it("binds the first loaded order without clearing a chart-supplied price or allowing an unowned submission", () => {
@@ -529,6 +601,62 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
     const foreign = { ...makePosition(), account: orderKey };
     const cached = editor({ positions: { [foreign.key]: foreign } });
     expect(cached.getBatch()).toBeUndefined();
+  });
+
+  it.each([
+    ["full", 1000n],
+    ["fixed", 1000n],
+    ["fixed", 0n],
+  ] as const)("initializes a %s Solana stop on a $%s position TRD-306", (kind, dollars) => {
+    const position = { ...makePosition(), sizeInUsd: dollars * usd, sizeInTokens: dollars * 10_000_000n };
+    const { state } = editor({
+      storedSize: kind === "full" ? FULL : 2500n * usd,
+      positions: { [position.key]: position },
+    });
+    const view = renderHookProbe(() => {
+      const draft = useOrderEditorState(state.globals.ordersInfo.ordersInfoData, {
+        viewedAccount: owner,
+        walletAccount: owner,
+        networkId: SOLANA_NETWORK_ID,
+      });
+      const inputState = selectOrderEditorCloseSizeInputState({ ...state, orderEditor: draft });
+      const size = useCloseSizeInput({
+        positionSizeInUsd: position.sizeInUsd,
+        positionSizeInTokens: position.sizeInTokens,
+        indexToken: position.indexToken,
+        inputState,
+        onCloseSizeUsdChange: draft.setSizeInputValue,
+      });
+      return { draft, size, inputState };
+    }, undefined);
+    act(() => view.result.current.draft.setEditingOrderState({ orderKey, source: "OrdersModal" }));
+    act(() => {
+      view.result.current.draft.beginInitialization();
+      view.result.current.draft.setTriggerPriceInputValue("120");
+    });
+    const { draft, size, inputState } = view.result.current;
+    expect(inputState.value).toEqual(
+      kind === "full" ? { kind: "percentage", percent: 100 } : { kind: "usd", usd: position.sizeInUsd }
+    );
+    expect(size.closeSizeUsd).toBe(position.sizeInUsd);
+    if (dollars > 0n) {
+      expect(selectOrderEditorPositionOrderError({ ...state, orderEditor: draft })).toBe("Enter a new size or price");
+    }
+    view.unmount();
+  });
+
+  it("sends the position size for Max on a partial Solana stop TRD-306", () => {
+    const position = makePosition();
+    const { state, getPlan } = editor({
+      storedSize: 100n * usd,
+      editedSize: position.sizeInUsd,
+      trigger: "120",
+      positions: { [position.key]: position },
+    });
+    state.orderEditor.closeSizeInputState = { value: { kind: "percentage", percent: 100 }, onChange: vi.fn() };
+    expect(getPlan().steps).toMatchObject([
+      { action: { type: "update", changes: { sizeDeltaUsd: position.sizeInUsd } } },
+    ]);
   });
 
   it("keeps a price-only edit full-close before and after the owner's position shrinks", () => {
