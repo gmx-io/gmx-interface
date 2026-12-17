@@ -2,7 +2,7 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
-import { zeroAddress, zeroHash } from "viem";
+import { serializeErc6492Signature, zeroAddress, zeroHash, type Hex } from "viem";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { ARBITRUM, GMX_ACCOUNT_PSEUDO_CHAIN_ID, SOURCE_BASE_MAINNET, SOURCE_BSC_MAINNET } from "config/chains";
@@ -17,26 +17,39 @@ const ACCOUNT = "0xD2A54e7AFC36f6D09627c7c9ABdd033Ac3800613";
 const MARKET = "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336";
 const WETH = getWrappedToken(ARBITRUM).address;
 const USDC = getTokenBySymbol(ARBITRUM, "USDC").address;
+const SIGNATURE: Hex = `0x${"11".repeat(65)}`;
+const NOT_DEPLOYED_WALLET_SIGNATURE = serializeErc6492Signature({
+  address: "0xba5ed110efdba3d005bfc882d75358acbbb85842",
+  data: "0x3ffba36f",
+  signature: SIGNATURE,
+});
 
 const state = vi.hoisted(() => ({
   selected: {} as Record<string, unknown>,
   estimate: undefined as { data: ExpressTxnParams; promise: Promise<ExpressTxnParams> } | undefined,
   simulate: vi.fn(),
   sign: vi.fn(),
+  send: vi.fn(),
+  account: undefined as string | undefined,
   errorToast: vi.fn(),
 }));
 
-vi.mock("wagmi", () => ({ useAccount: () => ({ address: ACCOUNT }) }));
+vi.mock("wagmi", () => ({ useAccount: () => ({ address: state.account }) }));
+vi.mock("@wagmi/core", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getAccount: () => ({ address: state.account }),
+}));
+vi.mock("lib/wallets/walletConfig", () => ({ getWagmiConfig: () => ({}) }));
 vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: ARBITRUM, srcChainId: SOURCE_BASE_MAINNET }) }));
 vi.mock("lib/rpc", () => ({ useJsonRpcProvider: () => ({ provider: { call: state.simulate } }) }));
-vi.mock("lib/helperToast", () => ({ helperToast: { error: state.errorToast } }));
+vi.mock("lib/helperToast", () => ({ helperToast: { error: state.errorToast, info: () => undefined } }));
 vi.mock("lib/useHasOutdatedUi", () => ({ useHasOutdatedUi: () => false }));
 vi.mock("lib/chains/getMultipleWalletExtensionsChainError", () => ({
   useMultipleWalletExtensionsChainError: () => ({}),
 }));
 vi.mock("lib/transactions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  sendExpressTransaction: async () => ({ wait: async () => ({ status: "success" }) }),
+  sendExpressTransaction: state.send,
 }));
 vi.mock("context/GmxAccountContext/hooks", () => ({
   useGmxAccountSettlementChainId: () => [ARBITRUM, () => undefined],
@@ -117,7 +130,9 @@ beforeEach(() => {
   cleanup();
   vi.resetAllMocks();
   state.simulate.mockResolvedValue("0x");
-  state.sign.mockResolvedValue("0x" + "11".repeat(65));
+  state.sign.mockResolvedValue(SIGNATURE);
+  state.send.mockResolvedValue({ wait: async () => ({ status: "success" }) });
+  state.account = ACCOUNT;
   state.estimate = { data: expressTxnParams, promise: Promise.resolve(expressTxnParams) };
   state.selected = {
     tokens,
@@ -139,7 +154,12 @@ function mountWithdrawal() {
 
   return {
     setAmount,
+    setAccount: (account: string | undefined) => {
+      state.account = account;
+      view.rerender(modal(true));
+    },
     close: () => view.rerender(modal(false)),
+    unmount: () => view.unmount(),
     selectBnb: () => fireEvent.click(view.getByText("BNB")),
     clickWithdraw: () => act(async () => void fireEvent.click(view.container.querySelector("button[type=submit]")!)),
   };
@@ -167,24 +187,60 @@ it.each([
   }
 );
 
+type Change = (form: ReturnType<typeof mountWithdrawal>) => void;
+
+const nothing: Change = () => undefined;
+const closeForm: Change = ({ close }) => close();
+const unmountForm: Change = ({ unmount }) => unmount();
+const changeAmount: Change = ({ setAmount }) => setAmount("1");
+const changeDestination: Change = ({ selectBnb }) => selectBnb();
+const switchAccount: Change = ({ setAccount }) => setAccount("0x1111111111111111111111111111111111111111");
+const reconnectWallet: Change = ({ setAccount }) => setAccount(undefined);
+
 it.each([
-  ["nothing changes", 1, () => undefined],
-  ["the form is closed", 0, ({ close }) => close()],
-  ["the amount changes", 0, ({ setAmount }) => setAmount("1")],
-  ["the destination changes", 0, ({ selectBnb }) => selectBnb()],
-] as [string, number, (form: ReturnType<typeof mountWithdrawal>) => void][])(
-  "%s during the simulation: %i signature requests and no error TRD-401",
-  async (_, signatures, change) => {
-    const simulation = Promise.withResolvers<string>();
-    state.simulate.mockReturnValue(simulation.promise);
-    const form = mountWithdrawal();
+  ["nothing changes", nothing, { signed: 1, sent: 1, toasts: 0 }],
+  ["the wallet reconnects", reconnectWallet, { signed: 1, sent: 1, toasts: 0 }],
+  ["the form is closed", closeForm, { signed: 0, sent: 0, toasts: 0 }],
+  ["the amount changes", changeAmount, { signed: 0, sent: 0, toasts: 0 }],
+  ["the destination changes", changeDestination, { signed: 0, sent: 0, toasts: 0 }],
+  ["the account changes", switchAccount, { signed: 0, sent: 0, toasts: 0 }],
+  ["the open form is unmounted", unmountForm, { signed: 0, sent: 0, toasts: 1 }],
+] as const)("before signing, %s: %o TRD-401", async (_, change, expected) => {
+  const simulation = Promise.withResolvers<string>();
+  state.simulate.mockReturnValue(simulation.promise);
+  const form = mountWithdrawal();
 
-    await form.clickWithdraw();
-    expect(state.simulate).toHaveBeenCalledOnce();
-    change(form);
-    await act(async () => simulation.resolve("0x"));
+  await form.clickWithdraw();
+  expect(state.simulate).toHaveBeenCalledOnce();
+  change(form);
+  await act(async () => simulation.resolve("0x"));
 
-    expect(state.sign).toHaveBeenCalledTimes(signatures);
-    expect(state.errorToast).not.toHaveBeenCalled();
-  }
-);
+  expectOutcome(expected);
+});
+
+it.each([
+  ["the wallet reconnects", reconnectWallet, { signed: 1, sent: 1, toasts: 0 }],
+  ["the form is closed", closeForm, { signed: 1, sent: 1, toasts: 0 }],
+  ["the open form is unmounted", unmountForm, { signed: 1, sent: 1, toasts: 0 }],
+  ["the form is closed, and the wallet has to sign twice", closeForm, { signed: 2, sent: 1, toasts: 0 }],
+  ["the amount changes", changeAmount, { signed: 1, sent: 0, toasts: 1 }],
+  ["the destination changes", changeDestination, { signed: 1, sent: 0, toasts: 1 }],
+  ["the account changes", switchAccount, { signed: 1, sent: 0, toasts: 1 }],
+] as const)("while the wallet prompt is open, %s: %o TRD-401", async (_, change, expected) => {
+  const signature = Promise.withResolvers<string>();
+  state.sign.mockReturnValueOnce(signature.promise);
+  const form = mountWithdrawal();
+
+  await form.clickWithdraw();
+  expect(state.sign).toHaveBeenCalledOnce();
+  change(form);
+  await act(async () => signature.resolve(expected.signed === 2 ? NOT_DEPLOYED_WALLET_SIGNATURE : SIGNATURE));
+
+  expectOutcome(expected);
+});
+
+function expectOutcome({ signed, sent, toasts }: { signed: number; sent: number; toasts: number }) {
+  expect(state.sign).toHaveBeenCalledTimes(signed);
+  expect(state.send).toHaveBeenCalledTimes(sent);
+  expect(state.errorToast.mock.calls).toEqual(Array(toasts).fill(["Transaction canceled"]));
+}

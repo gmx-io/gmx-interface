@@ -22,6 +22,7 @@ type TxnParams = {
   params: BridgeOutParams;
   expressTxnParams: ExpressTxnParams;
   validateBeforeSign?: () => void;
+  validateBeforeSend?: () => void;
 };
 
 export async function createBridgeOutTxn({
@@ -35,6 +36,7 @@ export async function createBridgeOutTxn({
   relayerFeeTokenAddress,
   params,
   validateBeforeSign,
+  validateBeforeSend,
 }: TxnParams) {
   // the fees or the balance can change after the form checked them
   await simulateBridgeOutTxn({
@@ -50,6 +52,8 @@ export async function createBridgeOutTxn({
 
   validateBeforeSign?.();
 
+  let isSigningStarted = false;
+
   const txnData = await buildAndSignBridgeOutTxn({
     chainId,
     srcChainId: srcChainId,
@@ -59,8 +63,14 @@ export async function createBridgeOutTxn({
     account,
     relayerFeeTokenAddress,
     relayerFeeAmount,
-    validateBeforeSign,
+    validateBeforeSign: () => {
+      // a smart wallet can be asked twice, and then the first signature is already there
+      (isSigningStarted ? validateBeforeSend : validateBeforeSign)?.();
+      isSigningStarted = true;
+    },
   });
+
+  validateBeforeSend?.();
 
   const txn = await sendExpressTransaction({
     chainId,

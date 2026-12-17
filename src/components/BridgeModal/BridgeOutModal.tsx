@@ -1,4 +1,5 @@
 import { t, Trans } from "@lingui/macro";
+import { getAccount } from "@wagmi/core";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { Address, encodeAbiParameters } from "viem";
@@ -43,6 +44,7 @@ import { helperToast } from "lib/helperToast";
 import { useJsonRpcProvider } from "lib/rpc";
 import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { useLatestValueRef } from "lib/useLatestValueRef";
+import { getWagmiConfig } from "lib/wallets/walletConfig";
 import { getToken, getWrappedToken } from "sdk/configs/tokens";
 import { getMarketIndexName } from "sdk/utils/markets";
 import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
@@ -255,7 +257,13 @@ export function BridgeOutModal({
       mountedRef.current = false;
     };
   }, []);
-  const latestWithdrawal = useLatestValueRef({ isVisible, account, bridgeOutParams });
+  const latestForm = useLatestValueRef({
+    isVisible,
+    bridgeOutInputValue,
+    bridgeOutAmount,
+    glvOrMarketAddress,
+    bridgeOutChain,
+  });
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -269,14 +277,38 @@ export function BridgeOutModal({
       return;
     }
 
-    const validateWithdrawal = () => {
-      const current = latestWithdrawal.current;
-      if (
-        !mountedRef.current ||
-        !current.isVisible ||
-        current.account !== account ||
-        current.bridgeOutParams !== bridgeOutParams
-      ) {
+    const getIsWithdrawalChanged = () => {
+      const current = latestForm.current;
+      // read from the wallet, since the form can be unmounted by now; it has no address while it reconnects
+      const currentAccount = getAccount(getWagmiConfig()).address;
+
+      return (
+        // the amount alone is also lost while the token data reloads
+        (current.bridgeOutInputValue !== bridgeOutInputValue && current.bridgeOutAmount !== bridgeOutAmount) ||
+        (current.glvOrMarketAddress !== undefined && current.glvOrMarketAddress !== glvOrMarketAddress) ||
+        current.bridgeOutChain !== bridgeOutChain ||
+        (currentAccount !== undefined && currentAccount !== account)
+      );
+    };
+
+    const validateBeforeSign = () => {
+      const isOpen = latestForm.current.isVisible;
+
+      // the page can unmount an open form by itself, and then the user has to know that nothing was sent
+      if (isOpen && !mountedRef.current) {
+        helperToast.error(t`Transaction canceled`);
+        throw new TransactionCancelledError();
+      }
+
+      if (!isOpen || getIsWithdrawalChanged()) {
+        throw new TransactionCancelledError();
+      }
+    };
+
+    // the user approved exactly this withdrawal, so a closed form doesn't stop it
+    const validateBeforeSend = () => {
+      if (getIsWithdrawalChanged()) {
+        helperToast.error(t`Transaction canceled`);
         throw new TransactionCancelledError();
       }
     };
@@ -294,31 +326,28 @@ export function BridgeOutModal({
     try {
       setIsCreatingTxn(true);
       const expressTxnParams = await expressTxnParamsAsyncResult.promise;
-      validateWithdrawal();
+      validateBeforeSign();
 
       if (expressTxnParams === undefined) {
         helperToast.error(t`Missing parameters. Refresh and retry`);
         return;
       }
 
-      await wrapChainAction(
-        bridgeOutChain,
-        setSettlementChainId,
-        (signer) =>
-          // caught here because wrapChainAction rejects only after the wallet confirms the switch back
-          createBridgeOutTxn({
-            chainId: chainId as SettlementChainId,
-            srcChainId: bridgeOutChain,
-            account,
-            expressTxnParams,
-            relayerFeeAmount: expressTxnParams.gasPaymentParams.relayerFeeAmount,
-            relayerFeeTokenAddress: expressTxnParams.gasPaymentParams.relayerFeeTokenAddress,
-            params: bridgeOutParams,
-            signer,
-            provider,
-            validateBeforeSign: validateWithdrawal,
-          }).catch(showError),
-        validateWithdrawal
+      await wrapChainAction(bridgeOutChain, setSettlementChainId, (signer) =>
+        // caught here because wrapChainAction rejects only after the wallet confirms the switch back
+        createBridgeOutTxn({
+          chainId: chainId as SettlementChainId,
+          srcChainId: bridgeOutChain,
+          account,
+          expressTxnParams,
+          relayerFeeAmount: expressTxnParams.gasPaymentParams.relayerFeeAmount,
+          relayerFeeTokenAddress: expressTxnParams.gasPaymentParams.relayerFeeTokenAddress,
+          params: bridgeOutParams,
+          signer,
+          provider,
+          validateBeforeSign,
+          validateBeforeSend,
+        }).catch(showError)
       );
     } catch (error) {
       showError(error);
