@@ -6,6 +6,8 @@ import { installRpcResponder } from "domain/testUtils/rpc/playwrightAdapter";
 import { getDataQALocator } from "lib/__tests__/testUtils";
 import { BREAKPOINTS } from "lib/breakpoints";
 
+import { NetworkFeeSurfaceStory } from "components/NetworkFeeRow/__tests__/NetworkFeeSurfaces.ct.stories";
+
 import { OrderEditorResponsiveStory } from "./OrderEditorResponsive.ct.stories";
 
 async function installOfflineEditorRpc(page: Page) {
@@ -41,11 +43,32 @@ async function installOfflineEditorRpc(page: Page) {
   return { chain, solanaCalls };
 }
 
-test("opens a fixed $250 Solana order at the $200 position size TRD-306", async ({ mount, page }) => {
+test("caps a $2500 EVM stop at $2000 and keeps a 50% slider edit TRD-306", async ({ mount, page }) => {
   await installOfflineEditorRpc(page);
-  await mount(<OrderEditorResponsiveStory storedTriggerUsd={120} storedSizeUsd={250} />);
+  await mount(<NetworkFeeSurfaceStory surface="stopLossEditor" />);
+  await page.locator(getDataQALocator("open-order-editor")).click();
+  const size = page.locator(getDataQALocator("amount-input-input"));
+  await expect(size).toHaveValue("2000");
+  await page.getByText("50%", { exact: true }).click();
+  await expect(size).toHaveValue("1000.00");
+});
+
+test("caps a $250 Solana order when the $200 position loads after Edit opens TRD-306", async ({ mount, page }) => {
+  await installOfflineEditorRpc(page);
+  const host = await mount(
+    <OrderEditorResponsiveStory storedTriggerUsd={120} storedSizeUsd={250} positionLoaded={false} />
+  );
   await page.getByRole("button", { name: "Open order", exact: true }).click();
-  await expect(page.locator(getDataQALocator("amount-input-input"))).toHaveValue("200");
+  const size = page.locator(getDataQALocator("amount-input-input"));
+  await expect(size).toHaveValue("250");
+  await host.update(<OrderEditorResponsiveStory storedTriggerUsd={120} storedSizeUsd={250} />);
+  await expect(size).toHaveValue("200");
+  await page.locator(getDataQALocator("trigger-price-input-input")).fill("125");
+  await page.getByRole("button", { name: /^Update /i }).click();
+  const outgoing = page.locator(getDataQALocator("outgoing-updates"));
+  await expect
+    .poll(async () => JSON.parse(await outgoing.innerText()))
+    .toMatchObject([{ type: "update", size: null, trigger: (125n * 10n ** 30n).toString() }]);
 });
 
 test("refetch 120 → 125 then resize across the tablet breakpoint: no old trigger reaches the sender", async ({

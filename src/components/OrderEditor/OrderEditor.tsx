@@ -857,7 +857,7 @@ export function OrderEditor(p: Props) {
 
   useEffect(
     function initValues() {
-      if (!beginInitialization(existingPosition?.sizeInUsd)) return;
+      if (!beginInitialization()) return;
 
       if (isSwapOrderType(p.order.orderType)) {
         const ratio = (p.order as SwapOrderInfo).triggerRatio as TokensRatioAndSlippage;
@@ -895,7 +895,6 @@ export function OrderEditor(p: Props) {
       }
     },
     [
-      existingPosition?.sizeInUsd,
       beginInitialization,
       isTriggerDecrease,
       openedTriggerPrice,

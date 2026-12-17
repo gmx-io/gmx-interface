@@ -71,8 +71,9 @@ function OpenOrder({ children }: PropsWithChildren) {
 export default function GmsolOrderEditorFixture({
   storedTriggerUsd,
   storedSizeUsd = 100,
+  positionLoaded = true,
   children,
-}: PropsWithChildren<{ storedTriggerUsd: number; storedSizeUsd?: number }>) {
+}: PropsWithChildren<{ storedTriggerUsd: number; storedSizeUsd?: number; positionLoaded?: boolean }>) {
   const [ready, setReady] = useState(false);
   const [requests, setRequests] = useState<Outgoing[]>([]);
   const [signRequests, setSignRequests] = useState(0);
@@ -150,7 +151,7 @@ export default function GmsolOrderEditorFixture({
             accountOverride={owner}
             marketsInfoData={marketsInfoData}
             tokensData={tokensData}
-            positionsInfoData={positions}
+            positionsInfoData={positionLoaded ? positions : undefined}
             ordersInfoData={orders}
           >
             <output data-qa="refetched-trigger">{storedTriggerUsd}</output>

@@ -165,8 +165,8 @@ it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and on
       onCloseSizeUsdChange: orderEditor.setSizeInputValue,
     });
     useLayoutEffect(() => {
-      if (orderEditor.beginInitialization(current?.sizeInUsd)) orderEditor.setTriggerPriceInputValue("1800");
-    }, [orderEditor, current]);
+      if (orderEditor.beginInitialization()) orderEditor.setTriggerPriceInputValue("1800");
+    }, [orderEditor]);
     const batch = makeSelectOrderEditorOrderBatch(size.closeSizeUsd, true, true, undefined)(state);
     return { orderEditor, size, batch, state };
   }, 1000n * usd);
@@ -619,22 +619,23 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
         walletAccount: owner,
         networkId: SOLANA_NETWORK_ID,
       });
+      const inputState = selectOrderEditorCloseSizeInputState({ ...state, orderEditor: draft });
       const size = useCloseSizeInput({
         positionSizeInUsd: position.sizeInUsd,
         positionSizeInTokens: position.sizeInTokens,
         indexToken: position.indexToken,
-        inputState: draft.closeSizeInputState,
+        inputState,
         onCloseSizeUsdChange: draft.setSizeInputValue,
       });
-      return { draft, size };
+      return { draft, size, inputState };
     }, undefined);
     act(() => view.result.current.draft.setEditingOrderState({ orderKey, source: "OrdersModal" }));
     act(() => {
-      view.result.current.draft.beginInitialization(position.sizeInUsd);
+      view.result.current.draft.beginInitialization();
       view.result.current.draft.setTriggerPriceInputValue("120");
     });
-    const { draft, size } = view.result.current;
-    expect(draft.closeSizeInputState.value).toEqual(
+    const { draft, size, inputState } = view.result.current;
+    expect(inputState.value).toEqual(
       kind === "full" ? { kind: "percentage", percent: 100 } : { kind: "usd", usd: position.sizeInUsd }
     );
     expect(size.closeSizeUsd).toBe(position.sizeInUsd);
@@ -642,6 +643,20 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
       expect(selectOrderEditorPositionOrderError({ ...state, orderEditor: draft })).toBe("Enter a new size or price");
     }
     view.unmount();
+  });
+
+  it("sends the position size for Max on a partial Solana stop TRD-306", () => {
+    const position = makePosition();
+    const { state, getPlan } = editor({
+      storedSize: 100n * usd,
+      editedSize: position.sizeInUsd,
+      trigger: "120",
+      positions: { [position.key]: position },
+    });
+    state.orderEditor.closeSizeInputState = { value: { kind: "percentage", percent: 100 }, onChange: vi.fn() };
+    expect(getPlan().steps).toMatchObject([
+      { action: { type: "update", changes: { sizeDeltaUsd: position.sizeInUsd } } },
+    ]);
   });
 
   it("keeps a price-only edit full-close before and after the owner's position shrinks", () => {
