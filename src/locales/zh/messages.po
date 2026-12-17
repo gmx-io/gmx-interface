@@ -15100,10 +15100,6 @@ msgstr "最小仓位规模"
 msgid "SLOT"
 msgstr ""
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Solana exports include indexed records. Some historical records and fields may be unavailable."
-msgstr "Solana 导出包含已编入索引的记录。部分历史记录和字段可能无法提供。"
-
 #: src/components/HistoryExport/HistoryExportModal.tsx
 msgid "GMX detailed CSV"
 msgstr "GMX 详细 CSV"

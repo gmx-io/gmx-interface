@@ -8,7 +8,6 @@ import { TradeActionType } from "sdk/utils/tradeHistory/types";
 import { getFeesBreakdown } from "components/TradeHistory/TradeHistoryRow/utils/position";
 
 import { fetchGmsolTradeActions } from "../fetchGmsolTradeActions";
-import { generateGmsolTradeCsv } from "../gmsolTradeCsv";
 
 const OWNER = "vNwtfG2iBVjr8txWMEEayFD423A8FrC7AbNJyps3YfE";
 const MARKET = "2gYBsHNtxwj6Ydz159frrp7em7rT4KfEnk9a6AXDMyNV";
@@ -82,20 +81,18 @@ function createApi(events: ReturnType<typeof tradeEvent>[], options?: { orderKin
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("generateGmsolTradeCsv", () => {
-  const query = {
-    account: OWNER,
-    marketsInfoData,
-    marketsDirectionsFilter: [{ marketAddress: MARKET, direction: "long" as const }],
-    fromTxTimestamp: 1_700_000_000,
-    toTxTimestamp: 1_800_000_000,
-  };
-
-  it("uses the same single-position event bounds for Trades and CSV", async () => {
+describe("fetchGmsolTradeActions", () => {
+  it("uses the selected single-position event bounds", async () => {
+    const query = {
+      account: OWNER,
+      marketsInfoData,
+      marketsDirectionsFilter: [{ marketAddress: MARKET, direction: "long" as const }],
+      fromTxTimestamp: 1_700_000_000,
+      toTxTimestamp: 1_800_000_000,
+    };
     const api = createApi([tradeEvent()]);
     const positionLifecycle = { positionKey: POSITION, openingId: TRADE_ID, endId: TRADE_ID };
     const page = await fetchGmsolTradeActions({ ...query, api, positionLifecycle, cursor: undefined, pageSize: 100 });
-    await generateGmsolTradeCsv({ ...query, api, positionLifecycle }, new AbortController().signal, vi.fn());
 
     const expectedScope = {
       position: POSITION,
@@ -108,98 +105,9 @@ describe("generateGmsolTradeCsv", () => {
       "",
       expect.objectContaining({ variables: expect.objectContaining(expectedScope) })
     );
-    expect(api.postJson).toHaveBeenNthCalledWith(
-      3,
-      "",
-      expect.objectContaining({ variables: expect.objectContaining(expectedScope) })
-    );
     expect(page.tradeActions).toMatchObject([{ id: TRADE_ID, positionLifecycleId: TRADE_ID }]);
   });
 
-  it("continues after an empty filtered batch and writes prices, identifiers and the header exactly once", async () => {
-    const skipped = Array.from({ length: 100 }, (_, index) =>
-      tradeEvent(`z-${String(99 - index).padStart(3, "0")}`, { marketToken: "unmapped-market" })
-    );
-    const postJson = vi.fn(async (_path: string, body: { query: string; variables?: { cursor?: string } }) => {
-      if (body.query.includes("query SolanaTradeHistory(")) {
-        return {
-          data: {
-            tradeEvents: body.variables?.cursor ? [tradeEvent()] : skipped,
-            orderUpdates: [],
-            cancellations: [],
-          },
-        };
-      }
-      return {
-        data: {
-          orderRemoveds: [{ order: ORDER, kind: "MarketDecrease" }],
-          instructionRelations: [{ innerId: TRADE_ID, txHash: TX_HASH }],
-        },
-      };
-    });
-    const onProgress = vi.fn();
-    const { csv, isPartial } = await generateGmsolTradeCsv(
-      { ...query, api: { postJson } as unknown as Pick<IHttp, "postJson"> },
-      new AbortController().signal,
-      onProgress
-    );
-    const content = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsText(csv);
-    });
-    const [header, values, end] = content.split("\r\n");
-    const row = Object.fromEntries(header.split(",").map((key, index) => [key, values.split(",")[index]]));
-
-    expect(end).toBe("");
-    expect(row).toMatchObject({
-      account: OWNER,
-      chain: "solana",
-      chain_id: "-501",
-      execution_price: "152.503479053858",
-      size_delta_usd: "-449.75999999999995805696",
-      transaction_hash: TX_HASH,
-      data_completeness: "partial",
-    });
-    expect(row.explorer_url).toContain(`/tx/${TX_HASH}`);
-    const [firstRequest, secondRequest] = postJson.mock.calls.filter(([, body]) =>
-      body.query.includes("query SolanaTradeHistory(")
-    );
-    expect(firstRequest[1].variables).toMatchObject({ owner: OWNER, includeSwaps: false });
-    expect(secondRequest[1].variables).toMatchObject({ cursor: "z-000" });
-    expect(onProgress.mock.calls).toEqual([[{ loadedRecords: 0 }], [{ loadedRecords: 1 }]]);
-    expect(isPartial).toBe(true);
-  });
-
-  it("does not continue to the next batch after cancellation", async () => {
-    const abortController = new AbortController();
-    const api = createApi(Array.from({ length: 100 }, (_, index) => tradeEvent(`event-${index}`)));
-
-    await expect(
-      generateGmsolTradeCsv({ ...query, api }, abortController.signal, () => abortController.abort())
-    ).rejects.toMatchObject({ name: "AbortError" });
-    expect(api.postJson).toHaveBeenCalledTimes(2);
-  });
-
-  it("rejects a failed execution details query", async () => {
-    const postJson = vi.fn(async (_path: string, { query }: { query: string }) => {
-      if (query.includes("query SolanaTradeHistory(")) return { data: { tradeEvents: [tradeEvent()] } };
-      throw new Error("Indexer request failed");
-    });
-
-    await expect(
-      generateGmsolTradeCsv(
-        { ...query, api: { postJson } as unknown as Pick<IHttp, "postJson"> },
-        new AbortController().signal,
-        vi.fn()
-      )
-    ).rejects.toThrow("Indexer request failed");
-    expect(postJson).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("fetchGmsolTradeActions", () => {
   it("maps a production-shaped executed decrease to the shared GMX history contract", async () => {
     const api = createApi([tradeEvent()]);
     const result = await fetchGmsolTradeActions({
