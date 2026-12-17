@@ -75,7 +75,19 @@ export async function beginBoundaryScan(live: LiveAccounts) {
 
 export type BoundaryScan = Awaited<ReturnType<typeof beginBoundaryScan>>;
 
-async function readBoundarySnapshot(scan: BoundaryScan, position: ApiPositionInfo, profile: BoundaryProfile) {
+type BoundaryPosition = Pick<ApiPositionInfo, "marketAddress" | "collateralTokenAddress" | "isLong" | "contractKey">;
+
+async function readBoundarySnapshot({
+  scan,
+  position,
+  profile,
+  select,
+}: {
+  scan: BoundaryScan;
+  position: BoundaryPosition;
+  profile: BoundaryProfile;
+  select: boolean;
+}) {
   const { chainId, prices, blockNumber, rpc } = scan;
   const market = MARKETS[chainId][getAddress(position.marketAddress)];
   if (!market) return scan.reject("unknown market");
@@ -84,7 +96,7 @@ async function readBoundarySnapshot(scan: BoundaryScan, position: ApiPositionInf
   const index = getToken(chainId, convertTokenAddress(chainId, market.indexTokenAddress, "wrapped"));
   const tracking = getIsEquivalentTokens(collateral, index) || getIsTokenTrackingPrice(collateral, index);
   const needsTracking = profile === "liquidationLeverageLong" || profile === "liquidationTrackingShort";
-  if (needsTracking ? !tracking : !collateral.isStable) return scan.reject("wrong collateral");
+  if (select && (needsTracking ? !tracking : !collateral.isStable)) return scan.reject("wrong collateral");
   const pricesFor = (address: string) => prices[address] ?? prices[convertTokenAddress(chainId, address, "native")];
   const indexPrices = pricesFor(index.address);
   const mark = isLong ? indexPrices?.minPrice : indexPrices?.maxPrice;
@@ -129,16 +141,25 @@ async function readBoundarySnapshot(scan: BoundaryScan, position: ApiPositionInf
       })),
     });
   const adverse = isLong ? mark / 2n : mark * 4n;
-  const [[atMark, , threshold], [atAdverse, , adverseThreshold]] = await probe([mark, adverse]);
-  if (atMark) return scan.reject("liquidatable at mark");
-  if (!atAdverse) return scan.reject("no adverse transition");
-  const floorDominates = threshold.minCollateralUsd > threshold.minCollateralUsdForLeverage;
-  if (
-    profile === "liquidationBoundary"
-      ? !floorDominates
-      : profile !== "liquidationExitImpact" && threshold.minCollateralUsdForLeverage <= threshold.minCollateralUsd
-  )
-    return scan.reject("wrong collateral threshold");
+  let nearBoundary: bigint | undefined;
+  if (select) {
+    const [[atMark, , threshold], [atAdverse, , adverseThreshold]] = await probe([mark, adverse]);
+    if (atMark) return scan.reject("liquidatable at mark");
+    if (!atAdverse) return scan.reject("no adverse transition");
+    const floorDominates = threshold.minCollateralUsd > threshold.minCollateralUsdForLeverage;
+    if (
+      profile === "liquidationBoundary"
+        ? !floorDominates
+        : profile !== "liquidationExitImpact" && threshold.minCollateralUsdForLeverage <= threshold.minCollateralUsd
+    )
+      return scan.reject("wrong collateral threshold");
+    if (profile === "liquidationExitImpact") {
+      const minCollateralUsd = floorDominates ? threshold.minCollateralUsd : threshold.minCollateralUsdForLeverage;
+      const margin = threshold.remainingCollateralUsd - minCollateralUsd;
+      const range = threshold.remainingCollateralUsd - adverseThreshold.remainingCollateralUsd;
+      nearBoundary = mark + ((adverse - mark) * margin) / range;
+    }
+  }
 
   // isPositionLiquidatable charges stored fees. Bound fees accrued since the update to one basis point
   // of the minimum notional in the bracket, independently of the displayed liquidation price.
@@ -165,7 +186,8 @@ async function readBoundarySnapshot(scan: BoundaryScan, position: ApiPositionInf
     ],
   });
   const { sizeInUsd, sizeInTokens } = stored.numbers;
-  if (profile === "liquidationExitImpact") {
+  if (!sizeInTokens) return scan.reject("position closed");
+  if (select && profile === "liquidationExitImpact") {
     const reason = pendingImpactRejection(stored.numbers, { mark, maxPrice: indexPrices.maxPrice });
     if (reason) return scan.reject(reason);
   }
@@ -179,7 +201,7 @@ async function readBoundarySnapshot(scan: BoundaryScan, position: ApiPositionInf
     storedBorrowing +
     (fees.funding.fundingFeeAmount - storedFunding) * pricesAt(position.collateralTokenAddress, mark).min;
   const feePriceDelta = roundUpDivision(pendingFeesUsd * 10n ** BigInt(index.decimals), BigInt(sizeInTokens));
-  if (feePriceDelta > (isLong ? adverse : mark) / 10_000n) return scan.reject("accrued fees above 1 bp");
+  if (select && feePriceDelta > (isLong ? adverse : mark) / 10_000n) return scan.reject("accrued fees above 1 bp");
   const visualMultiplier = index.visualMultiplier ?? 1;
   const displayDecimals = calculateDisplayDecimals(indexPrices.minPrice, USD_DECIMALS, visualMultiplier);
   const tick = 10n ** BigInt(USD_DECIMALS - displayDecimals) / BigInt(visualMultiplier);
@@ -200,14 +222,8 @@ async function readBoundarySnapshot(scan: BoundaryScan, position: ApiPositionInf
     });
   };
   const perToken = (usd: bigint) => (usd * 10n ** BigInt(index.decimals)) / sizeInTokens;
-  if (profile === "liquidationExitImpact") {
-    const minCollateralUsd = floorDominates ? threshold.minCollateralUsd : threshold.minCollateralUsdForLeverage;
-    const margin = threshold.remainingCollateralUsd - minCollateralUsd;
-    const range = threshold.remainingCollateralUsd - adverseThreshold.remainingCollateralUsd;
-    const nearBoundary = mark + ((adverse - mark) * margin) / range;
-    if (!hasMaterialExitShift(perToken(await exitImpactUsdAt(nearBoundary)), toleranceAt(nearBoundary)))
-      return scan.reject("exit shift within twice the tolerance");
-  }
+  if (nearBoundary !== undefined && perToken(await exitImpactUsdAt(nearBoundary)) <= 3n * toleranceAt(nearBoundary))
+    return scan.reject("exit shift within three times the tolerance");
   return {
     blockNumber,
     mark,
@@ -225,7 +241,7 @@ async function readBoundarySnapshot(scan: BoundaryScan, position: ApiPositionInf
 
 type BoundarySnapshot = NonNullable<Awaited<ReturnType<typeof readBoundarySnapshot>>>;
 
-export async function readLiquidationBracket({
+async function readLiquidationBracket({
   profile,
   price,
   selected,
@@ -253,13 +269,17 @@ export async function readLiquidationBracket({
 }
 
 /** Select by Reader verdicts before seeing the UI or the SDK liquidation price. */
-export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiPositionInfo, profile: BoundaryProfile) {
-  const selected = await readBoundarySnapshot(scan, position, profile);
+export async function findLiquidationBoundary(
+  scan: BoundaryScan,
+  position: BoundaryPosition,
+  profile: BoundaryProfile
+) {
+  const selected = await readBoundarySnapshot({ scan, position, profile, select: true });
   if (!selected) return;
   const refresh = async () => {
     const current = await scan.refresh();
-    const snapshot = await readBoundarySnapshot(
-      {
+    const snapshot = await readBoundarySnapshot({
+      scan: {
         ...scan,
         ...current,
         reject: (reason) => {
@@ -267,8 +287,9 @@ export async function findLiquidationBoundary(scan: BoundaryScan, position: ApiP
         },
       },
       position,
-      profile
-    );
+      profile,
+      select: false,
+    });
     assert(snapshot, "Reader snapshot missing");
     return snapshot;
   };

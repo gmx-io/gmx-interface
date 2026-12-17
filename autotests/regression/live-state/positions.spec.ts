@@ -1,5 +1,6 @@
 import { expect, type Page, type Response } from "@playwright/test";
 import { getAddress, parseUnits } from "viem";
+import { arbitrum } from "viem/chains";
 import { MARKETS } from "../../../sdk/src/configs/markets";
 import type { ApiPositionInfo } from "../../../sdk/src/utils/positions/types";
 import { getToken } from "../../../sdk/src/configs/tokens";
@@ -355,10 +356,12 @@ for (const liveProfile of [
 ] as const) {
   test.describe(liveProfile, () => {
     test.use({ liveProfile });
+    const exitImpact = liveProfile === "liquidationExitImpact";
+    if (exitImpact) test.skip(({ chainId }) => chainId !== arbitrum.id, "Requires a material exit impact on Arbitrum");
 
     test(
       "5.21 the displayed liquidation price brackets a confirmed Reader transition",
-      { tag: "@avalanche" },
+      { tag: exitImpact ? [] : ["@avalanche"] },
       async ({ page, liveAccount, liveWallet }, testInfo) => {
         const boundary = liveAccount.liquidationBoundary!;
         await liveWallet.connect(page);

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parseUnits } from "viem";
+import { arbitrum } from "viem/chains";
 
 import { maxPositionImpactFactorKey } from "../../../sdk/src/configs/dataStore";
-import { readLiquidationBracket, type BoundaryProfile } from "./liquidationBoundary";
+import { MARKETS } from "../../../sdk/src/configs/markets";
+import { findLiquidationBoundary, type BoundaryScan } from "./liquidationBoundary";
 import {
   exitImpactFactorReads,
   exitMarketSide,
@@ -80,46 +83,117 @@ test("effective exit impact uses the DataStore cap for each sign", () => {
   }
 });
 
-test("the exit bracket uses the block at display time and requires more than two tolerances", async () => {
-  for (const isLong of [true, false]) {
-    function snapshot(blockNumber: bigint, shift: bigint, delta: bigint) {
-      const threshold = 1000n + (isLong ? -1n : 1n) * shift;
-      return {
-        blockNumber,
-        mark: 1000n,
-        adverse: isLong ? 500n : 4000n,
-        feePriceDelta: 0n,
-        visualMultiplier: 1,
-        displayDecimals: 0,
-        collateralMovesWithIndex: false,
-        toleranceAt: () => delta,
-        exitShiftAt: async () => shift,
-        liquidatableAt: async (quotes: bigint[]) =>
-          quotes.map((quote) => (isLong ? quote < threshold : quote > threshold)),
-      };
-    }
-    const read = (profile: BoundaryProfile, price: bigint, currentShift: bigint) =>
-      readLiquidationBracket({
-        profile,
-        price,
-        selected: snapshot(1n, 80n, 5n),
-        refresh: async () => {
-          assert.equal(profile, "liquidationExitImpact");
-          return snapshot(2n, currentShift, 10n);
+test("the exit bracket selects with headroom and checks the displayed price on the refreshed block", async () => {
+  const market = MARKETS[arbitrum.id]["0x70d95587d40A2caf56bd97485aB3Eec10Bee6336"];
+  const position = {
+    marketAddress: market.marketTokenAddress,
+    collateralTokenAddress: market.shortTokenAddress,
+    isLong: true,
+    contractKey: "0x" + "ab".repeat(32),
+  };
+  const usd = (value: string) => parseUnits(value, 30);
+  const prices = (mark: string) => ({
+    [market.indexTokenAddress]: { minPrice: usd(mark), maxPrice: usd(mark) },
+    [market.shortTokenAddress]: { minPrice: usd("1"), maxPrice: usd("1") },
+  });
+
+  // One ETH. The selection boundary is $750, with a $0.085 tolerance.
+  let selectionShift = usd("0.255");
+  let displayedShift = usd("0.33");
+  let pending = -(10n ** 16n);
+  const currentPrices = prices("1200");
+  const calls: { blockNumber: bigint; quotes: bigint[] }[] = [];
+  type Call = { functionName: string; args: unknown[] };
+  const rpc = {
+    async multicall({ blockNumber, contracts }: { blockNumber: bigint; contracts: Call[] }) {
+      assert([1n, 2n].includes(blockNumber));
+      const first = contracts[0];
+      const selecting = blockNumber === 1n;
+      const quote = (arg: unknown) => (arg as { indexTokenPrice: { min: bigint } }).indexTokenPrice.min * 10n ** 18n;
+      if (first.functionName === "isPositionLiquidatable") {
+        const quotes = contracts.map((call) => quote(call.args[4]));
+        calls.push({ blockNumber, quotes });
+        return quotes.map((p) => [
+          p < usd(selecting ? "750" : "800"),
+          "",
+          {
+            remainingCollateralUsd: p - usd(selecting ? "740" : "790"),
+            minCollateralUsd: usd("10"),
+            minCollateralUsdForLeverage: 0n,
+          },
+        ]);
+      }
+      assert.equal(first.functionName, "getPositionInfo");
+      const p = quote(first.args[3]);
+      if (
+        contracts.length === 3 &&
+        contracts[2].args[0] === maxPositionImpactFactorKey(market.marketTokenAddress, true)
+      ) {
+        assert.equal(p, usd(selecting ? "750" : "800"));
+        return [
+          {
+            executionPriceResult: {
+              proportionalPendingImpactUsd: (pending * p) / 10n ** 18n,
+              priceImpactUsd: selecting ? selectionShift : displayedShift,
+            },
+          },
+          usd("1"),
+          usd("1"),
+        ];
+      }
+      assert.equal(p, usd(selecting ? "1000" : "1200"));
+      return [
+        {
+          position: {
+            numbers: {
+              sizeInUsd: usd("1000"),
+              sizeInTokens: 10n ** 18n,
+              pendingImpactAmount: pending,
+              borrowingFactor: 0n,
+              fundingFeeAmountPerSize: 0n,
+            },
+          },
+          fees: { borrowing: { borrowingFeeUsd: selecting ? 0n : usd("0.07") }, funding: { fundingFeeAmount: 0n } },
         },
-      });
-    const sign = isLong ? -1n : 1n;
-    for (const shift of [10n, 15n, 20n])
-      await assert.rejects(read("liquidationExitImpact", 1000n + sign * shift, shift), /must exceed twice/);
-    const valid = await read("liquidationExitImpact", 1000n + sign * 21n, 21n);
-    assert.deepEqual(valid.states, [isLong, !isLong]);
-    for (const offset of [-10n, 0n, 10n])
-      assert.notDeepEqual((await read("liquidationExitImpact", 1000n + offset, 21n)).states, valid.states);
-    const ordinary = await read("liquidationLeverageShort", 1000n + sign * 80n, 0n);
-    assert.equal(ordinary.snapshot.blockNumber, 1n);
-    assert.equal(ordinary.exitPriceShift, undefined);
-    assert.equal(valid.snapshot.blockNumber, 2n);
-    assert.equal(valid.delta, 10n);
-    assert.deepEqual(ordinary.states, valid.states);
-  }
+        0n,
+        0n,
+      ];
+    },
+  } as unknown as BoundaryScan["rpc"];
+  const scan: BoundaryScan = {
+    chainId: arbitrum.id,
+    blockNumber: 1n,
+    prices: prices("1000"),
+    rpc,
+    probeRpc: rpc,
+    url: "",
+    reject: () => undefined,
+    rejections: {},
+    refresh: async () => ({ blockNumber: 2n, rpc, prices: currentPrices }),
+  };
+  const select = () => findLiquidationBoundary(scan, position, "liquidationExitImpact");
+  assert.equal(await select(), undefined);
+  selectionShift += 1n;
+  const boundary = await select();
+  assert(boundary);
+  // On block 2 the new fees exceed the selection cap.
+  const bracket = await boundary.readBracket(usd("800"));
+  assert.equal(bracket.snapshot.blockNumber, 2n);
+  assert.equal(bracket.delta, usd("0.16"));
+  assert.deepEqual(bracket.states, [true, false]);
+  assert.deepEqual(
+    calls.filter(({ blockNumber }) => blockNumber === 2n),
+    [{ blockNumber: 2n, quotes: [usd("799.84"), usd("800.16")] }]
+  );
+  displayedShift = usd("0.32");
+  await assert.rejects(boundary.readBracket(usd("800")), /must exceed twice/);
+  pending = 0n;
+  await assert.rejects(boundary.readBracket(usd("800")), /Exit shift 0 must exceed twice/);
+  await assert.rejects(boundary.readBracket(1n), /Displayed price must exceed/);
+  delete currentPrices[market.indexTokenAddress];
+  await assert.rejects(boundary.readBracket(usd("800")), /LIVE_DATA_UNAVAILABLE: .* at block 2: missing price/);
+
+  const ordinary = await findLiquidationBoundary(scan, position, "liquidationBoundary");
+  assert(ordinary);
+  assert.equal((await ordinary.readBracket(usd("750"))).snapshot.blockNumber, 1n);
 });
