@@ -491,6 +491,46 @@ describe("order transaction dispatch", () => {
     }
   );
 
+  describe.each(["Classic", "Express", "One-Click"])("%s order after a refused network switch TRD-403", (mode) => {
+    const expressParams = mode === "Classic" ? undefined : ({} as ExpressTxnParams);
+    if (mode === "One-Click") expressParams!.subaccount = {} as ExpressTxnParams["subaccount"];
+    const selectNetwork = (chainId: number) =>
+      localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, String(chainId));
+
+    it.each<[string, boolean, () => void]>([
+      ["nothing else changes", true, () => undefined],
+      ["the app selects another network", false, () => selectNetwork(8453)],
+      [
+        "the wallet moves to the refused network",
+        false,
+        () => boundary.liveAccount.mockReturnValue({ ...liveAccount, chainId: AVALANCHE }),
+      ],
+      [
+        "the account changes",
+        false,
+        () => boundary.liveAccount.mockReturnValue({ ...liveAccount, address: otherAccount }),
+      ],
+    ])("goes to the network of the form when %s: %s", async (_, isSent, change) => {
+      selectNetwork(ARBITRUM);
+      const view = renderHookProbe(useEvmOrderTxnSender, undefined);
+      // The wallet refuses, so the app stays on Arbitrum.
+      selectNetwork(AVALANCHE);
+      view.rerender();
+      const transport = vi.fn();
+      boundary.send.mockImplementation(async ({ validateSubmission, chainId, batchParams }) => {
+        validateSubmission();
+        change();
+        validateSubmission();
+        transport(chainId, batchParams);
+        return { wait: vi.fn() };
+      });
+      const sent = view.result.current.sendOrderTxn({ ...request, expressParams });
+      if (isSent) await sent;
+      else await expect(sent).rejects.toThrow("Transaction cancelled");
+      expect(transport.mock.calls).toEqual(isSent ? [[ARBITRUM, encoded]] : []);
+    });
+  });
+
   it("does not forward eth_sendTransaction if the app leaves EVM during ethers' final chain check", async () => {
     const entered = Promise.withResolvers<void>();
     const chain = Promise.withResolvers<string>();

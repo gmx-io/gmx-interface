@@ -47,7 +47,6 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
   const session = useMemo(
     () => ({
       owner: ownerSession,
-      selectedNetwork: localStorage.getItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY),
       srcChainId,
       signer,
       walletChainId,
@@ -140,6 +139,8 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
           throw new Error("Order submission network or wallet changed");
         }
         const isExpress = options.expressParams !== undefined;
+        // Read here, not on render: a network switch the wallet refused changes it without changing the app's network.
+        const selectedNetwork = localStorage.getItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY);
         let lastInternalChainId: number | undefined;
         const validateSubmission = (internalWalletChainId?: number) => {
           const currentNetwork = localStorage.getItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY);
@@ -165,7 +166,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
           if (
             isSessionChanged ||
             !matchesWallet(account, expected, isExpress) ||
-            (currentNetwork !== session.selectedNetwork &&
+            (currentNetwork !== selectedNetwork &&
               currentNetwork !== String(expected) &&
               !(internalWalletChainId === walletChainId && currentNetwork === String(lastInternalChainId)))
           ) {
