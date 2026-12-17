@@ -1,0 +1,835 @@
+/* Wrapped prototype styles (design review only) */
+/* Inter for the whole story (design review, 2026-12-10): one variable file, every weight up to Black (900) for the numbers.
+   Latin subset of Inter (SIL Open Font License), kept in the prototype assets. */
+@font-face {
+  font-family: "WrappedInter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/inter-latin-variable.woff2") format("woff2");
+}
+
+.wrapped-root {
+  font-family: "WrappedInter", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-touch-callout: none;
+  color: #fafafa;
+}
+
+.wrapped-root img {
+  -webkit-user-drag: none;
+}
+
+@keyframes wrapped-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.wrapped-segment-fill {
+  transform-origin: left center;
+  animation-name: wrapped-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes wrapped-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 2026-12-14 design review "even slower movements between steps": 700 ms (was 420 ms) */
+.wrapped-in {
+  animation: wrapped-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 2026-12-14: steps 300 ms apart (were 70 ms, then 200 ms), so each block of text has time to appear before the next;
+   later the same day "faster text too": 200 ms apart */
+.wrapped-d1 {
+  animation-delay: 200ms;
+  --wrapped-at: 200ms;
+}
+.wrapped-d2 {
+  animation-delay: 400ms;
+  --wrapped-at: 400ms;
+}
+.wrapped-d3 {
+  animation-delay: 600ms;
+  --wrapped-at: 600ms;
+}
+.wrapped-d4 {
+  animation-delay: 800ms;
+  --wrapped-at: 800ms;
+}
+
+/* 2026-12-14 design review: text appears word by word, each word soft at first, then in focus ("text generate"
+   effect). Its opacity runs ahead of its blur; nothing moves, so the lines keep their shape. Words: parts.tsx genWords */
+@keyframes wrapped-gen {
+  from {
+    opacity: 0;
+    filter: blur(0.3em);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+/* "even slower" (2026-12-14): each word 1.4 s, the next one 110 ms later (were 900 ms + 70 ms); then "a bit faster":
+   1.1 s + 85 ms; then "faster text too" (with the faster switch between steps): 0.6 s + 45 ms, about twice as fast */
+.wrapped-in .wrapped-word {
+  animation: wrapped-gen 600ms cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation-delay: calc(var(--wrapped-at, 0ms) + var(--wi, 0) * 45ms);
+}
+/* the text block itself stays still: only its words appear */
+.wrapped-in.wrapped-gen,
+.wrapped-in:has(> .wrapped-gen) {
+  animation: none;
+}
+
+@keyframes wrapped-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.wrapped-skeleton {
+  animation: wrapped-pulse 1.4s ease-in-out infinite;
+  background: rgba(250, 250, 250, 0.28);
+}
+
+@keyframes wrapped-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.wrapped-pop {
+  animation: wrapped-pop 460ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes wrapped-cell {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.wrapped-cell {
+  animation: wrapped-cell 320ms ease-out both;
+}
+
+/* 06 Long vs short (2026-12-15 design review "add animation for these squares"): a long-side square starts in the
+   dark short colour, then turns on with a small pop; one after another they fill the bar up to the long share */
+@keyframes wrapped-sweep {
+  0% {
+    fill: var(--wrapped-from);
+    transform: none;
+  }
+  35% {
+    fill: var(--wrapped-from);
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.wrapped-sweep {
+  animation: wrapped-sweep 420ms ease-out both;
+}
+
+@keyframes wrapped-sheet {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.wrapped-sheet {
+  animation: wrapped-sheet 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes wrapped-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.wrapped-fade {
+  animation: wrapped-fade 220ms ease-out both;
+}
+
+@keyframes wrapped-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wrapped-spin {
+  animation: wrapped-spin 0.9s linear infinite;
+}
+
+/* Guess slider */
+.wrapped-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.wrapped-range:focus {
+  outline: none;
+}
+
+.wrapped-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    #fafafa 0%,
+    #fafafa var(--wrapped-fill, 50%),
+    rgba(250, 250, 250, 0.24) var(--wrapped-fill, 50%),
+    rgba(250, 250, 250, 0.24) 100%
+  );
+}
+
+.wrapped-range::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(250, 250, 250, 0.24);
+}
+
+.wrapped-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: #fafafa;
+}
+
+.wrapped-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: #fafafa;
+  box-shadow: 0 2px 10px rgba(9, 10, 20, 0.35);
+}
+
+.wrapped-range::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #fafafa;
+  box-shadow: 0 2px 10px rgba(9, 10, 20, 0.35);
+}
+
+.wrapped-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid #fafafa;
+  outline-offset: 3px;
+}
+
+/* Guess slider: the native range input stays on top, see-through, for drag, tap and keys; the look is drawn below it */
+.wrapped-range-hit {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: -12px 0;
+  z-index: 1;
+  width: 100%;
+  height: calc(100% + 24px);
+  margin: 0;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.wrapped-range-hit::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 40px;
+}
+
+.wrapped-range-hit::-moz-range-thumb {
+  width: 24px;
+  height: 40px;
+  border: 0;
+}
+
+/* 2026-12-10 the pill slider: the native thumb is as wide as the drawn handle plus its 2px insets */
+.wrapped-range-hit--pill::-webkit-slider-thumb {
+  width: 32px;
+  height: 56px;
+}
+
+.wrapped-range-hit--pill::-moz-range-thumb {
+  width: 32px;
+  height: 56px;
+}
+
+/* track: #1A27A8 with a 1px hairline from #192D9B (top) to #44529F (bottom) */
+.wrapped-slider-track {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#1a27a8, #1a27a8) padding-box,
+    linear-gradient(to bottom, #192d9b, #44529f) border-box;
+}
+
+.wrapped-textarea::placeholder {
+  color: rgba(250, 250, 250, 0.5);
+}
+
+/* Metal ring on the Share pill (design review, 2026-12-10: "only metal border"). A thin chrome ring: a silver base that turns
+   slowly, with bright reflections turning the other way faster, so it reads as liquid metal. CSS only, no library. */
+@property --wrapped-metal-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes wrapped-metal-turn {
+  to {
+    --wrapped-metal-angle: 360deg;
+  }
+}
+
+.wrapped-metal {
+  position: relative;
+  isolation: isolate;
+}
+
+.wrapped-metal::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: 1;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(
+      from calc(var(--wrapped-metal-angle) * -2),
+      transparent 0 14%,
+      rgba(255, 255, 255, 0.95) 19%,
+      transparent 25% 62%,
+      rgba(255, 255, 255, 0.85) 67%,
+      transparent 72%
+    ),
+    conic-gradient(
+      from var(--wrapped-metal-angle),
+      #6b7180,
+      #eef1f6 9%,
+      #9aa1ae 19%,
+      #2b2f38 31%,
+      #c9ced8 43%,
+      #ffffff 51%,
+      #7d8492 61%,
+      #1f232b 73%,
+      #dde1e8 85%,
+      #6b7180
+    );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: wrapped-metal-turn 7s linear infinite;
+  pointer-events: none;
+}
+
+/* Streak days: each green ball pops in, then its tick draws itself (design review, 2026-12-10) */
+@keyframes wrapped-check {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.wrapped-check {
+  animation: wrapped-check 440ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+@keyframes wrapped-check-tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wrapped-check-tick {
+  stroke-dasharray: 1;
+  animation: wrapped-check-tick 260ms ease-out both;
+}
+
+/* 2026-12-14 design review: C · moving glow around the desktop card ("like a voice AI interface, a wave, the gradient
+   changes colours; outside the card, slower"). Two layers turn slowly around the card: a wide soft halo and a closer
+   rim with two brighter arcs, in GMX blues plus the teal and violet of the GMX mark. The card covers the middle,
+   so only the glow outside it shows. StoryOverlay › .wrapped-beam
+   Then "make the glow behind the card less active": turns half as fast (32s a round, was 16s), breathes less and
+   slower (8s, was 5s), dimmer rim (0.5, was 0.85). Then "a bit smaller": the halo reaches out about half as far
+   (inset 14px + blur 36px, was 28px + 56px), the rim is softer and closer (blur 8px, was 12px).
+   Then the Figma settings (Desktop · 05 · Win rate · guess): halo 40% (was 55%) with layer blur 80, rim 40%
+   (was 50%) with layer blur 8. Figma's blur is about twice CSS blur, so here blur(40px) and blur(4px). */
+/* 2026-12-14 performance: the colours now turn on the compositor (the graphics card), not by repainting. Each conic
+   gradient sits on a big square <i> that rotates (transform), clipped to the halo / rim shape that carries the blur.
+   Before, a custom property turned the gradient, which repainted the 40 px blur on the main thread every frame. Same
+   look: halo 32–48% breathing with blur 40 px, rim 40% with blur 4 px turning the other way, 32 s a round.
+   StoryOverlay › Beam; data-paused stops a glow nobody sees (the faint side cards' glows). */
+@keyframes wrapped-beam-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+@keyframes wrapped-beam-breathe {
+  from {
+    opacity: 0.32;
+    transform: scale(0.995);
+  }
+  to {
+    opacity: 0.48;
+    transform: scale(1.008);
+  }
+}
+.wrapped-beam-halo,
+.wrapped-beam-rim {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wrapped-beam-halo {
+  inset: -14px;
+  border-radius: 30px;
+  filter: blur(40px);
+  animation: wrapped-beam-breathe 8s ease-in-out infinite alternate;
+}
+.wrapped-beam-rim {
+  inset: -3px;
+  border-radius: 19px;
+  filter: blur(4px);
+  opacity: 0.4;
+}
+/* the square is wider than the card's diagonal, so it covers the whole shape at every angle */
+.wrapped-beam-halo > i,
+.wrapped-beam-rim > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 250%;
+  aspect-ratio: 1;
+  will-change: transform;
+  animation: wrapped-beam-spin 32s linear infinite;
+}
+.wrapped-beam-halo > i {
+  background: conic-gradient(#2e48e6, #749eff, #03d1cf, #3b62f6, #4e09f8, #2e48e6);
+}
+.wrapped-beam-rim > i {
+  background: conic-gradient(
+    from 90deg,
+    transparent 0deg,
+    #749eff 40deg,
+    #03d1cf 70deg,
+    transparent 120deg,
+    transparent 180deg,
+    #4e09f8 220deg,
+    #3b62f6 250deg,
+    transparent 300deg
+  );
+  animation-direction: reverse;
+}
+.wrapped-beam[data-paused] * {
+  animation-play-state: paused;
+}
+/* 2026-12-14 performance: the page under the full-screen story isn't drawn while the story is open (it was still
+   painting price ticks under it); toasts stay visible. StoryOverlay */
+#root.wrapped-under {
+  visibility: hidden;
+}
+#root.wrapped-under .Toastify {
+  visibility: visible;
+}
+
+/* 2026-12-14 design review: "when I open this screen move left/right the white circle to attract attention on it".
+   The slider handle and its blue fill swing right, left and settle once, after the slider has come in (d3 600 ms +
+   700 ms entrance). The number doesn't change. Stops as soon as the slider is touched. contents.tsx › PillSlider */
+@property --wrapped-nudge {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+/* 2026-12-14 design review: "less active movement of the white circle (just slightly)": one soft swing of 8px each
+   way and back (was 22px, then 10px and 4px), a little slower */
+@keyframes wrapped-nudge {
+  0% {
+    --wrapped-nudge: 0px;
+  }
+  30% {
+    --wrapped-nudge: 8px;
+  }
+  70% {
+    --wrapped-nudge: -8px;
+  }
+  100% {
+    --wrapped-nudge: 0px;
+  }
+}
+.wrapped-nudge {
+  animation: wrapped-nudge 1800ms ease-in-out 1200ms both;
+}
+
+/* 2026-12-14 design review: "make the Start button, when I open the card, start growing (left and right) to attract
+   attention", then "grow until it reaches the edges (with the basic paddings)". After the intro text is in, Start grows
+   sideways from half the row to the full row over 10 s (the row's own 16px side padding stays); the label is
+   revealed from the centre out. It stays full width. StoryOverlay › intro */
+@keyframes wrapped-start-grow {
+  /* "start size should be as it was before" (85px), then "now it's too narrow" → "the starting size": starts at half
+     the row (about 180px on a phone, 216px on the desktop card) */
+  from {
+    width: 50%;
+    opacity: 0;
+  }
+  5% {
+    width: 50%;
+    opacity: 1;
+  }
+  to {
+    width: 100%;
+    opacity: 1;
+  }
+}
+.wrapped-start-grow {
+  /* 2026-12-14: "should grow very slow (6 sec)", then "make it slower": 10 s, a near-even pace (only a soft start and
+     end) so the growth stays visible the whole time */
+  animation: wrapped-start-grow 10s cubic-bezier(0.25, 0.1, 0.4, 1) 600ms backwards;
+}
+
+/* 2026-12-14: the still copy of the card that's fading out (StoryOverlay › CardSwap): shown as it was, no
+   entrances replaying, can't be tapped */
+.wrapped-ghost,
+.wrapped-ghost * {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-check,
+  .wrapped-check-tick {
+    animation: none;
+  }
+
+  .wrapped-metal::before {
+    animation: none;
+  }
+
+  .wrapped-beam-halo,
+  .wrapped-beam-halo > i,
+  .wrapped-beam-rim > i,
+  .wrapped-nudge,
+  .wrapped-start-grow,
+  .wrapped-in,
+  .wrapped-in .wrapped-word,
+  .wrapped-pop,
+  .wrapped-cell,
+  .wrapped-sweep,
+  .wrapped-sheet,
+  .wrapped-fade {
+    animation: none;
+  }
+}
+
+/* Title look (Figma design "$1.24m", 2026-12-10) = Figma styles "Wrapped/Title fill" + "Wrapped/Title effects":
+   radial gradient #F7F8FF → #95A2FE (light at the top centre), plus the glow and two 1px inner shadows from the
+   SVG filter #wrapped-title-fx in StoryOverlay (CSS text-shadow can't do inner shadows) */
+.wrapped-title-fx {
+  --title-fill: radial-gradient(ellipse 81.4% 217% at 50% 19%, #f7f8ff 0%, #95a2fe 100%);
+  background-image: var(--title-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: url(#wrapped-title-fx);
+}
+
+/* Figma capture: plain white titles; the Figma styles "Wrapped/Title fill" + "Wrapped/Title effects" are put back after */
+.wrapped-figma-capture .wrapped-title-fx {
+  background-image: none;
+  -webkit-text-fill-color: #fafafa;
+  filter: none;
+}
+
+/* Share button (Figma design, 2026-12-10): the title glow + bevel as box shadows */
+.wrapped-button-light {
+  box-shadow:
+    0 0 24px rgb(250 250 250 / 0.24),
+    inset 0 -1px 2px #9faae3,
+    inset 0 1px 1px #ffffff;
+}
+
+/* Money gained (Figma design, 2026-12-10: +$640, $90, +$210): the title look in mint, "Wrapped/Title fill gain" */
+.wrapped-title-fx.wrapped-title-gain {
+  --title-fill: radial-gradient(ellipse 81.4% 217% at 50% 19%, #f7fffd 0%, #95fed9 100%);
+}
+
+/* Money lost (2026-12-14 design review: −$210 funding): the title look in red, "Wrapped/Title fill loss" */
+.wrapped-title-fx.wrapped-title-loss {
+  --title-fill: radial-gradient(ellipse 81.4% 217% at 50% 19%, #fff7f8 0%, #fe959e 100%);
+}
+
+/* split into words (parts.tsx useWordFill): each word draws its piece of the block's one fill */
+.wrapped-title-fx:has(.wrapped-word) {
+  background-image: none;
+}
+.wrapped-title-fx .wrapped-word {
+  background-image: var(--title-fill);
+  background-repeat: no-repeat;
+  background-size: var(--fill-w, 100%) var(--fill-h, 100%);
+  background-position: var(--fill-x, 0) var(--fill-y, 0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.wrapped-figma-capture .wrapped-title-fx .wrapped-word {
+  background-image: none;
+  -webkit-text-fill-color: inherit;
+}
+/* Figma capture: a marker colour the restyle script turns back into "Wrapped/Title fill gain" */
+.wrapped-figma-capture .wrapped-title-fx.wrapped-title-gain {
+  -webkit-text-fill-color: #f7fffd;
+}
+
+/* 2026-12-10 Figma design (05 win rate picked): a lit tile (right answer, toolkit answer, your tribe) = the title
+   gradient ("Wrapped/Title fill") + a light hairline ("Wrapped/Sheet/Icon"), ink text */
+.wrapped-tile-lit {
+  border: 1px solid #cfcfd3;
+  background-image: radial-gradient(ellipse 81.4% 217% at 50% 19%, #f7f8ff 0%, #95a2fe 100%);
+  color: #12141b;
+}
+
+/* 2026-12-10 labels (Tag, Chip): the designer's reference (dark pill, rainbow ring) in GMX colours. Dark navy fill
+   (blue/900 #0B1033, a touch lighter in the middle) and a 1.5px ring Electric Cobalt -> Vibrant Azure -> Cloud Glow ->
+   periwinkle -> blue/500. Later the same day the Figma design (04 longest streak tag): no glow around it.
+   Figma styles: Wrapped/Label fill, Wrapped/Label ring. */
+/* 2026-12-14 design review: "add slight animation for the stroke (slow rotating across the border)": the light part of
+   the ring (was a still left-to-right gradient, light in the middle) now travels slowly round the pill, one lap in 6 s.
+   Same colours; reduced motion keeps it still. */
+@property --wrapped-label-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes wrapped-label-turn {
+  to {
+    --wrapped-label-angle: 360deg;
+  }
+}
+.wrapped-label {
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(ellipse 70% 120% at 50% 50%, #161d5c 0%, #0b1033 100%) padding-box,
+    conic-gradient(
+        from var(--wrapped-label-angle),
+        #c9dbff 0deg,
+        #95a2fe 45deg,
+        #3b62f6 110deg,
+        #2d42fc 180deg,
+        #3b62f6 250deg,
+        #749eff 315deg,
+        #c9dbff 360deg
+      )
+      border-box;
+  animation: wrapped-label-turn 6s linear infinite;
+}
+/* a tag that also fades in keeps both: the fade (with its step delay) and the turning ring */
+.wrapped-label.wrapped-in {
+  animation:
+    wrapped-in 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--wrapped-at, 0ms) both,
+    wrapped-label-turn 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-label,
+  .wrapped-label.wrapped-in {
+    animation: none;
+  }
+}
+
+/* 2026-12-10 Figma design: tile hairlines are now top-to-bottom blue gradients at 24% (1px, inside). Drawn on a
+   masked layer so it also works on see-through tiles; the tile keeps a transparent 1px border for its size.
+   Guess / answer tiles (05 win rate guess): #192D9B -> #44529F, plus an inner glow #DCE0FF 12%, 0 -8 blur 24 spread 4.
+   Tribe tiles (16 market tribe): #5A6CCE -> #3749A7. Figma styles: Wrapped/Tile ring, Wrapped/Tribe ring, Wrapped/Tile glow. */
+.wrapped-ring-guess {
+  --wrapped-ring: linear-gradient(to bottom, rgba(25, 45, 155, 0.24), rgba(68, 82, 159, 0.24));
+  /* 2026-12-10 later: the designer's "Wrapped/Tile glow" is now a blue glow (#0A26FF 24%) */
+  box-shadow: inset 0 -8px 24px 4px rgba(10, 38, 255, 0.24);
+}
+.wrapped-ring-tribe {
+  --wrapped-ring: linear-gradient(to bottom, rgba(90, 108, 206, 0.24), rgba(55, 73, 167, 0.24));
+}
+.wrapped-ring-guess,
+.wrapped-ring-tribe {
+  position: relative;
+  border-color: transparent; /* this app's Tailwind has no border-transparent */
+}
+.wrapped-ring-guess::before,
+.wrapped-ring-tribe::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--wrapped-ring);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* 2026-12-14 Figma (10 Referral savings): the "Pass it on" tip pops up over "Share my code" once the card is in,
+   growing out of its point */
+@keyframes wrapped-tip-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.wrapped-tip {
+  animation: wrapped-tip-pop 450ms cubic-bezier(0.22, 1, 0.36, 1) 1100ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-tip {
+    animation: none;
+  }
+}
+
+/* menu item option B "Shine" (GlowNavItem.tsx), 2026-12-16 design review: the item's highlighted zone is the story's wallet pill (.wrapped-label): navy fill, the turning
+   1.5 px blue ring, near-white text and icon, with the menu's 8 px corners; in both themes, as a brand moment. The light sweeping the
+   ring is a small trail of pixels drawn on a canvas (colours below). The pill is its own layer under the label, so the
+   entrance wave brings in only the pill and its pixels; the label and icon stay (design review). Padding loses the
+   ring's 1.5 px, so the item keeps its height */
+/* 2026-12-16 design review (more subtle, option A · calmer): the same pill, quieter next to trading. The ring
+   turns at less than half the speed (one lap in 14 s, was 6 s), its light part is periwinkle instead of near-white, the
+   navy fill is a touch darker, hover lifts less. The story's own tags keep their brighter ring */
+.wrapped-shine-pill {
+  border: 1.5px solid transparent;
+  border-radius: 8px; /* as the menu's selected item (Trade), not a full pill */
+  background:
+    radial-gradient(ellipse 70% 120% at 50% 50%, #121848 0%, #0b1033 100%) padding-box,
+    conic-gradient(
+        from var(--wrapped-label-angle),
+        #7d8ff0 0deg,
+        #4f66d8 60deg,
+        #2a3aa8 180deg,
+        #4f66d8 300deg,
+        #7d8ff0 360deg
+      )
+      border-box;
+  animation: wrapped-label-turn 14s linear infinite;
+  transition: filter 120ms ease;
+}
+
+.wrapped-shine-item:hover .wrapped-shine-pill {
+  filter: brightness(1.15);
+}
+
+/* the menu's own zone: no fill of its own (the pill is behind it), same size as before; its label keeps the menu's
+   colour and the near-white copy on top (.wrapped-shine-lit) shows where the pill is */
+.wrapped-shine-item button > div {
+  border: 1.5px solid transparent;
+  padding: 8.5px 10.5px;
+  background: none !important;
+}
+
+.wrapped-shine-lit button > div {
+  color: #eef0ff !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-shine-pill {
+    animation: none;
+  }
+}
+
+/* the light's colour by step, head first: light blue → periwinkle → cobalt (on the navy pill in both themes).
+   2026-12-16 calmer (option A): the head is light blue, no longer white */
+.wrapped-shine-pixels {
+  --wrapped-shine-1: #c9d6ff;
+  --wrapped-shine-2: #95a2fe;
+  --wrapped-shine-3: #749eff;
+  --wrapped-shine-4: #3b62f6;
+  --wrapped-shine-5: #3b62f6;
+}
+
+/* 2026-12-16 design review (Figma wide share cards): text-led cards line up on the left on the wide share image.
+   Only columns and centred text change; rows keep their vertical centring (chips, tags). */
+.wrapped-share-start .text-center {
+  text-align: left;
+}
+.wrapped-share-start .flex-col.items-center {
+  align-items: flex-start;
+}
+.wrapped-share-start .flex:not(.flex-col).justify-center {
+  justify-content: flex-start;
+}
