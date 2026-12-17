@@ -41,9 +41,14 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   getAccount: boundary.liveAccount,
 }));
 vi.mock("wagmi", async (importOriginal) => ({ ...(await importOriginal<object>()), useConfig: boundary.config }));
-vi.mock("lib/chains", () => ({
-  useChainId: () => ({ networkId: boundary.network(), srcChainId: boundary.srcChain() }),
-}));
+vi.mock("lib/chains", () => {
+  const latestNetworkRef = {
+    get current() {
+      return { networkId: boundary.network(), srcChainId: boundary.srcChain() };
+    },
+  };
+  return { useChainId: () => ({ ...latestNetworkRef.current, latestNetworkRef }) };
+});
 vi.mock("lib/wallets/useWallet", () => ({ default: boundary.wallet }));
 vi.mock("lib/rpc", () => ({ useJsonRpcProvider: boundary.rpc }));
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({

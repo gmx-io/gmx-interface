@@ -30,7 +30,7 @@ export type EvmOrderTxnSender = OrderTxnSender & {
 
 export function useEvmOrderTxnSender(): EvmOrderTxnSender {
   const chainId = useSelector(selectChainId);
-  const { networkId, srcChainId } = useChainId();
+  const { networkId, srcChainId, latestNetworkRef } = useChainId();
   const config = useConfig();
   const { account, signer, connector, connectorClient, chainId: walletChainId } = useWallet();
   const connectorUid = connector?.uid;
@@ -56,10 +56,10 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
     [ownerSession, srcChainId, signer, walletChainId, provider]
   );
   // Kept after unmount, when an order can still be waiting for its signature.
-  const latestSession = useRef(session);
+  const latestChainId = useRef(chainId);
   useLayoutEffect(() => {
     mountedOwner.current = session.owner;
-    latestSession.current = session;
+    latestChainId.current = session.owner.chainId;
     session.retired = false;
     return () => {
       session.retired = true;
@@ -151,16 +151,16 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
             getAccount(session.owner.config).chainId === lastInternalChainId;
           const expected = internalWalletChainId ?? (isLeftOnInternalChain ? lastInternalChainId : walletChainId);
           const isInternalRoundTrip = lastInternalChainId !== undefined || internalWalletChainId !== undefined;
-          const latest = latestSession.current;
+          const latestNetwork = latestNetworkRef.current;
           // A wallet reconnect also clears the source chain, but only the user's own choice sets this flag.
           const isSourceChainSelected =
-            latest.srcChainId !== session.srcChainId &&
+            latestNetwork.srcChainId !== session.srcChainId &&
             localStorage.getItem(SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY) === "true";
           // Express compares values: an RPC endpoint switch, a wallet reconnect or leaving the page replaces or retires
           // the session, but must not drop an order the user signed for the same owner and networks.
           const isSessionChanged = isExpress
-            ? latest.owner.networkId !== session.owner.networkId ||
-              latest.owner.chainId !== session.owner.chainId ||
+            ? latestNetwork.networkId !== session.owner.networkId ||
+              latestChainId.current !== chainId ||
               (isSourceChainSelected && !isInternalRoundTrip)
             : mountedOwner.current !== session.owner || (session.retired && !isInternalRoundTrip);
           if (
@@ -197,6 +197,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
       chainId,
       connectorClient,
       isWalletOwner,
+      latestNetworkRef,
       makeOrderTxnCallback,
       matchesWallet,
       provider,
