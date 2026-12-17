@@ -31,6 +31,7 @@ import { ExpressTransactionBuilder } from "domain/synthetics/express/types";
 import { GMX_ACCOUNT_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { getGlvOrMarketAddress, GlvOrMarketInfo } from "domain/synthetics/markets";
 import { createBridgeOutTxn } from "domain/synthetics/markets/createBridgeOutTxn";
+import { getIsWntInsufficientForBridgeOut } from "domain/synthetics/markets/feeEstimation/stargateTransferFees";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { getInsufficientFeeButtonMessage, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { convertToUsd, getMidPrice, getTokenData } from "domain/tokens";
@@ -235,6 +236,14 @@ export function BridgeOutModal({
   }, [chainId, tokensData, transferNativeFee]);
   const bridgeFeeTokenSymbol = bridgeFeeDetails?.symbol;
 
+  // The gas estimation runs with overrideWnt, so it can't notice that WNT doesn't cover the fees
+  const isOutOfWntBalance = getIsWntInsufficientForBridgeOut({
+    chainId,
+    tokensData,
+    bufferedNativeFee: transferNativeFee,
+    gasPaymentParams: expressTxnParamsAsyncResult.data?.gasPaymentParams,
+  });
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!account) {
@@ -254,10 +263,20 @@ export function BridgeOutModal({
       return;
     }
 
+    const showError = (error: Error) => {
+      toastCustomOrStargateError(chainId, error, {
+        actionName: "Bridge Withdrawal",
+        collateral: marketToken?.address,
+        defaultMessage: t`Withdrawal failed`,
+        expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
+      });
+    };
+
     try {
       setIsCreatingTxn(true);
-      await wrapChainAction(bridgeOutChain, setSettlementChainId, async (signer) => {
-        await createBridgeOutTxn({
+      await wrapChainAction(bridgeOutChain, setSettlementChainId, (signer) =>
+        // caught here because wrapChainAction rejects only after the wallet confirms the switch back
+        createBridgeOutTxn({
           chainId: chainId as SettlementChainId,
           srcChainId: bridgeOutChain,
           account,
@@ -266,15 +285,10 @@ export function BridgeOutModal({
           relayerFeeTokenAddress: expressTxnParams.gasPaymentParams.relayerFeeTokenAddress,
           params: bridgeOutParams,
           signer,
-        });
-      });
+        }).catch(showError)
+      );
     } catch (error) {
-      toastCustomOrStargateError(chainId, error, {
-        actionName: "Bridge Withdrawal",
-        collateral: marketToken?.address,
-        defaultMessage: t`Withdrawal failed`,
-        expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
-      });
+      showError(error);
     } finally {
       setIsCreatingTxn(false);
     }
@@ -360,7 +374,7 @@ export function BridgeOutModal({
       };
     }
 
-    if (errors?.isOutOfTokenError?.tokenAddress === getWrappedToken(chainId).address) {
+    if (isOutOfWntBalance || errors?.isOutOfTokenError?.tokenAddress === getWrappedToken(chainId).address) {
       return {
         text: getInsufficientFeeButtonMessage({
           tokenSymbol: getWrappedToken(chainId).symbol,
@@ -378,18 +392,21 @@ export function BridgeOutModal({
       };
     }
 
-    if (expressTxnParamsAsyncResult.error) {
+    const estimationError =
+      expressTxnParamsAsyncResult.error ?? (transferNativeFee === undefined ? transferNativeFeeError : undefined);
+
+    if (estimationError) {
       return {
         ...getSimulationErrorButtonContent({
           chainId,
-          error: expressTxnParamsAsyncResult.error,
+          error: estimationError,
           fallbackText: t`Error simulating withdrawal`,
         }),
         disabled: true,
       };
     }
 
-    if (expressTxnParamsAsyncResult.data === undefined) {
+    if (expressTxnParamsAsyncResult.data === undefined || isOutOfWntBalance === undefined) {
       return {
         text: (
           <>
@@ -415,8 +432,11 @@ export function BridgeOutModal({
     marketTokenDecimals,
     bridgeOutAmount,
     errors?.isOutOfTokenError,
+    isOutOfWntBalance,
     expressTxnParamsAsyncResult.error,
     expressTxnParamsAsyncResult.data,
+    transferNativeFee,
+    transferNativeFeeError,
     chainId,
     gasPaymentTokenAddress,
   ]);

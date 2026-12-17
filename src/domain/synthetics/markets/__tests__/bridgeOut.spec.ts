@@ -1,0 +1,113 @@
+import { encodeErrorResult, zeroAddress, zeroHash } from "viem";
+import { expect, it, vi } from "vitest";
+
+import { ARBITRUM, SOURCE_BASE_MAINNET } from "config/chains";
+import type { ExpressTxnParams } from "domain/synthetics/express";
+import { parseError } from "lib/errors";
+import { sendExpressTransaction } from "lib/transactions";
+import type { ISigner } from "lib/transactions/iSigner";
+import { abis } from "sdk/abis";
+import { getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
+import { StatusCode } from "sdk/utils/express";
+import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
+
+import { createBridgeOutTxn } from "../createBridgeOutTxn";
+import { getIsWntInsufficientForBridgeOut } from "../feeEstimation/stargateTransferFees";
+
+vi.mock("lib/transactions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendExpressTransaction: vi.fn(),
+}));
+
+const ACCOUNT = "0xD2A54e7AFC36f6D09627c7c9ABdd033Ac3800613";
+const WETH = getWrappedToken(ARBITRUM).address;
+const USDC = getTokenBySymbol(ARBITRUM, "USDC").address;
+const BRIDGE_FEE = 932056846347321n;
+const BUFFERED_BRIDGE_FEE = 1211673900251517n;
+const WETH_NETWORK_FEE = 60608268084000n;
+
+it.each([
+  ["WETH", "both fees", BRIDGE_FEE + WETH_NETWORK_FEE, BUFFERED_BRIDGE_FEE, false],
+  ["WETH", "1 wei less than both fees", BRIDGE_FEE + WETH_NETWORK_FEE - 1n, BUFFERED_BRIDGE_FEE, true],
+  ["USDC", "the bridge fee but not its buffered quote", BRIDGE_FEE, BUFFERED_BRIDGE_FEE, false],
+  ["USDC", "1 wei less than the bridge fee", BRIDGE_FEE - 1n, BUFFERED_BRIDGE_FEE, true],
+  ["USDC", "nothing and the bridge fee is unknown", 0n, undefined, undefined],
+  ["USDC", "an unknown amount", undefined, BUFFERED_BRIDGE_FEE, undefined],
+  ["USDC", "nothing and there is no bridge fee", 0n, 0n, false],
+] as const)(
+  "network fee in %s, the GMX Account holds %s TRD-401",
+  (gasPaymentTokenSymbol, _, gmxAccountBalance, bufferedNativeFee, expected) => {
+    expect(
+      getIsWntInsufficientForBridgeOut({
+        chainId: ARBITRUM,
+        tokensData: {
+          [WETH]: {
+            ...getWrappedToken(ARBITRUM),
+            prices: { minPrice: 1n, maxPrice: 1n },
+            gmxAccountBalance,
+            walletBalance: 10n ** 18n,
+          },
+        },
+        bufferedNativeFee,
+        gasPaymentParams:
+          gasPaymentTokenSymbol === "WETH"
+            ? { gasPaymentTokenAddress: WETH, gasPaymentTokenAmount: WETH_NETWORK_FEE }
+            : { gasPaymentTokenAddress: USDC, gasPaymentTokenAmount: 182130n },
+      })
+    ).toBe(expected);
+  }
+);
+
+it("rejects with the relay's revert when the relay refuses a signed withdrawal TRD-401", async () => {
+  const revertData = encodeErrorResult({
+    abi: abis.CustomErrors,
+    errorName: "InsufficientMultichainBalance",
+    args: [ACCOUNT, WETH, 896111255926944n, 932056846347321n],
+  });
+  vi.mocked(sendExpressTransaction).mockResolvedValue({
+    taskId: "task",
+    wait: async () => ({
+      status: "failed",
+      transactionHash: undefined,
+      blockNumber: undefined,
+      relayStatus: { taskId: "task", statusCode: StatusCode.Rejected, message: "simulation reverted", revertData },
+    }),
+  });
+
+  const error = await createBridgeOutTxn({
+    chainId: ARBITRUM,
+    srcChainId: SOURCE_BASE_MAINNET,
+    account: ACCOUNT,
+    signer: { address: ACCOUNT, signTypedData: async () => "0x" + "11".repeat(65) } as unknown as ISigner,
+    relayerFeeTokenAddress: WETH,
+    relayerFeeAmount: WETH_NETWORK_FEE,
+    params: {
+      token: "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336",
+      amount: 2717900000000000000n,
+      minAmountOut: 0n,
+      provider: zeroAddress,
+      data: "0x",
+      bridgeFee: getEmptyBridgeFeeParams(),
+    },
+    expressTxnParams: {
+      relayParamsPayload: {
+        oracleParams: { tokens: [], providers: [], data: [] },
+        tokenPermits: [],
+        externalCalls: {
+          sendTokens: [],
+          sendAmounts: [],
+          externalCallTargets: [],
+          externalCallDataList: [],
+          refundTokens: [],
+          refundReceivers: [],
+        },
+        fee: { feeToken: WETH, feeAmount: WETH_NETWORK_FEE, feeSwapPath: [] },
+        desChainId: BigInt(ARBITRUM),
+        userNonce: 0n,
+        eip6492SignatureWrapperHash: zeroHash,
+      },
+    } as unknown as ExpressTxnParams,
+  }).catch((e) => e);
+
+  expect(parseError(error)?.contractError).toBe("InsufficientMultichainBalance");
+});

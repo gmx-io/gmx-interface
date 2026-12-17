@@ -282,6 +282,7 @@ function useWithdrawViewTransactions({
   const [selectedTokenAddress] = useGmxAccountWithdrawalViewTokenAddress();
   const isSameChain = withdrawalViewChain === chainId;
   const { provider } = useJsonRpcProvider(chainId);
+  const gasPaymentTokenAddress = useSelector(selectGmxAccountExpressFeeTokenAddress);
   const isFirstWithdrawal = useIsFirstWithdrawal();
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
   const [isVisibleOrView, setIsVisibleOrView] = useGmxAccountModalOpen();
@@ -527,6 +528,7 @@ function useWithdrawViewTransactions({
             const relayError = extractRelayTaskError(txResult.relayStatus);
             const toastParams = getTxnErrorToast(chainId, parseError(relayError), {
               defaultMessage: t`Withdrawal failed`,
+              expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
             });
 
             helperToast.error(toastParams.errorContent, {
@@ -547,6 +549,7 @@ function useWithdrawViewTransactions({
       const prettyError = toastCustomOrStargateError(chainId, error, {
         actionName: "Multichain Withdrawal",
         metricId: metricData.metricId,
+        expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
       });
       sendTxnErrorMetric(metricData.metricId, prettyError, "unknown");
     } finally {
@@ -557,6 +560,7 @@ function useWithdrawViewTransactions({
     bridgeOutParams,
     chainId,
     expressTxnParamsAsyncResult.promise,
+    gasPaymentTokenAddress,
     inputAmountUsd,
     isFirstWithdrawal,
     provider,
