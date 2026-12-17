@@ -19,7 +19,6 @@ export type NetworkFeature =
   | "oneClickTrading"
   | "twap"
   | "stopMarket"
-  | "swap"
   | "tokenApprovals"
   | "tpSlWithLimitIncrease"
   | "executionPriceRow"
@@ -33,7 +32,7 @@ export type NetworkFeature =
   | "fundingClaims"
   // Open price impact is stored on the position until close; gmsol applies it when the position opens.
   | "pendingPriceImpact"
-  // Lifetime fees of an open position come from the subsquid indexer, which has no Solana data.
+  // Lifetime fees of an open position come from the EVM Envio indexer, which has no Solana data.
   | "positionFeeHistory";
 
 const SOLANA_FEATURES: Record<NetworkFeature, boolean> = {
@@ -42,7 +41,6 @@ const SOLANA_FEATURES: Record<NetworkFeature, boolean> = {
   oneClickTrading: false,
   twap: false,
   stopMarket: false,
-  swap: false,
   tokenApprovals: false,
   tpSlWithLimitIncrease: false,
   executionPriceRow: true,
@@ -70,7 +68,6 @@ export function getNetworkFeatures(networkId: number): Record<NetworkFeature, bo
     oneClickTrading: express,
     twap: true,
     stopMarket: true,
-    swap: true,
     tokenApprovals: true,
     tpSlWithLimitIncrease: true,
     executionPriceRow: false,

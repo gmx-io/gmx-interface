@@ -18,8 +18,8 @@ for (const connected of [false, true]) {
     chainId,
   }) => {
     const { tradeActions } = await liveAccounts.query<{ tradeActions: { orderType: number; isLong: boolean }[] }>(
-      'query($hash: String!, $account: String!) { tradeActions(limit: 1, where: {transactionHash_eq: $hash, account_eq: $account, eventName_eq: "OrderExecuted"}) { orderType isLong } }',
-      { hash: liveAccount.transactionHash, account: liveAccount.account }
+      'query($chainId: Int!, $hash: String!, $account: String!) { tradeActions(chainId: $chainId, limit: 1, where: {transactionHash_eq: $hash, account_eq: $account, eventName_eq: "OrderExecuted"}) { orderType isLong } }',
+      { chainId, hash: liveAccount.transactionHash, account: liveAccount.account }
     );
     const action = tradeActions[0];
     expect(action, "Indexed execution for the selected transaction").toBeDefined();

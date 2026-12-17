@@ -17,8 +17,10 @@ export function formatTriggerPriceInputValue(price: bigint, visualMultiplier: nu
 
 export function usesStoredTriggerPrice(order: OrderInfo): boolean {
   return (
-    isTriggerDecreaseOrderType(order.orderType) ||
-    (isLimitIncreaseOrderType(order.orderType) && isPositionOrder(order) && order.marketInfo.tradeMath === "gmsol")
+    isPositionOrder(order) &&
+    (order.marketInfo.tradeMath !== "gmsol" ||
+      isTriggerDecreaseOrderType(order.orderType) ||
+      isLimitIncreaseOrderType(order.orderType))
   );
 }
 

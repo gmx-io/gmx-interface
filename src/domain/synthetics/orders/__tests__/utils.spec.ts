@@ -9,6 +9,8 @@ import { createMockMarketInfo, MOCK_MARKET_ADDRESS } from "domain/testUtils/mock
 import { ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import { expandDecimals } from "lib/numbers";
 import { mockMarketsInfoData, mockTokensData } from "sdk/test/mock";
+import { DecreasePositionSwapType, type OrderInfo, type TwapOrderInfo } from "sdk/utils/orders/types";
+import { buildTwapOrdersPayloads, type DecreasePositionOrderParams } from "sdk/utils/orderTransactions";
 import { createFindSwapPath } from "sdk/utils/swap/swapPath";
 import { convertToTokenAmount, convertToUsd } from "sdk/utils/tokens";
 import {
@@ -28,6 +30,9 @@ import {
   getOrderIncreaseNextPositionValues,
   getOrderIncreaseProjection,
   getOrderIncreaseResultingPositionMarginState,
+  getTwapCloseAutoCancelSlots,
+  getTwapClosePartsWithoutAutoCancel,
+  withTwapCloseAutoCancel,
 } from "../utils";
 
 type RemediationActionElement = ReactElement<{ positionKey?: string; orderKey?: string }>;
@@ -1606,5 +1611,87 @@ describe("getOrderIncreaseResultingPositionMarginState — degraded inputs never
   it("gives up instead of reading an unroutable swap deposit as an empty one", () => {
     // the swap yields nothing, so the deposit cannot be valued — the healthy order must not be flagged
     expect(runProjection(makeSwapCollateralOrder(tokensData.ETH))).toBeUndefined();
+  });
+});
+
+describe("TWAP close parts and the position's auto-cancel slots", () => {
+  // DataStore MAX_AUTO_CANCEL_ORDERS on Arbitrum: the contract reverts an order that takes a position past it
+  const MAX_AUTO_CANCEL_ORDERS = 11n;
+  const order = (orderType: OrderType, autoCancel = true) => ({ isTwap: false, orderType, autoCancel }) as OrderInfo;
+  const tp = order(OrderType.LimitDecrease);
+  const sl = order(OrderType.StopLossDecrease);
+  const twap = (parts: boolean[]) =>
+    ({
+      isTwap: true,
+      orderType: OrderType.LimitDecrease,
+      autoCancel: parts[0],
+      orders: parts.map((autoCancel) => order(OrderType.LimitDecrease, autoCancel)),
+    }) as unknown as TwapOrderInfo;
+  const closeParams: DecreasePositionOrderParams = {
+    chainId: ARBITRUM,
+    receiver: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    executionFeeAmount: 10n ** 16n,
+    executionGasLimit: 0n,
+    referralCode: undefined,
+    uiFeeReceiver: undefined,
+    allowedSlippage: 0,
+    autoCancel: false,
+    validFromTime: 0n,
+    marketAddress: "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336",
+    indexTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+    isLong: true,
+    sizeDeltaUsd: expandDecimals(10_000, 30),
+    sizeDeltaInTokens: expandDecimals(3, 18),
+    acceptablePrice: 0n,
+    triggerPrice: undefined,
+    collateralTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    collateralDeltaAmount: 0n,
+    swapPath: [],
+    externalSwapQuote: undefined,
+    receiveTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    minOutputUsd: 0n,
+    decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
+    orderType: OrderType.LimitDecrease,
+  };
+
+  // parts execute in order, so the last ones outlive an early close and get the free slots
+  it.each([
+    { name: "a slot stays free for a later TP and a later SL", existing: [], parts: 11, expected: "00111111111" },
+    {
+      name: "TP and SL already listed take their own slots",
+      existing: [tp, tp, sl],
+      parts: 11,
+      expected: "00011111111",
+    },
+    { name: "the free slots go to the last parts", existing: Array(8).fill(tp), parts: 5, expected: "00011" },
+    {
+      name: "only auto-cancel LimitDecrease and StopLossDecrease orders take slots, each TWAP part its own",
+      existing: [
+        sl,
+        twap([true, true, false, true]),
+        order(OrderType.LimitDecrease, false),
+        order(OrderType.LimitIncrease),
+      ],
+      parts: 8,
+      expected: "00111111",
+    },
+    { name: "no free slots", existing: Array(11).fill(sl), parts: 3, expected: "000" },
+    { name: "more auto-cancel orders than the max", existing: Array(12).fill(sl), parts: 3, expected: "000" },
+    { name: "the max is not loaded yet", existing: [], parts: 3, max: undefined, expected: "000" },
+  ])("$name", ({ existing, parts, expected, ...row }) => {
+    const built = withTwapCloseAutoCancel(
+      buildTwapOrdersPayloads(closeParams, { duration: { hours: 1, minutes: 0 }, numberOfParts: parts }),
+      getTwapCloseAutoCancelSlots(existing, "max" in row ? row.max : MAX_AUTO_CANCEL_ORDERS)
+    );
+
+    expect(built.map(({ orderPayload }) => (orderPayload.autoCancel ? "1" : "0")).join("")).toBe(expected);
+    expect(built.every(({ params, orderPayload }) => params.autoCancel === orderPayload.autoCancel)).toBe(true);
+
+    // only parts without auto-cancel need a separate cancellation after a full close
+    const closeTwap = twap(built.map(({ orderPayload }) => orderPayload.autoCancel));
+    const closeParts: OrderInfo[] = closeTwap.orders;
+    expect(getTwapClosePartsWithoutAutoCancel([closeTwap]).map((part) => closeParts.indexOf(part))).toEqual(
+      [...expected].flatMap((flag, index) => (flag === "0" ? [index] : []))
+    );
   });
 });
