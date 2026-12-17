@@ -1,6 +1,13 @@
 import {
   Address,
-  createSolanaRpc,
+  createDefaultRpcTransport,
+  createRpc,
+  createSolanaRpcApi,
+  DEFAULT_RPC_CONFIG,
+  type Signature,
+  type Slot,
+  type SolanaRpcApi,
+  type RpcTransport,
   isSolanaError,
   signature as toSignature,
   SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
@@ -25,6 +32,28 @@ export type SolanaAccountReadOptions = {
 
 const MAX_ACCOUNTS_PER_REQUEST = 100;
 
+// Kit 5 types only declare legacy/v0. Extend receipt reads for the v1 JSON returned
+// by mainnet keepers; message construction and signing retain Kit's version limits.
+type SolanaReceiptRpcApi = {
+  getTransaction(
+    signature: Signature,
+    config: { encoding: "json"; commitment: "confirmed"; maxSupportedTransactionVersion: 1 }
+  ): { meta: { logMessages: readonly string[] | null } | null } | null;
+  getBlock(
+    slot: Slot,
+    config: {
+      commitment: "confirmed";
+      transactionDetails: "signatures";
+      rewards: false;
+      maxSupportedTransactionVersion: 1;
+    }
+  ): { signatures: readonly Signature[] } | null;
+};
+
+export function createSolanaRpcClient(transport: RpcTransport) {
+  return createRpc({ api: createSolanaRpcApi<SolanaRpcApi & SolanaReceiptRpcApi>(DEFAULT_RPC_CONFIG), transport });
+}
+
 type SolanaRpcCheckResult = { responseTime: number; slot: bigint };
 
 export type SolanaRpc = ReturnType<typeof getSolanaRpc>;
@@ -48,7 +77,7 @@ export class SolanaRpcTracker {
   readonly params = { chainId: SOLANA_NETWORK_ID };
   readonly fallbackTracker: FallbackTracker<SolanaRpcCheckResult>;
   readonly endpoint = getSolanaRpcUrl();
-  readonly rpc = createSolanaRpc(this.endpoint);
+  readonly rpc = createSolanaRpcClient(createDefaultRpcTransport({ url: this.endpoint }));
   genesisHash: string | undefined;
 
   constructor() {
@@ -162,16 +191,18 @@ export function fetchSolanaTransaction({
   signature,
   signal,
   timeoutMs,
+  rpc = getSolanaRpc(),
 }: {
   signature: string;
   signal: AbortSignal;
   timeoutMs?: number;
+  rpc?: SolanaRpc;
 }) {
-  return getSolanaRpc()
+  return rpc
     .getTransaction(toSignature(signature), {
       encoding: "json",
       commitment: "confirmed",
-      maxSupportedTransactionVersion: 0,
+      maxSupportedTransactionVersion: 1,
     })
     .send({ abortSignal: timeoutMs === undefined ? signal : createAnySignal([signal, AbortSignal.timeout(timeoutMs)]) })
     .catch(rethrowSolanaRpcForbidden("getTransaction"));

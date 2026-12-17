@@ -62,6 +62,7 @@ import {
   makePosition,
   makeTriggers,
   makeUpdate,
+  marketInfo,
   marketsInfoData,
   owner,
   sidecar,
@@ -69,6 +70,7 @@ import {
   tokensData,
   tradeboxForm,
   usd,
+  usdc,
   wsol,
 } from "./orderBatchScenario";
 
@@ -140,7 +142,12 @@ type ProviderState = Pick<
   ComponentProps<typeof GmsolOrderTxnSenderProvider>,
   "globals" | "balances" | "selectedMarketAddress"
 >;
-const loadingBalances: ProviderState["balances"] = { data: undefined, error: undefined, isLoading: true };
+const loadingBalances: ProviderState["balances"] = {
+  data: undefined,
+  initializedTokenMints: undefined,
+  error: undefined,
+  isLoading: true,
+};
 
 function TradeboxPay({ setPay }: { setPay: (address: string) => void }) {
   const sender = useContext(SolanaOrderTxnSenderContext)!;
@@ -171,6 +178,8 @@ function mount({
   withSigner = false,
   rentLoaded = false,
   rentError,
+  userAccount,
+  preparedWallet,
   tradeboxIsMarket = false,
   walletOwner = owner,
   setPay,
@@ -182,6 +191,8 @@ function mount({
   withSigner?: boolean;
   rentLoaded?: boolean;
   rentError?: Error;
+  userAccount?: "loading" | Error;
+  preparedWallet?: { hasUser: boolean; tokenMints: string[] };
   tradeboxIsMarket?: boolean;
   walletOwner?: string;
   setPay?: (address: string) => void;
@@ -198,15 +209,23 @@ function mount({
   solanaActiveSession.publishWallet(wallet);
   const fallback = {
     [unstable_serialize(["solanaTrading", ARBITRUM])]: withSigner,
+    [unstable_serialize(["gmsolUserAccount", walletOwner])]: userAccount ? undefined : preparedWallet?.hasUser ?? false,
     [unstable_serialize(["gmsolRentExemptMinimums"])]: rentLoaded
       ? { wallet: 890_880n, tokenAccount: 2_039_280n, user: 4_510_080n, position: 5_623_680n, order: 18_100_000n }
       : undefined,
   };
   const swrConfig = {
-    provider: () => new Map(rentError ? [[unstable_serialize(["gmsolRentExemptMinimums"]), { error: rentError }]] : []),
+    provider: () =>
+      new Map<string, { error: Error }>([
+        ...(rentError ? [[unstable_serialize(["gmsolRentExemptMinimums"]), { error: rentError }] as const] : []),
+        ...(userAccount instanceof Error
+          ? [[unstable_serialize(["gmsolUserAccount", walletOwner]), { error: userAccount }] as const]
+          : []),
+      ]),
     fallback,
     revalidateOnMount: false,
   };
+  const walletBalances = { ...loadingBalances, initializedTokenMints: preparedWallet?.tokenMints ?? [] };
   const wrapper = ({ children }: PropsWithChildren) => (
     <I18nProvider i18n={i18n}>
       <SWRConfig value={swrConfig}>
@@ -214,7 +233,7 @@ function mount({
           <SolanaWalletSessionContext.Provider value={wallet}>
             <GmsolOrderTxnSenderProvider
               globals={globals}
-              balances={loadingBalances}
+              balances={walletBalances}
               selectedMarketAddress={undefined}
               tradeboxIsMarket={tradeboxIsMarket}
               {...state}
@@ -323,7 +342,7 @@ describe("Solana order sender contract", () => {
             ordersInfo: { isLoading: false },
             feeDiscountFactor: 0n,
           },
-          balances: { data: {}, isLoading: false, error: undefined },
+          balances: { initializedTokenMints: [], data: {}, isLoading: false, error: undefined },
           selectedMarketAddress: market,
         },
       });
@@ -342,7 +361,12 @@ describe("Solana order sender contract", () => {
     const cached = { ordersInfoData: {}, isLoading: false };
     const state: ProviderState = {
       globals: { ...globals, ordersInfo: cached },
-      balances: { data: undefined, error: new Error("Unrelated balance read"), isLoading: true },
+      balances: {
+        initializedTokenMints: [],
+        data: undefined,
+        error: new Error("Unrelated balance read"),
+        isLoading: true,
+      },
       selectedMarketAddress: otherMarket,
     };
     const view = mount({ state });
@@ -411,7 +435,7 @@ describe("Solana order sender contract", () => {
           positionsInfo: { positionsInfoData: { [p.key]: p }, isLoading: false },
           ordersInfo: { ordersInfoData: orders, isLoading: false },
         },
-        balances: { data: undefined, error: undefined, isLoading: true },
+        balances: { initializedTokenMints: [], data: undefined, error: undefined, isLoading: true },
         selectedMarketAddress: otherMarket,
       };
       const view = mount({ state, withSigner: true });
@@ -531,7 +555,12 @@ describe("Solana order sender contract", () => {
     const cancel = buildCancelOrdersBatch({ orders: [orders[key]], isEvm: false });
     const state: ProviderState = {
       globals: { ...globals, marketsInfo: { marketsInfoData, isLoading: false }, tokensDataResult: { tokensData } },
-      balances: { data: undefined, error: new Error("Unrelated balance read"), isLoading: true },
+      balances: {
+        initializedTokenMints: [],
+        data: undefined,
+        error: new Error("Unrelated balance read"),
+        isLoading: true,
+      },
       selectedMarketAddress: undefined,
     };
     const view = mount({ state, withSigner: true });
@@ -849,7 +878,12 @@ describe("Solana order sender contract", () => {
           feeDiscountFactor: 0n,
         },
         selectedMarketAddress: position.marketAddress,
-        balances: { data: { [sol.address]: 10_000_000_000n }, isLoading: false, error: undefined },
+        balances: {
+          initializedTokenMints: [],
+          data: { [sol.address]: 10_000_000_000n },
+          isLoading: false,
+          error: undefined,
+        },
       };
       const oldPay = vi.fn();
       const nextPay = vi.fn();
@@ -1198,24 +1232,304 @@ describe("Solana order sender contract", () => {
   it("reserves native SOL from rent and only the TP/SL rows that reach the order", () => {
     const cleared = getDefaultEntry<SidecarOrderEntry>("tp", { txnType: "create" });
     const active = { ...cleared, price: { ...cleared.price, value: 120n * 10n ** 30n } };
-    const params = { marketInfo: undefined, hasPosition: true, sidecarEntries: [cleared] };
+    const params = { action: "increase" as const, marketInfo: undefined, hasPosition: true, sidecarEntries: [cleared] };
     expect(mount().result.current.getNativeFeeReserve(params)).toEqual({ amount: undefined, isUnavailable: false });
     const sender = mount({ withSigner: true, rentLoaded: true }).result.current;
-    // With an existing position: one transaction and five token accounts; with a TP, two transactions and eight accounts.
-    expect(sender.getNativeFeeReserve(params)?.amount).toBe(30_892_280n);
-    expect(sender.getNativeFeeReserve({ ...params, sidecarEntries: [cleared, active] })?.amount).toBe(56_815_120n);
+    // With an existing position: one transaction and four token accounts; with a TP, two transactions and six accounts.
+    expect(sender.getNativeFeeReserve(params)?.amount).toBe(27_523_000n);
+    expect(sender.getNativeFeeReserve({ ...params, sidecarEntries: [cleared, active] })?.amount).toBe(50_076_560n);
   });
 
-  it("keeps the existing-position reserve for SOL deposits without deducting it from WSOL", () => {
+  it("uses initialized wallet accounts in the same Max quote used by TradeBox and collateral deposits", () => {
+    const marketInfo = Object.values(marketsInfoData)[0];
+    const params = { action: "increase" as const, marketInfo, hasPosition: false, sidecarEntries: [] };
+    const missing = mount({ withSigner: true, rentLoaded: true });
+    const missingReserve = missing.result.current.getNativeFeeReserve(params)!.amount!;
+    missing.unmount();
+    const prepared = mount({
+      withSigner: true,
+      rentLoaded: true,
+      preparedWallet: { hasUser: true, tokenMints: [marketInfo.longTokenAddress, marketInfo.shortTokenAddress] },
+    });
+    const existingReserve = prepared.result.current.getNativeFeeReserve(params)!.amount!;
+    const mintCount = marketInfo.longTokenAddress === marketInfo.shortTokenAddress ? 1n : 2n;
+    expect(missingReserve - existingReserve).toBe(4_510_080n + mintCount * 2_039_280n);
+    expect(prepared.result.current.getNativeFeeReserve({ ...params, hasPosition: true })!.amount!).toBeLessThan(
+      existingReserve
+    );
+  });
+
+  it("ignores irrelevant user-account reads for existing-position Max but keeps required data gates", () => {
+    const marketInfo = Object.values(marketsInfoData)[0];
+    const params = { action: "increase" as const, marketInfo, hasPosition: true, sidecarEntries: [] };
+    for (const userAccount of [undefined, "loading", new Error("User lookup failed")] as const) {
+      const view = mount({
+        withSigner: true,
+        rentLoaded: true,
+        userAccount,
+        preparedWallet: { hasUser: true, tokenMints: [marketInfo.longTokenAddress, marketInfo.shortTokenAddress] },
+      });
+      expect(view.result.current.getNativeFeeReserve(params)).toEqual({ amount: 23_444_440n, isUnavailable: false });
+      if (userAccount)
+        expect(view.result.current.getNativeFeeReserve({ ...params, hasPosition: false })).toEqual({
+          amount: undefined,
+          isUnavailable: userAccount instanceof Error,
+        });
+      view.unmount();
+    }
+    for (const failed of ["rent", "balances"] as const) {
+      const view = mount({
+        withSigner: true,
+        rentLoaded: true,
+        userAccount: "loading",
+        rentError: failed === "rent" ? new Error("Rent unavailable") : undefined,
+        state:
+          failed === "balances"
+            ? {
+                globals,
+                selectedMarketAddress: undefined,
+                balances: { ...loadingBalances, error: new Error("Balances unavailable") },
+              }
+            : undefined,
+      });
+      expect(view.result.current.getNativeFeeReserve(params)?.isUnavailable).toBe(true);
+      view.unmount();
+    }
+  });
+
+  it("reserves a swap and a wrap by their own transactions, not by an opened position", () => {
+    const sender = mount({ withSigner: true, rentLoaded: true }).result.current;
+    const params = { marketInfo: undefined, hasPosition: false, sidecarEntries: [] };
+    // Wallet rent 890,880 and the wrap transaction's 8,000 fee; without a WSOL account, wrap adds 2,039,280.
+    // A swap uses 45,000 network fee (800,000 CU), 300,000 keeper fee, four token accounts, the user (4,510,080) and the order (18,100,000).
+    expect(sender.getNativeFeeReserve({ ...params, action: "wrap" })?.amount).toBe(2_938_160n);
+    expect(sender.getNativeFeeReserve({ ...params, action: "swap" })?.amount).toBe(32_003_080n);
+
+    const wrapped = GMSOL_NATIVE_TOKEN.wrappedAddress;
+    const prepared = mount({
+      withSigner: true,
+      rentLoaded: true,
+      preparedWallet: { hasUser: true, tokenMints: [wrapped] },
+    });
+    expect(prepared.result.current.getNativeFeeReserve({ ...params, action: "wrap" })?.amount).toBe(898_880n);
+    prepared.unmount();
+  });
+
+  it("uses actual swap compute budget for Max and lets the exact transaction check gate Submit TRD-110", () => {
+    const makeSwapBatch = (payTokenAmount: bigint): OrderBatch => ({
+      origin: OrderTxnOrigin.Tradebox,
+      target: noKey,
+      createOrderParams: [
+        {
+          chainId: ARBITRUM,
+          receiver: owner,
+          payTokenAddress: sol.address,
+          receiveTokenAddress: usdc.address,
+          payTokenAmount,
+          minOutputAmount: 3_000_000n,
+          expectedOutputAmount: 3_000_000n,
+          orderType: OrderType.MarketSwap,
+          swapPath: [marketInfo.marketTokenAddress],
+          externalSwapQuote: undefined,
+          executionFeeAmount: 0n,
+          executionGasLimit: 0n,
+          referralCode: undefined,
+          uiFeeReceiver: undefined,
+          allowedSlippage: 30,
+          autoCancel: false,
+          validFromTime: 0n,
+          triggerRatio: undefined,
+        },
+      ],
+      updateOrderParams: [],
+      cancelOrderParams: [],
+      evmTxnParams: undefined,
+    });
+    const reserveParams = {
+      action: "swap" as const,
+      marketInfo: undefined,
+      hasPosition: false,
+      sidecarEntries: [],
+      swapTokenAddresses: [sol.address, usdc.address] as const,
+    };
+    const mountWallet = (
+      preparedWallet: { hasUser: boolean; tokenMints: string[] },
+      userAccount?: "loading" | Error
+    ) =>
+      mount({
+        withSigner: true,
+        rentLoaded: true,
+        preparedWallet,
+        userAccount,
+        state: {
+          globals: {
+            marketsInfo: { marketsInfoData, isLoading: false },
+            positionsInfo: { positionsInfoData: {}, isLoading: false },
+            ordersInfo: { ordersInfoData: {}, isLoading: false },
+            tokensDataResult: { tokensData },
+            closedMarkets: undefined,
+            feeDiscountFactor: 0n,
+            feeDiscountError: undefined,
+          },
+          balances: {
+            initializedTokenMints: preparedWallet.tokenMints,
+            data: { [sol.address]: 50_000_000n },
+            isLoading: false,
+            error: undefined,
+          },
+          selectedMarketAddress: undefined,
+        },
+      });
+    const getSubmitError = (view: ReturnType<typeof mount>, payTokenAmount: bigint) =>
+      view.result.current.getOrderBatchError({
+        orderBatch: makeSwapBatch(payTokenAmount),
+        isGmxAccount: false,
+        requiresSettledTradeData: true,
+      }).buttonErrorMessage;
+
+    // Wallet rent 890,880, 45,000 network fee (800,000 CU), 300,000 keeper fee, the two order escrows and the order.
+    const prepared = mountWallet({ hasUser: true, tokenMints: [wsol.address, usdc.address] });
+    expect(prepared.result.current.getNativeFeeReserve(reserveParams)).toEqual({
+      amount: 23_414_440n,
+      isUnavailable: false,
+    });
+    expect(getSubmitError(prepared, 26_570_000n)).toBeUndefined();
+    prepared.unmount();
+
+    // A confirmed new user and missing wallet token accounts add 4,510,080 and 2 × 2,039,280 to Max,
+    // while Submit defers to the exact transaction check.
+    const fresh = mountWallet({ hasUser: false, tokenMints: [] });
+    expect(fresh.result.current.getNativeFeeReserve(reserveParams)).toEqual({
+      amount: 32_003_080n,
+      isUnavailable: false,
+    });
+    expect(getSubmitError(fresh, 25_000_000n)).toBeUndefined();
+    fresh.unmount();
+
+    // An unavailable or loading user-account lookup stays distinct from a confirmed missing account
+    // and lets the transaction simulation check funding.
+    for (const [userAccount, isUnavailable] of [
+      [new Error("User lookup failed"), true],
+      ["loading", false],
+    ] as const) {
+      const unknownUser = mountWallet({ hasUser: true, tokenMints: [wsol.address, usdc.address] }, userAccount);
+      expect(unknownUser.result.current.getNativeFeeReserve(reserveParams)).toEqual({
+        amount: undefined,
+        isUnavailable,
+      });
+      expect(getSubmitError(unknownUser, 25_000_000n)).toBeUndefined();
+      unknownUser.unmount();
+    }
+  });
+
+  it("uses the existing WSOL account and wrap fee for both Max and submit TRD-110", () => {
+    const wrapped = GMSOL_NATIVE_TOKEN.wrappedAddress;
+    const price = { minPrice: 200n * 10n ** 30n, maxPrice: 200n * 10n ** 30n };
+    const tokensData = buildGmsolTokensData({
+      [GMSOL_NATIVE_TOKEN.address]: price,
+      [wrapped]: price,
+    });
+    const wrapBatch: OrderBatch = {
+      origin: OrderTxnOrigin.Tradebox,
+      target: noKey,
+      createOrderParams: [
+        {
+          chainId: ARBITRUM,
+          receiver: owner,
+          payTokenAddress: GMSOL_NATIVE_TOKEN.address,
+          receiveTokenAddress: wrapped,
+          payTokenAmount: 48_000_000n,
+          minOutputAmount: 48_000_000n,
+          expectedOutputAmount: 48_000_000n,
+          orderType: OrderType.MarketSwap,
+          swapPath: [],
+          externalSwapQuote: undefined,
+          executionFeeAmount: 0n,
+          executionGasLimit: 0n,
+          referralCode: undefined,
+          uiFeeReceiver: undefined,
+          allowedSlippage: 30,
+          autoCancel: false,
+          validFromTime: 0n,
+          triggerRatio: undefined,
+        },
+      ],
+      updateOrderParams: [],
+      cancelOrderParams: [],
+      evmTxnParams: undefined,
+    };
+
+    const mountWithWsol = (hasWsolAccount: boolean) =>
+      mount({
+        withSigner: true,
+        rentLoaded: true,
+        state: {
+          globals: {
+            marketsInfo: { marketsInfoData: {}, isLoading: false },
+            positionsInfo: { positionsInfoData: {}, isLoading: false },
+            ordersInfo: { ordersInfoData: {}, isLoading: false },
+            tokensDataResult: { tokensData },
+            closedMarkets: undefined,
+            feeDiscountFactor: 0n,
+            feeDiscountError: undefined,
+          },
+          balances: {
+            initializedTokenMints: hasWsolAccount ? [wrapped] : [],
+            data: { [GMSOL_NATIVE_TOKEN.address]: 50_000_000n, [wrapped]: 0n },
+            isLoading: false,
+            error: undefined,
+          },
+          selectedMarketAddress: undefined,
+        },
+      });
+
+    const withExisting = mountWithWsol(true);
+    expect(
+      withExisting.result.current.getNativeFeeReserve({
+        action: "wrap",
+        marketInfo: undefined,
+        hasPosition: false,
+        sidecarEntries: [],
+      })?.amount
+    ).toBe(898_880n);
+    expect(
+      withExisting.result.current.getOrderBatchError({
+        orderBatch: wrapBatch,
+        isGmxAccount: false,
+        requiresSettledTradeData: true,
+      }).buttonErrorMessage
+    ).toBeUndefined();
+    withExisting.unmount();
+
+    const withoutExisting = mountWithWsol(false);
+    expect(
+      withoutExisting.result.current.getNativeFeeReserve({
+        action: "wrap",
+        marketInfo: undefined,
+        hasPosition: false,
+        sidecarEntries: [],
+      })?.amount
+    ).toBe(2_938_160n);
+    expect(
+      withoutExisting.result.current.getOrderBatchError({
+        orderBatch: wrapBatch,
+        isGmxAccount: false,
+        requiresSettledTradeData: true,
+      }).buttonErrorMessage
+    ).toBe("Insufficient SOL in your wallet for gas.");
+    withoutExisting.unmount();
+  });
+
+  it("does not use a conservative Max estimate to veto a native deposit", () => {
     const position = makePosition();
     const payment = 100_000_000n;
-    const required = payment + 30_892_280n;
+    const required = payment + 27_523_000n;
     for (const [payToken, balance, rentLoaded, rentError, message] of [
       [sol, required, false, undefined, "Loading..."],
       [sol, required, true, new Error("rent read failed"), "Network fee unavailable"],
-      [sol, required - 1n, true, undefined, "Not enough SOL for network fees, keeper fees and account rent"],
+      [sol, required - 1n, true, undefined, undefined],
       [sol, required, true, undefined, undefined],
-      [wsol, 30_892_280n, true, undefined, undefined],
+      [wsol, 27_523_000n, true, undefined, undefined],
     ] as const) {
       const { result, unmount } = mount({
         rentLoaded,
@@ -1230,7 +1544,12 @@ describe("Solana order sender contract", () => {
             tokensDataResult: { tokensData },
           },
           selectedMarketAddress: position.marketAddress,
-          balances: { data: { [sol.address]: balance, [wsol.address]: payment }, isLoading: false, error: undefined },
+          balances: {
+            initializedTokenMints: [],
+            data: { [sol.address]: balance, [wsol.address]: payment },
+            isLoading: false,
+            error: undefined,
+          },
         },
       });
       const orderBatch = buildEditCollateralOrderBatch({
@@ -1257,7 +1576,7 @@ describe("Solana order sender contract", () => {
     }
   });
 
-  it("cannot fund a native order's last lamport of rent with wrapped SOL", () => {
+  it("defers native funding validation to the actual plan even when the wallet holds WSOL", () => {
     const wrapped = GMSOL_NATIVE_TOKEN.wrappedAddress;
     const market = GMSOL_MARKETS.find(
       (item) => item.longTokenAddress === wrapped && item.shortTokenAddress === wrapped
@@ -1309,12 +1628,11 @@ describe("Solana order sender contract", () => {
       cancelOrderParams: [],
       evmTxnParams: undefined,
     };
-    // A new position in a pure market reserves wallet + 5 token accounts + user + position + 2 orders,
-    // one maximum transaction fee and two keeper fees. Wrapped SOL is not part of this balance.
-    const required = payment + 59_426_040n;
+    // Existing WSOL may fund collateral; only the real message can determine the SOL required for fees.
     for (const [balance, message] of [
-      [required - 1n, "Not enough SOL for network fees, keeper fees and account rent"],
-      [required, undefined],
+      [0n, undefined],
+      [payment - 1n, undefined],
+      [payment, undefined],
     ] as const) {
       const { result, unmount } = mount({
         withSigner: true,
@@ -1330,6 +1648,7 @@ describe("Solana order sender contract", () => {
             feeDiscountError: undefined,
           },
           balances: {
+            initializedTokenMints: [],
             data: { [GMSOL_NATIVE_TOKEN.address]: balance, [wrapped]: 10_000_000_000n },
             isLoading: false,
             error: undefined,

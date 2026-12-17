@@ -3,6 +3,7 @@ import { t } from "@lingui/macro";
 import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { buildTradeboxIncreaseParams, buildTradeboxTriggerParams } from "domain/synthetics/orders/tradeboxOrderBatch";
+import { getAutoCancelOrdersCount } from "sdk/utils/orders";
 import { OrderType } from "sdk/utils/orders/types";
 import {
   buildDecreaseOrderPayload,
@@ -21,6 +22,7 @@ import {
   selectIsAutoCancelTPSLEnabled,
   selectMaxAutoCancelOrders,
   selectSigner,
+  selectSwapRouting,
   selectUserReferralInfo,
 } from "../globalSelectors";
 import { makeSelectOrdersByPositionKey } from "../orderSelectors";
@@ -45,12 +47,21 @@ import {
   selectTradeboxTwapNumberOfParts,
 } from "../tradeboxSelectors";
 
+// A swap has no position market, so Solana's own swap routing also marks a gmsol TradeBox.
+export const selectTradeboxIsGmsol = createSelector(
+  (q) => q(selectTradeboxMarketInfo)?.tradeMath === "gmsol" || q(selectSwapRouting) !== undefined
+);
+
 // These fields disappear when a form is reduced to raw order params. Reject a stale quote rather than
 // reinterpreting a Limit as a fresh Market, or an empty route as a no-swap payment.
 export const selectTradeboxDraftError = createSelector((q): string | undefined => {
-  if (q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol") return undefined;
-  const { isIncrease, isTrigger, isMarket, isSwap } = q(selectTradeboxTradeFlags);
-  if (isSwap) return t`This order type is not supported on Solana`;
+  if (!q(selectTradeboxIsGmsol)) return undefined;
+  const { isIncrease, isTrigger, isMarket, isLimit, isSwap } = q(selectTradeboxTradeFlags);
+  if (isSwap) {
+    if (!isMarket && !isLimit) return t`This order type is not supported on Solana`;
+    const amounts = q(selectTradeboxSwapAmounts);
+    return amounts?.swapStrategy.externalSwapQuote ? t`This order type is not supported on Solana` : undefined;
+  }
   if (isTrigger) {
     const position = q(selectTradeboxSelectedPosition);
     return !position || position.account !== q(selectAccount) ? t`Select a position` : undefined;
@@ -81,7 +92,7 @@ export const selectTradeboxPrimaryOrder = createSelector((q) => {
 });
 
 const selectCommonOrderParams = createSelector((q): CommonOrderParams | undefined => {
-  const isGmsol = q(selectTradeboxMarketInfo)?.tradeMath === "gmsol";
+  const isGmsol = q(selectTradeboxIsGmsol);
   const executionFee = isGmsol ? undefined : q(selectTradeboxExecutionFee);
   const receiver = isGmsol ? q(selectAccount) : q(selectSigner)?.address;
   if (isGmsol ? !receiver : !executionFee) {
@@ -130,6 +141,9 @@ const selectTradeboxSwapOrderPayload = createSelector((q) => {
     externalSwapQuote: swapAmounts.swapStrategy.externalSwapQuote,
     orderType,
   };
+
+  // gmsol has no ExchangeRouter encoding: the Solana sender builds its own transactions from the params.
+  if (q(selectTradeboxIsGmsol)) return { params: swapOrderParams, evmPayloads: undefined };
 
   if (isTwap) {
     if (!getIsValidTwapParams(duration, numberOfParts)) {
@@ -218,7 +232,7 @@ const selectTradeboxDecreaseOrderParams = createSelector((q) => {
     !isTwap &&
     q(selectIsAutoCancelTPSLEnabled) &&
     Number(q(selectMaxAutoCancelOrders) ?? 0n) >
-      q(makeSelectOrdersByPositionKey(q(selectTradeboxSelectedPositionKey))).filter((order) => order.autoCancel).length;
+      getAutoCancelOrdersCount(q(makeSelectOrdersByPositionKey(q(selectTradeboxSelectedPositionKey))));
   const params = buildTradeboxTriggerParams({
     commonParams,
     marketAddress: marketInfo.marketTokenAddress,

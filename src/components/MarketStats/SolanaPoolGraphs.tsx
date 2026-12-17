@@ -21,7 +21,8 @@ import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import { PoolsTabs } from "components/PoolsTabs/PoolsTabs";
 import Tabs from "components/Tabs/Tabs";
 
-import { GraphChart, type MarketGraphType } from "./MarketGraphs";
+import { GraphChart } from "./MarketGraphs";
+import type { MarketGraphType } from "./marketGraphUtils";
 
 const GRAPH_LABELS = { performance: msg`Performance`, price: msg`Price`, feeApr: msg`Fee APR` };
 
@@ -139,7 +140,9 @@ export function SolanaPoolGraphs() {
             aprSnapshots={aprSnapshots}
             priceSnapshots={priceSnapshots}
             marketGraphType={graphType}
-            isChartHidden={false}
+            hiddenState={undefined}
+            isLoading={false}
+            hasError={false}
           />
         )}
         {graphType === "price" && !isGlv && (

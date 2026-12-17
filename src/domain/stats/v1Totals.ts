@@ -6,11 +6,6 @@ import { ARBITRUM, AVALANCHE } from "config/chains";
  *
  */
 
-export const V1_TOTAL_FEES_USD: Record<typeof ARBITRUM | typeof AVALANCHE, bigint> = {
-  [ARBITRUM]: 231425003056608648595487223300654011019n,
-  [AVALANCHE]: 72321145067626682736034096078051493049n,
-};
-
 export const V1_UNIQUE_USERS: Record<typeof ARBITRUM | typeof AVALANCHE, number> = {
   [ARBITRUM]: 368755,
   [AVALANCHE]: 66206,

@@ -93,6 +93,7 @@ import useWallet from "lib/wallets/useWallet";
 import { getContract } from "sdk/configs/contracts";
 import { getGasPaymentTokens } from "sdk/configs/express";
 import { convertTokenAddress } from "sdk/configs/tokens";
+import type { SwapRouting } from "sdk/utils/swap/types";
 
 import { useMultichainMarketTokensBalancesRequest } from "components/GmxAccountModal/hooks";
 
@@ -106,7 +107,6 @@ export type SyntheticsPageType =
   | "pools"
   | "leaderboard"
   | "competitions"
-  | "stats"
   | "earn"
   | "buy"
   | "home"
@@ -179,6 +179,8 @@ export type SyntheticsState = {
     usdgBoostAprResult: UsdgBoostAprResult;
 
     chartDataProvider?: ChartDataProvider;
+    // Set only by the Solana state: its markets are not in the SDK's prebuilt swap routes.
+    swapRouting?: SwapRouting;
   };
   claims: {
     accruedPositionPriceImpactFees: RebateInfoItem[];
@@ -327,6 +329,7 @@ export function SyntheticsStateContextProvider({
     marketsInfoData: marketsInfo.marketsInfoData,
     skipLocalReferralCode,
     tokensData: tokensDataResult.tokensData,
+    proDiscountFactor,
   });
 
   const ordersInfo = useOrdersInfoRequest(chainId, {

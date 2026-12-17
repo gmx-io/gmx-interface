@@ -9,6 +9,7 @@ import {
   isSolanaStatusConfirmed,
   isSolanaTransactionExpired,
 } from "lib/solana/transactionExpiry";
+import { fetchSolanaTransactionLogs } from "lib/solana/transactionFailure";
 import { Storage } from "lib/storage/Storage";
 
 import { GmsolPendingSubmissionError } from "./errors";
@@ -23,7 +24,7 @@ export type PendingGmsolSubmission = Partial<GmsolSubmissionTarget> & {
   signature: string;
   orderAddresses: string[];
   trackExecution?: boolean;
-  operation: "create" | "update" | "cancel" | "prepare";
+  operation: "create" | "swap" | "update" | "cancel" | "wrap" | "unwrapAll" | "prepare";
   // A value written by another build counts as another flow, never as a malformed record.
   origin?: GmsolSubmissionOrigin;
   // A decimal string, because the record is JSON; records written before it was stored lack it.
@@ -119,7 +120,17 @@ export async function reconcileGmsolSubmission(
     preparation,
     ownWrapLamports,
     expired: false as const,
-    failed: status.err !== null,
+    failure:
+      status.err === null
+        ? undefined
+        : {
+            error: status.err,
+            logs: await fetchSolanaTransactionLogs({
+              rpc: getSolanaRpc(),
+              signature: solanaSignature(pending.signature),
+              error: status.err,
+            }),
+          },
     slot: status.slot,
   };
 }

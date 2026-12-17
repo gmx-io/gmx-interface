@@ -1,9 +1,10 @@
-import { extendError, type OrderErrorContext } from "lib/errors";
+import type { OrderErrorContext } from "lib/errors";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import { solanaSubmissionGate } from "lib/solana/submissionGate";
 
 import {
   createPreparedSubmissionError,
+  getGmsolTransactionFailure,
   GmsolPendingSubmissionError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
@@ -18,7 +19,10 @@ import {
 } from "./pendingSubmission";
 import {
   prepareGmsolOrderTransactions,
+  sendGmsolOrderPlanBatch,
   sendGmsolOrderTransactions,
+  type GmsolPlanBatchItem,
+  type GmsolPlanBatchResult,
   type GmsolSendResult,
   type GmsolTransactionProgress,
 } from "./sendOrderTransactions";
@@ -32,6 +36,7 @@ type SubmitOptions = {
   origin: GmsolSubmissionOrigin | undefined;
   target?: GmsolSubmissionTarget;
   onProgress?: (progress: GmsolTransactionProgress) => void;
+  onBroadcastStart?: () => void;
 };
 type OnConfirmed = (confirmation: { owner: string; slot: number }) => Promise<void>;
 type SubmissionContext = { session: ActiveSolanaSession; onConfirmed: OnConfirmed };
@@ -41,6 +46,9 @@ export type GmsolOrderSubmission = {
   owner: string;
   isActive: () => boolean;
   submit: (action: GmsolOrderAction, options?: SubmitOptions) => Promise<GmsolSendResult>;
+  submitBatch?: (
+    items: Array<{ action: GmsolOrderAction; options?: SubmitOptions }>
+  ) => Promise<GmsolPlanBatchResult | undefined>;
   checkPending: (options?: CheckPendingOptions) => Promise<GmsolSendResult>;
   release: () => void;
 };
@@ -118,6 +126,10 @@ class GmsolOrderSubmitter {
         startOperation("send");
         return sendGmsolOrder({ session, action, options, onConfirmed });
       },
+      submitBatch: async (items) => {
+        startOperation("send");
+        return sendGmsolOrderBatch({ session, items, onConfirmed });
+      },
       checkPending: async (options) => {
         startOperation("check");
         return checkPendingGmsolSubmission({ session, options, onConfirmed });
@@ -183,6 +195,76 @@ async function sendGmsolOrder({
       requireGmsol(isActive() && signTransaction, "Connected Solana wallet changed");
       return signTransaction(bytes);
     },
+    signAllTransactions: solanaActiveSession.getBatchSigner()
+      ? async (transactions) => {
+          const signAllTransactions = solanaActiveSession.getBatchSigner();
+          requireGmsol(isActive() && signAllTransactions, "Connected Solana wallet changed");
+          return signAllTransactions(transactions);
+        }
+      : undefined,
+    onConfirmed: async ({ slot }) => onConfirmed({ owner, slot: getGmsolApiSlot(slot) }),
+  });
+}
+
+async function sendGmsolOrderBatch({
+  session,
+  items,
+  onConfirmed,
+}: SubmissionContext & {
+  items: Array<{ action: GmsolOrderAction; options?: SubmitOptions }>;
+}): Promise<GmsolPlanBatchResult | undefined> {
+  const { owner } = session;
+  const isActive = () => solanaActiveSession.getIsCurrent(session);
+  const pending = getPendingGmsolSubmission(owner);
+  if (pending) throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature });
+  const batchSigner = solanaActiveSession.getBatchSigner();
+  if (!batchSigner || items.length <= 1) return undefined;
+
+  const preparedItems: GmsolPlanBatchItem[] = [];
+  let errorContext: OrderErrorContext = "simulation";
+  try {
+    for (const { action, options } of items) {
+      const plan = await prepareGmsolOrderTransactions({ owner, action });
+      if (plan.groups.length !== 1 || plan.groups[0].length !== 1) return undefined;
+      preparedItems.push({
+        plan,
+        origin: options?.origin,
+        target: options?.target && {
+          positionKey: options.target.positionKey,
+          orderKey: options.target.orderKey,
+        },
+        onProgress: options?.onProgress,
+        onBroadcastStart: options?.onBroadcastStart,
+      });
+    }
+    errorContext = "sending";
+    requireGmsol(isActive(), "Solana order session changed before signing");
+  } catch (parentError) {
+    throw new GmsolTransactionError({
+      parentError,
+      errorContext,
+      submittedSignatures: [],
+      pendingSignature: undefined,
+      failedSignature: undefined,
+      confirmedSignatures: [],
+      trackingRequests: [],
+      wrappedLamports: 0n,
+    });
+  }
+
+  return sendGmsolOrderPlanBatch({
+    items: preparedItems,
+    getWalletAddress: () => (isActive() ? owner : undefined),
+    signTransaction: async (bytes) => {
+      const signTransaction = solanaActiveSession.getSigner();
+      requireGmsol(isActive() && signTransaction, "Connected Solana wallet changed");
+      return signTransaction(bytes);
+    },
+    signAllTransactions: async (transactions) => {
+      const signAllTransactions = solanaActiveSession.getBatchSigner();
+      requireGmsol(isActive() && signAllTransactions, "Connected Solana wallet changed");
+      return signAllTransactions(transactions);
+    },
     onConfirmed: async ({ slot }) => onConfirmed({ owner, slot: getGmsolApiSlot(slot) }),
   });
 }
@@ -210,20 +292,17 @@ async function checkPendingGmsolSubmission({
         })
       : expired;
   }
-  if (previous.failed || previous.operation === "prepare") clearPendingGmsolSubmission(owner, previous.signature);
-  if (previous.failed) {
-    const failureError = extendError(
-      new Error("The previous transaction failed. Review the order before submitting again."),
-      { errorContext: "minting" }
-    );
-    throw preparation
-      ? createPreparedSubmissionError({
-          parentError: failureError,
-          confirmedSignatures: preparation.signatures,
-          failedSignature: previous.signature,
-          wrappedLamports: preparation.wrappedLamports,
-        })
-      : failureError;
+  if (previous.failure || previous.operation === "prepare") clearPendingGmsolSubmission(owner, previous.signature);
+  if (previous.failure) {
+    throw createPreparedSubmissionError({
+      parentError: getGmsolTransactionFailure(
+        previous.failure,
+        new Error("The previous transaction failed. Review the order before submitting again.")
+      ),
+      confirmedSignatures: preparation?.signatures ?? [],
+      failedSignature: previous.signature,
+      wrappedLamports: preparation?.wrappedLamports ?? 0n,
+    });
   }
   if (previous.operation === "prepare") {
     throw createPreparedSubmissionError({

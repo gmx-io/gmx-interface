@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { createSolanaRpcFromTransport, isJsonRpcPayload, type RpcTransport } from "@solana/kit";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { isJsonRpcPayload, type RpcTransport } from "@solana/kit";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { toast, ToastContainer, type ToastTransitionProps } from "react-toastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import {
   createPreparedSubmissionError,
+  GmsolSignatureExpiredError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
 } from "domain/gmsol/transactions/errors";
@@ -29,13 +30,19 @@ import {
 } from "domain/gmsol/transactions/sendGmsolOrderTxn";
 import { metrics } from "lib/metrics/Metrics";
 import { solanaActiveSession } from "lib/solana/activeSession";
-import { SolanaRpcTracker } from "lib/solana/rpc";
+import { createSolanaRpcClient, SolanaRpcTracker } from "lib/solana/rpc";
 import { TxnEventBuilder } from "lib/transactions/types";
 import { GmxApiSdk } from "sdk/clients/v2";
+import { OrderType } from "sdk/utils/orders/types";
 
+import * as createdOrders from "../getCreatedOrderActions";
 import { gmsolOrderNotifications } from "../GmsolOrderNotificationStore";
+import * as lifecycle from "../readOrderLifecycle";
 import { useGmsolOrderTxnCallbacks } from "../useGmsolOrderTxnCallbacks";
 import * as tracking from "../watchSubmittedOrders";
+// Mainnet receipts captured on 2026-12-09; only slot/version, transaction and event metadata are retained.
+import v1Creation from "./__fixtures__/keeper-v1-creation.json";
+import v1Execution from "./__fixtures__/keeper-v1-receipt.json";
 import { readFixtureOrderCreation, readFixtureReceipt } from "./orderEventFixtures";
 
 const { receipt: creationReceipt, ...creation } = readFixtureOrderCreation(0);
@@ -124,9 +131,9 @@ function replayOrderRpc() {
       result = receipts.find(({ transaction }) => transaction.signatures[0] === params[0]);
     }
     if (!result) throw new Error(`Unexpected replay request: ${method} ${params[0]}`);
-    return { jsonrpc: "2.0", id: payload.id, result } as T;
+    return { jsonrpc: "2.0", id: "replay", result } as T;
   }
-  vi.spyOn(SolanaRpcTracker.prototype, "getRpc").mockReturnValue(createSolanaRpcFromTransport(transport));
+  vi.spyOn(SolanaRpcTracker.prototype, "getRpc").mockReturnValue(createSolanaRpcClient(transport));
   return receiptReads;
 }
 
@@ -161,20 +168,120 @@ afterEach(() => {
 });
 
 describe("GMSOL order notifications from transaction events", () => {
-  it.each(["before send", "accepted", "expired"] as const)("keeps only conclusive failure evidence: %s", (stage) => {
+  it("uses the GMX card throughout market order submission and execution", async () => {
+    const { refreshes } = observeOrderTracking();
+    const { emit, ids } = mount();
+    const order = events({
+      step: {
+        titles: [
+          {
+            txnType: "create",
+            orderType: OrderType.MarketIncrease,
+            isLong: true,
+            isTwap: false,
+            sizeDeltaUsd: 12n * 10n ** 30n,
+            initialCollateralDeltaAmount: 0n,
+            minOutputAmount: 0n,
+            shouldUnwrapNativeToken: false,
+            marketInfo: undefined,
+            initialCollateralToken: undefined,
+            targetCollateralToken: undefined,
+          },
+        ],
+      },
+    });
+
+    emit(order.Submitted());
+    const card = screen.getByRole("alert").closest(".Toastify__toast");
+    expect(card?.classList.contains("Toastify__toast--success")).toBe(true);
+    expect(card?.textContent).toContain("Sending order request...");
+    expect(
+      screen.getByText("Fulfilling order request...").parentElement?.querySelector("[aria-hidden=true]")
+    ).not.toBeNull();
+
+    emit(order.Confirmed({ ...creation, trackingRequest: creation }));
+    expect(screen.getByRole("alert").closest(".Toastify__toast")).toBe(card);
+    expect(card?.classList.contains("Toastify__toast--success")).toBe(true);
+    expect(card?.textContent).toContain("Order request sent");
+    expect(screen.getByText("Fulfilling order request...").parentElement?.querySelector(".spin")).not.toBeNull();
+
+    await screen.findByText("Order filled");
+    expect(screen.getByRole("alert").closest(".Toastify__toast")).toBe(card);
+    expect(card?.classList.contains("Toastify__toast--success")).toBe(true);
+    expect(ids).toHaveLength(1);
+    await waitFor(() => expect(refreshes).toHaveLength(2));
+
+    emit(events({ batchId: "failed", step: { titles: order.Submitted().data.step.titles } }).Submitted());
+    emit(events({ batchId: "failed" }).Error(new GmsolSignatureExpiredError()));
+    await waitFor(() =>
+      expect(screen.getByText("Order request failed").closest(".Toastify__toast--error")).not.toBeNull()
+    );
+  });
+
+  it("recognizes the real v1 keeper execution and refreshes the account TRD-72", async () => {
+    const owner = "3AJ51G2X6ah3mkxt7PcEfqXduJjCcBut2TjxJCEEpSjd";
+    const request = {
+      owner,
+      signature: v1Creation.transaction.signatures[0],
+      slot: BigInt(v1Creation.slot),
+      orderAddresses: ["HK74ehezJehW8JkB2crzr34NZTwdFiy2aVLwMf4LoTrW"],
+    };
+    const client = createSolanaRpcClient(async <T,>({ payload }: Parameters<RpcTransport>[0]) => {
+      if (!isJsonRpcPayload(payload)) throw new Error("Expected RPC payload");
+      const params = payload.params as [string, { maxSupportedTransactionVersion?: number }];
+      const receipts = [v1Execution, v1Creation];
+      const result =
+        payload.method === "getSignaturesForAddress"
+          ? receipts.map((r) => ({ signature: r.transaction.signatures[0], slot: r.slot, err: null }))
+          : receipts.find((r) => r.transaction.signatures[0] === params[0]);
+      if (!result) throw new Error("Unexpected RPC request");
+      if (payload.method === "getTransaction" && params[1].maxSupportedTransactionVersion !== 1)
+        return {
+          jsonrpc: "2.0",
+          id: "replay",
+          error: { code: -32015, message: "Unsupported transaction version" },
+        } as T;
+      return { jsonrpc: "2.0", id: "replay", result } as T;
+    });
+    vi.spyOn(SolanaRpcTracker.prototype, "getRpc").mockReturnValue(client);
+    const refresh = vi.spyOn(GmxApiSdk.prototype, "fetchOrders").mockResolvedValue([]);
+    vi.spyOn(GmxApiSdk.prototype, "fetchPositionsInfo").mockResolvedValue([]);
+    act(() => solanaActiveSession.publishWallet({ address: owner, signTransaction: undefined }));
+    const { emit, state } = mount();
+    const e = events();
+    emit(e.Submitted());
+    emit(e.Confirmed({ ...request, trackingRequest: request }));
+    await waitFor(() =>
+      expect(state()).toMatchObject({
+        execution: "executed",
+        isTracking: false,
+        executionSignature: v1Execution.transaction.signatures[0],
+      })
+    );
+    expect(refresh.mock.calls.some(([args]) => args.address === owner && args.minContextSlot === 479198497)).toBe(true);
+  });
+
+  it.each([
+    ["before send", new Error("before send"), false, "failed", undefined],
+    ["accepted", new Error("accepted"), true, "unknown", undefined],
+    ["submission expired", new GmsolSubmissionExpiredError(creation.signature), true, "failed", "expired"],
+    ["signature expired", new GmsolSignatureExpiredError(), false, "failed", "signatureExpired"],
+  ] as const)("keeps only conclusive failure evidence: %s", async (_, error, sent, submission, failure) => {
     const { emit, state } = mount();
     const report = vi.spyOn(metrics, "pushError");
     const e = events();
     emit(e.Submitted());
-    if (stage !== "before send") emit(e.Sent({ type: "solana", signature: creation.signature }));
+    if (sent) emit(e.Sent({ type: "solana", signature: creation.signature }));
     expect(state()).toMatchObject({ submission: "sending", signatures: [] });
-    const error = stage === "expired" ? new GmsolSubmissionExpiredError(creation.signature) : new Error(stage);
     emit(e.Error(error));
     expect(state()).toMatchObject({
-      submission: stage === "accepted" ? "unknown" : "failed",
-      signatures: stage === "accepted" ? [creation.signature] : [],
-      failure: stage === "expired" ? "expired" : undefined,
+      submission,
+      signatures: submission === "unknown" ? [creation.signature] : [],
+      failure,
     });
+    if (failure === "signatureExpired") {
+      expect(await screen.findByText("The transaction expired and was not sent. Please try again.")).toBeDefined();
+    }
     expect(report.mock.calls).toEqual([[error, "solana.order"]]);
   });
 
@@ -388,5 +495,51 @@ describe("GMSOL order notifications from transaction events", () => {
     expect(refreshes).toEqual([]);
     expect(wrapped).toEqual([]);
     expect(ids).toHaveLength(2);
+  });
+
+  it.each([
+    { outcome: "closed-without-position-trade" as const, expectedExecution: "executed" as const },
+    { outcome: "cancelled" as const, expectedExecution: "cancelled" as const },
+  ])("tracks MarketSwap $outcome through watchSubmittedOrders into the toast TRD-110", async ({
+    outcome,
+    expectedExecution,
+  }) => {
+    observeOrderTracking();
+    const created = createdOrders.getCreatedOrderActions({ ...creation, receipt: creationReceipt });
+    const marketSwapOrder = {
+      ...created.orders[0],
+      kind: "MarketSwap" as const,
+      positionAddress: undefined,
+    };
+    vi.spyOn(createdOrders, "getCreatedOrderActions").mockReturnValue({
+      orders: [marketSwapOrder],
+      evidence: created.evidence,
+    });
+    vi.spyOn(lifecycle, "readOrderLifecycle").mockResolvedValue({
+      action: marketSwapOrder,
+      submission: "submitted",
+      execution: outcome,
+      closure: "closed",
+      removed: {
+        signature: executionReceipt.transaction.signatures[0],
+        event: {
+          name: "OrderRemoved",
+          outerIndex: 0,
+          innerIndex: 0,
+          fields: { slot: executionReceipt.slot },
+        } as never,
+      },
+    });
+    const { emit, state } = mount();
+    const swap = events({ step: { operation: "swap", trackExecution: true } });
+    emit(swap.Submitted());
+    emit(swap.Confirmed({ ...creation, trackingRequest: creation }));
+    await waitFor(() =>
+      expect(state()).toMatchObject({
+        execution: expectedExecution,
+        executionSignature: executionReceipt.transaction.signatures[0],
+        isTracking: false,
+      })
+    );
   });
 });

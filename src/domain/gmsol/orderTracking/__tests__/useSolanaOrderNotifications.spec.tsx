@@ -5,10 +5,15 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
-import { SOLANA_NETWORK_ID } from "config/chains";
+import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
+import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
-import { createPreparedSubmissionError } from "domain/gmsol/transactions/errors";
+import {
+  createPreparedSubmissionError,
+  GmsolInsufficientSolError,
+  GmsolTransactionError,
+} from "domain/gmsol/transactions/errors";
 import type {
   GmsolOrderTxnCallback,
   GmsolOrderTxnCtx,
@@ -88,12 +93,12 @@ function mount() {
 }
 const latestToast = () => fakes.toasts[fakes.toasts.length - 1];
 
-function events(batchId: string) {
+function events(batchId: string, operation: GmsolOrderTxnCtx["step"]["operation"] = "create") {
   const step = {
     batchId,
     session: solanaActiveSession.getSession()!,
     origin: "tradebox",
-    step: { index: 0, count: 1, operation: "create", titles: [], entries: [], trackExecution: true },
+    step: { index: 0, count: 1, operation, titles: [], entries: [], trackExecution: operation === "create" || operation === "swap" },
     transaction: undefined,
   } satisfies GmsolOrderTxnCtx;
   const builder = (transaction: GmsolOrderTxnCtx["transaction"]) =>
@@ -126,6 +131,81 @@ const executed = {
 };
 
 describe("Solana order notification lifecycle", () => {
+  it("closes an unresolved notification after tracking ends without reporting a fill TRD-72", async () => {
+    vi.useFakeTimers();
+    try {
+      const view = mount();
+      const flow = events("tracking-ended");
+      act(() => view.callback(flow.step.Submitted()));
+      act(() => view.callback(flow.transaction.Confirmed({ signature: "creation", slot: 1n, trackingRequest })));
+      const { content, options } = latestToast();
+      const notification = render(<I18nProvider i18n={i18n}>{content as ReactElement}</I18nProvider>);
+      fakes.dismiss.mockClear();
+      await act(async () => vi.advanceTimersByTimeAsync(TOAST_AUTO_CLOSE_TIME));
+      expect(fakes.dismiss).not.toHaveBeenCalled();
+      await act(async () => fakes.watching!.finish());
+      expect(notification.container.textContent).toContain("Order outcome not confirmed");
+      expect(notification.container.textContent).not.toContain("Order filled");
+      expect(notification.container.querySelector("a")?.href).toContain("creation");
+      await act(async () => vi.advanceTimersByTimeAsync(TOAST_AUTO_CLOSE_TIME));
+      expect(fakes.dismiss).toHaveBeenCalledWith(options.toastId);
+      expect(fakes.refresh).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([true, false])("shows SOL insufficiency together with preparation recovery (Pay switched=%s)", (switched) => {
+    fakes.switchPay.mockReturnValueOnce(switched);
+    const view = mount();
+    const flow = events(`prepared-sol-${switched}`);
+    act(() => view.callback(flow.step.Submitted()));
+    const failure = createPreparedSubmissionError({
+      parentError: new GmsolInsufficientSolError(),
+      confirmedSignatures: ["setup"],
+      wrappedLamports: 3000000n,
+    });
+    act(() => view.callback(flow.step.Error(failure)));
+    const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+    expect(toast.container.textContent).toContain("Insufficient SOL in your wallet for gas.");
+    expect(toast.container.textContent).toContain(switched ? "Pay is set to WSOL" : "any wrapped SOL is now WSOL");
+    expect(fakes.switchPay).toHaveBeenCalledWith("tradebox");
+  });
+
+  it("retains preparation and failed-order explorer links after recovery", () => {
+    const view = mount();
+    const flow = events("recovered-preparation");
+    act(() => view.callback(flow.step.Submitted()));
+    // Recovery knows the confirmed preparation separately from the latest submitted transaction.
+    const failure = new GmsolTransactionError({
+      parentError: new GmsolInsufficientSolError(),
+      errorContext: "minting",
+      submittedSignatures: ["failed-order"],
+      pendingSignature: undefined,
+      failedSignature: "failed-order",
+      confirmedSignatures: ["setup"],
+      trackingRequests: [],
+      wrappedLamports: 3_000_000n,
+    });
+    act(() => view.callback(flow.step.Error(failure)));
+    const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+    expect([...toast.container.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+      `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/setup`,
+      `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/failed-order`,
+    ]);
+    expect(toast.container.textContent).toContain("Insufficient SOL in your wallet for gas.");
+    expect(toast.container.textContent).toContain("Pay is set to WSOL");
+  });
+
+  it.each(["swap", "wrap"] as const)("shows Insufficient SOL in your wallet for gas for %s failures TRD-110", (operation) => {
+    const view = mount();
+    const flow = events(`insufficient-${operation}`, operation);
+    act(() => view.callback(flow.step.Submitted()));
+    act(() => view.callback(flow.step.Error(new GmsolInsufficientSolError())));
+    const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+    expect(toast.container.textContent).toContain("Insufficient SOL in your wallet for gas.");
+  });
+
   it.each(["wallet", "network", "dismiss", "unmount"] as const)(
     "ends tracking on a wallet or network change, even one switched back, and never reopens a toast: %s",
     async (close) => {

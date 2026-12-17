@@ -28,6 +28,7 @@ import { getIsValidTwapParams } from "sdk/utils/twap";
 import type { TwapDuration } from "sdk/utils/twap/types";
 
 import { OrderTxnOrigin, type OrderBatch, type OrderBatchUpdateParams, type OrderTxnTarget } from "./orderBatch";
+import { withTwapCloseAutoCancel } from "./utils";
 
 export function orderBatchFromEvmParams({
   origin,
@@ -85,6 +86,7 @@ export function buildClosePositionOrderBatch(
     duration: TwapDuration;
     numberOfParts: number;
     marginDepositCancelParams: CancelOrderTxnParams[];
+    twapCloseAutoCancelSlots?: number;
   }
 ): OrderBatch | undefined {
   const common = getPositionOrderParams(p);
@@ -130,7 +132,10 @@ export function buildClosePositionOrderBatch(
     evmTxnParams: {
       createOrderParams:
         p.isTwap && getIsValidTwapParams(p.duration, p.numberOfParts)
-          ? buildTwapOrdersPayloads(params, { duration: p.duration, numberOfParts: p.numberOfParts })
+          ? withTwapCloseAutoCancel(
+              buildTwapOrdersPayloads(params, { duration: p.duration, numberOfParts: p.numberOfParts }),
+              p.twapCloseAutoCancelSlots ?? 0
+            )
           : [buildDecreaseOrderPayload(params)],
       updateOrderParams: [],
       cancelOrderParams: p.marginDepositCancelParams,
@@ -248,12 +253,13 @@ export function buildUpdateOrderBatch(p: {
   executionFeeTopUp: bigint;
   executionGasLimit: bigint | undefined;
   isMarginDeposit: boolean;
-  supportsSwap: boolean;
+  // A swap order has no position market to tell its protocol; the network does.
+  isEvmNetwork: boolean;
 }): OrderBatch | undefined {
   const { order } = p;
   // TWAP editing has a separate form: a TWAP aggregate is never a single editable order account.
   if (order.isTwap) return undefined;
-  const gmsol = order.isSwap ? !p.supportsSwap : order.marketInfo.tradeMath === "gmsol";
+  const gmsol = order.isSwap ? !p.isEvmNetwork : order.marketInfo.tradeMath === "gmsol";
   const isTrigger = isTriggerDecreaseOrderType(order.orderType);
   const proposedSize = p.sizeDeltaUsd ?? order.sizeDeltaUsd;
   const params: OrderBatchUpdateParams = {

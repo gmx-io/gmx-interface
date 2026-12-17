@@ -3,7 +3,7 @@ import useSWR from "swr";
 import type { Hash } from "viem";
 
 import { RebateDistributionType } from "domain/referrals";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { Distribution } from "sdk/codegen/subsquid";
 
 export type UserIncentiveDistribution = Omit<Distribution, "transactionHash"> & {
@@ -14,10 +14,10 @@ export type UserIncentiveDistribution = Omit<Distribution, "transactionHash"> & 
 const REFERRAL_DISTRIBUTION_TYPE_IDS = Object.values(RebateDistributionType);
 
 const USER_INCENTIVE_QUERY = gql`
-  query userIncentiveData($account: String!, $excludedTypeIds: [BigInt!]) {
-    distributions(
-      orderBy: timestamp_DESC
-      where: { receiver_eq: $account, typeId_not_in: $excludedTypeIds }
+  query userIncentiveData($chainId: Int!, $account: String!, $excludedTypeIds: [numeric!]) {
+    distributions: Distribution(
+      order_by: { timestamp: desc }
+      where: { chainId: { _eq: $chainId }, receiver: { _eq: $account }, typeId: { _nin: $excludedTypeIds } }
       limit: 1000
     ) {
       id
@@ -32,18 +32,17 @@ const USER_INCENTIVE_QUERY = gql`
 `;
 
 export default function useUserIncentiveData(chainId: number, account?: string) {
-  const squidClient = getSubsquidGraphClient(chainId);
-  const userIncentiveDataCacheKey =
-    chainId && squidClient && account ? [chainId, "useUserIncentiveData", account] : null;
+  const client = getEvmEnvioGraphClient(chainId);
+  const userIncentiveDataCacheKey = chainId && client && account ? [chainId, "useUserIncentiveData", account] : null;
 
   async function fetchUserIncentiveData(): Promise<UserIncentiveDistribution[] | undefined> {
     if (!account) {
       return [];
     }
 
-    const response = await squidClient!.query({
+    const response = await client!.query({
       query: USER_INCENTIVE_QUERY,
-      variables: { account: account, excludedTypeIds: REFERRAL_DISTRIBUTION_TYPE_IDS },
+      variables: { chainId, account: account, excludedTypeIds: REFERRAL_DISTRIBUTION_TYPE_IDS },
     });
 
     return response.data?.distributions as UserIncentiveDistribution[] | undefined;

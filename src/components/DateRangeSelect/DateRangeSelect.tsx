@@ -48,7 +48,6 @@ type Props = {
   handleClassName?: string;
   buttonTextClassName?: string;
   renderHandle?: (params: { buttonText: string; open: boolean }) => React.ReactNode;
-  allowFutureDates?: boolean;
   timezone?: "utc" | "device";
 };
 
@@ -98,7 +97,6 @@ export function DateRangeSelect({
   handleClassName,
   buttonTextClassName,
   renderHandle,
-  allowFutureDates,
   timezone,
 }: Props) {
   const { refs, floatingStyles } = useFloating({
@@ -196,7 +194,7 @@ export function DateRangeSelect({
                 selectRange={true}
                 locale={localeStr}
                 minDate={MIN_DATE}
-                maxDate={allowFutureDates ? MAX_DATE : getToday(timezone)}
+                maxDate={getToday(timezone)}
                 className="DateRangeSelect-reactCalendar"
                 minDetail="decade"
                 formatMonthYear={(_, date) => format(date, "MMMM, yyyy")}

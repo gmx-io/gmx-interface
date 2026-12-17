@@ -26,7 +26,11 @@ import {
   selectPoolsDetailsPaySource,
   selectPoolsDetailsShortTokenAddress,
 } from "context/PoolsDetailsContext/selectors";
-import { selectDepositWithdrawalAmounts } from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
+import {
+  selectDepositWithdrawalAmounts,
+  selectPoolsDetailsBridgedAmountMinimum,
+  selectPoolsDetailsSourceChainBridgedToken,
+} from "context/PoolsDetailsContext/selectors/selectDepositWithdrawalAmounts";
 import { selectPoolsDetailsParams } from "context/PoolsDetailsContext/selectors/selectPoolsDetailsParams";
 import {
   selectGmxAccountExpressFeeTokenAddress,
@@ -62,7 +66,7 @@ import {
   ValidationResult,
 } from "domain/synthetics/trade/utils/validation";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
-import { adjustForDecimals, formatBalanceAmount } from "lib/numbers";
+import { adjustForDecimals, formatAmountFree, formatBalanceAmount } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { useIsWalletInitializing } from "lib/wallets/useIsWalletInitializing";
@@ -79,6 +83,7 @@ import { useLpTransactions } from "./lpTxn/useLpTransactions";
 import { useTokensToApprove } from "./useTokensToApprove";
 
 interface Props {
+  allowGmDepositForTesting: boolean;
   longTokenLiquidityUsd?: bigint | undefined;
   shortTokenLiquidityUsd?: bigint | undefined;
   shouldDisableValidation?: boolean;
@@ -108,6 +113,7 @@ export type SubmitButtonState = {
 };
 
 export const useGmSwapSubmitState = ({
+  allowGmDepositForTesting,
   logicalFees,
   technicalFees,
   technicalFeesError,
@@ -139,6 +145,8 @@ export const useGmSwapSubmitState = ({
   const directDepositAccess = useSelector(selectPoolsDetailsDirectDepositAccess);
   const isDirectDepositBlocked = useSelector(selectPoolsDetailsIsDirectDepositBlocked);
   const amounts = useSelector(selectDepositWithdrawalAmounts);
+  const sourceChainBridgedToken = useSelector(selectPoolsDetailsSourceChainBridgedToken);
+  const bridgedAmountMinimum = useSelector(selectPoolsDetailsBridgedAmountMinimum);
   const poolsDetailsParams = useSelector(selectPoolsDetailsParams);
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
@@ -192,6 +200,7 @@ export const useGmSwapSubmitState = ({
 
   // TODO Make all errors in validation language agnostic
   const swapError = getGmSwapError({
+    allowGmDepositForTesting,
     isDeposit,
     marketInfo,
     glvInfo,
@@ -236,6 +245,16 @@ export const useGmSwapSubmitState = ({
     feeTokenAddress: gmxAccountGasPaymentTokenAddress,
     enabled: paySource === "gmxAccount" && hasInput,
   });
+
+  const bridgeUnitError = useMemo((): ValidationResult | undefined => {
+    if (bridgedAmountMinimum === undefined || !sourceChainBridgedToken) {
+      return undefined;
+    }
+
+    return {
+      buttonErrorMessage: t`Minimum ${formatAmountFree(bridgedAmountMinimum, sourceChainBridgedToken.decimals)} ${sourceChainBridgedToken.symbol}`,
+    };
+  }, [bridgedAmountMinimum, sourceChainBridgedToken]);
 
   const collateralSwapError = useMemo((): ValidationResult | undefined => {
     if (!collateralSwapTokens || isTransitRoute || !hasInput || isDirectDepositBlocked) {
@@ -382,6 +401,7 @@ export const useGmSwapSubmitState = ({
   const error = takeValidationResult(
     commonError,
     multipleWalletExtensionsChainError,
+    bridgeUnitError,
     collateralSwapError,
     swapError,
     depositMinOutputError,

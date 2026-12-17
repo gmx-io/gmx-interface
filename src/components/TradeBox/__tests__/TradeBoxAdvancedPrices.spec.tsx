@@ -30,10 +30,13 @@ afterEach(cleanup);
 
 it("shows the impacted exit price and only finite acceptable bounds for long and short trigger decreases", () => {
   const usd = 10n ** 30n;
+  const indexTokenDecimals = 9;
+  const oneToken = 10n ** BigInt(indexTokenDecimals);
   values.set(selectors.selectTradeboxAdvancedOptions, { advancedDisplay: true });
   values.set(selectTradeboxLiquidityInfo, { isLiquidityRisk: false });
+  values.set(selectors.selectTradeboxMarketInfo, { indexToken: { decimals: indexTokenDecimals } });
   values.set(selectors.selectTradeboxTriggerPrice, 100n * usd);
-  values.set(selectors.selectTradeboxFees, { positionNetPriceImpact: { precisePercentage: -(usd / 100n) } });
+  values.set(selectors.selectTradeboxFees, { positionNetPriceImpact: { deltaUsd: -2n * usd } });
 
   for (const [isLong, acceptablePrice, exit, bound] of [
     [true, 0n, 99, undefined],
@@ -42,7 +45,11 @@ it("shows the impacted exit price and only finite acceptable bounds for long and
     [false, 102n * usd, 101, 102],
   ] as const) {
     values.set(selectors.selectTradeboxTradeFlags, { isTrigger: true, isLong });
-    values.set(selectors.selectTradeboxDecreasePositionAmounts, { indexPrice: 100n * usd, acceptablePrice });
+    values.set(selectors.selectTradeboxDecreasePositionAmounts, {
+      indexPrice: 100n * usd,
+      acceptablePrice,
+      sizeDeltaInTokens: 2n * oneToken,
+    });
     const view = render(
       <I18nProvider i18n={i18n}>
         <TradeBoxAdvancedGroups

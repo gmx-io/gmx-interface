@@ -112,6 +112,7 @@ export const selectPositionSellerNextPositionValuesForDecrease = createSelector(
     isLong: position.isLong,
     minCollateralUsd,
     userReferralInfo,
+    proDiscountFactor: q(selectProDiscountFactor),
     feeDiscountFactor: q(selectFeeDiscountFactor),
     priceImpactDiffUsd:
       q(selectPositionSellerOrderOption) === OrderOption.Market ? decreaseAmounts.priceImpactDiffUsd : undefined,

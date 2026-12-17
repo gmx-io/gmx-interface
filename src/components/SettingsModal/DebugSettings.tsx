@@ -1,7 +1,9 @@
 import { Trans } from "@lingui/macro";
 import { Link } from "react-router-dom";
 
+import { DEBUG_WRAPPED_FIXTURE_KEY } from "config/localStorage";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import { useLocalStorageSerializeKey } from "lib/localStorage";
 
 import { AbFlagSettings } from "components/AbFlagsSettings/AbFlagsSettings";
 import { DebugSwapsSettings } from "components/DebugSwapsSettings/DebugSwapsSettings";
@@ -20,6 +22,10 @@ interface DebugSettingsProps {
 
 export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSettingsProps) {
   const settings = useSettings();
+  const [isWrappedFixtureEnabled, setIsWrappedFixtureEnabled] = useLocalStorageSerializeKey(
+    DEBUG_WRAPPED_FIXTURE_KEY,
+    false
+  );
 
   return (
     <div className="font-medium">
@@ -51,6 +57,10 @@ export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSett
           <Trans>Disable share modal PnL check</Trans>
         </ToggleSwitch>
 
+        <ToggleSwitch isChecked={settings.allowGlvOnlyGmDeposits} setIsChecked={settings.setAllowGlvOnlyGmDeposits}>
+          <Trans>Allow buying GM in GLV-only markets</Trans>
+        </ToggleSwitch>
+
         <ToggleSwitch
           isChecked={settings.isTokenPermitsQaOverrideEnabled}
           setIsChecked={settings.setIsTokenPermitsQaOverrideEnabled}
@@ -63,6 +73,10 @@ export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSett
           setIsChecked={settings.setIsWalletBatchingQaOverrideEnabled}
         >
           <Trans>Enable wallet batching regardless of UI flags</Trans>
+        </ToggleSwitch>
+
+        <ToggleSwitch isChecked={Boolean(isWrappedFixtureEnabled)} setIsChecked={setIsWrappedFixtureEnabled}>
+          <Trans>Show the full Wrapped story from test data</Trans>
         </ToggleSwitch>
 
         <div>

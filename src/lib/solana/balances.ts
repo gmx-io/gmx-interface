@@ -64,7 +64,15 @@ export async function getSolanaAssociatedTokenAddress({
   return ata;
 }
 
-export async function fetchSolanaBalances({
+export async function fetchSolanaBalances(params: {
+  owner: string;
+  tokens: readonly SolanaBalanceToken[];
+  readOptions?: SolanaAccountReadOptions;
+}): Promise<SolanaBalances> {
+  return (await fetchSolanaWalletState(params)).balances;
+}
+
+export async function fetchSolanaWalletState({
   owner,
   tokens,
   readOptions,
@@ -72,7 +80,7 @@ export async function fetchSolanaBalances({
   owner: string;
   tokens: readonly SolanaBalanceToken[];
   readOptions?: SolanaAccountReadOptions;
-}): Promise<SolanaBalances> {
+}): Promise<{ balances: SolanaBalances; initializedTokenMints: string[] }> {
   const ownerAddress = address(owner);
   const tokenAccounts = await Promise.all(
     tokens.map(async (token) => {
@@ -93,6 +101,7 @@ export async function fetchSolanaBalances({
   }
   const balances: SolanaBalances = { [NATIVE_TOKEN_ADDRESS]: nativeAccount?.lamports ?? 0n };
 
+  const initializedTokenMints: string[] = [];
   tokenAccounts.forEach(({ token, ata }, index) => {
     const account = accounts[index];
     if (!account || isSolanaEmptyAccount(account)) {
@@ -100,11 +109,11 @@ export async function fetchSolanaBalances({
       return;
     }
     balances[token.address] = decodeSolanaTokenBalance({ account, token, owner: ownerAddress, ata });
+    initializedTokenMints.push(token.address);
   });
-  return balances;
+  return { balances, initializedTokenMints };
 }
 
-// An unfunded ATA may be absent or still be an empty System account.
 export function isSolanaEmptyAccount(account: {
   owner: string;
   executable: boolean;

@@ -13,6 +13,37 @@ import { TransactionStatus, type TransactionStatusType } from "components/Transa
 import { StatusNotification } from "./StatusNotification";
 import { useToastAutoClose } from "./useToastAutoClose";
 
+function getSubmissionDisplay(
+  submission: SolanaOrderNotificationState["submission"],
+  operation: SolanaOrderNotificationState["operation"]
+): { text: JSX.Element; status: TransactionStatusType } {
+  const text =
+    submission === "submitted" ? (
+      operation === "update" ? (
+        <Trans>Order updated</Trans>
+      ) : operation === "cancel" ? (
+        <Trans>Order canceled</Trans>
+      ) : (
+        <Trans>Order request sent</Trans>
+      )
+    ) : submission === "failed" ? (
+      <Trans>Order request failed</Trans>
+    ) : submission === "unknown" ? (
+      <Trans>Order submission status unknown. Check the transaction before retrying.</Trans>
+    ) : (
+      <Trans>Sending order request...</Trans>
+    );
+  const status: TransactionStatusType =
+    submission === "submitted"
+      ? "success"
+      : submission === "failed"
+        ? "error"
+        : submission === "unknown"
+          ? "muted"
+          : "loading";
+  return { text, status };
+}
+
 export function SolanaOrderStatusNotification({
   state,
   toastId,
@@ -22,41 +53,22 @@ export function SolanaOrderStatusNotification({
 }) {
   const isOwnerCancel = state.execution === "cancelled" && state.cancelledBy === "owner";
   const hasError = state.submission === "failed" || (state.execution === "cancelled" && !isOwnerCancel);
+  const showExecutionStatus =
+    state.trackExecution &&
+    (state.submission === "submitted" || (state.submission === "sending" && state.orders.length === 1));
   const isCompleted =
     state.submission === "failed" ||
-    (state.submission === "submitted" && (!state.trackExecution || state.execution !== "unresolved"));
+    (state.submission === "submitted" &&
+      (!state.trackExecution || state.execution !== "unresolved" || !state.isTracking));
 
   useToastAutoClose(isCompleted, toastId);
 
   useEffect(() => {
-    // An update during the exit animation would show a closed toast again.
-    if (hasError && toast.isActive(toastId)) toast.update(toastId, { type: "error" });
+    // Update immediately so a close cannot race a queued style update.
+    if (hasError && toast.isActive(toastId)) toast.update(toastId, { type: "error", delay: undefined });
   }, [hasError, toastId]);
 
-  const sendingText =
-    state.submission === "submitted" ? (
-      state.operation === "update" ? (
-        <Trans>Order updated</Trans>
-      ) : state.operation === "cancel" ? (
-        <Trans>Order canceled</Trans>
-      ) : (
-        <Trans>Order request sent</Trans>
-      )
-    ) : state.submission === "failed" ? (
-      <Trans>Order request failed</Trans>
-    ) : state.submission === "unknown" ? (
-      <Trans>Order submission status unknown. Check the transaction before retrying.</Trans>
-    ) : (
-      <Trans>Sending order request...</Trans>
-    );
-  const sendingStatus: TransactionStatusType =
-    state.submission === "submitted"
-      ? "success"
-      : state.submission === "failed"
-        ? "error"
-        : state.submission === "unknown"
-          ? "muted"
-          : "loading";
+  const { text: sendingText, status: sendingStatus } = getSubmissionDisplay(state.submission, state.operation);
   const executionStatus: TransactionStatusType =
     state.execution === "executed"
       ? "success"
@@ -74,41 +86,59 @@ export function SolanaOrderStatusNotification({
     ) : state.execution === "cancelled" ? (
       <Trans>The order could not be executed</Trans>
     ) : undefined);
-  const signature = state.signatures[state.signatures.length - 1];
-  const txUrl = (value: string | undefined) => (value ? `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${value}` : undefined);
+  const getTransactionUrl = (signature: string) => `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${signature}`;
+  const txnUrls = state.signatures.map(getTransactionUrl);
   const titles = state.orders.length
     ? state.orders.map((order) => getOrderStatusTitle(order))
     : [t`Previous order request`];
+  const tokenSymbol = "SOL";
   return (
     <div className="StatusNotification-list">
-      {titles.map((title, index) => (
-        <StatusNotification key={index} title={title}>
-          <TransactionStatus
-            status={sendingStatus}
-            text={sendingText}
-            txnUrl={index === 0 ? txUrl(signature) : undefined}
-          />
-          {index === 0 && state.trackExecution && state.submission === "submitted" && (
+      {titles.map((title, index) => {
+        const stepState = state.stepStates?.[index];
+        const rowDisplay = stepState ? getSubmissionDisplay(stepState.submission, state.operation) : undefined;
+        const rowTxnUrls = stepState
+          ? stepState.signature
+            ? [getTransactionUrl(stepState.signature)]
+            : undefined
+          : index === 0
+            ? txnUrls
+            : undefined;
+        return (
+          <StatusNotification key={index} title={title}>
             <TransactionStatus
-              status={executionStatus}
-              text={
-                state.execution === "executed" ? (
-                  <Trans>Order filled</Trans>
-                ) : state.execution === "cancelled" ? (
-                  <Trans>Order canceled</Trans>
-                ) : !state.isTracking && state.submission === "submitted" ? (
-                  <Trans>Order outcome not confirmed. Check the transaction for updates.</Trans>
-                ) : (
-                  <Trans>Fulfilling order request...</Trans>
-                )
-              }
-              txnUrl={txUrl(state.executionSignature)}
+              status={rowDisplay ? rowDisplay.status : sendingStatus}
+              text={rowDisplay ? rowDisplay.text : sendingText}
+              txnUrls={rowTxnUrls}
             />
-          )}
-          {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
-          {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}
-        </StatusNotification>
-      ))}
+            {index === 0 && showExecutionStatus && (
+              <TransactionStatus
+                status={executionStatus}
+                text={
+                  state.execution === "executed" ? (
+                    <Trans>Order filled</Trans>
+                  ) : state.execution === "cancelled" ? (
+                    <Trans>Order canceled</Trans>
+                  ) : !state.isTracking && state.submission === "submitted" ? (
+                    <Trans>Order outcome not confirmed. Check the transaction for updates.</Trans>
+                  ) : (
+                    <Trans>Fulfilling order request...</Trans>
+                  )
+                }
+                txnUrl={state.executionSignature ? getTransactionUrl(state.executionSignature) : undefined}
+              />
+            )}
+            {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
+            {/* Every gmsol operation, a swap included, reports its failure detail the same way. */}
+            {index === 0 && state.insufficientSol && (
+              <div className="mt-8 break-words text-typography-secondary">
+                <Trans>Insufficient {tokenSymbol} in your wallet for gas.</Trans>
+              </div>
+            )}
+            {index === 0 && state.debug && <ToastifyDebug error={state.debug} />}
+          </StatusNotification>
+        );
+      })}
     </div>
   );
 }
@@ -130,12 +160,12 @@ function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {
       );
     case "expired":
       return <Trans>The transaction expired before it landed. Nothing was executed.</Trans>;
+    case "signatureExpired":
+      return <Trans>The transaction expired and was not sent. Please try again.</Trans>;
     case "walletTimeout":
       return <Trans>The wallet request timed out. Nothing was sent.</Trans>;
     case "rejected":
       return <Trans>Transaction canceled</Trans>;
-    case "insufficientSol":
-      return <Trans>Not enough SOL for network fees, keeper fees and account rent</Trans>;
     case undefined:
       return undefined;
     default:

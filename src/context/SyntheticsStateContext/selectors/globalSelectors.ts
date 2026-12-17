@@ -35,6 +35,7 @@ export const selectProDiscountFactor = (s: SyntheticsState) => s.globals.proDisc
 export const selectFeeDiscountFactor = (s: SyntheticsState) => s.globals.feeDiscountFactor;
 export const selectFeeDiscountError = (s: SyntheticsState) => s.globals.feeDiscountError;
 export const selectChainId = (s: SyntheticsState) => s.globals.chainId;
+export const selectSwapRouting = (s: SyntheticsState) => s.globals.swapRouting;
 export const selectSrcChainId = (s: SyntheticsState) => s.globals.srcChainId;
 export const selectDepositMarketTokensData = (s: SyntheticsState) => s.globals.depositMarketTokensData;
 export const selectProgressiveDepositMarketTokensData = (s: SyntheticsState) =>
@@ -151,6 +152,7 @@ export const selectPositiveFeePositionsSortedByUsd = createSelector((q) => {
  * This selector might return subaccount with approval signed for other chain and lead to errors
  */
 export const selectRawSubaccount = (s: SyntheticsState) => s.subaccountState.subaccount;
+export const selectIsLegacySubaccountActive = (s: SyntheticsState) => s.subaccountState.isLegacySubaccountActive;
 
 export const selectRawSubaccountForSettlementChainAction = createSelector((q) => {
   const rawSubaccount = q(selectRawSubaccount);

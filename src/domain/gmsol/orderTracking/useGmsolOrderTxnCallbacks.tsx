@@ -8,6 +8,7 @@ import { solanaActiveSession } from "lib/solana/activeSession";
 import { TxnEventName } from "lib/transactions/types";
 
 import { gmsolOrderNotifications } from "./GmsolOrderNotificationStore";
+import { getGmsolNotificationOperation } from "./orderStatusTitles";
 
 export function useGmsolOrderTxnCallbacks({
   onNativePayWrapped,
@@ -19,13 +20,16 @@ export function useGmsolOrderTxnCallbacks({
     (event) => {
       if (event.event === TxnEventName.Simulated || event.event === TxnEventName.Sending) return;
       const { batchId, origin, session, step, transaction } = event.data;
-      const stepKey = `${batchId}:${step.index}`;
+      const stepKey = step.batch ? batchId : `${batchId}:${step.index}`;
+      const trackExecution = step.batch ? step.batch.trackExecution : step.trackExecution;
+      const isLastTransaction = !transaction || transaction.index === transaction.count - 1;
       if (event.event === TxnEventName.Error) {
         gmsolOrderNotifications.fail({
           stepKey,
+          stepIndex: step.batch ? step.index : undefined,
           session,
           sdk,
-          trackExecution: step.trackExecution,
+          trackExecution,
           error: event.data.error,
           onPrepared: onNativePayWrapped && (() => onNativePayWrapped(origin)),
         });
@@ -38,9 +42,10 @@ export function useGmsolOrderTxnCallbacks({
           gmsolOrderNotifications.begin({
             stepKey,
             session,
-            operation: step.operation,
-            orders: step.titles,
-            trackExecution: step.trackExecution,
+            operation: getGmsolNotificationOperation(step.operation),
+            orders: step.batch ? step.batch.titles : step.titles,
+            trackExecution,
+            isBatch: Boolean(step.batch),
           });
           return;
         case TxnEventName.Sent:
@@ -49,12 +54,13 @@ export function useGmsolOrderTxnCallbacks({
         case TxnEventName.Confirmed:
           gmsolOrderNotifications.confirm({
             stepKey,
+            stepIndex: step.batch && isLastTransaction ? step.index : undefined,
             session,
             sdk,
-            trackExecution: step.trackExecution,
+            trackExecution,
             signature: event.data.signature,
             trackingRequest: event.data.trackingRequest,
-            isLast: !transaction || transaction.index === transaction.count - 1,
+            isLast: (step.batch ? step.index === step.count - 1 : true) && isLastTransaction,
           });
           return;
       }

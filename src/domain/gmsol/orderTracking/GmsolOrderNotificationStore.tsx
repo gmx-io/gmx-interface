@@ -18,6 +18,7 @@ import { watchSubmittedOrders } from "./watchSubmittedOrders";
 type SolanaOrderNotificationRequest = Pick<SolanaOrderNotificationState, "operation" | "orders" | "trackExecution"> & {
   session: ActiveSolanaSession;
   stepKey: string;
+  isBatch?: boolean;
 };
 
 type OrderNotificationRecord = {
@@ -34,6 +35,7 @@ type NotificationTarget = {
 
 type NotificationFailure = NotificationTarget & {
   stepKey: string;
+  stepIndex?: number;
   error: unknown;
   onPrepared: (() => boolean) | undefined;
 };
@@ -116,7 +118,8 @@ class GmsolOrderNotificationStore {
     }
   }
 
-  begin({ session, stepKey, operation, orders, trackExecution }: SolanaOrderNotificationRequest) {
+  begin({ session, stepKey, operation, orders, trackExecution, isBatch }: SolanaOrderNotificationRequest) {
+    if (this.pendingSteps.has(stepKey)) return;
     if (!this.isWatchingSession) {
       this.isWatchingSession = true;
       solanaActiveSession.subscribe(() => this.endInactiveSessions());
@@ -125,6 +128,7 @@ class GmsolOrderNotificationStore {
     const state: SolanaOrderNotificationState = {
       operation,
       orders,
+      ...(isBatch && orders.length > 1 ? { stepStates: orders.map(() => ({ submission: "sending" as const })) } : {}),
       trackExecution,
       isTracking: false,
       submission: "sending",
@@ -133,6 +137,7 @@ class GmsolOrderNotificationStore {
       cancelledBy: undefined,
       executionSignature: undefined,
       failure: undefined,
+      insufficientSol: false,
       debug: undefined,
     };
     this.notifications.set(toastId, { session, state, stepKey });
@@ -144,7 +149,8 @@ class GmsolOrderNotificationStore {
       trackingRequests: [],
     });
     try {
-      helperToast.info(<SolanaOrderNotificationToast toastId={toastId} />, {
+      const showToast = trackExecution && orders.length === 1 ? helperToast.success : helperToast.info;
+      showToast(<SolanaOrderNotificationToast toastId={toastId} />, {
         autoClose: false,
         closeOnClick: false,
         toastId,
@@ -179,12 +185,14 @@ class GmsolOrderNotificationStore {
 
   confirm({
     stepKey,
+    stepIndex,
     signature,
     trackingRequest,
     isLast,
     ...target
   }: NotificationTarget & {
     stepKey: string;
+    stepIndex?: number;
     signature: string;
     trackingRequest: GmsolOrderTrackingRequest | undefined;
     isLast: boolean;
@@ -194,6 +202,15 @@ class GmsolOrderNotificationStore {
     step.sentSignature = undefined;
     step.confirmedSignatures.push(signature);
     if (trackingRequest?.signature === signature) step.trackingRequests.push(trackingRequest);
+    if (stepIndex !== undefined && step.toastId !== undefined) {
+      const notification = this.notifications.get(step.toastId);
+      if (notification?.state.stepStates?.[stepIndex]) {
+        const nextSteps = notification.state.stepStates.map((item, idx) =>
+          idx === stepIndex ? { submission: "submitted" as const, signature } : item
+        );
+        this.update(step.toastId, { stepStates: nextSteps });
+      }
+    }
     if (!isLast) return;
     this.settle({
       ...target,
@@ -215,11 +232,11 @@ class GmsolOrderNotificationStore {
     }
   }
 
-  private applyFailure({ error, onPrepared, ...target }: NotificationFailure, step: PendingStep) {
+  private applyFailure({ error, onPrepared, stepIndex, ...target }: NotificationFailure, step: PendingStep) {
     if (!solanaActiveSession.getIsCurrent(target.session)) return;
     const sendError = error instanceof GmsolTransactionError ? error : undefined;
     const cause = sendError?.parentError ?? error;
-    const failure = classifyOrderFailure(error, false);
+    const failure = classifyOrderFailure(error);
     const sent = step.sentSignature;
     if (
       sent &&
@@ -232,12 +249,26 @@ class GmsolOrderNotificationStore {
       failure.submission = "unknown";
       failure.signatures = [...step.confirmedSignatures, sent];
       failure.failure = undefined;
+      failure.insufficientSol = false;
     }
     try {
       if (failure.failure === "prepared" && sendError && sendError.wrappedLamports > 0n && onPrepared?.()) {
         failure.failure = "paySetToWsol";
       }
     } finally {
+      if (step.toastId !== undefined) {
+        const notification = this.notifications.get(step.toastId);
+        if (notification?.state.stepStates) {
+          const nextSteps = notification.state.stepStates.map((item, idx) => {
+            if (item.submission === "submitted") return item;
+            if (stepIndex !== undefined && idx === stepIndex) {
+              return { submission: failure.submission, signature: sent };
+            }
+            return { submission: failure.submission };
+          });
+          this.update(step.toastId, { stepStates: nextSteps });
+        }
+      }
       const evidence = sendError?.trackingRequests.length ? sendError : step;
       this.settle({
         ...target,
@@ -261,7 +292,9 @@ class GmsolOrderNotificationStore {
     signatures: readonly string[];
     trackingRequests: readonly GmsolOrderTrackingRequest[] | undefined;
     toastId: number | undefined;
-    failure: Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "debug"> | undefined;
+    failure:
+      | Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "insufficientSol" | "debug">
+      | undefined;
   }) {
     if (!solanaActiveSession.getIsCurrent(session)) return;
     const { owner } = session;
@@ -282,14 +315,15 @@ class GmsolOrderNotificationStore {
           !outcome ||
           controller.signal.aborted ||
           !solanaActiveSession.getIsCurrent(session) ||
-          (outcome.execution !== "executed" && outcome.execution !== "cancelled")
+          outcome.execution === "unresolved"
         )
           return;
         const evidence = outcome.trade ?? outcome.removed;
         const slot = evidence?.event.fields.slot;
         // outcome.reason is the close_order_v2 label, which the keeper always sets to "executed", not a failure cause.
+        // A swap completes without a position trade; its completed removal is the execution evidence.
         this.update(toastId, {
-          execution: outcome.execution,
+          execution: outcome.execution === "cancelled" ? "cancelled" : "executed",
           cancelledBy: outcome.cancelledBy,
           executionSignature: evidence?.signature,
         });

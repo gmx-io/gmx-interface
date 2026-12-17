@@ -17,6 +17,7 @@ import {
   getExternalSwapInputsByLeverageSize,
   getExternalSwapInputsByToValue,
   getExternalSwapRequestKey,
+  getInternalSwapFeesDeltaUsd,
   inflateAmountForSlippage,
   isInternalSwapBetterByFeeRate,
   overrideQuoteWithOraclePrices,
@@ -38,6 +39,7 @@ import {
 import { PreferredTradeTypePickStrategy, chooseSuitableMarket } from "domain/synthetics/markets/chooseSuitableMarket";
 import { DecreasePositionSwapType, isLimitOrderType, isSwapOrderType } from "domain/synthetics/orders";
 import { isTradeboxOffHoursLiqRisk } from "domain/synthetics/positions";
+import { isActiveAttachedTrigger } from "domain/synthetics/sidecarOrders/attachedTriggers";
 import {
   TokenData,
   TokensRatio,
@@ -58,6 +60,7 @@ import {
   getSwapAmountsByToValue,
   getTradeFees,
 } from "domain/synthetics/trade";
+import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
 import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { getIsEnteredAmount } from "lib/getIsEnteredAmount";
@@ -89,6 +92,7 @@ import {
 import {
   selectAccount,
   selectChainId,
+  selectSwapRouting,
   selectGasLimits,
   selectGasPaymentTokenAllowance,
   selectGasPrice,
@@ -111,6 +115,7 @@ import {
   selectIsPnlInLeverage,
   selectShowDebugValues,
 } from "../settingsSelectors";
+import { selectTradeboxGetMaxLongShortLiquidityPool } from "./selectTradeboxGetMaxLongShortLiquidityPool";
 import { selectSelectedMarketVisualMultiplier } from "../shared/marketSelectors";
 import { selectTokenPermits } from "../tokenPermitsSelectors";
 import {
@@ -123,7 +128,6 @@ import {
   selectDisabledSwapMarkets,
   selectExternalSwapQuoteParams,
 } from "../tradeSelectors";
-import { selectTradeboxGetMaxLongShortLiquidityPool } from "./selectTradeboxGetMaxLongShortLiquidityPool";
 
 export * from "./selectTradeboxAvailableAndDisabledTokensForCollateral";
 export * from "./selectTradeboxAvailableMarketsOptions";
@@ -411,6 +415,9 @@ const selectIsExternalSwapSupportedForOrderType = createSelector((q) => {
 });
 
 export const selectExternalSwapDesirability = createSelector((q): "not_wanted" | "required" | "optional" => {
+  // The aggregator routes EVM tokens; networks with their own swap routing (Solana) never use it.
+  if (q(selectSwapRouting)) return "not_wanted";
+
   if (!q(selectIsExternalSwapSupportedForOrderType)) return "not_wanted";
 
   if (!q(selectExternalSwapsEnabledSetting)) return "not_wanted";
@@ -432,6 +439,8 @@ export const selectShouldRequestExternalSwapQuote = createSelector((q) => {
 });
 
 export const selectExternalSwapBlockReason = createSelector((q): ExternalSwapBlockReason | undefined => {
+  if (q(selectSwapRouting)) return undefined;
+
   if (!q(selectExternalSwapsEnabledSetting)) return undefined;
 
   if (q(selectRawExternalSwapDesirability) === "not_wanted") return undefined;
@@ -1000,7 +1009,10 @@ export const selectTradeboxInflatedToAmount = createSelector((q) => {
   const amountBy = q(selectTradeboxFocusedInput);
   const toTokenAmount = q(selectTradeboxToTokenAmount);
   const slippageBps = BigInt(q(selectTradeboxAllowedSlippage));
-  const shouldInflate = amountBy === "to" && tradeFlags.isMarket && slippageBps > 0n;
+  const fromToken = q(selectTradeboxFromToken);
+  const toToken = q(selectTradeboxToToken);
+  const isSolanaWrap = Boolean(q(selectSwapRouting) && fromToken && toToken && getIsWrap(fromToken, toToken));
+  const shouldInflate = amountBy === "to" && tradeFlags.isMarket && slippageBps > 0n && !isSolanaWrap;
   return shouldInflate ? inflateAmountForSlippage(toTokenAmount, slippageBps) : toTokenAmount;
 });
 
@@ -1041,46 +1053,52 @@ export const selectTradeboxRawInternalSwapAmounts = createSelector((q) => {
   const effectiveToTokenAmount = q(selectTradeboxInflatedToAmount);
   const shouldInflateToAmount = effectiveToTokenAmount !== toTokenAmount;
 
-  let swapAmounts: SwapAmounts;
+  // gmsol swap math throws GmsolPriceImpactError on market data it cannot compute exactly; show no quote then.
+  const tradeMath = q(selectSwapRouting) ? "gmsol" : undefined;
+  let swapAmounts: SwapAmounts | undefined;
 
   if (amountBy === "from") {
-    swapAmounts = getSwapAmountsByFromValue({
-      tokenIn: fromToken,
-      tokenOut: toToken,
-      amountIn: fromTokenAmount,
-      triggerRatio: triggerRatio || markRatio,
-      isLimit: tradeFlags.isLimit,
-      findSwapPath,
-      uiFeeFactor,
-      swapOptimizationOrder,
-      allowedSwapSlippageBps: tradeFlags.isLimit && tradeFlags.isSwap ? allowedSwapSlippageBps : undefined,
-      marketsInfoData,
-      chainId,
-      externalSwapQuoteParams,
-      allowSameTokenSwap: tradeFlags.isSwap,
-      disabledMarkets,
-      manualPath: debugSwapMarketsConfig?.manualPath,
-    });
+    swapAmounts = getAvailableTradeQuote(tradeMath, () =>
+      getSwapAmountsByFromValue({
+        tokenIn: fromToken,
+        tokenOut: toToken,
+        amountIn: fromTokenAmount,
+        triggerRatio: triggerRatio || markRatio,
+        isLimit: tradeFlags.isLimit,
+        findSwapPath,
+        uiFeeFactor,
+        swapOptimizationOrder,
+        allowedSwapSlippageBps: tradeFlags.isLimit && tradeFlags.isSwap ? allowedSwapSlippageBps : undefined,
+        marketsInfoData,
+        chainId,
+        externalSwapQuoteParams,
+        allowSameTokenSwap: tradeFlags.isSwap,
+        disabledMarkets,
+        manualPath: debugSwapMarketsConfig?.manualPath,
+      })
+    );
   } else {
-    swapAmounts = getSwapAmountsByToValue({
-      tokenIn: fromToken,
-      tokenOut: toToken,
-      amountOut: effectiveToTokenAmount,
-      triggerRatio: triggerRatio || markRatio,
-      isLimit: tradeFlags.isLimit,
-      findSwapPath,
-      uiFeeFactor,
-      swapOptimizationOrder,
-      allowedSwapSlippageBps: tradeFlags.isLimit && tradeFlags.isSwap ? allowedSwapSlippageBps : undefined,
-      marketsInfoData,
-      chainId,
-      externalSwapQuoteParams,
-      allowSameTokenSwap: tradeFlags.isSwap,
-      disabledMarkets,
-      manualPath: debugSwapMarketsConfig?.manualPath,
-    });
+    swapAmounts = getAvailableTradeQuote(tradeMath, () =>
+      getSwapAmountsByToValue({
+        tokenIn: fromToken,
+        tokenOut: toToken,
+        amountOut: effectiveToTokenAmount,
+        triggerRatio: triggerRatio || markRatio,
+        isLimit: tradeFlags.isLimit,
+        findSwapPath,
+        uiFeeFactor,
+        swapOptimizationOrder,
+        allowedSwapSlippageBps: tradeFlags.isLimit && tradeFlags.isSwap ? allowedSwapSlippageBps : undefined,
+        marketsInfoData,
+        chainId,
+        externalSwapQuoteParams,
+        allowSameTokenSwap: tradeFlags.isSwap,
+        disabledMarkets,
+        manualPath: debugSwapMarketsConfig?.manualPath,
+      })
+    );
 
-    if (shouldInflateToAmount) {
+    if (swapAmounts && shouldInflateToAmount) {
       swapAmounts = {
         ...swapAmounts,
         minOutputAmount: effectiveToTokenAmount,
@@ -1117,7 +1135,7 @@ export const selectTradeboxSwapAmounts = createSelector((q) => {
     // Fee-rate (fee / usdIn) comparison — the "to" direction inflates amountOut by slippage,
     // so absolute fee comparison would bias toward the smaller swap. Normalizing by usdIn fixes that.
     const isInternalSwapBetter = isInternalSwapBetterByFeeRate({
-      internalFeesDeltaUsd: swapAmounts.swapStrategy.swapPathStats?.totalFeesDeltaUsd,
+      internalFeesDeltaUsd: getInternalSwapFeesDeltaUsd(swapAmounts.swapStrategy.swapPathStats),
       internalUsdIn: swapAmounts.usdIn,
       internalAmountOut: swapAmounts.amountOut,
       internalSwapType: swapAmounts.swapStrategy.type,
@@ -1256,7 +1274,7 @@ export const selectSwapDebugComparison = createSelector((q) => {
     toTokenAmount,
   });
 
-  const internalFeesDeltaUsd = internalSwap.swapStrategy.swapPathStats?.totalFeesDeltaUsd;
+  const internalFeesDeltaUsd = getInternalSwapFeesDeltaUsd(internalSwap.swapStrategy.swapPathStats);
   const internalUsdIn = internalSwap.usdIn;
 
   let oracleUsdIn: bigint | undefined;
@@ -2193,6 +2211,24 @@ export const selectTradeboxFromToken = createSelector((q): TokenData | undefined
   }
 
   return token;
+});
+
+/** Only an atomic native increase consumes existing wrapped collateral before wrapping the shortfall. */
+export const selectTradeboxReusableWrappedTokenBalance = createSelector((q): bigint => {
+  const token = q(selectTradeboxFromToken);
+  const { isIncrease, isMarket } = q(selectTradeboxTradeFlags);
+  if (
+    q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol" ||
+    !token?.isNative ||
+    q(selectTradeboxIsFromTokenGmxAccount) ||
+    !isIncrease ||
+    !isMarket ||
+    !q(selectTradeboxIsTPSLEnabled) ||
+    ![...q(selectTradeboxSlEntries), ...q(selectTradeboxTpEntries)].some(isActiveAttachedTrigger)
+  )
+    return 0n;
+
+  return q(selectTokensData)?.[getWrappedTokenAddress(token)]?.walletBalance ?? 0n;
 });
 
 const selectTradeboxSwapToTokenAddress = createSelector((q) => {

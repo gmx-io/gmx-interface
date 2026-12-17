@@ -142,6 +142,22 @@ describe("parseError", () => {
             at processData (https://app.example.com)
             at handleRequest (https://app.example.com)`);
       });
+
+      it("should group errors that differ only by their addresses", () => {
+        const parse = (accounts: string) => {
+          const error = new Error(`Invalid account ${accounts}`);
+          error.stack = `Error: Invalid account ${accounts}\n    at check (https://app.gmx.io/assets/index-a1.js:1:2)`;
+          return parseError(error);
+        };
+        const glued = parse("0x9f3A2b6C4D5e6F708192A3b4C5d6E7f8091a2B3c0X1111111111111111111111111111111111111abc");
+
+        expect(glued?.errorGroup).toBe("Invalid account <hex><hex>");
+        expect(glued?.errorStackGroup).toBe("Error: Invalid account <hex><hex>\n    at check (https://app.gmx.io)");
+        expect(glued?.errorStackHash).toBe(
+          parse("0x22222222222222222222222222222222222222220x3333333333333333333333333333333333333333")?.errorStackHash
+        );
+        expect(glued?.errorStackHash).not.toBe(parse("0x2222222222222222222222222222222222222222")?.errorStackHash);
+      });
     });
   });
 

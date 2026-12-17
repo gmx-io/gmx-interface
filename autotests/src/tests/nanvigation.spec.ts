@@ -14,8 +14,8 @@ test.describe("Should navigate across all pages with no crashes", () => {
 
   test("/dashboard", async ({ gmx }) => {
     await gmx.navigateTo("/dashboard");
-    await gmx.dashboardPage.waitForSelector();
-    expect(gmx.dashboardPage).toBeAttached();
+    await gmx.statsPage.waitForSelector();
+    expect(gmx.statsPage).toBeAttached();
   });
 
   test("/earn", async ({ gmx }) => {

@@ -8,6 +8,7 @@ import { selectSetEditingOrderState } from "context/SyntheticsStateContext/selec
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { GmsolOrderTxnSenderProvider } from "domain/gmsol/orderActions/GmsolOrderTxnSenderProvider";
 import { gmsolOrderSubmitter } from "domain/gmsol/transactions/GmsolOrderSubmitter";
+import type { GmsolOrderAction } from "domain/gmsol/transactions/types";
 import { CtAppProviders } from "domain/testUtils/CtAppProviders";
 import { mockWagmiConfig, noop } from "domain/testUtils/mockSyntheticsState";
 import { MockSyntheticsStateProvider } from "domain/testUtils/MockSyntheticsStateProvider";
@@ -26,7 +27,7 @@ import {
 } from "./orderBatchScenario";
 
 type Outgoing =
-  | { type: "cancel" | "create" }
+  | { type: Exclude<GmsolOrderAction["type"], "update"> }
   | {
       type: "update";
       order: string;
@@ -39,7 +40,7 @@ type Outgoing =
 const orderKey = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
 const position = makePosition();
 const positions = { [position.key]: position };
-const balances = { data: undefined, isLoading: false, error: undefined };
+const balances = { initializedTokenMints: undefined, data: undefined, isLoading: false, error: undefined };
 const offlineSWR = {
   provider: () => new Map(),
   fallback: { [unstable_serialize(["solanaTrading", ARBITRUM])]: true },

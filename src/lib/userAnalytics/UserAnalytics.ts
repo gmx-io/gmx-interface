@@ -1,5 +1,5 @@
 import { AbFlag } from "config/ab";
-import { getStoredUtmParams } from "domain/utm";
+import { getStoredUtmParams, UTM_KEYS } from "domain/utm";
 import { UserAnalyticsEventItem } from "lib/oracleKeeperFetcher";
 import type { DisplayMode } from "lib/pwa/getDisplayMode";
 import type { LaunchSource } from "lib/pwa/getLaunchSource";
@@ -146,15 +146,30 @@ class UserAnalytics {
   };
 
   getSessionForwardParams() {
-    const sessionIdParam = `${SESSION_ID_KEY}=${getOrSetSessionId()}`;
+    const params = new URLSearchParams({ [SESSION_ID_KEY]: getOrSetSessionId() });
     const utmParams = getStoredUtmParams();
 
-    return [sessionIdParam, utmParams?.utmString].filter(Boolean).join("&");
+    for (const key of UTM_KEYS) {
+      const value = utmParams?.[key];
+
+      if (value) {
+        params.set(`utm_${key}`, value);
+      }
+    }
+
+    return params.toString();
   }
 
   pushEvent = async <T extends AnalyticsEventParams = never>(
     params: T,
-    options: { onlyOncePerSession?: boolean; dedupKey?: string; dedupInterval?: number; instantSend?: boolean } = {}
+    options: {
+      onlyOncePerSession?: boolean;
+      dedupKey?: string;
+      dedupInterval?: number;
+      instantSend?: boolean;
+      /** with instantSend: the request outlives the page, for an event sent as the tab closes */
+      keepalive?: boolean;
+    } = {}
   ) => {
     const sessionId = getOrSetSessionId();
 
@@ -190,7 +205,7 @@ class UserAnalytics {
     }
 
     if (options.instantSend) {
-      await metrics.sendBatchItems([item]);
+      await metrics.sendBatchItems([item], { keepalive: options.keepalive });
     } else {
       metrics.pushBatchItem(item);
     }

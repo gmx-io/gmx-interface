@@ -63,8 +63,9 @@ describe("Solana order failure classification", () => {
       "insufficient SOL",
       sent(new GmsolInsufficientSolError(), { errorContext: "simulation" }),
       "failed",
-      "insufficientSol",
+      undefined,
       [],
+      true,
     ],
     [
       "an on-chain failure",
@@ -83,7 +84,7 @@ describe("Solana order failure classification", () => {
       }),
       "failed",
       "prepared",
-      ["orders"],
+      ["setup", "orders"],
     ],
     [
       "an ambiguous broadcast",
@@ -112,23 +113,34 @@ describe("Solana order failure classification", () => {
     ],
     ["a plain error", new Error("The previous transaction failed. Review the order."), "failed", undefined, []],
     [
-      "a setup that wrapped SOL once Pay is set to WSOL",
-      sent(rejection, { ...setup, wrappedLamports: 3_000_000n }),
-      "failed",
-      "paySetToWsol",
-      ["setup"],
-      true,
-    ],
-    [
-      "a setup that wrapped SOL while Pay stays",
+      "a setup that wrapped SOL",
       sent(rejection, { ...setup, wrappedLamports: 3_000_000n }),
       "failed",
       "prepared",
       ["setup"],
-      false,
     ],
-  ] as const)("classifies %s", (_, error, submission, failure, signatures, isPaySetToWsol = false) => {
-    const state = classifyOrderFailure(error, isPaySetToWsol);
-    expect([state.submission, state.failure, state.signatures]).toEqual([submission, failure, signatures]);
+    [
+      "SOL failure after setup",
+      sent(new GmsolInsufficientSolError(), { ...setup, wrappedLamports: 3_000_000n }),
+      "failed",
+      "prepared",
+      ["setup"],
+      true,
+    ],
+    [
+      "ambiguous SOL failure",
+      sent(new GmsolInsufficientSolError(), { ...setup, pendingSignature: "orders" }),
+      "unknown",
+      undefined,
+      ["setup", "orders"],
+    ],
+  ] as const)("classifies %s", (...[_, error, submission, failure, signatures, insufficientSol]) => {
+    const state = classifyOrderFailure(error);
+    expect([state.submission, state.failure, state.signatures, state.insufficientSol]).toEqual([
+      submission,
+      failure,
+      signatures,
+      insufficientSol ?? false,
+    ]);
   });
 });

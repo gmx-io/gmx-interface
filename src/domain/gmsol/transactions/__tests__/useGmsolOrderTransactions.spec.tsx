@@ -13,7 +13,7 @@ import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider, useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
 import { fetchGmsolOrders, fetchGmsolPositions } from "domain/gmsol/api/fetchGmsolAccountAtSlot";
 import { GmsolOrderTxnSenderProvider } from "domain/gmsol/orderActions/GmsolOrderTxnSenderProvider";
-import { classifyOrderFailure, getPreparedWrappedLamports } from "domain/gmsol/orderTracking/classifyOrderFailure";
+import { classifyOrderFailure } from "domain/gmsol/orderTracking/classifyOrderFailure";
 import { buildGmsolTokensData } from "domain/gmsol/tokens/buildGmsolTokensData";
 import { SolanaOrderTxnSenderContext } from "domain/solana/solanaOrderTxnSender";
 import { getIsOrderBatchSent, OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
@@ -27,6 +27,7 @@ import { getPositionKey } from "sdk/utils/positions";
 
 import { useTradeboxNativePayWrapped } from "components/TradeBox/hooks/useTradeboxNativePayWrapped";
 
+import { GmsolTransactionError } from "../errors";
 import {
   getPendingGmsolSubmission,
   setPendingGmsolSubmission,
@@ -85,7 +86,7 @@ const idleGlobals = {
   feeDiscountFactor: undefined,
   feeDiscountError: undefined,
 };
-const idleBalances = { data: undefined, error: undefined, isLoading: false };
+const idleBalances = { initializedTokenMints: undefined, data: undefined, error: undefined, isLoading: false };
 
 function SenderProbe({ children, ...props }: Partial<ComponentProps<typeof GmsolOrderTxnSenderProvider>>) {
   return (
@@ -371,13 +372,13 @@ describe("reconciling a stored record", () => {
   const rows: [Partial<PendingGmsolSubmission>, unknown, unknown[]][] = [
     [{}, null, ["failed", "expired", [], 0n]],
     [prepared, null, ["failed", "prepared", [setup], 5n]],
-    [prepared, failed, ["failed", "prepared", [orders], 5n]],
+    [prepared, failed, ["failed", "prepared", [setup, orders], 5n]],
     [{ ...prepared, confirmedSignatures: ["setup"] }, null, ["unknown", undefined, [orders], 0n]],
     [{ ...prepared, wrappedLamports: "5.0" }, null, ["unknown", undefined, [orders], 0n]],
     [{ confirmedSignatures: [setup] }, null, ["unknown", undefined, [orders], 0n]],
     [preparing, confirmed, ["failed", "prepared", [orders], 7n]],
     [{ ...prepared, ...preparing }, confirmed, ["failed", "prepared", [setup, orders], 12n]],
-    [{ ...prepared, ...preparing }, failed, ["failed", "prepared", [orders], 5n]],
+    [{ ...prepared, ...preparing }, failed, ["failed", "prepared", [setup, orders], 5n]],
     [{ ...prepared, ...preparing }, null, ["failed", "prepared", [setup], 5n]],
     [{ operation: "prepare", orderAddresses: [] }, confirmed, ["failed", "prepared", [orders], 0n]],
     [{ ...preparing, ownWrapLamports: "7.0" }, confirmed, ["unknown", undefined, [orders], 0n]],
@@ -400,10 +401,10 @@ describe("reconciling a stored record", () => {
       const submission = state.acquire({ owner: "owner", holder: "check" })!;
       const error = await submission.checkPending().catch((caught: unknown) => caught);
       act(() => submission.release());
-      const { submission: outcome, failure, signatures } = classifyOrderFailure(error, false);
-      expect([outcome, failure, signatures, getPreparedWrappedLamports(error)], JSON.stringify(fields)).toEqual(
-        expected
-      );
+      const { submission: outcome, failure, signatures } = classifyOrderFailure(error);
+      const wrappedLamports =
+        failure === "prepared" && error instanceof GmsolTransactionError ? error.wrappedLamports : 0n;
+      expect([outcome, failure, signatures, wrappedLamports], JSON.stringify(fields)).toEqual(expected);
     }
   );
 
@@ -487,10 +488,11 @@ describe("settling an earlier order", () => {
       if (typeof expected === "string") {
         expect(outcome, label).toBeInstanceOf(Error);
         expect(outcome, label).toMatchObject({ message: expected });
-        expect(classifyOrderFailure(outcome, false), label).toMatchObject({
+        expect(classifyOrderFailure(outcome), label).toMatchObject({
           submission: "failed",
           failure: undefined,
-          signatures: [],
+          signatures: [signature],
+          insufficientSol: false,
         });
       } else {
         expect(outcome, label).toEqual(expected);

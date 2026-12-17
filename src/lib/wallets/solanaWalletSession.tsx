@@ -7,6 +7,7 @@ export type SolanaConnectedWallet = {
   disconnect: () => Promise<void>;
   // Only present for accounts that can sign mainnet v0 transactions without broadcasting.
   signTransaction: ((transaction: Uint8Array) => Promise<Uint8Array>) | undefined;
+  signAllTransactions?: ((transactions: Uint8Array[]) => Promise<Uint8Array[]>) | undefined;
 };
 
 export function getUnsupportedSolanaSignerMessage() {
@@ -24,6 +25,7 @@ export type SolanaWalletSession = {
   disconnect: (() => Promise<void>) | undefined;
   isRestoring: boolean;
   signTransaction: SolanaConnectedWallet["signTransaction"];
+  signAllTransactions?: SolanaConnectedWallet["signAllTransactions"];
 };
 
 export type SolanaWalletSessionContextValue = SolanaWalletSession & {
@@ -35,6 +37,7 @@ const defaultSession: SolanaWalletSessionContextValue = {
   disconnect: undefined,
   isRestoring: false,
   signTransaction: undefined,
+  signAllTransactions: undefined,
   rememberConnectedWallet: () => undefined,
 };
 

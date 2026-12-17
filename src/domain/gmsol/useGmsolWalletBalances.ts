@@ -7,7 +7,7 @@ import { GMSOL_TOKENS } from "config/gmsol/tokens";
 import { getSolanaRpcUrl } from "config/rpc";
 import { useChainId } from "lib/chains";
 import { SolanaAccountSnapshotTracker, type SolanaAccountSnapshot } from "lib/solana/accountSnapshot";
-import { fetchSolanaBalances, type SolanaBalances } from "lib/solana/balances";
+import { fetchSolanaWalletState } from "lib/solana/balances";
 import { retryAtRefreshCadence } from "lib/useSWRWithFreshness";
 
 export function getSolanaBalancesKey(networkId: NetworkId, owner: string) {
@@ -15,7 +15,8 @@ export function getSolanaBalancesKey(networkId: NetworkId, owner: string) {
 }
 
 const snapshots = new SolanaAccountSnapshotTracker();
-type QualifiedBalances = { snapshot?: SolanaAccountSnapshot<SolanaBalances>; error?: Error };
+type WalletState = Awaited<ReturnType<typeof fetchSolanaWalletState>>;
+type QualifiedWalletState = { snapshot?: SolanaAccountSnapshot<WalletState>; error?: Error };
 
 export function useGmsolWalletBalances(owner: string | undefined, getMinimumSlot?: () => bigint) {
   const { networkId } = useChainId();
@@ -40,27 +41,26 @@ export function useGmsolWalletBalances(owner: string | undefined, getMinimumSlot
   }
   const scope = JSON.stringify([networkId, owner, rpcUrl]);
   const read = useCallback(async () => {
-    if (!getMinimumSlot) return fetchSolanaBalances({ owner: owner!, tokens: GMSOL_TOKENS });
+    if (!getMinimumSlot) return fetchSolanaWalletState({ owner: owner!, tokens: GMSOL_TOKENS });
     try {
       if (rpcUrl !== getSolanaRpcUrl()) throw new Error("Solana balance RPC changed");
       return {
         snapshot: await snapshots.read({
           key: scope,
           getMinimumSlot,
-          read: (readOptions) => fetchSolanaBalances({ owner: owner!, tokens: GMSOL_TOKENS, readOptions }),
+          read: (readOptions) => fetchSolanaWalletState({ owner: owner!, tokens: GMSOL_TOKENS, readOptions }),
         }),
       };
     } catch (error) {
-      // Publish failures too: a rejected manual mutate otherwise retains usable old data.
       return { error: error instanceof Error ? error : new Error(String(error)) };
     }
   }, [owner, getMinimumSlot, rpcUrl, scope]);
-  const result = useSWR<SolanaBalances | QualifiedBalances, Error>(key, read, {
+
+  const result = useSWR<WalletState | QualifiedWalletState, Error>(key, read, {
     keepPreviousData: false,
     onErrorRetry: retryAtRefreshCadence,
   });
   const { mutate } = result;
-  // Pending operations retain this owner/key even after a wallet switch or unmount.
   const refetch = useCallback(
     async () => (key ? mutateCache(key, read(), { revalidate: false }) : undefined),
     [key, read, mutateCache]
@@ -68,15 +68,27 @@ export function useGmsolWalletBalances(owner: string | undefined, getMinimumSlot
   useEffect(() => {
     if (enabled && hasMinimumSlot) void mutate().catch(() => undefined);
   }, [enabled, scope, minimumSlot, hasMinimumSlot, mutate]);
-  if (!getMinimumSlot) return { ...result, refetch, data: result.data as SolanaBalances | undefined };
-  const qualified = result.data as QualifiedBalances | undefined;
+
+  if (!getMinimumSlot) {
+    const walletState = result.data as WalletState | undefined;
+    return {
+      ...result,
+      refetch,
+      data: walletState?.balances,
+      initializedTokenMints: walletState?.initializedTokenMints,
+    };
+  }
+
+  const qualified = result.data as QualifiedWalletState | undefined;
   const snapshot = qualified?.snapshot;
   const error = slotError ?? result.error ?? qualified?.error;
   const current = snapshots.isCurrent(scope, snapshot, minimumSlot);
+  const walletState = current && !error ? snapshot?.data : undefined;
   return {
     ...result,
     refetch,
-    data: current && !error ? snapshot?.data : undefined,
+    data: walletState?.balances,
+    initializedTokenMints: walletState?.initializedTokenMints,
     error: error ?? (snapshot && !current ? new Error("Solana wallet balances are synchronizing") : undefined),
   };
 }

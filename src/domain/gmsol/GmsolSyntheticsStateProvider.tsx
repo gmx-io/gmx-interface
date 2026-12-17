@@ -43,6 +43,7 @@ import { poolHoldingsSlotTracker } from "./pools/PoolHoldingsSlotTracker";
 import { useGmsolPoolData } from "./pools/useGmsolPoolData";
 import { useGmsolPoolsDetailsState } from "./pools/useGmsolPoolsDetailsState";
 import { resolveGmsolAccountSnapshot } from "./resolveGmsolAccountSnapshot";
+import { buildGmsolSwapRouting } from "./swapRouting";
 import { fetchGmsol24hPriceDeltas } from "./tokens/fetchGmsol24hPriceDeltas";
 import { useGmsolTokensData } from "./tokens/useGmsolTokensData";
 import { createGmsolChartTradesFetcher } from "./tradingview/createGmsolChartTradesFetcher";
@@ -214,6 +215,7 @@ export default function GmsolSyntheticsStateProvider({
 
   const marketsInfoData = marketsInfo.marketsInfoData;
   const isMarketsLoading = marketsInfo.isLoading;
+  const swapRouting = useMemo(() => buildGmsolSwapRouting(marketsInfoData), [marketsInfoData]);
   const lastPositionsRef = useRef<{ owner: string; data: PositionsInfoData }>();
 
   const composedPositions = useMemo(() => {
@@ -421,6 +423,7 @@ export default function GmsolSyntheticsStateProvider({
         usdgBoostAprResult: { usdgBoostAprResponse: undefined },
 
         chartDataProvider,
+        swapRouting,
       },
       claims: { accruedPositionPriceImpactFees: EMPTY_ARRAY, claimablePositionPriceImpactFees: EMPTY_ARRAY },
       leaderboard,
@@ -477,6 +480,7 @@ export default function GmsolSyntheticsStateProvider({
     positionSellerState,
     positionEditorState,
     confirmationBoxState,
+    swapRouting,
   ]);
 
   latestStateRef.current = state;

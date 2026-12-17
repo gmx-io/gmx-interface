@@ -18,6 +18,8 @@ export const GMSOL_POSITION_ORDER_KIND_IDS: Record<GmsolPositionOrderKind, bigin
   LimitDecrease: 7n,
   StopLossDecrease: 8n,
 };
+export const GMSOL_SWAP_ORDER_KIND_IDS = { MarketSwap: 2n, LimitSwap: 5n } as const;
+
 export const GMSOL_DECREASE_SWAP_TYPE_IDS: Record<DecreasePositionSwapType, bigint> = {
   NoSwap: 0n,
   PnlTokenToCollateralToken: 1n,
@@ -52,34 +54,44 @@ export function readCreateOrderParams(
   };
 }
 
-export function decodeGmsolInstruction<
-  A extends Record<string, { discriminator: readonly number[]; accounts: readonly string[] }>,
->(data: Uint8Array, accounts: readonly string[], abi: A) {
+export function decodeGmsolInstruction(
+  data: Uint8Array,
+  accounts: readonly string[],
+  options: { allowExtraAccounts?: boolean } = {}
+) {
+  return decodeGmsolInstructionWithAbi(data, accounts, orderAbi, options);
+}
+
+export function decodeGmsolInstructionWithAbi<
+  Abi extends Record<string, { discriminator: readonly number[]; accounts: readonly string[] }>,
+>(data: Uint8Array, accounts: readonly string[], abi: Abi, options: { allowExtraAccounts?: boolean } = {}) {
   const reader = new SolanaInstructionReader(data);
   const discriminator = reader.read(8);
-  const name = (Object.keys(abi) as (keyof A & string)[]).find((key) =>
+  const name = (Object.keys(abi) as (keyof Abi & string)[]).find((key) =>
     abi[key].discriminator.every((byte, index) => byte === discriminator[index])
   );
   if (!name) throw new Error("Unexpected gmsol instruction");
   const names: readonly string[] = abi[name].accounts;
-  // Each reviewed ABI table has fixed accounts; callbacks and swap paths require an explicit extension.
-  if (accounts.length !== names.length) throw new Error("Unexpected instruction account count");
+  // Swap orders append the swap-path market accounts after the named accounts; callers that allow them
+  // must validate every extra account themselves.
+  if (options.allowExtraAccounts ? accounts.length < names.length : accounts.length !== names.length)
+    throw new Error("Unexpected instruction account count");
   const accountMap = Object.fromEntries(names.map((key, index) => [key, accounts[index]]));
-  return { name, reader, accounts: accountMap };
+  return { name, reader, accounts: accountMap, extraAccounts: accounts.slice(names.length) };
 }
 
-export function decodeGmsolStoreInstruction(ix: Instruction) {
+export function decodeGmsolStoreInstruction(ix: Instruction, options: { allowExtraAccounts?: boolean } = {}) {
   if (ix.programAddress !== GMSOL_STORE_PROGRAM_ID) return undefined;
   return decodeGmsolInstruction(
     ix.data ? copySolanaBytes(ix.data) : new Uint8Array(),
     (ix.accounts ?? []).map((account) => account.address),
-    orderAbi
+    options
   );
 }
 
 /** Normalize the zero bound for direct position orders without changing any other instruction bytes. */
 export function compactCreateOrderData(data: Uint8Array, accounts: readonly string[]) {
-  const decoded = decodeGmsolInstruction(data, accounts, orderAbi);
+  const decoded = decodeGmsolInstruction(data, accounts);
   if (decoded.name !== "create_order_v2") return data;
   decoded.reader.read(GMSOL_CREATE_ORDER_NONCE_BYTES); // Nonce precedes the order parameters.
   let range: { start: number; end: number } | undefined;

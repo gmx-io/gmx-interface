@@ -9,7 +9,11 @@ import {
   useEditingOrderState,
 } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { usePositionOrdersWithErrors } from "context/SyntheticsStateContext/hooks/orderHooks";
-import { selectChainId, selectUserReferralInfo } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectChainId,
+  selectProDiscountFactor,
+  selectUserReferralInfo,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { makeSelectMarketPriceDecimals } from "context/SyntheticsStateContext/selectors/statsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import {
@@ -115,12 +119,14 @@ export function OrdersModal({
     [position, minCollateralUsd]
   );
   const userReferralInfo = useSelector(selectUserReferralInfo);
+  const proDiscountFactor = useSelector(selectProDiscountFactor);
   const showOffHoursWarning = useMemo(
     () =>
       position
-        ? getPositionOffHoursLiqRisk({ chainId, position, minCollateralUsd, userReferralInfo }).showWarning
+        ? getPositionOffHoursLiqRisk({ chainId, position, minCollateralUsd, userReferralInfo, proDiscountFactor })
+            .showWarning
         : false,
-    [chainId, position, minCollateralUsd, userReferralInfo]
+    [chainId, position, minCollateralUsd, userReferralInfo, proDiscountFactor]
   );
 
   const { tpOrders, slOrders, allOrders } = useMemo(() => {

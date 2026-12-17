@@ -1,10 +1,11 @@
 import type { CreateOrderParams, UpdateOrderParams } from "@gmsol-labs/gmsol-sdk";
 import { maxUint256 } from "viem";
 
+import { GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
 import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount } from "sdk/utils/gmsol";
 
 import { isGmsolIncreaseKind, isGmsolMarketKind } from "./orderKinds";
-import type { GmsolCreateOrder, GmsolOrderUpdate } from "./types";
+import type { GmsolCreateOrder, GmsolOrderUpdate, GmsolSwapOrder } from "./types";
 
 type PriceInput = { price: bigint; decimals: number; isLong: boolean };
 
@@ -77,6 +78,30 @@ export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
           }),
     decrease_position_swap_type: order.decreaseSwapType,
     valid_from_ts: order.validFromTs,
+  };
+}
+
+/** gmsol takes 1 to GMSOL_MAX_SWAP_PATH_LENGTH distinct markets; the order market is the last one. */
+export function assertGmsolSwapPath(order: Pick<GmsolSwapOrder, "swapPath" | "market">) {
+  const { swapPath } = order;
+  if (swapPath.length < 1 || swapPath.length > GMSOL_MAX_SWAP_PATH_LENGTH)
+    throw new Error(`Swap path must contain 1 to ${GMSOL_MAX_SWAP_PATH_LENGTH} markets`);
+  if (swapPath[swapPath.length - 1] !== order.market.marketTokenAddress)
+    throw new Error("Swap path must end with the order market");
+  if (new Set(swapPath).size !== swapPath.length) throw new Error("Swap path repeats a market");
+}
+
+/** Swap orders encode the pay amount and the out-token bound; size stays zero, which gmsol ignores for swaps. */
+export function toGmsolSwapParams(order: GmsolSwapOrder): CreateOrderParams {
+  if (order.amountIn <= 0n) throw new Error("Swap amount must be positive");
+  if (order.minOutput <= 0n) throw new Error("Swap minimum output must be positive");
+  assertGmsolSwapPath(order);
+  return {
+    market_token: order.market.marketTokenAddress,
+    is_long: order.outToken === order.market.longTokenAddress,
+    size: 0n,
+    amount: toGmsolTokenAmount(order.amountIn),
+    min_output: toGmsolTokenAmount(order.minOutput),
   };
 }
 

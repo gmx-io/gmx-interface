@@ -30,7 +30,7 @@ import {
 } from "./liquidityAddresses";
 import { getGmsolShiftTargets } from "./shiftMarkets";
 import type { GmsolLiquidityQuote } from "./simulateLiquidity";
-import { decodeGmsolInstruction } from "../transactions/decodeInstruction";
+import { decodeGmsolInstructionWithAbi } from "../transactions/decodeInstruction";
 import { GMSOL_MAX_COMPUTE_UNIT_PRICE_MICRO_LAMPORTS } from "../transactions/solReserve";
 import { decodeGmsolTransaction } from "../transactions/validateTransaction";
 
@@ -56,7 +56,7 @@ export const GMSOL_LIQUIDITY_EXECUTION_LAMPORTS = 200_000n;
 
 async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
   const { quote, owner } = plan;
-  const decoded = decodeGmsolInstruction(
+  const decoded = decodeGmsolInstructionWithAbi(
     copy(ix.data),
     ix.accounts?.map((account) => account.address) ?? [],
     liquidityAbi
@@ -186,7 +186,7 @@ async function validateRequest(ix: Instruction, plan: GmsolLiquidityPlan) {
 }
 
 async function validateShiftRequest(
-  decoded: ReturnType<typeof decodeGmsolInstruction<typeof liquidityAbi>>,
+  decoded: ReturnType<typeof decodeGmsolInstructionWithAbi<typeof liquidityAbi>>,
   owner: string,
   quote: Extract<GmsolLiquidityQuote, { kind: "shift" }>
 ) {
@@ -263,8 +263,8 @@ export async function validateGmsolLiquidityPlan(plan: GmsolLiquidityPlan) {
   const requests = instructions.filter((ix) => {
     if (ix.programAddress !== GMSOL_STORE_PROGRAM_ID) return false;
     return (
-      decodeGmsolInstruction(copy(ix.data), ix.accounts?.map((account) => account.address) ?? [], liquidityAbi).name !==
-      "prepare_user"
+      decodeGmsolInstructionWithAbi(copy(ix.data), ix.accounts?.map((account) => account.address) ?? [], liquidityAbi)
+        .name !== "prepare_user"
     );
   });
   requireLiquidity(requests.length === 1, "Expected exactly one Solana liquidity request");
@@ -287,7 +287,7 @@ export async function validateGmsolLiquidityPlan(plan: GmsolLiquidityPlan) {
     const reader = new SolanaInstructionReader(copy(ix.data));
     if (ix.programAddress === GMSOL_STORE_PROGRAM_ID) {
       if (ix === requests[0]) continue;
-      const decoded = decodeGmsolInstruction(copy(ix.data), keys, liquidityAbi);
+      const decoded = decodeGmsolInstructionWithAbi(copy(ix.data), keys, liquidityAbi);
       requireLiquidity(
         !preparedUser &&
           decoded.name === "prepare_user" &&

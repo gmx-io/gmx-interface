@@ -1,6 +1,7 @@
 import {
   GmsolInsufficientSolError,
   GmsolPendingSubmissionError,
+  GmsolSignatureExpiredError,
   GmsolSubmissionExpiredError,
   GmsolTransactionError,
   hasOnlyPreparationConfirmed,
@@ -10,9 +11,12 @@ import { SolanaWalletPromptTimeoutError } from "lib/solana/sendSignedTransaction
 
 import type { SolanaOrderNotificationState } from "./types";
 
-type OrderFailureState = Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "debug">;
+type OrderFailureState = Pick<
+  SolanaOrderNotificationState,
+  "submission" | "signatures" | "failure" | "insufficientSol" | "debug"
+>;
 
-export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): OrderFailureState {
+export function classifyOrderFailure(error: unknown): OrderFailureState {
   const sendError = error instanceof GmsolTransactionError ? error : undefined;
   const cause = sendError ? sendError.parentError : error;
   const signatures = sendError?.submittedSignatures ?? [];
@@ -24,30 +28,27 @@ export function classifyOrderFailure(error: unknown, isPaySetToWsol: boolean): O
   const parsed = parseError(cause as ErrorLike);
   return {
     submission: ambiguous ? "unknown" : "failed",
-    signatures: failed ? [failed] : pending && !signatures.includes(pending) ? [...signatures, pending] : signatures,
-    failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError, isPaySetToWsol),
-    debug: parsed?.errorMessage,
+    signatures: [...new Set([...confirmed, ...signatures, ...(failed ? [failed] : pending ? [pending] : [])])],
+    failure: ambiguous ? undefined : getFailure(sendError, cause, parsed?.isUserRejectedError),
+    insufficientSol: !ambiguous && cause instanceof GmsolInsufficientSolError,
+    debug:
+      cause instanceof GmsolInsufficientSolError && cause.data
+        ? `${parsed?.errorMessage}\n${cause.data.solana}`
+        : parsed?.errorMessage,
   };
-}
-
-export function getPreparedWrappedLamports(error: unknown) {
-  return error instanceof GmsolTransactionError && classifyOrderFailure(error, false).failure === "prepared"
-    ? error.wrappedLamports
-    : 0n;
 }
 
 function getFailure(
   sendError: GmsolTransactionError | undefined,
   cause: unknown,
-  isUserRejected: boolean | undefined,
-  isPaySetToWsol: boolean
+  isUserRejected: boolean | undefined
 ): OrderFailureState["failure"] {
   if (sendError && hasOnlyPreparationConfirmed(sendError)) {
-    return isPaySetToWsol && sendError.wrappedLamports > 0n ? "paySetToWsol" : "prepared";
+    return "prepared";
   }
+  if (cause instanceof GmsolSignatureExpiredError) return "signatureExpired";
   if (cause instanceof GmsolSubmissionExpiredError) return "expired";
   if (cause instanceof SolanaWalletPromptTimeoutError) return "walletTimeout";
-  if (cause instanceof GmsolInsufficientSolError) return "insufficientSol";
   if (isUserRejected) return "rejected";
   return undefined;
 }

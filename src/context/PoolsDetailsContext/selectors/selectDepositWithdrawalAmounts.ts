@@ -14,6 +14,7 @@ import {
   selectPoolsDetailsMarketOrGlvTokenAmount,
   selectPoolsDetailsMarketTokenData,
   selectPoolsDetailsMarketTokensData,
+  selectPoolsDetailsPaySource,
   selectPoolsDetailsSecondTokenAddress,
   selectPoolsDetailsSecondTokenAmount,
   selectPoolsDetailsShortTokenAddress,
@@ -29,13 +30,72 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { makeSelectFindSwapPath } from "context/SyntheticsStateContext/selectors/tradeSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
-import { convertToUsd } from "domain/synthetics/tokens";
+import { getPlatformTokenBridgeUnit, roundToPlatformTokenBridgeUnit } from "domain/multichain/platformTokenBridgeUnit";
+import { convertToUsd, TokenData } from "domain/synthetics/tokens";
 import { getDepositAmounts } from "domain/synthetics/trade/utils/deposit";
 import { getWithdrawalAmounts } from "domain/synthetics/trade/utils/withdrawal";
 import { convertTokenAddress } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { SwapPricingType } from "sdk/utils/orders/types";
 import { DepositAmounts, FindSwapPath, WithdrawalAmounts } from "sdk/utils/trade/types";
+
+export const selectPoolsDetailsSourceChainBridgedToken = createSelector((q): TokenData | undefined => {
+  if (q(selectPoolsDetailsPaySource) !== "sourceChain") {
+    return undefined;
+  }
+
+  const { isDeposit, isWithdrawal } = q(selectPoolsDetailsFlags);
+  const glvInfo = q(selectPoolsDetailsGlvInfo);
+
+  if (isWithdrawal) {
+    return glvInfo ? glvInfo.glvToken : q(selectPoolsDetailsMarketTokenData);
+  }
+
+  if (isDeposit && glvInfo && q(selectPoolsDetailsIsMarketTokenDeposit)) {
+    return q(selectPoolsDetailsMarketTokenData);
+  }
+
+  return undefined;
+});
+
+// Typed on Pay it is the user's amount; typed on Receive it comes from the quote
+const selectPoolsDetailsIsBridgedAmountTyped = createSelector((q) => {
+  const { isDeposit } = q(selectPoolsDetailsFlags);
+  const focusedInput = q(selectPoolsDetailsFocusedInput);
+
+  return isDeposit ? focusedInput !== "market" : focusedInput === "market";
+});
+
+// Smallest amount the bridge delivers, set only while the typed amount is above zero but below it
+export const selectPoolsDetailsBridgedAmountMinimum = createSelector((q): bigint | undefined => {
+  const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
+
+  if (!bridgedToken || !q(selectPoolsDetailsIsBridgedAmountTyped)) {
+    return undefined;
+  }
+
+  const { isDeposit } = q(selectPoolsDetailsFlags);
+  const typedAmount = isDeposit ? q(selectPoolsDetailsFirstTokenAmount) : q(selectPoolsDetailsMarketOrGlvTokenAmount);
+  const unit = getPlatformTokenBridgeUnit(bridgedToken.decimals);
+
+  return typedAmount > 0n && typedAmount < unit ? unit : undefined;
+});
+
+// A quote from a typed receive amount is repeated with the bridged amount rounded up to the next whole unit
+function requoteWithDeliverableAmount<T>(
+  amounts: T,
+  bridgedAmount: bigint,
+  bridgeDecimals: number | undefined,
+  requote: (deliverableAmount: bigint) => T
+): T {
+  if (bridgeDecimals === undefined) {
+    return amounts;
+  }
+
+  const deliverableAmount = roundToPlatformTokenBridgeUnit(bridgedAmount, bridgeDecimals, "up");
+
+  return deliverableAmount === bridgedAmount ? amounts : requote(deliverableAmount);
+}
 
 export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts | WithdrawalAmounts | undefined => {
   const chainId = q(selectChainId);
@@ -70,6 +130,9 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
   const receiveTokenAddress = q(selectPoolsDetailsWithdrawalReceiveTokenAddress);
   const withdrawalFindSwapPath = q(selectPoolsDetailsWithdrawalFindSwapPath);
 
+  const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
+  const isBridgedAmountTyped = q(selectPoolsDetailsIsBridgedAmountTyped);
+
   if (!marketInfo || !marketToken || !marketTokensData) {
     return undefined;
   }
@@ -90,6 +153,18 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
   if (glvInfo) {
     glvTokenAmount = marketOrGlvTokenAmount;
   }
+
+  // The bridge delivers whole units only: a typed pay amount drops the rest, a typed receive amount pays the next unit
+  const isBridgedGlv = bridgedToken !== undefined && bridgedToken.address === glvInfo?.glvTokenAddress;
+  if (bridgedToken && isBridgedAmountTyped) {
+    if (isBridgedGlv) {
+      glvTokenAmount = roundToPlatformTokenBridgeUnit(glvTokenAmount, bridgedToken.decimals, "down");
+    } else {
+      marketTokenAmount = roundToPlatformTokenBridgeUnit(marketTokenAmount, bridgedToken.decimals, "down");
+    }
+  }
+
+  const requoteBridgeDecimals = bridgedToken && !isBridgedAmountTyped ? bridgedToken.decimals : undefined;
 
   if (isDeposit) {
     const isPaidWithTransitAmountOut =
@@ -117,7 +192,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       adjustedShortTokenAmount = positiveAmount - adjustedLongTokenAmount;
     }
 
-    return getDepositAmounts({
+    const depositParams: Parameters<typeof getDepositAmounts>[0] = {
       marketInfo,
       marketToken,
       longToken: marketInfo.longToken,
@@ -137,7 +212,15 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       initialShortToken: collateralSwapTokens?.token,
       initialShortTokenAmount: firstTokenAmount,
       findSwapPath: depositFindSwapPath,
-    });
+    };
+    const depositAmounts = getDepositAmounts(depositParams);
+
+    return requoteWithDeliverableAmount(
+      depositAmounts,
+      depositAmounts.marketTokenAmount,
+      requoteBridgeDecimals,
+      (marketTokenAmount) => getDepositAmounts({ ...depositParams, marketTokenAmount, strategy: "byCollaterals" })
+    );
   } else if (isWithdrawal) {
     let strategy: "byMarketToken" | "byLongCollateral" | "byShortCollateral" | "byCollaterals" = "byMarketToken";
     if (focusedInput === "market") {
@@ -148,7 +231,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       strategy = "byShortCollateral";
     }
 
-    return getWithdrawalAmounts({
+    const withdrawalParams: Parameters<typeof getWithdrawalAmounts>[0] = {
       marketInfo,
       marketToken,
       marketTokenAmount,
@@ -164,10 +247,37 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       receiveToken: collateralSwapTokens?.token,
       receiveTokenAmount: firstTokenAmount,
       isSameCollaterals: marketInfo.isSameCollaterals,
-    });
+    };
+    const withdrawalAmounts = getWithdrawalAmounts(withdrawalParams);
+
+    return requoteWithDeliverableAmount(
+      withdrawalAmounts,
+      isBridgedGlv ? withdrawalAmounts.glvTokenAmount : withdrawalAmounts.marketTokenAmount,
+      requoteBridgeDecimals,
+      (deliverableAmount) =>
+        getWithdrawalAmounts({
+          ...withdrawalParams,
+          ...(isBridgedGlv ? { glvTokenAmount: deliverableAmount } : { marketTokenAmount: deliverableAmount }),
+          strategy: "byMarketToken",
+        })
+    );
   }
 
   return undefined;
+});
+
+// The GM or GLV amount a source chain bridges, as quoted and signed
+export const selectPoolsDetailsSourceChainBridgedAmount = createSelector((q): bigint | undefined => {
+  const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
+  const amounts = q(selectDepositWithdrawalAmounts);
+
+  if (!bridgedToken || !amounts) {
+    return undefined;
+  }
+
+  return bridgedToken.address === q(selectPoolsDetailsGlvInfo)?.glvTokenAddress
+    ? amounts.glvTokenAmount
+    : amounts.marketTokenAmount;
 });
 
 export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector((q): bigint | undefined => {
@@ -188,7 +298,11 @@ export const selectPoolsDetailsCollateralSwapTotalFeesDeltaUsd = createSelector(
     usdIn = convertToUsd(firstTokenAmount, token.decimals, token.prices.minPrice)!;
     findSwapPath = q(makeSelectFindSwapPath(token.address, collateralToken.address, SwapPricingType.Swap));
   } else {
-    usdIn = amounts.longTokenUsd + amounts.shortTokenUsd;
+    usdIn = convertToUsd(
+      amounts.longTokenAmount + amounts.shortTokenAmount,
+      collateralToken.decimals,
+      collateralToken.prices.minPrice
+    )!;
     findSwapPath = q(makeSelectFindSwapPath(collateralToken.address, token.address, SwapPricingType.Withdrawal));
   }
 

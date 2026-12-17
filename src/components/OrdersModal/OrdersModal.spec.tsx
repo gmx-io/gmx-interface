@@ -58,6 +58,7 @@ vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   useUiFeeFactor: () => 0n,
   useUserReferralInfo: () => undefined,
   useFeeDiscountFactor: () => undefined,
+  useProDiscountFactor: () => undefined,
 }));
 vi.mock("context/SyntheticsStateContext/hooks/orderEditorHooks", () => ({
   useEditingOrderState: () => [undefined, state.editingOrder],
