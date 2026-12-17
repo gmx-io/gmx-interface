@@ -133,28 +133,38 @@ describe("app load failure report", () => {
   );
 
   it.each([
-    ["release", false, true],
-    ["release", true, false],
-    ["8f7f52ef", false, false],
-  ] as const)(
-    "uses effective flags for prefetch and startup errors on %s with opt-out %s TRD-385",
-    async (host, optOut, solana) => {
-      vi.stubGlobal("location", new URL(`https://${host}.gmx-interface.pages.dev`));
-      localStorage.setItem("SELECTED_SOLANA_NETWORK", "true");
-      const { getAbFlags, setAbFlagEnabled } = await import("config/ab");
-      if (optOut) setAbFlagEnabled("solanaNetwork", false);
-      fetchMock.mockImplementation(async () => new Response("{}"));
-      new Function(PREFETCH_SCRIPT)();
-      expect(fetchMock).toHaveBeenCalledTimes(solana ? 0 : 2);
-      delete window.__uiFlagsPrefetch;
-      fetchMock.mockClear();
-
-      const { showAppLoadError } = await import("lib/appStartup");
-      showAppLoadError(createError("Failed to start"));
-      await flush();
-      expect(getSent()[0].customFields.abFlags).toEqual(getAbFlags());
+    ["release.gmx-interface.pages.dev", "Solana", true, 0],
+    ["release.gmx-interface.pages.dev", "EVM", true, 2],
+    ["release.gmx-interface.pages.dev", "returning", true, 0],
+    ["release.gmx-interface.pages.dev", "opt-out", true, 2],
+    ["release.gmx-interface.pages.dev", "production-preview", false, 2],
+    ["8f7f52ef.gmx-interface.pages.dev", "Solana", false, 2],
+    ["release-139-1.gmx-interface.pages.dev", "Solana", false, 2],
+    ["feature.gmx-interface.pages.dev", "Solana", false, 2],
+    ["app.gmx.io", "Solana", false, 2],
+    ["localhost", "Solana", false, 2],
+  ] as const)("prefetch and error flags on %s: %s TRD-385", async (host, mode, on, requests) => {
+    vi.stubGlobal("location", new URL(`https://${host}`));
+    if (mode !== "EVM") localStorage.setItem("SELECTED_SOLANA_NETWORK", "true");
+    if (mode === "production-preview") localStorage.setItem(PRODUCTION_PREVIEW_KEY, "1");
+    if (mode === "returning" || mode === "opt-out") {
+      const ab = await import("config/ab");
+      if (mode === "opt-out") ab.setAbFlagEnabled("solanaNetwork", false);
+      vi.resetModules();
     }
-  );
+    fetchMock.mockImplementation(async () => new Response("{}"));
+    new Function(PREFETCH_SCRIPT)();
+    expect(fetchMock).toHaveBeenCalledTimes(requests);
+    delete window.__uiFlagsPrefetch;
+    fetchMock.mockClear();
+    const { getAbFlags } = await import("config/ab");
+    const solanaNetwork = on && mode !== "opt-out";
+    const flags = { abSdk3: on, solanaNetwork, abWebsocket: on, useTestApi: false, keepOrderToastOpen: false };
+    expect(getAbFlags()).toEqual(flags);
+    (await import("lib/appStartup")).showAppLoadError(createError("Failed to start"));
+    await flush();
+    expect(getSent()[0].customFields.abFlags).toEqual(flags);
+  });
 
   it("sends masked addresses, the app's context and no user agent", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
