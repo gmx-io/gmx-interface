@@ -10,6 +10,7 @@ import { useIsSupportChatPopupVisible } from "domain/supportChat/clipNotificatio
 import { getIsPositionOpening } from "domain/synthetics/positions/utils";
 import { useChainId } from "lib/chains";
 import { useIsAutoReloadBlocked } from "lib/pwa/blockAutoReload";
+import useIsWindowVisible from "lib/useIsWindowVisible";
 
 import { InstallSheet } from "./InstallSheet";
 import {
@@ -62,6 +63,8 @@ export function PwaLayer() {
   const { openSettingsTab } = useSettings();
   const { networkId } = useChainId();
   const { pathname } = useLocation();
+  const isTradePage = pathname.startsWith("/trade");
+  const isWindowVisible = useIsWindowVisible();
   const isToastVisible = useIsToastVisible();
   const isOrderPending = useIsAutoReloadBlocked();
   // Support chat pop-ups sit where the cards are.
@@ -130,13 +133,14 @@ export function PwaLayer() {
     networkId === ARBITRUM &&
     getCanUseNotifications(platform, isInstalled) &&
     notificationsStatus === "notAsked" &&
-    (orderKeysOpenedThisSession.length > 0 || pathname.startsWith("/trade")) &&
+    (orderKeysOpenedThisSession.length > 0 || isTradePage) &&
     !getIsNudgeHidden(state.notificationsOffer);
   const positionsOpenedBefore = useArbitrumPositionsOpened({
     account: env.account,
     limit: NOTIFICATIONS_OFFER_FROM_POSITION,
     isEnabled: isOfferCandidate,
     openingsSeenCount: orderKeysOpenedThisSession.length,
+    isInView: isTradePage && isWindowVisible,
   });
   // The indexer can lag behind a position that just opened, so this session's openings are added by their order keys.
   const positionsOpenedCount = useMemo(
