@@ -2111,6 +2111,10 @@ msgstr "{operationTokenSymbol} kaufen"
 msgid "A GMX trader shared their {year}"
 msgstr "Ein GMX-Trader hat sein {year} geteilt"
 
+#: src/components/MarketStats/MarketGraphs.tsx
+msgid "Unable to load chart data"
+msgstr "Diagrammdaten konnten nicht geladen werden"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
 msgstr "Die Bedingung für den Auslösepreis wurde nicht erfüllt"

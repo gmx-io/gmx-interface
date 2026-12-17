@@ -332,12 +332,13 @@ export class Multicall {
 
             // A reverted read must not discard successful reads from unrelated batched requests,
             // but a transport failure in any chunk still goes to the fallback RPC.
-            const onlyReverts = response.every((item) => item.status === "success" || isContractRevert(item.error));
+            const rpcFailure = response.find((item) => item.status === "failure" && !isContractRevert(item.error));
 
-            if (processed.success || (onlyReverts && response.some((item) => item.status === "success"))) {
+            if (processed.success || (!rpcFailure && response.some((item) => item.status === "success"))) {
               return processed;
             } else {
-              throw new Error("Multicall failed");
+              const failure = rpcFailure ?? response.find((item) => item.status === "failure");
+              throw Object.assign(new Error("Multicall failed"), { cause: failure?.error });
             }
           })
           .catch((_viemError) => {
@@ -346,7 +347,7 @@ export class Multicall {
               throw _viemError;
             }
 
-            const e = new Error(_viemError.message.slice(0, 150));
+            const e = Object.assign(new Error(_viemError.message.slice(0, 150)), { cause: _viemError });
 
             if (isLastAttempt && !isWebWorker) {
               // eslint-disable-next-line no-console
