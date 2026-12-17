@@ -2,7 +2,7 @@ import { GMSOL_GRAPHQL_URL } from "config/indexers";
 import { queryGmsolIndexer } from "domain/gmsol/indexer/queryGmsolIndexer";
 import { HttpClient } from "sdk/utils/http/http";
 
-export async function fetchGmsolTradeSignatures(ids: string[]) {
+export async function fetchGmsolTradeSignatures(ids: string[]): Promise<Partial<Record<string, string>>> {
   const { instructionRelations } = await queryGmsolIndexer<{
     instructionRelations: { innerId: string; txHash: string }[];
   }>(new HttpClient(GMSOL_GRAPHQL_URL), {
@@ -13,5 +13,5 @@ export async function fetchGmsolTradeSignatures(ids: string[]) {
     }`,
     variables: { ids, limit: ids.length },
   });
-  return new Map(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
+  return Object.fromEntries(instructionRelations.map(({ innerId, txHash }) => [innerId, txHash]));
 }

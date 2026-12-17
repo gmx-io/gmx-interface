@@ -15451,10 +15451,6 @@ msgstr "Aktualisierung von {orderText} fehlgeschlagen"
 msgid "Success"
 msgstr "Erfolgreich"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Load more trades"
-msgstr "Weitere Trades laden"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "Nettoänderung der Margin"
@@ -15463,3 +15459,7 @@ msgstr "Nettoänderung der Margin"
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Auto-Deleveraging"
 msgstr "Automatischer Positionsabbau"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Some trade history is unavailable"
+msgstr ""

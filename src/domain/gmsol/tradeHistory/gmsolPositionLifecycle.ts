@@ -38,15 +38,18 @@ export async function fetchGmsolPositionLifecycle(
     endId = end[0].id;
   } else {
     if (anchor.tradeId === undefined || anchor.updatedAtSlot === undefined) return;
-    const { latest } = await queryGmsolIndexer<{ latest: TradeEvent[] }>(api, {
-      query: `query SolanaPositionHistoryLatest($owner: String!, $store: String!, $position: String!) {
-        latest: tradeEvents(limit: 1, orderBy: id_DESC, where: {
-          user_eq: $owner, store_eq: $store, position_eq: $position
+    const { matches } = await queryGmsolIndexer<{ matches: TradeEvent[] }>(api, {
+      query: `query SolanaPositionHistoryAnchor(
+          $owner: String!, $store: String!, $position: String!, $tradeId: String!, $slot: String!
+        ) {
+        matches: tradeEvents(limit: 1, orderBy: id_DESC, where: {
+          user_eq: $owner, store_eq: $store, position_eq: $position,
+          afterTradeId_eq: $tradeId, afterUpdatedAtSlot_eq: $slot
         }) { id afterSizeInUsd afterTradeId afterUpdatedAtSlot }
       }`,
-      variables: scope,
+      variables: { ...scope, tradeId: anchor.tradeId.toString(), slot: anchor.updatedAtSlot.toString() },
     });
-    const event = latest[0];
+    const event = matches[0];
     if (
       !event?.afterSizeInUsd ||
       BigInt(event.afterSizeInUsd) <= 0n ||

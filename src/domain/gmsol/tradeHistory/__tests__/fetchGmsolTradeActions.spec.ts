@@ -105,7 +105,7 @@ describe("fetchGmsolTradeActions", () => {
       "",
       expect.objectContaining({ variables: expect.objectContaining(expectedScope) })
     );
-    expect(page.tradeActions).toMatchObject([{ id: TRADE_ID, positionLifecycleId: TRADE_ID }]);
+    expect(page.tradeActions).toMatchObject([{ id: TRADE_ID }]);
   });
 
   it("maps a production-shaped executed decrease to the shared GMX history contract", async () => {
@@ -137,7 +137,7 @@ describe("fetchGmsolTradeActions", () => {
       basePnlUsd: -81499842692315805696n * GMSOL_USD_SCALE,
       priceImpactUsd: 3510128955912542926n * GMSOL_USD_SCALE,
       positionFeeAmount: 1620n + 160328n,
-      transactionHash: TX_HASH,
+      transactionHash: "",
       timestamp: Date.parse("2026-12-14T13:28:54Z") / 1000,
     });
     expect(api.postJson).toHaveBeenCalledTimes(2);
@@ -401,7 +401,7 @@ describe("fetchGmsolTradeActions", () => {
     });
     const api = { postJson } as unknown as Pick<IHttp, "postJson">;
 
-    expect(await page(api, { deferSignatures: true })).toMatchObject({
+    expect(await page(api)).toMatchObject({
       isPartial: false,
       tradeActions: [{ id: TRADE_ID, eventName: TradeActionType.OrderExecuted, transactionHash: "" }],
     });

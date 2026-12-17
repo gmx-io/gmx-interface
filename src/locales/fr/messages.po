@@ -15451,10 +15451,6 @@ msgstr "Échec de la mise à jour de {orderText}"
 msgid "Success"
 msgstr "Succès"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Load more trades"
-msgstr "Charger plus de transactions"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "Variation nette de la marge"
@@ -15463,3 +15459,7 @@ msgstr "Variation nette de la marge"
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Auto-Deleveraging"
 msgstr "Réduction automatique du levier"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Some trade history is unavailable"
+msgstr ""

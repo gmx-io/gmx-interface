@@ -29,11 +29,20 @@ vi.mock("lib/indexers", () => ({ getSubsquidGraphClient: () => undefined }));
 vi.mock("domain/gmsol/tradeHistory/fetchGmsolTradeActions", () => ({ fetchGmsolTradeActions: fetchPage }));
 
 const SWR_TEST_CONFIG = { provider: () => new Map(), shouldRetryOnError: false, revalidateOnFocus: false };
+const SWR_REFRESH_TEST_CONFIG = { ...SWR_TEST_CONFIG, dedupingInterval: 0 };
 
 afterEach(cleanup);
 
-function PaginatedHistory({ account = "owner", fromTxTimestamp }: { account?: string; fromTxTimestamp?: number }) {
-  const history = useTradeHistory(42161, { account, pageSize: 100, fromTxTimestamp });
+function PaginatedHistory({
+  account = "owner",
+  fromTxTimestamp,
+  refreshInterval,
+}: {
+  account?: string;
+  fromTxTimestamp?: number;
+  refreshInterval?: number;
+}) {
+  const history = useTradeHistory(42161, { account, pageSize: 100, fromTxTimestamp, refreshInterval });
   const { currentPage, currentData, pageCount, setCurrentPage } = usePagination(
     JSON.stringify([account, fromTxTimestamp]),
     history.tradeActions,
@@ -79,7 +88,6 @@ it("prefetches at the penultimate page, continues through sparse batches, and un
   fireEvent.click(view.getByRole("button", { name: "Next" }));
   expect(rows.textContent).toBe("g");
   expect(view.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
-  expect(view.queryByRole("button", { name: "Load more trades" })).toBeNull();
   await act(async () => empty.resolve({ tradeActions: [], nextCursor: "sparse" }));
 
   const retry = await view.findByRole("button", { name: "Retry" });
@@ -96,6 +104,7 @@ it("prefetches at the penultimate page, continues through sparse batches, and un
   expect(rows.textContent).toBe("i");
   expect(view.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
   expect(view.queryAllByRole("button")).toHaveLength(5);
+  expect(fetchPage.mock.calls.filter(([key]) => !key.cursor)).toHaveLength(1);
 });
 
 it("retries the initial failure and opens page one even when the first batch fills multiple pages", async () => {
@@ -185,4 +194,17 @@ it("continues an empty index batch, keeps loaded history on failure, and retries
   await waitFor(() => expect(latest?.tradeActions).toEqual([first, last]));
   expect(latest?.hasMorePages).toBe(false);
   expect(latest?.error).toBeUndefined();
+});
+
+it("refreshes cached Solana history after the index adds a fill", async () => {
+  let ids = ["old"];
+  fetchPage.mockReset().mockImplementation(() => ({ tradeActions: ids.map((id) => ({ id })) }));
+  const view = render(
+    <SWRConfig value={SWR_REFRESH_TEST_CONFIG}>
+      <PaginatedHistory refreshInterval={20} />
+    </SWRConfig>
+  );
+  await waitFor(() => expect(view.getByTestId("rows").textContent).toBe("old"));
+  ids = ["new", "old"];
+  await waitFor(() => expect(view.getByTestId("rows").textContent).toBe("new,old"));
 });

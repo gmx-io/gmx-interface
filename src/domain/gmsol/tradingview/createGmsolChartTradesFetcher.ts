@@ -154,8 +154,10 @@ export function createGmsolChartTradesFetcher(
 
         // Commit only complete reads: a failed page must leave the previous cursor and coverage retryable.
         for (const event of events) {
-          entryHistory.events.set(event.id, event);
           if (!entryHistory.latestId || event.id > entryHistory.latestId) entryHistory.latestId = event.id;
+          if (/^\d+$/.test(event.executionPrice) && BigInt(event.executionPrice) > 0n) {
+            entryHistory.events.set(event.id, event);
+          }
         }
         entryHistory.range = { from: Math.min(from, range?.from ?? from), to: Math.max(to, range?.to ?? to) };
         if (refresh) {

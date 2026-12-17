@@ -15451,10 +15451,6 @@ msgstr "{orderText} 업데이트에 실패했습니다"
 msgid "Success"
 msgstr "성공"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Load more trades"
-msgstr "거래 더 불러오기"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "증거금 순변동"
@@ -15463,3 +15459,7 @@ msgstr "증거금 순변동"
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Auto-Deleveraging"
 msgstr "자동 디레버리징"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Some trade history is unavailable"
+msgstr ""

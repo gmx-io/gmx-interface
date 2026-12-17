@@ -15451,10 +15451,6 @@ msgstr "{orderText} 更新失败"
 msgid "Success"
 msgstr "成功"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Load more trades"
-msgstr "加载更多成交"
-
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "保证金净变化"
@@ -15463,3 +15459,7 @@ msgstr "保证金净变化"
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Auto-Deleveraging"
 msgstr "自动减仓"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Some trade history is unavailable"
+msgstr "部分交易记录暂不可用"

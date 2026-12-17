@@ -8,7 +8,7 @@ import { gmsolUnitPriceToAppTokenPrice, gmsolUsdToAppUsd } from "sdk/utils/gmsol
 import { HttpClient } from "sdk/utils/http/http";
 import type { IHttp } from "sdk/utils/http/types";
 import type { MarketInfo } from "sdk/utils/markets";
-import { OrderType } from "sdk/utils/orders";
+import { OrderType, isSwapOrderType } from "sdk/utils/orders";
 import { convertToUsd } from "sdk/utils/tokens";
 import { TradeActionType, type PositionTradeAction, type TradeAction } from "sdk/utils/tradeHistory/types";
 
@@ -64,14 +64,12 @@ type GmsolTradeEvent = {
 };
 
 type GmsolOrderRemoved = { order: string; kind: GmsolOrderKind };
-type GmsolInstructionRelation = { innerId: string; txHash: string };
 type GmsolTradeHistoryResponse = {
   tradeEvents?: GmsolTradeEvent[];
   completedSwaps?: GmsolCompletedSwap[];
 };
 type GmsolRelatedHistoryResponse = {
   orderRemoveds?: GmsolOrderRemoved[];
-  instructionRelations?: GmsolInstructionRelation[];
 };
 export type GmsolTradeActionPage = {
   tradeActions: TradeAction[];
@@ -98,7 +96,6 @@ function toAppTokenPrice(unitPrice: string, decimals: number): bigint {
 function toTradeAction(
   event: GmsolTradeEvent,
   orderKind: GmsolOrderKind,
-  transactionHash: string | undefined,
   marketsInfoData: Record<string, MarketInfo>
 ): PositionTradeAction | undefined {
   const orderType = Object.prototype.hasOwnProperty.call(POSITION_ORDER_TYPES, orderKind)
@@ -186,7 +183,7 @@ function toTradeAction(
     liquidationFeeAmount: isLiquidation ? BigInt(event.feesLiquidationFeeAmount) : undefined,
     twapParams: undefined,
     timestamp: toTimestamp(event.timestamp),
-    transactionHash: transactionHash ?? "",
+    transactionHash: "",
   };
 }
 
@@ -214,24 +211,13 @@ function createTradeEventsQuery(): string {
   }`;
 }
 
-function createRelatedEventsQuery(orders: string[], eventIds: string[]): string {
-  const orderValues = orders.map((order) => JSON.stringify(order)).join(", ");
-  const eventValues = eventIds.map((eventId) => JSON.stringify(eventId)).join(", ");
-  return `query SolanaTradeHistoryRelated {
-    orderRemoveds(limit: ${PAGE_SIZE}, where: { order_in: [${orderValues}] }) { order kind }
-    ${
-      eventIds.length
-        ? `instructionRelations(limit: ${PAGE_SIZE}, where: { innerId_in: [${eventValues}], innerType_eq: "TradeEvent" }) {
-      innerId txHash
-    }`
-        : ""
-    }
-  }`;
-}
+const ORDER_KINDS_QUERY = `query SolanaTradeHistoryRelated($orders: [String!]!) {
+  orderRemoveds(limit: ${PAGE_SIZE}, where: { order_in: $orders }) { order kind }
+}`;
 
 export async function fetchGmsolTradeActions({
   account,
-  cursor: initialCursor,
+  cursor,
   pageSize,
   fromTxTimestamp,
   toTxTimestamp,
@@ -239,7 +225,6 @@ export async function fetchGmsolTradeActions({
   marketsDirectionsFilter,
   orderEventCombinations,
   positionLifecycle,
-  deferSignatures = false,
   api = new HttpClient(GMSOL_GRAPHQL_URL),
 }: {
   account: string | null | undefined;
@@ -253,144 +238,131 @@ export async function fetchGmsolTradeActions({
     | undefined;
   orderEventCombinations?: TradeHistoryActionFilter[];
   api?: Pick<IHttp, "postJson">;
-  deferSignatures?: boolean;
   positionLifecycle?: GmsolPositionLifecycle;
 }): Promise<GmsolTradeActionPage> {
   if (!account || !marketsInfoData) return { tradeActions: [], nextCursor: undefined };
 
   let isPartial = false;
-  let cursor = initialCursor;
-  let hasMore = true;
   const tradeActions: TradeAction[] = [];
   const from = fromTxTimestamp === undefined ? undefined : new Date(fromTxTimestamp * 1000).toISOString();
   const to = toTxTimestamp === undefined ? undefined : new Date(toTxTimestamp * 1000).toISOString();
+  const actionOrderTypes = orderEventCombinations?.every(({ orderType }) => orderType?.length)
+    ? orderEventCombinations.flatMap(({ orderType }) => orderType ?? [])
+    : [];
   const includePositions =
-    !marketsDirectionsFilter?.length || marketsDirectionsFilter.some(({ direction }) => direction !== "swap");
+    (!actionOrderTypes.length || actionOrderTypes.some((type) => !isSwapOrderType(type))) &&
+    (!marketsDirectionsFilter?.length || marketsDirectionsFilter.some(({ direction }) => direction !== "swap"));
   const includeSwaps =
     !positionLifecycle &&
+    (!actionOrderTypes.length || actionOrderTypes.some(isSwapOrderType)) &&
     (!marketsDirectionsFilter?.length ||
       marketsDirectionsFilter.some(({ direction }) => direction === "any" || direction === "swap"));
+  if (!includePositions && !includeSwaps) return { tradeActions: [], nextCursor: undefined };
 
-  // Bound index work per request even when the selected market has sparse history.
-  const maxBatches = Math.ceil(pageSize / PAGE_SIZE);
-  for (let batch = 0; batch < maxBatches && hasMore; batch++) {
-    const events = await queryGmsolIndexer<GmsolTradeHistoryResponse>(api, {
-      query: createTradeEventsQuery(),
-      variables: {
-        owner: account,
-        store: GMSOL_STORE_ADDRESS,
-        cursor,
-        from,
-        to,
-        includePositions,
-        includeSwaps,
-        position: positionLifecycle?.positionKey,
-        opening: positionLifecycle?.openingId,
-        end: positionLifecycle?.endId,
-      },
-    });
-    if ((includePositions && !events.tradeEvents) || (includeSwaps && !events.completedSwaps)) {
-      throw new Error("Missing Solana trade events");
-    }
-    const candidates = [...(events.tradeEvents ?? []), ...(events.completedSwaps ?? [])].sort((left, right) =>
-      left.id > right.id ? -1 : 1
-    );
-    // A full source may have unseen records below its last ID. Merge only the
-    // prefix whose ordering is known across all sources before advancing the cursor.
-    const sourcePages = [events.tradeEvents, events.completedSwaps];
-    let mergeBoundary: string | undefined;
-    for (const rows of sourcePages) {
-      const lastId = rows && rows.length >= PAGE_SIZE ? rows.at(-1)?.id : undefined;
-      if (lastId && (!mergeBoundary || lastId > mergeBoundary)) mergeBoundary = lastId;
-    }
-    const page = candidates.filter(({ id }) => mergeBoundary === undefined || id >= mergeBoundary).slice(0, PAGE_SIZE);
-    const pageEvents = page.filter((event): event is GmsolTradeEvent => "flags" in event);
-    const swaps = page.filter((event): event is GmsolCompletedSwap => "kind" in event);
-    hasMore = mergeBoundary !== undefined || candidates.length > page.length;
-    const lastEventId = page.at(-1)?.id;
-    if (hasMore && (!lastEventId || (cursor && lastEventId >= cursor))) {
-      throw new Error("Invalid Solana trade history cursor");
-    }
+  const events = await queryGmsolIndexer<GmsolTradeHistoryResponse>(api, {
+    query: createTradeEventsQuery(),
+    variables: {
+      owner: account,
+      store: GMSOL_STORE_ADDRESS,
+      cursor,
+      from,
+      to,
+      includePositions,
+      includeSwaps,
+      position: positionLifecycle?.positionKey,
+      opening: positionLifecycle?.openingId,
+      end: positionLifecycle?.endId,
+    },
+  });
+  if ((includePositions && !events.tradeEvents) || (includeSwaps && !events.completedSwaps)) {
+    throw new Error("Missing Solana trade events");
+  }
+  const candidates = [...(events.tradeEvents ?? []), ...(events.completedSwaps ?? [])].sort((left, right) =>
+    left.id > right.id ? -1 : 1
+  );
+  const page = candidates.slice(0, PAGE_SIZE);
+  const pageEvents = page.filter((event): event is GmsolTradeEvent => "flags" in event);
+  const swaps = page.filter((event): event is GmsolCompletedSwap => "kind" in event);
+  const hasMore =
+    events.tradeEvents?.length === PAGE_SIZE ||
+    events.completedSwaps?.length === PAGE_SIZE ||
+    candidates.length > PAGE_SIZE;
+  const lastEventId = page.at(-1)?.id;
+  if (hasMore && (!lastEventId || (cursor && lastEventId >= cursor))) {
+    throw new Error("Invalid Solana trade history cursor");
+  }
 
-    const actionsById = new Map<string, TradeAction>();
-    let enrichmentError: unknown;
-    const [swapResult, positionResult] = await Promise.allSettled([
-      swaps.length
-        ? fetchGmsolSwapTradeActions(swaps, account, GMSOL_STORE_ADDRESS, marketsInfoData, (body) =>
-            queryGmsolIndexer(api, body)
-          )
-        : undefined,
-      pageEvents.length
-        ? queryGmsolIndexer<GmsolRelatedHistoryResponse>(api, {
-            query: createRelatedEventsQuery(
-              [...new Set(pageEvents.map((event) => event.order))],
-              deferSignatures ? [] : pageEvents.map((event) => event.id)
-            ),
-          })
-        : undefined,
-    ]);
-    if (swapResult.status === "rejected") {
-      enrichmentError = swapResult.reason;
-    } else if (swapResult.value) {
-      for (const [id, action] of swapResult.value) actionsById.set(id, action);
-      isPartial = isPartial || swapResult.value.size < swaps.length;
-    }
+  const actionsById = new Map<string, TradeAction>();
+  let enrichmentError: unknown;
+  const [swapResult, positionResult] = await Promise.allSettled([
+    swaps.length
+      ? fetchGmsolSwapTradeActions(swaps, account, GMSOL_STORE_ADDRESS, marketsInfoData, (body) =>
+          queryGmsolIndexer(api, body)
+        )
+      : undefined,
+    pageEvents.length
+      ? queryGmsolIndexer<GmsolRelatedHistoryResponse>(api, {
+          query: ORDER_KINDS_QUERY,
+          variables: { orders: [...new Set(pageEvents.map((event) => event.order))] },
+        })
+      : undefined,
+  ]);
+  if (swapResult.status === "rejected") {
+    enrichmentError = swapResult.reason;
+  } else if (swapResult.value) {
+    for (const [id, action] of swapResult.value) actionsById.set(id, action);
+    isPartial = isPartial || swapResult.value.size < swaps.length;
+  }
 
-    if (positionResult.status === "rejected") {
-      enrichmentError = enrichmentError ?? positionResult.reason;
-    } else if (positionResult.value) {
-      const { orderRemoveds, instructionRelations } = positionResult.value;
-      if (!orderRemoveds || (!deferSignatures && !instructionRelations)) {
-        enrichmentError = enrichmentError ?? new Error("Missing Solana trade history relations");
-      } else {
-        const orderKinds = new Map(orderRemoveds.map(({ order, kind }) => [order, kind]));
-        const transactionHashes = new Map(instructionRelations?.map(({ innerId, txHash }) => [innerId, txHash]));
-        for (const event of pageEvents) {
-          const orderKind = orderKinds.get(event.order);
-          if (!orderKind || !marketsInfoData[event.marketToken]) {
-            isPartial = true;
-            continue;
-          }
-          try {
-            const action = toTradeAction(event, orderKind, transactionHashes.get(event.id), marketsInfoData);
-            if (action) {
-              if (positionLifecycle) action.positionLifecycleId = positionLifecycle.openingId;
-              actionsById.set(event.id, action);
-            } else if (orderKind === "AutoDeleveraging") {
-              isPartial = true;
-            }
-          } catch (error) {
-            if (!(error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError))
-              throw error;
+  if (positionResult.status === "rejected") {
+    enrichmentError = enrichmentError ?? positionResult.reason;
+  } else if (positionResult.value) {
+    const { orderRemoveds } = positionResult.value;
+    if (!orderRemoveds) {
+      enrichmentError = enrichmentError ?? new Error("Missing Solana trade history relations");
+    } else {
+      const orderKinds = new Map(orderRemoveds.map(({ order, kind }) => [order, kind]));
+      for (const event of pageEvents) {
+        const orderKind = orderKinds.get(event.order);
+        if (!orderKind || !marketsInfoData[event.marketToken]) {
+          isPartial = true;
+          continue;
+        }
+        try {
+          const action = toTradeAction(event, orderKind, marketsInfoData);
+          if (action) {
+            actionsById.set(event.id, action);
+          } else {
             isPartial = true;
           }
+        } catch (error) {
+          if (!(error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError)) throw error;
+          isPartial = true;
         }
       }
     }
-    if (enrichmentError) {
-      if (!actionsById.size && !tradeActions.length) throw enrichmentError;
-      isPartial = true;
-    }
-
-    for (const { id } of page) {
-      const action = actionsById.get(id);
-      if (
-        !action ||
-        !matchesFilter(action, marketsDirectionsFilter) ||
-        !matchesActionFilter(action, orderEventCombinations)
-      ) {
-        continue;
-      }
-      tradeActions.push(action);
-      if (tradeActions.length === pageSize) {
-        return { tradeActions, nextCursor: id !== lastEventId || hasMore ? id : undefined, isPartial };
-      }
-    }
-
-    cursor = lastEventId;
+  }
+  if (enrichmentError) {
+    if (!actionsById.size) throw enrichmentError;
+    isPartial = true;
   }
 
-  return { tradeActions, nextCursor: hasMore ? cursor : undefined, isPartial };
+  for (const { id } of page) {
+    const action = actionsById.get(id);
+    if (
+      !action ||
+      !matchesFilter(action, marketsDirectionsFilter) ||
+      !matchesActionFilter(action, orderEventCombinations)
+    ) {
+      continue;
+    }
+    tradeActions.push(action);
+    if (tradeActions.length === pageSize) {
+      return { tradeActions, nextCursor: id !== lastEventId || hasMore ? id : undefined, isPartial };
+    }
+  }
+
+  return { tradeActions, nextCursor: hasMore ? lastEventId : undefined, isPartial };
 }
 
 function matchesFilter(

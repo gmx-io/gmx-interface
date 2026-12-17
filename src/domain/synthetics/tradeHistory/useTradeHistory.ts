@@ -1,6 +1,6 @@
 import { gql } from "@apollo/client";
 import merge from "lodash/merge";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { SWRConfiguration } from "swr";
 import useInfiniteSwr, { SWRInfiniteResponse } from "swr/infinite";
 import type { Address } from "viem";
@@ -17,6 +17,7 @@ import { useChainId } from "lib/chains";
 import { definedOrThrow } from "lib/guards";
 import { getSubsquidGraphClient } from "lib/indexers";
 import { EMPTY_ARRAY } from "lib/objects";
+import { FREQUENT_UPDATE_INTERVAL } from "lib/timeConstants";
 import { Query as SubsquidQuery, TradeAction as SubsquidTradeAction } from "sdk/codegen/subsquid";
 import { GraphQlFilters, buildFiltersBody, queryPaginated } from "sdk/utils/indexers";
 import { TradeAction, TradeActionType } from "sdk/utils/tradeHistory/types";
@@ -113,6 +114,10 @@ export const TRADE_ACTION_FIELDS = `
     transactionHash
 `;
 
+function isHistoryHead(key: unknown) {
+  return typeof key === "object" && key !== null && "cursor" in key && key.cursor === undefined;
+}
+
 export function useTradeHistory(
   chainId: number,
   p: {
@@ -203,7 +208,7 @@ export function useTradeHistory(
         const { fetchGmsolTradeActions } = await import("domain/gmsol/tradeHistory/fetchGmsolTradeActions");
         return {
           source: "solana",
-          ...(await fetchGmsolTradeActions({ ...key, marketsInfoData, deferSignatures: true })),
+          ...(await fetchGmsolTradeActions({ ...key, marketsInfoData })),
         };
       }
       const page = await fetchRawTradeActions({ ...key, includeTotalCount: key.pageIndex === 0 });
@@ -211,7 +216,20 @@ export function useTradeHistory(
     },
     ...swrParams,
     revalidateFirstPage: !isSolana,
+    ...(isSolana ? { refreshInterval: 0 } : {}),
   });
+
+  useEffect(() => {
+    if (!isSolana || !data?.length || isValidating || error || refreshInterval === 0) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      // Refresh the head and read any uncached pages connected to its new cursor.
+      void mutate(data, {
+        revalidate: (page, key) => !page || isHistoryHead(key),
+      }).catch(() => undefined);
+    }, refreshInterval ?? FREQUENT_UPDATE_INTERVAL);
+    return () => window.clearInterval(timer);
+  }, [data, error, isSolana, isValidating, mutate, refreshInterval]);
 
   const historyError = error ?? (isSolana && !marketsInfoData ? marketsInfoError : undefined);
   const isLoading =
@@ -240,7 +258,16 @@ export function useTradeHistory(
     hasMorePages,
     isValidating,
     isPartial: data?.some((page) => page?.source === "solana" && page.isPartial) ?? false,
-    retry: isSolana && marketsInfoData && account ? () => mutate() : undefined,
+    retry:
+      isSolana && marketsInfoData && account
+        ? () =>
+            mutate(data, {
+              revalidate: (page, key) =>
+                !page ||
+                (page.source === "solana" && Boolean(page.isPartial)) ||
+                (Boolean(error) && pageIndex <= (data?.length ?? 0) && isHistoryHead(key)),
+            })
+        : undefined,
     loadedBatchCount: data?.length ?? 0,
     pageIndex,
     setPageIndex,
