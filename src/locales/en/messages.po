@@ -247,6 +247,7 @@ msgstr "Walk through tiers & onboarding live"
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/synthetics/express/validateMultichainExpressSubmit.tsx
 #: src/domain/tokens/useMaxAvailableAmount.ts
 msgid "Network fee unavailable"
@@ -471,6 +472,10 @@ msgstr "To"
 msgid "FAQ"
 msgstr "FAQ"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Order updated"
+msgstr "Order updated"
+
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 msgid "Approve {depositTokenSymbol}"
 msgstr "Approve {depositTokenSymbol}"
@@ -543,6 +548,14 @@ msgstr "Expired Market Increase"
 msgid "Tap Install"
 msgstr "Tap Install"
 
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "Unable to load trading data"
+msgstr "Unable to load trading data"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Percentage"
 msgstr "Percentage"
@@ -558,6 +571,7 @@ msgstr "Swap UI fee"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Connecting wallet..."
 msgstr "Connecting wallet..."
 
@@ -1207,6 +1221,10 @@ msgstr "Only GMX adds liquidity to this pool. It serves USDC and USDG swaps."
 msgid "Funding decrease factor"
 msgstr "Funding decrease factor"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Order submission status unknown. Check the transaction before retrying."
+msgstr "Order submission status unknown. Check the transaction before retrying."
+
 #: src/domain/synthetics/common/incentivesAirdropMessages.ts
 msgid "STIP.b retroactive bonus"
 msgstr "STIP.b retroactive bonus"
@@ -1575,6 +1593,10 @@ msgstr "Margin at close"
 msgid "Insufficient gas balance. Deposit more ETH."
 msgstr "Insufficient gas balance. Deposit more ETH."
 
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Wrap SOL"
+msgstr "Wrap SOL"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution fee is too low for current network costs"
 msgstr "Execution fee is too low for current network costs"
@@ -1623,6 +1645,10 @@ msgstr "VOLUME"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "{0} amount"
 msgstr "{0} amount"
+
+#: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
+msgid "Price impact and fees from your trade."
+msgstr "Price impact and fees from your trade."
 
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
@@ -1719,6 +1745,10 @@ msgstr "Minimum {0} {1}"
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Smart contracts"
 msgstr "Smart contracts"
+
+#: src/components/PositionEditor/usePositionEditorButtonState.tsx
+msgid "Connect the wallet that owns this position"
+msgstr "Connect the wallet that owns this position"
 
 #: src/components/TradeBox/TradeBoxRows/CollateralSelectorField.tsx
 msgid "Existing position uses {0} collateral. If executed, this order will create a separate position. <0>Switch to {1} collateral</0>"
@@ -1875,6 +1905,10 @@ msgstr "Paused until {reopenTime}"
 msgid "Rest of supply"
 msgstr "Rest of supply"
 
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+msgid "Solana trading is unavailable"
+msgstr "Solana trading is unavailable"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposited"
 msgstr "Deposited"
@@ -1943,6 +1977,10 @@ msgstr "Settings update failed"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buy {operationTokenSymbol}"
 msgstr "Buy {operationTokenSymbol}"
+
+#: src/components/MarketStats/MarketGraphs.tsx
+msgid "Unable to load chart data"
+msgstr "Unable to load chart data"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Trigger price condition has not been met"
@@ -2558,7 +2596,7 @@ msgstr "Not supported"
 msgid "Acceptable price for the order"
 msgstr "Acceptable price for the order"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "TWAP Swap"
 msgstr "TWAP Swap"
 
@@ -2832,6 +2870,10 @@ msgstr "Gain"
 #: src/domain/synthetics/orders/createWrapOrUnwrapTxn.ts
 msgid "Swapped {0} for {1}"
 msgstr "Swapped {0} for {1}"
+
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Select SOL to unwrap WSOL"
+msgstr "Select SOL to unwrap WSOL"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 msgid "Deposits are closed."
@@ -3176,6 +3218,7 @@ msgstr "Tier {0}: {currentRebatePercentage}% rebate"
 msgid "Annualized rate"
 msgstr "Annualized rate"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -3223,7 +3266,7 @@ msgstr "Referrals tier"
 msgid "Withdrew {0} from {positionText}"
 msgstr "Withdrew {0} from {positionText}"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{orderTypeText} {0} for {1}"
 msgstr "{orderTypeText} {0} for {1}"
 
@@ -3453,6 +3496,12 @@ msgstr "FUNDING APR"
 msgid "Add funds"
 msgstr "Add funds"
 
+#: src/components/TradeBox/components/SideOrderEntry.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Edit existing TP/SL orders in the positions list"
+msgstr "Edit existing TP/SL orders in the positions list"
+
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Search action"
@@ -3594,7 +3643,7 @@ msgstr "Generating shareable image..."
 msgid "RANK"
 msgstr "RANK"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{txnTypeText} {0} order for"
 msgstr "{txnTypeText} {0} order for"
 
@@ -3635,6 +3684,10 @@ msgstr "Help us improve GMX. For security, we won't contact you first. Send \"I 
 #: src/components/TradeHistory/keys.ts
 msgid "Cancel margin deposit"
 msgstr "Cancel margin deposit"
+
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "The order changed. Review it again before submitting."
+msgstr "The order changed. Review it again before submitting."
 
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "Onchain revenue in stablecoins — your own builder<0/>fee plus a cut of GMX's fees, every time someone trades<1/>through you"
@@ -3755,6 +3808,10 @@ msgstr "Paxos fee {fee} · ~2–10 min, separate step"
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 msgid "You have not traded during the selected period"
 msgstr "You have not traded during the selected period"
+
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "Connect Wallet"
+msgstr "Connect Wallet"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "No instant route for this amount"
@@ -3962,7 +4019,7 @@ msgstr "Auto-rebalancing vault of GM tokens that accrues fees from leverage trad
 msgid "<0>There's no fixed cutoff — the desk sets your tier from your recent and expected monthly volume. Most traders qualify for the base tier; reach out and we'll confirm your rate.</0>"
 msgstr "<0>There's no fixed cutoff — the desk sets your tier from your recent and expected monthly volume. Most traders qualify for the base tier; reach out and we'll confirm your rate.</0>"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 msgstr "Decreasing {indexTokenText} Short: -{sizeDeltaUsdText}"
 
@@ -4153,6 +4210,7 @@ msgstr "Swaps"
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 #: src/components/PositionSeller/PositionSeller.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "Creating order..."
 msgstr "Creating order..."
 
@@ -4187,14 +4245,18 @@ msgstr "POSITION"
 msgid "<0>Deposit</0> or <1>buy</1> {wrappedNativeTokenSymbol}."
 msgstr "<0>Deposit</0> or <1>buy</1> {wrappedNativeTokenSymbol}."
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "This order cannot be changed on Solana"
+msgstr "This order cannot be changed on Solana"
+
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting {offerAmount} to {0}"
 msgstr "Converting {offerAmount} to {0}"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/pages/Announcements/AnnouncementCard.tsx
 msgid "Update"
 msgstr "Update"
@@ -4210,6 +4272,10 @@ msgstr "The GMX token serves as the governance token of the GMX protocol. 27% of
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max lendable impact USD"
 msgstr "Max lendable impact USD"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Previous order request"
+msgstr "Previous order request"
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "<0>Buying {0}{1}<1>{poolName}</1></0> <2>with {offerAmount}</2>"
@@ -4247,6 +4313,10 @@ msgstr "Insufficient {symbol} in your GMX Account for this transaction. <0>Depos
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Removing old session..."
 msgstr "Removing old session..."
+
+#: src/domain/synthetics/orders/orderTxnSender.ts
+msgid "Check transaction status"
+msgstr "Check transaction status"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Or install it on this computer. It opens in its own window, without browser tabs."
@@ -4518,6 +4588,10 @@ msgstr "GMX V2 Telegram & Discord analytics"
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 msgid "Share your referral code with friends or your community —<0/> every trade made with your code earns you $-rewards"
 msgstr "Share your referral code with friends or your community —<0/> every trade made with your code earns you $-rewards"
+
+#: src/domain/synthetics/orders/orderTxnSender.ts
+msgid "Checking transaction status..."
+msgstr "Checking transaction status..."
 
 #: src/pages/Ecosystem/Ecosystem.tsx
 msgid "GMX ecosystem pages"
@@ -4837,6 +4911,10 @@ msgstr "Collapse"
 msgid "Launch boost (target)"
 msgstr "Launch boost (target)"
 
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+msgid "Another order request is in progress. Check your wallet"
+msgstr "Another order request is in progress. Check your wallet"
+
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Banners"
 msgstr "Banners"
@@ -4961,7 +5039,7 @@ msgstr "Your transfer is complete"
 msgid "27% of protocol fees are accumulating in the Treasury and will be distributed proportionally to staking power when GMX reaches $90."
 msgstr "27% of protocol fees are accumulating in the Treasury and will be distributed proportionally to staking power when GMX reaches $90."
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Long..."
 msgstr "Depositing {amountText} to {indexTokenText} Long..."
 
@@ -4972,6 +5050,10 @@ msgstr "Stop vesting & withdraw"
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Position not found. It may have been closed."
 msgstr "Position not found. It may have been closed."
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Canceled by you"
+msgstr "Canceled by you"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Trading"
@@ -5124,6 +5206,10 @@ msgstr "No events in the past {DAYS_BACK} days"
 msgid "Buyback"
 msgstr "Buyback"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired before it landed. Nothing was executed."
+msgstr "The transaction expired before it landed. Nothing was executed."
+
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Ready to withdraw"
 msgstr "Ready to withdraw"
@@ -5159,6 +5245,8 @@ msgid "Stacked bar"
 msgstr "Stacked bar"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order canceled"
 msgstr "Order canceled"
 
@@ -5451,6 +5539,7 @@ msgid "Returned margin"
 msgstr "Returned margin"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Sending order request..."
 msgstr "Sending order request..."
 
@@ -5624,6 +5713,8 @@ msgstr "Paid in {receivedSymbol}: the conversion to {convertToSymbol} couldn't f
 #: src/components/OrderItem/OrderItem.tsx
 #: src/components/OrderItem/OrderItem.tsx
 #: src/components/OrderItem/OrderItem.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable price"
 msgstr "Acceptable price"
 
@@ -5642,6 +5733,10 @@ msgstr "Withdrawing from subaccount..."
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
 msgstr "Stargate isn't accepting {tokenSymbol} transfers from {networkName} right now. Try another asset."
+
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Turn on \"Set acceptable price impact\" in settings to edit this order on Solana"
+msgstr "Turn on \"Set acceptable price impact\" in settings to edit this order on Solana"
 
 #: src/components/PositionSeller/rows/AllowedSlippageRow.tsx
 #: src/components/TradeBox/TradeBoxRows/AllowedSlippageRow.tsx
@@ -5715,6 +5810,10 @@ msgstr "Order may not execute: insufficient liquidity to fill the swap at the mi
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Leverage"
 msgstr "Leverage"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The wallet request timed out. Nothing was sent."
+msgstr "The wallet request timed out. Nothing was sent."
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 msgid "Accrued price impact rebates"
@@ -5810,7 +5909,7 @@ msgstr "Staked tokens reserved for vesting"
 msgid "Max 5 auto-cancel TP/SL orders allowed. Extra orders require manual cancellation. Existing orders still close with the position. <0>Read more</0>."
 msgstr "Max 5 auto-cancel TP/SL orders allowed. Extra orders require manual cancellation. Existing orders still close with the position. <0>Read more</0>."
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Withdrawing {amountText} from {indexTokenText} Short..."
 msgstr "Withdrawing {amountText} from {indexTokenText} Short..."
 
@@ -5943,6 +6042,10 @@ msgstr "Submitting..."
 msgid "Estimated time: ~5 min"
 msgstr "Estimated time: ~5 min"
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "Orders with a callback cannot be changed on Solana yet"
+msgstr "Orders with a callback cannot be changed on Solana yet"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/VestModal.tsx
 msgid "GLP vault"
 msgstr "GLP vault"
@@ -6012,6 +6115,11 @@ msgstr "Withdrawal to {sourceChainName} failed"
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Enter recipient address"
 msgstr "Enter recipient address"
+
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+msgid "Select wallet balance to trade on Solana"
+msgstr "Select wallet balance to trade on Solana"
 
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Break down net price impact"
@@ -6112,8 +6220,8 @@ msgstr "Positive factor"
 #: src/components/OrdersModal/PendingTPSLOrder.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/PositionItem/PositionItemOrders.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Full position close"
 msgstr "Full position close"
 
@@ -6208,6 +6316,10 @@ msgstr "GMX Unofficial Trading Chat"
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
 msgstr "Buy {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Switch to the settlement chain and go to the {indexName} pool to buy your {gmOrGlvLabel} tokens."
+
+#: src/components/SettingsModal/TradingSettings.tsx
+msgid "Express needs {gasPaymentTokensText} in your Wallet. Wrap {nativeTokenSymbol} to {wrappedNativeTokenSymbol}, or swap or bridge one of them."
+msgstr "Express needs {gasPaymentTokensText} in your Wallet. Wrap {nativeTokenSymbol} to {wrappedNativeTokenSymbol}, or swap or bridge one of them."
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Pending GMX approval..."
@@ -6365,6 +6477,7 @@ msgstr "Cancel Limit"
 msgid "Gas token switched to {toSymbol} to enable external swap routing"
 msgstr "Gas token switched to {toSymbol} to enable external swap routing"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Select a market"
@@ -6505,6 +6618,10 @@ msgstr "Signature:"
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "This action is disabled"
 msgstr "This action is disabled"
+
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "This order is no longer open"
+msgstr "This order is no longer open"
 
 #: src/domain/synthetics/claims/useClaimFundsTransactionCallback.tsx
 msgid "Processing claim..."
@@ -6915,6 +7032,10 @@ msgstr "Loading…"
 msgid "Funds will appear in your GMX Account soon"
 msgstr "Funds will appear in your GMX Account soon"
 
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+msgid "Not sent: {title}. {reason}"
+msgstr "Not sent: {title}. {reason}"
+
 #: src/domain/stats/statsPage/statsPageData.ts
 msgid "GMX staking rewards"
 msgstr "GMX staking rewards"
@@ -6955,6 +7076,7 @@ msgstr "Transfer not found"
 msgid "Insufficient {tokenInSymbol} balance"
 msgstr "Insufficient {tokenInSymbol} balance"
 
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/lib/useHasOutdatedUi.ts
 msgid "Page outdated. Refresh"
 msgstr "Page outdated. Refresh"
@@ -6996,6 +7118,12 @@ msgstr "Net value"
 msgid "Cash and stable pools"
 msgstr "Cash and stable pools"
 
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "Unable to prepare order"
+msgstr "Unable to prepare order"
+
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/Earn/EarnPageLayout.tsx
 #: src/pages/Earn/EarnPageLayout.tsx
@@ -7035,13 +7163,25 @@ msgstr "Your {symbol} margin exceeds the {indexName} short position size. Margin
 msgid "Some TWAP parts failed to execute and are frozen. They stay open and may still execute later if conditions allow.<0/><1/>See the Trades tab for the reason."
 msgstr "Some TWAP parts failed to execute and are frozen. They stay open and may still execute later if conditions allow.<0/><1/>See the Trades tab for the reason."
 
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+msgid "Unwrap all WSOL to SOL"
+msgstr "Unwrap all WSOL to SOL"
+
 #: src/components/OrdersModal/OrdersModal.tsx
 msgid "{positionTitle} orders"
 msgstr "{positionTitle} orders"
 
+#: src/components/TradeBox/TradeBoxRows/TPSLRows.tsx
+msgid "Newly created TP/SL orders may not execute immediately."
+msgstr "Newly created TP/SL orders may not execute immediately."
+
 #: src/components/Errors/errorToasts.tsx
 msgid "<0>Your {walletName} is not available on {0}</0><1/><2>Add {1} to your {walletName}, then reconnect and try again</2>"
 msgstr "<0>Your {walletName} is not available on {0}</0><1/><2>Add {1} to your {walletName}, then reconnect and try again</2>"
+
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Receive the position's collateral token on Solana"
+msgstr "Receive the position's collateral token on Solana"
 
 #: landing/src/pages/Home/SocialSection/ProgramCards.tsx
 msgid "For affiliates"
@@ -7213,6 +7353,10 @@ msgstr "Step 1: Sell"
 msgid "Auto"
 msgstr "Auto"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired and was not sent. Please try again."
+msgstr "The transaction expired and was not sent. Please try again."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max receivable ≈ {maxReceiveText}"
 msgstr "Max receivable ≈ {maxReceiveText}"
@@ -7279,8 +7423,6 @@ msgstr "Withdrawal not found. It may have been executed or canceled."
 #: src/components/PositionShare/PositionShareCard.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeRow.tsx
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -7288,6 +7430,8 @@ msgstr "Withdrawal not found. It may have been executed or canceled."
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
@@ -7372,6 +7516,10 @@ msgstr "Max lendable impact factor for withdrawals"
 msgid "Claim completed"
 msgstr "Claim completed"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Your accounts are prepared and any wrapped SOL is now WSOL in your wallet. Submit again to place the order."
+msgstr "Your accounts are prepared and any wrapped SOL is now WSOL in your wallet. Submit again to place the order."
+
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Open in explorer"
 msgstr "Open in explorer"
@@ -7436,13 +7584,17 @@ msgstr "PnL after all fees"
 msgid "Build on GMX. Get paid on every trade."
 msgstr "Build on GMX. Get paid on every trade."
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Increasing {indexTokenText} Long: +{sizeDeltaUsdText}"
 msgstr "Increasing {indexTokenText} Long: +{sizeDeltaUsdText}"
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBox.tsx
 msgid "Single"
 msgstr "Single"
+
+#: src/lib/wallets/solanaWalletSession.tsx
+msgid "Switch to a wallet that can sign Solana v0 transactions without sending them"
+msgstr "Switch to a wallet that can sign Solana v0 transactions without sending them"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCards.tsx
 msgid "Invest with control over risk and reward"
@@ -7905,6 +8057,11 @@ msgstr "Create Limit"
 msgid "{period} (partial)"
 msgstr "{period} (partial)"
 
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created stop market orders may not execute immediately."
+msgstr "Newly created stop market orders may not execute immediately."
+
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Trigger orders"
@@ -7979,6 +8136,10 @@ msgstr "One-Click Trading needs a one-time signature for the current network. Ap
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Your funds are safe in LayerZero on the destination chain. Retry the receive transaction in LayerZero Scan or contact support."
 msgstr "Your funds are safe in LayerZero on the destination chain. Retry the receive transaction in LayerZero Scan or contact support."
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Enable <0>Express Trading</0> in settings for better reliability.<1/><2/>Or try again in a few minutes."
+msgstr "Enable <0>Express Trading</0> in settings for better reliability.<1/><2/>Or try again in a few minutes."
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgid "Pending"
@@ -8055,6 +8216,8 @@ msgid "Send fee"
 msgstr "Send fee"
 
 #: src/components/GmSwap/GmFees/GmFees.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
 msgid "Price impact / fees"
 msgstr "Price impact / fees"
@@ -8155,6 +8318,7 @@ msgstr "Active, no expiry, unlimited actions"
 #: src/components/ShareModal/CreateReferralCode.tsx
 #: src/components/TokenSelector/ConnectWalletModalContent.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Connect wallet"
 msgstr "Connect wallet"
@@ -8374,6 +8538,10 @@ msgstr "Set SL price above mark price"
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Know when a Limit, Stop Market or TP/SL order executes, or a position is liquidated on Arbitrum"
 msgstr "Know when a Limit, Stop Market or TP/SL order executes, or a position is liquidated on Arbitrum"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit again to place the order."
+msgstr "Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit again to place the order."
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
@@ -8789,6 +8957,11 @@ msgstr "Liquidity pools for specific GMX markets with single-asset and native as
 msgid "If you continue, you will lose {0} in rewards"
 msgstr "If you continue, you will lose {0} in rewards"
 
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
+#: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
+msgid "Too many pending Paxos quotes. Try again in a few minutes."
+msgstr "Too many pending Paxos quotes. Try again in a few minutes."
+
 #: landing/src/pages/Builders/ApiSurfacesSection/ApiSurfacesSection.tsx
 msgid "Prices, markets, positions, orders — one call away"
 msgstr "Prices, markets, positions, orders — one call away"
@@ -8850,7 +9023,7 @@ msgstr "{0} claimed"
 msgid "Receive at least {toAmountText} if executed. Price updates based on fees and price impact."
 msgstr "Receive at least {toAmountText} if executed. Price updates based on fees and price impact."
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Increasing {indexTokenText} Short: +{sizeDeltaUsdText}"
 msgstr "Increasing {indexTokenText} Short: +{sizeDeltaUsdText}"
 
@@ -8947,6 +9120,8 @@ msgstr "Ensures available liquidity."
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 #: src/components/PositionSeller/PositionSeller.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
@@ -8956,9 +9131,17 @@ msgstr "Ensures available liquidity."
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/multichain/useWithdrawBlockedError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/orders/orderTxnSender.ts
+#: src/domain/synthetics/orders/orderTxnSender.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -9205,7 +9388,7 @@ msgstr "Wallet disconnected. Reconnect and retry"
 msgid "Connect wallet or add an address to the URL"
 msgstr "Connect wallet or add an address to the URL"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Withdrawing {amountText} from {indexTokenText} Long..."
 msgstr "Withdrawing {amountText} from {indexTokenText} Long..."
 
@@ -9306,6 +9489,11 @@ msgstr "TP/SL orders exceed the position"
 #: src/components/MarketNetFee/MarketNetFee.tsx
 msgid "pay"
 msgstr "pay"
+
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created limit orders may not execute immediately."
+msgstr "Newly created limit orders may not execute immediately."
 
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Converting with Paxos, usually 2–10 min..."
@@ -9716,6 +9904,10 @@ msgstr "Or use the browser menu"
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
 msgstr "from {BLOCKCHAIN_COUNT} blockchains"
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "Order owner and receivers must be the wallet"
+msgstr "Order owner and receivers must be the wallet"
+
 #: src/pages/Stats/StatsOverview.tsx
 msgid "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
 msgstr "The headline is the latest full UTC day ({latestDay}): perps and swaps on all chains. The bars are the same volume per UTC day, by the selected interval; the line is the running total of GMX V2 and Solana since July 2023 (right axis). The all-time total below also includes GMX V1."
@@ -10018,9 +10210,9 @@ msgstr "Keep more of every trade"
 #: src/components/OneClickSessions/OneClickSessions.tsx
 #: src/components/OrderItem/OrderItem.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -10128,6 +10320,7 @@ msgstr "FX"
 #: src/components/PositionSeller/PositionSeller.tsx
 #: src/components/PositionSeller/PositionSeller.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Market closed"
 msgstr "Market closed"
 
@@ -10419,6 +10612,10 @@ msgstr "SIZE"
 msgid "Book a 30-min call"
 msgstr "Book a 30-min call"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Order outcome not confirmed. Check the transaction for updates."
+msgstr "Order outcome not confirmed. Check the transaction for updates."
+
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 #: src/components/TokenSelector/MultichainTokenSelector.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -10530,6 +10727,7 @@ msgid "Table view"
 msgstr "Table view"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order request sent"
 msgstr "Order request sent"
 
@@ -11074,9 +11272,9 @@ msgstr "More info"
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Create"
 msgstr "Create"
 
@@ -11293,7 +11491,7 @@ msgstr "<0>Cross-margin</0><1>Cross-collateral</1>"
 msgid "Fetching swap route ({0}/{1})..."
 msgstr "Fetching swap route ({0}/{1})..."
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Depositing {amountText} to {indexTokenText} Short..."
 msgstr "Depositing {amountText} to {indexTokenText} Short..."
 
@@ -11315,6 +11513,7 @@ msgstr "24h volume"
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Errors/getContractErrorMessage.ts
 #: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -11666,6 +11865,7 @@ msgid "Conversion request sent"
 msgstr "Conversion request sent"
 
 #: src/components/DepthChart/DepthChartTooltip.tsx
+#: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Execution price"
 msgstr "Execution price"
 
@@ -11772,7 +11972,9 @@ msgstr "Expected 365d"
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/DepthChart/DepthChartTooltip.tsx
 #: src/components/GmSwap/GmFees/GmFees.tsx
+#: src/components/PositionSeller/rows/PositionSellerPriceImpactFeesRow.tsx
 #: src/components/TradeBox/TradeBoxRows/PriceImpactFeesRow.tsx
+#: src/components/TradeFeesRow/TradeFeesRow.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -11791,6 +11993,15 @@ msgstr "No swap path found for {0} to {collateralSymbol} within GMX."
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Withdrawal unavailable"
 msgstr "Withdrawal unavailable"
+
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "This order type is not supported on Solana"
+msgstr "This order type is not supported on Solana"
 
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "It accrues to the code owner ({0})."
@@ -11909,7 +12120,9 @@ msgstr "Edit referral code"
 msgid "Sell request sent"
 msgstr "Sell request sent"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Insufficient {tokenSymbol} in your wallet for gas."
 
@@ -11992,6 +12205,7 @@ msgid "Insufficient GM: {0} [{1}] liquidity in GLV. Choose a different pool, red
 msgstr "Insufficient GM: {0} [{1}] liquidity in GLV. Choose a different pool, reduce the sell size, or split the withdrawal across pools."
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order filled"
 msgstr "Order filled"
 
@@ -12500,6 +12714,7 @@ msgid "Show assets with small value ({0})"
 msgstr "Show assets with small value ({0})"
 
 #: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Fulfilling order request..."
 msgstr "Fulfilling order request..."
 
@@ -12868,8 +13083,6 @@ msgstr "Deposit to start trading"
 #: src/components/PositionShare/PositionShareCard.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeRow.tsx
 #: src/components/StatusNotification/FeesSettlementStatusNotification.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -12877,6 +13090,8 @@ msgstr "Deposit to start trading"
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
 #: src/context/SyntheticsStateContext/selectors/chartSelectors/selectChartLines.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 #: src/domain/synthetics/usdgPools/addMarginReturn.ts
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
@@ -13088,6 +13303,11 @@ msgstr "All chains"
 msgid "BLOCK"
 msgstr "BLOCK"
 
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Pay with the selected collateral token"
+msgstr "Pay with the selected collateral token"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Pending borrowing fee"
@@ -13134,7 +13354,7 @@ msgstr "Received on {0}"
 msgid "Allow all tokens to transfer to the new account"
 msgstr "Allow all tokens to transfer to the new account"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{orderTypeText} {visualMultiplierPrefix}{0} {longShortText}: {sizeText}"
 msgstr "{orderTypeText} {visualMultiplierPrefix}{0} {longShortText}: {sizeText}"
 
@@ -13207,6 +13427,11 @@ msgstr "Top N"
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Fulfilling shift request..."
 msgstr "Fulfilling shift request..."
+
+#: src/components/TradeBox/hooks/useTradeButtonState.tsx
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Review your TP/SL orders"
+msgstr "Review your TP/SL orders"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "Convert {tokenSymbol} to {nativeTokenSymbol}"
@@ -13393,6 +13618,10 @@ msgstr "Good to know"
 msgid "Select network"
 msgstr "Select network"
 
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "Solana market calculations are unavailable"
+msgstr "Solana market calculations are unavailable"
+
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Error simulating claim"
 msgstr "Error simulating claim"
@@ -13539,7 +13768,7 @@ msgstr "Invalid recipient address"
 msgid "Nonce:"
 msgstr "Nonce:"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "{txnTypeText} margin deposit: {amountText} to {indexTokenText} {longShortText}"
 msgstr "{txnTypeText} margin deposit: {amountText} to {indexTokenText} {longShortText}"
 
@@ -13769,6 +13998,7 @@ msgid "Expired on {expiryDate}"
 msgstr "Expired on {expiryDate}"
 
 #: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrderEditor/OrderEditor.tsx
 msgid "Updating order..."
 msgstr "Updating order..."
 
@@ -13837,6 +14067,10 @@ msgstr "Get fee discounts and earn up to 25% commission through the GMX referral
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Vested GLP not withdrawn"
 msgstr "Vested GLP not withdrawn"
+
+#: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
+msgid "This collateral token is not supported for trading yet"
+msgstr "This collateral token is not supported for trading yet"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Become a market maker"
@@ -14253,7 +14487,7 @@ msgstr "Default sorting"
 msgid "Last 30 days"
 msgstr "Last 30 days"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Decreasing {indexTokenText} Long: -{sizeDeltaUsdText}"
 msgstr "Decreasing {indexTokenText} Long: -{sizeDeltaUsdText}"
 
@@ -14348,10 +14582,10 @@ msgstr "High acceptable price impact set. Current impact: {0}."
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ModeTabs.tsx
-#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/components/TradeBox/tradeboxConstants.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Swap"
 msgstr "Swap"
@@ -14472,8 +14706,8 @@ msgstr "Enter a new size or price"
 msgid "Copy your wallet address or scan a QR code"
 msgstr "Copy your wallet address or scan a QR code"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/TVChartContainer/constants.ts
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 msgid "Unknown order"
 msgstr "Unknown order"
 
@@ -14547,6 +14781,10 @@ msgstr "{label}"
 #: src/domain/synthetics/positions/utils.ts
 msgid "trigger"
 msgstr "trigger"
+
+#: src/components/Errors/errorToasts.tsx
+msgid "Try again in a few minutes."
+msgstr "Try again in a few minutes."
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Insufficient liquidity in the WETH-USDC pool. Select a different pool."
@@ -14752,7 +14990,7 @@ msgstr "Trader & Affiliate Program"
 msgid "Explore the VIP Desk"
 msgstr "Explore the VIP Desk"
 
-#: src/components/StatusNotification/OrderStatusNotification.tsx
+#: src/domain/synthetics/orders/getOrderStatusTitle.ts
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Limit Swap"
 msgstr "Limit Swap"
@@ -14831,6 +15069,10 @@ msgstr "Lent position impact pool amount"
 msgid "Range end"
 msgstr "Range end"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Order request failed"
+msgstr "Order request failed"
+
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "I don't see Add to Home Screen"
 msgstr "I don't see Add to Home Screen"
@@ -14868,6 +15110,7 @@ msgstr "Withdraw {glvOrGm}: {0}"
 msgid "Save tier"
 msgstr "Save tier"
 
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "{count, plural, one {Order} other {# Orders}}"
 msgstr "{count, plural, one {Order} other {# Orders}}"
@@ -14902,6 +15145,7 @@ msgstr "Set short Stop-Loss @ {formattedPrice}"
 
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "Transaction canceled"
 msgstr "Transaction canceled"
@@ -15106,6 +15350,7 @@ msgstr "Net close fees / price impact"
 msgid "Lifetime"
 msgstr "Lifetime"
 
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "{ordersText} canceled"
 msgstr "{ordersText} canceled"
@@ -15212,6 +15457,10 @@ msgstr "Share on"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Derivatives portfolio tracker"
 msgstr "Derivatives portfolio tracker"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The order could not be executed"
+msgstr "The order could not be executed"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Notifications aren't saved, so there's no history"
@@ -15448,6 +15697,11 @@ msgstr "Net total of action-level fees, and price impact. Hover the value to see
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set trigger price below mark price"
 msgstr "Set trigger price below mark price"
+
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+msgid "Select a position"
+msgstr "Select a position"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 msgid "Active management"

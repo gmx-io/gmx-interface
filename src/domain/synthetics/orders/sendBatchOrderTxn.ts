@@ -11,6 +11,7 @@ import { isLimitOrderType, isTriggerDecreaseOrderType } from "domain/synthetics/
 import { TokensData } from "domain/tokens";
 import { checkTokenPermitsBeforeSend, getWalletTxnTokenPermits } from "domain/tokens/checkTokenPermitsBeforeSend";
 import { type ErrorLike, extendError, parseError, TxErrorType } from "lib/errors";
+import { isTransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { getGasPrice } from "lib/gas/gasPrice";
 import { getProvider } from "lib/rpc";
 import { sendExpressTransaction } from "lib/transactions/sendExpressTransaction";
@@ -67,6 +68,7 @@ export async function sendBatchOrderTxn({
   tokenPermits,
   walletCallsBatch,
   batchFlow,
+  validateSubmission,
 }: {
   chainId: ContractsChainId;
   signer: WalletSigner;
@@ -80,6 +82,7 @@ export async function sendBatchOrderTxn({
   tokenPermits?: SignedTokenPermit[];
   walletCallsBatch?: WalletCallsBatch;
   batchFlow?: string;
+  validateSubmission?: (internalWalletChainId?: number) => void;
 }) {
   const encodedBatchParams = encodeJitBatchOrderMetadata(batchParams, simulationParams);
   const eventBuilder = new TxnEventBuilder<BatchOrderTxnCtx>({
@@ -125,6 +128,7 @@ export async function sendBatchOrderTxn({
       eventBuilder.ctx = { ...eventBuilder.ctx, walletTokenPermits, stalePermits: checked.stalePermits };
     }
 
+    validateSubmission?.();
     callback?.(eventBuilder.Submitted());
 
     let runSimulation: () => Promise<void> = DEFAULT_RUN_SIMULATION;
@@ -168,20 +172,21 @@ export async function sendBatchOrderTxn({
         relayerFeeAmount: expressParams.gasPaymentParams.relayerFeeAmount,
         subaccount: expressParams.subaccount,
         isGmxAccount,
+        validateBeforeSign: validateSubmission,
       });
 
+      validateSubmission?.();
       callback?.(eventBuilder.Sending());
 
       const res = withRetry(
-        () =>
-          sendExpressTransaction({
-            chainId,
-            txnData,
-          }),
+        () => {
+          validateSubmission?.();
+          return sendExpressTransaction({ chainId, txnData });
+        },
         {
           retryCount: 3,
           delay: 300,
-          shouldRetry: ({ error }) => !isPermanentRelayError(error),
+          shouldRetry: ({ error }) => !isTransactionCancelledError(error) && !isPermanentRelayError(error),
         }
       )
         .then(async (res) => {
@@ -220,6 +225,7 @@ export async function sendBatchOrderTxn({
       runSimulation,
       walletCallsBatch,
       batchFlow,
+      validateBeforeSend: validateSubmission,
       callback: (event) => {
         callback?.(eventBuilder.extend(event));
       },

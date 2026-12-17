@@ -582,6 +582,38 @@ const MARKETS_UI_CONFIGS: Record<NetworkId, Record<string, MarketUiConfig>> = {
     "0x51C4C72263D705Ab2F78531Bd3c8a43D362CCB53": {
       enabled: true,
     },
+    // UNI/USD [USDG-USDG]
+    "0xfd950d54eE93365A9D2135D0EE15C6DA96df3763": {
+      enabled: true,
+    },
+    // ENA/USD [USDG-USDG]
+    "0x97A44C5E42B3F1BE02fA2599307E6E0Bf7F1e53f": {
+      enabled: true,
+    },
+    // ADA/USD [USDG-USDG]
+    "0x3Cb978ed69Cdefe7725aaE139821c66E666fD46f": {
+      enabled: true,
+    },
+    // PUMP/USD [USDG-USDG]
+    "0xdeD69a489C4DBc31552a1f8A4139F811E50B651C": {
+      enabled: true,
+    },
+    // AVAX/USD [USDG-USDG]
+    "0x7CCdb2Bc172f3634960a4c40f00c0b3eD3C59833": {
+      enabled: true,
+    },
+    // AAVE/USD [USDG-USDG]
+    "0x43D8b1F6fb3654a1BeE3686024b2E12202B6F377": {
+      enabled: true,
+    },
+    // ARB/USD [USDG-USDG]
+    "0x512F7fEFa7547A2A192e0892161966C0dB24a2AF": {
+      enabled: true,
+    },
+    // VVV/USD [USDG-USDG]
+    "0x8E1d6F8580eABa8ecbBdC4EB630b143759B06ED8": {
+      enabled: true,
+    },
   },
   [AVALANCHE]: {
     // BTC/USD [BTC-USDC]
@@ -837,6 +869,28 @@ export const DELISTING_MARKETS: Record<number, Record<string, DelistingSchedule>
     "0xbA30e198CFFeBEf0A84D6943cC8B2e356E324112": {
       closePositionsBy: utcDay(2026, 12, 9),
       withdrawLiquidityBy: utcDay(2026, 12, 16),
+    },
+  },
+  [MEGAETH]: {
+    // BTC/USD [USDM-USDM]
+    "0x31EdCc52bE2Fa55Ba68f50409F9e6b7d9EbF3D59": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // ETH/USD [USDM-USDM]
+    "0x9b1B72720f6D277F3b1e607a0c5fab1B300248b1": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // SOL/USD [USDM-USDM]
+    "0xe8E716F1cddfFD0698B86919D41A8228d701fEe9": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
+    },
+    // MEGA/USD [USDM-USDM]
+    "0x1b997cb4841c4cb360E384192fFd7fb26eb10e5f": {
+      closePositionsBy: utcDay(2026, 12, 16),
+      withdrawLiquidityBy: utcDay(2026, 12, 23),
     },
   },
 };

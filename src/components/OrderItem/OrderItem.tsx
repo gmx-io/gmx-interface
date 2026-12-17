@@ -100,7 +100,10 @@ export function OrderItem(p: Props) {
     setEditingOrderState({ orderKey: p.order.key, source: "PositionsList" });
   }, [p.order.key, setEditingOrderState]);
 
-  const isEditable = !useSelector(makeSelectIsSizeOrderInClosedPool(p.order.key));
+  const isInClosedPool = useSelector(makeSelectIsSizeOrderInClosedPool(p.order.key));
+  // gmsol can cancel a swap order but never update it, so the editor would only reach a refusal.
+  const isGmsolSwap = p.order.solana !== undefined && isSwapOrderType(p.order.orderType);
+  const isEditable = !isInClosedPool && !isGmsolSwap;
 
   const isCurrentMarket = useSelector(selectTradeboxSelectedOrderKey) === getOrderTradeboxKey(p.order);
 
@@ -333,7 +336,7 @@ function SizeWithIcon({
   const { sizeDeltaUsd } = order;
   if (isFullClosePositionOrder(order, positionSizeUsd)) {
     return (
-      <span className={className}>
+      <span className={cx(className, "hyphens-auto [overflow-wrap:anywhere]")}>
         <Trans>Full position close</Trans>
       </span>
     );
@@ -744,7 +747,7 @@ function OrderItemLarge({
                     <span key={market.indexName}>
                       {index > 0 && " → "}
                       <span>{market.indexName}</span>
-                      <span className="subtext leading-1">[{market.poolName}]</span>
+                      <span className="subtext">[{market.poolName}]</span>
                     </span>
                   ))}
                 </>
@@ -764,9 +767,9 @@ function OrderItemLarge({
                 <TooltipRow
                   label={t`Market`}
                   value={
-                    <div className="flex items-center">
+                    <div className="flex items-baseline">
                       <span>{indexName && indexName}</span>
-                      <span className="subtext leading-1">{poolName && `[${poolName}]`}</span>
+                      <span className="subtext">{poolName && `[${poolName}]`}</span>
                     </div>
                   }
                 />
@@ -776,7 +779,7 @@ function OrderItemLarge({
         </div>
         {isMarketClosed && (
           <div className="mt-4 flex">
-            <MarketClosedBadge label="marketClosed" isTruncatable />
+            <MarketClosedBadge label="marketClosed" />
           </div>
         )}
       </TableTd>
@@ -1103,7 +1106,7 @@ function OrderItemTypeLabel({ order, className }: { order: OrderInfo; className?
       <StandardTooltip
         as="span"
         variant="none"
-        className="min-w-0 truncate rounded-4 bg-yellow-300/20 px-4 py-2 text-12 font-medium text-yellow-300"
+        className="whitespace-nowrap rounded-4 bg-yellow-300/20 px-4 py-2 text-12 font-medium text-yellow-text"
         handle={<Trans>Frozen</Trans>}
         content={<span className={cx({ "text-red-500": frozenError.level === "error" })}>{frozenError.msg}</span>}
       />
