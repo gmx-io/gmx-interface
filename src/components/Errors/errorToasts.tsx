@@ -7,13 +7,15 @@ import { MAX_EXECUTION_FEE_BUFFER_BPS } from "config/factors";
 import { SAFE_MULTICHAIN_DOCS_URL } from "config/links";
 import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import {
   type EditGasEstimate,
   getExecutionFeeBufferBps,
   getExecutionFeeGasPricePremium,
   getMinimumExecutionFeeBufferBps,
 } from "domain/synthetics/fees/utils/executionFee";
-import { ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
+import { isGlvAddress } from "domain/synthetics/markets/glv";
+import { getInsufficientFeeButtonMessage, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { ErrorData, ErrorLike, parseError } from "lib/errors";
 import {
   getInsufficientFeeError,
@@ -28,6 +30,7 @@ import { helperToast } from "lib/helperToast";
 import { formatPercentage } from "lib/numbers";
 import { switchNetwork } from "lib/wallets";
 import { EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS } from "sdk/configs/express";
+import { isMarketTokenAddress } from "sdk/configs/markets";
 import { isSourceChainForAnySettlementChain } from "sdk/configs/multichain";
 import { getNativeToken, isValidTokenSafe } from "sdk/configs/tokens";
 import { extractTxnError, TxError, TxErrorType } from "sdk/utils/errors/transactionsErrors";
@@ -75,6 +78,7 @@ export type ExpressTxnErrorContext = {
 export type InsufficientBalanceToastBanner =
   | { kind: "fee"; validationBannerErrorName: ValidationBannerErrorName; gasPaymentTokenAddress: string }
   | { kind: "payToken"; isGmxAccount: boolean; tokenAddress: string }
+  | { kind: "poolToken"; isGmxAccount: boolean; tokenSymbol: "GM" | "GLV" }
   | { kind: "unknown"; isGmxAccount: boolean; gasPaymentTokenAddress: string; payTokenAddresses: string[] };
 
 export function getInsufficientBalanceToastBanner({
@@ -107,10 +111,18 @@ export function getInsufficientBalanceToastBanner({
     gasPaymentTokenAddress,
   };
 
+  const missingTokenAddress = feeError.isErrorMatched ? feeError.tokenAddress : undefined;
+
+  if (missingTokenAddress && isGlvAddress(chainId, missingTokenAddress)) {
+    return { kind: "poolToken", isGmxAccount, tokenSymbol: "GLV" };
+  }
+
+  if (missingTokenAddress && isMarketTokenAddress(chainId, missingTokenAddress)) {
+    return { kind: "poolToken", isGmxAccount, tokenSymbol: "GM" };
+  }
+
   const revertTokenAddress =
-    feeError.isErrorMatched && feeError.tokenAddress && isValidTokenSafe(chainId, feeError.tokenAddress)
-      ? feeError.tokenAddress
-      : undefined;
+    missingTokenAddress && isValidTokenSafe(chainId, missingTokenAddress) ? missingTokenAddress : undefined;
 
   const possiblyInsufficientTokenAddresses = expressTxn.possiblyInsufficientTokenAddresses ?? [];
   const namedTokenAddress =
@@ -167,6 +179,12 @@ export function getInsufficientBalanceToastContent({
           tokenAddress={banner.tokenAddress}
         />
       );
+      break;
+    case "poolToken":
+      message = getInsufficientFeeButtonMessage({
+        tokenSymbol: banner.tokenSymbol,
+        feeSource: getNetworkFeeSource({ isGmxAccount: banner.isGmxAccount }),
+      });
       break;
     case "unknown":
       message = (

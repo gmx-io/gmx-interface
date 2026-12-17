@@ -25,6 +25,7 @@ const ACCOUNT = "0x1111111111111111111111111111111111111111";
 const USDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
 const WETH = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1";
 const GM_TOKEN = "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336";
+const GLV_TOKEN = "0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9";
 
 const renderText = (content: ReactNode) => render(createElement(I18nProvider, { i18n }, content)).container.textContent;
 
@@ -125,7 +126,7 @@ describe("getInsufficientBalanceToastBanner", () => {
     expect(
       getInsufficientBalanceToastBanner({
         chainId: ARBITRUM,
-        errorData: { contractError: "InsufficientMultichainBalance", contractErrorArgs: [ACCOUNT, GM_TOKEN, 0n, 1n] },
+        errorData: { contractError: "InsufficientMultichainBalance", contractErrorArgs: [ACCOUNT, ACCOUNT, 0n, 1n] },
         expressTxn: { gasPaymentTokenAddress: USDC, isGmxAccount: true },
       })
     ).toEqual({
@@ -133,6 +134,19 @@ describe("getInsufficientBalanceToastBanner", () => {
       validationBannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
       gasPaymentTokenAddress: USDC,
     });
+  });
+
+  it.each([
+    ["GM", GM_TOKEN],
+    ["GLV", GLV_TOKEN],
+  ])("names %s when the revert says the GMX Account is short of it TRD-401", (tokenSymbol, tokenAddress) => {
+    const { errorContent } = getTxnErrorToast(
+      ARBITRUM,
+      { contractError: "InsufficientMultichainBalance", contractErrorArgs: [ACCOUNT, tokenAddress, 0n, 1n] },
+      { expressTxn: { gasPaymentTokenAddress: USDC, isGmxAccount: true, payTokenAddresses: [tokenAddress] } }
+    );
+
+    expect(renderText(errorContent)).toContain(`Insufficient ${tokenSymbol} in GMX Account`);
   });
 
   it("blames the gas token for a bare ERC20 revert when the transaction pulls nothing else", () => {
