@@ -101,6 +101,23 @@ describe("TradeHistoryRow helpers", () => {
     );
   });
 
+  it("shows ADL as a distinct executed reduction with its indexed price and PnL", () => {
+    const trade = {
+      ...executeOrderMarketIncreaseLongWithFee,
+      orderType: OrderType.MarketDecrease,
+      isAutoDeleveraging: true,
+      executionPrice: 100n * PRECISION,
+      basePnlUsd: -PRECISION,
+    };
+    const message = formatPositionMessage(trade, minCollateralUsd, true, "execution");
+
+    expect(message.action).toBe("Auto-Deleveraging");
+    expect(message.price).toBe(message.executionPrice);
+    expect(message.pnlState).toBe("error");
+    expect(message.fees).toBeDefined();
+    expect(message.acceptablePrice).toBeUndefined();
+  });
+
   it("formatPositionMessage", () => {
     expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("Asia/Dubai");
 

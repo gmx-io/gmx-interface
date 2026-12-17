@@ -15494,3 +15494,8 @@ msgstr "Charger plus de transactions"
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Net margin change"
 msgstr "Variation nette de la marge"
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/components/TradeHistory/filters/ActionFilter.tsx
+msgid "Auto-Deleveraging"
+msgstr "Réduction automatique du levier"

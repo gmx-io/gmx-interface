@@ -56,6 +56,8 @@ export type PositionTradeAction = {
   pnlUsd?: bigint;
   basePnlUsd?: bigint;
   orderType: OrderType;
+  /** An automatic position reduction performed by the protocol. */
+  isAutoDeleveraging?: boolean;
   decreasePositionSwapType?: DecreasePositionSwapType;
   orderKey: string;
   isLong: boolean;

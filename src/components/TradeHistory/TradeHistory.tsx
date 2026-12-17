@@ -58,6 +58,7 @@ type ActionFilter = {
   eventName: TradeActionType;
   isDepositOrWithdraw: boolean;
   isTwap: boolean;
+  isAutoDeleveraging?: boolean;
 };
 
 type Props = {
