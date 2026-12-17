@@ -39,7 +39,7 @@ import {
 
 import { ExpressTxnParams, type GasPaymentParams } from ".";
 import { estimateBatchExpressParams } from "./expressOrderUtils";
-import { getGasPaymentTokenAmountWithoutSpikeBuffer } from "./feeBalance";
+import { getGasPaymentTokenAmountForMax } from "./feeBalance";
 import type { GasPaymentTokenFallback } from "./gasPaymentTokenFallback";
 import { getBackgroundEstimateOptions } from "./insufficientPayTokens";
 import { type PayTokenFeeToken, useGasPaymentTokenFallback } from "./useGasPaymentTokenFallback";
@@ -149,6 +149,15 @@ function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined,
   return expressParams;
 }
 
+export function getNextStepGasPaymentReserve(
+  feeTokenAddress: string | undefined,
+  nextStepGasPaymentParams: GasPaymentParams | undefined
+) {
+  return nextStepGasPaymentParams && nextStepGasPaymentParams.gasPaymentTokenAddress === feeTokenAddress
+    ? applyMinimalBuffer(getGasPaymentTokenAmountForMax(nextStepGasPaymentParams))
+    : undefined;
+}
+
 export function useExpressOrdersParams({
   nextStepGasPaymentParams,
   orderParams,
@@ -211,10 +220,7 @@ export function useExpressOrdersParams({
   );
   const prevBatchExternalCalls = usePrevious(batchExternalCalls);
 
-  const reservedGasPaymentTokenAmount =
-    nextStepGasPaymentParams && nextStepGasPaymentParams.gasPaymentTokenAddress === feeTokenAddress
-      ? applyMinimalBuffer(getGasPaymentTokenAmountWithoutSpikeBuffer(nextStepGasPaymentParams))
-      : undefined;
+  const reservedGasPaymentTokenAmount = getNextStepGasPaymentReserve(feeTokenAddress, nextStepGasPaymentParams);
   const estimationKey = `${reservedGasPaymentTokenAmount}:${executionFeeKey}:${requiredActions}:${externalSwapGasLimit}:${globalExpressParams?.gasPaymentTokenAddress}:${isGmxAccount}:${subaccount?.signedApproval.signature}`;
   const prevEstimationKey = usePrevious(estimationKey);
 

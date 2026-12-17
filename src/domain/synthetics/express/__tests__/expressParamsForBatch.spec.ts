@@ -8,6 +8,7 @@ import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import * as simulation from "domain/synthetics/orders/simulation";
 import { MOCK_GAS_LIMITS } from "domain/testUtils/mockChainData";
 import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
+import { applyMinimalBuffer } from "domain/tokens/useMaxAvailableAmount";
 import { EXPRESS_EXTERNAL_CALLS_MISMATCH_ERROR } from "lib/errors/customErrors";
 import * as gas from "lib/gas/gasPrice";
 import { expandDecimals, USD_DECIMALS } from "lib/numbers";
@@ -29,8 +30,8 @@ import {
 } from "sdk/utils/orderTransactions";
 
 import { buildAndSignExpressBatchOrderTxn, estimateBatchExpressParams } from "../expressOrderUtils";
-import { getGasPaymentTokenAmountForMax } from "../feeBalance";
-import { getMatchingExpressParamsPromise } from "../useRelayerFeeHandler";
+import { getGasPaymentTokenAmountForMax, getGasPaymentTokenAmountWithoutSpikeBuffer } from "../feeBalance";
+import { getMatchingExpressParamsPromise, getNextStepGasPaymentReserve } from "../useRelayerFeeHandler";
 
 const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 const ETH_MARKET = "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336";
@@ -267,6 +268,31 @@ describe("Express gas price spikes TRD-319", () => {
       expect(getGasPaymentTokenAmountForMax(conversion.gasPaymentParams)).toBe(
         full.gasPaymentParams.gasPaymentTokenAmount
       );
+    }
+  );
+
+  it.each([false, true])(
+    "keeps the order affordable when gas rises 20% after conversion (GMX Account %s)",
+    async (isGmxAccount) => {
+      const balance = 103_500_000n;
+      const batch = (price: bigint) => makeBatch(100, "usdc", (price + 30_000_000n) * executionGasLimit);
+      const options = { token: USDC, gasLimits: cappedGasLimits, gasPrice: 70_000_000n, isGmxAccount };
+      const order = (await estimate(batch(options.gasPrice), { ...options, balance }))!;
+      const reserve = getNextStepGasPaymentReserve(USDC.address, order.gasPaymentParams);
+      expect(getNextStepGasPaymentReserve(WETH.address, order.gasPaymentParams)).toBeUndefined();
+      const conversion = (await estimate(batch(options.gasPrice), {
+        ...options,
+        balance,
+        reservedGasPaymentTokenAmount: reserve,
+      }))!;
+      const remaining = balance - 100_000_000n - conversion.gasPaymentParams.gasPaymentTokenAmount;
+      const nextPrice = 84_000_000n;
+      const nextOrder = (await estimate(batch(nextPrice), { ...options, gasPrice: nextPrice }))!;
+      expect(remaining).toBeGreaterThanOrEqual(
+        applyMinimalBuffer(getGasPaymentTokenAmountWithoutSpikeBuffer(nextOrder.gasPaymentParams))
+      );
+      expect(conversion.gasPaymentValidations.isValid).toBe(true);
+      expect(conversion.spikeBufferGasPrice).toBe(0n);
     }
   );
 
