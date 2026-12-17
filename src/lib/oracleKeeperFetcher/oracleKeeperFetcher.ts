@@ -52,6 +52,7 @@ function validateUiFlagsResponse(_data: unknown, response: Response) {
 }
 
 export const failsPerMinuteToFallback = 3;
+const UI_FLAGS_TIMEOUT_MS = 10_000;
 
 export class OracleKeeperFetcher implements OracleFetcher {
   chainId: ContractsChainId;
@@ -135,6 +136,7 @@ export class OracleKeeperFetcher implements OracleFetcher {
       validate?: (res: any, response: Response) => Error | undefined;
       isComplete?: (res: any) => boolean;
       onIncomplete?: (endpoint: string) => void;
+      timeoutMs?: number;
       // For simplicity, support only tickers debug id for now
       debugId?: "tickers";
     }
@@ -154,7 +156,9 @@ export class OracleKeeperFetcher implements OracleFetcher {
           });
         }
 
-        return fetch(buildUrl(endpoint, path, opts.query))
+        const url = buildUrl(endpoint, path, opts.query);
+
+        return (opts.timeoutMs ? fetch(url, { signal: AbortSignal.timeout(opts.timeoutMs) }) : fetch(url))
           .then(async (response) => {
             let res = await response.json();
             const error = opts.validate?.(res, response);
@@ -317,7 +321,9 @@ export class OracleKeeperFetcher implements OracleFetcher {
   }
 
   fetchUiFlags(): Promise<Record<string, UiFlag>> {
-    const request = () => this.request("/ui-flags/v2", { validate: validateUiFlagsResponse });
+    // without a timeout one hung request would stop the polling, and a switched flag would never arrive
+    const request = () =>
+      this.request("/ui-flags/v2", { validate: validateUiFlagsResponse, timeoutMs: UI_FLAGS_TIMEOUT_MS });
     const prefetched = consumeUiFlagsPrefetch(
       buildUrl(this.oracleTracker.getCurrentEndpoints().primary, "/ui-flags/v2")
     );

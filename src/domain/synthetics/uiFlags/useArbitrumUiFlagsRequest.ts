@@ -5,8 +5,8 @@ import { ARBITRUM } from "config/chains";
 import { useChainId } from "lib/chains";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 
+import { getArbitrumUiFlagsKey, requestArbitrumUiFlags } from "./arbitrumUiFlags";
 import { readPersistedUiFlags, type UiFlags } from "./uiFlags";
-import { getSolanaUiFlagsKey, requestSolanaUiFlags } from "./useSolanaUiFlagsRequest";
 import { useUiFlagsRequest } from "./useUiFlagsRequest";
 
 /** The Arbitrum keeper's flags whatever network is selected, for a feature that one flag switches everywhere */
@@ -21,10 +21,9 @@ export function useArbitrumUiFlagsRequest() {
     [isArbitrumSelected]
   );
 
-  // Solana's request, as it reads the Arbitrum keeper without starting the endpoint probes of Arbitrum's fetcher
   const { data: uiFlags, error } = useSWR<UiFlags>(
-    isArbitrumSelected ? null : getSolanaUiFlagsKey(),
-    requestSolanaUiFlags,
+    isArbitrumSelected ? null : getArbitrumUiFlagsKey(),
+    requestArbitrumUiFlags,
     { refreshInterval: CONFIG_UPDATE_INTERVAL, fallbackData }
   );
 

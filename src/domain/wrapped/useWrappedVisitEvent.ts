@@ -1,3 +1,4 @@
+import once from "lodash/once";
 import { useEffect, useRef } from "react";
 
 import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
@@ -20,9 +21,12 @@ export function getWrappedVisitData(location: Pick<Location, "pathname" | "searc
   };
 }
 
+// read on the first render, as the app drops ?ref= and redirects /wrapped before effects run, and kept for the page
+// load, as a network switch mounts the app again
+const getLandingVisit = once(() => getWrappedVisitData(window.location));
+
 export function useWrappedVisitEvent() {
-  // read on the first render: the app drops ?ref= and redirects /wrapped before effects run
-  const visit = useRef(getWrappedVisitData(window.location)).current;
+  const visit = getLandingVisit();
   const { isEnabled } = useWrappedAvailability();
   const isSent = useRef(false);
 

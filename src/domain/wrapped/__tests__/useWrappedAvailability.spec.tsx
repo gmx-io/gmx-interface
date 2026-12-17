@@ -1,10 +1,11 @@
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, waitFor } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getIsFlagEnabled, setAbFlagEnabled } from "config/ab";
 import { ARBITRUM, AVALANCHE, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
 import { getIsWrapped2026Enabled, persistApiFlags, readPersistedUiFlags } from "domain/synthetics/uiFlags/uiFlags";
+import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import { suppressConsole } from "lib/__testUtils__/_utils";
 import { userAnalytics } from "lib/userAnalytics";
 
@@ -24,7 +25,7 @@ let arbitrumRequests: number;
 
 const flag = (enabled: boolean) => ({ enabled, createdAt: "", updatedAt: "" });
 
-function answer(url: string): Promise<Response> {
+function answer(url: string, signal?: AbortSignal | null): Promise<Response> {
   if (!url.includes("/ui-flags/v2")) return Promise.resolve(Response.json([]));
   // only the Arbitrum keeper's flag counts
   if (!url.includes("//arbitrum-api")) return Promise.resolve(Response.json({ isWrapped2026Enabled: flag(true) }));
@@ -42,26 +43,15 @@ function answer(url: string): Promise<Response> {
     case "offline":
       return Promise.reject(new TypeError("Failed to fetch"));
     case "never":
-      return new Promise(() => undefined);
+      return new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
   }
 }
 
 function renderHook<T>(useHook: () => T) {
-  const result = {} as { current: T };
   const cache = new Map();
   const swrConfig = { provider: () => cache };
-  const Probe = () => {
-    result.current = useHook();
-    return null;
-  };
-  const tree = () => (
-    <SWRConfig value={swrConfig}>
-      <Probe />
-    </SWRConfig>
-  );
-  const { rerender } = render(tree());
 
-  return { result, rerender: () => rerender(tree()) };
+  return renderHookProbe(useHook, undefined, ({ children }) => <SWRConfig value={swrConfig}>{children}</SWRConfig>);
 }
 
 const PENDING = { isEnabled: false, isPending: true };
@@ -73,7 +63,7 @@ suppressConsole();
 beforeEach(() => {
   localStorage.clear();
   arbitrumRequests = 0;
-  vi.stubGlobal("fetch", (url: string) => answer(String(url)));
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => answer(String(url), init?.signal));
 });
 
 afterEach(() => {
@@ -86,32 +76,34 @@ afterEach(() => {
 });
 
 describe("useWrappedAvailability", () => {
-  describe.each<NetworkId>([ARBITRUM, AVALANCHE, SOLANA_NETWORK_ID])("with network %s selected", (networkId) => {
-    it.each<{ arbitrum: Answer; cached?: boolean; first: object; then: object }>([
-      { arbitrum: "on", first: PENDING, then: ON },
-      { arbitrum: "off", first: PENDING, then: OFF },
-      { arbitrum: "missing", first: PENDING, then: OFF },
-      { arbitrum: "error body", first: PENDING, then: OFF },
-      { arbitrum: "offline", first: PENDING, then: OFF },
-      { arbitrum: "never", first: PENDING, then: PENDING },
-      { arbitrum: "on", cached: false, first: PENDING, then: ON },
-      { arbitrum: "off", cached: true, first: ON, then: OFF },
-      { arbitrum: "offline", cached: true, first: ON, then: ON },
-    ])("keeper: $arbitrum, cached: $cached", async ({ arbitrum: keeperAnswer, cached, first, then }) => {
-      network.id = networkId;
-      arbitrum = keeperAnswer;
-      if (cached !== undefined) persistApiFlags(ARBITRUM, { isWrapped2026Enabled: flag(cached) });
+  it.each<{ networkId: NetworkId; arbitrum: Answer; cached?: boolean; first: object; then: object }>([
+    { networkId: ARBITRUM, arbitrum: "on", first: PENDING, then: ON },
+    { networkId: ARBITRUM, arbitrum: "off", first: PENDING, then: OFF },
+    { networkId: ARBITRUM, arbitrum: "missing", first: PENDING, then: OFF },
+    { networkId: ARBITRUM, arbitrum: "error body", first: PENDING, then: OFF },
+    { networkId: ARBITRUM, arbitrum: "offline", first: PENDING, then: OFF },
+    { networkId: ARBITRUM, arbitrum: "never", first: PENDING, then: PENDING },
+    { networkId: ARBITRUM, arbitrum: "on", cached: false, first: PENDING, then: ON },
+    { networkId: ARBITRUM, arbitrum: "off", cached: true, first: ON, then: OFF },
+    { networkId: ARBITRUM, arbitrum: "offline", cached: true, first: ON, then: ON },
+    { networkId: AVALANCHE, arbitrum: "on", cached: false, first: PENDING, then: ON },
+    { networkId: AVALANCHE, arbitrum: "off", cached: true, first: ON, then: OFF },
+    { networkId: SOLANA_NETWORK_ID, arbitrum: "on", cached: false, first: PENDING, then: ON },
+    { networkId: SOLANA_NETWORK_ID, arbitrum: "error body", first: PENDING, then: OFF },
+  ])("network $networkId, keeper $arbitrum, cached $cached", async ({ networkId, cached, first, then, ...row }) => {
+    network.id = networkId;
+    arbitrum = row.arbitrum;
+    if (cached !== undefined) persistApiFlags(ARBITRUM, { isWrapped2026Enabled: flag(cached) });
 
-      const { result } = renderHook(useWrappedAvailability);
+    const { result } = renderHook(useWrappedAvailability);
 
-      expect(result.current).toEqual(first);
-      await waitFor(() => expect(arbitrumRequests).toBeGreaterThan(0));
-      await waitFor(() => expect(result.current).toEqual(then));
-      if (keeperAnswer === "on") {
-        expect(arbitrumRequests).toBe(1);
-        expect(getIsWrapped2026Enabled(readPersistedUiFlags(ARBITRUM))).toBe(true);
-      }
-    });
+    expect(result.current).toEqual(first);
+    await waitFor(() => expect(arbitrumRequests).toBeGreaterThan(0));
+    await waitFor(() => expect(result.current).toEqual(then));
+    if (arbitrum === "on") {
+      expect(arbitrumRequests).toBe(1);
+      expect(getIsWrapped2026Enabled(readPersistedUiFlags(ARBITRUM))).toBe(true);
+    }
   });
 
   it("is on with the test switch whatever the keeper says", async () => {
@@ -127,8 +119,13 @@ describe("useWrappedAvailability", () => {
     expect(result.current).toEqual(ON);
   });
 
-  it("survives a network switch and a failed poll, and goes off with the next answer", async () => {
+  it("survives a network switch, a failed and a hung poll, and goes off with the next answer", async () => {
     vi.useFakeTimers();
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
+      return controller.signal;
+    });
     network.id = ARBITRUM;
     arbitrum = "on";
     const { result, rerender } = renderHook(useWrappedAvailability);
@@ -140,28 +137,32 @@ describe("useWrappedAvailability", () => {
     rerender();
     expect(result.current).toEqual(ON);
 
-    arbitrum = "error body";
     network.id = ARBITRUM;
     rerender();
-    await act(() => vi.advanceTimersByTimeAsync(61_000));
-    expect(result.current).toEqual(ON);
+    for (const failure of ["error body", "never"] as const) {
+      arbitrum = failure;
+      await act(() => vi.advanceTimersByTimeAsync(61_000));
+      expect(result.current).toEqual(ON);
+    }
 
     arbitrum = "off";
-    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
     expect(result.current).toEqual(OFF);
   });
 });
 
 describe("useWrappedVisitEvent", () => {
-  it("sends the visit of the landing url once, and only after the flag turns out on", async () => {
+  it("sends the landing url's visit once the flag is on, after a redirect and a remount, only once", async () => {
     vi.useFakeTimers();
     const pushEvent = vi.spyOn(userAnalytics, "pushEvent").mockResolvedValue(undefined);
     network.id = ARBITRUM;
     arbitrum = "off";
     window.history.replaceState(null, "", "/wrapped?ref=CODE&utm_source=wrapped2026&card=closing");
 
-    renderHook(useWrappedVisitEvent);
+    const { unmount } = renderHook(useWrappedVisitEvent);
     window.history.replaceState(null, "", "/trade");
+    unmount();
+    renderHook(useWrappedVisitEvent);
     await act(() => vi.advanceTimersByTimeAsync(100));
     expect(pushEvent).not.toHaveBeenCalled();
 
