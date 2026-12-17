@@ -11,7 +11,7 @@ const PROVIDER_AMOUNT_DECIMALS = 8;
 
 const KOINLY_AMOUNT_COLUMNS = ["Sent Amount", "Received Amount", "Fee Amount"] as const;
 const COINTRACKER_AMOUNT_COLUMNS = ["Received Quantity", "Sent Quantity", "Fee Amount"] as const;
-const COINLEDGER_AMOUNT_COLUMNS = ["Amount Sent", "Amount Received", "Fee Amount"] as const;
+const COINLEDGER_AMOUNT_COLUMNS = ["Amount Sent", "Amount Received", "Fee Amount (Optional)"] as const;
 
 type ProviderResult = {
   csv: string;
@@ -273,17 +273,17 @@ function buildCoinTrackerSwap(row: CsvRow, cashflow: CsvRow): CsvRow {
 function buildCoinLedgerSwap(row: CsvRow, cashflow: CsvRow): CsvRow {
   const result = createCsvRow(COINLEDGER_UNIVERSAL_CSV_HEADERS);
   result["Date (UTC)"] = formatProviderTimestamp(getCsvString(row, "timestamp_utc"), "us");
-  result.Platform = "GMX";
+  result["Platform (Optional)"] = "GMX";
   result["Asset Sent"] = getCashflowCurrency(cashflow, "sent");
   result["Amount Sent"] = getCsvString(cashflow, "sent_amount");
   result["Asset Received"] = getCashflowCurrency(cashflow, "received");
   result["Amount Received"] = getCsvString(cashflow, "received_amount");
   const [swapFee] = getFeeComponents(row).filter((fee) => fee.description === "swap fee");
-  result["Fee Currency"] = swapFee?.currency ?? "";
-  result["Fee Amount"] = swapFee?.amount ?? "";
+  result["Fee Currency (Optional)"] = swapFee?.currency ?? "";
+  result["Fee Amount (Optional)"] = swapFee?.amount ?? "";
   result.Type = "Trade";
-  result.Description = getTransactionDescription(row);
-  result.TxHash = getCsvString(row, "transaction_hash");
+  result["Description (Optional)"] = getTransactionDescription(row);
+  result["TxHash (Optional)"] = getCsvString(row, "transaction_hash");
   return result;
 }
 
@@ -432,12 +432,12 @@ function buildCoinLedgerMarginGainRow({
 }): CsvRow {
   const result = createCsvRow(COINLEDGER_UNIVERSAL_CSV_HEADERS);
   result["Date (UTC)"] = formatProviderTimestamp(timestampUtc, "us");
-  result.Platform = "GMX";
+  result["Platform (Optional)"] = "GMX";
   result[isGain ? "Asset Received" : "Asset Sent"] = currency;
   result[isGain ? "Amount Received" : "Amount Sent"] = absDecimal(amount);
   result.Type = "Margin Gain";
-  result.Description = description;
-  result.TxHash = txHash;
+  result["Description (Optional)"] = description;
+  result["TxHash (Optional)"] = txHash;
   return result;
 }
 

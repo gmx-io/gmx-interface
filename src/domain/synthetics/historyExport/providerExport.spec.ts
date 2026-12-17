@@ -100,7 +100,11 @@ describe("provider exports", () => {
 
   it("writes a CoinLedger position gain as a Universal Margin Gain row on the Received side", () => {
     const result = buildCoinLedgerTradeExport([settledDecrease]);
-    expect(result.csv.split("\r\n")[0]).toBe(COINLEDGER_UNIVERSAL_CSV_HEADERS.join(","));
+    // CoinLedger rejects the file unless the header matches its template text exactly.
+    expect(result.csv.split("\r\n")[0]).toBe(
+      "Date (UTC),Platform (Optional),Asset Sent,Amount Sent,Asset Received,Amount Received," +
+        "Fee Currency (Optional),Fee Amount (Optional),Type,Description (Optional),TxHash (Optional)"
+    );
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({
       Type: "Margin Gain",
