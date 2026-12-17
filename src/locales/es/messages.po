@@ -394,6 +394,10 @@ msgstr "GMX Account no está disponible en {chainName}. Para utilizar GMX Accoun
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount."
 msgstr "Los pools de GMX no pueden completar este tamaño de intercambio y no hay ninguna ruta externa disponible. Intente reducir la cantidad."
 
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
+msgid "Market closed. Take-Profit and Stop-Loss orders execute only after the market reopens. A price gap at the reopen can fill a Stop-Loss at a worse price."
+msgstr "Mercado cerrado. Las órdenes Take-Profit y Stop-Loss solo se ejecutan cuando el mercado vuelve a abrir. Un salto de precio en la reapertura puede ejecutar un Stop-Loss a un precio peor."
+
 #: src/components/Errors/errorToasts.tsx
 msgid "settings"
 msgstr "configuración"
@@ -11943,6 +11947,10 @@ msgstr "Crear Take-Profit"
 msgid "Yes"
 msgstr "Sí"
 
+#: src/components/PositionItem/PositionItem.tsx
+msgid "Off-hours risk parameters apply while the market is closed. This position may be close to liquidation under them."
+msgstr "Mientras el mercado está cerrado, se aplican los parámetros de riesgo fuera de horario. Con estos parámetros, esta posición podría estar cerca de la liquidación."
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Increase size (TWAP)"
 msgstr "Aumentar tamaño (TWAP)"
@@ -15178,10 +15186,6 @@ msgstr "Ideal para usuarios pasivos"
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 msgid "30d performance APY"
 msgstr "APY de rendimiento a 30d"
-
-#: src/components/PositionItem/PositionItem.tsx
-msgid "This position is above liquidation risk, but it may become close to liquidation when the market switches to off-hours risk parameters."
-msgstr "Esta posición está por encima del riesgo de liquidación, pero podría acercarse a la liquidación cuando el mercado cambie a los parámetros de riesgo fuera de horario."
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx

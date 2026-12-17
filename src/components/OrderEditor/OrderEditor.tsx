@@ -1360,9 +1360,11 @@ export function OrderEditor(p: Props) {
           {isMarketClosed && (
             <MarketClosedBanner
               state={
-                isTriggerDecreaseOrderType(p.order.orderType) || isStopIncreaseOrderType(p.order.orderType)
-                  ? "stopWaits"
-                  : "limitWaits"
+                isTriggerDecreaseOrderType(p.order.orderType)
+                  ? "tpslWaits"
+                  : isStopIncreaseOrderType(p.order.orderType)
+                    ? "stopWaits"
+                    : "limitWaits"
               }
             />
           )}

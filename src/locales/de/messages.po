@@ -394,6 +394,10 @@ msgstr "GMX Account ist auf {chainName} nicht verfügbar. Wechseln Sie zu Arbitr
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount."
 msgstr "Die GMX-Pools können diese Tauschgröße nicht bedienen, und es ist keine externe Route verfügbar. Versuchen Sie, den Betrag zu reduzieren."
 
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
+msgid "Market closed. Take-Profit and Stop-Loss orders execute only after the market reopens. A price gap at the reopen can fill a Stop-Loss at a worse price."
+msgstr "Markt geschlossen. Take-Profit- und Stop-Loss-Orders werden erst ausgeführt, wenn der Markt wieder öffnet. Eine Preislücke bei der Wiedereröffnung kann eine Stop-Loss-Order zu einem schlechteren Preis ausführen."
+
 #: src/components/Errors/errorToasts.tsx
 msgid "settings"
 msgstr "Einstellungen"
@@ -11943,6 +11947,10 @@ msgstr "Take-Profit erstellen"
 msgid "Yes"
 msgstr "Ja"
 
+#: src/components/PositionItem/PositionItem.tsx
+msgid "Off-hours risk parameters apply while the market is closed. This position may be close to liquidation under them."
+msgstr "Solange der Markt geschlossen ist, gelten die Risikoparameter außerhalb der Handelszeiten. Mit diesen Parametern könnte diese Position nahe an der Liquidation liegen."
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Increase size (TWAP)"
 msgstr "Größe erhöhen (TWAP)"
@@ -15178,10 +15186,6 @@ msgstr "Ideal für passive Nutzer"
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 msgid "30d performance APY"
 msgstr "30-Tage-Performance-APY"
-
-#: src/components/PositionItem/PositionItem.tsx
-msgid "This position is above liquidation risk, but it may become close to liquidation when the market switches to off-hours risk parameters."
-msgstr "Diese Position liegt über dem Liquidationsrisiko, könnte aber nahe an die Liquidation geraten, wenn der Markt auf die Risikoparameter außerhalb der Handelszeiten umschaltet."
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx

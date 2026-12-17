@@ -394,6 +394,10 @@ msgstr "GMX Account 在 {chainName} 上不可用。如需使用 GMX Account，�
 msgid "GMX pools can't fill this swap size, and no external route is available. Try reducing the amount."
 msgstr "GMX 池无法完成此规模的兑换，且没有可用的外部路由。请尝试减少金额。"
 
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
+msgid "Market closed. Take-Profit and Stop-Loss orders execute only after the market reopens. A price gap at the reopen can fill a Stop-Loss at a worse price."
+msgstr "市场已休市。止盈和止损订单仅在市场重新开放后执行。重新开放时的价格跳空可能导致止损单以更差的价格成交。"
+
 #: src/components/Errors/errorToasts.tsx
 msgid "settings"
 msgstr "设置"
@@ -11943,6 +11947,10 @@ msgstr "创建止盈"
 msgid "Yes"
 msgstr "是"
 
+#: src/components/PositionItem/PositionItem.tsx
+msgid "Off-hours risk parameters apply while the market is closed. This position may be close to liquidation under them."
+msgstr "市场休市期间适用非交易时段风险参数。在这些参数下，该仓位可能接近清算。"
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Increase size (TWAP)"
 msgstr "增加规模 (TWAP)"
@@ -15178,10 +15186,6 @@ msgstr "非常适合被动用户"
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 msgid "30d performance APY"
 msgstr "30天绩效 APY"
-
-#: src/components/PositionItem/PositionItem.tsx
-msgid "This position is above liquidation risk, but it may become close to liquidation when the market switches to off-hours risk parameters."
-msgstr "该仓位未面临清算风险，但当市场切换至非交易时段风险参数时，可能会接近清算。"
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx

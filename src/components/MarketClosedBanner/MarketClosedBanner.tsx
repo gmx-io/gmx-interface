@@ -32,15 +32,22 @@ export function MarketClosedBanner({ state, onSwitchToLimit }: Props) {
 
   return (
     <AlertInfoCard type="warning" hideClose>
-      {state === "limitWaits" ? (
+      {state === "limitWaits" && (
         <Trans>
           Market closed. This order executes only after the market reopens. The reopen price may differ from the last
           price.
         </Trans>
-      ) : (
+      )}
+      {state === "stopWaits" && (
         <Trans>
           Market closed. This order executes only after the market reopens. A price gap at the reopen can fill a Stop
           Market or Stop-Loss at a worse price.
+        </Trans>
+      )}
+      {state === "tpslWaits" && (
+        <Trans>
+          Market closed. Take-Profit and Stop-Loss orders execute only after the market reopens. A price gap at the
+          reopen can fill a Stop-Loss at a worse price.
         </Trans>
       )}
     </AlertInfoCard>

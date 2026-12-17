@@ -498,8 +498,8 @@ export function PositionItem(p: Props) {
             <TooltipText>
               {isMarketClosed ? (
                 <Trans>
-                  This position is above liquidation risk, but it may become close to liquidation when the market
-                  switches to off-hours risk parameters.
+                  Off-hours risk parameters apply while the market is closed. This position may be close to liquidation
+                  under them.
                 </Trans>
               ) : (
                 <Trans>
