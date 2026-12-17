@@ -3,7 +3,7 @@ import useSWR from "swr";
 
 import { getIsUsdgToken } from "config/usdgPools";
 import { isDecreaseOrderType } from "domain/synthetics/orders";
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 import { isPositionTradeAction, TradeActionType, type TradeAction } from "sdk/utils/tradeHistory/types";
 
 import { fetchSwapLegs, getSwapLegId, type LifecycleSwapLeg } from "./useLifecycleSettlement";
@@ -44,12 +44,12 @@ export function useUsdgPartialCloseSwapLegs(
     [chainId, tradeActions]
   );
 
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
 
   const { data } = useSWR(
     client && swapInfoIds.length > 0 ? ["usdgPartialCloseSwapLegs", chainId, swapInfoIds.join(",")] : null,
     async () => {
-      const swapLegs = await fetchSwapLegs(client!, swapInfoIds);
+      const swapLegs = await fetchSwapLegs(client!, chainId, swapInfoIds);
 
       return Object.fromEntries(swapLegs.map((leg) => [getSwapLegId(leg.orderKey, leg.marketAddress), leg]));
     },

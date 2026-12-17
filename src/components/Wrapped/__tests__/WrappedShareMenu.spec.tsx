@@ -24,7 +24,10 @@ const ownedCode = { data: { affiliateStats: [], referralCodes: [{ code: encodeRe
 const mocks = vi.hoisted(() => ({ savedImages: [] as Blob[], queryCodes: (): Promise<unknown> => Promise.resolve() }));
 
 vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: ARBITRUM }) }));
-vi.mock("lib/indexers/clients", () => ({ getReferralsGraphClient: () => ({ query: () => mocks.queryCodes() }) }));
+vi.mock("lib/indexers/clients", () => ({
+  getEvmEnvioGraphClient: () => ({ query: () => mocks.queryCodes() }),
+  REFERRAL_SUPPORTED_CHAIN_IDS: [42161],
+}));
 vi.mock("lib/multicall/useMulticall", () => ({ useMulticall: () => ({ data: undefined, isLoading: false }) }));
 // the "image" is the text on the card, so a test can read what was saved
 vi.mock("lib/copyElementAsImage", () => ({

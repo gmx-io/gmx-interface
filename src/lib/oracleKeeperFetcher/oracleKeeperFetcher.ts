@@ -18,14 +18,9 @@ import { OracleKeeperFallbackTracker } from "./OracleFallbackTracker";
 import {
   ApiMarket,
   ApiMarketState,
-  ApyInfo,
-  ApyPeriod,
   BatchReportBody,
   DayPriceCandle,
   OracleFetcher,
-  PerformanceAnnualizedResponse,
-  PerformancePeriod,
-  PerformanceSnapshotsResponse,
   RawIncentivesStats,
   TickersResponse,
 } from "./types";
@@ -41,10 +36,6 @@ function parseOracleCandle(rawCandle: number[]): Bar {
     low,
     close,
   };
-}
-
-function validatePerformanceResponse(data: unknown, response: Response) {
-  if (!response.ok || !Array.isArray(data)) return new Error("Invalid performance response");
 }
 
 function validateUiFlagsResponse(_data: unknown, response: Response) {
@@ -280,10 +271,6 @@ export class OracleKeeperFetcher implements OracleFetcher {
     return this.post({ path: "/report/ui/batch_report", body, keepalive: opts?.keepalive });
   }
 
-  fetchApys(period: ApyPeriod): Promise<ApyInfo> {
-    return this.request("/apy", { query: { period } });
-  }
-
   async fetchOracleCandles(tokenSymbol: string, period: string, limit: number): Promise<FromNewToOldArray<Bar>> {
     tokenSymbol = getNormalizedTokenSymbol(tokenSymbol);
 
@@ -304,20 +291,6 @@ export class OracleKeeperFetcher implements OracleFetcher {
     return this.request("/ui/min_version", { query: { client_version: currentVersion, active } }).then(
       (res) => res.version
     );
-  }
-
-  fetchPerformanceAnnualized(period: PerformancePeriod, address?: string): Promise<PerformanceAnnualizedResponse> {
-    return this.request("/performance/annualized", {
-      query: { period, address },
-      validate: validatePerformanceResponse,
-    });
-  }
-
-  fetchPerformanceSnapshots(period: PerformancePeriod, address?: string): Promise<PerformanceSnapshotsResponse> {
-    return this.request("/performance/snapshots", {
-      query: { period, address },
-      validate: validatePerformanceResponse,
-    });
   }
 
   fetchUiFlags(): Promise<Record<string, UiFlag>> {

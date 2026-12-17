@@ -2,6 +2,8 @@ import { useCallback } from "react";
 
 import { isSolanaNetwork } from "config/chains";
 import { getNetworkFeatures } from "config/features";
+import { selectOrdersInfoData, selectOrdersInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -15,11 +17,12 @@ import type { OrderInfo } from "sdk/utils/orders/types";
 
 import { useEvmOrderTxnSenderContext } from "./EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent } from "./orderBatch";
+import { fetchOrphanedTriggerOrdersToCancel } from "./orphanedTriggerOrders";
 import { buildCancelOrdersBatch } from "./positionOrderBatches";
 import { useOrderTxnSender } from "./useOrderTxnSender";
 
 export function useSendCancelOrdersTxn() {
-  const { networkId, srcChainId } = useChainId();
+  const { chainId, networkId, srcChainId } = useChainId();
   const { express: supportsExpress } = getNetworkFeatures(networkId);
   const isEvmNetwork = !isSolanaNetwork(networkId);
   const evmSender = useEvmOrderTxnSenderContext();
@@ -27,6 +30,8 @@ export function useSendCancelOrdersTxn() {
   const provider = evmSender?.provider;
   const sender = useOrderTxnSender();
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
+  const ordersInfoData = useSelector(selectOrdersInfoData);
+  const ordersInfoError = useSelector(selectOrdersInfoError);
 
   return useCallback(
     async ({
@@ -44,27 +49,35 @@ export function useSendCancelOrdersTxn() {
     }) => {
       if (!orders.length) return undefined;
 
-      const orderBatch = buildCancelOrdersBatch({
-        orders,
-        isEvm:
-          isEvmNetwork && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol"),
-      });
-      if (orderBatch.evmTxnParams && blockOutdatedEvmUi) {
+      const isEvm =
+        isEvmNetwork && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol");
+      if (isEvm && blockOutdatedEvmUi) {
         helperToast.error(getPageOutdatedError());
         return undefined;
       }
       // EVM dismissed a single-row selection in finally, even after rejection or a missing signer.
       // A Solana status check, refusal or failure must not dismiss it or imply that an order was sent.
-      let deselect = Boolean(orderBatch.evmTxnParams);
+      let deselect = isEvm;
       try {
-        if (orderBatch.evmTxnParams && (!signer || !provider)) return undefined;
+        if (isEvm && (!signer || !provider)) return undefined;
+        const ordersToCancel = isEvm
+          ? [
+              ...orders,
+              ...(await fetchOrphanedTriggerOrdersToCancel({
+                chainId,
+                cancelledOrders: orders,
+                ordersInfoData: ordersInfoError ? undefined : ordersInfoData,
+              })),
+            ]
+          : orders;
+        const orderBatch = buildCancelOrdersBatch({ orders: ordersToCancel, isEvm });
         const estimate =
           orderBatch.evmTxnParams && signer && provider && supportsExpress
             ? await estimateOrdersActionExpressParams({
                 signer,
                 provider,
                 batchParams: orderBatch.evmTxnParams,
-                orders,
+                orders: ordersToCancel,
               })
             : undefined;
         const isGmxAccount = estimate?.isGmxAccount ?? srcChainId !== undefined;
@@ -96,6 +109,17 @@ export function useSendCancelOrdersTxn() {
         if (deselect) onDeselect?.();
       }
     },
-    [estimateOrdersActionExpressParams, provider, sender, signer, srcChainId, supportsExpress, isEvmNetwork]
+    [
+      chainId,
+      ordersInfoData,
+      ordersInfoError,
+      estimateOrdersActionExpressParams,
+      provider,
+      sender,
+      signer,
+      srcChainId,
+      supportsExpress,
+      isEvmNetwork,
+    ]
   );
 }

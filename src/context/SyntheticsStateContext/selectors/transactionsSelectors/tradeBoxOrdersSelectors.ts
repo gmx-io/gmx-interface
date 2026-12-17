@@ -3,6 +3,7 @@ import { t } from "@lingui/macro";
 import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { buildTradeboxIncreaseParams, buildTradeboxTriggerParams } from "domain/synthetics/orders/tradeboxOrderBatch";
+import { getAutoCancelOrdersCount } from "sdk/utils/orders";
 import { OrderType } from "sdk/utils/orders/types";
 import {
   buildDecreaseOrderPayload,
@@ -231,7 +232,7 @@ const selectTradeboxDecreaseOrderParams = createSelector((q) => {
     !isTwap &&
     q(selectIsAutoCancelTPSLEnabled) &&
     Number(q(selectMaxAutoCancelOrders) ?? 0n) >
-      q(makeSelectOrdersByPositionKey(q(selectTradeboxSelectedPositionKey))).filter((order) => order.autoCancel).length;
+      getAutoCancelOrdersCount(q(makeSelectOrdersByPositionKey(q(selectTradeboxSelectedPositionKey))));
   const params = buildTradeboxTriggerParams({
     commonParams,
     marketAddress: marketInfo.marketTokenAddress,

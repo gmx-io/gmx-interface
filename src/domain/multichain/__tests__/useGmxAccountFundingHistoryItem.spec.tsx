@@ -112,6 +112,7 @@ describe("useGmxAccountFundingHistoryItem", () => {
 
     expect(result.current).toEqual({ transfer: historyItem, isLoading: false, error: undefined });
     expect(mocks.graphqlFetcher).toHaveBeenCalledWith(expect.any(String), expect.any(String), {
+      chainId: CHAIN_ID,
       account: ACCOUNT,
       guid: GUID,
     });
