@@ -426,6 +426,8 @@ export type AffiliateCodesState = {
   success: boolean;
 };
 
+type AffiliateCodesLookup = AffiliateCodesState & { isLoading: boolean; isError: boolean };
+
 // affiliates are stored lowercase, code owners in either spelling
 const AFFILIATE_CODES_QUERY = gql`
   query userReferralCodes($chainId: Int!, $account: String!, $accountSpellings: [String!]!) {
@@ -447,17 +449,25 @@ const AFFILIATE_CODES_QUERY = gql`
 `;
 
 export function useAffiliateCodes(chainId: ContractsChainId, account: string | undefined, enabled = true) {
-  const [affiliateCodes, setAffiliateCodes] = useState<AffiliateCodesState>({ code: null, success: false });
+  const [affiliateCodes, setAffiliateCodes] = useState<AffiliateCodesLookup>({
+    code: null,
+    success: false,
+    isLoading: Boolean(account) && enabled,
+    isError: false,
+  });
 
   useEffect(() => {
-    setAffiliateCodes({ code: null, success: false });
-
     // while Solana is selected the account is a Solana address
-    if (!chainId || !account || !enabled || !isAddress(account, { strict: false })) return;
-
+    const isEvmAccount = account !== undefined && isAddress(account, { strict: false });
     // referral codes are only looked up on the chains the referrals subgraph covered
-    const client = REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId) ? getEvmEnvioGraphClient(chainId) : null;
-    if (!client) return;
+    const client =
+      enabled && isEvmAccount && REFERRAL_SUPPORTED_CHAIN_IDS.includes(chainId)
+        ? getEvmEnvioGraphClient(chainId)
+        : undefined;
+
+    setAffiliateCodes({ code: null, success: false, isLoading: Boolean(client), isError: false });
+
+    if (!client || !account) return;
 
     let cancelled = false;
 
@@ -481,11 +491,16 @@ export function useAffiliateCodes(chainId: ContractsChainId, account: string | u
         )?.referralCode;
         const code = highestVolumeOwnedCode ?? ownedCodes[0];
 
-        setAffiliateCodes({ code: code ? decodeReferralCode(code) : null, success: true });
+        setAffiliateCodes({
+          code: code ? decodeReferralCode(code) : null,
+          success: true,
+          isLoading: false,
+          isError: false,
+        });
       })
       .catch(() => {
         if (!cancelled) {
-          setAffiliateCodes({ code: null, success: false });
+          setAffiliateCodes({ code: null, success: false, isLoading: false, isError: true });
         }
       });
 
