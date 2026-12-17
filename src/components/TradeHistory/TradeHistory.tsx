@@ -301,7 +301,7 @@ export function TradeHistory(p: Props) {
           </colgroup>
           <thead>
             <TableTheadTr>
-              <TableTh className="w-[240px]">
+              <TableTh className="w-[268px]">
                 <ActionFilter value={actionFilter} onChange={setActionFilter} />
               </TableTh>
               <TableTh className="w-[16%]">
