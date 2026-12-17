@@ -11947,10 +11947,6 @@ msgstr "Создание тейк-профита"
 msgid "Yes"
 msgstr "Да"
 
-#: src/components/PositionItem/PositionItem.tsx
-msgid "Off-hours risk parameters apply while the market is closed. This position may be close to liquidation under them."
-msgstr "Пока рынок закрыт, действуют параметры риска нерабочих часов. С этими параметрами позиция может быть близка к ликвидации."
-
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Increase size (TWAP)"
 msgstr "Увеличить размер (TWAP)"
@@ -15186,6 +15182,10 @@ msgstr "Отлично подходит для пассивных пользов
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 msgid "30d performance APY"
 msgstr "APY доходности за 30д"
+
+#: src/components/PositionItem/PositionItem.tsx
+msgid "This position is above liquidation risk, but it may become close to liquidation when the market switches to off-hours risk parameters."
+msgstr "Эта позиция вне зоны риска ликвидации, но она может приблизиться к ликвидации, когда рынок переключится на параметры риска нерабочих часов."
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 #: src/components/ShareModal/ShareCardActionButtons.tsx
