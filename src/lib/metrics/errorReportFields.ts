@@ -135,6 +135,7 @@ function getErrorKind(event: string, data: ReportedErrorData): ErrorKind {
     event === "viemWsClient.error" ||
     // viem wraps a failed RPC call, so its details may read like a network failure
     name === "HttpRequestError" ||
+    name === "MulticallBatchError" ||
     RPC_MESSAGE_REGEX.test(detail)
   ) {
     return "rpc";
