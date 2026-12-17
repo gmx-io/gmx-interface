@@ -1,6 +1,6 @@
 import { SettlementChainId, SourceChainId } from "config/chains";
-import { extractRelayTaskError } from "context/SyntheticsEvents/utils";
 import { BridgeOutParams } from "domain/multichain/types";
+import { waitForRelayTxnSuccess } from "domain/multichain/waitForRelayTxn";
 import { ExpressTxnParams } from "domain/synthetics/express";
 import { sendExpressTransaction } from "lib/transactions";
 import { ISigner } from "lib/transactions/iSigner";
@@ -40,16 +40,10 @@ export async function createBridgeOutTxn({
     relayerFeeAmount,
   });
 
-  const { wait } = await sendExpressTransaction({
+  const txn = await sendExpressTransaction({
     chainId,
     txnData,
   });
 
-  const txResult = await wait();
-
-  if (txResult.status === "failed") {
-    throw txResult.relayStatus
-      ? extractRelayTaskError(txResult.relayStatus)
-      : new Error("Withdrawal transaction failed");
-  }
+  await waitForRelayTxnSuccess(txn);
 }

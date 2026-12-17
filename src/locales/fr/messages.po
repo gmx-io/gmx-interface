@@ -11568,6 +11568,10 @@ msgstr "{0, plural, one {{removedCount} sur # session supprimée} other {{remove
 msgid "Metrics debug"
 msgstr "Débogage des métriques"
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "Statut de la transaction inconnu. Vérifiez votre solde avant de réessayer."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "Les frais dépassent le montant"
@@ -11901,6 +11905,7 @@ msgstr "Demande de vente envoyée"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "{tokenSymbol} insuffisant dans votre portefeuille pour le gas."
 

@@ -2,8 +2,10 @@ import { encodeErrorResult, zeroAddress, zeroHash } from "viem";
 import { expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOURCE_BASE_MAINNET } from "config/chains";
+import { toastCustomOrStargateError } from "domain/multichain/toastCustomOrStargateError";
 import type { ExpressTxnParams } from "domain/synthetics/express";
 import { parseError } from "lib/errors";
+import { helperToast } from "lib/helperToast";
 import { sendExpressTransaction } from "lib/transactions";
 import type { ISigner } from "lib/transactions/iSigner";
 import { abis } from "sdk/abis";
@@ -18,6 +20,8 @@ vi.mock("lib/transactions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   sendExpressTransaction: vi.fn(),
 }));
+
+vi.mock("lib/helperToast", () => ({ helperToast: { error: vi.fn(), info: vi.fn() } }));
 
 const ACCOUNT = "0xD2A54e7AFC36f6D09627c7c9ABdd033Ac3800613";
 const WETH = getWrappedToken(ARBITRUM).address;
@@ -132,4 +136,21 @@ it("rejects with the relay's revert when the relay refuses a signed withdrawal T
   const error = await bridgeOutGm().catch((e) => e);
 
   expect(parseError(error)?.contractError).toBe("InsufficientMultichainBalance");
+});
+
+it("says the outcome is unknown instead of failed when the relay gives no final answer TRD-401", async () => {
+  vi.mocked(sendExpressTransaction).mockResolvedValue({
+    taskId: "task",
+    wait: async () => {
+      throw new Error("Relay task task did not resolve: pending");
+    },
+  });
+
+  const error = await bridgeOutGm().catch((e) => e);
+  toastCustomOrStargateError(ARBITRUM, error, { defaultMessage: "Withdrawal failed" });
+
+  expect(helperToast.error).not.toHaveBeenCalled();
+  expect(helperToast.info).toHaveBeenCalledWith("Transaction status unknown. Check your balance before retrying.", {
+    autoClose: false,
+  });
 });

@@ -21,6 +21,8 @@ import {
 } from "components/Errors/errorToasts";
 import { getContractErrorToastContent } from "components/Errors/getContractErrorToastContent";
 
+import { getRelayOutcomeUnknownMessage, RelayOutcomeUnknownError } from "./waitForRelayTxn";
+
 export function toastCustomOrStargateError(
   chainId: AnyChainId,
   error: Error,
@@ -34,6 +36,11 @@ export function toastCustomOrStargateError(
     expressTxn?: ExpressTxnErrorContext;
   }
 ) {
+  if (error instanceof RelayOutcomeUnknownError) {
+    helperToast.info(getRelayOutcomeUnknownMessage(), { autoClose: false });
+    return error;
+  }
+
   let prettyErrorName = error.name;
   let prettyErrorMessage = error.message;
 

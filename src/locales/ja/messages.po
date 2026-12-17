@@ -11568,6 +11568,10 @@ msgstr "{0, plural, one {#件中{removedCount}件のセッションを削除し�
 msgid "Metrics debug"
 msgstr "メトリクスデバッグ"
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "トランザクションのステータスが不明です。再試行する前に残高を確認してください。"
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "手数料が金額を超過"
@@ -11901,6 +11905,7 @@ msgstr "売却リクエストが送信されました"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "Gas用の{tokenSymbol}がウォレットに不足しています。"
 

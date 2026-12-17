@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   relay: vi.fn(),
   quote: vi.fn(),
   errorToast: vi.fn(),
+  infoToast: vi.fn(),
   errorMetric: vi.fn(),
   providerCall: vi.fn(),
 }));
@@ -153,7 +154,7 @@ vi.mock("lib/chains/getMultipleWalletExtensionsChainError", () => ({
 }));
 vi.mock("lib/useHasOutdatedUi", () => ({ useHasOutdatedUi: () => false }));
 vi.mock("lib/helperToast", () => ({
-  helperToast: { error: state.errorToast, success: () => undefined, info: () => undefined },
+  helperToast: { error: state.errorToast, success: () => undefined, info: state.infoToast },
 }));
 vi.mock("lib/metrics", () => ({
   initMultichainWithdrawalMetricData: () => ({ metricId: "withdrawal" }),
@@ -231,6 +232,7 @@ function mountWithdrawal(destination: number) {
   state.signing = undefined;
   state.chainCheck = undefined;
   state.errorToast.mockClear();
+  state.infoToast.mockClear();
   state.errorMetric.mockClear();
   state.providerCall.mockReset().mockResolvedValue("0x");
   state.tokens = Object.fromEntries(
@@ -508,6 +510,28 @@ describe("WithdrawalView", () => {
       cleanup();
       state.notify = () => undefined;
     }
+  });
+
+  it("says the outcome is unknown instead of failed when the relay gives no final answer TRD-401", async () => {
+    vi.useFakeTimers();
+    const view = mountWithdrawal(SOURCE_BSC_MAINNET);
+    await act(async () => vi.advanceTimersByTimeAsync(150));
+    state.relay.mockResolvedValueOnce({
+      wait: async () => {
+        throw new Error("Relay task task did not resolve: pending");
+      },
+    });
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: "Withdraw", exact: true }));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+
+    expect(state.errorToast).not.toHaveBeenCalled();
+    expect(state.infoToast).toHaveBeenCalledWith("Transaction status unknown. Check your balance before retrying.", {
+      autoClose: false,
+    });
+    cleanup();
+    state.notify = () => undefined;
   });
 
   it("blocks the withdrawal once the destination Stargate pool is paused TRD-168", async () => {

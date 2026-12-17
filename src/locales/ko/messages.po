@@ -11568,6 +11568,10 @@ msgstr "{0, plural, one {세션 #개 중 {removedCount}개 제거됨} other {세
 msgid "Metrics debug"
 msgstr "메트릭 디버그"
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "트랜잭션 상태를 알 수 없습니다. 다시 시도하기 전에 잔액을 확인하십시오."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "수수료가 금액 초과"
@@ -11901,6 +11905,7 @@ msgstr "판매 요청이 전송되었습니다"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "지갑에 Gas용 {tokenSymbol}이(가) 부족합니다."
 

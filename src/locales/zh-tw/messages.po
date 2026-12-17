@@ -11568,6 +11568,10 @@ msgstr "{0, plural, one {# 個工作階段中已移除 {removedCount} 個} other
 msgid "Metrics debug"
 msgstr "指標除錯"
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "交易狀態未知。請在重試前檢查您的餘額。"
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "手續費超過金額"
@@ -11901,6 +11905,7 @@ msgstr "賣出請求已發送"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
+#: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 msgid "Insufficient {tokenSymbol} in your wallet for gas."
 msgstr "您錢包中用於 Gas 的 {tokenSymbol} 不足。"
 

@@ -66,6 +66,7 @@ import { useMultichainQuoteFeeUsd } from "domain/multichain/useMultichainQuoteFe
 import { useQuoteOft, useQuoteOftProbe } from "domain/multichain/useQuoteOft";
 import { useQuoteOftLimits } from "domain/multichain/useQuoteOftLimits";
 import { useQuoteSendNativeFee } from "domain/multichain/useQuoteSend";
+import { type RelayOutcomeUnknownError, waitForRelayTxn } from "domain/multichain/waitForRelayTxn";
 import { callRelayTransaction } from "domain/synthetics/express/callRelayTransaction";
 import { buildAndSignBridgeOutTxn } from "domain/synthetics/express/expressOrderUtils";
 import { ExpressTransactionBuilder, ExpressTxnParams, RawRelayParamsPayload } from "domain/synthetics/express/types";
@@ -512,7 +513,14 @@ function useWithdrawViewTransactions({
 
         setIsVisibleOrView("transferHistory");
 
-        const txResult = await receipt.wait();
+        const txResult = await waitForRelayTxn(receipt).catch((error: RelayOutcomeUnknownError) => {
+          toastCustomOrStargateError(chainId, error);
+          sendTxnErrorMetric(metricData.metricId, error, "unknown");
+        });
+
+        if (!txResult) {
+          return;
+        }
 
         if (txResult.status === "success") {
           sendTxnSentMetric(metricData.metricId);
