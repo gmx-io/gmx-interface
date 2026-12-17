@@ -30,6 +30,7 @@ export type TradeHistoryActionFilter = {
   orderType?: OrderType[];
   isDepositOrWithdraw?: boolean;
   isTwap?: boolean;
+  isAutoDeleveraging?: boolean;
 };
 
 export type TradeHistoryResult = {

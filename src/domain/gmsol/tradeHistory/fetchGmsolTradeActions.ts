@@ -18,6 +18,7 @@ import type { GmsolPositionLifecycle } from "./gmsolPositionLifecycle";
 const PAGE_SIZE = 100;
 
 const POSITION_ORDER_TYPES = {
+  AutoDeleveraging: OrderType.MarketDecrease,
   Liquidation: OrderType.Liquidation,
   MarketIncrease: OrderType.MarketIncrease,
   MarketDecrease: OrderType.MarketDecrease,
@@ -27,7 +28,7 @@ const POSITION_ORDER_TYPES = {
   StopIncrease: OrderType.StopIncrease,
 };
 
-type GmsolOrderKind = keyof typeof POSITION_ORDER_TYPES | "AutoDeleveraging" | "MarketSwap" | "LimitSwap";
+type GmsolOrderKind = keyof typeof POSITION_ORDER_TYPES | "MarketSwap" | "LimitSwap";
 
 type GmsolTradeEvent = {
   id: string;
@@ -107,6 +108,7 @@ function toTradeAction(
   if (!orderType || !marketInfo) return undefined;
 
   const { isLong, isLongCollateral, isIncrease } = decodeTradeEventFlags(event.flags);
+  const isAutoDeleveraging = orderKind === "AutoDeleveraging";
   const isLiquidation = orderKind === "Liquidation";
   const collateralToken = isLongCollateral ? marketInfo.longToken : marketInfo.shortToken;
   const indexToken = marketInfo.indexToken;
@@ -116,6 +118,7 @@ function toTradeAction(
   const signedSizeDeltaTokens = BigInt(event.afterSizeInTokens) - BigInt(event.beforeSizeInTokens);
   const collateralDeltaAmount = BigInt(event.afterCollateralAmount) - BigInt(event.beforeCollateralAmount);
   if ((isIncrease && signedSizeDeltaUsd < 0n) || (!isIncrease && signedSizeDeltaUsd > 0n)) return undefined;
+  if (isAutoDeleveraging && signedSizeDeltaUsd >= 0n) return undefined;
   if (signedSizeDeltaUsd === 0n) {
     const isMarginAdjustment = isIncrease
       ? orderType === OrderType.MarketIncrease && collateralDeltaAmount > 0n
@@ -176,6 +179,7 @@ function toTradeAction(
     pnlUsd: basePnlUsd,
     basePnlUsd,
     orderType,
+    isAutoDeleveraging: isAutoDeleveraging || undefined,
     orderKey: event.order,
     isLong,
     shouldUnwrapNativeToken: false,
@@ -343,7 +347,7 @@ export async function fetchGmsolTradeActions({
         const transactionHashes = new Map(instructionRelations?.map(({ innerId, txHash }) => [innerId, txHash]));
         for (const event of pageEvents) {
           const orderKind = orderKinds.get(event.order);
-          if (!orderKind || orderKind === "AutoDeleveraging" || !marketsInfoData[event.marketToken]) {
+          if (!orderKind || !marketsInfoData[event.marketToken]) {
             isPartial = true;
             continue;
           }
@@ -352,6 +356,8 @@ export async function fetchGmsolTradeActions({
             if (action) {
               if (positionLifecycle) action.positionLifecycleId = positionLifecycle.openingId;
               actionsById.set(event.id, action);
+            } else if (orderKind === "AutoDeleveraging") {
+              isPartial = true;
             }
           } catch (error) {
             if (!(error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError))
@@ -412,12 +418,14 @@ function matchesActionFilter(action: TradeAction, filters: TradeHistoryActionFil
     action.type === "position" &&
     (action.orderType === OrderType.MarketIncrease || action.orderType === OrderType.MarketDecrease);
   const isMarginAdjustment = isMarketPositionAction && action.sizeDeltaUsd === 0n;
+  const isAutoDeleveraging = action.type === "position" && Boolean(action.isAutoDeleveraging);
 
   return filters.some(
     (filter) =>
       (!filter.eventName || filter.eventName === action.eventName) &&
       Boolean(filter.orderType?.includes(action.orderType)) &&
       Boolean(filter.isTwap) === Boolean(action.twapParams) &&
+      Boolean(filter.isAutoDeleveraging) === isAutoDeleveraging &&
       (!isMarketPositionAction || Boolean(filter.isDepositOrWithdraw) === isMarginAdjustment)
   );
 }

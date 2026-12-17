@@ -487,7 +487,11 @@ export const formatPositionMessage = (
   } else if (ot === OrderType.MarketDecrease && ev === TradeActionType.OrderCancelled) {
     result = getCancelledMarketOrderResult("Withdraw-OrderCancelled");
   } else if (ot === OrderType.MarketDecrease && ev === TradeActionType.OrderExecuted) {
-    const customAction = sizeDeltaUsd > 0 ? action : i18n._(actionTextMap["Withdraw-OrderExecuted"]!);
+    const customAction = tradeAction.isAutoDeleveraging
+      ? t`Auto-Deleveraging`
+      : sizeDeltaUsd > 0
+        ? action
+        : i18n._(actionTextMap["Withdraw-OrderExecuted"]!);
     const customSize = sizeDeltaUsd > 0 ? sizeDeltaText : formattedCollateralDelta;
 
     result = {

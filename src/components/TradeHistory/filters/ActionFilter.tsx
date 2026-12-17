@@ -15,6 +15,7 @@ import { actionTextMap, getActionTitle } from "../keys";
 type Item = {
   orderType: OrderType[];
   isTwap?: boolean;
+  isAutoDeleveraging?: boolean;
   isDepositOrWithdraw?: boolean;
   text?: MessageDescriptor;
   eventName: TradeActionType;
@@ -39,6 +40,12 @@ const GROUPS: Groups = [
       {
         orderType: [OrderType.MarketDecrease],
         eventName: TradeActionType.OrderExecuted,
+      },
+      {
+        orderType: [OrderType.MarketDecrease],
+        eventName: TradeActionType.OrderExecuted,
+        isAutoDeleveraging: true,
+        text: msg`Auto-Deleveraging`,
       },
       {
         orderType: [OrderType.MarketIncrease],
@@ -208,6 +215,7 @@ type Props = {
     eventName: TradeActionType;
     isDepositOrWithdraw: boolean;
     isTwap: boolean;
+    isAutoDeleveraging?: boolean;
   }[];
   onChange: (
     value: {
@@ -215,6 +223,7 @@ type Props = {
       eventName: TradeActionType;
       isDepositOrWithdraw: boolean;
       isTwap: boolean;
+      isAutoDeleveraging?: boolean;
     }[]
   ) => void;
 };
@@ -231,7 +240,7 @@ export function ActionFilter({ value, onChange, executedOnly = false }: Props) {
           .filter((item) =>
             executedOnly
               ? item.eventName === TradeActionType.OrderExecuted && !item.isTwap
-              : !item.debug || showDebugValues
+              : !item.isAutoDeleveraging && (!item.debug || showDebugValues)
           )
           .map((item) => {
             return {
@@ -240,6 +249,7 @@ export function ActionFilter({ value, onChange, executedOnly = false }: Props) {
                 eventName: item.eventName,
                 isDepositOrWithdraw: Boolean(item.isDepositOrWithdraw),
                 isTwap: Boolean(item.isTwap),
+                ...(item.isAutoDeleveraging ? { isAutoDeleveraging: true } : {}),
               },
               text: item.text
                 ? _(item.text)

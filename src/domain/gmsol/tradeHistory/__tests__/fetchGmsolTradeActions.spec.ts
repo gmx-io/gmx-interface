@@ -283,7 +283,7 @@ describe("fetchGmsolTradeActions", () => {
     });
 
   it.each([{ visibleIds: [] }, { visibleIds: [TRADE_ID] }])(
-    "marks an ADL reduction as partial with visible trades $visibleIds",
+    "shows an ADL reduction with visible trades $visibleIds",
     async ({ visibleIds }) => {
       const adlOrder = "adl-order";
       const adl = tradeEvent("adl-trade", {
@@ -310,8 +310,22 @@ describe("fetchGmsolTradeActions", () => {
       } as unknown as Pick<IHttp, "postJson">;
 
       const result = await page(api);
-      expect(result.isPartial).toBe(true);
-      expect(result.tradeActions.map(({ id }) => id)).toEqual(visibleIds);
+      expect(result.isPartial).toBe(false);
+      expect(result.tradeActions.map(({ id }) => id)).toEqual(["adl-trade", ...visibleIds]);
+      expect(result.tradeActions[0]).toMatchObject({
+        isAutoDeleveraging: true,
+        eventName: TradeActionType.OrderExecuted,
+        orderType: OrderType.MarketDecrease,
+        executionPrice: expect.any(BigInt),
+        basePnlUsd: expect.any(BigInt),
+      });
+      expect(api.postJson).toHaveBeenCalledTimes(2);
+
+      const decrease = { orderType: [OrderType.MarketDecrease], eventName: TradeActionType.OrderExecuted };
+      const adlOnly = await page(api, { orderEventCombinations: [{ ...decrease, isAutoDeleveraging: true }] });
+      const regularOnly = await page(api, { orderEventCombinations: [decrease] });
+      expect(adlOnly.tradeActions.map(({ id }) => id)).toEqual(["adl-trade"]);
+      expect(regularOnly.tradeActions.map(({ id }) => id)).toEqual(visibleIds);
     }
   );
 
