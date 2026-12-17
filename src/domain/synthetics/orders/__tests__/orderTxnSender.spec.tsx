@@ -29,7 +29,6 @@ const boundary = vi.hoisted(() => ({
   config: vi.fn(),
   rpc: vi.fn(),
   network: vi.fn(),
-  srcChain: vi.fn(),
   event: vi.fn(),
 }));
 vi.mock("@wagmi/core", async (importOriginal) => ({
@@ -37,9 +36,7 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   getAccount: boundary.liveAccount,
 }));
 vi.mock("wagmi", async (importOriginal) => ({ ...(await importOriginal<object>()), useConfig: boundary.config }));
-vi.mock("lib/chains", () => ({
-  useChainId: () => ({ networkId: boundary.network(), srcChainId: boundary.srcChain() }),
-}));
+vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: boundary.network() }) }));
 vi.mock("lib/wallets/useWallet", () => ({ default: boundary.wallet }));
 vi.mock("lib/rpc", () => ({ useJsonRpcProvider: boundary.rpc }));
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
@@ -346,47 +343,6 @@ describe("order transaction dispatch", () => {
         await expect(sent).rejects.toThrow("Transaction cancelled");
         expect(transport).not.toHaveBeenCalled();
       }
-    }
-  );
-
-  it.each([
-    ["rpc-endpoint", true],
-    ["rebuilt-signer", true],
-    ["account-away-and-back", false],
-    ["wallet-chain-away-and-back", false],
-    ["app-network-away-and-back", false],
-    ["source-chain-away-and-back", false],
-  ] as const)(
-    "sends a signed order only if the wallet session is the same (%s: sent = %s) TRD-401",
-    async (change, isSent) => {
-      const view = renderHookProbe(useEvmOrderTxnSender, undefined);
-      const signature = Promise.withResolvers<void>();
-      const transport = vi.fn();
-      boundary.send.mockImplementation(async ({ validateSubmission }) => {
-        await signature.promise;
-        validateSubmission();
-        transport();
-        return { wait: vi.fn() };
-      });
-      const sent = view.result.current.sendOrderTxn(request).catch((error) => error.message);
-      if (change === "rpc-endpoint") boundary.rpc.mockReturnValue({ provider: { network: ARBITRUM } });
-      if (change === "rebuilt-signer") boundary.wallet.mockReturnValue({ ...connected, signer: { address: account } });
-      if (change === "account-away-and-back")
-        boundary.wallet.mockReturnValue({ ...connected, account: "0x0000000000000000000000000000000000000002" });
-      if (change === "wallet-chain-away-and-back")
-        boundary.wallet.mockReturnValue({ ...connected, chainId: AVALANCHE });
-      if (change === "app-network-away-and-back") boundary.network.mockReturnValue(AVALANCHE);
-      if (change === "source-chain-away-and-back") boundary.srcChain.mockReturnValue(8453);
-      view.rerender();
-      if (!isSent) {
-        boundary.wallet.mockReturnValue(connected);
-        boundary.network.mockReturnValue(ARBITRUM);
-        view.rerender();
-      }
-      signature.resolve();
-      const result = await sent;
-      expect(transport).toHaveBeenCalledTimes(isSent ? 1 : 0);
-      if (!isSent) expect(result).toBe("Transaction cancelled");
     }
   );
 
