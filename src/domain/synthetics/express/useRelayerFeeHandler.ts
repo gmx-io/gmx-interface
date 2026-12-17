@@ -144,6 +144,7 @@ function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined,
 export type WalletClassicTxnCost = {
   chainId: number;
   account: string;
+  batchKey: string;
   isApprovalPending: boolean | undefined;
   cost: WalletTxnCostEstimate | undefined;
 };
@@ -189,12 +190,14 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
     classicTxnCost,
     chainId,
     account,
+    batchKey,
     isApprovalPending,
   }: {
     isNeeded: boolean;
     classicTxnCost: WalletClassicTxnCost | undefined;
     chainId: number;
     account: string | undefined;
+    batchKey: string;
     isApprovalPending: boolean | undefined;
   }
 ): T {
@@ -205,6 +208,7 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
   if (
     classicTxnCost?.chainId !== chainId ||
     classicTxnCost.account !== account ||
+    classicTxnCost.batchKey !== batchKey ||
     (classicTxnCost.cost === undefined &&
       (isApprovalPending === undefined || classicTxnCost.isApprovalPending !== isApprovalPending))
   ) {
@@ -221,7 +225,8 @@ export function getNextWalletClassicTxnCost(
   return next.cost === undefined &&
     last?.cost !== undefined &&
     last.chainId === next.chainId &&
-    last.account === next.account
+    last.account === next.account &&
+    last.batchKey === next.batchKey
     ? last
     : next;
 }
@@ -491,6 +496,7 @@ export function useExpressOrdersParams({
         )
       );
   const prevIsClassicTxnApprovalPending = usePrevious(isClassicTxnApprovalPending);
+  const classicTxnBatchKey = `${requiredActions}:${Boolean(externalSwapGasLimit)}`;
   const lastClassicTxnCostRef = useRef<WalletClassicTxnCost>();
   const { data: classicTxnCost } = useThrottledAsync(
     async ({ params: p }) => {
@@ -499,6 +505,7 @@ export function useExpressOrdersParams({
       return getNextWalletClassicTxnCost(lastClassicTxnCostRef.current, {
         chainId: p.chainId,
         account: p.account,
+        batchKey: p.batchKey,
         isApprovalPending: p.isApprovalPending,
         cost,
       });
@@ -510,6 +517,7 @@ export function useExpressOrdersParams({
               chainId,
               account,
               batchParams: orderParams,
+              batchKey: classicTxnBatchKey,
               tokenPermits: classicTxnTokenPermits,
               isApprovalPending: isClassicTxnApprovalPending,
             }
@@ -525,9 +533,10 @@ export function useExpressOrdersParams({
         classicTxnCost,
         chainId,
         account,
+        batchKey: classicTxnBatchKey,
         isApprovalPending: isClassicTxnApprovalPending,
       }),
-    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account, isClassicTxnApprovalPending]
+    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account, classicTxnBatchKey, isClassicTxnApprovalPending]
   );
 
   useEffect(() => recordExpressParams(result.expressParams), [recordExpressParams, result.expressParams]);

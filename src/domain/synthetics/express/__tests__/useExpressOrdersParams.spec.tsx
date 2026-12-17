@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { zeroAddress } from "viem";
 import { expect, it, vi } from "vitest";
 
@@ -103,8 +103,13 @@ const batch: BatchOrderTxnParams = {
   updateOrderParams: [],
   cancelOrderParams: [],
 };
+// a second part of a TWAP order
+const batchOfTwoOrders: BatchOrderTxnParams = {
+  ...batch,
+  createOrderParams: [...batch.createOrderParams, ...batch.createOrderParams],
+};
 
-it("waits for the Classic gas of a wallet out of the fee token and estimates it again with the permit signed for the pay token TRD-323", async () => {
+it("waits for the Classic gas of a wallet out of the fee token, estimates it again with the permit signed for the pay token and for a batch that gains an order, and keeps it through a failed estimate TRD-323", async () => {
   selectorValues.set(selectIsExpressTransactionAvailable, true);
   selectorValues.set(selectUnavailableGasPaymentTokens, {});
   boundary.allowance = { [USDC.address]: 0n };
@@ -133,7 +138,7 @@ it("waits for the Classic gas of a wallet out of the fee token and estimates it 
   const permit: SignedTokenPermit = {
     owner: ACCOUNT,
     spender: getContract(ARBITRUM, "SyntheticsRouter"),
-    value: PAY_AMOUNT,
+    value: 2n * PAY_AMOUNT,
     deadline: BigInt(Math.floor(Date.now() / 1000) + 3600),
     v: 27,
     r: `0x${"11".repeat(32)}`,
@@ -143,14 +148,20 @@ it("waits for the Classic gas of a wallet out of the fee token and estimates it 
   };
 
   const { result, rerender } = renderHookProbe(
-    ({ classicTokenPermits }: { classicTokenPermits: SignedTokenPermit[] }) =>
+    ({
+      orderParams,
+      classicTokenPermits,
+    }: {
+      orderParams: BatchOrderTxnParams;
+      classicTokenPermits: SignedTokenPermit[];
+    }) =>
       useExpressOrdersParams({
-        orderParams: batch,
+        orderParams,
         isGmxAccount: false,
         canSwitchGasPaymentToken: false,
         classicTokenPermits,
       }),
-    { classicTokenPermits: [] as SignedTokenPermit[] }
+    { orderParams: batch, classicTokenPermits: [] as SignedTokenPermit[] }
   );
 
   await waitFor(() => expect(estimateWalletBatchOrderTxnCost).toHaveBeenCalled());
@@ -161,7 +172,27 @@ it("waits for the Classic gas of a wallet out of the fee token and estimates it 
   expect(result.current.expressParams).toMatchObject({ classicExecutionFeeAmount: CLASSIC_EXECUTION_FEE });
   expect(result.current.expressParams?.classicTxnCost).toBeUndefined();
 
-  rerender({ classicTokenPermits: [permit] });
+  rerender({ orderParams: batch, classicTokenPermits: [permit] });
   await waitFor(() => expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: GAS_COST }));
   expect(getExpressParamsRequest(result.current.expressParams!)).toMatchObject({ chainId: ARBITRUM, account: ACCOUNT });
+
+  let finishTwoOrdersEstimate!: () => void;
+  const twoOrdersEstimate = new Promise<void>((resolve) => (finishTwoOrdersEstimate = resolve));
+  vi.mocked(estimateWalletBatchOrderTxnCost).mockImplementation(async () => {
+    await twoOrdersEstimate;
+    return { gasCost: 2n * GAS_COST };
+  });
+  rerender({ orderParams: batchOfTwoOrders, classicTokenPermits: [permit] });
+  await waitFor(() => expect(result.current).toMatchObject({ isLoading: true, expressParams: undefined }));
+  finishTwoOrdersEstimate();
+  await waitFor(() => expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: 2n * GAS_COST }));
+
+  // the permit is used up: the estimate reverts without an allowance
+  vi.mocked(estimateWalletBatchOrderTxnCost).mockResolvedValue(undefined);
+  const estimates = vi.mocked(estimateWalletBatchOrderTxnCost).mock.results;
+  const estimatesBefore = estimates.length;
+  rerender({ orderParams: batchOfTwoOrders, classicTokenPermits: [] });
+  await waitFor(() => expect(estimates.length).toBeGreaterThan(estimatesBefore));
+  await act(() => Promise.all(estimates.map((estimate) => estimate.value)));
+  expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: 2n * GAS_COST });
 });

@@ -317,9 +317,18 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
   const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
   const OTHER_ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
   const GAS_COST = RELAYER_FEE / 10n;
-  const estimate = (cost: WalletClassicTxnCost["cost"], account = ACCOUNT, isApprovalPending = false) => ({
+  // order count of the batch and whether it runs an external swap
+  const BATCH = "1:false";
+  const BATCH_WITH_TP = "2:false";
+  const estimate = (
+    cost: WalletClassicTxnCost["cost"],
+    account = ACCOUNT,
+    isApprovalPending = false,
+    batchKey = BATCH
+  ) => ({
     chainId: ARBITRUM,
     account,
+    batchKey,
     isApprovalPending,
     cost,
   });
@@ -330,6 +339,12 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       case: "waits for an estimate of the current account",
       walletEth: ONE_ETH,
       estimates: [estimate({ gasCost: GAS_COST }, OTHER_ACCOUNT)],
+      expected: "pending",
+    },
+    {
+      case: "waits for an estimate of the current network",
+      walletEth: ONE_ETH,
+      estimates: [{ ...estimate({ gasCost: GAS_COST }), chainId: MEGAETH }],
       expected: "pending",
     },
     {
@@ -363,6 +378,20 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "cannot",
     },
     {
+      case: "waits for an estimate of the batch once it gains an order",
+      walletEth: ONE_ETH,
+      batchKey: BATCH_WITH_TP,
+      estimates: [estimate({ gasCost: GAS_COST })],
+      expected: "pending",
+    },
+    {
+      case: "drops the estimate of the smaller batch when the estimate of the bigger one fails",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      batchKey: BATCH_WITH_TP,
+      estimates: [estimate({ gasCost: GAS_COST }), estimate(undefined, ACCOUNT, false, BATCH_WITH_TP)],
+      expected: "can",
+    },
+    {
       case: "checks the fees without gas when no estimate succeeds",
       walletEth: CLASSIC_EXECUTION_FEE,
       estimates: [estimate(undefined)],
@@ -372,6 +401,12 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       case: "checks the fees without gas when the estimate fails after an account switch",
       walletEth: CLASSIC_EXECUTION_FEE,
       estimates: [estimate({ gasCost: GAS_COST }, OTHER_ACCOUNT), estimate(undefined)],
+      expected: "can",
+    },
+    {
+      case: "checks the fees without gas when the estimate fails after a network switch",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      estimates: [{ ...estimate({ gasCost: GAS_COST }), chainId: MEGAETH }, estimate(undefined)],
       expected: "can",
     },
     {
@@ -429,6 +464,7 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "pending",
     },
   ])("$case", ({ walletEth, estimates, canPayFee = false, isGasPaymentTokenSpentFirst = false, ...row }) => {
+    const batchKey = row.batchKey ?? BATCH;
     const expressParams = makeExpressParams({ isGmxAccount: false, canPay: canPayFee });
     const tokensData = makeTokensData(walletEth);
     const result = getWithWalletClassicTxnCost(
@@ -438,6 +474,7 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
         classicTxnCost: estimates.reduce<WalletClassicTxnCost | undefined>(getNextWalletClassicTxnCost, undefined),
         chainId: ARBITRUM,
         account: ACCOUNT,
+        batchKey,
         isApprovalPending: row.isAllowanceLoading ? undefined : row.isApprovalPending ?? false,
       }
     );

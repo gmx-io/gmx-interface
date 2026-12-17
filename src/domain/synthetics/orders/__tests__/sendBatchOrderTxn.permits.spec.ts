@@ -8,13 +8,15 @@ import type { WalletSigner } from "lib/wallets";
 import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
-import { sendBatchOrderTxn } from "../sendBatchOrderTxn";
+import { estimateWalletBatchOrderTxnCost, sendBatchOrderTxn } from "../sendBatchOrderTxn";
 
 const mocks = vi.hoisted(() => ({
   checkTokenPermits: vi.fn(),
   buildAndSign: vi.fn(),
   sendExpressTransaction: vi.fn(),
   sendWalletTransaction: vi.fn(),
+  estimateWalletTransactionGasLimit: vi.fn(),
+  getGasPrice: vi.fn(),
   getBatchOrderMulticallPayload: vi.fn(),
   pushError: vi.fn(),
 }));
@@ -28,7 +30,12 @@ vi.mock("domain/synthetics/express/expressOrderUtils", () => ({
   buildAndSignExpressBatchOrderTxn: mocks.buildAndSign,
 }));
 vi.mock("lib/transactions/sendExpressTransaction", () => ({ sendExpressTransaction: mocks.sendExpressTransaction }));
-vi.mock("lib/transactions/sendWalletTransaction", () => ({ sendWalletTransaction: mocks.sendWalletTransaction }));
+vi.mock("lib/transactions/sendWalletTransaction", () => ({
+  sendWalletTransaction: mocks.sendWalletTransaction,
+  estimateWalletTransactionGasLimit: mocks.estimateWalletTransactionGasLimit,
+}));
+vi.mock("lib/gas/gasPrice", () => ({ getGasPrice: mocks.getGasPrice }));
+vi.mock("lib/rpc", async (importOriginal) => ({ ...(await importOriginal<object>()), getProvider: () => ({}) }));
 vi.mock("sdk/utils/orderTransactions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getBatchOrderMulticallPayload: mocks.getBatchOrderMulticallPayload,
@@ -261,5 +268,61 @@ describe("sendBatchOrderTxn permits in a wallet transaction", () => {
     expect(mocks.checkTokenPermits).not.toHaveBeenCalled();
     expect(mocks.getBatchOrderMulticallPayload).toHaveBeenCalledWith(expect.objectContaining({ tokenPermits: [] }));
     expect(mocks.sendWalletTransaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Classic gas estimate of a wallet send TRD-323", () => {
+  // gas of a market increase with a take-profit on Arbitrum
+  const GAS_LIMIT = 2_169_226n;
+  const GAS_PRICE = 24_237_600n;
+  const usdcPermit = permit(USDC, 100n);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCheck({ validPermits: [usdcPermit] });
+    mocks.getBatchOrderMulticallPayload.mockImplementation(
+      ({ tokenPermits }: { tokenPermits: SignedTokenPermit[] }) => ({
+        callData: tokenPermits.map((tokenPermit) => tokenPermit.token).join(),
+        value: 0n,
+      })
+    );
+  });
+
+  it.each([
+    {
+      case: "estimates the send with the checked permit of the paid token only",
+      tokenPermits: [usdcPermit, permit(WETH, 100n)],
+      expected: { gasCost: GAS_LIMIT * GAS_PRICE },
+    },
+    {
+      case: "prices the gas at the max fee where the network has one",
+      tokenPermits: [usdcPermit],
+      gasPrice: { maxFeePerGas: GAS_PRICE, maxPriorityFeePerGas: 0n },
+      expected: { gasCost: GAS_LIMIT * GAS_PRICE },
+    },
+    {
+      case: "reports the node's refusal for funds",
+      tokenPermits: [usdcPermit],
+      nodeError: "insufficient funds for gas * price + value",
+      expected: { isInsufficientFunds: true },
+    },
+    { case: "has no estimate for a send that reverts", tokenPermits: [], expected: undefined },
+  ])("$case", async ({ tokenPermits, gasPrice = { gasPrice: GAS_PRICE }, nodeError, expected }) => {
+    mocks.getGasPrice.mockResolvedValue(gasPrice);
+    // like the node: without the permit of the paid USDC the send reverts
+    mocks.estimateWalletTransactionGasLimit.mockImplementation(async ({ callData }: { callData: string }) => {
+      if (nodeError) throw new Error(nodeError);
+      if (callData !== USDC) throw new Error("execution reverted: ERC20: transfer amount exceeds allowance");
+      return GAS_LIMIT;
+    });
+
+    await expect(
+      estimateWalletBatchOrderTxnCost({
+        chainId: ARBITRUM,
+        account: OWNER,
+        batchParams: makeBatchParams(100n),
+        tokenPermits,
+      })
+    ).resolves.toEqual(expected);
   });
 });
