@@ -122,7 +122,7 @@ export function getInsufficientFeeButtonMessage({
   }
 }
 
-export function getInsufficientWalletGasAndNativeTokenButtonMessage({
+function getInsufficientWalletGasAndNativeTokenButtonMessage({
   chainId,
   gasTokenSymbol,
 }: {
@@ -131,6 +131,37 @@ export function getInsufficientWalletGasAndNativeTokenButtonMessage({
 }): string {
   const nativeTokenSymbol = getNativeToken(chainId).symbol;
   return t`Insufficient ${gasTokenSymbol} or ${nativeTokenSymbol} in wallet`;
+}
+
+export function getInsufficientNetworkFeeError({
+  chainId,
+  tokenSymbol,
+  isGmxAccount,
+  canFallBackToClassic,
+}: {
+  chainId: number;
+  tokenSymbol: string;
+  isGmxAccount: boolean;
+  canFallBackToClassic: boolean;
+}): { buttonErrorMessage: string; bannerErrorName: ValidationBannerErrorName } {
+  if (isGmxAccount) {
+    return {
+      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: GMX_ACCOUNT_NETWORK_FEE_SOURCE }),
+      bannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
+    };
+  }
+
+  if (!canFallBackToClassic) {
+    return {
+      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: WALLET_NETWORK_FEE_SOURCE }),
+      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
+    };
+  }
+
+  return {
+    buttonErrorMessage: getInsufficientWalletGasAndNativeTokenButtonMessage({ chainId, gasTokenSymbol: tokenSymbol }),
+    bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
+  };
 }
 
 export type ValidationResult =
@@ -177,40 +208,21 @@ export function getExpressError(p: {
     return {};
   }
 
-  const tokenSymbol = expressParams.gasPaymentParams.gasPaymentToken.symbol;
-
-  const isMultichainExpressError =
-    expressParams.gasPaymentValidations.isOutGasTokenBalance && expressParams.isGmxAccount;
-
-  if (isMultichainExpressError) {
-    return {
-      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: GMX_ACCOUNT_NETWORK_FEE_SOURCE }),
-      bannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
-    };
-  }
-
-  const isNativeExpressError =
+  const { isGmxAccount } = expressParams;
+  const isNetworkFeeError =
     expressParams.gasPaymentValidations.isOutGasTokenBalance &&
-    (!canFallBackToClassic || !getCanWalletPayClassic({ expressParams, tokensData }));
+    (isGmxAccount || !canFallBackToClassic || !getCanWalletPayClassic({ expressParams, tokensData }));
 
-  if (!isNativeExpressError) {
+  if (!isNetworkFeeError) {
     return {};
   }
 
-  if (!canFallBackToClassic) {
-    return {
-      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: WALLET_NETWORK_FEE_SOURCE }),
-      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
-    };
-  }
-
-  return {
-    buttonErrorMessage: getInsufficientWalletGasAndNativeTokenButtonMessage({
-      chainId: expressParams.chainId,
-      gasTokenSymbol: tokenSymbol,
-    }),
-    bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
-  };
+  return getInsufficientNetworkFeeError({
+    chainId: expressParams.chainId,
+    tokenSymbol: expressParams.gasPaymentParams.gasPaymentToken.symbol,
+    isGmxAccount,
+    canFallBackToClassic,
+  });
 }
 
 export function getSwapError(p: {

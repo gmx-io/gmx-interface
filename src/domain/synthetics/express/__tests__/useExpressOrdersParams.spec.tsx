@@ -10,6 +10,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { estimateWalletBatchOrderTxnCost } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
+import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
 import { expandDecimals, USD_DECIMALS } from "lib/numbers";
 import { getContract } from "sdk/configs/contracts";
 import { getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
@@ -109,6 +110,17 @@ const batchOfTwoOrders: BatchOrderTxnParams = {
   ...batch,
   createOrderParams: [...batch.createOrderParams, ...batch.createOrderParams],
 };
+const permit: SignedTokenPermit = {
+  owner: ACCOUNT,
+  spender: getContract(ARBITRUM, "SyntheticsRouter"),
+  value: 2n * PAY_AMOUNT,
+  deadline: BigInt(Math.floor(Date.now() / 1000) + 3600),
+  v: 27,
+  r: `0x${"11".repeat(32)}`,
+  s: `0x${"22".repeat(32)}`,
+  token: USDC.address,
+  onchainParams: { name: "USD Coin", version: "2", nonce: 0n },
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -153,17 +165,6 @@ it("waits for the Classic gas of a wallet out of the fee token, estimates it aga
     const calls = answers.get(ordersCount)!;
     answers.delete(ordersCount);
     await act(async () => calls.forEach((resolve) => resolve()));
-  };
-  const permit: SignedTokenPermit = {
-    owner: ACCOUNT,
-    spender: getContract(ARBITRUM, "SyntheticsRouter"),
-    value: 2n * PAY_AMOUNT,
-    deadline: BigInt(Math.floor(Date.now() / 1000) + 3600),
-    v: 27,
-    r: `0x${"11".repeat(32)}`,
-    s: `0x${"22".repeat(32)}`,
-    token: USDC.address,
-    onchainParams: { name: "USD Coin", version: "2", nonce: 0n },
   };
 
   const { result, rerender } = renderHookProbe(
@@ -244,4 +245,39 @@ it.each([
     await act(async () => classicEstimate.resolve({ gasCost: GAS_COST }));
     await waitFor(() => expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: GAS_COST }));
   }
+});
+
+it.each([
+  { case: "checks the fees without gas when the estimate rejects the stored permit", isPermitRejected: true },
+  { case: "waits for a new estimate when the estimate with a valid stored permit fails", isPermitRejected: false },
+])("$case TRD-323", async ({ isPermitRejected }) => {
+  setUpWalletOutOfFeeToken();
+  const classicEstimate = Promise.withResolvers<undefined>();
+  vi.mocked(estimateWalletBatchOrderTxnCost).mockReturnValue(classicEstimate.promise);
+
+  const { result } = renderHookProbe(
+    (classicTokenPermits: SignedTokenPermit[]) =>
+      useExpressOrdersParams({
+        orderParams: batch,
+        isGmxAccount: false,
+        canSwitchGasPaymentToken: false,
+        classicTokenPermits,
+      }),
+    [permit]
+  );
+
+  await waitFor(() => expect(estimateWalletBatchOrderTxnCost).toHaveBeenCalled());
+  await act(async () => {
+    if (isPermitRejected) {
+      classicEstimate.reject(new TokenPermitsCheckError([], [permit]));
+    } else {
+      classicEstimate.resolve(undefined);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  expect(result.current).toMatchObject({
+    isLoading: !isPermitRejected,
+    expressParams: isPermitRejected ? expect.objectContaining({ classicTxnCost: undefined }) : undefined,
+  });
 });

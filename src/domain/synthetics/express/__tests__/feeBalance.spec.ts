@@ -328,8 +328,20 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
   type Estimate = WalletClassicTxnCost & { formBatch?: Partial<Batch> };
   const estimate = (
     cost: WalletClassicTxnCost["cost"],
-    { approval = "allowance", ...batch }: Partial<Batch> & { approval?: WalletClassicTxnApproval } = {}
-  ): Estimate => ({ chainId: ARBITRUM, account: ACCOUNT, batchKey: BATCH, ...batch, approval, cost });
+    {
+      approval = "allowance",
+      isTokenPermitRejected = false,
+      ...batch
+    }: Partial<Batch> & { approval?: WalletClassicTxnApproval; isTokenPermitRejected?: boolean } = {}
+  ): Estimate => ({
+    chainId: ARBITRUM,
+    account: ACCOUNT,
+    batchKey: BATCH,
+    ...batch,
+    approval,
+    cost,
+    isTokenPermitRejected,
+  });
 
   it.each<{
     case: string;
@@ -454,11 +466,18 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
     },
     {
       // a rejected permit fails every estimate, and only the send drops it
-      case: "checks the fees without gas when the estimate with a stored permit fails",
+      case: "checks the fees without gas when the estimate rejects the stored permit",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      approval: "permit",
+      estimates: [estimate(undefined, { approval: "permit", isTokenPermitRejected: true })],
+      expected: "can",
+    },
+    {
+      case: "waits for a new estimate when the estimate with a valid stored permit fails",
       walletEth: CLASSIC_EXECUTION_FEE,
       approval: "permit",
       estimates: [estimate(undefined, { approval: "permit" })],
-      expected: "can",
+      expected: "pending",
     },
     {
       case: "waits for a new estimate once the pay token is approved",

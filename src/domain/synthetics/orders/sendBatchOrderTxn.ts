@@ -9,6 +9,7 @@ import { buildAndSignExpressBatchOrderTxn } from "domain/synthetics/express/expr
 import { GlvShiftParam } from "domain/synthetics/jit/utils";
 import { isLimitOrderType, isTriggerDecreaseOrderType } from "domain/synthetics/orders";
 import { TokensData } from "domain/tokens";
+import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
 import { checkTokenPermitsBeforeSend, getWalletTxnTokenPermits } from "domain/tokens/checkTokenPermitsBeforeSend";
 import { type ErrorLike, extendError, parseError, TxErrorType } from "lib/errors";
 import { isTransactionCancelledError } from "lib/errors/transactionCancelledError";
@@ -263,7 +264,13 @@ export async function estimateWalletBatchOrderTxnCost({
         requiredAmounts: getBatchTotalPayCollateralAmount(params),
       }).then(
         ({ validPermits }) => validPermits,
-        () => undefined
+        (error) => {
+          if (error instanceof TokenPermitsCheckError) {
+            throw error;
+          }
+
+          return undefined;
+        }
       )
     : [];
 

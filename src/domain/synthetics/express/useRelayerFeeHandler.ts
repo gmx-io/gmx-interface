@@ -21,6 +21,7 @@ import {
 } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { getNeedTokenApprove, type TokensAllowanceData, useTokensAllowanceData } from "domain/synthetics/tokens";
 import type { TokenData, TokensData } from "domain/tokens";
+import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
 import { getRelayTokenPermits } from "domain/tokens/permitUtils";
 import { useChainId } from "lib/chains";
 import { FAST_EXPRESS_PARAMS_TIMEOUT_ERROR } from "lib/errors/customErrors";
@@ -150,6 +151,7 @@ export type WalletClassicTxnCost = {
   batchKey: string;
   approval: WalletClassicTxnApproval;
   cost: WalletTxnCostEstimate | undefined;
+  isTokenPermitRejected: boolean;
 };
 
 type WalletClassicTxnBatch = Pick<WalletClassicTxnCost, "chainId" | "account" | "batchKey">;
@@ -246,7 +248,9 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
   }
 
   const isFailedEstimateUsable =
-    approval !== undefined && approval !== "allowance" && classicTxnCost?.approval === approval;
+    classicTxnCost !== undefined &&
+    classicTxnCost.approval === approval &&
+    (approval === "required" || (approval === "permit" && classicTxnCost.isTokenPermitRejected));
 
   if (
     classicTxnCost === undefined ||
@@ -549,11 +553,27 @@ export function useExpressOrdersParams({
   const lastClassicTxnCostRef = useRef<WalletClassicTxnCost>();
   const { data: classicTxnCost } = useThrottledAsync(
     async ({ params: p }) => {
-      const cost = await estimateWalletBatchOrderTxnCost(p);
+      const { cost, isTokenPermitRejected } = await estimateWalletBatchOrderTxnCost(p).then(
+        (cost) => ({ cost, isTokenPermitRejected: false }),
+        (error) => {
+          if (error instanceof TokenPermitsCheckError) {
+            return { cost: undefined, isTokenPermitRejected: true };
+          }
+
+          throw error;
+        }
+      );
 
       return getNextWalletClassicTxnCost(
         lastClassicTxnCostRef.current,
-        { chainId: p.chainId, account: p.account, batchKey: p.batchKey, approval: p.approval, cost },
+        {
+          chainId: p.chainId,
+          account: p.account,
+          batchKey: p.batchKey,
+          approval: p.approval,
+          cost,
+          isTokenPermitRejected,
+        },
         classicTxnBatchRef.current
       );
     },

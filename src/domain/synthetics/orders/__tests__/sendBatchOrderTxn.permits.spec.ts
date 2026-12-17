@@ -325,4 +325,28 @@ describe("Classic gas estimate of a wallet send TRD-323", () => {
       })
     ).resolves.toEqual(expected);
   });
+
+  it.each([
+    {
+      case: "rejects a stored permit that the send would drop",
+      check: () => mockCheck({ outdatedPermits: [usdcPermit] }),
+      outcome: expect.any(TokenPermitsCheckError),
+    },
+    {
+      case: "has no estimate when the permit check fails",
+      check: () => mocks.checkTokenPermits.mockRejectedValue(new Error("rpc down")),
+      outcome: undefined,
+    },
+  ])("$case", async ({ check, outcome }) => {
+    check();
+
+    await expect(
+      estimateWalletBatchOrderTxnCost({
+        chainId: ARBITRUM,
+        account: OWNER,
+        batchParams: makeBatchParams(100n),
+        tokenPermits: [usdcPermit],
+      }).catch((error) => error)
+    ).resolves.toEqual(outcome);
+  });
 });
