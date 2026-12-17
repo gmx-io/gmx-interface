@@ -1491,6 +1491,11 @@ msgstr "out of every 10 of my trades closed in profit"
 msgid "Can I unstake or withdraw anytime?"
 msgstr "Can I unstake or withdraw anytime?"
 
+#. Tablet market list header, under Avail. liq.: liquidity for long and short positions
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "LONG / SHORT"
+msgstr "LONG / SHORT"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "Worker"
 msgstr "Worker"
@@ -1629,6 +1634,8 @@ msgstr "Could not load open positions"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/MarketStats/components/CompositionTable.tsx
@@ -1718,6 +1725,11 @@ msgstr "Exactly right!"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
 msgstr "Swap fee factor (negative PI)"
+
+#. Phone market list header: short for open interest
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "OI"
+msgstr "OI"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "No actions left"
@@ -9326,10 +9338,6 @@ msgstr "Paxos converts amounts from {paxosMinimumText}."
 msgid "Less info"
 msgstr "Less info"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-msgid "LIQ."
-msgstr "LIQ."
-
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
 msgstr "No {glvOrGm} in your wallet or GMX Account"
@@ -10671,6 +10679,8 @@ msgstr "Realized PnL before fees"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H%"
 msgstr "24H%"
 
@@ -11708,6 +11718,7 @@ msgstr "{trades, plural, one {# trade} other {# trades}}"
 msgid "Not quite.\\nYour go-to tool was:"
 msgstr "Not quite.\\nYour go-to tool was:"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "OPEN INTEREST"
@@ -13328,6 +13339,13 @@ msgstr "Stake GMX and buy GLV or GM to earn rewards"
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Sellable"
 msgstr "Sellable"
+
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "Favourite"
+msgstr "Favourite"
 
 #: src/components/Errors/ErrorToastWithSupport.tsx
 msgid "Contact support"
@@ -15222,6 +15240,8 @@ msgstr "Direct smart contract integration"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "LAST PRICE"
 msgstr "LAST PRICE"
 
@@ -15870,6 +15890,7 @@ msgstr "Claim {tokenSymbol} rewards"
 msgid "How to start saving?"
 msgstr "How to start saving?"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H VOL."
 msgstr "24H VOL."

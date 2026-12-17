@@ -1491,6 +1491,11 @@ msgstr "我每 10 笔交易中的盈利平仓笔数"
 msgid "Can I unstake or withdraw anytime?"
 msgstr "我可以随时解除质押或提取吗？"
 
+#. Tablet market list header, under Avail. liq.: liquidity for long and short positions
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "LONG / SHORT"
+msgstr "做多 / 做空"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "Worker"
 msgstr "Worker"
@@ -1629,6 +1634,8 @@ msgstr "无法加载未平仓位"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/MarketStats/components/CompositionTable.tsx
@@ -1718,6 +1725,11 @@ msgstr "完全正确！"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
 msgstr "兑换手续费因子（负 PI）"
+
+#. Phone market list header: short for open interest
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "OI"
+msgstr "未平仓量"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "No actions left"
@@ -9326,10 +9338,6 @@ msgstr "Paxos 可转换 {paxosMinimumText} 及以上的金额。"
 msgid "Less info"
 msgstr "收起信息"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-msgid "LIQ."
-msgstr "流动性."
-
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
 msgstr "您的钱包和 GMX Account 中都没有 {glvOrGm}"
@@ -10671,6 +10679,8 @@ msgstr "扣除费用前的已实现盈亏（PnL）"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H%"
 msgstr "24 小时 %"
 
@@ -11708,6 +11718,7 @@ msgstr "{trades, plural, other {# 笔交易}}"
 msgid "Not quite.\\nYour go-to tool was:"
 msgstr "不太对。\\n你的常用工具是："
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "OPEN INTEREST"
@@ -13328,6 +13339,13 @@ msgstr "质押 GMX 并买入 GLV 或 GM 以赚取奖励"
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Sellable"
 msgstr "可出售"
+
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "Favourite"
+msgstr "收藏"
 
 #: src/components/Errors/ErrorToastWithSupport.tsx
 msgid "Contact support"
@@ -15222,6 +15240,8 @@ msgstr "直接集成智能合约"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "LAST PRICE"
 msgstr "最新价格"
 
@@ -15870,6 +15890,7 @@ msgstr "领取 {tokenSymbol} 奖励"
 msgid "How to start saving?"
 msgstr "如何开始节省费用？"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H VOL."
 msgstr "24 小时交易量"
