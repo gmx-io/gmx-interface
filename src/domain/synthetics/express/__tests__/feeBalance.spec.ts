@@ -341,6 +341,7 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
     approval,
     cost,
     isTokenPermitRejected,
+    tokenPermitsKey: "",
   });
 
   it.each<{
@@ -546,6 +547,7 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
         ),
         ...currentBatch,
         approval: row.isAllowanceLoading ? undefined : row.approval ?? "allowance",
+        tokenPermitsKey: "",
       }
     );
 

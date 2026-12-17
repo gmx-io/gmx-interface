@@ -854,11 +854,11 @@ describe("getExpressError", () => {
     expect(getExpressError({ expressParams: undefined, tokensData })).toEqual({});
   });
 
-  it("names the gas token and the GMX Account when its balance is insufficient", () => {
+  it("names the gas token and the GMX Account when its balance is insufficient, even with ETH in the wallet", () => {
     expect(
       getExpressError({
         expressParams: makeExpressParams({ isGmxAccount: true, isOutGasTokenBalance: true }),
-        tokensData,
+        tokensData: withNativeWalletBalance(expandDecimals(10, 18)),
       })
     ).toEqual({
       buttonErrorMessage: "Insufficient USDC in GMX Account",

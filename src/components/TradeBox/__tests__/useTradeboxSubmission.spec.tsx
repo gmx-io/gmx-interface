@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useMemo } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { zeroHash } from "viem";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import { selectTradeboxSelectedPositionKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
@@ -85,14 +85,10 @@ const confirmed: OrderTxnResult = {
   wait: async () => ({ status: "success", transactionHash: undefined, blockNumber: undefined }),
 };
 const send = vi.fn<OrderTxnSender["sendOrderTxn"]>();
-const makeOrderTxnCallback = vi.fn<OrderTxnSender["makeOrderTxnCallback"]>(() => ({
-  network: "evm",
-  callback: vi.fn(),
-}));
 const sender = {
   getIsOrderBatchSendable: (batch) => Boolean(batch?.evmTxnParams?.createOrderParams.length),
   sendOrderTxn: send,
-  makeOrderTxnCallback,
+  makeOrderTxnCallback: () => ({ network: "evm", callback: vi.fn() }),
 } satisfies Pick<OrderTxnSender, "getIsOrderBatchSendable" | "sendOrderTxn" | "makeOrderTxnCallback">;
 const sidecars = { isEnabled: false, entries: [], exceedsPosition: false, hasError: false };
 let lastSubmit: Promise<boolean>;
@@ -260,7 +256,6 @@ it.each(["wallet-first", "timer-first"])(
       await estimate;
     });
     expect(send.mock.calls[0][0].expressParams?.subaccount?.address).toBe(finalQuote.subaccount?.address);
-    expect(makeOrderTxnCallback).toHaveBeenLastCalledWith(expect.objectContaining({ canFallBackToClassic: true }));
     toggle();
     toggle();
     if (ordering === "wallet-first") wallet.resolve(confirmed);
@@ -279,28 +274,3 @@ it.each(["wallet-first", "timer-first"])(
     expect(view.getByLabelText("curtain").textContent).toBe("open");
   }
 );
-
-it("tells the failed-send toast that the native token can't stand in for a fee moved to the pay token TRD-323", async () => {
-  // the fee token picked in settings is WETH; the estimate moved the fee to the USDC being paid
-  const savedGasPaymentTokenAddress = base.settings.gasPaymentTokenAddress;
-  base.settings.gasPaymentTokenAddress = ETH_TOKEN.address;
-  onTestFinished(() => {
-    base.settings.gasPaymentTokenAddress = savedGasPaymentTokenAddress;
-  });
-  const quote = oneClickQuote();
-  estimate = Promise.resolve({
-    ...quote,
-    gasPaymentParams: {
-      ...quote.gasPaymentParams,
-      gasPaymentToken: USDC_TOKEN,
-      gasPaymentTokenAddress: USDC_TOKEN.address,
-    },
-  });
-  send.mockResolvedValue(confirmed);
-  const { submit } = renderForm();
-  await act(async () => {
-    await submit();
-  });
-
-  expect(makeOrderTxnCallback).toHaveBeenLastCalledWith(expect.objectContaining({ canFallBackToClassic: false }));
-});

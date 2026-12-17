@@ -248,14 +248,17 @@ it.each([
 });
 
 it.each([
-  { case: "checks the fees without gas when the estimate rejects the stored permit", isPermitRejected: true },
+  {
+    case: "checks the fees without gas when the estimate rejects the stored permit, and waits again for a permit that replaces it",
+    isPermitRejected: true,
+  },
   { case: "waits for a new estimate when the estimate with a valid stored permit fails", isPermitRejected: false },
 ])("$case TRD-323", async ({ isPermitRejected }) => {
   setUpWalletOutOfFeeToken();
   const classicEstimate = Promise.withResolvers<undefined>();
   vi.mocked(estimateWalletBatchOrderTxnCost).mockReturnValue(classicEstimate.promise);
 
-  const { result } = renderHookProbe(
+  const { result, rerender } = renderHookProbe(
     (classicTokenPermits: SignedTokenPermit[]) =>
       useExpressOrdersParams({
         orderParams: batch,
@@ -280,4 +283,8 @@ it.each([
     isLoading: !isPermitRejected,
     expressParams: isPermitRejected ? expect.objectContaining({ classicTxnCost: undefined }) : undefined,
   });
+
+  // a permit signed again, for example in another form
+  rerender([{ ...permit, r: `0x${"33".repeat(32)}` }]);
+  expect(result.current).toMatchObject({ isLoading: true, expressParams: undefined });
 });

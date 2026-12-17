@@ -152,6 +152,7 @@ export type WalletClassicTxnCost = {
   approval: WalletClassicTxnApproval;
   cost: WalletTxnCostEstimate | undefined;
   isTokenPermitRejected: boolean;
+  tokenPermitsKey: string;
 };
 
 type WalletClassicTxnBatch = Pick<WalletClassicTxnCost, "chainId" | "account" | "batchKey">;
@@ -234,6 +235,7 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
     account,
     batchKey,
     approval,
+    tokenPermitsKey,
   }: {
     isNeeded: boolean;
     classicTxnCost: WalletClassicTxnCost | undefined;
@@ -241,6 +243,7 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
     account: string | undefined;
     batchKey: string;
     approval: WalletClassicTxnApproval | undefined;
+    tokenPermitsKey: string;
   }
 ): T {
   if (!isNeeded || !result.expressParams) {
@@ -250,7 +253,10 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
   const isFailedEstimateUsable =
     classicTxnCost !== undefined &&
     classicTxnCost.approval === approval &&
-    (approval === "required" || (approval === "permit" && classicTxnCost.isTokenPermitRejected));
+    (approval === "required" ||
+      (approval === "permit" &&
+        classicTxnCost.isTokenPermitRejected &&
+        classicTxnCost.tokenPermitsKey === tokenPermitsKey));
 
   if (
     classicTxnCost === undefined ||
@@ -547,6 +553,9 @@ export function useExpressOrdersParams({
       : undefined;
   const prevClassicTxnApproval = usePrevious(classicTxnApproval);
   const classicTxnBatchKey = `${requiredActions}:${Boolean(externalSwapGasLimit)}`;
+  const classicTxnTokenPermitsKey = classicTxnTokenPermits
+    .map((permit) => `${permit.token}:${permit.r}:${permit.s}`)
+    .join();
   const classicTxnBatch =
     isClassicTxnCostNeeded && account ? { chainId, account, batchKey: classicTxnBatchKey } : undefined;
   const classicTxnBatchRef = useLatestValueRef(classicTxnBatch);
@@ -573,6 +582,7 @@ export function useExpressOrdersParams({
           approval: p.approval,
           cost,
           isTokenPermitRejected,
+          tokenPermitsKey: p.tokenPermitsKey,
         },
         classicTxnBatchRef.current
       );
@@ -584,6 +594,7 @@ export function useExpressOrdersParams({
               ...classicTxnBatch,
               batchParams: orderParams,
               tokenPermits: classicTxnApproval === "allowance" ? EMPTY_ARRAY : classicTxnTokenPermits,
+              tokenPermitsKey: classicTxnTokenPermitsKey,
               approval: classicTxnApproval,
             }
           : undefined,
@@ -600,8 +611,18 @@ export function useExpressOrdersParams({
         account,
         batchKey: classicTxnBatchKey,
         approval: classicTxnApproval,
+        tokenPermitsKey: classicTxnTokenPermitsKey,
       }),
-    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account, classicTxnBatchKey, classicTxnApproval]
+    [
+      result,
+      isClassicTxnCostNeeded,
+      classicTxnCost,
+      chainId,
+      account,
+      classicTxnBatchKey,
+      classicTxnApproval,
+      classicTxnTokenPermitsKey,
+    ]
   );
 
   useEffect(() => recordExpressParams(result.expressParams), [recordExpressParams, result.expressParams]);
