@@ -38,22 +38,22 @@ const hiddenCards = Object.fromEntries(Object.entries(sample.cards).map(([key, c
 const DOCUMENTS: Record<string, object> = {
   [TRADER]: sample,
   [SOLANA_TRADER]: sample,
-  [NO_TRADES]: { ...sample, isTrader: false, cards: null },
+  [NO_TRADES]: { ...sample, isTrader: false },
   [EMPTY_CARDS]: { ...sample, cards: hiddenCards },
 };
 
 let isFlagOn: boolean;
 let requests: string[];
-let seen: boolean[];
+let seen: ("pending" | "shown" | "hidden")[];
 
 function mount() {
   const cache = new Map();
   const swrConfig = { provider: () => cache };
   const view = renderHookProbe(
     () => {
-      const { isShown } = useWrappedInvite();
-      if (seen.at(-1) !== isShown) seen.push(isShown);
-      return isShown;
+      const { isShown, isPending } = useWrappedInvite();
+      const state = isPending ? "pending" : isShown ? "shown" : "hidden";
+      if (seen.at(-1) !== state) seen.push(state);
     },
     undefined,
     ({ children }) => (
@@ -111,56 +111,71 @@ it("asks for a wallet's cards after the first load, remembers that it has them a
   await wait(1_900);
   expect(requests).toEqual([]);
   await wait(200);
-  expect({ seen, requests }).toEqual({ seen: [false, true], requests: [TRADER] });
+  expect({ seen, requests }).toEqual({ seen: ["pending", "shown"], requests: [TRADER] });
 
   unmount();
   seen = [];
   mount();
   await wait(5_000);
-  expect({ seen: seen.slice(-1), requests }).toEqual({ seen: [true], requests: [TRADER] });
+  expect({ seen: seen.slice(-1), requests }).toEqual({ seen: ["shown"], requests: [TRADER] });
 });
 
-it.each<{ name: string; wallet: Wallet; shown: boolean[]; asked: string[] }>([
-  { name: "no wallet", wallet: { networkId: ARBITRUM }, shown: [false, true], asked: [] },
-  { name: "no trades", wallet: { networkId: ARBITRUM, evm: NO_TRADES }, shown: [false], asked: [NO_TRADES] },
-  { name: "no card to show", wallet: { networkId: ARBITRUM, evm: EMPTY_CARDS }, shown: [false], asked: [EMPTY_CARDS] },
-  { name: "failed request", wallet: { networkId: ARBITRUM, evm: FAILING }, shown: [false, true], asked: [FAILING] },
-  { name: "slow request", wallet: { networkId: ARBITRUM, evm: SLOW }, shown: [false], asked: [SLOW] },
-  { name: "wallet restoring", wallet: { networkId: ARBITRUM, isRestoring: true }, shown: [false], asked: [] },
+it.each<{ name: string; wallet: Wallet; states: string[]; asked: string[] }>([
+  { name: "no wallet", wallet: { networkId: ARBITRUM }, states: ["pending", "shown"], asked: [] },
+  {
+    name: "no trades",
+    wallet: { networkId: ARBITRUM, evm: NO_TRADES },
+    states: ["pending", "hidden"],
+    asked: [NO_TRADES],
+  },
+  {
+    name: "no card to show",
+    wallet: { networkId: ARBITRUM, evm: EMPTY_CARDS },
+    states: ["pending", "hidden"],
+    asked: [EMPTY_CARDS],
+  },
+  {
+    name: "failed request",
+    wallet: { networkId: ARBITRUM, evm: FAILING },
+    states: ["pending", "shown"],
+    asked: [FAILING],
+  },
+  { name: "slow request", wallet: { networkId: ARBITRUM, evm: SLOW }, states: ["pending"], asked: [SLOW] },
+  { name: "wallet restoring", wallet: { networkId: ARBITRUM, isRestoring: true }, states: ["pending"], asked: [] },
   {
     name: "Solana wallet, not the EVM one",
     wallet: { networkId: SOLANA_NETWORK_ID, evm: NO_TRADES, solana: SOLANA_TRADER },
-    shown: [false, true],
+    states: ["pending", "shown"],
     asked: [SOLANA_TRADER],
   },
-])("$name: shown $shown, asked $asked, and a wallet without cards is asked again", async (row) => {
+])("$name: $states, asked $asked, and a wallet without cards is asked again", async (row) => {
   wallet.current = row.wallet;
   const { unmount } = mount();
   await wait(5_000);
-  expect({ seen, requests }).toEqual({ seen: row.shown, requests: row.asked });
+  expect({ seen, requests }).toEqual({ seen: row.states, requests: row.asked });
 
   unmount();
   requests = [];
   mount();
   await wait(5_000);
-  expect(requests).toEqual(row.shown.includes(true) && !row.name.includes("failed") ? [] : row.asked);
+  expect(requests).toEqual(row.states.includes("shown") && !row.name.includes("failed") ? [] : row.asked);
 });
 
 it("follows a wallet switch, a disconnect and a network switch", async () => {
   wallet.current = { networkId: ARBITRUM, evm: TRADER };
   const { connect } = mount();
   await wait(5_000);
-  expect(seen).toEqual([false, true]);
+  expect(seen).toEqual(["pending", "shown"]);
 
   await connect({ networkId: ARBITRUM, evm: NO_TRADES });
-  expect(seen).toEqual([false]);
+  expect(seen).toEqual(["pending", "hidden"]);
   await connect({ networkId: ARBITRUM });
-  expect(seen).toEqual([true]);
+  expect(seen).toEqual(["shown"]);
   await connect({ networkId: ARBITRUM, evm: NO_TRADES });
   await connect({ networkId: SOLANA_NETWORK_ID, evm: NO_TRADES, solana: SOLANA_TRADER });
-  expect(seen).toEqual([false, true]);
+  expect(seen).toEqual(["pending", "shown"]);
   await connect({ networkId: ARBITRUM, evm: TRADER });
-  expect(seen).toEqual([true]);
+  expect(seen).toEqual(["shown"]);
   expect(requests).toEqual([TRADER, NO_TRADES, SOLANA_TRADER]);
 });
 
@@ -171,5 +186,5 @@ it("asks nothing and shows nothing while the flag is off", async () => {
   const { connect } = mount();
   await wait(5_000);
   await connect({ networkId: ARBITRUM, evm: NO_TRADES });
-  expect({ seen, requests }).toEqual({ seen: [false], requests: [] });
+  expect({ seen, requests }).toEqual({ seen: ["hidden"], requests: [] });
 });

@@ -18,7 +18,7 @@ vi.mock("lib/chains", () => ({
   useChainId: () => ({ chainId: network.id < 0 ? 42161 : network.id, networkId: network.id }),
 }));
 
-type Answer = "on" | "off" | "missing" | "error body" | "offline" | "never";
+type Answer = "on" | "off" | "missing" | "error body" | "main host down" | "offline" | "never";
 
 let arbitrum: Answer;
 let arbitrumRequests: number;
@@ -33,6 +33,10 @@ function answer(url: string, signal?: AbortSignal | null): Promise<Response> {
   arbitrumRequests++;
 
   switch (arbitrum) {
+    case "main host down":
+      return url.includes("fallback")
+        ? Promise.resolve(Response.json({ isWrapped2026Enabled: flag(true) }))
+        : Promise.reject(new TypeError("Failed to fetch"));
     case "on":
     case "off":
       return Promise.resolve(Response.json({ isWrapped2026Enabled: flag(arbitrum === "on") }));
@@ -82,6 +86,7 @@ describe("useWrappedAvailability", () => {
     { networkId: ARBITRUM, arbitrum: "off", first: PENDING, then: OFF },
     { networkId: ARBITRUM, arbitrum: "missing", first: PENDING, then: OFF },
     { networkId: ARBITRUM, arbitrum: "error body", first: PENDING, then: OFF },
+    { networkId: ARBITRUM, arbitrum: "main host down", first: PENDING, then: ON },
     { networkId: ARBITRUM, arbitrum: "offline", first: PENDING, then: OFF },
     { networkId: ARBITRUM, arbitrum: "never", first: PENDING, then: PENDING },
     { networkId: ARBITRUM, arbitrum: "on", cached: false, first: PENDING, then: ON },
@@ -89,6 +94,7 @@ describe("useWrappedAvailability", () => {
     { networkId: ARBITRUM, arbitrum: "offline", cached: true, first: CACHED_ON, then: CACHED_ON },
     { networkId: AVALANCHE, arbitrum: "on", cached: false, first: PENDING, then: ON },
     { networkId: AVALANCHE, arbitrum: "off", cached: true, first: CACHED_ON, then: OFF },
+    { networkId: AVALANCHE, arbitrum: "main host down", first: PENDING, then: ON },
     { networkId: SOLANA_NETWORK_ID, arbitrum: "on", cached: false, first: PENDING, then: ON },
     { networkId: SOLANA_NETWORK_ID, arbitrum: "error body", first: PENDING, then: OFF },
   ])("network $networkId, keeper $arbitrum, cached $cached", async ({ networkId, cached, first, then, ...row }) => {
@@ -120,7 +126,23 @@ describe("useWrappedAvailability", () => {
     expect(result.current).toEqual(ON);
   });
 
-  it("survives a network switch and an hour of failed and hung polls, and goes off with the next answer", async () => {
+  it.each<NetworkId>([ARBITRUM, AVALANCHE, SOLANA_NETWORK_ID])(
+    "goes off with the next poll, network %s",
+    async (id) => {
+      vi.useFakeTimers();
+      network.id = id;
+      arbitrum = "on";
+      const { result } = renderHook(useWrappedAvailability);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(result.current).toEqual(ON);
+
+      arbitrum = "off";
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(result.current).toEqual(OFF);
+    }
+  );
+
+  it("stays on through network switches and an hour of failed and hung polls, then goes off", async () => {
     vi.useFakeTimers();
     vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
       const controller = new AbortController();
@@ -140,17 +162,16 @@ describe("useWrappedAvailability", () => {
     expect(result.current).toEqual(ON);
 
     arbitrum = "never";
-    network.id = AVALANCHE;
-    rerender();
-    expect(result.current).toEqual(ON);
-    await act(() => vi.advanceTimersByTimeAsync(11_000));
+    for (const id of [AVALANCHE, ARBITRUM] as const) {
+      network.id = id;
+      rerender();
+      expect(result.current).toEqual(ON);
+      await act(() => vi.advanceTimersByTimeAsync(31_000));
+    }
 
-    for (const [failure, ms] of [
-      ["error body", 61_000],
-      ["never", 60 * 60_000],
-    ] as const) {
+    for (const failure of ["error body", "never"] as const) {
       arbitrum = failure;
-      await act(() => vi.advanceTimersByTimeAsync(ms));
+      await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
       expect(result.current).toEqual(ON);
     }
 
@@ -161,11 +182,12 @@ describe("useWrappedAvailability", () => {
 });
 
 describe("useWrappedVisitEvent", () => {
-  it("sends the landing url's visit once the flag is on, after a redirect and a remount, only once", async () => {
+  it("sends the landing url's visit once the keeper says on, after a redirect and a remount, only once", async () => {
     vi.useFakeTimers();
     const pushEvent = vi.spyOn(userAnalytics, "pushEvent").mockResolvedValue(undefined);
     network.id = ARBITRUM;
     arbitrum = "off";
+    persistApiFlags(ARBITRUM, { isWrapped2026Enabled: flag(true) });
     window.history.replaceState(null, "", "/wrapped?ref=CODE&utm_source=wrapped2026&card=closing");
 
     const { unmount } = renderHook(useWrappedVisitEvent);
