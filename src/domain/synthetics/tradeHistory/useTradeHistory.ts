@@ -25,6 +25,13 @@ import { MarketFilterLongShortItemData } from "components/TableMarketFilter/Mark
 
 import { processRawTradeActions } from "./processTradeActions";
 
+export type TradeHistoryActionFilter = {
+  eventName?: TradeActionType;
+  orderType?: OrderType[];
+  isDepositOrWithdraw?: boolean;
+  isTwap?: boolean;
+};
+
 export type TradeHistoryResult = {
   tradeActions?: TradeAction[];
   totalCount?: number;
@@ -118,12 +125,7 @@ export function useTradeHistory(
     positionLifecycleId?: string;
     gmsolPositionLifecycle?: GmsolPositionLifecycle;
     isResolvingGmsolPositionLifecycle?: boolean;
-    orderEventCombinations?: {
-      eventName?: TradeActionType;
-      orderType?: OrderType[];
-      isDepositOrWithdraw?: boolean;
-      isTwap?: boolean;
-    }[];
+    orderEventCombinations?: TradeHistoryActionFilter[];
   }
 ): TradeHistoryResult {
   const {
@@ -164,6 +166,7 @@ export function useTradeHistory(
         networkId,
         cursor,
         marketAddresses,
+        orderEventCombinations,
         positionLifecycle: gmsolPositionLifecycle,
       } as const;
     }
@@ -269,14 +272,7 @@ export async function fetchRawTradeActions({
   account: string | null | undefined;
   fromTxTimestamp: number | undefined;
   toTxTimestamp: number | undefined;
-  orderEventCombinations:
-    | {
-        eventName?: TradeActionType | undefined;
-        orderType?: OrderType[] | undefined;
-        isDepositOrWithdraw?: boolean | undefined;
-        isTwap?: boolean | undefined;
-      }[]
-    | undefined;
+  orderEventCombinations: TradeHistoryActionFilter[] | undefined;
   positionLifecycleId?: string;
   orderKeys?: string[];
   transactionHashes?: string[];

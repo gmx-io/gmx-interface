@@ -202,6 +202,7 @@ const GROUPS: Groups = [
 ];
 
 type Props = {
+  executedOnly?: boolean;
   value: {
     orderType: OrderType[];
     eventName: TradeActionType;
@@ -218,7 +219,7 @@ type Props = {
   ) => void;
 };
 
-export function ActionFilter({ value, onChange }: Props) {
+export function ActionFilter({ value, onChange, executedOnly = false }: Props) {
   const { _ } = useLingui();
   const { showDebugValues } = useSettings();
 
@@ -227,7 +228,11 @@ export function ActionFilter({ value, onChange }: Props) {
       return {
         groupName: _(group.groupName),
         items: group.items
-          .filter((item) => !item.debug || showDebugValues)
+          .filter((item) =>
+            executedOnly
+              ? item.eventName === TradeActionType.OrderExecuted && !item.isTwap
+              : !item.debug || showDebugValues
+          )
           .map((item) => {
             return {
               data: {
@@ -247,7 +252,7 @@ export function ActionFilter({ value, onChange }: Props) {
           }),
       };
     });
-  }, [_, showDebugValues]);
+  }, [_, executedOnly, showDebugValues]);
 
   return (
     <TableOptionsFilter<Props["value"][number]>

@@ -2,6 +2,7 @@ import { GMSOL_STORE_ADDRESS } from "config/gmsol/program";
 import { GMSOL_GRAPHQL_URL } from "config/indexers";
 import { queryGmsolIndexer } from "domain/gmsol/indexer/queryGmsolIndexer";
 import { decodeTradeEventFlags } from "domain/gmsol/indexer/tradeEvent";
+import type { TradeHistoryActionFilter } from "domain/synthetics/tradeHistory/useTradeHistory";
 import { bigMath } from "sdk/utils/bigmath";
 import { gmsolUnitPriceToAppTokenPrice, gmsolUsdToAppUsd } from "sdk/utils/gmsol/units";
 import { HttpClient } from "sdk/utils/http/http";
@@ -232,6 +233,7 @@ export async function fetchGmsolTradeActions({
   toTxTimestamp,
   marketsInfoData,
   marketsDirectionsFilter,
+  orderEventCombinations,
   positionLifecycle,
   deferSignatures = false,
   api = new HttpClient(GMSOL_GRAPHQL_URL),
@@ -245,6 +247,7 @@ export async function fetchGmsolTradeActions({
   marketsDirectionsFilter:
     | { marketAddress: string; direction: "long" | "short" | "any" | "swap"; collateralAddress?: string }[]
     | undefined;
+  orderEventCombinations?: TradeHistoryActionFilter[];
   api?: Pick<IHttp, "postJson">;
   deferSignatures?: boolean;
   positionLifecycle?: GmsolPositionLifecycle;
@@ -365,7 +368,13 @@ export async function fetchGmsolTradeActions({
 
     for (const { id } of page) {
       const action = actionsById.get(id);
-      if (!action || !matchesFilter(action, marketsDirectionsFilter)) continue;
+      if (
+        !action ||
+        !matchesFilter(action, marketsDirectionsFilter) ||
+        !matchesActionFilter(action, orderEventCombinations)
+      ) {
+        continue;
+      }
       tradeActions.push(action);
       if (tradeActions.length === pageSize) {
         return { tradeActions, nextCursor: id !== lastEventId || hasMore ? id : undefined, isPartial };
@@ -394,5 +403,21 @@ function matchesFilter(
       (filter.direction === "any" ||
         filter.direction === (action.type === "swap" ? "swap" : action.isLong ? "long" : "short")) &&
       (!filter.collateralAddress || filter.collateralAddress === action.initialCollateralTokenAddress)
+  );
+}
+
+function matchesActionFilter(action: TradeAction, filters: TradeHistoryActionFilter[] | undefined) {
+  if (!filters?.length) return true;
+  const isMarketPositionAction =
+    action.type === "position" &&
+    (action.orderType === OrderType.MarketIncrease || action.orderType === OrderType.MarketDecrease);
+  const isMarginAdjustment = isMarketPositionAction && action.sizeDeltaUsd === 0n;
+
+  return filters.some(
+    (filter) =>
+      (!filter.eventName || filter.eventName === action.eventName) &&
+      Boolean(filter.orderType?.includes(action.orderType)) &&
+      Boolean(filter.isTwap) === Boolean(action.twapParams) &&
+      (!isMarketPositionAction || Boolean(filter.isDepositOrWithdraw) === isMarginAdjustment)
   );
 }

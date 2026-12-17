@@ -91,7 +91,8 @@ export function TradeHistory(p: Props) {
   const setDateRange = hasExternalDateRange ? p.onDateRangeChange : setLocalDateRange;
   const [marketsDirectionsFilter, setMarketsDirectionsFilter] = useState<MarketFilterLongShortItemData[]>([]);
   const [actionFilter, setActionFilter] = useState<ActionFilter[]>([]);
-  const effectiveActionFilter = useMemo(() => (isSolana ? [] : actionFilter), [actionFilter, isSolana]);
+  const [solanaActionFilter, setSolanaActionFilter] = useState<ActionFilter[]>([]);
+  const effectiveActionFilter = isSolana ? solanaActionFilter : actionFilter;
   const [positionLifecycleId, setPositionLifecycleId] = useState<string | undefined>();
   const [solanaSelection, setSolanaSelection] = useState<{
     account: string;
@@ -402,13 +403,11 @@ export function TradeHistory(p: Props) {
           <thead>
             <TableTheadTr>
               <TableTh className="w-[16%]">
-                {isSolana ? (
-                  <span className="uppercase">
-                    <Trans>Action</Trans>
-                  </span>
-                ) : (
-                  <ActionFilter value={actionFilter} onChange={setActionFilter} />
-                )}
+                <ActionFilter
+                  executedOnly={isSolana}
+                  value={effectiveActionFilter}
+                  onChange={isSolana ? setSolanaActionFilter : setActionFilter}
+                />
               </TableTh>
               <TableTh className="w-[16%]">
                 <MarketFilterLongShort

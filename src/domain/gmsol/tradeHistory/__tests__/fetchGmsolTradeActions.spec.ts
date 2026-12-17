@@ -394,14 +394,35 @@ describe("fetchGmsolTradeActions", () => {
     expect(postJson).toHaveBeenCalledTimes(2);
   });
 
-  it("bounds sparse searches and keeps a continuation cursor on an empty batch", async () => {
+  it.each([true, false])(
+    "distinguishes a margin withdrawal from a decrease (margin: %s)",
+    async (isDepositOrWithdraw) => {
+      const withdrawal = tradeEvent("withdrawal", {
+        afterSizeInUsd: "44975999999999995805696",
+        afterSizeInTokens: "2948849816",
+        afterCollateralAmount: "149000000",
+      });
+      const result = await page(createApi([withdrawal, tradeEvent()]), {
+        orderEventCombinations: [
+          { eventName: TradeActionType.OrderExecuted, orderType: [OrderType.MarketDecrease], isDepositOrWithdraw },
+        ],
+      });
+
+      expect(result.tradeActions.map(({ id }) => id)).toEqual([isDepositOrWithdraw ? "withdrawal" : TRADE_ID]);
+    }
+  );
+
+  it.each([
+    { marketsDirectionsFilter: [{ marketAddress: "another-market", direction: "long" as const }] },
+    { orderEventCombinations: [{ eventName: TradeActionType.OrderExecuted, orderType: [OrderType.Liquidation] }] },
+  ])("keeps the continuation cursor when no trades match the filters (%j)", async (filters) => {
     const events = Array.from({ length: 100 }, (_, index) =>
       tradeEvent(`event-${String(99 - index).padStart(3, "0")}`)
     );
     const api = createApi(events);
     const result = await page(api, {
       pageSize: 100,
-      marketsDirectionsFilter: [{ marketAddress: "another-market", direction: "long" }],
+      ...filters,
     });
     expect(result).toMatchObject({ tradeActions: [], nextCursor: "event-000", isPartial: false });
     expect(api.postJson).toHaveBeenCalledTimes(2);
