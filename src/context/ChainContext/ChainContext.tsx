@@ -13,6 +13,7 @@ import { useChainIdSearchParam } from "domain/multichain/useChainIdSearchParam";
 import { useEmptyGmxAccounts } from "domain/multichain/useEmptyGmxAccounts";
 import { useChainIdImpl } from "lib/chains/useChainIdImpl";
 import { syncEvmRpcTracking } from "lib/rpc/useRpcUrls";
+import { useLatestValueRef } from "lib/useLatestValueRef";
 import { AVALANCHE, ContractsChainId, SourceChainId } from "sdk/configs/chains";
 
 type ChainContext = {
@@ -23,16 +24,25 @@ type ChainContext = {
    */
   srcChainId: SourceChainId | undefined;
   isConnectedToChainId: boolean | undefined;
+  /**
+   * Stays current for a transaction that outlives its component: a new `networkId` remounts everything below the app's key
+   */
+  latestNetworkRef: { readonly current: Pick<ChainContext, "networkId" | "srcChainId"> };
 };
 
 const initialChainId: ContractsChainId = DEFAULT_SETTLEMENT_CHAIN_ID;
 const realChainId = window.ethereum?.chainId ? parseInt(window.ethereum?.chainId) : initialChainId;
 
-const context = createContext<ChainContext>({
-  chainId: initialChainId,
+const initialNetwork: Pick<ChainContext, "networkId" | "srcChainId"> = {
   networkId: initialChainId,
   srcChainId: isSourceChain(realChainId, initialChainId) ? realChainId : undefined,
+};
+
+const context = createContext<ChainContext>({
+  chainId: initialChainId,
+  ...initialNetwork,
   isConnectedToChainId: false,
+  latestNetworkRef: { current: initialNetwork },
 });
 
 export function ChainContextProvider({ children }: PropsWithChildren) {
@@ -74,14 +84,17 @@ export function ChainContextProvider({ children }: PropsWithChildren) {
     }
   }, [gmxAccountSettlementChainId, isAvalancheEmpty, srcChainId, setGmxAccountSettlementChainId]);
 
+  const latestNetworkRef = useLatestValueRef({ networkId, srcChainId });
+
   const value = useMemo(
     () => ({
       chainId,
       networkId,
       srcChainId,
       isConnectedToChainId,
+      latestNetworkRef,
     }),
-    [chainId, networkId, srcChainId, isConnectedToChainId]
+    [chainId, networkId, srcChainId, isConnectedToChainId, latestNetworkRef]
   );
 
   return <context.Provider value={value}>{children}</context.Provider>;

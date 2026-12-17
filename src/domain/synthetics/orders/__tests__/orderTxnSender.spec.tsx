@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
 import { ARBITRUM, AVALANCHE, SOLANA_NETWORK_ID } from "config/chains";
+import {
+  SELECTED_NETWORK_LOCAL_STORAGE_KEY,
+  SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY,
+} from "config/localStorage";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { SolanaOrderTxnSenderContext } from "domain/solana/solanaOrderTxnSender";
 import type { ExpressTxnParams } from "domain/synthetics/express";
@@ -29,6 +33,7 @@ const boundary = vi.hoisted(() => ({
   config: vi.fn(),
   rpc: vi.fn(),
   network: vi.fn(),
+  srcChain: vi.fn(),
   event: vi.fn(),
 }));
 vi.mock("@wagmi/core", async (importOriginal) => ({
@@ -36,7 +41,14 @@ vi.mock("@wagmi/core", async (importOriginal) => ({
   getAccount: boundary.liveAccount,
 }));
 vi.mock("wagmi", async (importOriginal) => ({ ...(await importOriginal<object>()), useConfig: boundary.config }));
-vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: boundary.network() }) }));
+vi.mock("lib/chains", () => {
+  const latestNetworkRef = {
+    get current() {
+      return { networkId: boundary.network(), srcChainId: boundary.srcChain() };
+    },
+  };
+  return { useChainId: () => ({ ...latestNetworkRef.current, latestNetworkRef }) };
+});
 vi.mock("lib/wallets/useWallet", () => ({ default: boundary.wallet }));
 vi.mock("lib/rpc", () => ({ useJsonRpcProvider: boundary.rpc }));
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
@@ -52,7 +64,8 @@ vi.mock("domain/synthetics/orders/sendBatchOrderTxn", () => ({ sendBatchOrderTxn
 const account = "0x0000000000000000000000000000000000000001";
 const signer = { address: account };
 const provider = { network: ARBITRUM };
-const connector = { uid: "selected-wallet" };
+const connector = { uid: "selected-wallet", id: "io.rabby" };
+const otherConnector = { uid: "other-wallet", id: "io.metamask" };
 const connectorClient = { chain: { id: ARBITRUM, name: "Arbitrum" }, account: { address: account }, transport: {} };
 const connected = { account, signer, connector, connectorClient, chainId: ARBITRUM };
 const liveAccount = { address: account, connector, chainId: ARBITRUM, isConnected: true };
@@ -84,6 +97,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.removeItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY);
+  localStorage.removeItem(SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY);
   setIsSolanaNetworkSelected(false);
   setAbFlagEnabled("solanaNetwork", false);
   vi.resetAllMocks();
@@ -279,8 +294,7 @@ describe("order transaction dispatch", () => {
     if (change === "wallet-chain") boundary.liveAccount.mockReturnValue({ ...liveAccount, chainId: AVALANCHE });
     if (change === "account")
       boundary.liveAccount.mockReturnValue({ ...liveAccount, address: "0x0000000000000000000000000000000000000002" });
-    if (change === "connector")
-      boundary.liveAccount.mockReturnValue({ ...liveAccount, connector: { uid: "other-wallet" } });
+    if (change === "connector") boundary.liveAccount.mockReturnValue({ ...liveAccount, connector: otherConnector });
     if (change === "disconnect") boundary.liveAccount.mockReturnValue({ isConnected: false });
     if (change === "wagmi-config") {
       boundary.config.mockReturnValue({ id: "another-provider" });
@@ -330,7 +344,7 @@ describe("order transaction dispatch", () => {
       });
       const sent = view.result.current.sendOrderTxn(request);
       if (change === "app-network") setIsSolanaNetworkSelected(true);
-      if (change === "wallet") boundary.liveAccount.mockReturnValue({ ...liveAccount, connector: { uid: "other" } });
+      if (change === "wallet") boundary.liveAccount.mockReturnValue({ ...liveAccount, connector: otherConnector });
       if (change === "internal-round-trip" || change === "user-chain") {
         updateChain(ARBITRUM);
         view.rerender();
@@ -345,6 +359,182 @@ describe("order transaction dispatch", () => {
       }
     }
   );
+
+  const recreatedConnector = { ...connector, uid: "same-wallet-recreated" };
+  const otherAccount = "0x0000000000000000000000000000000000000002";
+  type SessionStep = {
+    wallet?: object;
+    live?: object;
+    network?: number;
+    storedNetwork?: number;
+    isAppSelected?: boolean;
+    srcChain?: number;
+    provider?: object;
+  };
+  const goneWallet = { account: undefined, signer: undefined, connector: undefined, chainId: undefined };
+  const goneLive = { isConnected: false, address: undefined, connector: undefined, chainId: undefined };
+  const rpcSwitch: SessionStep = { provider: { network: ARBITRUM } };
+  it.each<[string, "Express" | "Classic", boolean, (SessionStep | "unmount")[]]>([
+    ["RPC endpoint switch", "Express", true, [rpcSwitch]],
+    ["rebuilt signer", "Express", true, [{ wallet: { signer: { address: account } } }]],
+    ["signer missing for a moment", "Express", true, [{ wallet: { signer: undefined } }, {}]],
+    [
+      "wallet reconnect",
+      "Express",
+      true,
+      [
+        { wallet: goneWallet, live: goneLive },
+        { wallet: { connector: recreatedConnector }, live: { connector: recreatedConnector } },
+      ],
+    ],
+    ["trade page left", "Express", true, ["unmount"]],
+    ["disconnected wallet", "Express", false, [{ wallet: goneWallet, live: goneLive }]],
+    ["another account", "Express", false, [{ wallet: { account: otherAccount }, live: { address: otherAccount } }]],
+    ["another wallet", "Express", false, [{ live: { connector: otherConnector } }]],
+    ["another wallet network", "Express", false, [{ wallet: { chainId: AVALANCHE }, live: { chainId: AVALANCHE } }]],
+    ["another app network", "Express", false, [{ network: AVALANCHE }]],
+    ["source chain cleared", "Express", true, [{ srcChain: undefined, storedNetwork: ARBITRUM }]],
+    ["source chain deselected in the app", "Express", false, [{ srcChain: undefined, isAppSelected: true }]],
+    ["another source chain", "Express", false, [{ srcChain: 4326, storedNetwork: 4326 }]],
+    ["another account after the page is left", "Express", false, ["unmount", { live: { address: otherAccount } }]],
+    ["another app network after the page is left", "Express", false, ["unmount", { storedNetwork: AVALANCHE }]],
+    ["RPC endpoint switch", "Classic", false, [rpcSwitch]],
+    ["trade page left", "Classic", false, ["unmount"]],
+    ["recreated connector", "Classic", false, [{ live: { connector: recreatedConnector } }]],
+  ])("after dispatch, %s: %s order sent = %s TRD-403", async (_, mode, isSent, steps) => {
+    boundary.srcChain.mockReturnValue(8453);
+    localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, "8453");
+    const view = renderHookProbe(useEvmOrderTxnSender, undefined);
+    const signature = Promise.withResolvers<void>();
+    const transport = vi.fn();
+    boundary.send.mockImplementation(async ({ validateSubmission }) => {
+      await signature.promise;
+      validateSubmission();
+      transport();
+      return { wait: vi.fn() };
+    });
+    const expressParams = mode === "Express" ? ({} as ExpressTxnParams) : undefined;
+    const sent = view.result.current.sendOrderTxn({ ...request, expressParams }).catch((error) => error.message);
+    let isMounted = true;
+    for (const step of steps) {
+      if (step === "unmount") {
+        view.unmount();
+        isMounted = false;
+        continue;
+      }
+      boundary.wallet.mockReturnValue({ ...connected, ...step.wallet });
+      boundary.liveAccount.mockReturnValue({ ...liveAccount, ...step.live });
+      boundary.network.mockReturnValue(step.network ?? ARBITRUM);
+      boundary.srcChain.mockReturnValue("srcChain" in step ? step.srcChain : 8453);
+      boundary.rpc.mockReturnValue({ provider: step.provider ?? provider });
+      if (step.isAppSelected) localStorage.setItem(SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY, "true");
+      if (step.storedNetwork) localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, String(step.storedNetwork));
+      if (isMounted) view.rerender();
+    }
+    signature.resolve();
+    const result = await sent;
+    expect(transport).toHaveBeenCalledTimes(isSent ? 1 : 0);
+    if (!isSent) expect(result).toBe("Transaction cancelled");
+  });
+
+  it.each([
+    ["RPC endpoint switch", true],
+    ["wallet network away and back", false],
+    ["source chain away and back", false],
+  ])("submits a captured estimate after %s: %s TRD-403", async (change, isSubmitted) => {
+    const view = renderHookProbe(useEvmOrderTxnSender, undefined);
+    const captured = view.result.current;
+    boundary.send.mockResolvedValue({ wait: vi.fn() });
+    if (change === "RPC endpoint switch") boundary.rpc.mockReturnValue({ provider: { network: ARBITRUM } });
+    if (change === "wallet network away and back")
+      boundary.wallet.mockReturnValue({ ...connected, chainId: AVALANCHE });
+    if (change === "source chain away and back") boundary.srcChain.mockReturnValue(8453);
+    view.rerender();
+    boundary.wallet.mockReturnValue(connected);
+    boundary.srcChain.mockReturnValue(undefined);
+    view.rerender();
+    const sent = captured.sendOrderTxn({ ...request, expressParams: {} as ExpressTxnParams });
+    if (isSubmitted) await sent;
+    else await expect(sent).rejects.toThrow("Order submission network or wallet changed");
+    expect(boundary.send).toHaveBeenCalledTimes(isSubmitted ? 1 : 0);
+  });
+
+  it.each([
+    ["back on the source chain", "Express", 8453, true],
+    ["left on the signing chain", "Express", ARBITRUM, true],
+    ["left on the signing chain", "Classic", ARBITRUM, false],
+    ["moved to a third chain", "Express", AVALANCHE, false],
+  ] as const)(
+    "after signing on the verification chain with the wallet %s, %s order sent on %s = %s TRD-403",
+    async (_, mode, finalChain, isSent) => {
+      const moveWallet = (chainId: number) => {
+        boundary.wallet.mockReturnValue({ ...connected, chainId });
+        boundary.liveAccount.mockReturnValue({ ...liveAccount, chainId });
+        localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, String(chainId));
+        localStorage.setItem(SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY, "true");
+        boundary.srcChain.mockReturnValue(chainId === 8453 ? chainId : undefined);
+      };
+      moveWallet(8453);
+      const view = renderHookProbe(useEvmOrderTxnSender, undefined);
+      const transport = vi.fn();
+      boundary.send.mockImplementation(async ({ validateSubmission }) => {
+        moveWallet(ARBITRUM);
+        view.rerender();
+        validateSubmission(ARBITRUM);
+        moveWallet(finalChain);
+        view.rerender();
+        if (finalChain === 8453) validateSubmission(8453);
+        validateSubmission();
+        transport();
+        return { wait: vi.fn() };
+      });
+      const expressParams = mode === "Express" ? ({} as ExpressTxnParams) : undefined;
+      const sent = view.result.current.sendOrderTxn({ ...request, expressParams });
+      if (isSent) await sent;
+      else await expect(sent).rejects.toThrow("Transaction cancelled");
+      expect(transport).toHaveBeenCalledTimes(isSent ? 1 : 0);
+    }
+  );
+
+  describe.each(["Classic", "Express", "One-Click"])("%s order after a refused network switch TRD-403", (mode) => {
+    const expressParams = mode === "Classic" ? undefined : ({} as ExpressTxnParams);
+    if (mode === "One-Click") expressParams!.subaccount = {} as ExpressTxnParams["subaccount"];
+    const selectNetwork = (chainId: number) =>
+      localStorage.setItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY, String(chainId));
+
+    it.each<[string, boolean, () => void]>([
+      ["nothing else changes", true, () => undefined],
+      ["the app selects another network", false, () => selectNetwork(8453)],
+      [
+        "the wallet moves to the refused network",
+        false,
+        () => boundary.liveAccount.mockReturnValue({ ...liveAccount, chainId: AVALANCHE }),
+      ],
+      [
+        "the account changes",
+        false,
+        () => boundary.liveAccount.mockReturnValue({ ...liveAccount, address: otherAccount }),
+      ],
+    ])("goes to the network of the form when %s: %s", async (_, isSent, change) => {
+      selectNetwork(ARBITRUM);
+      const view = renderHookProbe(useEvmOrderTxnSender, undefined);
+      // The wallet refuses, so the app stays on Arbitrum.
+      selectNetwork(AVALANCHE);
+      view.rerender();
+      const transport = vi.fn();
+      boundary.send.mockImplementation(async ({ validateSubmission, chainId, batchParams }) => {
+        validateSubmission();
+        change();
+        validateSubmission();
+        transport(chainId, batchParams);
+        return { wait: vi.fn() };
+      });
+      const sent = view.result.current.sendOrderTxn({ ...request, expressParams });
+      if (isSent) await sent;
+      else await expect(sent).rejects.toThrow("Transaction cancelled");
+      expect(transport.mock.calls).toEqual(isSent ? [[ARBITRUM, encoded]] : []);
+    });
+  });
 
   it("does not forward eth_sendTransaction if the app leaves EVM during ethers' final chain check", async () => {
     const entered = Promise.withResolvers<void>();
