@@ -31,6 +31,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
   const config = useConfig();
   const { account, signer, connector, connectorClient, chainId: walletChainId } = useWallet();
   const connectorUid = connector?.uid;
+  const signerAddress = signer?.address;
   const { provider } = useJsonRpcProvider(chainId);
   const { makeOrderTxnCallback } = useOrderTxnCallbacks();
   // The verification-chain round trip replaces the wallet signer, but not the order's owner or settlement network.
@@ -47,18 +48,22 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
       signer,
       walletChainId,
       provider,
-      retired: false,
     }),
     [ownerSession, srcChainId, signer, walletChainId, provider]
   );
+  // An RPC endpoint switch or a rebuilt signer replaces the session, but must not cancel an order the user is signing.
+  const walletSession = useMemo(
+    () => ({ owner: ownerSession, signerAddress, srcChainId, walletChainId, retired: false }),
+    [ownerSession, signerAddress, srcChainId, walletChainId]
+  );
   useLayoutEffect(() => {
-    mountedOwner.current = session.owner;
-    session.retired = false;
+    mountedOwner.current = walletSession.owner;
+    walletSession.retired = false;
     return () => {
-      session.retired = true;
+      walletSession.retired = true;
       mountedOwner.current = undefined;
     };
-  }, [session]);
+  }, [walletSession]);
   const matchesWallet = useCallback(
     (owner: string | undefined, expectedWalletChainId: number | undefined) => {
       if (
@@ -84,8 +89,8 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
     [ownerSession, session]
   );
   const isWalletOwner = useCallback<OrderTxnSender["isWalletOwner"]>(
-    (owner) => !session.retired && matchesWallet(owner, session.walletChainId),
-    [matchesWallet, session]
+    (owner) => !walletSession.retired && matchesWallet(owner, walletSession.walletChainId),
+    [matchesWallet, walletSession]
   );
 
   return useMemo(
@@ -125,7 +130,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
           if (
             mountedOwner.current !== session.owner ||
             !matchesWallet(account, expected) ||
-            (session.retired && lastInternalChainId === undefined && internalWalletChainId === undefined) ||
+            (walletSession.retired && lastInternalChainId === undefined && internalWalletChainId === undefined) ||
             (currentNetwork !== session.selectedNetwork &&
               currentNetwork !== String(expected) &&
               !(internalWalletChainId === walletChainId && currentNetwork === String(lastInternalChainId)))
@@ -163,6 +168,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
       session,
       signer,
       walletChainId,
+      walletSession,
     ]
   );
 }
