@@ -369,6 +369,12 @@ describe("wallet Classic cost of the order forms TRD-323", () => {
       expected: "can",
     },
     {
+      case: "checks the fees without gas when the estimate fails after an account switch",
+      walletEth: CLASSIC_EXECUTION_FEE,
+      estimates: [estimate({ gasCost: GAS_COST }, OTHER_ACCOUNT), estimate(undefined)],
+      expected: "can",
+    },
+    {
       // the estimate reverts until the pay token is approved
       case: "checks the fees without gas while the pay token waits for approval",
       walletEth: CLASSIC_EXECUTION_FEE,
