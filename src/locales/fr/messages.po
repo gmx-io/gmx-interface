@@ -3286,6 +3286,10 @@ msgstr "Transfert initié"
 msgid "Simulated orderbook view of Solana liquidity, including price impact when opening positions."
 msgstr "Vue simulée du carnet d’ordres de la liquidité Solana, incluant l’impact sur le prix à l’ouverture de positions."
 
+#: src/components/Errors/errorToasts.tsx
+msgid "Add more of the gas payment token or reduce the order amount and try again."
+msgstr "Ajoutez davantage de jetons pour payer le gaz ou réduisez le montant de l’ordre, puis réessayez."
+
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
 msgstr "Le montant est inférieur à la limite de retrait. Essayez un montant supérieur à <0>{lowerLimitFormatted}</0>."
@@ -5558,6 +5562,7 @@ msgstr "de nombreux actifs"
 msgid "Step 2: Receive"
 msgstr "Étape 2 : Recevoir"
 
+#: src/components/Errors/errorToasts.tsx
 #: src/domain/tokens/insufficientApproval.tsx
 msgid "The approved amount is lower than the required amount. Approve again or reduce the amount"
 msgstr "Le montant approuvé est inférieur au montant requis. Approuvez à nouveau ou réduisez le montant"

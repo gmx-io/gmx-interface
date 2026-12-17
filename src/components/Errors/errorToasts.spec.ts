@@ -396,6 +396,7 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     executionFeeBufferBps: number;
     expressOrdersEnabled: boolean;
     spikeBufferGasPrice?: bigint;
+    spikeBufferLimit?: "balance" | "allowance" | "swap";
     isExpress?: boolean;
     editGasEstimate?: { gasPrice: bigint; gasLimit: bigint };
   }) =>
@@ -414,6 +415,7 @@ describe("getInsufficientExecutionFeeToastContent", () => {
         shouldOfferExpress: !p.expressOrdersEnabled,
         expressOrdersEnabled: p.expressOrdersEnabled,
         spikeBufferGasPrice: p.spikeBufferGasPrice,
+        spikeBufferLimit: p.spikeBufferLimit,
         setIsSettingsVisible: vi.fn(),
       })
     )?.replace(/\s+/g, " ");
@@ -484,6 +486,25 @@ describe("getInsufficientExecutionFeeToastContent", () => {
     },
   ])("suggests a buffer that covers the failed transaction: $name TRD-37", ({ shows, ...p }) => {
     expect(renderToast(p)).toContain(shows);
+  });
+
+  it.each([
+    ["balance", "Add more of the gas payment token"],
+    ["allowance", "Approve again or reduce the amount"],
+    ["swap", "Try again in a few minutes"],
+  ] as const)("does not suggest raising a buffer limited by %s", (spikeBufferLimit, suggestion) => {
+    const text = renderToast({
+      minExecutionFee: 80_000_000n * 3_000_000n,
+      executionFee: 36_300_000n * 3_000_000n,
+      gasLimit: 3_000_000n,
+      executionFeeBufferBps: 3000,
+      expressOrdersEnabled: true,
+      isExpress: true,
+      spikeBufferGasPrice: 8_300_000n,
+      spikeBufferLimit,
+    });
+    expect(text).toContain(suggestion);
+    expect(text).not.toContain("in settings");
   });
 
   it("shows no empty buffer value without the fee estimate TRD-37", () => {

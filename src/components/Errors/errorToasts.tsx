@@ -31,6 +31,7 @@ import { EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS } from "sdk/configs/express";
 import { isSourceChainForAnySettlementChain } from "sdk/configs/multichain";
 import { getNativeToken, isValidTokenSafe } from "sdk/configs/tokens";
 import { extractTxnError, TxError, TxErrorType } from "sdk/utils/errors/transactionsErrors";
+import type { ExpressTxnParams } from "sdk/utils/express";
 import type { ExecutionFeeEstimate } from "sdk/utils/orderTransactions";
 
 import Button from "components/Button/Button";
@@ -716,6 +717,7 @@ export function getInsufficientExecutionFeeToastContent({
   estimatedExecutionGasLimit,
   estimatedOrders,
   spikeBufferGasPrice = 0n,
+  spikeBufferLimit,
   editGasEstimate,
   txUrl,
   errorMessage,
@@ -732,6 +734,7 @@ export function getInsufficientExecutionFeeToastContent({
   estimatedExecutionGasLimit: bigint | undefined;
   estimatedOrders?: ExecutionFeeEstimate[];
   spikeBufferGasPrice?: bigint;
+  spikeBufferLimit?: ExpressTxnParams["spikeBufferLimit"];
   editGasEstimate?: EditGasEstimate;
   txUrl: string | undefined;
   errorMessage: string | undefined;
@@ -804,7 +807,16 @@ export function getInsufficientExecutionFeeToastContent({
     <Trans>Try again in a few minutes.</Trans>
   );
 
-  const suggestText = isRequiredBufferAboveSettingsLimit ? retrySuggestText : bufferSuggestText;
+  const suggestText =
+    spikeBufferLimit === "balance" ? (
+      <Trans>Add more of the gas payment token or reduce the order amount and try again.</Trans>
+    ) : spikeBufferLimit === "allowance" ? (
+      <Trans>The approved amount is lower than the required amount. Approve again or reduce the amount</Trans>
+    ) : spikeBufferLimit === "swap" || isRequiredBufferAboveSettingsLimit ? (
+      retrySuggestText
+    ) : (
+      bufferSuggestText
+    );
 
   return (
     <div>

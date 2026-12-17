@@ -52,6 +52,7 @@ import { makeSelectMarketPriceDecimals } from "context/SyntheticsStateContext/se
 import { selectTradeboxSetIsFromTokenGmxAccount } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
+import { getGasPaymentTokenAmountForMax } from "domain/synthetics/express/feeBalance";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { estimateExpressOrderFeeForMax } from "domain/synthetics/fees/utils/executionFee";
@@ -312,7 +313,7 @@ export function PositionEditor() {
     ? expressGasPaymentParams?.gasPaymentToken ?? reserveTokenForMax
     : nativeToken;
   const gasPaymentTokenAmountForMax = expressEnabledForMax
-    ? expressGasPaymentParams?.gasPaymentTokenAmount
+    ? expressGasPaymentParams && getGasPaymentTokenAmountForMax(expressGasPaymentParams)
     : nativeDepositReserve
       ? nativeDepositReserve.isUnavailable
         ? undefined

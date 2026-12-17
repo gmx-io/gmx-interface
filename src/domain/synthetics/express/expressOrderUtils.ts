@@ -62,6 +62,7 @@ import { estimateBatchGasLimit, GasLimitsConfig } from "../fees";
 const GAS_SIMULATION_TIMEOUT_MS = 3_000;
 
 export async function estimateBatchExpressParams({
+  reservedGasPaymentTokenAmount,
   signer,
   provider,
   chainId,
@@ -77,6 +78,7 @@ export async function estimateBatchExpressParams({
   signer: WalletSigner;
   provider: Provider;
   batchParams: BatchOrderTxnParams;
+  reservedGasPaymentTokenAmount?: bigint;
   globalExpressParams: GlobalExpressParams | undefined;
   estimationMethod: ExpressParamsEstimationMethod;
   requireValidations: boolean;
@@ -109,7 +111,7 @@ export async function estimateBatchExpressParams({
   const expressParams = await estimateExpressParams({
     chainId,
     rpc: createProviderRpc(provider),
-    transactionParams,
+    transactionParams: { ...transactionParams, reservedGasPaymentTokenAmount },
     globalExpressParams: {
       ...globalExpressParams,
       tokenPermits: getRelayTokenPermits({

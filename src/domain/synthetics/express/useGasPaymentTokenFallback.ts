@@ -13,7 +13,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectTokenPermits } from "context/SyntheticsStateContext/selectors/tokenPermitsSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
-import { convertToUsd, type TokenData } from "domain/tokens";
+import type { TokenData } from "domain/tokens";
 import { helperToast } from "lib/helperToast";
 import { EMPTY_OBJECT, getByKey } from "lib/objects";
 import { getBatchTotalPayCollateralAmount } from "sdk/utils/orderTransactions";
@@ -22,6 +22,7 @@ import { estimateBatchExpressParams, estimateWithApproximateFallback } from "./e
 import {
   estimateWithApprovedGasPaymentToken,
   type GasPaymentTokenFallback,
+  getFallbackFeeUsd,
   resolveGasPaymentTokenAddress,
 } from "./gasPaymentTokenFallback";
 import type { ExpressTxnParams, GlobalExpressParams } from "./types";
@@ -109,8 +110,8 @@ export function useGasPaymentTokenFallback({
     (expressParams: ExpressTxnParams | undefined) => {
       if (!expressParams || expressParams.isGmxAccount) return;
 
-      const { gasPaymentToken, gasPaymentTokenAmount } = expressParams.gasPaymentParams;
-      const feeUsd = convertToUsd(gasPaymentTokenAmount, gasPaymentToken.decimals, gasPaymentToken.prices.minPrice);
+      const { gasPaymentToken } = expressParams.gasPaymentParams;
+      const feeUsd = getFallbackFeeUsd(expressParams.gasPaymentParams);
       if (feeUsd === undefined) return;
 
       setFeeUsdByToken((prev) =>

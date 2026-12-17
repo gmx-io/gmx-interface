@@ -29,6 +29,7 @@ import {
 } from "sdk/utils/orderTransactions";
 
 import { buildAndSignExpressBatchOrderTxn, estimateBatchExpressParams } from "../expressOrderUtils";
+import { getGasPaymentTokenAmountForMax } from "../feeBalance";
 import { getMatchingExpressParamsPromise } from "../useRelayerFeeHandler";
 
 const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
@@ -120,26 +121,28 @@ function estimate(
     bufferBps = 3000,
     token = WETH,
     balance = maxUint256,
+    reservedGasPaymentTokenAmount = 0n,
     allowance = maxUint256,
     isGmxAccount = false,
     gasLimits = MOCK_GAS_LIMITS,
   } = {}
 ) {
   const usd = expandDecimals(1, USD_DECIMALS);
+  const balances = { walletBalance: isGmxAccount ? 0n : balance, gmxAccountBalance: isGmxAccount ? balance : 0n };
   const tokensData = {
     [WETH.address]: {
       ...WETH,
       prices: { minPrice: 3000n * usd, maxPrice: 3000n * usd },
-      walletBalance: balance,
-      gmxAccountBalance: balance,
+      ...balances,
     },
-    [USDC.address]: { ...USDC, prices: { minPrice: usd, maxPrice: usd }, walletBalance: balance },
+    [USDC.address]: { ...USDC, prices: { minPrice: usd, maxPrice: usd }, ...balances },
   };
   return estimateBatchExpressParams({
     chainId: ARBITRUM,
     signer: { address: ACCOUNT, provider: { getNetwork: async () => ({ chainId: BigInt(ARBITRUM) }) } } as WalletSigner,
     provider: {} as JsonRpcProvider,
     batchParams,
+    reservedGasPaymentTokenAmount,
     isGmxAccount,
     requireValidations: false,
     estimationMethod: "approximate",
@@ -223,6 +226,9 @@ describe("Express gas price spikes TRD-319", () => {
     expect(params.gasPaymentValidations.isValid).toBe(true);
     expect(params.spikeBufferGasPrice).toBeGreaterThan(0n);
     expect(params.spikeBufferGasPrice).toBeLessThan(37_800_000n);
+    expect(params.spikeBufferLimit).toBe(options.balance ? "balance" : "allowance");
+    const full = (await estimate(createBatch(28_000_000n), { isGmxAccount: options.isGmxAccount }))!;
+    expect(getGasPaymentTokenAmountForMax(params.gasPaymentParams)).toBe(full.gasPaymentParams.gasPaymentTokenAmount);
   });
 
   it("keeps the original fee when only the original payment fits", async () => {
@@ -243,6 +249,27 @@ describe("Express gas price spikes TRD-319", () => {
     expect((await estimate(batch, options))?.spikeBufferGasPrice).toBe(0n);
   });
 
+  it.each([false, true])(
+    "leaves the second USDG step its fee without reducing Max (GMX Account %s)",
+    async (isGmxAccount) => {
+      const gasPrice = 50_000_000n;
+      const batch = createBatch(gasPrice);
+      const options = { gasPrice, token: USDC, gasLimits: cappedGasLimits, isGmxAccount };
+      const full = (await estimate(batch, options))!;
+      const conversion = (await estimate(batch, {
+        ...options,
+        balance: 502_600_000n,
+        reservedGasPaymentTokenAmount: 1_300_000n,
+      }))!;
+      expect(conversion.gasPaymentValidations.isValid).toBe(true);
+      expect(conversion.spikeBufferGasPrice).toBeGreaterThan(0n);
+      expect(conversion.gasPaymentParams.gasPaymentTokenAmount).toBeLessThanOrEqual(1_300_000n);
+      expect(getGasPaymentTokenAmountForMax(conversion.gasPaymentParams)).toBe(
+        full.gasPaymentParams.gasPaymentTokenAmount
+      );
+    }
+  );
+
   it("limits the USDC fee swap for a 30-part TWAP", async () => {
     const gasPrice = 150_000_000n;
     const batch = createBatch(gasPrice);
@@ -251,6 +278,15 @@ describe("Express gas price spikes TRD-319", () => {
     expect(params.spikeBufferGasPrice).toBeGreaterThan(0n);
     expect(params.spikeBufferGasPrice).toBeLessThan(200_000_000n);
     expect(params.relayParamsPayload.fee.feeAmount).toBeLessThanOrEqual(99_000_000n);
+    expect(params.spikeBufferLimit).toBe("swap");
+    const noRoom = (await estimate(batch, {
+      gasPrice,
+      token: USDC,
+      gasLimits: cappedGasLimits,
+      balance: 15_000_000_000n,
+    }))!;
+    expect(noRoom.spikeBufferGasPrice).toBe(0n);
+    expect(getGasPaymentTokenAmountForMax(noRoom.gasPaymentParams)).toBe(params.relayParamsPayload.fee.feeAmount);
   });
 
   it("does not buffer an update-only batch", async () => {
@@ -306,6 +342,18 @@ describe("Express params estimated for another order TRD-39", () => {
       }
     }
   );
+
+  it("discards a conversion estimate made before the order fee was reserved TRD-319", async () => {
+    const params = await getMatchingExpressParamsPromise({
+      fastExpressPromise: Promise.resolve(makeExpressParams(pool500)),
+      asyncExpressPromise: undefined,
+      isAsyncEnabled: false,
+      isGmxAccount: false,
+      batchExternalCalls: getBatchExternalCalls(pool500),
+      reservedGasPaymentTokenAmount: 1_300_000n,
+    });
+    expect(params).toBeUndefined();
+  });
 
   it.each([
     {

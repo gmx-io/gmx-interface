@@ -25,6 +25,16 @@ export type FeeBalanceDecision = {
 
 export type FeeBalancePayability = "can" | "cannot" | "unknown";
 
+export function getGasPaymentTokenAmountWithoutSpikeBuffer(
+  params: Pick<GasPaymentParams, "gasPaymentTokenAmount" | "feesWithoutSpikeBuffer">
+) {
+  return params.feesWithoutSpikeBuffer?.gasPaymentTokenAmount ?? params.gasPaymentTokenAmount;
+}
+
+export function getGasPaymentTokenAmountForMax(params: GasPaymentParams) {
+  return params.gasPaymentTokenAmountForMax ?? params.gasPaymentTokenAmount;
+}
+
 export function getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(gasPaymentParams: GasPaymentParams): bigint {
   return (
     gasPaymentParams.feesWithoutSpikeBuffer?.totalRelayerFeeTokenAmount ?? gasPaymentParams.totalRelayerFeeTokenAmount

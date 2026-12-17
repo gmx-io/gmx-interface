@@ -243,6 +243,7 @@ export function useOrderTxnCallbacks() {
               getExpressBatchOrderParams(chainId, e.data.batchParams, expressParams.spikeBufferGasPrice)
             ),
             spikeBufferGasPrice: expressParams.spikeBufferGasPrice,
+            spikeBufferLimit: expressParams.spikeBufferLimit,
             metricId: ctx.metricId,
             createdAt,
             taskId: undefined,

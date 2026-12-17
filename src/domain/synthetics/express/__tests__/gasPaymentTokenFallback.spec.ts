@@ -7,6 +7,7 @@ import { getTokenBySymbol } from "sdk/configs/tokens";
 import {
   estimateWithApprovedGasPaymentToken,
   estimateWithGmxAccountGasPaymentTokenFallback,
+  getFallbackFeeUsd,
   resolveGasPaymentTokenAddress,
 } from "../gasPaymentTokenFallback";
 import type { ExpressTxnParams, GlobalExpressParams } from "../types";
@@ -67,6 +68,30 @@ function resolve(overrides: Partial<Parameters<typeof resolveGasPaymentTokenAddr
 }
 
 describe("resolveGasPaymentTokenAddress", () => {
+  it("keeps WETH when only the extra Express buffer stops fitting after a price tick TRD-319", () => {
+    const tokensData = buildTokensData({ weth: 300_000_000_000_000n });
+    const weth = tokensData[WETH.address];
+    const feeUsd = getFallbackFeeUsd({
+      gasPaymentToken: weth,
+      gasPaymentTokenAmount: 230_769_230_769_230n,
+      feesWithoutSpikeBuffer: {
+        gasPaymentTokenAmount: 118_580_000_000_000n,
+        totalRelayerFeeTokenAmount: 118_580_000_000_000n,
+      },
+    })!;
+    const price = (ETH_PRICE * 9999n) / 10000n;
+    weth.prices = { minPrice: price, maxPrice: price };
+    expect(
+      resolve({
+        tokensData,
+        gasPaymentToken: weth,
+        fallback: "approvedToken",
+        feeUsdByToken: { [WETH.address]: feeUsd },
+        tokensAllowanceData: { [WETH.address]: MAX_ALLOWANCE, [USDC.address]: MAX_ALLOWANCE },
+      })
+    ).toBe(WETH.address);
+  });
+
   describe("skipApproval", () => {
     it("pays the fee in the pay token when the saved gas payment token is not approved", () => {
       expect(resolve()).toBe(WETH.address);

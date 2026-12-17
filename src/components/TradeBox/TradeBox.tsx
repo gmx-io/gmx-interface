@@ -78,6 +78,7 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
 import { useShowGmxAccountPayTokens } from "domain/multichain/useShowGmxAccountPayTokens";
 import { useSolanaUnwrapAll } from "domain/solana/solanaSwap";
+import { getGasPaymentTokenAmountForMax } from "domain/synthetics/express/feeBalance";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import {
   getNetworkFeeSource,
@@ -476,7 +477,9 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const isPaxosRouteActive = isEvmSwapRouteEnabled && paxosRoute.activePaxosRoute !== undefined;
   const paxosReceiveAmountOut = getPaxosReceiveAmountOut(paxosRoute);
 
+  const orderStepGasPaymentParams = gmxSubmitButtonState.expressParams?.gasPaymentParams;
   const usdgConversion = useTradeboxUsdgConversion({
+    orderStepGasPaymentParams,
     enabled: isEvmSwapRouteEnabled,
     canSwitchGasPaymentToken: networkFeatures.express && isActiveForm,
     setFromTokenInputValue,
@@ -496,7 +499,6 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     usdgConversion.buttonState !== undefined &&
     (usdgConversion.isBusy || (!shouldShowDepositButton && !gmxSubmitButtonState.disabled));
 
-  const orderStepGasPaymentParams = gmxSubmitButtonState.expressParams?.gasPaymentParams;
   const isOrderStepGasMissing =
     isConvertStepShown &&
     !usdgConversion.isBusy &&
@@ -594,17 +596,17 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const orderStepGasPaymentTokenAmount = isConvertStepShown
     ? orderStepGasPaymentParams !== undefined &&
       orderStepGasPaymentParams.gasPaymentTokenAddress === feeGasPaymentTokenData?.address
-      ? orderStepGasPaymentParams.gasPaymentTokenAmount
+      ? getGasPaymentTokenAmountForMax(orderStepGasPaymentParams)
       : 0n
-    : isUsdgConvertFirstSetup
-      ? expressGasPaymentParams?.gasPaymentTokenAmount ?? 0n
+    : isUsdgConvertFirstSetup && expressGasPaymentParams
+      ? getGasPaymentTokenAmountForMax(expressGasPaymentParams)
       : 0n;
   const expressGasPaymentTokenAmount =
     expressOrdersEnabledForMax &&
     (!getExpressOrderSpikeBuffer(chainId) || submitButtonState.expressParams?.executionGasLimit !== 0n) &&
     expressGasPaymentParams !== undefined &&
     expressGasPaymentParams.gasPaymentTokenAddress === feeGasPaymentTokenData?.address
-      ? expressGasPaymentParams.gasPaymentTokenAmount + orderStepGasPaymentTokenAmount
+      ? getGasPaymentTokenAmountForMax(expressGasPaymentParams) + orderStepGasPaymentTokenAmount
       : undefined;
 
   const gasPaymentTokenForMax = expressOrdersEnabledForMax ? feeGasPaymentTokenData : nativeToken;
