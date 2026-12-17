@@ -148,6 +148,39 @@ describe("provider exports", () => {
     expect(roundProviderAmount("1262.46913568901234567890123456789")).toBe("1262.46913569");
     expect(roundProviderAmount("0.000000001")).toBe("0.000000001");
     expect(roundProviderAmount("-2.123456789")).toBe("-2.12345679");
+    expect(roundProviderAmount("0.18151195", "USD")).toBe("0.18");
+  });
+
+  it("rounds a USD swap fee to 2 decimals in every provider export", () => {
+    const swap: CsvRow[] = [
+      {
+        row_type: "action",
+        status: "executed",
+        order_type: "MarketSwap",
+        action_id: "42161:swap",
+        timestamp_utc: "2026-07-02T12:00:00Z",
+        swap_fee_usd: "0.18151195",
+        data_completeness: "complete",
+      },
+      {
+        row_type: "cashflow",
+        action_id: "42161:swap",
+        sent_amount: "100",
+        sent_currency: "USDC",
+        received_amount: "0.123456789",
+        received_currency: "ETH",
+      },
+    ];
+    expect(buildKoinlyTradeExport(swap).rows[0]).toMatchObject({
+      "Fee Amount": "0.18",
+      "Fee Currency": "USD",
+      "Received Amount": "0.12345679",
+    });
+    expect(buildCoinTrackerTradeExport(swap).rows[0]).toMatchObject({ "Fee Amount": "0.18", "Fee Currency": "USD" });
+    expect(buildCoinLedgerTradeExport(swap).rows[0]).toMatchObject({
+      "Fee Amount (Optional)": "0.18",
+      "Fee Currency (Optional)": "USD",
+    });
   });
 
   it("pins Koinly currencies to their contract address, but not native or ambiguous symbols", () => {

@@ -6,12 +6,29 @@ import { COINLEDGER_UNIVERSAL_CSV_HEADERS, COINTRACKER_CSV_HEADERS, KOINLY_CSV_H
 import { absDecimal, createCsvRow, formatProviderTimestamp, getCsvString } from "./utils";
 
 const DECIMAL_PRECISION = 30;
-// Tax tools round or reject very long decimals; 8 places keeps satoshi-level precision.
-const PROVIDER_AMOUNT_DECIMALS = 8;
+// Tax tools round or reject very long decimals: 8 places for tokens keeps satoshi-level precision,
+// and a USD amount uses cents.
+const PROVIDER_TOKEN_DECIMALS = 8;
+const PROVIDER_USD_DECIMALS = 2;
 
-const KOINLY_AMOUNT_COLUMNS = ["Sent Amount", "Received Amount", "Fee Amount"] as const;
-const COINTRACKER_AMOUNT_COLUMNS = ["Received Quantity", "Sent Quantity", "Fee Amount"] as const;
-const COINLEDGER_AMOUNT_COLUMNS = ["Amount Sent", "Amount Received", "Fee Amount (Optional)"] as const;
+// Each amount column with the currency column that names its unit.
+type AmountColumn = readonly [amount: string, currency: string];
+
+const KOINLY_AMOUNT_COLUMNS: readonly AmountColumn[] = [
+  ["Sent Amount", "Sent Currency"],
+  ["Received Amount", "Received Currency"],
+  ["Fee Amount", "Fee Currency"],
+];
+const COINTRACKER_AMOUNT_COLUMNS: readonly AmountColumn[] = [
+  ["Received Quantity", "Received Currency"],
+  ["Sent Quantity", "Sent Currency"],
+  ["Fee Amount", "Fee Currency"],
+];
+const COINLEDGER_AMOUNT_COLUMNS: readonly AmountColumn[] = [
+  ["Amount Sent", "Asset Sent"],
+  ["Amount Received", "Asset Received"],
+  ["Fee Amount (Optional)", "Fee Currency (Optional)"],
+];
 
 type ProviderResult = {
   csv: string;
@@ -26,12 +43,13 @@ function formatDecimal(value: bigint): string {
   return formatUnits(value, DECIMAL_PRECISION);
 }
 
-// Rounds half up to PROVIDER_AMOUNT_DECIMALS. A non-zero amount that would round to 0 keeps its
-// original value, because the tax tools reject a 0 amount.
-export function roundProviderAmount(value: string): string {
+// Rounds half up to 8 decimals, or to 2 when the currency is USD. A non-zero amount that would
+// round to 0 keeps its original value, because the tax tools reject a 0 amount.
+export function roundProviderAmount(value: string, currency?: string): string {
   if (!value) return value;
+  const decimals = currency === "USD" ? PROVIDER_USD_DECIMALS : PROVIDER_TOKEN_DECIMALS;
   const raw = parseDecimal(value);
-  const step = 10n ** BigInt(DECIMAL_PRECISION - PROVIDER_AMOUNT_DECIMALS);
+  const step = 10n ** BigInt(DECIMAL_PRECISION - decimals);
   const abs = raw < 0n ? -raw : raw;
   const rounded = ((abs + step / 2n) / step) * step;
   if (rounded === 0n) return value;
@@ -41,13 +59,13 @@ export function roundProviderAmount(value: string): string {
 function toProviderResult(
   headers: readonly string[],
   rows: CsvRow[],
-  amountColumns: readonly string[]
+  amountColumns: readonly AmountColumn[]
 ): ProviderResult {
   const roundedRows = rows.map((row) => {
     const result: CsvRow = { ...row };
-    for (const column of amountColumns) {
-      const value = getCsvString(row, column);
-      if (value) result[column] = roundProviderAmount(value);
+    for (const [amountColumn, currencyColumn] of amountColumns) {
+      const value = getCsvString(row, amountColumn);
+      if (value) result[amountColumn] = roundProviderAmount(value, getCsvString(row, currencyColumn));
     }
     return result;
   });
