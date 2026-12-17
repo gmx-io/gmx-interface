@@ -19,6 +19,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
+import { estimateWalletBatchOrderTxnCost } from "domain/synthetics/orders/sendBatchOrderTxn";
 import type { TokenData } from "domain/tokens";
 import type { WalletSigner } from "lib/wallets";
 import type { Order } from "sdk/utils/orders/types";
@@ -34,7 +35,11 @@ import {
 import { estimateWithGmxAccountGasPaymentTokenFallback } from "./gasPaymentTokenFallback";
 import type { GlobalExpressParams } from "./types";
 import { useEstimateBatchExpressParamsWithApprovedGasToken } from "./useGasPaymentTokenFallback";
-import { ExpressOrdersParamsResult, useExpressOrdersParams } from "./useRelayerFeeHandler";
+import {
+  ExpressOrdersParamsResult,
+  getIsWalletClassicTxnCostNeeded,
+  useExpressOrdersParams,
+} from "./useRelayerFeeHandler";
 
 export function useEstimateOrdersActionExpressParams() {
   const calcSelector = useCalcSelector();
@@ -87,7 +92,24 @@ export function useEstimateOrdersActionExpressParams() {
             });
 
           if (!isGmxAccount) {
-            return estimateWith(globalExpressParams);
+            const expressParams = await estimateWith(globalExpressParams);
+
+            return expressParams &&
+              getIsWalletClassicTxnCostNeeded({
+                expressParams,
+                tokensData: globalExpressParams.tokensData,
+                isGasPaymentTokenSpentFirst: false,
+                canFallBackToClassic: true,
+              })
+              ? {
+                  ...expressParams,
+                  classicTxnCost: await estimateWalletBatchOrderTxnCost({
+                    chainId,
+                    account: signer.address,
+                    batchParams,
+                  }),
+                }
+              : expressParams;
           }
 
           return estimateWithGmxAccountGasPaymentTokenFallback({

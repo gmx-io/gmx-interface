@@ -149,7 +149,7 @@ describe("usePendingExpressTxnNotifications", () => {
             gasPaymentTokenAddress: USDC,
             isGmxAccount: false,
             payAmounts: { [USDC]: 10n ** 6n },
-            shouldSuggestNativeToken,
+            getShouldSuggestNativeToken: async () => shouldSuggestNativeToken,
             isViewed: true,
           },
         },

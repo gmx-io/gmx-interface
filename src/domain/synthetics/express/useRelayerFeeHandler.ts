@@ -19,7 +19,7 @@ import {
   estimateWalletBatchOrderTxnCost,
   type WalletTxnCostEstimate,
 } from "domain/synthetics/orders/sendBatchOrderTxn";
-import { getNeedTokenApprove, useTokensAllowanceData } from "domain/synthetics/tokens";
+import { getNeedTokenApprove, type TokensAllowanceData, useTokensAllowanceData } from "domain/synthetics/tokens";
 import type { TokenData, TokensData } from "domain/tokens";
 import { getRelayTokenPermits } from "domain/tokens/permitUtils";
 import { useChainId } from "lib/chains";
@@ -30,6 +30,7 @@ import { roundBigIntToDecimals } from "lib/numbers";
 import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { useJsonRpcProvider } from "lib/rpc";
 import { sleep } from "lib/sleep";
+import { useLatestValueRef } from "lib/useLatestValueRef";
 import { usePrevious } from "lib/usePrevious";
 import { useThrottledAsync } from "lib/useThrottledAsync";
 import useWallet from "lib/wallets/useWallet";
@@ -49,7 +50,7 @@ import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import { ExpressTxnParams } from ".";
 import { estimateBatchExpressParams } from "./expressOrderUtils";
-import type { GasPaymentTokenFallback } from "./gasPaymentTokenFallback";
+import { type GasPaymentTokenFallback, getIsFeeInPayToken } from "./gasPaymentTokenFallback";
 import { getBackgroundEstimateOptions } from "./insufficientPayTokens";
 import { type PayTokenFeeToken, useGasPaymentTokenFallback } from "./useGasPaymentTokenFallback";
 import { useGasPaymentTokenUnavailableToast } from "./useGasPaymentTokenUnavailableToast";
@@ -141,13 +142,49 @@ function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined,
   return expressParams;
 }
 
+export type WalletClassicTxnApproval = "required" | "permit" | "allowance";
+
 export type WalletClassicTxnCost = {
   chainId: number;
   account: string;
   batchKey: string;
-  isApprovalPending: boolean | undefined;
+  approval: WalletClassicTxnApproval;
   cost: WalletTxnCostEstimate | undefined;
 };
+
+type WalletClassicTxnBatch = Pick<WalletClassicTxnCost, "chainId" | "account" | "batchKey">;
+
+function getIsSameWalletClassicTxnBatch(a: WalletClassicTxnBatch | undefined, b: WalletClassicTxnBatch | undefined) {
+  return (
+    a !== undefined &&
+    b !== undefined &&
+    a.chainId === b.chainId &&
+    a.account === b.account &&
+    a.batchKey === b.batchKey
+  );
+}
+
+export function getWalletClassicTxnApproval({
+  tokensAllowanceData,
+  payAmounts,
+  tokenPermits,
+}: {
+  tokensAllowanceData: TokensAllowanceData | undefined;
+  payAmounts: Record<string, bigint>;
+  tokenPermits: SignedTokenPermit[];
+}): WalletClassicTxnApproval {
+  const spentTokenAddresses = Object.keys(payAmounts);
+  const getNeedsApproval = (permits: SignedTokenPermit[]) =>
+    spentTokenAddresses.some((tokenAddress) =>
+      getNeedTokenApprove(tokensAllowanceData, tokenAddress, payAmounts[tokenAddress], permits)
+    );
+
+  if (getNeedsApproval(tokenPermits)) {
+    return "required";
+  }
+
+  return getNeedsApproval(EMPTY_ARRAY) ? "permit" : "allowance";
+}
 
 function withClassicTxnCost(
   expressParams: ExpressTxnParams,
@@ -167,14 +204,17 @@ export function getIsWalletClassicTxnCostNeeded({
   expressParams,
   tokensData,
   isGasPaymentTokenSpentFirst,
+  canFallBackToClassic,
 }: {
   expressParams: ExpressTxnParams | undefined;
   tokensData: TokensData | undefined;
   isGasPaymentTokenSpentFirst: boolean;
+  canFallBackToClassic: boolean;
 }): boolean {
   const nativeTokenBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
 
   return (
+    canFallBackToClassic &&
     expressParams !== undefined &&
     !expressParams.isGmxAccount &&
     (isGasPaymentTokenSpentFirst || getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)) &&
@@ -191,26 +231,28 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
     chainId,
     account,
     batchKey,
-    isApprovalPending,
+    approval,
   }: {
     isNeeded: boolean;
     classicTxnCost: WalletClassicTxnCost | undefined;
     chainId: number;
     account: string | undefined;
     batchKey: string;
-    isApprovalPending: boolean | undefined;
+    approval: WalletClassicTxnApproval | undefined;
   }
 ): T {
   if (!isNeeded || !result.expressParams) {
     return result;
   }
 
+  const isFailedEstimateUsable =
+    approval !== undefined && approval !== "allowance" && classicTxnCost?.approval === approval;
+
   if (
-    classicTxnCost?.chainId !== chainId ||
-    classicTxnCost.account !== account ||
-    classicTxnCost.batchKey !== batchKey ||
-    (classicTxnCost.cost === undefined &&
-      (isApprovalPending === undefined || classicTxnCost.isApprovalPending !== isApprovalPending))
+    classicTxnCost === undefined ||
+    account === undefined ||
+    !getIsSameWalletClassicTxnBatch(classicTxnCost, { chainId, account, batchKey }) ||
+    (classicTxnCost.cost === undefined && !isFailedEstimateUsable)
   ) {
     return { ...result, expressParams: undefined, isLoading: true };
   }
@@ -220,13 +262,14 @@ export function getWithWalletClassicTxnCost<T extends Pick<ExpressOrdersParamsRe
 
 export function getNextWalletClassicTxnCost(
   last: WalletClassicTxnCost | undefined,
-  next: WalletClassicTxnCost
-): WalletClassicTxnCost {
-  return next.cost === undefined &&
-    last?.cost !== undefined &&
-    last.chainId === next.chainId &&
-    last.account === next.account &&
-    last.batchKey === next.batchKey
+  next: WalletClassicTxnCost,
+  currentBatch: WalletClassicTxnBatch | undefined
+): WalletClassicTxnCost | undefined {
+  if (!getIsSameWalletClassicTxnBatch(next, currentBatch)) {
+    return last;
+  }
+
+  return next.cost === undefined && last?.cost !== undefined && getIsSameWalletClassicTxnBatch(last, next)
     ? last
     : next;
 }
@@ -471,58 +514,60 @@ export function useExpressOrdersParams({
       expressParams: isGmxAccount ? undefined : result.expressParams,
       tokensData: globalExpressParams?.tokensData,
       isGasPaymentTokenSpentFirst,
+      canFallBackToClassic: !getIsFeeInPayToken({
+        expressParams: result.expressParams,
+        gasPaymentTokenAddress: settlementChainGlobalExpressParams?.gasPaymentTokenAddress,
+        payTokenAddress: payTokenFeeToken?.payTokenAddress,
+        isGmxAccount,
+      }),
     });
-  const spentTokenAddresses = Object.keys(payAmounts);
   const { tokensAllowanceData: classicTxnTokensAllowanceData, isLoading: isClassicTxnAllowanceLoading } =
     useTokensAllowanceData(chainId, {
       spenderAddress: getContract(chainId, "SyntheticsRouter"),
-      tokenAddresses: spentTokenAddresses,
-      skip: isGmxAccount,
+      tokenAddresses: Object.keys(payAmounts),
+      skip: !isClassicTxnCostNeeded,
     });
   const classicTxnTokenPermits = getRelayTokenPermits({
     chainId,
     isGmxAccount,
     tokenPermits: classicTokenPermits,
-    spentTokenAddresses,
+    spentTokenAddresses: Object.keys(payAmounts),
   });
-  const isClassicTxnApprovalPending = isClassicTxnAllowanceLoading
-    ? undefined
-    : spentTokenAddresses.some((tokenAddress) =>
-        getNeedTokenApprove(
-          classicTxnTokensAllowanceData,
-          tokenAddress,
-          payAmounts[tokenAddress],
-          classicTxnTokenPermits
-        )
-      );
-  const prevIsClassicTxnApprovalPending = usePrevious(isClassicTxnApprovalPending);
+  const classicTxnApproval =
+    isClassicTxnCostNeeded && !isClassicTxnAllowanceLoading
+      ? getWalletClassicTxnApproval({
+          tokensAllowanceData: classicTxnTokensAllowanceData,
+          payAmounts,
+          tokenPermits: classicTxnTokenPermits,
+        })
+      : undefined;
+  const prevClassicTxnApproval = usePrevious(classicTxnApproval);
   const classicTxnBatchKey = `${requiredActions}:${Boolean(externalSwapGasLimit)}`;
+  const classicTxnBatch =
+    isClassicTxnCostNeeded && account ? { chainId, account, batchKey: classicTxnBatchKey } : undefined;
+  const classicTxnBatchRef = useLatestValueRef(classicTxnBatch);
   const lastClassicTxnCostRef = useRef<WalletClassicTxnCost>();
   const { data: classicTxnCost } = useThrottledAsync(
     async ({ params: p }) => {
       const cost = await estimateWalletBatchOrderTxnCost(p);
 
-      return getNextWalletClassicTxnCost(lastClassicTxnCostRef.current, {
-        chainId: p.chainId,
-        account: p.account,
-        batchKey: p.batchKey,
-        isApprovalPending: p.isApprovalPending,
-        cost,
-      });
+      return getNextWalletClassicTxnCost(
+        lastClassicTxnCostRef.current,
+        { chainId: p.chainId, account: p.account, batchKey: p.batchKey, approval: p.approval, cost },
+        classicTxnBatchRef.current
+      );
     },
     {
       params:
-        isClassicTxnCostNeeded && account && orderParams
+        classicTxnBatch && classicTxnApproval && orderParams
           ? {
-              chainId,
-              account,
+              ...classicTxnBatch,
               batchParams: orderParams,
-              batchKey: classicTxnBatchKey,
-              tokenPermits: classicTxnTokenPermits,
-              isApprovalPending: isClassicTxnApprovalPending,
+              tokenPermits: classicTxnApproval === "allowance" ? EMPTY_ARRAY : classicTxnTokenPermits,
+              approval: classicTxnApproval,
             }
           : undefined,
-      forceRecalculate: forceRecalculate || isClassicTxnApprovalPending !== prevIsClassicTxnApprovalPending,
+      forceRecalculate: forceRecalculate || classicTxnApproval !== prevClassicTxnApproval,
     }
   );
   lastClassicTxnCostRef.current = classicTxnCost;
@@ -534,9 +579,9 @@ export function useExpressOrdersParams({
         chainId,
         account,
         batchKey: classicTxnBatchKey,
-        isApprovalPending: isClassicTxnApprovalPending,
+        approval: classicTxnApproval,
       }),
-    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account, classicTxnBatchKey, isClassicTxnApprovalPending]
+    [result, isClassicTxnCostNeeded, classicTxnCost, chainId, account, classicTxnBatchKey, classicTxnApproval]
   );
 
   useEffect(() => recordExpressParams(result.expressParams), [recordExpressParams, result.expressParams]);

@@ -179,9 +179,10 @@ export function useTradeboxTransactions({
 
   const expressFeeTokenAddress = useSelector(selectTradeboxExpressFeeTokenAddress);
   const setExpressFeeUsdByToken = useSelector(selectTradeboxSetExpressFeeUsdByToken);
+  const payTokenAddress = isSwap || isIncrease ? fromToken?.address : undefined;
   const payTokenFeeToken = useMemo(
-    () => ({ address: expressFeeTokenAddress, setFeeUsdByToken: setExpressFeeUsdByToken }),
-    [expressFeeTokenAddress, setExpressFeeUsdByToken]
+    () => ({ address: expressFeeTokenAddress, payTokenAddress, setFeeUsdByToken: setExpressFeeUsdByToken }),
+    [expressFeeTokenAddress, payTokenAddress, setExpressFeeUsdByToken]
   );
 
   const quote = useExpressOrdersParams({

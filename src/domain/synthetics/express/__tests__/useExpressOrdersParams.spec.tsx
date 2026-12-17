@@ -1,10 +1,11 @@
 import { act, waitFor } from "@testing-library/react";
 import { zeroAddress } from "viem";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import {
   selectIsExpressTransactionAvailable,
+  selectSettlementChainExpressGlobalParams,
   selectUnavailableGasPaymentTokens,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { estimateWalletBatchOrderTxnCost } from "domain/synthetics/orders/sendBatchOrderTxn";
@@ -109,7 +110,12 @@ const batchOfTwoOrders: BatchOrderTxnParams = {
   createOrderParams: [...batch.createOrderParams, ...batch.createOrderParams],
 };
 
-it("waits for the Classic gas of a wallet out of the fee token, estimates it again with the permit signed for the pay token and for a batch that gains an order, and keeps it through a failed estimate TRD-323", async () => {
+beforeEach(() => {
+  vi.clearAllMocks();
+  selectorValues.clear();
+});
+
+function setUpWalletOutOfFeeToken({ canPayFee = false }: { canPayFee?: boolean } = {}) {
   selectorValues.set(selectIsExpressTransactionAvailable, true);
   selectorValues.set(selectUnavailableGasPaymentTokens, {});
   boundary.allowance = { [USDC.address]: 0n };
@@ -125,16 +131,29 @@ it("waits for the Classic gas of a wallet out of the fee token, estimates it aga
     isGmxAccount: false,
     relayParamsPayload: { externalCalls: getBatchExternalCalls(batch) },
     gasPaymentParams: { gasPaymentTokenAddress: USDC.address, totalRelayerFeeTokenAmount: CLASSIC_EXECUTION_FEE / 2n },
-    gasPaymentValidations: { isOutGasTokenBalance: true, isGasPaymentTokenBalanceLoaded: true },
+    gasPaymentValidations: { isOutGasTokenBalance: !canPayFee, isGasPaymentTokenBalanceLoaded: true },
     classicExecutionFeeAmount: CLASSIC_EXECUTION_FEE,
   };
-  let finishFirstEstimate!: () => void;
-  const firstEstimate = new Promise<void>((resolve) => (finishFirstEstimate = resolve));
+}
+
+it("waits for the Classic gas of a wallet out of the fee token, estimates it again with the permit signed for the pay token and for a batch that gains an order, drops a late estimate of the old batch and keeps the cost through a failed estimate TRD-323", async () => {
+  setUpWalletOutOfFeeToken();
+  // estimates in flight by the order count of their batch
+  const answers = new Map<number, (() => void)[]>();
   // like the node: without an allowance or a permit for the pay token the send reverts and has no gas estimate
-  vi.mocked(estimateWalletBatchOrderTxnCost).mockImplementation(async ({ tokenPermits }) => {
-    await firstEstimate;
-    return tokenPermits?.some((permit) => permit.token === USDC.address) ? { gasCost: GAS_COST } : undefined;
+  vi.mocked(estimateWalletBatchOrderTxnCost).mockImplementation(async ({ batchParams, tokenPermits }) => {
+    const ordersCount = batchParams.createOrderParams.length;
+    await new Promise<void>((resolve) => answers.set(ordersCount, [...(answers.get(ordersCount) ?? []), resolve]));
+    return tokenPermits?.some((permit) => permit.token === USDC.address)
+      ? { gasCost: BigInt(ordersCount) * GAS_COST }
+      : undefined;
   });
+  const answer = async (ordersCount: number) => {
+    await waitFor(() => expect(answers.get(ordersCount)?.length).toBeGreaterThan(0));
+    const calls = answers.get(ordersCount)!;
+    answers.delete(ordersCount);
+    await act(async () => calls.forEach((resolve) => resolve()));
+  };
   const permit: SignedTokenPermit = {
     owner: ACCOUNT,
     spender: getContract(ARBITRUM, "SyntheticsRouter"),
@@ -167,32 +186,62 @@ it("waits for the Classic gas of a wallet out of the fee token, estimates it aga
   await waitFor(() => expect(estimateWalletBatchOrderTxnCost).toHaveBeenCalled());
   expect(result.current).toMatchObject({ isLoading: true, expressParams: undefined });
 
-  finishFirstEstimate();
+  await answer(1);
   await waitFor(() => expect(result.current.isLoading).toBe(false));
   expect(result.current.expressParams).toMatchObject({ classicExecutionFeeAmount: CLASSIC_EXECUTION_FEE });
   expect(result.current.expressParams?.classicTxnCost).toBeUndefined();
 
   rerender({ orderParams: batch, classicTokenPermits: [permit] });
-  await waitFor(() => expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: GAS_COST }));
+  await waitFor(() => expect(answers.get(1)?.length).toBeGreaterThan(0));
+  expect(result.current).toMatchObject({ isLoading: true, expressParams: undefined });
+
+  rerender({ orderParams: batchOfTwoOrders, classicTokenPermits: [permit] });
+  await answer(2);
+  await waitFor(() => expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: 2n * GAS_COST }));
   expect(getExpressParamsRequest(result.current.expressParams!)).toMatchObject({ chainId: ARBITRUM, account: ACCOUNT });
 
-  let finishTwoOrdersEstimate!: () => void;
-  const twoOrdersEstimate = new Promise<void>((resolve) => (finishTwoOrdersEstimate = resolve));
-  vi.mocked(estimateWalletBatchOrderTxnCost).mockImplementation(async () => {
-    await twoOrdersEstimate;
-    return { gasCost: 2n * GAS_COST };
-  });
-  rerender({ orderParams: batchOfTwoOrders, classicTokenPermits: [permit] });
-  await waitFor(() => expect(result.current).toMatchObject({ isLoading: true, expressParams: undefined }));
-  finishTwoOrdersEstimate();
-  await waitFor(() => expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: 2n * GAS_COST }));
+  await answer(1);
+  expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: 2n * GAS_COST });
 
   // the permit is used up: the estimate reverts without an allowance
-  vi.mocked(estimateWalletBatchOrderTxnCost).mockResolvedValue(undefined);
-  const estimates = vi.mocked(estimateWalletBatchOrderTxnCost).mock.results;
-  const estimatesBefore = estimates.length;
   rerender({ orderParams: batchOfTwoOrders, classicTokenPermits: [] });
-  await waitFor(() => expect(estimates.length).toBeGreaterThan(estimatesBefore));
-  await act(() => Promise.all(estimates.map((estimate) => estimate.value)));
+  await answer(2);
   expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: 2n * GAS_COST });
+});
+
+it.each([
+  { case: "estimates the Classic gas when a conversion spends the fee token first", isFeeInPayToken: false },
+  { case: "skips the Classic gas when the fee moved to the pay token", isFeeInPayToken: true },
+])("$case TRD-323", async ({ isFeeInPayToken }) => {
+  setUpWalletOutOfFeeToken({ canPayFee: !isFeeInPayToken });
+  // the saved fee token needs an approval, so the trade box moved the fee to the pay token
+  selectorValues.set(selectSettlementChainExpressGlobalParams, {
+    gasPaymentTokenAddress: isFeeInPayToken ? WETH.address : USDC.address,
+  });
+  boundary.allowance = { [USDC.address]: PAY_AMOUNT };
+  const classicEstimate = Promise.withResolvers<{ gasCost: bigint }>();
+  vi.mocked(estimateWalletBatchOrderTxnCost).mockReturnValue(classicEstimate.promise);
+
+  const { result } = renderHookProbe(
+    (isGasPaymentTokenSpentFirst: boolean) =>
+      useExpressOrdersParams({
+        orderParams: batch,
+        isGmxAccount: false,
+        canSwitchGasPaymentToken: false,
+        payTokenFeeToken: { address: USDC.address, payTokenAddress: USDC.address, setFeeUsdByToken: vi.fn() },
+        isGasPaymentTokenSpentFirst,
+      }),
+    !isFeeInPayToken
+  );
+
+  if (isFeeInPayToken) {
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.expressParams?.classicTxnCost).toBeUndefined();
+    expect(estimateWalletBatchOrderTxnCost).not.toHaveBeenCalled();
+  } else {
+    await waitFor(() => expect(estimateWalletBatchOrderTxnCost).toHaveBeenCalled());
+    expect(result.current).toMatchObject({ isLoading: true, expressParams: undefined });
+    await act(async () => classicEstimate.resolve({ gasCost: GAS_COST }));
+    await waitFor(() => expect(result.current.expressParams?.classicTxnCost).toEqual({ gasCost: GAS_COST }));
+  }
 });

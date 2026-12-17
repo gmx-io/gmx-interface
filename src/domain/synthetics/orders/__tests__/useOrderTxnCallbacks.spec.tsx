@@ -19,7 +19,7 @@ import { buildUpdateOrderPayload } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import { buildTriggerOrdersBatch } from "../positionOrderBatches";
-import type { BatchOrderTxnCtx } from "../sendBatchOrderTxn";
+import type { BatchOrderTxnCtx, WalletTxnCostEstimate } from "../sendBatchOrderTxn";
 import { type CallbackUiCtx, useOrderTxnCallbacks } from "../useOrderTxnCallbacks";
 
 const state = vi.hoisted(() => ({
@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   pendingTxns: [] as PendingTransaction[],
   srcChainId: undefined as number | undefined,
   nativeWalletBalance: undefined as bigint | undefined,
+  classicTxnCost: undefined as WalletTxnCostEstimate | undefined,
   callbackCtx: {} as CallbackUiCtx,
   setPendingOrder: vi.fn(),
   setPendingExpressTxn: vi.fn(),
@@ -99,6 +100,10 @@ vi.mock("lib/chains", async (importOriginal) => ({
 }));
 vi.mock("lib/useBlockNumber", () => ({ useBlockNumber: () => 1n }));
 vi.mock("lib/helperToast", () => ({ helperToast: { success: vi.fn(), error: state.errorToast } }));
+vi.mock("../sendBatchOrderTxn", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  estimateWalletBatchOrderTxnCost: async () => state.classicTxnCost,
+}));
 vi.mock("domain/synthetics/subaccount", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getRemainingSubaccountActions: () => 100n,
@@ -173,6 +178,7 @@ beforeEach(() => {
   state.pendingTxns = [];
   state.isPermitSignatureErrorOnSimulation = false;
   state.nativeWalletBalance = undefined;
+  state.classicTxnCost = undefined;
   state.callbackCtx = {};
   vi.clearAllMocks();
 });
@@ -230,26 +236,41 @@ it.each([
   {
     name: "ETH can't pay the Classic execution fee",
     nativeWalletBalance: 1n,
+    classicTxnCost: undefined,
     canFallBackToClassic: undefined,
     expected: true,
   },
   {
-    name: "ETH pays the Classic execution fee",
+    name: "ETH pays the Classic execution fee but not its gas",
     nativeWalletBalance: 2n,
+    classicTxnCost: { gasCost: 1n },
+    canFallBackToClassic: undefined,
+    expected: true,
+  },
+  {
+    name: "ETH pays the Classic execution fee and gas",
+    nativeWalletBalance: 3n,
+    classicTxnCost: { gasCost: 1n },
     canFallBackToClassic: undefined,
     expected: false,
   },
-  { name: "the order can't go Classic", nativeWalletBalance: 1n, canFallBackToClassic: false, expected: false },
-])("lets the failure toast of an Express send suggest ETH only when $name TRD-323", ({ expected, ...p }) => {
+  {
+    name: "the order can't go Classic",
+    nativeWalletBalance: 1n,
+    classicTxnCost: undefined,
+    canFallBackToClassic: false,
+    expected: false,
+  },
+])("lets the failure toast of an Express send suggest ETH only when $name TRD-323", async ({ expected, ...p }) => {
   state.nativeWalletBalance = p.nativeWalletBalance;
+  state.classicTxnCost = p.classicTxnCost;
   state.callbackCtx = { canFallBackToClassic: p.canFallBackToClassic };
   const builder = events("express");
   callback(builder.Sending());
   callback(builder.Error(new Error("execution reverted: ERC20: transfer amount exceeds balance")));
 
-  expect(state.setPendingExpressTxn).toHaveBeenCalledWith(
-    expect.objectContaining({ shouldSuggestNativeToken: expected })
-  );
+  await expect(state.setPendingExpressTxn.mock.calls[0][0].getShouldSuggestNativeToken()).resolves.toBe(expected);
+  await vi.waitFor(() => expect(state.errorToast).toHaveBeenCalled());
   const toastText = render(
     <I18nProvider i18n={i18n}>
       <MemoryRouter>{state.errorToast.mock.calls[0][0] as ReactNode}</MemoryRouter>
