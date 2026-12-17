@@ -10,6 +10,7 @@ import { createMockMarketInfo, MOCK_MARKET_ADDRESS } from "domain/testUtils/mock
 import { createMockSyntheticsState } from "domain/testUtils/mockSyntheticsState";
 import { ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS } from "domain/testUtils/mockTokens";
 import { expandDecimals } from "lib/numbers";
+import type { MarketInfo } from "sdk/utils/markets/types";
 
 import { useUpdateInputAmounts } from "./useUpdateInputAmounts";
 
@@ -33,6 +34,8 @@ type Sale = {
   tokens?: [string, string];
   focusedInput: "first" | "second";
   receive: [string, string];
+  pool?: MarketInfo;
+  gmPrice?: bigint;
 };
 
 let state: SyntheticsState;
@@ -43,7 +46,7 @@ function UpdateInputAmounts() {
   return null;
 }
 
-function SaleForm({ paySource, isGlv, tokens, focusedInput, receive }: Sale) {
+function SaleForm({ paySource, isGlv, tokens, focusedInput, receive, pool, gmPrice = expandDecimals(3, 30) }: Sale) {
   const [firstTokenInputValue, setFirstTokenInputValue] = useState(receive[0]);
   const [secondTokenInputValue, setSecondTokenInputValue] = useState(receive[1]);
   const [marketOrGlvTokenInputValue, setMarketOrGlvTokenInputValue] = useState("");
@@ -51,7 +54,8 @@ function SaleForm({ paySource, isGlv, tokens, focusedInput, receive }: Sale) {
   recompute = () => setPriceUpdate((prev) => prev + 1);
 
   state = useMemo(() => {
-    const marketInfo = { ...(tokens ? EVEN_POOL : USDC_POOL) };
+    const marketInfo = { ...(pool ?? (tokens ? EVEN_POOL : USDC_POOL)) };
+    const gmToken = { ...GM_TOKEN, prices: { minPrice: gmPrice, maxPrice: gmPrice } };
     const mockState = createMockSyntheticsState({ marketInfo });
 
     return {
@@ -64,7 +68,7 @@ function SaleForm({ paySource, isGlv, tokens, focusedInput, receive }: Sale) {
         focusedInput,
         glvOrMarketAddress: isGlv ? GLV_ADDRESS : MOCK_MARKET_ADDRESS,
         selectedMarketAddressForGlv: isGlv ? MOCK_MARKET_ADDRESS : undefined,
-        withdrawalMarketTokensData: { [MOCK_MARKET_ADDRESS]: GM_TOKEN },
+        withdrawalMarketTokensData: { [MOCK_MARKET_ADDRESS]: gmToken },
         firstTokenAddress: tokens?.[0] ?? USDC_ADDRESS,
         secondTokenAddress: tokens?.[1],
         firstTokenInputValue,
@@ -81,6 +85,8 @@ function SaleForm({ paySource, isGlv, tokens, focusedInput, receive }: Sale) {
     isGlv,
     tokens,
     focusedInput,
+    pool,
+    gmPrice,
     firstTokenInputValue,
     secondTokenInputValue,
     marketOrGlvTokenInputValue,
@@ -102,7 +108,8 @@ function getInputs() {
 afterEach(cleanup);
 
 const USDC_SALE = { focusedInput: "second", receive: ["10.", ""] } as const;
-const USDC_FIRST_PAIR = { paySource: "sourceChain", tokens: [USDC_ADDRESS, ETH_ADDRESS] } as const;
+const USDC_FIRST: [string, string] = [USDC_ADDRESS, ETH_ADDRESS];
+const USDC_FIRST_PAIR = { paySource: "sourceChain", tokens: USDC_FIRST } as const;
 
 // GM and GLV cost $3: $10 needs 3.33.. and $40 needs 13.33.., the bridge takes 3.333334 and 13.333334
 it.each([
@@ -132,6 +139,19 @@ it.each([
     ["20.000001", "0.010", "13.333334"],
     20_000_001n,
   ],
+  // one unit of GM at $1.5 pays 0.00000075 USDC, which rounds to 0
+  [
+    "bridged GM sale with a quote that rounds to zero",
+    {
+      paySource: "sourceChain",
+      focusedInput: "second",
+      receive: ["0.000001", ""],
+      pool: EVEN_POOL,
+      gmPrice: expandDecimals(15, 29),
+    },
+    ["0.000001", "", "0.000001"],
+    0n,
+  ],
 ] as [string, Sale, string[], bigint][])(
   "keeps the typed receive amount of a %s on every quote TRD-307",
   (_, sale, expectedInputs, quotedUsdc) => {
@@ -144,3 +164,13 @@ it.each([
     }
   }
 );
+
+it("clears the quoted receive amount when a Pair sale by ETH switches to Single with USDC TRD-307", () => {
+  const sale: Sale = { paySource: "sourceChain", focusedInput: "first", receive: ["", "0.010"] };
+  const { rerender } = render(<SaleForm {...sale} tokens={USDC_FIRST} />);
+  expect(getInputs()).toEqual(["20.000001", "0.010", "13.333334"]);
+
+  rerender(<SaleForm {...sale} />);
+  const [usdcReceive, , pay] = getInputs();
+  expect([usdcReceive, pay]).toEqual(["", ""]);
+});
