@@ -1,4 +1,5 @@
 import { Trans, t } from "@lingui/macro";
+import { useLingui } from "@lingui/react";
 import cx from "classnames";
 import partition from "lodash/partition";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +37,7 @@ import {
   useTokensFavorites,
 } from "context/TokensFavoritesContext/TokensFavoritesContextProvider";
 import { PreferredTradeTypePickStrategy } from "domain/synthetics/markets/chooseSuitableMarket";
+import { getTradfiAssetInfo } from "domain/synthetics/markets/tradfiAssetInfo";
 import { useMarketsListingDates } from "domain/synthetics/markets/useMarketsListingDates";
 import { getMarketBaseName, getMarketPoolName } from "domain/synthetics/markets/utils";
 import { IndexTokensStats } from "domain/synthetics/stats/marketsInfoDataToIndexTokensStats";
@@ -67,6 +69,8 @@ import { ButtonRowScrollFadeContainer } from "components/TableScrollFade/TableSc
 import Tabs from "components/Tabs/Tabs";
 import type { Option as TabOption } from "components/Tabs/types";
 import TokenIcon from "components/TokenIcon/TokenIcon";
+import StandardTooltip from "components/Tooltip/StandardTooltip";
+import { TooltipContent, TooltipText, TooltipTitle } from "components/Tooltip/TooltipBlocks";
 
 import ChevronDownIcon from "img/ic_chevron_down.svg?react";
 import LongIcon from "img/long.svg?react";
@@ -784,6 +788,8 @@ function MarketListItem({
   listingDate?: number;
 }) {
   const getMaxLongShortLiquidityPool = useSelector(selectTradeboxGetMaxLongShortLiquidityPool);
+  const { _ } = useLingui();
+  const assetInfo = isSwap ? undefined : getTradfiAssetInfo(token);
 
   const { maxLongLiquidityPool, maxShortLiquidityPool } = getMaxLongShortLiquidityPool(token);
 
@@ -887,6 +893,25 @@ function MarketListItem({
               <MarketLabel token={token} />
             </span>
           </span>
+          {/* A sibling of the name, so on narrow screens it wraps next to the leverage badge instead of overflowing */}
+          {assetInfo && (
+            <StandardTooltip
+              className="shrink-0"
+              // Negative margin with equal padding: a larger tap area on mobile, the same layout
+              handleClassName="-m-8 p-8"
+              handle={<span className="sr-only">{t`About ${token.symbol}`}</span>}
+              variant="iconStroke"
+              iconClassName="!size-14 text-typography-secondary"
+              position="bottom-start"
+              shouldStopPropagation
+              content={
+                <TooltipContent>
+                  <TooltipTitle>{_(assetInfo.title)}</TooltipTitle>
+                  <TooltipText>{_(assetInfo.text)}</TooltipText>
+                </TooltipContent>
+              }
+            />
+          )}
           {!(isMobile && isClosed) && (
             <span className="rounded-full bg-slate-700 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-typography-secondary numbers">
               {maxLeverage ? `${maxLeverage}x` : "-"}
