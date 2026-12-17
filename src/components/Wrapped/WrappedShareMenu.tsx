@@ -470,21 +470,22 @@ export function WrappedShareMenu({
     return new File([blob], fileName, { type: "image/png" });
   }, [fileName, format]);
 
-  const readyKey = `${format}-${isUsdShown}-${referralCode ?? ""}-${card.kind}`;
-  const [ready, setReady] = useState<{ key: string; file: File }>();
+  // card changes when its content does, e.g. once the all-time totals load
+  const readyKey = `${format}-${isUsdShown}-${referralCode ?? ""}`;
+  const [ready, setReady] = useState<{ key: string; card: WrappedStoryCard; file: File }>();
   useEffect(() => {
     let isActive = true;
     const timer = window.setTimeout(() => {
       renderFile()
-        .then((file) => isActive && setReady({ key: readyKey, file }))
+        .then((file) => isActive && setReady({ key: readyKey, card, file }))
         .catch(() => undefined);
     }, PRERENDER_DELAY_MS);
     return () => {
       isActive = false;
       window.clearTimeout(timer);
     };
-  }, [readyKey, renderFile]);
-  const readyFile = ready?.key === readyKey ? ready.file : undefined;
+  }, [card, readyKey, renderFile]);
+  const readyFile = ready?.key === readyKey && ready.card === card ? ready.file : undefined;
 
   const withFile = useCallback(
     async (use: (file: File) => Promise<void> | void) => {

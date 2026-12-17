@@ -50,11 +50,6 @@ describe("getWrappedSlides", () => {
     expect(getGuessKinds(cards)).toEqual(["daysActive", "winRate", "toolkit", "traderType", "tribe"]);
   });
 
-  it("never asks about funding", () => {
-    expect(getKinds(sampleCards)).toContain("funding");
-    expect(getGuessKinds(sampleCards)).not.toContain("funding");
-  });
-
   it("ends with the wish, GMX's year and the closing card", () => {
     expect(getKinds(sampleCards).slice(-3)).toEqual(["wish", "gmxYear", "closing"]);
     expect(

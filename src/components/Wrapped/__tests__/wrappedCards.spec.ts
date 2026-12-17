@@ -90,6 +90,16 @@ describe("Wrapped story cards", () => {
 
     const lines = getWrappedResultLines(story, answers);
     expect(Object.keys(lines).sort()).toEqual(["daysActive", "traderType", "winRate"]);
+
+    const patched = { ...document, cards: { ...cards, winRate: { ...cards.winRate, winRateBps: 7500 } } };
+    const farLines = getWrappedResultLines(
+      getWrappedStoryCards({ document: patched, cards: patched.cards, isMine: false, isUsdHidden: false }, slides),
+      {
+        [WrappedSlideKind.DaysActive]: { kind: "number", value: 0 },
+        [WrappedSlideKind.WinRate]: { kind: "option", id: "4000" },
+      }
+    );
+    expect(farLines.daysActive?.split("\n")[0]).not.toBe(farLines.winRate?.split("\n")[0]);
   });
 
   it.each([
