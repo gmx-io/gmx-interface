@@ -23,6 +23,7 @@ import { JitLiquidityInfo } from "domain/synthetics/jit/utils";
 import { MarketInfo } from "domain/synthetics/markets";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
+import { usePrevious } from "lib/usePrevious";
 import { useSafeState } from "lib/useSafeState";
 import { getContract } from "sdk/configs/contracts";
 import { getToken, getV2Tokens, isSimilarToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
@@ -206,6 +207,17 @@ export function useTradeboxState(
   const { savedAllowedSlippage, savedTwapNumberOfParts, expressOrdersEnabled } = useSettings();
   const [syncedNetworkId, setSyncedNetworkId] = useState<NetworkId | undefined>(undefined);
   const [allowedSlippage, setAllowedSlippage] = useState<number>(savedAllowedSlippage);
+  const prevSavedAllowedSlippage = usePrevious(savedAllowedSlippage);
+  const prevNetworkId = usePrevious(networkId);
+
+  useEffect(() => {
+    if (
+      (prevSavedAllowedSlippage !== undefined && prevSavedAllowedSlippage !== savedAllowedSlippage) ||
+      (prevNetworkId !== undefined && prevNetworkId !== networkId)
+    ) {
+      setAllowedSlippage(savedAllowedSlippage);
+    }
+  }, [networkId, prevNetworkId, prevSavedAllowedSlippage, savedAllowedSlippage]);
 
   useEffect(
     function handleNetworkChange() {
