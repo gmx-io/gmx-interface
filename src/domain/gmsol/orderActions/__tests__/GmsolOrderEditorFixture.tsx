@@ -70,8 +70,10 @@ function OpenOrder({ children }: PropsWithChildren) {
 /** Observe actual dispatch. The offline RPC fixture refuses preparation, before any wallet prompt. */
 export default function GmsolOrderEditorFixture({
   storedTriggerUsd,
+  storedSizeUsd = 100,
+  positionLoaded = true,
   children,
-}: PropsWithChildren<{ storedTriggerUsd: number }>) {
+}: PropsWithChildren<{ storedTriggerUsd: number; storedSizeUsd?: number; positionLoaded?: boolean }>) {
   const [ready, setReady] = useState(false);
   const [requests, setRequests] = useState<Outgoing[]>([]);
   const [signRequests, setSignRequests] = useState(0);
@@ -133,12 +135,12 @@ export default function GmsolOrderEditorFixture({
     () =>
       loadOrders(
         makeApiOrder(orderKey, {
-          sizeDeltaUsd: 100n * usd,
+          sizeDeltaUsd: BigInt(storedSizeUsd) * usd,
           triggerPrice: (BigInt(storedTriggerUsd) * usd) / 10n ** BigInt(marketInfo.indexToken.decimals),
           acceptablePrice: 0n,
         })
       ),
-    [storedTriggerUsd]
+    [storedSizeUsd, storedTriggerUsd]
   );
   if (!ready) return null;
   return (
@@ -149,7 +151,7 @@ export default function GmsolOrderEditorFixture({
             accountOverride={owner}
             marketsInfoData={marketsInfoData}
             tokensData={tokensData}
-            positionsInfoData={positions}
+            positionsInfoData={positionLoaded ? positions : undefined}
             ordersInfoData={orders}
           >
             <output data-qa="refetched-trigger">{storedTriggerUsd}</output>

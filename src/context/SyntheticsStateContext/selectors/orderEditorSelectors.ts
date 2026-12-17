@@ -57,6 +57,7 @@ import { getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
   getCappedTpSlEstimatedPnl,
+  getEditedOrderSizeDeltaUsd,
   getPositionCloseSizeDeltaUsdForDisplay,
   getTpSlCollateralUsdAtPrice,
   getTpSlLiqPriceWarning,
@@ -286,6 +287,32 @@ export const selectOrderEditorExistingPosition = createSelector((q) => {
   }
 
   return positionInfo;
+});
+
+export const selectOrderEditorCloseSizeInputState = createSelector((q) => {
+  const input = q((s) => s.orderEditor.closeSizeInputState);
+  const order = q(selectOrderEditorOrder);
+  if (
+    input.value ||
+    !order ||
+    !isPositionOrder(order) ||
+    !isTriggerDecreaseOrderType(order.orderType) ||
+    order.isTwap
+  ) {
+    return input;
+  }
+
+  const storedSize = q((s) => s.orderEditor.openedInitial?.sizeDeltaUsd) ?? order.sizeDeltaUsd;
+  if (storedSize === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
+    return { ...input, value: { kind: "percentage" as const, percent: 100 } };
+  }
+
+  const positionSize = q(selectOrderEditorExistingPosition)?.sizeInUsd;
+  const usd =
+    order.marketInfo.tradeMath === "gmsol" && positionSize === 0n
+      ? 0n
+      : getPositionCloseSizeDeltaUsdForDisplay(storedSize, positionSize);
+  return { ...input, value: { kind: "usd" as const, usd } };
 });
 
 // a TP/SL withdraws the collateral it stored at creation, and 2.2.1 updateOrder can't change that amount
@@ -917,6 +944,22 @@ export const selectOrderEditorIsQuoteUnavailable = createSelector((q) => {
     : q(selectOrderEditorDecreaseAmounts) === undefined;
 });
 
+export const selectOrderEditorUpdateSizeDeltaUsd = createSelector((q) => {
+  const order = q(selectOrderEditorOrder);
+  const inputSizeUsd = q(selectOrderEditorSizeDeltaUsd);
+  if (!order || order.isTwap || order.isSwap || order.marketInfo.tradeMath === "gmsol" || inputSizeUsd === undefined) {
+    return inputSizeUsd;
+  }
+
+  const input = q((s) => s.orderEditor.closeSizeInputState?.value);
+  return getEditedOrderSizeDeltaUsd({
+    order,
+    inputSizeUsd,
+    positionSizeUsd: q(selectOrderEditorExistingPosition)?.sizeInUsd,
+    isMaxSelected: input?.kind === "percentage" && input.percent === 100,
+  });
+});
+
 export const makeSelectOrderEditorOrderBatch = createSelectorFactory(
   (closeSizeUsd: bigint, isEvmNetwork: boolean, isWalletReady: boolean, initial: OrderBatchUpdateParams["initial"]) =>
     createSelector((q) => {
@@ -940,7 +983,7 @@ export const makeSelectOrderEditorOrderBatch = createSelectorFactory(
         order,
         initial,
         existingPosition: q(selectOrderEditorExistingPosition),
-        sizeDeltaUsd: isTriggerDecreaseOrderType(order.orderType) ? closeSizeUsd : q(selectOrderEditorSizeDeltaUsd),
+        sizeDeltaUsd: q(selectOrderEditorUpdateSizeDeltaUsd),
         triggerPrice: q(selectOrderEditorTriggerPrice),
         swapTriggerPrice: q(selectOrderEditorSwapTriggerPrice),
         acceptablePrice: q(selectOrderEditorAcceptablePrice),
@@ -988,6 +1031,10 @@ export const selectOrderEditorPositionOrderError = createSelector((q) => {
 
   return getPositionOrderError({
     positionOrder,
+    hasSizeChange:
+      !order.isTwap &&
+      positionOrder.marketInfo.tradeMath !== "gmsol" &&
+      q(selectOrderEditorUpdateSizeDeltaUsd) !== positionOrder.sizeDeltaUsd,
     markPrice,
     sizeDeltaUsd,
     triggerPrice,

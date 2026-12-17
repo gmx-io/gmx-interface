@@ -80,6 +80,7 @@ export type NetworkFeeSurface =
   | "addTpsl"
   | "settle"
   | "orderEditor"
+  | "stopLossEditor"
   | "responsiveOrderEditor"
   | "pinnedAccountOrderEditor"
   | "claimFunding"
@@ -287,10 +288,12 @@ function useMockPoolsDetailsState({
   );
 }
 
-function createLimitIncreaseOrder({
+function createEditorOrder({
+  stopLoss,
   marketsInfoData,
   tokensData,
 }: {
+  stopLoss: boolean;
   marketsInfoData: MarketsInfoData;
   tokensData: TokensData;
 }): OrderInfo {
@@ -305,18 +308,18 @@ function createLimitIncreaseOrder({
     receiver: MOCK_ACCOUNT,
     swapPath: [],
     // contract prices carry 30 - indexToken.decimals precision
-    contractAcceptablePrice: expandDecimals(1900, 12),
+    contractAcceptablePrice: stopLoss ? 0n : expandDecimals(1900, 12),
     contractTriggerPrice: expandDecimals(1800, 12),
     callbackGasLimit: 0n,
     // below the current requirement, so the editor shows the additional-network-fee row
     executionFee: expandDecimals(1, 12),
-    initialCollateralDeltaAmount: expandDecimals(1000, 6),
+    initialCollateralDeltaAmount: stopLoss ? 0n : expandDecimals(1000, 6),
     minOutputAmount: 0n,
-    sizeDeltaUsd: expandDecimals(2000, 30),
+    sizeDeltaUsd: expandDecimals(stopLoss ? 2500 : 2000, 30),
     updatedAtTime: 0n,
     isFrozen: false,
     isLong: true,
-    orderType: OrderType.LimitIncrease,
+    orderType: stopLoss ? OrderType.StopLossDecrease : OrderType.LimitIncrease,
     shouldUnwrapNativeToken: false,
     autoCancel: false,
     data: [],
@@ -335,7 +338,10 @@ function createLimitIncreaseOrder({
   return orderInfo;
 }
 
-function createFixtures(balances: BalanceShape, pendingMarginDeposit: boolean, hasTwapExit: boolean): Fixtures {
+function createFixtures(
+  balances: BalanceShape,
+  { surface, pendingMarginDeposit, hasTwapExit }: NetworkFeeSurfaceStoryProps
+): Fixtures {
   const tokensData = buildTokensData(balances);
 
   const ethToken = tokensData[ETH_ADDRESS];
@@ -371,9 +377,9 @@ function createFixtures(balances: BalanceShape, pendingMarginDeposit: boolean, h
   };
   const positionsInfoData: PositionsInfoData = { [position.key]: position };
 
-  const order = createLimitIncreaseOrder({ marketsInfoData, tokensData });
+  const order = createEditorOrder({ marketsInfoData, tokensData, stopLoss: surface === "stopLossEditor" });
   const ordersInfoData: OrdersInfoData = { [order.key]: order };
-  if (pendingMarginDeposit) {
+  if (surface === "close" && pendingMarginDeposit) {
     const key = "0x" + "22".repeat(32);
     ordersInfoData[key] = { ...order, key, sizeDeltaUsd: 0n, autoCancel: true };
   }
@@ -657,6 +663,7 @@ function Surface({
       return <AddTPSLModal isVisible setIsVisible={noop} position={fixtures.position} initialTpPriceInput="2200" />;
     case "settle":
       return <SettleAccruedFundingFeeModal allowedSlippage={50} isVisible onClose={noop} />;
+    case "stopLossEditor":
     case "orderEditor":
       return <OrderEditorSurface orderKey={fixtures.order.key} />;
     case "responsiveOrderEditor":
@@ -737,11 +744,11 @@ export function NetworkFeeSurfaceStory({
   const fixtures = useMemo(() => {
     const sharedBalances: Balances = zeroBalances ? "zero" : marginOnlyBalances ? "marginOnly" : "huge";
 
-    return createFixtures(
-      balancesProp ?? { wallet: sharedBalances, gmxAccount: sharedBalances },
-      surface === "close" && pendingMarginDeposit,
-      hasTwapExit
-    );
+    return createFixtures(balancesProp ?? { wallet: sharedBalances, gmxAccount: sharedBalances }, {
+      surface,
+      pendingMarginDeposit,
+      hasTwapExit,
+    });
   }, [balancesProp, hasTwapExit, marginOnlyBalances, pendingMarginDeposit, surface, zeroBalances]);
 
   return (
