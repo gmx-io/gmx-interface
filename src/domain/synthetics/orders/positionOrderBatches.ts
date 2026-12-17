@@ -272,7 +272,7 @@ export function buildUpdateOrderBatch(p: {
     sizeDeltaUsd:
       order.isSwap || p.isMarginDeposit
         ? 0n
-        : isTrigger
+        : gmsol && isTrigger
           ? getPositionCloseSizeDeltaUsdForUpdate({
               inputSizeDeltaUsd: proposedSize,
               storedSizeDeltaUsd: order.sizeDeltaUsd,

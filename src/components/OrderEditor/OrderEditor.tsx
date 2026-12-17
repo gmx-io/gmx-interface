@@ -35,6 +35,7 @@ import {
   selectOrderEditorReceiveTokens,
   selectOrderEditorDecreaseAmounts,
   selectOrderEditorDefaultAllowedSwapSlippageBps,
+  selectOrderEditorCloseSizeInputState,
   selectOrderEditorExistingPosition,
   selectOrderEditorFindSwapPath,
   selectOrderEditorFromToken,
@@ -64,6 +65,7 @@ import {
   selectOrderEditorSetDefaultAllowedSwapSlippageBps,
   selectOrderEditorSetSelectedAllowedSwapSlippageBps,
   selectOrderEditorSizeDeltaUsd,
+  selectOrderEditorUpdateSizeDeltaUsd,
   selectOrderEditorTotalSwapImpactBps,
   selectOrderEditorTriggerPrice,
   selectOrderEditorTriggerRatio,
@@ -125,7 +127,7 @@ import {
 } from "domain/synthetics/trade/utils/warnings";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { TokensRatioAndSlippage } from "domain/tokens";
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, getPositionCloseSizeDeltaUsdForDisplay } from "domain/tpsl/utils";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
@@ -209,7 +211,7 @@ export function OrderEditor(p: Props) {
   const [isSubmitting, acquireSubmission] = useOrderEditorIsSubmittingState();
   const isCurrentDraft = useSelector((s) => s.orderEditor.isCurrentDraft);
   const beginInitialization = useSelector((s) => s.orderEditor.beginInitialization);
-  const closeSizeInputState = useSelector((s) => s.orderEditor.closeSizeInputState);
+  const closeSizeInputState = useSelector(selectOrderEditorCloseSizeInputState);
   const openedTriggerPrice = useSelector((s) => s.orderEditor.openedInitial?.triggerPrice);
 
   const [sizeInputValue, setSizeInputValue] = useOrderEditorSizeInputValueState();
@@ -219,6 +221,7 @@ export function OrderEditor(p: Props) {
   const isMarginDeposit = isMarginDepositOrder(p.order);
 
   const sizeDeltaUsd = useSelector(selectOrderEditorSizeDeltaUsd);
+  const updateSizeDeltaUsd = useSelector(selectOrderEditorUpdateSizeDeltaUsd);
   const positionOrderError = useSelector(selectOrderEditorPositionOrderError);
   const triggerPrice = useSelector(selectOrderEditorTriggerPrice);
   const liqPriceWarning = useSelector(selectOrderEditorTpSlLiqPriceWarning);
@@ -886,21 +889,7 @@ export function OrderEditor(p: Props) {
       } else {
         const positionOrder = p.order as PositionOrderInfo;
 
-        if (isTriggerDecrease && positionOrder.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
-          closeSize.setMaxCloseSize();
-        } else if (isTriggerDecrease) {
-          const orderSizeDeltaUsd = positionOrder.sizeDeltaUsd ?? 0n;
-
-          const displaySizeDeltaUsd = getPositionCloseSizeDeltaUsdForDisplay(
-            orderSizeDeltaUsd,
-            existingPosition?.sizeInUsd
-          );
-          const clampedSizeDeltaUsd =
-            existingPosition && displaySizeDeltaUsd > existingPosition.sizeInUsd
-              ? existingPosition.sizeInUsd
-              : displaySizeDeltaUsd;
-          closeSize.setFromUsd(clampedSizeDeltaUsd);
-        } else {
+        if (!isTriggerDecrease) {
           setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
         }
         if (triggerPriceInputValue === "") {
@@ -919,8 +908,6 @@ export function OrderEditor(p: Props) {
       }
     },
     [
-      closeSize,
-      existingPosition,
       beginInitialization,
       isTriggerDecrease,
       openedTriggerPrice,
@@ -1059,7 +1046,11 @@ export function OrderEditor(p: Props) {
                       ? closeSize.setMaxCloseSize
                       : undefined
                   }
-                  isMaxSelected={sizeUsd === positionSize}
+                  isMaxSelected={
+                    isTriggerDecrease && isEvmNetwork
+                      ? updateSizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD
+                      : sizeUsd === positionSize
+                  }
                   maxDecimals={isTriggerDecrease ? closeSize.inputDecimals : USD_DECIMALS}
                 >
                   {isTriggerDecrease && existingPosition ? (
