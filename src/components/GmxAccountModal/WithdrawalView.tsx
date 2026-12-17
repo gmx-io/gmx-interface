@@ -1,7 +1,6 @@
 import { addressToBytes32 } from "@layerzerolabs/lz-v2-utilities";
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { type Provider } from "ethers";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { Address, encodeAbiParameters, encodeEventTopics, isHex, toHex, zeroAddress } from "viem";
@@ -49,7 +48,6 @@ import {
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useArbitraryError, useArbitraryRelayParamsAndPayload } from "domain/multichain/arbitraryRelayParams";
-import { fallbackCustomError } from "domain/multichain/fallbackCustomError";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { isStringEqualInsensitive, matchLogRequest } from "domain/multichain/progress/LongCrossChainTask";
 import {
@@ -67,8 +65,8 @@ import { useQuoteOft, useQuoteOftProbe } from "domain/multichain/useQuoteOft";
 import { useQuoteOftLimits } from "domain/multichain/useQuoteOftLimits";
 import { useQuoteSendNativeFee } from "domain/multichain/useQuoteSend";
 import { type RelayOutcomeUnknownError, waitForRelayTxn } from "domain/multichain/waitForRelayTxn";
-import { callRelayTransaction } from "domain/synthetics/express/callRelayTransaction";
 import { buildAndSignBridgeOutTxn } from "domain/synthetics/express/expressOrderUtils";
+import { simulateBridgeOutTxn } from "domain/synthetics/express/simulateBridgeOutTxn";
 import { ExpressTransactionBuilder, ExpressTxnParams, RawRelayParamsPayload } from "domain/synthetics/express/types";
 import { GMX_ACCOUNT_NETWORK_FEE_SOURCE, WALLET_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { useGasPrice } from "domain/synthetics/fees/useGasPrice";
@@ -470,7 +468,7 @@ function useWithdrawViewTransactions({
 
       const sendWithdrawal = async (signer: WalletSigner) => {
         validateWithdrawal();
-        await simulateWithdraw({
+        await simulateBridgeOutTxn({
           chainId: chainId as SettlementChainId,
           relayerFeeTokenAddress: gasPaymentParams.relayerFeeTokenAddress,
           relayerFeeAmount: gasPaymentParams.relayerFeeAmount,
@@ -1973,48 +1971,4 @@ function WithdrawAssetItem({ option }: { option: TokenData }) {
 
 function withdrawAssetItemKey(option: TokenData) {
   return option.address;
-}
-
-async function simulateWithdraw({
-  provider,
-  signer,
-  chainId,
-  srcChainId,
-  relayParamsPayload,
-  relayerFeeTokenAddress,
-  relayerFeeAmount,
-  params,
-}: {
-  provider: Provider;
-  signer: WalletSigner;
-  chainId: SettlementChainId;
-  srcChainId: SourceChainId;
-  relayerFeeTokenAddress: string;
-  relayerFeeAmount: bigint;
-  relayParamsPayload: RawRelayParamsPayload;
-  params: BridgeOutParams;
-}): Promise<void> {
-  if (!provider) {
-    throw new Error("Provider is required");
-  }
-
-  const { callData, to } = await buildAndSignBridgeOutTxn({
-    signer,
-    account: signer.address,
-    chainId,
-    srcChainId,
-    relayParamsPayload,
-    params,
-    emptySignature: true,
-    relayerFeeTokenAddress,
-    relayerFeeAmount: relayerFeeAmount,
-  });
-
-  await fallbackCustomError(async () => {
-    await callRelayTransaction({
-      calldata: callData,
-      provider,
-      relayRouterAddress: to as Address,
-    });
-  }, "simulation");
 }

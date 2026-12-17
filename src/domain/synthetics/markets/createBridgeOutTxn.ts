@@ -1,3 +1,5 @@
+import type { Provider } from "ethers";
+
 import { SettlementChainId, SourceChainId } from "config/chains";
 import { BridgeOutParams } from "domain/multichain/types";
 import { waitForRelayTxnSuccess } from "domain/multichain/waitForRelayTxn";
@@ -7,11 +9,13 @@ import { ISigner } from "lib/transactions/iSigner";
 import { WalletSigner } from "lib/wallets";
 
 import { buildAndSignBridgeOutTxn } from "../express/expressOrderUtils";
+import { simulateBridgeOutTxn } from "../express/simulateBridgeOutTxn";
 
 type TxnParams = {
   chainId: SettlementChainId;
   srcChainId: SourceChainId;
   signer: WalletSigner | ISigner;
+  provider: Provider;
   relayerFeeTokenAddress: string;
   relayerFeeAmount: bigint;
   account: string;
@@ -23,12 +27,25 @@ export async function createBridgeOutTxn({
   chainId,
   srcChainId,
   signer,
+  provider,
   account,
   expressTxnParams,
   relayerFeeAmount,
   relayerFeeTokenAddress,
   params,
 }: TxnParams) {
+  // the fees or the balance can change after the form checked them
+  await simulateBridgeOutTxn({
+    provider,
+    signer,
+    chainId,
+    srcChainId,
+    relayParamsPayload: expressTxnParams.relayParamsPayload,
+    params,
+    relayerFeeTokenAddress,
+    relayerFeeAmount,
+  });
+
   const txnData = await buildAndSignBridgeOutTxn({
     chainId,
     srcChainId: srcChainId,

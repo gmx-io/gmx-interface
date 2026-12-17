@@ -39,6 +39,7 @@ import { useMaxAvailableAmount } from "domain/tokens/useMaxAvailableAmount";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { helperToast } from "lib/helperToast";
+import { useJsonRpcProvider } from "lib/rpc";
 import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { getToken, getWrappedToken } from "sdk/configs/tokens";
 import { getMarketIndexName } from "sdk/utils/markets";
@@ -75,6 +76,7 @@ export function BridgeOutModal({
   glvOrMarketInfo: GlvOrMarketInfo | undefined;
 }) {
   const { chainId, srcChainId } = useChainId();
+  const { provider } = useJsonRpcProvider(chainId);
   const hasOutdatedUi = useHasOutdatedUi();
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
   const [bridgeOutChain, setBridgeOutChain] = useState<SourceChainId | undefined>(srcChainId);
@@ -251,7 +253,7 @@ export function BridgeOutModal({
       return;
     }
 
-    if (!bridgeOutChain || !bridgeOutParams) {
+    if (!bridgeOutChain || !bridgeOutParams || !provider) {
       helperToast.error(t`Missing parameters. Refresh and retry`);
       return;
     }
@@ -285,6 +287,7 @@ export function BridgeOutModal({
           relayerFeeTokenAddress: expressTxnParams.gasPaymentParams.relayerFeeTokenAddress,
           params: bridgeOutParams,
           signer,
+          provider,
         }).catch(showError)
       );
     } catch (error) {
