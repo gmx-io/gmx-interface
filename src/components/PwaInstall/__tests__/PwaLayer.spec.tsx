@@ -53,7 +53,7 @@ vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: mocks.chainId, netw
 vi.mock("react-router-dom", () => ({ useLocation: () => ({ pathname: mocks.pathname }) }));
 vi.mock("lib/pwa/blockAutoReload", () => ({ useIsAutoReloadBlocked: () => false }));
 vi.mock("domain/supportChat/clipNotificationFrame", () => ({ useIsSupportChatPopupVisible: () => false }));
-vi.mock("lib/indexers/clients", () => ({ getSubsquidGraphClient: () => ({ query: mocks.query }) }));
+vi.mock("lib/indexers/clients", () => ({ getEvmEnvioGraphClient: () => ({ query: mocks.query }) }));
 
 const USD = 10n ** 30n;
 
@@ -220,9 +220,6 @@ describe("PwaLayer notifications offer", () => {
       await comeBack();
       expect(isOfferShown()).toBe(true);
       expect(mocks.query).toHaveBeenCalledTimes(before + 1);
-      // The indexer caches repeated queries for a minute.
-      const requests = mocks.query.mock.calls.map(([{ variables }]) => JSON.stringify(variables));
-      expect(new Set(requests).size).toBe(requests.length);
 
       // 5 is enough: no more queries, and the offer stays.
       await leave();

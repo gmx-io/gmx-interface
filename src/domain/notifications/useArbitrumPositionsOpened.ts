@@ -6,25 +6,28 @@ import { ARBITRUM } from "config/chains";
 import { NOTIFICATIONS_OFFER_POSITIONS_SINCE } from "config/notifications";
 import { TRADE_LOST_FOCUS_TIMEOUT } from "config/ui";
 import { getIsPositionOpening } from "domain/synthetics/positions/utils";
-import { getSubsquidGraphClient } from "lib/indexers/clients";
+import { getEvmEnvioGraphClient } from "lib/indexers/clients";
 
 const PAGE_SIZE = 100;
 // A stalled indexer request is dropped, so the next opening can ask again.
 const REQUEST_TIMEOUT_MS = 15_000;
 
-// The indexer answers a repeated query from a 60 s response cache. `requestId` matches no id and only makes each query
-// new, so a position opened a moment ago is counted.
 const POSITION_INCREASES_QUERY = gql`
   query NotificationsOfferPositionIncreases(
+    $chainId: Int!
     $account: String!
     $since: Int!
-    $requestId: String!
     $limit: Int!
     $offset: Int!
   ) {
-    positionChanges(
-      where: { account_eq: $account, type_eq: increase, timestamp_gte: $since, id_not_eq: $requestId }
-      orderBy: [timestamp_ASC, id_ASC]
+    positionChanges: PositionChange(
+      where: {
+        chainId: { _eq: $chainId }
+        account: { _eq: $account }
+        type: { _eq: increase }
+        timestamp: { _gte: $since }
+      }
+      order_by: [{ timestamp: asc }, { id: asc }]
       limit: $limit
       offset: $offset
     ) {
@@ -61,15 +64,14 @@ export function useArbitrumPositionsOpened({
   const { data, mutate } = useSWR<string[]>(
     isEnabled && account ? ["useArbitrumPositionsOpened", account, limit, openingsSeenCount] : null,
     async () => {
-      const client = getSubsquidGraphClient(ARBITRUM);
+      const client = getEvmEnvioGraphClient(ARBITRUM);
 
       if (!client) {
         throw new Error("No Arbitrum indexer");
       }
 
-      const requestedAt = Date.now();
       if (isInView) {
-        lastRequestInViewAtRef.current = requestedAt;
+        lastRequestInViewAtRef.current = Date.now();
       }
 
       const orderKeys: string[] = [];
@@ -78,14 +80,18 @@ export function useArbitrumPositionsOpened({
         const { data } = await client.query<{ positionChanges: PositionIncrease[] }>({
           query: POSITION_INCREASES_QUERY,
           variables: {
+            chainId: ARBITRUM,
             account,
             since: NOTIFICATIONS_OFFER_POSITIONS_SINCE,
-            requestId: String(requestedAt),
             limit: PAGE_SIZE,
             offset,
           },
           fetchPolicy: "no-cache",
-          context: { fetchOptions: { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) } },
+          context: {
+            fetchOptions: { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
+            // Apollo would answer from an identical request still in flight, sent before the newest opening.
+            queryDeduplication: false,
+          },
         });
 
         for (const change of data.positionChanges) {
