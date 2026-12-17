@@ -4,6 +4,7 @@ import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import {
   usePositionsConstants,
   useUserReferralInfo,
+  useProDiscountFactor,
   useFeeDiscountFactor,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import {
@@ -30,6 +31,7 @@ export function usePositionEditorData({ operation }: Options) {
   const { isPnlInLeverage } = useSettings();
 
   const userReferralInfo = useUserReferralInfo();
+  const proDiscountFactor = useProDiscountFactor();
   const feeDiscountFactor = useFeeDiscountFactor();
 
   const position = usePositionEditorPosition();
@@ -86,6 +88,7 @@ export function usePositionEditorData({ operation }: Options) {
         triggerPrice,
         minCollateralUsd,
         userReferralInfo,
+        proDiscountFactor,
         feeDiscountFactor,
         pendingFeesUsd: totalFeesUsd,
         isPnlInLeverage,
@@ -138,6 +141,7 @@ export function usePositionEditorData({ operation }: Options) {
       marketInfo: position.marketInfo,
       pendingImpactAmount: position.pendingImpactAmount,
       userReferralInfo,
+      proDiscountFactor,
       feeDiscountFactor,
       pendingFundingFeesUsd: 0n,
       pendingBorrowingFeesUsd: 0n,
@@ -168,6 +172,7 @@ export function usePositionEditorData({ operation }: Options) {
     isPnlInLeverage,
     triggerPrice,
     userReferralInfo,
+    proDiscountFactor,
     feeDiscountFactor,
   ]);
 }

@@ -3,7 +3,7 @@ import { useCallback, useMemo } from "react";
 import { useAccount } from "wagmi";
 
 import { ARBITRUM, AVALANCHE, getChainName, getViemChain } from "config/chains";
-import { DEFAULT_SLIPPAGE_AMOUNT } from "config/factors";
+import { DEFAULT_SLIPPAGE_AMOUNT, MAX_EXECUTION_FEE_BUFFER_BPS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { CHAIN_ID_TO_NETWORK_ICON } from "config/icons";
 import { MULTICHAIN_SOURCE_TO_SETTLEMENTS_MAPPING } from "config/multichain";
@@ -24,7 +24,7 @@ import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { useConnectedEmbeddedWallet } from "lib/wallets/useConnectedEmbeddedWallet";
 import { useIsContractAccount, useWalletCanSignTypedData } from "lib/wallets/useWalletSessionChains";
 import { getGasPaymentTokens } from "sdk/configs/express";
-import { getNativeToken } from "sdk/configs/tokens";
+import { getNativeToken, getWrappedToken } from "sdk/configs/tokens";
 
 import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import { ExpressTradingCannotSignBanner } from "components/ExpressTradingCannotSignBanner/ExpressTradingCannotSignBanner";
@@ -90,6 +90,9 @@ export function TradingSettings({
   const { gasPaymentTokensText } = useGasPaymentTokensText(chainId);
   const { tokensData } = useTokensDataRequest(chainId, srcChainId);
   const gasPaymentTokens = getGasPaymentTokens(chainId);
+  const wrappedNativeToken = getWrappedToken(chainId);
+  const wrappedNativeTokenSymbol = wrappedNativeToken.symbol;
+  const isWrappedNativeTokenGasPaymentToken = gasPaymentTokens.includes(wrappedNativeToken.address);
 
   const hasWalletGasPaymentTokenBalance = useMemo(
     () =>
@@ -119,7 +122,14 @@ export function TradingSettings({
   ) : isExpressTradingDisabled ? (
     <TooltipContent>
       <TooltipText>
-        <Trans>Express needs {gasPaymentTokensText} in your Wallet. Swap or bridge one of them.</Trans>
+        {isWrappedNativeTokenGasPaymentToken ? (
+          <Trans>
+            Express needs {gasPaymentTokensText} in your Wallet. Wrap {nativeTokenSymbol} to {wrappedNativeTokenSymbol},
+            or swap or bridge one of them.
+          </Trans>
+        ) : (
+          <Trans>Express needs {gasPaymentTokensText} in your Wallet. Swap or bridge one of them.</Trans>
+        )}
       </TooltipText>
       {showGmxAccountGasPaymentTokenSelector && (
         <TooltipText>
@@ -379,7 +389,7 @@ export function TradingSettings({
             defaultValue={30}
             value={parseFloat(String(settings.executionFeeBufferBps))}
             onChange={onChangeExecutionFeeBufferBps}
-            maxValue={1000 * 100}
+            maxValue={MAX_EXECUTION_FEE_BUFFER_BPS}
             suggestions={EMPTY_ARRAY}
           />
         )}

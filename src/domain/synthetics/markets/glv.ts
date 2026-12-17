@@ -54,8 +54,8 @@ export function getMintableInfoGlv(glv: GlvInfo, marketTokensData: TokensData | 
   const glvPriceUsd = glv.glvToken.prices.maxPrice;
 
   const amountUsd = values(glv.markets).reduce((acc, market) => {
-    const result =
-      acc + (marketTokensData ? getMaxUsdBuyableAmountInMarket(market, glv, marketTokensData[market.address]) : 0n);
+    const gmToken = marketTokensData?.[market.address];
+    const result = acc + (gmToken ? getMaxUsdBuyableAmountInMarket(market, glv, gmToken) : 0n);
 
     return bigMath.max(result, 0n);
   }, 0n);

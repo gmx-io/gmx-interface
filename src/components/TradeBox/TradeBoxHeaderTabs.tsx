@@ -4,7 +4,6 @@ import cx from "classnames";
 import { useCallback, useMemo } from "react";
 import { useHistory } from "react-router-dom";
 
-import { getNetworkFeatures } from "config/features";
 import { selectIsLeverageSliderEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { selectTradeboxState } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import {
@@ -17,7 +16,6 @@ import {
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { formatLeverage } from "domain/synthetics/positions/utils";
 import { TradeType } from "domain/synthetics/trade";
-import { useChainId } from "lib/chains";
 import { useLocalizedMap } from "lib/i18n";
 
 import { LeverageField } from "components/LeverageField/LeverageField";
@@ -32,8 +30,6 @@ import ChevronDownIcon from "img/ic_chevron_down.svg?react";
 import { tradeTypeClassNames, tradeTypeLabels } from "./tradeboxConstants";
 
 export function TradeBoxHeaderTabs({ isInCurtain }: { isInCurtain?: boolean }) {
-  const { networkId } = useChainId();
-  const showSwap = getNetworkFeatures(networkId).swap;
   const localizedTradeTypeLabels = useLocalizedMap(tradeTypeLabels);
   const history = useHistory();
   const {
@@ -60,10 +56,18 @@ export function TradeBoxHeaderTabs({ isInCurtain }: { isInCurtain?: boolean }) {
 
   const onTradeTypeChange = useCallback(
     (type: TradeType) => {
-      onSelectTradeType(type);
+      // Push first: the setter replaces a URL that doesn't match the new type, and would rewrite the previous entry.
       if (tradeType !== type) {
+        const currentPathname = `/trade/${tradeType.toLowerCase()}`;
+
+        // A path without the type (`/trade`) resolves to the current type, so Back to it would keep the new tab.
+        if (history.location.pathname !== currentPathname) {
+          history.replace({ pathname: currentPathname, search: history.location.search });
+        }
+
         history.push(`/trade/${type.toLowerCase()}`);
       }
+      onSelectTradeType(type);
     },
     [history, onSelectTradeType, tradeType]
   );
@@ -156,16 +160,14 @@ export function TradeBoxHeaderTabs({ isInCurtain }: { isInCurtain?: boolean }) {
               }
             )}
           />
-          {showSwap && (
-            <Tabs
-              options={swapTabOptions}
-              selectedValue={tradeType === TradeType.Swap ? TradeType.Swap : undefined}
-              onChange={onTradeTypeChange}
-              qa="trade-direction-swap"
-              className="flex-none overflow-hidden rounded-8 !border-0 bg-slate-800 p-0"
-              regularOptionClassname={cx("mb-0", { "!py-6 text-13": isInCurtain && !isCurtainOpen })}
-            />
-          )}
+          <Tabs
+            options={swapTabOptions}
+            selectedValue={tradeType === TradeType.Swap ? TradeType.Swap : undefined}
+            onChange={onTradeTypeChange}
+            qa="trade-direction-swap"
+            className="flex-none overflow-hidden rounded-8 !border-0 bg-slate-800 p-0"
+            regularOptionClassname={cx("mb-0", { "!py-6 text-13": isInCurtain && !isCurtainOpen })}
+          />
         </div>
         {isInCurtain && (
           <button onClick={handleToggleCurtain} className="group shrink-0 px-10">
