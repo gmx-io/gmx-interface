@@ -6,6 +6,7 @@ import { formatPercentage, getBasisPoints } from "lib/numbers";
 import { getWrappedToken } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import {
+  getAutoCancelOrdersCount,
   isDecreaseOrderType,
   isIncreaseOrderType,
   isLimitOrderType,
@@ -16,8 +17,10 @@ import {
   isSwapOrderType,
   isTriggerDecreaseOrderType,
   isTwapOrder,
+  isTwapPositionOrder,
   isTwapSwapOrder,
 } from "sdk/utils/orders";
+import type { CreateOrderTxnParams, DecreasePositionOrderParams } from "sdk/utils/orderTransactions";
 import { getIncreaseEvaluationIndexPrice, getShouldUseMaxPrice } from "sdk/utils/prices";
 import type { UserReferralInfo } from "sdk/utils/referrals/types";
 import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
@@ -308,6 +311,7 @@ export function getOrderErrors(p: {
   feeDiscountFactor?: bigint;
   resultingPositionMarginState?: PositionMarginState;
   closingPool?: ClosingPool;
+  hasIncreaseOrderForPosition?: boolean;
 }): { errors: OrderError[]; level: "error" | "warning" | undefined } {
   const { order, positionsInfoData, marketsInfoData, isSetAcceptablePriceImpactEnabled, jitLiquidityMap } = p;
 
@@ -342,6 +346,20 @@ export function getOrderErrors(p: {
       ),
       level: "warning",
       key: FROZEN_ORDER_ERROR_KEY,
+    });
+  }
+
+  // only auto-cancel orders are removed with the position; the rest stay live and execute on the next position
+  if (
+    positionsInfoData !== undefined &&
+    isTriggerDecreaseOrderType(order.orderType) &&
+    !p.hasIncreaseOrderForPosition &&
+    !Object.values(positionsInfoData).some((pos) => isOrderForPosition(order, pos.key))
+  ) {
+    errors.push({
+      msg: t`No open position for this order. It can execute on a new position you open in this market and direction with the same collateral. Cancel it if you don't need it.`,
+      level: "error",
+      key: "decreaseNoPosition",
     });
   }
 
@@ -711,6 +729,53 @@ export function getOrderErrors(p: {
 function getTokenIndex(token: Token, referenceArray: string[]): number {
   return referenceArray.indexOf(
     token.wrappedAddress && referenceArray.includes(token.wrappedAddress) ? token.wrappedAddress : token.address
+  );
+}
+
+// TWAP close parts left after a full close execute against the next position
+export function getTwapCloseOrders(positionOrders: OrderInfo[]): OrderInfo[] {
+  return positionOrders.filter((order) => isTwapPositionOrder(order) && isDecreaseOrderType(order.orderType));
+}
+
+// auto-cancel parts are cancelled on chain only if the close executes, so a failed close keeps them
+export function getTwapClosePartsWithoutAutoCancel(twapCloseOrders: OrderInfo[]): OrderInfo[] {
+  return twapCloseOrders
+    .flatMap((order) => (isTwapOrder(order) ? order.orders : [order]))
+    .filter((part) => !part.autoCancel);
+}
+
+// Free auto-cancel slots for TWAP close parts, which outlive an early close and then execute on the next position.
+// A slot stays free for a TP and an SL the position has none of yet, even with the Auto-cancel TP/SL setting off:
+// it can be turned on before they are created.
+export function getTwapCloseAutoCancelSlots(positionOrders: OrderInfo[], maxAutoCancelOrders: bigint | undefined) {
+  if (maxAutoCancelOrders === undefined) {
+    return 0;
+  }
+
+  const hasAutoCancelOrder = (orderType: OrderType) =>
+    positionOrders.some((order) => !isTwapOrder(order) && order.orderType === orderType && order.autoCancel);
+  const tpSlSlots =
+    Number(!hasAutoCancelOrder(OrderType.LimitDecrease)) + Number(!hasAutoCancelOrder(OrderType.StopLossDecrease));
+
+  return Math.max(Number(maxAutoCancelOrders) - getAutoCancelOrdersCount(positionOrders) - tpSlSlots, 0);
+}
+
+// The contract cancels auto-cancel orders when any order closes their position, TP/SL and liquidation included.
+// Parts execute in order, so the last ones outlive an early close and take the free auto-cancel slots.
+export function withTwapCloseAutoCancel<T extends CreateOrderTxnParams<DecreasePositionOrderParams>>(
+  parts: T[],
+  autoCancelSlots: number
+): T[] {
+  const firstAutoCancelIndex = parts.length - Math.min(Math.max(autoCancelSlots, 0), parts.length);
+
+  return parts.map((part, index) =>
+    index < firstAutoCancelIndex
+      ? part
+      : {
+          ...part,
+          params: { ...part.params, autoCancel: true },
+          orderPayload: { ...part.orderPayload, autoCancel: true },
+        }
   );
 }
 

@@ -19,7 +19,14 @@ function isEqualOrders(a?: InitialEntry[], b?: InitialEntry[]) {
       if (!bOrder) {
         return false;
       }
-      return isEqual(aOrder.sizeUsd, bOrder.sizeUsd) && isEqual(aOrder.price, bOrder.price);
+      return (
+        aOrder.order?.key === bOrder.order?.key &&
+        aOrder.order?.sizeDeltaUsd === bOrder.order?.sizeDeltaUsd &&
+        aOrder.order?.decreasePositionSwapType === bOrder.order?.decreasePositionSwapType &&
+        aOrder.order?.autoCancel === bOrder.order?.autoCancel &&
+        isEqual(aOrder.sizeUsd, bOrder.sizeUsd) &&
+        isEqual(aOrder.price, bOrder.price)
+      );
     })
   );
 }
