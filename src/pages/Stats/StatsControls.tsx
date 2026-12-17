@@ -319,6 +319,8 @@ function SelectDropdownOption<V extends string>({
 
 export function TbdBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="text-body-small rounded-full bg-yellow-900 px-8 py-2 font-medium text-yellow-300">{children}</span>
+    <span className="text-body-small rounded-full bg-yellow-900 px-8 py-2 font-medium text-yellow-text">
+      {children}
+    </span>
   );
 }

@@ -182,8 +182,8 @@ function PositionItemOrder({
             <Fragment key={err.key}>
               <div
                 className={cx("hyphens-auto [overflow-wrap:anywhere]", {
-                  "text-red-500": err.level === "error",
-                  "text-yellow-300": err.level === "warning",
+                  "text-red-text": err.level === "error",
+                  "text-warning-text": err.level === "warning",
                 })}
               >
                 {err.msg}

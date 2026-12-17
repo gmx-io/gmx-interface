@@ -48,7 +48,7 @@ export function SyntheticsInfoRow({
       data-qa={qa ? `info-row-${qa}` : undefined}
     >
       <div className={cx("font-medium text-typography-secondary", labelClassName)}>{label}</div>
-      <div className={cx("text-right", { "text-red-500": isWarning }, valueClassName)}>{children || value}</div>
+      <div className={cx("text-right", { "text-red-text": isWarning }, valueClassName)}>{children || value}</div>
     </Component>
   );
 }

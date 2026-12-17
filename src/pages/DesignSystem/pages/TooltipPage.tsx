@@ -68,7 +68,7 @@ function Usd({ value, negative }: { value: string; negative?: boolean }) {
 }
 
 function Rate({ value }: { value: string }) {
-  return <span className={value.startsWith("-") ? "text-red-500" : "text-green-500"}>{value}</span>;
+  return <span className={value.startsWith("-") ? "text-red-text" : "text-green-text"}>{value}</span>;
 }
 
 function Market({ name, pool }: { name: string; pool: string }) {
@@ -165,7 +165,7 @@ const FEE_ROWS: [string, ReactNode, string?][] = [
   ["Borrow fees", <Usd key="v" value="0.00" />],
   ["Negative funding fees", <Usd key="v" value="0.00" />],
   ["Other realized fees", <Usd key="v" value="0.00" />],
-  ["Unrealized fee contribution", <Usd key="v" value="70.44" negative />, "text-red-500"],
+  ["Unrealized fee contribution", <Usd key="v" value="70.44" negative />, "text-red-text"],
   ["Net price impact", <Usd key="v" value="0.00" />],
   ["Swap fees", <Usd key="v" value="0.00" />],
   ["Swap price impact", <Usd key="v" value="0.00" />],
@@ -181,19 +181,19 @@ const PNL_BREAKDOWN = (
     </TooltipRows>
     <TooltipDivider />
     <TooltipRows>
-      <TooltipTitle value={<Usd value="967.71" />} valueClassName="text-green-500">
+      <TooltipTitle value={<Usd value="967.71" />} valueClassName="text-green-text">
         PnL
       </TooltipTitle>
       <TooltipRow label="Realized PnL before fees" value={<Usd value="0.00" />} />
       <TooltipRow
         label="Live unrealized PnL before fees"
         value={<Usd value="159,962.05" />}
-        valueClassName="text-green-500"
+        valueClassName="text-green-text"
       />
       <TooltipRow
         label="Start unrealized PnL before fees"
         value={<Usd value="158,923.89" negative />}
-        valueClassName="text-red-500"
+        valueClassName="text-red-text"
       />
     </TooltipRows>
     <TooltipDivider />
@@ -211,7 +211,7 @@ const FOOTNOTE_EXAMPLE = (
   <TooltipContent>
     <TooltipRows>
       <TooltipRow label="Max network fee" value={<Usd value="0.29" />} />
-      <TooltipRow label="Estimated fee refund" value={<Usd value="0.08" />} valueClassName="text-green-500" />
+      <TooltipRow label="Estimated fee refund" value={<Usd value="0.08" />} valueClassName="text-green-text" />
     </TooltipRows>
     <TooltipFootnote>Unused network fees are refunded after execution.</TooltipFootnote>
   </TooltipContent>
@@ -290,7 +290,7 @@ function BlurBackdrop() {
         <Fragment key={market}>
           <span className="text-typography-secondary">{market}</span>
           <span>{price}</span>
-          <span className={change.startsWith("-") ? "text-red-500" : "text-green-500"}>{change}</span>
+          <span className={change.startsWith("-") ? "text-red-text" : "text-green-text"}>{change}</span>
         </Fragment>
       ))}
     </div>
@@ -431,7 +431,7 @@ export function TooltipExamples() {
               <StandardTooltip handle="+0.0001% / +0.0036%" size="wide" content={NET_RATE} />
             </DocsCard>
             <DocsCard label="Trader page · PnL breakdown">
-              <StandardTooltip handle={<span className="text-green-500">$967.71</span>} content={PNL_BREAKDOWN} />
+              <StandardTooltip handle={<span className="text-green-text">$967.71</span>} content={PNL_BREAKDOWN} />
             </DocsCard>
             <DocsCard label="Wallet & GMX Account">
               <StandardTooltip

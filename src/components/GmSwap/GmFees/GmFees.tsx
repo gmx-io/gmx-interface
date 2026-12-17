@@ -205,7 +205,7 @@ export function GmFees(p: Props) {
                     </div>
                   }
                   value={<DeltaUsdValue deltaUsd={p.uiFee?.deltaUsd} />}
-                  valueClassName="text-red-500"
+                  valueClassName="text-red-text"
                 />
               )}
 

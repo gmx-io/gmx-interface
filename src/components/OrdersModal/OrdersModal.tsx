@@ -300,7 +300,7 @@ export function OrdersModal({
                 displayDecimals={marketDecimals}
                 visualMultiplier={position.indexToken.visualMultiplier}
                 className={cx("text-body-medium numbers", {
-                  "text-yellow-300":
+                  "text-warning-text":
                     (estimatedLiquidationHours && estimatedLiquidationHours < 24 * 7) ||
                     (showOffHoursWarning && !(estimatedLiquidationHours && estimatedLiquidationHours < 24)),
                   "text-error-red": estimatedLiquidationHours && estimatedLiquidationHours < 24,

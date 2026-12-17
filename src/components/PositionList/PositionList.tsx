@@ -107,7 +107,7 @@ export function PositionList(p: Props) {
   return (
     <div className="flex grow flex-col">
       {positionsInfoError && hasCachedPositions && (
-        <AlertInfo type="warning" compact textColor="text-yellow-300">
+        <AlertInfo type="warning" compact textColor="text-warning-text">
           <Trans>Could not refresh open positions. This list may be out of date.</Trans>
           {retryButton}
         </AlertInfo>

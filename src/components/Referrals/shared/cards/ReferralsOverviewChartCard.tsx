@@ -39,8 +39,8 @@ export function OverviewChartCard({
             {valueChange && (
               <div
                 className={cx("rounded-full px-6 py-2 text-12 font-medium numbers", {
-                  "bg-green-900 text-green-500": isValueChangePositive !== false,
-                  "bg-red-900 text-red-500": isValueChangePositive === false,
+                  "bg-green-900 text-green-text": isValueChangePositive !== false,
+                  "bg-red-900 text-red-text": isValueChangePositive === false,
                 })}
               >
                 {valueChange}

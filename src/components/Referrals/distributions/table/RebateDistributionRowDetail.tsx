@@ -66,14 +66,14 @@ export function RebateDistributionRowDetail({ rebate, chainId, amountsByTokens }
       </div>
       <div className="col-span-4 flex h-38 items-center py-8 pr-adaptive">
         {status === "success" && (
-          <span className="inline-flex items-center gap-2 rounded-full bg-green-900 py-2 pl-4 pr-6 text-green-500">
-            <NewCheckedIcon className="size-16 text-green-500" />
+          <span className="inline-flex items-center gap-2 rounded-full bg-green-900 py-2 pl-4 pr-6 text-green-text">
+            <NewCheckedIcon className="size-16 text-green-text" />
             <Trans>Success</Trans>
           </span>
         )}
         {status === "failed" && (
-          <span className="inline-flex items-center gap-2 rounded-full bg-red-900 py-2 pl-4 pr-6 text-red-500">
-            <CloseIcon className="size-16 text-red-500" />
+          <span className="inline-flex items-center gap-2 rounded-full bg-red-900 py-2 pl-4 pr-6 text-red-text">
+            <CloseIcon className="size-16 text-red-text" />
             <Trans>Failed</Trans>
           </span>
         )}

@@ -307,9 +307,9 @@ function CardIconBox({ icon }: { icon: CardIcon }) {
   return (
     <div
       className={cx("flex size-36 shrink-0 items-center justify-center rounded-8", {
-        "bg-green-900 text-green-500": icon === "on",
+        "bg-green-900 text-green-text": icon === "on",
         "bg-slate-700 text-typography-secondary": icon === "neutral",
-        "bg-yellow-300/[0.12] text-yellow-300": icon === "warning",
+        "bg-yellow-300/[0.12] text-warning-text": icon === "warning",
       })}
     >
       {icon === "warning" ? <WarnIcon className="size-16" /> : <BellIcon className="size-16" />}

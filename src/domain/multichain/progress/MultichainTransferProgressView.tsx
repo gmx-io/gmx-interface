@@ -240,13 +240,13 @@ function ToastContent({ chainId, task, finishedState, finishedError, closeToast 
             </div>
           )}
           {finishedState === "completed" && (
-            <div className="flex items-center gap-4 text-green-700">
+            <div className="flex items-center gap-4 text-green-text">
               <CheckCircleIcon className="size-16 shrink-0" />
               <Trans>Completed</Trans>
             </div>
           )}
           {finishedState === "error" && (
-            <div className="flex items-center gap-4 text-red-500">
+            <div className="flex items-center gap-4 text-red-text">
               <AttentionIcon className="size-16 shrink-0" />
               {task.operation === Operation.Deposit ? (
                 <Trans>Buy {gmOrGlvLabel} failed</Trans>

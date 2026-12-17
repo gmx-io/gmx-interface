@@ -150,7 +150,7 @@ export function PriceImpactFeesRow() {
             <>
               <span
                 className={cx({
-                  "text-green-500": isPriceImpactPositive,
+                  "text-green-text": isPriceImpactPositive,
                 })}
               >
                 {formattedPriceImpactPercentage}
@@ -158,7 +158,7 @@ export function PriceImpactFeesRow() {
               /{" "}
               <span
                 className={cx({
-                  "text-green-500": isTotalFeePositive,
+                  "text-green-text": isTotalFeePositive,
                 })}
               >
                 {formattedTotalFeePercentage}
@@ -180,7 +180,7 @@ export function PriceImpactFeesRow() {
             <>
               <span
                 className={cx({
-                  "text-green-500": isPriceImpactPositive,
+                  "text-green-text": isPriceImpactPositive,
                 })}
               >
                 {formattedPriceImpactPercentage}
@@ -188,7 +188,7 @@ export function PriceImpactFeesRow() {
               /{" "}
               <span
                 className={cx("numbers", {
-                  "text-green-500": isTotalFeePositive,
+                  "text-green-text": isTotalFeePositive,
                 })}
               >
                 {formattedTotalFeePercentage}
@@ -227,10 +227,10 @@ export function PriceImpactFeesRow() {
         }
         value={
           <>
-            <span className={cx({ "text-green-500": isPriceImpactPositive })}>{formattedPriceImpactPercentage}</span> /{" "}
+            <span className={cx({ "text-green-text": isPriceImpactPositive })}>{formattedPriceImpactPercentage}</span> /{" "}
             <span
               className={cx("numbers", {
-                "text-green-500": isTotalFeePositive,
+                "text-green-text": isTotalFeePositive,
               })}
             >
               {formattedTotalFeePercentage}

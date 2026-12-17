@@ -107,7 +107,7 @@ export function DocsCode({ code, collapsedHeight }: { code: string; collapsedHei
         type="button"
         onClick={copy}
         className={cx(CODE_ACTION_CLASSNAME, "absolute right-24 top-24 z-10 max-md:right-16 max-md:top-16", {
-          "!text-green-500": isCopied,
+          "!text-green-text": isCopied,
         })}
       >
         {isCopied ? <CheckIcon className="size-14" /> : <CopyIcon className="size-14" />}

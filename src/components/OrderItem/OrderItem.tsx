@@ -1063,8 +1063,8 @@ function OrderItemTypeLabel({ order, className }: { order: OrderInfo; className?
       handle={
         <span
           className={cx({
-            "text-red-500": level === "error",
-            "text-yellow-300": level === "warning",
+            "text-red-text": level === "error",
+            "text-warning-text": level === "warning",
           })}
         >
           {handle}
@@ -1078,8 +1078,8 @@ function OrderItemTypeLabel({ order, className }: { order: OrderInfo; className?
                 <TooltipText>
                   <span
                     className={cx({
-                      "text-red-500": error.level === "error",
-                      "text-yellow-300": error.level === "warning",
+                      "text-red-text": error.level === "error",
+                      "text-warning-text": error.level === "warning",
                     })}
                   >
                     {error.msg}
@@ -1108,7 +1108,7 @@ function OrderItemTypeLabel({ order, className }: { order: OrderInfo; className?
         variant="none"
         className="whitespace-nowrap rounded-4 bg-yellow-300/20 px-4 py-2 text-12 font-medium text-yellow-text"
         handle={<Trans>Frozen</Trans>}
-        content={<span className={cx({ "text-red-500": frozenError.level === "error" })}>{frozenError.msg}</span>}
+        content={<span className={cx({ "text-red-text": frozenError.level === "error" })}>{frozenError.msg}</span>}
       />
     </div>
   );

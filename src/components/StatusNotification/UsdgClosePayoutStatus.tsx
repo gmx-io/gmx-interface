@@ -83,7 +83,7 @@ export function UsdgClosePayoutStatus({
   return (
     <div className="mt-8 flex flex-col gap-4">
       {payout.isConversionFailed && (
-        <div className="text-yellow-300">
+        <div className="text-warning-text">
           <Trans>
             Paid in {receivedSymbol}: the conversion to {convertToSymbol} couldn't fill
           </Trans>

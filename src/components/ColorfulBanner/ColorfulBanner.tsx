@@ -11,25 +11,30 @@ const colorSchemas = {
     border: "border-l-green-700",
     bg: "bg-green-600",
     icon: "text-green-600",
+    linkText: "text-green-600",
     accent: "[--colorful-banner-accent-color:var(--color-green-600)]",
   },
   red: {
     border: "border-l-red-500",
     bg: "bg-red-900",
-    icon: "text-red-500",
-    accent: "[--colorful-banner-accent-color:var(--color-red-500)]",
+    icon: "text-red-text",
+    linkText: "text-red-text",
+    accent: "[--colorful-banner-accent-color:var(--color-red-text)]",
   },
   blue: {
     border: "border-l-blue-300",
     icon: "text-blue-300",
+    linkText: "text-blue-300",
     bg: "bg-blue-300 bg-opacity-20",
     accent: "[--colorful-banner-accent-color:var(--color-blue-300)]",
   },
   yellow: {
     border: "border-l-yellow-300",
-    icon: "text-yellow-300",
+    // icon in the orange warning text colour (3:1+ on the tint); text and links inside the banner use yellow-text
+    icon: "text-warning-text",
+    linkText: "text-yellow-text",
     bg: "bg-yellow-300 bg-opacity-20",
-    accent: "[--colorful-banner-accent-color:var(--color-yellow-300)]",
+    accent: "[--colorful-banner-accent-color:var(--color-yellow-text)]",
   },
 };
 
@@ -104,7 +109,7 @@ export const ColorfulButtonLink = ({
   newTab?: boolean;
   disabled?: boolean;
 }) => {
-  const className = cx("mt-4 flex items-center gap-4 font-medium", colorSchemas[color].icon, {
+  const className = cx("mt-4 flex items-center gap-4 font-medium", colorSchemas[color].linkText, {
     "cursor-not-allowed opacity-50": disabled,
   });
 

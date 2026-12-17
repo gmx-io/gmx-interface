@@ -59,7 +59,7 @@ const variantBorderClass: Record<AnnouncementVariant, string> = {
 
 const variantAccentTextClass: Record<AnnouncementVariant, string> = {
   info: "text-blue-300",
-  warning: "text-yellow-300",
+  warning: "text-yellow-text",
   error: "text-red-100",
   success: "text-green-300",
 };
@@ -100,6 +100,8 @@ export function AnnouncementBanner({
   truncateHeader = true,
 }: AnnouncementBannerProps) {
   const accentText = variantAccentTextClass[variant];
+  // the warning icon is orange (3:1+ on the yellow tint); warning text stays yellow-text
+  const iconClass = variant === "warning" ? "text-warning-text" : accentText;
 
   return (
     <div
@@ -115,7 +117,7 @@ export function AnnouncementBanner({
     >
       <div className={cx("flex items-center justify-between gap-8 p-12", variantDividerClass[variant])}>
         <div className="flex min-w-0 items-center gap-8">
-          {headerIcon !== undefined && <HeaderIcon kind={headerIcon} className={cx("size-20 shrink-0", accentText)} />}
+          {headerIcon !== undefined && <HeaderIcon kind={headerIcon} className={cx("size-20 shrink-0", iconClass)} />}
           <div
             className={cx(
               "text-body-medium font-medium text-typography-primary",

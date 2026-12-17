@@ -24,8 +24,8 @@ const formatEventType = (type: string) => {
 };
 
 const getEventColor = (type: string) => {
-  if (type.includes("success")) return "text-green-500";
-  if (type.includes("failed")) return "text-red-500";
+  if (type.includes("success")) return "text-green-text";
+  if (type.includes("failed")) return "text-red-text";
   if (type.includes("partial")) return "text-orange-500";
   if (type.includes("start")) return "text-blue-500";
   if (type.includes("banned")) return "text-purple-500";
@@ -77,7 +77,7 @@ export function OracleEndpointsTable({ allEndpointStats }: { allEndpointStats: O
                         </span>
                       )}
                       {endpoint.isSecondary && (
-                        <span className="text-yellow-300">
+                        <span className="text-warning-text">
                           <Trans>Secondary</Trans>
                         </span>
                       )}
@@ -88,7 +88,7 @@ export function OracleEndpointsTable({ allEndpointStats }: { allEndpointStats: O
                   </TableTd>
                   <TableTd padding="compact">
                     {endpoint.bannedTimestamp ? (
-                      <span className="text-xs font-semibold text-red-500">
+                      <span className="text-xs font-semibold text-red-text">
                         {new Date(endpoint.bannedTimestamp).toLocaleTimeString("en-US", {
                           hour: "2-digit",
                           minute: "2-digit",
@@ -167,7 +167,7 @@ export function EventsPanel({
                             {formatEventType(event.type)}
                           </div>
                           {event.endpoint && <div className="text-xs text-gray-500">{event.endpoint}</div>}
-                          {event.error && <div className="text-xs text-red-500">{event.error.message}</div>}
+                          {event.error && <div className="text-xs text-red-text">{event.error.message}</div>}
                           {event.data && (
                             <div className="text-xs text-gray-400">{JSON.stringify(event.data, null, 2)}</div>
                           )}

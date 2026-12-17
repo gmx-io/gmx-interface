@@ -112,7 +112,7 @@ export function TradeFeesRow(p: Props) {
             </>
           ),
           value: <DeltaUsdValue deltaUsd={p.swapPriceImpact!.deltaUsd} />,
-          className: getPositiveOrNegativeClass(p.swapPriceImpact!.deltaUsd, "text-green-500"),
+          className: getPositiveOrNegativeClass(p.swapPriceImpact!.deltaUsd, "text-green-text"),
         }
       : undefined;
 
@@ -138,7 +138,7 @@ export function TradeFeesRow(p: Props) {
               </>
             ),
             value: <DeltaUsdValue deltaUsd={p.externalSwapFee.deltaUsd} />,
-            className: getPositiveOrNegativeClass(p.externalSwapFee.deltaUsd, "text-green-500"),
+            className: getPositiveOrNegativeClass(p.externalSwapFee.deltaUsd, "text-green-text"),
           }
         : undefined;
 
@@ -174,7 +174,7 @@ export function TradeFeesRow(p: Props) {
             </>
           ),
           value: <DeltaUsdValue deltaUsd={swap.deltaUsd} />,
-          className: getPositiveOrNegativeClass(swap.deltaUsd, "text-green-500"),
+          className: getPositiveOrNegativeClass(swap.deltaUsd, "text-green-text"),
         };
       }) || [];
 
@@ -203,7 +203,7 @@ export function TradeFeesRow(p: Props) {
               </>
             ),
             value: <DeltaUsdValue deltaUsd={p.swapProfitFee?.deltaUsd} />,
-            className: getPositiveOrNegativeClass(p.swapProfitFee?.deltaUsd, "text-green-500"),
+            className: getPositiveOrNegativeClass(p.swapProfitFee?.deltaUsd, "text-green-text"),
           }
         : undefined;
 
@@ -227,7 +227,7 @@ export function TradeFeesRow(p: Props) {
             </>
           ),
           value: <DeltaUsdValue deltaUsd={p.positionFee?.deltaUsd} />,
-          className: getPositiveOrNegativeClass(p.positionFee?.deltaUsd, "text-green-500"),
+          className: getPositiveOrNegativeClass(p.positionFee?.deltaUsd, "text-green-text"),
         }
       : undefined;
 
@@ -250,7 +250,7 @@ export function TradeFeesRow(p: Props) {
             </>
           ),
           value: <DeltaUsdValue deltaUsd={p.uiFee?.deltaUsd} />,
-          className: "text-red-500",
+          className: "text-red-text",
         }
       : undefined;
 
@@ -274,7 +274,7 @@ export function TradeFeesRow(p: Props) {
               </>
             ),
             value: <DeltaUsdValue deltaUsd={p.uiSwapFee.deltaUsd} />,
-            className: "text-red-500",
+            className: "text-red-text",
           }
         : undefined;
 
@@ -283,7 +283,7 @@ export function TradeFeesRow(p: Props) {
           id: "feeDiscount",
           label: isGmsol ? <Trans>Fee discount</Trans> : <Trans>Referral discount</Trans>,
           value: <DeltaUsdValue deltaUsd={p.feeDiscountUsd} />,
-          className: "text-green-500",
+          className: "text-green-text",
         }
       : undefined;
 
@@ -293,7 +293,7 @@ export function TradeFeesRow(p: Props) {
             id: "borrowFee",
             label: t`Borrow fee`,
             value: <DeltaUsdValue deltaUsd={p.borrowFee.deltaUsd} />,
-            className: getPositiveOrNegativeClass(p.borrowFee.deltaUsd, "text-green-500"),
+            className: getPositiveOrNegativeClass(p.borrowFee.deltaUsd, "text-green-text"),
           }
         : undefined;
 
@@ -303,7 +303,7 @@ export function TradeFeesRow(p: Props) {
             id: "fundingFee",
             label: t`Funding fee`,
             value: <DeltaUsdValue deltaUsd={p.fundingFee.deltaUsd} />,
-            className: getPositiveOrNegativeClass(p.fundingFee.deltaUsd, "text-green-500"),
+            className: getPositiveOrNegativeClass(p.fundingFee.deltaUsd, "text-green-text"),
           }
         : undefined;
 
@@ -330,7 +330,7 @@ export function TradeFeesRow(p: Props) {
               </>
             ),
             value: <DeltaUsdValue deltaUsd={p.proportionalPendingImpact.deltaUsd} />,
-            className: getPositiveOrNegativeClass(p.proportionalPendingImpact.deltaUsd, "text-green-500"),
+            className: getPositiveOrNegativeClass(p.proportionalPendingImpact.deltaUsd, "text-green-text"),
           }
         : undefined);
 
@@ -355,7 +355,7 @@ export function TradeFeesRow(p: Props) {
               </>
             ),
             value: <DeltaUsdValue deltaUsd={p.decreasePositionPriceImpact.deltaUsd} />,
-            className: getPositiveOrNegativeClass(p.decreasePositionPriceImpact.deltaUsd, "text-green-500"),
+            className: getPositiveOrNegativeClass(p.decreasePositionPriceImpact.deltaUsd, "text-green-text"),
           }
         : undefined);
 
@@ -379,7 +379,7 @@ export function TradeFeesRow(p: Props) {
               </>
             ),
             value: <DeltaUsdValue deltaUsd={p.totalPendingImpact.deltaUsd} />,
-            className: getPositiveOrNegativeClass(p.totalPendingImpact.deltaUsd, "text-green-500"),
+            className: getPositiveOrNegativeClass(p.totalPendingImpact.deltaUsd, "text-green-text"),
           }
         : undefined;
 
@@ -403,7 +403,7 @@ export function TradeFeesRow(p: Props) {
               </>
             ),
             value: <DeltaUsdValue deltaUsd={p.priceImpactDiff.deltaUsd} />,
-            className: getPositiveOrNegativeClass(p.priceImpactDiff.deltaUsd, "text-green-500"),
+            className: getPositiveOrNegativeClass(p.priceImpactDiff.deltaUsd, "text-green-text"),
           }
         : undefined;
 
@@ -432,7 +432,7 @@ export function TradeFeesRow(p: Props) {
                 }
               />
             ),
-            className: "text-green-500",
+            className: "text-green-text",
             id: "rebate",
           }
         : undefined;
@@ -579,8 +579,8 @@ export function TradeFeesRow(p: Props) {
         <DeltaUsdValue
           deltaUsd={totalFeeUsd}
           className={cx({
-            "text-green-500": totalFeeUsd > 0 && !shouldShowWarning,
-            "text-yellow-300": shouldShowWarning,
+            "text-green-text": totalFeeUsd > 0 && !shouldShowWarning,
+            "text-warning-text": shouldShowWarning,
           })}
         />
       );
@@ -588,8 +588,8 @@ export function TradeFeesRow(p: Props) {
       return (
         <StandardTooltip
           handleClassName={cx({
-            "text-green-500": totalFeeUsd > 0 && !shouldShowWarning,
-            "text-yellow-300": shouldShowWarning,
+            "text-green-text": totalFeeUsd > 0 && !shouldShowWarning,
+            "text-warning-text": shouldShowWarning,
           })}
           handle={<DeltaUsdValue deltaUsd={totalFeeUsd} />}
           position="bottom-end"

@@ -142,7 +142,7 @@ function RouteOptionItem({
         {(isBestReturn || isFastest) && (
           <span className="text-body-small flex shrink-0 gap-6">
             {isBestReturn && (
-              <span className="text-green-500">
+              <span className="text-green-text">
                 <Trans>Best return</Trans>
               </span>
             )}
@@ -193,7 +193,7 @@ export function PaxosRouteDetailsRows({
     <>
       <SyntheticsInfoRow
         label={t`Paxos fee`}
-        valueClassName={cx("numbers", { "text-green-500": feeAmount === 0n })}
+        valueClassName={cx("numbers", { "text-green-text": feeAmount === 0n })}
         value={
           feeAmount !== undefined
             ? formatBalanceAmount(feeAmount, fromToken.decimals, fromToken.symbol, { isStable: true, showZero: true })
@@ -220,7 +220,7 @@ export function PaxosRouteDetailsRows({
       {saving !== undefined && saving > 0n && (
         <SyntheticsInfoRow
           label={t`You save vs instant`}
-          valueClassName="numbers text-green-500"
+          valueClassName="numbers text-green-text"
           value={`+${formatBalanceAmount(saving, toToken.decimals, toToken.symbol, { isStable: true })}`}
         />
       )}

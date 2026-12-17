@@ -109,7 +109,7 @@ function EarningsStrip({
         >
           {(value) =>
             value > 0n ? (
-              <DeltaUsdValue deltaUsd={value} hidePercentage className="text-green-500" />
+              <DeltaUsdValue deltaUsd={value} hidePercentage className="text-green-text" />
             ) : (
               <UsdValue usd={value} />
             )

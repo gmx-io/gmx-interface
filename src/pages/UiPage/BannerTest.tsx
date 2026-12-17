@@ -208,11 +208,11 @@ export function BannerTest() {
             <div className="flex flex-col gap-4">
               <div className="flex justify-between gap-4">
                 <div>Price impact</div>
-                <div className="font-medium text-yellow-300">-2.50%</div>
+                <div className="font-medium text-yellow-text">-2.50%</div>
               </div>
               <div className="flex justify-between gap-4">
                 <div>Execution fee</div>
-                <div className="font-medium text-yellow-300">$1.25</div>
+                <div className="font-medium text-yellow-text">$1.25</div>
               </div>
             </div>
           </AlertInfoCard>

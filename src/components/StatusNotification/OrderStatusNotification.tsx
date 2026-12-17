@@ -621,7 +621,7 @@ export function OrdersStatusNotificiation({
               </button>
             )}
             {canCancelOrders && isOpenOrdersCheckFailed && (
-              <div className="mt-4 text-12 text-red-500">{t`Couldn't check which orders are still open. Try again.`}</div>
+              <div className="mt-4 text-12 text-red-text">{t`Couldn't check which orders are still open. Try again.`}</div>
             )}
           </div>
           <div className="inline-flex items-center">
