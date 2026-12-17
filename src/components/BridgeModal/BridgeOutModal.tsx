@@ -1,5 +1,5 @@
 import { t, Trans } from "@lingui/macro";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { Address, encodeAbiParameters } from "viem";
 import { useAccount } from "wagmi";
@@ -38,9 +38,11 @@ import { convertToUsd, getMidPrice, getTokenData } from "domain/tokens";
 import { useMaxAvailableAmount } from "domain/tokens/useMaxAvailableAmount";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
+import { isTransactionCancelledError, TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { helperToast } from "lib/helperToast";
 import { useJsonRpcProvider } from "lib/rpc";
 import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
+import { useLatestValueRef } from "lib/useLatestValueRef";
 import { getToken, getWrappedToken } from "sdk/configs/tokens";
 import { getMarketIndexName } from "sdk/utils/markets";
 import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
@@ -246,6 +248,15 @@ export function BridgeOutModal({
     gasPaymentParams: expressTxnParamsAsyncResult.data?.gasPaymentParams,
   });
 
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const latestWithdrawal = useLatestValueRef({ isVisible, account, bridgeOutParams });
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!account) {
@@ -258,7 +269,20 @@ export function BridgeOutModal({
       return;
     }
 
+    const validateWithdrawal = () => {
+      const current = latestWithdrawal.current;
+      if (
+        !mountedRef.current ||
+        !current.isVisible ||
+        current.account !== account ||
+        current.bridgeOutParams !== bridgeOutParams
+      ) {
+        throw new TransactionCancelledError();
+      }
+    };
+
     const showError = (error: Error) => {
+      if (isTransactionCancelledError(error)) return;
       toastCustomOrStargateError(chainId, error, {
         actionName: "Bridge Withdrawal",
         collateral: marketToken?.address,
@@ -270,25 +294,31 @@ export function BridgeOutModal({
     try {
       setIsCreatingTxn(true);
       const expressTxnParams = await expressTxnParamsAsyncResult.promise;
+      validateWithdrawal();
 
       if (expressTxnParams === undefined) {
         helperToast.error(t`Missing parameters. Refresh and retry`);
         return;
       }
 
-      await wrapChainAction(bridgeOutChain, setSettlementChainId, (signer) =>
-        // caught here because wrapChainAction rejects only after the wallet confirms the switch back
-        createBridgeOutTxn({
-          chainId: chainId as SettlementChainId,
-          srcChainId: bridgeOutChain,
-          account,
-          expressTxnParams,
-          relayerFeeAmount: expressTxnParams.gasPaymentParams.relayerFeeAmount,
-          relayerFeeTokenAddress: expressTxnParams.gasPaymentParams.relayerFeeTokenAddress,
-          params: bridgeOutParams,
-          signer,
-          provider,
-        }).catch(showError)
+      await wrapChainAction(
+        bridgeOutChain,
+        setSettlementChainId,
+        (signer) =>
+          // caught here because wrapChainAction rejects only after the wallet confirms the switch back
+          createBridgeOutTxn({
+            chainId: chainId as SettlementChainId,
+            srcChainId: bridgeOutChain,
+            account,
+            expressTxnParams,
+            relayerFeeAmount: expressTxnParams.gasPaymentParams.relayerFeeAmount,
+            relayerFeeTokenAddress: expressTxnParams.gasPaymentParams.relayerFeeTokenAddress,
+            params: bridgeOutParams,
+            signer,
+            provider,
+            validateBeforeSign: validateWithdrawal,
+          }).catch(showError),
+        validateWithdrawal
       );
     } catch (error) {
       showError(error);

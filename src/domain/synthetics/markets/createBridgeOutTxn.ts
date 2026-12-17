@@ -21,6 +21,7 @@ type TxnParams = {
   account: string;
   params: BridgeOutParams;
   expressTxnParams: ExpressTxnParams;
+  validateBeforeSign?: () => void;
 };
 
 export async function createBridgeOutTxn({
@@ -33,6 +34,7 @@ export async function createBridgeOutTxn({
   relayerFeeAmount,
   relayerFeeTokenAddress,
   params,
+  validateBeforeSign,
 }: TxnParams) {
   // the fees or the balance can change after the form checked them
   await simulateBridgeOutTxn({
@@ -46,6 +48,8 @@ export async function createBridgeOutTxn({
     relayerFeeAmount,
   });
 
+  validateBeforeSign?.();
+
   const txnData = await buildAndSignBridgeOutTxn({
     chainId,
     srcChainId: srcChainId,
@@ -55,6 +59,7 @@ export async function createBridgeOutTxn({
     account,
     relayerFeeTokenAddress,
     relayerFeeAmount,
+    validateBeforeSign,
   });
 
   const txn = await sendExpressTransaction({

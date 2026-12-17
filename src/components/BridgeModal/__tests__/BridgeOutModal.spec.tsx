@@ -166,3 +166,25 @@ it.each([
     expect(state.errorToast).toHaveBeenCalledTimes(errorToasts);
   }
 );
+
+it.each([
+  ["nothing changes", 1, () => undefined],
+  ["the form is closed", 0, ({ close }) => close()],
+  ["the amount changes", 0, ({ setAmount }) => setAmount("1")],
+  ["the destination changes", 0, ({ selectBnb }) => selectBnb()],
+] as [string, number, (form: ReturnType<typeof mountWithdrawal>) => void][])(
+  "%s during the simulation: %i signature requests and no error TRD-401",
+  async (_, signatures, change) => {
+    const simulation = Promise.withResolvers<string>();
+    state.simulate.mockReturnValue(simulation.promise);
+    const form = mountWithdrawal();
+
+    await form.clickWithdraw();
+    expect(state.simulate).toHaveBeenCalledOnce();
+    change(form);
+    await act(async () => simulation.resolve("0x"));
+
+    expect(state.sign).toHaveBeenCalledTimes(signatures);
+    expect(state.errorToast).not.toHaveBeenCalled();
+  }
+);
