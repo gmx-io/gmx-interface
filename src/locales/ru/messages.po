@@ -4422,10 +4422,6 @@ msgstr "Как начать зарабатывать?"
 msgid "Insufficient {tokensText} for gas in your GMX Account <0>Deposit {tokensText}</0>"
 msgstr "Недостаточно {tokensText} для оплаты Gas в вашем GMX Account <0>Внести {tokensText}</0>"
 
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Failed to load trade history"
-msgstr "Не удалось загрузить историю сделок"
-
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 #: src/components/AllowedSwapSlippageInputRowImpl/AllowedSwapSlippageInputRowImpl.tsx
 msgid "<0>Set recommended impact: {0}</0>."
@@ -15459,7 +15455,3 @@ msgstr "Чистое изменение маржи"
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Auto-Deleveraging"
 msgstr "Автоматическое снижение плеча"
-
-#: src/components/TradeHistory/TradeHistory.tsx
-msgid "Some trade history is unavailable"
-msgstr ""

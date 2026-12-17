@@ -131,7 +131,7 @@ export function TradeHistory(p: Props) {
     },
     {
       revalidateOnFocus: false,
-      shouldRetryOnError: false,
+      errorRetryCount: 2,
       refreshInterval: solanaAnchor && "tradeId" in solanaAnchor ? 0 : undefined,
     }
   );
@@ -177,12 +177,8 @@ export function TradeHistory(p: Props) {
     isLoading: isHistoryLoading,
     error: tradeHistoryError,
     hasMorePages,
-    isPartial,
     setPageIndex: setTradeActionsPageIndex,
   } = history;
-  const lifecycleError = isSolanaLifecyclePending ? solanaLifecycle.error : undefined;
-  const historyError = lifecycleError ?? tradeHistoryError;
-  const retryHistory = lifecycleError ? () => solanaLifecycle.mutate() : history.retry;
 
   const paginationKey = useMemo(
     () =>
@@ -257,8 +253,7 @@ export function TradeHistory(p: Props) {
         (isSolanaLifecyclePending && !solanaLifecycle.error) ||
         (!isSolana && minCollateralUsd === undefined) ||
         (isHistoryLoading && !isSolanaLifecyclePending && tradeActions === undefined) ||
-        (isSolana && hasMorePages && !historyError && !tradeActions?.length)));
-  const canLoadMore = isSolana && hasMorePages;
+        (isSolana && hasMorePages && !tradeHistoryError && !tradeActions?.length)));
   const isEmpty = !isLoading && (isSolanaLifecyclePending || !currentPageData.length);
 
   const hasFilters = Boolean(
@@ -464,47 +459,15 @@ export function TradeHistory(p: Props) {
             )}
           </tbody>
         </table>
-        {isEmpty && historyError && (
+        {isEmpty && (
           <EmptyTableContent
             isLoading={false}
             isEmpty={isEmpty}
-            emptyText={<Trans>Failed to load trade history</Trans>}
+            emptyText={hasFilters ? <Trans>No trades match the selected filters</Trans> : <Trans>No trades yet</Trans>}
           />
-        )}
-        {isEmpty && !isSolanaLifecyclePending && !historyError && !canLoadMore && !isPartial && hasFilters && (
-          <EmptyTableContent
-            isLoading={false}
-            isEmpty={isEmpty}
-            emptyText={<Trans>No trades match the selected filters</Trans>}
-          />
-        )}
-        {isEmpty && !isSolanaLifecyclePending && !historyError && !canLoadMore && !isPartial && !hasFilters && (
-          <EmptyTableContent isLoading={false} isEmpty={isEmpty} emptyText={<Trans>No trades yet</Trans>} />
         )}
       </TableScrollFadeContainer>
 
-      {isSolana && (historyError || isPartial) && (
-        <div className="flex items-center justify-center gap-8 px-8 pt-8 text-typography-secondary">
-          {(!isEmpty || !historyError) && (
-            <span role="status">
-              {historyError ? (
-                <Trans>Failed to load trade history</Trans>
-              ) : (
-                <Trans>Some trade history is unavailable</Trans>
-              )}
-            </span>
-          )}
-          {retryHistory && (
-            <Button
-              variant="secondary"
-              onClick={retryHistory}
-              disabled={history.isValidating || solanaLifecycle.isValidating}
-            >
-              <Trans>Retry</Trans>
-            </Button>
-          )}
-        </div>
-      )}
       <BottomTablePagination
         page={currentPage}
         pageCount={pageCount}
