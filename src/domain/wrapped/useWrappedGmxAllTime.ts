@@ -21,6 +21,17 @@ export function getWrappedGmxAllTime(summary: ProtocolStatsSummaryResponse | und
 
 export function useWrappedGmxAllTime() {
   const { data } = useProtocolStatsSummary(undefined, STATS_PAGE_SWR_OPTIONS);
+  const allTime = getWrappedGmxAllTime(data);
+  const users = allTime?.users;
+  const volumeUsd = allTime?.volumeUsd;
+  const feesUsd = allTime?.feesUsd;
 
-  return useMemo(() => getWrappedGmxAllTime(data), [data]);
+  // each refresh parses a new summary; same numbers keep the same object, so the cards and share image stay put
+  return useMemo(
+    () =>
+      users !== undefined && volumeUsd !== undefined && feesUsd !== undefined
+        ? { users, volumeUsd, feesUsd }
+        : undefined,
+    [users, volumeUsd, feesUsd]
+  );
 }
