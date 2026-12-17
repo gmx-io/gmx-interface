@@ -1,6 +1,7 @@
 import { Trans, t } from "@lingui/macro";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
+import { useLatest } from "react-use";
 
 import {
   PendingDepositData,
@@ -11,6 +12,7 @@ import {
   getPendingWithdrawalKey,
   useSyntheticsEvents,
 } from "context/SyntheticsEvents";
+import { toastRelayOutcomeUnknown } from "domain/multichain/toastCustomOrStargateError";
 import { getRelayOutcomeUnknownMessage, RelayOutcomeUnknownError } from "domain/multichain/waitForRelayTxn";
 import {
   GlvAndGmMarketsInfoData,
@@ -88,9 +90,29 @@ export function GmStatusNotification({
   const [shiftStatusKey, setShiftStatusKey] = useState<string>();
   const [isRelayOutcomeUnknown, setIsRelayOutcomeUnknown] = useState(false);
 
+  const isCreatedRef = useLatest(depositStatusKey !== undefined || withdrawalStatusKey !== undefined);
+
+  const isWaitingForRelayRef = useRef(false);
+
   useEffect(() => {
-    relayResult?.catch((error) => setIsRelayOutcomeUnknown(error instanceof RelayOutcomeUnknownError));
-  }, [relayResult]);
+    if (!relayResult || isWaitingForRelayRef.current) {
+      return;
+    }
+
+    isWaitingForRelayRef.current = true;
+    relayResult.catch((error) => {
+      if (!(error instanceof RelayOutcomeUnknownError)) {
+        return;
+      }
+
+      setIsRelayOutcomeUnknown(true);
+
+      // any other toast dismisses this one, and then the outcome has to be shown on its own
+      if (!toast.isActive(toastTimestamp) && !isCreatedRef.current) {
+        toastRelayOutcomeUnknown();
+      }
+    });
+  }, [isCreatedRef, relayResult, toastTimestamp]);
 
   const depositStatus = getByKey(depositStatuses, depositStatusKey);
   const withdrawalStatus = getByKey(withdrawalStatuses, withdrawalStatusKey);

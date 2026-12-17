@@ -23,6 +23,10 @@ import { getContractErrorToastContent } from "components/Errors/getContractError
 
 import { getRelayOutcomeUnknownMessage, RelayOutcomeUnknownError } from "./waitForRelayTxn";
 
+export function toastRelayOutcomeUnknown() {
+  helperToast.info(getRelayOutcomeUnknownMessage(), { autoClose: false });
+}
+
 export function toastCustomOrStargateError(
   chainId: AnyChainId,
   error: Error,
@@ -37,7 +41,7 @@ export function toastCustomOrStargateError(
   }
 ) {
   if (error instanceof RelayOutcomeUnknownError) {
-    helperToast.info(getRelayOutcomeUnknownMessage(), { autoClose: false });
+    toastRelayOutcomeUnknown();
     return error;
   }
 
