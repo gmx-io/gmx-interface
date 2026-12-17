@@ -38,6 +38,7 @@ import { getAccountGapError, GmsolMarketsUnavailableError } from "./markets/gmso
 import { GmsolOrderTxnSenderProvider } from "./orderActions/GmsolOrderTxnSenderProvider";
 import { composeGmsolOrdersInfo, getGmsolOrdersInfoResult } from "./orders/composeGmsolOrdersInfo";
 import { resolveGmsolAccountSnapshot } from "./resolveGmsolAccountSnapshot";
+import { buildGmsolSwapRouting } from "./swapRouting";
 import { fetchGmsol24hPriceDeltas } from "./tokens/fetchGmsol24hPriceDeltas";
 import { useGmsolTokensData } from "./tokens/useGmsolTokensData";
 import { createGmsolChartTradesFetcher } from "./tradingview/createGmsolChartTradesFetcher";
@@ -182,6 +183,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
 
   const marketsInfoData = marketsInfo.marketsInfoData;
   const isMarketsLoading = marketsInfo.isLoading;
+  const swapRouting = useMemo(() => buildGmsolSwapRouting(marketsInfoData), [marketsInfoData]);
   const lastPositionsRef = useRef<{ owner: string; data: PositionsInfoData }>();
 
   const composedPositions = useMemo(() => {
@@ -388,6 +390,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         usdgBoostAprResult: { usdgBoostAprResponse: undefined },
 
         chartDataProvider,
+        swapRouting,
       },
       claims: { accruedPositionPriceImpactFees: EMPTY_ARRAY, claimablePositionPriceImpactFees: EMPTY_ARRAY },
       leaderboard,
@@ -437,6 +440,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
     positionSellerState,
     positionEditorState,
     confirmationBoxState,
+    swapRouting,
   ]);
 
   latestStateRef.current = state;
