@@ -83,6 +83,19 @@ function EvmAnnouncementToasts({
     whatsNew.isLoading;
   const isInitialLoadSettled = useSettled(!isAnySourceLoading, INITIAL_LOAD_MAX_WAIT_MS);
 
+  // what ranks below the Wrapped banner waits for it, so another card doesn't flash before it. Unlike useSettled,
+  // each check gets its own wait: connecting a wallet starts a new one
+  const [isWrappedWaitOver, setIsWrappedWaitOver] = useState(false);
+  useEffect(() => {
+    if (!isWrappedLoading) return;
+
+    const timer = setTimeout(() => setIsWrappedWaitOver(true), INITIAL_LOAD_MAX_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      setIsWrappedWaitOver(false);
+    };
+  }, [isWrappedLoading]);
+
   const outageWarnings: TopRightMessage[] = uiFlagEvents.filter(isOutageWarning).map(toUiFlagEventMessage);
   const isOutageWarningReady = !isUiFlagsLoading && outageWarnings.length > 0;
 
@@ -131,8 +144,7 @@ function EvmAnnouncementToasts({
           ...outageWarnings,
           ...fundsNotices,
           ...targetedMessages,
-          // what ranks below the Wrapped banner waits for it, so another card doesn't flash before it
-          ...(isWrappedLoading ? [] : [...appHints, ...whatsNewMessages]),
+          ...(isWrappedLoading && !isWrappedWaitOver ? [] : [...appHints, ...whatsNewMessages]),
         ][0]
       : undefined;
 
