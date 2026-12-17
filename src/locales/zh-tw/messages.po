@@ -1164,6 +1164,10 @@ msgstr "總費用 {totalText} · {periodText}"
 msgid "{chainName} wallet"
 msgstr "{chainName} 錢包"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to guess your own {year}, or start trading with this referral code"
+msgstr "連接錢包來猜猜你自己的 {year} 年，或使用此推薦碼開始交易"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
 msgstr "所有倉位皆屬於同一個已連接的錢包，並會一起顯示，無論是使用錢包資金或 GMX Account 資金開倉。"
@@ -4474,10 +4478,6 @@ msgstr "已授權 {approved}，但需要 {required}。請重新授權或減少�
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "交易失敗。<0/><1/><2>查看</2>"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Start {nextYear} with a fee discount: use their referral code"
-msgstr "以手續費折扣開啟 {nextYear} 年：使用 TA 的推薦碼"
-
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
 msgstr "未知"
@@ -7424,6 +7424,10 @@ msgstr "條款與條件"
 msgid "TVL (SUPPLY)"
 msgstr "TVL（供應量）"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Start {nextYear} with a fee discount: use this referral code"
+msgstr "以手續費折扣開啟 {nextYear} 年：使用此推薦碼"
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Shorts"
@@ -9847,10 +9851,6 @@ msgstr "查看你自己的 Wrapped"
 msgid "The receiving account has staked or vested before. Choose a new account."
 msgstr "接收帳戶之前已質押或歸屬過。請選擇新帳戶。"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to guess your own {year}, or start trading with their referral code"
-msgstr "連接錢包來猜猜你自己的 {year} 年，或使用 TA 的推薦碼開始交易"
-
 #: src/components/GmList/UsdgPoolBadges.tsx
 msgid "Direct deposits into this pool are open to whitelisted addresses. GLV [USDG] gives you the same markets in one deposit."
 msgstr "此池的直接存入僅對白名單地址開放。GLV [USDG] 讓您一次存入即可涵蓋相同的市場。"
@@ -9863,10 +9863,6 @@ msgstr "倉位將面臨清算"
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
 msgstr "媒體素材包"
-
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to see your own Wrapped, or start trading with their referral code"
-msgstr "連接錢包查看你自己的 Wrapped，或使用 TA 的推薦碼開始交易"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -12581,6 +12577,10 @@ msgstr "轉換請求已發送"
 msgid "Execution price"
 msgstr "成交價格"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to see your own Wrapped, or start trading with this referral code"
+msgstr "連接錢包查看你自己的 Wrapped，或使用此推薦碼開始交易"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Available assets"
 msgstr "可用資產"
@@ -14295,6 +14295,10 @@ msgstr "正在申請解除質押..."
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "純 {indexSymbol} 做多。曝險僅來自該倉位。"
+
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Couldn't load your referral code, so shared links won't include it. Reopen this window to try again."
+msgstr "無法載入你的推薦碼，因此分享連結中不會包含它。請重新開啟此視窗重試。"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"

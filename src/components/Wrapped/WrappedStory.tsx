@@ -570,13 +570,13 @@ function SharedView({
   let line: string;
   if (!isConnected && referralCode) {
     line = score
-      ? t`Connect your wallet to guess your own ${year}, or start trading with their referral code`
-      : t`Connect your wallet to see your own Wrapped, or start trading with their referral code`;
+      ? t`Connect your wallet to guess your own ${year}, or start trading with this referral code`
+      : t`Connect your wallet to see your own Wrapped, or start trading with this referral code`;
   } else if (!isConnected) {
     line = score ? t`Connect your wallet to guess your own ${year}` : t`Connect your wallet to see your own Wrapped`;
   } else if (isNonTrader) {
     line = referralCode
-      ? t`Start ${nextYear} with a fee discount: use their referral code`
+      ? t`Start ${nextYear} with a fee discount: use this referral code`
       : t`Your GMX story starts in ${nextYear}`;
   } else {
     line = score ? t`Your own Wrapped is ready` : t`Your own Wrapped is ready too`;

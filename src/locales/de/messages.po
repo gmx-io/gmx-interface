@@ -1164,6 +1164,10 @@ msgstr "{totalText} Gesamtgebühren · {periodText}"
 msgid "{chainName} wallet"
 msgstr "{chainName}-Wallet"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to guess your own {year}, or start trading with this referral code"
+msgstr "Verbinde deine Wallet, um dein eigenes {year} zu erraten, oder starte das Trading mit diesem Empfehlungscode"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
 msgstr "Alle Positionen gehören zur selben verbundenen Wallet und werden gemeinsam angezeigt, unabhängig davon, ob sie mit Guthaben aus der Wallet oder aus dem GMX Account eröffnet wurden."
@@ -4474,10 +4478,6 @@ msgstr "{approved} genehmigt, aber {required} erforderlich. Genehmigen Sie erneu
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "Transaktion fehlgeschlagen.<0/><1/><2>Anzeigen</2>"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Start {nextYear} with a fee discount: use their referral code"
-msgstr "Starte {nextYear} mit Gebührenrabatt: nutze ihren Empfehlungscode"
-
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
 msgstr "Unbekannt"
@@ -7424,6 +7424,10 @@ msgstr "Allgemeine Geschäftsbedingungen"
 msgid "TVL (SUPPLY)"
 msgstr "TVL (UMLAUFMENGE)"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Start {nextYear} with a fee discount: use this referral code"
+msgstr "Starte {nextYear} mit Gebührenrabatt: nutze diesen Empfehlungscode"
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Shorts"
@@ -9847,10 +9851,6 @@ msgstr "Sieh dir dein eigenes Wrapped an"
 msgid "The receiving account has staked or vested before. Choose a new account."
 msgstr "Das empfangende Konto hat bereits gestaked oder gevestet. Wählen Sie ein neues Konto."
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to guess your own {year}, or start trading with their referral code"
-msgstr "Verbinde deine Wallet, um dein eigenes {year} zu erraten, oder starte das Trading mit ihrem Empfehlungscode"
-
 #: src/components/GmList/UsdgPoolBadges.tsx
 msgid "Direct deposits into this pool are open to whitelisted addresses. GLV [USDG] gives you the same markets in one deposit."
 msgstr "Direkte Einzahlungen in diesen Pool stehen Whitelist-Adressen offen. GLV [USDG] bietet Ihnen dieselben Märkte mit einer einzigen Einzahlung."
@@ -9863,10 +9863,6 @@ msgstr "Position wäre liquidierbar"
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
 msgstr "Medienpaket"
-
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to see your own Wrapped, or start trading with their referral code"
-msgstr "Verbinde deine Wallet, um dein eigenes Wrapped zu sehen, oder starte das Trading mit ihrem Empfehlungscode"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -12581,6 +12577,10 @@ msgstr "Umwandlungsanfrage gesendet"
 msgid "Execution price"
 msgstr "Ausführungspreis"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to see your own Wrapped, or start trading with this referral code"
+msgstr "Verbinde deine Wallet, um dein eigenes Wrapped zu sehen, oder starte das Trading mit diesem Empfehlungscode"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Available assets"
 msgstr "Verfügbare Vermögenswerte"
@@ -14295,6 +14295,10 @@ msgstr "Entstaken wird beantragt..."
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "Reiner {indexSymbol} Long. Das Exposure stammt ausschließlich aus der Position."
+
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Couldn't load your referral code, so shared links won't include it. Reopen this window to try again."
+msgstr "Dein Empfehlungscode konnte nicht geladen werden und fehlt daher in geteilten Links. Öffne dieses Fenster erneut, um es noch einmal zu versuchen."
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"

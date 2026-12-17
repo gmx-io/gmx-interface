@@ -1164,6 +1164,10 @@ msgstr "총 수수료 {totalText} · {periodText}"
 msgid "{chainName} wallet"
 msgstr "{chainName} 지갑"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to guess your own {year}, or start trading with this referral code"
+msgstr "지갑을 연결해 나의 {year}년을 맞혀 보거나, 이 추천 코드로 거래를 시작하세요"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
 msgstr "모든 포지션은 동일한 연결된 지갑에 속하며, 지갑 자금으로 개설되었든 GMX Account 자금으로 개설되었든 함께 표시됩니다."
@@ -4474,10 +4478,6 @@ msgstr "{approved}이(가) 승인되었지만 {required}이(가) 필요합니다
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "거래에 실패했습니다.<0/><1/><2>보기</2>"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Start {nextYear} with a fee discount: use their referral code"
-msgstr "수수료 할인으로 {nextYear}년을 시작하세요: 이 추천 코드를 사용하세요"
-
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
 msgstr "알 수 없음"
@@ -7424,6 +7424,10 @@ msgstr "이용약관"
 msgid "TVL (SUPPLY)"
 msgstr "TVL (공급)"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Start {nextYear} with a fee discount: use this referral code"
+msgstr "수수료 할인으로 {nextYear}년을 시작하세요: 이 추천 코드를 사용하세요"
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Shorts"
@@ -9847,10 +9851,6 @@ msgstr "나의 Wrapped 보기"
 msgid "The receiving account has staked or vested before. Choose a new account."
 msgstr "수신 계정은 이전에 스테이킹 또는 베스팅을 한 적이 있습니다. 새 계정을 선택하세요."
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to guess your own {year}, or start trading with their referral code"
-msgstr "지갑을 연결해 나의 {year}년을 맞혀 보거나, 이 추천 코드로 거래를 시작하세요"
-
 #: src/components/GmList/UsdgPoolBadges.tsx
 msgid "Direct deposits into this pool are open to whitelisted addresses. GLV [USDG] gives you the same markets in one deposit."
 msgstr "이 풀에 대한 직접 입금은 화이트리스트에 등록된 주소만 가능합니다. GLV [USDG]를 이용하면 한 번의 입금으로 동일한 마켓에 참여할 수 있습니다."
@@ -9863,10 +9863,6 @@ msgstr "포지션이 청산 대상이 됩니다"
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
 msgstr "미디어 키트"
-
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to see your own Wrapped, or start trading with their referral code"
-msgstr "지갑을 연결해 나의 Wrapped를 보거나, 이 추천 코드로 거래를 시작하세요"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -12581,6 +12577,10 @@ msgstr "변환 요청 전송됨"
 msgid "Execution price"
 msgstr "체결가"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to see your own Wrapped, or start trading with this referral code"
+msgstr "지갑을 연결해 나의 Wrapped를 보거나, 이 추천 코드로 거래를 시작하세요"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Available assets"
 msgstr "사용 가능한 자산"
@@ -14295,6 +14295,10 @@ msgstr "언스테이킹 요청 중..."
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "순수 {indexSymbol} 롱. 익스포저는 포지션에서만 발생합니다."
+
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Couldn't load your referral code, so shared links won't include it. Reopen this window to try again."
+msgstr "추천 코드를 불러오지 못해 공유 링크에 포함되지 않습니다. 이 창을 다시 열어 다시 시도하세요."
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"

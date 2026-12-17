@@ -1164,6 +1164,10 @@ msgstr "Всего комиссий на {totalText} · {periodText}"
 msgid "{chainName} wallet"
 msgstr "Кошелёк {chainName}"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to guess your own {year}, or start trading with this referral code"
+msgstr "Подключите кошелек, чтобы угадать свой {year}, или начните торговать с этим реферальным кодом"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
 msgstr "Все позиции принадлежат одному и тому же подключённому кошельку и отображаются вместе, независимо от того, были ли они открыты за счёт средств кошелька или средств GMX Account."
@@ -4474,10 +4478,6 @@ msgstr "Одобрено {approved}, но требуется {required}. Одо�
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "Транзакция не выполнена.<0/><1/><2>Просмотр</2>"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Start {nextYear} with a fee discount: use their referral code"
-msgstr "Начните {nextYear} со скидкой на комиссии: используйте их реферальный код"
-
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
 msgstr "Неизвестно"
@@ -7424,6 +7424,10 @@ msgstr "Условия использования"
 msgid "TVL (SUPPLY)"
 msgstr "TVL (ЭМИССИЯ)"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Start {nextYear} with a fee discount: use this referral code"
+msgstr "Начните {nextYear} со скидкой на комиссии: используйте этот реферальный код"
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Shorts"
@@ -9847,10 +9851,6 @@ msgstr "Посмотрите свой Wrapped"
 msgid "The receiving account has staked or vested before. Choose a new account."
 msgstr "Аккаунт получателя уже участвовал в стейкинге или вестинге. Выберите новый аккаунт."
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to guess your own {year}, or start trading with their referral code"
-msgstr "Подключите кошелек, чтобы угадать свой {year}, или начните торговать с их реферальным кодом"
-
 #: src/components/GmList/UsdgPoolBadges.tsx
 msgid "Direct deposits into this pool are open to whitelisted addresses. GLV [USDG] gives you the same markets in one deposit."
 msgstr "Прямые депозиты в этот пул доступны адресам из белого списка. GLV [USDG] даёт доступ к тем же рынкам одним депозитом."
@@ -9863,10 +9863,6 @@ msgstr "Позиция будет подлежать ликвидации"
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
 msgstr "Медиакит"
-
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to see your own Wrapped, or start trading with their referral code"
-msgstr "Подключите кошелек, чтобы увидеть свой Wrapped, или начните торговать с их реферальным кодом"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -12581,6 +12577,10 @@ msgstr "Запрос на конвертацию отправлен"
 msgid "Execution price"
 msgstr "Цена исполнения"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to see your own Wrapped, or start trading with this referral code"
+msgstr "Подключите кошелек, чтобы увидеть свой Wrapped, или начните торговать с этим реферальным кодом"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Available assets"
 msgstr "Доступные активы"
@@ -14295,6 +14295,10 @@ msgstr "Отправка заявки..."
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "Чистый лонг {indexSymbol}. Экспозиция только от позиции."
+
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Couldn't load your referral code, so shared links won't include it. Reopen this window to try again."
+msgstr "Не удалось загрузить ваш реферальный код, поэтому его не будет в ссылках. Откройте это окно снова, чтобы повторить попытку."
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"

@@ -1164,6 +1164,10 @@ msgstr "{totalText} total fees · {periodText}"
 msgid "{chainName} wallet"
 msgstr "{chainName} wallet"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to guess your own {year}, or start trading with this referral code"
+msgstr "Connect your wallet to guess your own {year}, or start trading with this referral code"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
 msgstr "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
@@ -4474,10 +4478,6 @@ msgstr "Approved {approved}, but {required} is required. Approve again or reduce
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "Transaction failed.<0/><1/><2>View</2>"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Start {nextYear} with a fee discount: use their referral code"
-msgstr "Start {nextYear} with a fee discount: use their referral code"
-
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
 msgstr "Unknown"
@@ -7424,6 +7424,10 @@ msgstr "Terms and conditions"
 msgid "TVL (SUPPLY)"
 msgstr "TVL (SUPPLY)"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Start {nextYear} with a fee discount: use this referral code"
+msgstr "Start {nextYear} with a fee discount: use this referral code"
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Shorts"
@@ -9847,10 +9851,6 @@ msgstr "See your own Wrapped"
 msgid "The receiving account has staked or vested before. Choose a new account."
 msgstr "The receiving account has staked or vested before. Choose a new account."
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to guess your own {year}, or start trading with their referral code"
-msgstr "Connect your wallet to guess your own {year}, or start trading with their referral code"
-
 #: src/components/GmList/UsdgPoolBadges.tsx
 msgid "Direct deposits into this pool are open to whitelisted addresses. GLV [USDG] gives you the same markets in one deposit."
 msgstr "Direct deposits into this pool are open to whitelisted addresses. GLV [USDG] gives you the same markets in one deposit."
@@ -9863,10 +9863,6 @@ msgstr "Position would be liquidatable"
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
 msgstr "Media kit"
-
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to see your own Wrapped, or start trading with their referral code"
-msgstr "Connect your wallet to see your own Wrapped, or start trading with their referral code"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -12581,6 +12577,10 @@ msgstr "Conversion request sent"
 msgid "Execution price"
 msgstr "Execution price"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to see your own Wrapped, or start trading with this referral code"
+msgstr "Connect your wallet to see your own Wrapped, or start trading with this referral code"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Available assets"
 msgstr "Available assets"
@@ -14295,6 +14295,10 @@ msgstr "Requesting unstake..."
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "Pure {indexSymbol} long. Exposure is only from the position."
+
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Couldn't load your referral code, so shared links won't include it. Reopen this window to try again."
+msgstr "Couldn't load your referral code, so shared links won't include it. Reopen this window to try again."
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"

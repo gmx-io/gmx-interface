@@ -1164,6 +1164,10 @@ msgstr "合計手数料 {totalText} · {periodText}"
 msgid "{chainName} wallet"
 msgstr "{chainName}ウォレット"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to guess your own {year}, or start trading with this referral code"
+msgstr "ウォレットを接続して自分の{year}年を当てるか、この紹介コードで取引を始めましょう"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
 msgstr "すべてのポジションは同じ接続されたウォレットに属し、ウォレットの資金とGMX Accountの資金のどちらで開かれたものであっても、まとめて表示されます。"
@@ -4474,10 +4478,6 @@ msgstr "{approved} が承認されましたが、{required} が必要です。�
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "トランザクション失敗。<0/><1/><2>表示</2>"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Start {nextYear} with a fee discount: use their referral code"
-msgstr "{nextYear}年を手数料割引でスタート：この紹介コードを使いましょう"
-
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
 msgstr "不明"
@@ -7424,6 +7424,10 @@ msgstr "利用規約"
 msgid "TVL (SUPPLY)"
 msgstr "TVL (供給)"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Start {nextYear} with a fee discount: use this referral code"
+msgstr "{nextYear}年を手数料割引でスタート：この紹介コードを使いましょう"
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Shorts"
@@ -9847,10 +9851,6 @@ msgstr "あなたのWrappedを見る"
 msgid "The receiving account has staked or vested before. Choose a new account."
 msgstr "受取アカウントは過去にステーキングまたはベスティングを行っています。新しいアカウントを選択してください。"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to guess your own {year}, or start trading with their referral code"
-msgstr "ウォレットを接続して自分の{year}年を当てるか、この紹介コードで取引を始めましょう"
-
 #: src/components/GmList/UsdgPoolBadges.tsx
 msgid "Direct deposits into this pool are open to whitelisted addresses. GLV [USDG] gives you the same markets in one deposit."
 msgstr "このプールへの直接入金はホワイトリスト登録済みアドレスに開放されています。GLV [USDG]なら1回の入金で同じマーケットに参加できます。"
@@ -9863,10 +9863,6 @@ msgstr "ポジションが清算対象となります"
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
 msgstr "メディアキット"
-
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to see your own Wrapped, or start trading with their referral code"
-msgstr "ウォレットを接続して自分のWrappedを見るか、この紹介コードで取引を始めましょう"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -12581,6 +12577,10 @@ msgstr "変換リクエスト送信済み"
 msgid "Execution price"
 msgstr "約定価格"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to see your own Wrapped, or start trading with this referral code"
+msgstr "ウォレットを接続して自分のWrappedを見るか、この紹介コードで取引を始めましょう"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Available assets"
 msgstr "利用可能な資産"
@@ -14295,6 +14295,10 @@ msgstr "アンステークを申請中..."
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "純粋な{indexSymbol}ロングです。エクスポージャーはポジションからのみ生じます。"
+
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Couldn't load your referral code, so shared links won't include it. Reopen this window to try again."
+msgstr "紹介コードを読み込めなかったため、共有リンクには含まれません。このウィンドウを開き直して、もう一度お試しください。"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"

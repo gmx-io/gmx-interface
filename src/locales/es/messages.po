@@ -1164,6 +1164,10 @@ msgstr "{totalText} en comisiones totales · {periodText}"
 msgid "{chainName} wallet"
 msgstr "Monedero de {chainName}"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to guess your own {year}, or start trading with this referral code"
+msgstr "Conecta tu wallet para adivinar tu propio {year}, o empieza a operar con este código de referido"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "All positions belong to the same connected wallet and are shown together, whether they were opened with wallet funds or GMX Account funds."
 msgstr "Todas las posiciones pertenecen al mismo monedero conectado y se muestran juntas, independientemente de que se hayan abierto con fondos del monedero o con fondos de GMX Account."
@@ -4474,10 +4478,6 @@ msgstr "Se aprobó {approved}, pero se requiere {required}. Apruebe de nuevo o r
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "Transacción fallida.<0/><1/><2>Ver</2>"
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Start {nextYear} with a fee discount: use their referral code"
-msgstr "Empieza {nextYear} con descuento en comisiones: usa su código de referido"
-
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
 msgstr "Desconocido"
@@ -7424,6 +7424,10 @@ msgstr "Términos y condiciones"
 msgid "TVL (SUPPLY)"
 msgstr "TVL (SUMINISTRO)"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Start {nextYear} with a fee discount: use this referral code"
+msgstr "Empieza {nextYear} con descuento en comisiones: usa este código de referido"
+
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Shorts"
@@ -9847,10 +9851,6 @@ msgstr "Mira tu propio Wrapped"
 msgid "The receiving account has staked or vested before. Choose a new account."
 msgstr "La cuenta receptora ya ha hecho staking o consolidación antes. Elija una cuenta nueva."
 
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to guess your own {year}, or start trading with their referral code"
-msgstr "Conecta tu wallet para adivinar tu propio {year}, o empieza a operar con su código de referido"
-
 #: src/components/GmList/UsdgPoolBadges.tsx
 msgid "Direct deposits into this pool are open to whitelisted addresses. GLV [USDG] gives you the same markets in one deposit."
 msgstr "Los depósitos directos en este pool están abiertos a direcciones en lista blanca. GLV [USDG] le ofrece los mismos mercados en un solo depósito."
@@ -9863,10 +9863,6 @@ msgstr "La posición sería liquidable"
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
 msgstr "Kit de prensa"
-
-#: src/components/Wrapped/WrappedStory.tsx
-msgid "Connect your wallet to see your own Wrapped, or start trading with their referral code"
-msgstr "Conecta tu wallet para ver tu propio Wrapped, o empieza a operar con su código de referido"
 
 #: src/components/Referrals/traders/dashboard/TradersPromoCard.tsx
 msgid "Create your referral code and earn rebates from your referrals"
@@ -12581,6 +12577,10 @@ msgstr "Solicitud de conversión enviada"
 msgid "Execution price"
 msgstr "Precio de ejecución"
 
+#: src/components/Wrapped/WrappedStory.tsx
+msgid "Connect your wallet to see your own Wrapped, or start trading with this referral code"
+msgstr "Conecta tu wallet para ver tu propio Wrapped, o empieza a operar con este código de referido"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 msgid "Available assets"
 msgstr "Activos disponibles"
@@ -14295,6 +14295,10 @@ msgstr "Solicitando unstakear..."
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "Largo puro en {indexSymbol}. La exposición proviene únicamente de la posición."
+
+#: src/components/Wrapped/WrappedShareMenu.tsx
+msgid "Couldn't load your referral code, so shared links won't include it. Reopen this window to try again."
+msgstr "No se pudo cargar tu código de referido, así que los enlaces compartidos no lo incluirán. Vuelve a abrir esta ventana para intentarlo de nuevo."
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total portfolio value"

@@ -6,6 +6,7 @@ import { isDevelopment } from "config/env";
 import { DEBUG_WRAPPED_FIXTURE_KEY } from "config/localStorage";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useUserReferralCode } from "domain/referrals/hooks";
+import { getProtocolReferralCodeType } from "domain/referrals/utils/referralCode";
 import { useWrappedDocument } from "domain/wrapped/useWrappedDocument";
 import { useWrappedGmxAllTime } from "domain/wrapped/useWrappedGmxAllTime";
 import { useWrappedSharerReferralCode } from "domain/wrapped/useWrappedSharerReferralCode";
@@ -51,11 +52,14 @@ export function WrappedPage() {
   const gmxAllTime = useWrappedGmxAllTime();
   const evmAccount = isSolana ? undefined : account;
   // the code attached on-chain, or the stored ?ref= code once its owner is confirmed; Solana has no referral codes
-  const { userReferralCodeString: referralCode } = useUserReferralCode(chainId, evmAccount);
+  const { userReferralCodeString, attachedOnChain } = useUserReferralCode(chainId, evmAccount);
+  // GMX assigns protocol codes (DIRECT_GMX_DISCOUNT_10): nobody can enter or share one
+  const referralCode = getProtocolReferralCodeType(userReferralCodeString) ? undefined : userReferralCodeString;
   const isSharedShown = getIsWrappedSharedLink(sharedLink) && !isSharedDismissed;
-  // with an EVM account, useUserReferralCode already gives the code its trades would use
   const storedReferralCode = useWrappedSharerReferralCode(chainId, isSharedShown && !isSolana && !evmAccount);
-  const sharerReferralCode = evmAccount ? referralCode : isSolana ? undefined : storedReferralCode;
+  // a code attached on-chain is the visitor's own, not the sharer's, and stays in use whatever the link brings
+  const walletSharerReferralCode = attachedOnChain ? undefined : referralCode;
+  const sharerReferralCode = evmAccount ? walletSharerReferralCode : isSolana ? undefined : storedReferralCode;
 
   useEffect(() => {
     if (isDareWaitingForWallet && address) {
