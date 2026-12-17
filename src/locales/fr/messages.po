@@ -11226,10 +11226,6 @@ msgstr "Pas assez de {fromSymbol} dans votre portefeuille pour les frais. Jeton 
 msgid "Receive to wallet"
 msgstr "Recevoir sur le portefeuille"
 
-#: src/components/GmList/FeeApyLabel.tsx
-msgid "Based on the last 7 days of pool fees. Available with the 7d range."
-msgstr ""
-
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "Détenteur"
@@ -14377,10 +14373,6 @@ msgstr "Baleine"
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
 msgstr "GM perçoit des frais d'un seul marché. GLV détient plusieurs tokens GM et se rééquilibre automatiquement entre les marchés liés. Les deux réinvestissent automatiquement les rendements. Choisissez GM pour une exposition à un seul marché ou GLV pour diversifier entre plusieurs pools."
-
-#: src/components/GmList/FeeApyLabel.tsx
-msgid "Fee APY (7d)"
-msgstr ""
 
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"

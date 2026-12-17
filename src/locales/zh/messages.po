@@ -11226,10 +11226,6 @@ msgstr "您钱包中用于支付费用的 {fromSymbol} 不足。Gas 支付代币
 msgid "Receive to wallet"
 msgstr "接收至钱包"
 
-#: src/components/GmList/FeeApyLabel.tsx
-msgid "Based on the last 7 days of pool fees. Available with the 7d range."
-msgstr ""
-
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "持有者"
@@ -14377,10 +14373,6 @@ msgstr "巨鲸"
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
 msgstr "GM 从单个市场赚取费用。GLV 持有多个 GM 代币，并在相关市场间自动再平衡。两者均自动复利回报。选择 GM 获得单一市场敞口，或选择 GLV 在多个池之间分散投资。"
-
-#: src/components/GmList/FeeApyLabel.tsx
-msgid "Fee APY (7d)"
-msgstr ""
 
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"

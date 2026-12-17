@@ -11226,10 +11226,6 @@ msgstr "No hay suficiente {fromSymbol} en su monedero para las comisiones. Se ha
 msgid "Receive to wallet"
 msgstr "Recibir en el monedero"
 
-#: src/components/GmList/FeeApyLabel.tsx
-msgid "Based on the last 7 days of pool fees. Available with the 7d range."
-msgstr ""
-
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "Tenedor"
@@ -14377,10 +14373,6 @@ msgstr "Ballena"
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
 msgstr "GM genera comisiones de un solo mercado. GLV contiene múltiples tokens GM y se reequilibra automáticamente entre mercados relacionados. Ambos reinvierten los rendimientos automáticamente. Elija GM para exposición a un solo mercado o GLV para diversificar entre múltiples pools."
-
-#: src/components/GmList/FeeApyLabel.tsx
-msgid "Fee APY (7d)"
-msgstr ""
 
 #: src/components/OrderList/OrderList.tsx
 msgid "Could not load open orders"

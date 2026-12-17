@@ -15,7 +15,7 @@ export function FeeApyLabel({
 }) {
   const { networkId } = useChainId();
   const isSolana = isSolanaNetwork(networkId);
-  const label = isSolana ? t`Fee APY (7d)` : t`Fee APY`;
+  const label = t`Fee APY`;
   return (
     <StandardTooltip
       handle={upperCase ? label.toUpperCase() : label}
@@ -33,11 +33,6 @@ export function FeeApyLabel({
           <TooltipTitledText title={<Trans>Excludes</Trans>}>
             <Trans>Backing token price changes, PnL, funding fees.</Trans>
           </TooltipTitledText>
-          {isSolana && (
-            <TooltipText>
-              <Trans>Based on the last 7 days of pool fees. Available with the 7d range.</Trans>
-            </TooltipText>
-          )}
           {!isSolana && (
             <TooltipLink href="https://dune.com/gmx-io/v2-lp-dashboard">
               <Trans>View detailed stats on Dune</Trans>

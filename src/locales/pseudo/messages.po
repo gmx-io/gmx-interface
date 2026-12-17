@@ -11226,10 +11226,6 @@ msgstr ""
 msgid "Receive to wallet"
 msgstr ""
 
-#: src/components/GmList/FeeApyLabel.tsx
-msgid "Based on the last 7 days of pool fees. Available with the 7d range."
-msgstr ""
-
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr ""
@@ -14376,10 +14372,6 @@ msgstr ""
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
-msgstr ""
-
-#: src/components/GmList/FeeApyLabel.tsx
-msgid "Fee APY (7d)"
 msgstr ""
 
 #: src/components/OrderList/OrderList.tsx
