@@ -22,6 +22,9 @@ vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: ARBITRUM, networkId
 vi.mock("domain/synthetics/uiFlags/useUiFlagEvents", () => ({
   useUiFlagEvents: () => [{ data: solanaBanner, dismiss: () => undefined }],
 }));
+vi.mock("components/Wrapped/WrappedAnnouncement", () => ({
+  useWrappedAnnouncement: () => ({ isLoading: false, isVisible: false, dismiss: () => undefined }),
+}));
 vi.mock("components/AppUpdateBanner/useAppUpdateBanner", () => ({
   useAppUpdateBanner: () => ({ isVisible: false, dismiss: () => undefined, applyUpdate: () => undefined }),
 }));

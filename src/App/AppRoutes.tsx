@@ -13,6 +13,7 @@ import { useMultichainFundingToast } from "domain/multichain/useMultichainFundin
 import { isReferralCodeQueryParam } from "domain/referrals/utils/referralCode";
 import { SupportChatEvmAttributes, useSupportChat } from "domain/supportChat/useSupportChat";
 import { useSilentEmbeddedWalletOrderSigning } from "domain/synthetics/express/useSilentEmbeddedWalletOrderSigning";
+import { useWrappedVisitEvent } from "domain/wrapped/useWrappedVisitEvent";
 import { useChainId } from "lib/chains";
 import { useRealChainIdWarning } from "lib/chains/useRealChainIdWarning";
 import { dynamicActivate, locales } from "lib/i18n";
@@ -65,6 +66,7 @@ export function AppRoutes() {
 
   useConfigureMetrics();
   useConfigureUserAnalyticsProfile();
+  useWrappedVisitEvent();
   useOpenAppMetric();
   useAccountInitedMetric();
   useSupportChat();

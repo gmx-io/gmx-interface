@@ -2,7 +2,7 @@ import { gql } from "@apollo/client";
 import { useMemo } from "react";
 import useSWR from "swr";
 
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { expandDecimals, PRECISION } from "lib/numbers";
 import useWallet from "lib/wallets/useWallet";
 import { ClaimableCollateral } from "sdk/codegen/subsquid";
@@ -29,8 +29,13 @@ export type RebatesInfoResult = {
 };
 
 const CLAIMABLE_COLLATERALS_QUERY = gql`
-  query ClaimableCollaterals($account: String!, $limit: Int, $offset: Int) {
-    claimableCollaterals(where: { account_eq: $account, claimed_eq: false }, limit: $limit, offset: $offset) {
+  query ClaimableCollaterals($chainId: Int!, $account: String!, $limit: Int, $offset: Int) {
+    claimableCollaterals: ClaimableCollateral(
+      where: { chainId: { _eq: $chainId }, account: { _eq: $account }, claimed: { _eq: false } }
+      order_by: { id: asc }
+      limit: $limit
+      offset: $offset
+    ) {
       id
       marketAddress
       tokenAddress
@@ -54,7 +59,7 @@ export function useRebatesInfoRequest(
   }
 ): RebatesInfoResult {
   const { account } = useWallet();
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
 
   const key = enabled && chainId && client && account ? [chainId, "useRebatesInfo", account] : null;
 
@@ -65,7 +70,11 @@ export function useRebatesInfoRequest(
           client!
             .query<{
               claimableCollaterals: ClaimableCollateral[];
-            }>({ query: CLAIMABLE_COLLATERALS_QUERY, variables: { account, limit, offset }, fetchPolicy: "no-cache" })
+            }>({
+              query: CLAIMABLE_COLLATERALS_QUERY,
+              variables: { chainId, account, limit, offset },
+              fetchPolicy: "no-cache",
+            })
             .then((response) => response?.data?.claimableCollaterals ?? []) ?? []
       );
 

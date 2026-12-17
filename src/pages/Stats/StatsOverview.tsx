@@ -16,6 +16,7 @@ import {
 
 import { USD_DECIMALS } from "config/factors";
 import { useProtocolStatsSummary } from "domain/protocolStats/useProtocolStatsSummary";
+import { getProtocolStatsCompleteTotals } from "domain/protocolStats/utils";
 import {
   addArrays,
   aggregate,
@@ -481,7 +482,7 @@ function totalsItems(users: string | undefined, volume: string | undefined, fees
  */
 function TotalsRow() {
   const { data } = useProtocolStatsSummary(undefined, STATS_PAGE_SWR_OPTIONS);
-  const totals = data && data.meta.sources.every((source) => source.health !== "missing") ? data.totals : undefined;
+  const totals = getProtocolStatsCompleteTotals(data);
   const users = totals?.users.all ?? undefined;
   return (
     <StatRow
