@@ -132,22 +132,22 @@ describe("app load failure report", () => {
     }
   );
 
-  it.each([
-    ["release.gmx-interface.pages.dev", "Solana", true, true, true, 0],
-    ["release.gmx-interface.pages.dev", "EVM", true, true, true, 2],
-    ["release.gmx-interface.pages.dev", "manual", false, false, true, 2],
-    ["release.gmx-interface.pages.dev", "manual", true, false, true, 2],
-    ["release.gmx-interface.pages.dev", "production-preview", false, false, false, 2],
-    ["8f7f52ef.gmx-interface.pages.dev", "Solana", false, false, false, 2],
-    ["release-139-1.gmx-interface.pages.dev", "Solana", false, false, false, 2],
-    ["app.gmx.io", "Solana", false, false, false, 2],
-  ] as const)("%s %s SDK3=%s TRD-385", async (host, mode, abSdk3, solanaNetwork, abWebsocket, requests) => {
+  it.each<[string, string, import("config/ab").AbFlag[], number]>([
+    ["release.gmx-interface.pages.dev", "Solana", ["abSdk3", "solanaNetwork", "abWebsocket"], 0],
+    ["release.gmx-interface.pages.dev", "EVM", ["abSdk3", "solanaNetwork", "abWebsocket"], 2],
+    ["release.gmx-interface.pages.dev", "manual", ["abWebsocket", "useTestApi"], 2],
+    ["release.gmx-interface.pages.dev", "manual", ["abSdk3", "abWebsocket", "useTestApi"], 2],
+    ["release.gmx-interface.pages.dev", "production-preview", [], 2],
+    ["8f7f52ef.gmx-interface.pages.dev", "Solana", [], 2],
+    ["release-139-1.gmx-interface.pages.dev", "Solana", [], 2],
+    ["app.gmx.io", "Solana", [], 2],
+  ])("%s %s enabled=%j TRD-385", async (host, mode, enabled, requests) => {
     vi.stubGlobal("location", new URL(`https://${host}`));
     if (mode !== "EVM") localStorage.setItem("SELECTED_SOLANA_NETWORK", "true");
     if (mode === "production-preview") localStorage.setItem(PRODUCTION_PREVIEW_KEY, "1");
     if (mode === "manual") {
       const ab = await import("config/ab");
-      if (!abSdk3) ab.setAbFlagEnabled("abSdk3", false);
+      if (!enabled.includes("abSdk3")) ab.setAbFlagEnabled("abSdk3", false);
       ab.setAbFlagEnabled("solanaNetwork", false);
       ab.setAbFlagEnabled("useTestApi", true);
       vi.resetModules();
@@ -157,9 +157,9 @@ describe("app load failure report", () => {
     expect(fetchMock).toHaveBeenCalledTimes(requests);
     delete window.__uiFlagsPrefetch;
     fetchMock.mockClear();
-    const { getAbFlags, getIsFlagEnabled } = await import("config/ab");
-    const flags = { abSdk3, solanaNetwork, abWebsocket, useTestApi: mode === "manual", keepOrderToastOpen: false };
-    expect(getIsFlagEnabled("abSdk3")).toBe(abSdk3);
+    const { AB_FLAG_NAMES, getAbFlags, getIsFlagEnabled } = await import("config/ab");
+    const flags = Object.fromEntries(AB_FLAG_NAMES.map((flag) => [flag, enabled.includes(flag)]));
+    expect(getIsFlagEnabled("abSdk3")).toBe(flags.abSdk3);
     expect(getAbFlags()).toEqual(flags);
     if (mode !== "manual") expect(localStorage.getItem(AB_FLAG_STORAGE_KEY)).not.toContain("true");
     (await import("lib/appStartup")).showAppLoadError(createError("Failed to start"));
