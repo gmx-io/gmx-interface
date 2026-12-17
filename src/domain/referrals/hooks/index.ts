@@ -426,6 +426,8 @@ export type AffiliateCodesState = {
   success: boolean;
 };
 
+type AffiliateCodesLookup = AffiliateCodesState & { isLoading: boolean; isError: boolean };
+
 const AFFILIATE_CODES_QUERY = gql`
   query userReferralCodes($account: String!) {
     affiliateStats: affiliateStats(
@@ -443,14 +445,18 @@ const AFFILIATE_CODES_QUERY = gql`
 `;
 
 export function useAffiliateCodes(chainId: ContractsChainId, account: string | undefined, enabled = true) {
-  const [affiliateCodes, setAffiliateCodes] = useState<AffiliateCodesState>({ code: null, success: false });
+  const [affiliateCodes, setAffiliateCodes] = useState<AffiliateCodesLookup>({
+    code: null,
+    success: false,
+    isLoading: Boolean(account) && enabled,
+    isError: false,
+  });
 
   useEffect(() => {
-    setAffiliateCodes({ code: null, success: false });
+    const client = chainId && account && enabled ? getReferralsGraphClient(chainId) : undefined;
 
-    if (!chainId || !account || !enabled) return;
+    setAffiliateCodes({ code: null, success: false, isLoading: Boolean(client), isError: false });
 
-    const client = getReferralsGraphClient(chainId);
     if (!client) return;
 
     let cancelled = false;
@@ -471,11 +477,16 @@ export function useAffiliateCodes(chainId: ContractsChainId, account: string | u
         )?.referralCode;
         const code = highestVolumeOwnedCode ?? ownedCodes[0];
 
-        setAffiliateCodes({ code: code ? decodeReferralCode(code) : null, success: true });
+        setAffiliateCodes({
+          code: code ? decodeReferralCode(code) : null,
+          success: true,
+          isLoading: false,
+          isError: false,
+        });
       })
       .catch(() => {
         if (!cancelled) {
-          setAffiliateCodes({ code: null, success: false });
+          setAffiliateCodes({ code: null, success: false, isLoading: false, isError: true });
         }
       });
 

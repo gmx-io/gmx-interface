@@ -436,6 +436,8 @@ export function WrappedShareMenu({
   const {
     shareAffiliateCode,
     code,
+    isReferralCodeLoading,
+    isReferralCodeFailed,
     shouldShowCreateReferralCard,
     shouldPromptToCreateReferralCode,
     shouldShowSkipReferralCodeBanner,
@@ -470,8 +472,8 @@ export function WrappedShareMenu({
     return new File([blob], fileName, { type: "image/png" });
   }, [fileName, format]);
 
-  // card changes when its content does, e.g. once the all-time totals load
-  const readyKey = `${format}-${isUsdShown}-${referralCode ?? ""}`;
+  // card is a new object when its content changes: $ amounts shown or hidden, the all-time totals loaded
+  const readyKey = `${format}-${referralCode ?? ""}`;
   const [ready, setReady] = useState<{ key: string; card: WrappedStoryCard; file: File }>();
   useEffect(() => {
     let isActive = true;
@@ -679,6 +681,13 @@ export function WrappedShareMenu({
         )}
 
         {uploadError && <p className="text-center text-[13px] text-red-400">{uploadError}</p>}
+        {isEvm && isReferralCodeFailed && (
+          <p className="text-center text-[13px] text-red-400">
+            <Trans>
+              Couldn't load your referral code, so shared links won't include it. Reopen this window to try again.
+            </Trans>
+          </p>
+        )}
 
         <div className="flex justify-center gap-8">
           {actions.map((action) => (
@@ -687,7 +696,7 @@ export function WrappedShareMenu({
               icon={action.icon}
               label={action.label}
               onClick={askFirst(action.onClick)}
-              disabled={isBusy}
+              disabled={isBusy || isReferralCodeLoading}
             />
           ))}
         </div>
