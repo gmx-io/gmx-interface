@@ -114,7 +114,7 @@ describe("toastCustomOrStargateError", () => {
       "Transaction failed",
     ],
   ])("shows the reason of a GM or GLV buy or sell the relay refused with a %s TRD-401", (_, revertData, message) => {
-    const error = extractRelayTaskError({ taskId: "task", statusCode: StatusCode.Rejected, revertData });
+    const error = extractRelayTaskError({ taskId: "task", statusCode: StatusCode.Rejected, revertData }) as Error;
     toastCustomOrStargateError(ARBITRUM, error, { actionName: "GM Withdrawal", isLpWithdrawal: true });
 
     const { container } = render(
