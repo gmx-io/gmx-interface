@@ -1,10 +1,19 @@
 import type { PositionsConstants } from "domain/synthetics/positions/usePositionsConstants";
 import { expandDecimals } from "lib/numbers";
 import type { GasLimitsConfig, L1ExpressOrderGasReference } from "sdk/utils/fees/types";
+import type { OrderChangeConfig } from "sdk/utils/orderChanges/types";
 
 /** Chain-level fixtures close to Arbitrum production values. */
 
 export const MOCK_GAS_PRICE = 100000000n; // 0.1 gwei
+
+// Arbitrum has the order change contracts with the delay at 0: cancels and edits stay on ExchangeRouter
+export const MOCK_ORDER_CHANGE_CONFIG: OrderChangeConfig = {
+  delay: 0n,
+  maxOraclePriceAge: 0n,
+  pausedCancelOrderTypes: [],
+  pausedUpdateOrderTypes: [],
+};
 
 export const MOCK_GAS_LIMITS: GasLimitsConfig = {
   depositToken: 1500000n,

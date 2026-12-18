@@ -18,7 +18,7 @@ import type { TokenData } from "sdk/utils/tokens/types";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
 import type { TwapDuration } from "sdk/utils/twap/types";
 
-import { MOCK_POSITIONS_CONSTANTS } from "./mockChainData";
+import { MOCK_ORDER_CHANGE_CONFIG, MOCK_POSITIONS_CONSTANTS } from "./mockChainData";
 import { ETH_ADDRESS, ETH_TOKEN, USDC_ADDRESS, USDC_TOKEN } from "./mockTokens";
 
 // eslint-disable-next-line @typescript-eslint/no-empty-function
@@ -107,7 +107,7 @@ export function createMockSyntheticsState(overrides: MockSyntheticsStateOverride
       positionsInfo: { positionsInfoData, isLoading: isPositionsLoading },
       ordersInfo: { ordersInfoData },
       orderChanges: {
-        config: undefined,
+        config: MOCK_ORDER_CHANGE_CONFIG,
         pendingOrderChanges: {},
         loadingOrderKeys: new Set(),
         completedOrderKeys: new Set(),
