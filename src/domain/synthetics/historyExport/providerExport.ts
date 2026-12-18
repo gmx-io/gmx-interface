@@ -11,23 +11,24 @@ const DECIMAL_PRECISION = 30;
 const PROVIDER_TOKEN_DECIMALS = 8;
 const PROVIDER_USD_DECIMALS = 2;
 
-// Each amount column with the currency column that names its unit.
-type AmountColumn = readonly [amount: string, currency: string];
+// Each amount column with the currency column that names its unit. Fee columns are optional in
+// every tool, so a fee too small to show is left out instead of kept with its long decimals.
+type AmountColumn = readonly [amount: string, currency: string, isFee?: boolean];
 
 const KOINLY_AMOUNT_COLUMNS: readonly AmountColumn[] = [
   ["Sent Amount", "Sent Currency"],
   ["Received Amount", "Received Currency"],
-  ["Fee Amount", "Fee Currency"],
+  ["Fee Amount", "Fee Currency", true],
 ];
 const COINTRACKER_AMOUNT_COLUMNS: readonly AmountColumn[] = [
   ["Received Quantity", "Received Currency"],
   ["Sent Quantity", "Sent Currency"],
-  ["Fee Amount", "Fee Currency"],
+  ["Fee Amount", "Fee Currency", true],
 ];
 const COINLEDGER_AMOUNT_COLUMNS: readonly AmountColumn[] = [
   ["Amount Sent", "Asset Sent"],
   ["Amount Received", "Asset Received"],
-  ["Fee Amount (Optional)", "Fee Currency (Optional)"],
+  ["Fee Amount (Optional)", "Fee Currency (Optional)", true],
 ];
 
 type ProviderResult = {
@@ -43,17 +44,23 @@ function formatDecimal(value: bigint): string {
   return formatUnits(value, DECIMAL_PRECISION);
 }
 
-// Rounds half up to 8 decimals, or to 2 when the currency is USD. A non-zero amount that would
-// round to 0 keeps its original value, because the tax tools reject a 0 amount.
-export function roundProviderAmount(value: string, currency?: string): string {
-  if (!value) return value;
+// Rounds half up to 8 decimals, or to 2 when the currency is USD.
+function roundToProviderPrecision(value: string, currency?: string): bigint {
   const decimals = currency === "USD" ? PROVIDER_USD_DECIMALS : PROVIDER_TOKEN_DECIMALS;
   const raw = parseDecimal(value);
   const step = 10n ** BigInt(DECIMAL_PRECISION - decimals);
   const abs = raw < 0n ? -raw : raw;
   const rounded = ((abs + step / 2n) / step) * step;
+  return raw < 0n ? -rounded : rounded;
+}
+
+// A non-zero amount that would round to 0 keeps its original value, because the tax tools reject
+// a 0 amount. Fees are the exception: toProviderResult leaves them out.
+export function roundProviderAmount(value: string, currency?: string): string {
+  if (!value) return value;
+  const rounded = roundToProviderPrecision(value, currency);
   if (rounded === 0n) return value;
-  return formatDecimal(raw < 0n ? -rounded : rounded);
+  return formatDecimal(rounded);
 }
 
 function toProviderResult(
@@ -63,9 +70,18 @@ function toProviderResult(
 ): ProviderResult {
   const roundedRows = rows.map((row) => {
     const result: CsvRow = { ...row };
-    for (const [amountColumn, currencyColumn] of amountColumns) {
+    for (const [amountColumn, currencyColumn, isFee] of amountColumns) {
       const value = getCsvString(row, amountColumn);
-      if (value) result[amountColumn] = roundProviderAmount(value, getCsvString(row, currencyColumn));
+      if (!value) continue;
+      const currency = getCsvString(row, currencyColumn);
+      // A fee below the column's precision (under $0.005, or 0.000000005 of a token) is left out:
+      // the tools reject 0, and it moves the tax result by less than one rounding step.
+      if (isFee && roundToProviderPrecision(value, currency) === 0n) {
+        result[amountColumn] = "";
+        result[currencyColumn] = "";
+        continue;
+      }
+      result[amountColumn] = roundProviderAmount(value, currency);
     }
     return result;
   });
