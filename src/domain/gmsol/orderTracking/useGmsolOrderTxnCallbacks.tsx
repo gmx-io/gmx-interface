@@ -8,6 +8,7 @@ import { solanaActiveSession } from "lib/solana/activeSession";
 import { TxnEventName } from "lib/transactions/types";
 
 import { gmsolOrderNotifications } from "./GmsolOrderNotificationStore";
+import { getGmsolNotificationOperation } from "./orderStatusTitles";
 
 export function useGmsolOrderTxnCallbacks({
   onNativePayWrapped,
@@ -41,7 +42,7 @@ export function useGmsolOrderTxnCallbacks({
           gmsolOrderNotifications.begin({
             stepKey,
             session,
-            operation: step.operation,
+            operation: getGmsolNotificationOperation(step.operation),
             orders: step.batch ? step.batch.titles : step.titles,
             trackExecution,
             isBatch: Boolean(step.batch),

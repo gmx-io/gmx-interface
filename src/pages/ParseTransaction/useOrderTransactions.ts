@@ -1,14 +1,14 @@
 import { gql } from "@apollo/client";
 import useSWR from "swr";
 
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 
 type OrderTransactionsQueryResult = {
   orders: {
     id: string;
-    createdTxn?: { hash: string };
-    executedTxn?: { hash: string };
-    cancelledTxn?: { hash: string };
+    createdTxnHash: string;
+    executedTxnHash: string | null;
+    cancelledTxnHash: string | null;
   }[];
 };
 
@@ -22,18 +22,12 @@ export type OrderTransactionsSummary = {
 export type OrderTransactionsMap = Record<string, OrderTransactionsSummary>;
 
 const ORDER_TRANSACTIONS_QUERY = gql`
-  query OrderTransactions($orderKeys: [String!]!) {
-    orders(where: { id_in: $orderKeys }, limit: 10) {
+  query OrderTransactions($chainId: Int!, $orderKeys: [String!]!) {
+    orders: Order(where: { chainId: { _eq: $chainId }, id: { _in: $orderKeys } }, limit: 10) {
       id
-      createdTxn {
-        hash
-      }
-      executedTxn {
-        hash
-      }
-      cancelledTxn {
-        hash
-      }
+      createdTxnHash
+      executedTxnHash
+      cancelledTxnHash
     }
   }
 `;
@@ -44,23 +38,23 @@ export function useOrderTransactions(chainId: number, orderKeys: string[] | unde
   const { data, error, isLoading } = useSWR(
     shouldFetch ? ([chainId, "orderTransactions", orderKeys] as const) : null,
     async ([chain, , keys]) => {
-      const client = getSubsquidGraphClient(chain);
+      const client = getEvmEnvioGraphClient(chain);
       if (!client) {
         return null;
       }
 
       const result = await client.query<OrderTransactionsQueryResult>({
         query: ORDER_TRANSACTIONS_QUERY,
-        variables: { orderKeys: keys },
+        variables: { chainId: chain, orderKeys: keys },
         fetchPolicy: "no-cache",
       });
 
       const map = (result.data?.orders ?? []).reduce<OrderTransactionsMap>((acc, order) => {
         acc[order.id] = {
           orderKey: order.id,
-          createdTxnHash: order.createdTxn?.hash,
-          executedTxnHash: order.executedTxn?.hash,
-          cancelledTxnHash: order.cancelledTxn?.hash,
+          createdTxnHash: order.createdTxnHash,
+          executedTxnHash: order.executedTxnHash ?? undefined,
+          cancelledTxnHash: order.cancelledTxnHash ?? undefined,
         };
         return acc;
       }, {});

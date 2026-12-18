@@ -76,7 +76,7 @@ export function useJsonRpcProvider(chainId: number | undefined, { isExpress = fa
     }
 
     let cancelled = false;
-    const nextProvider = new ethers.JsonRpcProvider(rpcUrl, chainId);
+    const nextProvider = new ethers.JsonRpcProvider(rpcUrl, chainId, { staticNetwork: Network.from(chainId) });
     nextProvider._start();
     nextProvider._waitUntilReady().then(() => {
       if (cancelled) {

@@ -9,6 +9,9 @@ npm install --save @gmx-io/sdk
 
 ## Getting Started
 
+> **DEPRECATED:** the v1 client (`GmxSdk` from `@gmx-io/sdk`), documented from here to [Helpers](#helpers), is no
+> longer updated. Use the v2 API client, `GmxApiSdk` from `@gmx-io/sdk/v2`.
+
 ```typescript
 import { GmxSdk } from "@gmx-io/sdk";
 import { useWallet } from "wagmi";
