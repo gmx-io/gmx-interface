@@ -57,7 +57,11 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
         ? state.orders
         : selector.name === "selectPendingOrderChanges"
           ? {}
-          : undefined,
+          : selector.name === "selectLoadingOrderKeys"
+            ? new Set()
+            : selector.name === "selectOrderChangeConfig"
+              ? { delay: 0n, maxOraclePriceAge: 0n, pausedCancelOrderTypes: [], pausedUpdateOrderTypes: [] }
+              : undefined,
 }));
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   usePositionsConstants: () => ({}),

@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, ARBITRUM_SEPOLIA } from "config/chains";
+import { ARBITRUM_SEPOLIA, MEGAETH } from "config/chains";
 import { getContract } from "config/contracts";
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import { useMulticall } from "lib/multicall";
@@ -226,13 +226,13 @@ describe("useOrderChangesRequest", () => {
     cleanup();
 
     mockDataStore({ [ORDER_CHANGE_DELAY_KEY]: 300n }, { useOrderChangeConfig: undefined });
-    expect(readOrderChanges(ARBITRUM).loadingOrderKeys.size).toBe(0);
+    expect(readOrderChanges(MEGAETH).loadingOrderKeys.size).toBe(0);
   });
 
   it("reads nothing on a chain without the order change contracts", () => {
     const readKeys = mockDataStore({ [ORDER_CHANGE_DELAY_KEY]: 300n });
 
-    expect(readOrderChanges(ARBITRUM)).toMatchObject({ config: undefined, pendingOrderChanges: {} });
+    expect(readOrderChanges(MEGAETH)).toMatchObject({ config: undefined, pendingOrderChanges: {} });
     expect(readKeys).toEqual([]);
   });
 });
