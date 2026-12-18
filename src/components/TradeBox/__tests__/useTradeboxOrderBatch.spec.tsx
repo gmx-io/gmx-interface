@@ -14,6 +14,8 @@ import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import { MaxUint256 } from "lib/numbers";
+import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { OrderType } from "sdk/utils/orders/types";
 import { getPositionKey } from "sdk/utils/positions";
 import { TradeMode, type DecreasePositionAmounts, type IncreasePositionAmounts } from "sdk/utils/trade/types";
@@ -65,11 +67,12 @@ let solanaFixture: Awaited<ReturnType<typeof loadSolanaFixture>>;
 
 async function loadSolanaFixture() {
   // Only the Solana fixture loads protocol registries; the shared hook has no startup dependency on them.
-  const [{ GMSOL_MARKETS }, { GMSOL_TOKENS }] = await Promise.all([
+  const [{ GMSOL_MARKETS }, { GMSOL_TOKENS, GMSOL_NATIVE_TOKEN }] = await Promise.all([
     import("config/gmsol/markets"),
     import("config/gmsol/tokens"),
   ]);
   return {
+    nativeToken: { ...ETH_TOKEN, ...GMSOL_NATIVE_TOKEN },
     registeredMarket: GMSOL_MARKETS.find(
       (m) => m.indexTokenAddress === dogeMint && m.shortTokenAddress === solanaCollateral
     )!,
@@ -90,7 +93,13 @@ function setMarket(isSolana: boolean, tradeMode = TradeMode.Market) {
     twapDuration: { hours: 1, minutes: 0 },
     account: isSolana ? owner : "0x1234567890123456789012345678901234567890",
     fromTokenAddress: isSolana ? solanaCollateral : USDC_TOKEN.address,
-    tokensData: isSolana ? { [solanaCollateral]: collateralToken, [dogeMint]: indexToken } : undefined,
+    tokensData: isSolana
+      ? {
+          [solanaCollateral]: collateralToken,
+          [dogeMint]: indexToken,
+          [NATIVE_TOKEN_ADDRESS]: solanaFixture.nativeToken,
+        }
+      : undefined,
     marketInfo: isSolana
       ? createMockMarketInfo(indexToken, { ...registeredMarket, tradeMath: "gmsol", shortToken: collateralToken })
       : createMockMarketInfo(),
@@ -128,7 +137,13 @@ function entry(txnType: "create" | "update" | "cancel", orderType = OrderType.Li
     order:
       txnType === "create"
         ? null
-        : { key: `0x${"1".repeat(64)}`, orderType, autoCancel: true, decreasePositionSwapType: 0 },
+        : {
+            key: `0x${"1".repeat(64)}`,
+            orderType,
+            sizeDeltaUsd: 100n * usd,
+            autoCancel: true,
+            decreasePositionSwapType: 0,
+          },
   } as SidecarOrderEntry;
 }
 
@@ -144,6 +159,26 @@ function Probe() {
 }
 
 describe("TradeBox raw and encoded order batches", () => {
+  it("encodes a new 100% stop loss as a full-position close TRD-306", () => {
+    setMarket(false);
+    const stop = entry("create", OrderType.StopLossDecrease);
+    stop.percentage.value = 100n;
+    inputs.entries = [stop];
+    render(<Probe />);
+    expect(batch?.evmTxnParams?.createOrderParams[1].orderPayload.numbers.sizeDeltaUsd).toBe(MaxUint256);
+  });
+
+  it("signs the stored $2500 stop when the preview is capped at $2300 TRD-306", () => {
+    setMarket(false);
+    const stop = entry("update", OrderType.StopLossDecrease);
+    stop.order!.sizeDeltaUsd = 2500n * usd;
+    stop.decreaseAmounts!.sizeDeltaUsd = 2300n * usd;
+    stop.percentage.value = 100n;
+    inputs.entries = [stop];
+    render(<Probe />);
+    expect(batch?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(2500n * usd);
+  });
+
   it("preserves EVM create/update/cancel payloads and never runs EVM token encoding for gmsol mints TRD-70", () => {
     setMarket(false);
     inputs.entries = [entry("create"), entry("create", OrderType.StopLossDecrease), entry("update"), entry("cancel")];
@@ -238,31 +273,62 @@ describe("TradeBox raw and encoded order batches", () => {
     expect(batch).toBeUndefined();
   });
 
-  it("rejects a swap strategy even if it supplies an empty path", () => {
+  it("refuses a different collateral mint when the quote falls back to no swap", () => {
     setMarket(true);
-    inputs.increase = {
-      ...inputs.increase,
-      swapStrategy: {
-        ...inputs.increase.swapStrategy,
-        type: "internalSwap",
-        externalSwapQuote: undefined,
-        swapPathStats: {
-          swapPath: [],
-          swapSteps: [],
-          tokenInAddress: solanaCollateral,
-          tokenOutAddress: solanaCollateral,
-          totalSwapPriceImpactDeltaUsd: 0n,
-          totalSwapFeeUsd: 0n,
-          totalFeesDeltaUsd: 0n,
-          usdOut: 10n * usd,
-          amountOut: 10_000_000n,
-        },
-      },
-    };
-    expect(selectTradeboxDraftError(inputs.state)).toBe("Pay with the selected collateral token");
-    render(<Probe />);
-    expect(batch).toBeUndefined();
+    inputs.state.tradebox.fromTokenAddress = NATIVE_TOKEN_ADDRESS;
+    expect(selectTradeboxDraftError(inputs.state)).toBe("No swap path found");
+    expect(selectTradeboxPrimaryOrder(inputs.state)).toBeUndefined();
   });
+
+  it.each([
+    { mode: TradeMode.Market, swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"], amountOut: 5_500_000n },
+    { mode: TradeMode.Limit, swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"], amountOut: 5_500_000n },
+    { mode: TradeMode.Market, swapPath: [], amountOut: 5_500_000n },
+    { mode: TradeMode.Market, swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg"], amountOut: 0n },
+  ])(
+    "builds Solana $mode orders only with a usable collateral swap quote ($swapPath, $amountOut)",
+    ({ mode, swapPath, amountOut }) => {
+      setMarket(true, mode);
+      inputs.state.tradebox.fromTokenAddress = NATIVE_TOKEN_ADDRESS;
+      inputs.increase = {
+        ...inputs.increase,
+        swapStrategy: {
+          ...inputs.increase.swapStrategy,
+          type: "internalSwap",
+          externalSwapQuote: undefined,
+          amountOut,
+          swapPathStats: {
+            swapPath,
+            swapSteps: [],
+            tokenInAddress: NATIVE_TOKEN_ADDRESS,
+            tokenOutAddress: solanaCollateral,
+            totalSwapPriceImpactDeltaUsd: 0n,
+            totalSwapFeeUsd: 0n,
+            totalFeesDeltaUsd: 0n,
+            usdOut: 10n * usd,
+            amountOut,
+          },
+        },
+      };
+      render(<Probe />);
+      if (swapPath.length === 0 || amountOut === 0n) {
+        expect(selectTradeboxDraftError(inputs.state)).toBe("No swap path found");
+        expect(batch).toBeUndefined();
+        return;
+      }
+      expect(selectTradeboxDraftError(inputs.state)).toBeUndefined();
+      expect(batch?.createOrderParams).toMatchObject([
+        {
+          orderType: mode === TradeMode.Market ? OrderType.MarketIncrease : OrderType.LimitIncrease,
+          payTokenAddress: NATIVE_TOKEN_ADDRESS,
+          payTokenAmount: 10_000_000n,
+          collateralTokenAddress: solanaCollateral,
+          minCollateralOutput: mode === TradeMode.Market ? (amountOut * 99n) / 100n : undefined,
+          swapPath,
+        },
+      ]);
+    }
+  );
 
   it.each([undefined, "another-owner", owner])(
     "builds a standalone Solana trigger only for its owner (%s)",

@@ -311,7 +311,16 @@ function getCreateContext(input: GmsolOrderStepsInput, p: CreateParams) {
       (p.uiFeeReceiver === undefined || p.uiFeeReceiver === zeroAddress),
     "fields"
   );
-  requireInput(p.swapPath.length === 0 && p.externalSwapQuote === undefined, "swap");
+  requireInput(p.externalSwapQuote === undefined, "swap");
+  requireInput(
+    p.swapPath.length === 0 ||
+      ((p.orderType === OrderType.MarketIncrease || p.orderType === OrderType.LimitIncrease) &&
+        p.swapPath.every((marketToken) => {
+          const routeMarket = marketsInfoData?.[marketToken];
+          return routeMarket && !routeMarket.isDisabled;
+        })),
+    "swap"
+  );
   requireInput(
     Number.isSafeInteger(p.allowedSlippage) && p.allowedSlippage >= 0 && p.allowedSlippage <= 10_000,
     "fields"
@@ -405,6 +414,7 @@ function buildSingleCreate(input: GmsolOrderStepsInput, entry: OrderBatchEntryRe
     if ("payTokenAddress" in p) {
       requireInput(
         p.orderType === OrderType.MarketIncrease &&
+          p.swapPath.length === 0 &&
           payToken?.address === p.payTokenAddress &&
           p.payTokenAmount === p.collateralDeltaAmount,
         "fields"
@@ -543,7 +553,8 @@ function buildTradeboxIncrease(input: GmsolOrderStepsInput, entries: OrderBatchE
       acceptablePrice: p.acceptablePrice,
       triggerPrice: p.triggerPrice,
       limitOrderType: p.orderType === OrderType.LimitIncrease ? p.orderType : undefined,
-      swapStrategy: { type: "noSwap" },
+      swapPath: p.swapPath,
+      minCollateralOutput: p.minCollateralOutput ?? 0n,
     },
   });
   // Match selectTradeboxExistingPositionForPreview: a limit beyond liquidation opens a new position.

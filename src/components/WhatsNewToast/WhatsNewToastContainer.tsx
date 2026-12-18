@@ -24,6 +24,7 @@ import { useDelistingExitAnnouncements } from "components/DelistingExitAnnouncem
 import { useTargetedAnnouncement } from "components/TargetedAnnouncement/useTargetedAnnouncement";
 import { UsdgPoolsAnnouncement } from "components/UsdgPoolsAnnouncement/UsdgPoolsAnnouncement";
 import { USDG_POOLS_ANNOUNCEMENT_CAMPAIGN } from "components/UsdgPoolsAnnouncement/usdgPoolsAnnouncementCampaign";
+import { useWrappedAnnouncement, WrappedAnnouncement } from "components/Wrapped/WrappedAnnouncement";
 
 import { useWhatsNewAnnouncements } from "./useWhatsNewAnnouncements";
 import { WhatsNewToast } from "./WhatsNewToast";
@@ -56,10 +57,14 @@ function EvmAnnouncementToasts({
   isAnnouncementsPage,
   appUpdate,
   uiFlagEvents,
+  wrappedMessages,
+  isWrappedLoading,
 }: {
   isAnnouncementsPage: boolean;
   appUpdate: TopRightMessage | undefined;
   uiFlagEvents: ActiveUiFlagEvent[];
+  wrappedMessages: TopRightMessage[];
+  isWrappedLoading: boolean;
 }) {
   const isWalletInitializing = useIsWalletInitializing();
   const { isLoading: isUiFlagsLoading } = useUiFlagsRequest();
@@ -78,6 +83,19 @@ function EvmAnnouncementToasts({
     whatsNew.isLoading;
   const isInitialLoadSettled = useSettled(!isAnySourceLoading, INITIAL_LOAD_MAX_WAIT_MS);
 
+  // what ranks below the Wrapped banner waits for it, so another card doesn't flash before it. Unlike useSettled,
+  // each check gets its own wait: connecting a wallet starts a new one
+  const [isWrappedWaitOver, setIsWrappedWaitOver] = useState(false);
+  useEffect(() => {
+    if (!isWrappedLoading) return;
+
+    const timer = setTimeout(() => setIsWrappedWaitOver(true), INITIAL_LOAD_MAX_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      setIsWrappedWaitOver(false);
+    };
+  }, [isWrappedLoading]);
+
   const outageWarnings: TopRightMessage[] = uiFlagEvents.filter(isOutageWarning).map(toUiFlagEventMessage);
   const isOutageWarningReady = !isUiFlagsLoading && outageWarnings.length > 0;
 
@@ -92,11 +110,11 @@ function EvmAnnouncementToasts({
     })),
     ...(closingPoolsLp.notice
       ? [
-        {
-          key: "closing-pools-lp",
-          node: <ClosingPoolsLpNoticeBanner notice={closingPoolsLp.notice} onDismiss={closingPoolsLp.dismiss} />,
-        },
-      ]
+          {
+            key: "closing-pools-lp",
+            node: <ClosingPoolsLpNoticeBanner notice={closingPoolsLp.notice} onDismiss={closingPoolsLp.dismiss} />,
+          },
+        ]
       : []),
   ];
 
@@ -107,6 +125,7 @@ function EvmAnnouncementToasts({
     ...(balancerProgram.isVisible
       ? [{ key: "balancer-program", node: <BalancerProgramAnnouncement onDismiss={balancerProgram.dismiss} /> }]
       : []),
+    ...wrappedMessages,
   ];
 
   const appHints: TopRightMessage[] = [
@@ -121,7 +140,12 @@ function EvmAnnouncementToasts({
 
   const message =
     isInitialLoadSettled || isOutageWarningReady
-      ? [...outageWarnings, ...fundsNotices, ...targetedMessages, ...appHints, ...whatsNewMessages][0]
+      ? [
+          ...outageWarnings,
+          ...fundsNotices,
+          ...targetedMessages,
+          ...(isWrappedLoading && !isWrappedWaitOver ? [] : [...appHints, ...whatsNewMessages]),
+        ][0]
       : undefined;
 
   return <TopRightMessageSlot message={message} />;
@@ -135,13 +159,18 @@ export function WhatsNewToastContainer() {
   const { isVisible: isAppUpdateVisible, dismiss: dismissAppUpdate, applyUpdate, reportShown } = useAppUpdateBanner();
   const appUpdate: TopRightMessage | undefined = isAppUpdateVisible
     ? {
-      key: "app-update",
-      node: <AppUpdateCard onShow={reportShown} onClose={dismissAppUpdate} onReload={applyUpdate} />,
-    }
+        key: "app-update",
+        node: <AppUpdateCard onShow={reportShown} onClose={dismissAppUpdate} onReload={applyUpdate} />,
+      }
     : undefined;
   const uiFlagEvents = useUiFlagEvents();
+  const wrappedAnnouncement = useWrappedAnnouncement();
+  const wrappedMessages: TopRightMessage[] = wrappedAnnouncement.isVisible
+    ? [{ key: "wrapped", node: <WrappedAnnouncement onDismiss={wrappedAnnouncement.dismiss} /> }]
+    : [];
   const solanaMessages: TopRightMessage[] = [
     ...uiFlagEvents.filter(isOutageWarning).map(toUiFlagEventMessage),
+    ...wrappedMessages,
     ...(appUpdate ? [appUpdate] : []),
     ...uiFlagEvents.filter((event) => !isOutageWarning(event)).map(toUiFlagEventMessage),
   ];
@@ -182,6 +211,8 @@ export function WhatsNewToastContainer() {
             isAnnouncementsPage={isAnnouncementsPage}
             appUpdate={appUpdate}
             uiFlagEvents={uiFlagEvents}
+            wrappedMessages={wrappedMessages}
+            isWrappedLoading={wrappedAnnouncement.isLoading}
           />
         )}
       </div>
