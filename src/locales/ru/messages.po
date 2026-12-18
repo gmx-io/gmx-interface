@@ -1542,6 +1542,11 @@ msgstr "Заменить депозит маржи"
 msgid "Buy {poolTokenSymbol}"
 msgstr "Купить {poolTokenSymbol}"
 
+#. Phone and tablet market list header, over Open interest. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H VOLUME"
+msgstr "ОБЪЁМ ЗА 24Ч"
+
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 #: src/components/GmList/GlvList.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
@@ -1730,7 +1735,7 @@ msgstr "В точку!"
 msgid "Swap fee factor (negative PI)"
 msgstr "Фактор комиссии за обмен (отрицательный PI)"
 
-#. Phone market list header: short for open interest
+#. Phone and tablet market list header: short for open interest
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "OI"
 msgstr "ОИ"
@@ -1759,7 +1764,6 @@ msgstr "Да! Вы можете создать любое количество �
 msgid "xxxx-xxxx-xxxx"
 msgstr "xxxx-xxxx-xxxx"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "VOLUME"
 msgstr "ОБЪЁМ"

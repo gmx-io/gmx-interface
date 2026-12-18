@@ -1542,6 +1542,11 @@ msgstr ""
 msgid "Buy {poolTokenSymbol}"
 msgstr ""
 
+#. Phone and tablet market list header, over Open interest. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H VOLUME"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 #: src/components/GmList/GlvList.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
@@ -1730,7 +1735,7 @@ msgstr ""
 msgid "Swap fee factor (negative PI)"
 msgstr ""
 
-#. Phone market list header: short for open interest
+#. Phone and tablet market list header: short for open interest
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "OI"
 msgstr ""
@@ -1759,7 +1764,6 @@ msgstr ""
 msgid "xxxx-xxxx-xxxx"
 msgstr ""
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "VOLUME"
 msgstr ""

@@ -1542,6 +1542,11 @@ msgstr "Replace margin deposit"
 msgid "Buy {poolTokenSymbol}"
 msgstr "Buy {poolTokenSymbol}"
 
+#. Phone and tablet market list header, over Open interest. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H VOLUME"
+msgstr "24H VOLUME"
+
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 #: src/components/GmList/GlvList.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
@@ -1730,7 +1735,7 @@ msgstr "Exactly right!"
 msgid "Swap fee factor (negative PI)"
 msgstr "Swap fee factor (negative PI)"
 
-#. Phone market list header: short for open interest
+#. Phone and tablet market list header: short for open interest
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "OI"
 msgstr "OI"
@@ -1759,7 +1764,6 @@ msgstr "Yes! You can create as many codes as you want. This is useful for tracki
 msgid "xxxx-xxxx-xxxx"
 msgstr "xxxx-xxxx-xxxx"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "VOLUME"
 msgstr "VOLUME"

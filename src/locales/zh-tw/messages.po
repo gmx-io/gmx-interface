@@ -1542,6 +1542,11 @@ msgstr "替換保證金存入"
 msgid "Buy {poolTokenSymbol}"
 msgstr "買入 {poolTokenSymbol}"
 
+#. Phone and tablet market list header, over Open interest. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H VOLUME"
+msgstr "24小時交易量"
+
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 #: src/components/GmList/GlvList.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
@@ -1730,7 +1735,7 @@ msgstr "完全正確！"
 msgid "Swap fee factor (negative PI)"
 msgstr "兌換手續費因子（負 PI）"
 
-#. Phone market list header: short for open interest
+#. Phone and tablet market list header: short for open interest
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "OI"
 msgstr "未平倉量"
@@ -1759,7 +1764,6 @@ msgstr "可以！您可以建立任意數量的推薦碼，以便分別追蹤不
 msgid "xxxx-xxxx-xxxx"
 msgstr "xxxx-xxxx-xxxx"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "VOLUME"
 msgstr "交易量"

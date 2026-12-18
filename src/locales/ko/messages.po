@@ -1542,6 +1542,11 @@ msgstr "증거금 입금 교체"
 msgid "Buy {poolTokenSymbol}"
 msgstr "{poolTokenSymbol} 구매"
 
+#. Phone and tablet market list header, over Open interest. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H VOLUME"
+msgstr "24시간 거래량"
+
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 #: src/components/GmList/GlvList.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
@@ -1730,7 +1735,7 @@ msgstr "정확해요!"
 msgid "Swap fee factor (negative PI)"
 msgstr "스왑 수수료 계수 (음의 PI)"
 
-#. Phone market list header: short for open interest
+#. Phone and tablet market list header: short for open interest
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "OI"
 msgstr "미결제약정"
@@ -1759,7 +1764,6 @@ msgstr "예! 원하는 만큼 코드를 생성할 수 있습니다. 서로 다�
 msgid "xxxx-xxxx-xxxx"
 msgstr "xxxx-xxxx-xxxx"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "VOLUME"
 msgstr "거래량"

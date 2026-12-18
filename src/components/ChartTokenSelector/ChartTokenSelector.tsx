@@ -423,9 +423,7 @@ function MarketsList() {
     [chooseSuitableMarket, close, isSwap, tradeType]
   );
 
-  const rowVerticalPadding = cx("px-12 py-4", {
-    "group-last-of-type/row:pb-8": !isMobile,
-  });
+  const rowVerticalPadding = "px-12 py-4 group-last-of-type/row:pb-8";
   const rowHorizontalPadding = cx("pr-8");
   const thClassName = cx(
     "sticky top-0 z-10 whitespace-nowrap bg-slate-900 text-left text-[11px] font-medium uppercase text-typography-secondary",
@@ -437,12 +435,7 @@ function MarketsList() {
   const favoriteThClassName = cx(thClassName, "w-0 !pr-0 text-center");
   const marketThClassName = cx(thClassName, "pl-12");
 
-  const tdClassName = cx(
-    "text-body-small",
-    isMobile ? "align-top" : "align-middle",
-    rowVerticalPadding,
-    rowHorizontalPadding
-  );
+  const tdClassName = cx("text-body-small align-middle", rowVerticalPadding, rowHorizontalPadding);
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -463,14 +456,17 @@ function MarketsList() {
   }, [isSwap]);
 
   // Phone list header. Each label shows the full words when they fit its column and the short ones when they don't
-  // (FitHeaderLabel): small phones and long languages get "VOL. / OI" and "PRICE / 24H%". The number columns widen
-  // at 412px, where the English labels fit without pushing market names to a second line, and again at 600px
-  // (tablets), where the liquidity column appears.
-  // The 600px switch (min-[600px]:) is written in the header cells, the row cells and
-  // MarketListMobileSkeletonStructure: change them together, or the header and rows get different columns.
+  // (FitHeaderLabel): small phones and long languages get "VOL. / OI" and "PRICE / 24H%".
+  // The widths of the two number columns set the whole table (the rows have none):
+  // - below 360px they are narrower, so the longest market name ("PALLADIUM") still fits. Otherwise the table
+  //   squeezes them by a different amount for each search or tab, and the columns jump;
+  // - from 412px they fit the English full labels without pushing market names to a second line;
+  // - from 600px (tablets) the liquidity column appears. That switch (min-[600px]:) is also written in the row cells
+  //   and MarketListMobileSkeletonStructure: change them together, or the header and rows get different columns.
   const mobileThClassName =
     "sticky top-0 z-10 h-44 whitespace-nowrap bg-slate-900 p-0 align-middle text-[11px] font-medium uppercase text-typography-secondary";
-  const mobilePriceThWidthClassName = "w-[96px] min-[412px]:w-[106px] min-[600px]:w-[112px]";
+  const mobileVolumeThWidthClassName = "w-[78px] min-[360px]:w-[84px] min-[412px]:w-[120px] min-[600px]:w-[144px]";
+  const mobilePriceThWidthClassName = "w-[88px] min-[360px]:w-[96px] min-[412px]:w-[108px] min-[600px]:w-[112px]";
   const mobilePriceHeaderLabel = (
     <FitHeaderLabel
       full={
@@ -565,8 +561,9 @@ function MarketsList() {
       >
         <table className="text-body-small w-full border-separate border-spacing-0">
           <thead>
+            {/* Keyed rows: a tab switch mounts a fresh header, so each label is measured before it shows. */}
             {isMobile && isSwap ? (
-              <tr>
+              <tr key="phone-swap">
                 <th className={cx(mobileThClassName, "w-44")}></th>
                 <th className={cx(mobileThClassName, "pl-12 text-left")}>
                   <Trans>MARKET</Trans>
@@ -578,18 +575,22 @@ function MarketsList() {
                 </th>
               </tr>
             ) : isMobilePerpList ? (
-              <tr>
+              <tr key="phone-perpetuals">
                 <th className={cx(mobileThClassName, "w-44")}></th>
                 <th className={cx(mobileThClassName, "pl-12 text-left")}>
                   <Trans>MARKET</Trans>
                 </th>
-                <th className={cx(mobileThClassName, "w-[84px] min-[412px]:w-[120px] min-[600px]:w-[144px]")}>
+                <th className={cx(mobileThClassName, mobileVolumeThWidthClassName)}>
                   <Sorter {...getSorterProps("24hVolume")} className="h-44 w-full justify-end gap-4 pr-8">
                     <FitHeaderLabel
                       full={
                         <>
                           <span>
-                            <Trans>VOLUME</Trans>
+                            {t({
+                              message: "24H VOLUME",
+                              comment:
+                                "Phone and tablet market list header, over Open interest. Shown only when it fits the column.",
+                            })}
                           </span>
                           <span className="text-typography-secondary">
                             <Trans>OPEN INTEREST</Trans>
@@ -602,7 +603,10 @@ function MarketsList() {
                             <Trans>VOL.</Trans>
                           </span>
                           <span className="text-typography-secondary">
-                            {t({ message: "OI", comment: "Phone market list header: short for open interest" })}
+                            {t({
+                              message: "OI",
+                              comment: "Phone and tablet market list header: short for open interest",
+                            })}
                           </span>
                         </>
                       }
@@ -629,7 +633,7 @@ function MarketsList() {
                 </th>
               </tr>
             ) : (
-              <tr>
+              <tr key="desktop">
                 <th className={favoriteThClassName} colSpan={1}></th>
                 <th className={cx(marketThClassName, "min-w-[28ch]")} colSpan={1}>
                   <Trans>MARKET</Trans>
@@ -1214,17 +1218,28 @@ function FitHeaderLabel({ full, short }: { full: React.ReactNode; short: React.R
   useLayoutEffect(() => {
     const element = fullRef.current;
 
-    if (!element || typeof ResizeObserver === "undefined") {
+    if (!element) {
       return;
     }
 
     const lines = Array.from(element.children) as HTMLElement[];
-    const update = () => setFits(lines.every((line) => line.offsetWidth <= element.clientWidth));
+    // Fractional widths: rounded ones can pass a line that is a fraction of a pixel too wide (it would show clipped)
+    // or fail one that fits.
+    const update = () => {
+      const available = element.getBoundingClientRect().width;
+      setFits(lines.every((line) => line.getBoundingClientRect().width <= available + 0.01));
+    };
+
+    update();
+
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
     const resizeObserver = new ResizeObserver(update);
 
     resizeObserver.observe(element);
     lines.forEach((line) => resizeObserver.observe(line));
-    update();
 
     return () => resizeObserver.disconnect();
   }, []);
