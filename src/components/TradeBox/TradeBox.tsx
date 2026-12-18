@@ -70,6 +70,7 @@ import {
   selectTradeboxIncreaseMaxLeverageAlert,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxTradeErrors";
 import {
+  selectTradeboxExecutionFeeSavedByUsdgConversion,
   selectTradeboxIsUsdgConversionTooLarge,
   selectTradeboxIsUsdgConvertFirstSetup,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
@@ -482,6 +483,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     isEvmSwapRouteEnabled && (usdgConversion.isBusy || usdgConversion.isOrderAutoSubmitArmed);
   const isUsdgConversionTooLarge = useSelector(selectTradeboxIsUsdgConversionTooLarge);
   const isUsdgConvertFirstSetup = useSelector(selectTradeboxIsUsdgConvertFirstSetup);
+  const executionFeeSavedByUsdgConversion = useSelector(selectTradeboxExecutionFeeSavedByUsdgConversion);
   const leverageStrategy = useSelector(selectTradeboxLeverageStrategy);
 
   // the convert step takes over only a ready order button, but keeps its spinner while the swap is in flight
@@ -505,6 +507,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       payTokenAddress: fromTokenAddress,
       payAmount: fromTokenAmount,
       isGmxAccount: isFromTokenGmxAccount,
+      executionFeeSavedByConversion: executionFeeSavedByUsdgConversion,
     });
 
   const submitButtonState = useMemo(() => {

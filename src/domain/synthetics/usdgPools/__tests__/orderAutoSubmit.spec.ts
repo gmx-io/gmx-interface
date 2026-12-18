@@ -124,6 +124,7 @@ describe("getIsOrderStepGasCovered", () => {
       payTokenAddress: USDC_ADDRESS,
       payAmount: usdc(payAmount),
       isGmxAccount,
+      executionFeeSavedByConversion: 0n,
     });
 
   it("covers the order fee with USDC left after the conversion and its fee", () => {
@@ -170,6 +171,20 @@ describe("getIsOrderStepGasCovered", () => {
       eth: expandDecimals(4, 15) + 2n * expandDecimals(1, 14),
       expected: true,
     },
+    {
+      name: "the order after it skips the swap and the ETH is 1 wei short of its lower Classic fee and gas",
+      isOutGasTokenBalance: true,
+      executionFeeSavedByConversion: expandDecimals(5, 14),
+      eth: expandDecimals(35, 14) + 2n * expandDecimals(1, 14) - 1n,
+      expected: false,
+    },
+    {
+      name: "the order after it skips the swap and the ETH covers its lower Classic fee and gas",
+      isOutGasTokenBalance: true,
+      executionFeeSavedByConversion: expandDecimals(5, 14),
+      eth: expandDecimals(35, 14) + 2n * expandDecimals(1, 14),
+      expected: true,
+    },
   ])("counts the wallet ETH a Classic conversion spends before the order step when $name TRD-323", (p) => {
     const data = tokensData({ usdc: 100, eth: p.eth });
     const classicTxnCost = { gasCost: expandDecimals(1, 14) };
@@ -187,8 +202,26 @@ describe("getIsOrderStepGasCovered", () => {
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(99),
         isGmxAccount: false,
+        executionFeeSavedByConversion: p.executionFeeSavedByConversion ?? 0n,
       })
     ).toBe(p.expected);
+  });
+
+  it("keeps the order's Classic fee with the swap while no gas estimate covers the order TRD-323", () => {
+    const data = tokensData({ usdc: 100, eth: expandDecimals(2, 15) - 1n });
+
+    expect(
+      getIsOrderStepGasCovered({
+        chainId: ARBITRUM,
+        tokensData: data,
+        orderExpressParams: orderParams(data, usdc(1), USDC_ADDRESS),
+        conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS),
+        payTokenAddress: USDC_ADDRESS,
+        payAmount: usdc(99),
+        isGmxAccount: false,
+        executionFeeSavedByConversion: expandDecimals(5, 14),
+      })
+    ).toBe(false);
   });
 
   it("isn't covered when the node refuses the Classic conversion for funds TRD-323", () => {
@@ -206,6 +239,7 @@ describe("getIsOrderStepGasCovered", () => {
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(99),
         isGmxAccount: false,
+        executionFeeSavedByConversion: 0n,
       })
     ).toBe(false);
   });
@@ -226,6 +260,7 @@ describe("getIsOrderStepGasCovered", () => {
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(100),
         isGmxAccount: false,
+        executionFeeSavedByConversion: 0n,
       })
     ).toBe(false);
   });
@@ -240,6 +275,7 @@ describe("getIsOrderStepGasCovered", () => {
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(100),
         isGmxAccount: false,
+        executionFeeSavedByConversion: 0n,
       })
     ).toBe(true);
   });

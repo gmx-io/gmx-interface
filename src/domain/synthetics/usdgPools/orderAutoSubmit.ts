@@ -156,6 +156,7 @@ export function getIsOrderStepGasCovered(p: {
   payTokenAddress: string;
   payAmount: bigint;
   isGmxAccount: boolean;
+  executionFeeSavedByConversion: bigint;
 }): boolean {
   const { orderExpressParams, conversionExpressParams } = p;
   const conversionGasPaymentParams = conversionExpressParams?.gasPaymentParams;
@@ -201,7 +202,14 @@ export function getIsOrderStepGasCovered(p: {
   }
 
   const nativeBalance = getByKey(p.tokensData, zeroAddress)?.walletBalance;
-  const orderNativeAmount = getWalletClassicNativeAmount(orderExpressParams);
+  const orderNativeAmount = getWalletClassicNativeAmount(
+    orderExpressParams.classicTxnCost === undefined
+      ? orderExpressParams
+      : {
+          ...orderExpressParams,
+          classicExecutionFeeAmount: orderExpressParams.classicExecutionFeeAmount - p.executionFeeSavedByConversion,
+        }
+  );
   const conversionNativeAmount =
     conversionExpressParams && getIsConfirmedOutOfGasPaymentTokenBalance(conversionExpressParams.gasPaymentValidations)
       ? getWalletClassicNativeAmount(conversionExpressParams)
