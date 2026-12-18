@@ -2609,7 +2609,6 @@ msgstr "Preis für TP unter dem Limitpreis festlegen"
 msgid "Which side did you take more often?"
 msgstr "Welche Seite hast du öfter gewählt?"
 
-
 #: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
@@ -10639,13 +10638,6 @@ msgstr "GLV verkaufen"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "Wechseln Sie das Netzwerk zu Arbitrum und verbinden Sie dann eine Wallet"
-
-
-#: src/pages/Download/DownloadPage.tsx
-#: src/pages/Download/DownloadPage.tsx
-msgid "Or use the browser menu"
-msgstr ""
-
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts

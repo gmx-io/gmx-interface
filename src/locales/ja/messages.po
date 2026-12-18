@@ -2609,7 +2609,6 @@ msgstr "TP価格を指値価格より低く設定してください"
 msgid "Which side did you take more often?"
 msgstr "どちらのサイドが多かった？"
 
-
 #: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
@@ -10639,13 +10638,6 @@ msgstr "GLVを売却"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "ネットワークを Arbitrum に切り替えてから、ウォレットを接続してください"
-
-
-#: src/pages/Download/DownloadPage.tsx
-#: src/pages/Download/DownloadPage.tsx
-msgid "Or use the browser menu"
-msgstr ""
-
 
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
