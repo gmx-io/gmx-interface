@@ -32,6 +32,7 @@ const state = vi.hoisted(() => ({
   disableTokenPermits: vi.fn(),
   isPermitSignatureErrorOnSimulation: false,
   isPermitNonceUsed: false as boolean | undefined,
+  orderChangeApplyFee: undefined as bigint | undefined,
 }));
 
 vi.mock("context/SyntheticsEvents", async (importOriginal) => ({
@@ -82,6 +83,10 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: (s: unknown) => unknown) =>
     selector({ globals: { gasPrice: 1_330_000_000n, ordersInfo: { ordersInfoData: {} }, tokensDataResult: {} } }),
+}));
+vi.mock("context/SyntheticsStateContext/selectors/orderChangesSelectors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  selectOrderChangeApplyFee: () => state.orderChangeApplyFee,
 }));
 vi.mock("lib/chains", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -163,6 +168,7 @@ beforeEach(() => {
   state.batches = [];
   state.pendingTxns = [];
   state.isPermitSignatureErrorOnSimulation = false;
+  state.orderChangeApplyFee = undefined;
   keepOtherToasts = undefined;
   vi.clearAllMocks();
 });
@@ -253,6 +259,47 @@ describe("delayed cancel request toast", () => {
     expect(helperToast.success).not.toHaveBeenCalled();
   });
 });
+
+function buildEditUpdates(count: number, gasLimit: bigint) {
+  return [OrderType.LimitDecrease, OrderType.StopLossDecrease].slice(0, count).map((orderType) =>
+    buildUpdateOrderPayload({
+      chainId: 42161,
+      orderType,
+      orderKey: String(orderType),
+      indexTokenAddress: position.indexToken.address,
+      sizeDeltaUsd: position.sizeInUsd,
+      triggerPrice: expandDecimals(2000, 30),
+      acceptablePrice: 0n,
+      minOutputAmount: 0n,
+      autoCancel: true,
+      validFromTime: 0n,
+      decreasePositionSwapType: 0,
+      executionFeeTopUp: 0n,
+      executionGasLimit: gasLimit,
+    })
+  );
+}
+
+it.each([false, true])(
+  "counts the apply fee in the gas quote of a delayed Classic edit only, delayed: %s",
+  (isDelayedOrderChange) => {
+    // apply fee of 2,987,876 gas at the quoted 1.33 gwei
+    state.orderChangeApplyFee = 2_987_876n * 1_330_000_000n;
+    const builder = events("wallet");
+    const gasLimit = 23_808_889n;
+    builder.ctx.batchParams = {
+      createOrderParams: [],
+      updateOrderParams: buildEditUpdates(1, gasLimit),
+      cancelOrderParams: [],
+      isDelayedOrderChange,
+    };
+    callback(builder.Sent({ type: "wallet", transactionHash: "edit" }));
+    expect(state.pendingTxns[0].editGasEstimate).toEqual({
+      gasPrice: 1_330_000_000n,
+      gasLimit: isDelayedOrderChange ? gasLimit + 2_987_876n : gasLimit,
+    });
+  }
+);
 
 it.each([1, 2])("carries the UI gas quote into the pending transaction for %i Classic edits TRD-334", (count) => {
   const builder = events("wallet");

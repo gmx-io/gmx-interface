@@ -17,6 +17,7 @@ import {
   selectOrdersInfoData,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeApplyFee } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import {
   TokenBalanceUpdate,
@@ -108,6 +109,7 @@ export function useOrderTxnCallbacks() {
   const { showDebugValues, setIsSettingsVisible } = useSettings();
   const ordersInfoData = useSelector(selectOrdersInfoData);
   const gasPrice = useSelector(selectGasPrice);
+  const orderChangeApplyFee = useSelector(selectOrderChangeApplyFee);
   const { addOptimisticTokensBalancesUpdates, optimisticTokensBalancesUpdates, websocketTokenBalancesUpdates } =
     useTokensBalancesUpdates();
   const { removeTokenPermits, forgetSentTokenPermits, getTokenPermitsExecutedHandler, handleTokenPermitsError } =
@@ -363,13 +365,21 @@ export function useOrderTxnCallbacks() {
             const { createOrderParams, updateOrderParams } = e.data.batchParams;
             const estimatedOrders = getBatchExecutionFeeEstimates(e.data.batchParams);
             const editGasLimit = updateOrderParams[0]?.params.executionGasLimit;
+            // a delayed edit also pays the apply fee, which the contract leaves out of the execution fee it checks
+            const applyGasLimit =
+              batchParams.isDelayedOrderChange &&
+              orderChangeApplyFee !== undefined &&
+              gasPrice !== undefined &&
+              gasPrice > 0n
+                ? orderChangeApplyFee / gasPrice
+                : 0n;
             const editGasEstimate =
               createOrderParams.length === 0 &&
               gasPrice !== undefined &&
               editGasLimit !== undefined &&
               editGasLimit > 0n &&
               updateOrderParams.every(({ params }) => params.executionGasLimit === editGasLimit)
-                ? { gasPrice, gasLimit: editGasLimit }
+                ? { gasPrice, gasLimit: editGasLimit + applyGasLimit }
                 : undefined;
 
             const pendingTxn: PendingTransaction = {
@@ -537,6 +547,7 @@ export function useOrderTxnCallbacks() {
       srcChainId,
       invalidateSubaccountApproval,
       gasPrice,
+      orderChangeApplyFee,
       ordersInfoData,
       orderStatuses,
       setPendingTpSlOrderBatches,
