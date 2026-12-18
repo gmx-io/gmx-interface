@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import type { OrderStatuses, PendingOrderData, RelayTaskStatus } from "context/SyntheticsEvents/types";
+import { selectIsOrderChangeEnabled } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHistory/orderStatusesBackfill";
@@ -35,6 +36,9 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   evmWallet: true,
   networkId: 42161,
+  orderChangeDelay: 0n,
+  fetchOrphans:
+    vi.fn<typeof import("domain/synthetics/orders/orphanedTriggerOrders").fetchOrphanedTriggerOrdersToCancel>(),
   setBatches: (update: (batches: PendingTpSlOrderBatch[]) => PendingTpSlOrderBatch[]) => {
     state.batches = update(state.batches);
   },
@@ -60,8 +64,15 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
           : selector.name === "selectLoadingOrderKeys"
             ? new Set()
             : selector.name === "selectOrderChangeConfig"
-              ? { delay: 0n, maxOraclePriceAge: 0n, pausedCancelOrderTypes: [], pausedUpdateOrderTypes: [] }
-              : undefined,
+              ? {
+                  delay: state.orderChangeDelay,
+                  maxOraclePriceAge: 0n,
+                  pausedCancelOrderTypes: [],
+                  pausedUpdateOrderTypes: [],
+                }
+              : selector === selectIsOrderChangeEnabled
+                ? state.orderChangeDelay > 0n
+                : undefined,
 }));
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   usePositionsConstants: () => ({}),
@@ -80,6 +91,9 @@ vi.mock("context/SyntheticsStateContext/hooks/orderHooks", () => ({
 }));
 vi.mock("domain/synthetics/orders/useOrderTxnSender", () => ({
   useOrderTxnSender: () => ({ sendOrderTxn: state.send, makeOrderTxnCallback: state.makeCallback }),
+}));
+vi.mock("domain/synthetics/orders/orphanedTriggerOrders", () => ({
+  fetchOrphanedTriggerOrdersToCancel: state.fetchOrphans,
 }));
 vi.mock("domain/synthetics/express/useOrdersActionExpressParams", () => ({
   useEstimateOrdersActionExpressParams: () => state.estimate,
@@ -184,6 +198,8 @@ beforeEach(() => {
   state.relayTaskStatuses = {};
   state.evmWallet = true;
   state.networkId = ARBITRUM;
+  state.orderChangeDelay = 0n;
+  state.fetchOrphans.mockReset().mockResolvedValue([]);
   state.estimate.mockReset().mockResolvedValue({ isGmxAccount: false, expressParams: undefined });
   state.makeCallback.mockReset().mockImplementation(() => ({
     network: state.networkId === ARBITRUM ? "evm" : "solana",
@@ -218,6 +234,28 @@ describe("release cancel hook through the selected sender", () => {
     expect(sent?.wait).toBe(wait);
     expect(wait).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { delay: 0n, sentKeys: ["entry", "tp"] },
+    { delay: 60n, sentKeys: ["entry"] },
+  ])(
+    "auto-cancels the TP/SL of a cancelled entry only when the entry cancel is not delayed, delay $delay",
+    async ({ delay, sentKeys }) => {
+      state.orderChangeDelay = delay;
+      const entry = { ...confirmed("entry"), orderType: OrderType.LimitIncrease };
+      const orphan = confirmed("tp");
+      state.fetchOrphans.mockImplementation(async ({ cancelledOrders }) =>
+        cancelledOrders.some((order) => order.key === entry.key) ? [orphan] : []
+      );
+      state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+      await result.current({ orders: [entry], collateralSymbol: undefined });
+      expect(state.send).toHaveBeenCalledTimes(1);
+      expect(
+        state.send.mock.calls[0][0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
+      ).toEqual(sentKeys);
+    }
+  );
 
   it("only EVM's rejected single-row attempt runs its release selection cleanup", async () => {
     const onDeselect = vi.fn();

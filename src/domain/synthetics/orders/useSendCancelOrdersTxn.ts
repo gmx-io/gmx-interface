@@ -176,11 +176,15 @@ export function useSendCancelOrdersTxn() {
         return undefined;
       }
 
-      // a TP/SL whose change is already requested would make the whole batch revert
+      const isDelayedCancel = (order: OrderInfo) =>
+        getIsDelayedOrderChange({ isOrderChangeEnabled, orderType: order.orderType });
+
+      // a delayed entry cancel can still fill before it completes, and cancelling its TP/SL alongside would leave
+      // that position without them; a TP/SL whose change is already requested would make the whole batch revert
       const orphanedTriggerOrders = (
         await fetchOrphanedTriggerOrdersToCancel({
           chainId,
-          cancelledOrders: sendableOrders,
+          cancelledOrders: sendableOrders.filter((order) => !isDelayedCancel(order)),
           ordersInfoData: ordersInfoError ? undefined : ordersInfoData,
         })
       ).filter((order) => !getIsOrderChangePending(order, pendingOrderChanges));
@@ -188,9 +192,7 @@ export function useSendCancelOrdersTxn() {
 
       // the order change routers take only delayed order types and a batch is atomic, so a mixed selection
       // goes out as two transactions
-      const groups = partition(ordersToCancel, (order) =>
-        getIsDelayedOrderChange({ isOrderChangeEnabled, orderType: order.orderType })
-      ).filter((group) => group.length > 0);
+      const groups = partition(ordersToCancel, isDelayedCancel).filter((group) => group.length > 0);
 
       if (groups.length === 1) {
         return sendCancelBatch({ orders: groups[0], isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
