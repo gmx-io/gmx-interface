@@ -1224,6 +1224,10 @@ msgstr "マイナスの値：トレーダーがファンディングを支払い
 msgid "Burn address"
 msgstr "バーンアドレス"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Previous unwrap transaction"
+msgstr ""
+
 #: landing/src/pages/Builders/Footer/BuildersFooter.tsx
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 #: src/components/SideNav/SideNav.tsx
@@ -6717,6 +6721,10 @@ msgstr "金額"
 msgid "Partial total: no data yet from {0}."
 msgstr "一部のみの合計です：{0}のデータはまだありません。"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "SOL wrapped"
+msgstr ""
+
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 msgid "Current margin excludes pending borrow and funding fees. Post-close margin reflects realized PnL and settled fees."
 msgstr "現在の証拠金には、未払いの借入手数料および資金調達手数料は含まれません。決済後の証拠金には、確定損益（PnL）および精算済みの手数料が反映されます。"
@@ -6754,6 +6762,10 @@ msgstr "請求中..."
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0><1>@GMX_IO</1> enters into a Data Partnership with Token Terminal. GMX is a leading permissionless perpetual exchange built on <2>@Arbitrum</2> and <3>@Avax</3>.</0><4>The protocol serves as a foundational liquidity baselayer for multichain DeFi.</4><5>With ~$280 billion in notional trading volume and counting, GMX recognized the need for reliable and data-driven stakeholder reporting.</5>"
 msgstr "<0><1>@GMX_IO</1> が Token Terminal とデータパートナーシップを締結しました。GMX は <2>@Arbitrum</2> および <3>@Avax</3> 上に構築された、主要なパーミッションレス・パーペチュアル取引所です。</0><4>このプロトコルは、マルチチェーン DeFi の基盤となる流動性ベースレイヤーとして機能しています。</4><5>想定元本取引高が約2,800億ドルに達し、GMX は信頼性の高いデータ主導のステークホルダーレポーティングの必要性を認識しました。</5>"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Unwrap failed"
+msgstr ""
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
@@ -7993,6 +8005,10 @@ msgstr "Permit テスト"
 msgid "Invalid transaction"
 msgstr "無効なトランザクション"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Transaction status unknown. Check the transaction before retrying."
+msgstr ""
+
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Insufficient liquidity in {0} pool. Select a different pool."
 msgstr "{0} プールの流動性不足です。別のプールを選択してください。"
@@ -8932,6 +8948,10 @@ msgstr "複合エクスポージャー：{indexSymbol}のショート + 担保�
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
 msgid "This is an external swap routed through KyberSwap. Allowed slippage includes price impact and fees, unlike GMX native swaps where these are separate."
 msgstr "これはKyberSwap経由でルーティングされる外部スワップです。GMXネイティブスワップでは価格への影響と手数料が別々に扱われますが、許容スリッページにはこれらが含まれます。"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Unwrap {fromAmount} to {toAmount}"
+msgstr ""
 
 #: src/components/Stake/GMXAprTooltip.tsx
 msgid "GMX APR"
@@ -10437,6 +10457,10 @@ msgstr "GMXで大口の取引をされるなら、通常の手数料を支払う
 msgid "Select an asset to deposit"
 msgstr "入金するアセットを選択してください"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Unwrapping WSOL..."
+msgstr ""
+
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/TestPermits/TestPermits.tsx
@@ -10556,6 +10580,10 @@ msgstr "証拠金入金を編集: {suffix}"
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Position would be liquidated immediately. Reduce the withdrawal amount."
 msgstr "ポジションが直ちに清算されます。出金額を減らしてください。"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Select different tokens"
+msgstr ""
 
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 90d"
@@ -10955,6 +10983,10 @@ msgstr "FX"
 msgid "Market closed"
 msgstr "マーケット休止中"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Wrap failed"
+msgstr ""
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Share position"
 msgstr "ポジションを共有"
@@ -11096,6 +11128,10 @@ msgstr "ストップロスをキャンセル"
 #: src/domain/synthetics/express/validateMultichainExpressSubmit.tsx
 msgid "Express is unavailable right now, so this GMX Account action can't be sent"
 msgstr "現在Expressは利用できないため、このGMX Accountの操作は送信できません"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Wrapping SOL..."
+msgstr ""
 
 #: src/components/PositionEditor/PositionEditor.tsx
 msgid "Adds margin without increasing your position size when the trigger price is reached."
@@ -13272,6 +13308,10 @@ msgstr "注文を編集"
 msgid "Error simulating withdrawal"
 msgstr "引き出しシミュレーションエラー"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "WSOL unwrapped"
+msgstr ""
+
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -15079,6 +15119,10 @@ msgstr "流動性は{chainNames}または{lastChainName}でのみ利用可能で
 msgid "Transfer history"
 msgstr "送金履歴"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Wrap {fromAmount} to {toAmount}"
+msgstr ""
+
 #: src/components/TVChartContainer/DynamicLine.tsx
 msgid "Cancel order"
 msgstr "注文をキャンセル"
@@ -16672,3 +16716,7 @@ msgstr "成功"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "The trait that stood out most in your year"
 msgstr "あなたの1年で最も際立った特徴"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Previous wrap transaction"
+msgstr ""
