@@ -21,8 +21,14 @@ import {
 } from "./tradeboxStorage";
 import { useTradeboxState } from "./useTradeboxState";
 
+const settingsState = {
+  savedAllowedSlippage: 30,
+  savedTwapNumberOfParts: 5,
+  expressOrdersEnabled: false,
+};
+
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ savedAllowedSlippage: 30, savedTwapNumberOfParts: 5, expressOrdersEnabled: false }),
+  useSettings: () => settingsState,
 }));
 
 vi.mock("domain/synthetics/tokens/useTokenAllowanceData", () => ({
@@ -89,6 +95,7 @@ describe("useTradeboxState network isolation", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
+    settingsState.savedAllowedSlippage = 30;
   });
 
   it("selects the swap output as collateral and highlights the active increase order TRD-293", () => {
@@ -130,7 +137,7 @@ describe("useTradeboxState network isolation", () => {
     }
   });
 
-  it("moves an incompatible Pay to native SOL, clears the old token amount, and preserves an explicit WSOL selection", async () => {
+  it("preserves the selected WSOL payment and amount when its swap market temporarily disappears", async () => {
     // Load the protocol registry only for this Solana case, not for EVM state initialization.
     const [{ GMSOL_MARKETS }, { GMSOL_NATIVE_TOKEN }, { buildGmsolTokensData }] = await Promise.all([
       import("config/gmsol/markets"),
@@ -152,36 +159,60 @@ describe("useTradeboxState network isolation", () => {
       longToken: tokensData[wrapped],
       shortToken: tokensData[market.shortTokenAddress],
     });
+    const collateralOnlyMarket = createMockMarketInfo(marketInfo.indexToken, {
+      ...marketInfo,
+      marketTokenAddress: "collateral-only-market",
+      longTokenAddress: market.shortTokenAddress,
+      longToken: tokensData[market.shortTokenAddress],
+    });
+    const marketsWithoutRoute = { [collateralOnlyMarket.marketTokenAddress]: collateralOnlyMarket };
     const data = {
       networkId: SOLANA_NETWORK_ID,
-      marketsInfoData: { [market.marketTokenAddress]: marketInfo },
-      marketsData: createMockMarketsData([marketInfo]),
+      marketsInfoData: { ...marketsWithoutRoute, [market.marketTokenAddress]: marketInfo },
+      marketsData: createMockMarketsData([collateralOnlyMarket, marketInfo]),
       tokensData,
       srcChainId: undefined,
     } satisfies Parameters<typeof useTradeboxState>[2];
-    function NoSwapForm() {
-      tradebox = useTradeboxState(ARBITRUM, true, data);
+    function NoSwapForm({ marketsInfoData = data.marketsInfoData }: { marketsInfoData?: typeof data.marketsInfoData }) {
+      tradebox = useTradeboxState(ARBITRUM, true, { ...data, marketsInfoData });
       return null;
     }
     writeStoredTradeOptions(SOLANA_NETWORK_ID, {
       ...INITIAL_SYNTHETICS_TRADE_OPTIONS_STATE,
       tradeType: TradeType.Long,
       tokens: { fromTokenAddress: market.shortTokenAddress, indexTokenAddress: market.indexTokenAddress },
-      markets: { [market.indexTokenAddress]: { long: market.marketTokenAddress, short: market.marketTokenAddress } },
-      collaterals: { [market.marketTokenAddress]: { long: market.shortTokenAddress } },
+      markets: {
+        [market.indexTokenAddress]: {
+          long: collateralOnlyMarket.marketTokenAddress,
+          short: collateralOnlyMarket.marketTokenAddress,
+        },
+      },
+      collaterals: { [collateralOnlyMarket.marketTokenAddress]: { long: market.shortTokenAddress } },
     });
-    render(
+    const view = render(
       <MemoryRouter>
         <NoSwapForm />
       </MemoryRouter>
     );
-    act(() => tradebox.setFromTokenInputValue("123"));
-    act(() => tradebox.setCollateralAddress(wrapped));
-    expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([native, ""]);
-
     act(() => {
       tradebox.setFromTokenAddress(wrapped);
       tradebox.setFromTokenInputValue("0.12");
+    });
+    await act(async () => {
+      view.rerender(
+        <MemoryRouter>
+          <NoSwapForm marketsInfoData={marketsWithoutRoute} />
+        </MemoryRouter>
+      );
+    });
+    expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([wrapped, "0.12"]);
+
+    await act(async () => {
+      view.rerender(
+        <MemoryRouter>
+          <NoSwapForm />
+        </MemoryRouter>
+      );
     });
     act(() => tradebox.setTradeMode(TradeMode.Limit));
     expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([wrapped, "0.12"]);
@@ -263,6 +294,34 @@ describe("useTradeboxState network isolation", () => {
       expect(tradebox.leverageOption).toBe(10);
     }
   );
+
+  it("keeps a current-order slippage override until the saved default or network changes TRD-399", () => {
+    settingsState.savedAllowedSlippage = 55;
+    const view = renderTradebox(SOLANA_NETWORK_ID);
+    expect(tradebox.allowedSlippage).toBe(55);
+
+    act(() => tradebox.setAllowedSlippage(120));
+    expect(tradebox.allowedSlippage).toBe(120);
+
+    settingsState.savedAllowedSlippage = 75;
+    view.rerender(
+      <MemoryRouter>
+        <Harness networkId={SOLANA_NETWORK_ID} />
+      </MemoryRouter>
+    );
+    expect(tradebox.allowedSlippage).toBe(75);
+
+    act(() => tradebox.setAllowedSlippage(200));
+    expect(tradebox.allowedSlippage).toBe(200);
+
+    settingsState.savedAllowedSlippage = 80;
+    view.rerender(
+      <MemoryRouter>
+        <Harness networkId={ARBITRUM} />
+      </MemoryRouter>
+    );
+    expect(tradebox.allowedSlippage).toBe(80);
+  });
 });
 
 const LONG_TRADE_URL = ["/trade/long"];
