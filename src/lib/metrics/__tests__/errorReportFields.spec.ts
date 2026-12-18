@@ -55,6 +55,11 @@ describe("getErrorReportFields", () => {
     ["error", { errorMessage: `${MULTICALL} executeMulticall timeout` }, "rpc"],
     ["error", { errorMessage: "Your app has exceeded its compute units per second capacity." }, "rpc"],
     ["multicall.error", NEUTRAL, "rpc"],
+    [
+      "error",
+      { errorSource: "useFastMarketsInfoRequest", errorName: "MulticallBatchError", errorMessage: "Multicall failed" },
+      "rpc",
+    ],
     ["viemWsClient.error", NEUTRAL, "rpc"],
     ["error", { ...NEUTRAL, txErrorType: "RPC_ERROR" }, "rpc"],
     ["error", { errorName: "HttpRequestError", errorMessage: "Details: Failed to fetch" }, "rpc"],

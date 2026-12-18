@@ -4,10 +4,14 @@ import { ResponsiveOrderList } from "./ResponsiveOrderList";
 
 const GmsolOrderEditorFixture = lazy(() => import("domain/gmsol/orderActions/__tests__/GmsolOrderEditorFixture"));
 
-export function OrderEditorResponsiveStory({ storedTriggerUsd }: { storedTriggerUsd: number }) {
+export function OrderEditorResponsiveStory(props: {
+  storedTriggerUsd: number;
+  storedSizeUsd?: number;
+  positionLoaded?: boolean;
+}) {
   return (
     <Suspense fallback={null}>
-      <GmsolOrderEditorFixture storedTriggerUsd={storedTriggerUsd}>
+      <GmsolOrderEditorFixture {...props}>
         <ResponsiveOrderList />
       </GmsolOrderEditorFixture>
     </Suspense>

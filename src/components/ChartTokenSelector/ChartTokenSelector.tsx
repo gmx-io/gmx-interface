@@ -6,7 +6,6 @@ import type { Address } from "viem";
 
 import type { NetworkId } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
-import { getNetworkFeatures } from "config/features";
 import { PROMOTED_TOKENS_ORDER } from "config/promotedTokens";
 import type { SortDirection } from "context/SorterContext/types";
 import {
@@ -218,7 +217,6 @@ type SortField =
 
 function MarketsList() {
   const { networkId } = useChainId();
-  const swapEnabled = getNetworkFeatures(networkId).swap;
   const chainId = useSelector(selectChainId);
   const perpTokens = useSelector(selectAvailablePerpChartTokens);
   const swapTokens = useSelector(selectAvailableSwapChartTokens);
@@ -236,7 +234,7 @@ function MarketsList() {
     favoriteTokens,
     toggleFavoriteToken,
   } = useTokensFavorites("chart-token-selector");
-  const mode = swapEnabled ? storedMode : "perp";
+  const mode = storedMode;
 
   const localizedSubCategoryLabels = useLocalizedMap(subCategoryTabLabels);
 
@@ -253,13 +251,13 @@ function MarketsList() {
   useEffect(() => {
     if (initialModeSyncRef.current) return;
     initialModeSyncRef.current = true;
-    setMode(swapEnabled && tradeFlags.isSwap ? "swap" : "perp");
+    setMode(tradeFlags.isSwap ? "swap" : "perp");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const isSwap = mode === "swap";
   const options = isSwap ? swapTokens : perpTokens;
-  const otherModeOptions = swapEnabled ? (isSwap ? perpTokens : swapTokens) : undefined;
+  const otherModeOptions = isSwap ? perpTokens : swapTokens;
   const availableChartTokenAddresses = useMemo(() => options.map((token) => token.address as Address), [options]);
 
   const recentlyListedCount = useMemo(() => {
@@ -463,7 +461,7 @@ function MarketsList() {
       <div className="flex flex-col">
         <ArbitrumRecommendation />
         <div className="mb-4 flex items-center gap-12 px-12 pt-12 max-md:flex-col max-md:gap-8">
-          {swapEnabled && <ModeTabs mode={mode} setMode={setMode} />}
+          <ModeTabs mode={mode} setMode={setMode} />
           <SearchInput
             className="w-full *:!text-body-medium"
             value={searchKeyword}

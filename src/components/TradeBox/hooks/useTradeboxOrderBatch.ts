@@ -8,7 +8,10 @@ import {
   selectTradeboxSelectedPositionKey,
   selectTradeboxTradeFlags,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
-import { selectTradeboxPrimaryOrder } from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
+import {
+  selectTradeboxIsGmsol,
+  selectTradeboxPrimaryOrder,
+} from "context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { OrderBatch } from "domain/synthetics/orders/orderBatch";
 import { buildTradeboxGmsolBatch, buildTradeboxOrderBatch } from "domain/synthetics/orders/tradeboxOrderBatch";
@@ -44,9 +47,20 @@ export function useTradeboxOrderBatch({
   const collateralAddress = useSelector(selectTradeboxCollateralTokenAddress);
   const { isIncrease, isLong, isLimit, isSwap } = useSelector(selectTradeboxTradeFlags);
   const userReferralInfo = useSelector(selectUserReferralInfo);
+  const isGmsol = useSelector(selectTradeboxIsGmsol);
 
   return useMemo(() => {
     if (!primary) return undefined;
+
+    if (isGmsol && isSwap) {
+      // A Solana swap, wrap or unwrap is one standalone order with no position and no TP/SL.
+      return buildTradeboxOrderBatch({
+        primary: primary.params,
+        positionKey: undefined,
+        sidecars: { createOrderParams: [], updateOrderParams: [], cancelOrderParams: [] },
+        evmTxnParams: undefined,
+      });
+    }
 
     if (marketInfo?.tradeMath === "gmsol") {
       return buildTradeboxGmsolBatch({
@@ -74,17 +88,6 @@ export function useTradeboxOrderBatch({
       (entry): entry is SidecarSlTpOrderEntryValid | SidecarLimitOrderEntryValid =>
         entry.txnType === "update" && (entry.decreaseAmounts !== undefined || entry.increaseAmounts !== undefined)
     );
-    const getPayloadSizeDeltaUsd = (entry: (typeof createSltpEntries)[number] | (typeof updateSltpEntries)[number]) => {
-      const amounts = entry.increaseAmounts || entry.decreaseAmounts;
-      const isFullClose = Boolean(entry.decreaseAmounts) && entry.percentage?.value === MAX_PERCENTAGE;
-
-      if (!amounts) {
-        return 0n;
-      }
-
-      return getPositionCloseSizeDeltaUsdForPayload(amounts.sizeDeltaUsd ?? 0n, isFullClose);
-    };
-
     const hasSidecarInputs = marketInfo !== undefined && account !== undefined && collateralAddress !== undefined;
     const createOrderParams = hasSidecarInputs
       ? buildTpSlCreateParams({
@@ -102,7 +105,10 @@ export function useTradeboxOrderBatch({
               amounts: entry.decreaseAmounts,
               executionFeeAmount: fee?.amount ?? 0n,
               executionGasLimit: fee?.gasLimit,
-              sizeDeltaUsd: getPayloadSizeDeltaUsd(entry),
+              sizeDeltaUsd: getPositionCloseSizeDeltaUsdForPayload(
+                entry.decreaseAmounts.sizeDeltaUsd,
+                entry.percentage?.value === MAX_PERCENTAGE
+              ),
             };
           }),
           userReferralCode: userReferralInfo?.referralCodeForTxn,
@@ -118,7 +124,7 @@ export function useTradeboxOrderBatch({
             indexTokenAddress: marketInfo.indexTokenAddress,
             orderKey: order.key,
             orderType: order.orderType,
-            sizeDeltaUsd: getPayloadSizeDeltaUsd(entry),
+            sizeDeltaUsd: order.sizeDeltaUsd,
             triggerPrice: amounts.triggerPrice ?? 0n,
             acceptablePrice: amounts.acceptablePrice ?? 0n,
             minOutputAmount: 0n,
@@ -157,6 +163,7 @@ export function useTradeboxOrderBatch({
     primary,
     positionKey,
     isLimit,
+    isGmsol,
     isSwap,
     isTpSlEnabled,
     sidecarEntries,

@@ -12,17 +12,45 @@ export type UploadedImageInfo = {
   id: string;
 };
 
-export function getShareURL(imageId: string, ref?: string): string {
+export type ShareImageSize = { canvasWidth: number; canvasHeight: number; pixelRatio?: number };
+
+/** What the share service forwards to the Wrapped page: the shared card, the dare score and the sharer's type */
+export type WrappedShareLinkParams = { card?: string; score?: string; type?: string };
+
+/** Marks a visit that came from a link shared from Wrapped; the app stores it like any other utm_source */
+export const WRAPPED_UTM_SOURCE = "wrapped2026";
+
+export function getShareURL(
+  imageId: string,
+  ref?: string,
+  page?: "wrapped",
+  wrappedParams?: WrappedShareLinkParams
+): string {
   let url = `${SHARE_URL}?id=${imageId}`;
   if (ref) {
     url += `&ref=${ref}`;
   }
+  if (page) {
+    url += `&page=${page}`;
+  }
+  if (page === "wrapped") {
+    url += `&utm_source=${WRAPPED_UTM_SOURCE}`;
+    for (const key of ["card", "score", "type"] as const) {
+      const value = wrappedParams?.[key];
+      if (value) {
+        url += `&${key}=${encodeURIComponent(value)}`;
+      }
+    }
+  }
   return url;
 }
 
-export async function uploadElementAsShareImage(element: HTMLElement): Promise<UploadedImageInfo> {
+export async function uploadElementAsShareImage(
+  element: HTMLElement,
+  size: ShareImageSize = UPLOAD_IMAGE_OPTIONS
+): Promise<UploadedImageInfo> {
   try {
-    const blob = await renderElementToBlob(element, UPLOAD_IMAGE_OPTIONS);
+    const blob = await renderElementToBlob(element, { ...UPLOAD_IMAGE_OPTIONS, ...size });
 
     const res = await fetch(UPLOAD_URL, {
       method: "POST",

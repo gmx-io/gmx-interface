@@ -25,7 +25,7 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   useSelector: () => undefined,
 }));
 vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: SOLANA_NETWORK_ID }) }));
-vi.mock("lib/indexers", () => ({ getSubsquidGraphClient: () => undefined }));
+vi.mock("lib/indexers", () => ({ getEvmEnvioGraphClient: () => undefined }));
 vi.mock("domain/gmsol/tradeHistory/fetchGmsolTradeActions", () => ({ fetchGmsolTradeActions: fetchPage }));
 
 const SWR_TEST_CONFIG = { provider: () => new Map(), shouldRetryOnError: false, revalidateOnFocus: false };

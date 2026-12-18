@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, ARBITRUM_SEPOLIA, AVALANCHE_FUJI } from "config/chains";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
@@ -238,6 +238,31 @@ describe("order editor receive mode PRO-4070", () => {
   ] as const)("retains EVM's full-close receive-token readiness with keeper flag %s", (keeperFlag, waiting) => {
     const state = makeState({ mode: NoSwap, noPosition: true, orderSize: FULL, size: 0, keeperFlag });
     expect(selectOrderEditorIsWaitingForPosition(state)).toBe(waiting);
+  });
+
+  it("allows Max alone to convert an exact-size fixed stop to full close TRD-306", () => {
+    const fixed = makeState({ chainId: ARBITRUM, mode: NoSwap, ...SL, size: 2000 });
+    const max = makeState({ chainId: ARBITRUM, mode: NoSwap, ...SL, size: 2000 });
+    max.orderEditor.closeSizeInputState = { value: { kind: "percentage", percent: 100 }, onChange: vi.fn() };
+    const getBatch = makeSelectOrderEditorOrderBatch(expandDecimals(2000, 30), true, true, undefined);
+    expect(selectOrderEditorPositionOrderError(fixed)).toEqual(noChange);
+    expect(selectOrderEditorPositionOrderError(max)).toBeUndefined();
+    expect(getBatch(fixed)?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(
+      expandDecimals(2000, 30)
+    );
+    expect(getBatch(max)?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(FULL);
+  });
+
+  it("keeps a fixed stop when the position shrinks to less than $1 above it during editing TRD-306", () => {
+    const size = expandDecimals(19995, 29);
+    const state = makeState({ chainId: ARBITRUM, mode: NoSwap, ...SL, size: 1999.5, orderSize: size });
+    expect(selectOrderEditorPositionOrderError(state)).toEqual(noChange);
+
+    const edited = { ...state, orderEditor: { ...state.orderEditor, triggerPriceInputValue: "1850" } };
+    expect(selectOrderEditorPositionOrderError(edited)).toBeUndefined();
+    const batch = makeSelectOrderEditorOrderBatch(size, true, true, undefined)(edited);
+    expect(batch?.updateOrderParams[0].triggerPrice).toBe(expandDecimals(1850, 30));
+    expect(batch?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(size);
   });
 
   it("encodes the edited EVM trigger with the stored size, payout, time and fee top-up", () => {

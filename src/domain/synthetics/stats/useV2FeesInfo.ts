@@ -3,18 +3,18 @@ import useSWR from "swr";
 
 import { getCurrentEpochStartedTimestamp } from "domain/stats";
 import { getWeekAgoTimestamp } from "domain/stats/getWeekAgoTimestamp";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { CONFIG_UPDATE_INTERVAL } from "lib/timeConstants";
 import { PositionFeesInfoWithPeriod, SwapFeesInfoWithPeriod } from "sdk/codegen/subsquid";
 
 const totalFeeQuery = gql`
-  query totalFeesInfo {
-    position: positionFeesInfoWithPeriodById(id: "total") {
+  query totalFeesInfo($chainId: Int!) {
+    position: PositionFeesInfoWithPeriod_by_pk(id: "total", chainId: $chainId) {
       totalBorrowingFeeUsd
       totalPositionFeeUsd
       totalLiquidationFeeUsd
     }
-    swap: swapFeesInfoWithPeriodById(id: "total") {
+    swap: SwapFeesInfoWithPeriod_by_pk(id: "total", chainId: $chainId) {
       totalFeeReceiverUsd
       totalFeeUsdForPool
     }
@@ -22,10 +22,10 @@ const totalFeeQuery = gql`
 `;
 
 const weeklyFeeQuery = gql`
-  query weeklyFeesInfo($weekAgoTimestamp: Int!) {
-    position: positionFeesInfoWithPeriods(
-      where: { timestamp_gte: $weekAgoTimestamp, period_eq: "1d" }
-      orderBy: timestamp_ASC
+  query weeklyFeesInfo($chainId: Int!, $weekAgoTimestamp: Int!) {
+    position: PositionFeesInfoWithPeriod(
+      where: { chainId: { _eq: $chainId }, timestamp: { _gte: $weekAgoTimestamp }, period: { _eq: "1d" } }
+      order_by: { timestamp: asc }
       limit: 1000
     ) {
       timestamp
@@ -34,9 +34,9 @@ const weeklyFeeQuery = gql`
       totalLiquidationFeeUsd
     }
 
-    swap: swapFeesInfoWithPeriods(
-      where: { timestamp_gte: $weekAgoTimestamp, period_eq: "1d" }
-      orderBy: timestamp_ASC
+    swap: SwapFeesInfoWithPeriod(
+      where: { chainId: { _eq: $chainId }, timestamp: { _gte: $weekAgoTimestamp }, period: { _eq: "1d" } }
+      order_by: { timestamp: asc }
       limit: 1000
     ) {
       timestamp
@@ -125,7 +125,7 @@ function getSumFees(fees: WeeklyFeesInfo, epochStartedTimestamp: number) {
 export default function useV2FeesInfo(chainId: number) {
   async function fetcher() {
     try {
-      const client = getSubsquidGraphClient(chainId);
+      const client = getEvmEnvioGraphClient(chainId);
       const epochStartedTimestamp = getCurrentEpochStartedTimestamp();
       const weekAgoTimestamp = getWeekAgoTimestamp();
 
@@ -133,12 +133,14 @@ export default function useV2FeesInfo(chainId: number) {
         client!.query<WeeklyFeesInfo>({
           query: weeklyFeeQuery,
           variables: {
+            chainId,
             weekAgoTimestamp,
           },
           fetchPolicy: "no-cache",
         }),
         client!.query({
           query: totalFeeQuery,
+          variables: { chainId },
           fetchPolicy: "no-cache",
         }),
       ]);

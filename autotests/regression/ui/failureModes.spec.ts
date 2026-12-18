@@ -2,7 +2,7 @@ import { expect, type BrowserContext, type Request } from "@playwright/test";
 
 import { test } from "../fixtures/browser";
 
-const DATA_HOSTS = /(^|\.)(gmxapi\.io|gmxinfra2?\.io|squids\.live)$/;
+const DATA_HOSTS = /(^|\.)(gmxapi\.io|gmxinfra2?\.io|hyperindex\.xyz)$/;
 
 function isRpc(request: Request) {
   return request.method() === "POST" && /"jsonrpc"/.test(request.postData() ?? "");

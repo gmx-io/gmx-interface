@@ -28,7 +28,7 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
 vi.mock("domain/gmsol/tradeHistory/fetchGmsolTradeActions", () => ({ fetchGmsolTradeActions: fetchPage }));
 vi.mock("domain/synthetics/positions/usePositionsConstants", () => ({ usePositionsConstantsRequest: () => ({}) }));
 vi.mock("lib/chains", () => ({ useChainId: () => ({ networkId: SOLANA_NETWORK_ID }) }));
-vi.mock("lib/indexers", () => ({ getSubsquidGraphClient: () => undefined }));
+vi.mock("lib/indexers", () => ({ getEvmEnvioGraphClient: () => undefined }));
 vi.mock("lib/useBreakpoints", () => ({ useBreakpoints: () => ({}) }));
 vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () => ({ isRestoring: false }) }));
 vi.mock("components/TableMarketFilter/MarketFilterLongShort", () => ({ MarketFilterLongShort: () => null }));
