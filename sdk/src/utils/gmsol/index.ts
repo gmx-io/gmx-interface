@@ -7,6 +7,20 @@ import { GMSOL_PRECISION_SCALE } from "./constants";
 export { GMSOL_PRECISION, GMSOL_PRECISION_SCALE } from "./constants";
 export { getGmsolOrderFeeDiscountFactor } from "./fees";
 export {
+  GMSOL_STAKE_APY_BUCKETS,
+  GMSOL_STAKE_SECONDS_PER_WEEK,
+  GMSOL_STAKE_SECONDS_PER_YEAR,
+  getGmsolCumulativeInvCostFactorNow,
+  getGmsolCurrentBucketApr20,
+  getGmsolEstimatedTradingGtReward,
+  getGmsolFactorPercent,
+  getGmsolMintingPriceUsd30,
+  getGmsolStakingPositionMetrics,
+  getGmsolTimeWeightedApr20,
+  type GmsolStakeControllerCutoff,
+  type GmsolStoreGtAccrualState,
+} from "./gtMath";
+export {
   getGmsolBorrowingFactorPerSecond,
   getGmsolMarketStatus,
   getGmsolNextFunding,

@@ -178,7 +178,7 @@ export function validateGmsolWalletTransaction({
 }: {
   originalBytes: Uint8Array;
   signedBytes: Uint8Array;
-  plan: GmsolTransactionPlan;
+  plan: Pick<GmsolTransactionPlan, "owner" | "lookupTables" | "recentBlockhash" | "lastValidBlockHeight">;
 }) {
   const original = decodeGmsolTransaction(originalBytes, plan);
   const signed = decodeGmsolTransaction(signedBytes, plan);
