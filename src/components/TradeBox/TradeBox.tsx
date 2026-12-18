@@ -1451,7 +1451,13 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             onChange={onSelectTradeMode}
             qa="trade-mode"
             className="w-full px-12"
-            rightContent={<TradeInfoIcon tradeType={tradeType} tradePlace="tradebox" />}
+            rightContent={
+              <TradeInfoIcon
+                tradeType={tradeType}
+                tradePlace="tradebox"
+                isTwapAvailable={isTwapModeAvailable}
+              />
+            }
             regularOptionClassname="!px-0"
             tabsWrapperClassName="gap-12"
           />

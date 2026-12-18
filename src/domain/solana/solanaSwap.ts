@@ -1,7 +1,27 @@
 import { useEffect, useMemo } from "react";
 
 import { formatAmountFree } from "lib/numbers";
+import type { SwapRouting } from "sdk/utils/swap/types";
 import type { TokenData } from "sdk/utils/tokens/types";
+
+/**
+ * Keeps only Solana tokens that can participate in a swap or SOL<->WSOL wrap/unwrap.
+ * Single-token collateral pools (e.g. USDT-USDT) have no edge to another token and Solana has no external aggregator.
+ */
+export function filterSolanaSwapTokens(swapTokens: TokenData[], swapRouting: SwapRouting | undefined): TokenData[] {
+  if (!swapRouting) {
+    return swapTokens;
+  }
+
+  return swapTokens.filter((token) => {
+    if (token.isNative || token.isWrapped) {
+      return true;
+    }
+
+    const neighbors = swapRouting.graph[token.address];
+    return neighbors !== undefined && Object.keys(neighbors).some((neighbor) => neighbor !== token.address);
+  });
+}
 
 /**
  * Paying WSOL on Solana only unwraps it: closing the wallet's WSOL account returns every lamport,
