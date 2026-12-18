@@ -58,10 +58,10 @@ const variantBorderClass: Record<AnnouncementVariant, string> = {
 };
 
 const variantAccentTextClass: Record<AnnouncementVariant, string> = {
-  info: "text-blue-300",
+  info: "text-blue-text",
   warning: "text-yellow-text",
-  error: "text-red-100",
-  success: "text-green-300",
+  error: "text-red-text",
+  success: "text-green-text",
 };
 
 const variantDotActiveClass: Record<AnnouncementVariant, string> = {
@@ -141,7 +141,7 @@ export function AnnouncementBanner({
       </div>
 
       <div className="flex flex-col gap-4 p-12">
-        <div className="text-body-medium leading-[1.3] text-typography-primary [&_a:hover]:!underline [&_a]:!text-blue-300 [&_a]:!no-underline">
+        <div className="text-body-medium leading-[1.3] text-typography-primary [&_a:hover]:!underline [&_a]:!text-blue-text [&_a]:!no-underline">
           {children}
         </div>
 

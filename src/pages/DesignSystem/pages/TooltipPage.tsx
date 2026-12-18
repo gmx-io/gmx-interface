@@ -252,7 +252,7 @@ const BEFORE_WALLET = (
         <div key={paragraph}>{paragraph}</div>
       ))}
     </div>
-    <ExternalLink href={DOCS_URL} variant="icon-arrow" className="font-medium text-blue-300">
+    <ExternalLink href={DOCS_URL} variant="icon-arrow" className="font-medium text-blue-text">
       Read more
     </ExternalLink>
   </div>

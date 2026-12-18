@@ -31,7 +31,7 @@ export function BannerTest() {
         <Section title="Inline span + text">
           <AlertInfoCard onClose={noop}>
             <Trans>
-              <span className="cursor-pointer font-medium text-blue-300 underline">Switch to TBTC-TBTC pool</span> for
+              <span className="cursor-pointer font-medium text-blue-text underline">Switch to TBTC-TBTC pool</span> for
               potentially lower price impact
             </Trans>
           </AlertInfoCard>
@@ -77,10 +77,10 @@ export function BannerTest() {
         <Section title="Stacked spans">
           <ColorfulBanner color="blue" icon={AlertIcon} onClose={noop}>
             <div className="flex flex-col gap-4">
-              <span className="font-medium text-blue-300">
+              <span className="font-medium text-blue-text">
                 <Trans>Skip creating a referral code?</Trans>
               </span>
-              <span className="text-blue-100">
+              <span className="text-blue-text dark:text-blue-100">
                 <Trans>Earn rewards by sharing your referral code</Trans>
               </span>
             </div>
@@ -172,7 +172,7 @@ export function BannerTest() {
           <ColorfulBanner color="blue" icon={InfoIcon} onClose={noop}>
             <div className="flex flex-col gap-8">
               <span>
-                <span className="cursor-pointer font-medium text-blue-300">
+                <span className="cursor-pointer font-medium text-blue-text">
                   <Trans>Use a TWAP order</Trans>
                 </span>{" "}
                 <Trans>for lower net price impact</Trans>
@@ -219,14 +219,14 @@ export function BannerTest() {
         </Section>
 
         <Section title="Error messages">
-          <ColorfulBanner color="red" className="text-red-100">
+          <ColorfulBanner color="red">
             <Trans>
               GM bought successfully, but bridge to Base failed. Your funds are safe in your GMX Account. Retry the
               bridge or go to the ETH/USD pool to withdraw your GM tokens.
             </Trans>
           </ColorfulBanner>
 
-          <ColorfulBanner color="red" className="text-red-100">
+          <ColorfulBanner color="red">
             <Trans>Buy GM failed</Trans>
           </ColorfulBanner>
         </Section>

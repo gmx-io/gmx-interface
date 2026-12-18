@@ -265,21 +265,21 @@ function ToastContent({ chainId, task, finishedState, finishedError, closeToast 
             onClick={() => setIsOpen(!isOpen)}
             className="group"
             label={
-              <div className="flex items-center gap-4 group-gmx-hover:text-blue-300">
+              <div className="flex items-center gap-4 group-gmx-hover:text-blue-text">
                 {isOpen ? (
                   <>
                     <Trans>Fewer details</Trans>
-                    <ChevronUpIcon className="w-16 text-typography-secondary group-gmx-hover:text-blue-300" />
+                    <ChevronUpIcon className="w-16 text-typography-secondary group-gmx-hover:text-blue-text" />
                   </>
                 ) : (
                   <>
                     <Trans>More details</Trans>
-                    <ChevronDownIcon className="w-16 text-typography-secondary group-gmx-hover:text-blue-300" />
+                    <ChevronDownIcon className="w-16 text-typography-secondary group-gmx-hover:text-blue-text" />
                   </>
                 )}
               </div>
             }
-            valueClassName="text-typography-secondary group-gmx-hover:text-blue-300"
+            valueClassName="text-typography-secondary group-gmx-hover:text-blue-text"
             value={isOpen ? null : task.finishTimestamp ? elapsedTime : <Trans>Estimated time: ~5 min</Trans>}
           />
           <AnimatePresence>
@@ -423,7 +423,7 @@ function ToastContent({ chainId, task, finishedState, finishedError, closeToast 
                         />
                       </>
                     )}
-                    <ColorfulBanner color="red" className="text-red-100">
+                    <ColorfulBanner color="red">
                       {finishedError instanceof MultichainTransferProgress.errors.BridgeInFailed && (
                         <>
                           {task.operation === Operation.Deposit ? (

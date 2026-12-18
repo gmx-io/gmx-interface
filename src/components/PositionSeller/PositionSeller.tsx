@@ -1301,7 +1301,7 @@ function PositionSellerForm() {
                     <div className="flex flex-col gap-8">
                       <span>
                         <span
-                          className="cursor-pointer font-medium text-blue-300"
+                          className="cursor-pointer font-medium text-blue-text"
                           onClick={() => {
                             handleSetOrderOption(OrderOption.Twap);
                           }}

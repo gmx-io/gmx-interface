@@ -45,7 +45,7 @@ export function DocsSection({
     >
       <div className="flex items-center gap-12 border-b border-fill-surfaceElevated p-24 max-md:p-16">
         {Icon && (
-          <span className="flex size-32 shrink-0 items-center justify-center rounded-8 bg-blue-400/10 text-blue-400 dark:bg-blue-300/10 dark:text-blue-300">
+          <span className="flex size-32 shrink-0 items-center justify-center rounded-8 bg-blue-400/10 text-blue-text dark:bg-blue-300/10">
             <Icon className="size-18" />
           </span>
         )}

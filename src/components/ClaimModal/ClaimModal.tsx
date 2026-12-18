@@ -600,7 +600,7 @@ function ClaimModalComponent(p: {
             handle={
               <DeltaUsdValue
                 deltaUsd={totalFundingUsd}
-                className={isMarketInsufficient ? "text-yellow-500" : undefined}
+                className={isMarketInsufficient ? "text-warning-text" : undefined}
               />
             }
             renderContent={() => (
@@ -612,7 +612,7 @@ function ClaimModalComponent(p: {
                 </TooltipText>
                 {isMarketInsufficient && (
                   <TooltipText>
-                    <span className="text-yellow-500">
+                    <span className="text-warning-text">
                       <Trans>Insufficient pool balance to claim this funding fee</Trans>
                     </span>
                   </TooltipText>

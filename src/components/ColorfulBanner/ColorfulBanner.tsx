@@ -10,9 +10,9 @@ const colorSchemas = {
   green: {
     border: "border-l-green-700",
     bg: "bg-green-600",
-    icon: "text-green-600",
-    linkText: "text-green-600",
-    accent: "[--colorful-banner-accent-color:var(--color-green-600)]",
+    icon: "text-green-text",
+    linkText: "text-green-text",
+    accent: "[--colorful-banner-accent-color:var(--color-green-text)]",
   },
   red: {
     border: "border-l-red-500",
@@ -23,10 +23,10 @@ const colorSchemas = {
   },
   blue: {
     border: "border-l-blue-300",
-    icon: "text-blue-300",
-    linkText: "text-blue-300",
+    icon: "text-blue-text",
+    linkText: "text-blue-text",
     bg: "bg-blue-300 bg-opacity-20",
-    accent: "[--colorful-banner-accent-color:var(--color-blue-300)]",
+    accent: "[--colorful-banner-accent-color:var(--color-blue-text)]",
   },
   yellow: {
     border: "border-l-yellow-300",

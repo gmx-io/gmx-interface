@@ -278,7 +278,7 @@ export default function TokenSelector(props: Props) {
       </SlideModal>
       <div
         data-qa={qa}
-        className="group/hoverable group flex cursor-pointer items-center gap-5 whitespace-nowrap hover:text-blue-300"
+        className="group/hoverable group flex cursor-pointer items-center gap-5 whitespace-nowrap hover:text-blue-text"
         onClick={() => setIsModalVisible(true)}
       >
         {selectedTokenLabel || (
@@ -289,7 +289,7 @@ export default function TokenSelector(props: Props) {
             {showTokenName ? tokenInfo.name : tokenInfo.symbol}
           </span>
         )}
-        <ChevronDownIcon className="w-16 text-typography-secondary group-hover:text-blue-300" />
+        <ChevronDownIcon className="w-16 text-typography-secondary group-hover:text-blue-text" />
       </div>
     </div>
   );

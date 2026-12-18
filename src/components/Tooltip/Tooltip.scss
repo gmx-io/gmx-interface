@@ -506,7 +506,7 @@ $shadow-shape-bottom: shadow-shape(100%, calc(100% + #{$pointer-box-height}));
   text-decoration: underline;
 
   &:hover {
-    color: var(--color-blue-300);
+    color: var(--color-blue-text);
   }
 }
 

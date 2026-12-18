@@ -218,7 +218,7 @@ export function MarketGraphs({
               isLoading={isValueLoading}
               label={graphTitleLabelMap[marketGraphType]}
               valueClassName={cx("normal-nums", {
-                "text-green-300": !chart.hiddenState && marketGraphType === "performance" && performance[address] > 0n,
+                "text-green-text": !chart.hiddenState && marketGraphType === "performance" && performance[address] > 0n,
               })}
             />
             {!isMobile ? <div className="ml-auto">{poolsTabs}</div> : null}

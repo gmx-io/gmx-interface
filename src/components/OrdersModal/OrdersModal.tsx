@@ -118,6 +118,7 @@ export function OrdersModal({
     () => (position ? getEstimatedLiquidationTimeInHours(position, minCollateralUsd) : undefined),
     [position, minCollateralUsd]
   );
+  const isLiquidationWithinDay = Boolean(estimatedLiquidationHours && estimatedLiquidationHours < 24);
   const userReferralInfo = useSelector(selectUserReferralInfo);
   const proDiscountFactor = useSelector(selectProDiscountFactor);
   const showOffHoursWarning = useMemo(
@@ -301,9 +302,9 @@ export function OrdersModal({
                 visualMultiplier={position.indexToken.visualMultiplier}
                 className={cx("text-body-medium numbers", {
                   "text-warning-text":
-                    (estimatedLiquidationHours && estimatedLiquidationHours < 24 * 7) ||
-                    (showOffHoursWarning && !(estimatedLiquidationHours && estimatedLiquidationHours < 24)),
-                  "text-error-red": estimatedLiquidationHours && estimatedLiquidationHours < 24,
+                    !isLiquidationWithinDay &&
+                    ((estimatedLiquidationHours && estimatedLiquidationHours < 24 * 7) || showOffHoursWarning),
+                  "text-red-text": isLiquidationWithinDay,
                 })}
               />
             </div>

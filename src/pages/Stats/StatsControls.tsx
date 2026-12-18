@@ -251,7 +251,10 @@ export function TextButton({ children, onClick }: { children: ReactNode; onClick
   return (
     <button
       type="button"
-      className={cx("text-body-small rounded-4 px-8 font-medium text-blue-300 hover:text-blue-100", FOCUS_RING)}
+      className={cx(
+        "text-body-small rounded-4 px-8 font-medium text-blue-text hover:text-blue-700 dark:hover:text-blue-100",
+        FOCUS_RING
+      )}
       onClick={onClick}
     >
       {children}

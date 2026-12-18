@@ -147,7 +147,7 @@ function RouteOptionItem({
               </span>
             )}
             {isFastest && (
-              <span className="text-blue-300">
+              <span className="text-blue-text">
                 <Trans>Fastest</Trans>
               </span>
             )}

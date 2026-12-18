@@ -670,7 +670,7 @@ export function WrappedShareMenu({
         {isEvm && shouldShowSkipReferralCodeBanner && (
           <ColorfulBanner color="blue" icon={InfoIcon} onClose={closeCreateReferralCodeInfoMessage}>
             <div className="flex flex-col gap-4">
-              <span className="font-medium text-blue-300">
+              <span className="font-medium text-blue-text">
                 <Trans>Share without a code?</Trans>
               </span>
               <span className="text-blue-100">
@@ -680,9 +680,9 @@ export function WrappedShareMenu({
           </ColorfulBanner>
         )}
 
-        {uploadError && <p className="text-center text-[13px] text-red-400">{uploadError}</p>}
+        {uploadError && <p className="text-center text-[13px] text-red-text">{uploadError}</p>}
         {isEvm && isReferralCodeFailed && (
-          <p className="text-center text-[13px] text-red-400">
+          <p className="text-center text-[13px] text-red-text">
             <Trans>
               Couldn't load your referral code, so shared links won't include it. Reopen this window to try again.
             </Trans>

@@ -99,7 +99,7 @@ function BalanceAmount({ usd, onClick }: { usd: bigint | undefined; onClick: () 
 }
 
 const WALLET_ICON_BUTTON_BLUE =
-  "flex size-28 -m-4 items-center justify-center rounded-8 text-blue-400 gmx-hover:bg-blue-400/20 dark:text-blue-300 dark:gmx-hover:bg-blue-300/20";
+  "flex size-28 -m-4 items-center justify-center rounded-8 text-blue-text gmx-hover:bg-blue-400/20 dark:gmx-hover:bg-blue-300/20";
 const WALLET_ICON_BUTTON_GRAY =
   "flex size-28 -m-4 items-center justify-center rounded-8 text-typography-secondary gmx-hover:bg-fill-surfaceHover gmx-hover:text-typography-primary";
 
@@ -292,7 +292,7 @@ function ConnectedToSourceChainBanner({
               <span
                 role="button"
                 tabIndex={0}
-                className="cursor-pointer font-medium text-blue-300 underline decoration-dotted"
+                className="cursor-pointer font-medium text-blue-text underline decoration-dotted"
                 onClick={handleSwitch}
               >
                 switch to {settlementChainName}

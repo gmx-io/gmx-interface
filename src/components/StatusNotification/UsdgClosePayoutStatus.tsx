@@ -94,7 +94,7 @@ export function UsdgClosePayoutStatus({
       </div>
       {convertToToken && (
         <Link
-          className="text-blue-300 underline"
+          className="text-blue-text underline"
           to={`/trade/swap?mode=market&from=${receivedToken.symbol}&to=${convertToToken.symbol}&amount=${formatAmountFree(
             payout.receivedAmount,
             receivedToken.decimals

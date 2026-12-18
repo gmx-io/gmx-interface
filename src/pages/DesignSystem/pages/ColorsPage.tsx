@@ -86,6 +86,9 @@ export function ColorsExamples() {
     <div className="flex flex-col gap-16">
       <DocsSection section={SECTIONS.text} flush>
         <DocsCards>
+          <DocsCard label="blue-text">
+            <span className="text-body-large font-medium text-blue-text">Read more</span>
+          </DocsCard>
           <DocsCard label="green-text">
             <span className="text-body-large inline-flex items-center gap-4 font-medium text-green-text">
               <CheckIcon className="size-16" />
@@ -141,8 +144,12 @@ export function ColorsExamples() {
 
 const TEXT_RULES: DocsRule[] = [
   [
+    "blue-text",
+    "Links, selected filters and labels, info text, and the icons next to that text. Blue fills, borders and focus rings keep blue-300.",
+  ],
+  [
     "green-text · red-text",
-    "Gains and losses, success and error text, and the icons next to that text. Fills, borders, bars and chart lines keep green-500 and red-500.",
+    "Gains and losses, success and error text, toast and banner messages, and the icons next to that text. Fills, borders, bars and chart lines keep green-500 and red-500.",
   ],
   [
     "warning-text",
@@ -155,13 +162,14 @@ const TEXT_RULES: DocsRule[] = [
   ],
   [
     "Not for text",
-    "green-500, red-500 and yellow-300 are for fills, borders and charts. The favorite star stays yellow-300.",
+    "blue-100, blue-300, green-100, green-300, green-500, red-100, red-400, red-500, yellow-300 and yellow-500 are for fills, borders and charts. The favorite star stays yellow-300.",
   ],
 ];
 
 const CONTRAST_ROWS: [string, string, string][] = [
-  ["green-text", "5.04:1 on panels", "4.48:1 on the page, 4.46:1 on highlighted rows"],
-  ["red-text", "5.03:1 on panels", "4.47:1 on the page, 4.45:1 on highlighted rows"],
+  ["blue-text", "6.21:1 on panels", "5.51:1 on the page, 5.08:1 on a blue tint"],
+  ["green-text", "5.91:1 on panels", "5.24:1 on the page, 5.67:1 in a success toast, 4.65:1 on a green pill"],
+  ["red-text", "6.18:1 on panels", "5.49:1 on the page, 5.14:1 in an error toast, 4.59:1 on a red pill"],
   ["warning-text", "4.03:1 on panels", "3.80:1 in the Execution details box, 3.44:1 as an icon in a yellow box"],
   ["yellow-text", "5.95:1 on the yellow tint", "4.83:1 on the closed-market sign"],
   ["button-secondaryText", "4.74:1 on the gray button", ""],
@@ -188,9 +196,9 @@ export function ColorsGuidelines() {
             ])}
           />
           <div className="text-body-medium text-typography-secondary">
-            Small text aims for 4.5:1 and icons for 3:1. green-text and red-text are just under 4.5:1 on the page
-            background and on highlighted rows. warning-text stays at 4.03:1 on panels by choice, to keep it orange.
-            Dark mode values are the same as before.
+            Small text aims for 4.5:1 and icons for 3:1. Every text color reaches 4.5:1 in light mode, except
+            warning-text, which stays at 4.03:1 on panels by choice, to keep it orange. The dark mode values of these
+            tokens are the same as before.
           </div>
         </div>
       </DocsSection>
@@ -199,6 +207,7 @@ export function ColorsGuidelines() {
 }
 
 const USAGE_CODE = `// Text colors are Tailwind classes
+<a className="text-blue-text">Read more</a>
 <span className="text-green-text">+$1,240.50</span>
 <span className="text-red-text">-$312.08</span>
 <span className="text-warning-text">Price impact is high</span>
@@ -214,7 +223,7 @@ const USAGE_CODE = `// Text colors are Tailwind classes
   color: var(--color-warning-text);
 }`;
 
-const TEXT_TOKENS = ["green-text", "red-text", "warning-text", "yellow-text", "button-secondaryText"];
+const TEXT_TOKENS = ["blue-text", "green-text", "red-text", "warning-text", "yellow-text", "button-secondaryText"];
 const FLAT = PALETTE.flatMap((group) => group.colors);
 
 function TokensTable() {
@@ -270,13 +279,17 @@ const CHANGELOG: DocsChangelogEntry[] = [
     id: "colors-v1-0",
     title: "v1.0 · Light mode text contrast",
     icon: CalendarIcon,
-    date: "Dec 17, 2026",
+    date: "Dec 18, 2026",
     changes: [
-      "New green-text and red-text for text and the icons next to it: 5.0:1 on panels in light mode (green was 3.8:1, red 4.2:1).",
+      "New blue-text for links, selected labels and info text: 6.2:1 on panels in light mode (was 3.1:1).",
+      "New green-text and red-text for text and the icons next to it: 5.9:1 and 6.2:1 on panels, 4.6:1 or more on the page, rows and tints (green was 3.8:1, red 4.2:1).",
+      "Error and success toast messages use red-text and green-text: 5.1:1 and 5.7:1 (were 3.5:1 and 3.6:1). In dark mode they turn the standard red and green instead of the soft pink and mint. Red and green banner icons and links use them too, and the Contact support link in error toasts underlines on hover.",
+      "Bright accents used as text (blue-100, green-300, red-400, yellow-500) move to blue-text, green-text, red-text and warning-text. They were 1.4:1 to 2.8:1.",
       "New warning-text for warning text on plain surfaces: orange in light mode, 4.0:1 on panels (yellow was 2.2:1).",
       "Values in yellow warning boxes use yellow-text (6.0:1). The warning icon in those boxes is warning-text (3.4:1).",
       "The gray button label has its own color, button-secondaryText: 4.7:1 on the gray button (was 3.8:1).",
-      "Dark mode, fills, borders and chart colors don't change.",
+      "The liquidation price in the Orders pop-up turns red under 24 hours, as intended. A missing class kept it orange.",
+      "Fills, borders and chart colors don't change. In dark mode only the toast messages, the support link hover and the green, red and gold accents change.",
     ],
   },
 ];
@@ -284,11 +297,17 @@ const CHANGELOG: DocsChangelogEntry[] = [
 // Light-mode values only: the change is in light mode. Old and new both come from src/config/colors.ts.
 const LIGHT_PANEL_STYLE: CSSProperties = { background: colors.slate[900].light };
 
-function lightText(color: string, isButton = false): CSSProperties {
-  return { color, background: isButton ? colors.button.secondary.light : undefined };
+function lightText(color: string, background?: string): CSSProperties {
+  return { color, background };
 }
 
 const BEFORE_AFTER: { label: string; before: CSSProperties; after: CSSProperties; sample: ReactNode }[] = [
+  {
+    label: "Link",
+    before: lightText(colors.blue[300].light),
+    after: lightText(colors.blue.text.light),
+    sample: "Read more",
+  },
   {
     label: "Gain",
     before: lightText(colors.green[500].light),
@@ -309,9 +328,15 @@ const BEFORE_AFTER: { label: string; before: CSSProperties; after: CSSProperties
   },
   {
     label: "Gray button",
-    before: lightText(colors.typography.secondary.light, true),
-    after: lightText(colors.button.secondaryText.light, true),
+    before: lightText(colors.typography.secondary.light, colors.button.secondary.light),
+    after: lightText(colors.button.secondaryText.light, colors.button.secondary.light),
     sample: "Cancel",
+  },
+  {
+    label: "Error toast",
+    before: lightText(colors.red[100].light, colors.red[900].light),
+    after: lightText(colors.red.text.light, colors.red[900].light),
+    sample: "Order failed",
   },
 ];
 

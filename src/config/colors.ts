@@ -8,6 +8,7 @@ export const colors = {
     500: { light: "#3d51ff", dark: "#3d51ff" },
     600: { light: "#2d42fc", dark: "#2d42fc" },
     700: { light: "#2e3dcd", dark: "#2e3dcd" },
+    text: { light: "#2D42FC", dark: "#7885FF" },
   },
   "cold-blue": {
     500: { light: "#3a3f79", dark: "#3a3f79" },
@@ -56,7 +57,7 @@ export const colors = {
     700: { light: "#B33055", dark: "#B33055" },
     900: { light: "#F9E2E5", dark: "#2D192D" },
     // Red text and icons next to it: 5:1 on panels in light mode, same as red-500 in dark mode
-    text: { light: "#DB0038", dark: "#FF506A" },
+    text: { light: "#C10031", dark: "#FF506A" },
   },
   green: {
     100: { light: "#109375", dark: "#A4F9D9" },
@@ -68,7 +69,7 @@ export const colors = {
     800: { light: "#178969", dark: "#178969" },
     900: { light: "#DFFFEB", dark: "#192E38" },
     // Green text and icons next to it: 5:1 on panels in light mode, same as green-500 in dark mode
-    text: { light: "#007C62", dark: "#0FDE8D" },
+    text: { light: "#00705A", dark: "#0FDE8D" },
   },
   white: { light: "#ffffff", dark: "#ffffff" },
   black: { light: "#000000", dark: "#000000" },

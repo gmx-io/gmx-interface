@@ -74,8 +74,8 @@ const CONTEXTS: Context[] = [
   },
   {
     id: "accent",
-    title: "Hover / active (blue-300)",
-    className: "text-blue-300",
+    title: "Hover / active (blue-text)",
+    className: "text-blue-text",
     rows: [{ label: "Leverage", value: <LeverageValue leverage={LEVERAGE} /> }],
   },
   {

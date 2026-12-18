@@ -205,7 +205,7 @@ function TradersReferredChartTooltip({
           <span>
             <Trans>Graduated</Trans>
           </span>
-          <span className="text-yellow-500 numbers">{item.tradersGraduated}</span>
+          <span className="text-warning-text numbers">{item.tradersGraduated}</span>
         </div>
       )}
       <div className="text-body-small mt-2 flex items-center justify-between gap-12 text-typography-primary">

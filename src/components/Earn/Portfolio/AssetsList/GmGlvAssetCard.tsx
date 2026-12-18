@@ -119,7 +119,7 @@ function EarningsStrip({
       <EarningsStripCell label={<Trans>Expected 365d</Trans>} align="center">
         <EarningValue value={earnings?.expected365d} isLoading={isLoading} isAvailable={isAvailable} skeletonWidth={40}>
           {(value) => (
-            <span className="whitespace-nowrap text-blue-100">
+            <span className="whitespace-nowrap text-blue-text dark:text-blue-100">
               ~<UsdValue usd={value} />
             </span>
           )}
@@ -241,7 +241,7 @@ export function GmGlvAssetCard({
           <StandardTooltip
             variant="none"
             handle={
-              <span className="inline-flex w-fit items-center gap-3 rounded-4 bg-blue-300/20 px-6 py-2 text-12 font-medium text-blue-300">
+              <span className="inline-flex w-fit items-center gap-3 rounded-4 bg-blue-300/20 px-6 py-2 text-12 font-medium text-blue-text">
                 <img className="h-10" src={sparkleIcon} alt="" />
                 <Trans>Earns MegaETH points</Trans>
               </span>
