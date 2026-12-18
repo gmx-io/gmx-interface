@@ -2330,6 +2330,7 @@ msgstr ""
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 #: src/components/PositionList/PositionList.tsx
+#: src/components/TradeHistory/TradeHistory.tsx
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Retry"
 msgstr ""
@@ -6357,6 +6358,10 @@ msgstr ""
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
 msgstr ""
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Failed to load trade history"
+msgstr "Failed to load trade history"
 
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "No trades yet"

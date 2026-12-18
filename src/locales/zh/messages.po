@@ -2330,6 +2330,7 @@ msgstr "仅限白名单"
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 #: src/components/PositionList/PositionList.tsx
+#: src/components/TradeHistory/TradeHistory.tsx
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Retry"
 msgstr "重试"
@@ -6357,6 +6358,10 @@ msgstr "没有匹配的代币"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
 msgstr "发送 {0} 授权时出错：{1}"
+
+#: src/components/TradeHistory/TradeHistory.tsx
+msgid "Failed to load trade history"
+msgstr "加载交易历史记录失败"
 
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "No trades yet"

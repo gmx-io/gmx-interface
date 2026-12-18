@@ -255,6 +255,7 @@ export function TradeHistory(p: Props) {
         (isHistoryLoading && !isSolanaLifecyclePending && tradeActions === undefined) ||
         (isSolana && hasMorePages && !tradeHistoryError && !tradeActions?.length)));
   const isEmpty = !isLoading && (isSolanaLifecyclePending || !currentPageData.length);
+  const showHistoryLoadError = isSolana && isEmpty && Boolean(tradeHistoryError);
 
   const hasFilters = Boolean(
     startDate ||
@@ -463,7 +464,24 @@ export function TradeHistory(p: Props) {
           <EmptyTableContent
             isLoading={false}
             isEmpty={isEmpty}
-            emptyText={hasFilters ? <Trans>No trades match the selected filters</Trans> : <Trans>No trades yet</Trans>}
+            emptyText={
+              showHistoryLoadError ? (
+                <div className="flex flex-col items-center gap-8">
+                  <span role="status">
+                    <Trans>Failed to load trade history</Trans>
+                  </span>
+                  {history.retry && (
+                    <Button variant="secondary" onClick={history.retry} disabled={history.isValidating}>
+                      <Trans>Retry</Trans>
+                    </Button>
+                  )}
+                </div>
+              ) : hasFilters ? (
+                <Trans>No trades match the selected filters</Trans>
+              ) : (
+                <Trans>No trades yet</Trans>
+              )
+            }
           />
         )}
       </TableScrollFadeContainer>
