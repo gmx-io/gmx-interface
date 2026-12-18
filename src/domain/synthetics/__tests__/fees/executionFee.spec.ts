@@ -267,6 +267,28 @@ describe("getExpressBatchOrderParams", () => {
     ]);
   });
 
+  it("adds the spike buffer without subtracting the allowance from API-priced params", () => {
+    const spikeBufferGasPrice = 10_000_000n;
+    const batch = makeBatch();
+    batch.updateOrderParams = [
+      {
+        params: { executionFeeTopUp: executionFee, executionGasLimit } as any,
+        updatePayload: { executionFeeTopUp: executionFee } as any,
+      } as any,
+    ];
+
+    const expressBatch = getExpressBatchOrderParams(ARBITRUM, batch, spikeBufferGasPrice, {
+      applyPriorityFeeAllowance: false,
+    });
+    const [order] = expressBatch.createOrderParams;
+    const expectedFee = executionFee + spikeBufferGasPrice * executionGasLimit;
+
+    expect(order.params.executionFeeAmount).toBe(expectedFee);
+    expect(order.orderPayload.numbers.executionFee).toBe(expectedFee);
+    expect(order.tokenTransfersParams?.value).toBe(expectedFee);
+    expect(expressBatch.updateOrderParams[0].updatePayload.executionFeeTopUp).toBe(executionFee);
+  });
+
   it("leaves the original batch untouched", () => {
     const batch = makeBatch();
     getExpressBatchOrderParams(ARBITRUM, batch);

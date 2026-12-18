@@ -591,9 +591,10 @@ export function getBatchExecutionFeeEstimates(batchParams: BatchOrderTxnParams):
 export function getExpressBatchOrderParams(
   chainId: ContractsChainId,
   batchParams: BatchOrderTxnParams,
-  spikeBufferGasPrice = 0n
+  spikeBufferGasPrice = 0n,
+  { applyPriorityFeeAllowance = true }: { applyPriorityFeeAllowance?: boolean } = {}
 ): BatchOrderTxnParams {
-  const allowance = getExecutionFeePriorityFeeAllowance(chainId);
+  const allowance = applyPriorityFeeAllowance ? getExecutionFeePriorityFeeAllowance(chainId) : 0n;
 
   if (allowance === 0n && spikeBufferGasPrice === 0n) {
     return batchParams;

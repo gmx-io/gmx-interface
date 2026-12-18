@@ -2,7 +2,7 @@ import { size } from "viem";
 
 import type { ContractsChainId } from "configs/chains";
 import { EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS } from "configs/express";
-import { BASIS_POINTS_DIVISOR_BIGINT, DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS } from "configs/factors";
+import { BASIS_POINTS_DIVISOR_BIGINT } from "configs/factors";
 import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { bigMath } from "utils/bigmath";
 import { type ErrorLike, extendError, isIgnoredEstimateGasError } from "utils/errors";
@@ -17,7 +17,6 @@ import { noopMetrics } from "utils/metrics";
 import { applyFactor } from "utils/numbers";
 import type { IRpc, StateOverrideEntry } from "utils/rpc";
 import { nowInSeconds } from "utils/time";
-import { convertToTokenAmount } from "utils/tokens";
 import type { SignedTokenPermit, TokenData, TokensAllowanceData } from "utils/tokens/types";
 
 import {
@@ -25,6 +24,7 @@ import {
   ExpressEstimationInsufficientGasPaymentTokenBalanceError,
   getIsValidExpressParams,
 } from "./expressParamsUtils";
+import { getFeeSwapLimit } from "./feeSwapLimit";
 import type { BuiltGlobalExpressParams } from "./globalExpressParams";
 import { getExpressContractAddress, getRawRelayerParams, getRelayerFeeParams } from "./relayParamsUtils";
 import type {
@@ -114,6 +114,7 @@ export type EstimateExpressParamsInput = {
   estimationMethod?: ExpressParamsEstimationMethod;
   requireValidations?: boolean;
   subaccount?: Subaccount;
+  isSubaccount?: boolean;
   throwOnInvalid?: boolean;
   overrideGasLimit?: bigint;
   // For estimateGas mode
@@ -138,6 +139,7 @@ export async function estimateExpressParams({
   estimationMethod = "approximate",
   requireValidations = true,
   subaccount: rawSubaccount,
+  isSubaccount: isSubaccountInput = false,
   throwOnInvalid = false,
   overrideGasLimit,
   rpc,
@@ -359,7 +361,7 @@ export async function estimateExpressParams({
     const { gasPaymentTokenAmount, totalRelayerFeeTokenAmount } = finalRelayFeeParams.gasPaymentParams;
     const relayBufferBps =
       estimationMethod === "approximate" ? Math.max(bufferBps, EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS) : bufferBps;
-    const swapLimit = getFeeSwapLimit(globalExpressParams, Boolean(subaccount));
+    const swapLimit = getFeeSwapLimit(globalExpressParams, Boolean(subaccount) || isSubaccountInput);
     const full =
       swapLimit === undefined || swapLimit > gasPaymentTokenAmount ? getFeeParams(extra, relayBufferBps) : undefined;
     if (full) {
@@ -463,23 +465,4 @@ export async function estimateExpressParams({
     gasPaymentValidations,
     isGmxAccount,
   };
-}
-
-function getFeeSwapLimit(
-  { gasPaymentToken, relayerFeeToken, gasLimits }: BuiltGlobalExpressParams,
-  isSubaccount: boolean
-) {
-  if (gasPaymentToken.address === relayerFeeToken.address) return undefined;
-
-  const { maxRelayFeeSwapUsd, maxRelayFeeSwapUsdForSubaccount } = gasLimits;
-  if (maxRelayFeeSwapUsd === undefined) return 0n;
-  const limit = isSubaccount
-    ? bigMath.min(maxRelayFeeSwapUsd, maxRelayFeeSwapUsdForSubaccount ?? 0n)
-    : maxRelayFeeSwapUsd;
-  const swapBudget = bigMath.mulDiv(
-    limit,
-    BASIS_POINTS_DIVISOR_BIGINT - DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS,
-    BASIS_POINTS_DIVISOR_BIGINT
-  );
-  return convertToTokenAmount(swapBudget, gasPaymentToken.decimals, gasPaymentToken.prices.maxPrice) ?? 0n;
 }
