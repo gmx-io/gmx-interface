@@ -10047,6 +10047,9 @@ msgstr "Votre {WRAPPED_YEAR} sur GMX est prêt : volume, classements, type de tr
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
 msgstr "Choisissez quelles marques d'achat/vente apparaissent sur le graphique : toutes vos transactions passées, uniquement votre position ouverte actuelle, ou aucune"
 
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Unable to refresh rate history. Showing previously loaded data."
+msgstr "Impossible d’actualiser l’historique des taux. Les données précédemment chargées sont affichées."
 #: src/pages/Stats/statsTabs.ts
 msgid "GMX token"
 msgstr "Token GMX"
@@ -10202,6 +10205,9 @@ msgstr "12 derniers mois"
 msgid "Off"
 msgstr "Désactivé"
 
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Rate history available from {historyStartDate}."
+msgstr "L’historique des taux est disponible à partir du {historyStartDate}."
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Yes indeed!"
 msgstr "Tout à fait !"

@@ -10047,13 +10047,16 @@ msgstr "Dein {WRAPPED_YEAR} auf GMX ist fertig: Volumen, Ränge, Trader-Typ und 
 msgid "Choose which buy/sell marks appear on the chart: all your past trades, only your current open position, or none"
 msgstr "Wählen Sie, welche Kauf-/Verkaufsmarkierungen im Chart angezeigt werden: alle Ihre vergangenen Trades, nur Ihre aktuell offene Position oder keine"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "GMX token"
-msgstr "GMX-Token"
-
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Unable to refresh rate history. Showing previously loaded data."
+msgstr "Der Zinsverlauf kann nicht aktualisiert werden. Zuvor geladene Daten werden angezeigt."
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Tap the icon to the left of the address bar → Permissions → Notifications"
 msgstr "Tippen Sie auf das Symbol links neben der Adressleiste → Berechtigungen → Benachrichtigungen"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "GMX token"
+msgstr "GMX token"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "At this trigger price, the remaining position would exceed max leverage and the order may not execute."
@@ -10202,6 +10205,9 @@ msgstr "Letzte 365 Tage"
 msgid "Off"
 msgstr "Aus"
 
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Rate history available from {historyStartDate}."
+msgstr "Der Zinsverlauf ist ab {historyStartDate} verfügbar."
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Yes indeed!"
 msgstr "Ganz genau!"
