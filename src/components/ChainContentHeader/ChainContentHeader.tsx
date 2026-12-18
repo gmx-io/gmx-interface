@@ -28,7 +28,7 @@ export function ChainContentHeader({
       />
       <div className={cx("flex items-center gap-12 p-8 md:hidden", leftContentClassName)}>
         {breadcrumbs}
-        <ChainDataImage />
+        <ChainDataImage chainId={chainId} />
       </div>
     </>
   );

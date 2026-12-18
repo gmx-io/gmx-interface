@@ -3,42 +3,12 @@ import type { Instruction } from "@solana/kit";
 
 import { GMSOL_STORE_PROGRAM_ID } from "config/gmsol/program";
 import { copySolanaBytes } from "lib/solana/bytes";
+import { SolanaInstructionReader } from "lib/solana/instructionReader";
 
 import orderAbi from "./orderAbi.json";
 import type { GmsolPositionOrderKind } from "./types";
 
 export type GmsolInstructionName = keyof typeof orderAbi;
-
-// Pinned to crates/programs/idls/gmsol_store.json at 7fe40082 (SDK 0.11.0-beta.1).
-export class GmsolInstructionReader {
-  offset = 0;
-  constructor(readonly bytes: Uint8Array) {}
-
-  read(length: number) {
-    if (this.offset + length > this.bytes.length) throw new Error("Truncated instruction data");
-    const value = this.bytes.slice(this.offset, this.offset + length);
-    this.offset += length;
-    return value;
-  }
-
-  uint(length: number): bigint {
-    return this.read(length).reduceRight((value, byte) => (value << 8n) + BigInt(byte), 0n);
-  }
-
-  boolean() {
-    const value = this.uint(1);
-    if (value !== 0n && value !== 1n) throw new Error("Invalid instruction boolean");
-    return value === 1n;
-  }
-
-  option<T>(read: () => T): T | undefined {
-    return this.boolean() ? read() : undefined;
-  }
-
-  end() {
-    if (this.offset !== this.bytes.length) throw new Error("Unexpected trailing instruction data");
-  }
-}
 
 // Borsh variant indexes of the pinned store's OrderKind and DecreasePositionSwapType enums.
 export const GMSOL_POSITION_ORDER_KIND_IDS: Record<GmsolPositionOrderKind, bigint> = {
@@ -58,7 +28,7 @@ export const GMSOL_DECREASE_SWAP_TYPE_IDS: Record<DecreasePositionSwapType, bigi
 export const GMSOL_CREATE_ORDER_NONCE_BYTES = 32;
 
 export function readCreateOrderParams(
-  reader: GmsolInstructionReader,
+  reader: SolanaInstructionReader,
   onMinOutput?: (value: bigint | undefined, start: number, end: number) => void
 ) {
   const readMinOutput = () => {
@@ -89,13 +59,19 @@ export function decodeGmsolInstruction(
   accounts: readonly string[],
   options: { allowExtraAccounts?: boolean } = {}
 ) {
-  const reader = new GmsolInstructionReader(data);
+  return decodeGmsolInstructionWithAbi(data, accounts, orderAbi, options);
+}
+
+export function decodeGmsolInstructionWithAbi<
+  Abi extends Record<string, { discriminator: readonly number[]; accounts: readonly string[] }>,
+>(data: Uint8Array, accounts: readonly string[], abi: Abi, options: { allowExtraAccounts?: boolean } = {}) {
+  const reader = new SolanaInstructionReader(data);
   const discriminator = reader.read(8);
-  const name = (Object.keys(orderAbi) as GmsolInstructionName[]).find((key) =>
-    orderAbi[key].discriminator.every((byte, index) => byte === discriminator[index])
+  const name = (Object.keys(abi) as (keyof Abi & string)[]).find((key) =>
+    abi[key].discriminator.every((byte, index) => byte === discriminator[index])
   );
   if (!name) throw new Error("Unexpected gmsol instruction");
-  const names: readonly string[] = orderAbi[name].accounts;
+  const names: readonly string[] = abi[name].accounts;
   // Swap orders append the swap-path market accounts after the named accounts; callers that allow them
   // must validate every extra account themselves.
   if (options.allowExtraAccounts ? accounts.length < names.length : accounts.length !== names.length)

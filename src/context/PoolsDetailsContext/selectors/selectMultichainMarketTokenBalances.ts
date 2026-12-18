@@ -1,6 +1,7 @@
-import { AnyChainId, GMX_ACCOUNT_PSEUDO_CHAIN_ID } from "config/chains";
+import { AnyChainId, GMX_ACCOUNT_PSEUDO_CHAIN_ID, isSolanaNetwork } from "config/chains";
 import {
   selectChainId,
+  selectNetworkId,
   selectMultichainMarketTokensBalancesResult,
   selectProgressiveDepositMarketTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -11,6 +12,7 @@ import { convertToUsd, getMidPrice } from "sdk/utils/tokens";
 
 export const selectMultichainMarketTokenBalances = createSelector((q): MultichainMarketTokensBalances => {
   const chainId = q(selectChainId);
+  const networkId = q(selectNetworkId);
   const progressiveMarketTokensData = q(selectProgressiveDepositMarketTokensData);
   const multichainMarketTokensBalancesResult = q(selectMultichainMarketTokensBalancesResult);
 
@@ -20,6 +22,18 @@ export const selectMultichainMarketTokenBalances = createSelector((q): Multichai
     const token = progressiveMarketTokensData[tokenAddress];
 
     const price = token.prices ? getMidPrice(token.prices) : 0n;
+
+    if (isSolanaNetwork(networkId)) {
+      if (token.walletBalance === undefined || token.stakedBalance === undefined || !token.prices) continue;
+      const balance = token.walletBalance + token.stakedBalance;
+      const balanceUsd = convertToUsd(balance, token.decimals, price)!;
+      multichainMarketTokensBalances[tokenAddress] = {
+        totalBalance: balance,
+        totalBalanceUsd: balanceUsd,
+        balances: { [networkId]: { balance, balanceUsd } },
+      };
+      continue;
+    }
 
     const walletBalance = token.walletBalance ?? 0n;
     const walletBalanceUsd = convertToUsd(walletBalance, token.decimals, price)!;

@@ -42,9 +42,10 @@ const operationClassNames = {
 
 type Props = {
   isInCurtain?: boolean;
+  visibleOperations?: Operation[];
 };
 
-export function GmSwapBoxHeader({ isInCurtain }: Props) {
+export function GmSwapBoxHeader({ isInCurtain, visibleOperations }: Props) {
   const selectedGlvOrMarketAddress = useSelector(selectPoolsDetailsGlvOrMarketAddress);
   const operation = useSelector(selectPoolsDetailsOperation);
   const setOperation = useSelector(selectPoolsDetailsSetOperation);
@@ -64,19 +65,19 @@ export function GmSwapBoxHeader({ isInCurtain }: Props) {
 
   const availableOperationsTabsOptions = useMemo(
     () =>
-      availableOperations.map((operation) => ({
+      (visibleOperations ?? availableOperations).map((operation) => ({
         value: operation,
         label: localizedOperationLabels[operation],
         className: operationClassNames[operation],
       })),
-    [availableOperations, localizedOperationLabels]
+    [availableOperations, localizedOperationLabels, visibleOperations]
   );
 
   return (
     <Tabs
       options={availableOperationsTabsOptions}
       selectedValue={operation}
-      onChange={setOperation}
+      onChange={visibleOperations ? undefined : setOperation}
       regularOptionClassname={isInCurtain ? "grow !rounded-t-0" : "grow"}
       className={!isInCurtain ? "bg-slate-900" : undefined}
     />

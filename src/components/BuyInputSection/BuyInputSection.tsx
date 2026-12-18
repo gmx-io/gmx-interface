@@ -39,6 +39,7 @@ type Props = {
   onPercentChange?: (percentage: number) => void;
   qa?: string;
   isDisabled?: boolean;
+  readOnly?: boolean;
   className?: string;
   maxDecimals?: number;
   placeholder?: string;
@@ -100,6 +101,7 @@ export default function BuyInputSection(props: Props) {
     onPercentChange,
     qa,
     isDisabled = false,
+    readOnly,
     className,
     maxDecimals,
     placeholder = "0.0",
@@ -214,6 +216,7 @@ export default function BuyInputSection(props: Props) {
               placeholder={placeholder}
               qa={qa ? qa + "-input" : undefined}
               isDisabled={isDisabled}
+              readOnly={readOnly}
               maxDecimals={maxDecimals}
             />
 

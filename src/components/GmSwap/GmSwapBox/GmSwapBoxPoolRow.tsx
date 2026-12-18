@@ -1,6 +1,6 @@
 import { t } from "@lingui/macro";
 import values from "lodash/values";
-import { useCallback } from "react";
+import { ReactNode, useCallback } from "react";
 
 import { selectChainId, selectGlvAndMarketsInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
@@ -54,51 +54,55 @@ export function GmSwapBoxPoolRow({
   );
 
   return (
+    <GmSwapBoxPoolRowContent
+      label={
+        <span className="inline-flex items-center gap-6">
+          {t`Pool`}
+          {!glvInfo && isMarketClosed && <MarketClosedBadge poolType="GM" />}
+        </span>
+      }
+    >
+      {glvInfo ? (
+        <GmPoolsSelectorForGlvMarket
+          chainId={chainId}
+          label={t`Pool`}
+          isDeposit={isDeposit}
+          selectedIndexName={indexName}
+          selectedMarketAddress={selectedMarketForGlv}
+          markets={markets}
+          glvInfo={glvInfo}
+          marketTokensData={marketTokensData}
+          depositableMarketAddresses={depositableMarketAddresses}
+          isSideMenu
+          showAllPools
+          showBalances
+          disablePoolSelector={disablePoolSelector}
+          onSelectMarket={onSelectMarket}
+          favoriteKey="gm-pool-selector"
+        />
+      ) : (
+        <PoolSelector
+          chainId={chainId}
+          label={t`Pool`}
+          selectedIndexName={indexName}
+          selectedMarketAddress={marketAddress}
+          markets={markets}
+          marketTokensData={marketTokensData}
+          isSideMenu
+          showBalances
+          withFilters={false}
+          onSelectMarket={onSelectMarketOrGlv}
+          favoriteKey="gm-pool-selector"
+        />
+      )}
+    </GmSwapBoxPoolRowContent>
+  );
+}
+
+export function GmSwapBoxPoolRowContent({ children, label = t`Pool` }: { children: ReactNode; label?: ReactNode }) {
+  return (
     <ExchangeInfo.Group>
-      <ExchangeInfoRow
-        className="SwapBox-info-row"
-        label={
-          <span className="inline-flex items-center gap-6">
-            {t`Pool`}
-            {!glvInfo && isMarketClosed && <MarketClosedBadge poolType="GM" />}
-          </span>
-        }
-        value={
-          glvInfo ? (
-            <GmPoolsSelectorForGlvMarket
-              chainId={chainId}
-              label={t`Pool`}
-              isDeposit={isDeposit}
-              selectedIndexName={indexName}
-              selectedMarketAddress={selectedMarketForGlv}
-              markets={markets}
-              glvInfo={glvInfo}
-              marketTokensData={marketTokensData}
-              depositableMarketAddresses={depositableMarketAddresses}
-              isSideMenu
-              showAllPools
-              showBalances
-              disablePoolSelector={disablePoolSelector}
-              onSelectMarket={onSelectMarket}
-              favoriteKey="gm-pool-selector"
-            />
-          ) : (
-            <PoolSelector
-              chainId={chainId}
-              label={t`Pool`}
-              selectedIndexName={indexName}
-              selectedMarketAddress={marketAddress}
-              markets={markets}
-              marketTokensData={marketTokensData}
-              isSideMenu
-              showBalances
-              withFilters={false}
-              onSelectMarket={onSelectMarketOrGlv}
-              favoriteKey="gm-pool-selector"
-            />
-          )
-        }
-      />
+      <ExchangeInfoRow className="SwapBox-info-row" label={label} value={children} />
     </ExchangeInfo.Group>
   );
 }

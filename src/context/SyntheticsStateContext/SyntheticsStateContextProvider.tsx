@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { getAddress, isAddress } from "viem";
 
 import { isUiApiSupported } from "config/api";
-import type { ContractsChainId, SourceChainId } from "config/chains";
+import type { ContractsChainId, NetworkId, SourceChainId } from "config/chains";
 import { isSolanaNetwork } from "config/chains";
 import { getKeepLeverageKey } from "config/localStorage";
 import { PoolsDetailsState, usePoolsDetailsState } from "context/PoolsDetailsContext/PoolsDetailsContext";
@@ -126,6 +126,7 @@ export type SyntheticsState = {
   pageType: SyntheticsPageType;
   globals: {
     chainId: ContractsChainId;
+    networkId?: NetworkId;
     srcChainId: SourceChainId | undefined;
     markets: MarketsResult;
     marketsInfo: MarketsInfoResult;
@@ -455,6 +456,7 @@ export function SyntheticsStateContextProvider({
       pageType,
       globals: {
         chainId,
+        networkId,
         srcChainId,
         account,
         signer,
@@ -531,6 +533,7 @@ export function SyntheticsStateContextProvider({
   }, [
     pageType,
     chainId,
+    networkId,
     claimablePositionPriceImpactFees,
     closingPositionKey,
     closingPositionOrderOption,

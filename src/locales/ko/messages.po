@@ -245,6 +245,10 @@ msgstr "선택한 기간 동안 거래가 없습니다"
 msgid "Funding paid off"
 msgstr "펀딩으로 수익을 냈어요"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Deposits are disabled for this pool."
+msgstr ""
+
 #: src/pages/AccountDashboard/dailyAndCumulativePnLDebug.tsx
 msgid "Debug values unavailable"
 msgstr "디버그 값을 사용할 수 없습니다"
@@ -256,6 +260,10 @@ msgstr "{networkName}의 Gas 비용으로 사용할 {0}이(가) 부족합니다<
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Walk through tiers & onboarding live"
 msgstr "등급 및 온보딩 절차를 실시간으로 안내"
+
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
+msgid "Pool transaction result is unknown"
+msgstr ""
 
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
@@ -323,6 +331,10 @@ msgstr "이 네트워크에서 거래하려면 메시지 서명이 필요하지�
 msgid "{0} a long position in evenly distributed parts over a specified time."
 msgstr "지정된 시간 동안 균등하게 나누어 롱 포지션을 {0}합니다."
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "{0} SOL was wrapped to WSOL."
+msgstr ""
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Paying gas in {0} may give a better rate on this swap"
 msgstr "{0}(으)로 Gas를 지불하면 이 스왑에 더 유리한 환율이 적용될 수 있습니다"
@@ -360,6 +372,7 @@ msgid "Failed Limit"
 msgstr "지정가 실패"
 
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Performance"
 msgstr "성과"
 
@@ -644,6 +657,10 @@ msgstr "리베이트는 추천을 받은 사용자가 사용한 담보 토큰으
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Idea stage, nothing shipped yet"
 msgstr "아이디어 단계, 아직 출시된 것 없음"
+
+#: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
+msgid "Maximum liquidity available under the pool's reserve and trader PnL limits."
+msgstr ""
 
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Double {indexSymbol} exposure from position and collateral. Higher liquidation price than stablecoin collateral."
@@ -1191,6 +1208,10 @@ msgstr "공유하세요. 친구들도 수수료를 아낄 수 있어요."
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Accrued funding fees available for settlement"
 msgstr "정산 가능한 미수 펀딩 수수료"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Sell {0}"
+msgstr ""
 
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Convert esGMX to GMX tokens. Read the vesting details before using the vaults."
@@ -1924,6 +1945,7 @@ msgstr "지정가 주문"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/TradeBox/TradeBox.tsx
 #: src/components/TradeBox/TradeBox.tsx
 #: src/components/TradeBox/TradeBox.tsx
@@ -2023,6 +2045,10 @@ msgstr "가스로 {0} 사용"
 msgid "Total margin funded"
 msgstr "총 납입 증거금"
 
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Some holdings are unavailable for trading. Your wallet and staked balances are shown below."
+msgstr ""
+
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Insufficient gas payment token balance in your GMX Account to cover network fees. Deposit funds and retry"
 msgstr "네트워크 수수료를 지불할 Gas 결제 토큰 잔액이 GMX Account에 부족합니다. 자금을 입금한 후 다시 시도하십시오"
@@ -2036,6 +2062,8 @@ msgid "Rest of supply"
 msgstr "나머지 공급량"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
 msgid "Solana trading is unavailable"
 msgstr ""
 
@@ -2373,6 +2401,10 @@ msgstr "점검"
 msgid "Swap fee"
 msgstr "스왑 수수료"
 
+#: src/domain/gmsol/pools/simulateLiquidity.ts
+msgid "Shift output is too small"
+msgstr ""
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Express"
 msgstr "Express"
@@ -2634,6 +2666,7 @@ msgstr "추천인 주소:"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 #: src/components/Referrals/shared/TimeRangeFilter.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
@@ -2694,6 +2727,10 @@ msgstr "시장가 주문으로 전환"
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Per period"
 msgstr "기간별"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Stop tracking and unlock Pools"
+msgstr ""
 
 #: src/domain/multichain/useWithdrawBlockedError.tsx
 msgid "Withdrawing is signed on {0}. Add that network to your wallet and reconnect. Otherwise, your funds cannot be withdrawn."
@@ -2848,6 +2885,7 @@ msgid "Taking longer than usual. Standard-fee conversions can take up to an hour
 msgstr "평소보다 오래 걸리고 있습니다. 표준 수수료 변환은 최대 1시간이 걸리며 나누어 도착할 수 있습니다."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending buy request..."
 msgstr "구매 요청을 전송하는 중..."
 
@@ -3003,6 +3041,8 @@ msgstr "수수료 차감 전 기초 미실현 손익(PnL)"
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift GM"
 msgstr "GM 이동"
 
@@ -3141,6 +3181,7 @@ msgid "Bridge out failed"
 msgstr "브릿지 아웃 실패"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending sell request..."
 msgstr "판매 요청을 전송하는 중..."
 
@@ -3230,6 +3271,7 @@ msgid "Max network fee buffer"
 msgstr "최대 네트워크 수수료 버퍼"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift order cancelled"
 msgstr "시프트 주문이 취소되었습니다"
 
@@ -3590,6 +3632,7 @@ msgid "Rebate claim"
 msgstr "리베이트 수령"
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Pair"
 msgstr "페어"
 
@@ -3690,12 +3733,17 @@ msgstr "스왑 디버그"
 msgid "The more you trade, the more you keep"
 msgstr "거래할수록 더 많이 남습니다"
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Pool transaction could not be completed. Check your wallet and pool data before trying again."
+msgstr ""
+
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Unstake requests"
 msgstr "언스테이킹 요청"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy GM"
 msgstr "GM 구매"
 
@@ -3799,6 +3847,10 @@ msgstr "커뮤니티가 이끌어 갑니다"
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
 msgid "Choose:"
 msgstr "다음 중 선택하십시오:"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Buy {0}"
+msgstr ""
 
 #: src/components/TradeBox/TradeBox.tsx
 msgid "Could not refresh your fee discount. Fees are estimated without it."
@@ -3960,6 +4012,10 @@ msgstr "인센티브 제외"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "GMX Chinese Community Group"
 msgstr "GMX 중국어 커뮤니티 그룹"
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Pool transaction expired before confirmation. Please review and try again."
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buying {symbol}..."
@@ -4444,9 +4500,17 @@ msgstr "GMX Account에서 출금 중..."
 msgid "Vesting status"
 msgstr "베스팅 상태"
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Insufficient SOL for liquidity execution fees and account rent"
+msgstr ""
+
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Show $ amounts"
 msgstr "$ 금액 표시"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Review balances and start again"
+msgstr ""
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Receiver has not staked GMX tokens before"
@@ -4494,6 +4558,10 @@ msgstr "{approved}이(가) 승인되었지만 {required}이(가) 필요합니다
 #: src/context/PendingTxnsContext/PendingTxnsContext.tsx
 msgid "Transaction failed.<0/><1/><2>View</2>"
 msgstr "거래에 실패했습니다.<0/><1/><2>보기</2>"
+
+#: src/domain/gmsol/pools/liquiditySubmission.ts
+msgid "Check the pending pool transaction before retrying"
+msgstr ""
 
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Unknown"
@@ -4578,6 +4646,11 @@ msgstr "이 거래에 필요한 {symbol}이(가) GMX Account에 부족합니다.
 msgid "Removing old session..."
 msgstr "이전 세션 제거 중..."
 
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool balances could not be refreshed. Please refresh the page."
+msgstr ""
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/domain/synthetics/orders/orderTxnSender.ts
 msgid "Check transaction status"
 msgstr ""
@@ -4605,6 +4678,7 @@ msgid "Update 1CT settings"
 msgstr "1CT 설정 업데이트"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift order executed"
 msgstr "Shift 주문이 체결되었습니다"
 
@@ -4656,6 +4730,10 @@ msgstr "테마"
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max leverage exceeded"
 msgstr "최대 레버리지 초과"
+
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Each point is a rolling 7-day Fee APR. The date range selects historical points."
+msgstr ""
 
 #: src/components/ClaimModal/ClaimModal.tsx
 msgid "Claiming funding fees failed"
@@ -4723,6 +4801,10 @@ msgstr "수수료 흐름"
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Tenderly settings"
 msgstr "Tenderly 설정"
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Another Solana transaction is awaiting the wallet"
+msgstr ""
 
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
 msgid "Swap all rewards into one asset"
@@ -4852,6 +4934,10 @@ msgstr "스토리"
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "27% of protocol revenue is used to buy back GMX on the open market. Bought-back GMX accumulates in the Treasury and will be distributed to stakers when GMX reaches $90, proportional to staking power. No new GMX tokens are minted."
 msgstr "프로토콜 수익의 27%는 공개 시장에서 GMX를 재매입하는 데 사용됩니다. 재매입된 GMX는 트레저리에 적립되며, GMX가 $90에 도달하면 스테이킹 파워에 비례하여 스테이커에게 분배됩니다. 새로운 GMX 토큰은 발행되지 않습니다."
+
+#: src/domain/gmsol/pools/liquiditySubmission.ts
+msgid "Previous pool account setup completed; review the prepared funds before retrying"
+msgstr ""
 
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "{sharer} knew themselves {known} of {total}"
@@ -5704,6 +5790,10 @@ msgstr "이전 트랜잭션이 처리되었습니다. 다시 보내기 전에 �
 msgid "Partial TP"
 msgstr "부분 TP"
 
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Pool history is unavailable. Please try again."
+msgstr ""
+
 #: landing/src/pages/Builders/HeroSection/HeroSection.tsx
 msgid "Builder Program"
 msgstr "빌더 프로그램"
@@ -5812,6 +5902,7 @@ msgid "Bar + cumulative line"
 msgstr "막대 + 누적 합계 라인"
 
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Fee APR"
 msgstr "수수료 APR"
 
@@ -5988,6 +6079,10 @@ msgstr "GMX 피드백 공유"
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 msgid "Withdraw failed"
 msgstr "출금에 실패했습니다"
+
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Pool quote is unavailable. Please refresh pool data and try again."
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmSwapWarningsRow.tsx
 msgid "Only GMX adds liquidity to this pool. To provide USDG liquidity, use GLV [USDG]."
@@ -6547,6 +6642,10 @@ msgstr "만료됨"
 msgid "{chainName} data"
 msgstr "{chainName} 데이터"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Pool transaction result is unknown. Check the transaction before submitting another request."
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, other {#시간}}"
@@ -6592,6 +6691,10 @@ msgstr "승인 취소됨"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stopping vesting returns <0>{0} esGMX</0> and <1>{1}</1> reserved staked tokens to your wallet. Vested GMX stays claimable. Depositing again restarts the {vestingDays}-day vesting."
 msgstr "베스팅을 중지하면 <0>{0} esGMX</0>와 예약된 스테이킹 토큰 <1>{1}</1>개가 지갑으로 반환됩니다. 베스팅된 GMX는 계속 수령할 수 있습니다. 다시 예치하면 {vestingDays}일 베스팅이 처음부터 다시 시작됩니다."
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Updating wallet balances..."
+msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Spot on.\\nYou're a bull at heart."
@@ -7272,6 +7375,7 @@ msgid "Help us improve GMX for liquidity providers. For security, we won't conta
 msgstr "유동성 공급자를 위한 GMX 개선에 참여해 주십시오. 보안을 위해 GMX에서 먼저 연락하지 않습니다. 공식 Telegram 계정에 \"I'm a Liquidity Provider\"라고 보내 주십시오:"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Shift request sent"
 msgstr "전환 요청이 전송되었습니다"
 
@@ -7375,6 +7479,10 @@ msgstr "기타 토큰"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest {directionLabel}"
 msgstr "미결제약정 {directionLabel}"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Receive native SOL"
+msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useTokensToApprove.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useTokensToApprove.tsx
@@ -7536,6 +7644,7 @@ msgstr "🔥 최장 연속 기록"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy GLV"
 msgstr "GLV 구매"
 
@@ -7651,6 +7760,10 @@ msgstr "대기 주문 없음"
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "<0>No. GMX is self-custodial and permissionless — you connect a wallet and trade. No identity verification required.</0>"
 msgstr "<0>아닙니다. GMX는 자기 수탁형이며 무허가 방식으로 운영됩니다 — 지갑을 연결하고 거래하면 됩니다. 신원 확인은 필요하지 않습니다.</0>"
+
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "GM price history uses prices implied by deposits."
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
@@ -7853,6 +7966,10 @@ msgstr "지갑에서"
 msgid "Existing position uses USDC collateral. Using the selected collateral will create a separate position. <0>Switch to USDC collateral</0>"
 msgstr "기존 포지션은 USDC를 담보로 사용합니다. 선택한 담보를 사용하면 별도의 포지션이 생성됩니다. <0>USDC 담보로 전환</0>"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Account setup completed. Review your balances before retrying."
+msgstr ""
+
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Settings updated"
 msgstr "설정이 업데이트되었습니다"
@@ -8053,6 +8170,7 @@ msgid "Increasing {indexTokenText} Long: +{sizeDeltaUsdText}"
 msgstr "{indexTokenText} 롱 확대: +{sizeDeltaUsdText}"
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Single"
 msgstr "단일"
 
@@ -8628,6 +8746,11 @@ msgstr "GLV 보너스 인센티브"
 msgid "Add your own fee and keep 100% of it"
 msgstr "자체 수수료를 추가하고 100%를 가져가십시오"
 
+#: src/domain/gmsol/pools/simulateLiquidity.ts
+#: src/domain/gmsol/pools/validateLiquidityTransactions.ts
+msgid "Unsupported Solana shift target"
+msgstr ""
+
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 msgid "Lifetime staking rewards"
 msgstr "누적 스테이킹 보상"
@@ -8815,6 +8938,7 @@ msgstr "활성, 만료 없음, 작업 무제한"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
@@ -9313,6 +9437,7 @@ msgstr "베스팅"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy order cancelled"
 msgstr "구매 주문 취소됨"
 
@@ -9422,6 +9547,10 @@ msgstr "마켓이 마감된 동안에는 시장가 주문과 TWAP을 사용할 �
 #: src/components/GmxAccountModal/MainView.tsx
 msgid "No transfer history matching search"
 msgstr "검색과 일치하는 전송 내역이 없습니다"
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Transaction cancelled in wallet."
+msgstr ""
 
 #: src/components/TradeHistory/keys.ts
 msgid "Create Stop Market"
@@ -9589,6 +9718,7 @@ msgstr "추천"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling sell request..."
 msgstr "판매 요청을 처리하는 중..."
 
@@ -9626,6 +9756,7 @@ msgid "You have the maximum number of unstake requests. Withdraw or cancel one t
 msgstr "언스테이킹 요청이 최대치입니다. 새 요청을 하려면 한 건을 출금하거나 취소하세요."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell order executed"
 msgstr "판매 주문이 체결되었습니다"
 
@@ -9703,6 +9834,7 @@ msgstr "유동성 확보를 보장합니다."
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
+#: src/App/MainRoutes.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Claims/Claims.tsx
 #: src/components/EmptyTableContent/EmptyTableContent.tsx
@@ -9710,6 +9842,8 @@ msgstr "유동성 확보를 보장합니다."
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
+#: src/components/GmSwap/GmSwapBox/SolanaLiquidityBox.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
@@ -9741,6 +9875,7 @@ msgstr "유동성 확보를 보장합니다."
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
+#: src/pages/Pools/SolanaPools.tsx
 #: src/pages/Stats/statsDataState.tsx
 msgid "Loading..."
 msgstr "로딩 중..."
@@ -9922,6 +10057,10 @@ msgstr "여러 GMX 마켓에 유동성을 공급하는 수익률 최적화 볼�
 msgid "Conversion status unavailable"
 msgstr "변환 상태를 확인할 수 없습니다"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Waiting for wallet..."
+msgstr ""
+
 #: src/components/AprInfo/AprInfo.tsx
 msgid "wstETH APR"
 msgstr "wstETH APR"
@@ -9989,6 +10128,7 @@ msgstr "주문 조건가"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 #: src/components/MarketStats/MarketGraphs.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TVChart/Chart.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -10358,6 +10498,10 @@ msgstr "심볼(Z~A)"
 msgid "RPC debug"
 msgstr "RPC 디버그"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Pool request confirmed. Waiting for execution."
+msgstr ""
+
 #: src/components/EmptyTableContent/EmptyTableContent.tsx
 msgid "No items yet"
 msgstr "아직 항목 없음"
@@ -10528,6 +10672,7 @@ msgid "Increase the max network fee buffer {bufferText} in {settingsLink}"
 msgstr "{settingsLink}에서 최대 네트워크 수수료 버퍼를 {bufferText} 높이십시오"
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell GLV"
 msgstr "GLV 판매"
 
@@ -10630,6 +10775,10 @@ msgstr "완전히 빗나갔어요."
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "No distribution history"
 msgstr "배분 내역 없음"
+
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
+msgid "Local tracking stopped. This does not cancel the transaction."
+msgstr ""
 
 #: src/components/OrderItem/OrderItem.tsx
 #: src/components/OrdersModal/OrdersModal.tsx
@@ -10909,6 +11058,11 @@ msgstr "실행되거나 취소된 트랜잭션이 아직 없습니다"
 msgid "STATUS"
 msgstr "상태"
 
+#: src/pages/Pools/Pools.tsx
+#: src/pages/PoolsDetails/PoolsDetails.tsx
+msgid "Pool data is unavailable. Please try again."
+msgstr ""
+
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
 msgid "Do I need to pass KYC?"
 msgstr "KYC를 통과해야 합니까?"
@@ -11068,10 +11222,15 @@ msgstr "수신자가 이전에 GLP 토큰을 스테이킹한 적이 없습니다
 msgid "Already live"
 msgstr "이미 운영 중"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "No compatible GM pools are available for this shift."
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ClaimableRebatesCard.tsx
 msgid "Claim rebates"
 msgstr "리베이트 수령"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/lib/tenderly.tsx
 #: src/lib/tenderly.tsx
 msgid "View transaction"
@@ -11216,6 +11375,11 @@ msgstr "스테이킹은 {chainNames} 또는 {lastChainName}에서만 가능합�
 msgid "Before confirming a transaction, make sure the wallet prompt is using {desiredChainName}. To avoid this warning, disable other wallet extensions in your browser settings"
 msgstr "트랜잭션을 확인하기 전에 지갑 프롬프트가 {desiredChainName}을(를) 사용하고 있는지 확인하십시오. 이 경고를 피하려면 브라우저 설정에서 다른 지갑 확장 프로그램을 비활성화하십시오"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Stop tracking transaction"
+msgstr ""
+
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainWarning.tsx
 msgid "Claiming rewards only available on {settlementChainName}. Switch networks to claim referral rewards."
 msgstr "보상 수령은 {settlementChainName}에서만 가능합니다. 추천 보상을 수령하려면 네트워크를 전환하십시오."
@@ -11297,6 +11461,11 @@ msgstr "규모"
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Book a 30-min call"
 msgstr "30분 통화 예약"
+
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Insufficient token balance"
+msgstr ""
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Order outcome not confirmed. Check the transaction for updates."
@@ -11505,6 +11674,10 @@ msgstr "{markets} 거래가 USDG 풀로 이전되었습니다"
 msgid "I understand that esGMX withdrawn now doesn't add to my eligible amount in the Legacy vault"
 msgstr "지금 출금한 esGMX는 Legacy 볼트의 적격 수량에 추가되지 않는다는 것을 이해합니다"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "To GM pool"
+msgstr ""
+
 #: src/components/Referrals/affiliates/faq.tsx
 msgid "When will I start earning?"
 msgstr "언제부터 수익이 발생합니까?"
@@ -11612,6 +11785,9 @@ msgstr "{formattedNetRate} / 1시간"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
 #: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
 msgid "Balance"
 msgstr "잔액"
@@ -11662,6 +11838,7 @@ msgstr "손절매 실행"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy order executed"
 msgstr "구매 주문이 체결되었습니다"
 
@@ -11824,6 +12001,10 @@ msgstr "스테이킹된 GMX"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Real-time referral dashboard"
 msgstr "실시간 추천 대시보드"
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Value unavailable"
+msgstr ""
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
@@ -12046,6 +12227,7 @@ msgstr "설정 저장"
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/AccountDashboard/pnlSummaryBuckets.ts
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
+#: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 7d"
 msgstr "최근 7일"
 
@@ -12111,6 +12293,10 @@ msgstr "라인 값을 USD로 표시"
 #: src/components/TVChart/ChartHeader.tsx
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "미결제약정 (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
+
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+msgid "Market unavailable for trading"
+msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{month} was my month"
@@ -12266,6 +12452,7 @@ msgstr "24시간 거래량"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeWithdrawModal.tsx
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -12315,6 +12502,7 @@ msgstr "티커 실패 트리거"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling buy request..."
 msgstr "구매 요청을 실행하는 중..."
 
@@ -12374,6 +12562,10 @@ msgstr "총 수령 펀딩"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max reserved + JIT {directionLabel}"
 msgstr "최대 예약량 + JIT {directionLabel}"
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction cancelled. Please review your balances before retrying."
+msgstr ""
 
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/PositionItem/PositionItem.tsx
@@ -12504,6 +12696,10 @@ msgstr "스테이킹된 토큰 일부가 아직 GMX 볼트에 예약되어 있�
 msgid "Set short Limit @ {formattedPrice}"
 msgstr "{formattedPrice}에 숏 지정가 설정"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "From GM pool"
+msgstr ""
+
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
 msgstr "지금까지 제가 추천한 사용자들은 제 코드로 총 {totalDiscountsFormatted}의 할인을 받았습니다: {referralCode}"
@@ -12612,6 +12808,8 @@ msgid "Execute Stop Market"
 msgstr "스톱 마켓 실행"
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 msgid "Unavailable"
 msgstr "확인 불가"
 
@@ -12894,6 +13092,7 @@ msgstr "추천 코드 편집"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell request sent"
 msgstr "판매 요청이 전송되었습니다"
 
@@ -12963,6 +13162,7 @@ msgstr "깊은 유동성 시장"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/GmShiftBox.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/OrdersModal/TPSLOrdersList.tsx
@@ -13034,6 +13234,10 @@ msgstr "모두 보기"
 msgid "{period} · partial"
 msgstr "{period} · 부분 기간"
 
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction expired before it landed"
+msgstr ""
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "모든 유효한 코드는 최소 5% 할인을 제공합니다. 프리미엄 제휴사(Tier 2/3)는 10% 할인을 제공합니다. 코드가 적용되면 정확한 할인율을 확인할 수 있습니다."
@@ -13041,6 +13245,10 @@ msgstr "모든 유효한 코드는 최소 5% 할인을 제공합니다. 프리�
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY SHORT"
 msgstr "유동성 숏"
+
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction history is still synchronizing. Check status again."
+msgstr ""
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Meme"
@@ -13428,6 +13636,7 @@ msgstr "레이어 1"
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for claiming. <0>Delegate voting power</0>"
 msgstr "위임되지 않은 {0} GMX DAO 투표권 위임은 수령 시 선택 사항입니다. <0>투표권 위임</0>"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Wallet transactions pay gas in {nativeTokenSymbol} from your Wallet"
 msgstr "지갑 트랜잭션의 Gas는 지갑의 {nativeTokenSymbol}(으)로 지불됩니다"
@@ -13458,6 +13667,7 @@ msgstr "스테이킹 중..."
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Buy request sent"
 msgstr "구매 요청 전송됨"
 
@@ -13505,6 +13715,11 @@ msgstr "가치가 낮은 자산 표시 ({0})"
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Fulfilling order request..."
 msgstr "주문 요청을 실행하는 중…"
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+#: src/domain/gmsol/pools/liquidityOperations.ts
+msgid "Pool transaction failed on chain"
+msgstr ""
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Couldn't turn them on: the notification service didn't answer."
@@ -13879,6 +14094,7 @@ msgid "is how much GMX paid you for balancing the pools."
 msgstr "풀 균형을 맞춘 대가로 GMX가 지급한 금액."
 
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxHeader.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell GM"
 msgstr "GM 판매"
 
@@ -13925,6 +14141,9 @@ msgstr "롱"
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
 #: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
+#: src/components/GmSwap/GmSwapBox/GmSwapBoxPoolRow.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 #: src/components/PositionItem/PositionItem.tsx
 #: src/components/PositionItem/PositionItem.tsx
@@ -14217,6 +14436,7 @@ msgstr "다크"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
 msgid "Confirming..."
 msgstr "확인 중..."
 
@@ -14258,6 +14478,7 @@ msgid "Top N"
 msgstr "Top N"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Fulfilling shift request..."
 msgstr "시프트 요청을 실행하는 중..."
 
@@ -14282,6 +14503,8 @@ msgstr "(포지션 크기의 {0})"
 msgid "Failed to export image"
 msgstr "이미지 내보내기에 실패했습니다"
 
+#: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -14776,6 +14999,10 @@ msgstr "진행 중..."
 msgid "One-Click Trading time limit expired. You're now using Express Trading."
 msgstr "One-Click Trading 시간 제한이 만료되었습니다. 이제 Express Trading을 사용합니다."
 
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Connected Solana wallet changed. Please review the transaction again."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/VestModal.tsx
 msgid "Affiliate vault"
 msgstr "어필리에이트 볼트"
@@ -14796,6 +15023,10 @@ msgstr "예약된 양(+)의 가격 영향"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Max rate short"
 msgstr "최대 숏 이율"
+
+#: src/domain/gmsol/pools/liquidityErrorMessage.ts
+msgid "Wallet signature request timed out. Check your wallet before trying again."
+msgstr ""
 
 #: src/components/AddressDropdown/AddressDropdownWithoutMultichain.tsx
 msgid "Alerts"
@@ -14899,11 +15130,17 @@ msgstr "최적 사용률 롱"
 msgid "Guess how many days you showed up to trade in {year}?"
 msgstr "{year}년에 며칠 동안 거래했는지 맞혀 볼까요?"
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Restoring wallet..."
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I trade like a seasoned pro"
 msgstr "나는 노련한 프로처럼 거래해요"
 
 #: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+#: src/components/GmList/UnavailablePoolHoldings.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/MarginDestinationSelector/MarginDestinationTooltipContent.tsx
@@ -14915,6 +15152,10 @@ msgstr "나는 노련한 프로처럼 거래해요"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Wallet"
 msgstr "지갑"
+
+#: src/components/GmList/GmList.tsx
+msgid "Total balance"
+msgstr ""
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Enter a trigger price"
@@ -15140,6 +15381,10 @@ msgstr "이 시장은 비활성화되었습니다. 남은 펀딩 수수료를 �
 msgid "Received at close"
 msgstr "청산 시 수령액"
 
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
+msgid "Not enough data"
+msgstr ""
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Token permit testing"
 msgstr "토큰 허용 테스트"
@@ -15247,6 +15492,10 @@ msgstr "{pools} {verb} 상장 폐지됩니다. 더 이상 입금할 수 없으�
 msgid "Status"
 msgstr "상태"
 
+#: src/domain/gmsol/pools/GmsolLiquidityController.tsx
+msgid "Wallet balance is unavailable"
+msgstr ""
+
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "30s"
 msgstr "30초"
@@ -15257,6 +15506,7 @@ msgstr "이미지 저장"
 
 #: src/components/GmList/PerformanceLabel.tsx
 #: src/components/GmList/PerformanceLabel.tsx
+#: src/components/MarketStats/SolanaPoolGraphs.tsx
 msgid "Annualized performance"
 msgstr "연환산 성과"
 
@@ -15358,6 +15608,7 @@ msgstr "GLP에서 GM으로 전환 에어드롭"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sell order cancelled"
 msgstr "판매 주문이 취소되었습니다"
 
@@ -15426,6 +15677,10 @@ msgstr "수령 매개변수를 사용할 수 없습니다. 몇 초 후 다시 �
 msgid "Nothing can be converted instantly right now. <0>Convert with Paxos first</0> in the Swap tab: a one-time conversion, 2 to 10 min or longer. Trades paid in USDG need no conversion."
 msgstr "지금은 즉시 변환할 수 있는 금액이 없습니다. 스왑 탭에서 <0>먼저 Paxos로 변환</0>하세요. 1회성 변환으로 2~10분 이상 걸립니다. USDG로 지불하는 거래는 변환이 필요 없습니다."
 
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Stopping local tracking does not cancel the transaction. The original request may have executed or may complete later. Submitting again could repeat the operation. Check the transaction and your balances first."
+msgstr ""
+
 #: src/pages/Stats/statsTabs.ts
 msgid "GM pool value"
 msgstr "GM 풀 가치"
@@ -15489,6 +15744,10 @@ msgstr "GMX 스테이킹 보상은 어디에서 발생합니까?"
 msgid "Reserves ~{holdback} {symbol} for this transaction's fee"
 msgstr "이 거래의 수수료로 ~{holdback} {symbol}을(를) 확보합니다"
 
+#: src/components/GmList/GmTokensTotalBalanceInfo.tsx
+msgid "Only wallet tokens are available for withdrawal."
+msgstr ""
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Current position only"
 msgstr "현재 포지션만"
@@ -15526,6 +15785,10 @@ msgstr "시장가 주문으로 전환하여 외부 경로를 활성화하십시�
 #: src/components/TwapRows/TwapRows.tsx
 msgid "<0>Every</0> {minutes} minutes{0}"
 msgstr "<0>매</0> {minutes}분{0}"
+
+#: src/components/GmSwap/GmSwapBox/PoolLiquidityForm.tsx
+msgid "Preparing transaction..."
+msgstr ""
 
 #: src/components/SideNav/BottomMenuSection.tsx
 #: src/components/SideNav/BottomMenuSection.tsx
@@ -15985,6 +16248,7 @@ msgid "Range end"
 msgstr "범위 끝"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Order request failed"
 msgstr ""
 
@@ -16074,6 +16338,7 @@ msgid "Request Market Decrease"
 msgstr "Market Decrease 요청"
 
 #: src/components/StatusNotification/GmStatusNotification.tsx
+#: src/domain/gmsol/pools/liquidityNotifications.tsx
 msgid "Sending shift request..."
 msgstr "시프트 요청을 전송하는 중..."
 

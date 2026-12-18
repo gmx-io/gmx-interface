@@ -24,6 +24,7 @@ type Props = {
   shiftFee?: FeeItem;
   operation: Operation;
   isLoading?: boolean;
+  isUnavailable?: boolean;
 };
 
 export function GmFees(p: Props) {
@@ -44,11 +45,14 @@ export function GmFees(p: Props) {
       );
     }
 
+    if (p.isUnavailable) return "...";
+
     if (p.totalFees?.deltaUsd === undefined) {
       return t`0.000% / 0.000%`;
     } else if (
       bigMath.abs(p.swapPriceImpact?.deltaUsd ?? 0n) > 0 ||
       p.swapFee ||
+      p.shiftFee ||
       bigMath.abs(p.collateralSwapFee?.deltaUsd ?? 0n) > 0 ||
       bigMath.abs(p.transitFee?.deltaUsd ?? 0n) > 0 ||
       bigMath.abs(p.uiFee?.deltaUsd ?? 0n) > 0
@@ -252,6 +256,7 @@ export function GmFees(p: Props) {
   }, [
     p.operation,
     p.isLoading,
+    p.isUnavailable,
     p.shiftFee,
     p.swapFee,
     p.swapPriceImpact,

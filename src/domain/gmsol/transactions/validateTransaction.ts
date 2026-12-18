@@ -19,6 +19,7 @@ import {
 import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { SOLANA_MAX_COMPUTE_UNITS, SOLANA_TRANSACTION_SIZE_LIMIT_BYTES } from "lib/solana/constants";
+import { SolanaInstructionReader } from "lib/solana/instructionReader";
 import {
   SOLANA_ATA_CREATE_ACCOUNT_COUNT,
   SOLANA_ATA_CREATE_ACCOUNTS,
@@ -43,7 +44,6 @@ import {
   GMSOL_DECREASE_SWAP_TYPE_IDS,
   GMSOL_POSITION_ORDER_KIND_IDS,
   GMSOL_SWAP_ORDER_KIND_IDS,
-  GmsolInstructionReader,
   decodeGmsolStoreInstruction,
   readCreateOrderParams,
 } from "./decodeInstruction";
@@ -193,7 +193,7 @@ function assertCreateParams(
 }
 
 export async function assertGmsolPositionPreparation(
-  decoded: { name: string; reader: GmsolInstructionReader; accounts: Record<string, string> },
+  decoded: { name: string; reader: SolanaInstructionReader; accounts: Record<string, string> },
   order: GmsolCreateOrder,
   owner: string
 ) {
@@ -283,7 +283,7 @@ type ComputeBudgetSeen = { limit: boolean; price: boolean };
 
 /** One limit and one price per transaction, no accounts, within the validator's caps. */
 function assertComputeBudgetInstruction(
-  reader: GmsolInstructionReader,
+  reader: SolanaInstructionReader,
   accounts: readonly string[],
   seen: ComputeBudgetSeen
 ) {
@@ -322,7 +322,7 @@ async function validateWrapTransaction(
   for (const ix of transactions[0].message.instructions) {
     const data = ix.data ? copySolanaBytes(ix.data) : new Uint8Array();
     const accounts = (ix.accounts ?? []).map((item) => item.address);
-    const reader = new GmsolInstructionReader(data);
+    const reader = new SolanaInstructionReader(data);
     if (ix.programAddress === SOLANA_COMPUTE_BUDGET_PROGRAM_ID) {
       assertComputeBudgetInstruction(reader, accounts, computeBudgetSeen);
     } else if (ix.programAddress === SOLANA_ASSOCIATED_TOKEN_PROGRAM_ID) {
@@ -507,7 +507,7 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
     for (const ix of message.instructions) {
       const data = ix.data ? copySolanaBytes(ix.data) : new Uint8Array();
       const accounts = (ix.accounts ?? []).map((item) => item.address);
-      const reader = new GmsolInstructionReader(data);
+      const reader = new SolanaInstructionReader(data);
       if (preparingAtomicOrder) {
         const name = decodeGmsolStoreInstruction(ix)?.name;
         // System and Token instructions are restricted below to wrapping into the wallet's own WSOL account.

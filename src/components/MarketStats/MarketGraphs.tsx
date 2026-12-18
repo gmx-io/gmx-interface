@@ -303,7 +303,7 @@ const CHART_CURSOR_PROPS = {
 const AXIS_TICK_PROPS = { fill: "var(--color-slate-100)", fontSize: 12, fontWeight: 500 };
 const Y_AXIS_WIDTH = 56;
 
-const GraphChart = ({
+export const GraphChart = ({
   performanceSnapshots,
   priceSnapshots,
   marketGraphType,
@@ -313,7 +313,7 @@ const GraphChart = ({
   hasError,
 }: {
   performanceSnapshots: PerformanceSnapshot[];
-  priceSnapshots: PriceSnapshot[];
+  priceSnapshots: Pick<PriceSnapshot, "minPrice" | "maxPrice" | "snapshotTimestamp">[];
   marketGraphType: MarketGraphType;
   aprSnapshots: AprSnapshot[];
   hiddenState: "empty" | "error" | undefined;

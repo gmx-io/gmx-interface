@@ -2,7 +2,9 @@ import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import { useMemo } from "react";
 
+import { isSolanaNetwork } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
+import { usePoolsData } from "context/PoolsDetailsContext/PoolsDataContext";
 import {
   MarketInfo,
   getMarketIndexName,
@@ -37,12 +39,25 @@ export function PoolsDetailsAbout({
   marketsInfoData: GlvAndGmMarketsInfoData;
   marketTokensData: TokensData | undefined;
 }) {
-  const { chainId } = useChainId();
+  const { chainId, networkId } = useChainId();
   const isGlv = isGlvInfo(glvOrMarketInfo);
   const sellableInfo = useMarketSellableToken(glvOrMarketInfo, marketToken);
-  const mintableInfo = useMarketMintableTokens(glvOrMarketInfo, marketToken);
-  const sellable = isGlv ? getTotalSellableInfoGlv(glvOrMarketInfo, marketsInfoData, marketTokensData) : sellableInfo;
-  const mintable = isGlv ? getMintableInfoGlv(glvOrMarketInfo, marketTokensData) : mintableInfo;
+  const mintableInfo = useMarketMintableTokens(
+    glvOrMarketInfo,
+    marketToken,
+    isSolanaNetwork(networkId) ? "maxPrice" : "midPrice"
+  );
+  const poolsData = usePoolsData();
+  const sellable = isSolanaNetwork(networkId)
+    ? marketToken && poolsData.sellable?.[marketToken.address]
+    : isGlv
+      ? getTotalSellableInfoGlv(glvOrMarketInfo, marketsInfoData, marketTokensData)
+      : sellableInfo;
+  const mintable = isGlv
+    ? isSolanaNetwork(networkId)
+      ? marketToken && poolsData.mintable?.[marketToken.address]
+      : getMintableInfoGlv(glvOrMarketInfo, marketTokensData)
+    : mintableInfo;
 
   const isMobile = usePoolsIsMobilePage();
 
@@ -68,8 +83,10 @@ export function PoolsDetailsAbout({
         )}
       </div>
 
-      <BridgingInfo chainId={chainId} tokenSymbol={glvOrMarketInfo?.longToken?.symbol} />
-      {!glvOrMarketInfo?.isSameCollaterals && (
+      {!isSolanaNetwork(networkId) && (
+        <BridgingInfo chainId={chainId} tokenSymbol={glvOrMarketInfo?.longToken?.symbol} />
+      )}
+      {!isSolanaNetwork(networkId) && !glvOrMarketInfo?.isSameCollaterals && (
         <BridgingInfo chainId={chainId} tokenSymbol={glvOrMarketInfo?.shortToken?.symbol} />
       )}
 
@@ -121,7 +138,15 @@ export function PoolsDetailsAbout({
             ) : undefined
           }
           tooltipContent={
-            !isGlv ? <SellableTooltipContent marketInfo={glvOrMarketInfo} sellableInfo={sellableInfo} /> : undefined
+            isSolanaNetwork(networkId) ? (
+              <TooltipContent>
+                <TooltipText>
+                  <Trans>Maximum liquidity available under the pool's reserve and trader PnL limits.</Trans>
+                </TooltipText>
+              </TooltipContent>
+            ) : !isGlv ? (
+              <SellableTooltipContent marketInfo={glvOrMarketInfo} sellableInfo={sellableInfo} />
+            ) : undefined
           }
         />
 
@@ -229,6 +254,8 @@ const BuyableTooltipContent = ({
   marketInfo: MarketInfo | undefined;
   mintableInfo: ReturnType<typeof useMarketMintableTokens>;
 }) => {
+  const { networkId } = useChainId();
+  const priceType = isSolanaNetwork(networkId) ? "maxPrice" : "midPrice";
   const longTokenMaxValue = useMemo(() => {
     if (!marketInfo?.longToken) {
       return undefined;
@@ -236,9 +263,10 @@ const BuyableTooltipContent = ({
 
     if (marketInfo?.isSameCollaterals) {
       const poolUsd =
-        getPoolUsdWithoutPnl(marketInfo, true, "midPrice") + getPoolUsdWithoutPnl(marketInfo, false, "midPrice");
+        getPoolUsdWithoutPnl(marketInfo, true, priceType) + getPoolUsdWithoutPnl(marketInfo, false, priceType);
       const maxPoolUsd =
-        getStrictestMaxPoolUsdForDeposit(marketInfo, true) + getStrictestMaxPoolUsdForDeposit(marketInfo, false);
+        getStrictestMaxPoolUsdForDeposit(marketInfo, true, priceType) +
+        getStrictestMaxPoolUsdForDeposit(marketInfo, false, priceType);
 
       return {
         amount: (
@@ -257,8 +285,8 @@ const BuyableTooltipContent = ({
       };
     }
 
-    const poolUsd = getPoolUsdWithoutPnl(marketInfo, true, "midPrice");
-    const maxPoolUsd = getStrictestMaxPoolUsdForDeposit(marketInfo, true);
+    const poolUsd = getPoolUsdWithoutPnl(marketInfo, true, priceType);
+    const maxPoolUsd = getStrictestMaxPoolUsdForDeposit(marketInfo, true, priceType);
 
     return {
       amount: (
@@ -278,6 +306,7 @@ const BuyableTooltipContent = ({
     };
   }, [
     marketInfo,
+    priceType,
     mintableInfo?.longDepositCapacityAmount,
     mintableInfo?.longDepositCapacityUsd,
     mintableInfo?.shortDepositCapacityAmount,
@@ -289,8 +318,8 @@ const BuyableTooltipContent = ({
       return undefined;
     }
 
-    const poolUsd = getPoolUsdWithoutPnl(marketInfo, false, "midPrice");
-    const maxPoolUsd = getStrictestMaxPoolUsdForDeposit(marketInfo, false);
+    const poolUsd = getPoolUsdWithoutPnl(marketInfo, false, priceType);
+    const maxPoolUsd = getStrictestMaxPoolUsdForDeposit(marketInfo, false, priceType);
 
     return {
       amount: (
@@ -308,7 +337,7 @@ const BuyableTooltipContent = ({
         </>
       ),
     };
-  }, [marketInfo, mintableInfo]);
+  }, [marketInfo, mintableInfo, priceType]);
 
   const content = (
     <AmountWithUsdHuman

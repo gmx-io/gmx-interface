@@ -17,7 +17,7 @@ import {
 } from "config/gmsol/program";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
-import { fetchSolanaAccounts } from "./rpc";
+import { fetchSolanaAccounts, type SolanaAccountReadOptions } from "./rpc";
 
 export const TOKEN_ACCOUNT_SIZE = 165;
 // SPL Token account states, the Token-2022 account type, and its extension TLV header: a u16 type, then a u16 length.
@@ -67,6 +67,7 @@ export async function getSolanaAssociatedTokenAddress({
 export async function fetchSolanaBalances(params: {
   owner: string;
   tokens: readonly SolanaBalanceToken[];
+  readOptions?: SolanaAccountReadOptions;
 }): Promise<SolanaBalances> {
   return (await fetchSolanaWalletState(params)).balances;
 }
@@ -74,10 +75,12 @@ export async function fetchSolanaBalances(params: {
 export async function fetchSolanaWalletState({
   owner,
   tokens,
+  readOptions,
 }: {
   owner: string;
   tokens: readonly SolanaBalanceToken[];
-}) {
+  readOptions?: SolanaAccountReadOptions;
+}): Promise<{ balances: SolanaBalances; initializedTokenMints: string[] }> {
   const ownerAddress = address(owner);
   const tokenAccounts = await Promise.all(
     tokens.map(async (token) => {
@@ -89,10 +92,10 @@ export async function fetchSolanaWalletState({
       return { token, ata };
     })
   );
-  const [nativeAccount, ...accounts] = await fetchSolanaAccounts([
-    ownerAddress,
-    ...tokenAccounts.map(({ ata }) => ata),
-  ]);
+  const [nativeAccount, ...accounts] = await fetchSolanaAccounts(
+    [ownerAddress, ...tokenAccounts.map(({ ata }) => ata)],
+    readOptions
+  );
   if (nativeAccount && (nativeAccount.owner !== SOLANA_SYSTEM_PROGRAM_ID || nativeAccount.executable)) {
     throw new Error(`Invalid Solana wallet account: ${owner}`);
   }
@@ -101,7 +104,7 @@ export async function fetchSolanaWalletState({
   const initializedTokenMints: string[] = [];
   tokenAccounts.forEach(({ token, ata }, index) => {
     const account = accounts[index];
-    if (!account || (account.owner === SOLANA_SYSTEM_PROGRAM_ID && !account.executable && account.data[0] === "")) {
+    if (!account || isSolanaEmptyAccount(account)) {
       balances[token.address] = 0n;
       return;
     }
@@ -109,6 +112,14 @@ export async function fetchSolanaWalletState({
     initializedTokenMints.push(token.address);
   });
   return { balances, initializedTokenMints };
+}
+
+export function isSolanaEmptyAccount(account: {
+  owner: string;
+  executable: boolean;
+  data: readonly [string, "base64"];
+}) {
+  return account.owner === SOLANA_SYSTEM_PROGRAM_ID && !account.executable && account.data[0] === "";
 }
 
 export function decodeSolanaTokenBalance({

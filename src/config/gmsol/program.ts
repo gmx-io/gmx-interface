@@ -1,4 +1,5 @@
 export const GMSOL_STORE_PROGRAM_ID = "Gmso1uvJnLbawvw7yezdfCDcPydwW2s2iqG3w6MDucLo";
+export const GMSOL_LP_PROGRAM_ID = "LPMWczEVgXyQ3979XaqqEttanCXmYGvtJqPVtw1PvC8";
 export const GMSOL_STORE_ADDRESS = "CTDLvGGXnoxvqLyTpGzdGLg9pD6JexKxKXSV8tqqo8bN";
 
 // An atomic action is one increase with at most one TP and one SL.

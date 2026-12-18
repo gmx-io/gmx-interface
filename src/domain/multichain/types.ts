@@ -1,4 +1,4 @@
-import type { AnyChainId, GmxAccountPseudoChainId, SourceChainId } from "config/chains";
+import type { AnyChainId, GmxAccountPseudoChainId, SolanaNetworkId, SourceChainId } from "config/chains";
 import type { Token, TokenPrices } from "domain/tokens";
 
 export type { BridgeOutParams } from "sdk/utils/multichain/api";
@@ -65,7 +65,7 @@ export type MultichainMarketTokenBalances = {
   totalBalanceUsd: bigint;
   balances: Partial<
     Record<
-      AnyChainId | GmxAccountPseudoChainId,
+      AnyChainId | SolanaNetworkId | GmxAccountPseudoChainId,
       {
         balance: bigint;
         balanceUsd: bigint;

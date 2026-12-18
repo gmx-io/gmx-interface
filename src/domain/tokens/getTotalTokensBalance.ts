@@ -1,4 +1,4 @@
-import type { ContractsChainId } from "config/chains";
+import type { NetworkId } from "config/chains";
 import { getHasBalanceOutsideWallet } from "domain/multichain/getHasBalanceOutsideWallet";
 import { MultichainMarketTokensBalances } from "domain/multichain/types";
 import { TokensData } from "domain/synthetics/tokens/types";
@@ -19,7 +19,7 @@ export function getTotalTokensBalance({
   tokensData: TokensData | undefined;
   tokenSymbols: string[];
   multichainMarketTokensBalances: MultichainMarketTokensBalances | undefined;
-  chainId: ContractsChainId;
+  chainId: NetworkId;
 }): TotalTokensBalance {
   const result: TotalTokensBalance = {
     balance: 0n,

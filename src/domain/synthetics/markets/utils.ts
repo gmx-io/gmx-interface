@@ -1,4 +1,4 @@
-import type { ContractsChainId } from "config/chains";
+import type { NetworkId } from "config/chains";
 import { BASIS_POINTS_DIVISOR, USD_DECIMALS } from "config/factors";
 import { GLV_MARKETS } from "config/markets";
 import { MultichainMarketTokensBalances } from "domain/multichain/types";
@@ -294,30 +294,44 @@ export function getTotalAccruedFundingUsd(positions: PositionInfo[]) {
   }, 0n);
 }
 
-function getDepositCapacityAmount(marketInfo: MarketInfo, isLong: boolean) {
+type DepositCapacityPrice = "midPrice" | "maxPrice";
+
+function depositCapacityPrice(token: TokenData, priceType: DepositCapacityPrice) {
+  return priceType === "maxPrice" ? token.prices.maxPrice : getMidPrice(token.prices);
+}
+
+function getDepositCapacityAmount(marketInfo: MarketInfo, isLong: boolean, priceType: DepositCapacityPrice) {
   const poolAmount = isLong ? marketInfo.longPoolAmount : marketInfo.shortPoolAmount;
-  const maxPoolAmount = getStrictestMaxPoolAmountForDeposit(marketInfo, isLong);
+  const maxPoolAmount = getStrictestMaxPoolAmountForDeposit(marketInfo, isLong, priceType);
   const capacityAmount = maxPoolAmount - poolAmount;
 
   return bigMath.max(0n, capacityAmount);
 }
 
-function getStrictestMaxPoolAmountForDeposit(marketInfo: MarketInfo, isLong: boolean) {
+function getStrictestMaxPoolAmountForDeposit(marketInfo: MarketInfo, isLong: boolean, priceType: DepositCapacityPrice) {
   const maxPoolUsdForDeposit = isLong ? marketInfo.maxLongPoolUsdForDeposit : marketInfo.maxShortPoolUsdForDeposit;
   const maxPoolAmount = isLong ? marketInfo.maxLongPoolAmount : marketInfo.maxShortPoolAmount;
   const token = isLong ? marketInfo.longToken : marketInfo.shortToken;
-  const maxPoolAmountForDeposit = convertToTokenAmount(maxPoolUsdForDeposit, token.decimals, getMidPrice(token.prices));
+  const maxPoolAmountForDeposit = convertToTokenAmount(
+    maxPoolUsdForDeposit,
+    token.decimals,
+    depositCapacityPrice(token, priceType)
+  );
 
   if (maxPoolAmountForDeposit === undefined) return maxPoolAmount;
 
   return bigMath.min(maxPoolAmount, maxPoolAmountForDeposit);
 }
 
-export function getStrictestMaxPoolUsdForDeposit(marketInfo: MarketInfo, isLong: boolean) {
+export function getStrictestMaxPoolUsdForDeposit(
+  marketInfo: MarketInfo,
+  isLong: boolean,
+  priceType: DepositCapacityPrice = "midPrice"
+) {
   const token = isLong ? marketInfo.longToken : marketInfo.shortToken;
-  const maxPoolAmount = getStrictestMaxPoolAmountForDeposit(marketInfo, isLong);
+  const maxPoolAmount = getStrictestMaxPoolAmountForDeposit(marketInfo, isLong, priceType);
 
-  return convertToUsd(maxPoolAmount, token.decimals, getMidPrice(token.prices))!;
+  return convertToUsd(maxPoolAmount, token.decimals, depositCapacityPrice(token, priceType))!;
 }
 
 export function getMaxPoolUsdForSwap(marketInfo: MarketInfo, isLong: boolean) {
@@ -327,24 +341,34 @@ export function getMaxPoolUsdForSwap(marketInfo: MarketInfo, isLong: boolean) {
   return convertToUsd(maxPoolAmount, token.decimals, getMidPrice(token.prices))!;
 }
 
-function getDepositCapacityUsd(marketInfo: MarketInfo, isLong: boolean) {
-  const poolUsd = getPoolUsdWithoutPnl(marketInfo, isLong, "midPrice");
-  const maxPoolUsd = getStrictestMaxPoolUsdForDeposit(marketInfo, isLong);
+function getDepositCapacityUsd(marketInfo: MarketInfo, isLong: boolean, priceType: DepositCapacityPrice) {
+  const poolUsd = getPoolUsdWithoutPnl(marketInfo, isLong, priceType);
+  const maxPoolUsd = getStrictestMaxPoolUsdForDeposit(marketInfo, isLong, priceType);
 
   const capacityUsd = maxPoolUsd - poolUsd;
 
   return bigMath.max(0n, capacityUsd);
 }
 
-export function getMintableMarketTokens(marketInfo: MarketInfo, marketToken: TokenData) {
-  const longDepositCapacityAmount = getDepositCapacityAmount(marketInfo, true);
-  const shortDepositCapacityAmount = getDepositCapacityAmount(marketInfo, false);
+export function getMintableMarketTokens(
+  marketInfo: MarketInfo,
+  marketToken: TokenData,
+  priceType: DepositCapacityPrice = "midPrice"
+) {
+  // Solana validates each collateral's deposit value at its maximum price. The
+  // estimate excludes fees/price impact; the SDK simulation validates an actual deposit.
+  const longDepositCapacityAmount = getDepositCapacityAmount(marketInfo, true, priceType);
+  const shortDepositCapacityAmount = getDepositCapacityAmount(marketInfo, false, priceType);
 
-  const longDepositCapacityUsd = getDepositCapacityUsd(marketInfo, true);
-  const shortDepositCapacityUsd = getDepositCapacityUsd(marketInfo, false);
+  const longDepositCapacityUsd = getDepositCapacityUsd(marketInfo, true, priceType);
+  const shortDepositCapacityUsd = getDepositCapacityUsd(marketInfo, false, priceType);
 
   const mintableUsd = longDepositCapacityUsd + shortDepositCapacityUsd;
-  const mintableAmount = usdToMarketTokenAmount(marketInfo, marketToken, mintableUsd);
+  // The max-price path uses the adapted deposit LP price, rather than an EVM pool-value estimate.
+  const mintableAmount =
+    priceType === "maxPrice"
+      ? convertToTokenAmount(mintableUsd, marketToken.decimals, marketToken.prices.maxPrice)
+      : usdToMarketTokenAmount(marketInfo, marketToken, mintableUsd);
 
   return {
     mintableAmount,
@@ -453,7 +477,7 @@ export function getTotalGmInfo({
 }: {
   tokensData: TokensData | undefined;
   multichainMarketTokensBalances: MultichainMarketTokensBalances | undefined;
-  chainId: ContractsChainId;
+  chainId: NetworkId;
 }) {
   return getTotalTokensBalance({ tokensData, tokenSymbols: ["GM"], multichainMarketTokensBalances, chainId });
 }
@@ -465,7 +489,7 @@ export function getTotalGlvInfo({
 }: {
   tokensData: TokensData | undefined;
   multichainMarketTokensBalances: MultichainMarketTokensBalances | undefined;
-  chainId: ContractsChainId;
+  chainId: NetworkId;
 }) {
   return getTotalTokensBalance({ tokensData, tokenSymbols: ["GLV"], multichainMarketTokensBalances, chainId });
 }

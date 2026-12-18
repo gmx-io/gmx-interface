@@ -1,14 +1,18 @@
 import { Trans } from "@lingui/macro";
 import cx from "classnames";
+import { ReactNode } from "react";
 import { Redirect } from "react-router-dom";
 
-import { CONTRACTS_CHAIN_IDS, ContractsChainId } from "config/chains";
+import { CONTRACTS_CHAIN_IDS, ContractsChainId, isSolanaNetwork } from "config/chains";
+import { EvmPoolsDataProvider } from "context/PoolsDetailsContext/EvmPoolsDataProvider";
+import { usePoolsData } from "context/PoolsDetailsContext/PoolsDataContext";
 import {
   selectPoolsDetailsGlvOrMarketAddress,
   selectPoolsDetailsGlvOrMarketInfo,
 } from "context/PoolsDetailsContext/selectors";
 import {
   selectChainId,
+  selectNetworkId,
   selectDepositMarketTokensData,
   selectGlvAndMarketsInfoData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
@@ -23,6 +27,7 @@ import useRouteQuery from "lib/useRouteQuery";
 import { usePoolsIsMobilePage } from "pages/Pools/usePoolsIsMobilePage";
 import { isMarketTokenAddress } from "sdk/configs/markets";
 
+import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import { BreadcrumbItem, Breadcrumbs } from "components/Breadcrumbs/Breadcrumbs";
 import { ChainContentHeader } from "components/ChainContentHeader/ChainContentHeader";
@@ -42,6 +47,25 @@ import { PoolsDetailsHeader } from "./PoolsDetailsHeader";
 import { UsdgLaunchBoostCard } from "./UsdgLaunchBoostCard";
 
 export function PoolsDetails() {
+  const timeRangeState = usePoolsTimeRange();
+  return (
+    <EvmPoolsDataProvider {...timeRangeState}>
+      <PoolsDetailsContent />
+    </EvmPoolsDataProvider>
+  );
+}
+
+export function PoolsDetailsContent({
+  swapBox,
+  graphs,
+  isPoolAddress,
+}: {
+  swapBox?: ReactNode;
+  graphs?: ReactNode;
+  isPoolAddress?: (address: string) => boolean;
+}) {
+  const { error, detailsDisplaySnapshot } = usePoolsData();
+  const networkId = useSelector(selectNetworkId);
   const chainId = useSelector(selectChainId);
   const depositMarketTokensData = useSelector(selectDepositMarketTokensData);
   const glvAndMarketsInfoData = useSelector(selectGlvAndMarketsInfoData);
@@ -55,18 +79,24 @@ export function PoolsDetails() {
     CONTRACTS_CHAIN_IDS.includes(requestedChainId as ContractsChainId) && requestedChainId !== chainId;
   const isValidMarketAddress =
     requestedMarketAddress !== null &&
-    (isMarketTokenAddress(chainId, requestedMarketAddress) || isGlvAddress(chainId, requestedMarketAddress));
+    (isSolanaNetwork(networkId)
+      ? isPoolAddress?.(requestedMarketAddress)
+      : isMarketTokenAddress(chainId, requestedMarketAddress) || isGlvAddress(chainId, requestedMarketAddress));
 
   const marketToken = getTokenData(depositMarketTokensData, glvOrMarketAddress);
+  const displayMarketToken = marketToken ?? getTokenData(detailsDisplaySnapshot?.deposit, glvOrMarketAddress);
+  const displayMarketInfo =
+    glvOrMarketInfo ?? (glvOrMarketAddress ? detailsDisplaySnapshot?.glvData[glvOrMarketAddress] : undefined);
   const launchBoost = useUsdgLaunchBoost(glvOrMarketInfo);
 
   const { backing: backingComposition, market: marketComposition } = useCompositionData({
-    glvOrMarketInfo: glvOrMarketInfo,
-    glvAndMarketsInfoData: glvAndMarketsInfoData,
-    marketTokensData: depositMarketTokensData,
+    glvOrMarketInfo: displayMarketInfo,
+    glvAndMarketsInfoData,
+    marketTokensData: depositMarketTokensData ?? detailsDisplaySnapshot?.deposit,
+    depositPriceType: isSolanaNetwork(networkId) ? "maxPrice" : "midPrice",
   });
 
-  const { timeRange, setTimeRange } = usePoolsTimeRange();
+  const { timeRange, setTimeRange } = usePoolsData();
 
   const isMobile = usePoolsIsMobilePage();
 
@@ -83,7 +113,7 @@ export function PoolsDetails() {
       </BreadcrumbItem>
 
       <BreadcrumbItem active>
-        {isGlvInfo(glvOrMarketInfo) ? <Trans>GLV vaults</Trans> : <Trans>GM pools</Trans>}
+        {isGlvInfo(displayMarketInfo) ? <Trans>GLV vaults</Trans> : <Trans>GM pools</Trans>}
       </BreadcrumbItem>
     </Breadcrumbs>
   );
@@ -95,13 +125,17 @@ export function PoolsDetails() {
       sideNav={<SideNav className="max-xl:pb-40" />}
       header={<ChainContentHeader breadcrumbs={breadcrumbs} leftContentClassName="!pl-0 max-md:!pl-8" />}
     >
+      {error && (
+        <AlertInfo type="warning">
+          <Trans>Pool data is unavailable. Please try again.</Trans>
+        </AlertInfo>
+      )}
       <div className={cx("flex flex-col gap-8")}>
-        {glvOrMarketInfo ? (
+        {displayMarketInfo ? (
           <>
             <PoolsDetailsHeader
-              glvOrMarketInfo={glvOrMarketInfo}
-              marketToken={marketToken}
-              timeRange={timeRange}
+              glvOrMarketInfo={displayMarketInfo}
+              marketToken={displayMarketToken}
               launchBoost={launchBoost}
             />
 
@@ -110,8 +144,12 @@ export function PoolsDetails() {
             <div className={cx("flex justify-between gap-8", { "flex-wrap": isInCurtain })}>
               <div className="flex grow flex-col gap-8">
                 <ErrorBoundary id="PoolsDetails-MarketGraphs" variant="block" wrapperClassName="rounded-t-8">
-                  {glvOrMarketInfo && (
-                    <MarketGraphs glvOrMarketInfo={glvOrMarketInfo} timeRange={timeRange} setTimeRange={setTimeRange} />
+                  {graphs ?? (
+                    <MarketGraphs
+                      glvOrMarketInfo={displayMarketInfo}
+                      timeRange={timeRange}
+                      setTimeRange={setTimeRange}
+                    />
                   )}
                 </ErrorBoundary>
 
@@ -134,7 +172,7 @@ export function PoolsDetails() {
                 </ErrorBoundary>
                 <PoolsDetailsCard title={<Trans>About</Trans>}>
                   <PoolsDetailsAbout
-                    glvOrMarketInfo={glvOrMarketInfo}
+                    glvOrMarketInfo={displayMarketInfo}
                     marketToken={marketToken}
                     marketsInfoData={glvAndMarketsInfoData}
                     marketTokensData={depositMarketTokensData}
@@ -142,7 +180,7 @@ export function PoolsDetails() {
                 </PoolsDetailsCard>
               </div>
 
-              <PoolsDetailsGmSwapBox isInCurtain={isInCurtain} launchBoost={launchBoost} />
+              {swapBox ?? <PoolsDetailsGmSwapBox isInCurtain={isInCurtain} launchBoost={launchBoost} />}
             </div>
           </>
         ) : (

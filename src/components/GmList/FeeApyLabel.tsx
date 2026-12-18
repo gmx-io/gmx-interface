@@ -1,5 +1,8 @@
 import { Trans, t } from "@lingui/macro";
 
+import { isSolanaNetwork } from "config/chains";
+import { useChainId } from "lib/chains";
+
 import StandardTooltip, { type StandardTooltipVariant } from "components/Tooltip/StandardTooltip";
 import { TooltipContent, TooltipLink, TooltipText, TooltipTitledText } from "components/Tooltip/TooltipBlocks";
 
@@ -10,6 +13,8 @@ export function FeeApyLabel({
   upperCase?: boolean;
   variant?: StandardTooltipVariant;
 }) {
+  const { networkId } = useChainId();
+  const isSolana = isSolanaNetwork(networkId);
   const label = t`Fee APY`;
   return (
     <StandardTooltip
@@ -28,9 +33,11 @@ export function FeeApyLabel({
           <TooltipTitledText title={<Trans>Excludes</Trans>}>
             <Trans>Backing token price changes, PnL, funding fees.</Trans>
           </TooltipTitledText>
-          <TooltipLink href="https://dune.com/gmx-io/v2-lp-dashboard">
-            <Trans>View detailed stats on Dune</Trans>
-          </TooltipLink>
+          {!isSolana && (
+            <TooltipLink href="https://dune.com/gmx-io/v2-lp-dashboard">
+              <Trans>View detailed stats on Dune</Trans>
+            </TooltipLink>
+          )}
         </TooltipContent>
       }
     />

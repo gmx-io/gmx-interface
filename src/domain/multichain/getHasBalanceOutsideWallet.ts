@@ -1,11 +1,11 @@
-import type { ContractsChainId } from "config/chains";
+import type { NetworkId } from "config/chains";
 import type { MultichainMarketTokenBalances } from "domain/multichain/types";
 
 import { getPlatformTokenBalanceAfterThreshold } from "./getPlatformTokenBalanceAfterThreshold";
 
 export function getHasBalanceOutsideWallet(
   multichainBalances: MultichainMarketTokenBalances | undefined,
-  chainId: ContractsChainId
+  chainId: NetworkId
 ): boolean {
   if (!multichainBalances) {
     return false;

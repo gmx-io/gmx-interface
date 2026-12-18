@@ -38,6 +38,7 @@ type Props = {
   placeholder?: string;
   qa?: string;
   isDisabled?: boolean;
+  readOnly?: boolean;
   inputId?: string;
   maxDecimals?: number;
   stripLeadingZeros?: boolean;
@@ -55,6 +56,7 @@ function NumberInput({
   qa,
   inputId,
   isDisabled = false,
+  readOnly,
   maxDecimals,
   stripLeadingZeros = false,
 }: Props) {
@@ -91,6 +93,7 @@ function NumberInput({
       onBlur={onBlur}
       onKeyDown={onKeyDown}
       disabled={isDisabled}
+      readOnly={readOnly}
     />
   );
 }

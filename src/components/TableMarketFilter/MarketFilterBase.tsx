@@ -4,8 +4,14 @@ import { ReactNode, useCallback, useMemo } from "react";
 import { useMarketsInfoData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChainId, selectSrcChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { useMarketTokensData } from "domain/synthetics/markets/useMarketTokensData";
-import { getMarketIndexName, getGlvOrMarketAddress, getMarketPoolName } from "domain/synthetics/markets/utils";
+import {
+  getMarketIndexName,
+  getGlvOrMarketAddress,
+  getMarketPoolName,
+  getGlvDisplayName,
+} from "domain/synthetics/markets/utils";
 import useSortedPoolsWithIndexToken from "domain/synthetics/trade/useSortedPoolsWithIndexToken";
 import { getNormalizedTokenSymbol } from "sdk/configs/tokens";
 
@@ -57,7 +63,7 @@ export function MarketFilterBase({
       })
       .map((market) => {
         return {
-          text: market.name,
+          text: isGlvInfo(market) ? market.name ?? getGlvDisplayName(market) : market.name,
           data: getGlvOrMarketAddress(market),
         };
       });
