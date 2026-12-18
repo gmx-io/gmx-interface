@@ -431,6 +431,10 @@ msgstr "GMX pools can't fill this swap size, and no external route is available.
 msgid "Off: $ amounts show as $••••"
 msgstr "Off: $ amounts show as $••••"
 
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
+msgid "Market closed. Take-Profit and Stop-Loss orders execute only after the market reopens. A price gap at the reopen can fill a Stop-Loss at a worse price."
+msgstr "Market closed. Take-Profit and Stop-Loss orders execute only after the market reopens. A price gap at the reopen can fill a Stop-Loss at a worse price."
+
 #: src/components/Errors/errorToasts.tsx
 msgid "settings"
 msgstr "settings"
@@ -1235,6 +1239,10 @@ msgstr "Negative value: traders pay funding"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Burn address"
 msgstr "Burn address"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Previous unwrap transaction"
+msgstr "Previous unwrap transaction"
 
 #: landing/src/pages/Builders/Footer/BuildersFooter.tsx
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
@@ -3459,6 +3467,8 @@ msgstr "Tier {0}: {currentRebatePercentage}% rebate"
 msgid "Annualized rate"
 msgstr "Annualized rate"
 
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -4975,6 +4985,10 @@ msgstr "Pending borrowing fees from all open positions"
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Market closed. This order executes only after the market reopens. The reopen price may differ from the last price."
 msgstr "Market closed. This order executes only after the market reopens. The reopen price may differ from the last price."
+
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
+msgid "Closing is unavailable while the market is closed. TP/SL orders can still be created, but execute only after the market reopens."
+msgstr "Closing is unavailable while the market is closed. TP/SL orders can still be created, but execute only after the market reopens."
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Remove endpoint"
@@ -6829,6 +6843,10 @@ msgstr "AMOUNT"
 msgid "Partial total: no data yet from {0}."
 msgstr "Partial total: no data yet from {0}."
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "SOL wrapped"
+msgstr "SOL wrapped"
+
 #: src/components/PositionSeller/PositionSellerAdvancedDisplayRows.tsx
 msgid "Current margin excludes pending borrow and funding fees. Post-close margin reflects realized PnL and settled fees."
 msgstr "Current margin excludes pending borrow and funding fees. Post-close margin reflects realized PnL and settled fees."
@@ -6866,6 +6884,10 @@ msgstr "Claiming..."
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0><1>@GMX_IO</1> enters into a Data Partnership with Token Terminal. GMX is a leading permissionless perpetual exchange built on <2>@Arbitrum</2> and <3>@Avax</3>.</0><4>The protocol serves as a foundational liquidity baselayer for multichain DeFi.</4><5>With ~$280 billion in notional trading volume and counting, GMX recognized the need for reliable and data-driven stakeholder reporting.</5>"
 msgstr "<0><1>@GMX_IO</1> enters into a Data Partnership with Token Terminal. GMX is a leading permissionless perpetual exchange built on <2>@Arbitrum</2> and <3>@Avax</3>.</0><4>The protocol serves as a foundational liquidity baselayer for multichain DeFi.</4><5>With ~$280 billion in notional trading volume and counting, GMX recognized the need for reliable and data-driven stakeholder reporting.</5>"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Unwrap failed"
+msgstr "Unwrap failed"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
@@ -7906,6 +7928,7 @@ msgstr "Fees exceed pay amount"
 msgid "Real onchain revenue, paid in stablecoins, every time someone trades through you"
 msgstr "Real onchain revenue, paid in stablecoins, every time someone trades through you"
 
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Set TP/SL"
 msgstr "Set TP/SL"
@@ -8126,6 +8149,10 @@ msgstr "Permits testing"
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Invalid transaction"
 msgstr "Invalid transaction"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Transaction status unknown. Check the transaction before retrying."
+msgstr "Transaction status unknown. Check the transaction before retrying."
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Insufficient liquidity in {0} pool. Select a different pool."
@@ -9089,6 +9116,10 @@ msgstr "Mixed exposure: short {indexSymbol} + long {collateralSymbol} collateral
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
 msgid "This is an external swap routed through KyberSwap. Allowed slippage includes price impact and fees, unlike GMX native swaps where these are separate."
 msgstr "This is an external swap routed through KyberSwap. Allowed slippage includes price impact and fees, unlike GMX native swaps where these are separate."
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Unwrap {fromAmount} to {toAmount}"
+msgstr "Unwrap {fromAmount} to {toAmount}"
 
 #: src/components/Stake/GMXAprTooltip.tsx
 msgid "GMX APR"
@@ -10200,6 +10231,10 @@ msgstr "Choose which buy/sell marks appear on the chart: all your past trades, o
 msgid "GMX token"
 msgstr "GMX token"
 
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Unable to refresh rate history. Showing previously loaded data."
+msgstr "Unable to refresh rate history. Showing previously loaded data."
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Tap the icon to the left of the address bar → Permissions → Notifications"
 msgstr "Tap the icon to the left of the address bar → Permissions → Notifications"
@@ -10354,6 +10389,10 @@ msgstr "Last year"
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Off"
 msgstr "Off"
+
+#: src/components/NetRateChart/NetRateChart.tsx
+msgid "Rate history available from {historyStartDate}."
+msgstr "Rate history available from {historyStartDate}."
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Yes indeed!"
@@ -10610,6 +10649,10 @@ msgstr "If you're moving serious size on GMX, you shouldn't be paying list price
 msgid "Select an asset to deposit"
 msgstr "Select an asset to deposit"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Unwrapping WSOL..."
+msgstr "Unwrapping WSOL..."
+
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/TestPermits/TestPermits.tsx
@@ -10734,6 +10777,10 @@ msgstr "Edit margin deposit: {suffix}"
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Position would be liquidated immediately. Reduce the withdrawal amount."
 msgstr "Position would be liquidated immediately. Reduce the withdrawal amount."
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Select different tokens"
+msgstr "Select different tokens"
 
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 90d"
@@ -11137,6 +11184,10 @@ msgstr "FX"
 msgid "Market closed"
 msgstr "Market closed"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Wrap failed"
+msgstr "Wrap failed"
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Share position"
 msgstr "Share position"
@@ -11278,6 +11329,10 @@ msgstr "Cancel Stop-Loss"
 #: src/domain/synthetics/express/validateMultichainExpressSubmit.tsx
 msgid "Express is unavailable right now, so this GMX Account action can't be sent"
 msgstr "Express is unavailable right now, so this GMX Account action can't be sent"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Wrapping SOL..."
+msgstr "Wrapping SOL..."
 
 #: src/components/PositionEditor/PositionEditor.tsx
 msgid "Adds margin without increasing your position size when the trigger price is reached."
@@ -12649,6 +12704,10 @@ msgstr "Loading fees..."
 msgid "Old soul, steady hands"
 msgstr "Old soul, steady hands"
 
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
+msgid "This market is closed. Withdraw after the market reopens."
+msgstr "This market is closed. Withdraw after the market reopens."
+
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Jones DAO"
 msgstr "Jones DAO"
@@ -12952,6 +13011,7 @@ msgstr "No swap path found for {0} to {collateralSymbol} within GMX."
 msgid "Withdrawal unavailable"
 msgstr "Withdrawal unavailable"
 
+#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
@@ -13500,6 +13560,10 @@ msgstr "Edit order"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Error simulating withdrawal"
 msgstr "Error simulating withdrawal"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "WSOL unwrapped"
+msgstr "WSOL unwrapped"
 
 #: src/pages/AccountDashboard/HistoricalLists.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
@@ -14330,7 +14394,6 @@ msgstr "All chains"
 msgid "BLOCK"
 msgstr "BLOCK"
 
-#: src/context/SyntheticsStateContext/selectors/transactionsSelectors/tradeBoxOrdersSelectors.ts
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Pay with the selected collateral token"
 msgstr "Pay with the selected collateral token"
@@ -15339,6 +15402,10 @@ msgstr "Liquidity only available on {chainNames} or {lastChainName}. Switch netw
 msgid "Transfer history"
 msgstr "Transfer history"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Wrap {fromAmount} to {toAmount}"
+msgstr "Wrap {fromAmount} to {toAmount}"
+
 #: src/components/TVChartContainer/DynamicLine.tsx
 msgid "Cancel order"
 msgstr "Cancel order"
@@ -15710,6 +15777,10 @@ msgstr "High acceptable price impact set. Current impact: {0}."
 msgid "Swap"
 msgstr "Swap"
 
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
+msgid "Switch to At price"
+msgstr "Switch to At price"
+
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "Where do GMX staking rewards come from?"
 msgstr "Where do GMX staking rewards come from?"
@@ -15761,6 +15832,10 @@ msgstr "<0>Every</0> {minutes} minutes{0}"
 #: src/components/SideNav/LanguageNavItem.tsx
 msgid "Language"
 msgstr "Language"
+
+#: src/components/MarketClosedBanner/MarketClosedBanner.tsx
+msgid "\"Now\" deposits are unavailable while the market is closed. \"At price\" deposits can still be created, but execute only after the market reopens."
+msgstr "\"Now\" deposits are unavailable while the market is closed. \"At price\" deposits can still be created, but execute only after the market reopens."
 
 #: src/pages/RpcDebug/parts.tsx
 msgid "{idleSeconds}s"
@@ -16961,3 +17036,7 @@ msgstr "Success"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "The trait that stood out most in your year"
 msgstr "The trait that stood out most in your year"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Previous wrap transaction"
+msgstr "Previous wrap transaction"

@@ -101,6 +101,11 @@ describe("getSwapError — isExternalSwapLoading gate", () => {
     const result = getSwapError({ ...baseSwapParams, isWrapOrUnwrap: true });
     expect(result.buttonErrorMessage).not.toBe("Insufficient GMX pool liquidity");
   });
+
+  it("blocks swapping a token to itself", () => {
+    const result = getSwapError({ ...baseSwapParams, toToken: fromToken });
+    expect(result.buttonErrorMessage).toBe("Select different tokens");
+  });
 });
 
 const positionFee = (sizeDelta: bigint, bps = -10n) => ({

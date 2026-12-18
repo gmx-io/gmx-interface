@@ -1259,6 +1259,27 @@ describe("Solana order sender contract", () => {
     );
   });
 
+  it.each([true, false])("reserves only one extra pay escrow in a single-token pool (existing=%s)", (hasPosition) => {
+    const pool = { ...marketInfo, longTokenAddress: usdc.address, longToken: usdc };
+    const sender = mount({
+      withSigner: true,
+      rentLoaded: true,
+      preparedWallet: {
+        hasUser: true,
+        tokenMints: [usdc.address, wsol.address],
+      },
+    });
+    const params = { action: "increase" as const, marketInfo: pool, hasPosition, sidecarEntries: [] };
+    const directReserve = sender.result.current.getNativeFeeReserve(params)?.amount;
+    const routedReserve = sender.result.current.getNativeFeeReserve({
+      ...params,
+      payTokenAddress: sol.address,
+    })?.amount;
+
+    expect(routedReserve! - directReserve!).toBe(2_039_280n);
+    sender.unmount();
+  });
+
   it("ignores irrelevant user-account reads for existing-position Max but keeps required data gates", () => {
     const marketInfo = Object.values(marketsInfoData)[0];
     const params = { action: "increase" as const, marketInfo, hasPosition: true, sidecarEntries: [] };
@@ -1352,10 +1373,7 @@ describe("Solana order sender contract", () => {
       sidecarEntries: [],
       swapTokenAddresses: [sol.address, usdc.address] as const,
     };
-    const mountWallet = (
-      preparedWallet: { hasUser: boolean; tokenMints: string[] },
-      userAccount?: "loading" | Error
-    ) =>
+    const mountWallet = (preparedWallet: { hasUser: boolean; tokenMints: string[] }, userAccount?: "loading" | Error) =>
       mount({
         withSigner: true,
         rentLoaded: true,
