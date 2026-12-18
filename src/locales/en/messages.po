@@ -1385,6 +1385,10 @@ msgstr "Decentralized money market"
 msgid "By claiming, you agree to the <0>GLP Reimbursement</0> terms"
 msgstr "By claiming, you agree to the <0>GLP Reimbursement</0> terms"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90."
+msgstr "GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90."
+
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Add {marketName} to wallet"
 msgstr "Add {marketName} to wallet"
@@ -7729,6 +7733,7 @@ msgstr "W"
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/Tooltip/TooltipBlocks.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Read more"
 msgstr "Read more"
@@ -10859,6 +10864,7 @@ msgstr "Sell {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Swi
 
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Governance"
 msgstr "Governance"
 
@@ -13126,6 +13132,7 @@ msgstr "Session generated"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Buy GMX"
 msgstr "Buy GMX"
 
@@ -13984,6 +13991,7 @@ msgid "Open {marketName} in explorer"
 msgstr "Open {marketName} in explorer"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "What is GMX?"
 msgstr "What is GMX?"
 

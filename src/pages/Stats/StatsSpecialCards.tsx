@@ -2,7 +2,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { plural, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { ResponsiveContainer, Sankey, Tooltip, Treemap } from "recharts";
 
 import { USD_DECIMALS } from "config/factors";
@@ -34,7 +34,13 @@ import { useBreakpoints } from "lib/useBreakpoints";
 
 import AddressView from "components/AddressView/AddressView";
 import { AppCard, AppCardSection } from "components/AppCard/AppCard";
+import Badge from "components/Badge/Badge";
+import Button from "components/Button/Button";
+import { BuyGmxModal } from "components/BuyGmxModal/BuyGmxModal";
+import ExternalLink from "components/ExternalLink/ExternalLink";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
+
+import gmxCoinImage from "img/bg_coin_gmx.png";
 
 import { grainOptions } from "./StatsChartCard";
 import { ChartTip, ChartTipRow, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
@@ -82,10 +88,14 @@ function CardHead({
   );
 }
 
-function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
+function Card({ children, span2, className }: { children: ReactNode; span2?: boolean; className?: string }) {
   return (
     <section
-      className={cx("flex min-w-0 flex-col gap-12 rounded-8 bg-slate-900 p-adaptive", { "lg:col-span-2": span2 })}
+      className={cx(
+        "flex min-w-0 flex-col gap-12 rounded-8 bg-slate-900 p-adaptive",
+        { "lg:col-span-2": span2 },
+        className
+      )}
     >
       {children}
     </section>
@@ -581,16 +591,54 @@ function DistributionSegment({ label, share, color }: { label: string; share: nu
   return <div title={label + ": " + formatShare(share)} style={style} />;
 }
 
-/** The GMX token figures (gmx-token) and how its supply splits (gmx-distribution): each with its own document. */
+const GMX_TOKEN_DOCS_URL = "https://docs.gmx.io/docs/tokenomics/gmx-token/";
+
+/**
+ * What the GMX token is for, with a way to buy it: Earn's "What is GMX?" card without its list, and the same Buy GMX
+ * dialog, opened over the Stats page. It needs no data, so it shows while the figures load or have none.
+ */
+function GmxAboutCard() {
+  const [isBuyGmxModalVisible, setIsBuyGmxModalVisible] = useState(false);
+  const openBuyGmxModal = useCallback(() => setIsBuyGmxModalVisible(true), []);
+
+  return (
+    <section className="flex min-w-0 flex-col gap-16 rounded-8 bg-slate-900 p-adaptive">
+      <div className="flex items-start justify-between gap-12">
+        <img src={gmxCoinImage} alt="" className="size-40" loading="lazy" />
+        <Badge className="!bg-fill-accent">{t`Governance`}</Badge>
+      </div>
+      <div className="flex flex-col gap-12">
+        <h3 className={CARD_TITLE}>{t`What is GMX?`}</h3>
+        <p className="text-body-medium text-typography-secondary">
+          {t`GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90.`}
+        </p>
+        <ExternalLink href={GMX_TOKEN_DOCS_URL} variant="icon" className="text-body-small self-start font-medium">
+          {t`Read more`}
+        </ExternalLink>
+      </div>
+      <Button variant="primary" className="mt-auto w-full justify-center" onClick={openBuyGmxModal}>
+        {t`Buy GMX`}
+      </Button>
+      <BuyGmxModal isVisible={isBuyGmxModalVisible} setIsVisible={setIsBuyGmxModalVisible} />
+    </section>
+  );
+}
+
+/**
+ * The GMX token block: what the token is for, its figures (gmx-token) and how its supply splits (gmx-distribution),
+ * each figure card with its own document. Three columns on wide screens; on tablets the distribution card goes under
+ * the other two, and phones stack all three. The figures fill the height of their row.
+ */
 export function GmxTokenTop() {
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      <div className="flex flex-col gap-8">
-        <CardBoundary id="gmxToken">
-          <GmxTokenKpis />
-        </CardBoundary>
-      </div>
-      <CardBoundary id="gmxDistribution">
+    <div className="grid gap-8 md:grid-cols-2 xl:grid-cols-3">
+      <CardBoundary id="gmxAbout">
+        <GmxAboutCard />
+      </CardBoundary>
+      <CardBoundary id="gmxToken">
+        <GmxTokenKpis />
+      </CardBoundary>
+      <CardBoundary id="gmxDistribution" className="md:col-span-2 xl:col-span-1">
         <GmxDistributionCard />
       </CardBoundary>
     </div>
@@ -614,7 +662,7 @@ function GmxDistributionCard() {
   const traderJoe = pct(venue("TraderJoe"));
   const gmxV2 = pct(venue("GMX V2"));
   return (
-    <Card>
+    <Card className="md:col-span-2 xl:col-span-1">
       <CardHead title={t`GMX distribution`} note={t`Share of total supply, Arbitrum and Avalanche.`} />
       <div className="grid grid-cols-3 gap-12">
         {segs.map((s) => (

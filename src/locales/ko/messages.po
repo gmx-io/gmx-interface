@@ -1385,6 +1385,10 @@ msgstr "탈중앙화 머니마켓"
 msgid "By claiming, you agree to the <0>GLP Reimbursement</0> terms"
 msgstr "청구 시 <0>GLP 보상</0> 약관에 동의하게 됩니다"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90."
+msgstr "GMX는 GMX 프로토콜의 거버넌스 토큰입니다. 프로토콜 수수료의 27%로 GMX를 재매입하며, 재매입된 GMX는 GMX가 $90에 도달하면 스테이커에게 분배됩니다."
+
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Add {marketName} to wallet"
 msgstr "{marketName}을(를) 지갑에 추가"
@@ -7729,6 +7733,7 @@ msgstr "주"
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/Tooltip/TooltipBlocks.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Read more"
 msgstr "더 알아보기"
@@ -10860,6 +10865,7 @@ msgstr "{gmOrGlvLabel} 판매에 실패했습니다. 자금은 GMX Account에 �
 
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Governance"
 msgstr "거버넌스"
 
@@ -13127,6 +13133,7 @@ msgstr "세션 생성됨"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Buy GMX"
 msgstr "GMX 구매"
 
@@ -13985,6 +13992,7 @@ msgid "Open {marketName} in explorer"
 msgstr "{marketName}을(를) 탐색기에서 열기"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "What is GMX?"
 msgstr "GMX란 무엇입니까?"
 
