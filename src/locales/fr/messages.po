@@ -1755,6 +1755,7 @@ msgstr "Oui ! Vous pouvez créer autant de codes que vous le souhaitez. Cela per
 msgid "xxxx-xxxx-xxxx"
 msgstr "xxxx-xxxx-xxxx"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "VOLUME"
 msgstr "VOLUME"
@@ -6004,6 +6005,11 @@ msgstr "Seul GMX fournit de la liquidité à ce pool. Pour fournir de la liquidi
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 msgid "Minimum {0} capital required for rankings.<0/><1/>Capital = max(sum of margin of open positions - realized PnL + starting pending PnL)."
 msgstr "Capital minimal de {0} requis pour figurer au classement.<0/><1/>Capital = max(somme des marges des positions ouvertes - PnL réalisé + PnL en attente initial)."
+
+#. Phone and tablet market list header, under Price. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H CHANGE"
+msgstr "VARIATION 24H"
 
 #. chainname balance
 #: src/components/MultichainBalanceTooltip/MultichainBalanceTooltip.tsx
@@ -10680,7 +10686,6 @@ msgstr "PnL réalisé avant frais"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H%"
 msgstr "24H%"
 
@@ -13798,6 +13803,7 @@ msgstr "Faux"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "/USD"
 msgstr "/USD"
@@ -15240,8 +15246,6 @@ msgstr "Intégration directe des smart contracts"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "LAST PRICE"
 msgstr "DERNIER PRIX"
 
@@ -15890,7 +15894,6 @@ msgstr "Récupérer les récompenses {tokenSymbol}"
 msgid "How to start saving?"
 msgstr "Comment commencer à économiser ?"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H VOL."
 msgstr "VOL. 24H"

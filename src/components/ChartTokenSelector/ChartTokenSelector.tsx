@@ -1,7 +1,7 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import partition from "lodash/partition";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Address } from "viem";
 
 import type { NetworkId } from "config/chains";
@@ -353,11 +353,16 @@ function MarketsList() {
     return getSearchMatchedTokens(otherModeOptions, query, !isSwap);
   }, [currentModeSearchResults, isSwap, otherModeOptions, query]);
 
-  // Phone lists sort by one column each: 24h volume for perpetuals, price for swap. A sort picked in the desktop
-  // table must not apply here, because its column isn't shown.
+  // Phone lists sort only by what their headers offer: 24h volume (perpetuals) and 24h change (both tabs, "top movers").
+  // A sort picked in the desktop table must not apply here, because its column isn't shown.
   const isMobilePerpList = isMobile && !isSwap;
-  const mobileSortField: SortField | undefined = isMobile ? (isSwap ? "lastPrice" : "24hVolume") : undefined;
-  const effectiveOrderBy = mobileSortField && orderBy !== mobileSortField ? "unspecified" : orderBy;
+  const mobileSortFields: SortField[] | undefined = isMobile
+    ? isSwap
+      ? ["24hChange"]
+      : ["24hVolume", "24hChange"]
+    : undefined;
+  const effectiveOrderBy =
+    mobileSortFields && orderBy !== "unspecified" && !mobileSortFields.includes(orderBy) ? "unspecified" : orderBy;
 
   const sortedTokens = useFilterSortTokens({
     networkId,
@@ -457,12 +462,42 @@ function MarketsList() {
     return t`Search market`;
   }, [isSwap]);
 
-  // Phone list header. Phones (below 600px) get short labels and narrow number columns, so market names keep one line
-  // in every language; tablets (600px and up) get the full labels, wider columns and the liquidity column.
-  // The 600px switch (min-[600px]:) is written in the header cells, the row cells, PhoneTabletLabel and
+  // Phone list header. Each label shows the full words when they fit its column and the short ones when they don't
+  // (FitHeaderLabel): small phones and long languages get "VOL. / OI" and "PRICE / 24H%". The number columns widen
+  // at 412px, where the English labels fit without pushing market names to a second line, and again at 600px
+  // (tablets), where the liquidity column appears.
+  // The 600px switch (min-[600px]:) is written in the header cells, the row cells and
   // MarketListMobileSkeletonStructure: change them together, or the header and rows get different columns.
   const mobileThClassName =
     "sticky top-0 z-10 h-44 whitespace-nowrap bg-slate-900 p-0 align-middle text-[11px] font-medium uppercase text-typography-secondary";
+  const mobilePriceThWidthClassName = "w-[96px] min-[412px]:w-[106px] min-[600px]:w-[112px]";
+  const mobilePriceHeaderLabel = (
+    <FitHeaderLabel
+      full={
+        <>
+          <span className="text-typography-secondary">
+            <Trans>PRICE</Trans>
+          </span>
+          <span>
+            {t({
+              message: "24H CHANGE",
+              comment: "Phone and tablet market list header, under Price. Shown only when it fits the column.",
+            })}
+          </span>
+        </>
+      }
+      short={
+        <>
+          <span className="text-typography-secondary">
+            <Trans>PRICE</Trans>
+          </span>
+          <span>
+            <Trans>24H%</Trans>
+          </span>
+        </>
+      }
+    />
+  );
   const marketTypeLabel = isSwap ? t`Swap tokens` : t`perpetual markets`;
   const { shouldOfferSearchAll, shouldOfferOtherMode } = getMarketSearchEmptyStateActions({
     hasActiveFilter: topLevelTab !== "all",
@@ -536,16 +571,9 @@ function MarketsList() {
                 <th className={cx(mobileThClassName, "pl-12 text-left")}>
                   <Trans>MARKET</Trans>
                 </th>
-                <th className={cx(mobileThClassName, "w-[96px] min-[600px]:w-[112px]")}>
-                  <Sorter {...getSorterProps("lastPrice")} className="h-44 w-full justify-end gap-4 pr-12">
-                    <span className="flex flex-col items-end">
-                      <span>
-                        <PhoneTabletLabel phone={<Trans>PRICE</Trans>} tablet={<Trans>LAST PRICE</Trans>} />
-                      </span>
-                      <span className="text-typography-secondary">
-                        <Trans>24H%</Trans>
-                      </span>
-                    </span>
+                <th className={cx(mobileThClassName, mobilePriceThWidthClassName)}>
+                  <Sorter {...getSorterProps("24hChange")} className="h-44 w-full justify-end gap-4 pr-12">
+                    {mobilePriceHeaderLabel}
                   </Sorter>
                 </th>
               </tr>
@@ -555,19 +583,30 @@ function MarketsList() {
                 <th className={cx(mobileThClassName, "pl-12 text-left")}>
                   <Trans>MARKET</Trans>
                 </th>
-                <th className={cx(mobileThClassName, "w-[84px] min-[600px]:w-[144px]")}>
+                <th className={cx(mobileThClassName, "w-[84px] min-[412px]:w-[120px] min-[600px]:w-[144px]")}>
                   <Sorter {...getSorterProps("24hVolume")} className="h-44 w-full justify-end gap-4 pr-8">
-                    <span className="flex flex-col items-end">
-                      <span>
-                        <PhoneTabletLabel phone={<Trans>VOL.</Trans>} tablet={<Trans>24H VOL.</Trans>} />
-                      </span>
-                      <span className="text-typography-secondary">
-                        <PhoneTabletLabel
-                          phone={t({ message: "OI", comment: "Phone market list header: short for open interest" })}
-                          tablet={<Trans>OPEN INTEREST</Trans>}
-                        />
-                      </span>
-                    </span>
+                    <FitHeaderLabel
+                      full={
+                        <>
+                          <span>
+                            <Trans>VOLUME</Trans>
+                          </span>
+                          <span className="text-typography-secondary">
+                            <Trans>OPEN INTEREST</Trans>
+                          </span>
+                        </>
+                      }
+                      short={
+                        <>
+                          <span>
+                            <Trans>VOL.</Trans>
+                          </span>
+                          <span className="text-typography-secondary">
+                            {t({ message: "OI", comment: "Phone market list header: short for open interest" })}
+                          </span>
+                        </>
+                      }
+                    />
                   </Sorter>
                 </th>
                 <th className={cx(mobileThClassName, "hidden w-[120px] pr-8 min-[600px]:table-cell")}>
@@ -583,15 +622,10 @@ function MarketsList() {
                     </span>
                   </span>
                 </th>
-                <th className={cx(mobileThClassName, "w-[96px] pr-12 min-[600px]:w-[112px]")}>
-                  <span className="flex flex-col items-end">
-                    <span>
-                      <PhoneTabletLabel phone={<Trans>PRICE</Trans>} tablet={<Trans>LAST PRICE</Trans>} />
-                    </span>
-                    <span>
-                      <Trans>24H%</Trans>
-                    </span>
-                  </span>
+                <th className={cx(mobileThClassName, mobilePriceThWidthClassName)}>
+                  <Sorter {...getSorterProps("24hChange")} className="h-44 w-full justify-end gap-4 pr-12">
+                    {mobilePriceHeaderLabel}
+                  </Sorter>
                 </th>
               </tr>
             ) : (
@@ -812,10 +846,23 @@ function useFilterSortTokens({
   return sortedTokens;
 }
 
-const MarketLabel = ({ token }: { token: Token }) => {
+const MarketLabel = ({ token, wrapAtSlash }: { token: Token; wrapAtSlash?: boolean }) => {
+  const baseName = getMarketBaseName({ indexToken: token, isSpotOnly: false });
+
+  if (wrapAtSlash) {
+    // Phone rows: a long name may go to a second line only before the "/", never inside "WTIOIL" or "/USD".
+    return (
+      <span className="text-typography-secondary">
+        <span className="whitespace-nowrap text-typography-primary">{baseName}</span>
+        <wbr />
+        <span className="whitespace-nowrap">{t`/USD`}</span>
+      </span>
+    );
+  }
+
   return (
     <span className="text-typography-secondary">
-      <span className="text-typography-primary">{getMarketBaseName({ indexToken: token, isSpotOnly: false })}</span>
+      <span className="text-typography-primary">{baseName}</span>
       {t`/USD`}
     </span>
   );
@@ -929,7 +976,7 @@ function MarketListItem({
         <td className="py-8 pl-12 pr-8 align-top">
           <div className="flex items-start gap-6">
             <TokenIcon className="ChartToken-list-icon shrink-0" symbol={token.symbol} displaySize={16} />
-            <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+            <span className="min-w-0 font-medium">
               {token.name} <span className="text-typography-secondary">{token.symbol}</span>
             </span>
             {isRecentlyListed && <RecentlyListedBadge />}
@@ -1018,8 +1065,8 @@ function MarketListItem({
           <div className="flex flex-col items-start gap-4">
             <div className="flex items-start gap-6">
               <TokenIcon className="ChartToken-list-icon shrink-0" symbol={token.symbol} displaySize={16} />
-              <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                <MarketLabel token={token} />
+              <span className="min-w-0 font-medium">
+                <MarketLabel token={token} wrapAtSlash />
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-6">
@@ -1157,13 +1204,41 @@ function MarketListItem({
   );
 }
 
-// Short header label on phones, full label from 600px (tablet), where the columns have room for long translations.
-function PhoneTabletLabel({ phone, tablet }: { phone: React.ReactNode; tablet: React.ReactNode }) {
+// Two-line header label for the phone and tablet list: the full words when every line fits the column, else the short
+// ones. Only the short label sizes the cell; the full one sits on top of it, out of the flow, so it never widens the
+// column. Both stay laid out (one invisible), so a resize or a language switch re-measures the full one.
+function FitHeaderLabel({ full, short }: { full: React.ReactNode; short: React.ReactNode }) {
+  const fullRef = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+
+  useLayoutEffect(() => {
+    const element = fullRef.current;
+
+    if (!element || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const lines = Array.from(element.children) as HTMLElement[];
+    const update = () => setFits(lines.every((line) => line.offsetWidth <= element.clientWidth));
+    const resizeObserver = new ResizeObserver(update);
+
+    resizeObserver.observe(element);
+    lines.forEach((line) => resizeObserver.observe(line));
+    update();
+
+    return () => resizeObserver.disconnect();
+  }, []);
+
   return (
-    <>
-      <span className="min-[600px]:hidden">{phone}</span>
-      <span className="hidden min-[600px]:inline">{tablet}</span>
-    </>
+    <span className="relative min-w-0 flex-1">
+      <span className={cx("flex flex-col items-end", { invisible: fits })}>{short}</span>
+      <span
+        ref={fullRef}
+        className={cx("absolute inset-0 flex flex-col items-end overflow-hidden", { invisible: !fits })}
+      >
+        {full}
+      </span>
+    </span>
   );
 }
 

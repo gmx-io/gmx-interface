@@ -1755,6 +1755,7 @@ msgstr "可以！您可以建立任意數量的推薦碼，以便分別追蹤不
 msgid "xxxx-xxxx-xxxx"
 msgstr "xxxx-xxxx-xxxx"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "VOLUME"
 msgstr "交易量"
@@ -6004,6 +6005,11 @@ msgstr "只有 GMX 向此池提供流動性。如需提供 USDG 流動性，請�
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 msgid "Minimum {0} capital required for rankings.<0/><1/>Capital = max(sum of margin of open positions - realized PnL + starting pending PnL)."
 msgstr "排名所需的最低資本為 {0}。<0/><1/>資本 = max(未平倉倉位的保證金總和 - 已實現盈虧 (PnL) + 起始待結算 PnL)。"
+
+#. Phone and tablet market list header, under Price. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H CHANGE"
+msgstr "24小時漲跌"
 
 #. chainname balance
 #: src/components/MultichainBalanceTooltip/MultichainBalanceTooltip.tsx
@@ -10680,7 +10686,6 @@ msgstr "扣除費用前的已實現盈虧（PnL）"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H%"
 msgstr "24H%"
 
@@ -13798,6 +13803,7 @@ msgstr "否"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "/USD"
 msgstr "/USD"
@@ -15240,8 +15246,6 @@ msgstr "直接整合智慧合約"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "LAST PRICE"
 msgstr "最新價格"
 
@@ -15890,7 +15894,6 @@ msgstr "領取 {tokenSymbol} 獎勵"
 msgid "How to start saving?"
 msgstr "如何開始節省費用？"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H VOL."
 msgstr "24H 交易量"

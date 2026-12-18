@@ -1755,6 +1755,7 @@ msgstr "Да! Вы можете создать любое количество �
 msgid "xxxx-xxxx-xxxx"
 msgstr "xxxx-xxxx-xxxx"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "VOLUME"
 msgstr "ОБЪЁМ"
@@ -6004,6 +6005,11 @@ msgstr "Ликвидность в этот пул добавляет тольк�
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 msgid "Minimum {0} capital required for rankings.<0/><1/>Capital = max(sum of margin of open positions - realized PnL + starting pending PnL)."
 msgstr "Для включения в рейтинг требуется капитал не менее {0}.<0/><1/>Капитал = max(сумма маржи открытых позиций - реализованный PnL + начальный нереализованный PnL)."
+
+#. Phone and tablet market list header, under Price. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H CHANGE"
+msgstr "ИЗМЕНЕНИЕ ЗА 24Ч"
 
 #. chainname balance
 #: src/components/MultichainBalanceTooltip/MultichainBalanceTooltip.tsx
@@ -10680,7 +10686,6 @@ msgstr "Реализованный PnL до комиссий"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H%"
 msgstr "24Ч%"
 
@@ -13798,6 +13803,7 @@ msgstr "Нет"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "/USD"
 msgstr "/USD"
@@ -15240,8 +15246,6 @@ msgstr "Прямая интеграция со смарт-контрактами
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "LAST PRICE"
 msgstr "ПОСЛЕДНЯЯ ЦЕНА"
 
@@ -15890,7 +15894,6 @@ msgstr "Получить вознаграждения {tokenSymbol}"
 msgid "How to start saving?"
 msgstr "Как начать экономить?"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H VOL."
 msgstr "ОБЪЕМ ЗА 24Ч."
