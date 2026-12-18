@@ -1385,6 +1385,10 @@ msgstr "去中心化貨幣市場"
 msgid "By claiming, you agree to the <0>GLP Reimbursement</0> terms"
 msgstr "領取即表示您同意 <0>GLP 補償</0>條款"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90."
+msgstr "GMX 是 GMX 協議的治理代幣。協議費用的 27% 用於回購 GMX，回購的 GMX 將在 GMX 達到 $90 時分配給質押者。"
+
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Add {marketName} to wallet"
 msgstr "將 {marketName} 加入錢包"
@@ -7729,6 +7733,7 @@ msgstr "週"
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/Tooltip/TooltipBlocks.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Read more"
 msgstr "了解更多"
@@ -10859,6 +10864,7 @@ msgstr "賣出 {gmOrGlvLabel} 失敗。您的資金安全地保存在 GMX Accoun
 
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Governance"
 msgstr "治理"
 
@@ -13126,6 +13132,7 @@ msgstr "工作階段已產生"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Buy GMX"
 msgstr "買入 GMX"
 
@@ -13984,6 +13991,7 @@ msgid "Open {marketName} in explorer"
 msgstr "在區塊瀏覽器中查看 {marketName}"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "What is GMX?"
 msgstr "什麼是 GMX？"
 

@@ -1385,6 +1385,10 @@ msgstr "分散型マネーマーケット"
 msgid "By claiming, you agree to the <0>GLP Reimbursement</0> terms"
 msgstr "請求することにより、<0>GLP払い戻し</0>の利用規約に同意したものとみなされます"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90."
+msgstr "GMXは、GMXプロトコルのガバナンストークンです。プロトコル手数料の27%でGMXが買い戻され、GMXが$90に達した時点でステーカーに分配されます。"
+
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Add {marketName} to wallet"
 msgstr "{marketName}をウォレットに追加"
@@ -7729,6 +7733,7 @@ msgstr "週"
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/Tooltip/TooltipBlocks.tsx
 #: src/components/TradeBox/TradeBox.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Read more"
 msgstr "詳細を見る"
@@ -10859,6 +10864,7 @@ msgstr "{gmOrGlvLabel}の売却に失敗しました。資金はGMX Accountに�
 
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Governance"
 msgstr "ガバナンス"
 
@@ -13126,6 +13132,7 @@ msgstr "セッション生成済"
 
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Buy GMX"
 msgstr "GMXを購入"
 
@@ -13984,6 +13991,7 @@ msgid "Open {marketName} in explorer"
 msgstr "{marketName}をエクスプローラーで開く"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "What is GMX?"
 msgstr "GMXとは？"
 
