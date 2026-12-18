@@ -21,8 +21,14 @@ import {
 } from "./tradeboxStorage";
 import { useTradeboxState } from "./useTradeboxState";
 
+const settingsState = {
+  savedAllowedSlippage: 30,
+  savedTwapNumberOfParts: 5,
+  expressOrdersEnabled: false,
+};
+
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ savedAllowedSlippage: 30, savedTwapNumberOfParts: 5, expressOrdersEnabled: false }),
+  useSettings: () => settingsState,
 }));
 
 vi.mock("domain/synthetics/tokens/useTokenAllowanceData", () => ({
@@ -89,6 +95,7 @@ describe("useTradeboxState network isolation", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
+    settingsState.savedAllowedSlippage = 30;
   });
 
   it("selects the swap output as collateral and highlights the active increase order TRD-293", () => {
@@ -287,6 +294,34 @@ describe("useTradeboxState network isolation", () => {
       expect(tradebox.leverageOption).toBe(10);
     }
   );
+
+  it("keeps a current-order slippage override until the saved default or network changes TRD-399", () => {
+    settingsState.savedAllowedSlippage = 55;
+    const view = renderTradebox(SOLANA_NETWORK_ID);
+    expect(tradebox.allowedSlippage).toBe(55);
+
+    act(() => tradebox.setAllowedSlippage(120));
+    expect(tradebox.allowedSlippage).toBe(120);
+
+    settingsState.savedAllowedSlippage = 75;
+    view.rerender(
+      <MemoryRouter>
+        <Harness networkId={SOLANA_NETWORK_ID} />
+      </MemoryRouter>
+    );
+    expect(tradebox.allowedSlippage).toBe(75);
+
+    act(() => tradebox.setAllowedSlippage(200));
+    expect(tradebox.allowedSlippage).toBe(200);
+
+    settingsState.savedAllowedSlippage = 80;
+    view.rerender(
+      <MemoryRouter>
+        <Harness networkId={ARBITRUM} />
+      </MemoryRouter>
+    );
+    expect(tradebox.allowedSlippage).toBe(80);
+  });
 });
 
 const LONG_TRADE_URL = ["/trade/long"];

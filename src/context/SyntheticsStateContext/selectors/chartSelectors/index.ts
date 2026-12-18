@@ -1,6 +1,10 @@
 import { QueryFunction } from "@taskworld.com/rereselect";
 
-import { selectChainId, selectJitLiquidityMap } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectChainId,
+  selectJitLiquidityMap,
+  selectSwapRouting,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectTradeboxAvailableTokensOptions,
   selectTradeboxFromTokenAddress,
@@ -10,6 +14,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { createSelector } from "context/SyntheticsStateContext/utils";
+import { filterSolanaSwapTokens } from "domain/solana/solanaSwap";
 import { getBorrowingFactorPerPeriod, getFundingFactorPerPeriod } from "domain/synthetics/fees";
 import { getJitLiquidityInfo } from "domain/synthetics/jit/utils";
 import {
@@ -36,7 +41,8 @@ function getAvailableChartTokensInternal(q: QueryFunction<SyntheticsState>, forS
     selectTradeboxAvailableTokensOptions
   );
 
-  const availableChartTokens = forSwap ? swapTokens : indexTokens;
+  const swapRouting = q(selectSwapRouting);
+  const availableChartTokens = forSwap ? filterSolanaSwapTokens(swapTokens, swapRouting) : indexTokens;
   const currentSortReferenceList = forSwap ? sortedLongAndShortTokens : sortedIndexTokensWithPoolValue;
 
   const chainId = q(selectChainId);

@@ -2,13 +2,16 @@ import type { ApiParameterPeriod } from "utils/rates/types";
 
 export type PerformanceAnnualized = {
   address: string;
-  performance?: string;
   entity: string;
+  longTokenPerformance: string;
+  shortTokenPerformance: string;
+  uniswapV2Performance: string;
 };
 
 export type PerformanceSnapshot = {
-  snapshotTimestamp: number;
-  performance?: string;
+  // unix seconds
+  snapshotTimestamp: string;
+  uniswapV2Performance: string;
 };
 
 export type PerformanceSnapshots = {

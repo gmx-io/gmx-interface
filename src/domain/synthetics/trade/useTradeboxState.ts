@@ -16,14 +16,17 @@ import { isSettlementChain } from "config/multichain";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { createGetMaxLongShortLiquidityPool } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useEmptyGmxAccounts } from "domain/multichain/useEmptyGmxAccounts";
+import { filterSolanaSwapTokens } from "domain/solana/solanaSwap";
 import { JitLiquidityInfo } from "domain/synthetics/jit/utils";
 import { MarketInfo } from "domain/synthetics/markets";
 import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
+import { usePrevious } from "lib/usePrevious";
 import { useSafeState } from "lib/useSafeState";
 import { getContract } from "sdk/configs/contracts";
 import { getToken, getV2Tokens, isSimilarToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
+import type { SwapRouting } from "sdk/utils/swap/types";
 import { getIsUnwrap, getIsWrap } from "sdk/utils/tokens";
 import { createTradeFlags } from "sdk/utils/trade";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
@@ -96,6 +99,7 @@ export function useTradeboxState(
     tokensData?: TokensData;
     srcChainId: SourceChainId | undefined;
     jitLiquidityMap?: Record<string, JitLiquidityInfo>;
+    swapRouting?: SwapRouting;
   }
 ) {
   const history = useHistory();
@@ -111,6 +115,7 @@ export function useTradeboxState(
     ordersInfoData,
     srcChainId,
     jitLiquidityMap,
+    swapRouting,
   } = p;
   const { tokenApprovals, gmxAccount: supportsGmxAccount } = getNetworkFeatures(networkId);
 
@@ -204,6 +209,17 @@ export function useTradeboxState(
   const { savedAllowedSlippage, savedTwapNumberOfParts, expressOrdersEnabled } = useSettings();
   const [syncedNetworkId, setSyncedNetworkId] = useState<NetworkId | undefined>(undefined);
   const [allowedSlippage, setAllowedSlippage] = useState<number>(savedAllowedSlippage);
+  const prevSavedAllowedSlippage = usePrevious(savedAllowedSlippage);
+  const prevNetworkId = usePrevious(networkId);
+
+  useEffect(() => {
+    if (
+      (prevSavedAllowedSlippage !== undefined && prevSavedAllowedSlippage !== savedAllowedSlippage) ||
+      (prevNetworkId !== undefined && prevNetworkId !== networkId)
+    ) {
+      setAllowedSlippage(savedAllowedSlippage);
+    }
+  }, [networkId, prevNetworkId, prevSavedAllowedSlippage, savedAllowedSlippage]);
 
   useEffect(
     function handleNetworkChange() {
@@ -459,6 +475,15 @@ export function useTradeboxState(
     (tokenAddress?: string) => {
       setStoredOptions((oldState) =>
         produce(oldState, (draft) => {
+          if (
+            oldState.tradeType === TradeType.Swap &&
+            tokenAddress &&
+            tokenAddress === oldState.tokens.swapToTokenAddress &&
+            oldState.tokens.fromTokenAddress &&
+            oldState.tokens.fromTokenAddress !== tokenAddress
+          ) {
+            draft.tokens.swapToTokenAddress = oldState.tokens.fromTokenAddress;
+          }
           draft.tokens.fromTokenAddress = tokenAddress;
         })
       );
@@ -648,6 +673,14 @@ export function useTradeboxState(
 
           if (toTokenAddress) {
             if (tradeType === TradeType.Swap) {
+              if (
+                !fromTokenAddress &&
+                toTokenAddress === oldState.tokens.fromTokenAddress &&
+                oldState.tokens.swapToTokenAddress &&
+                oldState.tokens.swapToTokenAddress !== toTokenAddress
+              ) {
+                draft.tokens.fromTokenAddress = oldState.tokens.swapToTokenAddress;
+              }
               draft.tokens.swapToTokenAddress = toTokenAddress;
             } else {
               draft.tokens.indexTokenAddress = toTokenAddress;
@@ -737,28 +770,36 @@ export function useTradeboxState(
         return;
       }
 
-      if (!isSwap || !swapTokens.length) {
+      const effectiveSwapTokens = filterSolanaSwapTokens(swapTokens, swapRouting);
+
+      if (!isSwap || !effectiveSwapTokens.length) {
         return;
       }
 
-      const needFromAddressUpdate = !swapTokens.find((t) => t.address === fromTokenAddress);
+      const needFromAddressUpdate = !effectiveSwapTokens.find((t) => t.address === fromTokenAddress);
       const canFromTokenBeGmxAccount = isSettlementChain(chainId);
       const mustFromTokenBeGmxAccount = srcChainId !== undefined;
       const needFromIsGmxAccountUpdate =
         (!canFromTokenBeGmxAccount && isFromTokenGmxAccount) || (mustFromTokenBeGmxAccount && !isFromTokenGmxAccount);
 
+      const nextFromAddress = needFromAddressUpdate ? effectiveSwapTokens[0].address : fromTokenAddress;
+
       if (needFromAddressUpdate) {
-        setFromTokenAddress(swapTokens[0].address);
+        setFromTokenAddress(nextFromAddress);
       }
 
       if (needFromIsGmxAccountUpdate) {
         setIsFromTokenGmxAccount(srcChainId !== undefined);
       }
 
-      const needToUpdate = !swapTokens.find((t) => t.address === toTokenAddress);
+      const needToUpdate =
+        !effectiveSwapTokens.find((t) => t.address === toTokenAddress) ||
+        (effectiveSwapTokens.length > 1 && toTokenAddress === nextFromAddress);
 
       if (needToUpdate) {
-        setToTokenAddress(swapTokens[0].address);
+        const nextToToken =
+          effectiveSwapTokens.find((t) => t.address !== nextFromAddress) ?? effectiveSwapTokens[0];
+        setToTokenAddress(nextToToken.address);
       }
     },
     [
@@ -771,6 +812,7 @@ export function useTradeboxState(
       setIsFromTokenGmxAccount,
       setToTokenAddress,
       srcChainId,
+      swapRouting,
       swapTokens,
       toTokenAddress,
     ]
@@ -901,6 +943,14 @@ function setToTokenAddressUpdaterBuilder(
       }
 
       if (isSwap) {
+        if (
+          tokenAddress &&
+          tokenAddress === oldState.tokens.fromTokenAddress &&
+          oldState.tokens.swapToTokenAddress &&
+          oldState.tokens.swapToTokenAddress !== tokenAddress
+        ) {
+          draft.tokens.fromTokenAddress = oldState.tokens.swapToTokenAddress;
+        }
         draft.tokens.swapToTokenAddress = tokenAddress;
       } else {
         draft.tokens.indexTokenAddress = tokenAddress;

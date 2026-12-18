@@ -39,6 +39,9 @@ export const DEBUG_PAXOS_TRANSIT_MOCK_KEY = "debug-paxos-transit-mock";
 export const DEBUG_PAXOS_TRANSIT_FORCE_BUY_USDG_HINT_KEY = "debug-paxos-transit-force-buy-usdg-hint";
 export const DEBUG_PAXOS_TRANSIT_THRESHOLD_USD_KEY = "debug-paxos-transit-threshold-usd";
 export const DEBUG_PAXOS_TRANSIT_FORCE_STANDARD_KEY = "debug-paxos-transit-force-standard";
+export const DEBUG_WRAPPED_FIXTURE_KEY = "debug-wrapped-fixture";
+export const WRAPPED_WISH_KEY = "wrapped-wish";
+export const WRAPPED_SOUND_KEY = "wrapped-sound";
 export const PAXOS_TRANSIT_ROUTE_PROGRESS_KEY = "paxos-transit-route-progress";
 const USDG_ADD_MARGIN_RETURN_POSITION_KEY = "usdg-add-margin-return-position";
 export const PAXOS_TRANSIT_APPROVAL_PROPOSALS_KEY = "paxos-transit-approval-proposals";
@@ -72,6 +75,7 @@ export const DEBUG_CLOSED_MARKETS_KEY = "debug-closed-markets";
 export const EXPRESS_TRADING_NATIVE_TOKEN_WARN_HIDDEN_KEY = "express-trading-native-token-warn-hidden";
 export const EXPRESS_TRADING_WRAP_OR_UNWRAP_WARN_HIDDEN_KEY = "express-trading-wrap-or-unwrap-warn-hidden";
 export const EXPRESS_TRADING_EXPIRED_SUBACCOUNT_WARN_HIDDEN_KEY = "express-trading-expired-subaccount-warn-hidden";
+export const EXPRESS_TRADING_LEGACY_SUBACCOUNT_WARN_HIDDEN_KEY = "express-trading-legacy-subaccount-warn-hidden";
 export const EXPRESS_TRADING_ALLOWED_ACTIONS_WARN_HIDDEN_KEY = "express-trading-allowed-actions-warn-hidden";
 export const EXPRESS_TRADING_NONCE_EXPIRED_WARN_HIDDEN_KEY = "express-trading-nonce-expired-warn-hidden";
 
@@ -98,6 +102,10 @@ export const CLOSING_POOLS_NOTICE_SEEN_KEY_PREFIX = "closing-pools-notice-seen";
 
 export const GMX_ACCOUNT_CONNECTED_BANNER_DISMISSED_KEY = "gmx-account-connected-banner-dismissed";
 export const CLOSING_POOLS_LP_NOTICE_DISMISSED_KEY = "closing-pools-lp-notice-dismissed";
+export const WRAPPED_ANNOUNCEMENT_DISMISSED_KEY = "wrapped-2026-announcement-dismissed";
+export const WRAPPED_MENU_ITEM_CLICKED_KEY = "wrapped-2026-menu-item-clicked";
+export const WRAPPED_MENU_ITEM_INTRO_SEEN_KEY = "wrapped-2026-menu-item-intro-seen";
+export const WRAPPED_HAS_CARDS_KEY = "wrapped-2026-has-cards";
 
 const DEBUG_MULTICALL_BATCHING_KEY = "debug-multicall-batching";
 // older builds set it on any permit error and never cleared it
@@ -208,8 +216,8 @@ export function getLeverageEnabledKey(networkId: number) {
   return [networkId, LEVERAGE_ENABLED_KEY];
 }
 
-export function getAllowedSlippageKey(chainId: number) {
-  return [chainId, SLIPPAGE_BPS_KEY];
+export function getAllowedSlippageKey(networkId: number) {
+  return [networkId, SLIPPAGE_BPS_KEY];
 }
 
 export function getExecutionFeeBufferBpsKey(chainId: number) {

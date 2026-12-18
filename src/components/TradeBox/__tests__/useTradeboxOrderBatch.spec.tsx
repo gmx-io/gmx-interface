@@ -14,6 +14,7 @@ import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
 import { ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
+import { MaxUint256 } from "lib/numbers";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { OrderType } from "sdk/utils/orders/types";
 import { getPositionKey } from "sdk/utils/positions";
@@ -136,7 +137,13 @@ function entry(txnType: "create" | "update" | "cancel", orderType = OrderType.Li
     order:
       txnType === "create"
         ? null
-        : { key: `0x${"1".repeat(64)}`, orderType, autoCancel: true, decreasePositionSwapType: 0 },
+        : {
+            key: `0x${"1".repeat(64)}`,
+            orderType,
+            sizeDeltaUsd: 100n * usd,
+            autoCancel: true,
+            decreasePositionSwapType: 0,
+          },
   } as SidecarOrderEntry;
 }
 
@@ -152,6 +159,26 @@ function Probe() {
 }
 
 describe("TradeBox raw and encoded order batches", () => {
+  it("encodes a new 100% stop loss as a full-position close TRD-306", () => {
+    setMarket(false);
+    const stop = entry("create", OrderType.StopLossDecrease);
+    stop.percentage.value = 100n;
+    inputs.entries = [stop];
+    render(<Probe />);
+    expect(batch?.evmTxnParams?.createOrderParams[1].orderPayload.numbers.sizeDeltaUsd).toBe(MaxUint256);
+  });
+
+  it("signs the stored $2500 stop when the preview is capped at $2300 TRD-306", () => {
+    setMarket(false);
+    const stop = entry("update", OrderType.StopLossDecrease);
+    stop.order!.sizeDeltaUsd = 2500n * usd;
+    stop.decreaseAmounts!.sizeDeltaUsd = 2300n * usd;
+    stop.percentage.value = 100n;
+    inputs.entries = [stop];
+    render(<Probe />);
+    expect(batch?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(2500n * usd);
+  });
+
   it("preserves EVM create/update/cancel payloads and never runs EVM token encoding for gmsol mints TRD-70", () => {
     setMarket(false);
     inputs.entries = [entry("create"), entry("create", OrderType.StopLossDecrease), entry("update"), entry("cancel")];
