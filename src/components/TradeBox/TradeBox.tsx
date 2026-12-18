@@ -1529,6 +1529,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
                 marketInfo={marketInfo}
                 type={isSwap ? "swap" : "increase"}
                 isLong={isLong}
+                isSummaryHidden={closedMarketOrderState === "blocked"}
               />
             )}
           </div>
