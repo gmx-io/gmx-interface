@@ -179,15 +179,18 @@ export function useSendCancelOrdersTxn() {
       const isDelayedCancel = (order: OrderInfo) =>
         getIsDelayedOrderChange({ isOrderChangeEnabled, orderType: order.orderType });
 
+      const sendableKeys = new Set(sendableOrders.map((order) => order.key));
+
       // a delayed entry cancel can still fill before it completes, and cancelling its TP/SL alongside would leave
-      // that position without them; a TP/SL whose change is already requested would make the whole batch revert
+      // that position without them. The lookup then counts selected delayed TP/SL as left behind and returns them,
+      // and a TP/SL listed twice or with its change already requested would make the whole batch revert
       const orphanedTriggerOrders = (
         await fetchOrphanedTriggerOrdersToCancel({
           chainId,
           cancelledOrders: sendableOrders.filter((order) => !isDelayedCancel(order)),
           ordersInfoData: ordersInfoError ? undefined : ordersInfoData,
         })
-      ).filter((order) => !getIsOrderChangePending(order, pendingOrderChanges));
+      ).filter((order) => !sendableKeys.has(order.key) && !getIsOrderChangePending(order, pendingOrderChanges));
       const ordersToCancel = [...sendableOrders, ...orphanedTriggerOrders];
 
       // the order change routers take only delayed order types and a batch is atomic, so a mixed selection
