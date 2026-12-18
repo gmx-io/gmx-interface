@@ -105,12 +105,12 @@ export function DailyAndCumulativePnL({
 
   return (
     <div className="flex flex-col rounded-8 bg-slate-900" ref={cardRef}>
-      <div className="flex items-center justify-between px-20 py-15">
+      <div className="flex items-center justify-between px-20 py-15 xl:flex-col xl:items-start xl:gap-4">
         <div className="text-20 font-medium">
           <Trans>Daily and cumulative PnL</Trans>
         </div>
         {isMobile ? null : (
-          <div data-exclude className="py-8">
+          <div data-exclude className="py-8 xl:-ml-12 xl:py-0">
             {controls}
           </div>
         )}

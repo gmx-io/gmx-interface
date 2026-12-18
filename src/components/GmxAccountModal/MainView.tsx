@@ -44,6 +44,7 @@ import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDas
 
 import { Amount } from "components/Amount/Amount";
 import Button from "components/Button/Button";
+import { EmbeddedActionButton } from "components/Button/EmbeddedActionButton";
 import { ColorfulBanner } from "components/ColorfulBanner/ColorfulBanner";
 import { MODAL_ANIMATION_DURATION_MS } from "components/Modal/Modal";
 import { UsdValue } from "components/NumericValue/UsdValue";
@@ -289,14 +290,9 @@ function ConnectedToSourceChainBanner({
             <Trans>
               Wallet funds on this network can be deposited to GMX Account for {settlementChainName} trading. To trade
               directly with {settlementChainName} wallet balance,{" "}
-              <span
-                role="button"
-                tabIndex={0}
-                className="cursor-pointer font-medium text-blue-300 underline decoration-dotted"
-                onClick={handleSwitch}
-              >
+              <EmbeddedActionButton tone="link" className="font-medium" onClick={handleSwitch}>
                 switch to {settlementChainName}
-              </span>
+              </EmbeddedActionButton>
               .
             </Trans>
           </div>
