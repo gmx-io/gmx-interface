@@ -8,6 +8,7 @@ import Tabs from "components/Tabs/Tabs";
 
 import { StatsChartCard } from "./StatsChartCard";
 import { CardBoundary } from "./statsDataState";
+import { GmxBlockTesterPanel } from "./tester/GmxBlockTesterPanel"; // rewards-tester
 import { useFadeIn } from "./statsMotion";
 import { OverviewTop, SectionHeading } from "./StatsOverview";
 import {
@@ -116,6 +117,7 @@ export function StatsPage() {
           </p>
         </div>
       </div>
+      <GmxBlockTesterPanel /* rewards-tester */ />
     </AppPageLayout>
   );
 }
