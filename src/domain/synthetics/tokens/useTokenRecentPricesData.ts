@@ -132,7 +132,11 @@ export function useTokenRecentPricesRequest(
   const pricesSource = pricesSdk ? GMX_API_PRICES_SOURCE : KEEPER_PRICES_SOURCE;
   const key = pricesEnabled ? [chainId, pricesSource, "useTokenRecentPrices"] : null;
 
-  const { data, error, isLoading } = useSequentialTimedSWR(key, {
+  const {
+    data: keyData,
+    error,
+    isLoading,
+  } = useSequentialTimedSWR(key, {
     baseInterval: refreshPricesInterval,
     pollInterval: isRestCoveredByStream ? WS_FRESH_PRICES_UPDATE_INTERVAL : refreshPricesInterval,
     refreshWhenHidden: true,
@@ -172,6 +176,17 @@ export function useTokenRecentPricesRequest(
     },
   });
 
+  // a wsPrices flip or a new poll interval changes the key: keep this chain's last prices until the new key answers
+  const lastDataRef = useRef<{ chainId: ContractsChainId; data: NonNullable<typeof keyData> }>();
+  if (!key) {
+    lastDataRef.current = undefined;
+  } else if (keyData) {
+    lastDataRef.current = { chainId, data: keyData };
+  }
+  const previousData =
+    isLoading && !error && lastDataRef.current?.chainId === chainId ? lastDataRef.current.data : undefined;
+  const data = keyData ?? previousData;
+
   const restPricesData = data?.pricesData;
   lastRestPricesRef.current = restPricesData;
   const isFrameNewerThanRest = frame !== undefined && frame.meta.receivedAt > (data?.updatedAt ?? 0);
@@ -195,7 +210,7 @@ export function useTokenRecentPricesRequest(
     pricesData,
     updatedAt: usableFrame ? usableFrame.meta.receivedAt : data?.updatedAt,
     error,
-    isPriceDataLoading: isLoading && !usableFrame,
+    isPriceDataLoading: isLoading && !data && !usableFrame,
   };
 }
 
