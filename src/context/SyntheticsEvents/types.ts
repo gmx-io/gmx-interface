@@ -264,6 +264,7 @@ export type PendingOrderData = {
   txnType: OrderTxnType;
   // the token the trader asked for on a close, even if they then switched to receiving the collateral
   requestedReceiveTokenAddress?: string;
+  twapExitCleanup?: { chainId: number; orderKeys: string[] };
   // the wallet transaction that created the order; express creations resolve theirs through the relay task
   transactionHash?: string;
 };

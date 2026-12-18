@@ -1,7 +1,7 @@
 import { gql } from "@apollo/client";
 import useSWR from "swr";
 
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { getRequestState } from "lib/requestState";
 import { AprSnapshot } from "sdk/codegen/subsquid";
 import { queryPaginated } from "sdk/utils/indexers";
@@ -9,10 +9,14 @@ import { queryPaginated } from "sdk/utils/indexers";
 import { Period } from "./usePoolsTimeRange";
 
 const APR_SNAPSHOTS_QUERY = gql`
-  query AprSnapshots($fromTimestamp: Int, $tokenAddresses: [String!], $limit: Int, $offset: Int) {
-    aprSnapshots(
-      where: { snapshotTimestamp_gt: $fromTimestamp, address_in: $tokenAddresses }
-      orderBy: snapshotTimestamp_ASC
+  query AprSnapshots($chainId: Int!, $fromTimestamp: Int, $tokenAddresses: [String!], $limit: Int, $offset: Int) {
+    aprSnapshots: AprSnapshot(
+      where: {
+        chainId: { _eq: $chainId }
+        snapshotTimestamp: { _gt: $fromTimestamp }
+        address: { _in: $tokenAddresses }
+      }
+      order_by: [{ snapshotTimestamp: asc }, { id: asc }]
       limit: $limit
       offset: $offset
     ) {
@@ -45,13 +49,13 @@ export function useAprSnapshots({
     ["useAprSnapshots", period.periodStart, period.periodEnd, tokenAddresses?.join(",")],
     {
       fetcher: async () => {
-        const client = getSubsquidGraphClient(chainId);
+        const client = getEvmEnvioGraphClient(chainId);
         const snapshots = await queryPaginated(
           async (limit, offset) =>
             client
               ?.query<AprSnapshotsQuery>({
                 query: APR_SNAPSHOTS_QUERY,
-                variables: { fromTimestamp: period.periodStart, tokenAddresses, limit, offset },
+                variables: { chainId, fromTimestamp: period.periodStart, tokenAddresses, limit, offset },
                 fetchPolicy: "no-cache",
               })
               .then((response) => response?.data?.aprSnapshots || []) ?? []

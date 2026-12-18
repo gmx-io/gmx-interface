@@ -26,6 +26,7 @@ import {
   selectBlockTimestampData,
   selectClosedMarkets,
   selectMarketsInfoData,
+  selectMaxAutoCancelOrders,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectPendingOrderChanges } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
@@ -63,6 +64,11 @@ import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/or
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildClosePositionOrderBatch } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
+import {
+  getTwapCloseOrders,
+  getTwapCloseAutoCancelSlots,
+  getTwapClosePartsWithoutAutoCancel,
+} from "domain/synthetics/orders/utils";
 import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
@@ -305,6 +311,17 @@ function PositionSellerForm() {
     [isMarket, decreaseAmounts?.isFullClose, pendingOrderChanges, positionOrders]
   );
 
+  const twapCloseOrders = useMemo(
+    () => (isMarket && decreaseAmounts?.isFullClose ? getTwapCloseOrders(positionOrders) : EMPTY_ARRAY),
+    [isMarket, decreaseAmounts?.isFullClose, positionOrders]
+  );
+  const manualTwapCloseParts = useMemo(() => getTwapClosePartsWithoutAutoCancel(twapCloseOrders), [twapCloseOrders]);
+  const maxAutoCancelOrders = useSelector(selectMaxAutoCancelOrders);
+  const twapCloseAutoCancelSlots = useMemo(
+    () => getTwapCloseAutoCancelSlots(positionOrders, maxAutoCancelOrders),
+    [positionOrders, maxAutoCancelOrders]
+  );
+
   useDebugExecutionPrice(chainId, {
     skip: true,
     marketInfo: position?.marketInfo,
@@ -448,6 +465,7 @@ function PositionSellerForm() {
       numberOfParts,
       referralCode,
       marginDepositCancelParams,
+      twapCloseAutoCancelSlots,
     });
   }, [
     account,
@@ -460,6 +478,7 @@ function PositionSellerForm() {
     isTwap,
     isWalletReady,
     marginDepositCancelParams,
+    twapCloseAutoCancelSlots,
     marketsInfoData,
     numberOfParts,
     position,
@@ -703,6 +722,9 @@ function PositionSellerForm() {
           metricId: metricData.metricId,
           requestId: metricData.requestId,
           slippageInputId,
+          twapExitCleanup: manualTwapCloseParts.length
+            ? { chainId, orderKeys: manualTwapCloseParts.map((part) => part.key) }
+            : undefined,
           actionName: "Close Position",
           collateralSymbol: position.collateralToken.symbol,
           requestedReceiveTokenAddress: isUsdgChosenInsteadOfUsdc ? usdgConversionTokenAddress : receiveToken.address,
@@ -1250,6 +1272,20 @@ function PositionSellerForm() {
                       one="Closing will also cancel your pending margin deposit and return its funds."
                       other="Closing will also cancel your # pending margin deposits and return their funds."
                     />
+                  </AlertInfoCard>
+                )}
+
+                {twapCloseOrders.length > 0 && (
+                  <AlertInfoCard hideClose>
+                    {manualTwapCloseParts.length > 0 ? (
+                      <Trans>After the position closes, cancel any remaining TWAP parts in Orders.</Trans>
+                    ) : (
+                      <Plural
+                        value={twapCloseOrders.length}
+                        one="Closing will also cancel the remaining parts of your TWAP order."
+                        other="Closing will also cancel the remaining parts of your # TWAP orders."
+                      />
+                    )}
                   </AlertInfoCard>
                 )}
 

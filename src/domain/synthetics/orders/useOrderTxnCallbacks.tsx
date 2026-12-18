@@ -89,6 +89,7 @@ export type CallbackUiCtx = {
   requestedReceiveTokenAddress?: string;
   // the second transaction of a Classic split: the order notification of the first one stays open
   keepOtherToasts?: boolean;
+  twapExitCleanup?: PendingOrderData["twapExitCleanup"];
 };
 
 export function useOrderTxnCallbacks() {
@@ -150,6 +151,7 @@ export function useOrderTxnCallbacks() {
             ? {
                 ...order,
                 transactionHash,
+                twapExitCleanup: ctx.twapExitCleanup,
                 ...(ctx.requestedReceiveTokenAddress !== undefined
                   ? { requestedReceiveTokenAddress: ctx.requestedReceiveTokenAddress }
                   : {}),

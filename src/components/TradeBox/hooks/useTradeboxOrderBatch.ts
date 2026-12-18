@@ -88,17 +88,6 @@ export function useTradeboxOrderBatch({
       (entry): entry is SidecarSlTpOrderEntryValid | SidecarLimitOrderEntryValid =>
         entry.txnType === "update" && (entry.decreaseAmounts !== undefined || entry.increaseAmounts !== undefined)
     );
-    const getPayloadSizeDeltaUsd = (entry: (typeof createSltpEntries)[number] | (typeof updateSltpEntries)[number]) => {
-      const amounts = entry.increaseAmounts || entry.decreaseAmounts;
-      const isFullClose = Boolean(entry.decreaseAmounts) && entry.percentage?.value === MAX_PERCENTAGE;
-
-      if (!amounts) {
-        return 0n;
-      }
-
-      return getPositionCloseSizeDeltaUsdForPayload(amounts.sizeDeltaUsd ?? 0n, isFullClose);
-    };
-
     const hasSidecarInputs = marketInfo !== undefined && account !== undefined && collateralAddress !== undefined;
     const createOrderParams = hasSidecarInputs
       ? buildTpSlCreateParams({
@@ -116,7 +105,10 @@ export function useTradeboxOrderBatch({
               amounts: entry.decreaseAmounts,
               executionFeeAmount: fee?.amount ?? 0n,
               executionGasLimit: fee?.gasLimit,
-              sizeDeltaUsd: getPayloadSizeDeltaUsd(entry),
+              sizeDeltaUsd: getPositionCloseSizeDeltaUsdForPayload(
+                entry.decreaseAmounts.sizeDeltaUsd,
+                entry.percentage?.value === MAX_PERCENTAGE
+              ),
             };
           }),
           userReferralCode: userReferralInfo?.referralCodeForTxn,
@@ -132,7 +124,7 @@ export function useTradeboxOrderBatch({
             indexTokenAddress: marketInfo.indexTokenAddress,
             orderKey: order.key,
             orderType: order.orderType,
-            sizeDeltaUsd: getPayloadSizeDeltaUsd(entry),
+            sizeDeltaUsd: order.sizeDeltaUsd,
             triggerPrice: amounts.triggerPrice ?? 0n,
             acceptablePrice: amounts.acceptablePrice ?? 0n,
             minOutputAmount: 0n,

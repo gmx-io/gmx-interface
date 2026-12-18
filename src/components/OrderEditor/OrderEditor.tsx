@@ -36,6 +36,7 @@ import {
   selectOrderEditorReceiveTokens,
   selectOrderEditorDecreaseAmounts,
   selectOrderEditorDefaultAllowedSwapSlippageBps,
+  selectOrderEditorCloseSizeInputState,
   selectOrderEditorExistingPosition,
   selectOrderEditorFindSwapPath,
   selectOrderEditorFromToken,
@@ -43,6 +44,7 @@ import {
   selectOrderEditorInitialAcceptablePriceImpactBps,
   selectOrderEditorIsRatioInverted,
   selectOrderEditorIsRemainingPositionAboveMaxLeverage,
+  selectOrderEditorStoredWithdrawalWarning,
   selectOrderEditorMarginDepositProjections,
   selectOrderEditorMarkRatio,
   selectOrderEditorMarkRatioInputValue,
@@ -64,11 +66,13 @@ import {
   selectOrderEditorSetDefaultAllowedSwapSlippageBps,
   selectOrderEditorSetSelectedAllowedSwapSlippageBps,
   selectOrderEditorSizeDeltaUsd,
+  selectOrderEditorUpdateSizeDeltaUsd,
   selectOrderEditorTotalSwapImpactBps,
   selectOrderEditorTriggerPrice,
   selectOrderEditorTriggerRatio,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { isBoundaryAcceptablePrice } from "domain/prices";
 import { useOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -99,6 +103,7 @@ import { formatTriggerPriceInputValue, usesStoredTriggerPrice } from "domain/syn
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import {
   formatAcceptablePriceParts,
+  formatLeverage,
   formatLeverageParts,
   formatLiquidationPriceParts,
   getNameByOrderType,
@@ -124,7 +129,7 @@ import {
 } from "domain/synthetics/trade/utils/warnings";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { TokensRatioAndSlippage } from "domain/tokens";
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, getPositionCloseSizeDeltaUsdForDisplay } from "domain/tpsl/utils";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
@@ -211,7 +216,7 @@ export function OrderEditor(p: Props) {
   const [isSubmitting, acquireSubmission] = useOrderEditorIsSubmittingState();
   const isCurrentDraft = useSelector((s) => s.orderEditor.isCurrentDraft);
   const beginInitialization = useSelector((s) => s.orderEditor.beginInitialization);
-  const closeSizeInputState = useSelector((s) => s.orderEditor.closeSizeInputState);
+  const closeSizeInputState = useSelector(selectOrderEditorCloseSizeInputState);
   const openedTriggerPrice = useSelector((s) => s.orderEditor.openedInitial?.triggerPrice);
 
   const [sizeInputValue, setSizeInputValue] = useOrderEditorSizeInputValueState();
@@ -221,11 +226,22 @@ export function OrderEditor(p: Props) {
   const isMarginDeposit = isMarginDepositOrder(p.order);
 
   const sizeDeltaUsd = useSelector(selectOrderEditorSizeDeltaUsd);
+  const updateSizeDeltaUsd = useSelector(selectOrderEditorUpdateSizeDeltaUsd);
   const positionOrderError = useSelector(selectOrderEditorPositionOrderError);
   const triggerPrice = useSelector(selectOrderEditorTriggerPrice);
   const liqPriceWarning = useSelector(selectOrderEditorTpSlLiqPriceWarning);
   const tpSlEstimatedPnl = useSelector(selectOrderEditorTpSlEstimatedPnl);
   const isRemainingPositionAboveMaxLeverage = useSelector(selectOrderEditorIsRemainingPositionAboveMaxLeverage);
+  const storedWithdrawalWarning = useSelector(selectOrderEditorStoredWithdrawalWarning);
+  const storedWithdrawalText =
+    storedWithdrawalWarning &&
+    formatBalanceAmount(
+      storedWithdrawalWarning.withdrawalAmount,
+      storedWithdrawalWarning.collateralToken.decimals,
+      storedWithdrawalWarning.collateralToken.symbol,
+      { isStable: storedWithdrawalWarning.collateralToken.isStable }
+    );
+  const storedWithdrawalLeverageText = formatLeverage(storedWithdrawalWarning?.nextLeverage) ?? "-";
   const fromToken = useSelector(selectOrderEditorFromToken);
   const markRatio = useSelector(selectOrderEditorMarkRatio);
   const markRatioInputValue = useSelector(selectOrderEditorMarkRatioInputValue);
@@ -879,21 +895,7 @@ export function OrderEditor(p: Props) {
       } else {
         const positionOrder = p.order as PositionOrderInfo;
 
-        if (isTriggerDecrease && positionOrder.sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD) {
-          closeSize.setMaxCloseSize();
-        } else if (isTriggerDecrease) {
-          const orderSizeDeltaUsd = positionOrder.sizeDeltaUsd ?? 0n;
-
-          const displaySizeDeltaUsd = getPositionCloseSizeDeltaUsdForDisplay(
-            orderSizeDeltaUsd,
-            existingPosition?.sizeInUsd
-          );
-          const clampedSizeDeltaUsd =
-            existingPosition && displaySizeDeltaUsd > existingPosition.sizeInUsd
-              ? existingPosition.sizeInUsd
-              : displaySizeDeltaUsd;
-          closeSize.setFromUsd(clampedSizeDeltaUsd);
-        } else {
+        if (!isTriggerDecrease) {
           setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
         }
         if (triggerPriceInputValue === "") {
@@ -912,8 +914,6 @@ export function OrderEditor(p: Props) {
       }
     },
     [
-      closeSize,
-      existingPosition,
       beginInitialization,
       isTriggerDecrease,
       openedTriggerPrice,
@@ -1052,7 +1052,11 @@ export function OrderEditor(p: Props) {
                       ? closeSize.setMaxCloseSize
                       : undefined
                   }
-                  isMaxSelected={sizeUsd === positionSize}
+                  isMaxSelected={
+                    isTriggerDecrease && isEvmNetwork
+                      ? updateSizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD
+                      : sizeUsd === positionSize
+                  }
                   maxDecimals={isTriggerDecrease ? closeSize.inputDecimals : USD_DECIMALS}
                 >
                   {isTriggerDecrease && existingPosition ? (
@@ -1137,32 +1141,28 @@ export function OrderEditor(p: Props) {
             />
           )}
 
-          {receiveTokens && (
-            <>
-              {receiveTokens.canSwitchMode && (
-                <ToggleSwitch
-                  textClassName="text-typography-secondary"
-                  isChecked={isReceiveSeparated}
-                  setIsChecked={setIsReceiveSeparated}
-                >
-                  <SplitReceiveTokensLabel
-                    profitToken={receiveTokens.pnlToken}
-                    collateralToken={receiveTokens.collateralToken}
-                  />
-                </ToggleSwitch>
-              )}
-              {existingPosition && (
-                <SyntheticsInfoRow
-                  label={t`Receive`}
-                  value={<DecreaseReceiveOutputDisplay outputs={receiveOutputs} layout="stacked" />}
-                />
-              )}
-              {swapFeeWarning && (
-                <AlertInfoCard type="warning" hideClose>
-                  {swapFeeWarning}
-                </AlertInfoCard>
-              )}
-            </>
+          {receiveTokens?.canSwitchMode && (
+            <ToggleSwitch
+              textClassName="text-typography-secondary"
+              isChecked={isReceiveSeparated}
+              setIsChecked={setIsReceiveSeparated}
+            >
+              <SplitReceiveTokensLabel
+                profitToken={receiveTokens.pnlToken}
+                collateralToken={receiveTokens.collateralToken}
+              />
+            </ToggleSwitch>
+          )}
+          {receiveOutputs.length > 0 && (
+            <SyntheticsInfoRow
+              label={t`Receive`}
+              value={<DecreaseReceiveOutputDisplay outputs={receiveOutputs} layout="stacked" />}
+            />
+          )}
+          {swapFeeWarning && (
+            <AlertInfoCard type="warning" hideClose>
+              {swapFeeWarning}
+            </AlertInfoCard>
           )}
 
           {(isLimitIncreaseOrderType(p.order.orderType) || isStopIncreaseOrderType(p.order.orderType)) && (
@@ -1198,18 +1198,19 @@ export function OrderEditor(p: Props) {
             )}
           {!isSwapOrderType(p.order.orderType) && (
             <>
-              {isSetAcceptablePriceImpactEnabled && !isMarginDeposit && (
-                <SyntheticsInfoRow
-                  label={t`Acceptable price`}
-                  value={
-                    <NumericValue
-                      parts={formatAcceptablePriceParts(acceptablePrice, {
-                        visualMultiplier: indexToken?.visualMultiplier,
-                      })}
-                    />
-                  }
-                />
-              )}
+              {(isSetAcceptablePriceImpactEnabled || !isBoundaryAcceptablePrice(acceptablePrice)) &&
+                !isMarginDeposit && (
+                  <SyntheticsInfoRow
+                    label={t`Acceptable price`}
+                    value={
+                      <NumericValue
+                        parts={formatAcceptablePriceParts(acceptablePrice, {
+                          visualMultiplier: indexToken?.visualMultiplier,
+                        })}
+                      />
+                    }
+                  />
+                )}
 
               {existingPositionForPreview && (
                 <SyntheticsInfoRow
@@ -1351,6 +1352,16 @@ export function OrderEditor(p: Props) {
           {liqPriceWarning && (
             <AlertInfoCard type="warning" hideClose>
               {liqPriceWarning}
+            </AlertInfoCard>
+          )}
+
+          {storedWithdrawalWarning && (
+            <AlertInfoCard type="warning" hideClose>
+              <Trans>
+                This order also withdraws {storedWithdrawalText} of collateral, set when it was created. An edit can't
+                change this amount: after execution, leverage will be {storedWithdrawalLeverageText}. To withdraw a
+                different amount, cancel the order and create a new one.
+              </Trans>
             </AlertInfoCard>
           )}
 

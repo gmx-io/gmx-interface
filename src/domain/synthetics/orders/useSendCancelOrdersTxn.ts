@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { isSolanaNetwork } from "config/chains";
 import { tryGetContract } from "config/contracts";
 import { getNetworkFeatures } from "config/features";
+import { selectOrdersInfoData, selectOrdersInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectIsOrderChangeEnabled,
   selectOrderChangeConfig,
@@ -28,6 +29,7 @@ import type { OrderInfo } from "sdk/utils/orders/types";
 import { useEvmOrderTxnSenderContext } from "./EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent } from "./orderBatch";
 import type { OrderTxnResult } from "./orderTxnSender";
+import { fetchOrphanedTriggerOrdersToCancel } from "./orphanedTriggerOrders";
 import { buildCancelOrdersBatch } from "./positionOrderBatches";
 import { useOrderTxnSender } from "./useOrderTxnSender";
 
@@ -44,6 +46,8 @@ export function useSendCancelOrdersTxn() {
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
   const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
   const orderChangeConfig = useSelector(selectOrderChangeConfig);
+  const ordersInfoData = useSelector(selectOrdersInfoData);
+  const ordersInfoError = useSelector(selectOrdersInfoError);
 
   const sendCancelBatch = useCallback(
     async ({
@@ -167,9 +171,24 @@ export function useSendCancelOrdersTxn() {
         return undefined;
       }
 
+      if (blockOutdatedEvmUi) {
+        helperToast.error(getPageOutdatedError());
+        return undefined;
+      }
+
+      // a TP/SL whose change is already requested would make the whole batch revert
+      const orphanedTriggerOrders = (
+        await fetchOrphanedTriggerOrdersToCancel({
+          chainId,
+          cancelledOrders: sendableOrders,
+          ordersInfoData: ordersInfoError ? undefined : ordersInfoData,
+        })
+      ).filter((order) => !getIsOrderChangePending(order, pendingOrderChanges));
+      const ordersToCancel = [...sendableOrders, ...orphanedTriggerOrders];
+
       // the order change routers take only delayed order types and a batch is atomic, so a mixed selection
       // goes out as two transactions
-      const groups = partition(sendableOrders, (order) =>
+      const groups = partition(ordersToCancel, (order) =>
         getIsDelayedOrderChange({ isOrderChangeEnabled, orderType: order.orderType })
       ).filter((group) => group.length > 0);
 
@@ -202,6 +221,6 @@ export function useSendCancelOrdersTxn() {
         },
       };
     },
-    [isEvmNetwork, isOrderChangeEnabled, pendingOrderChanges, sendCancelBatch]
+    [chainId, isEvmNetwork, isOrderChangeEnabled, ordersInfoData, ordersInfoError, pendingOrderChanges, sendCancelBatch]
   );
 }

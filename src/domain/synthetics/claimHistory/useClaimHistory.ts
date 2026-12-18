@@ -7,12 +7,11 @@ import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContex
 import { selectAccount } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { MarketsInfoData } from "domain/synthetics/markets";
-import { getSubsquidGraphClient } from "lib/indexers";
+import { getEvmEnvioGraphClient } from "lib/indexers";
 import { BN_ZERO, toBigInt } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { getToken } from "sdk/configs/tokens";
 import { normalizeAddress } from "sdk/utils/address";
-import { buildFiltersBody } from "sdk/utils/indexers";
 
 import { ClaimAction, ClaimCollateralAction, ClaimFundingFeeAction, ClaimMarketItem, ClaimType } from "./types";
 
@@ -37,6 +36,8 @@ export type RawClaimAction = {
   timestamp: number;
 };
 
+type EnvioClaimAction = Omit<RawClaimAction, "isLongOrders"> & { isLongOrders?: string[] };
+
 export type RawClaimActionsResult = {
   claimActions: RawClaimAction[];
   totalCount?: number;
@@ -58,7 +59,7 @@ export function useClaimCollateralHistory(
   const { showDebugValues } = useSettings();
 
   const account = useSelector(selectAccount);
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
 
   const queryDisabled = !chainId || !client || !account;
 
@@ -179,76 +180,123 @@ export async function fetchRawClaimActions({
   includeTotalCount?: boolean;
   abortSignal?: AbortSignal;
 }): Promise<RawClaimActionsResult> {
-  const client = getSubsquidGraphClient(chainId);
+  const client = getEvmEnvioGraphClient(chainId);
   if (!client) {
     throw new Error("Claims history source is unavailable");
   }
 
-  const offset = pageIndex * pageSize;
-  const filterStr = buildFiltersBody(
-    {
-      AND: [
-        {
-          account_eq: account,
-          timestamp_gte: fromTxTimestamp,
-          timestamp_lte: toTxTimestamp,
-          eventName_in: eventName,
-        },
-        {
-          OR: marketAddresses?.map((tokenAddress) => ({
-            marketAddresses_containsAll: [tokenAddress],
-          })),
-        },
-        ...(showDebugValues
-          ? []
-          : [
-              {
-                OR: [{ eventName_not_eq: ClaimType.SettleFundingFeeCreated }],
-              },
-            ]),
-      ],
-    },
-    {
-      enums: ClaimType,
-    }
-  );
-  const whereClause = `where: ${filterStr}`;
-  const connectionQuery = includeTotalCount
-    ? `claimActionsConnection(orderBy: [timestamp_DESC, id_DESC], ${whereClause}) {
-          totalCount
-        }`
-    : "";
-  const query = gql(`{
-    ${connectionQuery}
-    claimActions(
-      offset: ${offset},
-      limit: ${pageSize},
-      orderBy: [timestamp_DESC, id_DESC],
-      ${whereClause}
-    ) {
-      id
-      account
-      eventName
-      marketAddresses
-      tokenAddresses
-      amounts
-      tokenPrices
-      isLongOrders
-      timestamp
-      transactionHash
-    }
-  }`);
-
   const { data } = await client.query({
-    query,
+    query: includeTotalCount ? CLAIM_ACTIONS_WITH_COUNT_QUERY : CLAIM_ACTIONS_QUERY,
+    variables: {
+      where: buildClaimActionsWhere({
+        chainId,
+        account,
+        fromTxTimestamp,
+        toTxTimestamp,
+        eventName,
+        marketAddresses,
+        showDebugValues,
+      }),
+      offset: pageIndex * pageSize,
+      limit: pageSize,
+    },
     fetchPolicy: "no-cache",
     context: abortSignal ? { fetchOptions: { signal: abortSignal } } : undefined,
   });
 
   return {
-    claimActions: (data.claimActions ?? []) as RawClaimAction[],
-    totalCount: data.claimActionsConnection?.totalCount,
+    claimActions: ((data.claimActions ?? []) as EnvioClaimAction[]).map((action) => ({
+      ...action,
+      isLongOrders: parseIsLongOrders(action.isLongOrders),
+    })),
+    totalCount: data.claimActionsCount?.aggregate?.count,
   };
+}
+
+const CLAIM_ACTION_FIELDS = `
+  id
+  account
+  eventName
+  marketAddresses
+  tokenAddresses
+  amounts
+  tokenPrices
+  isLongOrders
+  timestamp
+  transactionHash
+`;
+
+const CLAIM_ACTIONS_QUERY = gql(`
+  query ClaimActions($where: ClaimAction_bool_exp!, $offset: Int!, $limit: Int!) {
+    claimActions: ClaimAction(where: $where, order_by: [{ timestamp: desc }, { id: desc }], offset: $offset, limit: $limit) {
+      ${CLAIM_ACTION_FIELDS}
+    }
+  }
+`);
+
+/** The CSV export needs the total for its progress bar; ClaimAction_aggregate is opened by ENVIO_HASURA_PUBLIC_AGGREGATE. */
+const CLAIM_ACTIONS_WITH_COUNT_QUERY = gql(`
+  query ClaimActionsWithCount($where: ClaimAction_bool_exp!, $offset: Int!, $limit: Int!) {
+    claimActionsCount: ClaimAction_aggregate(where: $where) {
+      aggregate {
+        count
+      }
+    }
+    claimActions: ClaimAction(where: $where, order_by: [{ timestamp: desc }, { id: desc }], offset: $offset, limit: $limit) {
+      ${CLAIM_ACTION_FIELDS}
+    }
+  }
+`);
+
+/**
+ * The squid filter in Hasura terms. Like the squid's buildFiltersBody, an undefined bound or an empty list adds no
+ * condition; market addresses match any of the given ones (`marketAddresses_containsAll: [address]` per address, OR-ed).
+ */
+export function buildClaimActionsWhere({
+  chainId,
+  account,
+  fromTxTimestamp,
+  toTxTimestamp,
+  eventName,
+  marketAddresses,
+  showDebugValues,
+}: {
+  chainId: number;
+  account: string;
+  fromTxTimestamp?: number;
+  toTxTimestamp?: number;
+  eventName?: string[];
+  marketAddresses?: string[];
+  showDebugValues?: boolean;
+}) {
+  const conditions: Record<string, unknown>[] = [{ chainId: { _eq: chainId } }, { account: { _eq: account } }];
+
+  if (fromTxTimestamp !== undefined) {
+    conditions.push({ timestamp: { _gte: fromTxTimestamp } });
+  }
+
+  if (toTxTimestamp !== undefined) {
+    conditions.push({ timestamp: { _lte: toTxTimestamp } });
+  }
+
+  if (eventName?.length) {
+    conditions.push({ eventName: { _in: eventName } });
+  }
+
+  if (marketAddresses?.length) {
+    conditions.push({ _or: marketAddresses.map((address) => ({ marketAddresses: { _contains: [address] } })) });
+  }
+
+  if (!showDebugValues) {
+    conditions.push({ eventName: { _neq: ClaimType.SettleFundingFeeCreated } });
+  }
+
+  return { _and: conditions };
+}
+
+/** Envio stores isLongOrders as "true" / "false" strings: its codegen has no [Boolean!]!. */
+export function parseIsLongOrders(values: readonly string[] | undefined): boolean[] | undefined {
+  return values?.map((value) => value === "true");
 }
 
 function createClaimCollateralAction(
