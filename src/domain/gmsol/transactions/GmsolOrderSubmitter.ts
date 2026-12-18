@@ -29,6 +29,7 @@ import type { GmsolOrderAction, GmsolTransactionPlan } from "./types";
 import { requireGmsol } from "./validateTransaction";
 
 type CheckPendingOptions = {
+  shouldCheck?: (signature: string) => boolean;
   onChecking?: (record: PendingGmsolSubmission) => void;
 };
 type SubmitOptions = {
@@ -269,8 +270,7 @@ async function checkPendingGmsolSubmission({
 }: SubmissionContext & { options: CheckPendingOptions | undefined }): Promise<GmsolSendResult> {
   const { owner } = session;
   const refreshErrors: unknown[] = [];
-  const onChecking = options?.onChecking;
-  const previous = await reconcileGmsolSubmission(owner, onChecking && { onChecking, refreshErrors });
+  const previous = await reconcileGmsolSubmission(owner, options && { ...options, refreshErrors });
   requireGmsol(solanaActiveSession.getIsCurrent(session), "Solana order session changed");
   requireGmsol(previous, "No valid order to submit");
   const { preparation } = previous;
@@ -285,8 +285,8 @@ async function checkPendingGmsolSubmission({
         })
       : expired;
   }
-  if (previous.failure || previous.operation === "prepare") clearPendingGmsolSubmission(owner, previous.signature);
   if (previous.failure) {
+    clearPendingGmsolSubmission(owner, previous.signature);
     throw createPreparedSubmissionError({
       parentError: getGmsolTransactionFailure(
         previous.failure,
@@ -297,13 +297,6 @@ async function checkPendingGmsolSubmission({
       wrappedLamports: preparation?.wrappedLamports ?? 0n,
     });
   }
-  if (previous.operation === "prepare") {
-    throw createPreparedSubmissionError({
-      parentError: new Error("Previous account preparation confirmed. Submit the order again."),
-      confirmedSignatures: [...(preparation?.signatures ?? []), previous.signature],
-      wrappedLamports: (preparation?.wrappedLamports ?? 0n) + (previous.ownWrapLamports ?? 0n),
-    });
-  }
   const slot = getGmsolApiSlot(previous.slot);
   try {
     await onConfirmed({ owner, slot });
@@ -312,6 +305,13 @@ async function checkPendingGmsolSubmission({
   }
   requireGmsol(solanaActiveSession.getIsCurrent(session), "Solana order session changed");
   clearPendingGmsolSubmission(owner, previous.signature);
+  if (previous.operation === "prepare") {
+    throw createPreparedSubmissionError({
+      parentError: new Error("Previous account preparation confirmed. Submit the order again."),
+      confirmedSignatures: [...(preparation?.signatures ?? []), previous.signature],
+      wrappedLamports: (preparation?.wrappedLamports ?? 0n) + (previous.ownWrapLamports ?? 0n),
+    });
+  }
   return {
     signatures: [previous.signature],
     slot: previous.slot,

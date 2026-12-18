@@ -7,7 +7,7 @@ import { getSolanaRpc } from "lib/solana/rpc";
 import {
   fetchSolanaSignatureStatus,
   isSolanaStatusConfirmed,
-  isSolanaTransactionExpired,
+  recheckSolanaTransactionExpiry,
 } from "lib/solana/transactionExpiry";
 import { fetchSolanaTransactionLogs } from "lib/solana/transactionFailure";
 import { Storage } from "lib/storage/Storage";
@@ -80,11 +80,15 @@ function parseOwnWrapLamports({ ownWrapLamports }: PendingGmsolSubmission) {
  */
 export async function reconcileGmsolSubmission(
   owner: string,
-  observer?: { onChecking: (record: PendingGmsolSubmission) => void; refreshErrors: unknown[] }
+  observer?: {
+    shouldCheck?: (signature: string) => boolean;
+    onChecking?: (record: PendingGmsolSubmission) => void;
+    refreshErrors: unknown[];
+  }
 ) {
   const pending = getPendingGmsolSubmission(owner);
-  if (!pending) return undefined;
-  if (observer) {
+  if (!pending || observer?.shouldCheck?.(pending.signature) === false) return undefined;
+  if (observer?.onChecking) {
     try {
       // Observe this read, not the caller's earlier snapshot; keep the observer out of the RPC's input.
       observer.onChecking(structuredClone(pending));
@@ -106,8 +110,10 @@ export async function reconcileGmsolSubmission(
       pending.lastValidBlockHeight === undefined ? undefined : BigInt(pending.lastValidBlockHeight);
     preparation = parsePreparation(pending);
     ownWrapLamports = parseOwnWrapLamports(pending);
-    if (!status && (await isSolanaTransactionExpired(pending.signature, lastValidBlockHeight))) {
-      return { ...pending, preparation, ownWrapLamports, expired: true as const };
+    if (!status) {
+      const recheck = await recheckSolanaTransactionExpiry(pending.signature, lastValidBlockHeight);
+      if (recheck.expired) return { ...pending, preparation, ownWrapLamports, expired: true as const };
+      status = recheck.status ?? status;
     }
   } catch (parentError) {
     throw new GmsolPendingSubmissionError({ pendingSignature: pending.signature, parentError });
