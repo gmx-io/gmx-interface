@@ -70,7 +70,7 @@ describe("useGlvMarketsInfo", () => {
           : {
               chainId: ARBITRUM,
               account: undefined,
-              glvs: glvs.map(({ glv, markets }) => ({ glv, marketAddresses: markets, markets })),
+              glvs: glvs.map(({ glv, markets }) => ({ glv, marketAddresses: markets, markets, isPriced: true })),
               data: rawData,
             },
       isLoading: false,

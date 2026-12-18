@@ -65,7 +65,8 @@ export function useMarketTokensDataRequest(
   if (withGlv === false) {
     isGlvTokensLoaded = true;
   } else {
-    isGlvTokensLoaded = isGlvEnabled(chainId) ? Object.values(glvData).length > 0 : true;
+    // glvData is {} when every GLV was left out, so only undefined means it is still loading
+    isGlvTokensLoaded = isGlvEnabled(chainId) ? p.glvData !== undefined : true;
   }
 
   const isDataLoaded = tokensData && marketsAddresses?.length && isGlvTokensLoaded;
