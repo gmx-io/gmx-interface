@@ -1495,6 +1495,11 @@ msgstr "из каждых 10 моих сделок закрылись в при�
 msgid "Can I unstake or withdraw anytime?"
 msgstr "Можно ли в любое время вывести GMX из стейкинга или вывести ликвидность?"
 
+#. Tablet market list header, under Avail. liq.: liquidity for long and short positions
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "LONG / SHORT"
+msgstr "ЛОНГ / ШОРТ"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "Worker"
 msgstr "Worker"
@@ -1536,6 +1541,11 @@ msgstr "Заменить депозит маржи"
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Buy {poolTokenSymbol}"
 msgstr "Купить {poolTokenSymbol}"
+
+#. Phone and tablet market list header, over Open interest. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H VOLUME"
+msgstr "ОБЪЁМ ЗА 24Ч"
 
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 #: src/components/GmList/GlvList.tsx
@@ -1633,6 +1643,8 @@ msgstr "Не удалось загрузить открытые позиции"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/MarketStats/components/CompositionTable.tsx
@@ -1722,6 +1734,11 @@ msgstr "В точку!"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
 msgstr "Фактор комиссии за обмен (отрицательный PI)"
+
+#. Phone and tablet market list header: short for open interest
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "OI"
+msgstr "ОИ"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "No actions left"
@@ -5997,6 +6014,11 @@ msgstr "Ликвидность в этот пул добавляет тольк�
 msgid "Minimum {0} capital required for rankings.<0/><1/>Capital = max(sum of margin of open positions - realized PnL + starting pending PnL)."
 msgstr "Для включения в рейтинг требуется капитал не менее {0}.<0/><1/>Капитал = max(сумма маржи открытых позиций - реализованный PnL + начальный нереализованный PnL)."
 
+#. Phone and tablet market list header, under Price. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H CHANGE"
+msgstr "ИЗМЕНЕНИЕ ЗА 24Ч"
+
 #. chainname balance
 #: src/components/MultichainBalanceTooltip/MultichainBalanceTooltip.tsx
 msgid "{0} balance"
@@ -9346,10 +9368,6 @@ msgstr "Paxos конвертирует суммы от {paxosMinimumText}."
 msgid "Less info"
 msgstr "Меньше информации"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-msgid "LIQ."
-msgstr "ЛИКВ."
-
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
 msgstr "Нет {glvOrGm} ни в вашем кошельке, ни на GMX Account"
@@ -10699,6 +10717,7 @@ msgstr "Реализованный PnL до комиссий"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H%"
 msgstr "24Ч%"
 
@@ -11744,6 +11763,7 @@ msgstr "{trades, plural, one {# сделка} few {# сделки} many {# сд�
 msgid "Not quite.\\nYour go-to tool was:"
 msgstr "Не совсем.\\nВаш любимый инструмент:"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "OPEN INTEREST"
@@ -13369,6 +13389,13 @@ msgstr "Стейкайте GMX и покупайте GLV или GM для пол
 msgid "Sellable"
 msgstr "Доступно для продажи"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "Favourite"
+msgstr "Избранное"
+
 #: src/components/Errors/ErrorToastWithSupport.tsx
 msgid "Contact support"
 msgstr "Связаться с поддержкой"
@@ -13818,6 +13845,7 @@ msgstr "Положительную комиссию за финансирова�
 msgid "False"
 msgstr "Нет"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx

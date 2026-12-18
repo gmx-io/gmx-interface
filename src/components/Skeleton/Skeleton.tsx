@@ -6,6 +6,7 @@ import ClaimsHistorySkeletonStructure from "./ClaimsHistorySkeletonStructure";
 import GMListSkeletonStructure from "./GMListSkeletonStructure";
 import { LeaderboardTopAccountsStructure } from "./LeaderboardTopAccountsStructure";
 import { LeaderboardTopPositionsStructure } from "./LeaderboardTopPositionsStructure";
+import MarketListMobileSkeletonStructure from "./MarketListMobileSkeletonStructure";
 import MarketListSkeletonStructure from "./MarketListSkeletonStructure";
 import TradesHistorySkeletonStructure from "./TradesHistorySkeletonStructure";
 
@@ -45,6 +46,10 @@ type SkeletonProps<Component extends FunctionComponent> = {
 
 export function MarketListSkeleton(props: SkeletonProps<typeof MarketListSkeletonStructure>) {
   return <TableListSkeleton {...props} Structure={MarketListSkeletonStructure} />;
+}
+
+export function MarketListMobileSkeleton(props: SkeletonProps<typeof MarketListMobileSkeletonStructure>) {
+  return <TableListSkeleton {...props} Structure={MarketListMobileSkeletonStructure} />;
 }
 
 export function GMListSkeleton(props: SkeletonProps<typeof GMListSkeletonStructure>) {

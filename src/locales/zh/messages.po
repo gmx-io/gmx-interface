@@ -1495,6 +1495,11 @@ msgstr "我每 10 笔交易中的盈利平仓笔数"
 msgid "Can I unstake or withdraw anytime?"
 msgstr "我可以随时解除质押或提取吗？"
 
+#. Tablet market list header, under Avail. liq.: liquidity for long and short positions
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "LONG / SHORT"
+msgstr "做多 / 做空"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "Worker"
 msgstr "Worker"
@@ -1536,6 +1541,11 @@ msgstr "替换保证金存入"
 #: src/components/StatusNotification/PaxosTransitStatusNotification.tsx
 msgid "Buy {poolTokenSymbol}"
 msgstr "买入 {poolTokenSymbol}"
+
+#. Phone and tablet market list header, over Open interest. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H VOLUME"
+msgstr "24小时交易量"
 
 #: src/components/Earn/Portfolio/AssetsList/GmGlvAssetCard.tsx
 #: src/components/GmList/GlvList.tsx
@@ -1633,6 +1643,8 @@ msgstr "无法加载未平仓位"
 
 #: src/components/AccruedPositionPriceImpactRebateModal/AccruedPositionPriceImpactRebateModal.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/MarketStats/components/CompositionTable.tsx
@@ -1722,6 +1734,11 @@ msgstr "完全正确！"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
 msgstr "兑换手续费因子（负 PI）"
+
+#. Phone and tablet market list header: short for open interest
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "OI"
+msgstr "未平仓量"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "No actions left"
@@ -5997,6 +6014,11 @@ msgstr "只有 GMX 向此池提供流动性。如需提供 USDG 流动性，请�
 msgid "Minimum {0} capital required for rankings.<0/><1/>Capital = max(sum of margin of open positions - realized PnL + starting pending PnL)."
 msgstr "参与排名至少需要 {0} 的资本。<0/><1/>资本 = max（未平仓仓位保证金之和 - 已实现盈亏（PnL）+ 初始待结算 PnL）。"
 
+#. Phone and tablet market list header, under Price. Shown only when it fits the column.
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "24H CHANGE"
+msgstr "24小时涨跌"
+
 #. chainname balance
 #: src/components/MultichainBalanceTooltip/MultichainBalanceTooltip.tsx
 msgid "{0} balance"
@@ -9346,10 +9368,6 @@ msgstr "Paxos 可转换 {paxosMinimumText} 及以上的金额。"
 msgid "Less info"
 msgstr "收起信息"
 
-#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
-msgid "LIQ."
-msgstr "流动性."
-
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 msgid "No {glvOrGm} in your wallet or GMX Account"
 msgstr "您的钱包和 GMX Account 中都没有 {glvOrGm}"
@@ -10699,6 +10717,7 @@ msgstr "扣除费用前的已实现盈亏（PnL）"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "24H%"
 msgstr "24 小时 %"
 
@@ -11744,6 +11763,7 @@ msgstr "{trades, plural, other {# 笔交易}}"
 msgid "Not quite.\\nYour go-to tool was:"
 msgstr "不太对。\\n你的常用工具是："
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "OPEN INTEREST"
@@ -13369,6 +13389,13 @@ msgstr "质押 GMX 并买入 GLV 或 GM 以赚取奖励"
 msgid "Sellable"
 msgstr "可出售"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "Favourite"
+msgstr "收藏"
+
 #: src/components/Errors/ErrorToastWithSupport.tsx
 msgid "Contact support"
 msgstr "联系支持团队"
@@ -13818,6 +13845,7 @@ msgstr "正资金费用可在领取页面领取。"
 msgid "False"
 msgstr "否"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx

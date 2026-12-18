@@ -20,6 +20,7 @@ export function Sorter(
     direction: SortDirection;
     onChange: (direction: SortDirection) => void;
     showOnHover?: boolean;
+    className?: string;
   }>
 ) {
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -37,9 +38,11 @@ export function Sorter(
 
   return (
     <button
-      className={cx("Sorter group/sorter inline-flex items-center [text-align:inherit] [text-transform:inherit]", {
-        "text-blue-300": isActive,
-      })}
+      className={cx(
+        "Sorter group/sorter inline-flex items-center [text-align:inherit] [text-transform:inherit]",
+        { "text-blue-300": isActive },
+        props.className
+      )}
       onClickCapture={handleClick}
     >
       {props.children}
