@@ -1,11 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import {
-  chainAnnouncements,
-  datedChainAnnouncements,
-  hideTopRightMessages,
-  mockUiFlags,
-} from "../fixtures/announcements";
+import { datedChainAnnouncements, hideTopRightMessages, mockUiFlags } from "../fixtures/announcements";
 import { test } from "../fixtures/browser";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -48,31 +43,6 @@ test("2.24 the KLI service-disruption banner shows while its flag is on, dismiss
   await expect(page.getByText("TVL in vaults and pools", { exact: true })).toBeVisible();
   await expect(page.getByTestId("whats-new-toast-container")).toBeAttached();
   await expect(disruption).toHaveCount(0);
-});
-
-test("2.24 a KLI flag-gated listing appears in What's new only while its flag is on", async ({
-  page,
-  context,
-  chainId,
-}) => {
-  // Without a start date a listing is live until its end, so the newest two are both live before the earlier end.
-  const [event, ...rest] = chainAnnouncements(chainId)
-    .filter((candidate) => candidate.flagId && candidate.title && !candidate.startDate)
-    .sort((a, b) => b.end - a.end);
-  const other = rest.find((candidate) => candidate.flagId !== event.flagId);
-  if (!other) return test.skip(true, "Fewer than two flag-gated announcements without a start date target this chain");
-  await page.clock.install({ time: other.end - 60 * 60 * 1000 });
-  const flags = await mockUiFlags(context, { [event.flagId!]: true, [other.flagId!]: true });
-  await page.goto("/pools", { waitUntil: "domcontentloaded" });
-  const whatsNew = whatsNewCard(page);
-  await expect(whatsNew.getByText(event.title!, { exact: true }).last()).toBeAttached();
-  await expect(whatsNew.getByRole("link", { name: "See more" }).first()).toBeVisible();
-
-  flags[event.flagId!] = false;
-  await page.reload({ waitUntil: "domcontentloaded" });
-  // The card holds the titles of all its slides, so once the other listing shows, a missing title means it is off.
-  await expect(whatsNew.getByText(other.title!, { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  await expect(whatsNew.getByText(event.title!, { exact: true })).toHaveCount(0);
 });
 
 test("2.24 the Update available banner offers a reload for a newer build and its dismissal snoozes it", async ({

@@ -14,8 +14,14 @@ import {
   subaccountListKey,
 } from "../../../sdk/src/configs/dataStore";
 import { RATE_LIMITED_RPC_TIMEOUT, test } from "../fixtures/accountState";
+import { readSourceNumber } from "../fixtures/deploymentConfig";
 
 const NONCES = toFunctionSelector("subaccountApprovalNonces(address)");
+// With any other version the app shows its outdated-key warning instead of the limit warnings.
+const SUBACCOUNT_CONFIG_VERSION = readSourceNumber(
+  "src/domain/synthetics/subaccount/subaccountConfigStorage.ts",
+  "SUBACCOUNT_CONFIG_VERSION"
+);
 
 test.use({ walletReviewMode: true });
 test.slow();
@@ -82,8 +88,7 @@ for (const { rows, name, warning, onchain } of [
     await context.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
       key: JSON.stringify([chainId, account, "one-click-trading-config"]),
       value: JSON.stringify({
-        // SUBACCOUNT_CONFIG_VERSION; with any other value the app shows its outdated-key warning instead.
-        version: 2,
+        version: SUBACCOUNT_CONFIG_VERSION,
         address: subaccount,
         privateKey: cryptoJs.AES.encrypt(privateKey, account).toString(),
         isNew: true,
