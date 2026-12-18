@@ -48,6 +48,7 @@ export type OrderTxnSender = {
     marketInfo: MarketInfo | undefined;
     hasPosition: boolean;
     sidecarEntries: readonly SidecarOrderEntry[];
+    payTokenAddress?: string;
     /** A swap's pay and receive tokens; existing wallet accounts for them need no rent. */
     swapTokenAddresses?: readonly [from: string, to: string];
   }) => NativeFeeReserve | undefined;
