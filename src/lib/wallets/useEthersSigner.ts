@@ -30,7 +30,7 @@ export function clientToSigner(
         try {
           return await transport.request(args);
         } catch (error) {
-          throw normalizeWalletRequestError(error);
+          throw normalizeWalletRequestError(error, args.method);
         }
       },
     },

@@ -20,10 +20,12 @@ import {
   METRIC_EVENT_DISPATCH_NAME,
   METRIC_TIMING_DISPATCH_NAME,
 } from "./emitMetricEvent";
+import { getErrorReportFields } from "./errorReportFields";
 import { OrderCreationTracker } from "./orderCreationTracking";
 import { createRepeatedEventsReporter } from "./repeatedEventsReporter";
+import { scrubPersonalData, scrubPersonalDataFields } from "./scrubPersonalData";
 import { getStorageItem, setStorageItem } from "./storage";
-import { ErrorEvent, GlobalMetricData, LongTaskTiming } from "./types";
+import { ErrorEvent, GlobalMetricData, LongTaskTiming, WalletCapabilitiesEvent } from "./types";
 
 export type MetricEventParams = {
   event: string;
@@ -39,6 +41,12 @@ const MAX_QUEUE_LENGTH = 500;
 const MAX_BATCH_LENGTH = 100;
 const BATCH_INTERVAL_MS = 3000;
 const BANNED_CUSTOM_FIELDS = ["metricId"];
+// An EIP-7702 delegate is contract code shared by many wallets, and this event exists to name it
+const PUBLIC_ADDRESS_FIELDS: Partial<Record<string, string[]>> = {
+  ["wallet.capabilities" satisfies WalletCapabilitiesEvent["event"]]: [
+    "delegateAddress" satisfies keyof WalletCapabilitiesEvent["data"],
+  ],
+};
 const BAD_REQUEST_ERROR = "BadRequest";
 const REPEAT_FOLDED_EVENTS = ["error", "multicall.timeout", "multicall.error"];
 
@@ -145,23 +153,31 @@ class Metrics {
     this.repeatedEventsReporter.onEvent(repeatKey, payload);
   };
 
-  createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => ({
-    isDev: isDevelopment(),
-    host: window.location.host,
-    url: window.location.href,
-    event: event,
-    version: getAppVersion(),
-    isError: Boolean(isError),
-    time,
-    isMissedGlobalMetricData: !this.getIsGlobalPropsInited(),
-    customFields: {
-      ...(data ? this.serializeCustomFields(data) : {}),
-      ...this.globalMetricData,
-      wallets: this.wallets,
-      sessionId: getRawSessionId(),
-      uiTimestamp: Date.now(),
-    },
-  });
+  createEventPayload = ({ time, isError, data, event }: MetricEventParams): EventPayload => {
+    const fields = data ? this.serializeCustomFields(data, PUBLIC_ADDRESS_FIELDS[event]) : {};
+
+    return {
+      isDev: isDevelopment(),
+      host: window.location.host,
+      url: scrubPersonalData(window.location.href),
+      event: event,
+      version: getAppVersion(),
+      isError: Boolean(isError),
+      time,
+      isMissedGlobalMetricData: !this.getIsGlobalPropsInited(),
+      customFields: {
+        ...fields,
+        // From the raw data, so the fingerprint doesn't depend on where a cut fell
+        ...(isError
+          ? { ...getErrorReportFields(event, data ?? {}), page: scrubPersonalData(window.location.pathname) }
+          : {}),
+        ...this.globalMetricData,
+        wallets: this.wallets,
+        sessionId: getRawSessionId(),
+        uiTimestamp: Date.now(),
+      },
+    };
+  };
 
   deferEvent = (params: MetricEventParams): DeferredEvent => {
     const payload = this.createEventPayload(params);
@@ -221,7 +237,7 @@ class Metrics {
       event,
       isDev: isDevelopment(),
       host: window.location.host,
-      url: window.location.href,
+      url: scrubPersonalData(window.location.href),
       version: getAppVersion(),
       abFlags: this.globalMetricData.abFlags,
       customFields: data ? this.serializeCustomFields(data) : undefined,
@@ -240,7 +256,7 @@ class Metrics {
       event,
       isDev: isDevelopment(),
       host: window.location.host,
-      url: window.location.href,
+      url: scrubPersonalData(window.location.href),
       version: getAppVersion(),
       time,
       abFlags: this.globalMetricData.abFlags,
@@ -255,7 +271,7 @@ class Metrics {
     _debugMetrics?.logTiming(payload);
   }
 
-  pushError = (error: ErrorLike | string, errorSource: string) => {
+  pushError = (error: ErrorLike | string, errorSource: string, fields?: object) => {
     const errorData = parseError(error);
 
     if (!errorData) {
@@ -268,6 +284,7 @@ class Metrics {
       data: {
         ...errorData,
         errorSource,
+        ...fields,
       },
     };
 
@@ -593,9 +610,10 @@ class Metrics {
     return result;
   };
 
-  serializeCustomFields = (fields: object) => {
+  serializeCustomFields = (fields: object, publicAddressKeys?: string[]) => {
+    // Scrubbed before the cut, so a cut can't leave part of an address behind
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return Object.entries(fields).reduce((acc: Record<string, any>, [key, value]) => {
+    return scrubPersonalDataFields(fields, publicAddressKeys).reduce((acc: Record<string, any>, [key, value]) => {
       if (BANNED_CUSTOM_FIELDS.includes(key)) {
         return acc;
       }

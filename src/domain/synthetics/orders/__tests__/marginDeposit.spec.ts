@@ -142,6 +142,7 @@ function makePosition(collateralTokenAddress: string, overrides = {}) {
 const baseProjectionParams = {
   minCollateralUsd: MIN_COLLATERAL_USD,
   userReferralInfo: undefined,
+  proDiscountFactor: undefined,
   pendingFeesUsd: 0n,
 };
 

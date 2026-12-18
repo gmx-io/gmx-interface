@@ -15,7 +15,6 @@ test("13.01 13.13 Discover cards open the GMX buy modal with this chain's GMX ve
   await page.getByRole("button", { name: "Buy GMX", exact: true }).click();
   await expect(page.getByText("Buy on other platforms", { exact: true })).toBeVisible();
   const gmx = getTokenBySymbol(chainId, "GMX").address;
-  const network = chainId === 42161 ? "arbitrum" : "avalanche";
   for (const [venue, href] of [
     [
       "Uniswap",
@@ -27,12 +26,12 @@ test("13.01 13.13 Discover cards open the GMX buy modal with this chain's GMX ve
     ["Matcha", `https://www.matcha.xyz/markets/${chainId}/${gmx}`],
     ["Binance", "https://www.binance.com/en/trade/GMX_USDT"],
     ["Bybit", "https://www.bybit.com/en-US/trade/spot/GMX/USDT"],
-    ["Banxa", `https://gmx.banxa.com/?coinType=GMX&fiatType=USD&fiatAmount=500&blockchain=${network}`],
   ]) {
     const link = page.getByRole("link", { name: venue, exact: true });
     await expect(link).toHaveAttribute("href", href);
     await expect(link).toHaveAttribute("target", "_blank");
   }
+  await expect(page.getByRole("link", { name: "Banxa", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Buy GMX on GMX swap", exact: true }).click();
   await expect(page).toHaveURL(/\/trade\/swap/);
   await expect(page.getByTestId("receive-selector")).toContainText("GMX");

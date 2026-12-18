@@ -221,6 +221,7 @@ function capSizeDeltaByResultingPositionMargin({
         pendingImpactAmount: resultingExistingPosition.pendingImpactAmount,
         isLong,
         userReferralInfo: params.userReferralInfo,
+        proDiscountFactor: params.proDiscountFactor,
         feeDiscountFactor: params.feeDiscountFactor,
         cappedPnlHistory: existingPosition,
       });

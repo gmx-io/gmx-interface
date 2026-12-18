@@ -400,7 +400,6 @@ function FiltersBar({
             startDate={startDate}
             endDate={endDate}
             onChange={onDateRangeChange}
-            allowFutureDates
             handleClassName="outline-none"
             renderHandle={({ buttonText, open }) => (
               <span
@@ -440,7 +439,7 @@ function FiltersBar({
           setValue={setSearch}
           placeholder={t`Search`}
           autoFocus={false}
-          className="min-w-0 max-md:order-first lg:!w-[260px] lg:!grow-0 lg:shrink-0 [&_input:hover]:bg-button-secondaryHover [&_input:not(:focus)]:border-button-secondary [&_input]:bg-button-secondary"
+          className="min-w-0 max-md:order-first lg:!w-[260px] lg:shrink-0 lg:!grow-0 [&_input:hover]:bg-button-secondaryHover [&_input:not(:focus)]:border-button-secondary [&_input]:bg-button-secondary"
         />
       </div>
     </div>
