@@ -61,8 +61,8 @@ export function getMultichainFundingToastContent({
               {item.operation === "deposit" ? <Trans>Deposit</Trans> : <Trans>Withdraw</Trans>} {formattedAmount}
             </div>
             {isLoading && <SpinnerIcon className="spin size-15 shrink-0 text-typography-primary" />}
-            {isSuccess && <CheckCircleIcon className="size-15 shrink-0 text-green-500" />}
-            {isError && <CloseCircleIcon className="size-15 shrink-0 text-red-500" />}
+            {isSuccess && <CheckCircleIcon className="size-15 shrink-0 text-green-text" />}
+            {isError && <CloseCircleIcon className="size-15 shrink-0 text-red-text" />}
           </div>
         );
       })}

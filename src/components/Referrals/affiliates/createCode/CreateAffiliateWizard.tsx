@@ -96,7 +96,7 @@ export function CreateAffiliateWizard({
                 <Button variant="primary-action" className="w-full" type="submit" onClick={openConnectModal}>
                   <Trans>Connect wallet</Trans>
                 </Button>
-                <ExternalLink href="https://docs.gmx.io/docs/referrals" variant="icon" className="text-blue-300">
+                <ExternalLink href="https://docs.gmx.io/docs/referrals" variant="icon" className="text-blue-text">
                   <Trans>Read more</Trans>
                 </ExternalLink>
               </div>
@@ -120,7 +120,7 @@ export function CreateAffiliateWizard({
                 <ExternalLink
                   variant="icon"
                   href="https://docs.gmx.io/docs/referrals"
-                  className="text-body-small self-center text-blue-300"
+                  className="text-body-small self-center text-blue-text"
                 >
                   <Trans>Read more</Trans>
                 </ExternalLink>
@@ -154,7 +154,7 @@ export function CreateAffiliateWizard({
                 </Button>
                 <button
                   type="button"
-                  className="text-body-small font-medium text-blue-300 transition-colors hover:text-typography-primary"
+                  className="text-body-small font-medium text-blue-text transition-colors hover:text-typography-primary"
                   onClick={onGoToAffiliateDashboard}
                 >
                   <Trans>Go to affiliate dashboard</Trans>

@@ -61,12 +61,12 @@
 }
 
 .Toastify__toast--error {
-  color: var(--color-red-100);
+  color: var(--color-red-text);
   background: var(--color-red-900) !important;
   border-bottom: 2px solid var(--color-red-500);
 
   .close-toast-button > svg {
-    color: var(--color-red-500) !important;
+    color: var(--color-red-text) !important;
   }
 }
 
@@ -77,12 +77,12 @@
 }
 
 .Toastify__toast--success {
-  color: var(--color-green-100);
+  color: var(--color-green-text);
   background: var(--color-green-900);
   border-bottom: 2px solid var(--color-green-500);
 
   .close-toast-button > svg {
-    color: var(--color-green-500) !important;
+    color: var(--color-green-text) !important;
   }
 }
 

@@ -142,7 +142,7 @@ export default function ChartTokenSelector(props: Props) {
               })}
             >
               {isSwap && oneRowLabels ? (
-                <div className="rounded-4 bg-blue-300 bg-opacity-[20%] px-7 py-4 text-blue-300">
+                <div className="rounded-4 bg-blue-300 bg-opacity-[20%] px-7 py-4 text-blue-text">
                   <Trans>Swap</Trans>
                 </div>
               ) : null}
@@ -180,7 +180,7 @@ export default function ChartTokenSelector(props: Props) {
                     )}
 
                     {isSwap && !oneRowLabels ? (
-                      <div className="text-blue-300">
+                      <div className="text-blue-text">
                         <Trans>Swap</Trans>
                       </div>
                     ) : null}

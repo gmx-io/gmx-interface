@@ -151,8 +151,8 @@ function GeneralPerformanceDetailsRow({
         <MetricWithRank rank={row.pnlUsdRank}>
           <StandardTooltip
             className={cx({
-              "text-green-500": row.pnlUsd > 0n,
-              "text-red-500": row.pnlUsd < 0n,
+              "text-green-text": row.pnlUsd > 0n,
+              "text-red-text": row.pnlUsd < 0n,
             })}
             content={
               showDebugValues ? <GeneralPerformanceDetailsDebugTooltip row={row} /> : <PnlBreakdownTooltip row={row} />
@@ -165,8 +165,8 @@ function GeneralPerformanceDetailsRow({
         <MetricWithRank rank={row.pnlBpsRank}>
           <StandardTooltip
             className={cx({
-              "text-green-500": row.pnlBps > 0n,
-              "text-red-500": row.pnlBps < 0n,
+              "text-green-text": row.pnlBps > 0n,
+              "text-red-text": row.pnlBps < 0n,
             })}
             content={<PnlPercentageTooltip row={row} />}
             handle={<span className="numbers">{formatPercentage(row.pnlBps, { signed: true, useCommas: true })}</span>}

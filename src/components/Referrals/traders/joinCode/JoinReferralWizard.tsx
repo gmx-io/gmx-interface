@@ -101,7 +101,7 @@ export function JoinReferralWizard({ onGoToTraderDashboard }: { onGoToTraderDash
                 <Button variant="primary-action" className="w-full" type="submit" onClick={openConnectModal}>
                   <Trans>Connect wallet</Trans>
                 </Button>
-                <ExternalLink href={REFERRALS_DOCS_URL} variant="icon" className="text-blue-300">
+                <ExternalLink href={REFERRALS_DOCS_URL} variant="icon" className="text-blue-text">
                   <Trans>Read more</Trans>
                 </ExternalLink>
               </div>
@@ -123,7 +123,7 @@ export function JoinReferralWizard({ onGoToTraderDashboard }: { onGoToTraderDash
                 <p className="text-body-small text-typography-secondary">
                   <Trans>
                     You can find a referral code in{" "}
-                    <ExternalLink href="https://x.com/search?q=$GMX" className="text-blue-300">
+                    <ExternalLink href="https://x.com/search?q=$GMX" className="text-blue-text">
                       X
                     </ExternalLink>{" "}
                     or on other social media platforms
@@ -166,7 +166,7 @@ export function JoinReferralWizard({ onGoToTraderDashboard }: { onGoToTraderDash
                 </Button>
                 <button
                   type="button"
-                  className="text-body-small font-medium text-blue-300"
+                  className="text-body-small font-medium text-blue-text"
                   onClick={onGoToTraderDashboard}
                 >
                   <Trans>Go to trader dashboard</Trans>

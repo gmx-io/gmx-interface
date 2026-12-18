@@ -15,7 +15,7 @@ type Props = {
   /**
    * @default "text-typography-secondary"
    */
-  textColor?: "text-typography-secondary" | "text-yellow-300";
+  textColor?: "text-typography-secondary" | "text-warning-text";
 };
 
 export function AlertInfo({

@@ -36,7 +36,7 @@ export function ReferralCodeWarnings({ allOwnersOnOtherChains }: Props) {
   return (
     <div className="info">
       <StandardTooltip
-        handle={<AlertIcon className="size-16 text-yellow-300" />}
+        handle={<AlertIcon className="size-16 text-warning-text" />}
         variant="none"
         className="flex"
         content={

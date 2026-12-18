@@ -85,8 +85,8 @@ function LineSpan({ span }: { span: TooltipString }) {
     <NumericText
       text={span.text}
       className={cx({
-        "text-red-500": span.state === "error",
-        "text-green-500": span.state === "success",
+        "text-red-text": span.state === "error",
+        "text-green-text": span.state === "success",
         muted: span.state === "muted",
       })}
     />
@@ -475,7 +475,7 @@ export function TradeHistoryRow({
                 <StandardTooltip
                   className={cx("TradeHistoryRow-action-handle")}
                   handleClassName={cx("TradeHistoryRow-action-handle", {
-                    "text-red-500": msg.isActionError,
+                    "text-red-text": msg.isActionError,
                   })}
                   handle={<span className="font-medium">{msg.action}</span>}
                   renderContent={renderActionTooltipContent}
@@ -483,7 +483,7 @@ export function TradeHistoryRow({
               ) : (
                 <span
                   className={cx("TradeHistoryRow-action-handle font-medium", {
-                    "text-red-500": msg.isActionError,
+                    "text-red-text": msg.isActionError,
                   })}
                 >
                   {msg.action}
@@ -571,8 +571,8 @@ export function TradeHistoryRow({
                 <NumericText
                   text={msg.pnl}
                   className={cx("numbers", {
-                    "text-red-500": msg.pnlState === "error",
-                    "text-green-500": msg.pnlState === "success",
+                    "text-red-text": msg.pnlState === "error",
+                    "text-green-text": msg.pnlState === "success",
                   })}
                 />
               }
@@ -582,8 +582,8 @@ export function TradeHistoryRow({
             <NumericText
               text={msg.pnl}
               className={cx("numbers", {
-                "text-red-500": msg.pnlState === "error",
-                "text-green-500": msg.pnlState === "success",
+                "text-red-text": msg.pnlState === "error",
+                "text-green-text": msg.pnlState === "success",
               })}
             />
           )}

@@ -112,7 +112,7 @@ export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSett
         </div>
         <Link
           to="/monitor"
-          className="link-underline text-12 text-typography-secondary hover:text-blue-300"
+          className="link-underline text-12 text-typography-secondary hover:text-blue-text"
           onClick={(e) => {
             e.stopPropagation();
           }}
@@ -121,7 +121,7 @@ export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSett
         </Link>
         <Link
           to="/rpc-debug"
-          className="link-underline text-12 text-typography-secondary hover:text-blue-300"
+          className="link-underline text-12 text-typography-secondary hover:text-blue-text"
           onClick={(e) => {
             e.stopPropagation();
           }}
@@ -130,7 +130,7 @@ export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSett
         </Link>
         <Link
           to="/oracle-keeper-debug"
-          className="link-underline text-12 text-typography-secondary hover:text-blue-300"
+          className="link-underline text-12 text-typography-secondary hover:text-blue-text"
           onClick={(e) => {
             e.stopPropagation();
           }}
@@ -139,7 +139,7 @@ export function DebugSettings({ isSettingsVisible, expressSupported }: DebugSett
         </Link>
         <Link
           to="/permits"
-          className="link-underline text-12 text-typography-secondary hover:text-blue-300"
+          className="link-underline text-12 text-typography-secondary hover:text-blue-text"
           onClick={(e) => {
             e.stopPropagation();
           }}

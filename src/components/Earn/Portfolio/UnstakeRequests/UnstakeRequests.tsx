@@ -104,7 +104,7 @@ export function UnstakeRequests({ processedData }: { processedData: StakingProce
                   <TableTd>{formatDateTime(status.availableAt)}</TableTd>
                   <TableTd>
                     {status.type === "ready" ? (
-                      <span className="text-green-500">
+                      <span className="text-green-text">
                         <Trans>Ready to withdraw</Trans>
                       </span>
                     ) : (

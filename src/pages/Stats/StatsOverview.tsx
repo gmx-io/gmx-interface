@@ -83,7 +83,7 @@ export function Delta({ label, v }: { label: string; v: number }) {
   return (
     <span className="text-body-small flex items-center gap-4 text-typography-secondary">
       {label}
-      <span className={cx("font-medium numbers", v >= 0 ? "text-green-500" : "text-red-500")}>{formatChange(v)}</span>
+      <span className={cx("font-medium numbers", v >= 0 ? "text-green-text" : "text-red-text")}>{formatChange(v)}</span>
     </span>
   );
 }

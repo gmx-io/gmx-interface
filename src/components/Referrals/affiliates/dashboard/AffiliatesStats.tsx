@@ -144,13 +144,13 @@ export function AffiliatesStats({ account, referralsData, handleCreateReferralCo
                   <Trans>Referral codes</Trans>
                 </div>
                 {affiliateTierInfo && tierId !== undefined && (
-                  <div className="rounded-full bg-cold-blue-900 px-8 py-[2.5px] text-12 font-medium leading-[1.25] text-blue-300">
+                  <div className="rounded-full bg-cold-blue-900 px-8 py-[2.5px] text-12 font-medium leading-[1.25] text-blue-text">
                     {t`Tier ${getTierIdDisplay(tierId)}: ${currentRebatePercentage}% rebate`}
                   </div>
                 )}
               </div>
               <button
-                className="text-body-medium flex items-center gap-4 font-medium text-blue-300 transition-colors hover:text-typography-primary"
+                className="text-body-medium flex items-center gap-4 font-medium text-blue-text transition-colors hover:text-typography-primary"
                 onClick={open}
               >
                 {!isMobile ? <Trans>Create new code</Trans> : <Trans>Create</Trans>}

@@ -22,7 +22,7 @@ const StatusBadge = ({ variant }: { variant: "loading" | "success" }) => {
   return variant === "loading" ? (
     <SpinnerBlueIcon className="size-16 animate-spin" />
   ) : (
-    <CheckCircleIcon className="size-16 text-green-500" />
+    <CheckCircleIcon className="size-16 text-green-text" />
   );
 };
 
@@ -106,7 +106,7 @@ export const DepositStatusView = () => {
 
       <div className="text-body-medium flex items-center gap-6 font-medium">
         <StatusBadge variant={statusVariant} />
-        <div className={cx(isCompleted ? "text-green-500" : "text-typography-secondary")}>{statusLabel}</div>
+        <div className={cx(isCompleted ? "text-green-text" : "text-typography-secondary")}>{statusLabel}</div>
       </div>
 
       <div className="mt-12 flex justify-between rounded-8 border-1/2 border-slate-600 bg-slate-950/50">

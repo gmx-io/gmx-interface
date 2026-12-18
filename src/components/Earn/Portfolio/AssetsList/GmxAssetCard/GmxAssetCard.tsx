@@ -452,7 +452,7 @@ function StakingPowerAlerts({ stakingPowerData }: { stakingPowerData: StakingPow
             />
           }
           value={
-            <span className={cx("numbers", { "text-red-500": stakingPowerData.loyaltyRatio! < 0.85 })}>
+            <span className={cx("numbers", { "text-red-text": stakingPowerData.loyaltyRatio! < 0.85 })}>
               {(Math.min(stakingPowerData.loyaltyRatio!, 1) * 100).toFixed(1)}%
             </span>
           }

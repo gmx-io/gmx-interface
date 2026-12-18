@@ -215,7 +215,7 @@ export function ParseTransactionPage() {
 
   if (!network || typeof network !== "string" || !getChainIdBySlug(network)) {
     return (
-      <div className="text-body-large m-auto pt-24 text-center text-red-400 xl:px-[10%]">
+      <div className="text-body-large m-auto pt-24 text-center text-red-text xl:px-[10%]">
         <Trans>Specify network: arbitrum, avalanche, fuji, megaeth, arbitrum-sepolia</Trans>
       </div>
     );
@@ -223,7 +223,7 @@ export function ParseTransactionPage() {
 
   if (!txHash) {
     return (
-      <div className="text-body-large m-auto pt-24 text-center text-red-400 xl:px-[10%]">
+      <div className="text-body-large m-auto pt-24 text-center text-red-text xl:px-[10%]">
         <Trans>Invalid transaction</Trans>
       </div>
     );
@@ -231,7 +231,7 @@ export function ParseTransactionPage() {
 
   if (error) {
     return (
-      <div className="text-body-large m-auto pt-24 text-center text-red-400 xl:px-[10%]">
+      <div className="text-body-large m-auto pt-24 text-center text-red-text xl:px-[10%]">
         <Trans>Error:</Trans> {error.message}
       </div>
     );
@@ -272,7 +272,7 @@ export function ParseTransactionPage() {
             {isOrderTransactionsLoading ? (
               <Loader />
             ) : orderTransactionsError ? (
-              <div className="text-body-medium text-red-400">
+              <div className="text-body-medium text-red-text">
                 <Trans>Failed to load order data:</Trans> {orderTransactionsError.message}
               </div>
             ) : (
@@ -293,7 +293,7 @@ export function ParseTransactionPage() {
                       isOrderLifecycleEventsLoading ? (
                         <Loader />
                       ) : orderLifecycleEventsError ? (
-                        <div className="text-body-medium text-red-400">
+                        <div className="text-body-medium text-red-text">
                           <Trans>Failed to parse related transaction:</Trans> {orderLifecycleEventsError.message}
                         </div>
                       ) : (
@@ -614,7 +614,7 @@ function LogEntryComponent(props: LogEntryComponentProps) {
     return (
       <TableTr>
         <TableTd className="font-medium">{props.item}</TableTd>
-        <TableTd className="text-red-400">{props.error ?? props.value.toString()}</TableTd>
+        <TableTd className="text-red-text">{props.error ?? props.value.toString()}</TableTd>
         <TableTd>{props.type}</TableTd>
       </TableTr>
     );
@@ -625,7 +625,7 @@ function LogEntryComponent(props: LogEntryComponentProps) {
       <TableTd className="font-medium">{props.item}</TableTd>
       <TableTd
         className={cx("!text-left", {
-          "text-red-400": withError,
+          "text-red-text": withError,
         })}
       >
         <div className="flex flex-row items-center gap-8">

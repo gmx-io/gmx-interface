@@ -195,9 +195,9 @@ export function TestPermits() {
                           <Trans>Permit supported:</Trans>
                         </span>{" "}
                         {token.isPermitSupported === true ? (
-                          <span className="text-green-500">{t`True`}</span>
+                          <span className="text-green-text">{t`True`}</span>
                         ) : (
-                          <span className="text-red-500">{t`False`}</span>
+                          <span className="text-red-text">{t`False`}</span>
                         )}
                       </div>
                       <div>
@@ -205,9 +205,9 @@ export function TestPermits() {
                           <Trans>Permit disabled:</Trans>
                         </span>{" "}
                         {token.isPermitDisabled === true ? (
-                          <span className="text-red-500">{t`True`}</span>
+                          <span className="text-red-text">{t`True`}</span>
                         ) : (
-                          <span className="text-green-500">{t`False`}</span>
+                          <span className="text-green-text">{t`False`}</span>
                         )}
                       </div>
                       <div>
@@ -230,7 +230,7 @@ export function TestPermits() {
                       </div>
                       {params?.error && (
                         <div>
-                          <span className="font-semibold text-red-500">
+                          <span className="font-semibold text-red-text">
                             <Trans>Onchain data error</Trans>
                           </span>
                         </div>
@@ -259,9 +259,9 @@ export function TestPermits() {
                       <Trans>Permit supported:</Trans>
                     </span>{" "}
                     {selectedToken.isPermitSupported === true ? (
-                      <span className="text-green-500">{t`True`}</span>
+                      <span className="text-green-text">{t`True`}</span>
                     ) : (
-                      <span className="text-red-500">{t`False`}</span>
+                      <span className="text-red-text">{t`False`}</span>
                     )}
                   </div>
                   <div>
@@ -269,9 +269,9 @@ export function TestPermits() {
                       <Trans>Permit disabled:</Trans>
                     </span>{" "}
                     {selectedToken.isPermitDisabled === true ? (
-                      <span className="text-red-500">{t`True`}</span>
+                      <span className="text-red-text">{t`True`}</span>
                     ) : (
-                      <span className="text-green-500">{t`False`}</span>
+                      <span className="text-green-text">{t`False`}</span>
                     )}
                   </div>
                   <div>
@@ -294,7 +294,7 @@ export function TestPermits() {
                   </div>
                   {selectedToken.isPermitDisabled && (
                     <div>
-                      <span className="font-semibold text-red-500">
+                      <span className="font-semibold text-red-text">
                         <Trans>Onchain data error</Trans>
                       </span>
                     </div>

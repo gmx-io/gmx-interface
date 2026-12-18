@@ -133,9 +133,11 @@ export function ExpandableRow({
   const value = withToggleSwitch ? (
     <ToggleSwitch isChecked={open} setIsChecked={onToggle} disabled={disabled} />
   ) : open ? (
-    <ChevronUpIcon className={cx("w-16 text-typography-secondary group-gmx-hover:text-blue-300", chevronClassName)} />
+    <ChevronUpIcon className={cx("w-16 text-typography-secondary group-gmx-hover:text-blue-text", chevronClassName)} />
   ) : (
-    <ChevronDownIcon className={cx("w-16 text-typography-secondary group-gmx-hover:text-blue-300", chevronClassName)} />
+    <ChevronDownIcon
+      className={cx("w-16 text-typography-secondary group-gmx-hover:text-blue-text", chevronClassName)}
+    />
   );
 
   return (
@@ -153,13 +155,13 @@ export function ExpandableRow({
           })}
         >
           <SyntheticsInfoRow
-            className={cx("group relative !items-center gmx-hover:text-blue-300", {
+            className={cx("group relative !items-center gmx-hover:text-blue-text", {
               "cursor-not-allowed": disabled,
               "px-12 py-10": wrapped,
             })}
             onClick={disabled ? undefined : handleOnClick}
             label={
-              <span className="flex flex-row justify-between align-middle group-hover:!text-blue-300">{label}</span>
+              <span className="flex flex-row justify-between align-middle group-hover:!text-blue-text">{label}</span>
             }
             value={value}
           />

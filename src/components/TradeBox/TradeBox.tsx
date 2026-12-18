@@ -1590,7 +1590,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             <AlertInfoCard onClose={() => setTwapRecommendationDismissed(true)}>
               <span>
                 <span
-                  className="cursor-pointer font-medium text-blue-300"
+                  className="cursor-pointer font-medium text-blue-text"
                   onClick={() => onSelectTradeMode(TradeMode.Twap)}
                 >
                   <Trans>Use a TWAP order</Trans>

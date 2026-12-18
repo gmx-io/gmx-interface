@@ -177,7 +177,7 @@ export function OrderList({
   return (
     <div className="flex grow flex-col">
       {ordersInfoError && hasCachedOrders && (
-        <AlertInfo type="warning" compact textColor="text-yellow-300">
+        <AlertInfo type="warning" compact textColor="text-warning-text">
           <Trans>Could not refresh open orders. This list may be out of date.</Trans>
         </AlertInfo>
       )}

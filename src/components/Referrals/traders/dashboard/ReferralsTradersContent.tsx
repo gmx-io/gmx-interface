@@ -265,7 +265,7 @@ function ActiveCodeExplanation({
         <Trans>
           You've reached a trading volume threshold, so GMX assigned this protocol referral code. You're receiving a{" "}
           {currentTierDiscount}% discount on opening and closing fees.{" "}
-          <ExternalLink href={REFERRALS_DOCS_URL} className="text-blue-300">
+          <ExternalLink href={REFERRALS_DOCS_URL} className="text-blue-text">
             Read more
           </ExternalLink>
           .
@@ -280,7 +280,7 @@ function ActiveCodeExplanation({
         <Trans>
           Your previous referral code has been replaced with a GMX protocol code after your trades reached the referral
           program's graduation threshold. You keep your {currentTierDiscount}% discount on opening and closing fees.{" "}
-          <ExternalLink href={REFERRALS_DOCS_URL} className="text-blue-300">
+          <ExternalLink href={REFERRALS_DOCS_URL} className="text-blue-text">
             Read more
           </ExternalLink>
           .
@@ -336,7 +336,7 @@ function BalancerProgramExplanation({
         {isCodeOwnedByAccount ? (
           <Trans>
             Claim it anytime in the{" "}
-            <Link to={affiliatesTabUrl} className="text-blue-300">
+            <Link to={affiliatesTabUrl} className="text-blue-text">
               Affiliates tab
             </Link>
             .
