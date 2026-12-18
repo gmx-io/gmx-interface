@@ -5,6 +5,7 @@ import { HttpClient } from "sdk/utils/http/http";
 
 import { fetchStatsPageChart } from "./api";
 import type { StatsPageChartData, StatsPageDataId } from "./statsPageData";
+import { useGmxBlockTesterState } from "pages/Stats/tester/gmxBlockTester"; // rewards-tester
 
 /**
  * How the Stats page reads its data. The documents change once a day (snapshots every 10 minutes), and the API lets
@@ -39,6 +40,8 @@ export function useStatsPageChart<Id extends StatsPageDataId>(id: Id) {
   );
 
   const state: StatsPageChartState = data !== undefined ? "ready" : error ? "empty" : "loading";
+  const testerState = useGmxBlockTesterState(id); // rewards-tester
+  if (testerState) return { data: undefined, state: testerState }; // rewards-tester
 
   return { data, state };
 }
