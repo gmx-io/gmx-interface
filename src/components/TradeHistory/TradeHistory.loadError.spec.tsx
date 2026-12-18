@@ -75,7 +75,7 @@ it.each<{ dateRange: [Date | undefined, Date | undefined]; emptyText: string }>(
 it("retries the selected Solana position lookup before loading its trades", async () => {
   i18n.load("en", {});
   i18n.activate("en");
-  const position = { contractKey: "position", increasedAtTime: 1, tradeId: 4n, updatedAtSlot: 90n };
+  const position = { contractKey: "position", increasedAtTime: 1n, tradeId: 4n, updatedAtSlot: 90n };
   const anchorResponse = {
     data: { matches: [{ id: "30", afterSizeInUsd: "100", afterTradeId: "4", afterUpdatedAtSlot: "90" }] },
   };
