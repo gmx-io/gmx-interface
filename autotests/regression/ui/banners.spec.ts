@@ -1,22 +1,14 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { datedChainAnnouncements, dismissOutageWarning, hideTopRightMessages } from "../fixtures/announcements";
+import {
+  chainAnnouncements,
+  datedChainAnnouncements,
+  hideTopRightMessages,
+  mockUiFlags,
+} from "../fixtures/announcements";
 import { test } from "../fixtures/browser";
 
 const DAY = 24 * 60 * 60 * 1000;
-
-// Live flags with the given overrides, so unrelated KLI switches keep their production values.
-async function mockUiFlags(context: BrowserContext, overrides: Record<string, boolean>) {
-  await context.route(/\/ui-flags\/v2(?:\?|$)/, async (route) => {
-    const live = await route
-      .fetch()
-      .then((response) => (response.ok() ? response.json() : {}))
-      .catch(() => ({}));
-    const flags = Object.fromEntries(Object.entries(overrides).map(([name, enabled]) => [name, { enabled }]));
-    await route.fulfill({ json: { ...live, ...flags } });
-  });
-  return overrides;
-}
 
 function banner(page: Page, title: string | RegExp) {
   return page.getByTestId("announcement-banner").filter({ hasText: title });
@@ -63,13 +55,14 @@ test("2.24 a KLI flag-gated listing appears in What's new only while its flag is
   context,
   chainId,
 }) => {
-  const event = datedChainAnnouncements(chainId)
-    .filter((candidate) => candidate.flagId && candidate.title)
-    .sort((a, b) => b.start - a.start)[0];
-  test.skip(!event, "No flag-gated announcement with a start date targets this chain");
-  await dismissOutageWarning(page);
-  await page.clock.install({ time: event.start + 60 * 60 * 1000 });
-  const flags = await mockUiFlags(context, { [event.flagId!]: true });
+  // Without a start date a listing is live until its end, so the newest two are both live before the earlier end.
+  const [event, ...rest] = chainAnnouncements(chainId)
+    .filter((candidate) => candidate.flagId && candidate.title && !candidate.startDate)
+    .sort((a, b) => b.end - a.end);
+  const other = rest.find((candidate) => candidate.flagId !== event.flagId);
+  if (!other) return test.skip(true, "Fewer than two flag-gated announcements without a start date target this chain");
+  await page.clock.install({ time: other.end - 60 * 60 * 1000 });
+  const flags = await mockUiFlags(context, { [event.flagId!]: true, [other.flagId!]: true });
   await page.goto("/pools", { waitUntil: "domcontentloaded" });
   const whatsNew = whatsNewCard(page);
   await expect(whatsNew.getByText(event.title!, { exact: true }).last()).toBeAttached();
@@ -77,9 +70,9 @@ test("2.24 a KLI flag-gated listing appears in What's new only while its flag is
 
   flags[event.flagId!] = false;
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByText("TVL in vaults and pools", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("whats-new-toast-container")).toBeAttached();
-  await expect(page.getByTestId("announcement-banner").getByText(event.title!, { exact: true })).toHaveCount(0);
+  // The card holds the titles of all its slides, so once the other listing shows, a missing title means it is off.
+  await expect(whatsNew.getByText(other.title!, { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(whatsNew.getByText(event.title!, { exact: true })).toHaveCount(0);
 });
 
 test("2.24 the Update available banner offers a reload for a newer build and its dismissal snoozes it", async ({

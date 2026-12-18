@@ -82,6 +82,8 @@ for (const { rows, name, warning, onchain } of [
     await context.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
       key: JSON.stringify([chainId, account, "one-click-trading-config"]),
       value: JSON.stringify({
+        // SUBACCOUNT_CONFIG_VERSION; with any other value the app shows its outdated-key warning instead.
+        version: 2,
         address: subaccount,
         privateKey: cryptoJs.AES.encrypt(privateKey, account).toString(),
         isNew: true,
