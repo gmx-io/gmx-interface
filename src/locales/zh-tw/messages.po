@@ -543,10 +543,6 @@ msgstr "池餘額不足，無法領取此筆資金費用"
 msgid "Fees"
 msgstr "費用"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CoinLedger 保證金收益手動匯入 CSV"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "可購買量"

@@ -543,10 +543,6 @@ msgstr "Das Poolguthaben reicht nicht aus, um diese Finanzierungsgebühr zu bean
 msgid "Fees"
 msgstr "Gebühren"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CoinLedger manuelle CSV für Margingewinne"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "Kaufbar"

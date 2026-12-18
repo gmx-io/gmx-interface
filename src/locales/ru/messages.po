@@ -543,10 +543,6 @@ msgstr "Недостаточный баланс пула для получени
 msgid "Fees"
 msgstr "Комиссии"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CoinLedger: CSV прибыли по марже для ручного импорта"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "Доступно для покупки"

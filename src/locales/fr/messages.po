@@ -543,10 +543,6 @@ msgstr "Solde du pool insuffisant pour récupérer ces frais de financement"
 msgid "Fees"
 msgstr "Frais"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CSV manuel CoinLedger des gains sur marge"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "Achetable"

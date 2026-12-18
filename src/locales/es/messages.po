@@ -543,10 +543,6 @@ msgstr "Saldo insuficiente en el pool para reclamar esta comisión de financiaci
 msgid "Fees"
 msgstr "Comisiones"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CSV manual de ganancias de margen de CoinLedger"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "Comprable"
