@@ -259,26 +259,32 @@ describe("release cancel hook through the selected sender", () => {
     }
   );
 
-  it("sends each selected TP/SL once when a non-delayed entry cancel orphans them while the delay is on", async () => {
-    state.orderChangeDelay = 60n;
-    const entry = { ...confirmed("entry"), orderType: OrderType.MarketIncrease };
-    const takeProfit = confirmed("tp");
-    const stopLoss = confirmed("sl", sl);
-    state.orders = { entry, tp: takeProfit, sl: stopLoss };
-    // the chain holds no position and no other entry, so every listed TP/SL of the slot is an orphan
-    state.fetchOrphans.mockImplementation(async ({ cancelledOrders, ordersInfoData }) =>
-      getTriggerOrdersOrphanedByCancel({ cancelledOrders, ordersInfoData: ordersInfoData! }).flatMap(
-        ({ orders }) => orders
-      )
-    );
-    state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
-    const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
-    await result.current({ orders: [entry, takeProfit, stopLoss], collateralSymbol: undefined });
-    const sentKeys = state.send.mock.calls.map((call) =>
-      call[0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
-    );
-    expect(sentKeys).toEqual([["tp", "sl"], ["entry"]]);
-  });
+  it.each([{ selected: ["entry", "tp", "sl"] }, { selected: ["entry", "tp"] }, { selected: ["entry"] }])(
+    "sends each TP/SL orphaned by a non-delayed entry cancel once while the delay is on, selected $selected",
+    async ({ selected }) => {
+      state.orderChangeDelay = 60n;
+      const entry = { ...confirmed("entry"), orderType: OrderType.MarketIncrease };
+      const takeProfit = confirmed("tp");
+      const stopLoss = confirmed("sl", sl);
+      state.orders = { entry, tp: takeProfit, sl: stopLoss };
+      // the chain holds no position and no other entry, so every listed TP/SL of the slot is an orphan
+      state.fetchOrphans.mockImplementation(async ({ cancelledOrders, ordersInfoData }) =>
+        getTriggerOrdersOrphanedByCancel({ cancelledOrders, ordersInfoData: ordersInfoData! }).flatMap(
+          ({ orders }) => orders
+        )
+      );
+      state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+      await result.current({
+        orders: selected.map((key) => state.orders![key]),
+        collateralSymbol: undefined,
+      });
+      const sentKeys = state.send.mock.calls.map((call) =>
+        call[0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
+      );
+      expect(sentKeys).toEqual([["tp", "sl"], ["entry"]]);
+    }
+  );
 
   it("only EVM's rejected single-row attempt runs its release selection cleanup", async () => {
     const onDeselect = vi.fn();

@@ -182,8 +182,8 @@ export function useSendCancelOrdersTxn() {
       const sendableKeys = new Set(sendableOrders.map((order) => order.key));
 
       // a delayed entry cancel can still fill before it completes, and cancelling its TP/SL alongside would leave
-      // that position without them. The lookup then counts selected delayed TP/SL as left behind and returns them,
-      // and a TP/SL listed twice or with its change already requested would make the whole batch revert
+      // that position without them. Delayed orders stay out of the lookup's cancelled set, so it returns the selected
+      // delayed TP/SL too; a TP/SL listed twice or with its change already requested would revert the whole batch
       const orphanedTriggerOrders = (
         await fetchOrphanedTriggerOrdersToCancel({
           chainId,
