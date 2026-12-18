@@ -9,11 +9,13 @@
 // 55 px a second, lighting the top and bottom edges together, then the end, looping with no pause. The light is drawn
 // as a small trail of square pixels on the ring (2 px, 3 px apart): a white head and a tail that fades over 56 px in
 // steps, cooling from light blue to GMX cobalt, so it matches the story's pixel style.
+// In the light theme the pill is a white card with GMX blue text and a deeper blue trail (wrapped.css, 2026-12-17
+// design review, option A · light card).
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { usePrefersReducedMotion } from "lib/usePrefersReducedMotion";
 
-import { playCardWave } from "./ditherWave";
+import { LIGHT_WAVE_COLORS, playCardWave } from "./ditherWave";
 
 import "./wrapped.css";
 
@@ -154,7 +156,9 @@ export function GlowNavItem({ children }: { children: ReactNode }) {
           cancelAnimationFrame(raf);
           mirror();
         },
-        APPEAR_MS
+        APPEAR_MS,
+        // the light theme's white card comes in with a light wave (no dark bar on the light menu)
+        document.documentElement.classList.contains("dark") ? undefined : LIGHT_WAVE_COLORS
       );
     }, APPEAR_DELAY);
     return () => {

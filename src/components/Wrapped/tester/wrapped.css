@@ -796,10 +796,16 @@
 
 /* the menu's own zone: no fill of its own (the pill is behind it), same size as before; its label keeps the menu's
    colour and the near-white copy on top (.wrapped-shine-lit) shows where the pill is */
+/* 2026-12-18 design review (the decorated item did not line up with the plain one after watching, both themes):
+   the decorated item sat 4 px higher and was 1 px shorter than the plain one. The menu's li became the first child
+   of the wrapper, so its first:-mt-4 pulled it up; and the transparent 1.5 px border rounds to 1 px, so the
+   8.5 px padding lost a pixel. Now the li keeps no negative margin and the zone keeps the menu's own padding and size */
 .wrapped-shine-item button > div {
-  border: 1.5px solid transparent;
-  padding: 8.5px 10.5px;
   background: none !important;
+}
+
+.wrapped-shine-item li:first-child {
+  margin-top: 0;
 }
 
 .wrapped-shine-lit button > div {
@@ -820,6 +826,54 @@
   --wrapped-shine-3: #749eff;
   --wrapped-shine-4: #3b62f6;
   --wrapped-shine-5: #3b62f6;
+}
+
+/* 2026-12-17 design review (light theme, option A · light card): in the light theme the navy pill was the loudest
+   thing on the page. There the pill is a white card (a hint of blue at the bottom) with the same slow-turning ring in
+   GMX blues, and the label and icon turn GMX blue (#2D42FC, 6.9:1 on white) instead of near-white. The light trail
+   runs in deeper blues, so it still shows on the light ring. The dark theme keeps the navy pill.
+   Same day, design review (a softer border, option B · softest): the ring is pale periwinkle
+   (#AEB8FF → #C9D0FF → #E3E7FF, was #2D42FC → #6B7CFF → #C3CBFF), so the white card carries it; the trail is unchanged */
+html:not(.dark) .wrapped-shine-pill {
+  background:
+    linear-gradient(180deg, #ffffff 0%, #f2f4ff 100%) padding-box,
+    conic-gradient(
+        from var(--wrapped-label-angle),
+        #aeb8ff 0deg,
+        #c9d0ff 60deg,
+        #e3e7ff 180deg,
+        #c9d0ff 300deg,
+        #aeb8ff 360deg
+      )
+      border-box;
+}
+
+/* hover: a touch more blue in the fill (brightening a white card shows nothing) */
+html:not(.dark) .wrapped-shine-item:hover .wrapped-shine-pill {
+  filter: none;
+  background:
+    linear-gradient(180deg, #f7f8ff 0%, #e8ecff 100%) padding-box,
+    conic-gradient(
+        from var(--wrapped-label-angle),
+        #aeb8ff 0deg,
+        #c9d0ff 60deg,
+        #e3e7ff 180deg,
+        #c9d0ff 300deg,
+        #aeb8ff 360deg
+      )
+      border-box;
+}
+
+html:not(.dark) .wrapped-shine-lit button > div {
+  color: #2d42fc !important;
+}
+
+html:not(.dark) .wrapped-shine-pixels {
+  --wrapped-shine-1: #1a2ee0;
+  --wrapped-shine-2: #2d42fc;
+  --wrapped-shine-3: #5a6cff;
+  --wrapped-shine-4: #8c9bff;
+  --wrapped-shine-5: #b7c1ff;
 }
 
 /* 2026-12-16 design review (Figma wide share cards): text-led cards line up on the left on the wide share image.
