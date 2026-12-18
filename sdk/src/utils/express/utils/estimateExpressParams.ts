@@ -383,9 +383,19 @@ export async function estimateExpressParams({
           ? balance
           : bigMath.min(balance, getApprovedAmount(gasPaymentAllowanceData, gasPaymentToken.address, tokenPermits));
       const remaining = bigMath.max(0n, spendable - gasPaymentTokenAsCollateralAmount);
+      const reservedGasPaymentTokenAmount =
+        transactionParams.reservedGasPaymentTokenAmount ??
+        (hasCreateOrders && gasPaymentToken.address !== relayerFeeToken.address
+          ? bigMath.mulDiv(
+              bigMath.mulDiv(gasPaymentTokenAmount, GAS_PAYMENT_FACTOR_BPS, BASIS_POINTS_DIVISOR_BIGINT, true),
+              GAS_PAYMENT_FACTOR_BPS,
+              BASIS_POINTS_DIVISOR_BIGINT,
+              true
+            )
+          : 0n);
       const paymentLimit = bigMath.min(
         bigMath.mulDiv(remaining + 1n, BASIS_POINTS_DIVISOR_BIGINT, GAS_PAYMENT_FACTOR_BPS, true) - 1n,
-        remaining - (transactionParams.reservedGasPaymentTokenAmount ?? 0n)
+        remaining - reservedGasPaymentTokenAmount
       );
       const forMax = quote(swapLimit);
       const maxAmount = forMax?.params.gasPaymentParams.gasPaymentTokenAmount;

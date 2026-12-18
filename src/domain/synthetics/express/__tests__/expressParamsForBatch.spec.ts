@@ -115,19 +115,28 @@ const executionGasLimit = 3_000_000n;
 const cappedGasLimits = { ...MOCK_GAS_LIMITS, maxRelayFeeSwapUsd: expandDecimals(100, USD_DECIMALS) };
 const createBatch = (gasPrice: bigint) => makeBatch(500, "usdc", (gasPrice + 30_000_000n) * executionGasLimit);
 
-function estimate(
-  batchParams: BatchOrderTxnParams,
-  {
+type EstimateOptions = {
+  gasPrice?: bigint;
+  bufferBps?: number;
+  token?: typeof WETH;
+  balance?: bigint;
+  reservedGasPaymentTokenAmount?: bigint;
+  allowance?: bigint;
+  isGmxAccount?: boolean;
+  gasLimits?: typeof MOCK_GAS_LIMITS;
+};
+
+function estimate(batchParams: BatchOrderTxnParams, options: EstimateOptions = {}) {
+  const {
     gasPrice = 28_000_000n,
     bufferBps = 3000,
     token = WETH,
     balance = maxUint256,
-    reservedGasPaymentTokenAmount = 0n,
+    reservedGasPaymentTokenAmount,
     allowance = maxUint256,
     isGmxAccount = false,
     gasLimits = MOCK_GAS_LIMITS,
-  } = {}
-) {
+  } = options;
   const usd = expandDecimals(1, USD_DECIMALS);
   const balances = { walletBalance: isGmxAccount ? 0n : balance, gmxAccountBalance: isGmxAccount ? balance : 0n };
   const tokensData = {
@@ -242,13 +251,37 @@ describe("Express gas price spikes TRD-319", () => {
   it("reserves collateral first and skips the spike when the swap cap is unknown", async () => {
     const gasPrice = 70_000_000n;
     const batch = createBatch(gasPrice);
-    const options = { gasPrice, token: USDC, balance: 501_800_000n };
+    const options = { gasPrice, token: USDC, balance: 501_800_000n, reservedGasPaymentTokenAmount: 0n };
     const limited = (await estimate(batch, { ...options, gasLimits: cappedGasLimits }))!;
     expect(limited.gasPaymentValidations.isValid).toBe(true);
     expect(limited.spikeBufferGasPrice).toBeGreaterThan(0n);
     expect(limited.gasPaymentParams.gasPaymentTokenAmount).toBeLessThanOrEqual(1_384_616n);
     expect((await estimate(batch, options))?.spikeBufferGasPrice).toBe(0n);
   });
+
+  it.each([
+    { gasPrice: 50_000_000n, balance: 102_500_000n },
+    { gasPrice: 50_000_000n, balance: 103_000_000n },
+    { gasPrice: 20_000_000n, balance: 101_100_000n },
+  ])(
+    "keeps enough gas token for a following order after paying by a swapped token (%s)",
+    async ({ gasPrice, balance }) => {
+      const batch = makeBatch(100, "usdc", (gasPrice + 30_000_000n) * executionGasLimit);
+      const options = { gasPrice, token: USDC, balance };
+      const noBuffer = (await estimate(batch, {
+        ...options,
+        gasLimits: { ...cappedGasLimits, maxRelayFeeSwapUsd: 0n },
+      }))!;
+      const buffered = (await estimate(batch, { ...options, gasLimits: cappedGasLimits }))!;
+      const reserve = applyMinimalBuffer(applyMinimalBuffer(noBuffer.gasPaymentParams.gasPaymentTokenAmount));
+
+      expect(buffered.gasPaymentValidations.isValid).toBe(true);
+      expect(buffered.spikeBufferGasPrice).toBeGreaterThan(0n);
+      expect(
+        balance - expandDecimals(100, USDC.decimals) - buffered.gasPaymentParams.gasPaymentTokenAmount
+      ).toBeGreaterThanOrEqual(reserve);
+    }
+  );
 
   it.each([false, true])(
     "leaves the second USDG step its fee without reducing Max (GMX Account %s)",
