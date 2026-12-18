@@ -1112,6 +1112,10 @@ msgstr "정확해요.\\n자신의 한 해를 잘 아네요."
 msgid "NET RATE"
 msgstr "순 수수료율"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Verify wallet"
+msgstr "지갑 확인"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr "보상 없음"
@@ -1554,6 +1558,10 @@ msgstr "1위"
 #: src/lib/chains/getMultipleWalletExtensionsChainError.tsx
 msgid "Transaction blocked"
 msgstr "트랜잭션 차단됨"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. Sign a free message to confirm that you control it there."
+msgstr "다른 네트워크의 자금은 먼저 {chainName}에 있는 귀하의 주소로 입금됩니다. 해당 주소를 직접 관리하고 있음을 확인하려면 무료 메시지에 서명하십시오."
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Show line values in tokens"
@@ -2043,6 +2051,7 @@ msgstr "당신은 아무것도 모른다는 것을 안다"
 msgid "Deposited"
 msgstr "입금 완료"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Signing..."
 msgstr "서명 중..."
@@ -4123,6 +4132,10 @@ msgstr "블록체인 Gas 수수료입니다(GMX 전용 아님). 증거금에 영
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Up to {maxInstantText} can be converted instantly. <0>Use max instant</0>. Trades paid in USDG need no conversion."
 msgstr "최대 {maxInstantText}까지 즉시 변환할 수 있습니다. <0>최대 즉시 금액을 사용</0>하세요. USDG로 지불하는 거래는 변환이 필요 없습니다."
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Paused for smart wallets"
+msgstr "스마트 지갑은 일시정지됨"
 
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. Trades paid in USDG need no conversion."
@@ -8011,6 +8024,10 @@ msgstr "UI 플래그와 관계없이 토큰 허가 활성화"
 msgid "No assets in your wallet"
 msgstr "지갑에 자산이 없습니다"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Wallet verification failed"
+msgstr "지갑 확인 실패"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Frozen order can only be executed by an authorized keeper"
 msgstr "동결된 주문은 승인된 Keeper만 실행할 수 있습니다"
@@ -9707,6 +9724,7 @@ msgstr "유동성 확보를 보장합니다."
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/domain/multichain/useWithdrawBlockedError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -10279,6 +10297,10 @@ msgstr "음수 펀딩 수수료는 증거금을 줄이고 청산가에 영향을
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
 msgstr "{0}에 대한 허가가 서명되었습니다"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. GMX can't verify that you control this smart wallet there, so this action is paused. Use funds on {chainName} or a different wallet."
+msgstr "다른 네트워크의 자금은 먼저 {chainName}에 있는 귀하의 주소로 입금됩니다. GMX는 귀하가 해당 네트워크에서 이 스마트 지갑을 관리하는지 확인할 수 없어 이 작업이 일시정지되었습니다. {chainName}에 있는 자금이나 다른 지갑을 사용하십시오."
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"

@@ -1112,6 +1112,10 @@ msgstr "完全正确。\\n你很了解自己的一年。"
 msgid "NET RATE"
 msgstr "净费率"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Verify wallet"
+msgstr "验证钱包"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr "无奖励"
@@ -1554,6 +1558,10 @@ msgstr "第1名"
 #: src/lib/chains/getMultipleWalletExtensionsChainError.tsx
 msgid "Transaction blocked"
 msgstr "交易已阻止"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. Sign a free message to confirm that you control it there."
+msgstr "来自其他网络的资金会先存入您在 {chainName} 上的地址。请签署一条免费消息，以确认您在该网络上控制此地址。"
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Show line values in tokens"
@@ -2043,6 +2051,7 @@ msgstr "你知道你一无所知"
 msgid "Deposited"
 msgstr "已存入"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Signing..."
 msgstr "签名中..."
@@ -4123,6 +4132,10 @@ msgstr "区块链 Gas 费（并非 GMX 特有）。不会影响您的保证金�
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Up to {maxInstantText} can be converted instantly. <0>Use max instant</0>. Trades paid in USDG need no conversion."
 msgstr "最多可即时转换 {maxInstantText}。<0>使用最大即时金额</0>。使用 USDG 支付的交易无需转换。"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Paused for smart wallets"
+msgstr "智能合约钱包暂停使用"
 
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. Trades paid in USDG need no conversion."
@@ -8011,6 +8024,10 @@ msgstr "忽略 UI 标志启用代币 Permit"
 msgid "No assets in your wallet"
 msgstr "您的钱包中没有资产"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Wallet verification failed"
+msgstr "钱包验证失败"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Frozen order can only be executed by an authorized keeper"
 msgstr "冻结订单只能由授权的 Keeper 执行"
@@ -9707,6 +9724,7 @@ msgstr "确保可用流动性。"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/domain/multichain/useWithdrawBlockedError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -10279,6 +10297,10 @@ msgstr "负资金费用会减少保证金并影响清算价格。"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
 msgstr "{0} 的许可已签署"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. GMX can't verify that you control this smart wallet there, so this action is paused. Use funds on {chainName} or a different wallet."
+msgstr "来自其他网络的资金会先存入您在 {chainName} 上的地址。GMX 无法验证您在该网络上控制此智能合约钱包，因此此操作已暂停。请使用 {chainName} 上的资金或其他钱包。"
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"

@@ -1112,6 +1112,10 @@ msgstr "完全正確。\\n你很了解自己的一年。"
 msgid "NET RATE"
 msgstr "淨費率"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Verify wallet"
+msgstr "驗證錢包"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr "無獎勵"
@@ -1554,6 +1558,10 @@ msgstr "第 1 名"
 #: src/lib/chains/getMultipleWalletExtensionsChainError.tsx
 msgid "Transaction blocked"
 msgstr "交易已封鎖"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. Sign a free message to confirm that you control it there."
+msgstr "來自其他網路的資金會先存入您在 {chainName} 上的地址。請簽署一則免費訊息，以確認您在該網路上控制此地址。"
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Show line values in tokens"
@@ -2043,6 +2051,7 @@ msgstr "你知道你一無所知"
 msgid "Deposited"
 msgstr "已存入"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Signing..."
 msgstr "簽署中..."
@@ -4123,6 +4132,10 @@ msgstr "區塊鏈 Gas 費用（非 GMX 特有）。不影響您的保證金。"
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Up to {maxInstantText} can be converted instantly. <0>Use max instant</0>. Trades paid in USDG need no conversion."
 msgstr "最多可即時轉換 {maxInstantText}。<0>使用最大即時金額</0>。使用 USDG 支付的交易無需轉換。"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Paused for smart wallets"
+msgstr "智慧合約錢包暫停使用"
 
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. Trades paid in USDG need no conversion."
@@ -8011,6 +8024,10 @@ msgstr "忽略 UI 旗標啟用代幣許可"
 msgid "No assets in your wallet"
 msgstr "您的錢包中沒有資產"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Wallet verification failed"
+msgstr "錢包驗證失敗"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Frozen order can only be executed by an authorized keeper"
 msgstr "凍結訂單只能由授權 keeper 執行"
@@ -9707,6 +9724,7 @@ msgstr "確保可用流動性。"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/domain/multichain/useWithdrawBlockedError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
@@ -10279,6 +10297,10 @@ msgstr "負資金費用會減少保證金並影響清算價格。"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
 msgstr "已為 {0} 簽署許可"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. GMX can't verify that you control this smart wallet there, so this action is paused. Use funds on {chainName} or a different wallet."
+msgstr "來自其他網路的資金會先存入您在 {chainName} 上的地址。GMX 無法驗證您在該網路上控制此智慧合約錢包，因此此操作已暫停。請使用 {chainName} 上的資金或其他錢包。"
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"
