@@ -29,6 +29,7 @@ const WS_PRICES_THROTTLE_MS = 250;
 const WS_FRESH_PRICES_UPDATE_INTERVAL = 10_000;
 const GMX_API_PRICES_TIMEOUT_MS = 3_000;
 const GMX_API_PRICES_SOURCE = "gmx-api";
+const KEEPER_PRICES_SOURCE = "oracle-keeper";
 
 type WsFrame = { store: WsPriceStore; prices: TokenPricesData; meta: FrameMeta; isLive: boolean };
 
@@ -127,7 +128,8 @@ export function useTokenRecentPricesRequest(
   const isRestCoveredByStreamRef = useRef(false);
   isRestCoveredByStreamRef.current = isRestCoveredByStream;
 
-  const pricesSource = pricesSdk ? GMX_API_PRICES_SOURCE : oracleKeeperFetcher.url;
+  // not the keeper url: the fallback tracker switches it on its own, and a new key starts with no prices
+  const pricesSource = pricesSdk ? GMX_API_PRICES_SOURCE : KEEPER_PRICES_SOURCE;
   const key = pricesEnabled ? [chainId, pricesSource, "useTokenRecentPrices"] : null;
 
   const { data, error, isLoading } = useSequentialTimedSWR(key, {
