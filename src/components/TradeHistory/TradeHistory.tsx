@@ -246,16 +246,19 @@ export function TradeHistory(p: Props) {
   }, [currentPage, pageCount, hasMorePages, isSolana, setTradeActionsPageIndex]);
 
   const isConnected = Boolean(account);
+  const hasLifecycleLoadError = isSolanaLifecyclePending && Boolean(solanaLifecycle.error);
   const isLoading =
     isRestoringWallet ||
     ((forAllAccounts || isConnected) &&
       (isResolvingLifecycle ||
-        (isSolanaLifecyclePending && !solanaLifecycle.error) ||
+        (isSolanaLifecyclePending && !hasLifecycleLoadError) ||
         (!isSolana && minCollateralUsd === undefined) ||
         (isHistoryLoading && !isSolanaLifecyclePending && tradeActions === undefined) ||
         (isSolana && hasMorePages && !tradeHistoryError && !tradeActions?.length)));
   const isEmpty = !isLoading && (isSolanaLifecyclePending || !currentPageData.length);
-  const showHistoryLoadError = isSolana && isEmpty && Boolean(tradeHistoryError);
+  const showHistoryLoadError = isSolana && isEmpty && (hasLifecycleLoadError || Boolean(tradeHistoryError));
+  const retryHistory = hasLifecycleLoadError ? () => solanaLifecycle.mutate() : history.retry;
+  const isRetryingHistory = hasLifecycleLoadError ? solanaLifecycle.isValidating : history.isValidating;
 
   const hasFilters = Boolean(
     startDate ||
@@ -470,8 +473,8 @@ export function TradeHistory(p: Props) {
                   <span role="status">
                     <Trans>Failed to load trade history</Trans>
                   </span>
-                  {history.retry && (
-                    <Button variant="secondary" onClick={history.retry} disabled={history.isValidating}>
+                  {retryHistory && (
+                    <Button variant="secondary" onClick={retryHistory} disabled={isRetryingHistory}>
                       <Trans>Retry</Trans>
                     </Button>
                   )}
