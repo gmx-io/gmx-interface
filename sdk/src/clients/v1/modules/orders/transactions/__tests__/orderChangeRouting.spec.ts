@@ -8,7 +8,7 @@ import { getContract } from "configs/contracts";
 import { ORDER_CHANGE_DELAY_KEY, orderTypeKey } from "configs/dataStore";
 import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { DecreasePositionSwapType, OrderType } from "utils/orders/types";
-import type { Token, TokenData } from "utils/tokens/types";
+import type { Token, TokenData, TokensData } from "utils/tokens/types";
 
 import { cancelOrdersTxn } from "../cancelOrdersTxn";
 import {
@@ -24,6 +24,10 @@ const MARKET_KEY = "0x2222222222222222222222222222222222222222222222222222222222
 const GAS_PRICE = 10n ** 9n;
 const APPLY_FEE = 500_000n * GAS_PRICE;
 const STOP_LOSS_KEY = "0x3333333333333333333333333333333333333333333333333333333333333333";
+const TAKE_PROFIT_KEY = "0x4444444444444444444444444444444444444444444444444444444444444444";
+const NATIVE_TOKEN_DATA = {
+  [NATIVE_TOKEN_ADDRESS]: { decimals: 18, prices: { minPrice: 10n ** 36n, maxPrice: 10n ** 36n } },
+} as unknown as TokensData;
 
 function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success", replacement?: ReplacementReason) {
   const storedValues: Record<string, bigint> = {
@@ -31,6 +35,7 @@ function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success
     [orderTypeKey(LIMIT_KEY)]: BigInt(OrderType.LimitDecrease),
     [orderTypeKey(MARKET_KEY)]: BigInt(OrderType.MarketDecrease),
     [orderTypeKey(STOP_LOSS_KEY)]: BigInt(OrderType.StopLossDecrease),
+    [orderTypeKey(TAKE_PROFIT_KEY)]: BigInt(OrderType.LimitDecrease),
   };
   const callContract = vi.fn(
     async (_router: string, _abi: unknown, _method: string, _params: [Hex[]], _opts?: unknown) => "0xhash"
@@ -48,11 +53,7 @@ function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success
       getGasPrice: async () => GAS_PRICE,
     },
     tokens: {
-      getTokensData: async () => ({
-        tokensData: {
-          [NATIVE_TOKEN_ADDRESS]: { decimals: 18, prices: { minPrice: 10n ** 36n, maxPrice: 10n ** 36n } },
-        },
-      }),
+      getTokensData: async () => ({ tokensData: NATIVE_TOKEN_DATA }),
     },
     publicClient: {
       waitForTransactionReceipt: async ({
@@ -89,7 +90,65 @@ function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success
 
   const getSentValues = () => callContract.mock.calls.map(([, , , , opts]) => (opts as { value: bigint }).value);
 
-  return { sdk, getSentTxns, getSentValues };
+  // what each transaction's payload moves into the order vault: it must be what it pays
+  const getSentWnt = () =>
+    callContract.mock.calls.map(([, , , [multicall]]) =>
+      multicall.reduce((total, data) => {
+        const { functionName, args } = decodeFunctionData({ abi: getAbi(ARBITRUM_SEPOLIA, "ExchangeRouter"), data });
+
+        return functionName === "sendWnt" ? total + (args[1] as bigint) : total;
+      }, 0n)
+    );
+
+  return { sdk, getSentTxns, getSentValues, getSentWnt, callContract };
+}
+
+function increaseWithTpSlChanges(sdk: GmxSdk) {
+  const indexToken = { address: getContract(ARBITRUM_SEPOLIA, "NATIVE_TOKEN"), decimals: 18 } as TokenData;
+  const secondary = { indexToken, account: LIMIT_KEY.slice(0, 42), executionFee: 7n };
+  const update = {
+    ...secondary,
+    orderType: OrderType.StopLossDecrease,
+    sizeDeltaUsd: 1n,
+    triggerPrice: 1n,
+    acceptablePrice: 1n,
+    minOutputAmount: 0n,
+    autoCancel: false,
+    decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
+  };
+
+  return createIncreaseOrderTxn({
+    sdk,
+    createIncreaseOrderParams: {
+      account: secondary.account,
+      marketAddress: secondary.account,
+      initialCollateralAddress: secondary.account,
+      targetCollateralAddress: secondary.account,
+      initialCollateralAmount: 1n,
+      collateralDeltaAmount: 1n,
+      swapPath: [],
+      sizeDeltaUsd: 1n,
+      sizeDeltaInTokens: 1n,
+      acceptablePrice: 1n,
+      triggerPrice: undefined,
+      isLong: true,
+      orderType: OrderType.MarketIncrease,
+      executionFee: 100n,
+      allowedSlippage: 0,
+      skipSimulation: true,
+      referralCode: undefined,
+      indexToken,
+      tokensData: NATIVE_TOKEN_DATA,
+    },
+    cancelOrderParams: [
+      { ...secondary, orderKey: MARKET_KEY },
+      { ...secondary, orderKey: LIMIT_KEY },
+    ] as unknown as SecondaryCancelOrderParams[],
+    updateOrderParams: [
+      { ...update, orderKey: STOP_LOSS_KEY },
+      { ...update, orderKey: TAKE_PROFIT_KEY, orderType: OrderType.LimitDecrease },
+    ] as unknown as SecondaryUpdateOrderParams[],
+  });
 }
 
 const EXCHANGE_ROUTER = getContract(ARBITRUM_SEPOLIA, "ExchangeRouter");
@@ -119,7 +178,7 @@ describe("SDK v1 cancels and edits while the order change delay is on", () => {
     { delay: 300n, router: ORDER_CHANGE_ROUTER },
     { delay: 0n, router: EXCHANGE_ROUTER },
   ])("edits a delayed order type through $router with delay $delay", async ({ delay, router }) => {
-    const { sdk, getSentTxns, getSentValues } = makeSdk(delay);
+    const { sdk, getSentTxns, getSentValues, getSentWnt } = makeSdk(delay);
 
     await updateOrderTxn(sdk, {
       orderKey: LIMIT_KEY,
@@ -136,6 +195,7 @@ describe("SDK v1 cancels and edits while the order change delay is on", () => {
     expect(getSentTxns()).toEqual([[router, [LIMIT_KEY]]]);
     // a delayed edit tops the order's fee up by what the keeper takes to apply it
     expect(getSentValues()).toEqual([router === ORDER_CHANGE_ROUTER ? APPLY_FEE : undefined]);
+    expect(getSentWnt()).toEqual([router === ORDER_CHANGE_ROUTER ? APPLY_FEE : 0n]);
   });
 
   it.each([
@@ -151,60 +211,28 @@ describe("SDK v1 cancels and edits while the order change delay is on", () => {
   ])(
     "sends the delayed TP/SL changes of an increase after its $receiptStatus order, replacement $replacement",
     async ({ receiptStatus, replacement, routers }) => {
-      const { sdk, getSentTxns, getSentValues } = makeSdk(300n, receiptStatus, replacement);
-      const indexToken = { address: getContract(ARBITRUM_SEPOLIA, "NATIVE_TOKEN"), decimals: 18 } as TokenData;
-      const secondary = { indexToken, account: LIMIT_KEY.slice(0, 42), executionFee: 7n };
+      const { sdk, getSentTxns, getSentValues, getSentWnt } = makeSdk(300n, receiptStatus, replacement);
 
-      await createIncreaseOrderTxn({
-        sdk,
-        createIncreaseOrderParams: {
-          account: secondary.account,
-          marketAddress: secondary.account,
-          initialCollateralAddress: secondary.account,
-          targetCollateralAddress: secondary.account,
-          initialCollateralAmount: 1n,
-          collateralDeltaAmount: 1n,
-          swapPath: [],
-          sizeDeltaUsd: 1n,
-          sizeDeltaInTokens: 1n,
-          acceptablePrice: 1n,
-          triggerPrice: undefined,
-          isLong: true,
-          orderType: OrderType.MarketIncrease,
-          executionFee: 100n,
-          allowedSlippage: 0,
-          skipSimulation: true,
-          referralCode: undefined,
-          indexToken,
-          tokensData: {},
-        },
-        cancelOrderParams: [
-          { ...secondary, orderKey: MARKET_KEY },
-          { ...secondary, orderKey: LIMIT_KEY },
-        ] as unknown as SecondaryCancelOrderParams[],
-        updateOrderParams: [
-          {
-            ...secondary,
-            orderKey: STOP_LOSS_KEY,
-            orderType: OrderType.StopLossDecrease,
-            sizeDeltaUsd: 1n,
-            triggerPrice: 1n,
-            acceptablePrice: 1n,
-            minOutputAmount: 0n,
-            autoCancel: false,
-            decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
-          },
-        ] as unknown as SecondaryUpdateOrderParams[],
-      });
+      await increaseWithTpSlChanges(sdk);
 
       expect(getSentTxns()).toEqual(
         [
           [EXCHANGE_ROUTER, [MARKET_KEY]],
-          [ORDER_CHANGE_ROUTER, [LIMIT_KEY, STOP_LOSS_KEY]],
+          [ORDER_CHANGE_ROUTER, [LIMIT_KEY, STOP_LOSS_KEY, TAKE_PROFIT_KEY]],
         ].filter(([router]) => routers.includes(router as string))
       );
-      // the increase pays only its own fee, the request pays the edit's
-      expect(getSentValues()).toEqual([100n, 7n + APPLY_FEE].slice(0, routers.length));
+      // the increase pays only its own fee, the request pays each edit's with its apply fee
+      expect(getSentValues()).toEqual([100n, 2n * (7n + APPLY_FEE)].slice(0, routers.length));
+      expect(getSentWnt()).toEqual(getSentValues());
     }
   );
+  it("sends no increase when the apply fee of its delayed TP/SL edits can't be read TRD-362", async () => {
+    const { sdk, callContract } = makeSdk(300n);
+    sdk.utils.getGasPrice = async () => {
+      throw new Error("rpc down");
+    };
+
+    await expect(increaseWithTpSlChanges(sdk)).rejects.toThrow();
+    expect(callContract).not.toHaveBeenCalled();
+  });
 });

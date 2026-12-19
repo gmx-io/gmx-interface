@@ -112,6 +112,8 @@ export async function createIncreaseOrderTxn({
   const isDelayed = ({ orderKey }: { orderKey: string | null }) => orderKey !== null && delayedOrderKeys.has(orderKey);
   const [delayedCancelParams, exchangeRouterCancelParams] = partition(cancelOrderParams ?? [], isDelayed);
   const [delayedUpdateParams, exchangeRouterUpdateParams] = partition(updateOrderParams ?? [], isDelayed);
+  // read before the increase is sent: a failed read after it would leave the TP/SL edits unrequested
+  const applyFee = delayedUpdateParams.length > 0 ? await getOrderChangeApplyFee(sdk, p.tokensData) : 0n;
 
   const wntAmountToIncrease = wntCollateralAmount + p.executionFee;
   const totalWntAmount = concat<undefined | SecondaryDecreaseOrderParams | SecondaryUpdateOrderParams>(
@@ -189,7 +191,6 @@ export async function createIncreaseOrderTxn({
       return;
     }
 
-    const applyFee = delayedUpdateParams.length > 0 ? await getOrderChangeApplyFee(sdk) : 0n;
     const toppedUpUpdateParams = delayedUpdateParams.map((p) => ({ ...p, executionFee: p.executionFee + applyFee }));
 
     // OrderChangeRouter takes cancelOrder, updateOrder and multicall with the ExchangeRouter selectors

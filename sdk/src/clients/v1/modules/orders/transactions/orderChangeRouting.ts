@@ -4,6 +4,7 @@ import { ORDER_CHANGE_DELAY_KEY, orderTypeKey } from "configs/dataStore";
 import { getExecutionFee } from "utils/fees/executionFee";
 import { getIsDelayedOrderChange, ORDER_CHANGE_APPLY_GAS_LIMIT } from "utils/orderChanges/utils";
 import type { OrderType } from "utils/orders/types";
+import type { TokensData } from "utils/tokens/types";
 
 /**
  * The orders whose cancels and edits go to OrderChangeRouter: while the order change delay is on, ExchangeRouter
@@ -42,11 +43,11 @@ export async function getDelayedOrderKeys(sdk: GmxSdk, orderKeys: string[]): Pro
  * The keeper takes the cost of applying a delayed edit from the order's execution fee, so the edit request tops the
  * fee up by it, as the app does
  */
-export async function getOrderChangeApplyFee(sdk: GmxSdk): Promise<bigint> {
-  const [gasLimits, gasPrice, { tokensData }] = await Promise.all([
+export async function getOrderChangeApplyFee(sdk: GmxSdk, knownTokensData?: TokensData): Promise<bigint> {
+  const [gasLimits, gasPrice, tokensData] = await Promise.all([
     sdk.utils.getGasLimits(),
     sdk.utils.getGasPrice(),
-    sdk.tokens.getTokensData(),
+    knownTokensData ?? sdk.tokens.getTokensData().then((result) => result.tokensData),
   ]);
   const fee =
     tokensData && gasPrice !== undefined
