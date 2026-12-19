@@ -6,7 +6,7 @@ import { DEFAULT_SETTLEMENT_CHAIN_ID, DEFAULT_SETTLEMENT_CHAIN_ID_MAP } from "co
 import { SELECTED_NETWORK_LOCAL_STORAGE_KEY, SELECTED_SETTLEMENT_CHAIN_ID_KEY } from "config/localStorage";
 import { isSettlementChain } from "config/multichain";
 import { areChainsRelated } from "domain/multichain/areChainsRelated";
-import { SettlementChainId, SourceChainId } from "sdk/configs/chains";
+import { SettlementChainId, SolanaNetworkId, SourceChainId } from "sdk/configs/chains";
 
 export type GmxAccountModalView =
   | "main"
@@ -19,7 +19,8 @@ export type GmxAccountModalView =
   | "transferHistory"
   | "walletReceiveOptions"
   | "walletReceive"
-  | "walletSend";
+  | "walletSend"
+  | "solanaWalletSend";
 
 export type GmxAccountAvailableAssetsFilter = "wallet" | "gmxAccount";
 
@@ -54,8 +55,8 @@ export type GmxAccountContext = {
 
   // wallet receive view
 
-  walletReceiveViewChain: SourceChainId | undefined;
-  setWalletReceiveViewChain: (chain: SourceChainId | undefined) => void;
+  walletReceiveViewChain: SourceChainId | SolanaNetworkId | undefined;
+  setWalletReceiveViewChain: (chain: SourceChainId | SolanaNetworkId | undefined) => void;
 
   walletReceiveViewBackTo: GmxAccountModalView | undefined;
   setWalletReceiveViewBackTo: (view: GmxAccountModalView | undefined) => void;
