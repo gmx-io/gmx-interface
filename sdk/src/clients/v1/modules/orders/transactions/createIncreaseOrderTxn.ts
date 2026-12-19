@@ -15,7 +15,7 @@ import { applySlippageToMinOut, applySlippageToPrice } from "utils/trade";
 
 import { createCancelEncodedPayload } from "./cancelOrdersTxn";
 import { createDecreaseEncodedPayload, DecreaseOrderParams } from "./createDecreaseOrderTxn";
-import { getDelayedOrderKeys } from "./orderChangeRouting";
+import { getDelayedOrderKeys, getOrderChangeApplyFee } from "./orderChangeRouting";
 import { createUpdateEncodedPayload } from "./updateOrderTxn";
 
 export type PriceOverrides = {
@@ -189,6 +189,9 @@ export async function createIncreaseOrderTxn({
       return;
     }
 
+    const applyFee = delayedUpdateParams.length > 0 ? await getOrderChangeApplyFee(sdk) : 0n;
+    const toppedUpUpdateParams = delayedUpdateParams.map((p) => ({ ...p, executionFee: p.executionFee + applyFee }));
+
     // OrderChangeRouter takes cancelOrder, updateOrder and multicall with the ExchangeRouter selectors
     await sdk.callContract(
       getContract(chainId, "OrderChangeRouter"),
@@ -197,10 +200,10 @@ export async function createIncreaseOrderTxn({
       [
         [
           ...createCancelEncodedPayload(delayedCancelParams.map(({ orderKey }) => orderKey)),
-          ...createUpdatesEncodedPayload(sdk, delayedUpdateParams),
+          ...createUpdatesEncodedPayload(sdk, toppedUpUpdateParams),
         ],
       ],
-      { value: delayedUpdateParams.reduce((acc, p) => acc + p.executionFee, 0n) }
+      { value: toppedUpUpdateParams.reduce((acc, p) => acc + p.executionFee, 0n) }
     );
   }
 }

@@ -11,7 +11,7 @@ import {
 } from "utils/orderTransactions/utils";
 import { Token } from "utils/tokens/types";
 
-import { getDelayedOrderKeys } from "./orderChangeRouting";
+import { getDelayedOrderKeys, getOrderChangeApplyFee } from "./orderChangeRouting";
 
 export type UpdateOrderParams = {
   orderKey: string;
@@ -44,13 +44,14 @@ export async function updateOrderTxn(sdk: GmxSdk, p: UpdateOrderParams): Promise
   // OrderChangeRouter takes updateOrder and multicall with the ExchangeRouter selectors
   const isDelayed = (await getDelayedOrderKeys(sdk, [orderKey])).has(orderKey);
   const router = getContract(sdk.chainId, isDelayed ? "OrderChangeRouter" : "ExchangeRouter");
+  const executionFeeTopUp = isDelayed ? (executionFee ?? 0n) + (await getOrderChangeApplyFee(sdk)) : executionFee;
 
   const encodedPayload = createUpdateEncodedPayload({
     sdk,
     orderKey,
     orderType,
     sizeDeltaUsd,
-    executionFee,
+    executionFee: executionFeeTopUp,
     indexToken,
     acceptablePrice,
     triggerPrice,
@@ -60,7 +61,7 @@ export async function updateOrderTxn(sdk: GmxSdk, p: UpdateOrderParams): Promise
   });
 
   return sdk.callContract(router, abis.ExchangeRouter as Abi, "multicall", [encodedPayload], {
-    value: executionFee != undefined && executionFee > 0 ? executionFee : undefined,
+    value: executionFeeTopUp != undefined && executionFeeTopUp > 0 ? executionFeeTopUp : undefined,
   });
 }
 

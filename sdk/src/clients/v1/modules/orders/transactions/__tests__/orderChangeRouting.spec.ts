@@ -6,6 +6,7 @@ import type { GmxSdk } from "clients/v1";
 import { ARBITRUM_SEPOLIA } from "configs/chainIds";
 import { getContract } from "configs/contracts";
 import { ORDER_CHANGE_DELAY_KEY, orderTypeKey } from "configs/dataStore";
+import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { DecreasePositionSwapType, OrderType } from "utils/orders/types";
 import type { Token, TokenData } from "utils/tokens/types";
 
@@ -19,6 +20,9 @@ import { updateOrderTxn } from "../updateOrderTxn";
 
 const LIMIT_KEY = "0x1111111111111111111111111111111111111111111111111111111111111111";
 const MARKET_KEY = "0x2222222222222222222222222222222222222222222222222222222222222222";
+// 500k gas of applyOrderUpdate at 1 gwei
+const GAS_PRICE = 10n ** 9n;
+const APPLY_FEE = 500_000n * GAS_PRICE;
 const STOP_LOSS_KEY = "0x3333333333333333333333333333333333333333333333333333333333333333";
 
 function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success", replacement?: ReplacementReason) {
@@ -35,6 +39,21 @@ function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success
     chainId: ARBITRUM_SEPOLIA,
     callContract,
     config: {},
+    utils: {
+      getGasLimits: async () => ({
+        estimatedGasFeeBaseAmount: 0n,
+        estimatedGasFeePerOraclePrice: 0n,
+        estimatedFeeMultiplierFactor: 10n ** 30n,
+      }),
+      getGasPrice: async () => GAS_PRICE,
+    },
+    tokens: {
+      getTokensData: async () => ({
+        tokensData: {
+          [NATIVE_TOKEN_ADDRESS]: { decimals: 18, prices: { minPrice: 10n ** 36n, maxPrice: 10n ** 36n } },
+        },
+      }),
+    },
     publicClient: {
       waitForTransactionReceipt: async ({
         onReplaced,
@@ -100,7 +119,7 @@ describe("SDK v1 cancels and edits while the order change delay is on", () => {
     { delay: 300n, router: ORDER_CHANGE_ROUTER },
     { delay: 0n, router: EXCHANGE_ROUTER },
   ])("edits a delayed order type through $router with delay $delay", async ({ delay, router }) => {
-    const { sdk, getSentTxns } = makeSdk(delay);
+    const { sdk, getSentTxns, getSentValues } = makeSdk(delay);
 
     await updateOrderTxn(sdk, {
       orderKey: LIMIT_KEY,
@@ -115,6 +134,8 @@ describe("SDK v1 cancels and edits while the order change delay is on", () => {
     });
 
     expect(getSentTxns()).toEqual([[router, [LIMIT_KEY]]]);
+    // a delayed edit tops the order's fee up by what the keeper takes to apply it
+    expect(getSentValues()).toEqual([router === ORDER_CHANGE_ROUTER ? APPLY_FEE : undefined]);
   });
 
   it.each([
@@ -183,7 +204,7 @@ describe("SDK v1 cancels and edits while the order change delay is on", () => {
         ].filter(([router]) => routers.includes(router as string))
       );
       // the increase pays only its own fee, the request pays the edit's
-      expect(getSentValues()).toEqual([100n, 7n].slice(0, routers.length));
+      expect(getSentValues()).toEqual([100n, 7n + APPLY_FEE].slice(0, routers.length));
     }
   );
 });
