@@ -2987,6 +2987,10 @@ msgstr "手数料の推定返金額"
 msgid "Telegram bot for GMX position updates"
 msgstr "GMXポジション情報提供Telegramボット"
 
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Cancel TP/SL"
+msgstr "TP/SLをキャンセル"
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token {0}"
 msgstr "ネイティブトークン {0} のラップまたはアンラップには Express Trading をご利用いただけません"
@@ -3702,6 +3706,10 @@ msgstr "建玉リザーブファクター（ロング）"
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
 msgstr "レイヤー2"
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Your entry order was cancelled, but its TP/SL orders are still open."
+msgstr "エントリー注文はキャンセルされましたが、そのTP/SL注文はまだ有効です。"
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Mobile perps trading"

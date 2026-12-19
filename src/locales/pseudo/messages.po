@@ -2987,6 +2987,10 @@ msgstr ""
 msgid "Telegram bot for GMX position updates"
 msgstr ""
 
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Cancel TP/SL"
+msgstr ""
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token {0}"
 msgstr ""
@@ -3701,6 +3705,10 @@ msgstr ""
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
+msgstr ""
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Your entry order was cancelled, but its TP/SL orders are still open."
 msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx

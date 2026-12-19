@@ -2987,6 +2987,10 @@ msgstr "预估费用退还"
 msgid "Telegram bot for GMX position updates"
 msgstr "GMX 仓位更新的 Telegram 机器人"
 
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Cancel TP/SL"
+msgstr "取消止盈/止损"
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token {0}"
 msgstr "Express Trading 不支持原生代币 {0} 的包装或解包装操作"
@@ -3702,6 +3706,10 @@ msgstr "做多未平仓量储备因子"
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
 msgstr "Layer 2"
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Your entry order was cancelled, but its TP/SL orders are still open."
+msgstr "您的开仓订单已取消，但其止盈/止损订单仍然有效。"
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Mobile perps trading"

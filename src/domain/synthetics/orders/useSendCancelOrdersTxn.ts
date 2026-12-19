@@ -24,12 +24,18 @@ import { helperToast } from "lib/helperToast";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
 import { getIsDelayedOrderChange } from "sdk/utils/orderChanges/utils";
 import { isPositionOrder } from "sdk/utils/orders";
-import type { OrderInfo } from "sdk/utils/orders/types";
+import type { OrderInfo, PositionOrderInfo } from "sdk/utils/orders/types";
 
+import { addDelayedEntryCancels, type DelayedEntryCancel } from "./delayedEntryCancels";
+import { canOpenPosition } from "./entryOrders";
 import { useEvmOrderTxnSenderContext } from "./EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent } from "./orderBatch";
 import type { OrderTxnResult } from "./orderTxnSender";
-import { fetchOrphanedTriggerOrdersToCancel } from "./orphanedTriggerOrders";
+import {
+  fetchOrphanedTriggerOrdersToCancel,
+  getEntryPositionSlot,
+  getTriggerOrdersOrphanedByCancel,
+} from "./orphanedTriggerOrders";
 import { buildCancelOrdersBatch } from "./positionOrderBatches";
 import { useOrderTxnSender } from "./useOrderTxnSender";
 
@@ -192,13 +198,43 @@ export function useSendCancelOrdersTxn() {
         })
       ).filter((order) => !sendableKeys.has(order.key) && !getIsOrderChangePending(order, pendingOrderChanges));
       const ordersToCancel = [...sendableOrders, ...orphanedTriggerOrders];
+      const cancelledKeys = new Set(ordersToCancel.map((order) => order.key));
+
+      // the TP/SL a delayed entry cancel leaves open are offered for cancel once the entry is gone
+      const sendDelayedEntryCancels = async (params: Parameters<typeof sendCancelBatch>[0]) => {
+        const records = params.orders.flatMap((order): DelayedEntryCancel[] => {
+          if (!isDelayedCancel(order) || !canOpenPosition(order) || !ordersInfoData) return [];
+
+          const triggerOrderKeys = getTriggerOrdersOrphanedByCancel({ cancelledOrders: [order], ordersInfoData })
+            .flatMap((slot) => slot.orders)
+            .map((triggerOrder) => triggerOrder.key)
+            .filter((key) => !cancelledKeys.has(key));
+
+          return triggerOrderKeys.length
+            ? [{ ...getEntryPositionSlot(order as PositionOrderInfo), entryOrderKey: order.key, triggerOrderKeys }]
+            : [];
+        });
+        const result = await sendCancelBatch(params);
+
+        if (result?.sentEntries.length && records.length) {
+          addDelayedEntryCancels(chainId, records);
+        }
+
+        return result;
+      };
 
       // the order change routers take only delayed order types and a batch is atomic, so a mixed selection
       // goes out as two transactions
       const [delayedOrders, otherOrders] = partition(ordersToCancel, isDelayedCancel);
 
       if (!delayedOrders.length || !otherOrders.length) {
-        return sendCancelBatch({ orders: ordersToCancel, isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
+        return sendDelayedEntryCancels({
+          orders: ordersToCancel,
+          isEvm,
+          collateralSymbol,
+          blockOutdatedEvmUi,
+          onDeselect,
+        });
       }
 
       const firstResult = await sendCancelBatch({ orders: otherOrders, isEvm, collateralSymbol, blockOutdatedEvmUi });
@@ -221,7 +257,7 @@ export function useSendCancelOrdersTxn() {
       }
 
       const secondResult = ordersAfterFirst.length
-        ? await sendCancelBatch({ orders: ordersAfterFirst, isEvm, collateralSymbol, blockOutdatedEvmUi })
+        ? await sendDelayedEntryCancels({ orders: ordersAfterFirst, isEvm, collateralSymbol, blockOutdatedEvmUi })
         : undefined;
 
       if (!secondResult) {

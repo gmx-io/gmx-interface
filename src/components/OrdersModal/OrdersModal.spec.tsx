@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import type { OrderStatuses, PendingOrderData, RelayTaskStatus } from "context/SyntheticsEvents/types";
 import { selectIsOrderChangeEnabled } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
+import { getDelayedEntryCancels } from "domain/synthetics/orders/delayedEntryCancels";
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { getTriggerOrdersOrphanedByCancel } from "domain/synthetics/orders/orphanedTriggerOrders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
@@ -256,6 +257,28 @@ describe("release cancel hook through the selected sender", () => {
       expect(
         state.send.mock.calls[0][0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
       ).toEqual(sentKeys);
+    }
+  );
+
+  it.each([
+    {
+      sentEntries: [{ list: OrderBatchEntryList.Cancel, index: 0 }],
+      stored: [{ entryOrderKey: "entry", triggerOrderKeys: ["tp"] }],
+    },
+    { sentEntries: [], stored: [] },
+  ])(
+    "stores the TP/SL a sent delayed entry cancel leaves open, $sentEntries.length sent TRD-362",
+    async ({ sentEntries, stored }) => {
+      localStorage.clear();
+      state.orderChangeDelay = 60n;
+      const entry = { ...confirmed("entry"), orderType: OrderType.LimitIncrease };
+      state.orders = { entry, tp: confirmed("tp") };
+      state.send.mockResolvedValue({ sentEntries, wait: vi.fn() });
+      const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+      await result.current({ orders: [entry], collateralSymbol: undefined });
+      expect(getDelayedEntryCancels(42161, position.account)).toEqual(
+        stored.map((record) => expect.objectContaining(record))
+      );
     }
   );
 
