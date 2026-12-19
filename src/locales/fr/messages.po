@@ -1112,6 +1112,10 @@ msgstr "En plein dans le mille.\\nTu connais ton année."
 msgid "NET RATE"
 msgstr "TAUX NET"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Verify wallet"
+msgstr "Vérifier le portefeuille"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr "Aucune récompense"
@@ -1562,6 +1566,10 @@ msgstr "1re place"
 #: src/lib/chains/getMultipleWalletExtensionsChainError.tsx
 msgid "Transaction blocked"
 msgstr "Transaction bloquée"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. Sign a free message to confirm that you control it there."
+msgstr "Les fonds provenant d'autres réseaux sont d'abord crédités à votre adresse sur {chainName}. Signez un message gratuit pour confirmer que vous la contrôlez sur ce réseau."
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Show line values in tokens"
@@ -2055,6 +2063,7 @@ msgstr "Tu sais que tu ne sais rien"
 msgid "Deposited"
 msgstr "Déposé"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Signing..."
 msgstr "Signature en cours..."
@@ -4176,6 +4185,10 @@ msgstr "Frais de Gas de la blockchain (non spécifiques à GMX). Ils n’ont auc
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Up to {maxInstantText} can be converted instantly. <0>Use max instant</0>. Trades paid in USDG need no conversion."
 msgstr "Jusqu'à {maxInstantText} peuvent être convertis instantanément. <0>Utilisez le max instantané</0>. Les trades payés en USDG ne nécessitent aucune conversion."
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Paused for smart wallets"
+msgstr "En pause pour les portefeuilles smart contract"
 
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. Trades paid in USDG need no conversion."
@@ -8115,6 +8128,10 @@ msgstr "Activer les permits de token quels que soient les flags UI"
 msgid "No assets in your wallet"
 msgstr "Aucun actif dans votre portefeuille"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Wallet verification failed"
+msgstr "Échec de la vérification du portefeuille"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Frozen order can only be executed by an authorized keeper"
 msgstr "Un ordre gelé ne peut être exécuté que par un keeper autorisé"
@@ -9823,6 +9840,7 @@ msgstr "Garantit la liquidité disponible."
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/domain/multichain/useWithdrawBlockedError.tsx
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
@@ -10401,6 +10419,10 @@ msgstr "Les frais de financement négatifs réduisent la marge et affectent le p
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
 msgstr "Permit signé pour {0}"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. GMX can't verify that you control this smart wallet there, so this action is paused. Use funds on {chainName} or a different wallet."
+msgstr "Les fonds provenant d'autres réseaux sont d'abord crédités à votre adresse sur {chainName}. GMX ne peut pas vérifier que vous contrôlez ce portefeuille smart contract sur ce réseau, cette action est donc en pause. Utilisez des fonds sur {chainName} ou un autre portefeuille."
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"

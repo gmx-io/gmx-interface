@@ -1112,6 +1112,10 @@ msgstr "В точку.\\nВы знаете свой год."
 msgid "NET RATE"
 msgstr "ЧИСТАЯ СТАВКА"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Verify wallet"
+msgstr "Подтвердить кошелёк"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr "Нет вознаграждений"
@@ -1562,6 +1566,10 @@ msgstr "1-е место"
 #: src/lib/chains/getMultipleWalletExtensionsChainError.tsx
 msgid "Transaction blocked"
 msgstr "Транзакция заблокирована"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. Sign a free message to confirm that you control it there."
+msgstr "Средства из других сетей сначала зачисляются на ваш адрес в сети {chainName}. Подпишите бесплатное сообщение, чтобы подтвердить, что вы управляете этим адресом."
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Show line values in tokens"
@@ -2055,6 +2063,7 @@ msgstr "Вы знаете, что ничего не знаете"
 msgid "Deposited"
 msgstr "Депозит выполнен"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Signing..."
 msgstr "Подписание..."
@@ -4176,6 +4185,10 @@ msgstr "Комиссия блокчейна за Gas (не является ко
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Up to {maxInstantText} can be converted instantly. <0>Use max instant</0>. Trades paid in USDG need no conversion."
 msgstr "Мгновенно можно конвертировать до {maxInstantText}. <0>Используйте максимум</0>. Сделкам, оплаченным в USDG, конвертация не нужна."
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Paused for smart wallets"
+msgstr "Пауза для смарт-кошельков"
 
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. Trades paid in USDG need no conversion."
@@ -8115,6 +8128,10 @@ msgstr "Включить permit для токенов независимо от 
 msgid "No assets in your wallet"
 msgstr "В вашем кошельке нет активов"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Wallet verification failed"
+msgstr "Не удалось подтвердить кошелёк"
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Frozen order can only be executed by an authorized keeper"
 msgstr "Замороженный ордер может быть исполнен только авторизованным Keeper"
@@ -9823,6 +9840,7 @@ msgstr "Обеспечивает доступную ликвидность."
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/domain/multichain/useWithdrawBlockedError.tsx
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
@@ -10401,6 +10419,10 @@ msgstr "Отрицательные комиссии финансирования
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
 msgstr "Разрешение подписано для {0}"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. GMX can't verify that you control this smart wallet there, so this action is paused. Use funds on {chainName} or a different wallet."
+msgstr "Средства из других сетей сначала зачисляются на ваш адрес в сети {chainName}. GMX не может проверить, что вы управляете этим смарт-кошельком в этой сети, поэтому действие на паузе. Используйте средства в сети {chainName} или другой кошелёк."
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"
