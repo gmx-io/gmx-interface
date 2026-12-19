@@ -3,6 +3,7 @@ import { encodeFunctionData, zeroAddress } from "viem";
 
 import { SettlementChainId, SourceChainId } from "config/chains";
 import { getMappedTokenId, MultichainTokenId } from "config/multichain";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { estimateMultichainDepositNetworkComposeGas } from "domain/multichain/estimateMultichainDepositNetworkComposeGas";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { toastCustomOrStargateError } from "domain/multichain/toastCustomOrStargateError";
@@ -88,6 +89,8 @@ export async function createBridgeInTxn({
   tokenAddress: string;
   tokenAmount: bigint;
 }) {
+  assertCrossChainDepositWallet(signer, account);
+
   const { sendParams, sourceChainTokenId, nativeFee, value } = await getBridgeInTxnParams({
     chainId,
     srcChainId,

@@ -28,6 +28,7 @@ import {
   usePositionEditorPosition,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
 import { selectMarketsInfoData, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import {
   selectOrderEditorAcceptablePrice,
   selectOrderEditorAcceptablePriceImpactBps,
@@ -80,6 +81,7 @@ import {
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import useUiFeeFactorRequest from "domain/synthetics/fees/utils/useUiFeeFactor";
+import { formatOrderChangeDelay, getOrderChangeFillRiskMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   EditingOrderSource,
   OrderInfo,
@@ -145,6 +147,7 @@ import { sendEditOrderEvent } from "lib/userAnalytics";
 import { getPositiveOrNegativeClass } from "lib/utils";
 import { bigMath } from "sdk/utils/bigmath";
 import { getFeeItem } from "sdk/utils/fees";
+import { getIsOrderChangeEnabled, isDelayedOrderType } from "sdk/utils/orderChanges/utils";
 import { OrderType } from "sdk/utils/orders/types";
 import { getIsMaxLeverageMarginReason } from "sdk/utils/trade/increaseMarginCheck";
 
@@ -208,6 +211,8 @@ export function OrderEditor(p: Props) {
   const hasOutdatedUi = useHasOutdatedUi();
   const multipleWalletExtensionsChainError = useMultipleWalletExtensionsChainError();
   const marketsInfoData = useSelector(selectMarketsInfoData);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+  const isDelayedEdit = getIsOrderChangeEnabled(orderChangeConfig) && isDelayedOrderType(p.order.orderType);
   const [isSubmitting, acquireSubmission] = useOrderEditorIsSubmittingState();
   const isCurrentDraft = useSelector((s) => s.orderEditor.isCurrentDraft);
   const beginInitialization = useSelector((s) => s.orderEditor.beginInitialization);
@@ -827,7 +832,7 @@ export function OrderEditor(p: Props) {
     const orderTypeName = isMarginDeposit ? t`margin deposit` : getNameByOrderType(p.order.orderType, p.order.isTwap);
 
     return {
-      text: t`Update ${orderTypeName}`,
+      text: isDelayedEdit ? t`Request edit` : t`Update ${orderTypeName}`,
       disabled: false,
       onClick: onSubmit,
     };
@@ -836,6 +841,7 @@ export function OrderEditor(p: Props) {
     error,
     multipleWalletExtensionsChainError,
     hasOutdatedUi,
+    isDelayedEdit,
     isMarginDeposit,
     isMaxLeverageError,
     isResultingPositionBlocking,
@@ -1246,7 +1252,13 @@ export function OrderEditor(p: Props) {
                     <TooltipContent>
                       {additionalExecutionFee && (
                         <TooltipText>
-                          <Trans>Network fees increased. Additional fee required.</Trans>
+                          {isDelayedEdit ? (
+                            <Trans>
+                              Max network fee includes the fee to apply this edit. Unused fees refunded on execution.
+                            </Trans>
+                          ) : (
+                            <Trans>Network fees increased. Additional fee required.</Trans>
+                          )}
                         </TooltipText>
                       )}
                       <TooltipRow
@@ -1267,6 +1279,16 @@ export function OrderEditor(p: Props) {
                 />
               }
             />
+          )}
+
+          {isDelayedEdit && orderChangeConfig && (
+            <>
+              <SyntheticsInfoRow
+                label={t`Takes effect`}
+                value={t`After ${formatOrderChangeDelay(orderChangeConfig.delay)}`}
+              />
+              <div className="text-12 text-yellow-300">{getOrderChangeFillRiskMessage(p.order)}</div>
+            </>
           )}
 
           {isSwapOrderType(p.order.orderType) && (

@@ -16,6 +16,7 @@ import { PLATFORM_TOKEN_DECIMALS } from "context/PoolsDetailsContext/selectors";
 import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
 import { selectDepositMarketTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useNativeTokenMultichainUsd } from "domain/multichain/useMultichainQuoteFeeUsd";
 import { useSourceChainNativeFeeError } from "domain/multichain/useSourceChainNetworkFeeError";
 import { useWithdrawBlockedError } from "domain/multichain/useWithdrawBlockedError";
@@ -63,6 +64,7 @@ export function BridgeInModal({
   const withdrawBlockedError = useWithdrawBlockedError();
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
   const [bridgeInChain, setBridgeInChain] = useState<SourceChainId | undefined>(srcChainId);
+  const depositWalletError = useCrossChainDepositWalletError(isVisible ? bridgeInChain : undefined);
   const [bridgeInInputValue, setBridgeInInputValue] = useState("");
   const [isCreatingTxn, setIsCreatingTxn] = useState(false);
 
@@ -208,6 +210,10 @@ export function BridgeInModal({
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (depositWalletError) {
+      depositWalletError.onClick?.();
+      return;
+    }
     if (!account || !glvOrMarketAddress || bridgeInAmount === undefined || !bridgeInChain) {
       helperToast.error(t`Deposit failed`);
       return;
@@ -300,6 +306,10 @@ export function BridgeInModal({
       };
     }
 
+    if (depositWalletError) {
+      return depositWalletError;
+    }
+
     if (withdrawBlockedError) {
       return withdrawBlockedError;
     }
@@ -318,6 +328,7 @@ export function BridgeInModal({
     bridgeInAmount,
     sourceChainDecimals,
     sourceChainNativeFeeError,
+    depositWalletError,
     withdrawBlockedError,
   ]);
 
@@ -376,7 +387,7 @@ export function BridgeInModal({
             />
           </AlertInfoCard>
         )}
-        <ButtonTooltipWrapper content={buttonState.errorDescription}>
+        <ButtonTooltipWrapper content={buttonState.errorDescription} isHandlerDisabled={buttonState.disabled}>
           <Button className="w-full" type="submit" variant="primary-action" disabled={buttonState.disabled}>
             {buttonState.text}
           </Button>

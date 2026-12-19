@@ -12,6 +12,7 @@ import {
   selectRawSubaccountForMultichainAction,
   selectRawSubaccountForSettlementChainAction,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { TokenData } from "domain/tokens";
 import { useChainId } from "lib/chains";
@@ -174,6 +175,7 @@ export function useExpressOrdersParams({
   );
   const { signer } = useWallet();
   const { provider } = useJsonRpcProvider(chainId, { isExpress: isExpressAvailable });
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
 
   const requiredActions = orderParams ? getBatchRequiredActions(orderParams) : undefined;
   const executionFee =
@@ -198,7 +200,7 @@ export function useExpressOrdersParams({
 
   const estimateParams =
     isAvailable && globalExpressParams && signer && orderParams && provider
-      ? { chainId, signer, provider, orderParams, globalExpressParams, isGmxAccount, subaccount }
+      ? { chainId, signer, provider, orderParams, globalExpressParams, isGmxAccount, subaccount, orderChangeConfig }
       : undefined;
   const {
     data: fastExpressParams,
@@ -221,6 +223,7 @@ export function useExpressOrdersParams({
             estimationMethod: "approximate",
             isGmxAccount: p.isGmxAccount,
             subaccount: p.subaccount,
+            orderChangeConfig: p.orderChangeConfig,
           }),
           sleep(5000).then(() => {
             throw new Error(FAST_EXPRESS_PARAMS_TIMEOUT_ERROR);
@@ -264,6 +267,7 @@ export function useExpressOrdersParams({
         estimationMethod: "estimateGas",
         isGmxAccount: p.isGmxAccount,
         subaccount: p.subaccount,
+        orderChangeConfig: p.orderChangeConfig,
       });
 
       return expressParams.then((result) => recordExpressParamsRequest(result, request));

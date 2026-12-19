@@ -1112,6 +1112,10 @@ msgstr "完全正確。\\n你很了解自己的一年。"
 msgid "NET RATE"
 msgstr "淨費率"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Verify wallet"
+msgstr "驗證錢包"
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr "無獎勵"
@@ -1306,6 +1310,10 @@ msgstr "可用流動性"
 msgid "Scalper"
 msgstr "剝頭皮交易者"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel ready"
+msgstr "取消已就緒"
+
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
 msgstr "此帳戶沒有使用中的推薦碼"
@@ -1329,6 +1337,10 @@ msgstr "STIP.b 追溯獎勵"
 #: landing/src/pages/Home/LiqiuditySection/LiqiuditySection.tsx
 msgid "in liquidity"
 msgstr "流動性"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit ready"
+msgstr "編輯已就緒"
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 msgid "Turn off"
@@ -1554,6 +1566,10 @@ msgstr "第 1 名"
 #: src/lib/chains/getMultipleWalletExtensionsChainError.tsx
 msgid "Transaction blocked"
 msgstr "交易已封鎖"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. Sign a free message to confirm that you control it there."
+msgstr "來自其他網路的資金會先存入您在 {chainName} 上的地址。請簽署一則免費訊息，以確認您在該網路上控制此地址。"
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Show line values in tokens"
@@ -1788,6 +1804,10 @@ msgstr "各金庫所持 GM 代幣的價值，依所屬市場的資產分類：�
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Staking rewards are paused. 27% of protocol fees are accumulating in the Treasury instead, to be distributed when GMX reaches $90, subject to DAO governance. Your share is based on staking power (duration × amount staked)."
 msgstr "質押獎勵已暫停。取而代之的是，27% 的協議費用正在累積至金庫中，待 GMX 達到 $90 時分配，實際以 DAO 治理決定為準。您的份額取決於質押力（時長 × 質押數量）。"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Canceling..."
+msgstr "正在取消..."
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "GMX staked rewards"
@@ -2043,6 +2063,7 @@ msgstr "你知道你一無所知"
 msgid "Deposited"
 msgstr "已存入"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Signing..."
 msgstr "簽署中..."
@@ -2386,6 +2407,10 @@ msgstr "發送許可"
 msgid "V1 interface"
 msgstr "V1 介面"
 
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Wait until the previous deposit cancel completes"
+msgstr "請等待上一筆存入的取消完成"
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "How do I know if a code is good?"
 msgstr "如何判斷推薦碼是否合適？"
@@ -2487,6 +2512,10 @@ msgstr "發送方帳戶在 Legacy 歸屬期金庫中未受限制"
 msgid "0x"
 msgstr "0x"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr "編輯將於 {time} 生效。屆時規模為 {requestedSize}。在此之前，訂單仍可能以全部平倉成交。"
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2582,6 +2611,10 @@ msgstr "將止盈價格設為低於限價"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Which side did you take more often?"
 msgstr "你更常站在哪一邊？"
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finish edit failed"
+msgstr "完成編輯失敗"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Bridge transaction hash"
@@ -2702,6 +2735,10 @@ msgstr "每月總收入"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
 msgstr "未來 365 天的預計費用：將各資金池或金庫的基礎費用 APY 套用於您目前的餘額。不含激勵。這是估算值，而非實測值。"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
+msgstr "編輯將於 {time} 生效。屆時訂單將平掉全部倉位。在此之前，訂單仍可能以 {activeSize} 的規模成交。"
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "Canceling {ordersText}..."
@@ -2958,6 +2995,10 @@ msgstr "預估費用退款"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Telegram bot for GMX position updates"
 msgstr "用於 GMX 倉位更新的 Telegram 機器人"
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Cancel TP/SL"
+msgstr "取消 TP/SL"
 
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token {0}"
@@ -3225,6 +3266,11 @@ msgstr "預設允許滑點"
 msgid "Max network fee buffer"
 msgstr "最大網路費用緩衝"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
+msgid "Takes effect"
+msgstr "生效"
+
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Shift order cancelled"
 msgstr "轉移訂單已取消"
@@ -3336,6 +3382,10 @@ msgstr "領取 <0/>"
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "May take a few minutes to appear. Check back later"
 msgstr "可能需要幾分鐘才會顯示。請稍後再查看"
+
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Requesting edit..."
+msgstr "正在請求編輯..."
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -3551,6 +3601,10 @@ msgstr "金額低於提取下限。請嘗試大於 <0>{lowerLimitFormatted}</0> 
 msgid "Sparkle"
 msgstr "閃光"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Request edit"
+msgstr "請求編輯"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserve factor shorts"
 msgstr "做空儲備因子"
@@ -3661,6 +3715,10 @@ msgstr "做多未平倉量儲備因子"
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
 msgstr "Layer 2"
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Your entry order was cancelled, but its TP/SL orders are still open."
+msgstr "您的開倉訂單已取消，但其 TP/SL 訂單仍然有效。"
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Mobile perps trading"
@@ -3957,6 +4015,10 @@ msgstr "不含激勵獎勵"
 msgid "GMX Chinese Community Group"
 msgstr "GMX 中文社群群組"
 
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finish cancel failed"
+msgstr "完成取消失敗"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buying {symbol}..."
 msgstr "正在買入 {symbol}..."
@@ -4124,6 +4186,10 @@ msgstr "區塊鏈 Gas 費用（非 GMX 特有）。不影響您的保證金。"
 msgid "Up to {maxInstantText} can be converted instantly. <0>Use max instant</0>. Trades paid in USDG need no conversion."
 msgstr "最多可即時轉換 {maxInstantText}。<0>使用最大即時金額</0>。使用 USDG 支付的交易無需轉換。"
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Paused for smart wallets"
+msgstr "智慧合約錢包暫停使用"
+
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. Trades paid in USDG need no conversion."
 msgstr "目前無法即時轉換任何金額。使用 USDG 支付的交易無需轉換。"
@@ -4181,6 +4247,11 @@ msgstr "最嚴格存入 USD 容量"
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Liquidated as max leverage of {formattedMaxLeverage} was exceeded when accounting for fees."
 msgstr "計入費用後，超過最大槓桿 {formattedMaxLeverage}，已被清算。"
+
+#: src/domain/synthetics/orders/cancelOrdersTxn.ts
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Requesting cancel..."
+msgstr "正在請求取消..."
 
 #: src/domain/synthetics/paxosTransit/tradeboxRoutes.ts
 msgid "Approving {0}..."
@@ -4314,6 +4385,11 @@ msgstr "牛"
 #: src/pages/Announcements/Announcements.tsx
 msgid "Announcements"
 msgstr "公告"
+
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
+msgid "After {0}"
+msgstr "{0}後"
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Existing limit order in {0} pool"
@@ -4917,6 +4993,10 @@ msgstr "提供的原生代幣不足以支付執行費用"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "Conversion"
 msgstr "轉換"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "編輯將於 {time} 生效。屆時訂單將平掉全部倉位，觸發價格為 {requested}。在此之前，訂單仍可能以 {activeSize} 的規模按 {active} 成交。"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
@@ -5556,6 +5636,10 @@ msgstr "保證金變動額"
 msgid "Net price impact / fees"
 msgstr "淨價格影響 / 費用"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
+msgstr "編輯將於 {time} 生效。屆時觸發價格為 {requested}。在此之前，訂單仍可能以 {active} 成交。"
+
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Stacked bar"
 msgstr "堆疊長條圖"
@@ -5582,6 +5666,10 @@ msgstr "GM 池流動性不足"
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
 msgid "Referral terms"
 msgstr "推薦條款"
+
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "最大網路費用包含套用此編輯的費用。未使用的費用將在執行時退還。"
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
@@ -5739,6 +5827,10 @@ msgstr "{count, plural, one {使用中至 {expiryDate}，剩餘 # 次操作} oth
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Force markets closed"
 msgstr "強制休市"
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "This order type can't be changed with a delay"
+msgstr "此訂單類型無法延遲更改"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
@@ -6464,6 +6556,10 @@ msgstr "資金費用已領取"
 msgid "Copy users"
 msgstr "複製使用者"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "A change is already pending for this order"
+msgstr "此訂單已有待處理的變更"
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr "當價格低於觸發價格時，{0}做空倉位。"
@@ -6529,6 +6625,10 @@ msgstr "安全解除質押上限：{0} GMX / esGMX"
 msgid "Swap submitted"
 msgstr "兌換已提交"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Finish edit"
+msgstr "完成編輯"
+
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
@@ -6580,6 +6680,10 @@ msgstr "更新保證金存入"
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "What people are building."
 msgstr "大家正在打造的專案。"
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "The change hasn't taken effect yet. Try again later"
+msgstr "變更尚未生效。請稍後再試"
 
 #: src/domain/tokens/approveTokens.tsx
 msgid "Approval cancelled"
@@ -6794,6 +6898,10 @@ msgstr "空頭 {shortPct}"
 msgid "Swap to"
 msgstr "兌換為"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Until then, the order can still fill."
+msgstr "在此之前，訂單仍可能成交。"
+
 #: src/components/GmxAccountModal/InsufficientWntBanner.tsx
 msgid "<0>Buy</0> {wrappedNativeTokenSymbol}."
 msgstr "<0>買入</0> {wrappedNativeTokenSymbol}。"
@@ -6886,6 +6994,10 @@ msgstr "選擇市場"
 msgid "No tokens matched"
 msgstr "沒有符合的代幣"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper"
+msgstr "取消已生效。正在等待 keeper"
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
 msgstr "傳送 {0} 授權時發生錯誤：{1}"
@@ -6963,6 +7075,10 @@ msgstr "檢視"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "Sell, then convert"
 msgstr "先賣出後轉換"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Until then, the order can still fill at {price}."
+msgstr "在此之前，訂單仍可能以 {price} 成交。"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Swap"
@@ -7910,6 +8026,7 @@ msgid "Enter a price"
 msgstr "請輸入價格"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Updating..."
 msgstr "更新中..."
 
@@ -8010,6 +8127,10 @@ msgstr "忽略 UI 旗標啟用代幣許可"
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 msgid "No assets in your wallet"
 msgstr "您的錢包中沒有資產"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Wallet verification failed"
+msgstr "錢包驗證失敗"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Frozen order can only be executed by an authorized keeper"
@@ -8637,6 +8758,7 @@ msgid "{share} of your volume bucked the crowd"
 msgstr "你 {share} 的交易量與大眾反向"
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Pending"
 msgstr "待執行"
 
@@ -9119,6 +9241,7 @@ msgid "Approval signing failed"
 msgstr "授權簽署失敗"
 
 #: src/components/OrderEditor/OrderEditor.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "margin deposit"
 msgstr "保證金存入"
 
@@ -9175,6 +9298,10 @@ msgstr "分享您的 PnL"
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 msgid "Active affiliates"
 msgstr "活躍推廣夥伴"
+
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+msgid "Retry request"
+msgstr "重試請求"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{trades, plural, one {# trade, about {perMonth} a month} other {# trades, about {perMonth} a month}}"
@@ -9353,6 +9480,10 @@ msgstr "GMX 累計交易量"
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Display"
 msgstr "顯示"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "No keeper completed the cancel. Finish it to get your collateral back. Needs a signature and gas."
+msgstr "沒有 keeper 完成取消。請完成取消以取回您的保證金。需要簽名和 gas。"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -9701,13 +9832,18 @@ msgstr "確保可用流動性。"
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/domain/multichain/useWithdrawBlockedError.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/orderTxnSender.ts
@@ -10152,6 +10288,10 @@ msgstr "觸發價格已計入兌換費用及價格影響，確保執行時至少
 msgid "Debug swaps"
 msgstr "除錯兌換"
 
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finishing edit..."
+msgstr "正在完成編輯..."
+
 #: src/components/Claims/ClaimableCard.tsx
 msgid "Positive funding fees ready to claim.<0/><1/>Available after changing position size, adjusting collateral, or clicking \"Settle\"."
 msgstr "正資金費用可供領取。<0/><1/>在更改倉位大小、調整抵押品或點擊「結算」後可用。"
@@ -10279,6 +10419,10 @@ msgstr "負資金費用會減少保證金並影響清算價格。"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
 msgstr "已為 {0} 簽署許可"
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. GMX can't verify that you control this smart wallet there, so this action is paused. Use funds on {chainName} or a different wallet."
+msgstr "來自其他網路的資金會先存入您在 {chainName} 上的地址。GMX 無法驗證您在該網路上控制此智慧合約錢包，因此此操作已暫停。請使用 {chainName} 上的資金或其他錢包。"
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
 msgid "Transaction failed: provider unavailable"
@@ -10510,6 +10654,10 @@ msgstr "賣出 GLV"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "將網路切換到 Arbitrum，然後連接錢包"
+
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Change these orders one at a time"
+msgstr "請逐一更改這些訂單"
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
@@ -11049,6 +11197,10 @@ msgstr "查看交易"
 msgid "<0>Your {walletName} is not deployed on {0} yet</0><1/><2>Make any transaction from it on {1}, then try again</2>"
 msgstr "<0>您的 {walletName} 尚未在 {0} 上部署</0><1/><2>請先用它在 {1} 上發起任意一筆交易，然後重試</2>"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper"
+msgstr "編輯已生效。正在等待 keeper"
+
 #: src/components/TenderlySettings/TenderlySettings.tsx
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Project"
@@ -11067,9 +11219,17 @@ msgstr "您錢包中用於支付費用的 {fromSymbol} 不足。Gas 支付代幣
 msgid "Receive to wallet"
 msgstr "接收至錢包"
 
+#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+msgid "Cancel request sent. Takes effect at {time}"
+msgstr "已送出取消請求。將於 {time} 生效"
+
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "持有者"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
+msgstr "編輯將於 {time} 生效。屆時規模為 {requestedSize}，觸發價格為 {requested}。在此之前，訂單仍可能按 {active} 以全部平倉成交。"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Close! You said {guess}."
@@ -11134,6 +11294,10 @@ msgstr "開啟後，即可在此裝置上接收清算和訂單通知。瀏覽器
 #: src/components/Errors/gasErrors.tsx
 msgid "Insufficient {nativeTokenSymbol} in your Wallet for gas on {chainName}. <0>Swap</0> or <1>bridge</1> {nativeTokenSymbol}."
 msgstr "您錢包中用於 {chainName} Gas 的 {nativeTokenSymbol} 不足。請<0>兌換</0>或透過<1>跨鏈橋</1>轉入 {nativeTokenSymbol}。"
+
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Cancel current {orderTypeName} first"
+msgstr "請先取消目前的 {orderTypeName}"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of your volume was BTC and ETH"
@@ -11392,6 +11556,10 @@ msgstr "訂單請求已發送"
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Higher tiers"
 msgstr "更高等級"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "No keeper completed the edit. Finish it to apply the new values. Needs a signature and gas."
+msgstr "沒有 keeper 完成編輯。請完成編輯以套用新值。需要簽名和 gas。"
 
 #: src/pages/DebugOracleKeeper/DebugOracleKeeper.tsx
 msgid "Oracle Keeper debug"
@@ -11789,6 +11957,10 @@ msgstr "已質押 GMX"
 msgid "Real-time referral dashboard"
 msgstr "即時推薦儀表板"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancels of {orderTypeName} orders are paused"
+msgstr "{orderTypeName} 訂單的取消已暫停"
+
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
 msgstr "鏈"
@@ -11838,6 +12010,10 @@ msgstr "手續費"
 #: src/domain/tokens/approveTokens.tsx
 msgid "Permit approval could not be completed."
 msgstr "無法完成 Permit 授權。"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "{count, plural, one {# order with a pending change is not included.} other {# orders with a pending change are not included.}}"
+msgstr "{count, plural, other {# 筆有待處理變更的訂單未包含在內。}}"
 
 #: src/components/Referrals/traders/joinCode/ReferralCodeFormSettlementChain.tsx
 msgid "Referral code update failed"
@@ -12075,6 +12251,11 @@ msgstr "以 USD 顯示線條數值"
 #: src/components/TVChart/ChartHeader.tsx
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "未平倉量（<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>）"
+
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Edit request failed"
+msgstr "編輯請求失敗"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{month} was my month"
@@ -13552,6 +13733,10 @@ msgstr "賣出 {operationTokenSymbol}"
 msgid "This close"
 msgstr "本次平倉"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill with size {activeSize}."
+msgstr "編輯將於 {time} 生效。屆時規模為 {requestedSize}。在此之前，訂單仍可能以 {activeSize} 的規模成交。"
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "開啟時，槓桿由您手動設定，並決定保證金和倉位規模。關閉時，保證金和規模可自由設定，槓桿則據此計算。"
@@ -13742,6 +13927,10 @@ msgstr "Top 20 · 所有時間"
 #: src/pages/SolanaNetwork/SolanaNetwork.tsx
 msgid "EVM networks only"
 msgstr "僅限 EVM 網路"
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Cancel finished"
+msgstr "取消已完成"
 
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
@@ -14080,6 +14269,11 @@ msgstr "快照"
 msgid "All chains"
 msgstr "所有鏈"
 
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Cancel request failed"
+msgstr "取消請求失敗"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "BLOCK"
 msgstr "區塊"
@@ -14330,6 +14524,10 @@ msgstr "無法載入你的推薦碼，因此分享連結中不會包含它。請
 msgid "Total portfolio value"
 msgstr "投資組合總價值"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "編輯將於 {time} 生效。屆時規模為 {requestedSize}，觸發價格為 {requested}。在此之前，訂單仍可能以 {activeSize} 的規模按 {active} 成交。"
+
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
 msgstr "只要此 GLV 中有任一市場休市，就無法買入或賣出 GLV。"
@@ -14341,6 +14539,10 @@ msgstr "已使用的推薦代碼"
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Integrating or shipping"
 msgstr "整合或發布中"
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finishing cancel..."
+msgstr "正在完成取消..."
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Total PnL percentage after fees and price impact. Hover the value to see the breakdown."
@@ -14601,6 +14803,10 @@ msgstr "正在載入網路費用…"
 msgid "All earnings auto-compound"
 msgstr "所有收益自動複利"
 
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Auto-cancel can't be changed while order edits are delayed"
+msgstr "訂單編輯存在延遲時無法更改自動取消"
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Use the TP/SL button to set TP/SL orders."
 msgstr "使用 TP/SL 按鈕設定 TP/SL 訂單。"
@@ -14783,6 +14989,10 @@ msgstr "我瞭解質押權重不會延續至接收錢包。接收錢包的質押
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Other holders"
 msgstr "其他持有者"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Until then, the order can still fill."
+msgstr "編輯將於 {time} 生效。在此之前，訂單仍可能成交。"
 
 #: src/components/GmSwap/GmFees/GmFees.tsx
 msgid "Conversion fee"
@@ -15074,6 +15284,10 @@ msgstr "{year} 年的交易日"
 msgid "Liquidity only available on {chainNames} or {lastChainName}. Switch networks to continue."
 msgstr "流動性僅在 {chainNames} 或 {lastChainName} 上可用。請切換網路以繼續。"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edits of {orderTypeName} orders are paused"
+msgstr "{orderTypeName} 訂單的編輯已暫停"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/GmxAccountModal/MainView.tsx
 msgid "Transfer history"
@@ -15356,6 +15570,10 @@ msgstr "即將上線或已上線"
 msgid "Negative funding fees"
 msgstr "負資金費用"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Finish cancel"
+msgstr "完成取消"
+
 #: src/pages/Ecosystem/Ecosystem.tsx
 #: src/pages/Ecosystem/Ecosystem.tsx
 #: src/pages/Ecosystem/Ecosystem.tsx
@@ -15410,9 +15628,17 @@ msgstr "做多 PnL"
 msgid "Price impact rebates ready to claim."
 msgstr "價格影響回饋已可領取。"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel takes effect at {time}. Until then, the order can still fill."
+msgstr "取消將於 {time} 生效。在此之前，訂單仍可能成交。"
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short Market"
 msgstr "{typeString} 做空市價"
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Order changes are no longer delayed. Refresh and try again"
+msgstr "訂單變更已不再延遲。請重新整理後再試"
 
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Simulate transactions"
@@ -15425,6 +15651,10 @@ msgstr "哪裡可以閱讀更多資訊？"
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "設定了較高的可接受價格影響。目前影響：{0}。"
+
+#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+msgid "Edit request sent. Takes effect at {time}"
+msgstr "已送出編輯請求。將於 {time} 生效"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
@@ -15969,6 +16199,10 @@ msgstr "今年"
 msgid "Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or leave, the USDG stays in your account."
 msgstr "系統會先將 USDC 轉換為 USDG，然後訂單會請求第二次簽名。如果您拒絕或離開，USDG 將保留在您的帳戶中。"
 
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Only a keeper can finish this change for now. Try again later"
+msgstr "目前只有 keeper 可以完成此變更。請稍後再試"
+
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
 msgstr "RWA 探索者"
@@ -16277,6 +16511,10 @@ msgstr "提取已提交"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposits paused"
 msgstr "存入已暫停"
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Edit finished"
+msgstr "編輯已完成"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "of all GMX volume\\nwas yours!"
