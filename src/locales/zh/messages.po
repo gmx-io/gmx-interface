@@ -3592,6 +3592,10 @@ msgstr "转账已发起"
 msgid "Simulated orderbook view of Solana liquidity, including price impact when opening positions."
 msgstr "Solana 流动性的模拟订单簿视图，包含开仓时的价格影响。"
 
+#: src/components/Errors/errorToasts.tsx
+msgid "Add more of the gas payment token or reduce the order amount and try again."
+msgstr "请增加用于支付 Gas 费的代币余额，或减少订单金额后重试。"
+
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# day} other {# days}}"
@@ -6113,6 +6117,7 @@ msgstr "众多资产"
 msgid "Step 2: Receive"
 msgstr "第 2 步：接收"
 
+#: src/components/Errors/errorToasts.tsx
 #: src/domain/tokens/insufficientApproval.tsx
 msgid "The approved amount is lower than the required amount. Approve again or reduce the amount"
 msgstr "已授权数量低于所需数量。请重新授权或减少数量"

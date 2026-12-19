@@ -590,11 +590,13 @@ export function getBatchExecutionFeeEstimates(batchParams: BatchOrderTxnParams):
 // Expects wallet-priced params: apply once, right before estimating or signing for the relay
 export function getExpressBatchOrderParams(
   chainId: ContractsChainId,
-  batchParams: BatchOrderTxnParams
+  batchParams: BatchOrderTxnParams,
+  spikeBufferGasPrice = 0n,
+  { applyPriorityFeeAllowance = true }: { applyPriorityFeeAllowance?: boolean } = {}
 ): BatchOrderTxnParams {
-  const allowance = getExecutionFeePriorityFeeAllowance(chainId);
+  const allowance = applyPriorityFeeAllowance ? getExecutionFeePriorityFeeAllowance(chainId) : 0n;
 
-  if (allowance === 0n) {
+  if (allowance === 0n && spikeBufferGasPrice === 0n) {
     return batchParams;
   }
 
@@ -616,26 +618,32 @@ export function getExpressBatchOrderParams(
       };
     }),
     createOrderParams: batchParams.createOrderParams.map((co) => {
-      const delta = bigMath.min(allowance * co.params.executionGasLimit, co.orderPayload.numbers.executionFee);
+      const executionGasLimit = co.params.executionGasLimit;
+      const spikeBufferAmount = spikeBufferGasPrice * executionGasLimit;
+      const allowanceAmount = bigMath.min(allowance * executionGasLimit, co.orderPayload.numbers.executionFee);
+      const executionFeeChange = spikeBufferAmount - allowanceAmount;
 
-      if (delta === 0n) {
+      if (executionFeeChange === 0n) {
         return co;
       }
 
       return {
         ...co,
-        params: { ...co.params, executionFeeAmount: co.params.executionFeeAmount - delta },
+        params: { ...co.params, executionFeeAmount: co.params.executionFeeAmount + executionFeeChange },
         orderPayload: {
           ...co.orderPayload,
-          numbers: { ...co.orderPayload.numbers, executionFee: co.orderPayload.numbers.executionFee - delta },
+          numbers: {
+            ...co.orderPayload.numbers,
+            executionFee: co.orderPayload.numbers.executionFee + executionFeeChange,
+          },
         },
         tokenTransfersParams: co.tokenTransfersParams
           ? {
               ...co.tokenTransfersParams,
-              value: co.tokenTransfersParams.value - delta,
+              value: co.tokenTransfersParams.value + executionFeeChange,
               tokenTransfers: co.tokenTransfersParams.tokenTransfers.map((transfer) =>
                 transfer.tokenAddress === NATIVE_TOKEN_ADDRESS && transfer.destination === orderVaultAddress
-                  ? { ...transfer, amount: transfer.amount - delta }
+                  ? { ...transfer, amount: transfer.amount + executionFeeChange }
                   : transfer
               ),
             }

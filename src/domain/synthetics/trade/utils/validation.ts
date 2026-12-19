@@ -18,6 +18,7 @@ import {
 } from "config/factors";
 import { getMappedTokenId } from "config/multichain";
 import { isDepositDisabledMarket, isShiftIntoDisabledMarket } from "config/static/markets";
+import { getTotalRelayerFeeTokenAmountWithoutSpikeBuffer } from "domain/synthetics/express/feeBalance";
 import { ExpressTxnParams } from "domain/synthetics/express/types";
 import {
   GMX_ACCOUNT_NETWORK_FEE_SOURCE,
@@ -181,7 +182,7 @@ export function getExpressError(p: {
 
   const isInsufficientNativeTokenBalance =
     nativeToken?.walletBalance === undefined ||
-    nativeToken.walletBalance < expressParams.gasPaymentParams.totalRelayerFeeTokenAmount;
+    nativeToken.walletBalance < getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(expressParams.gasPaymentParams);
 
   const isNativeExpressError =
     expressParams.gasPaymentValidations.isOutGasTokenBalance &&

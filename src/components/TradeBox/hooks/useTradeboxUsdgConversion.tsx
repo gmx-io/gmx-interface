@@ -47,6 +47,7 @@ import {
   selectTradeboxUsdgMaxInstantAmount,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import type { GasPaymentParams } from "domain/synthetics/express/types";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
   getExpressParamsForSubmit,
@@ -116,12 +117,14 @@ export type TradeboxUsdgConversion = ReturnType<typeof useTradeboxUsdgConversion
  * submitted for a second signature.
  */
 export function useTradeboxUsdgConversion({
+  orderStepGasPaymentParams,
   enabled,
   canSwitchGasPaymentToken,
   setFromTokenInputValue,
   setToTokenInputValue,
   setFocusedInput,
 }: {
+  orderStepGasPaymentParams: GasPaymentParams | undefined;
   enabled: boolean;
   canSwitchGasPaymentToken: boolean;
   setFromTokenInputValue: (value: string, resetPriceImpactAndSwapSlippage?: boolean) => void;
@@ -251,6 +254,7 @@ export function useTradeboxUsdgConversion({
     isMultichainSubmitDisabled,
   } = useExpressOrdersParams({
     label: "USDG conversion",
+    nextStepGasPaymentParams: isConvertFirst ? orderStepGasPaymentParams : undefined,
     orderParams: batchParams,
     isGmxAccount: isFromTokenGmxAccount,
     canSwitchGasPaymentToken,

@@ -30,7 +30,12 @@ import {
   selectGmxAccountGasPaymentToken,
   selectSettlementChainGasPaymentToken,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
-import { selectPositionsInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectGasLimits,
+  selectGasPrice,
+  selectL1ExpressOrderGasReference,
+  selectPositionsInfoData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectPositionEditorCollateralInputAmountAndUsd,
   selectPositionEditorDepositConversionTokenAddress,
@@ -47,8 +52,10 @@ import { makeSelectMarketPriceDecimals } from "context/SyntheticsStateContext/se
 import { selectTradeboxSetIsFromTokenGmxAccount } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
+import { getGasPaymentTokenAmountForMax } from "domain/synthetics/express/feeBalance";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
+import { estimateExpressOrderFeeForMax } from "domain/synthetics/fees/utils/executionFee";
 import { useIsSwapTabPaxosOffered } from "domain/synthetics/paxosTransit/useIsSwapTabPaxosOffered";
 import { formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
@@ -75,6 +82,7 @@ import { useLocalizedMap } from "lib/i18n";
 import { formatAmountFree, formatBalanceAmount, formatTokenAmountWithUsdParts } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { usePrevious } from "lib/usePrevious";
+import { getExpressOrderSpikeBuffer, getRelayerFeeToken } from "sdk/configs/express";
 import { getNativeToken, getTokenVisualMultiplier, getWrappedToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 
@@ -117,7 +125,7 @@ import "./PositionEditor.scss";
 export function PositionEditor() {
   const { chainId, srcChainId, networkId } = useChainId();
   const features = getNetworkFeatures(networkId);
-  const { expressOrdersEnabled, setExpressOrdersEnabled, setIsSettingsVisible } = useSettings();
+  const { executionFeeBufferBps, expressOrdersEnabled, setExpressOrdersEnabled, setIsSettingsVisible } = useSettings();
   const [editingPositionKey, setEditingPositionKey] = usePositionEditorPositionState();
   const tokensData = useTokensData();
   const nativeToken = getByKey(tokensData, NATIVE_TOKEN_ADDRESS);
@@ -326,20 +334,46 @@ export function PositionEditor() {
       : undefined;
 
   const expressEnabledForMax = !isGmsol && expressOrdersEnabled && !collateralToken?.isNative;
-  const expressGasPaymentParams = submitButtonState.expressParams?.gasPaymentParams;
+  const expressGasPaymentParams =
+    getExpressOrderSpikeBuffer(chainId) && submitButtonState.expressParams?.executionGasLimit === 0n
+      ? undefined
+      : submitButtonState.expressParams?.gasPaymentParams;
   const gasPaymentTokenForMax = expressEnabledForMax
     ? expressGasPaymentParams?.gasPaymentToken ?? reserveTokenForMax
     : nativeToken;
   const gasPaymentTokenAmountForMax = expressEnabledForMax
-    ? expressGasPaymentParams?.gasPaymentTokenAmount
+    ? expressGasPaymentParams && getGasPaymentTokenAmountForMax(expressGasPaymentParams)
     : nativeDepositReserve
       ? nativeDepositReserve.isUnavailable
         ? undefined
         : nativeDepositReserve.amount
       : executionFee?.feeTokenAmount;
+  const gasPrice = useSelector(selectGasPrice);
+  const gasLimits = useSelector(selectGasLimits);
+  const l1Reference = useSelector(selectL1ExpressOrderGasReference);
+  const relayFeeToken = getExpressOrderSpikeBuffer(chainId)
+    ? getByKey(tokensData, getRelayerFeeToken(chainId).address)
+    : undefined;
   const fallbackGasPaymentTokenAmountForMax =
     expressEnabledForMax && executionFee && gasPaymentTokenForMax
-      ? convertToTokenAmount(executionFee.feeUsd, gasPaymentTokenForMax.decimals, gasPaymentTokenForMax.prices.minPrice)
+      ? gasPrice !== undefined && gasLimits && tokensData && relayFeeToken
+        ? estimateExpressOrderFeeForMax({
+            chainId,
+            gasLimits,
+            gasPrice,
+            tokensData,
+            l1Reference,
+            relayFeeToken,
+            gasPaymentToken: gasPaymentTokenForMax,
+            isGmxAccount: isCollateralTokenFromGmxAccount,
+            executionFee,
+            bufferBps: executionFeeBufferBps ?? 0,
+          })
+        : convertToTokenAmount(
+            executionFee.feeUsd,
+            gasPaymentTokenForMax.decimals,
+            gasPaymentTokenForMax.prices.minPrice
+          )
       : undefined;
   const isMaxAmountLoading = expressEnabledForMax && submitButtonState.isExpressLoading;
 

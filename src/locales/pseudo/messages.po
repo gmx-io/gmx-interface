@@ -3592,6 +3592,10 @@ msgstr ""
 msgid "Simulated orderbook view of Solana liquidity, including price impact when opening positions."
 msgstr ""
 
+#: src/components/Errors/errorToasts.tsx
+msgid "Add more of the gas payment token or reduce the order amount and try again."
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# day} other {# days}}"
@@ -6113,6 +6117,7 @@ msgstr ""
 msgid "Step 2: Receive"
 msgstr ""
 
+#: src/components/Errors/errorToasts.tsx
 #: src/domain/tokens/insufficientApproval.tsx
 msgid "The approved amount is lower than the required amount. Approve again or reduce the amount"
 msgstr ""

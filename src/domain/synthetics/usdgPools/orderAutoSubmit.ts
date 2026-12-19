@@ -1,6 +1,10 @@
 import { zeroAddress } from "viem";
 
 import { BASIS_POINTS_DIVISOR_BIGINT } from "config/factors";
+import {
+  getGasPaymentTokenAmountWithoutSpikeBuffer,
+  getTotalRelayerFeeTokenAmountWithoutSpikeBuffer,
+} from "domain/synthetics/express/feeBalance";
 import type { GasPaymentParams } from "domain/synthetics/express/types";
 import { findNextGasPaymentToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import type { SidecarOrderEntryBase } from "domain/synthetics/sidecarOrders/types";
@@ -158,13 +162,14 @@ export function getIsOrderStepGasCovered(p: {
   const gasPaymentTokenAddress = orderGasPaymentParams.gasPaymentTokenAddress;
   const gasPaymentToken = getByKey(p.tokensData, gasPaymentTokenAddress);
   const balance = p.isGmxAccount ? gasPaymentToken?.gmxAccountBalance : gasPaymentToken?.walletBalance;
+  const orderFee = getGasPaymentTokenAmountWithoutSpikeBuffer(orderGasPaymentParams);
   const spentByConversion =
     (gasPaymentTokenAddress === p.payTokenAddress ? p.payAmount : 0n) +
     (conversionGasPaymentParams?.gasPaymentTokenAddress === gasPaymentTokenAddress
-      ? conversionGasPaymentParams.gasPaymentTokenAmount
+      ? getGasPaymentTokenAmountWithoutSpikeBuffer(conversionGasPaymentParams)
       : 0n);
 
-  if (balance !== undefined && balance - spentByConversion >= orderGasPaymentParams.gasPaymentTokenAmount) {
+  if (balance !== undefined && balance - spentByConversion >= orderFee) {
     return true;
   }
 
@@ -173,7 +178,7 @@ export function getIsOrderStepGasCovered(p: {
         chainId: p.chainId,
         tokensData: p.tokensData,
         gasPaymentToken,
-        gasPaymentTokenAmount: orderGasPaymentParams.gasPaymentTokenAmount,
+        gasPaymentTokenAmount: orderFee,
         // the conversion spends the pay token first, so it can't stand in for the order's fee
         payAmounts: { [p.payTokenAddress]: p.payAmount },
         isGmxAccount: p.isGmxAccount,
@@ -189,6 +194,6 @@ export function getIsOrderStepGasCovered(p: {
   return (
     !p.isGmxAccount &&
     nativeWalletBalance !== undefined &&
-    nativeWalletBalance >= orderGasPaymentParams.totalRelayerFeeTokenAmount
+    nativeWalletBalance >= getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(orderGasPaymentParams)
   );
 }

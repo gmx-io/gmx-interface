@@ -3,7 +3,7 @@ import { zeroAddress } from "viem";
 import { isSettlementChain } from "config/multichain";
 import type { TokensData } from "domain/tokens";
 import { getByKey } from "lib/objects";
-import { getIsValidExpressParams } from "sdk/utils/express";
+import { getIsValidExpressParams, type GasPaymentParams } from "sdk/utils/express";
 import type { Order } from "sdk/utils/orders/types";
 
 import type { ExpressTxnParams } from "./types";
@@ -24,6 +24,22 @@ export type FeeBalanceDecision = {
 };
 
 export type FeeBalancePayability = "can" | "cannot" | "unknown";
+
+export function getGasPaymentTokenAmountWithoutSpikeBuffer(
+  params: Pick<GasPaymentParams, "gasPaymentTokenAmount" | "feesWithoutSpikeBuffer">
+) {
+  return params.feesWithoutSpikeBuffer?.gasPaymentTokenAmount ?? params.gasPaymentTokenAmount;
+}
+
+export function getGasPaymentTokenAmountForMax(params: GasPaymentParams) {
+  return params.gasPaymentTokenAmountForMax ?? params.gasPaymentTokenAmount;
+}
+
+export function getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(gasPaymentParams: GasPaymentParams): bigint {
+  return (
+    gasPaymentParams.feesWithoutSpikeBuffer?.totalRelayerFeeTokenAmount ?? gasPaymentParams.totalRelayerFeeTokenAmount
+  );
+}
 
 export function getIsGmxAccountOrder(order: Pick<Order, "srcChainId">): boolean {
   return order.srcChainId !== 0n;
@@ -98,7 +114,7 @@ export function getFeeBalancePayability({
   }
 
   const canPayClassic = expressParams
-    ? nativeTokenBalance >= expressParams.gasPaymentParams.totalRelayerFeeTokenAmount
+    ? nativeTokenBalance >= getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(expressParams.gasPaymentParams)
     : nativeTokenBalance > 0n;
 
   return canPayClassic ? "can" : "cannot";
