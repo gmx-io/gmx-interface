@@ -259,9 +259,16 @@ describe("release cancel hook through the selected sender", () => {
     }
   );
 
-  it.each([{ selected: ["entry", "tp", "sl"] }, { selected: ["entry", "tp"] }, { selected: ["entry"] }])(
-    "sends each TP/SL orphaned by a non-delayed entry cancel once while the delay is on, selected $selected",
-    async ({ selected }) => {
+  it.each([
+    { selected: ["entry", "tp", "sl"], entryCancel: "success", sentKeys: [["entry"], ["tp", "sl"]] },
+    { selected: ["entry", "tp"], entryCancel: "success", sentKeys: [["entry"], ["tp", "sl"]] },
+    { selected: ["entry"], entryCancel: "success", sentKeys: [["entry"], ["tp", "sl"]] },
+    { selected: ["entry", "tp", "sl"], entryCancel: "failed", sentKeys: [["entry"], ["tp", "sl"]] },
+    { selected: ["entry", "tp"], entryCancel: "failed", sentKeys: [["entry"], ["tp"]] },
+    { selected: ["entry"], entryCancel: "failed", sentKeys: [["entry"]] },
+  ])(
+    "sends each TP/SL orphaned by a non-delayed entry cancel once, after that cancel succeeds, selected $selected, entry cancel $entryCancel",
+    async ({ selected, entryCancel, sentKeys }) => {
       state.orderChangeDelay = 60n;
       const entry = { ...confirmed("entry"), orderType: OrderType.MarketIncrease };
       const takeProfit = confirmed("tp");
@@ -273,16 +280,17 @@ describe("release cancel hook through the selected sender", () => {
           ({ orders }) => orders
         )
       );
-      state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn().mockResolvedValue({ status: entryCancel }) });
       const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
       await result.current({
         orders: selected.map((key) => state.orders![key]),
         collateralSymbol: undefined,
       });
-      const sentKeys = state.send.mock.calls.map((call) =>
-        call[0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
-      );
-      expect(sentKeys).toEqual([["tp", "sl"], ["entry"]]);
+      expect(
+        state.send.mock.calls.map((call) =>
+          call[0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
+        )
+      ).toEqual(sentKeys);
     }
   );
 

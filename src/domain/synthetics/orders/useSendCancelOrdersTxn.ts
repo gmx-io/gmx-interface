@@ -195,27 +195,40 @@ export function useSendCancelOrdersTxn() {
 
       // the order change routers take only delayed order types and a batch is atomic, so a mixed selection
       // goes out as two transactions
-      const groups = partition(ordersToCancel, isDelayedCancel).filter((group) => group.length > 0);
+      const [delayedOrders, otherOrders] = partition(ordersToCancel, isDelayedCancel);
 
-      if (groups.length === 1) {
-        return sendCancelBatch({ orders: groups[0], isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
+      if (!delayedOrders.length || !otherOrders.length) {
+        return sendCancelBatch({ orders: ordersToCancel, isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
       }
 
-      const results: OrderTxnResult[] = [];
+      const firstResult = await sendCancelBatch({ orders: otherOrders, isEvm, collateralSymbol, blockOutdatedEvmUi });
 
-      for (const group of groups) {
-        const result = await sendCancelBatch({ orders: group, isEvm, collateralSymbol, blockOutdatedEvmUi });
-
-        if (!result) {
-          break;
-        }
-
-        results.push(result);
-      }
-
-      if (!results.length) {
+      if (!firstResult) {
         return undefined;
       }
+
+      // an entry cancel reverts while the entry isn't cancellable yet, and the entry can then still fill: the TP/SL
+      // it would orphan are requested only after it succeeds, so they aren't cancelled under the new position
+      const orphanedKeys = new Set(orphanedTriggerOrders.map((order) => order.key));
+      let ordersAfterFirst = delayedOrders;
+
+      if (delayedOrders.some((order) => orphanedKeys.has(order.key))) {
+        const waited = await firstResult.wait().catch(() => undefined);
+
+        if (waited?.status !== "success") {
+          ordersAfterFirst = delayedOrders.filter((order) => !orphanedKeys.has(order.key));
+        }
+      }
+
+      const secondResult = ordersAfterFirst.length
+        ? await sendCancelBatch({ orders: ordersAfterFirst, isEvm, collateralSymbol, blockOutdatedEvmUi })
+        : undefined;
+
+      if (!secondResult) {
+        return firstResult;
+      }
+
+      const results = [firstResult, secondResult];
 
       return {
         sentEntries: results.flatMap((result) => result.sentEntries),
