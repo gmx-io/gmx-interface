@@ -1,5 +1,6 @@
 import { t, Trans } from "@lingui/macro";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { getAccount } from "@wagmi/core";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { Address, encodeAbiParameters } from "viem";
 import { useAccount } from "wagmi";
@@ -31,14 +32,19 @@ import { ExpressTransactionBuilder } from "domain/synthetics/express/types";
 import { GMX_ACCOUNT_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { getGlvOrMarketAddress, GlvOrMarketInfo } from "domain/synthetics/markets";
 import { createBridgeOutTxn } from "domain/synthetics/markets/createBridgeOutTxn";
+import { getIsWntInsufficientForBridgeOut } from "domain/synthetics/markets/feeEstimation/stargateTransferFees";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { getInsufficientFeeButtonMessage, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { convertToUsd, getMidPrice, getTokenData } from "domain/tokens";
 import { useMaxAvailableAmount } from "domain/tokens/useMaxAvailableAmount";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
+import { isTransactionCancelledError, TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import { helperToast } from "lib/helperToast";
+import { useJsonRpcProvider } from "lib/rpc";
 import { getPageOutdatedError, useHasOutdatedUi } from "lib/useHasOutdatedUi";
+import { useLatestValueRef } from "lib/useLatestValueRef";
+import { getWagmiConfig } from "lib/wallets/walletConfig";
 import { getToken, getWrappedToken } from "sdk/configs/tokens";
 import { getMarketIndexName } from "sdk/utils/markets";
 import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
@@ -74,6 +80,7 @@ export function BridgeOutModal({
   glvOrMarketInfo: GlvOrMarketInfo | undefined;
 }) {
   const { chainId, srcChainId } = useChainId();
+  const { provider } = useJsonRpcProvider(chainId);
   const hasOutdatedUi = useHasOutdatedUi();
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
   const [bridgeOutChain, setBridgeOutChain] = useState<SourceChainId | undefined>(srcChainId);
@@ -235,6 +242,29 @@ export function BridgeOutModal({
   }, [chainId, tokensData, transferNativeFee]);
   const bridgeFeeTokenSymbol = bridgeFeeDetails?.symbol;
 
+  // The gas estimation runs with overrideWnt, so it can't notice that WNT doesn't cover the fees
+  const isOutOfWntBalance = getIsWntInsufficientForBridgeOut({
+    chainId,
+    tokensData,
+    bufferedNativeFee: transferNativeFee,
+    gasPaymentParams: expressTxnParamsAsyncResult.data?.gasPaymentParams,
+  });
+
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const latestForm = useLatestValueRef({
+    isVisible,
+    bridgeOutInputValue,
+    bridgeOutAmount,
+    glvOrMarketAddress,
+    bridgeOutChain,
+  });
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!account) {
@@ -242,22 +272,70 @@ export function BridgeOutModal({
       return;
     }
 
-    if (!bridgeOutChain || !bridgeOutParams) {
+    if (!bridgeOutChain || !bridgeOutParams || !provider) {
       helperToast.error(t`Missing parameters. Refresh and retry`);
       return;
     }
 
-    const expressTxnParams = await expressTxnParamsAsyncResult.promise;
+    const getIsWithdrawalChanged = () => {
+      const current = latestForm.current;
+      // read from the wallet, since the form can be unmounted by now; it has no address while it reconnects
+      const currentAccount = getAccount(getWagmiConfig()).address;
 
-    if (expressTxnParams === undefined) {
-      helperToast.error(t`Missing parameters. Refresh and retry`);
-      return;
-    }
+      return (
+        // the amount alone is also lost while the token data reloads
+        (current.bridgeOutInputValue !== bridgeOutInputValue && current.bridgeOutAmount !== bridgeOutAmount) ||
+        (current.glvOrMarketAddress !== undefined && current.glvOrMarketAddress !== glvOrMarketAddress) ||
+        current.bridgeOutChain !== bridgeOutChain ||
+        (currentAccount !== undefined && currentAccount !== account)
+      );
+    };
+
+    const validateBeforeSign = () => {
+      const isOpen = latestForm.current.isVisible;
+
+      // the page can unmount an open form by itself, and then the user has to know that nothing was sent
+      if (isOpen && !mountedRef.current) {
+        helperToast.error(t`Transaction canceled`);
+        throw new TransactionCancelledError();
+      }
+
+      if (!isOpen || getIsWithdrawalChanged()) {
+        throw new TransactionCancelledError();
+      }
+    };
+
+    // the user approved exactly this withdrawal, so a closed form doesn't stop it
+    const validateBeforeSend = () => {
+      if (getIsWithdrawalChanged()) {
+        helperToast.error(t`Transaction canceled`);
+        throw new TransactionCancelledError();
+      }
+    };
+
+    const showError = (error: Error) => {
+      if (isTransactionCancelledError(error)) return;
+      toastCustomOrStargateError(chainId, error, {
+        actionName: "Bridge Withdrawal",
+        collateral: marketToken?.address,
+        defaultMessage: t`Withdrawal failed`,
+        expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
+      });
+    };
 
     try {
       setIsCreatingTxn(true);
-      await wrapChainAction(bridgeOutChain, setSettlementChainId, async (signer) => {
-        await createBridgeOutTxn({
+      const expressTxnParams = await expressTxnParamsAsyncResult.promise;
+      validateBeforeSign();
+
+      if (expressTxnParams === undefined) {
+        helperToast.error(t`Missing parameters. Refresh and retry`);
+        return;
+      }
+
+      await wrapChainAction(bridgeOutChain, setSettlementChainId, (signer) =>
+        // caught here because wrapChainAction rejects only after the wallet confirms the switch back
+        createBridgeOutTxn({
           chainId: chainId as SettlementChainId,
           srcChainId: bridgeOutChain,
           account,
@@ -266,15 +344,13 @@ export function BridgeOutModal({
           relayerFeeTokenAddress: expressTxnParams.gasPaymentParams.relayerFeeTokenAddress,
           params: bridgeOutParams,
           signer,
-        });
-      });
+          provider,
+          validateBeforeSign,
+          validateBeforeSend,
+        }).catch(showError)
+      );
     } catch (error) {
-      toastCustomOrStargateError(chainId, error, {
-        actionName: "Bridge Withdrawal",
-        collateral: marketToken?.address,
-        defaultMessage: t`Withdrawal failed`,
-        expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
-      });
+      showError(error);
     } finally {
       setIsCreatingTxn(false);
     }
@@ -360,7 +436,7 @@ export function BridgeOutModal({
       };
     }
 
-    if (errors?.isOutOfTokenError?.tokenAddress === getWrappedToken(chainId).address) {
+    if (isOutOfWntBalance || errors?.isOutOfTokenError?.tokenAddress === getWrappedToken(chainId).address) {
       return {
         text: getInsufficientFeeButtonMessage({
           tokenSymbol: getWrappedToken(chainId).symbol,
@@ -378,18 +454,21 @@ export function BridgeOutModal({
       };
     }
 
-    if (expressTxnParamsAsyncResult.error) {
+    const estimationError =
+      expressTxnParamsAsyncResult.error ?? (transferNativeFee === undefined ? transferNativeFeeError : undefined);
+
+    if (estimationError) {
       return {
         ...getSimulationErrorButtonContent({
           chainId,
-          error: expressTxnParamsAsyncResult.error,
+          error: estimationError,
           fallbackText: t`Error simulating withdrawal`,
         }),
         disabled: true,
       };
     }
 
-    if (expressTxnParamsAsyncResult.data === undefined) {
+    if (expressTxnParamsAsyncResult.data === undefined || isOutOfWntBalance === undefined) {
       return {
         text: (
           <>
@@ -415,8 +494,11 @@ export function BridgeOutModal({
     marketTokenDecimals,
     bridgeOutAmount,
     errors?.isOutOfTokenError,
+    isOutOfWntBalance,
     expressTxnParamsAsyncResult.error,
     expressTxnParamsAsyncResult.data,
+    transferNativeFee,
+    transferNativeFeeError,
     chainId,
     gasPaymentTokenAddress,
   ]);

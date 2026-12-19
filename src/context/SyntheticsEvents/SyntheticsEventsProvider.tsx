@@ -149,6 +149,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
   const [depositStatuses, setDepositStatuses] = useState<DepositStatuses>({});
   const [withdrawalStatuses, setWithdrawalStatuses] = useState<WithdrawalStatuses>({});
   const [shiftStatuses, setShiftStatuses] = useState<ShiftStatuses>({});
+  const latestLpStatusesRef = useLatest({ depositStatuses, withdrawalStatuses });
 
   const { setWebsocketTokenBalancesUpdates, setOptimisticTokensBalancesUpdates } = useTokensBalancesUpdates();
   const [approvalStatuses, setApprovalStatuses] = useState<ApprovalStatuses>({});
@@ -1081,12 +1082,14 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
           }
         );
       },
-      setPendingDeposit: (data: PendingDepositData) => {
+      setPendingDeposit: (data: PendingDepositData, relayResult?: Promise<void>) => {
         const toastId = Date.now();
 
         helperToast.success(
           <GmStatusNotification
             pendingDepositData={data}
+            relayResult={relayResult}
+            latestStatusesRef={latestLpStatusesRef}
             marketsInfoData={glvAndGmMarketsData}
             tokensData={tokensData}
             toastTimestamp={toastId}
@@ -1097,12 +1100,14 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
           }
         );
       },
-      setPendingWithdrawal: (data: PendingWithdrawalData) => {
+      setPendingWithdrawal: (data: PendingWithdrawalData, relayResult?: Promise<void>) => {
         const toastId = Date.now();
 
         helperToast.success(
           <GmStatusNotification
             pendingWithdrawalData={data}
+            relayResult={relayResult}
+            latestStatusesRef={latestLpStatusesRef}
             marketsInfoData={glvAndGmMarketsData}
             tokensData={tokensData}
             toastTimestamp={toastId}
@@ -1170,6 +1175,7 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
     marketsInfoData,
     tokensData,
     glvAndGmMarketsData,
+    latestLpStatusesRef,
   ]);
 
   return <SyntheticsEventsContext.Provider value={contextState}>{children}</SyntheticsEventsContext.Provider>;

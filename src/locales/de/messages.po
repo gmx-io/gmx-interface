@@ -12789,6 +12789,10 @@ msgstr "Metriken-Debug"
 msgid "Tap Share in the toolbar"
 msgstr ""
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "Transaktionsstatus unbekannt. Prüfen Sie Ihr Guthaben, bevor Sie es erneut versuchen."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "Gebühren überschreiten Betrag"
@@ -16370,6 +16374,8 @@ msgstr "Stop-Loss für Short @ {formattedPrice} festlegen"
 msgid "Pick one to lock it in"
 msgstr "Wähle eine Antwort, um sie festzulegen"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx

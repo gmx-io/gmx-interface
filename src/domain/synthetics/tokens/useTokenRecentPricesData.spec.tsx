@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM } from "config/chains";
+import { ARBITRUM, AVALANCHE, type ContractsChainId } from "config/chains";
 import { freshnessMetrics } from "lib/metrics/reportFreshnessMetric";
 import type { FrameMeta } from "sdk/clients/v2";
 import { getTokenBySymbol, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
@@ -15,6 +15,7 @@ const fetchTickers = vi.fn();
 const fetchTokenPrices = vi.fn();
 const isGmxApiPricesEnabled = vi.fn();
 const fakeStore = createFakeStore();
+const keeperFetcher = { url: "keeper", fetchTickers };
 
 vi.mock("react-router-dom", () => ({ useLocation: () => ({ pathname: "/trade" }) }));
 vi.mock("context/GmxSdkContext/GmxSdkContext", () => ({ useOptionalGmxSdk: () => ({ fetchTokenPrices }) }));
@@ -23,7 +24,7 @@ vi.mock("domain/synthetics/uiFlags/useIsApiSdkEnabled", async (importOriginal) =
   useIsApiSdkEnabled: (flag: string) => flag === "wsPrices" && isGmxApiPricesEnabled(),
 }));
 vi.mock("lib/oracleKeeperFetcher/useOracleKeeperFetcher", () => ({
-  useOracleKeeperFetcher: () => ({ url: "keeper", fetchTickers }),
+  useOracleKeeperFetcher: () => keeperFetcher,
 }));
 vi.mock("lib/metrics/useApiDataFallbackCounter", () => ({ useApiDataFallbackCounter: () => undefined }));
 vi.mock("lib/metrics/reportFreshnessMetric", () => ({
@@ -98,20 +99,32 @@ function gmxApiResponse(prices: Record<string, { minPrice: bigint; maxPrice: big
 
 function renderPrices(params?: { keeperOnly?: boolean }) {
   let result: ReturnType<typeof useTokenRecentPricesRequest> | undefined;
+  let chainId: ContractsChainId = ARBITRUM;
 
   function Probe() {
-    result = useTokenRecentPricesRequest(ARBITRUM, params);
+    result = useTokenRecentPricesRequest(chainId, params);
     return null;
   }
 
-  render(
+  const tree = () => (
     <SWRConfig value={SWR_CONFIG}>
       <Probe />
     </SWRConfig>
   );
+  const { rerender } = render(tree());
 
   const price = (address: string) => result?.pricesData?.[address];
-  return { price, wethPrice: () => price(WETH.address) };
+  return {
+    price,
+    wethPrice: () => price(WETH.address),
+    pricesData: () => result?.pricesData,
+    isLoading: () => result?.isPriceDataLoading,
+    rerender: () => rerender(tree()),
+    switchChain: (nextChainId: ContractsChainId) => {
+      chainId = nextChainId;
+      rerender(tree());
+    },
+  };
 }
 
 async function advance(ms: number) {
@@ -138,6 +151,7 @@ describe("useTokenRecentPricesRequest", () => {
     keeperContractPrice += 1n;
     isGmxApiPricesEnabled.mockReset().mockReturnValue(true);
     fetchTickers.mockReset().mockResolvedValue([ticker(WETH.address)]);
+    keeperFetcher.url = "keeper";
     fetchTokenPrices.mockReset().mockResolvedValue(gmxApiResponse({ [WETH.address]: GMX_API_PRICE }));
     vi.mocked(freshnessMetrics.clear).mockClear();
     vi.mocked(freshnessMetrics.reportThrottled).mockClear();
@@ -251,6 +265,39 @@ describe("useTokenRecentPricesRequest", () => {
 
     await advance(1_000);
     expect(wethPrice()).toEqual(sourcePrice(row.nextPollSource));
+  });
+
+  it("keeps keeper prices when the fallback tracker switches the keeper server", async () => {
+    isGmxApiPricesEnabled.mockReturnValue(false);
+
+    const { wethPrice, rerender } = renderPrices();
+    await advance(0);
+    expect(wethPrice()).toEqual(keeperPrice());
+
+    keeperFetcher.url = "keeper-fallback";
+    rerender();
+    expect(wethPrice()).toEqual(keeperPrice());
+
+    keeperContractPrice += 1n;
+    fetchTickers.mockResolvedValue([ticker(WETH.address)]);
+    await advance(1_000);
+    expect(wethPrice()).toEqual(keeperPrice());
+  });
+
+  it("keeps prices across a wsPrices flip until the other source answers, but not across a chain switch", async () => {
+    const { wethPrice, pricesData, isLoading, rerender, switchChain } = renderPrices();
+    await advance(0);
+    expect(wethPrice()).toEqual(GMX_API_PRICE);
+
+    isGmxApiPricesEnabled.mockReturnValue(false);
+    rerender();
+    expect(wethPrice()).toEqual(GMX_API_PRICE);
+    expect(isLoading()).toBe(false);
+    await advance(0);
+    expect(wethPrice()).toEqual(keeperPrice());
+
+    switchChain(AVALANCHE);
+    expect(pricesData()).toBeUndefined();
   });
 
   it("prices the native token from the keeper's wrapped token once gmx-api fails", async () => {

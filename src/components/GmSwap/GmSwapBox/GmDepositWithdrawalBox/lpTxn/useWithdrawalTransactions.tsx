@@ -66,6 +66,7 @@ import { WithdrawalAmounts } from "sdk/utils/trade/types";
 
 import type { UseLpTransactionProps } from "./useLpTransactions";
 import { useMultichainWithdrawalExpressTxnParams } from "./useMultichainWithdrawalExpressTxnParams";
+import { useTrackLpRelayResult } from "./useTrackLpRelayResult";
 
 export const useWithdrawalTransactions = ({
   technicalFees,
@@ -81,6 +82,7 @@ export const useWithdrawalTransactions = ({
   const { setPendingWithdrawal, startTransitRouteProgress } = useSyntheticsEvents();
   const { setPendingTxns } = usePendingTxns();
   const { addOptimisticTokensBalancesUpdates } = useTokensBalancesUpdates();
+  const trackLpRelayResult = useTrackLpRelayResult();
   const blockTimestampData = useSelector(selectBlockTimestampData);
   const isTransitRoute = useSelector(selectPoolsDetailsIsTransitRoute);
   const glvOrMarketAddress = useSelector(selectPoolsDetailsGlvOrMarketAddress);
@@ -338,15 +340,27 @@ export const useWithdrawalTransactions = ({
               });
               addOptimisticTokensBalancesUpdates(balanceUpdates);
 
-              const glvWithdrawalParams = params as CreateGlvWithdrawalParams;
-              setPendingWithdrawal({
-                account: glvWithdrawalParams.addresses.receiver,
-                marketAddress: glvWithdrawalParams.addresses.glv,
-                marketTokenAmount: glvTokenAmount!,
-                minLongTokenAmount: glvWithdrawalParams.minLongTokenAmount,
-                minShortTokenAmount: glvWithdrawalParams.minShortTokenAmount,
-                shouldUnwrapNativeToken: glvWithdrawalParams.shouldUnwrapNativeToken,
+              const relayResult = trackLpRelayResult({
+                chainId,
+                txn: result,
+                transferRequests,
+                isDeposit: false,
+                metricId: metricData.metricId,
+                requestId: metricData.requestId,
               });
+
+              const glvWithdrawalParams = params as CreateGlvWithdrawalParams;
+              setPendingWithdrawal(
+                {
+                  account: glvWithdrawalParams.addresses.receiver,
+                  marketAddress: glvWithdrawalParams.addresses.glv,
+                  marketTokenAmount: glvTokenAmount!,
+                  minLongTokenAmount: glvWithdrawalParams.minLongTokenAmount,
+                  minShortTokenAmount: glvWithdrawalParams.minShortTokenAmount,
+                  shouldUnwrapNativeToken: glvWithdrawalParams.shouldUnwrapNativeToken,
+                },
+                relayResult
+              );
             }
           })
           .catch((error) => {
@@ -413,6 +427,7 @@ export const useWithdrawalTransactions = ({
       setMultichainTransferProgress,
       multichainWithdrawalExpressTxnParams.data,
       addOptimisticTokensBalancesUpdates,
+      trackLpRelayResult,
       recordTransitWithdrawal,
       setPendingWithdrawal,
       isTransitRoute,
@@ -514,14 +529,26 @@ export const useWithdrawalTransactions = ({
             });
             addOptimisticTokensBalancesUpdates(balanceUpdates);
 
-            setPendingWithdrawal({
-              account: withdrawalParams.addresses.receiver,
-              marketAddress: withdrawalParams.addresses.market,
-              marketTokenAmount: marketTokenAmount!,
-              minLongTokenAmount: withdrawalParams.minLongTokenAmount,
-              minShortTokenAmount: withdrawalParams.minShortTokenAmount,
-              shouldUnwrapNativeToken: withdrawalParams.shouldUnwrapNativeToken,
+            const relayResult = trackLpRelayResult({
+              chainId,
+              txn: result,
+              transferRequests,
+              isDeposit: false,
+              metricId: metricData.metricId,
+              requestId: metricData.requestId,
             });
+
+            setPendingWithdrawal(
+              {
+                account: withdrawalParams.addresses.receiver,
+                marketAddress: withdrawalParams.addresses.market,
+                marketTokenAmount: marketTokenAmount!,
+                minLongTokenAmount: withdrawalParams.minLongTokenAmount,
+                minShortTokenAmount: withdrawalParams.minShortTokenAmount,
+                shouldUnwrapNativeToken: withdrawalParams.shouldUnwrapNativeToken,
+              },
+              relayResult
+            );
           }
         });
       } else if (paySource === "settlementChain") {
@@ -589,6 +616,7 @@ export const useWithdrawalTransactions = ({
       setMultichainTransferProgress,
       multichainWithdrawalExpressTxnParams.data,
       addOptimisticTokensBalancesUpdates,
+      trackLpRelayResult,
       recordTransitWithdrawal,
       setPendingWithdrawal,
       isTransitRoute,

@@ -12789,6 +12789,10 @@ msgstr "指標除錯"
 msgid "Tap Share in the toolbar"
 msgstr ""
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "交易狀態未知。請在重試前檢查您的餘額。"
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "手續費超過金額"
@@ -16370,6 +16374,8 @@ msgstr "設定做空止損 @ {formattedPrice}"
 msgid "Pick one to lock it in"
 msgstr "選擇一個以鎖定答案"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx

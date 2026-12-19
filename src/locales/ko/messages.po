@@ -12789,6 +12789,10 @@ msgstr "메트릭 디버그"
 msgid "Tap Share in the toolbar"
 msgstr ""
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "트랜잭션 상태를 알 수 없습니다. 다시 시도하기 전에 잔액을 확인하십시오."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "수수료가 금액 초과"
@@ -16370,6 +16374,8 @@ msgstr "숏 손절매 설정 @ {formattedPrice}"
 msgid "Pick one to lock it in"
 msgstr "하나를 골라 확정하세요"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx

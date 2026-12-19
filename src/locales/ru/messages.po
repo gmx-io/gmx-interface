@@ -12789,6 +12789,10 @@ msgstr "Отладка метрик"
 msgid "Tap Share in the toolbar"
 msgstr ""
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "Статус транзакции неизвестен. Проверьте баланс перед повторной попыткой."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "Комиссии превышают сумму"
@@ -16370,6 +16374,8 @@ msgstr "Установить стоп-лосс для шорта @ {formattedPri
 msgid "Pick one to lock it in"
 msgstr "Выберите вариант, чтобы зафиксировать его"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
