@@ -4,24 +4,46 @@ import noop from "lodash/noop";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useConfig } from "wagmi";
 
+import { tryGetContract } from "config/contracts";
 import {
   SELECTED_NETWORK_LOCAL_STORAGE_KEY,
   SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY,
 } from "config/localStorage";
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectOrderChangeConfig,
+  selectLoadingOrderKeys,
+  selectPendingOrderChanges,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
+import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { getOrderChangeBatchError, routeOrderChangeBatch } from "domain/synthetics/orderChanges/orderChangeBatch";
+import { showOrderChangeRetryToast } from "domain/synthetics/orderChanges/orderChangeRetryToast";
 import { useChainId } from "lib/chains";
 import { TransactionCancelledError } from "lib/errors/transactionCancelledError";
+import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { useJsonRpcProvider } from "lib/rpc";
+import type { TxnCallback } from "lib/transactions/types";
 import type { WalletSigner } from "lib/wallets";
 import { clientToSigner } from "lib/wallets/useEthersSigner";
 import useWallet from "lib/wallets/useWallet";
+import { OrderChangeBatchRoute } from "sdk/utils/orderChanges/types";
+import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 
 import { getOrderBatchEntryRefs } from "./orderBatch";
 import type { OrderTxnSender } from "./orderTxnSender";
-import { sendBatchOrderTxn } from "./sendBatchOrderTxn";
+import { type BatchOrderTxnCtx, sendBatchOrderTxn } from "./sendBatchOrderTxn";
 import { useOrderTxnCallbacks } from "./useOrderTxnCallbacks";
+
+// the second transaction of a Classic batch carries only delayed changes
+const NO_EXTRA_SEND_OPTIONS = {
+  expressParams: undefined,
+  simulationParams: undefined,
+  tokenPermits: undefined,
+  walletCallsBatch: undefined,
+  batchFlow: undefined,
+};
 
 export type EvmOrderTxnSender = OrderTxnSender & {
   signer: WalletSigner | undefined;
@@ -38,6 +60,11 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
   const signerAddress = signer?.address;
   const { provider } = useJsonRpcProvider(chainId);
   const { makeOrderTxnCallback } = useOrderTxnCallbacks();
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
+  const isExpressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
+  const isOrderChangeAvailable = tryGetContract(chainId, "OrderChangeHandler") !== undefined;
   // The verification-chain round trip replaces the wallet signer, but not the order's owner or settlement network.
   const ownerSession = useMemo(
     () => ({ config, networkId, chainId, account, connectorUid, connectorId }),
@@ -117,7 +144,21 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
       blockingError: {},
       busyReason: undefined,
       pendingSubmission: undefined,
-      getOrderBatchError: () => ({}),
+      getOrderBatchError: ({ orderBatch, isGmxAccount }) => {
+        const buttonErrorMessage = orderBatch?.evmTxnParams
+          ? getOrderChangeBatchError({
+              batchParams: orderBatch.evmTxnParams,
+              config: orderChangeConfig,
+              isOrderChangeAvailable,
+              pendingOrderChanges,
+              loadingOrderKeys,
+              // only a relay router creates orders next to a delayed change; Express can still fall back to Classic
+              canCreateOrders: isGmxAccount || isExpressOrdersEnabled,
+            })
+          : undefined;
+
+        return buttonErrorMessage ? { buttonErrorMessage } : {};
+      },
       getTriggerOrdersError: () => undefined,
       getIsOrderBatchSendable: (orderBatch) =>
         Boolean(orderBatch?.evmTxnParams && signer && connectorClient && provider),
@@ -174,32 +215,75 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
           }
           if (internalWalletChainId !== undefined) lastInternalChainId = internalWalletChainId;
         };
-        // ethers queues requests even after sendTransaction/signTypedData. Guard the captured transport as well.
-        const guardedSigner = clientToSigner(connectorClient, account, validateSubmission);
-        try {
-          const result = await sendBatchOrderTxn({
-            ...options,
-            chainId,
-            signer: guardedSigner,
-            provider,
-            batchParams: orderBatch.evmTxnParams,
-            callback: callback?.callback,
-            validateSubmission,
-          });
-          return { sentEntries: getOrderBatchEntryRefs(orderBatch), wait: result.wait };
-        } finally {
-          guardedSigner.provider.destroy();
+        const { batchParams, route, delayedChangesBatchParams } = routeOrderChangeBatch({
+          batchParams: orderBatch.evmTxnParams,
+          config: orderChangeConfig,
+          canCreateOrders: options.expressParams !== undefined,
+        });
+        if (route === OrderChangeBatchRoute.Unsupported) {
+          throw new Error("Order batch mixes delayed order changes with changes the order change routers don't take");
         }
+        const sendBatch = async (
+          params: BatchOrderTxnParams,
+          sendOptions: typeof options,
+          txnCallback: TxnCallback<BatchOrderTxnCtx> | undefined
+        ) => {
+          // ethers queues requests even after sendTransaction/signTypedData. Guard the captured transport as well.
+          const guardedSigner = clientToSigner(connectorClient, account, validateSubmission);
+          try {
+            return await sendBatchOrderTxn({
+              ...sendOptions,
+              chainId,
+              signer: guardedSigner,
+              provider,
+              batchParams: params,
+              callback: txnCallback,
+              validateSubmission,
+            });
+          } finally {
+            guardedSigner.provider.destroy();
+          }
+        };
+        const result = await sendBatch(batchParams, options, callback?.callback);
+        if (delayedChangesBatchParams) {
+          const sendDelayedChanges = async () => {
+            try {
+              const delayedResult = await sendBatch(
+                delayedChangesBatchParams,
+                { ...NO_EXTRA_SEND_OPTIONS, isGmxAccount: options.isGmxAccount },
+                makeOrderTxnCallback({ keepOtherToasts: true })
+              );
+              if ((await delayedResult.wait()).status === "success") return;
+            } catch (error) {
+              reportHandledRejection("orderChanges.delayedChanges")(error);
+            }
+            showOrderChangeRetryToast({
+              isCancel: delayedChangesBatchParams.updateOrderParams.length === 0,
+              onRetry: () => void sendDelayedChanges(),
+            });
+          };
+          // the request follows only a confirmed first part, so a failed close doesn't still cancel its orders
+          void result
+            .wait()
+            .then((waited) => (waited.status === "success" ? sendDelayedChanges() : undefined))
+            .catch(reportHandledRejection("orderChanges.firstPart"));
+        }
+        return { sentEntries: getOrderBatchEntryRefs(orderBatch), wait: result.wait };
       },
     }),
     [
       account,
       chainId,
       connectorClient,
+      isExpressOrdersEnabled,
+      isOrderChangeAvailable,
       isWalletOwner,
       latestNetworkRef,
+      loadingOrderKeys,
       makeOrderTxnCallback,
       matchesWallet,
+      orderChangeConfig,
+      pendingOrderChanges,
       provider,
       session,
       signer,

@@ -55,7 +55,20 @@ vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
   selectChainId: () => ARBITRUM,
   selectAccount: () => boundary.wallet()?.account,
 }));
-vi.mock("context/SyntheticsStateContext/utils", () => ({ useSelector: (select: () => unknown) => select() }));
+vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSelector: (select: () => unknown) => select(),
+}));
+vi.mock("context/SyntheticsStateContext/selectors/orderChangesSelectors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  selectOrderChangeConfig: () => undefined,
+  selectPendingOrderChanges: () => ({}),
+  selectLoadingOrderKeys: () => new Set(),
+}));
+vi.mock("context/SyntheticsStateContext/selectors/settingsSelectors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  selectExpressOrdersEnabled: () => false,
+}));
 vi.mock("domain/synthetics/orders/useOrderTxnCallbacks", () => ({
   useOrderTxnCallbacks: () => ({ makeOrderTxnCallback: () => boundary.event }),
 }));

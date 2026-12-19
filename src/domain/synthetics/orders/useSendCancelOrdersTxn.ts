@@ -1,22 +1,34 @@
+import partition from "lodash/partition";
 import { useCallback } from "react";
 
 import { isSolanaNetwork } from "config/chains";
+import { tryGetContract } from "config/contracts";
 import { getNetworkFeatures } from "config/features";
 import { selectOrdersInfoData, selectOrdersInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectIsOrderChangeEnabled,
+  selectOrderChangeConfig,
+  selectLoadingOrderKeys,
+  selectPendingOrderChanges,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
   reportMultichainExpressSubmitError,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
+import { getIsOrderChangePending, getOrderChangeBatchError } from "domain/synthetics/orderChanges/orderChangeBatch";
+import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import { useChainId } from "lib/chains";
 import { helperToast } from "lib/helperToast";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
+import { getIsDelayedOrderChange } from "sdk/utils/orderChanges/utils";
 import { isPositionOrder } from "sdk/utils/orders";
 import type { OrderInfo } from "sdk/utils/orders/types";
 
 import { useEvmOrderTxnSenderContext } from "./EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent } from "./orderBatch";
+import type { OrderTxnResult } from "./orderTxnSender";
 import { fetchOrphanedTriggerOrdersToCancel } from "./orphanedTriggerOrders";
 import { buildCancelOrdersBatch } from "./positionOrderBatches";
 import { useOrderTxnSender } from "./useOrderTxnSender";
@@ -30,54 +42,59 @@ export function useSendCancelOrdersTxn() {
   const provider = evmSender?.provider;
   const sender = useOrderTxnSender();
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
+  const isOrderChangeEnabled = useSelector(selectIsOrderChangeEnabled);
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const ordersInfoData = useSelector(selectOrdersInfoData);
   const ordersInfoError = useSelector(selectOrdersInfoError);
 
-  return useCallback(
+  const sendCancelBatch = useCallback(
     async ({
       orders,
+      isEvm,
       collateralSymbol,
-      blockOutdatedEvmUi = false,
+      blockOutdatedEvmUi,
       onDeselect,
     }: {
       orders: OrderInfo[];
+      isEvm: boolean;
       collateralSymbol: string | undefined;
-      // List and chart previously checked for an outdated UI only on their EVM path.
-      blockOutdatedEvmUi?: boolean;
-      // Single-row cleanup only. Bulk selection belongs to the caller waiting for the receipt.
+      blockOutdatedEvmUi: boolean;
       onDeselect?: () => void;
-    }) => {
-      if (!orders.length) return undefined;
-
-      const isEvm =
-        isEvmNetwork && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol");
-      if (isEvm && blockOutdatedEvmUi) {
+    }): Promise<OrderTxnResult | undefined> => {
+      const orderBatch = buildCancelOrdersBatch({ orders, isEvm });
+      if (orderBatch.evmTxnParams && blockOutdatedEvmUi) {
         helperToast.error(getPageOutdatedError());
         return undefined;
       }
       // EVM dismissed a single-row selection in finally, even after rejection or a missing signer.
       // A Solana status check, refusal or failure must not dismiss it or imply that an order was sent.
-      let deselect = isEvm;
+      let deselect = Boolean(orderBatch.evmTxnParams);
       try {
-        if (isEvm && (!signer || !provider)) return undefined;
-        const ordersToCancel = isEvm
-          ? [
-              ...orders,
-              ...(await fetchOrphanedTriggerOrdersToCancel({
-                chainId,
-                cancelledOrders: orders,
-                ordersInfoData: ordersInfoError ? undefined : ordersInfoData,
-              })),
-            ]
-          : orders;
-        const orderBatch = buildCancelOrdersBatch({ orders: ordersToCancel, isEvm });
+        if (orderBatch.evmTxnParams && (!signer || !provider)) return undefined;
+        // a paused order type, or a delay that is not loaded yet, would send the cancel to a router that rejects it
+        const batchError = orderBatch.evmTxnParams
+          ? getOrderChangeBatchError({
+              batchParams: orderBatch.evmTxnParams,
+              config: orderChangeConfig,
+              isOrderChangeAvailable: tryGetContract(chainId, "OrderChangeHandler") !== undefined,
+              pendingOrderChanges,
+              loadingOrderKeys,
+              canCreateOrders: false,
+            })
+          : undefined;
+        if (batchError) {
+          helperToast.error(batchError);
+          return undefined;
+        }
         const estimate =
           orderBatch.evmTxnParams && signer && provider && supportsExpress
             ? await estimateOrdersActionExpressParams({
                 signer,
                 provider,
                 batchParams: orderBatch.evmTxnParams,
-                orders: ordersToCancel,
+                orders,
               })
             : undefined;
         const isGmxAccount = estimate?.isGmxAccount ?? srcChainId !== undefined;
@@ -111,15 +128,104 @@ export function useSendCancelOrdersTxn() {
     },
     [
       chainId,
-      ordersInfoData,
-      ordersInfoError,
       estimateOrdersActionExpressParams,
+      loadingOrderKeys,
+      orderChangeConfig,
+      pendingOrderChanges,
       provider,
       sender,
       signer,
       srcChainId,
       supportsExpress,
-      isEvmNetwork,
     ]
+  );
+
+  return useCallback(
+    async ({
+      orders,
+      collateralSymbol,
+      blockOutdatedEvmUi = false,
+      onDeselect,
+    }: {
+      orders: OrderInfo[];
+      collateralSymbol: string | undefined;
+      // List and chart previously checked for an outdated UI only on their EVM path.
+      blockOutdatedEvmUi?: boolean;
+      // Single-row cleanup only. Bulk selection belongs to the caller waiting for the receipt.
+      onDeselect?: () => void;
+    }) => {
+      if (!orders.length) return undefined;
+
+      const isEvm =
+        isEvmNetwork && orders.every((order) => !isPositionOrder(order) || order.marketInfo.tradeMath !== "gmsol");
+
+      if (!isEvm) {
+        return sendCancelBatch({ orders, isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
+      }
+
+      // a selection can still hold an order whose change was requested from another tab
+      const sendableOrders = orders.filter((order) => !getIsOrderChangePending(order, pendingOrderChanges));
+
+      if (!sendableOrders.length) {
+        helperToast.error(getOrderChangePendingMessage());
+        return undefined;
+      }
+
+      if (blockOutdatedEvmUi) {
+        helperToast.error(getPageOutdatedError());
+        return undefined;
+      }
+
+      const isDelayedCancel = (order: OrderInfo) =>
+        getIsDelayedOrderChange({ isOrderChangeEnabled, orderType: order.orderType });
+
+      const sendableKeys = new Set(sendableOrders.map((order) => order.key));
+
+      // a delayed entry cancel can still fill before it completes, and cancelling its TP/SL alongside would leave
+      // that position without them. Delayed orders stay out of the lookup's cancelled set, so it returns the selected
+      // delayed TP/SL too; a TP/SL listed twice or with its change already requested would revert the whole batch
+      const orphanedTriggerOrders = (
+        await fetchOrphanedTriggerOrdersToCancel({
+          chainId,
+          cancelledOrders: sendableOrders.filter((order) => !isDelayedCancel(order)),
+          ordersInfoData: ordersInfoError ? undefined : ordersInfoData,
+        })
+      ).filter((order) => !sendableKeys.has(order.key) && !getIsOrderChangePending(order, pendingOrderChanges));
+      const ordersToCancel = [...sendableOrders, ...orphanedTriggerOrders];
+
+      // the order change routers take only delayed order types and a batch is atomic, so a mixed selection
+      // goes out as two transactions
+      const groups = partition(ordersToCancel, isDelayedCancel).filter((group) => group.length > 0);
+
+      if (groups.length === 1) {
+        return sendCancelBatch({ orders: groups[0], isEvm, collateralSymbol, blockOutdatedEvmUi, onDeselect });
+      }
+
+      const results: OrderTxnResult[] = [];
+
+      for (const group of groups) {
+        const result = await sendCancelBatch({ orders: group, isEvm, collateralSymbol, blockOutdatedEvmUi });
+
+        if (!result) {
+          break;
+        }
+
+        results.push(result);
+      }
+
+      if (!results.length) {
+        return undefined;
+      }
+
+      return {
+        sentEntries: results.flatMap((result) => result.sentEntries),
+        wait: async () => {
+          const waited = await Promise.all(results.map((result) => result.wait()));
+
+          return waited.find((result) => result.status !== "success") ?? waited[waited.length - 1];
+        },
+      };
+    },
+    [chainId, isEvmNetwork, isOrderChangeEnabled, ordersInfoData, ordersInfoError, pendingOrderChanges, sendCancelBatch]
   );
 }

@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import type { OrderStatuses, PendingOrderData, RelayTaskStatus } from "context/SyntheticsEvents/types";
+import { selectIsOrderChangeEnabled } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
+import { getTriggerOrdersOrphanedByCancel } from "domain/synthetics/orders/orphanedTriggerOrders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHistory/orderStatusesBackfill";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
@@ -35,6 +37,9 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   evmWallet: true,
   networkId: 42161,
+  orderChangeDelay: 0n,
+  fetchOrphans:
+    vi.fn<typeof import("domain/synthetics/orders/orphanedTriggerOrders").fetchOrphanedTriggerOrdersToCancel>(),
   setBatches: (update: (batches: PendingTpSlOrderBatch[]) => PendingTpSlOrderBatch[]) => {
     state.batches = update(state.batches);
   },
@@ -51,7 +56,24 @@ vi.mock("context/SyntheticsEvents", () => ({
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: { name: string }) =>
-    selector.name === "selectChainId" ? 42161 : selector.name === "selectOrdersInfoData" ? state.orders : undefined,
+    selector.name === "selectChainId"
+      ? 42161
+      : selector.name === "selectOrdersInfoData"
+        ? state.orders
+        : selector.name === "selectPendingOrderChanges"
+          ? {}
+          : selector.name === "selectLoadingOrderKeys"
+            ? new Set()
+            : selector.name === "selectOrderChangeConfig"
+              ? {
+                  delay: state.orderChangeDelay,
+                  maxOraclePriceAge: 0n,
+                  pausedCancelOrderTypes: [],
+                  pausedUpdateOrderTypes: [],
+                }
+              : selector === selectIsOrderChangeEnabled
+                ? state.orderChangeDelay > 0n
+                : undefined,
 }));
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   usePositionsConstants: () => ({}),
@@ -70,6 +92,10 @@ vi.mock("context/SyntheticsStateContext/hooks/orderHooks", () => ({
 }));
 vi.mock("domain/synthetics/orders/useOrderTxnSender", () => ({
   useOrderTxnSender: () => ({ sendOrderTxn: state.send, makeOrderTxnCallback: state.makeCallback }),
+}));
+vi.mock("domain/synthetics/orders/orphanedTriggerOrders", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchOrphanedTriggerOrdersToCancel: state.fetchOrphans,
 }));
 vi.mock("domain/synthetics/express/useOrdersActionExpressParams", () => ({
   useEstimateOrdersActionExpressParams: () => state.estimate,
@@ -174,6 +200,8 @@ beforeEach(() => {
   state.relayTaskStatuses = {};
   state.evmWallet = true;
   state.networkId = ARBITRUM;
+  state.orderChangeDelay = 0n;
+  state.fetchOrphans.mockReset().mockResolvedValue([]);
   state.estimate.mockReset().mockResolvedValue({ isGmxAccount: false, expressParams: undefined });
   state.makeCallback.mockReset().mockImplementation(() => ({
     network: state.networkId === ARBITRUM ? "evm" : "solana",
@@ -208,6 +236,55 @@ describe("release cancel hook through the selected sender", () => {
     expect(sent?.wait).toBe(wait);
     expect(wait).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { delay: 0n, sentKeys: ["entry", "tp"] },
+    { delay: 60n, sentKeys: ["entry"] },
+  ])(
+    "auto-cancels the TP/SL of a cancelled entry only when the entry cancel is not delayed, delay $delay",
+    async ({ delay, sentKeys }) => {
+      state.orderChangeDelay = delay;
+      const entry = { ...confirmed("entry"), orderType: OrderType.LimitIncrease };
+      const orphan = confirmed("tp");
+      state.fetchOrphans.mockImplementation(async ({ cancelledOrders }) =>
+        cancelledOrders.some((order) => order.key === entry.key) ? [orphan] : []
+      );
+      state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+      await result.current({ orders: [entry], collateralSymbol: undefined });
+      expect(state.send).toHaveBeenCalledTimes(1);
+      expect(
+        state.send.mock.calls[0][0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
+      ).toEqual(sentKeys);
+    }
+  );
+
+  it.each([{ selected: ["entry", "tp", "sl"] }, { selected: ["entry", "tp"] }, { selected: ["entry"] }])(
+    "sends each TP/SL orphaned by a non-delayed entry cancel once while the delay is on, selected $selected",
+    async ({ selected }) => {
+      state.orderChangeDelay = 60n;
+      const entry = { ...confirmed("entry"), orderType: OrderType.MarketIncrease };
+      const takeProfit = confirmed("tp");
+      const stopLoss = confirmed("sl", sl);
+      state.orders = { entry, tp: takeProfit, sl: stopLoss };
+      // the chain holds no position and no other entry, so every listed TP/SL of the slot is an orphan
+      state.fetchOrphans.mockImplementation(async ({ cancelledOrders, ordersInfoData }) =>
+        getTriggerOrdersOrphanedByCancel({ cancelledOrders, ordersInfoData: ordersInfoData! }).flatMap(
+          ({ orders }) => orders
+        )
+      );
+      state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn() });
+      const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+      await result.current({
+        orders: selected.map((key) => state.orders![key]),
+        collateralSymbol: undefined,
+      });
+      const sentKeys = state.send.mock.calls.map((call) =>
+        call[0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
+      );
+      expect(sentKeys).toEqual([["tp", "sl"], ["entry"]]);
+    }
+  );
 
   it("only EVM's rejected single-row attempt runs its release selection cleanup", async () => {
     const onDeselect = vi.fn();
@@ -247,12 +324,15 @@ describe("release cancel hook through the selected sender", () => {
       { ...first, key: "parent", isTwap: true as const, orders: [first, second], twapId: "twap", numberOfParts: 2 },
       last,
     ];
-    const cancels = [first, second, last].map(({ key, receiver, cancellationReceiver, callbackContract }) => ({
-      orderKey: key,
-      receiver,
-      cancellationReceiver,
-      callbackContract,
-    }));
+    const cancels = [first, second, last].map(
+      ({ key, receiver, cancellationReceiver, callbackContract, orderType }) => ({
+        orderKey: key,
+        receiver,
+        cancellationReceiver,
+        callbackContract,
+        orderType,
+      })
+    );
     const expressParams = { subaccount: createMockSubaccount(), gasPaymentValidations: { isValid: true } };
     state.estimate.mockResolvedValue({ isGmxAccount: true, expressParams });
     state.send.mockResolvedValue({

@@ -1,4 +1,5 @@
 import concat from "lodash/concat";
+import partition from "lodash/partition";
 import { Abi, encodeFunctionData, zeroAddress, zeroHash } from "viem";
 
 import { abis } from "abis";
@@ -14,6 +15,7 @@ import { applySlippageToMinOut, applySlippageToPrice } from "utils/trade";
 
 import { createCancelEncodedPayload } from "./cancelOrdersTxn";
 import { createDecreaseEncodedPayload, DecreaseOrderParams } from "./createDecreaseOrderTxn";
+import { getDelayedOrderKeys } from "./orderChangeRouting";
 import { createUpdateEncodedPayload } from "./updateOrderTxn";
 
 export type PriceOverrides = {
@@ -102,10 +104,19 @@ export async function createIncreaseOrderTxn({
     ? applySlippageToPrice(p.allowedSlippage, p.acceptablePrice, true, p.isLong)
     : p.acceptablePrice;
 
+  // while the order change delay is on, ExchangeRouter rejects these changes, so OrderChangeRouter gets them next
+  const delayedOrderKeys = await getDelayedOrderKeys(sdk, [
+    ...(cancelOrderParams ?? []).flatMap(({ orderKey }) => (orderKey ? [orderKey] : [])),
+    ...(updateOrderParams ?? []).map(({ orderKey }) => orderKey),
+  ]);
+  const isDelayed = ({ orderKey }: { orderKey: string | null }) => orderKey !== null && delayedOrderKeys.has(orderKey);
+  const [delayedCancelParams, exchangeRouterCancelParams] = partition(cancelOrderParams ?? [], isDelayed);
+  const [delayedUpdateParams, exchangeRouterUpdateParams] = partition(updateOrderParams ?? [], isDelayed);
+
   const wntAmountToIncrease = wntCollateralAmount + p.executionFee;
   const totalWntAmount = concat<undefined | SecondaryDecreaseOrderParams | SecondaryUpdateOrderParams>(
     createDecreaseOrderParams,
-    updateOrderParams
+    exchangeRouterUpdateParams
   ).reduce((acc, p) => (p ? acc + p.executionFee : acc), wntAmountToIncrease);
 
   const encodedPayload = await createEncodedPayload({
@@ -136,43 +147,8 @@ export async function createIncreaseOrderTxn({
     ps: createDecreaseOrderParams || [],
   });
 
-  const cancelEncodedPayload = createCancelEncodedPayload(cancelOrderParams?.map(({ orderKey }) => orderKey) || []);
-  const updateEncodedPayload =
-    updateOrderParams?.reduce<string[]>(
-      (
-        acc,
-        {
-          orderKey,
-          orderType,
-          sizeDeltaUsd,
-          executionFee,
-          indexToken,
-          acceptablePrice,
-          triggerPrice,
-          minOutputAmount,
-          autoCancel,
-          decreasePositionSwapType,
-        }
-      ) => {
-        return [
-          ...acc,
-          ...createUpdateEncodedPayload({
-            sdk,
-            orderKey,
-            orderType,
-            sizeDeltaUsd,
-            executionFee,
-            indexToken,
-            acceptablePrice,
-            triggerPrice,
-            minOutputAmount,
-            autoCancel,
-            decreasePositionSwapType,
-          }),
-        ];
-      },
-      []
-    ) ?? [];
+  const cancelEncodedPayload = createCancelEncodedPayload(exchangeRouterCancelParams.map(({ orderKey }) => orderKey));
+  const updateEncodedPayload = createUpdatesEncodedPayload(sdk, exchangeRouterUpdateParams);
 
   const primaryPriceOverrides: PriceOverrides = {};
 
@@ -194,9 +170,62 @@ export async function createIncreaseOrderTxn({
 
   const finalPayload = [...encodedPayload, ...decreaseEncodedPayload, ...cancelEncodedPayload, ...updateEncodedPayload];
 
-  await sdk.callContract(exchangeRouter, abis.ExchangeRouter as Abi, "multicall", [finalPayload], {
+  const hash = await sdk.callContract(exchangeRouter, abis.ExchangeRouter as Abi, "multicall", [finalPayload], {
     value: totalWntAmount,
   });
+
+  if (delayedCancelParams.length > 0 || delayedUpdateParams.length > 0) {
+    // the requests follow only a confirmed order, so a failed one doesn't still change its TP/SL
+    const receipt = await sdk.publicClient.waitForTransactionReceipt({ hash });
+
+    if (receipt.status !== "success") {
+      return;
+    }
+
+    // OrderChangeRouter takes cancelOrder, updateOrder and multicall with the ExchangeRouter selectors
+    await sdk.callContract(
+      getContract(chainId, "OrderChangeRouter"),
+      abis.ExchangeRouter as Abi,
+      "multicall",
+      [
+        [
+          ...createCancelEncodedPayload(delayedCancelParams.map(({ orderKey }) => orderKey)),
+          ...createUpdatesEncodedPayload(sdk, delayedUpdateParams),
+        ],
+      ],
+      { value: delayedUpdateParams.reduce((acc, p) => acc + p.executionFee, 0n) }
+    );
+  }
+}
+
+function createUpdatesEncodedPayload(sdk: GmxSdk, updateOrderParams: SecondaryUpdateOrderParams[]) {
+  return updateOrderParams.flatMap(
+    ({
+      orderKey,
+      orderType,
+      sizeDeltaUsd,
+      executionFee,
+      indexToken,
+      acceptablePrice,
+      triggerPrice,
+      minOutputAmount,
+      autoCancel,
+      decreasePositionSwapType,
+    }) =>
+      createUpdateEncodedPayload({
+        sdk,
+        orderKey,
+        orderType,
+        sizeDeltaUsd,
+        executionFee,
+        indexToken,
+        acceptablePrice,
+        triggerPrice,
+        minOutputAmount,
+        autoCancel,
+        decreasePositionSwapType,
+      })
+  );
 }
 
 async function createEncodedPayload({
