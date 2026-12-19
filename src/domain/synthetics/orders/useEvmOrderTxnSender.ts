@@ -1,4 +1,4 @@
-import { getAccount } from "@wagmi/core";
+import { getAccount, getConnectorClient } from "@wagmi/core";
 import type { JsonRpcProvider } from "ethers";
 import noop from "lodash/noop";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
@@ -226,10 +226,12 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
         const sendBatch = async (
           params: BatchOrderTxnParams,
           sendOptions: typeof options,
-          txnCallback: TxnCallback<BatchOrderTxnCtx> | undefined
+          txnCallback: TxnCallback<BatchOrderTxnCtx> | undefined,
+          client: typeof connectorClient = connectorClient,
+          validate: typeof validateSubmission = validateSubmission
         ) => {
           // ethers queues requests even after sendTransaction/signTypedData. Guard the captured transport as well.
-          const guardedSigner = clientToSigner(connectorClient, account, validateSubmission);
+          const guardedSigner = clientToSigner(client, account, validate);
           try {
             return await sendBatchOrderTxn({
               ...sendOptions,
@@ -238,7 +240,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
               provider,
               batchParams: params,
               callback: txnCallback,
-              validateSubmission,
+              validateSubmission: validate,
             });
           } finally {
             guardedSigner.provider.destroy();
@@ -246,12 +248,35 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
         };
         const result = await sendBatch(batchParams, options, callback?.callback);
         if (delayedChangesBatchParams) {
+          const { owner } = session;
+          // sent after the first receipt, when the page or its session can already be gone (RPC switch, new signer,
+          // leaving /trade): it checks the wallet and the networks at its own send, so Retry works once they match
+          const validateDelayedSubmission = () => {
+            const wallet = getAccount(owner.config);
+            const latestNetwork = latestNetworkRef.current;
+            const currentNetwork = localStorage.getItem(SELECTED_NETWORK_LOCAL_STORAGE_KEY);
+            if (
+              !wallet.isConnected ||
+              wallet.address !== account ||
+              wallet.chainId !== chainId ||
+              wallet.connector?.id !== owner.connectorId ||
+              latestNetwork.networkId !== owner.networkId ||
+              latestNetwork.srcChainId !== session.srcChainId ||
+              getIsSolanaNetworkSelected() ||
+              (currentNetwork !== selectedNetwork && currentNetwork !== String(chainId))
+            ) {
+              throw new TransactionCancelledError();
+            }
+          };
           const sendDelayedChanges = async () => {
             try {
+              validateDelayedSubmission();
               const delayedResult = await sendBatch(
                 delayedChangesBatchParams,
                 { ...NO_EXTRA_SEND_OPTIONS, isGmxAccount: options.isGmxAccount },
-                makeOrderTxnCallback({ keepOtherToasts: true })
+                makeOrderTxnCallback({ keepOtherToasts: true }),
+                await getConnectorClient(owner.config, { chainId }),
+                validateDelayedSubmission
               );
               if ((await delayedResult.wait()).status === "success") return;
             } catch (error) {

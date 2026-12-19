@@ -29,6 +29,8 @@ import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "../useOrderTxnSen
 
 const boundary = vi.hoisted(() => ({
   send: vi.fn(),
+  retryToast: vi.fn(),
+  connectorClient: vi.fn(),
   wallet: vi.fn(),
   liveAccount: vi.fn(),
   config: vi.fn(),
@@ -41,6 +43,10 @@ const boundary = vi.hoisted(() => ({
 vi.mock("@wagmi/core", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getAccount: boundary.liveAccount,
+  getConnectorClient: boundary.connectorClient,
+}));
+vi.mock("domain/synthetics/orderChanges/orderChangeRetryToast", () => ({
+  showOrderChangeRetryToast: boundary.retryToast,
 }));
 vi.mock("wagmi", async (importOriginal) => ({ ...(await importOriginal<object>()), useConfig: boundary.config }));
 vi.mock("lib/chains", () => {
@@ -452,6 +458,59 @@ describe("order transaction dispatch", () => {
     expect(transport).toHaveBeenCalledTimes(isSent ? 1 : 0);
     if (!isSent) expect(result).toBe("Transaction cancelled");
   });
+
+  it.each<[string, boolean, SessionStep | "unmount"]>([
+    ["RPC endpoint switch", true, rpcSwitch],
+    ["rebuilt signer", true, { wallet: { signer: { address: account } } }],
+    ["trade page left", true, "unmount"],
+    ["another account", false, { wallet: { account: otherAccount }, live: { address: otherAccount } }],
+    ["another app network", false, { network: AVALANCHE }],
+  ])(
+    "requests the Classic delayed change after %s before the first receipt only for the same wallet: %s",
+    async (_, isSent, step) => {
+      boundary.orderChangeConfig = {
+        delay: 60n,
+        maxOraclePriceAge: 300n,
+        pausedCancelOrderTypes: [],
+        pausedUpdateOrderTypes: [],
+      };
+      boundary.connectorClient.mockResolvedValue(connectorClient);
+      const close = {
+        orderPayload: { orderType: OrderType.MarketDecrease },
+      } as unknown as BatchOrderTxnParams["createOrderParams"][number];
+      const params = {
+        createOrderParams: [close],
+        updateOrderParams: [],
+        cancelOrderParams: [{ orderKey, orderType: OrderType.LimitIncrease }],
+      };
+      const receipt = Promise.withResolvers<{ status: string }>();
+      const transport = vi.fn();
+      boundary.send
+        .mockResolvedValueOnce({ wait: () => receipt.promise })
+        .mockImplementationOnce(async ({ validateSubmission }) => {
+          validateSubmission();
+          transport();
+          return { wait: async () => ({ status: "success" }) };
+        });
+      const view = renderHookProbe(useEvmOrderTxnSender, undefined);
+      await view.result.current.sendOrderTxn({ ...request, orderBatch: { ...orderBatch, evmTxnParams: params } });
+
+      if (step === "unmount") {
+        view.unmount();
+      } else {
+        boundary.wallet.mockReturnValue({ ...connected, ...step.wallet });
+        boundary.liveAccount.mockReturnValue({ ...liveAccount, ...step.live });
+        boundary.network.mockReturnValue(step.network ?? ARBITRUM);
+        boundary.rpc.mockReturnValue({ provider: step.provider ?? provider });
+        view.rerender();
+      }
+      receipt.resolve({ status: "success" });
+      await vi.waitFor(() => expect(transport.mock.calls.length + boundary.retryToast.mock.calls.length).toBe(1));
+
+      expect(transport).toHaveBeenCalledTimes(isSent ? 1 : 0);
+      expect(boundary.retryToast).toHaveBeenCalledTimes(isSent ? 0 : 1);
+    }
+  );
 
   it.each([
     ["RPC endpoint switch", true],
