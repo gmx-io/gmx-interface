@@ -19,9 +19,11 @@ function createPreloadErrorEvent(error = new Error("Unable to preload module")) 
 describe("registerPreloadErrorRecovery", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    window.__refetchBrokenAssets = vi.fn().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
+    delete window.__refetchBrokenAssets;
     document.querySelectorAll('meta[name="gmx-pwa-build-id"]').forEach((element) => element.remove());
     window.history.replaceState({}, "", "/");
   });
@@ -69,6 +71,7 @@ describe("registerPreloadErrorRecovery", () => {
     expect(reportError.mock.calls[1][0].message).toContain("reload already attempted");
     expect(repeatedEvent.defaultPrevented).toBe(false);
     expect(reloadPage).not.toHaveBeenCalled();
+    expect(window.__refetchBrokenAssets).toHaveBeenCalledTimes(1);
     secondUnregister();
   });
 
@@ -97,6 +100,7 @@ describe("registerPreloadErrorRecovery", () => {
     expect(event.defaultPrevented).toBe(false);
     expect(reportError.mock.calls[0][0].message).toContain("offline");
     expect(reloadPage).not.toHaveBeenCalled();
+    expect(window.__refetchBrokenAssets).not.toHaveBeenCalled();
     unregister();
   });
 
@@ -117,6 +121,7 @@ describe("registerPreloadErrorRecovery", () => {
       expect(event.defaultPrevented).toBe(false);
       expect(reportError.mock.calls[0][0].message).toContain("session storage unavailable");
       expect(reloadPage).not.toHaveBeenCalled();
+      expect(window.__refetchBrokenAssets).toHaveBeenCalledTimes(1);
       unregister();
     } finally {
       sessionStorageSpy.mockRestore();

@@ -98,6 +98,8 @@ export function registerPreloadErrorRecovery(options: PreloadErrorRecoveryOption
 
     if (!storage) {
       reportError(getRecoveryFailure(error, "session storage unavailable"));
+      // No automatic reload here, but a browser reload must not read the broken file from the cache again
+      void window.__refetchBrokenAssets?.();
       return;
     }
 
@@ -106,6 +108,7 @@ export function registerPreloadErrorRecovery(options: PreloadErrorRecoveryOption
       reportError(
         getRecoveryFailure(error, storeResult === "already-recovered" ? "reload already attempted" : "storage error")
       );
+      void window.__refetchBrokenAssets?.();
       return;
     }
 
