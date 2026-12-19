@@ -62,6 +62,7 @@ vi.mock("lib/rpc", () => ({ useJsonRpcProvider: boundary.rpc }));
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
   selectChainId: () => ARBITRUM,
   selectAccount: () => boundary.wallet()?.account,
+  selectGasPrice: () => FEE_GAS_PRICE,
 }));
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -82,6 +83,7 @@ vi.mock("domain/synthetics/orders/useOrderTxnCallbacks", () => ({
 }));
 vi.mock("domain/synthetics/orders/sendBatchOrderTxn", () => ({ sendBatchOrderTxn: boundary.send }));
 
+const FEE_GAS_PRICE = 10n ** 10n;
 const account = "0x0000000000000000000000000000000000000001";
 const signer = { address: account };
 const provider = { network: ARBITRUM };
@@ -822,6 +824,10 @@ describe("order transaction dispatch", () => {
       await sender.sendOrderTxn({ ...request, orderBatch: { ...orderBatch, evmTxnParams: params } });
       await new Promise((resolve) => setTimeout(resolve, 0));
 
+      // the delayed part goes out later, at most at the price its fees were estimated with TRD-362
+      expect(boundary.send.mock.calls.map(([p]) => p.maxGasPrice)).toEqual(
+        firstStatus === "success" ? [undefined, FEE_GAS_PRICE] : [undefined]
+      );
       expect(boundary.send.mock.calls.map(([p]) => p.batchParams)).toEqual([
         { createOrderParams: [close], updateOrderParams: [], cancelOrderParams: [] },
         ...(firstStatus === "success"

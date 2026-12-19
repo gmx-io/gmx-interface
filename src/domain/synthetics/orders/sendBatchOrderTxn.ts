@@ -13,7 +13,7 @@ import { TokensData } from "domain/tokens";
 import { checkTokenPermitsBeforeSend, getWalletTxnTokenPermits } from "domain/tokens/checkTokenPermitsBeforeSend";
 import { type ErrorLike, extendError, parseError, TxErrorType } from "lib/errors";
 import { isTransactionCancelledError } from "lib/errors/transactionCancelledError";
-import { getGasPrice } from "lib/gas/gasPrice";
+import { capGasPriceData, getGasPrice } from "lib/gas/gasPrice";
 import { getProvider } from "lib/rpc";
 import { sendExpressTransaction } from "lib/transactions/sendExpressTransaction";
 import { assertNoPendingWalletBatch, type WalletCall, type WalletCallsBatch } from "lib/transactions/sendWalletCalls";
@@ -71,6 +71,7 @@ export async function sendBatchOrderTxn({
   walletCallsBatch,
   batchFlow,
   validateSubmission,
+  maxGasPrice,
 }: {
   chainId: ContractsChainId;
   signer: WalletSigner;
@@ -85,6 +86,8 @@ export async function sendBatchOrderTxn({
   walletCallsBatch?: WalletCallsBatch;
   batchFlow?: string;
   validateSubmission?: (internalWalletChainId?: number) => void;
+  /** A wallet send's gas price stays at most this: its execution fees were estimated with it */
+  maxGasPrice?: bigint;
 }) {
   const encodedBatchParams = encodeJitBatchOrderMetadata(batchParams, simulationParams);
   const eventBuilder = new TxnEventBuilder<BatchOrderTxnCtx>({
@@ -218,9 +221,18 @@ export async function sendBatchOrderTxn({
       tokenPermits: walletTokenPermits,
     });
 
+    const gasPriceData =
+      maxGasPrice === undefined
+        ? undefined
+        : capGasPriceData(
+            await getGasPrice(getProvider(undefined, chainId), chainId).catch(() => ({ gasPrice: maxGasPrice })),
+            maxGasPrice
+          );
+
     return sendWalletTransaction({
       chainId,
       signer,
+      gasPriceData,
       to: getBatchOrderWalletRouterAddress(chainId, encodedBatchParams),
       callData,
       value,
