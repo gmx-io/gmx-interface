@@ -283,8 +283,9 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
                 makeOrderTxnCallback({ keepOtherToasts: true }),
                 await getConnectorClient(owner.config, { chainId }),
                 validateDelayedSubmission,
-                // sent later, at a price that can be higher: its fees would no longer cover the contract's minimum
-                feeGasPrice
+                // sent later, at a price that can be higher: an edit's fee would no longer cover the contract's
+                // minimum. A cancel request isn't checked against the gas price
+                delayedChangesBatchParams.updateOrderParams.length ? feeGasPrice : undefined
               );
               if ((await delayedResult.wait()).status === "success") return;
             } catch (error) {
