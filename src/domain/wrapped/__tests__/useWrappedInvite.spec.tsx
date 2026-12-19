@@ -14,7 +14,8 @@ import sample from "./wrappedSample.json";
 
 type Wallet = { networkId: NetworkId; evm?: string; solana?: string; isRestoring?: boolean };
 type Status = "connected" | "connecting" | "disconnected" | "reconnecting";
-type Session = { isPrivyReady: boolean; isWalletsReady: boolean; wallets: number; status: Status };
+// wallets: the ones Privy lists, which it hands to wagmi as connectors
+type Session = { wallets: number; status: Status };
 
 const wallet = vi.hoisted(() => ({}) as { current: Wallet });
 vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: 42161, networkId: wallet.current.networkId }) }));
@@ -22,23 +23,27 @@ vi.mock("lib/wallets/useWallet", () => ({ default: () => ({ account: wallet.curr
 vi.mock("lib/wallets/useIsWalletInitializing", () => ({
   useIsWalletInitializing: () => Boolean(wallet.current.isRestoring),
 }));
-// what Privy and wagmi report while a wallet that already approved the site is connected on load
-const session = vi.hoisted(() => ({
-  current: {} as Session,
-  listeners: new Set<(status: Status, prevStatus: Status) => void>(),
-}));
-vi.mock("@privy-io/react-auth", () => ({
-  usePrivy: () => ({ ready: session.current.isPrivyReady }),
-  useWallets: () => ({ ready: session.current.isWalletsReady, wallets: Array(session.current.wallets).fill({}) }),
-}));
-vi.mock("wagmi", () => ({
-  useConfig: () => ({
-    subscribe: (_selector: unknown, listener: (status: Status, prevStatus: Status) => void) => {
-      session.listeners.add(listener);
-      return () => session.listeners.delete(listener);
+// what wagmi reports while Privy connects a wallet that already approved the site on load
+const session = vi.hoisted(() => {
+  const listeners = new Set<(status: Status, prevStatus: Status) => void>();
+  const value = { current: {} as Session, listeners, config: {} };
+  value.config = {
+    state: {
+      get status() {
+        return value.current.status;
+      },
     },
-  }),
-}));
+    get connectors() {
+      return Array(value.current.wallets).fill({});
+    },
+    subscribe: (_selector: unknown, listener: (status: Status, prevStatus: Status) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return value;
+});
+vi.mock("wagmi", () => ({ useConfig: () => session.config }));
 vi.mock("lib/wallets/solanaWalletSession", () => ({
   useSolanaWalletSession: () => ({
     address: wallet.current.solana,
@@ -107,7 +112,7 @@ beforeEach(() => {
   requests = [];
   seen = [];
   shown = [];
-  session.current = { isPrivyReady: true, isWalletsReady: true, wallets: 0, status: "disconnected" };
+  session.current = { wallets: 0, status: "disconnected" };
   session.listeners.clear();
   vi.stubGlobal("fetch", (url: string) =>
     Promise.resolve(
@@ -132,6 +137,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  stopAnnouncing();
 });
 
 it("asks for a wallet's cards after the first load, remembers that it has them and doesn't ask again", async () => {
@@ -199,11 +205,32 @@ async function loadFresh() {
   return (await import("../useWrappedInvite")).useWrappedInvite;
 }
 
-// an extension wallet: the accounts that already approved the site, or no answer at all
-function inject(accounts: string[] | "no answer") {
-  vi.stubGlobal("ethereum", {
-    request: () => (accounts === "no answer" ? new Promise(() => undefined) : Promise.resolve(accounts)),
-  });
+type Accounts = string[] | "no answer" | "error";
+let stopAnnouncing = () => undefined as void;
+
+// an extension wallet: the accounts that already approved the site, no answer at all, or an error
+function provider(accounts: Accounts, answerMs?: number) {
+  return {
+    request: () => {
+      if (accounts === "no answer") return new Promise(() => undefined);
+      if (accounts === "error") return Promise.reject(new Error("Unexpected error"));
+      return answerMs
+        ? new Promise((resolve) => setTimeout(() => resolve(accounts), answerMs))
+        : Promise.resolve(accounts);
+    },
+  };
+}
+
+// a second wallet, which only announces itself through EIP-6963
+function announce(accounts: string[]) {
+  const handleRequest = () =>
+    window.dispatchEvent(
+      new CustomEvent("eip6963:announceProvider", {
+        detail: { info: { name: "Second", rdns: "io.second" }, provider: provider(accounts) },
+      })
+    );
+  window.addEventListener("eip6963:requestProvider", handleRequest);
+  stopAnnouncing = () => window.removeEventListener("eip6963:requestProvider", handleRequest);
 }
 
 async function play(steps: Step[], view: { rerender: () => void }) {
@@ -220,12 +247,21 @@ async function play(steps: Step[], view: { rerender: () => void }) {
   }
 }
 
-const LOADING = { isPrivyReady: false, isWalletsReady: false, wallets: 0, status: "disconnected" } as const;
-const WALLET_LISTED: Step[] = [{ session: { isPrivyReady: true } }, { session: { isWalletsReady: true, wallets: 1 } }];
+const LOADING = { wallets: 0, status: "disconnected" } as const;
+const WALLET_LISTED: Step[] = [{}, { session: { wallets: 1 } }];
+const CONNECT_NO_TRADES: Step[] = [
+  ...WALLET_LISTED,
+  { session: { status: "connecting" } },
+  { session: { status: "connected" }, wallet: { networkId: ARBITRUM, evm: NO_TRADES } },
+];
+const DISCONNECT: Step = { session: { status: "disconnected" }, wallet: { networkId: ARBITRUM } };
 
 it.each<{
   name: string;
-  accounts?: string[] | "no answer";
+  accounts?: Accounts;
+  answerMs?: number;
+  announced?: string[];
+  start?: Partial<Session>;
   wallet?: Wallet;
   steps: Step[];
   states: string[];
@@ -245,21 +281,49 @@ it.each<{
     shownStates: [false, true],
   },
   {
+    name: "an extension that fails",
+    accounts: "error",
+    steps: [{ ms: 100 }],
+    states: ["pending", "shown"],
+    shownStates: [false, true],
+  },
+  {
     // the first step's rerender runs the effect React left pending when the flag answered
     name: "an extension that doesn't answer",
     accounts: "no answer",
-    steps: [{ ms: 100 }, { ms: 900 }, { ms: 200 }],
+    steps: [{ ms: 100 }, { ms: 3_000 }],
     states: ["pending", "shown"],
     shownStates: [false, true],
   },
   {
     name: "an approved wallet without cards",
     accounts: [NO_TRADES],
-    steps: [
-      ...WALLET_LISTED,
-      { session: { status: "connecting" } },
-      { session: { status: "connected" }, wallet: { networkId: ARBITRUM, evm: NO_TRADES } },
-    ],
+    steps: CONNECT_NO_TRADES,
+    states: ["pending", "hidden"],
+    shownStates: [false],
+  },
+  {
+    name: "an approved wallet without cards that answers in 2 s",
+    accounts: [NO_TRADES],
+    answerMs: 2_000,
+    steps: CONNECT_NO_TRADES,
+    states: ["pending", "hidden"],
+    shownStates: [false],
+  },
+  {
+    name: "an approved wallet without cards next to a window.ethereum that doesn't answer",
+    accounts: "no answer",
+    announced: [NO_TRADES],
+    // Privy connects the wallet after the 3 s limit
+    steps: [{ ms: 2_000 }, ...CONNECT_NO_TRADES],
+    states: ["pending", "hidden"],
+    shownStates: [false],
+  },
+  {
+    // right after a browser start Privy lists no wallet at first and reconnects with no connectors
+    name: "an approved wallet without cards Privy lists late",
+    accounts: [NO_TRADES],
+    steps: [{ session: { status: "connecting" } }, { session: { status: "disconnected" } }, ...CONNECT_NO_TRADES],
     states: ["pending", "hidden"],
     shownStates: [false],
   },
@@ -285,10 +349,31 @@ it.each<{
     name: "an approved wallet that fails to reconnect",
     accounts: [TRADER],
     steps: [
-      { session: { isPrivyReady: true, isWalletsReady: true, wallets: 1 } },
+      { session: { wallets: 1 } },
       { session: { status: "reconnecting" } },
       { session: { status: "disconnected" } },
     ],
+    states: ["pending", "shown"],
+    shownStates: [false, true],
+  },
+  {
+    name: "a restored session with cards disconnected",
+    accounts: [TRADER],
+    wallet: { networkId: ARBITRUM, isRestoring: true },
+    steps: [
+      { session: { wallets: 1, status: "reconnecting" } },
+      { session: { status: "connected" }, wallet: { networkId: ARBITRUM, evm: TRADER }, ms: 2_500 },
+      DISCONNECT,
+    ],
+    states: ["pending", "shown"],
+    shownStates: [false, true],
+  },
+  {
+    name: "a session restored before the menu mounted, disconnected",
+    accounts: [TRADER],
+    start: { wallets: 1, status: "connected" },
+    wallet: { networkId: ARBITRUM, evm: TRADER },
+    steps: [{ ms: 2_500 }, DISCONNECT],
     states: ["pending", "shown"],
     shownStates: [false, true],
   },
@@ -308,9 +393,10 @@ it.each<{
     shownStates: [false, true],
   },
 ])("ECO-101: $name while Privy loads: $states, the menu shows once at most", async (row) => {
-  session.current = { ...LOADING };
+  session.current = { ...LOADING, ...row.start };
   wallet.current = row.wallet ?? { networkId: ARBITRUM };
-  if (row.accounts) inject(row.accounts);
+  if (row.accounts) vi.stubGlobal("ethereum", provider(row.accounts, row.answerMs));
+  if (row.announced) announce(row.announced);
   const view = mount(await loadFresh());
   await play(row.steps, view);
   expect({ seen, shown }).toEqual({ seen: row.states, shown: row.shownStates });
@@ -319,7 +405,7 @@ it.each<{
 it("ECO-101: a menu mounted later keeps the first mount's 10 s wait and doesn't wait once it's over", async () => {
   session.current = { ...LOADING };
   wallet.current = { networkId: ARBITRUM };
-  inject([TRADER]);
+  vi.stubGlobal("ethereum", provider([TRADER]));
   const useInvite = await loadFresh();
   mount(useInvite).unmount();
   await wait(8_000);

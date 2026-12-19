@@ -1,10 +1,12 @@
-import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useEffect, useState } from "react";
 import { useConfig } from "wagmi";
 
+import { getAnnouncedProviders } from "./announceInjectedProviders";
+
 type InjectedProvider = { request?: (args: { method: string }) => Promise<unknown> };
 
-const INJECTED_ACCOUNTS_TIMEOUT_MS = 1_000;
+// right after the browser starts MetaMask takes a few seconds to answer
+const INJECTED_ACCOUNTS_TIMEOUT_MS = 3_000;
 // Privy may fail to load or never try: past this, a wallet that hasn't connected is not waited for
 const AUTO_CONNECT_MAX_WAIT_MS = 10_000;
 // shared by the whole page, so a menu mounted later neither asks the wallet again nor starts its own wait
@@ -13,21 +15,31 @@ let hasInjectedAccount: boolean | undefined;
 let autoConnectDeadline: number | undefined;
 let isAutoConnectOver = false;
 
-// eth_accounts never prompts: it lists the accounts that already approved the site, and those Privy connects on load
-function checkInjectedAccount(): Promise<boolean> {
-  const provider: InjectedProvider | undefined = window.ethereum;
-
-  if (!provider?.request) {
-    return Promise.resolve(false);
+async function hasApprovedAccount(provider: InjectedProvider): Promise<boolean> {
+  try {
+    const accounts = await provider.request?.({ method: "eth_accounts" });
+    return Array.isArray(accounts) && accounts.length > 0;
+  } catch {
+    return false;
   }
+}
 
-  const accounts = provider.request({ method: "eth_accounts" }).then(
-    (result) => Array.isArray(result) && result.length > 0,
-    () => false
-  );
-  const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), INJECTED_ACCOUNTS_TIMEOUT_MS));
+// eth_accounts never prompts: it lists the accounts that already approved the site, and those Privy connects on load.
+// With two wallets installed only one of them is window.ethereum, so every announced one is asked too
+function checkInjectedAccount(): Promise<boolean> {
+  const providers = new Set<InjectedProvider | undefined>([
+    window.ethereum,
+    ...getAnnouncedProviders().map(({ provider }) => provider),
+  ]);
+  const answers = Array.from(providers)
+    .filter((provider): provider is InjectedProvider => Boolean(provider?.request))
+    .map(hasApprovedAccount);
 
-  return Promise.race([accounts, timeout]);
+  return new Promise((resolve) => {
+    setTimeout(() => resolve(false), INJECTED_ACCOUNTS_TIMEOUT_MS);
+    answers.forEach((answer) => void answer.then((hasAccount) => hasAccount && resolve(true)));
+    void Promise.all(answers).then((results) => resolve(results.includes(true)));
+  });
 }
 
 /**
@@ -36,8 +48,6 @@ function checkInjectedAccount(): Promise<boolean> {
  */
 export function useIsWalletAutoConnecting(isNeeded: boolean): boolean {
   const config = useConfig();
-  const { ready: isPrivyReady } = usePrivy();
-  const { ready: isWalletsReady, wallets } = useWallets();
   const [hasAccount, setHasAccount] = useState(hasInjectedAccount);
   const [isOver, setIsOver] = useState(isAutoConnectOver);
 
@@ -62,15 +72,20 @@ export function useIsWalletAutoConnecting(isNeeded: boolean): boolean {
       isAutoConnectOver = true;
       setIsOver(true);
     };
+    if (config.state.status === "connected") {
+      finish();
+      return;
+    }
     if (autoConnectDeadline === undefined) {
       autoConnectDeadline = Date.now() + AUTO_CONNECT_MAX_WAIT_MS;
     }
     const timer = setTimeout(finish, autoConnectDeadline - Date.now());
-    // Privy keeps listing a wallet disconnected on purpose, so the end of the first attempt counts, not its result
+    // Privy reconnects with no connectors until it lists a wallet, and keeps listing one disconnected on purpose,
+    // so the end of the first attempt with connectors counts, not its result
     const unsubscribe = config.subscribe(
       (state) => state.status,
       (status, prevStatus) => {
-        if (prevStatus === "connecting" || prevStatus === "reconnecting") finish();
+        if ((prevStatus === "connecting" || prevStatus === "reconnecting") && config.connectors.length > 0) finish();
       }
     );
 
@@ -80,10 +95,6 @@ export function useIsWalletAutoConnecting(isNeeded: boolean): boolean {
     };
   }, [config, isOver]);
 
-  if (!isNeeded || hasAccount === false) {
-    return false;
-  }
-
-  // undefined: the wallet hasn't answered yet, which takes a few milliseconds
-  return hasAccount === undefined || (!isOver && (!isPrivyReady || !isWalletsReady || wallets.length > 0));
+  // undefined: the wallets haven't answered yet
+  return isNeeded && !isOver && hasAccount !== false;
 }
