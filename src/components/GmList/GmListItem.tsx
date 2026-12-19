@@ -32,7 +32,7 @@ import { useDaysConsideredInMarketsApr } from "domain/synthetics/markets/useDays
 import { PerformanceData } from "domain/synthetics/markets/usePerformanceAnnualized";
 import { PerformanceSnapshot, PerformanceSnapshotsData } from "domain/synthetics/markets/usePerformanceSnapshots";
 import { getIsPoolClosed, getIsPoolTokenPriceInvalid } from "domain/synthetics/markets/utils";
-import { convertToUsd, getTokenData } from "domain/synthetics/tokens";
+import { getTokenData } from "domain/synthetics/tokens";
 import { useUsdgLaunchBoost } from "domain/synthetics/usdgLaunchBoost/useUsdgLaunchBoost";
 import { getDirectDepositAccess } from "domain/synthetics/whitelists/utils";
 import { ProgressiveTokenData } from "domain/tokens";
@@ -41,7 +41,6 @@ import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { usePoolsIsMobilePage } from "pages/Pools/usePoolsIsMobilePage";
 import { getNormalizedTokenSymbol } from "sdk/configs/tokens";
 
-import { AmountWithUsdHuman } from "components/AmountWithUsd/AmountWithUsd";
 import { AprInfo } from "components/AprInfo/AprInfo";
 import Button from "components/Button/Button";
 import FavoriteStar from "components/FavoriteStar/FavoriteStar";
@@ -58,6 +57,7 @@ import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 import { FeeApyLabel } from "./FeeApyLabel";
 import { GmTokensBalanceInfo } from "./GmTokensTotalBalanceInfo";
 import { PerformanceLabel } from "./PerformanceLabel";
+import { PoolTvl } from "./PoolTvl";
 import { LaunchBoostBadge, WhitelistOnlyBadge } from "./UsdgPoolBadges";
 
 const tokenAddressStyle = { fontSize: 5 };
@@ -154,8 +154,6 @@ export function GmListItem({
     return null;
   }
 
-  const totalSupply = token?.totalSupply;
-  const totalSupplyUsd = convertToUsd(totalSupply, token?.decimals, token?.prices?.minPrice);
   const tokenIconName = marketOrGlv?.isSpotOnly
     ? getNormalizedTokenSymbol(longToken.symbol) + getNormalizedTokenSymbol(shortToken.symbol)
     : getNormalizedTokenSymbol(indexToken.symbol);
@@ -227,18 +225,7 @@ export function GmListItem({
         </div>
 
         <div className="flex flex-col gap-10 border-t border-slate-600 pt-8">
-          <SyntheticsInfoRow
-            label={<Trans>TVL (supply)</Trans>}
-            value={
-              <AmountWithUsdHuman
-                amount={totalSupply}
-                decimals={token.decimals}
-                usd={totalSupplyUsd}
-                symbol={token.symbol}
-                usdOnTop
-              />
-            }
-          />
+          <SyntheticsInfoRow label={<Trans>TVL (supply)</Trans>} value={<PoolTvl token={token} />} />
           <SyntheticsInfoRow
             label={<Trans>Balance</Trans>}
             value={
@@ -358,18 +345,7 @@ export function GmListItem({
         {showDebugValues && <span style={tokenAddressStyle}>{marketOrGlvTokenAddress}</span>}
       </TableTdActionable>
       <TableTdActionable>
-        {totalSupplyUsd ? (
-          <AmountWithUsdHuman
-            multiline
-            amount={totalSupply}
-            decimals={token.decimals}
-            usd={totalSupplyUsd}
-            symbol={token.symbol}
-            usdOnTop
-          />
-        ) : (
-          <Skeleton width={60} count={1} baseColor="#B4BBFF1A" highlightColor="#B4BBFF1A" />
-        )}
+        <PoolTvl token={token} multiline />
       </TableTdActionable>
       <TableTdActionable>
         <GmTokensBalanceInfo
