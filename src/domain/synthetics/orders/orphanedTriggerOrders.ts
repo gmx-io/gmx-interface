@@ -8,13 +8,9 @@ import { abis } from "sdk/abis";
 import type { ContractsChainId } from "sdk/configs/chains";
 import { getOrderKeys, isOrderForPosition, isTriggerDecreaseOrderType } from "sdk/utils/orders";
 import type { OrderInfo, OrdersInfoData, PositionOrderInfo } from "sdk/utils/orders/types";
+import { getPositionKey } from "sdk/utils/positions";
 
-import {
-  canOpenPosition,
-  getEntryCollateralAddress,
-  getEntryPositionKey,
-  isEntryOrderForPosition,
-} from "./entryOrders";
+import { canOpenPosition, getEntryCollateralAddress, isEntryOrderForPosition } from "./entryOrders";
 
 type OrphanedTriggerOrders = {
   account: string;
@@ -37,17 +33,29 @@ export function getTriggerOrdersOrphanedByCancel({
   ordersInfoData: OrdersInfoData;
 }): OrphanedTriggerOrders[] {
   const cancelledKeys = new Set(cancelledOrders.map((order) => order.key));
-  const remainingOrders = Object.values(ordersInfoData).filter((order) => !cancelledKeys.has(order.key));
+
+  return getTriggerOrdersInSlots({
+    slots: cancelledOrders.filter(canOpenPosition).map((order) => getEntryPositionSlot(order as PositionOrderInfo)),
+    remainingOrders: Object.values(ordersInfoData).filter((order) => !cancelledKeys.has(order.key)),
+  });
+}
+
+export type PositionSlot = Pick<OrphanedTriggerOrders, "account" | "marketAddress" | "collateralAddress" | "isLong">;
+
+export function getEntryPositionSlot(order: PositionOrderInfo): PositionSlot {
+  return {
+    account: order.account,
+    marketAddress: order.marketAddress,
+    collateralAddress: getEntryCollateralAddress(order),
+    isLong: order.isLong,
+  };
+}
+
+function getTriggerOrdersInSlots({ slots, remainingOrders }: { slots: PositionSlot[]; remainingOrders: OrderInfo[] }) {
   const orphanedByPosition = new Map<string, OrphanedTriggerOrders>();
 
-  for (const cancelledOrder of cancelledOrders) {
-    if (!canOpenPosition(cancelledOrder)) {
-      continue;
-    }
-
-    const { account, marketAddress, isLong } = cancelledOrder as PositionOrderInfo;
-    const collateralAddress = getEntryCollateralAddress(cancelledOrder as PositionOrderInfo);
-    const positionKey = getEntryPositionKey(cancelledOrder as PositionOrderInfo);
+  for (const slot of slots) {
+    const positionKey = getPositionKey(slot.account, slot.marketAddress, slot.collateralAddress, slot.isLong);
 
     if (orphanedByPosition.has(positionKey)) {
       continue;
@@ -62,14 +70,7 @@ export function getTriggerOrdersOrphanedByCancel({
         .filter((order) => isEntryOrderForPosition(order, positionKey))
         .flatMap(getOrderKeys);
 
-      orphanedByPosition.set(positionKey, {
-        account,
-        marketAddress,
-        collateralAddress,
-        isLong,
-        orders,
-        entryOrderKeys,
-      });
+      orphanedByPosition.set(positionKey, { ...slot, orders, entryOrderKeys });
     }
   }
 
@@ -97,8 +98,47 @@ export async function fetchOrphanedTriggerOrdersToCancel({
     return [];
   }
 
+  return (
+    (await filterOrphanedOnChain({
+      chainId,
+      account: orphanedTriggerOrders[0].account,
+      orphanedTriggerOrders,
+      ordersInfoData,
+    })) ?? []
+  );
+}
+
+// The TP/SL of the account's slot that the chain leaves without a position and an entry; undefined while that is not
+// known. The chain is read even when the list shows no TP/SL there: the list leaves out orders of a market it can't show
+export async function fetchOrphanedTriggerOrdersInSlot({
+  chainId,
+  slot,
+  ordersInfoData,
+}: {
+  chainId: ContractsChainId;
+  slot: PositionSlot;
+  ordersInfoData: OrdersInfoData;
+}): Promise<OrderInfo[] | undefined> {
+  return filterOrphanedOnChain({
+    chainId,
+    account: slot.account,
+    orphanedTriggerOrders: getTriggerOrdersInSlots({ slots: [slot], remainingOrders: Object.values(ordersInfoData) }),
+    ordersInfoData,
+  });
+}
+
+async function filterOrphanedOnChain({
+  chainId,
+  account,
+  orphanedTriggerOrders,
+  ordersInfoData,
+}: {
+  chainId: ContractsChainId;
   // the orders list holds the orders of one account
-  const { account } = orphanedTriggerOrders[0];
+  account: string;
+  orphanedTriggerOrders: OrphanedTriggerOrders[];
+  ordersInfoData: OrdersInfoData;
+}): Promise<OrderInfo[] | undefined> {
   const dataStoreAddress = getContract(chainId, "DataStore") as Address;
 
   let chainOrderKeys: readonly string[];
@@ -117,13 +157,13 @@ export async function fetchOrphanedTriggerOrdersToCancel({
       ),
     });
   } catch {
-    return [];
+    return undefined;
   }
 
   const listedOrderKeys = new Set(Object.values(ordersInfoData).flatMap(getOrderKeys));
 
   if (chainOrderKeys.some((key) => !listedOrderKeys.has(key))) {
-    return [];
+    return undefined;
   }
 
   const openOrderKeys = new Set(chainOrderKeys);

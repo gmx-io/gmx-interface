@@ -9,6 +9,11 @@ import {
 } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { selectOrdersInfoData } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
+  selectOrderChangeConfig,
+  selectLoadingOrderKeys,
+  selectPendingOrderChanges,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
+import {
   makeSelectOrderEditorPositionOrderError,
   selectOrderEditorSetTriggerPriceInputValue,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
@@ -19,6 +24,8 @@ import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { numberToBigint } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
+import { PendingOrderChangeKind } from "sdk/utils/orderChanges/types";
+import { getIsOrderChangePaused } from "sdk/utils/orderChanges/utils";
 import { getOrderKeys } from "sdk/utils/orders";
 import { PositionOrderInfo } from "sdk/utils/orders/types";
 
@@ -44,6 +51,9 @@ export function DynamicLines({
   const setTriggerPriceInputValue = useSelector(selectOrderEditorSetTriggerPriceInputValue);
   const ordersInfoData = useSelector(selectOrdersInfoData);
   const { pendingOrdersUpdates } = useSyntheticsEvents();
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
   const hasOutdatedUi = useHasOutdatedUi();
 
   const onCancelOrder = useCallback(
@@ -107,18 +117,26 @@ export function DynamicLines({
     [ordersInfoData, setEditingOrderState, setTriggerPriceInputValue]
   );
 
-  return lines.map(({ updatedAtTime: _, ...line }) => (
-    <DynamicLine
-      {...line}
-      key={line.id}
-      onEdit={onEditOrder}
-      onCancel={onCancelOrder}
-      getError={getError}
-      tvWidgetRef={tvWidgetRef}
-      isMobile={isMobile}
-      bodyFontSizePt={bodyFontSizePt}
-      isEdited={editingOrderState?.orderKey === line.id}
-      isPending={(isSubmitting && editingOrderState?.orderKey === line.id) || line.id in pendingOrdersUpdates}
-    />
-  ));
+  return lines.map(({ updatedAtTime: _, ...line }) => {
+    const hasPendingChange = line.id in pendingOrderChanges || loadingOrderKeys.has(line.id);
+    const isPaused = (kind: PendingOrderChangeKind.Cancel | PendingOrderChangeKind.Update) =>
+      getIsOrderChangePaused({ config: orderChangeConfig, orderType: line.orderType, kind });
+
+    return (
+      <DynamicLine
+        {...line}
+        key={line.id}
+        isEditable={line.isEditable && !hasPendingChange && !isPaused(PendingOrderChangeKind.Update)}
+        isCancellable={!hasPendingChange && !isPaused(PendingOrderChangeKind.Cancel)}
+        onEdit={onEditOrder}
+        onCancel={onCancelOrder}
+        getError={getError}
+        tvWidgetRef={tvWidgetRef}
+        isMobile={isMobile}
+        bodyFontSizePt={bodyFontSizePt}
+        isEdited={editingOrderState?.orderKey === line.id}
+        isPending={(isSubmitting && editingOrderState?.orderKey === line.id) || line.id in pendingOrdersUpdates}
+      />
+    );
+  });
 }

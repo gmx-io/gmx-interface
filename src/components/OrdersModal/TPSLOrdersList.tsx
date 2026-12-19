@@ -9,6 +9,7 @@ import {
   useUiFeeFactor,
   useUserReferralInfo,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { useOrderChangeUiState } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useEditingOrderState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { useCancelOrder } from "context/SyntheticsStateContext/hooks/orderHooks";
 import {
@@ -40,6 +41,12 @@ import Button from "components/Button/Button";
 import { DecreaseReceiveOutputDisplay } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
+import {
+  DisabledReasonTooltip,
+  FinishOrderChangeButton,
+  OrderChangeBadge,
+  OrderChangeDescription,
+} from "components/OrderChangeStatus/OrderChangeStatus";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableTd, TableTr } from "components/Table/Table";
 
@@ -379,6 +386,8 @@ function useTPSLOrderViewModel({
     cancelOrder();
   }, [cancelOrder]);
 
+  const orderChange = useOrderChangeUiState(order);
+
   return {
     orderType,
     triggerPriceDisplay,
@@ -389,6 +398,7 @@ function useTPSLOrderViewModel({
     handleCancel,
     isCancelling,
     isEditable,
+    orderChange,
   };
 }
 
@@ -413,6 +423,7 @@ function TPSLOrderCard({
     handleCancel,
     isCancelling,
     isEditable,
+    orderChange,
   } = useTPSLOrderViewModel({ order, position, marketDecimals, onEdit });
 
   return (
@@ -460,21 +471,43 @@ function TPSLOrderCard({
         </div>
       )}
 
+      {orderChange.description ? (
+        <OrderChangeDescription state={orderChange} />
+      ) : (
+        !orderChange.isLoading &&
+        (orderChange.editDisabledReason || orderChange.cancelDisabledReason) && (
+          <div className="text-12 text-typography-secondary">
+            {orderChange.editDisabledReason ?? orderChange.cancelDisabledReason}
+          </div>
+        )
+      )}
+
       <div className="mt-4 flex gap-8">
-        {isEditable && (
-          <Button variant="secondary" className="flex-1" onClick={handleEdit}>
-            <Trans>Edit</Trans>
-          </Button>
+        {orderChange.finishLabel ? (
+          <FinishOrderChangeButton state={orderChange} variant="secondary" withTooltip={false} />
+        ) : (
+          <>
+            {isEditable && (
+              <Button
+                variant="secondary"
+                className="flex-1"
+                onClick={handleEdit}
+                disabled={Boolean(orderChange.editDisabledReason)}
+              >
+                <Trans>Edit</Trans>
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              className="hover:!text-red-300 flex-1 !bg-red-900 !text-red-400 hover:!bg-red-700/25"
+              onClick={handleCancel}
+              disabled={isCancelling || Boolean(orderChange.cancelDisabledReason)}
+            >
+              <Trans>Cancel</Trans>
+              <CloseIcon className="ml-4 size-14" />
+            </Button>
+          </>
         )}
-        <Button
-          variant="secondary"
-          className="hover:!text-red-300 flex-1 !bg-red-900 !text-red-400 hover:!bg-red-700/25"
-          onClick={handleCancel}
-          disabled={isCancelling}
-        >
-          <Trans>Cancel</Trans>
-          <CloseIcon className="ml-4 size-14" />
-        </Button>
       </div>
     </div>
   );
@@ -501,12 +534,18 @@ export function TPSLOrderRow({
     handleCancel,
     isCancelling,
     isEditable,
+    orderChange,
   } = useTPSLOrderViewModel({ order, position, marketDecimals, onEdit });
 
   return (
     <TableTr>
       <TableTd>
         <span>{orderType}</span>
+        {orderChange.label && (
+          <div className="mt-4 flex">
+            <OrderChangeBadge state={orderChange} />
+          </div>
+        )}
       </TableTd>
       <TableTd>
         <span className="numbers">{sizeDisplay}</span>
@@ -530,14 +569,34 @@ export function TPSLOrderRow({
       </TableTd>
       <TableTd>
         <div className="flex items-center justify-end gap-4">
-          {isEditable && (
-            <Button variant="ghost" className="!p-8" onClick={handleEdit}>
-              <EditIcon className="size-16" />
-            </Button>
+          {orderChange.finishLabel ? (
+            <FinishOrderChangeButton state={orderChange} variant="ghost" withTooltip />
+          ) : (
+            <>
+              {isEditable && (
+                <DisabledReasonTooltip reason={orderChange.editDisabledReason}>
+                  <Button
+                    variant="ghost"
+                    className="!p-8"
+                    onClick={handleEdit}
+                    disabled={Boolean(orderChange.editDisabledReason)}
+                  >
+                    <EditIcon className="size-16" />
+                  </Button>
+                </DisabledReasonTooltip>
+              )}
+              <DisabledReasonTooltip reason={orderChange.cancelDisabledReason}>
+                <Button
+                  variant="ghost"
+                  className="!p-8"
+                  onClick={handleCancel}
+                  disabled={isCancelling || Boolean(orderChange.cancelDisabledReason)}
+                >
+                  <CloseIcon className="size-16" />
+                </Button>
+              </DisabledReasonTooltip>
+            </>
           )}
-          <Button variant="ghost" className="!p-8" onClick={handleCancel} disabled={isCancelling}>
-            <CloseIcon className="size-16" />
-          </Button>
         </div>
       </TableTd>
     </TableTr>

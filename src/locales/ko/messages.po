@@ -1310,6 +1310,10 @@ msgstr "가용 유동성"
 msgid "Scalper"
 msgstr "스캘퍼"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel ready"
+msgstr "취소 준비됨"
+
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
 msgstr "이 계정에는 활성 추천 코드가 없습니다"
@@ -1333,6 +1337,10 @@ msgstr "STIP.b 소급 보너스"
 #: landing/src/pages/Home/LiqiuditySection/LiqiuditySection.tsx
 msgid "in liquidity"
 msgstr "규모의 유동성"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit ready"
+msgstr "수정 준비됨"
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 msgid "Turn off"
@@ -1796,6 +1804,10 @@ msgstr "각 볼트가 보유한 GM 토큰의 가치를 마켓 자산별로 보�
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Staking rewards are paused. 27% of protocol fees are accumulating in the Treasury instead, to be distributed when GMX reaches $90, subject to DAO governance. Your share is based on staking power (duration × amount staked)."
 msgstr "스테이킹 보상이 일시 중지되었습니다. 대신 프로토콜 수수료의 27%가 트레저리에 누적되며, GMX가 $90에 도달하면 DAO 거버넌스에 따라 분배될 예정입니다. 귀하의 몫은 스테이킹 파워(기간 × 스테이킹 수량)를 기준으로 합니다."
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Canceling..."
+msgstr "취소 중..."
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "GMX staked rewards"
@@ -2395,6 +2407,10 @@ msgstr "Permit 전송"
 msgid "V1 interface"
 msgstr "V1 인터페이스"
 
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Wait until the previous deposit cancel completes"
+msgstr "이전 입금 취소가 완료될 때까지 기다리세요"
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "How do I know if a code is good?"
 msgstr "유효한 코드인지 어떻게 알 수 있습니까?"
@@ -2496,6 +2512,10 @@ msgstr "보내는 사람의 계정이 Legacy 베스팅 볼트에서 제한되지
 msgid "0x"
 msgstr "0x"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr "수정은 {time}에 적용됩니다. 그 후 크기는 {requestedSize}입니다. 그때까지 주문은 전체 청산으로 체결될 수 있습니다."
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2591,6 +2611,10 @@ msgstr "TP 가격을 지정가보다 낮게 설정하십시오"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Which side did you take more often?"
 msgstr "어느 쪽을 더 자주 선택했나요?"
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finish edit failed"
+msgstr "수정 완료 실패"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Bridge transaction hash"
@@ -2711,6 +2735,10 @@ msgstr "월간 합산 수익"
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
 msgstr "향후 365일 예상 수수료: 각 풀 또는 볼트의 기본 수수료 APY를 현재 잔액에 적용한 값입니다. 인센티브는 제외됩니다. 실측치가 아닌 추정치입니다."
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 주문은 전체 포지션을 청산합니다. 그때까지 주문은 {activeSize} 크기로 체결될 수 있습니다."
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
 msgid "Canceling {ordersText}..."
@@ -2967,6 +2995,10 @@ msgstr "예상 수수료 환불"
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Telegram bot for GMX position updates"
 msgstr "GMX 포지션 업데이트를 위한 텔레그램 봇"
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Cancel TP/SL"
+msgstr "TP/SL 취소"
 
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token {0}"
@@ -3234,6 +3266,11 @@ msgstr "기본 허용 슬리피지"
 msgid "Max network fee buffer"
 msgstr "최대 네트워크 수수료 버퍼"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
+msgid "Takes effect"
+msgstr "적용 시점"
+
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Shift order cancelled"
 msgstr "시프트 주문이 취소되었습니다"
@@ -3345,6 +3382,10 @@ msgstr "<0/> 수령"
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "May take a few minutes to appear. Check back later"
 msgstr "표시되기까지 몇 분이 소요될 수 있습니다. 잠시 후 다시 확인하십시오"
+
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Requesting edit..."
+msgstr "수정 요청 중..."
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 #: src/pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer.tsx
@@ -3560,6 +3601,10 @@ msgstr "금액이 출금 한도 미만입니다. <0>{lowerLimitFormatted}</0>보
 msgid "Sparkle"
 msgstr "반짝임"
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Request edit"
+msgstr "수정 요청"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserve factor shorts"
 msgstr "숏 준비금 비율"
@@ -3670,6 +3715,10 @@ msgstr "롱 미결제약정 준비금 비율"
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
 msgstr "레이어 2"
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Your entry order was cancelled, but its TP/SL orders are still open."
+msgstr "진입 주문이 취소되었지만 해당 TP/SL 주문은 아직 열려 있습니다."
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Mobile perps trading"
@@ -3966,6 +4015,10 @@ msgstr "인센티브 제외"
 msgid "GMX Chinese Community Group"
 msgstr "GMX 중국어 커뮤니티 그룹"
 
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finish cancel failed"
+msgstr "취소 완료 실패"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buying {symbol}..."
 msgstr "{symbol} 구매 중..."
@@ -4195,6 +4248,11 @@ msgstr "가장 엄격한 입금 USD 한도"
 msgid "Liquidated as max leverage of {formattedMaxLeverage} was exceeded when accounting for fees."
 msgstr "수수료를 고려했을 때 최대 레버리지 {formattedMaxLeverage}을(를) 초과하여 청산되었습니다."
 
+#: src/domain/synthetics/orders/cancelOrdersTxn.ts
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Requesting cancel..."
+msgstr "취소 요청 중..."
+
 #: src/domain/synthetics/paxosTransit/tradeboxRoutes.ts
 msgid "Approving {0}..."
 msgstr "{0} 승인 중..."
@@ -4327,6 +4385,11 @@ msgstr "황소"
 #: src/pages/Announcements/Announcements.tsx
 msgid "Announcements"
 msgstr "공지사항"
+
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
+msgid "After {0}"
+msgstr "{0} 후"
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Existing limit order in {0} pool"
@@ -4930,6 +4993,10 @@ msgstr "실행 수수료로 제공된 네이티브 토큰이 부족합니다"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "Conversion"
 msgstr "변환"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 주문은 전체 포지션을 청산하며 트리거 가격은 {requested}입니다. 그때까지 주문은 {activeSize} 크기로 {active}에 체결될 수 있습니다."
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault is paused. Try again later."
@@ -5569,6 +5636,10 @@ msgstr "증거금 변동분"
 msgid "Net price impact / fees"
 msgstr "순 가격 영향 / 수수료"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 트리거 가격은 {requested}입니다. 그때까지 주문은 {active}에 체결될 수 있습니다."
+
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Stacked bar"
 msgstr "누적 막대"
@@ -5595,6 +5666,10 @@ msgstr "GM 풀 유동성 부족"
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
 msgid "Referral terms"
 msgstr "추천 약관"
+
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
+msgstr "최대 네트워크 수수료에는 이 수정을 적용하는 수수료가 포함되어 있습니다. 미사용 수수료는 체결 시 환불됩니다."
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "URL"
@@ -5752,6 +5827,10 @@ msgstr "{count, plural, one {{expiryDate}까지 활성, 남은 작업 #개} othe
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Force markets closed"
 msgstr "마켓 강제 마감"
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "This order type can't be changed with a delay"
+msgstr "이 주문 유형은 지연 변경을 지원하지 않습니다"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
@@ -6477,6 +6556,10 @@ msgstr "펀딩 수수료 수령 완료"
 msgid "Copy users"
 msgstr "사용자 복사"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "A change is already pending for this order"
+msgstr "이 주문에 대한 변경이 이미 대기 중입니다"
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr "가격이 조건가보다 낮을 때 숏 포지션 {0}."
@@ -6542,6 +6625,10 @@ msgstr "안전한 언스테이킹 한도: {0} GMX / esGMX"
 msgid "Swap submitted"
 msgstr "스왑 제출 완료"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Finish edit"
+msgstr "수정 완료"
+
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
@@ -6593,6 +6680,10 @@ msgstr "증거금 입금 업데이트"
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "What people are building."
 msgstr "사람들이 만들고 있는 것."
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "The change hasn't taken effect yet. Try again later"
+msgstr "변경이 아직 적용되지 않았습니다. 나중에 다시 시도하세요"
 
 #: src/domain/tokens/approveTokens.tsx
 msgid "Approval cancelled"
@@ -6807,6 +6898,10 @@ msgstr "숏 {shortPct}"
 msgid "Swap to"
 msgstr "스왑 대상"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Until then, the order can still fill."
+msgstr "그때까지 주문이 체결될 수 있습니다."
+
 #: src/components/GmxAccountModal/InsufficientWntBanner.tsx
 msgid "<0>Buy</0> {wrappedNativeTokenSymbol}."
 msgstr "{wrappedNativeTokenSymbol} <0>구매</0>."
@@ -6899,6 +6994,10 @@ msgstr "시장 선택"
 msgid "No tokens matched"
 msgstr "일치하는 토큰 없음"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper"
+msgstr "취소가 적용되었습니다. 키퍼를 기다리는 중"
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
 msgstr "{0}에 대한 허가 전송 오류: {1}"
@@ -6976,6 +7075,10 @@ msgstr "보기 방식"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "Sell, then convert"
 msgstr "판매 후 변환"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Until then, the order can still fill at {price}."
+msgstr "그때까지 주문은 {price}에 체결될 수 있습니다."
 
 #: src/components/TradeHistory/keys.ts
 msgid "Request Market Swap"
@@ -7923,6 +8026,7 @@ msgid "Enter a price"
 msgstr "가격 입력"
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Updating..."
 msgstr "업데이트 중…"
 
@@ -8654,6 +8758,7 @@ msgid "{share} of your volume bucked the crowd"
 msgstr "거래량의 {share}가 대중과 반대 방향"
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Pending"
 msgstr "대기 중"
 
@@ -9136,6 +9241,7 @@ msgid "Approval signing failed"
 msgstr "승인 서명 실패"
 
 #: src/components/OrderEditor/OrderEditor.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "margin deposit"
 msgstr "증거금 입금"
 
@@ -9192,6 +9298,10 @@ msgstr "PnL 공유하기"
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 msgid "Active affiliates"
 msgstr "활동 중인 제휴사"
+
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+msgid "Retry request"
+msgstr "요청 재시도"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{trades, plural, one {# trade, about {perMonth} a month} other {# trades, about {perMonth} a month}}"
@@ -9370,6 +9480,10 @@ msgstr "GMX 누적 거래량"
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Display"
 msgstr "표시"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "No keeper completed the cancel. Finish it to get your collateral back. Needs a signature and gas."
+msgstr "키퍼가 취소를 완료하지 않았습니다. 담보를 돌려받으려면 직접 완료하세요. 서명과 가스가 필요합니다."
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -9718,6 +9832,8 @@ msgstr "유동성 확보를 보장합니다."
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
@@ -9726,6 +9842,8 @@ msgstr "유동성 확보를 보장합니다."
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/domain/multichain/useWithdrawBlockedError.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/orderTxnSender.ts
@@ -10170,6 +10288,10 @@ msgstr "조건가에는 스왑 수수료와 가격 영향이 반영되어 체결
 msgid "Debug swaps"
 msgstr "스왑 디버그"
 
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finishing edit..."
+msgstr "수정 완료 중..."
+
 #: src/components/Claims/ClaimableCard.tsx
 msgid "Positive funding fees ready to claim.<0/><1/>Available after changing position size, adjusting collateral, or clicking \"Settle\"."
 msgstr "수령 가능한 양의 펀딩 수수료가 있습니다.<0/><1/>포지션 규모 변경, 담보 조정 또는 \"정산\" 클릭 후 이용 가능합니다."
@@ -10532,6 +10654,10 @@ msgstr "GLV 판매"
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "네트워크를 Arbitrum으로 전환한 후 지갑을 연결하세요"
+
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Change these orders one at a time"
+msgstr "이 주문들은 하나씩 변경하세요"
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
@@ -11071,6 +11197,10 @@ msgstr "트랜잭션 보기"
 msgid "<0>Your {walletName} is not deployed on {0} yet</0><1/><2>Make any transaction from it on {1}, then try again</2>"
 msgstr "<0>{walletName}이(가) 아직 {0}에 배포되지 않았습니다</0><1/><2>{1}에서 이 지갑으로 아무 트랜잭션이나 보낸 후 다시 시도하세요</2>"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper"
+msgstr "수정이 적용되었습니다. 키퍼를 기다리는 중"
+
 #: src/components/TenderlySettings/TenderlySettings.tsx
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Project"
@@ -11089,9 +11219,17 @@ msgstr "수수료에 필요한 {fromSymbol}이(가) 지갑에 부족합니다. G
 msgid "Receive to wallet"
 msgstr "지갑으로 받기"
 
+#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+msgid "Cancel request sent. Takes effect at {time}"
+msgstr "취소 요청을 보냈습니다. {time}에 적용됩니다"
+
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
 msgstr "보유자"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 크기는 {requestedSize}, 트리거 가격은 {requested}입니다. 그때까지 주문은 {active}에 전체 청산으로 체결될 수 있습니다."
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Close! You said {guess}."
@@ -11156,6 +11294,10 @@ msgstr "켜면 이 기기에서 청산 및 주문 알림을 받을 수 있습니
 #: src/components/Errors/gasErrors.tsx
 msgid "Insufficient {nativeTokenSymbol} in your Wallet for gas on {chainName}. <0>Swap</0> or <1>bridge</1> {nativeTokenSymbol}."
 msgstr "{chainName}에서 Gas로 사용할 {nativeTokenSymbol}이(가) 지갑에 부족합니다. {nativeTokenSymbol}을(를) <0>스왑</0>하거나 <1>브릿지</1>하십시오."
+
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Cancel current {orderTypeName} first"
+msgstr "먼저 현재 {orderTypeName}을(를) 취소하세요"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of your volume was BTC and ETH"
@@ -11414,6 +11556,10 @@ msgstr "주문 요청 전송됨"
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Higher tiers"
 msgstr "상위 티어"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "No keeper completed the edit. Finish it to apply the new values. Needs a signature and gas."
+msgstr "키퍼가 수정을 완료하지 않았습니다. 새 값을 적용하려면 직접 완료하세요. 서명과 가스가 필요합니다."
 
 #: src/pages/DebugOracleKeeper/DebugOracleKeeper.tsx
 msgid "Oracle Keeper debug"
@@ -11811,6 +11957,10 @@ msgstr "스테이킹된 GMX"
 msgid "Real-time referral dashboard"
 msgstr "실시간 추천 대시보드"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancels of {orderTypeName} orders are paused"
+msgstr "{orderTypeName} 주문 취소가 일시 중지되었습니다"
+
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
 msgstr "체인"
@@ -11860,6 +12010,10 @@ msgstr "수수료"
 #: src/domain/tokens/approveTokens.tsx
 msgid "Permit approval could not be completed."
 msgstr "퍼밋 승인을 완료할 수 없습니다."
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "{count, plural, one {# order with a pending change is not included.} other {# orders with a pending change are not included.}}"
+msgstr "{count, plural, other {변경 대기 중인 주문 #개는 포함되지 않습니다.}}"
 
 #: src/components/Referrals/traders/joinCode/ReferralCodeFormSettlementChain.tsx
 msgid "Referral code update failed"
@@ -12097,6 +12251,11 @@ msgstr "라인 값을 USD로 표시"
 #: src/components/TVChart/ChartHeader.tsx
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "미결제약정 (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
+
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Edit request failed"
+msgstr "수정 요청 실패"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{month} was my month"
@@ -13574,6 +13733,10 @@ msgstr "{operationTokenSymbol} 판매"
 msgid "This close"
 msgstr "이번 종료"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill with size {activeSize}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 크기는 {requestedSize}입니다. 그때까지 주문은 {activeSize} 크기로 체결될 수 있습니다."
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr "활성화하면 레버리지를 직접 설정하며, 이 값에 따라 증거금과 포지션 규모가 결정됩니다. 비활성화하면 증거금과 규모를 자유롭게 설정하며, 이에 따라 레버리지가 산출됩니다."
@@ -13764,6 +13927,10 @@ msgstr "Top 20 · 전체 기간"
 #: src/pages/SolanaNetwork/SolanaNetwork.tsx
 msgid "EVM networks only"
 msgstr "EVM 네트워크 전용"
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Cancel finished"
+msgstr "취소 완료"
 
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
@@ -14102,6 +14269,11 @@ msgstr "스냅샷"
 msgid "All chains"
 msgstr "모든 체인"
 
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Cancel request failed"
+msgstr "취소 요청 실패"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "BLOCK"
 msgstr "블록"
@@ -14352,6 +14524,10 @@ msgstr "추천 코드를 불러오지 못해 공유 링크에 포함되지 않�
 msgid "Total portfolio value"
 msgstr "총 포트폴리오 가치"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr "수정은 {time}에 적용됩니다. 그 후 크기는 {requestedSize}, 트리거 가격은 {requested}입니다. 그때까지 주문은 {activeSize} 크기로 {active}에 체결될 수 있습니다."
+
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
 msgstr "이 GLV에 포함된 시장 중 하나라도 휴장 중이면 GLV를 매수하거나 매도할 수 없습니다."
@@ -14363,6 +14539,10 @@ msgstr "사용한 추천 코드"
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Integrating or shipping"
 msgstr "통합 또는 출시 중"
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finishing cancel..."
+msgstr "취소 완료 중..."
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Total PnL percentage after fees and price impact. Hover the value to see the breakdown."
@@ -14623,6 +14803,10 @@ msgstr "네트워크 수수료 로딩 중…"
 msgid "All earnings auto-compound"
 msgstr "모든 수익이 자동으로 재투자됩니다"
 
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Auto-cancel can't be changed while order edits are delayed"
+msgstr "주문 수정이 지연되는 동안에는 자동 취소를 변경할 수 없습니다"
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Use the TP/SL button to set TP/SL orders."
 msgstr "TP/SL 버튼을 사용하여 TP/SL 주문을 설정하십시오."
@@ -14805,6 +14989,10 @@ msgstr "스테이킹 파워가 수신 지갑에 승계되지 않는다는 점을
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Other holders"
 msgstr "기타 보유자"
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Until then, the order can still fill."
+msgstr "수정은 {time}에 적용됩니다. 그때까지 주문이 체결될 수 있습니다."
 
 #: src/components/GmSwap/GmFees/GmFees.tsx
 msgid "Conversion fee"
@@ -15096,6 +15284,10 @@ msgstr "{year}년 거래일"
 msgid "Liquidity only available on {chainNames} or {lastChainName}. Switch networks to continue."
 msgstr "유동성은 {chainNames} 또는 {lastChainName}에서만 이용 가능합니다. 계속하려면 네트워크를 전환하십시오."
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edits of {orderTypeName} orders are paused"
+msgstr "{orderTypeName} 주문 수정이 일시 중지되었습니다"
+
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
 #: src/components/GmxAccountModal/MainView.tsx
 msgid "Transfer history"
@@ -15378,6 +15570,10 @@ msgstr "출시 예정이거나 이미 운영 중"
 msgid "Negative funding fees"
 msgstr "음의 펀딩 수수료"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Finish cancel"
+msgstr "취소 완료"
+
 #: src/pages/Ecosystem/Ecosystem.tsx
 #: src/pages/Ecosystem/Ecosystem.tsx
 #: src/pages/Ecosystem/Ecosystem.tsx
@@ -15432,9 +15628,17 @@ msgstr "PnL 롱"
 msgid "Price impact rebates ready to claim."
 msgstr "가격 영향 리베이트를 수령할 수 있습니다."
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel takes effect at {time}. Until then, the order can still fill."
+msgstr "취소는 {time}에 적용됩니다. 그때까지 주문이 체결될 수 있습니다."
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short Market"
 msgstr "{typeString} 숏 시장가"
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Order changes are no longer delayed. Refresh and try again"
+msgstr "주문 변경이 더 이상 지연되지 않습니다. 새로고침 후 다시 시도하세요"
 
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Simulate transactions"
@@ -15447,6 +15651,10 @@ msgstr "자세한 내용은 어디에서 확인할 수 있습니까?"
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "높은 허용 가격 영향이 설정되었습니다. 현재 영향: {0}."
+
+#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+msgid "Edit request sent. Takes effect at {time}"
+msgstr "수정 요청을 보냈습니다. {time}에 적용됩니다"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
@@ -15991,6 +16199,10 @@ msgstr "올해"
 msgid "Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or leave, the USDG stays in your account."
 msgstr "먼저 USDC가 USDG로 변환된 후 주문에서 두 번째 서명을 요청합니다. 거부하거나 나가면 USDG는 계정에 남습니다."
 
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Only a keeper can finish this change for now. Try again later"
+msgstr "현재는 키퍼만 이 변경을 완료할 수 있습니다. 나중에 다시 시도하세요"
+
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
 msgstr "RWA 탐험가"
@@ -16299,6 +16511,10 @@ msgstr "출금이 제출되었습니다"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposits paused"
 msgstr "예치 일시 중지됨"
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Edit finished"
+msgstr "수정 완료됨"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "of all GMX volume\\nwas yours!"
