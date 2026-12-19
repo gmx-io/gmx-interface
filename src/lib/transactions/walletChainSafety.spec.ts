@@ -131,7 +131,7 @@ describe("wallet transaction chain propagation", () => {
 
     const sent = await ISigner.fromViemSigner(client).sendTransaction(params);
 
-    expect((await sent.wait()).status).toBe(status);
+    expect((await sent.wait())?.status).toBe(status);
   });
 
   it.each([1, ARBITRUM])(

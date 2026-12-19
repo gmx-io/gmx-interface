@@ -19,7 +19,7 @@ afterEach(() => {
 
 it("shows a new Retry when a retry fails at once TRD-362", async () => {
   render(<ToastContainer />);
-  const failAgain = vi.fn(() => showOrderChangeRetryToast({ isCancel: true, onRetry: failAgain }));
+  const failAgain: () => void = vi.fn(() => showOrderChangeRetryToast({ isCancel: true, onRetry: failAgain }));
   act(() => showOrderChangeRetryToast({ isCancel: true, onRetry: failAgain }));
 
   act(() => fireEvent.click(screen.getByText("Retry request")));
