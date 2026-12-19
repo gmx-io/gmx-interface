@@ -280,7 +280,8 @@ describe("release cancel hook through the selected sender", () => {
           ({ orders }) => orders
         )
       );
-      state.send.mockResolvedValue({ sentEntries: [], wait: vi.fn().mockResolvedValue({ status: entryCancel }) });
+      const wait = vi.fn().mockResolvedValue({ status: entryCancel });
+      state.send.mockResolvedValue({ sentEntries: [], wait });
       const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
       await result.current({
         orders: selected.map((key) => state.orders![key]),
@@ -291,6 +292,11 @@ describe("release cancel hook through the selected sender", () => {
           call[0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
         )
       ).toEqual(sentKeys);
+      if (selected.includes("tp") && selected.includes("sl")) {
+        expect(wait).not.toHaveBeenCalled();
+      } else {
+        expect(wait.mock.invocationCallOrder[0]).toBeLessThan(state.send.mock.invocationCallOrder[1] ?? Infinity);
+      }
     }
   );
 

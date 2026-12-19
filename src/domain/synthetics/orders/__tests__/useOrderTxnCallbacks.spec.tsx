@@ -33,6 +33,8 @@ const state = vi.hoisted(() => ({
   isPermitSignatureErrorOnSimulation: false,
   isPermitNonceUsed: false as boolean | undefined,
   orderChangeApplyFee: undefined as bigint | undefined,
+  ordersInfoData: {} as Record<string, unknown>,
+  setPendingOrderUpdate: vi.fn(),
 }));
 
 vi.mock("context/SyntheticsEvents", async (importOriginal) => ({
@@ -43,6 +45,7 @@ vi.mock("context/SyntheticsEvents", async (importOriginal) => ({
       state.batches = update(state.batches);
     },
     setPendingOrder: state.setPendingOrder,
+    setPendingOrderUpdate: state.setPendingOrderUpdate,
     setPendingExpressTxn: state.setPendingExpressTxn,
     updatePendingExpressTxn: state.updatePendingExpressTxn,
   }),
@@ -82,7 +85,9 @@ vi.mock("context/TokensBalancesContext/TokensBalancesContextProvider", () => ({
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: (s: unknown) => unknown) =>
-    selector({ globals: { gasPrice: 1_330_000_000n, ordersInfo: { ordersInfoData: {} }, tokensDataResult: {} } }),
+    selector({
+      globals: { gasPrice: 1_330_000_000n, ordersInfo: { ordersInfoData: state.ordersInfoData }, tokensDataResult: {} },
+    }),
 }));
 vi.mock("context/SyntheticsStateContext/selectors/orderChangesSelectors", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -169,6 +174,7 @@ beforeEach(() => {
   state.pendingTxns = [];
   state.isPermitSignatureErrorOnSimulation = false;
   state.orderChangeApplyFee = undefined;
+  state.ordersInfoData = {};
   keepOtherToasts = undefined;
   vi.clearAllMocks();
 });
@@ -298,6 +304,23 @@ it.each([false, true])(
       gasPrice: 1_330_000_000n,
       gasLimit: isDelayedOrderChange ? gasLimit + 2_987_876n : gasLimit,
     });
+  }
+);
+
+it.each([false, true])(
+  "shows the requested values of a Classic edit at once only when it isn't delayed: %s",
+  (isDelayed) => {
+    const updates = buildEditUpdates(1, 1n);
+    state.ordersInfoData = { [updates[0].params.orderKey]: { key: updates[0].params.orderKey } };
+    const builder = events("wallet");
+    builder.ctx.batchParams = {
+      createOrderParams: [],
+      updateOrderParams: updates,
+      cancelOrderParams: [],
+      isDelayedOrderChange: isDelayed,
+    };
+    callback(builder.Sent({ type: "wallet", transactionHash: "edit" }));
+    expect(state.setPendingOrderUpdate).toHaveBeenCalledTimes(isDelayed ? 0 : 1);
   }
 );
 

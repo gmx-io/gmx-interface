@@ -98,12 +98,7 @@ export async function estimateBatchExpressParams({
     canCreateOrders: true,
   }).batchParams;
 
-  // the 1CT order change router keeps its own approval nonces: an approval not yet applied on chain can't go
-  // through it, so that batch is signed by the main wallet. An applied one is sent as an empty approval
-  const batchSubaccount =
-    routedBatchParams.isDelayedOrderChange && subaccount && !getIsEmptySubaccountApproval(subaccount.signedApproval)
-      ? undefined
-      : subaccount;
+  const batchSubaccount = getExpressBatchSubaccount(routedBatchParams, subaccount);
 
   const transactionParams = getBatchExpressEstimatorParams({
     signer,
@@ -145,6 +140,14 @@ export async function estimateBatchExpressParams({
   });
 
   return expressParams;
+}
+
+// the 1CT order change router keeps its own approval nonces: an approval not yet applied on chain can't go
+// through it, so that batch is signed by the main wallet. An applied one is sent as an empty approval
+export function getExpressBatchSubaccount(batchParams: BatchOrderTxnParams, subaccount: Subaccount | undefined) {
+  return batchParams.isDelayedOrderChange && subaccount && !getIsEmptySubaccountApproval(subaccount.signedApproval)
+    ? undefined
+    : subaccount;
 }
 
 /**
