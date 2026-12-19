@@ -158,7 +158,7 @@ describe("getOrderChangeBatchError", () => {
     expect(getError({ batchParams: replaceBatch, config: { ...CONFIG, delay: 0n } })).toBeUndefined();
   });
 
-  it("asks to wait for the previous deposit when a margin deposit is edited", () => {
+  it("asks to cancel a margin deposit before replacing it, and to wait while its cancel is pending", () => {
     const depositEdit: BatchOrderTxnParams = {
       createOrderParams: [create(OrderType.LimitIncrease, { sizeDeltaUsd: 0n, initialCollateralDeltaAmount: 5n })],
       updateOrderParams: [],
@@ -173,10 +173,18 @@ describe("getOrderChangeBatchError", () => {
         triggerPrice: 0n,
       },
     };
-    const message = "Wait until the previous deposit cancel completes";
-
-    expect(getError({ batchParams: depositEdit })).toBe(message);
-    expect(getError({ batchParams: depositEdit, pendingOrderChanges })).toBe(message);
+    expect(getError({ batchParams: depositEdit })).toBe("Cancel current margin deposit first");
+    expect(getError({ batchParams: depositEdit, pendingOrderChanges })).toBe(
+      "Wait until the previous deposit cancel completes"
+    );
+    expect(
+      getError({
+        batchParams: depositEdit,
+        pendingOrderChanges: {
+          [DEPOSIT_KEY]: { ...pendingOrderChanges[DEPOSIT_KEY], kind: PendingOrderChangeKind.Update },
+        },
+      })
+    ).toBe("A change is already pending for this order");
     expect(getError({ batchParams: depositEdit, config: { ...CONFIG, delay: 0n } })).toBeUndefined();
   });
 

@@ -9216,6 +9216,7 @@ msgid "Approval signing failed"
 msgstr "Approval signing failed"
 
 #: src/components/OrderEditor/OrderEditor.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "margin deposit"
 msgstr "margin deposit"
 

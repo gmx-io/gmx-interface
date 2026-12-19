@@ -133,7 +133,10 @@ export function getOrderChangeBatchError({
 
   // a change requested while the delay was above 0 still blocks the order after the delay is set back to 0
   if (changes.some((change) => pendingOrderChanges[change.orderKey] !== undefined)) {
-    return isMarginDepositReplace ? getMarginDepositReplaceMessage() : getOrderChangePendingMessage();
+    return isMarginDepositReplace &&
+      pendingOrderChanges[replacedCancel.orderKey]?.kind === PendingOrderChangeKind.Cancel
+      ? getMarginDepositReplaceMessage()
+      : getOrderChangePendingMessage();
   }
 
   if (!getIsOrderChangeEnabled(config)) {
@@ -157,12 +160,10 @@ export function getOrderChangeBatchError({
     }
   }
 
-  if (isMarginDepositReplace) {
-    return getMarginDepositReplaceMessage();
-  }
-
   if (replacedCancel?.orderType !== undefined) {
-    const orderTypeName = getNameByOrderType(replacedCancel.orderType, false);
+    const orderTypeName = isMarginDepositReplace
+      ? t`margin deposit`
+      : getNameByOrderType(replacedCancel.orderType, false);
 
     return t`Cancel current ${orderTypeName} first`;
   }
