@@ -8,6 +8,7 @@ export const SOLANA_WALLET_TOKENS: readonly SolanaWalletToken[] = [
     iconSymbol: GMSOL_NATIVE_TOKEN.symbol,
     name: GMSOL_NATIVE_TOKEN.name,
     decimals: GMSOL_NATIVE_TOKEN.decimals,
+    isNative: true,
     isStable: undefined,
   },
   // isSynthetic excludes trading collateral, but also marks real wallet assets such as WIF and PUMP.
@@ -18,5 +19,6 @@ export const SOLANA_WALLET_TOKENS: readonly SolanaWalletToken[] = [
     name: token.name,
     decimals: token.decimals,
     isStable: token.isStable,
+    tokenProgram: token.tokenProgram,
   })),
 ];

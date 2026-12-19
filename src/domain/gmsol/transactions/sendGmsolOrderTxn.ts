@@ -2,8 +2,8 @@ import uniqueId from "lodash/uniqueId";
 
 import type { OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
 import type { OrderBatchEntryRef, OrderTxnTarget } from "domain/synthetics/orders/orderBatch";
-import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import { TxnEventBuilder, type TransactionWaiterResult, type TxnCallback } from "lib/transactions/types";
+import { solanaActiveSession, type ActiveSolanaSession } from "lib/wallets/activeSolanaSession";
 
 import {
   getIsGmsolOrderSubmitting,

@@ -54,9 +54,9 @@ import type { GmsolTransactionPlan } from "domain/gmsol/transactions/types";
 import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "domain/gmsol/transactions/validateTransaction";
 import { parseError } from "lib/errors";
 import { sleep } from "lib/sleep";
-import { solanaActiveSession } from "lib/solana/activeSession";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { SolanaWalletPromptTimeoutError } from "lib/solana/sendSignedTransaction";
+import { solanaActiveSession } from "lib/wallets/activeSolanaSession";
 
 import { initializeGmsolWasm, other, owner, sdk, signTransactionBytes } from "./gmsolWasm";
 import {
@@ -268,6 +268,22 @@ describe("sendOrderTransactions", () => {
       expect(sign).not.toHaveBeenCalled();
       expect(transport.rpc.sendTransaction).not.toHaveBeenCalled();
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
+    it("reads no payer evidence after a successful simulation TRD-213", async () => {
+      const { plan, sign } = await sendFixture();
+      plan.blockhashSlot = 2n;
+      plan.confirmedSlot = 4n;
+      transport.rpc.simulateTransaction.mockReturnValue({
+        send: async () => ({ context: { slot: 9n }, value: { err: null, accounts: [{ lamports: 990000000n }] } }),
+      });
+
+      await send(plan, { signTransaction: sign });
+
+      const simulatedSlotFeeReads = transport.rpc.getFeeForMessage.mock.calls.filter(
+        ([, options]) => (options as { minContextSlot?: bigint }).minContextSlot === 9n
+      );
+      expect(simulatedSlotFeeReads).toEqual([]);
     });
 
     it("checks zero-SOL payer evidence after signing without changing definitive rejection recovery TRD-158", async () => {

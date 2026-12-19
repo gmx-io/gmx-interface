@@ -337,7 +337,7 @@ describe("Add TP/SL submission", () => {
     const [{ buildGmsolOrderSteps }, { sendGmsolOrderTxn }, { solanaActiveSession }] = await Promise.all([
       import("domain/gmsol/orderActions/buildGmsolOrderSteps"),
       import("domain/gmsol/transactions/sendGmsolOrderTxn"),
-      import("lib/solana/activeSession"),
+      import("lib/wallets/activeSolanaSession"),
     ]);
     const { owner, position, tokensData } = solana;
     const { view, close, success, globals } = open(row);

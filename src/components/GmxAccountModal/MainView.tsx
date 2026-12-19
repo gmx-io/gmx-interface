@@ -5,10 +5,12 @@ import Skeleton from "react-loading-skeleton";
 import { useHistory } from "react-router-dom";
 import { useCopyToClipboard } from "react-use";
 
-import { getChainName, isSolanaNetwork } from "config/chains";
+import { getIsSolanaNetworkEnabled } from "config/ab";
+import { getChainName, isSolanaNetwork, SOLANA_NETWORK_ID } from "config/chains";
 import type { ContractsChainId, SourceChainId } from "config/chains";
 import { getChainIcon } from "config/icons";
 import { GMX_ACCOUNT_CONNECTED_BANNER_DISMISSED_KEY } from "config/localStorage";
+import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import {
   useGmxAccountAvailableAssetsFilter,
   useGmxAccountDepositViewChain,
@@ -114,12 +116,18 @@ function WalletBlock({ account }: { account: string }) {
   const [isCopied, setIsCopied] = useState(false);
   const copyTimeoutRef = useRef<number | undefined>(undefined);
   const disconnectEvm = useDisconnectAndClose();
+  const { openConnectModal } = useConnectModal();
   const solanaWallet = useSolanaWalletSession();
   const embeddedWallet = useConnectedEmbeddedWallet();
   const { exportWallet } = useExportWallet();
   const openWalletReceive = useOpenWalletReceive();
 
   const handleOpenWalletReceive = () => {
+    if (isSolanaSelected) {
+      openWalletReceive({ chain: SOLANA_NETWORK_ID, backTo: "main" });
+      return;
+    }
+
     openWalletReceive();
   };
 
@@ -172,21 +180,20 @@ function WalletBlock({ account }: { account: string }) {
           {isCopied ? <CheckIcon className="size-16 text-green-500" /> : <CopyIcon className="size-16" />}
         </button>
         <div className="flex items-center gap-8">
-          {!isSolanaSelected && (
-            <>
-              <StandardTooltip content={t`Receive to wallet`} position="bottom" variant="none">
-                <button className={WALLET_ICON_BUTTON_BLUE} onClick={handleOpenWalletReceive}>
-                  <ReceiveIcon className="size-16" />
-                </button>
-              </StandardTooltip>
-              <StandardTooltip content={t`Send from wallet`} position="bottom" variant="none">
-                <button className={WALLET_ICON_BUTTON_BLUE} onClick={() => setIsVisibleOrView("walletSend")}>
-                  <SendIcon className="size-16" />
-                </button>
-              </StandardTooltip>
-              <div className="h-16 border-l-1/2 border-slate-600" />
-            </>
-          )}
+          <StandardTooltip content={t`Receive to wallet`} position="bottom" variant="none">
+            <button className={WALLET_ICON_BUTTON_BLUE} onClick={handleOpenWalletReceive}>
+              <ReceiveIcon className="size-16" />
+            </button>
+          </StandardTooltip>
+          <StandardTooltip content={t`Send from wallet`} position="bottom" variant="none">
+            <button
+              className={WALLET_ICON_BUTTON_BLUE}
+              onClick={() => setIsVisibleOrView(isSolanaSelected ? "solanaWalletSend" : "walletSend")}
+            >
+              <SendIcon className="size-16" />
+            </button>
+          </StandardTooltip>
+          {!isSolanaSelected && <div className="h-16 border-l-1/2 border-slate-600" />}
           {canExport && (
             <StandardTooltip content={t`Export wallet`} position="bottom" variant="none">
               <button
@@ -214,6 +221,17 @@ function WalletBlock({ account }: { account: string }) {
         </div>
       </div>
       {isSolanaSelected ? <SolanaWalletBalance /> : <EvmWalletBalance />}
+      {getIsSolanaNetworkEnabled() && openConnectModal && (
+        <button
+          className="self-start text-12 text-typography-secondary gmx-hover:text-typography-primary"
+          onClick={() => {
+            setIsVisibleOrView(false);
+            openConnectModal();
+          }}
+        >
+          <Trans>Change wallet</Trans>
+        </button>
+      )}
     </div>
   );
 }

@@ -42,8 +42,9 @@ export const PRIVY_WALLET_LIST = [
   "wallet_connect",
 ] as const;
 
-// Privy 3.35.0 shows TokenPocket for Solana but leaves it out of its WalletListEntry type.
-export const PRIVY_SOLANA_WALLET_LIST = ["phantom", "solflare", "okx_wallet", "tokenpocket"] as WalletListEntry[];
+export const SOLANA_EXTERNAL_WALLET_IDS = ["phantom", "solflare", "okx_wallet", "tokenpocket"] as const;
+
+export const PRIVY_SOLANA_WALLET_LIST = [...SOLANA_EXTERNAL_WALLET_IDS, "detected_solana_wallets"] as WalletListEntry[];
 
 export const PRIVY_LOGIN_METHODS = ["wallet", "email", "google", "twitter", "discord", "passkey"] as const;
 
