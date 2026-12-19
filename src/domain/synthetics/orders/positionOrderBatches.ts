@@ -28,6 +28,7 @@ import { getIsValidTwapParams } from "sdk/utils/twap";
 import type { TwapDuration } from "sdk/utils/twap/types";
 
 import { OrderTxnOrigin, type OrderBatch, type OrderBatchUpdateParams, type OrderTxnTarget } from "./orderBatch";
+import { withTwapCloseAutoCancel } from "./utils";
 
 export function orderBatchFromEvmParams({
   origin,
@@ -85,6 +86,7 @@ export function buildClosePositionOrderBatch(
     duration: TwapDuration;
     numberOfParts: number;
     marginDepositCancelParams: CancelOrderTxnParams[];
+    twapCloseAutoCancelSlots?: number;
   }
 ): OrderBatch | undefined {
   const common = getPositionOrderParams(p);
@@ -130,7 +132,10 @@ export function buildClosePositionOrderBatch(
     evmTxnParams: {
       createOrderParams:
         p.isTwap && getIsValidTwapParams(p.duration, p.numberOfParts)
-          ? buildTwapOrdersPayloads(params, { duration: p.duration, numberOfParts: p.numberOfParts })
+          ? withTwapCloseAutoCancel(
+              buildTwapOrdersPayloads(params, { duration: p.duration, numberOfParts: p.numberOfParts }),
+              p.twapCloseAutoCancelSlots ?? 0
+            )
           : [buildDecreaseOrderPayload(params)],
       updateOrderParams: [],
       cancelOrderParams: p.marginDepositCancelParams,
@@ -267,7 +272,7 @@ export function buildUpdateOrderBatch(p: {
     sizeDeltaUsd:
       order.isSwap || p.isMarginDeposit
         ? 0n
-        : isTrigger
+        : gmsol && isTrigger
           ? getPositionCloseSizeDeltaUsdForUpdate({
               inputSizeDeltaUsd: proposedSize,
               storedSizeDeltaUsd: order.sizeDeltaUsd,

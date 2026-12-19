@@ -32,8 +32,12 @@ export type NetworkFeature =
   | "fundingClaims"
   // Open price impact is stored on the position until close; gmsol applies it when the position opens.
   | "pendingPriceImpact"
-  // Lifetime fees of an open position come from the subsquid indexer, which has no Solana data.
-  | "positionFeeHistory";
+  // Lifetime fees of an open position come from the EVM Envio indexer, which has no Solana data.
+  | "positionFeeHistory"
+  // EVM-only order options in Trading settings; Solana trading does not offer them.
+  | "autoCancelTpsl"
+  | "externalSwaps"
+  | "acceptablePriceImpactSetting";
 
 const SOLANA_FEATURES: Record<NetworkFeature, boolean> = {
   gmxAccount: false,
@@ -52,6 +56,9 @@ const SOLANA_FEATURES: Record<NetworkFeature, boolean> = {
   fundingClaims: false,
   pendingPriceImpact: false,
   positionFeeHistory: false,
+  autoCancelTpsl: false,
+  externalSwaps: false,
+  acceptablePriceImpactSetting: false,
 };
 
 /** Express and One-Click on EVM follow `getIsExpressSupported`, not the user's saved trading mode. */
@@ -79,5 +86,8 @@ export function getNetworkFeatures(networkId: number): Record<NetworkFeature, bo
     fundingClaims: true,
     pendingPriceImpact: true,
     positionFeeHistory: true,
+    autoCancelTpsl: true,
+    externalSwaps: true,
+    acceptablePriceImpactSetting: true,
   };
 }

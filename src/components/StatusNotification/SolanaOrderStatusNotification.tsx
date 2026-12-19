@@ -4,7 +4,8 @@ import { toast } from "react-toastify";
 
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import type { SolanaOrderNotificationState } from "domain/gmsol/orderTracking/types";
-import { getOrderStatusTitle } from "domain/synthetics/orders/getOrderStatusTitle";
+import { getOrderStatusTitle, type OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
+import { formatTokenAmount } from "lib/numbers";
 import { mustNeverExist } from "lib/types";
 
 import { ToastifyDebug } from "components/ToastifyDebug/ToastifyDebug";
@@ -13,23 +14,64 @@ import { TransactionStatus, type TransactionStatusType } from "components/Transa
 import { StatusNotification } from "./StatusNotification";
 import { useToastAutoClose } from "./useToastAutoClose";
 
+function getSolanaNotificationTitle(
+  order: OrderStatusTitleData,
+  operation: SolanaOrderNotificationState["operation"]
+) {
+  if (operation === "wrap" || operation === "unwrapAll") {
+    const fromAmount = formatTokenAmount(
+      order.initialCollateralDeltaAmount,
+      order.initialCollateralToken?.decimals,
+      order.initialCollateralToken?.symbol,
+      { isStable: order.initialCollateralToken?.isStable }
+    );
+    const toAmount = formatTokenAmount(
+      order.minOutputAmount,
+      order.targetCollateralToken?.decimals,
+      order.targetCollateralToken?.symbol,
+      { isStable: order.targetCollateralToken?.isStable }
+    );
+    return operation === "wrap" ? t`Wrap ${fromAmount} to ${toAmount}` : t`Unwrap ${fromAmount} to ${toAmount}`;
+  }
+  return getOrderStatusTitle(order);
+}
+
 function getSubmissionDisplay(
   submission: SolanaOrderNotificationState["submission"],
   operation: SolanaOrderNotificationState["operation"]
 ): { text: JSX.Element; status: TransactionStatusType } {
+  const isWrapOrUnwrap = operation === "wrap" || operation === "unwrapAll";
   const text =
     submission === "submitted" ? (
       operation === "update" ? (
         <Trans>Order updated</Trans>
       ) : operation === "cancel" ? (
         <Trans>Order canceled</Trans>
+      ) : operation === "wrap" ? (
+        <Trans>SOL wrapped</Trans>
+      ) : operation === "unwrapAll" ? (
+        <Trans>WSOL unwrapped</Trans>
       ) : (
         <Trans>Order request sent</Trans>
       )
     ) : submission === "failed" ? (
-      <Trans>Order request failed</Trans>
+      operation === "wrap" ? (
+        <Trans>Wrap failed</Trans>
+      ) : operation === "unwrapAll" ? (
+        <Trans>Unwrap failed</Trans>
+      ) : (
+        <Trans>Order request failed</Trans>
+      )
     ) : submission === "unknown" ? (
-      <Trans>Order submission status unknown. Check the transaction before retrying.</Trans>
+      isWrapOrUnwrap ? (
+        <Trans>Transaction status unknown. Check the transaction before retrying.</Trans>
+      ) : (
+        <Trans>Order submission status unknown. Check the transaction before retrying.</Trans>
+      )
+    ) : operation === "wrap" ? (
+      <Trans>Wrapping SOL...</Trans>
+    ) : operation === "unwrapAll" ? (
+      <Trans>Unwrapping WSOL...</Trans>
     ) : (
       <Trans>Sending order request...</Trans>
     );
@@ -88,9 +130,15 @@ export function SolanaOrderStatusNotification({
     ) : undefined);
   const getTransactionUrl = (signature: string) => `${getExplorerUrl(SOLANA_NETWORK_ID)}tx/${signature}`;
   const txnUrls = state.signatures.map(getTransactionUrl);
+  const fallbackTitle =
+    state.operation === "wrap"
+      ? t`Previous wrap transaction`
+      : state.operation === "unwrapAll"
+        ? t`Previous unwrap transaction`
+        : t`Previous order request`;
   const titles = state.orders.length
-    ? state.orders.map((order) => getOrderStatusTitle(order))
-    : [t`Previous order request`];
+    ? state.orders.map((order) => getSolanaNotificationTitle(order, state.operation))
+    : [fallbackTitle];
   const tokenSymbol = "SOL";
   return (
     <div className="StatusNotification-list">

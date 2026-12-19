@@ -26,6 +26,7 @@ import {
   selectBlockTimestampData,
   selectClosedMarkets,
   selectMarketsInfoData,
+  selectMaxAutoCancelOrders,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import {
@@ -62,6 +63,11 @@ import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/or
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildClosePositionOrderBatch } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
+import {
+  getTwapCloseOrders,
+  getTwapCloseAutoCancelSlots,
+  getTwapClosePartsWithoutAutoCancel,
+} from "domain/synthetics/orders/utils";
 import { formatCloseSizeInTokens, formatLeverage, formatLiquidationPriceParts } from "domain/synthetics/positions";
 import {
   getDecreaseReceiveOutputs,
@@ -113,6 +119,7 @@ import {
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import { MarginDestinationSelector } from "components/MarginDestinationSelector/MarginDestinationSelector";
+import { MarketClosedPositionBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
@@ -147,13 +154,13 @@ import "./PositionSeller.scss";
 const PNL_TOOLTIP_THRESHOLD = expandDecimals(10000, USD_DECIMALS);
 const ORDER_OPTIONS = [{ value: OrderOption.Market }, { value: OrderOption.Twap }];
 
-export function PositionSeller() {
+export function PositionSeller({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string) => void } = {}) {
   const { networkId, srcChainId } = useChainId();
   const account = useSelector(selectAccount);
-  return <PositionSellerForm key={`${networkId}:${srcChainId}:${account}`} />;
+  return <PositionSellerForm key={`${networkId}:${srcChainId}:${account}`} onOpenTpSl={onOpenTpSl} />;
 }
 
-function PositionSellerForm() {
+function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string) => void }) {
   const [closingPositionKey, setClosingPositionKey] = useClosingPositionKeyState();
 
   const onClose = useCallback(() => {
@@ -300,6 +307,17 @@ function PositionSellerForm() {
     [isMarket, decreaseAmounts?.isFullClose, positionOrders]
   );
 
+  const twapCloseOrders = useMemo(
+    () => (isMarket && decreaseAmounts?.isFullClose ? getTwapCloseOrders(positionOrders) : EMPTY_ARRAY),
+    [isMarket, decreaseAmounts?.isFullClose, positionOrders]
+  );
+  const manualTwapCloseParts = useMemo(() => getTwapClosePartsWithoutAutoCancel(twapCloseOrders), [twapCloseOrders]);
+  const maxAutoCancelOrders = useSelector(selectMaxAutoCancelOrders);
+  const twapCloseAutoCancelSlots = useMemo(
+    () => getTwapCloseAutoCancelSlots(positionOrders, maxAutoCancelOrders),
+    [positionOrders, maxAutoCancelOrders]
+  );
+
   useDebugExecutionPrice(chainId, {
     skip: true,
     marketInfo: position?.marketInfo,
@@ -443,6 +461,7 @@ function PositionSellerForm() {
       numberOfParts,
       referralCode,
       marginDepositCancelParams,
+      twapCloseAutoCancelSlots,
     });
   }, [
     account,
@@ -455,6 +474,7 @@ function PositionSellerForm() {
     isTwap,
     isWalletReady,
     marginDepositCancelParams,
+    twapCloseAutoCancelSlots,
     marketsInfoData,
     numberOfParts,
     position,
@@ -698,6 +718,9 @@ function PositionSellerForm() {
           metricId: metricData.metricId,
           requestId: metricData.requestId,
           slippageInputId,
+          twapExitCleanup: manualTwapCloseParts.length
+            ? { chainId, orderKeys: manualTwapCloseParts.map((part) => part.key) }
+            : undefined,
           actionName: "Close Position",
           collateralSymbol: position.collateralToken.symbol,
           requestedReceiveTokenAddress: isUsdgChosenInsteadOfUsdc ? usdgConversionTokenAddress : receiveToken.address,
@@ -1174,6 +1197,7 @@ function PositionSellerForm() {
                     sizeUsd={decreaseAmounts?.sizeDeltaUsd}
                     marketInfo={position.marketInfo}
                     type="decrease"
+                    isSummaryHidden={isMarketClosed}
                   />
                 </div>
               )}
@@ -1238,13 +1262,27 @@ function PositionSellerForm() {
                   </AlertInfoCard>
                 )}
 
-                {marginDepositCancelParams.length > 0 && (
+                {marginDepositCancelParams.length > 0 && !isMarketClosed && (
                   <AlertInfoCard hideClose>
                     <Plural
                       value={marginDepositCancelParams.length}
                       one="Closing will also cancel your pending margin deposit and return its funds."
                       other="Closing will also cancel your # pending margin deposits and return their funds."
                     />
+                  </AlertInfoCard>
+                )}
+
+                {twapCloseOrders.length > 0 && (
+                  <AlertInfoCard hideClose>
+                    {manualTwapCloseParts.length > 0 ? (
+                      <Trans>After the position closes, cancel any remaining TWAP parts in Orders.</Trans>
+                    ) : (
+                      <Plural
+                        value={twapCloseOrders.length}
+                        one="Closing will also cancel the remaining parts of your TWAP order."
+                        other="Closing will also cancel the remaining parts of your # TWAP orders."
+                      />
+                    )}
                   </AlertInfoCard>
                 )}
 
@@ -1276,6 +1314,20 @@ function PositionSellerForm() {
                       </span>
                     </div>
                   </ColorfulBanner>
+                )}
+
+                {isMarketClosed && (
+                  <MarketClosedPositionBanner
+                    action="close"
+                    onAction={
+                      onOpenTpSl
+                        ? () => {
+                            onClose();
+                            onOpenTpSl(position.key);
+                          }
+                        : undefined
+                    }
+                  />
                 )}
 
                 <ButtonTooltipWrapper content={buttonState.errorDescription} isHandlerDisabled={buttonState.disabled}>
