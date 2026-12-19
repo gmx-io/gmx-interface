@@ -1,5 +1,6 @@
 import { t } from "@lingui/macro";
 
+import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   ErrorData,
   ErrorLike,
@@ -243,6 +244,19 @@ export function getContractErrorMessage({
       return t`Order can't be updated. Type doesn't support modifications`;
     case CustomErrorName.OrderTypeCannotBeCreated:
       return t`Order type unavailable for creation`;
+
+    case CustomErrorName.OrderChangePending:
+      return getOrderChangePendingMessage();
+    case CustomErrorName.OrderChangeNotInEffect:
+      return t`The change hasn't taken effect yet. Try again later`;
+    case CustomErrorName.OrderChangeCompletableByKeeperOnly:
+      return t`Only a keeper can finish this change for now. Try again later`;
+    case CustomErrorName.AutoCancelNotUpdatableWithOrderChange:
+      return t`Auto-cancel can't be changed while order edits are delayed`;
+    case CustomErrorName.UnsupportedOrderTypeForOrderChange:
+      return t`This order type can't be changed with a delay`;
+    case CustomErrorName.EmptyOrderChangeDelay:
+      return t`Order changes are no longer delayed. Refresh and try again`;
 
     case CustomErrorName.InsufficientExecutionGas: {
       const startingGas = getBigIntContractErrorArg(args, 0, "startingGas");

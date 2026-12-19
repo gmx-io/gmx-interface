@@ -17,8 +17,9 @@ import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 import type { WalletCallsBatch } from "lib/transactions/sendWalletCalls";
 import { getWrappedToken } from "sdk/configs/tokens";
 import { getRawRelayerParams } from "sdk/utils/express";
+import type { OrderChangeConfig } from "sdk/utils/orderChanges/types";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
-import { getBatchExternalCalls } from "sdk/utils/orderTransactions";
+import { getBatchExternalCalls, type BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 
 import { EvmOrderTxnSenderProvider } from "../EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent, OrderBatchEntryList, OrderTxnOrigin, type OrderBatch } from "../orderBatch";
@@ -28,6 +29,8 @@ import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "../useOrderTxnSen
 
 const boundary = vi.hoisted(() => ({
   send: vi.fn(),
+  retryToast: vi.fn(),
+  connectorClient: vi.fn(),
   wallet: vi.fn(),
   liveAccount: vi.fn(),
   config: vi.fn(),
@@ -35,10 +38,15 @@ const boundary = vi.hoisted(() => ({
   network: vi.fn(),
   srcChain: vi.fn(),
   event: vi.fn(),
+  orderChangeConfig: undefined as OrderChangeConfig | undefined,
 }));
 vi.mock("@wagmi/core", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getAccount: boundary.liveAccount,
+  getConnectorClient: boundary.connectorClient,
+}));
+vi.mock("domain/synthetics/orderChanges/orderChangeRetryToast", () => ({
+  showOrderChangeRetryToast: boundary.retryToast,
 }));
 vi.mock("wagmi", async (importOriginal) => ({ ...(await importOriginal<object>()), useConfig: boundary.config }));
 vi.mock("lib/chains", () => {
@@ -55,7 +63,20 @@ vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
   selectChainId: () => ARBITRUM,
   selectAccount: () => boundary.wallet()?.account,
 }));
-vi.mock("context/SyntheticsStateContext/utils", () => ({ useSelector: (select: () => unknown) => select() }));
+vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSelector: (select: () => unknown) => select(),
+}));
+vi.mock("context/SyntheticsStateContext/selectors/orderChangesSelectors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  selectOrderChangeConfig: () => boundary.orderChangeConfig,
+  selectPendingOrderChanges: () => ({}),
+  selectLoadingOrderKeys: () => new Set(),
+}));
+vi.mock("context/SyntheticsStateContext/selectors/settingsSelectors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  selectExpressOrdersEnabled: () => false,
+}));
 vi.mock("domain/synthetics/orders/useOrderTxnCallbacks", () => ({
   useOrderTxnCallbacks: () => ({ makeOrderTxnCallback: () => boundary.event }),
 }));
@@ -101,6 +122,7 @@ afterEach(() => {
   localStorage.removeItem(SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY);
   setIsSolanaNetworkSelected(false);
   setAbFlagEnabled("solanaNetwork", false);
+  boundary.orderChangeConfig = undefined;
   vi.resetAllMocks();
 });
 
@@ -437,6 +459,59 @@ describe("order transaction dispatch", () => {
     if (!isSent) expect(result).toBe("Transaction cancelled");
   });
 
+  it.each<[string, boolean, SessionStep | "unmount"]>([
+    ["RPC endpoint switch", true, rpcSwitch],
+    ["rebuilt signer", true, { wallet: { signer: { address: account } } }],
+    ["trade page left", true, "unmount"],
+    ["another account", false, { wallet: { account: otherAccount }, live: { address: otherAccount } }],
+    ["another app network", false, { network: AVALANCHE }],
+  ])(
+    "requests the Classic delayed change after %s before the first receipt only for the same wallet: %s",
+    async (_, isSent, step) => {
+      boundary.orderChangeConfig = {
+        delay: 60n,
+        maxOraclePriceAge: 300n,
+        pausedCancelOrderTypes: [],
+        pausedUpdateOrderTypes: [],
+      };
+      boundary.connectorClient.mockResolvedValue(connectorClient);
+      const close = {
+        orderPayload: { orderType: OrderType.MarketDecrease },
+      } as unknown as BatchOrderTxnParams["createOrderParams"][number];
+      const params = {
+        createOrderParams: [close],
+        updateOrderParams: [],
+        cancelOrderParams: [{ orderKey, orderType: OrderType.LimitIncrease }],
+      };
+      const receipt = Promise.withResolvers<{ status: string }>();
+      const transport = vi.fn();
+      boundary.send
+        .mockResolvedValueOnce({ wait: () => receipt.promise })
+        .mockImplementationOnce(async ({ validateSubmission }) => {
+          validateSubmission();
+          transport();
+          return { wait: async () => ({ status: "success" }) };
+        });
+      const view = renderHookProbe(useEvmOrderTxnSender, undefined);
+      await view.result.current.sendOrderTxn({ ...request, orderBatch: { ...orderBatch, evmTxnParams: params } });
+
+      if (step === "unmount") {
+        view.unmount();
+      } else {
+        boundary.wallet.mockReturnValue({ ...connected, ...step.wallet });
+        boundary.liveAccount.mockReturnValue({ ...liveAccount, ...step.live });
+        boundary.network.mockReturnValue(step.network ?? ARBITRUM);
+        boundary.rpc.mockReturnValue({ provider: step.provider ?? provider });
+        view.rerender();
+      }
+      receipt.resolve({ status: "success" });
+      await vi.waitFor(() => expect(transport.mock.calls.length + boundary.retryToast.mock.calls.length).toBe(1));
+
+      expect(transport).toHaveBeenCalledTimes(isSent ? 1 : 0);
+      expect(boundary.retryToast).toHaveBeenCalledTimes(isSent ? 0 : 1);
+    }
+  );
+
   it.each([
     ["RPC endpoint switch", true],
     ["wallet network away and back", false],
@@ -726,6 +801,42 @@ describe("order transaction dispatch", () => {
     boundary.send.mockRejectedValueOnce(failure);
     await expect(sender.sendOrderTxn(request)).rejects.toBe(failure);
   });
+
+  it.each(["success", "failed"] as const)(
+    "sends a Classic close first and requests the delayed deposit cancel only after it succeeds: %s",
+    async (firstStatus) => {
+      boundary.orderChangeConfig = {
+        delay: 60n,
+        maxOraclePriceAge: 300n,
+        pausedCancelOrderTypes: [],
+        pausedUpdateOrderTypes: [],
+      };
+      const close = {
+        orderPayload: { orderType: OrderType.MarketDecrease },
+      } as unknown as BatchOrderTxnParams["createOrderParams"][number];
+      const depositCancel = { orderKey, orderType: OrderType.LimitIncrease };
+      const params = { createOrderParams: [close], updateOrderParams: [], cancelOrderParams: [depositCancel] };
+      boundary.send.mockResolvedValue({ wait: vi.fn().mockResolvedValue({ status: firstStatus }) });
+
+      const sender = renderHookProbe(useEvmOrderTxnSender, undefined).result.current;
+      await sender.sendOrderTxn({ ...request, orderBatch: { ...orderBatch, evmTxnParams: params } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(boundary.send.mock.calls.map(([p]) => p.batchParams)).toEqual([
+        { createOrderParams: [close], updateOrderParams: [], cancelOrderParams: [] },
+        ...(firstStatus === "success"
+          ? [
+              {
+                createOrderParams: [],
+                updateOrderParams: [],
+                cancelOrderParams: [depositCancel],
+                isDelayedOrderChange: true,
+              },
+            ]
+          : []),
+      ]);
+    }
+  );
 
   it("orders wallet, check and send locks before the record, including the control's own send", () => {
     const base = renderHookProbe(useEvmOrderTxnSender, undefined).result.current;
