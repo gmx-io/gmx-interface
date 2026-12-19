@@ -1,4 +1,15 @@
-import { createClient, custom, serializeErc6492Signature, zeroAddress, zeroHash, type Address, type Hex } from "viem";
+import {
+  createClient,
+  custom,
+  parseSignature,
+  serializeCompactSignature,
+  serializeErc6492Signature,
+  signatureToCompactSignature,
+  zeroAddress,
+  zeroHash,
+  type Address,
+  type Hex,
+} from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { expect, it, vi } from "vitest";
 
@@ -76,7 +87,11 @@ it.each([
 
 it.each([
   { signature: "its own signature", sign: (own: Hex) => own, expected: true },
-  { signature: "a signature of another key", sign: (_own: Hex, other: Hex) => other, expected: false },
+  {
+    signature: "its own compact signature",
+    sign: (own: Hex) => serializeCompactSignature(signatureToCompactSignature(parseSignature(own))),
+    expected: true,
+  },
   {
     signature: "a smart wallet signature",
     sign: (_own: Hex, other: Hex) =>
@@ -96,6 +111,25 @@ it.each([
   await detectWalletType(wallet.address, SOURCE_BASE_MAINNET);
 
   expect(canDeposit(wallet.address, wallet.address)).toBe(expected);
+});
+
+it.each([
+  { signature: "a signature of another key", sign: (other: Hex) => other },
+  {
+    signature: "a compact signature of another key",
+    sign: (other: Hex) => serializeCompactSignature(signatureToCompactSignature(parseSignature(other))),
+  },
+])("keeps deposits blocked until a valid retry after $signature", async ({ sign }) => {
+  const wallet = createAccount();
+  const other = createAccount();
+  walletSigns.mockImplementationOnce(async (raw: Hex) => sign(await other.signMessage({ message: { raw } })));
+
+  await expect(verifyWalletTypeBySignature(wallet.address)).rejects.toThrow();
+  expect(canDeposit(wallet.address, wallet.address)).toBe(false);
+
+  walletSigns.mockImplementationOnce((raw: Hex) => wallet.signMessage({ message: { raw } }));
+  await verifyWalletTypeBySignature(wallet.address);
+  expect(canDeposit(wallet.address, wallet.address)).toBe(true);
 });
 
 it.each([

@@ -463,6 +463,15 @@ export const useGmSwapSubmitState = ({
       };
     }
 
+    if (depositWalletError) {
+      return {
+        text: depositWalletError.text,
+        disabled: depositWalletError.disabled,
+        onSubmit: depositWalletError.onClick,
+        errorDescription: depositWalletError.errorDescription,
+      };
+    }
+
     if (error.buttonErrorMessage) {
       return {
         text: error.buttonErrorMessage,
@@ -479,15 +488,6 @@ export const useGmSwapSubmitState = ({
             gasPaymentTokenAddress={gasPaymentTokenAddress}
           />
         ) : null,
-      };
-    }
-
-    if (depositWalletError) {
-      return {
-        text: depositWalletError.text,
-        disabled: depositWalletError.disabled,
-        onSubmit: depositWalletError.onClick,
-        errorDescription: depositWalletError.errorDescription,
       };
     }
 

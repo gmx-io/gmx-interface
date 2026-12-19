@@ -1,13 +1,16 @@
 import { t, Trans } from "@lingui/macro";
 import { type ReactNode, useCallback, useState } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 
 import { getChainName, type AnyChainId } from "config/chains";
 import { useChainId } from "lib/chains";
 import { type ErrorLike, parseError } from "lib/errors";
 import { helperToast } from "lib/helperToast";
 import useWallet from "lib/wallets/useWallet";
-import { detectWalletType, verifyWalletTypeBySignature, type WalletType } from "lib/wallets/walletType";
+import { detectWalletType, verifyWalletTypeBySignature } from "lib/wallets/walletType";
+import { withFallback } from "lib/withFallback";
+
+const WALLET_TYPE_READ_TIMEOUT_MS = 10_000;
 
 export function useCrossChainDepositWalletError(
   srcChainId: AnyChainId | undefined
@@ -16,9 +19,20 @@ export function useCrossChainDepositWalletError(
   const { account } = useWallet();
   const [verifyingAccount, setVerifyingAccount] = useState<string | undefined>();
 
-  const { data: walletType, mutate } = useSWR<WalletType>(
-    account && srcChainId !== undefined ? [account, srcChainId, "walletType"] : null,
-    { fetcher: () => detectWalletType(account!, srcChainId!) }
+  const { mutate: updateCache } = useSWRConfig();
+  const walletKey = account && srcChainId !== undefined ? ([account, srcChainId, "walletType"] as const) : null;
+  const { data: walletType, mutate } = useSWR(
+    walletKey,
+    async (key) => {
+      const request = detectWalletType(key[0], key[1]);
+      const result = await withFallback(request, undefined, WALLET_TYPE_READ_TIMEOUT_MS);
+      if (result === undefined) {
+        void request.then((type) => updateCache(key, type, false));
+        return "unverified";
+      }
+      return result;
+    },
+    { refreshInterval: 0 }
   );
 
   const verifyWallet = useCallback(async () => {

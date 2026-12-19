@@ -1,15 +1,19 @@
 import { getConnectorClient } from "@wagmi/core";
-import { getAddress, isAddressEqual, recoverMessageAddress, type Address } from "viem";
+import {
+  compactSignatureToSignature,
+  getAddress,
+  isAddressEqual,
+  parseCompactSignature,
+  recoverMessageAddress,
+  size,
+  type Address,
+} from "viem";
 import { signMessage } from "viem/actions";
-
-import { withFallback } from "lib/withFallback";
 
 import { AccountType, getAccountTypeByBytecode } from "./useAccountType";
 import { getPublicClientWithRpc, getWagmiConfig } from "./walletConfig";
 
 export type WalletType = "regular" | "contract" | "unverified";
-
-const WALLET_TYPE_READ_TIMEOUT_MS = 10_000;
 
 const WALLET_OWNERSHIP_MESSAGE =
   "Confirm that you control this wallet to use funds from other networks on GMX.\n\nThis signature is free and does not send a transaction.";
@@ -40,13 +44,10 @@ async function readWalletType(address: string, chainId: number): Promise<WalletT
 
 export async function detectWalletType(address: string, chainId: number): Promise<WalletType> {
   if (getProvenWalletType(address) === "unverified") {
-    const walletTypeRequest = readWalletType(address, chainId).then((walletType) => {
-      if (walletType !== "unverified") {
-        PROVEN_WALLET_TYPES.set(getAddress(address), walletType);
-      }
-    });
-
-    await withFallback(walletTypeRequest, undefined, WALLET_TYPE_READ_TIMEOUT_MS);
+    const walletType = await readWalletType(address, chainId).catch(() => "unverified" as const);
+    if (walletType !== "unverified") {
+      PROVEN_WALLET_TYPES.set(getAddress(address), walletType);
+    }
   }
 
   return getProvenWalletType(address);
@@ -55,12 +56,22 @@ export async function detectWalletType(address: string, chainId: number): Promis
 export async function verifyWalletTypeBySignature(account: Address): Promise<void> {
   const client = await getConnectorClient(getWagmiConfig(), { account, assertChainId: false });
   const signature = await signMessage(client, { message: WALLET_OWNERSHIP_MESSAGE });
-  const recoveredAddress = await recoverMessageAddress({ message: WALLET_OWNERSHIP_MESSAGE, signature }).catch(
-    () => undefined
-  );
-  const isRegular = recoveredAddress !== undefined && isAddressEqual(recoveredAddress, account);
+  const length = size(signature);
+  const isCompact = length === 64;
+  const isEoaSignature = length === 65 || isCompact;
+
+  if (isEoaSignature) {
+    const recoveredAddress = await recoverMessageAddress({
+      message: WALLET_OWNERSHIP_MESSAGE,
+      signature: isCompact ? compactSignatureToSignature(parseCompactSignature(signature)) : signature,
+    });
+
+    if (!isAddressEqual(recoveredAddress, account)) {
+      throw new Error("Wallet signature does not match the account");
+    }
+  }
 
   if (getProvenWalletType(account) === "unverified") {
-    PROVEN_WALLET_TYPES.set(getAddress(account), isRegular ? "regular" : "contract");
+    PROVEN_WALLET_TYPES.set(getAddress(account), isEoaSignature ? "regular" : "contract");
   }
 }
