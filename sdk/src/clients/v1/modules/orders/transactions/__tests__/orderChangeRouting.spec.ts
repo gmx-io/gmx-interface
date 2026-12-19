@@ -53,7 +53,7 @@ function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success
       getGasPrice: async () => GAS_PRICE,
     },
     tokens: {
-      getTokensData: async () => ({ tokensData: NATIVE_TOKEN_DATA }),
+      getTokensData: vi.fn(async () => ({ tokensData: NATIVE_TOKEN_DATA })),
     },
     publicClient: {
       waitForTransactionReceipt: async ({
@@ -103,7 +103,10 @@ function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success
   return { sdk, getSentTxns, getSentValues, getSentWnt, callContract };
 }
 
-function increaseWithTpSlChanges(sdk: GmxSdk) {
+function increaseWithTpSlChanges(
+  sdk: GmxSdk,
+  { tokensData = NATIVE_TOKEN_DATA, withEdits = true }: { tokensData?: TokensData; withEdits?: boolean } = {}
+) {
   const indexToken = { address: getContract(ARBITRUM_SEPOLIA, "NATIVE_TOKEN"), decimals: 18 } as TokenData;
   const secondary = { indexToken, account: LIMIT_KEY.slice(0, 42), executionFee: 7n };
   const update = {
@@ -138,16 +141,18 @@ function increaseWithTpSlChanges(sdk: GmxSdk) {
       skipSimulation: true,
       referralCode: undefined,
       indexToken,
-      tokensData: NATIVE_TOKEN_DATA,
+      tokensData,
     },
     cancelOrderParams: [
       { ...secondary, orderKey: MARKET_KEY },
       { ...secondary, orderKey: LIMIT_KEY },
     ] as unknown as SecondaryCancelOrderParams[],
-    updateOrderParams: [
-      { ...update, orderKey: STOP_LOSS_KEY },
-      { ...update, orderKey: TAKE_PROFIT_KEY, orderType: OrderType.LimitDecrease },
-    ] as unknown as SecondaryUpdateOrderParams[],
+    updateOrderParams: (withEdits
+      ? [
+          { ...update, orderKey: STOP_LOSS_KEY },
+          { ...update, orderKey: TAKE_PROFIT_KEY, orderType: OrderType.LimitDecrease },
+        ]
+      : []) as unknown as SecondaryUpdateOrderParams[],
   });
 }
 
@@ -224,15 +229,28 @@ describe("SDK v1 cancels and edits while the order change delay is on", () => {
       // the increase pays only its own fee, the request pays each edit's with its apply fee
       expect(getSentValues()).toEqual([100n, 2n * (7n + APPLY_FEE)].slice(0, routers.length));
       expect(getSentWnt()).toEqual(getSentValues());
+      expect(sdk.tokens.getTokensData).not.toHaveBeenCalled();
     }
   );
-  it("sends no increase when the apply fee of its delayed TP/SL edits can't be read TRD-362", async () => {
+  it("reads the native token itself when the caller's tokens data lacks it TRD-362", async () => {
+    const { sdk, getSentValues } = makeSdk(300n);
+
+    await increaseWithTpSlChanges(sdk, { tokensData: {} });
+
+    expect(getSentValues()).toEqual([100n, 2n * (7n + APPLY_FEE)]);
+  });
+  it.each([
+    { name: "with delayed TP/SL edits", withEdits: true, sends: 0 },
+    { name: "with only delayed cancels", withEdits: false, sends: 2 },
+  ])("sends an increase $name when the apply fee can't be read only if it needs none TRD-362", async (row) => {
     const { sdk, callContract } = makeSdk(300n);
     sdk.utils.getGasPrice = async () => {
       throw new Error("rpc down");
     };
 
-    await expect(increaseWithTpSlChanges(sdk)).rejects.toThrow();
-    expect(callContract).not.toHaveBeenCalled();
+    const sent = increaseWithTpSlChanges(sdk, { withEdits: row.withEdits });
+
+    await (row.sends ? expect(sent).resolves.not.toThrow() : expect(sent).rejects.toThrow());
+    expect(callContract).toHaveBeenCalledTimes(row.sends);
   });
 });

@@ -1,6 +1,7 @@
 import type { GmxSdk } from "clients/v1";
 import { tryGetContract, getContract } from "configs/contracts";
 import { ORDER_CHANGE_DELAY_KEY, orderTypeKey } from "configs/dataStore";
+import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { getExecutionFee } from "utils/fees/executionFee";
 import { getIsDelayedOrderChange, ORDER_CHANGE_APPLY_GAS_LIMIT } from "utils/orderChanges/utils";
 import type { OrderType } from "utils/orders/types";
@@ -47,7 +48,7 @@ export async function getOrderChangeApplyFee(sdk: GmxSdk, knownTokensData?: Toke
   const [gasLimits, gasPrice, tokensData] = await Promise.all([
     sdk.utils.getGasLimits(),
     sdk.utils.getGasPrice(),
-    knownTokensData ?? sdk.tokens.getTokensData().then((result) => result.tokensData),
+    knownTokensData?.[NATIVE_TOKEN_ADDRESS] ? knownTokensData : sdk.tokens.getTokensData().then((r) => r.tokensData),
   ]);
   const fee =
     tokensData && gasPrice !== undefined
