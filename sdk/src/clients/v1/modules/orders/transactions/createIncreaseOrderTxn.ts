@@ -1,6 +1,6 @@
 import concat from "lodash/concat";
 import partition from "lodash/partition";
-import { Abi, encodeFunctionData, zeroAddress, zeroHash } from "viem";
+import { Abi, encodeFunctionData, type ReplacementReason, zeroAddress, zeroHash } from "viem";
 
 import { abis } from "abis";
 import type { GmxSdk } from "clients/v1";
@@ -176,9 +176,16 @@ export async function createIncreaseOrderTxn({
 
   if (delayedCancelParams.length > 0 || delayedUpdateParams.length > 0) {
     // the requests follow only a confirmed order, so a failed one doesn't still change its TP/SL
-    const receipt = await sdk.publicClient.waitForTransactionReceipt({ hash });
+    let replacement: ReplacementReason | undefined;
+    const receipt = await sdk.publicClient.waitForTransactionReceipt({
+      hash,
+      onReplaced: ({ reason }) => {
+        replacement = reason;
+      },
+    });
 
-    if (receipt.status !== "success") {
+    // a replacement's receipt comes back for this hash: only a sped-up copy sent the order
+    if (receipt.status !== "success" || (replacement !== undefined && replacement !== "repriced")) {
       return;
     }
 

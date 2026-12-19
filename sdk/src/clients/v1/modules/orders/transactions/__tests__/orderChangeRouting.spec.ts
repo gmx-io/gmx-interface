@@ -1,4 +1,4 @@
-import { decodeFunctionData, type Hex } from "viem";
+import { decodeFunctionData, type Hex, type ReplacementReason } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
 import { getAbi } from "abis/getAbi";
@@ -21,7 +21,7 @@ const LIMIT_KEY = "0x11111111111111111111111111111111111111111111111111111111111
 const MARKET_KEY = "0x2222222222222222222222222222222222222222222222222222222222222222";
 const STOP_LOSS_KEY = "0x3333333333333333333333333333333333333333333333333333333333333333";
 
-function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success") {
+function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success", replacement?: ReplacementReason) {
   const storedValues: Record<string, bigint> = {
     [ORDER_CHANGE_DELAY_KEY]: delay,
     [orderTypeKey(LIMIT_KEY)]: BigInt(OrderType.LimitDecrease),
@@ -35,7 +35,16 @@ function makeSdk(delay: bigint, receiptStatus: "success" | "reverted" = "success
     chainId: ARBITRUM_SEPOLIA,
     callContract,
     config: {},
-    publicClient: { waitForTransactionReceipt: async () => ({ status: receiptStatus }) },
+    publicClient: {
+      waitForTransactionReceipt: async ({
+        onReplaced,
+      }: {
+        onReplaced?: (r: { reason: ReplacementReason }) => void;
+      }) => {
+        if (replacement) onReplaced?.({ reason: replacement });
+        return { status: receiptStatus };
+      },
+    },
     executeMulticall: async (request: { dataStore: { calls: Record<string, { params: [string] }> } }) => ({
       data: {
         dataStore: Object.fromEntries(
@@ -109,12 +118,19 @@ describe("SDK v1 cancels and edits while the order change delay is on", () => {
   });
 
   it.each([
-    { receiptStatus: "success" as const, routers: [EXCHANGE_ROUTER, ORDER_CHANGE_ROUTER] },
-    { receiptStatus: "reverted" as const, routers: [EXCHANGE_ROUTER] },
+    { receiptStatus: "success" as const, replacement: undefined, routers: [EXCHANGE_ROUTER, ORDER_CHANGE_ROUTER] },
+    { receiptStatus: "reverted" as const, replacement: undefined, routers: [EXCHANGE_ROUTER] },
+    {
+      receiptStatus: "success" as const,
+      replacement: "repriced" as const,
+      routers: [EXCHANGE_ROUTER, ORDER_CHANGE_ROUTER],
+    },
+    { receiptStatus: "success" as const, replacement: "cancelled" as const, routers: [EXCHANGE_ROUTER] },
+    { receiptStatus: "success" as const, replacement: "replaced" as const, routers: [EXCHANGE_ROUTER] },
   ])(
-    "sends the delayed TP/SL changes of an increase after its $receiptStatus order",
-    async ({ receiptStatus, routers }) => {
-      const { sdk, getSentTxns, getSentValues } = makeSdk(300n, receiptStatus);
+    "sends the delayed TP/SL changes of an increase after its $receiptStatus order, replacement $replacement",
+    async ({ receiptStatus, replacement, routers }) => {
+      const { sdk, getSentTxns, getSentValues } = makeSdk(300n, receiptStatus, replacement);
       const indexToken = { address: getContract(ARBITRUM_SEPOLIA, "NATIVE_TOKEN"), decimals: 18 } as TokenData;
       const secondary = { indexToken, account: LIMIT_KEY.slice(0, 42), executionFee: 7n };
 
