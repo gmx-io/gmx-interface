@@ -32,7 +32,9 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   useSelector: (selector: unknown) => (selector === selectOrderChangeConfig ? state.config : selected.get(selector)),
 }));
 vi.mock("react-router-dom", () => ({ useHistory: () => ({ location: { search: "" }, replace: vi.fn() }) }));
-vi.mock("context/PendingTxnsContext/PendingTxnsContext", () => ({ usePendingTxns: () => ({ setPendingTxns: vi.fn() }) }));
+vi.mock("context/PendingTxnsContext/PendingTxnsContext", () => ({
+  usePendingTxns: () => ({ setPendingTxns: vi.fn() }),
+}));
 vi.mock("lib/useSearchParams", () => ({ default: () => ({ setOrdersAutoCancel: "1" }) }));
 vi.mock("lib/wallets/useIsWalletInitializing", () => ({ useIsWalletInitializing: () => false }));
 vi.mock("lib/wallets/useWallet", () => ({ default: () => ({ signer: {}, account: "0x1" }) }));
@@ -66,7 +68,9 @@ it.each([
     state.config = orderChangeConfig;
     renderHookProbe(useSetOrdersAutoCancelByQueryParams, undefined);
 
-    expect(state.send.mock.calls.map(([, , , orders]) => orders.map((order) => order.orderKey))).toEqual(sentKeys);
+    expect(
+      state.send.mock.calls.map(([, , , orders]) => orders.map((order: { orderKey: string }) => order.orderKey))
+    ).toEqual(sentKeys);
     expect(state.success.mock.calls).toEqual(toasts);
   }
 );
