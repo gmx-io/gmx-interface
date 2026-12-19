@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   chainOrderKeys: [] as string[],
   chainPositionKeys: [] as string[],
   isRpcDown: false,
+  pendingOrderChanges: {} as Record<string, unknown>,
+  reads: 0,
   send: vi.fn(),
 }));
 
@@ -24,7 +26,7 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
       selectAccount: ACCOUNT,
       selectOrdersInfoData: state.orders,
       selectOrdersInfoError: undefined,
-      selectPendingOrderChanges: {},
+      selectPendingOrderChanges: state.pendingOrderChanges,
     })[selector.name],
 }));
 vi.mock("context/SyntheticsEvents/SyntheticsEventsProvider", () => ({
@@ -36,6 +38,7 @@ vi.mock("../useSendCancelOrdersTxn", () => ({ useSendCancelOrdersTxn: () => stat
 vi.mock("lib/wallets/walletConfig", () => ({
   getPublicClientWithRpc: () => ({
     multicall: async ({ contracts }: { contracts: { args: readonly unknown[] }[] }) => {
+      state.reads++;
       if (state.isRpcDown) throw new Error("HTTP request failed");
 
       return contracts.map(({ args: [setKey] }) =>
@@ -75,18 +78,21 @@ function Watcher() {
   return null;
 }
 
-// the app is reloaded between the entry cancel request and its completion: only the stored request is left
-function renderAfterReload() {
+const storeEntryCancel = (entryOrderKey: string, triggerOrderKeys: string[]) =>
   addDelayedEntryCancels(AVALANCHE, [
     {
       account: ACCOUNT,
       marketAddress: MARKET,
       collateralAddress: USDC,
       isLong: false,
-      entryOrderKey: "entry",
-      triggerOrderKeys: ["tp", "sl"],
+      entryOrderKey,
+      triggerOrderKeys,
     },
   ]);
+
+// the app is reloaded between the entry cancel request and its completion: only the stored request is left
+function renderAfterReload() {
+  storeEntryCancel("entry", ["tp", "sl"]);
   const tree = () => (
     <>
       <ToastContainer />
@@ -122,6 +128,8 @@ beforeEach(() => {
   state.chainOrderKeys = ["tp", "sl"];
   state.chainPositionKeys = [];
   state.isRpcDown = false;
+  state.pendingOrderChanges = {};
+  state.reads = 0;
   state.send.mockReset().mockResolvedValue({ sentEntries: [{}], wait: async () => ({ status: "success" }) });
 });
 
@@ -175,21 +183,74 @@ it("offers the TP/SL of a completed short entry cancel again after another toast
   expect(getRecords()).toHaveLength(1);
 });
 
-it.each([
+it.each<{
+  name: string;
+  positions?: string[];
+  waited?: string;
+  isRpcDown?: boolean;
+  sent: boolean;
+  offeredAgain: boolean;
+}>([
   { name: "a position opened while it was shown", positions: [SHORT_POSITION], sent: false, offeredAgain: false },
   { name: "the cancel failed on chain", waited: "failed", sent: true, offeredAgain: true },
+  { name: "the wallet rejected it", waited: "rejected", sent: true, offeredAgain: true },
+  { name: "the chain read failed", isRpcDown: true, sent: false, offeredAgain: true },
 ])("re-checks the TP/SL when Cancel TP/SL is clicked, $name TRD-362", async (row) => {
-  state.send.mockResolvedValue({ sentEntries: [{}], wait: async () => ({ status: row.waited ?? "success" }) });
+  if (row.waited === "rejected") state.send.mockRejectedValue(new Error("User rejected the request."));
+  else state.send.mockResolvedValue({ sentEntries: [{}], wait: async () => ({ status: row.waited ?? "success" }) });
   const { refresh } = renderAfterReload();
   const button = await screen.findByText("Cancel TP/SL");
   state.chainPositionKeys = row.positions ?? [];
+  state.isRpcDown = row.isRpcDown ?? false;
 
   fireEvent.click(button);
   await settle();
+  state.isRpcDown = false;
   refresh();
   await settle();
 
   expect(state.send).toHaveBeenCalledTimes(row.sent ? 1 : 0);
   expect(Boolean(screen.queryByText("Cancel TP/SL"))).toBe(row.offeredAgain);
   expect(getRecords()).toHaveLength(row.positions ? 0 : 1);
+});
+
+it("keeps a closed offer closed, and offers a later entry cancel in the same slot TRD-362", async () => {
+  const { refresh } = renderAfterReload();
+  await screen.findByText("Cancel TP/SL");
+
+  fireEvent.click(document.querySelector(".close-toast-button")!);
+  await settle();
+  refresh();
+  await settle();
+  expect(screen.queryByText("Cancel TP/SL")).toBeNull();
+
+  const [tp2, sl2] = [order("tp2", OrderType.LimitDecrease), order("sl2", OrderType.StopLossDecrease)];
+  state.orders = { tp, sl, tp2, sl2 };
+  state.chainOrderKeys = ["tp", "sl", "tp2", "sl2"];
+  storeEntryCancel("entry2", ["tp2", "sl2"]);
+  refresh();
+  fireEvent.click(await screen.findByText("Cancel TP/SL"));
+
+  await waitFor(() => expect(state.send).toHaveBeenCalledWith({ orders: [tp2, sl2], collateralSymbol: undefined }));
+});
+
+it("offers and sends only the TP/SL without a pending change TRD-362", async () => {
+  state.pendingOrderChanges = { tp: {} };
+  renderAfterReload();
+
+  fireEvent.click(await screen.findByText("Cancel TP/SL"));
+
+  await waitFor(() => expect(state.send).toHaveBeenCalledWith({ orders: [sl], collateralSymbol: undefined }));
+});
+
+it("reads an undecided request from the chain once, not on every orders list update TRD-362", async () => {
+  state.chainOrderKeys = ["entry", "tp", "sl"];
+  const { refresh } = renderAfterReload();
+  await settle();
+
+  for (let i = 0; i < 3; i++) refresh();
+  await settle();
+
+  expect(state.reads).toBe(1);
+  expect(getRecords()).toHaveLength(1);
 });
