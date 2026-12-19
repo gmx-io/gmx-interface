@@ -5,6 +5,7 @@ import { useCopyToClipboard } from "react-use";
 
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
 import { useGmxAccountModalOpen } from "context/GmxAccountContext/hooks";
+import { useNotificationsContext } from "context/NotificationsContext/NotificationsContextProvider";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 
 import Button from "components/Button/Button";
@@ -22,7 +23,6 @@ import {
   dismissInstallCard,
   dismissNotificationsOffer,
   startInstall,
-  turnOnNotifications,
 } from "./pwaActions";
 import { PwaCardHeader, PwaFloatingCard } from "./PwaCard";
 import { getIsAndroidUserAgent, PwaPlatform } from "./pwaPlatform";
@@ -104,7 +104,7 @@ export function CopyLinkCard({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function NotificationsOfferCard() {
+export function NotificationsOfferCard({ onTurnOn }: { onTurnOn: () => void }) {
   return (
     <PwaFloatingCard qa="pwa-notifications-offer">
       <PwaCardHeader
@@ -115,7 +115,7 @@ export function NotificationsOfferCard() {
         }
         onClose={dismissNotificationsOffer}
       />
-      <Button variant="primary" size="medium" className="w-full" onClick={turnOnNotifications}>
+      <Button variant="primary" size="medium" className="w-full" onClick={onTurnOn}>
         <Trans>Turn on notifications</Trans>
       </Button>
     </PwaFloatingCard>
@@ -123,13 +123,14 @@ export function NotificationsOfferCard() {
 }
 
 export function NotificationsOnCard() {
-  const { setIsSettingsVisible } = useSettings();
+  const { openSettingsTab } = useSettings();
+  // Like the Notifications tab, it says a notification was sent only once the test send succeeded.
+  const { testState } = useNotificationsContext();
 
-  // Build task: open Settings on the Notifications tab (openSettingsTab("notifications")).
   const handleOpenSettings = useCallback(() => {
     closeNotificationsOnCard();
-    setIsSettingsVisible(true);
-  }, [setIsSettingsVisible]);
+    openSettingsTab("notifications", "notificationsOffer");
+  }, [openSettingsTab]);
 
   return (
     <PwaFloatingCard qa="pwa-notifications-on">
@@ -138,9 +139,11 @@ export function NotificationsOnCard() {
         iconClassName="!text-green-500"
         title={<Trans>Notifications are on</Trans>}
         description={
-          <Trans>
-            GMX sent a notification to this device. If it doesn't arrive, check your system's notification settings.
-          </Trans>
+          testState === "sent" ? (
+            <Trans>
+              GMX sent a notification to this device. If it doesn't arrive, check your system's notification settings.
+            </Trans>
+          ) : undefined
         }
         onClose={closeNotificationsOnCard}
       />

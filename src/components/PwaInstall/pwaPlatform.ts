@@ -26,8 +26,8 @@ const IN_APP_BROWSER_PATTERN =
 type NavigatorWithTouch = Navigator & { maxTouchPoints?: number };
 
 /**
- * The install entries, cards and the /download page show only outside gmx.io (localhost and preview links) until the
- * build tasks connect the triggers and the notifications state. Then this gate goes.
+ * The install entries, the install and welcome cards and the /download page show only outside gmx.io (localhost and
+ * preview links) until the build tasks connect their triggers. Then this gate goes. The notifications nudges are live.
  */
 export function getIsPwaInstallUiEnabled() {
   return typeof window !== "undefined" && isDevelopment();

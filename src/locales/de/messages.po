@@ -55,7 +55,7 @@ msgstr "Dieser Browser"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Then open GMX from the Home Screen. You'll connect once there, since {browserName} and the app don't share a session."
-msgstr ""
+msgstr "Öffnen Sie GMX dann vom Home-Bildschirm. Dort verbinden Sie sich einmal neu, da {browserName} und die App keine gemeinsame Sitzung haben."
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
 msgid "Monthly"
@@ -587,7 +587,7 @@ msgstr "Market Increase abgelaufen"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Install"
-msgstr ""
+msgstr "Tippen Sie auf Installieren"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
@@ -684,7 +684,7 @@ msgstr "Verkauf von {gmOrGlvLabel} fehlgeschlagen"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Or add GMX to the Dock on this Mac"
-msgstr ""
+msgstr "Oder fügen Sie GMX auf diesem Mac zum Dock hinzu"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -1497,7 +1497,7 @@ msgstr "GMX auf Solana"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Open the browser menu ⋮"
-msgstr ""
+msgstr "Öffnen Sie das Browsermenü ⋮"
 
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
@@ -1509,7 +1509,7 @@ msgstr "Handelsvolumen Ihrer geworbenen Trader"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Turn on One-Click Trading"
-msgstr ""
+msgstr "One-Click Trading einschalten"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "out of every 10 of my trades closed in profit"
@@ -1998,7 +1998,7 @@ msgstr "Maximal {allowedAutoCancelOrdersNumber} automatisch stornierbare TP/SL-O
 #: src/components/PwaInstall/InstallSteps.tsx
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Scroll down and tap Add to Home Screen"
-msgstr ""
+msgstr "Scrollen Sie nach unten und tippen Sie auf Zum Home-Bildschirm"
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Rank among accounts for this metric and period"
@@ -2706,7 +2706,7 @@ msgstr "Gib deinen Code ein"
 #: src/pages/Download/DownloadPage.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Get the GMX app"
-msgstr ""
+msgstr "GMX-App holen"
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Sender has withdrawn all tokens from the Legacy vesting vault"
@@ -2992,7 +2992,7 @@ msgstr "Seite nicht gefunden"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Wallet and messenger browsers can't install apps. Open GMX in Chrome."
-msgstr ""
+msgstr "Wallet- und Messenger-Browser können keine Apps installieren. Öffnen Sie GMX in Chrome."
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Estimated fee refund"
@@ -3311,7 +3311,7 @@ msgstr "Die bestehende Position befindet sich im WETH-USDC-Pool, aber dieser Poo
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Wallet and messenger browsers can't install apps. Open this page in Chrome."
-msgstr ""
+msgstr "Wallet- und Messenger-Browser können keine Apps installieren. Öffnen Sie diese Seite in Chrome."
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed withdraw"
@@ -3381,7 +3381,7 @@ msgstr "<0/> beanspruchen"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Computer"
-msgstr ""
+msgstr "Computer"
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
@@ -3425,7 +3425,7 @@ msgstr "Treffer"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Notifications are on"
-msgstr ""
+msgstr "Benachrichtigungen sind eingeschaltet"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Number of parts must be between {MIN_TWAP_NUMBER_OF_PARTS} and {MAX_TWAP_NUMBER_OF_PARTS}"
@@ -3762,7 +3762,7 @@ msgstr "FUNDING APR"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Add funds"
-msgstr ""
+msgstr "Guthaben hinzufügen"
 
 #: src/components/TradeBox/components/SideOrderEntry.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
@@ -4020,7 +4020,7 @@ msgstr "Chinesischsprachige GMX-Community"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "It's not in the Share menu"
-msgstr ""
+msgstr "Es ist nicht im Teilen-Menü"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buying {symbol}..."
@@ -4159,7 +4159,7 @@ msgstr "STIP.b-Handelsanreize"
 
 #: src/components/PwaInstall/OtherNetworkNotificationsNote.tsx
 msgid "Notifications cover Arbitrum only, so positions on this network don't get any"
-msgstr ""
+msgstr "Benachrichtigungen gelten nur für Arbitrum, daher gibt es für Positionen in diesem Netzwerk keine"
 
 #: src/components/AllowedSwapSlippageInputRowImpl/AllowedSwapSlippageInputRowImpl.tsx
 msgid "High slippage set. Current swap impact: {0}."
@@ -4406,7 +4406,7 @@ msgstr "Nettoratenprognose:"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "You're in a wallet or messenger app"
-msgstr ""
+msgstr "Sie sind in einer Wallet- oder Messenger-App"
 
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Paid in {nativeTokenSymbol} from your Wallet because your Wallet does not have enough {walletGasTokenSymbol} for Express"
@@ -4460,7 +4460,7 @@ msgstr "Ausstehender PnL aus allen offenen Positionen"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "These browsers can't add apps to the Home Screen. Open GMX in Safari or Chrome."
-msgstr ""
+msgstr "Diese Browser können keine Apps zum Home-Bildschirm hinzufügen. Öffnen Sie GMX in Safari oder Chrome."
 
 #: src/pages/AccountDashboard/dailyAndCumulativePnLDebug.tsx
 #: src/pages/AccountDashboard/generalPerformanceDetailsDebug.tsx
@@ -4637,7 +4637,7 @@ msgstr "Schnellere Ausführung mit GMX Premium-RPCs"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Connect your wallet or use a passkey"
-msgstr ""
+msgstr "Verbinden Sie Ihre Wallet oder verwenden Sie einen Passkey"
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 msgid "No assets in your GMX Account"
@@ -4661,7 +4661,7 @@ msgstr ""
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Or install it on this computer. It opens in its own window, without browser tabs."
-msgstr ""
+msgstr "Oder installieren Sie es auf diesem Computer. Es öffnet sich in einem eigenen Fenster ohne Browser-Tabs."
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Your typical position lasted {duration}"
@@ -4807,7 +4807,7 @@ msgstr "Tenderly-Einstellungen"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "You're in the GMX app. You're all set."
-msgstr ""
+msgstr "Sie sind in der GMX-App. Alles ist eingerichtet."
 
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
 msgid "Swap all rewards into one asset"
@@ -5383,7 +5383,7 @@ msgstr "Realisierte Gebühren"
 #: src/components/PwaInstall/PwaCards.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
-msgstr ""
+msgstr "Charts im Vollbild, Öffnen mit einem Tippen und Benachrichtigungen für Limit-, Stop-Market- und TP/SL-Orders sowie Liquidationen auf Arbitrum"
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
@@ -5464,7 +5464,7 @@ msgstr "Unzureichende GLV-Liquidität"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "You're already using the GMX app"
-msgstr ""
+msgstr "Sie verwenden bereits die GMX-App"
 
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "AI agents"
@@ -5610,7 +5610,7 @@ msgstr "USDG-Emittent, separate Transaktion, meist 2–10 Min."
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Wallet and messenger browsers can't add apps to the Home Screen. Open this page in Safari or Chrome."
-msgstr ""
+msgstr "Wallet- und Messenger-Browser können keine Apps zum Home-Bildschirm hinzufügen. Öffnen Sie diese Seite in Safari oder Chrome."
 
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Wide"
@@ -6228,7 +6228,7 @@ msgstr "Ton an"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Get notified on this device"
-msgstr ""
+msgstr "Benachrichtigungen auf diesem Gerät erhalten"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
 msgid "<0>Liquidity providers receive 63% of all trading and liquidation fees. By depositing WBTC, ETH, USDC, or other supported assets, you can earn up to ~35% annualized yield on the largest pools.</0><1><2> GM pools – choose single-market exposure for targeted returns</2><3> GLV vaults – auto-diversify across markets for a hands-off strategy</3></1><4>Historically, both options have outperformed standard LP benchmarks. See live stats on the pools page.</4>"
@@ -6655,7 +6655,7 @@ msgstr "{chainName}-Daten"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "A wallet connected in Safari doesn't carry over to the app. A passkey keeps you signed in."
-msgstr ""
+msgstr "Eine in Safari verbundene Wallet wird nicht in die App übernommen. Mit einem Passkey bleiben Sie angemeldet."
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
@@ -6713,7 +6713,7 @@ msgstr "Diamanthände"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Add to Home Screen is hidden in private browsing. Open GMX in a normal tab."
-msgstr ""
+msgstr "Zum Home-Bildschirm ist im privaten Modus ausgeblendet. Öffnen Sie GMX in einem normalen Tab."
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -6735,7 +6735,7 @@ msgstr "Wallet-Batching unabhängig von UI-Flags aktivieren"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Get GMX on your phone"
-msgstr ""
+msgstr "GMX auf Ihr Smartphone holen"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 msgid "All projected rewards and estimated distributions are best-effort estimations only. Actual distribution is subject to DAO governance."
@@ -6759,7 +6759,7 @@ msgstr "Empfängeradresse"
 
 #: src/components/PwaInstall/InstallSheet.tsx
 msgid "Install GMX on this computer"
-msgstr ""
+msgstr "GMX auf diesem Computer installieren"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueCalculator.tsx
 msgid "Monthly volume routed"
@@ -7034,7 +7034,7 @@ msgstr "Preisänderung bis zur Liquidation"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Turn on notifications"
-msgstr ""
+msgstr "Benachrichtigungen einschalten"
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 msgid "Test"
@@ -7088,7 +7088,7 @@ msgstr "Die GMX-Pools können diese Swap-Größe nicht ausführen. Es wird eine 
 #: src/components/PwaInstall/InstallSheet.tsx
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Add GMX to your Home Screen"
-msgstr ""
+msgstr "GMX zum Home-Bildschirm hinzufügen"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Per 1h"
@@ -7388,7 +7388,7 @@ msgstr "Wird angesammelt..."
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Choose Add to Dock"
-msgstr ""
+msgstr "Wählen Sie Zum Dock hinzufügen"
 
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show the full Wrapped story from test data"
@@ -7676,7 +7676,7 @@ msgstr "GLV kaufen"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Go to Trade"
-msgstr ""
+msgstr "Zum Handel"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buy {gmOrGlvLabel} failed."
@@ -7996,7 +7996,7 @@ msgstr "Die bestehende Position verwendet USDC als Sicherheit. Mit der ausgewäh
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Scan with your phone's camera to open GMX with the steps to add it to your Home Screen"
-msgstr ""
+msgstr "Scannen Sie den Code mit der Kamera Ihres Smartphones, um GMX mit der Anleitung zum Hinzufügen zum Home-Bildschirm zu öffnen"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Settings updated"
@@ -8187,7 +8187,7 @@ msgstr "GLV"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "iPhone"
-msgstr ""
+msgstr "iPhone"
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "PnL after all fees"
@@ -8484,7 +8484,7 @@ msgstr "Erstellung des Empfehlungscodes fehlgeschlagen"
 #: src/components/PwaInstall/PwaCards.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Install"
-msgstr ""
+msgstr "Installieren"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault has no GMX left for new deposits. Try again later."
@@ -8854,7 +8854,7 @@ msgstr "Anzahl der Teile"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Open GMX in your browser to install"
-msgstr ""
+msgstr "Öffnen Sie GMX zum Installieren in Ihrem Browser"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Limit Increase: {suffix}"
@@ -8958,7 +8958,7 @@ msgstr "Alle Netzwerke"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap ••• next to the address bar, then Share"
-msgstr ""
+msgstr "Tippen Sie auf ••• neben der Adressleiste und dann auf Teilen"
 
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Select positions"
@@ -9074,7 +9074,7 @@ msgstr "Perpetuals"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Add to Dock"
-msgstr ""
+msgstr "Zum Dock hinzufügen"
 
 #: src/domain/synthetics/express/useGasPaymentTokenUnavailableToast.ts
 msgid "{fromSymbol} can't pay network fees right now. They are paid in {toSymbol} instead."
@@ -9131,7 +9131,7 @@ msgstr "Die Benachrichtigungen wurden nicht auf Ihre neue Wallet übertragen"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Trade without signing every order"
-msgstr ""
+msgstr "Handeln, ohne jede Order zu signieren"
 
 #: src/pages/DecodeError/DecodeError.tsx
 msgid "Enter hex error data above to decode it"
@@ -9246,7 +9246,7 @@ msgstr "SL-Preis über dem Markpreis festlegen"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Know when a Limit, Stop Market or TP/SL order executes, or a position is liquidated on Arbitrum"
-msgstr ""
+msgstr "Erfahren Sie, wenn eine Limit-, Stop-Market- oder TP/SL-Order ausgeführt oder eine Position auf Arbitrum liquidiert wird"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit again to place the order."
@@ -9860,7 +9860,7 @@ msgstr "8h"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Click Install"
-msgstr ""
+msgstr "Klicken Sie auf Installieren"
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "TP price"
@@ -10286,7 +10286,7 @@ msgstr "Margin bearbeiten"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "This browser can't install apps. Open GMX in Chrome, Edge or Safari on a Mac."
-msgstr ""
+msgstr "Dieser Browser kann keine Apps installieren. Öffnen Sie GMX in Chrome, Edge oder Safari auf einem Mac."
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "TP/SL orders exceed the position"
@@ -10730,7 +10730,7 @@ msgstr "Wechseln Sie das Netzwerk zu Arbitrum und verbinden Sie dann eine Wallet
 #: src/pages/Download/DownloadPage.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Or use the browser menu"
-msgstr ""
+msgstr "Oder verwenden Sie das Browsermenü"
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
@@ -10892,7 +10892,7 @@ msgstr "One-Click Trading überspringt externe Routen, die den vollen Betrag umw
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap ≡ in the address bar, then Share"
-msgstr ""
+msgstr "Tippen Sie auf ≡ in der Adressleiste und dann auf Teilen"
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Realized PnL before fees"
@@ -11978,7 +11978,7 @@ msgstr "Handeln Sie über Wallet oder GMX Account"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Wallet and messenger browsers can't add apps to the Home Screen. Open GMX in Safari or Chrome."
-msgstr ""
+msgstr "Wallet- und Messenger-Browser können keine Apps zum Home-Bildschirm hinzufügen. Öffnen Sie GMX in Safari oder Chrome."
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Min position size: {0}"
@@ -11990,7 +11990,7 @@ msgstr "Wenn Sie weiterhin auf GMX handeln oder die Margin dort wiederverwenden 
 
 #: src/components/PwaInstall/InstallAppNavItem.tsx
 msgid "Install app"
-msgstr ""
+msgstr "App installieren"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCard.tsx
 #: src/components/Stake/GMXAprTooltip.tsx
@@ -12033,7 +12033,7 @@ msgstr "Gestaktes GMX"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Open the browser menu and tap Share"
-msgstr ""
+msgstr "Öffnen Sie das Browsermenü und tippen Sie auf Teilen"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Real-time referral dashboard"
@@ -12041,7 +12041,7 @@ msgstr "Referral-Dashboard in Echtzeit"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Full-screen charts and one tap to open from your home screen"
-msgstr ""
+msgstr "Charts im Vollbild und Öffnen mit einem Tippen vom Startbildschirm"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
@@ -12385,7 +12385,7 @@ msgstr "Unternehmen? USDG 1:1 über Paxos minten"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "This browser can't install apps on a computer"
-msgstr ""
+msgstr "Dieser Browser kann auf einem Computer keine Apps installieren"
 
 #: src/components/BridgeModal/BridgeInModal.tsx
 #: src/components/BridgeModal/BridgeInModal.tsx
@@ -12636,7 +12636,7 @@ msgstr "Debug-Steuerung"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Android"
-msgstr ""
+msgstr "Android"
 
 #: src/pages/LeaderboardPage/components/LeaderboardNavigation.tsx
 msgid "Concluded"
@@ -12737,7 +12737,7 @@ msgstr "Short Limit @ {formattedPrice} festlegen"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Install app or Add to home screen"
-msgstr ""
+msgstr "Tippen Sie auf App installieren oder Zum Startbildschirm hinzufügen"
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
@@ -12787,7 +12787,7 @@ msgstr "Metriken-Debug"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Share in the toolbar"
-msgstr ""
+msgstr "Tippen Sie in der Symbolleiste auf Teilen"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
@@ -12955,7 +12955,7 @@ msgstr "GEBÜHREN"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Share in the address bar"
-msgstr ""
+msgstr "Tippen Sie in der Adressleiste auf Teilen"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting"
@@ -13228,7 +13228,7 @@ msgstr "Asset-Typ"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "You're in the GMX app"
-msgstr ""
+msgstr "Sie sind in der GMX-App"
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 msgid "ENDPOINT"
@@ -13276,7 +13276,7 @@ msgstr "Max. reserviert {directionLabel}"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "In the menu bar, click File"
-msgstr ""
+msgstr "Klicken Sie in der Menüleiste auf Ablage"
 
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Show all"
@@ -13609,7 +13609,7 @@ msgstr "Begrenzt den USDC-USDG-Pool in beide Richtungen. Angezeigte Beträge sin
 #: src/components/PwaInstall/InstallSheet.tsx
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Install the GMX app"
-msgstr ""
+msgstr "GMX-App installieren"
 
 #: src/components/NetworkDropdown/NetworkDropdown.tsx
 msgid "Wallet trading only on these networks"
@@ -14052,7 +14052,7 @@ msgstr "30T-Tagesdurchschnitt"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Add to Home Screen"
-msgstr ""
+msgstr "Zum Home-Bildschirm"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of your volume was gold"
@@ -14150,7 +14150,7 @@ msgstr "Order kann nicht aktualisiert werden. Der Ordertyp unterstützt keine Ä
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Deposit to start trading"
-msgstr ""
+msgstr "Zahlen Sie ein, um mit dem Handel zu beginnen"
 
 #: src/components/Claims/ClaimHistoryRow/ClaimFundingFeesHistoryRow.tsx
 #: src/components/Claims/ClaimHistoryRow/ClaimFundingFeesHistoryRow.tsx
@@ -14313,7 +14313,7 @@ msgstr "POOLGUTHABEN"
 
 #: src/components/PwaInstall/OtherNetworkNotificationsNote.tsx
 msgid "Notifications cover Arbitrum only, so positions on {chainName} don't get any"
-msgstr ""
+msgstr "Benachrichtigungen gelten nur für Arbitrum, daher gibt es für Positionen auf {chainName} keine"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Up to 25% of GMX trading fees, paid directly to you"
@@ -14593,7 +14593,7 @@ msgstr "· {0} ausstehend"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "You're in a private tab"
-msgstr ""
+msgstr "Sie sind in einem privaten Tab"
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Blockhive"
@@ -14676,7 +14676,7 @@ msgstr "GMX Account"
 #: src/components/PwaInstall/InstallSteps.tsx
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Add"
-msgstr ""
+msgstr "Tippen Sie auf Hinzufügen"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
@@ -14772,7 +14772,7 @@ msgstr "Erstellung eines Empfehlungscodes überspringen?"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Notification settings"
-msgstr ""
+msgstr "Benachrichtigungseinstellungen"
 
 #: src/domain/multichain/SettlementChainWarningContainer.tsx
 msgid "Settlement network changed to {0}, but {1} remains in your {2} GMX Account"
@@ -15532,7 +15532,7 @@ msgstr "Status"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Choose Cast, save and share, then Install page as app"
-msgstr ""
+msgstr "Wählen Sie Streamen, speichern und teilen und dann Seite als App installieren"
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "30s"
@@ -15541,7 +15541,7 @@ msgstr "30 s"
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Install on this computer"
-msgstr ""
+msgstr "Auf diesem Computer installieren"
 
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Save image"
@@ -15617,7 +15617,7 @@ msgstr "Stattdessen {alternativeGasTokenSymbol} für Gebühren verwenden"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Click Add"
-msgstr ""
+msgstr "Klicken Sie auf Hinzufügen"
 
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Claim funds"
@@ -16294,7 +16294,7 @@ msgstr ""
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "I don't see Add to Home Screen"
-msgstr ""
+msgstr "Ich sehe Zum Home-Bildschirm nicht"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "short"
@@ -16476,7 +16476,7 @@ msgstr "Link kopieren"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap ⋮ in the browser bar"
-msgstr ""
+msgstr "Tippen Sie auf ⋮ in der Browserleiste"
 
 #: src/domain/synthetics/express/useSwitchGasPaymentTokenIfRequired.ts
 msgid "Not enough {fromSymbol} in your GMX Account for fees. Gas payment token switched to {toSymbol}"
@@ -16860,7 +16860,7 @@ msgstr "POOLKAPAZITÄT LONG"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Scroll to the bottom of the Share menu, tap Edit Actions, then add Add to Home Screen"
-msgstr ""
+msgstr "Scrollen Sie im Teilen-Menü ganz nach unten, tippen Sie auf Aktionen bearbeiten und fügen Sie dann Zum Home-Bildschirm hinzu"
 
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Friends get off"
