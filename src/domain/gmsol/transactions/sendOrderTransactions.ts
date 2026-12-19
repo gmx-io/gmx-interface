@@ -513,7 +513,9 @@ function recordGmsolSubmission({
   const { message } = decodeGmsolTransaction(bytes, groupPlan);
   const orderAddresses: string[] = [];
   for (const instruction of message.instructions) {
-    const decoded = decodeGmsolStoreInstruction(instruction, { allowExtraAccounts: plan.action.type === "swap" });
+    const decoded = decodeGmsolStoreInstruction(instruction, {
+      allowExtraAccounts: plan.action.type === "swap" || plan.action.type === "create",
+    });
     if (decoded?.name === "create_order_v2") orderAddresses.push(decoded.accounts.order);
   }
   const operation = plan.action.type === "create" && !orderAddresses.length ? "prepare" : plan.action.type;

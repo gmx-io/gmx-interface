@@ -242,6 +242,10 @@ export function getSwapError(p: {
     return { buttonErrorMessage: t`Select a token` };
   }
 
+  if (fromToken.address === toToken.address) {
+    return { buttonErrorMessage: t`Select different tokens` };
+  }
+
   if (isFromTokenGmxAccount && (fromToken.isNative || toToken.isNative)) {
     const wrappedToken = getWrappedToken(p.chainId);
     const nativeToken = fromToken.isNative ? fromToken : toToken;

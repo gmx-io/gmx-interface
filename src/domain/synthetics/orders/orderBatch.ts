@@ -29,8 +29,13 @@ export type OrderTxnTarget = { positionKey: string | undefined; orderKey: string
 export type OrderBatchUpdateParams = UpdateOrderParams & {
   initial?: Pick<UpdateOrderParams, "sizeDeltaUsd" | "triggerPrice" | "acceptablePrice">;
 };
+export type OrderBatchIncreaseParams = IncreasePositionOrderParams & {
+  /** Final routed collateral floor in token units, after slippage. */
+  minCollateralOutput?: bigint;
+};
+
 export type OrderBatch = {
-  createOrderParams: (SwapOrderParams | IncreasePositionOrderParams | DecreasePositionOrderParams)[];
+  createOrderParams: (SwapOrderParams | OrderBatchIncreaseParams | DecreasePositionOrderParams)[];
   updateOrderParams: OrderBatchUpdateParams[];
   cancelOrderParams: CancelOrderTxnParams[];
   origin: OrderTxnOrigin;

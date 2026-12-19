@@ -7,7 +7,7 @@ export type SolanaOrderNotificationStepState = {
 };
 
 export type SolanaOrderNotificationState = {
-  operation: OrderTxnType | "prepare";
+  operation: OrderTxnType | "prepare" | "wrap" | "unwrapAll";
   orders: readonly OrderStatusTitleData[];
   stepStates?: readonly SolanaOrderNotificationStepState[];
   submission: "sending" | "submitted" | "failed" | "unknown";

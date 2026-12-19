@@ -347,6 +347,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     action: isSwap ? (isWrapOrUnwrap ? "wrap" : "swap") : "increase",
     marketInfo,
     hasPosition: selectedPosition !== undefined,
+    payTokenAddress: isIncrease ? fromTokenAddress : undefined,
     swapTokenAddresses:
       isSwap && fromTokenAddress !== undefined && toTokenAddress !== undefined
         ? [fromTokenAddress, toTokenAddress]
@@ -1451,7 +1452,9 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             onChange={onSelectTradeMode}
             qa="trade-mode"
             className="w-full px-12"
-            rightContent={<TradeInfoIcon tradeType={tradeType} tradePlace="tradebox" />}
+            rightContent={
+              <TradeInfoIcon tradeType={tradeType} tradePlace="tradebox" isTwapAvailable={isTwapModeAvailable} />
+            }
             regularOptionClassname="!px-0"
             tabsWrapperClassName="gap-12"
           />
@@ -1522,6 +1525,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
                 marketInfo={marketInfo}
                 type={isSwap ? "swap" : "increase"}
                 isLong={isLong}
+                isSummaryHidden={closedMarketOrderState === "blocked"}
               />
             )}
           </div>
@@ -1664,9 +1668,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
         {isPaxosRouteActive && fromToken && toToken && (
           <PaxosRouteDetailsRows paxosRoute={paxosRoute} fromToken={fromToken} toToken={toToken} />
         )}
-        {isSwap && !isTwap && !isPaxosRouteActive && !hideSolanaSwapDetails && (
-          <MinReceiveRow allowedSlippage={allowedSlippage} />
-        )}
+        {((isSwap && !isTwap && !isPaxosRouteActive && !hideSolanaSwapDetails) ||
+          (isIncrease && marketInfo?.tradeMath === "gmsol")) && <MinReceiveRow allowedSlippage={allowedSlippage} />}
         {usdgConversion.isConvertFirst && (
           <SyntheticsInfoRow
             label={

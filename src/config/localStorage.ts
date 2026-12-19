@@ -217,8 +217,8 @@ export function getLeverageEnabledKey(networkId: number) {
   return [networkId, LEVERAGE_ENABLED_KEY];
 }
 
-export function getAllowedSlippageKey(chainId: number) {
-  return [chainId, SLIPPAGE_BPS_KEY];
+export function getAllowedSlippageKey(networkId: number) {
+  return [networkId, SLIPPAGE_BPS_KEY];
 }
 
 export function getExecutionFeeBufferBpsKey(chainId: number) {

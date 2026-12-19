@@ -27,7 +27,11 @@ import {
   usePositionEditorOpenAtPrice,
   usePositionEditorPosition,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
-import { selectMarketsInfoData, selectTokensData } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectClosedMarkets,
+  selectMarketsInfoData,
+  selectTokensData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import {
   selectOrderEditorAcceptablePrice,
@@ -81,6 +85,7 @@ import {
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import useUiFeeFactorRequest from "domain/synthetics/fees/utils/useUiFeeFactor";
+import { getIsMarketClosed } from "domain/synthetics/markets/utils";
 import { formatOrderChangeDelay, getOrderChangeFillRiskMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   EditingOrderSource,
@@ -163,6 +168,7 @@ import {
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import { MarginDepositInsufficientMessage } from "components/MarginRemediation/MarginRemediationActions";
+import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
@@ -213,6 +219,9 @@ export function OrderEditor(p: Props) {
   const marketsInfoData = useSelector(selectMarketsInfoData);
   const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const isDelayedEdit = getIsOrderChangeEnabled(orderChangeConfig) && isDelayedOrderType(p.order.orderType);
+  const closedMarkets = useSelector(selectClosedMarkets);
+  // the order waits for the reopen; the note matches the one shown when the order is created
+  const isMarketClosed = !isSwapOrderType(p.order.orderType) && getIsMarketClosed(closedMarkets, p.order.marketAddress);
   const [isSubmitting, acquireSubmission] = useOrderEditorIsSubmittingState();
   const isCurrentDraft = useSelector((s) => s.orderEditor.isCurrentDraft);
   const beginInitialization = useSelector((s) => s.orderEditor.beginInitialization);
@@ -1379,6 +1388,18 @@ export function OrderEditor(p: Props) {
                 </div>
               </div>
             </AlertInfoCard>
+          )}
+
+          {isMarketClosed && (
+            <MarketClosedBanner
+              state={
+                isTriggerDecreaseOrderType(p.order.orderType)
+                  ? "tpslWaits"
+                  : isStopIncreaseOrderType(p.order.orderType)
+                    ? "stopWaits"
+                    : "limitWaits"
+              }
+            />
           )}
 
           {button}

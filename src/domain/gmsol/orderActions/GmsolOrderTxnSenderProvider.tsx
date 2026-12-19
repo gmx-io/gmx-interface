@@ -617,7 +617,14 @@ export function GmsolOrderTxnSenderProvider({
         if (!orderBatch || !isWalletReady || !owner || solanaActiveSession.getSession()?.owner !== owner) return false;
         return Boolean(hasPendingSubmission || solanaActiveSession.getSigner() || getPendingGmsolSubmission(owner));
       },
-      getNativeFeeReserve: ({ action, marketInfo, hasPosition, sidecarEntries, swapTokenAddresses }) => {
+      getNativeFeeReserve: ({
+        action,
+        marketInfo,
+        hasPosition,
+        sidecarEntries,
+        payTokenAddress,
+        swapTokenAddresses,
+      }) => {
         if (action !== "increase") {
           return {
             amount: getSwapFeeReserve({
@@ -640,19 +647,23 @@ export function GmsolOrderTxnSenderProvider({
         } else if (!userAccountError && userAccount.data !== undefined) {
           userAccountRentNeeded = !userAccount.data;
         }
-        const mints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
+        const marketMints = marketInfo && new Set([marketInfo.longTokenAddress, marketInfo.shortTokenAddress]);
+        const payMint = payTokenAddress === undefined ? undefined : getSwapMint(payTokenAddress);
+        const extraPayMint = payMint && marketMints && !marketMints.has(payMint) ? payMint : undefined;
+        const walletMints = marketMints && [...marketMints, ...(extraPayMint ? [extraPayMint] : [])];
         return {
           amount:
             rentData && tokenMints && userAccountRentNeeded !== undefined
               ? getIncreaseFeeReserve({
                   rent: rentData,
                   userAccountRentNeeded,
-                  missingWalletTokenAccounts: mints && [...mints].filter((mint) => !tokenMints.includes(mint)).length,
+                  missingWalletTokenAccounts: walletMints?.filter((mint) => !tokenMints.includes(mint)).length,
+                  extraPayTokenEscrows: extraPayMint ? 1 : 0,
                   orderCount: sidecarEntries.reduce(
                     (count, entry) => (isActiveAttachedTrigger(entry) ? count + 1 : count),
                     1
                   ),
-                  isPureMarket: mints?.size === 1,
+                  isPureMarket: marketMints?.size === 1,
                   hasPosition,
                 })
               : undefined,

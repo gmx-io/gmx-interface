@@ -2026,6 +2026,41 @@ describe("sendOrderTransactions", () => {
         [0],
       ],
       [
+        "a routed market increase paying native SOL into USDC collateral",
+        async () => {
+          const wsolUsdc = GMSOL_MARKETS.find((item) => item.marketTokenAddress === solMarket.marketTokenAddress)!;
+          const usdcMarket = GMSOL_MARKETS.find(
+            (item) => item.marketTokenAddress === "Dqq58gS1TgRMDouUbdvhhzc51XXTNHG921WLxH9X2eB8"
+          )!;
+          return build(
+            [
+              {
+                ...order("MarketIncrease", true, usdcMarket),
+                payToken: GMSOL_NATIVE_TOKEN.wrappedAddress,
+                payWithNativeSol: true,
+                collateralToken: usdcMarket.longTokenAddress,
+                swapPath: [wsolUsdc.marketTokenAddress],
+                minOutput: 500_000n,
+              },
+            ],
+            false,
+            await frozenTables(usdcMarket)
+          );
+        },
+        "tradebox",
+        (orders: string[], sent: string[]) => [
+          {
+            signature: sent[0],
+            orderAddresses: orders,
+            trackExecution: true,
+            operation: "create",
+            origin: "tradebox",
+            lastValidBlockHeight: "1",
+          },
+        ],
+        [0],
+      ],
+      [
         "a market decrease",
         async () => build([order("MarketDecrease")], false, await frozenTables()),
         "close",

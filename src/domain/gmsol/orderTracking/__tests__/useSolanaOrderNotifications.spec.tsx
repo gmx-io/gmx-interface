@@ -23,6 +23,7 @@ import type {
 import type { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { TxnEventBuilder } from "lib/transactions/types";
+import { OrderType } from "sdk/utils/orders/types";
 
 import type { TrackedOrder } from "../reduceOrderLifecycle";
 import { useGmsolOrderTxnCallbacks } from "../useGmsolOrderTxnCallbacks";
@@ -213,6 +214,82 @@ describe("Solana order notification lifecycle", () => {
       act(() => view.callback(flow.step.Error(new GmsolInsufficientSolError())));
       const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
       expect(toast.container.textContent).toContain("Insufficient SOL in your wallet for gas.");
+    }
+  );
+
+  it.each([
+    {
+      operation: "wrap" as const,
+      expectedTitle: "Wrap 1.0000\u00a0SOL to 1.0000\u00a0WSOL",
+      sendingText: "Wrapping SOL...",
+      submittedText: "SOL wrapped",
+      failedText: "Wrap failed",
+    },
+    {
+      operation: "unwrapAll" as const,
+      expectedTitle: "Unwrap 1.0000\u00a0WSOL to 1.0000\u00a0SOL",
+      sendingText: "Unwrapping WSOL...",
+      submittedText: "WSOL unwrapped",
+      failedText: "Unwrap failed",
+    },
+  ])(
+    "shows wrap/unwrap copy instead of swap/order copy for $operation TRD-110",
+    ({ operation, expectedTitle, sendingText, submittedText, failedText }) => {
+      const view = mount();
+      const sol = {
+        address: "sol",
+        symbol: "SOL",
+        name: "Solana",
+        decimals: 9,
+        prices: { minPrice: 1n, maxPrice: 1n },
+      };
+      const wsol = {
+        address: "wsol",
+        symbol: "WSOL",
+        name: "Wrapped Solana",
+        decimals: 9,
+        prices: { minPrice: 1n, maxPrice: 1n },
+      };
+      const titleData = {
+        txnType: "create" as const,
+        orderType: OrderType.MarketSwap,
+        isLong: false,
+        isTwap: false,
+        sizeDeltaUsd: 0n,
+        initialCollateralDeltaAmount: 1_000_000_000n,
+        minOutputAmount: 1_000_000_000n,
+        shouldUnwrapNativeToken: operation === "unwrapAll",
+        marketInfo: undefined,
+        initialCollateralToken: operation === "wrap" ? sol : wsol,
+        targetCollateralToken: operation === "wrap" ? wsol : sol,
+      };
+      const makeStep = (batchId: string) =>
+        new TxnEventBuilder<GmsolOrderTxnCtx, GmsolTxnSentParams, GmsolTxnConfirmedParams>({
+          batchId,
+          session: solanaActiveSession.getSession()!,
+          origin: "tradebox",
+          step: { index: 0, count: 1, operation, titles: [titleData], entries: [], trackExecution: false },
+          transaction: undefined,
+        });
+
+      const successFlow = makeStep(`${operation}-ok`);
+      act(() => view.callback(successFlow.Submitted()));
+      const toast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+      expect(toast.container.textContent).toContain(expectedTitle);
+      expect(toast.container.textContent).toContain(sendingText);
+      expect(toast.container.textContent).not.toContain("Sending order request");
+
+      act(() => view.callback(successFlow.Confirmed({ signature: "sig-ok", slot: 1n, trackingRequest: undefined })));
+      expect(toast.container.textContent).toContain(submittedText);
+      expect(toast.container.textContent).not.toContain("Order request sent");
+
+      const failFlow = makeStep(`${operation}-fail`);
+      act(() => view.callback(failFlow.Submitted()));
+      act(() => view.callback(failFlow.Error(new Error("rejected"))));
+      const failToast = render(<I18nProvider i18n={i18n}>{latestToast().content as ReactElement}</I18nProvider>);
+      expect(failToast.container.textContent).toContain(expectedTitle);
+      expect(failToast.container.textContent).toContain(failedText);
+      expect(failToast.container.textContent).not.toContain("Order request failed");
     }
   );
 
