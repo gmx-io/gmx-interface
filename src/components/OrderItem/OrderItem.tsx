@@ -728,8 +728,8 @@ function OrderItemLarge({
     >
       {!hideActions && onToggleOrder && (
         <TableTd
-          className={cx({ "cursor-pointer": !orderChange.pendingChange })}
-          onClick={orderChange.pendingChange ? undefined : onToggleOrder}
+          className={cx({ "cursor-pointer": !orderChange.cancelDisabledReason })}
+          onClick={orderChange.cancelDisabledReason ? undefined : onToggleOrder}
         >
           <DisabledReasonTooltip reason={orderChange.cancelDisabledReason}>
             <Checkbox
