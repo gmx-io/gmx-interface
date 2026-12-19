@@ -505,6 +505,7 @@ msgid "FAQ"
 msgstr "よくある質問"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order updated"
 msgstr ""
 
@@ -581,6 +582,7 @@ msgstr "期限切れのMarket Increase"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
 msgstr ""
@@ -2148,6 +2150,10 @@ msgstr "送金前にGMXとGLPのベスティングボールトからすべての
 msgid "Go to affiliate dashboard"
 msgstr "アフィリエイトダッシュボードへ移動"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "編集が適用されました。キーパーを待っています。完了されない場合は、{time}に自分で完了できます。"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "この金額はまだ出金できません。現在出金可能: {executableAmountText} GMX / esGMX"
@@ -2603,6 +2609,7 @@ msgstr "TP価格を指値価格より低く設定してください"
 msgid "Which side did you take more often?"
 msgstr "どちらのサイドが多かった？"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
 msgstr "編集の完了に失敗しました"
@@ -3267,6 +3274,7 @@ msgid "Secure & permissionless"
 msgstr "安全かつパーミッションレス"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order executed"
 msgstr "注文執行"
 
@@ -3998,6 +4006,7 @@ msgstr "インセンティブを除く"
 msgid "GMX Chinese Community Group"
 msgstr "GMX 中国語コミュニティグループ"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish cancel failed"
 msgstr "キャンセルの完了に失敗しました"
@@ -4982,6 +4991,8 @@ msgid "The Legacy vault is paused. Try again later."
 msgstr "Legacy ボールトは一時停止中です。後でもう一度お試しください。"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Request cannot be canceled yet. Try again after the cancellation delay."
 msgstr "リクエストはまだキャンセルできません。キャンセル待機時間後にもう一度お試しください。"
 
@@ -5403,6 +5414,7 @@ msgid "Stop vesting & withdraw"
 msgstr "ベスティングを停止して出金"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Position not found. It may have been closed."
 msgstr "ポジションが見つかりません。すでに決済された可能性があります。"
 
@@ -5626,6 +5638,7 @@ msgstr "積み上げ棒グラフ"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order canceled"
 msgstr "注文がキャンセルされました"
 
@@ -6661,6 +6674,7 @@ msgid "What people are building."
 msgstr "GMX上で構築されているプロジェクト。"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "The change hasn't taken effect yet. Try again later"
 msgstr "変更はまだ適用されていません。後でもう一度お試しください"
 
@@ -10625,6 +10639,7 @@ msgstr "GLVを売却"
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "ネットワークを Arbitrum に切り替えてから、ウォレットを接続してください"
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "Change these orders one at a time"
 msgstr "これらの注文は1つずつ変更してください"
@@ -11190,6 +11205,7 @@ msgid "Receive to wallet"
 msgstr "ウォレットに受け取る"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Cancel request sent. Takes effect at {time}"
 msgstr "キャンセルリクエストを送信しました。{time}に適用されます"
 
@@ -12222,6 +12238,7 @@ msgstr "ラインの値をUSDで表示"
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "建玉（<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>）"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Edit request failed"
@@ -13898,6 +13915,7 @@ msgstr "トップ20 · 全期間"
 msgid "EVM networks only"
 msgstr "EVMネットワーク専用"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Cancel finished"
 msgstr "キャンセル完了"
@@ -14239,6 +14257,7 @@ msgstr "スナップショット"
 msgid "All chains"
 msgstr "すべてのチェーン"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Cancel request failed"
@@ -15607,6 +15626,7 @@ msgid "{typeString} Short Market"
 msgstr "{typeString} ショート成行"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Order changes are no longer delayed. Refresh and try again"
 msgstr "注文の変更は遅延されなくなりました。更新してもう一度お試しください"
 
@@ -15623,6 +15643,7 @@ msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "許容する価格への影響が高く設定されています。現在の価格への影響: {0}。"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Edit request sent. Takes effect at {time}"
 msgstr "編集リクエストを送信しました。{time}に適用されます"
 
@@ -16393,6 +16414,10 @@ msgstr "匿名の1対1チャットに参加して体験を共有しましょう"
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "{longOrShort}ポジションは1時間あたり{fundingRate}のファンディング手数料を{fundingAction}、借入手数料は発生しません"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "キャンセルが適用されました。キーパーを待っています。完了されない場合は、{time}に自分で完了できます。"
+
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"
 msgstr "Telegram上の専属の連絡窓口"
@@ -16482,6 +16507,7 @@ msgstr "出金が送信されました"
 msgid "Deposits paused"
 msgstr "入金は一時停止中"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Edit finished"
 msgstr "編集完了"

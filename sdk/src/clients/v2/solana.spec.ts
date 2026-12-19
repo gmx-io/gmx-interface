@@ -167,12 +167,23 @@ describe("Solana API reads", () => {
       referrer: undefined,
       callback,
       escrowTokens: { ...escrowTokens, initialCollateralToken: undefined, shortToken: undefined },
+      pendingChange: undefined,
+      pendingEffectiveAt: undefined,
     };
     expect(await sdk.fetchOrders({ address })).toStrictEqual([
       solana,
       { ...solana, positionAccount: referrer, referrer, callback: undefined },
       { key: address, sizeDeltaUsd: BigInt(amount) },
     ]);
+    expect(parseApiOrders([order({ pendingChange: 2, pendingEffectiveAt: "1765800000" })], "/v1/orders")).toStrictEqual(
+      [{ ...solana, pendingChange: 2, pendingEffectiveAt: 1765800000n }]
+    );
+    expect(
+      parseApiOrders(
+        [order({ pendingChange: null, pendingEffectiveAt: null }), { ...evm, pendingChange: 1 }],
+        "/v1/orders"
+      )
+    ).toStrictEqual([solana, { key: address, sizeDeltaUsd: BigInt(amount), pendingChange: 1 }]);
     vi.mocked(fetch).mockResolvedValueOnce(
       response([{ key: address, positionValueInUsd: amount, relatedOrders: [order()] }])
     );
@@ -190,6 +201,8 @@ describe("Solana API reads", () => {
       order({ callback: { ...callback, program: undefined } }),
       order({ escrowTokens: null }),
       order({ escrowTokens: { ...escrowTokens, longToken: 1 } }),
+      order({ pendingChange: "1" }),
+      order({ pendingEffectiveAt: "-1" }),
     ])
       expect(() => parseApiOrders([raw], "/v1/orders")).toThrow("/v1/orders");
   });

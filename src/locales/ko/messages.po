@@ -505,6 +505,7 @@ msgid "FAQ"
 msgstr "자주 묻는 질문"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order updated"
 msgstr ""
 
@@ -581,6 +582,7 @@ msgstr "Market Increase 만료됨"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
 msgstr ""
@@ -2148,6 +2150,10 @@ msgstr "전송 전에 GMX 및 GLP 베스팅 볼트에서 모든 토큰을 출금
 msgid "Go to affiliate dashboard"
 msgstr "제휴 대시보드로 이동"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "수정이 적용되었습니다. 키퍼를 기다리는 중입니다. 완료되지 않으면 {time}에 직접 완료할 수 있습니다."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "이 수량은 아직 출금할 수 없습니다. 현재 출금 가능: {executableAmountText} GMX / esGMX"
@@ -2603,6 +2609,7 @@ msgstr "TP 가격을 지정가보다 낮게 설정하십시오"
 msgid "Which side did you take more often?"
 msgstr "어느 쪽을 더 자주 선택했나요?"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
 msgstr "수정 완료 실패"
@@ -3267,6 +3274,7 @@ msgid "Secure & permissionless"
 msgstr "안전하고 누구나 이용 가능"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order executed"
 msgstr "주문 체결"
 
@@ -3998,6 +4006,7 @@ msgstr "인센티브 제외"
 msgid "GMX Chinese Community Group"
 msgstr "GMX 중국어 커뮤니티 그룹"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish cancel failed"
 msgstr "취소 완료 실패"
@@ -4982,6 +4991,8 @@ msgid "The Legacy vault is paused. Try again later."
 msgstr "Legacy 볼트가 일시 중지되었습니다. 나중에 다시 시도하세요."
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Request cannot be canceled yet. Try again after the cancellation delay."
 msgstr "아직 요청을 취소할 수 없습니다. 취소 지연 시간이 지난 후 다시 시도하십시오."
 
@@ -5403,6 +5414,7 @@ msgid "Stop vesting & withdraw"
 msgstr "베스팅 중지 및 출금"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Position not found. It may have been closed."
 msgstr "포지션을 찾을 수 없습니다. 이미 종료되었을 수 있습니다."
 
@@ -5626,6 +5638,7 @@ msgstr "누적 막대"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order canceled"
 msgstr "주문이 취소되었습니다"
 
@@ -6661,6 +6674,7 @@ msgid "What people are building."
 msgstr "사람들이 만들고 있는 것."
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "The change hasn't taken effect yet. Try again later"
 msgstr "변경이 아직 적용되지 않았습니다. 나중에 다시 시도하세요"
 
@@ -10625,6 +10639,7 @@ msgstr "GLV 판매"
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "네트워크를 Arbitrum으로 전환한 후 지갑을 연결하세요"
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "Change these orders one at a time"
 msgstr "이 주문들은 하나씩 변경하세요"
@@ -11190,6 +11205,7 @@ msgid "Receive to wallet"
 msgstr "지갑으로 받기"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Cancel request sent. Takes effect at {time}"
 msgstr "취소 요청을 보냈습니다. {time}에 적용됩니다"
 
@@ -12222,6 +12238,7 @@ msgstr "라인 값을 USD로 표시"
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "미결제약정 (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Edit request failed"
@@ -13898,6 +13915,7 @@ msgstr "Top 20 · 전체 기간"
 msgid "EVM networks only"
 msgstr "EVM 네트워크 전용"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Cancel finished"
 msgstr "취소 완료"
@@ -14239,6 +14257,7 @@ msgstr "스냅샷"
 msgid "All chains"
 msgstr "모든 체인"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Cancel request failed"
@@ -15607,6 +15626,7 @@ msgid "{typeString} Short Market"
 msgstr "{typeString} 숏 시장가"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Order changes are no longer delayed. Refresh and try again"
 msgstr "주문 변경이 더 이상 지연되지 않습니다. 새로고침 후 다시 시도하세요"
 
@@ -15623,6 +15643,7 @@ msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "높은 허용 가격 영향이 설정되었습니다. 현재 영향: {0}."
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Edit request sent. Takes effect at {time}"
 msgstr "수정 요청을 보냈습니다. {time}에 적용됩니다"
 
@@ -16393,6 +16414,10 @@ msgstr "익명 일대일 채팅에 참여하여 경험을 공유해 주십시오
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "{longOrShort} 포지션은 시간당 {fundingRate}의 펀딩 수수료를 {fundingAction} 차입 수수료는 부과되지 않습니다"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "취소가 적용되었습니다. 키퍼를 기다리는 중입니다. 완료되지 않으면 {time}에 직접 완료할 수 있습니다."
+
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"
 msgstr "Telegram에서 연락할 수 있는 전담 담당자"
@@ -16482,6 +16507,7 @@ msgstr "출금이 제출되었습니다"
 msgid "Deposits paused"
 msgstr "예치 일시 중지됨"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Edit finished"
 msgstr "수정 완료됨"

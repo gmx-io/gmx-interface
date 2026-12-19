@@ -195,4 +195,7 @@ export type SolanaApiOrderFields = {
   referrer: string | undefined;
   callback: SolanaOrderCallback | undefined;
   escrowTokens: SolanaOrderEscrowTokens;
+  // PROT-341: 0 none, 1 cancel, 2 update, and when it takes effect in unix seconds; absent from an older API
+  pendingChange?: number;
+  pendingEffectiveAt?: bigint;
 };

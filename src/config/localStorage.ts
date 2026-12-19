@@ -33,6 +33,7 @@ export const RPC_DEBUG_STATE_KEY = "rpc_debug_state";
 export const DEBUG_RPC_ENDPOINTS_KEY = "debug_rpc_endpoints";
 export const ORACLE_KEEPER_DEBUG_STATE_KEY = "oracle_keeper_debug_state";
 export const ORDER_CHANGES_DEBUG_STATE_KEY = "order_changes_debug_state";
+export const GMSOL_ORDER_CHANGES_DEBUG_STATE_KEY = "gmsol_order_changes_debug_state";
 export const MULTICALL_DEBUG_STATE_KEY = "multicall_debug_state";
 export const DEBUG_ERROR_BOUNDARY_KEY = "debug-error-boundary";
 export const DEBUG_PAXOS_TRANSIT_IGNORE_WHITELIST_KEY = "debug-paxos-transit-ignore-whitelist";

@@ -8,9 +8,16 @@ import { OrderType } from "sdk/utils/orders/types";
 import type { OrderInfo } from "sdk/utils/orders/types";
 import { convertToContractPrice } from "sdk/utils/tokens";
 
-import { type OrderChangeUiState, useOrderChangeUiState } from "../orderChangesHooks";
+import { type OrderChangeUiState, useFinishOrderChange, useOrderChangeUiState } from "../orderChangesHooks";
 
 const state = vi.hoisted(() => ({ current: {} as object }));
+const finishOrderChangeTxn = vi.hoisted(() => vi.fn());
+
+vi.mock("domain/synthetics/orderChanges/finishOrderChangeTxn", () => ({ finishOrderChangeTxn }));
+vi.mock("lib/wallets/useWallet", () => ({ default: () => ({ signer: {} }) }));
+vi.mock("context/PendingTxnsContext/PendingTxnsContext", () => ({
+  usePendingTxns: () => ({ setPendingTxns: vi.fn() }),
+}));
 
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -67,12 +74,14 @@ function setState({
   loadingOrderKeys = new Set(),
   completedOrderKeys = new Set(),
   config = CONFIG,
+  showsFinishTime,
 }: {
   order: OrderInfo;
   pendingOrderChanges?: PendingOrderChangesData;
   loadingOrderKeys?: ReadonlySet<string>;
   completedOrderKeys?: ReadonlySet<string>;
   config?: OrderChangeConfig;
+  showsFinishTime?: boolean;
 }) {
   state.current = {
     globals: {
@@ -83,6 +92,7 @@ function setState({
         loadingOrderKeys,
         completedOrderKeys,
         mutatePendingOrderChanges: () => undefined,
+        showsFinishTime,
       },
     },
   };
@@ -141,6 +151,24 @@ describe("useOrderChangeUiState", () => {
       finishLabel: undefined,
       readyChanges: [],
     });
+  });
+
+  it.each([
+    { effectiveAt: [12, 0], finishAt: "1:00:00 PM" },
+    { effectiveAt: [23, 30], finishAt: "16 Jan 2026, 12:30 AM" },
+  ])("names when Finish becomes available after the keeper window: $finishAt", ({ effectiveAt, finishAt }) => {
+    const effectiveTime = BigInt(new Date(2026, 0, 15, effectiveAt[0], effectiveAt[1]).getTime() / 1000);
+    vi.setSystemTime(Number(effectiveTime + 60n) * 1000);
+    setState({
+      order: LIMIT_ORDER,
+      pendingOrderChanges: { [LIMIT_KEY]: change(LIMIT_KEY, { effectiveTime }) },
+      config: { ...CONFIG, maxOraclePriceAge: 3600n },
+      showsFinishTime: true,
+    });
+
+    expect(renderUiState(LIMIT_ORDER).current?.description).toBe(
+      `Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at ${finishAt}.`
+    );
   });
 
   it("finishes every ready TWAP part", () => {
@@ -230,4 +258,26 @@ describe("useOrderChangeUiState", () => {
     // formatUsd puts a narrow space after the currency sign
     expect(renderUiState(order).current?.description?.replace(/\$\s/g, "$")).toContain(text);
   });
+});
+
+it("finishes a Solana change through its own finish only, even with an EVM signer connected", async () => {
+  const finishOrderChanges = vi.fn().mockResolvedValue(undefined);
+  const pendingChange = change(LIMIT_KEY);
+  state.current = {
+    globals: { chainId: 42161, orderChanges: { mutatePendingOrderChanges: () => undefined, finishOrderChanges } },
+  };
+  const result: { current?: ReturnType<typeof useFinishOrderChange> } = {};
+
+  function Probe() {
+    result.current = useFinishOrderChange([pendingChange]);
+
+    return null;
+  }
+
+  render(<Probe />);
+  await act(() => result.current!.onFinish());
+
+  expect(finishOrderChanges).toHaveBeenCalledWith([pendingChange]);
+  expect(finishOrderChangeTxn).not.toHaveBeenCalled();
+  cleanup();
 });
