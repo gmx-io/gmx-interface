@@ -1,5 +1,6 @@
 import { QueryFunction } from "@taskworld.com/rereselect";
 
+import { selectChartDataProvider } from "context/SyntheticsStateContext/selectors/chartDataSelectors";
 import {
   selectChainId,
   selectJitLiquidityMap,
@@ -46,6 +47,7 @@ function getAvailableChartTokensInternal(q: QueryFunction<SyntheticsState>, forS
   const currentSortReferenceList = forSwap ? sortedLongAndShortTokens : sortedIndexTokensWithPoolValue;
 
   const chainId = q(selectChainId);
+  const getChartSymbol = q(selectChartDataProvider)?.getChartSymbol;
   // These markets supply charts for their own index mints, independent of the EVM chart-symbol catalogue.
   let marketChartAddresses: Set<string> | undefined;
   if (!forSwap) {
@@ -57,7 +59,21 @@ function getAvailableChartTokensInternal(q: QueryFunction<SyntheticsState>, forS
   }
 
   return availableChartTokens
-    .filter((token) => marketChartAddresses?.has(token.address) || isChartAvailableForToken(chainId, token.symbol))
+    .filter((token) => {
+      if (marketChartAddresses?.has(token.address)) {
+        return true;
+      }
+
+      if (forSwap && getChartSymbol) {
+        try {
+          return isChartAvailableForToken(chainId, getChartSymbol(token.address));
+        } catch {
+          return false;
+        }
+      }
+
+      return isChartAvailableForToken(chainId, token.symbol);
+    })
     .sort(createTokenSortSequenceComparator(currentSortReferenceList));
 }
 
