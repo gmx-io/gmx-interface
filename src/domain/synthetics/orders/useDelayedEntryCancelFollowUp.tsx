@@ -14,14 +14,17 @@ import { selectPendingOrderChanges } from "context/SyntheticsStateContext/select
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { getIsOrderChangePending } from "domain/synthetics/orderChanges/orderChangeBatch";
 import useWallet from "lib/wallets/useWallet";
+import { getPositionKey } from "sdk/utils/positions";
 
-import { getDelayedEntryCancels, removeDelayedEntryCancel } from "./delayedEntryCancels";
-import { fetchOrphanedTriggerOrdersInSlots } from "./orphanedTriggerOrders";
+import { CloseToastButton } from "components/CloseToastButton/CloseToastButton";
+
+import { getDelayedEntryCancels, removeDelayedEntryCancel, type DelayedEntryCancel } from "./delayedEntryCancels";
+import { fetchOrphanedTriggerOrdersInSlot } from "./orphanedTriggerOrders";
 import { useSendCancelOrdersTxn } from "./useSendCancelOrdersTxn";
 
 /**
  * Once a delayed entry cancel completes, the TP/SL it left open would execute on the next position in that slot.
- * Their cancel needs the user's action, so it is offered in a toast
+ * Their cancel needs the user's action, so it is offered in a toast. The record stays until the TP/SL are gone
  */
 export function useDelayedEntryCancelFollowUp() {
   const chainId = useSelector(selectChainId);
@@ -32,9 +35,11 @@ export function useDelayedEntryCancelFollowUp() {
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
   const { orderStatuses } = useSyntheticsEvents();
   const sendCancelOrders = useSendCancelOrdersTxn();
-  const latest = useLatest({ chainId, account, sendCancelOrders, pendingOrderChanges });
+  const latest = useLatest({ chainId, account, ordersInfoData, sendCancelOrders, pendingOrderChanges });
   const checkingRef = useRef(new Set<string>());
   const shownRef = useRef(new Set<string>());
+  // closed by the user or answered with a request in this session: offered again after a reload
+  const settledRef = useRef(new Set<string>());
 
   useEffect(() => {
     const shown = shownRef.current;
@@ -52,36 +57,77 @@ export function useDelayedEntryCancelFollowUp() {
 
     const isCurrent = () => latest.current.chainId === chainId && latest.current.account === account;
 
-    for (const record of getDelayedEntryCancels(chainId, account)) {
-      const toastId = `delayed-entry-cancel-${record.entryOrderKey}`;
+    // what can be cancelled now: undefined while unknown, empty once there is nothing left to offer
+    const getOrdersToCancel = async (record: DelayedEntryCancel) => {
+      const orphanedOrders = await fetchOrphanedTriggerOrdersInSlot({
+        chainId,
+        slot: record,
+        ordersInfoData: latest.current.ordersInfoData ?? ordersInfoData,
+      });
+      const recordedKeys = new Set(record.triggerOrderKeys);
 
-      if (ordersInfoData[record.entryOrderKey] || checkingRef.current.has(toastId) || shownRef.current.has(toastId)) {
+      return orphanedOrders?.filter((order) => recordedKeys.has(order.key));
+    };
+
+    const sendCancel = async (record: DelayedEntryCancel, toastId: string) => {
+      settledRef.current.add(toastId);
+      toast.dismiss(toastId);
+
+      // a position or an entry can be opened in the slot while the toast is shown
+      const orders = isCurrent() ? await getOrdersToCancel(record) : undefined;
+      const sendable = orders?.filter((order) => !getIsOrderChangePending(order, latest.current.pendingOrderChanges));
+
+      if (!sendable?.length || !isCurrent()) return;
+
+      const result = await latest.current.sendCancelOrders({ orders: sendable, collateralSymbol: undefined });
+      const waited = await result?.wait().catch(() => undefined);
+
+      if (result && waited?.status !== "success") {
+        settledRef.current.delete(toastId);
+      }
+    };
+
+    for (const record of getDelayedEntryCancels(chainId, account)) {
+      const toastId = `delayed-entry-cancel-${chainId}-${getPositionKey(
+        record.account,
+        record.marketAddress,
+        record.collateralAddress,
+        record.isLong
+      )}`;
+
+      if (ordersInfoData[record.entryOrderKey] || checkingRef.current.has(record.entryOrderKey)) {
         continue;
       }
 
       if (orderStatuses[record.entryOrderKey]?.executedTxnHash) {
         removeDelayedEntryCancel(chainId, account, record.entryOrderKey);
+        toast.dismiss(toastId);
         continue;
       }
 
-      checkingRef.current.add(toastId);
+      checkingRef.current.add(record.entryOrderKey);
 
-      fetchOrphanedTriggerOrdersInSlots({ chainId, slots: [record], ordersInfoData })
-        .then((orphanedOrders) => {
-          if (orphanedOrders === undefined || !isCurrent()) {
+      getOrdersToCancel(record)
+        .then((orders) => {
+          if (orders === undefined || !isCurrent()) {
             return;
           }
-
-          const recordedKeys = new Set(record.triggerOrderKeys);
-          const orders = orphanedOrders.filter((order) => recordedKeys.has(order.key));
 
           // an executed entry left a position, or the TP/SL are gone or belong to another entry now
           if (!orders.length) {
             removeDelayedEntryCancel(chainId, account, record.entryOrderKey);
+          }
+
+          const isOffered =
+            orders.length > 0 &&
+            !orders.every((order) => getIsOrderChangePending(order, latest.current.pendingOrderChanges));
+
+          if (!isOffered) {
+            toast.dismiss(toastId);
             return;
           }
 
-          if (orders.every((order) => getIsOrderChangePending(order, latest.current.pendingOrderChanges))) {
+          if (shownRef.current.has(toastId) || settledRef.current.has(toastId)) {
             return;
           }
 
@@ -90,27 +136,27 @@ export function useDelayedEntryCancelFollowUp() {
             <div>
               {t`Your entry order was cancelled, but its TP/SL orders are still open.`}
               <br />
-              <button
-                className="link-underline mt-8"
-                onClick={async () => {
-                  toast.dismiss(toastId);
-
-                  if (!isCurrent()) return;
-
-                  const result = await latest.current.sendCancelOrders({ orders, collateralSymbol: undefined });
-
-                  if (result?.sentEntries.length) {
-                    removeDelayedEntryCancel(chainId, account, record.entryOrderKey);
-                  }
-                }}
-              >
+              <button className="link-underline mt-8" onClick={() => sendCancel(record, toastId)}>
                 {t`Cancel TP/SL`}
               </button>
             </div>,
-            { toastId, autoClose: false }
+            {
+              toastId,
+              autoClose: false,
+              // another toast can dismiss this one: only the user's close keeps it closed for the session
+              onClose: () => shownRef.current.delete(toastId),
+              closeButton: ({ closeToast }) => (
+                <CloseToastButton
+                  closeToast={(event) => {
+                    settledRef.current.add(toastId);
+                    closeToast(event);
+                  }}
+                />
+              ),
+            }
           );
         })
-        .finally(() => checkingRef.current.delete(toastId));
+        .finally(() => checkingRef.current.delete(record.entryOrderKey));
     }
   }, [account, chainId, latest, orderStatuses, ordersInfoData, ordersInfoError, walletAccount]);
 }

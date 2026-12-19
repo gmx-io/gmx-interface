@@ -3,14 +3,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { ToastContainer, toast } from "react-toastify";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { ARBITRUM } from "config/chains";
+import { AVALANCHE } from "config/chains";
 import { accountOrderListKey, hashedPositionKey } from "config/dataStore";
+import { helperToast } from "lib/helperToast";
 import { OrderType, type OrderInfo } from "sdk/utils/orders/types";
 
 const state = vi.hoisted(() => ({
   orders: {} as Record<string, OrderInfo>,
   chainOrderKeys: [] as string[],
   chainPositionKeys: [] as string[],
+  isRpcDown: false,
   send: vi.fn(),
 }));
 
@@ -18,7 +20,7 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: { name: string }) =>
     ({
-      selectChainId: ARBITRUM,
+      selectChainId: AVALANCHE,
       selectAccount: ACCOUNT,
       selectOrdersInfoData: state.orders,
       selectOrdersInfoError: undefined,
@@ -28,14 +30,18 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
 vi.mock("context/SyntheticsEvents/SyntheticsEventsProvider", () => ({
   useSyntheticsEvents: () => ({ orderStatuses: {} }),
 }));
+vi.mock("components/Errors/ErrorToastWithSupport", () => ({ ErrorToastWithSupport: () => null }));
 vi.mock("lib/wallets/useWallet", () => ({ default: () => ({ account: ACCOUNT }) }));
 vi.mock("../useSendCancelOrdersTxn", () => ({ useSendCancelOrdersTxn: () => state.send }));
 vi.mock("lib/wallets/walletConfig", () => ({
   getPublicClientWithRpc: () => ({
-    multicall: async ({ contracts }: { contracts: { args: readonly unknown[] }[] }) =>
-      contracts.map(({ args: [setKey] }) =>
+    multicall: async ({ contracts }: { contracts: { args: readonly unknown[] }[] }) => {
+      if (state.isRpcDown) throw new Error("HTTP request failed");
+
+      return contracts.map(({ args: [setKey] }) =>
         setKey === accountOrderListKey(ACCOUNT) ? state.chainOrderKeys : state.chainPositionKeys
-      ),
+      );
+    },
   }),
 }));
 
@@ -43,15 +49,16 @@ import { addDelayedEntryCancels, getDelayedEntryCancels } from "../delayedEntryC
 import { useDelayedEntryCancelFollowUp } from "../useDelayedEntryCancelFollowUp";
 
 const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-const MARKET = "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336";
-const USDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
+const MARKET = "0x913C1F46b48b3eD35E7dc3Cf754d4ae8499F31CF";
+const USDC = "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E";
+const SHORT_POSITION = hashedPositionKey(ACCOUNT, MARKET, USDC, false);
 
 function order(key: string, orderType: OrderType): OrderInfo {
   return {
     key,
     account: ACCOUNT,
     marketAddress: MARKET,
-    isLong: true,
+    isLong: false,
     orderType,
     isTwap: false,
     initialCollateralTokenAddress: USDC,
@@ -59,16 +66,63 @@ function order(key: string, orderType: OrderType): OrderInfo {
   } as unknown as OrderInfo;
 }
 
+const entry = order("entry", OrderType.LimitIncrease);
+const tp = order("tp", OrderType.LimitDecrease);
+const sl = order("sl", OrderType.StopLossDecrease);
+
 function Watcher() {
   useDelayedEntryCancelFollowUp();
   return null;
 }
 
+// the app is reloaded between the entry cancel request and its completion: only the stored request is left
+function renderAfterReload() {
+  addDelayedEntryCancels(AVALANCHE, [
+    {
+      account: ACCOUNT,
+      marketAddress: MARKET,
+      collateralAddress: USDC,
+      isLong: false,
+      entryOrderKey: "entry",
+      triggerOrderKeys: ["tp", "sl"],
+    },
+  ]);
+  const tree = () => (
+    <>
+      <ToastContainer />
+      <Watcher />
+    </>
+  );
+  const view = render(tree());
+
+  // the orders list is read again
+  return {
+    refresh: () => {
+      state.orders = { ...state.orders };
+      view.rerender(tree());
+    },
+  };
+}
+
+const getRecords = () => getDelayedEntryCancels(AVALANCHE, ACCOUNT);
+const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+// jsdom runs no CSS animations: a dismissed toast would stay mounted and its onClose would never run. After the exit
+// animation the toast still collapses for 300 ms
+const settle = async () => {
+  await wait(50);
+  document.querySelectorAll(".Toastify__toast").forEach((element) => fireEvent.animationEnd(element));
+  await wait(400);
+};
+
 beforeEach(() => {
   i18n.load("en", {});
   i18n.activate("en");
   localStorage.clear();
-  state.send.mockReset().mockResolvedValue({ sentEntries: [{}], wait: vi.fn() });
+  state.orders = { tp, sl };
+  state.chainOrderKeys = ["tp", "sl"];
+  state.chainPositionKeys = [];
+  state.isRpcDown = false;
+  state.send.mockReset().mockResolvedValue({ sentEntries: [{}], wait: async () => ({ status: "success" }) });
 });
 
 afterEach(() => {
@@ -76,48 +130,66 @@ afterEach(() => {
   cleanup();
 });
 
-// the app is reloaded between the entry cancel request and its completion: only the stored request is left
+it.each<{
+  name: string;
+  orders?: Record<string, OrderInfo>;
+  chain?: string[];
+  positions?: string[];
+  isRpcDown?: boolean;
+  kept: boolean;
+}>([
+  { name: "entry executed into a position", positions: [SHORT_POSITION], kept: false },
+  { name: "TP/SL already gone", orders: {}, chain: [], kept: false },
+  { name: "entry cancel still pending", orders: { entry, tp, sl }, chain: ["entry", "tp", "sl"], kept: true },
+  { name: "list behind the chain", chain: ["entry", "tp", "sl"], kept: true },
+  { name: "market left out of the list", orders: {}, kept: true },
+  { name: "chain read failed", isRpcDown: true, kept: true },
+])("offers nothing and keeps the request only while it can't be decided, $name TRD-362", async (row) => {
+  state.orders = row.orders ?? state.orders;
+  state.chainOrderKeys = row.chain ?? state.chainOrderKeys;
+  state.chainPositionKeys = row.positions ?? [];
+  state.isRpcDown = row.isRpcDown ?? false;
+
+  renderAfterReload();
+  await settle();
+
+  expect(screen.queryByText("Cancel TP/SL")).toBeNull();
+  expect(getRecords()).toHaveLength(row.kept ? 1 : 0);
+});
+
+it("offers the TP/SL of a completed short entry cancel again after another toast and sends them TRD-362", async () => {
+  const { refresh } = renderAfterReload();
+  await screen.findByText("Cancel TP/SL");
+
+  act(() => helperToast.success("Order executed"));
+  await settle();
+  expect(screen.queryByText("Cancel TP/SL")).toBeNull();
+  act(() => toast.dismiss());
+  await settle();
+  refresh();
+
+  fireEvent.click(await screen.findByText("Cancel TP/SL"));
+
+  await waitFor(() => expect(state.send).toHaveBeenCalledWith({ orders: [tp, sl], collateralSymbol: undefined }));
+  // removed once the TP/SL are gone, not on send
+  expect(getRecords()).toHaveLength(1);
+});
+
 it.each([
-  { name: "entry cancelled", chainOrderKeys: ["tp", "sl"], hasPosition: false, sent: ["tp", "sl"], kept: false },
-  { name: "entry executed", chainOrderKeys: ["tp", "sl"], hasPosition: true, sent: undefined, kept: false },
-  {
-    name: "list behind the chain",
-    chainOrderKeys: ["entry", "tp", "sl"],
-    hasPosition: false,
-    sent: undefined,
-    kept: true,
-  },
-])("offers the TP/SL of a completed delayed entry cancel for cancel, $name TRD-362", async (row) => {
-  const tp = order("tp", OrderType.LimitDecrease);
-  const sl = order("sl", OrderType.StopLossDecrease);
-  state.orders = { tp, sl };
-  state.chainOrderKeys = row.chainOrderKeys;
-  state.chainPositionKeys = row.hasPosition ? [hashedPositionKey(ACCOUNT, MARKET, USDC, true)] : [];
-  addDelayedEntryCancels(ARBITRUM, [
-    {
-      account: ACCOUNT,
-      marketAddress: MARKET,
-      collateralAddress: USDC,
-      isLong: true,
-      entryOrderKey: "entry",
-      triggerOrderKeys: ["tp", "sl"],
-    },
-  ]);
+  { name: "a position opened while it was shown", positions: [SHORT_POSITION], sent: false, offeredAgain: false },
+  { name: "the cancel failed on chain", waited: "failed", sent: true, offeredAgain: true },
+])("re-checks the TP/SL when Cancel TP/SL is clicked, $name TRD-362", async (row) => {
+  state.send.mockResolvedValue({ sentEntries: [{}], wait: async () => ({ status: row.waited ?? "success" }) });
+  const { refresh } = renderAfterReload();
+  const button = await screen.findByText("Cancel TP/SL");
+  state.chainPositionKeys = row.positions ?? [];
 
-  render(
-    <>
-      <ToastContainer />
-      <Watcher />
-    </>
-  );
+  fireEvent.click(button);
+  await settle();
+  refresh();
+  await settle();
 
-  if (row.sent) {
-    fireEvent.click(await screen.findByText("Cancel TP/SL"));
-    await waitFor(() => expect(state.send).toHaveBeenCalledWith({ orders: [tp, sl], collateralSymbol: undefined }));
-  } else {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByText("Cancel TP/SL")).toBeNull();
-  }
-
-  await waitFor(() => expect(getDelayedEntryCancels(ARBITRUM, ACCOUNT).length).toBe(row.kept ? 1 : 0));
+  expect(state.send).toHaveBeenCalledTimes(row.sent ? 1 : 0);
+  expect(Boolean(screen.queryByText("Cancel TP/SL"))).toBe(row.offeredAgain);
+  expect(getRecords()).toHaveLength(row.positions ? 0 : 1);
 });

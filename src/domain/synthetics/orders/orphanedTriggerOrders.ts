@@ -90,51 +90,55 @@ export async function fetchOrphanedTriggerOrdersToCancel({
   cancelledOrders: OrderInfo[];
   ordersInfoData: OrdersInfoData | undefined;
 }): Promise<OrderInfo[]> {
-  if (!ordersInfoData) {
+  const orphanedTriggerOrders = ordersInfoData
+    ? getTriggerOrdersOrphanedByCancel({ cancelledOrders, ordersInfoData })
+    : [];
+
+  if (!ordersInfoData || orphanedTriggerOrders.length === 0) {
     return [];
   }
 
   return (
     (await filterOrphanedOnChain({
       chainId,
-      orphanedTriggerOrders: getTriggerOrdersOrphanedByCancel({ cancelledOrders, ordersInfoData }),
+      account: orphanedTriggerOrders[0].account,
+      orphanedTriggerOrders,
       ordersInfoData,
     })) ?? []
   );
 }
 
-// The TP/SL of these slots that the chain leaves without a position and an entry; undefined while that is not known
-export async function fetchOrphanedTriggerOrdersInSlots({
+// The TP/SL of the account's slot that the chain leaves without a position and an entry; undefined while that is not
+// known. The chain is read even when the list shows no TP/SL there: the list leaves out orders of a market it can't show
+export async function fetchOrphanedTriggerOrdersInSlot({
   chainId,
-  slots,
+  slot,
   ordersInfoData,
 }: {
   chainId: ContractsChainId;
-  slots: PositionSlot[];
+  slot: PositionSlot;
   ordersInfoData: OrdersInfoData;
 }): Promise<OrderInfo[] | undefined> {
   return filterOrphanedOnChain({
     chainId,
-    orphanedTriggerOrders: getTriggerOrdersInSlots({ slots, remainingOrders: Object.values(ordersInfoData) }),
+    account: slot.account,
+    orphanedTriggerOrders: getTriggerOrdersInSlots({ slots: [slot], remainingOrders: Object.values(ordersInfoData) }),
     ordersInfoData,
   });
 }
 
 async function filterOrphanedOnChain({
   chainId,
+  account,
   orphanedTriggerOrders,
   ordersInfoData,
 }: {
   chainId: ContractsChainId;
+  // the orders list holds the orders of one account
+  account: string;
   orphanedTriggerOrders: OrphanedTriggerOrders[];
   ordersInfoData: OrdersInfoData;
 }): Promise<OrderInfo[] | undefined> {
-  if (orphanedTriggerOrders.length === 0) {
-    return [];
-  }
-
-  // the orders list holds the orders of one account
-  const { account } = orphanedTriggerOrders[0];
   const dataStoreAddress = getContract(chainId, "DataStore") as Address;
 
   let chainOrderKeys: readonly string[];

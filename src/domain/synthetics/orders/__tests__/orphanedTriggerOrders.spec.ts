@@ -98,6 +98,17 @@ describe("orphanedTriggerOrders", () => {
       sent: ["stop", "tp", "sl"],
     },
     {
+      name: "a short entry takes only the short TP/SL",
+      list: [
+        order("limit-short", OrderType.LimitIncrease, { isLong: false }),
+        order("sl-short", OrderType.StopLossDecrease, { isLong: false }),
+        tp,
+        sl,
+      ],
+      cancel: [order("limit-short", OrderType.LimitIncrease, { isLong: false })],
+      sent: ["limit-short", "sl-short"],
+    },
+    {
       name: "a native ETH entry takes the TP/SL stored with WETH",
       list: [
         order("limit-eth", OrderType.LimitIncrease, { collateral: WETH, isNative: true }),
