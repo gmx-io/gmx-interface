@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import type { OrderStatuses, PendingOrderData, RelayTaskStatus } from "context/SyntheticsEvents/types";
 import { selectIsOrderChangeEnabled } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
+import { getDelayedEntryCancels } from "domain/synthetics/orders/delayedEntryCancels";
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { getTriggerOrdersOrphanedByCancel } from "domain/synthetics/orders/orphanedTriggerOrders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
@@ -256,6 +257,36 @@ describe("release cancel hook through the selected sender", () => {
       expect(
         state.send.mock.calls[0][0].orderBatch.cancelOrderParams.map((params: { orderKey: string }) => params.orderKey)
       ).toEqual(sentKeys);
+    }
+  );
+
+  it.each([
+    {
+      sentEntries: [{ list: OrderBatchEntryList.Cancel, index: 0 }],
+      stored: [{ entryOrderKey: "entry", triggerOrderKeys: ["tp"] }],
+    },
+    { sentEntries: [], stored: [] },
+    // a market order goes in its own transaction first
+    {
+      sentEntries: [{ list: OrderBatchEntryList.Cancel, index: 0 }],
+      stored: [{ entryOrderKey: "entry", triggerOrderKeys: ["tp"] }],
+      withMarketOrder: true,
+    },
+  ])(
+    "stores the TP/SL a sent delayed entry cancel leaves open, $sentEntries.length sent, with a market order: $withMarketOrder TRD-362",
+    async ({ sentEntries, stored, withMarketOrder }) => {
+      localStorage.clear();
+      state.orderChangeDelay = 60n;
+      const entry = { ...confirmed("entry"), orderType: OrderType.LimitIncrease };
+      const marketOrder = { ...confirmed("market"), orderType: OrderType.MarketIncrease };
+      state.orders = { entry, tp: confirmed("tp"), ...(withMarketOrder ? { market: marketOrder } : {}) };
+      state.send.mockResolvedValue({ sentEntries, wait: vi.fn() });
+      const { result } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+      await result.current({ orders: withMarketOrder ? [entry, marketOrder] : [entry], collateralSymbol: undefined });
+      expect(state.send).toHaveBeenCalledTimes(withMarketOrder ? 2 : 1);
+      expect(getDelayedEntryCancels(42161, position.account)).toEqual(
+        stored.map((record) => expect.objectContaining(record))
+      );
     }
   );
 

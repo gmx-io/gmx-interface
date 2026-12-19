@@ -2,6 +2,7 @@ import { getAccount, getConnectorClient } from "@wagmi/core";
 import type { JsonRpcProvider } from "ethers";
 import noop from "lodash/noop";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { useLatest } from "react-use";
 import { useConfig } from "wagmi";
 
 import { tryGetContract } from "config/contracts";
@@ -10,7 +11,7 @@ import {
   SELECTED_NETWORK_WAS_APP_SELECTED_LOCAL_STORAGE_KEY,
 } from "config/localStorage";
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
-import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectChainId, selectGasPrice } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectOrderChangeConfig,
   selectLoadingOrderKeys,
@@ -64,6 +65,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
   const pendingOrderChanges = useSelector(selectPendingOrderChanges);
   const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
   const isExpressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
+  const latestGasPrice = useLatest(useSelector(selectGasPrice));
   const isOrderChangeAvailable = tryGetContract(chainId, "OrderChangeHandler") !== undefined;
   // The verification-chain round trip replaces the wallet signer, but not the order's owner or settlement network.
   const ownerSession = useMemo(
@@ -228,7 +230,8 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
           sendOptions: typeof options,
           txnCallback: TxnCallback<BatchOrderTxnCtx> | undefined,
           client: typeof connectorClient = connectorClient,
-          validate: typeof validateSubmission = validateSubmission
+          validate: typeof validateSubmission = validateSubmission,
+          maxGasPrice?: bigint
         ) => {
           // ethers queues requests even after sendTransaction/signTypedData. Guard the captured transport as well.
           const guardedSigner = clientToSigner(client, account, validate);
@@ -241,11 +244,14 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
               batchParams: params,
               callback: txnCallback,
               validateSubmission: validate,
+              maxGasPrice,
             });
           } finally {
             guardedSigner.provider.destroy();
           }
         };
+        // the batch's execution fees were estimated with this price
+        const feeGasPrice = latestGasPrice.current;
         const result = await sendBatch(batchParams, options, callback?.callback);
         if (delayedChangesBatchParams) {
           const { owner } = session;
@@ -276,7 +282,10 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
                 { ...NO_EXTRA_SEND_OPTIONS, isGmxAccount: options.isGmxAccount },
                 makeOrderTxnCallback({ keepOtherToasts: true }),
                 await getConnectorClient(owner.config, { chainId }),
-                validateDelayedSubmission
+                validateDelayedSubmission,
+                // sent later, at a price that can be higher: an edit's fee would no longer cover the contract's
+                // minimum. A cancel request isn't checked against the gas price
+                delayedChangesBatchParams.updateOrderParams.length ? feeGasPrice : undefined
               );
               if ((await delayedResult.wait()).status === "success") return;
             } catch (error) {
@@ -303,6 +312,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
       isExpressOrdersEnabled,
       isOrderChangeAvailable,
       isWalletOwner,
+      latestGasPrice,
       latestNetworkRef,
       loadingOrderKeys,
       makeOrderTxnCallback,

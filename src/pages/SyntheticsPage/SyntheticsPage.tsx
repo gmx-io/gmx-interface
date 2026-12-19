@@ -38,6 +38,7 @@ import {
 import { OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { OrderTypeFilterValue } from "domain/synthetics/orders/ordersFilters";
 import type { OrderInfo, PositionOrderInfo } from "domain/synthetics/orders/types";
+import { useDelayedEntryCancelFollowUp } from "domain/synthetics/orders/useDelayedEntryCancelFollowUp";
 import { useIsCurrentOrderTxnTarget } from "domain/synthetics/orders/useOrderTxnSender";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { useSetOrdersAutoCancelByQueryParams } from "domain/synthetics/orders/useSetOrdersAutoCancelByQueryParams";
@@ -121,6 +122,7 @@ export function SyntheticsPage(p: Props) {
   const { account } = useWallet();
   const calcSelector = useCalcSelector();
   const { setPendingTxns } = usePendingTxns();
+  useDelayedEntryCancelFollowUp();
 
   const {
     tradeAction: shareSuccessTradeAction,

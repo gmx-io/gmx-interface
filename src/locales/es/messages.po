@@ -2987,6 +2987,10 @@ msgstr "Reembolso estimado de comisión"
 msgid "Telegram bot for GMX position updates"
 msgstr "Bot de Telegram para actualización de posiciones GMX"
 
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Cancel TP/SL"
+msgstr "Cancelar TP/SL"
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token {0}"
 msgstr "Express Trading no está disponible para envolver o desenvolver el token nativo {0}"
@@ -3702,6 +3706,10 @@ msgstr "Factor de reserva de interés abierto para largos"
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
 msgstr "Capa 2"
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Your entry order was cancelled, but its TP/SL orders are still open."
+msgstr "Tu orden de entrada se canceló, pero sus órdenes TP/SL siguen abiertas."
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Mobile perps trading"

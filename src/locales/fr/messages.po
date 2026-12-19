@@ -2987,6 +2987,10 @@ msgstr "Remboursement de frais estimé"
 msgid "Telegram bot for GMX position updates"
 msgstr "Bot Telegram pour les mises à jour de positions GMX"
 
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Cancel TP/SL"
+msgstr "Annuler les TP/SL"
+
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
 msgid "Express Trading is unavailable for wrapping or unwrapping native token {0}"
 msgstr "Express Trading n'est pas disponible pour l'encapsulation ou la désencapsulation du jeton natif {0}"
@@ -3702,6 +3706,10 @@ msgstr "Facteur de réserve des positions ouvertes longues"
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
 msgstr "Layer 2"
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Your entry order was cancelled, but its TP/SL orders are still open."
+msgstr "Votre ordre d'entrée a été annulé, mais ses ordres TP/SL sont toujours ouverts."
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Mobile perps trading"

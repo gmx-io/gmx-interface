@@ -1,6 +1,6 @@
 import concat from "lodash/concat";
 import partition from "lodash/partition";
-import { Abi, encodeFunctionData, zeroAddress, zeroHash } from "viem";
+import { Abi, encodeFunctionData, type ReplacementReason, zeroAddress, zeroHash } from "viem";
 
 import { abis } from "abis";
 import type { GmxSdk } from "clients/v1";
@@ -15,7 +15,7 @@ import { applySlippageToMinOut, applySlippageToPrice } from "utils/trade";
 
 import { createCancelEncodedPayload } from "./cancelOrdersTxn";
 import { createDecreaseEncodedPayload, DecreaseOrderParams } from "./createDecreaseOrderTxn";
-import { getDelayedOrderKeys } from "./orderChangeRouting";
+import { getDelayedOrderKeys, getOrderChangeApplyFee } from "./orderChangeRouting";
 import { createUpdateEncodedPayload } from "./updateOrderTxn";
 
 export type PriceOverrides = {
@@ -112,6 +112,8 @@ export async function createIncreaseOrderTxn({
   const isDelayed = ({ orderKey }: { orderKey: string | null }) => orderKey !== null && delayedOrderKeys.has(orderKey);
   const [delayedCancelParams, exchangeRouterCancelParams] = partition(cancelOrderParams ?? [], isDelayed);
   const [delayedUpdateParams, exchangeRouterUpdateParams] = partition(updateOrderParams ?? [], isDelayed);
+  // read before the increase is sent: a failed read after it would leave the TP/SL edits unrequested
+  const applyFee = delayedUpdateParams.length > 0 ? await getOrderChangeApplyFee(sdk, p.tokensData) : 0n;
 
   const wntAmountToIncrease = wntCollateralAmount + p.executionFee;
   const totalWntAmount = concat<undefined | SecondaryDecreaseOrderParams | SecondaryUpdateOrderParams>(
@@ -176,11 +178,20 @@ export async function createIncreaseOrderTxn({
 
   if (delayedCancelParams.length > 0 || delayedUpdateParams.length > 0) {
     // the requests follow only a confirmed order, so a failed one doesn't still change its TP/SL
-    const receipt = await sdk.publicClient.waitForTransactionReceipt({ hash });
+    let replacement: ReplacementReason | undefined;
+    const receipt = await sdk.publicClient.waitForTransactionReceipt({
+      hash,
+      onReplaced: ({ reason }) => {
+        replacement = reason;
+      },
+    });
 
-    if (receipt.status !== "success") {
+    // a replacement's receipt comes back for this hash: only a sped-up copy sent the order
+    if (receipt.status !== "success" || (replacement !== undefined && replacement !== "repriced")) {
       return;
     }
+
+    const toppedUpUpdateParams = delayedUpdateParams.map((p) => ({ ...p, executionFee: p.executionFee + applyFee }));
 
     // OrderChangeRouter takes cancelOrder, updateOrder and multicall with the ExchangeRouter selectors
     await sdk.callContract(
@@ -190,10 +201,10 @@ export async function createIncreaseOrderTxn({
       [
         [
           ...createCancelEncodedPayload(delayedCancelParams.map(({ orderKey }) => orderKey)),
-          ...createUpdatesEncodedPayload(sdk, delayedUpdateParams),
+          ...createUpdatesEncodedPayload(sdk, toppedUpUpdateParams),
         ],
       ],
-      { value: delayedUpdateParams.reduce((acc, p) => acc + p.executionFee, 0n) }
+      { value: toppedUpUpdateParams.reduce((acc, p) => acc + p.executionFee, 0n) }
     );
   }
 }

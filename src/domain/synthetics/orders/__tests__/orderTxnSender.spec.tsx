@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import { act, cleanup } from "@testing-library/react";
+import { act, cleanup, waitFor } from "@testing-library/react";
 import { MemoryRouter, useHistory } from "react-router-dom";
 import { zeroHash } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,6 +39,7 @@ const boundary = vi.hoisted(() => ({
   srcChain: vi.fn(),
   event: vi.fn(),
   orderChangeConfig: undefined as OrderChangeConfig | undefined,
+  gasPrice: 10n ** 10n,
 }));
 vi.mock("@wagmi/core", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -62,6 +63,7 @@ vi.mock("lib/rpc", () => ({ useJsonRpcProvider: boundary.rpc }));
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
   selectChainId: () => ARBITRUM,
   selectAccount: () => boundary.wallet()?.account,
+  selectGasPrice: () => boundary.gasPrice,
 }));
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -82,6 +84,7 @@ vi.mock("domain/synthetics/orders/useOrderTxnCallbacks", () => ({
 }));
 vi.mock("domain/synthetics/orders/sendBatchOrderTxn", () => ({ sendBatchOrderTxn: boundary.send }));
 
+const FEE_GAS_PRICE = 10n ** 10n;
 const account = "0x0000000000000000000000000000000000000001";
 const signer = { address: account };
 const provider = { network: ARBITRUM };
@@ -115,6 +118,7 @@ beforeEach(() => {
   boundary.liveAccount.mockReturnValue(liveAccount);
   boundary.network.mockReturnValue(ARBITRUM);
   boundary.rpc.mockReturnValue({ provider });
+  boundary.gasPrice = FEE_GAS_PRICE;
 });
 afterEach(() => {
   cleanup();
@@ -822,6 +826,10 @@ describe("order transaction dispatch", () => {
       await sender.sendOrderTxn({ ...request, orderBatch: { ...orderBatch, evmTxnParams: params } });
       await new Promise((resolve) => setTimeout(resolve, 0));
 
+      // a cancel request isn't checked against the gas price TRD-362
+      expect(boundary.send.mock.calls.map(([p]) => p.maxGasPrice)).toEqual(
+        firstStatus === "success" ? [undefined, undefined] : [undefined]
+      );
       expect(boundary.send.mock.calls.map(([p]) => p.batchParams)).toEqual([
         { createOrderParams: [close], updateOrderParams: [], cancelOrderParams: [] },
         ...(firstStatus === "success"
@@ -837,6 +845,38 @@ describe("order transaction dispatch", () => {
       ]);
     }
   );
+
+  it("sends delayed TP/SL edits at most at the gas price of the click, not the higher one of their own send TRD-362", async () => {
+    boundary.orderChangeConfig = {
+      delay: 60n,
+      maxOraclePriceAge: 300n,
+      pausedCancelOrderTypes: [],
+      pausedUpdateOrderTypes: [],
+    };
+    const increase = {
+      orderPayload: { orderType: OrderType.MarketIncrease },
+    } as unknown as BatchOrderTxnParams["createOrderParams"][number];
+    const tpEdit = {
+      params: { orderKey, orderType: OrderType.LimitDecrease },
+    } as unknown as BatchOrderTxnParams["updateOrderParams"][number];
+    const params = { createOrderParams: [increase], updateOrderParams: [tpEdit], cancelOrderParams: [] };
+    const probe = renderHookProbe(useEvmOrderTxnSender, undefined);
+    boundary.send.mockResolvedValue({
+      wait: vi.fn(async () => {
+        boundary.gasPrice = FEE_GAS_PRICE * 2n;
+        act(() => probe.rerender());
+        return { status: "success" };
+      }),
+    });
+
+    await probe.result.current.sendOrderTxn({ ...request, orderBatch: { ...orderBatch, evmTxnParams: params } });
+    await waitFor(() => expect(boundary.send).toHaveBeenCalledTimes(2));
+
+    expect(boundary.send.mock.calls.map(([p]) => [p.batchParams.updateOrderParams, p.maxGasPrice])).toEqual([
+      [[], undefined],
+      [[tpEdit], FEE_GAS_PRICE],
+    ]);
+  });
 
   it("orders wallet, check and send locks before the record, including the control's own send", () => {
     const base = renderHookProbe(useEvmOrderTxnSender, undefined).result.current;
