@@ -8968,6 +8968,10 @@ msgstr "ポジションを選択"
 msgid "GMX on Solana (GMTrade) is served from a separate domain"
 msgstr "GMX on Solana（GMTrade）は別のドメインで提供されています"
 
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Insufficient {gasTokenSymbol} or {nativeTokenSymbol} in wallet"
+msgstr "ウォレットの{gasTokenSymbol}または{nativeTokenSymbol}が不足しています"
+
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Active, no expiry, unlimited actions"
 msgstr "有効、期限なし、アクション無制限"
@@ -15181,6 +15185,10 @@ msgstr "ロング最適利用率"
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Guess how many days you showed up to trade in {year}?"
 msgstr "{year}年に何日取引したか当ててみて？"
+
+#: src/components/Errors/gasErrors.tsx
+msgid "Not enough {gasTokenSymbol} or {nativeTokenSymbol} in your wallet to pay the network fee. <0>Swap</0> or <1>bridge</1> {gasTokenSymbol} or {nativeTokenSymbol}."
+msgstr "ネットワーク手数料の支払いに必要な{gasTokenSymbol}または{nativeTokenSymbol}がウォレットに不足しています。{gasTokenSymbol}または{nativeTokenSymbol}を<0>スワップ</0>または<1>ブリッジ</1>してください。"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I trade like a seasoned pro"

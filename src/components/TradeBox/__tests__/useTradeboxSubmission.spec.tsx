@@ -162,6 +162,7 @@ function oneClickQuote(): ExpressTxnParams {
     l1GasLimit: 0n,
     gasPrice: 1n,
     executionFeeAmount: 1n,
+    classicExecutionFeeAmount: 1n,
     executionGasLimit: 1n,
     estimationMethod: "estimateGas",
     gasPaymentParams: {

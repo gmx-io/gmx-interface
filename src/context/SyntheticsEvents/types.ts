@@ -88,6 +88,7 @@ export type PendingExpressTxnParams = {
   taskId: string | undefined;
   isGmxAccount: boolean;
   gasPaymentTokenAddress?: string;
+  getShouldSuggestNativeToken?: () => Promise<boolean>;
   subaccountApproval?: SignedSubaccountApproval;
   tokenPermits?: SignedTokenPermit[];
   payAmounts?: { [tokenAddress: string]: bigint };
