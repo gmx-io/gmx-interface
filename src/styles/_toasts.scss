@@ -48,6 +48,10 @@
   border-radius: 8px;
 }
 
+.Toastify__toast + .Toastify__toast {
+  margin-top: 0.8rem;
+}
+
 .Toastify__toast-theme--light {
   color: var(--color-typography-primary);
 }
