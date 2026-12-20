@@ -5,7 +5,7 @@ import { zeroHash } from "viem";
 
 import { isSolanaNetwork } from "config/chains";
 import { REFERRAL_CODE_KEY } from "config/localStorage";
-import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
+import { TOAST_AUTO_CLOSE_TIME, TOAST_LIMIT } from "config/ui";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSmartWalletSubaccountWarning } from "context/SubaccountContext/useSmartWalletSubaccountWarning";
 import { useTheme } from "context/ThemeContext/ThemeContext";
@@ -151,7 +151,7 @@ export function AppRoutes() {
         <MainRoutes openSettings={openSettings} />
       </div>
       <ToastContainer
-        limit={2}
+        limit={TOAST_LIMIT}
         transition={Zoom}
         position="bottom-right"
         autoClose={TOAST_AUTO_CLOSE_TIME}

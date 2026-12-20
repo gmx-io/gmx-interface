@@ -29,7 +29,7 @@
   .Toastify__toast-container--bottom-right,
   .Toastify__toast-container--bottom-left {
     bottom: var(--safe-area-inset-bottom) !important;
-    & .Toastify__toast {
+    & .Toastify__toast:last-child {
       border-bottom-left-radius: 0 !important;
       border-bottom-right-radius: 0 !important;
     }

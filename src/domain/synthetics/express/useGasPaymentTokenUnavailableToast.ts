@@ -11,7 +11,7 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { helperToast } from "lib/helperToast";
 import { getByKey } from "lib/objects";
 
-const GAS_PAYMENT_TOKEN_UNAVAILABLE_TOAST_ID = "gas-payment-token-unavailable";
+import { GAS_PAYMENT_TOKEN_NOTICE_TOAST_ID } from "./useSwitchGasPaymentTokenIfRequired";
 
 export function getGasPaymentTokenUnavailableMessage({
   fromSymbol,
@@ -32,7 +32,7 @@ export function getGasPaymentTokenUnavailableMessage({
 }
 
 export function notifyGasPaymentTokenUnavailable(params: Parameters<typeof getGasPaymentTokenUnavailableMessage>[0]) {
-  helperToast.infoOrUpdate(getGasPaymentTokenUnavailableMessage(params), GAS_PAYMENT_TOKEN_UNAVAILABLE_TOAST_ID);
+  helperToast.infoOrUpdate(getGasPaymentTokenUnavailableMessage(params), GAS_PAYMENT_TOKEN_NOTICE_TOAST_ID);
 }
 
 export function useGasPaymentTokenUnavailableToast({

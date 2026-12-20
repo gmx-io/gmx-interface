@@ -32,6 +32,7 @@ import type { GasPaymentParams } from "domain/synthetics/express/types";
 import {
   findGasPaymentTokenWithPositiveBalance,
   findNextGasPaymentToken,
+  GAS_PAYMENT_TOKEN_NOTICE_TOAST_ID,
 } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import { TokensData } from "domain/tokens";
 import { helperToast } from "lib/helperToast";
@@ -39,12 +40,10 @@ import { getByKey } from "lib/objects";
 import { getGasPaymentTokens } from "sdk/configs/express";
 import { getWrappedToken } from "sdk/configs/tokens";
 
-const EXTERNAL_SWAP_GAS_TOKEN_SWITCHED_TOAST_ID = "external-swap-gas-token-switched";
-
 const notifyExternalSwapGasTokenSwitched = (toSymbol: string) => {
   const content = t`Gas token switched to ${toSymbol} to enable external swap routing`;
 
-  helperToast.infoOrUpdate(content, EXTERNAL_SWAP_GAS_TOKEN_SWITCHED_TOAST_ID);
+  helperToast.infoOrUpdate(content, GAS_PAYMENT_TOKEN_NOTICE_TOAST_ID);
 };
 
 export function getExternalSwapGasTokenToSwitchTo({
