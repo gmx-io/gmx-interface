@@ -700,7 +700,7 @@ describe("PositionSeller while GMX Account trading is paused TRD-256", () => {
       true
     );
     // the 2 ETH of gas is in the amount the wallet needs, next to the much smaller keeper fee
-    expect(short.container.textContent).toMatch(/Network fee-2\.\d+\sETH/);
+    expect(short.container.textContent).toMatch(/Network fee-2\.\d*[1-9]\d*\sETH/);
     short.unmount();
 
     io.closeTxnCost.mockResolvedValue({ gasCost: 1n });
