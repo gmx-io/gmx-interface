@@ -241,6 +241,12 @@ describe("getWithdrawalAmounts into one token", () => {
   };
   // DOGE/USD [WETH-USDC] in the same virtual market, so a withdrawal from the sold market lowers its virtual inventory
   const twinMarket: MarketInfo = { ...marketInfo, marketTokenAddress: "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4" };
+  // XRP/USD [WETH-USDC] in another virtual market keeps its virtual inventory
+  const outsideMarket: MarketInfo = {
+    ...marketInfo,
+    marketTokenAddress: "0x0CCB4fAa6f1F1B30911619f1184082aB4E25813c",
+    virtualMarketId: "0x2d2e33bb8e8a8a2e2fe4bc04eb59edab9b7a3b4ef3ba0ee8452c5c5b48de1e3a",
+  };
   const marketsInfoData = { [marketInfo.marketTokenAddress]: marketInfo };
   const marketToken: TokenData = {
     ...USDG_MARKET_TOKEN,
@@ -284,9 +290,14 @@ describe("getWithdrawalAmounts into one token", () => {
     { name: "WETH with a positive impact", receiveToken: WETH, swapMarket: marketInfo },
     { name: "USDC with the virtual inventory's negative impact", receiveToken: USDC, swapMarket: marketInfo },
     { name: "USDC through another pool of the same virtual market", receiveToken: USDC, swapMarket: twinMarket },
+    { name: "USDC through a pool of another virtual market", receiveToken: USDC, swapMarket: outsideMarket },
   ])("quotes a sell into $name on the pools the withdrawal leaves TRD-255", ({ receiveToken, swapMarket }) => {
     const isLong = receiveToken === WETH;
-    const markets = { ...marketsInfoData, [twinMarket.marketTokenAddress]: twinMarket };
+    const markets = {
+      ...marketsInfoData,
+      [twinMarket.marketTokenAddress]: twinMarket,
+      [outsideMarket.marketTokenAddress]: outsideMarket,
+    };
     const amounts = getWithdrawalAmounts({
       ...getParams(receiveToken, markets, swapMarket),
       marketTokenAmount: parseUnits("50000", 18),
@@ -306,6 +317,7 @@ describe("getWithdrawalAmounts into one token", () => {
         shortPoolAmount: parseUnits("75015", 6),
       },
       [twinMarket.marketTokenAddress]: { ...twinMarket, ...virtualInventoryAfterWithdrawal },
+      [outsideMarket.marketTokenAddress]: outsideMarket,
     };
     // a sell into WETH swaps the $24,975 of USDC, a sell into USDC swaps the 24.975 WETH at its min price
     const swapPathStats = swapThrough(swapMarket, isLong ? USDC : WETH)(marketsAfterWithdrawal)(
@@ -419,6 +431,18 @@ describe("getWithdrawalAmounts into one token", () => {
         "Withdrawal unavailable: selling this amount would raise long traders' PnL-to-pool ratio to 23.61%, above the 20% limit. Try a smaller amount or try again later",
     },
     {
+      name: "leaves the shorts' profit above the withdrawal cap",
+      route: "other",
+      pay: "30000",
+      shortInterestInTokens: "15",
+      shortReservedUsd: "60000",
+      maxPnlFactorShort: "0.15",
+      expected: "Max profit limit reached",
+      // the shorts' $15,150 profit on 15 WETH shorted for $60k, over the $85,009 of USDC left
+      tooltip:
+        "Withdrawal unavailable: selling this amount would raise short traders' PnL-to-pool ratio to 17.82%, above the 15% limit. Try a smaller amount or try again later",
+    },
+    {
       name: "leaves the longs' profit under the withdrawal cap",
       route: "other",
       pay: "30000",
@@ -455,11 +479,15 @@ describe("getWithdrawalAmounts into one token", () => {
       indexToken: WETH,
       longInterestInTokens: parseUnits("60", 18),
       longInterestUsd: parseUnits(c.longInterestUsd ?? "180000", 30),
-      shortInterestInTokens: parseUnits(c.shortReservedUsd ?? "0", 18) / 3000n,
+      shortInterestInTokens:
+        c.shortInterestInTokens === undefined
+          ? parseUnits(c.shortReservedUsd ?? "0", 18) / 3000n
+          : parseUnits(c.shortInterestInTokens, 18),
       shortInterestUsd: parseUnits(c.shortReservedUsd ?? "0", 30),
       reserveFactorLong: parseUnits("1", 30),
       reserveFactorShort: parseUnits("1", 30),
       maxPnlFactorForWithdrawalsLong: parseUnits(c.maxPnlFactorLong ?? "0.9", 30),
+      maxPnlFactorForWithdrawalsShort: parseUnits(c.maxPnlFactorShort ?? "0.9", 30),
       isDisabled: c.isDisabled ?? false,
     };
     // DOGE/USD [WETH-USDC] outside the sold market's virtual market
