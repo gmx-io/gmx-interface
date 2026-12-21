@@ -49,7 +49,6 @@ import {
   selectTradeboxSelectSwapToToken,
   selectTradeboxFromTokenAmount,
   selectTradeboxIsFromTokenGmxAccount,
-  selectTradeboxIsWalletTpSlWhilePaused,
   selectTradeboxMaxAllowedLeverage,
   selectTradeboxPayAmount,
   selectTradeboxExistingPositionForPreview,
@@ -211,7 +210,6 @@ export function useTradeboxButtonState({
   const tokensData = useSelector(selectTokensData);
   const payAmount = useSelector(selectTradeboxPayAmount);
   const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
-  const isWalletTpSlWhilePaused = useSelector(selectTradeboxIsWalletTpSlWhilePaused);
   const gasPaymentToken = isFromTokenGmxAccount ? gmxAccountGasPaymentToken : settlementChainGasPaymentToken;
   const hasExistingPosition = useSelector(selectTradeboxHasExistingPosition);
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
@@ -340,8 +338,7 @@ export function useTradeboxButtonState({
       return {};
     }
 
-    // a TP/SL pays no collateral, but the one sent from the wallet while paused still pays the keeper fee in ETH
-    if ((payAmount === undefined || payAmount === 0n) && !isWalletTpSlWhilePaused) {
+    if (payAmount === undefined || payAmount === 0n) {
       return {};
     }
 
@@ -356,7 +353,6 @@ export function useTradeboxButtonState({
     expressParams?.gasPaymentParams?.gasPaymentTokenAmount,
     gasPaymentToken,
     payAmount,
-    isWalletTpSlWhilePaused,
     tokensData,
     totalExecutionFee?.feeTokenAmount,
   ]);

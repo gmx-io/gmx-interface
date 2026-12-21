@@ -19,8 +19,6 @@ import {
   selectTradeboxHasPendingInput,
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxFees,
-  selectTradeboxIsFromTokenGmxAccount,
-  selectTradeboxIsWalletTpSlWhilePaused,
 } from ".";
 import { selectTradeboxTradeTypeError } from "./selectTradeboxTradeErrors";
 
@@ -104,27 +102,6 @@ function createState(subaccount: Subaccount | undefined, srcChainId?: SourceChai
 }
 
 describe("tradeboxSelectors", () => {
-  describe("selectTradeboxIsFromTokenGmxAccount", () => {
-    function createSourceState(tradeMode: TradeMode, srcChainId: SourceChainId | undefined, isPaused: boolean) {
-      return {
-        globals: { srcChainId },
-        uiFlags: isPaused ? { isExpressAvailable: { enabled: false, createdAt: "", updatedAt: "" } } : {},
-        tradebox: { tradeType: TradeType.Long, tradeMode, isFromTokenGmxAccount: true },
-      } as unknown as SyntheticsState;
-    }
-
-    it("sends a TP/SL on Arbitrum from the wallet only while GMX Account trading is paused TRD-256", () => {
-      expect(selectTradeboxIsFromTokenGmxAccount(createSourceState(TradeMode.Trigger, undefined, true))).toBe(false);
-      expect(selectTradeboxIsFromTokenGmxAccount(createSourceState(TradeMode.Trigger, undefined, false))).toBe(true);
-      expect(selectTradeboxIsFromTokenGmxAccount(createSourceState(TradeMode.Market, undefined, true))).toBe(true);
-      expect(selectTradeboxIsFromTokenGmxAccount(createSourceState(TradeMode.Trigger, SOURCE_BASE_MAINNET, true))).toBe(
-        true
-      );
-      expect(selectTradeboxIsWalletTpSlWhilePaused(createSourceState(TradeMode.Trigger, undefined, true))).toBe(true);
-      expect(selectTradeboxIsWalletTpSlWhilePaused(createSourceState(TradeMode.Market, undefined, true))).toBe(false);
-    });
-  });
-
   describe("selectTradeboxHasPendingInput", () => {
     function createPendingInputState(
       overrides: Record<string, unknown> = {},
