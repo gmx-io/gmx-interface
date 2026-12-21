@@ -224,7 +224,13 @@ export function TradeHistory(p: Props) {
     },
     { errorRetryCount: 2 }
   );
-  usePrefetchTradeHistory(isSolana && !isRestoringWallet, currentPage, pageCount, history);
+  usePrefetchTradeHistory(
+    isSolana && !isRestoringWallet,
+    currentPage,
+    pageCount,
+    history,
+    Math.ceil(TRADE_HISTORY_PREFETCH_SIZE / ENTITIES_PER_PAGE)
+  );
 
   useEffect(() => {
     if (isSolana && tradeActions && selectedPage !== currentPage) {
@@ -489,12 +495,7 @@ export function TradeHistory(p: Props) {
         )}
       </TableScrollFadeContainer>
 
-      <BottomTablePagination
-        page={currentPage}
-        pageCount={pageCount}
-        onPageChange={setCurrentPage}
-        hideEdgeButtons={isSolana}
-      />
+      <BottomTablePagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
     </div>
   );
 }
