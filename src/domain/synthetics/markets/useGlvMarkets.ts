@@ -30,9 +30,9 @@ import { expandDecimals } from "lib/numbers";
 import type { ContractsChainId, SourceChainId } from "sdk/configs/chains";
 import { getTokenBySymbol, getTokensMap } from "sdk/configs/tokens";
 
-import { GlvInfoData, MarketsInfoData, getGlvMarketName } from ".";
+import { GlvInfo, GlvInfoData, MarketsInfoData, getGlvMarketName } from ".";
 import { convertToContractTokenPrices, convertToUsd, getBalanceTypeFromSrcChainId } from "../tokens";
-import { TokenData, TokenPricesData, TokensData } from "../tokens/types";
+import { TokenPricesData, TokensData } from "../tokens/types";
 import { useTokenRecentPricesRequest } from "../tokens/useTokenRecentPricesData";
 
 export type GlvList = {
@@ -186,20 +186,15 @@ export function useGlvMarketsInfo(
     [chainId, pricesData, tokensData, unlistedIndexTokens]
   );
 
-  const { listedGlvs, pricedGlvs } = useMemo((): { listedGlvs?: RequestedGlv[]; pricedGlvs?: RequestedGlv[] } => {
+  const pricedGlvs = useMemo((): RequestedGlv[] | undefined => {
     if (!glvs || !marketsInfoData || !tokensData || isUnlistedMarketsPending) {
-      return {};
+      return undefined;
     }
 
-    const hasGlvTokens = ({ glv }: RequestedGlv) => Boolean(tokensData[glv.longToken] && tokensData[glv.shortToken]);
-    const listedGlvs = glvs
-      .map((glv) => ({ ...glv, isPriced: glv.marketAddresses.every((market) => getIndexTokenPrices(market)) }))
-      // a GLV missing a market's price is valued by its ticker price, as the on-chain value would leave that market out;
-      // without a ticker price it is left out
-      .filter((glv) => glv.isPriced || pricesData?.[glv.glv.glvToken] || !hasGlvTokens(glv));
-
-    return { listedGlvs, pricedGlvs: listedGlvs.filter(hasGlvTokens) };
-  }, [glvs, marketsInfoData, tokensData, isUnlistedMarketsPending, getIndexTokenPrices, pricesData]);
+    return glvs
+      .filter(({ glv }) => tokensData[glv.longToken] && tokensData[glv.shortToken])
+      .map((glv) => ({ ...glv, isPriced: glv.marketAddresses.every((market) => getIndexTokenPrices(market)) }));
+  }, [glvs, marketsInfoData, tokensData, isUnlistedMarketsPending, getIndexTokenPrices]);
 
   const shouldRequest = enabled && marketsInfoData && tokensData && pricedGlvs && pricedGlvs.length > 0;
 
@@ -360,11 +355,6 @@ export function useGlvMarketsInfo(
       : undefined;
 
   const glvData = useMemo((): GlvInfoData | undefined => {
-    // every GLV was left out: an empty result, so GLV lists stop loading
-    if (listedGlvs?.length === 0) {
-      return {};
-    }
-
     if (!pricedGlvs || !marketsInfoData || !tokensData || !glvsInfo) {
       return undefined;
     }
@@ -372,22 +362,33 @@ export function useGlvMarketsInfo(
     const glvRawData = glvsInfo.data;
     const result: GlvInfoData = {};
     glvsInfo.glvs.forEach((requestedGlv) => {
-      const { glv, marketAddresses, markets } = requestedGlv;
-      const glvPrices = glvRawData[glv.glvToken + "-prices"];
+      const { glv } = requestedGlv;
       const pricedGlv = pricedGlvs.find((candidate) => candidate.glv.glvToken === glv.glvToken);
-      const tickerPrices = pricesData?.[glv.glvToken];
-      const tokenConfig = getTokenBySymbol(chainId, "GLV");
+      const tokenData = glvRawData[glv.glvToken + "-tokenData"];
+      const info = glvRawData[glv.glvToken + "-info"];
 
-      if (!isEqual(pricedGlv, requestedGlv)) {
+      // a GLV the multicall response left out
+      if (!pricedGlv || !tokenData || !info) {
         return;
       }
 
-      let glvTokenPrices: TokenPrices;
-      let totalSupply: bigint;
-      let valueMin: bigint;
-      let valueMax: bigint;
+      const { marketAddresses } = pricedGlv;
+      // the previous response stays while a request for changed markets or prices loads: its on-chain value
+      // covers other markets or prices, so only the ticker price values the GLV then, over the markets both have.
+      // The on-chain value would leave out a market without a price, so such a GLV is valued by its ticker price,
+      // and without one its valuation is unavailable
+      const isRequestCurrent = isEqual(pricedGlv, requestedGlv);
+      const markets = pricedGlv.markets.filter((market) => glvRawData[glv.glvToken + "-" + market + "-info"]);
+      const glvPrices = glvRawData[glv.glvToken + "-prices"];
+      const tickerPrices = pricesData?.[glv.glvToken];
+      const tokenConfig = getTokenBySymbol(chainId, "GLV");
 
-      if (glvPrices) {
+      let glvTokenPrices: TokenPrices | undefined;
+      let totalSupply: bigint | undefined;
+      let valueMin: bigint | undefined;
+      let valueMax: bigint | undefined;
+
+      if (glvPrices && isRequestCurrent) {
         const [priceMin, onchainValueMin, onchainTotalSupply] = glvPrices.glvTokenPriceMin.returnValues as [
           bigint,
           bigint,
@@ -400,22 +401,18 @@ export function useGlvMarketsInfo(
         valueMin = onchainValueMin;
         valueMax = onchainValueMax;
       } else {
-        const tickerTotalSupply: bigint | undefined =
-          glvRawData[glv.glvToken + "-tokenData"]?.totalSupply?.returnValues[0];
+        totalSupply = tokenData.totalSupply?.returnValues[0] ?? glvPrices?.glvTokenPriceMin.returnValues[2];
 
-        if (!tickerPrices || tickerTotalSupply === undefined) {
-          return;
+        if (tickerPrices && totalSupply !== undefined) {
+          glvTokenPrices = tickerPrices;
+          valueMin = convertToUsd(totalSupply, tokenConfig.decimals, tickerPrices.minPrice);
+          valueMax = convertToUsd(totalSupply, tokenConfig.decimals, tickerPrices.maxPrice);
         }
-
-        glvTokenPrices = tickerPrices;
-        totalSupply = tickerTotalSupply;
-        valueMin = convertToUsd(totalSupply, tokenConfig.decimals, tickerPrices.minPrice)!;
-        valueMax = convertToUsd(totalSupply, tokenConfig.decimals, tickerPrices.maxPrice)!;
       }
 
       const glvName = getGlvMarketName(chainId, glv.glvToken)!;
 
-      const walletBalance: bigint | undefined = glvRawData[glv.glvToken + "-tokenData"].balance?.returnValues[0];
+      const walletBalance: bigint | undefined = tokenData.balance?.returnValues[0];
       const gmxAccountBalance: bigint | undefined =
         glvRawData[glv.glvToken + "-gmxAccountData"]?.balance?.returnValues[0];
       const sourceChainBalance =
@@ -425,11 +422,9 @@ export function useGlvMarketsInfo(
 
       const balance = srcChainId !== undefined ? gmxAccountBalance : walletBalance;
 
-      const contractSymbol = glvRawData[glv.glvToken + "-tokenData"].symbol.returnValues[0];
+      const contractSymbol = tokenData.symbol.returnValues[0];
 
-      const glvToken: TokenData & {
-        contractSymbol: string;
-      } = {
+      const glvToken: GlvInfo["glvToken"] = {
         ...tokenConfig,
         address: glv.glvToken,
         prices: glvTokenPrices,
@@ -444,9 +439,9 @@ export function useGlvMarketsInfo(
 
       result[glv.glvToken] = {
         ...glv,
-        ...glvRawData[glv.glvToken + "-info"].returnValues,
-        shiftLastExecutedAt: glvRawData[glv.glvToken + "-info"].glvShiftLastExecutedAt.returnValues[0],
-        shiftMinInterval: glvRawData[glv.glvToken + "-info"].glvShiftMinInterval.returnValues[0],
+        ...info.returnValues,
+        shiftLastExecutedAt: info.glvShiftLastExecutedAt.returnValues[0],
+        shiftMinInterval: info.glvShiftMinInterval.returnValues[0],
         isGlv: true,
         glvToken: glvToken,
         glvTokenAddress: glv.glvToken,
@@ -498,7 +493,6 @@ export function useGlvMarketsInfo(
   }, [
     chainId,
     glvsInfo,
-    listedGlvs,
     marketsInfoData,
     multichainMarketTokensBalances,
     pricedGlvs,

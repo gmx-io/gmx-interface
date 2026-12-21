@@ -64,6 +64,7 @@ const dogeMarketInfo = { [DOGE_USD_MARKET]: MARKETS[ARBITRUM][DOGE_USD_MARKET] }
 const btcMarketInfo = { [BTC_USD_MARKET]: MARKETS[ARBITRUM][BTC_USD_MARKET] } as unknown as MarketsInfoData;
 
 const USD = 10n ** 30n;
+const UNAVAILABLE_VALUATION = { poolValueMin: undefined, poolValueMax: undefined, glvToken: { prices: undefined } };
 const POOL_VALUE = 10n ** 36n;
 const GLV_SUPPLY = 10n ** 24n;
 const ACCOUNT = "0x1111111111111111111111111111111111111111";
@@ -283,7 +284,8 @@ describe("multicall requests that need token prices", () => {
     await flush();
 
     expect(() => Object.values(glvResult.glvData!).map((glv) => getMintableInfoGlv(glv, {}))).not.toThrow();
-    expect(Object.keys(glvResult.glvData!)).toEqual([BTC_GLV]);
+    expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV, BTC_GLV]);
+    expect(glvResult.glvData![ETH_GLV]).toMatchObject(UNAVAILABLE_VALUATION);
 
     await releaseEthGlv();
 
@@ -398,7 +400,47 @@ describe("multicall requests that need token prices", () => {
     });
   });
 
-  it("leaves out a GLV with an unpriced market and no ticker price TRD-301", async () => {
+  it("keeps valuing a GLV by its ticker price while a request for its recovered prices or markets loads TRD-301", async () => {
+    const ethGlvTicker = { [ETH_GLV]: { minPrice: 2n * USD, maxPrice: 3n * USD } };
+    vi.mocked(useTokenRecentPricesRequest).mockReturnValue({ pricesData: ethGlvTicker, isPriceDataLoading: false });
+
+    const { rerender } = render(withSwr(<GlvHook tokensData={ethUsdcTokens} />));
+    await flush();
+
+    expect(glvResult.glvData![ETH_GLV]).toMatchObject({ poolValueMin: 2n * POOL_VALUE, poolValueMax: 3n * POOL_VALUE });
+
+    const releasePrices = holdRequestsWith(`${ETH_GLV}-prices`);
+    rerender(withSwr(<GlvHook tokensData={ethDogeUsdcTokens} />));
+    await flush();
+
+    expect(glvResult.glvData![ETH_GLV]).toMatchObject({ poolValueMin: 2n * POOL_VALUE, poolValueMax: 3n * POOL_VALUE });
+
+    await releasePrices();
+
+    expect(glvResult.glvData![ETH_GLV]).toMatchObject({
+      poolValueMax: POOL_VALUE,
+      glvToken: { prices: ethGlvTicker[ETH_GLV] },
+    });
+
+    const releaseMarkets = holdRequestsWith(`${ETH_GLV}-${DOGE_USD_MARKET}-info`);
+    rerender(withSwr(<GlvHook tokensData={ethDogeUsdcTokens} marketsInfoData={dogeMarketInfo} />));
+    await flush();
+
+    expect(glvResult.glvData![ETH_GLV]).toMatchObject({ glvToken: { prices: ethGlvTicker[ETH_GLV] }, markets: [] });
+
+    await releaseMarkets();
+
+    expect(glvResult.glvData![ETH_GLV].markets.map(({ address }) => address)).toEqual([DOGE_USD_MARKET]);
+
+    // the BTC GLV joins the request, so it isn't served from the cache
+    holdRequestsWith(`${ETH_GLV}-info`);
+    rerender(withSwr(<GlvHook tokensData={allTokensWithDoge} />));
+    await flush();
+
+    expect(glvResult.glvData![ETH_GLV]).toMatchObject({ glvToken: { prices: ethGlvTicker[ETH_GLV] }, markets: [] });
+  });
+
+  it("keeps a GLV with an unpriced market and no ticker price, with its valuation unavailable TRD-301", async () => {
     vi.mocked(useTokenRecentPricesRequest).mockReturnValue({ pricesData: {}, isPriceDataLoading: false });
     const { [BTC_INDEX_TOKEN.address]: _btc, ...tokensWithDogeWithoutBtcIndex } = allTokensWithDoge;
 
@@ -410,21 +452,34 @@ describe("multicall requests that need token prices", () => {
     expect(hasGlvRequest(ETH_GLV, "tokenData")).toBe(false);
     expect(glvResult.isLoading).toBe(true);
 
+    // GM token data doesn't wait for GLV data
+    render(withSwr(<MarketTokensHook glvData={glvResult.glvData} />));
+    await flush();
+
+    expect(glvResult.glvData).toBeUndefined();
+    expect(marketTokensResult.marketTokensData?.[ETH_USD_MARKET]).toBeDefined();
+
     await releaseMarketRead();
 
-    expect(hasGlvRequest(BTC_GLV, "tokenData")).toBe(false);
-    expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV]);
+    expect(hasGlvRequest(BTC_GLV, "prices")).toBe(false);
+    expect(Object.keys(glvResult.glvData!)).toEqual([ETH_GLV, BTC_GLV]);
+    expect(glvResult.glvData![BTC_GLV]).toMatchObject({
+      ...UNAVAILABLE_VALUATION,
+      glvToken: { totalSupply: GLV_SUPPLY },
+    });
+    expect(getMintableInfoGlv(glvResult.glvData![BTC_GLV], {}).mintableAmount).toBeUndefined();
+
+    render(withSwr(<MarketTokensHook glvData={glvResult.glvData} />));
+    await flush();
+
+    expect(marketTokensResult.marketTokensData?.[BTC_GLV]).toBeUndefined();
+    expect(marketTokensResult.marketTokensData?.[ETH_GLV]).toBeDefined();
+    expect(marketTokensResult.progressiveMarketTokensData?.[BTC_GLV]).toMatchObject({ totalSupply: GLV_SUPPLY });
 
     rerender(withSwr(<GlvHook tokensData={tokensWithoutBtcIndex} />));
     await flush();
 
-    expect(glvResult.glvData).toEqual({});
+    expect(glvResult.glvData![ETH_GLV]).toMatchObject(UNAVAILABLE_VALUATION);
     expect(glvResult.isLoading).toBe(false);
-
-    // GM token data doesn't wait for GLVs that were left out
-    render(withSwr(<MarketTokensHook glvData={glvResult.glvData} />));
-    await flush();
-
-    expect(marketTokensResult.marketTokensData?.[ETH_USD_MARKET]).toBeDefined();
   });
 });

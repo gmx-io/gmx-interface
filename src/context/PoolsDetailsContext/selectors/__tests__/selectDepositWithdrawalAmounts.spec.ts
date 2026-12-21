@@ -38,6 +38,7 @@ vi.mock("context/PoolsDetailsContext/selectors", () => ({
   }),
   selectPoolsDetailsGlvInfo: (state: unknown) =>
     s(state).isGlv ? { glvTokenAddress: GLV, glvToken, markets: [] } : undefined,
+  selectPoolsDetailsGlvTokenData: (state: unknown) => (s(state).isGlv ? glvToken : undefined),
   selectPoolsDetailsMarketInfo: () => ({
     marketTokenAddress: GM,
     isSameCollaterals: false,
