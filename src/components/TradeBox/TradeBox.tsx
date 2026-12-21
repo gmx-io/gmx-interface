@@ -233,6 +233,19 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const { networkId } = useChainId();
   const networkFeatures = getNetworkFeatures(networkId);
   const isSolana = isSolanaNetwork(networkId);
+  // Keep the last resolved token metadata per network so Solana selectors do not blank out or flash EVM ETH
+  // while tokensData briefly refreshes after returning from a background tab.
+  const lastInfoTokensRef = useRef<{ networkId: number; infoTokens: typeof infoTokens }>({
+    networkId,
+    infoTokens: {},
+  });
+  if (lastInfoTokensRef.current.networkId !== networkId) {
+    lastInfoTokensRef.current = { networkId, infoTokens: {} };
+  }
+  if (Object.keys(infoTokens).length > 0) {
+    lastInfoTokensRef.current.infoTokens = infoTokens;
+  }
+  const selectorInfoTokens = Object.keys(infoTokens).length > 0 ? infoTokens : lastInfoTokensRef.current.infoTokens;
   const showGmxAccountPayTokens = useShowGmxAccountPayTokens(chainId);
   const gasLimits = useSelector(selectGasLimits);
   const gasPrice = useSelector(selectGasPrice);
@@ -1095,9 +1108,9 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             (!showGmxAccountPayTokens ? (
               <TokenSelector
                 label={t`Pay`}
-                chainId={chainId}
+                chainId={isSolana ? networkId : chainId}
                 tokenAddress={fromTokenAddress}
-                tokenInfo={infoTokens[fromTokenAddress]}
+                tokenInfo={selectorInfoTokens[fromTokenAddress]}
                 onSelectToken={(token) => {
                   handleSelectFromTokenAddress(token.address, false);
                 }}
@@ -1193,10 +1206,10 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
                 {toTokenAddress && (
                   <TokenSelector
                     label={t`Receive`}
-                    chainId={chainId}
+                    chainId={isSolana ? networkId : chainId}
                     tokenAddress={toTokenAddress}
                     // Solana mints are not in the SDK token config, so the selector cannot look them up by chainId.
-                    tokenInfo={infoTokens[toTokenAddress]}
+                    tokenInfo={selectorInfoTokens[toTokenAddress]}
                     onSelectToken={handleSelectToTokenAddress}
                     tokens={receiveSwapTokens}
                     infoTokens={infoTokens}

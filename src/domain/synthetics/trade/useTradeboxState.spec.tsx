@@ -5,7 +5,14 @@ import { MemoryRouter, Route, useHistory, useParams } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getLeverageKey, getSyntheticsTradeOptionsKey } from "config/localStorage";
-import { selectTradeboxSelectedOrderKey } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import { selectAvailableSwapChartTokens } from "context/SyntheticsStateContext/selectors/chartSelectors";
+import {
+  selectTradeboxSelectedOrderKey,
+  selectTradeboxSwapTokens,
+} from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import { selectTradeboxTradeTypeError } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxTradeErrors";
+import { makeSelectMaxLiquidityPath } from "context/SyntheticsStateContext/selectors/tradeSelectors";
+import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { getOrderTradeboxKey, type OrderInfo } from "domain/synthetics/orders";
 import { createMockMarketInfo, createMockMarketsData, MOCK_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
@@ -216,6 +223,279 @@ describe("useTradeboxState network isolation", () => {
     });
     act(() => tradebox.setTradeMode(TradeMode.Limit));
     expect([tradebox.fromTokenAddress, tradebox.fromTokenInputValue]).toEqual([wrapped, "0.12"]);
+  });
+
+  it("keeps pair and amount across ready -> refresh -> ready without offering route-less tokens in Swap or chart pickers TRD-110", async () => {
+    const [
+      { GMSOL_MARKETS },
+      { getGmsolNativeToken, getGmsolTokenBySymbol },
+      { buildGmsolTokensData },
+      { buildGmsolSwapRouting },
+      { getGmsolOracleSymbol },
+    ] = await Promise.all([
+      import("config/gmsol/markets"),
+      import("config/gmsol/tokenLookup"),
+      import("domain/gmsol/tokens/buildGmsolTokensData"),
+      import("domain/gmsol/swapRouting"),
+      import("domain/gmsol/gmsolOracleUtils"),
+    ]);
+
+    const sol = getGmsolNativeToken();
+    const wsol = getGmsolTokenBySymbol("WSOL")!;
+    const usdc = getGmsolTokenBySymbol("USDC")!;
+    const wbtc = getGmsolTokenBySymbol("WBTC")!;
+    const usdt = getGmsolTokenBySymbol("USDT")!;
+
+    const solUsdcMarket = GMSOL_MARKETS.find(
+      (m) => m.longTokenAddress === wsol.address && m.shortTokenAddress === usdc.address
+    )!;
+    const wbtcUsdcMarket = GMSOL_MARKETS.find(
+      (m) => m.longTokenAddress === wbtc.address && m.shortTokenAddress === usdc.address
+    )!;
+
+    const unitPrice = { minPrice: 1n * 10n ** 30n, maxPrice: 1n * 10n ** 30n };
+    const solPrice = { minPrice: 100n * 10n ** 30n, maxPrice: 100n * 10n ** 30n };
+    const btcPrice = { minPrice: 50_000n * 10n ** 30n, maxPrice: 50_000n * 10n ** 30n };
+    const rawTokensData = buildGmsolTokensData({
+      [sol.address]: solPrice,
+      [wsol.address]: solPrice,
+      [solUsdcMarket.indexTokenAddress]: solPrice,
+      [usdc.address]: unitPrice,
+      [wbtc.address]: btcPrice,
+      [wbtcUsdcMarket.indexTokenAddress]: btcPrice,
+      [usdt.address]: unitPrice,
+    });
+    const tokensData = {
+      ...rawTokensData,
+      [usdc.address]: { ...rawTokensData[usdc.address], balance: 1_000_000_000n, walletBalance: 1_000_000_000n },
+      [usdt.address]: { ...rawTokensData[usdt.address], balance: 1_000_000_000n, walletBalance: 1_000_000_000n },
+      [wsol.address]: { ...rawTokensData[wsol.address], balance: 5_000_000_000n, walletBalance: 5_000_000_000n },
+    };
+
+    const solUsdcInfo = createMockMarketInfo(tokensData[solUsdcMarket.indexTokenAddress], {
+      ...solUsdcMarket,
+      tradeMath: "gmsol",
+      longToken: tokensData[wsol.address],
+      shortToken: tokensData[usdc.address],
+      longPoolAmount: 1_000_000_000_000n, // 1,000 WSOL (9 decimals)
+      shortPoolAmount: 100_000_000_000n, // 100,000 USDC (6 decimals)
+    });
+    // Low-liquidity routed pool ($100 pool vs $150 swap):
+    // still part of the routing graph, unlike a single-token pool.
+    const lowLiquidityWbtcUsdcInfo = createMockMarketInfo(tokensData[wbtcUsdcMarket.indexTokenAddress], {
+      ...wbtcUsdcMarket,
+      tradeMath: "gmsol",
+      longToken: tokensData[wbtc.address],
+      shortToken: tokensData[usdc.address],
+      longPoolAmount: 200_000n, // 0.002 WBTC ($100 at $50k)
+      shortPoolAmount: 100_000_000n, // 100 USDC ($100)
+      poolValueMax: 200n * 10n ** 30n,
+      poolValueMin: 200n * 10n ** 30n,
+    });
+    // Single-token USDT-USDT pool has only a self-edge and no route to other tokens.
+    const singleTokenUsdtInfo = createMockMarketInfo(tokensData[usdt.address], {
+      marketTokenAddress: "usdt-single-pool",
+      indexTokenAddress: usdt.address,
+      longTokenAddress: usdt.address,
+      shortTokenAddress: usdt.address,
+      tradeMath: "gmsol",
+      longToken: tokensData[usdt.address],
+      shortToken: tokensData[usdt.address],
+      longPoolAmount: 100_000_000_000n,
+      shortPoolAmount: 100_000_000_000n,
+    });
+
+    const readyMarketsInfoData = {
+      [solUsdcInfo.marketTokenAddress]: solUsdcInfo,
+      [lowLiquidityWbtcUsdcInfo.marketTokenAddress]: lowLiquidityWbtcUsdcInfo,
+      [singleTokenUsdtInfo.marketTokenAddress]: singleTokenUsdtInfo,
+    };
+    const readyMarketsData = createMockMarketsData(Object.values(readyMarketsInfoData));
+    const readyRouting = buildGmsolSwapRouting(readyMarketsInfoData);
+    const refreshRouting = buildGmsolSwapRouting(undefined);
+
+    function SwapRefreshHarness({ isRefreshing }: { isRefreshing: boolean }) {
+      tradebox = useTradeboxState(ARBITRUM, true, {
+        networkId: SOLANA_NETWORK_ID,
+        marketsInfoData: isRefreshing ? undefined : readyMarketsInfoData,
+        marketsData: isRefreshing ? undefined : readyMarketsData,
+        tokensData,
+        srcChainId: undefined,
+        swapRouting: isRefreshing ? refreshRouting : readyRouting,
+      });
+      return null;
+    }
+
+    function buildSelectorState(p: {
+      marketsInfoData: typeof readyMarketsInfoData | undefined;
+      swapRouting: typeof readyRouting;
+      tradeboxOverride?: Partial<typeof tradebox>;
+    }): SyntheticsState {
+      const base = createMockSyntheticsState({ account: MOCK_ACCOUNT });
+      return {
+        ...base,
+        globals: {
+          ...base.globals,
+          tokensDataResult: { ...base.globals.tokensDataResult, tokensData },
+          marketsInfo: { marketsInfoData: p.marketsInfoData, isLoading: !p.marketsInfoData },
+          swapRouting: p.swapRouting,
+          chartDataProvider: { getChartSymbol: getGmsolOracleSymbol } as SyntheticsState["globals"]["chartDataProvider"],
+        },
+        tradebox: {
+          ...tradebox,
+          ...p.tradeboxOverride,
+        },
+      };
+    }
+
+    writeStoredTradeOptions(SOLANA_NETWORK_ID, {
+      ...INITIAL_SYNTHETICS_TRADE_OPTIONS_STATE,
+      tradeType: TradeType.Swap,
+      tokens: { fromTokenAddress: usdc.address, swapToTokenAddress: wbtc.address },
+    });
+
+    const view = render(
+      <MemoryRouter>
+        <SwapRefreshHarness isRefreshing={false} />
+      </MemoryRouter>
+    );
+
+    act(() => {
+      tradebox.setFocusedInput("from");
+      tradebox.setFromTokenAddress(usdc.address);
+      tradebox.setToTokenAddress(wbtc.address);
+      tradebox.setFromTokenInputValue("150");
+    });
+
+    expect([tradebox.fromTokenAddress, tradebox.toTokenAddress, tradebox.fromTokenInputValue]).toEqual([
+      usdc.address,
+      wbtc.address,
+      "150",
+    ]);
+
+    // 1. Ready: Swap and chart pickers include routable (even low-liquidity) tokens + SOL/WSOL, excluding route-less USDT.
+    const readyState = buildSelectorState({ marketsInfoData: readyMarketsInfoData, swapRouting: readyRouting });
+    expect(selectTradeboxSwapTokens(readyState).map((t) => t.symbol)).toEqual(
+      expect.arrayContaining(["SOL", "WSOL", "USDC", "WBTC"])
+    );
+    expect(selectTradeboxSwapTokens(readyState).map((t) => t.symbol)).not.toContain("USDT");
+    expect(selectAvailableSwapChartTokens(readyState).map((t) => t.symbol)).toEqual(
+      expect.arrayContaining(["SOL", "WSOL", "USDC", "WBTC"])
+    );
+    expect(selectAvailableSwapChartTokens(readyState).map((t) => t.symbol)).not.toContain("USDT");
+
+    // Low liquidity on a routed pair (USDC -> WBTC) is distinct from a missing route (USDT -> USDC).
+    const lowLiquidityPath = makeSelectMaxLiquidityPath(usdc.address, wbtc.address)(readyState);
+    expect(lowLiquidityPath.maxLiquidityPath).toEqual([lowLiquidityWbtcUsdcInfo.marketTokenAddress]);
+    expect(lowLiquidityPath.maxLiquidity).toBeGreaterThan(0n);
+
+    const lowLiquidityMarketState = buildSelectorState({
+      marketsInfoData: readyMarketsInfoData,
+      swapRouting: readyRouting,
+      tradeboxOverride: { focusedInput: "to", toTokenInputValue: "0.003" }, // $150 > $100 pool liquidity
+    });
+    expect(selectTradeboxTradeTypeError(lowLiquidityMarketState).buttonErrorMessage).toBe(
+      "Insufficient GMX pool liquidity"
+    );
+
+    const lowLiquidityLimitState = buildSelectorState({
+      marketsInfoData: readyMarketsInfoData,
+      swapRouting: readyRouting,
+      tradeboxOverride: { tradeMode: TradeMode.Limit, triggerRatioInputValue: "50000" },
+    });
+    expect(selectTradeboxTradeTypeError(lowLiquidityLimitState).buttonErrorMessage).not.toBe("No swap path found");
+
+    const missingRouteLimitState = buildSelectorState({
+      marketsInfoData: readyMarketsInfoData,
+      swapRouting: readyRouting,
+      tradeboxOverride: {
+        tradeMode: TradeMode.Limit,
+        fromTokenAddress: usdt.address,
+        toTokenAddress: usdc.address,
+        triggerRatioInputValue: "1",
+      },
+    });
+    expect(makeSelectMaxLiquidityPath(usdt.address, usdc.address)(missingRouteLimitState).maxLiquidityPath).toBeUndefined();
+    expect(selectTradeboxTradeTypeError(missingRouteLimitState).buttonErrorMessage).toBe("No swap path found");
+
+    // 2. Refresh (empty routing graph): keep existing pair and amount, and never offer route-less tokens in either picker.
+    await act(async () => {
+      view.rerender(
+        <MemoryRouter>
+          <SwapRefreshHarness isRefreshing={true} />
+        </MemoryRouter>
+      );
+    });
+
+    expect([tradebox.fromTokenAddress, tradebox.toTokenAddress, tradebox.fromTokenInputValue]).toEqual([
+      usdc.address,
+      wbtc.address,
+      "150",
+    ]);
+
+    const refreshState = buildSelectorState({ marketsInfoData: undefined, swapRouting: refreshRouting });
+    const refreshSwapSymbols = selectTradeboxSwapTokens(refreshState).map((t) => t.symbol);
+    const refreshChartSymbols = selectAvailableSwapChartTokens(refreshState).map((t) => t.symbol);
+    expect(refreshSwapSymbols).toContain("SOL");
+    expect(refreshSwapSymbols).not.toContain("USDT");
+    expect(refreshChartSymbols).toContain("SOL");
+    expect(refreshChartSymbols).not.toContain("USDT");
+
+    // 3. Ready again: pair and amount remain intact, and routable tokens return without route-less USDT.
+    await act(async () => {
+      view.rerender(
+        <MemoryRouter>
+          <SwapRefreshHarness isRefreshing={false} />
+        </MemoryRouter>
+      );
+    });
+
+    expect([tradebox.fromTokenAddress, tradebox.toTokenAddress, tradebox.fromTokenInputValue]).toEqual([
+      usdc.address,
+      wbtc.address,
+      "150",
+    ]);
+
+    const recoveredState = buildSelectorState({ marketsInfoData: readyMarketsInfoData, swapRouting: readyRouting });
+    expect(selectTradeboxSwapTokens(recoveredState).map((t) => t.symbol)).toEqual(
+      expect.arrayContaining(["SOL", "WSOL", "USDC", "WBTC"])
+    );
+    expect(selectTradeboxSwapTokens(recoveredState).map((t) => t.symbol)).not.toContain("USDT");
+    expect(selectAvailableSwapChartTokens(recoveredState).map((t) => t.symbol)).toEqual(
+      expect.arrayContaining(["SOL", "WSOL", "USDC", "WBTC"])
+    );
+    expect(selectAvailableSwapChartTokens(recoveredState).map((t) => t.symbol)).not.toContain("USDT");
+
+    // 4. SOL/WSOL wrap/unwrap pair and amount also stay intact across refresh.
+    act(() => {
+      tradebox.setFromTokenAddress(wsol.address);
+      tradebox.setToTokenAddress(sol.address);
+      tradebox.setFromTokenInputValue("1.5");
+    });
+    await act(async () => {
+      view.rerender(
+        <MemoryRouter>
+          <SwapRefreshHarness isRefreshing={true} />
+        </MemoryRouter>
+      );
+    });
+    expect([tradebox.fromTokenAddress, tradebox.toTokenAddress, tradebox.fromTokenInputValue]).toEqual([
+      wsol.address,
+      sol.address,
+      "1.5",
+    ]);
+    await act(async () => {
+      view.rerender(
+        <MemoryRouter>
+          <SwapRefreshHarness isRefreshing={false} />
+        </MemoryRouter>
+      );
+    });
+    expect([tradebox.fromTokenAddress, tradebox.toTokenAddress, tradebox.fromTokenInputValue]).toEqual([
+      wsol.address,
+      sol.address,
+      "1.5",
+    ]);
   });
 
   it.each([ARBITRUM, SOLANA_NETWORK_ID] as const)(
