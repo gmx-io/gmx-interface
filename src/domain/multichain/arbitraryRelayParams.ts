@@ -471,6 +471,7 @@ export function useArbitraryRelayParamsAndPayload({
           isValid: true,
           transactionExternalCalls: p.transactionExternalCalls ?? getEmptyExternalCallsPayload(),
           executionFeeAmount: p.executionFeeAmount ?? 0n,
+          classicExecutionFeeAmount: p.executionFeeAmount ?? 0n,
           gasPaymentTokenAsCollateralAmount: p.gasPaymentTokenAsCollateralAmount ?? 0n,
           subaccountActions: 0,
           transactionPayloadGasLimit: 0n,

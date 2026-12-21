@@ -3,13 +3,15 @@ import { I18nProvider } from "@lingui/react";
 import { cleanup, render } from "@testing-library/react";
 import { makeError } from "ethers";
 import { ReactNode, createElement, isValidElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, SOURCE_BASE_MAINNET, SOURCE_ETHEREUM_MAINNET } from "config/chains";
+import { ARBITRUM, AVALANCHE, SOURCE_BASE_MAINNET, SOURCE_ETHEREUM_MAINNET } from "config/chains";
 import { ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { CustomError, extendError, parseError } from "lib/errors";
 import { getIsRelayUnavailableError } from "lib/errors/customErrors";
 import { expandDecimals } from "lib/numbers";
+import { getTokenBySymbol } from "sdk/configs/tokens";
 import { TxErrorType } from "sdk/utils/errors/transactionsErrors";
 import { GmxRelayError } from "sdk/utils/express";
 
@@ -195,6 +197,32 @@ describe("getInsufficientBalanceToastBanner", () => {
     ).toEqual({ kind: "unknown", isGmxAccount: false, gasPaymentTokenAddress: WETH, payTokenAddresses: [USDC] });
   });
 
+  it.each([
+    {
+      name: "the wallet",
+      isGmxAccount: false,
+      bannerName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
+    },
+    {
+      name: "a GMX Account",
+      isGmxAccount: true,
+      bannerName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
+    },
+  ])("suggests the native token as a way to pay the fee only from $name TRD-323", ({ isGmxAccount, bannerName }) => {
+    expect(
+      getInsufficientBalanceToastBanner({
+        chainId: ARBITRUM,
+        errorData: ERC20_BALANCE_REVERT,
+        expressTxn: {
+          gasPaymentTokenAddress: USDC,
+          isGmxAccount,
+          payTokenAddresses: [USDC],
+          shouldSuggestNativeToken: true,
+        },
+      })
+    ).toEqual({ ...WALLET_FEE_BANNER, validationBannerErrorName: bannerName });
+  });
+
   it("treats NotEnoughFunds on the Express path as a gas token shortfall, not a native one", () => {
     expect(
       getInsufficientBalanceToastBanner({
@@ -241,6 +269,22 @@ describe("getTxnErrorToast NotEnoughFunds", () => {
 });
 
 describe("getTxnErrorToast", () => {
+  it("names the gas token and the chain's native token in the wallet fee toast TRD-323", () => {
+    const avalancheUsdc = getTokenBySymbol(AVALANCHE, "USDC").address;
+    const { errorContent } = getTxnErrorToast(AVALANCHE, ERC20_BALANCE_REVERT, {
+      expressTxn: {
+        gasPaymentTokenAddress: avalancheUsdc,
+        isGmxAccount: false,
+        payTokenAddresses: [avalancheUsdc],
+        shouldSuggestNativeToken: true,
+      },
+    });
+
+    expect(renderText(createElement(MemoryRouter, null, errorContent))).toContain(
+      "Not enough USDC or AVAX in your wallet to pay the network fee. Swap or bridge USDC or AVAX."
+    );
+  });
+
   it("explains a decrease that the order simulation rejects for the leverage reason", () => {
     const simulationError = extendError(
       new CustomError({
