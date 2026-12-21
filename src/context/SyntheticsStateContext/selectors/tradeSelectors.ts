@@ -1,5 +1,6 @@
 import { getContract } from "config/contracts";
 import { isDevelopment } from "config/env";
+import { MarketsInfoData } from "domain/synthetics/markets";
 import { DecreasePositionSwapType, OrderType, SwapPricingType } from "domain/synthetics/orders";
 import { getIsPositionInfoLoaded } from "domain/synthetics/positions";
 import {
@@ -26,7 +27,7 @@ import {
   getTokenSwapPathsForTokenPairPrebuilt,
 } from "sdk/utils/swap/swapRouting";
 import { createTradeFlags, getLimitOrderTypeByTradeMode } from "sdk/utils/trade";
-import { ExternalSwapQuote, ExternalSwapQuoteParams } from "sdk/utils/trade/types";
+import { ExternalSwapQuote, ExternalSwapQuoteParams, FindSwapPath } from "sdk/utils/trade/types";
 
 import {
   createSelector,
@@ -186,7 +187,7 @@ export const makeSelectMaxLiquidityPath = createSelectorFactory(
   }
 );
 
-const makeSelectFindSwapPathByKey = createSelectorFactory(
+const makeSelectCreateFindSwapPathByKey = createSelectorFactory(
   (
     fromTokenAddress: string | undefined,
     toTokenAddress: string | undefined,
@@ -197,28 +198,51 @@ const makeSelectFindSwapPathByKey = createSelectorFactory(
 
     return createSelector((q) => {
       const chainId = q(selectChainId);
-      const marketsInfoData = q(selectMarketsInfoData);
       const gasEstimationParams = q(selectGasEstimationParams);
+      const disabledMarkets = q(selectDisabledSwapMarkets);
+      const routing = q(selectSwapRouting);
 
       const _debugSwapMarketsConfig = ENABLE_DEBUG_SWAP_MARKETS_CONFIG ? q(selectDebugSwapMarketsConfig) : undefined;
 
-      const findSwapPath = createFindSwapPath({
-        chainId,
-        fromTokenAddress,
-        toTokenAddress,
-        marketsInfoData,
-        swapPricingType,
-        disabledMarkets: q(selectDisabledSwapMarkets),
-        manualPath: manualPath ?? _debugSwapMarketsConfig?.manualPath,
-        gasEstimationParams,
-        routing: q(selectSwapRouting),
-      });
-
-      return findSwapPath;
+      return (marketsInfoData: MarketsInfoData | undefined): FindSwapPath =>
+        createFindSwapPath({
+          chainId,
+          fromTokenAddress,
+          toTokenAddress,
+          marketsInfoData,
+          swapPricingType,
+          disabledMarkets,
+          manualPath: manualPath ?? _debugSwapMarketsConfig?.manualPath,
+          gasEstimationParams,
+          routing,
+        });
     });
   },
   PER_ORDER_SELECTOR_CACHE_SIZE
 );
+
+const makeSelectFindSwapPathByKey = createSelectorFactory(
+  (
+    fromTokenAddress: string | undefined,
+    toTokenAddress: string | undefined,
+    swapPricingType: SwapPricingType | undefined = SwapPricingType.Swap,
+    manualPathKey?: string
+  ) =>
+    createSelector((q) => {
+      const createFindSwapPathForMarkets = q(
+        makeSelectCreateFindSwapPathByKey(fromTokenAddress, toTokenAddress, swapPricingType, manualPathKey)
+      );
+
+      return createFindSwapPathForMarkets(q(selectMarketsInfoData));
+    }),
+  PER_ORDER_SELECTOR_CACHE_SIZE
+);
+
+export const makeSelectCreateFindSwapPath = (
+  fromTokenAddress: string | undefined,
+  toTokenAddress: string | undefined,
+  swapPricingType?: SwapPricingType
+) => makeSelectCreateFindSwapPathByKey(fromTokenAddress, toTokenAddress, swapPricingType);
 
 export const makeSelectFindSwapPath = (
   fromTokenAddress: string | undefined,

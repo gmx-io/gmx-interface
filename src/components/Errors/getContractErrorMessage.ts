@@ -1,6 +1,10 @@
 import { t } from "@lingui/macro";
 
 import {
+  getDisplayedPnlFactors,
+  getWithdrawalPnlFactorExceededMessage,
+} from "domain/synthetics/markets/pnlFactorMessages";
+import {
   ErrorData,
   ErrorLike,
   getBigIntContractErrorArg,
@@ -8,21 +12,11 @@ import {
   tryDecodeCustomError,
 } from "lib/errors";
 import { decodeInnermostCustomErrorFromError } from "lib/errors/customErrors";
-import {
-  expandDecimals,
-  formatAmount,
-  formatPercentage,
-  formatUsd,
-  PERCENT_PRECISION_DECIMALS,
-  roundUpDivision,
-  trimZeroDecimals,
-} from "lib/numbers";
+import { formatAmount, formatPercentage, formatUsd } from "lib/numbers";
 import { TOKENS_MAP } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
 import { CustomErrorName } from "sdk/utils/errors/transactionsErrors";
 import { PositionMarginFailureReason } from "sdk/utils/trade/increaseMarginCheck";
-
-const PNL_FACTOR_DISPLAY_STEP = expandDecimals(1, PERCENT_PRECISION_DECIMALS - 2);
 
 export function getMarginBelowMinimumErrorMessage() {
   return t`Margin is below the minimum required for the position size`;
@@ -209,20 +203,21 @@ export function getContractErrorMessage({
 
     case CustomErrorName.PnlFactorExceededForLongs:
     case CustomErrorName.PnlFactorExceededForShorts: {
-      const [pnlToPoolFactor, maxPnlFactor] = getDisplayedPnlFactors(
-        getBigIntContractErrorArg(args, 0, "pnlToPoolFactor"),
-        getBigIntContractErrorArg(args, 1, "maxPnlFactor")
-      );
+      const pnlToPoolFactorArg = getBigIntContractErrorArg(args, 0, "pnlToPoolFactor");
+      const maxPnlFactorArg = getBigIntContractErrorArg(args, 1, "maxPnlFactor");
 
-      if (isLpWithdrawal && pnlToPoolFactor !== undefined && maxPnlFactor !== undefined) {
-        const pnlToPoolRatioText = formatPnlFactorPercentage(pnlToPoolFactor);
-        const maxPnlRatioText = formatPnlFactorPercentage(maxPnlFactor);
-
-        return errorData.contractError === CustomErrorName.PnlFactorExceededForLongs
-          ? t`Withdrawal unavailable: selling this amount would raise long traders' PnL-to-pool ratio to ${pnlToPoolRatioText}, above the ${maxPnlRatioText} limit. Try a smaller amount or try again later`
-          : t`Withdrawal unavailable: selling this amount would raise short traders' PnL-to-pool ratio to ${pnlToPoolRatioText}, above the ${maxPnlRatioText} limit. Try a smaller amount or try again later`;
+      if (isLpWithdrawal && pnlToPoolFactorArg !== undefined && maxPnlFactorArg !== undefined) {
+        return getWithdrawalPnlFactorExceededMessage({
+          isLong: errorData.contractError === CustomErrorName.PnlFactorExceededForLongs,
+          pnlToPoolFactor: pnlToPoolFactorArg,
+          maxPnlFactor: maxPnlFactorArg,
+        });
       }
 
+      const [pnlToPoolFactor, maxPnlFactor] =
+        pnlToPoolFactorArg !== undefined && maxPnlFactorArg !== undefined
+          ? getDisplayedPnlFactors(pnlToPoolFactorArg, maxPnlFactorArg)
+          : [pnlToPoolFactorArg, maxPnlFactorArg];
       const pnlToPoolFactorText = formatPercentage(pnlToPoolFactor, { bps: false });
       const maxPnlFactorText = formatPercentage(maxPnlFactor, { bps: false });
 
@@ -465,26 +460,4 @@ export function getContractErrorMessage({
     default:
       return undefined;
   }
-}
-
-function getDisplayedPnlFactors(
-  pnlToPoolFactor: bigint | undefined,
-  maxPnlFactor: bigint | undefined
-): [bigint | undefined, bigint | undefined] {
-  if (
-    pnlToPoolFactor === undefined ||
-    maxPnlFactor === undefined ||
-    formatPercentage(pnlToPoolFactor, { bps: false }) !== formatPercentage(maxPnlFactor, { bps: false })
-  ) {
-    return [pnlToPoolFactor, maxPnlFactor];
-  }
-
-  return [
-    roundUpDivision(pnlToPoolFactor, PNL_FACTOR_DISPLAY_STEP) * PNL_FACTOR_DISPLAY_STEP,
-    (maxPnlFactor / PNL_FACTOR_DISPLAY_STEP) * PNL_FACTOR_DISPLAY_STEP,
-  ];
-}
-
-function formatPnlFactorPercentage(factor: bigint) {
-  return `${trimZeroDecimals(formatAmount(bigMath.abs(factor), PERCENT_PRECISION_DECIMALS, 2))}%`;
 }

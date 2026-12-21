@@ -16,6 +16,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectShiftAvailableMarkets } from "context/SyntheticsStateContext/selectors/shiftSelectors";
 import {
+  makeSelectCreateFindSwapPath,
   makeSelectFindSwapPath,
   makeSelectMaxLiquidityPath,
 } from "context/SyntheticsStateContext/selectors/tradeSelectors";
@@ -802,5 +803,25 @@ export const selectPoolsDetailsWithdrawalFindSwapPath = createSelector((q) => {
   }
 
   // Invariant that useEffect must fix.
+  return undefined;
+});
+
+export const selectPoolsDetailsWithdrawalCreateFindSwapPath = createSelector((q) => {
+  const receiveTokenAddress = q(selectPoolsDetailsWithdrawalReceiveTokenAddress);
+  const longTokenAddress = q(selectPoolsDetailsLongTokenAddress);
+  const shortTokenAddress = q(selectPoolsDetailsShortTokenAddress);
+
+  if (!receiveTokenAddress || !longTokenAddress || !shortTokenAddress || longTokenAddress === shortTokenAddress) {
+    return undefined;
+  }
+
+  if (receiveTokenAddress === longTokenAddress) {
+    return q(makeSelectCreateFindSwapPath(shortTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
+  }
+
+  if (receiveTokenAddress === shortTokenAddress) {
+    return q(makeSelectCreateFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
+  }
+
   return undefined;
 });

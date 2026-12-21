@@ -41,6 +41,7 @@ import {
   type DepositMinOutputParams,
   getPoolTokenMinOutput,
 } from "domain/synthetics/markets/lpMinOutput";
+import { getWithdrawalPnlFactorExceededMessage } from "domain/synthetics/markets/pnlFactorMessages";
 import type { GmPaySource } from "domain/synthetics/markets/types";
 import { getMarginDepositRiskLevel } from "domain/synthetics/orders/marginDeposit";
 import { PositionInfo } from "domain/synthetics/positions";
@@ -79,7 +80,7 @@ import {
 } from "sdk/utils/trade/types";
 
 import { getIsPositionLiquidatableAtPrice } from "./warnings";
-import { getWithdrawalPnlFactorExceededToken, getWithdrawalPoolDecreaseAmounts } from "./withdrawal";
+import { getWithdrawalPnlFactorExceeded, getWithdrawalPoolDecreaseAmounts } from "./withdrawal";
 import { getMaxUsdBuyableAmountInMarketWithGm, getSellableInfoGlvInMarket, isGlvInfo } from "../../markets/glv";
 
 export enum ValidationButtonTooltipName {
@@ -1398,14 +1399,17 @@ function getWithdrawalLiquidityError({
     return { buttonErrorMessage: t`Insufficient ${marketInfo.shortToken.symbol} liquidity` };
   }
 
-  const pnlFactorExceededToken = getWithdrawalPnlFactorExceededToken({
+  const pnlFactorExceeded = getWithdrawalPnlFactorExceeded({
     marketInfo,
     marketTokenUsd: marketTokenUsd ?? 0n,
     swapFeeReceiverFactor: swapFeeReceiverFactor ?? 0n,
   });
 
-  if (pnlFactorExceededToken) {
-    return { buttonErrorMessage: t`Insufficient ${pnlFactorExceededToken.symbol} liquidity` };
+  if (pnlFactorExceeded) {
+    return {
+      buttonErrorMessage: t`Max profit limit reached`,
+      buttonTooltipMessage: getWithdrawalPnlFactorExceededMessage(pnlFactorExceeded),
+    };
   }
 
   const isLongReceived = withdrawalReceiveToken?.address === marketInfo.longTokenAddress;
@@ -1418,11 +1422,13 @@ function getWithdrawalLiquidityError({
 
   if (
     withdrawalReceiveToken &&
-    (receiveSwapPathStats
-      ? receiveSwapPathStats.swapSteps.some((step) => step.isOutLiquidity || step.isOutMaxFactor)
-      : swappedAmount > 0n)
+    (receiveSwapPathStats ? receiveSwapPathStats.swapSteps.some((step) => step.isOutLiquidity) : swappedAmount > 0n)
   ) {
     return { buttonErrorMessage: t`Insufficient ${withdrawalReceiveToken.symbol} liquidity` };
+  }
+
+  if (withdrawalReceiveToken && receiveSwapPathStats?.swapSteps.some((step) => step.isOutMaxFactor)) {
+    return { buttonErrorMessage: t`Max profit limit reached` };
   }
 
   return undefined;

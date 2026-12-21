@@ -1,3 +1,6 @@
+import mapValues from "lodash/mapValues";
+import { zeroHash } from "viem";
+
 import { getSwapFee } from "domain/synthetics/fees";
 import { GlvInfo, MarketInfo, MarketsInfoData } from "domain/synthetics/markets";
 import { TokenData, convertToTokenAmount, convertToUsd } from "domain/synthetics/tokens";
@@ -26,6 +29,7 @@ export function getWithdrawalAmounts(p: {
   glvTokenAmount?: bigint;
   glvToken?: TokenData;
   findSwapPath?: FindSwapPath;
+  createFindSwapPath?: (marketsInfoData: MarketsInfoData) => FindSwapPath;
   chainId?: number;
   marketsInfoData?: MarketsInfoData;
   swapFeeReceiverFactor?: bigint;
@@ -404,26 +408,29 @@ function getSwapPathStatsAfterWithdrawal(
     shortPoolDecreaseUsd,
   }: { tokenInAddress: string; usdIn: bigint; longPoolDecreaseUsd: bigint; shortPoolDecreaseUsd: bigint }
 ): SwapPathStats | undefined {
-  const swapPathStats = p.findSwapPath!(usdIn);
+  const { marketInfo, createFindSwapPath, marketsInfoData, chainId } = p;
 
-  if (!p.marketsInfoData || p.chainId === undefined) {
-    return swapPathStats;
-  }
-
-  const { marketInfo } = p;
-  const swapPath = swapPathStats?.swapPath ?? (marketInfo.isDisabled ? undefined : [marketInfo.marketTokenAddress]);
-
-  if (!swapPath) {
+  if (!createFindSwapPath || !marketsInfoData || chainId === undefined) {
     return undefined;
   }
 
-  const marketInfoAfterWithdrawal = getMarketInfoAfterWithdrawal(marketInfo, longPoolDecreaseUsd, shortPoolDecreaseUsd);
+  const marketsInfoDataAfterWithdrawal = getMarketsInfoDataAfterWithdrawal(
+    marketsInfoData,
+    marketInfo,
+    longPoolDecreaseUsd,
+    shortPoolDecreaseUsd
+  );
+  const swapPathStats = createFindSwapPath(marketsInfoDataAfterWithdrawal)(usdIn);
+
+  if (swapPathStats || marketInfo.isDisabled) {
+    return swapPathStats;
+  }
 
   return getSwapPathStats({
-    marketsInfoData: { ...p.marketsInfoData, [marketInfo.marketTokenAddress]: marketInfoAfterWithdrawal },
-    swapPath,
+    marketsInfoData: marketsInfoDataAfterWithdrawal,
+    swapPath: [marketInfo.marketTokenAddress],
     initialCollateralAddress: tokenInAddress,
-    wrappedNativeTokenAddress: getWrappedToken(p.chainId).address,
+    wrappedNativeTokenAddress: getWrappedToken(chainId).address,
     usdIn,
     shouldUnwrapNativeToken: false,
     shouldApplyPriceImpact: true,
@@ -495,19 +502,54 @@ function getMarketInfoAfterWithdrawal(
   );
 
   return {
-    ...marketInfo,
+    ...getMarketInfoWithVirtualPoolDecrease(marketInfo, longPoolDecrease, shortPoolDecrease),
     longPoolAmount: marketInfo.longPoolAmount - longPoolDecrease,
     shortPoolAmount: marketInfo.shortPoolAmount - shortPoolDecrease,
+  };
+}
+
+function getMarketsInfoDataAfterWithdrawal(
+  marketsInfoData: MarketsInfoData,
+  marketInfo: MarketInfo,
+  longPoolDecreaseUsd: bigint,
+  shortPoolDecreaseUsd: bigint
+): MarketsInfoData {
+  const { virtualMarketId } = marketInfo;
+  const hasVirtualMarket = Boolean(virtualMarketId) && virtualMarketId !== zeroHash;
+  const { longPoolDecrease, shortPoolDecrease } = getPoolDecreaseAmounts(
+    marketInfo,
+    longPoolDecreaseUsd,
+    shortPoolDecreaseUsd
+  );
+
+  return mapValues(marketsInfoData, (market) => {
+    if (market.marketTokenAddress === marketInfo.marketTokenAddress) {
+      return getMarketInfoAfterWithdrawal(marketInfo, longPoolDecreaseUsd, shortPoolDecreaseUsd);
+    }
+
+    return hasVirtualMarket && market.virtualMarketId === virtualMarketId
+      ? getMarketInfoWithVirtualPoolDecrease(market, longPoolDecrease, shortPoolDecrease)
+      : market;
+  });
+}
+
+function getMarketInfoWithVirtualPoolDecrease(
+  marketInfo: MarketInfo,
+  longPoolDecrease: bigint,
+  shortPoolDecrease: bigint
+): MarketInfo {
+  return {
+    ...marketInfo,
     virtualPoolAmountForLongToken: bigMath.max(marketInfo.virtualPoolAmountForLongToken - longPoolDecrease, 0n),
     virtualPoolAmountForShortToken: bigMath.max(marketInfo.virtualPoolAmountForShortToken - shortPoolDecrease, 0n),
   };
 }
 
-export function getWithdrawalPnlFactorExceededToken(p: {
+export function getWithdrawalPnlFactorExceeded(p: {
   marketInfo: MarketInfo;
   marketTokenUsd: bigint;
   swapFeeReceiverFactor: bigint;
-}): TokenData | undefined {
+}) {
   const { longPoolDecreaseUsd, shortPoolDecreaseUsd } = getWithdrawalOutputs(p);
   const marketInfoAfterWithdrawal = getMarketInfoAfterWithdrawal(
     p.marketInfo,
@@ -515,25 +557,24 @@ export function getWithdrawalPnlFactorExceededToken(p: {
     shortPoolDecreaseUsd
   );
 
-  if (getIsWithdrawalPnlFactorExceeded(marketInfoAfterWithdrawal, true)) {
-    return p.marketInfo.longToken;
-  }
-
-  if (getIsWithdrawalPnlFactorExceeded(marketInfoAfterWithdrawal, false)) {
-    return p.marketInfo.shortToken;
-  }
-
-  return undefined;
+  return (
+    getWithdrawalPnlFactorExceededForSide(marketInfoAfterWithdrawal, true) ??
+    getWithdrawalPnlFactorExceededForSide(marketInfoAfterWithdrawal, false)
+  );
 }
 
-function getIsWithdrawalPnlFactorExceeded(marketInfo: MarketInfo, isLong: boolean) {
+function getWithdrawalPnlFactorExceededForSide(marketInfo: MarketInfo, isLong: boolean) {
   const poolUsd = getPoolUsdWithoutPnl(marketInfo, isLong, "minPrice");
   const pnl = getMarketPnl(marketInfo, isLong, false);
   const maxPnlFactor = isLong ? marketInfo.maxPnlFactorForWithdrawalsLong : marketInfo.maxPnlFactorForWithdrawalsShort;
 
-  return (
-    maxPnlFactor !== undefined && poolUsd > 0n && pnl > 0n && bigMath.mulDiv(pnl, PRECISION, poolUsd) > maxPnlFactor
-  );
+  if (maxPnlFactor === undefined || poolUsd <= 0n || pnl <= 0n) {
+    return undefined;
+  }
+
+  const pnlToPoolFactor = bigMath.mulDiv(pnl, PRECISION, poolUsd);
+
+  return pnlToPoolFactor > maxPnlFactor ? { isLong, pnlToPoolFactor, maxPnlFactor } : undefined;
 }
 
 // getSwapStats turns usdIn back into tokens at the min price

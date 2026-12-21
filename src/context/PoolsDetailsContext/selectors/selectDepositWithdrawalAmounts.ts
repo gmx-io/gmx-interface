@@ -20,6 +20,7 @@ import {
   selectPoolsDetailsShortTokenAddress,
   selectPoolsDetailsShortTokenAmount,
   selectPoolsDetailsTransitAmountOut,
+  selectPoolsDetailsWithdrawalCreateFindSwapPath,
   selectPoolsDetailsWithdrawalFindSwapPath,
   selectPoolsDetailsWithdrawalReceiveTokenAddress,
 } from "context/PoolsDetailsContext/selectors";
@@ -130,6 +131,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
 
   const receiveTokenAddress = q(selectPoolsDetailsWithdrawalReceiveTokenAddress);
   const withdrawalFindSwapPath = q(selectPoolsDetailsWithdrawalFindSwapPath);
+  const withdrawalCreateFindSwapPath = q(selectPoolsDetailsWithdrawalCreateFindSwapPath);
 
   const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
   const isBridgedAmountTyped = q(selectPoolsDetailsIsBridgedAmountTyped);
@@ -244,6 +246,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
       glvTokenAmount,
       glvToken,
       findSwapPath: withdrawalFindSwapPath,
+      createFindSwapPath: withdrawalCreateFindSwapPath,
       chainId,
       marketsInfoData: q(selectMarketsInfoData),
       swapFeeReceiverFactor,

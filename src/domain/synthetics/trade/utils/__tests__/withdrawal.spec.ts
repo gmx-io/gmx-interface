@@ -1,15 +1,17 @@
 // @vitest-shared-worker
-import { parseUnits } from "viem";
+import { parseUnits, zeroHash } from "viem";
 import { describe, expect, it } from "vitest";
 
-import { GlvInfo, MarketInfo, getAvailableUsdLiquidityForCollateral } from "domain/synthetics/markets";
+import { GlvInfo, MarketInfo, MarketsInfoData, getAvailableUsdLiquidityForCollateral } from "domain/synthetics/markets";
 import { TokenData } from "domain/synthetics/tokens";
 import { ERC20Address } from "domain/tokens";
+import { formatBalanceAmount } from "lib/numbers";
 import { ARBITRUM } from "sdk/configs/chains";
 import { bigMath } from "sdk/utils/bigmath";
 import { SwapPricingType } from "sdk/utils/orders/types";
+import { createFindSwapPath } from "sdk/utils/swap/swapPath";
 import { getSwapPathStats } from "sdk/utils/swap/swapStats";
-import { FindSwapPath } from "sdk/utils/trade/types";
+import { FindSwapPath, WithdrawalAmounts } from "sdk/utils/trade/types";
 
 import { getGmSwapError } from "../validation";
 import { getWithdrawalAmounts } from "../withdrawal";
@@ -168,23 +170,28 @@ describe("getWithdrawalAmounts matches the contract withdrawal", () => {
   });
 
   it("swaps exactly the withdrawn tokens into the receive token TRD-241", () => {
-    const findSwapPath: FindSwapPath = (usdIn) =>
-      getSwapPathStats({
-        marketsInfoData: { [marketInfo.marketTokenAddress]: marketInfo },
-        swapPath: [marketInfo.marketTokenAddress],
-        initialCollateralAddress: WETH.address,
-        wrappedNativeTokenAddress: WETH.address,
-        usdIn,
-        shouldUnwrapNativeToken: false,
-        shouldApplyPriceImpact: true,
-        swapPricingType: SwapPricingType.Swap,
-      });
+    const marketsInfoData = { [marketInfo.marketTokenAddress]: marketInfo };
+    const createFindSwapPath =
+      (markets: MarketsInfoData): FindSwapPath =>
+      (usdIn) =>
+        getSwapPathStats({
+          marketsInfoData: markets,
+          swapPath: [marketInfo.marketTokenAddress],
+          initialCollateralAddress: WETH.address,
+          wrappedNativeTokenAddress: WETH.address,
+          usdIn,
+          shouldUnwrapNativeToken: false,
+          shouldApplyPriceImpact: true,
+          swapPricingType: SwapPricingType.Swap,
+        });
 
     const amounts = getWithdrawalAmounts({
       ...params,
       marketTokenAmount: parseUnits("1000", 18),
       strategy: "byMarketToken",
-      findSwapPath,
+      chainId: ARBITRUM,
+      marketsInfoData,
+      createFindSwapPath,
       wrappedReceiveTokenAddress: USDC.address as ERC20Address,
     });
 
@@ -198,7 +205,7 @@ describe("getWithdrawalAmounts into one token", () => {
     ...MARKET_INFO_FIXTURE.longToken,
     symbol: "WETH",
     decimals: 18,
-    prices: { minPrice: parseUnits("3000", 30), maxPrice: parseUnits("3000", 30) },
+    prices: { minPrice: parseUnits("2990", 30), maxPrice: parseUnits("3000", 30) },
   };
   const USDC: TokenData = {
     ...MARKET_INFO_FIXTURE.shortToken,
@@ -206,7 +213,9 @@ describe("getWithdrawalAmounts into one token", () => {
     decimals: 6,
     prices: { minPrice: parseUnits("1", 30), maxPrice: parseUnits("1", 30) },
   };
-  // $300k of WETH and $100k of USDC, no withdrawal fee, a swap impact of 1e-7 * diff^2
+  const SWAP_FEE_RECEIVER_FACTOR = parseUnits("0.4", 30);
+  // $300k of WETH at its max price and $100k of USDC, a 0.1% withdrawal fee, 40% of fees to the fee receiver,
+  // a swap impact of 1e-7 * diff^2 on the pool or on the virtual inventory of 200 WETH and $200k, whichever is worse
   const marketInfo: MarketInfo = {
     ...MARKET_INFO_FIXTURE,
     longToken: WETH,
@@ -223,13 +232,15 @@ describe("getWithdrawalAmounts into one token", () => {
     swapImpactFactorNegative: parseUnits("0.0000001", 30),
     swapImpactExponentFactor: parseUnits("2", 30),
     swapImpactPoolAmountLong: parseUnits("10", 18),
-    virtualPoolAmountForLongToken: 0n,
-    virtualPoolAmountForShortToken: 0n,
+    virtualPoolAmountForLongToken: parseUnits("200", 18),
+    virtualPoolAmountForShortToken: parseUnits("200000", 6),
     swapFeeFactorForBalanceWasImproved: parseUnits("0.0005", 30),
     swapFeeFactorForBalanceWasNotImproved: parseUnits("0.0007", 30),
-    withdrawalFeeFactorBalanceWasImproved: 0n,
-    withdrawalFeeFactorBalanceWasNotImproved: 0n,
+    withdrawalFeeFactorBalanceWasImproved: parseUnits("0.0005", 30),
+    withdrawalFeeFactorBalanceWasNotImproved: parseUnits("0.001", 30),
   };
+  // DOGE/USD [WETH-USDC] in the same virtual market, so a withdrawal from the sold market lowers its virtual inventory
+  const twinMarket: MarketInfo = { ...marketInfo, marketTokenAddress: "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4" };
   const marketsInfoData = { [marketInfo.marketTokenAddress]: marketInfo };
   const marketToken: TokenData = {
     ...USDG_MARKET_TOKEN,
@@ -243,47 +254,76 @@ describe("getWithdrawalAmounts into one token", () => {
     address: "0x528A5bac7E746C9A509A1f4F6dF58A03d44279F9",
     prices: { minPrice: parseUnits("1.25", 30), maxPrice: parseUnits("1.26", 30) },
   };
-  const getParams = (receiveToken: TokenData) => ({
-    ...BASE_PARAMS,
-    marketInfo,
-    marketToken,
-    chainId: ARBITRUM,
-    marketsInfoData,
-    findSwapPath: ((usdIn) =>
+  const swapThrough =
+    (market: MarketInfo, tokenIn: TokenData) =>
+    (markets: MarketsInfoData): FindSwapPath =>
+    (usdIn) =>
       getSwapPathStats({
-        marketsInfoData,
-        swapPath: [marketInfo.marketTokenAddress],
-        initialCollateralAddress: receiveToken === WETH ? USDC.address : WETH.address,
+        marketsInfoData: markets,
+        swapPath: [market.marketTokenAddress],
+        initialCollateralAddress: tokenIn.address,
         wrappedNativeTokenAddress: WETH.address,
         usdIn,
         shouldUnwrapNativeToken: false,
         shouldApplyPriceImpact: true,
         swapPricingType: SwapPricingType.Swap,
-      })) as FindSwapPath,
+      });
+  const getParams = (receiveToken: TokenData, markets: MarketsInfoData = marketsInfoData, swapMarket = marketInfo) => ({
+    ...BASE_PARAMS,
+    marketInfo,
+    marketToken,
+    chainId: ARBITRUM,
+    marketsInfoData: markets,
+    createFindSwapPath: swapThrough(swapMarket, receiveToken === WETH ? USDC : WETH),
+    swapFeeReceiverFactor: SWAP_FEE_RECEIVER_FACTOR,
     wrappedReceiveTokenAddress: receiveToken.address as ERC20Address,
     receiveToken,
   });
 
-  it("prices the swap with the swap fee on the pool after the withdrawal TRD-255", () => {
+  it.each([
+    { name: "WETH with a positive impact", receiveToken: WETH, swapMarket: marketInfo },
+    { name: "USDC with the virtual inventory's negative impact", receiveToken: USDC, swapMarket: marketInfo },
+    { name: "USDC through another pool of the same virtual market", receiveToken: USDC, swapMarket: twinMarket },
+  ])("quotes a sell into $name on the pools the withdrawal leaves TRD-255", ({ receiveToken, swapMarket }) => {
+    const isLong = receiveToken === WETH;
+    const markets = { ...marketsInfoData, [twinMarket.marketTokenAddress]: twinMarket };
     const amounts = getWithdrawalAmounts({
-      ...getParams(WETH),
+      ...getParams(receiveToken, markets, swapMarket),
       marketTokenAmount: parseUnits("50000", 18),
       strategy: "byMarketToken",
     });
+    // $100k withdraws 25 WETH at its max price and $25k, the 0.1% fee leaves 24.975 WETH and $24,975, the pool keeps
+    // 60% of the fee, so the pool and the virtual inventory drop by 24.985 WETH and $24,985
+    const virtualInventoryAfterWithdrawal = {
+      virtualPoolAmountForLongToken: parseUnits("175.015", 18),
+      virtualPoolAmountForShortToken: parseUnits("175015", 6),
+    };
+    const marketsAfterWithdrawal = {
+      [marketInfo.marketTokenAddress]: {
+        ...marketInfo,
+        ...virtualInventoryAfterWithdrawal,
+        longPoolAmount: parseUnits("75.015", 18),
+        shortPoolAmount: parseUnits("75015", 6),
+      },
+      [twinMarket.marketTokenAddress]: { ...twinMarket, ...virtualInventoryAfterWithdrawal },
+    };
+    // a sell into WETH swaps the $24,975 of USDC, a sell into USDC swaps the 24.975 WETH at its min price
+    const swapPathStats = swapThrough(swapMarket, isLong ? USDC : WETH)(marketsAfterWithdrawal)(
+      parseUnits(isLong ? "24975" : "74675.25", 30)
+    );
 
-    // $100k withdraws 25 WETH and $25k, the pool keeps 75 WETH and $75k, the swap moves its diff from $150k to $100k:
-    // 25 WETH + ($25,000 - $12.50 swap fee + 1e-7 * (150k^2 - 100k^2) = $1,250 impact) / $3,000,
-    // up to the few wei the contract's fixed-point power takes off the impact
-    expect(bigMath.abs(amounts.longTokenAmount - parseUnits("33.745833333333333333", 18))).toBeLessThan(1000n);
+    const keptAmount = isLong ? parseUnits("24.975", 18) : parseUnits("24975", 6);
+
+    expect(isLong ? amounts.longTokenAmount : amounts.shortTokenAmount).toBe(keptAmount + swapPathStats!.amountOut);
   });
 
   it.each([
-    { name: "WETH with a positive impact", receiveToken: WETH, receive: "33.745833333333333333", pay: "50000" },
+    // what 50,000 GM pays out in the test above: 24.975 WETH and 24,975 USDC less the $12.49 swap fee plus the $1,245.55
+    // impact, swapped at $3,000
+    { name: "WETH with a positive impact", receiveToken: WETH, receive: "33.711021650249999991", pay: "50000" },
     { name: "USDC with a negative impact", receiveToken: USDC, receive: "60000" },
     { name: "WETH for GLV", receiveToken: WETH, receive: "10", isGlv: true },
-    // the most is at $100k, where the swap of 25 WETH empties the USDC left after the withdrawal:
-    // $25,000 + $75,000 - $52.50 swap fee - 1e-7 * (300k^2 - 150k^2) = $6,750 impact
-    { name: "more USDC than the pool pays out", receiveToken: USDC, receive: "100000", maxReceive: "93197.5" },
+    { name: "more USDC than the pool pays out", receiveToken: USDC, receive: "100000", isOverMax: true },
   ])("quotes $name from Receive with the GM that pays it out TRD-255", (c) => {
     const isLong = c.receiveToken === WETH;
     const receiveAmount = parseUnits(c.receive, c.receiveToken.decimals);
@@ -318,19 +358,25 @@ describe("getWithdrawalAmounts into one token", () => {
       typedReceiveAmount: receiveAmount,
       withdrawalReceiveToken: c.receiveToken,
       withdrawalAmounts: quote,
+      swapFeeReceiverFactor: SWAP_FEE_RECEIVER_FACTOR,
     }).buttonErrorMessage;
 
     expect(sell(payAmount)).toEqual(quote);
 
-    if (c.maxReceive === undefined) {
+    if (c.isOverMax) {
+      // the most is where the swap of the withdrawn WETH takes all the USDC the withdrawal leaves in the pool
+      const getIsOutLiquidity = (amounts: WithdrawalAmounts) =>
+        amounts.longTokenSwapPathStats!.swapSteps.some((step) => step.isOutLiquidity);
+
+      expect(getIsOutLiquidity(quote)).toBe(false);
+      expect(getIsOutLiquidity(sell(payAmount + payAmount / 100_000n))).toBe(true);
+      expect(validationError).toBe(
+        `Max receivable ≈ ${formatBalanceAmount(quotedReceiveAmount, USDC.decimals, USDC.symbol)}`
+      );
+    } else {
       expect(quotedReceiveAmount).toBeGreaterThanOrEqual(receiveAmount);
       expect(quotedReceiveAmount - receiveAmount).toBeLessThanOrEqual(receiveAmount / 1_000_000n);
       expect(validationError).toBeUndefined();
-    } else {
-      const maxReceiveAmount = parseUnits(c.maxReceive, c.receiveToken.decimals);
-
-      expect(bigMath.abs(quotedReceiveAmount - maxReceiveAmount)).toBeLessThan(maxReceiveAmount / 1_000_000n);
-      expect(validationError).toMatch(/^Max receivable ≈ 93,197\.\d+\s*USDC$/);
     }
 
     if (c.pay !== undefined) {
@@ -339,8 +385,9 @@ describe("getWithdrawalAmounts into one token", () => {
   });
 
   it.each([
-    { name: "swaps through another pool", route: "other", pay: "70000", expected: undefined },
+    { name: "swaps through another pool", route: "other", pay: "70000" },
     { name: "swaps through the sold pool", route: "sold", pay: "70000", expected: "Insufficient WETH liquidity" },
+    { name: "lets the router pick a pool that pays after the withdrawal", route: "finder", pay: "70000" },
     {
       name: "takes more WETH than the sold pool pays out",
       route: "other",
@@ -366,16 +413,28 @@ describe("getWithdrawalAmounts into one token", () => {
       pay: "30000",
       longInterestUsd: "120000",
       maxPnlFactorLong: "0.2",
-      expected: "Insufficient WETH liquidity",
+      expected: "Max profit limit reached",
+      // the longs' $60k profit over the 85.009 WETH left at its min price
+      tooltip:
+        "Withdrawal unavailable: selling this amount would raise long traders' PnL-to-pool ratio to 23.61%, above the 20% limit. Try a smaller amount or try again later",
     },
     {
       name: "leaves the longs' profit under the withdrawal cap",
       route: "other",
       pay: "30000",
       longInterestUsd: "120000",
-      expected: undefined,
     },
-    { name: "has no route and swaps through the sold pool", route: "none", pay: "10000", expected: undefined },
+    {
+      // the other pool's longs are up $1,492,000: 49.9% of its 1000 WETH at the min price, 50.15% of the ~995 WETH
+      // the swap leaves
+      name: "swaps through a pool whose longs' profit goes over the cap after the swap",
+      route: "other",
+      pay: "30000",
+      otherLongInterestInTokens: "600",
+      otherLongInterestUsd: "308000",
+      expected: "Max profit limit reached",
+    },
+    { name: "has no route and swaps through the sold pool", route: "none", pay: "10000" },
     {
       name: "has no route and empties the sold pool",
       route: "none",
@@ -403,33 +462,46 @@ describe("getWithdrawalAmounts into one token", () => {
       maxPnlFactorForWithdrawalsLong: parseUnits(c.maxPnlFactorLong ?? "0.9", 30),
       isDisabled: c.isDisabled ?? false,
     };
+    // DOGE/USD [WETH-USDC] outside the sold market's virtual market
     const otherMarket: MarketInfo = {
       ...marketInfo,
       marketTokenAddress: "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4",
+      indexToken: WETH,
       longPoolAmount: parseUnits("1000", 18),
       shortPoolAmount: parseUnits("3000000", 6),
       poolValueMax: parseUnits("6000000", 30),
+      longInterestInTokens: parseUnits(c.otherLongInterestInTokens ?? "0", 18),
+      longInterestUsd: parseUnits(c.otherLongInterestUsd ?? "0", 30),
+      reserveFactorLong: parseUnits("1", 30),
+      maxPnlFactorForWithdrawalsLong: parseUnits("0.5", 30),
+      virtualMarketId: zeroHash,
+      virtualPoolAmountForLongToken: 0n,
+      virtualPoolAmountForShortToken: 0n,
     };
     const markets = { [soldMarket.marketTokenAddress]: soldMarket, [otherMarket.marketTokenAddress]: otherMarket };
+    const getRoute = (markets: MarketsInfoData): FindSwapPath => {
+      if (c.route === "finder") {
+        return createFindSwapPath({
+          chainId: ARBITRUM,
+          fromTokenAddress: USDC.address,
+          toTokenAddress: WETH.address,
+          marketsInfoData: markets,
+          swapPricingType: SwapPricingType.Swap,
+        });
+      }
+
+      return c.route === "none"
+        ? () => undefined
+        : swapThrough(c.route === "sold" ? soldMarket : otherMarket, USDC)(markets);
+    };
     const params = {
       ...BASE_PARAMS,
       marketInfo: soldMarket,
       marketToken,
       chainId: ARBITRUM,
       marketsInfoData: markets,
-      findSwapPath: ((usdIn) =>
-        c.route === "none"
-          ? undefined
-          : getSwapPathStats({
-              marketsInfoData: markets,
-              swapPath: [(c.route === "sold" ? soldMarket : otherMarket).marketTokenAddress],
-              initialCollateralAddress: USDC.address,
-              wrappedNativeTokenAddress: WETH.address,
-              usdIn,
-              shouldUnwrapNativeToken: false,
-              shouldApplyPriceImpact: true,
-              swapPricingType: SwapPricingType.Swap,
-            })) as FindSwapPath,
+      createFindSwapPath: getRoute,
+      swapFeeReceiverFactor: SWAP_FEE_RECEIVER_FACTOR,
       wrappedReceiveTokenAddress: WETH.address as ERC20Address,
       receiveToken: WETH,
     };
@@ -438,7 +510,7 @@ describe("getWithdrawalAmounts into one token", () => {
         ? getWithdrawalAmounts({ ...params, marketTokenAmount: parseUnits(c.pay, 18), strategy: "byMarketToken" })
         : getWithdrawalAmounts({ ...params, longTokenAmount: parseUnits(c.receive, 18), strategy: "byLongCollateral" });
 
-    const validationError = getGmSwapError({
+    const { buttonErrorMessage, buttonTooltipMessage } = getGmSwapError({
       ...amounts,
       isDeposit: false,
       marketInfo: soldMarket,
@@ -458,8 +530,12 @@ describe("getWithdrawalAmounts into one token", () => {
       typedReceiveAmount: c.receive === undefined ? undefined : parseUnits(c.receive, 18),
       withdrawalReceiveToken: WETH,
       withdrawalAmounts: amounts,
-    }).buttonErrorMessage;
+      swapFeeReceiverFactor: SWAP_FEE_RECEIVER_FACTOR,
+    });
 
-    expect(validationError).toBe(c.expected);
+    expect({ buttonErrorMessage, buttonTooltipMessage }).toEqual({
+      buttonErrorMessage: c.expected,
+      buttonTooltipMessage: c.tooltip,
+    });
   });
 });
