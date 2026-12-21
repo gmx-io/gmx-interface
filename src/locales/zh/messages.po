@@ -700,6 +700,10 @@ msgstr "领取推广奖励失败"
 msgid "{typeString} Long Limit"
 msgstr "{typeString} 做多限价"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Brent crude oil"
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Volume and trades"
 msgstr "交易量和交易次数"
@@ -1199,6 +1203,10 @@ msgstr "外部兑换影响较高"
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Keep more of what you earn"
 msgstr "留住更多收益"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of platinum per troy ounce, in US dollars."
+msgstr ""
 
 #: src/components/Wrapped/WrappedParts.tsx
 msgid "Pass it on; your friends save on fees too."
@@ -1742,6 +1750,10 @@ msgstr "您已激活推荐码 {activatedReferralCodeLabel}。您的优惠费率�
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Exactly right!"
 msgstr "完全正确！"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks the S&P 500, the 500 largest US companies."
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Swap fee factor (negative PI)"
@@ -2407,6 +2419,10 @@ msgstr "兑换手续费"
 msgid "Express"
 msgstr "Express"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Copper"
+msgstr ""
+
 #: src/components/CollateralSelector/CollateralSelector.tsx
 #: src/components/CollateralSelector/CollateralSelector.tsx
 msgid "Select a pool that supports {0} as collateral"
@@ -2465,6 +2481,10 @@ msgstr "已复制"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "To network"
 msgstr "目标网络"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "A token backed by physical gold. One token equals one troy ounce."
+msgstr ""
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
@@ -3795,6 +3815,10 @@ msgstr "在此规模下无可用流动性来增加做多仓位。<0/>最大做�
 msgid "Transfer completed"
 msgstr "转账完成"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Silver"
+msgstr ""
+
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
 msgctxt "TWAP part status"
 msgid "Frozen"
@@ -4285,6 +4309,10 @@ msgstr "标记价："
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Confirm order signatures"
 msgstr "确认订单签名"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Roundhill Memory ETF"
+msgstr ""
 
 #: src/pages/DebugOracleKeeper/DebugOracleKeeper.tsx
 #: src/pages/RpcDebug/RpcDebug.tsx
@@ -4817,6 +4845,10 @@ msgstr "将所有奖励兑换为一种资产"
 msgid "Increase size (Market)"
 msgstr "增加仓位（市价）"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Gold"
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of my volume was on {market}"
 msgstr "我 {share} 的交易量在 {market} 上"
@@ -4981,6 +5013,10 @@ msgstr "Express 需要您的 GMX Account 中有 {gasPaymentTokensText}。请存�
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Pending borrowing fees from all open positions"
 msgstr "所有未平仓仓位的待结算借贷费用"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks the Nasdaq-100, the 100 largest non-financial companies on Nasdaq."
+msgstr ""
 
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Market closed. This order executes only after the market reopens. The reopen price may differ from the last price."
@@ -5492,6 +5528,10 @@ msgstr "Paxos 报价已变更。请查看新的金额和费用，然后再次确
 msgid "Wrapped {WRAPPED_YEAR}"
 msgstr "Wrapped {WRAPPED_YEAR}"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the US oil benchmark, per barrel."
+msgstr ""
+
 #: src/domain/synthetics/express/useGasPaymentTokenUnavailableToast.ts
 msgid "{fromSymbol} can't pay network fees right now, so transactions are sent without Express until it can."
 msgstr "{fromSymbol} 当前无法支付网络费用，因此在恢复之前交易将不通过 Express 发送。"
@@ -5607,6 +5647,10 @@ msgstr "我的常用工具"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "USDG issuer, separate transaction, usually 2–10 min"
 msgstr "USDG 发行方，单独交易，通常需 2–10 分钟"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of US natural gas, per MMBtu."
+msgstr ""
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Wallet and messenger browsers can't add apps to the Home Screen. Open this page in Safari or Chrome."
@@ -6329,6 +6373,10 @@ msgstr "正在等待 {tokenInSymbol}..."
 msgid "Wallet icon"
 msgstr "钱包图标"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks Brent crude, the international oil benchmark, per barrel."
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for staking. <0>Delegate voting power</0>"
 msgstr "质押时，委托您未委托的 {0} GMX DAO 投票权是可选的。<0>委托投票权</0>"
@@ -6443,6 +6491,10 @@ msgstr "金额超出转账限额。请尝试低于 <0>{upperLimitFormatted}</0> 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "V2 volume"
 msgstr "V2 交易量"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "SpaceX"
+msgstr ""
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Liquidation price changes with fees and margin value."
@@ -6741,6 +6793,10 @@ msgstr ""
 msgid "All projected rewards and estimated distributions are best-effort estimations only. Actual distribution is subject to DAO governance."
 msgstr "所有预计奖励和预估分配均仅为尽力作出的估算。实际分配取决于 DAO 治理。"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of gold per troy ounce, in US dollars."
+msgstr ""
+
 #: src/components/TradeHistory/keys.ts
 msgid "Create Stop-Loss"
 msgstr "创建止损"
@@ -6748,6 +6804,10 @@ msgstr "创建止损"
 #: src/components/TableMarketFilter/MarketFilterLongShort.tsx
 msgid "Direction"
 msgstr "方向"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tether Gold"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
@@ -7164,6 +7224,10 @@ msgstr "签名："
 msgid "This action is disabled"
 msgstr "此操作已禁用"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "SPDR S&P 500 ETF"
+msgstr ""
+
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "This order is no longer open"
 msgstr ""
@@ -7179,6 +7243,10 @@ msgstr "加载订单数据失败："
 #: src/components/GmxAccountModal/WalletSendView.tsx
 msgid "Network"
 msgstr "网络"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of silver per troy ounce, in US dollars."
+msgstr ""
 
 #: src/components/Wrapped/WrappedParts.tsx
 #: src/components/Wrapped/WrappedShareMenu.tsx
@@ -7584,6 +7652,10 @@ msgstr "条款与条件"
 msgid "TVL (SUPPLY)"
 msgstr "TVL (供应量)"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks companies that make memory chips."
+msgstr ""
+
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Start {nextYear} with a fee discount: use this referral code"
 msgstr "以手续费折扣开启 {nextYear} 年：使用此推荐码"
@@ -7884,6 +7956,10 @@ msgstr "通过此操作可多赚取 {0}% 的奖励"
 #: src/components/DebugSwapsSettings/DebugSwapsSettings.tsx
 msgid "USDC-USDG instant conversion limit"
 msgstr "USDC-USDG 即时转换上限"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "An ETF that tracks large South Korean companies, such as Samsung and SK Hynix."
+msgstr ""
 
 #: src/components/EarningValue/EarningValue.tsx
 msgid "Fee data is temporarily unavailable"
@@ -8389,6 +8465,10 @@ msgstr "点击地址栏左侧的图标 →“通知”→“允许”"
 msgid "Users"
 msgstr "用户"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "iShares MSCI South Korea ETF"
+msgstr ""
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -8621,6 +8701,10 @@ msgstr "如何升级到更高等级？"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Total bought GMX"
 msgstr "累计买入的 GMX"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the index itself, not an ETF: the 100 largest non-financial companies on Nasdaq."
+msgstr ""
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "ACTIONS"
@@ -8860,6 +8944,10 @@ msgstr ""
 msgid "Edit Limit Increase: {suffix}"
 msgstr "编辑 Limit Increase：{suffix}"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of palladium per troy ounce, in US dollars."
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "You trade like a seasoned pro"
 msgstr "你的交易像经验丰富的老手"
@@ -9095,6 +9183,10 @@ msgstr "使用“平仓”按钮，通过市价单或 TWAP 订单减少您的仓
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "GMX Substack"
 msgstr "GMX Substack"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "WTI crude oil"
+msgstr ""
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Remove all"
@@ -9371,6 +9463,10 @@ msgstr "分享您的 PnL"
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 msgid "Active affiliates"
 msgstr "活跃联盟伙伴"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Invesco QQQ"
+msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{trades, plural, one {# trade, about {perMonth} a month} other {# trades, about {perMonth} a month}}"
@@ -11551,6 +11647,10 @@ msgstr "Limit Increase"
 msgid "Transferring..."
 msgstr "转账中..."
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the share price of Anthropic."
+msgstr ""
+
 #: src/components/GmxAccountModal/GmxAccountModalDesktop.tsx
 #: src/components/GmxAccountModal/GmxAccountModalMobile.tsx
 #: src/components/GmxAccountModal/MainView.tsx
@@ -13082,6 +13182,10 @@ msgstr "平仓"
 msgid "Results are available in Perpetuals"
 msgstr "永续合约中有可用结果"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Nasdaq-100 index"
+msgstr ""
+
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buy GM with {0} and {1} up to the caps below"
 msgstr "使用 {0} 和 {1} 买入 GM，上限如下"
@@ -13248,6 +13352,10 @@ msgstr "订单已成交"
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Pools"
 msgstr "池"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Platinum"
+msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "In a row, no days off"
@@ -13512,6 +13620,10 @@ msgstr "{gmOrGlvLabel} 卖出成功，但跨链桥接至 {0} 失败。您的资�
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 msgid "AVG. SIZE"
 msgstr "平均规模"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Palladium"
+msgstr ""
 
 #: src/components/NetRateChart/NetRateChart.tsx
 #: src/components/NetRateChart/NetRateChart.tsx
@@ -14499,6 +14611,10 @@ msgstr "平仓产生的价格影响返还可在\"领取\"标签页中领取。"
 msgid "Increase"
 msgstr "增加"
 
+#: src/components/ChartTokenSelector/ChartTokenSelector.tsx
+msgid "About {0}"
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "My referral code\\nsaved me:"
 msgstr "我的推荐码\\n帮我节省了："
@@ -15272,6 +15388,10 @@ msgstr "做多流动性"
 msgid "Is this custodial? Do I send you my funds?"
 msgstr "这是托管服务吗？我需要将资金发送给你们吗？"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Natural gas"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "PnL short"
 msgstr "做空 PnL"
@@ -15463,6 +15583,10 @@ msgstr "钱包在其首笔交易当日计入。"
 msgid "Multicall simulation"
 msgstr "Multicall 模拟"
 
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Anthropic"
+msgstr ""
+
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
 msgid "Events"
 msgstr "事件"
@@ -15478,6 +15602,10 @@ msgstr "订单不会添加到现有{longText}仓位：订单使用{collateralSym
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 msgid "Referral codes"
 msgstr "推荐码"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the price of copper per pound, in US dollars."
+msgstr ""
 
 #: src/components/Referrals/traders/joinCode/ReferralCodeFormSettlementChain.tsx
 msgid "Referral code updated"
@@ -15967,6 +16095,10 @@ msgstr "提取请求"
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
 msgid "Last 30d"
 msgstr "过去 30 天"
+
+#: src/domain/synthetics/markets/tradfiAssetInfo.ts
+msgid "Tracks the share price of SpaceX."
+msgstr ""
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "You blocked notifications for GMX in this browser, so GMX can't ask again."
