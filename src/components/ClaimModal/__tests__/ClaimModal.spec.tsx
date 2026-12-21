@@ -12,7 +12,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { USDC_TOKEN } from "domain/testUtils/mockTokens";
 
-import { ClaimModal } from "./ClaimModal";
+import { ClaimModal } from "../ClaimModal";
 
 const state = vi.hoisted(() => ({ isPaused: false }));
 
@@ -53,7 +53,7 @@ vi.mock("domain/multichain/arbitraryRelayParams", () => ({
   }),
   useArbitraryError: () => undefined,
 }));
-vi.mock("./useClaimableFunding", () => ({
+vi.mock("../useClaimableFunding", () => ({
   useClaimableFundingSelection: () => ({
     selectedEntries: [
       { marketAddress: "0x0000000000000000000000000000000000000002", tokenAddress: USDC_TOKEN.address },

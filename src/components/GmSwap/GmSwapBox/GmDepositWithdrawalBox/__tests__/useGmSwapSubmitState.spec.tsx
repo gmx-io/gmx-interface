@@ -9,7 +9,7 @@ import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSe
 import type { GmPaySource } from "domain/synthetics/markets";
 import { renderHookProbe } from "domain/testUtils/renderHookProbe";
 
-import { useGmSwapSubmitState } from "./useGmSwapSubmitState";
+import { useGmSwapSubmitState } from "../useGmSwapSubmitState";
 
 const state = vi.hoisted(() => ({ paySource: "gmxAccount" as GmPaySource, isPaused: true }));
 
@@ -42,10 +42,10 @@ vi.mock("domain/synthetics/express/useGasPaymentTokenUnavailableToast", () => ({
 vi.mock("domain/synthetics/express/useSwitchGasPaymentTokenIfRequired", () => ({
   useSwitchGasPaymentTokenIfRequired: () => undefined,
 }));
-vi.mock("./lpTxn/useLpTransactions", () => ({
+vi.mock("../lpTxn/useLpTransactions", () => ({
   useLpTransactions: () => ({ isSubmitting: false, onSubmit: vi.fn(), isLoading: false, error: undefined }),
 }));
-vi.mock("./useTokensToApprove", () => ({
+vi.mock("../useTokensToApprove", () => ({
   useTokensToApprove: () => ({
     approve: vi.fn(),
     isAllowanceLoaded: true,

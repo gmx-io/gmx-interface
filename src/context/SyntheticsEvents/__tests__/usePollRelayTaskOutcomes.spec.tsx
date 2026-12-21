@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RelayTaskOutcome } from "lib/transactions/relayTaskStatus";
 import { StatusCode } from "sdk/utils/express";
 
-import type { PendingExpressTxnParams, RelayTaskStatus } from "./types";
-import { usePollRelayTaskOutcomes } from "./usePollRelayTaskOutcomes";
+import type { PendingExpressTxnParams, RelayTaskStatus } from "../types";
+import { usePollRelayTaskOutcomes } from "../usePollRelayTaskOutcomes";
 
 const mocks = vi.hoisted(() => ({
   waitForRelayTaskOutcome: vi.fn(),
