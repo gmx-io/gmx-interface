@@ -1792,6 +1792,10 @@ msgstr "{0} 数量"
 msgid "Price impact and fees from your trade."
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the short token, including markets outside this history."
+msgstr "按做空代币计算的自动领取资金费，包含此历史列表未展示的市场。"
+
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Error:"
@@ -6768,6 +6772,10 @@ msgstr "创建止损"
 msgid "Direction"
 msgstr "方向"
 
+#: src/components/Claims/Claims.tsx
+msgid "Positive funding fees are automatically claimed when you change your position size or adjust collateral."
+msgstr "调整仓位大小或保证金时，正资金费会自动领取。"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
 msgstr "做多基础借贷因子"
@@ -8490,6 +8498,10 @@ msgstr "无法成交：{poolName} 池已不再接受新增规模。请取消并�
 msgid "Toros"
 msgstr "Toros"
 
+#: src/components/Claims/Claims.tsx
+msgid "Auto Claimed"
+msgstr "已自动领取"
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Select market"
 msgstr "选择市场"
@@ -8987,6 +8999,10 @@ msgstr "选择仓位"
 #: landing/src/pages/Home/SolanaRedirectModal/SolanaRedirectModal.tsx
 msgid "GMX on Solana (GMTrade) is served from a separate domain"
 msgstr "Solana 上的 GMX（GMTrade）由独立域名提供服务"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Insufficient {gasTokenSymbol} or {nativeTokenSymbol} in wallet"
+msgstr "钱包中的 {gasTokenSymbol} 或 {nativeTokenSymbol} 不足"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Active, no expiry, unlimited actions"
@@ -10662,6 +10678,7 @@ msgstr "提取需要签名，但此钱包无法提供，因此已禁用该操作
 msgid "Join {0} users earning real yield"
 msgstr "加入 {0} 位用户，获取真实收益"
 
+#: src/components/Claims/ClaimsHistory.tsx
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Action"
@@ -10736,6 +10753,10 @@ msgstr "平仓前钱包收到"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "View results in Swap"
 msgstr "在兑换中查看结果"
+
+#: src/components/Claims/ClaimHistoryRow/ClaimCollateralHistoryRow.tsx
+msgid "Auto claimed funding fees"
+msgstr "自动领取资金费"
 
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
@@ -12806,6 +12827,10 @@ msgstr "30天"
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
 msgstr "在图表上显示仓位"
+
+#: src/components/Claims/ClaimsHistory.tsx
+msgid "Unable to load claims history."
+msgstr "无法加载领取历史。"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Best return after fees, or instant when Paxos saves less than {minSaving}"
@@ -15232,6 +15257,10 @@ msgstr "做多最优使用率"
 msgid "Guess how many days you showed up to trade in {year}?"
 msgstr "猜猜你在 {year} 年交易了多少天？"
 
+#: src/components/Errors/gasErrors.tsx
+msgid "Not enough {gasTokenSymbol} or {nativeTokenSymbol} in your wallet to pay the network fee. <0>Swap</0> or <1>bridge</1> {gasTokenSymbol} or {nativeTokenSymbol}."
+msgstr "您钱包中的 {gasTokenSymbol} 或 {nativeTokenSymbol} 不足以支付网络费用。请<0>兑换</0>或通过<1>跨链桥</1>转入 {gasTokenSymbol} 或 {nativeTokenSymbol}。"
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I trade like a seasoned pro"
 msgstr "我的交易像经验丰富的老手"
@@ -15416,6 +15445,7 @@ msgstr "已推荐交易者"
 msgid "Arrives"
 msgstr "到账时间"
 
+#: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Accrued"

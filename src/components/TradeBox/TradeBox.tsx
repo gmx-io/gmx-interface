@@ -72,6 +72,7 @@ import {
   selectTradeboxIncreaseMaxLeverageAlert,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxTradeErrors";
 import {
+  selectTradeboxExecutionFeeSavedByUsdgConversion,
   selectTradeboxIsUsdgConversionTooLarge,
   selectTradeboxIsUsdgConvertFirstSetup,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
@@ -81,11 +82,7 @@ import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
 import { useShowGmxAccountPayTokens } from "domain/multichain/useShowGmxAccountPayTokens";
 import { useSolanaUnwrapAll } from "domain/solana/solanaSwap";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
-import {
-  getNetworkFeeSource,
-  GMX_ACCOUNT_NETWORK_FEE_SOURCE,
-  WALLET_NETWORK_FEE_SOURCE,
-} from "domain/synthetics/fees/networkFeeSource";
+import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { getExpressExecutionFeeAmount, getExpressGasPrice } from "domain/synthetics/fees/utils/executionFee";
 import { getMarketIndexName, MarketInfo, OFF_HOURS_DOCS_URL } from "domain/synthetics/markets";
 import { OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
@@ -96,7 +93,7 @@ import { getTwapRecommendation } from "domain/synthetics/trade/twapRecommendatio
 import { useCloseSizeInput } from "domain/synthetics/trade/useCloseSizeInput";
 import { useMaxAutoCancelOrdersState } from "domain/synthetics/trade/useMaxAutoCancelOrdersState";
 import { usePriceImpactWarningState } from "domain/synthetics/trade/usePriceImpactWarningState";
-import { getInsufficientFeeButtonMessage } from "domain/synthetics/trade/utils/validation";
+import { getInsufficientNetworkFeeError } from "domain/synthetics/trade/utils/validation";
 import { getConvertFirstPayAmount, getIsOrderStepGasCovered } from "domain/synthetics/usdgPools/orderAutoSubmit";
 import { MissedCoinsPlace } from "domain/synthetics/userFeedback";
 import { Token } from "domain/tokens";
@@ -492,6 +489,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     isEvmSwapRouteEnabled && (usdgConversion.isBusy || usdgConversion.isOrderAutoSubmitArmed);
   const isUsdgConversionTooLarge = useSelector(selectTradeboxIsUsdgConversionTooLarge);
   const isUsdgConvertFirstSetup = useSelector(selectTradeboxIsUsdgConvertFirstSetup);
+  const executionFeeSavedByUsdgConversion = useSelector(selectTradeboxExecutionFeeSavedByUsdgConversion);
   const leverageStrategy = useSelector(selectTradeboxLeverageStrategy);
 
   // the convert step takes over only a ready order button, but keeps its spinner while the swap is in flight
@@ -510,11 +508,12 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     !getIsOrderStepGasCovered({
       chainId,
       tokensData,
-      orderGasPaymentParams: orderStepGasPaymentParams,
-      conversionGasPaymentParams: usdgConversion.expressParams?.gasPaymentParams,
+      orderExpressParams: gmxSubmitButtonState.expressParams,
+      conversionExpressParams: usdgConversion.expressParams,
       payTokenAddress: fromTokenAddress,
       payAmount: fromTokenAmount,
       isGmxAccount: isFromTokenGmxAccount,
+      executionFeeSavedByConversion: executionFeeSavedByUsdgConversion,
     });
 
   const isPaused = useSelector(selectIsGmxAccountTradingPaused);
@@ -556,10 +555,12 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       const orderStepGasError =
         isOrderStepGasMissing && orderStepGasPaymentParams
           ? {
-              text: getInsufficientFeeButtonMessage({
+              text: getInsufficientNetworkFeeError({
+                chainId,
                 tokenSymbol: orderStepGasPaymentParams.gasPaymentToken.symbol,
-                feeSource: isFromTokenGmxAccount ? GMX_ACCOUNT_NETWORK_FEE_SOURCE : WALLET_NETWORK_FEE_SOURCE,
-              }),
+                isGmxAccount: isFromTokenGmxAccount,
+                canFallBackToClassic: !gmxSubmitButtonState.isFeeInPayToken,
+              }).buttonErrorMessage,
               disabled: true,
             }
           : undefined;
@@ -583,6 +584,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
     return gmxSubmitButtonState;
   }, [
+    chainId,
     isEvmSwapRouteEnabled,
     gmxSubmitButtonState,
     isConvertStepShown,
@@ -1631,6 +1633,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
               isGmxAccount={isFromTokenGmxAccount}
               // the instant-limit banner already offers the way out, so a second red card would only compete
               showExternalSwapWarnings={(tradeFlags.isSwap || tradeFlags.isIncrease) && !isUsdgConversionTooLarge}
+              canFallBackToClassic={!submitButtonState.isFeeInPayToken}
             />
           )}
           {twapRecommendation && !twapRecommendationDismissed && closedMarketOrderState !== "blocked" && (

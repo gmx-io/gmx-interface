@@ -183,6 +183,65 @@ it("keeps a $2500 EVM stop when the open editor grows from $1000 to $2000 and on
 });
 
 describe("order editor → neutral batch → Solana intent (offline)", () => {
+  it("restores the saved limit increase size on reopen and submits an explicit size edit", () => {
+    const storedSize = 100n * usd + usd / 1_000n;
+    const rows = loadOrders(
+      makeApiOrder(orderKey, {
+        orderType: OrderType.LimitIncrease,
+        sizeDeltaUsd: storedSize,
+        initialCollateralDeltaAmount: 1_000_000_000n,
+        triggerPrice: toContractPrice(115n),
+        acceptablePrice: 0n,
+      })
+    );
+    const state = createMockSyntheticsState({ account: owner, marketInfo, tokensData, ordersInfoData: rows });
+    const view = renderHookProbe(
+      () => useOrderEditorState(rows, { viewedAccount: owner, walletAccount: owner, networkId: SOLANA_NETWORK_ID }),
+      undefined
+    );
+    const openOrder = () => view.result.current.setEditingOrderState({ orderKey, source: "OrdersModal" });
+
+    act(openOrder);
+    act(() => view.result.current.setSizeInputValue(""));
+    expect(view.result.current.sizeInputValue).toBe("");
+    expect(view.result.current.storedSizeUsd).toBeUndefined();
+    act(() => view.result.current.setEditingOrderState(undefined));
+    act(openOrder);
+    expect(view.result.current.storedSizeUsd).toBe(storedSize);
+
+    act(() => {
+      view.result.current.setTriggerPriceInputValue("115");
+      view.result.current.setSizeInputValue("99.50");
+    });
+
+    const orderEditor = view.result.current;
+    const batch = makeSelectOrderEditorOrderBatch(
+      0n,
+      false,
+      true,
+      orderEditor.openedInitial
+    )({ ...state, orderEditor });
+    if (!batch) throw new Error("Expected an update batch");
+    const { steps, refusals } = buildGmsolOrderSteps({
+      orderBatch: batch,
+      session: { owner },
+      marketsInfoData,
+      tokensData,
+      positionsInfoData: {},
+      ordersInfoData: rows,
+      closedMarkets: undefined,
+    });
+    expect(refusals).toEqual([]);
+    expect(steps.map(({ action }) => action)).toMatchObject([
+      { type: "update", changes: { sizeDeltaUsd: (995n * usd) / 10n, triggerPrice: undefined } },
+    ]);
+
+    act(() => view.result.current.setEditingOrderState(undefined));
+    act(openOrder);
+    expect(view.result.current.storedSizeUsd).toBe(storedSize);
+    view.unmount();
+  });
+
   it("binds the first loaded order without clearing a chart-supplied price or allowing an unowned submission", () => {
     let rows: SyntheticsState["globals"]["ordersInfo"]["ordersInfoData"];
     const view = renderHookProbe(

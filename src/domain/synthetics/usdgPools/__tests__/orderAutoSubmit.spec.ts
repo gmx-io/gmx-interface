@@ -3,7 +3,7 @@ import { zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { ARBITRUM } from "config/chains";
-import type { GasPaymentParams } from "domain/synthetics/express/types";
+import type { ExpressTxnParams, GasPaymentParams } from "domain/synthetics/express/types";
 import type { TokenData, TokensData } from "domain/tokens";
 import { expandDecimals } from "lib/numbers";
 import { getTokenBySymbol } from "sdk/configs/tokens";
@@ -88,16 +88,43 @@ function gasParams(data: TokensData, amount: bigint, tokenAddress = USDC_ADDRESS
   } as GasPaymentParams;
 }
 
+function orderParams(
+  data: TokensData,
+  amount: bigint,
+  tokenAddress = USDC_ADDRESS,
+  {
+    classicTxnCost,
+    isOutGasTokenBalance = false,
+    needGasPaymentTokenApproval = false,
+  }: Partial<Pick<ExpressTxnParams, "classicTxnCost">> & {
+    isOutGasTokenBalance?: boolean;
+    needGasPaymentTokenApproval?: boolean;
+  } = {}
+) {
+  return {
+    gasPaymentParams: gasParams(data, amount, tokenAddress),
+    gasPaymentValidations: {
+      isValid: !isOutGasTokenBalance && !needGasPaymentTokenApproval,
+      isOutGasTokenBalance,
+      needGasPaymentTokenApproval,
+      isGasPaymentTokenBalanceLoaded: true,
+    },
+    classicExecutionFeeAmount: expandDecimals(2, 15),
+    classicTxnCost,
+  } as ExpressTxnParams;
+}
+
 describe("getIsOrderStepGasCovered", () => {
   const check = (data: TokensData, payAmount: number, isGmxAccount = false) =>
     getIsOrderStepGasCovered({
       chainId: ARBITRUM,
       tokensData: data,
-      orderGasPaymentParams: gasParams(data, usdc(1)),
-      conversionGasPaymentParams: gasParams(data, usdc(1)),
+      orderExpressParams: orderParams(data, usdc(1)),
+      conversionExpressParams: orderParams(data, usdc(1)),
       payTokenAddress: USDC_ADDRESS,
       payAmount: usdc(payAmount),
       isGmxAccount,
+      executionFeeSavedByConversion: 0n,
     });
 
   it("covers the order fee with USDC left after the conversion and its fee", () => {
@@ -116,6 +143,107 @@ describe("getIsOrderStepGasCovered", () => {
     expect(check(tokensData({ usdc: 100, eth: expandDecimals(1, 16) }), 99)).toBe(true);
   });
 
+  it("isn't covered by wallet ETH that pays the Express fee but not the Classic execution fee TRD-323", () => {
+    expect(check(tokensData({ usdc: 100, eth: expandDecimals(2, 15) - 1n }), 99)).toBe(false);
+  });
+
+  it.each([
+    {
+      name: "the relayer takes the conversion",
+      eth: expandDecimals(2, 15) + expandDecimals(1, 14),
+      expected: true,
+    },
+    {
+      name: "the relayer takes the conversion once the fee token is approved",
+      needGasPaymentTokenApproval: true,
+      eth: expandDecimals(2, 15) + expandDecimals(1, 14),
+      expected: true,
+    },
+    {
+      name: "the conversion goes Classic and leaves less ETH than the order's Classic fee and gas",
+      isOutGasTokenBalance: true,
+      eth: expandDecimals(4, 15) + 2n * expandDecimals(1, 14) - 1n,
+      expected: false,
+    },
+    {
+      name: "the conversion goes Classic and leaves the order's Classic fee and gas",
+      isOutGasTokenBalance: true,
+      eth: expandDecimals(4, 15) + 2n * expandDecimals(1, 14),
+      expected: true,
+    },
+    {
+      name: "the order after it skips the swap and the ETH is 1 wei short of its lower Classic fee and gas",
+      isOutGasTokenBalance: true,
+      executionFeeSavedByConversion: expandDecimals(5, 14),
+      eth: expandDecimals(35, 14) + 2n * expandDecimals(1, 14) - 1n,
+      expected: false,
+    },
+    {
+      name: "the order after it skips the swap and the ETH covers its lower Classic fee and gas",
+      isOutGasTokenBalance: true,
+      executionFeeSavedByConversion: expandDecimals(5, 14),
+      eth: expandDecimals(35, 14) + 2n * expandDecimals(1, 14),
+      expected: true,
+    },
+  ])("counts the wallet ETH a Classic conversion spends before the order step when $name TRD-323", (p) => {
+    const data = tokensData({ usdc: 100, eth: p.eth });
+    const classicTxnCost = { gasCost: expandDecimals(1, 14) };
+
+    expect(
+      getIsOrderStepGasCovered({
+        chainId: ARBITRUM,
+        tokensData: data,
+        orderExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, { classicTxnCost }),
+        conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, {
+          classicTxnCost,
+          isOutGasTokenBalance: p.isOutGasTokenBalance,
+          needGasPaymentTokenApproval: p.needGasPaymentTokenApproval,
+        }),
+        payTokenAddress: USDC_ADDRESS,
+        payAmount: usdc(99),
+        isGmxAccount: false,
+        executionFeeSavedByConversion: p.executionFeeSavedByConversion ?? 0n,
+      })
+    ).toBe(p.expected);
+  });
+
+  it("keeps the order's Classic fee with the swap while no gas estimate covers the order TRD-323", () => {
+    const data = tokensData({ usdc: 100, eth: expandDecimals(2, 15) - 1n });
+
+    expect(
+      getIsOrderStepGasCovered({
+        chainId: ARBITRUM,
+        tokensData: data,
+        orderExpressParams: orderParams(data, usdc(1), USDC_ADDRESS),
+        conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS),
+        payTokenAddress: USDC_ADDRESS,
+        payAmount: usdc(99),
+        isGmxAccount: false,
+        executionFeeSavedByConversion: expandDecimals(5, 14),
+      })
+    ).toBe(false);
+  });
+
+  it("isn't covered when the node refuses the Classic conversion for funds TRD-323", () => {
+    const data = tokensData({ usdc: 100, eth: expandDecimals(1, 16) });
+
+    expect(
+      getIsOrderStepGasCovered({
+        chainId: ARBITRUM,
+        tokensData: data,
+        orderExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, { classicTxnCost: { gasCost: 1n } }),
+        conversionExpressParams: orderParams(data, usdc(1), USDC_ADDRESS, {
+          classicTxnCost: { isInsufficientFunds: true },
+          isOutGasTokenBalance: true,
+        }),
+        payTokenAddress: USDC_ADDRESS,
+        payAmount: usdc(99),
+        isGmxAccount: false,
+        executionFeeSavedByConversion: 0n,
+      })
+    ).toBe(false);
+  });
+
   it("doesn't count wallet ETH for a GMX Account order", () => {
     expect(check(tokensData({ usdc: 100, eth: expandDecimals(1, 16), isGmxAccount: true }), 99, true)).toBe(false);
   });
@@ -127,11 +255,12 @@ describe("getIsOrderStepGasCovered", () => {
       getIsOrderStepGasCovered({
         chainId: ARBITRUM,
         tokensData: data,
-        orderGasPaymentParams: gasParams(data, usdc(1), USDT_ADDRESS),
-        conversionGasPaymentParams: gasParams(data, usdc(1), USDT_ADDRESS),
+        orderExpressParams: orderParams(data, usdc(1), USDT_ADDRESS),
+        conversionExpressParams: orderParams(data, usdc(1), USDT_ADDRESS),
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(100),
         isGmxAccount: false,
+        executionFeeSavedByConversion: 0n,
       })
     ).toBe(false);
   });
@@ -141,11 +270,12 @@ describe("getIsOrderStepGasCovered", () => {
       getIsOrderStepGasCovered({
         chainId: ARBITRUM,
         tokensData: tokensData({ usdc: 100 }),
-        orderGasPaymentParams: undefined,
-        conversionGasPaymentParams: undefined,
+        orderExpressParams: undefined,
+        conversionExpressParams: undefined,
         payTokenAddress: USDC_ADDRESS,
         payAmount: usdc(100),
         isGmxAccount: false,
+        executionFeeSavedByConversion: 0n,
       })
     ).toBe(true);
   });

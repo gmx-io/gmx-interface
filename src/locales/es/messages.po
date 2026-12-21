@@ -1792,6 +1792,10 @@ msgstr "Cantidad de {0}"
 msgid "Price impact and fees from your trade."
 msgstr ""
 
+#: src/components/Claims/Claims.tsx
+msgid "Automatically claimed funding fees in the short token, including markets outside this history."
+msgstr "Comisiones de financiación reclamadas automáticamente en el token de posiciones cortas, incluidos los mercados que no aparecen en este historial."
+
 #: src/pages/AccountEvents/AccountEvents.tsx
 #: src/pages/ParseTransaction/ParseTransaction.tsx
 msgid "Error:"
@@ -6768,6 +6772,10 @@ msgstr "Crear Stop-Loss"
 msgid "Direction"
 msgstr "Dirección"
 
+#: src/components/Claims/Claims.tsx
+msgid "Positive funding fees are automatically claimed when you change your position size or adjust collateral."
+msgstr "Las comisiones de financiación positivas se reclaman automáticamente cuando cambias el tamaño de la posición o ajustas la garantía."
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Base borrowing factor long"
 msgstr "Factor base de préstamo para largos"
@@ -8490,6 +8498,10 @@ msgstr "No puede ejecutarse: el pool {poolName} está cerrado a nuevo tamaño. C
 msgid "Toros"
 msgstr "Toros"
 
+#: src/components/Claims/Claims.tsx
+msgid "Auto Claimed"
+msgstr "Reclamado automáticamente"
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Select market"
 msgstr "Seleccionar mercado"
@@ -8987,6 +8999,10 @@ msgstr "Seleccionar posiciones"
 #: landing/src/pages/Home/SolanaRedirectModal/SolanaRedirectModal.tsx
 msgid "GMX on Solana (GMTrade) is served from a separate domain"
 msgstr "GMX en Solana (GMTrade) se ofrece desde un dominio independiente"
+
+#: src/domain/synthetics/trade/utils/validation.ts
+msgid "Insufficient {gasTokenSymbol} or {nativeTokenSymbol} in wallet"
+msgstr "{gasTokenSymbol} o {nativeTokenSymbol} insuficiente en el monedero"
 
 #: src/components/OneClickSessions/OneClickSessions.tsx
 msgid "Active, no expiry, unlimited actions"
@@ -10662,6 +10678,7 @@ msgstr "La retirada requiere una firma que este monedero no puede proporcionar, 
 msgid "Join {0} users earning real yield"
 msgstr "Únase a {0} usuarios que obtienen rendimiento real"
 
+#: src/components/Claims/ClaimsHistory.tsx
 #: src/components/Claims/filters/ActionFilter.tsx
 #: src/components/TradeHistory/filters/ActionFilter.tsx
 msgid "Action"
@@ -10736,6 +10753,10 @@ msgstr "Recibido en el monedero antes del cierre"
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 msgid "View results in Swap"
 msgstr "Ver resultados en Swap"
+
+#: src/components/Claims/ClaimHistoryRow/ClaimCollateralHistoryRow.tsx
+msgid "Auto claimed funding fees"
+msgstr "Comisiones de financiación reclamadas automáticamente"
 
 #: landing/src/pages/Home/HeroSection/Features.tsx
 msgid "Guaranteed liquidity"
@@ -12806,6 +12827,10 @@ msgstr "30D"
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "Show positions on chart"
 msgstr "Mostrar posiciones en el gráfico"
+
+#: src/components/Claims/ClaimsHistory.tsx
+msgid "Unable to load claims history."
+msgstr "No se pudo cargar el historial de reclamaciones."
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "Best return after fees, or instant when Paxos saves less than {minSaving}"
@@ -15232,6 +15257,10 @@ msgstr "Factor de uso óptimo largo"
 msgid "Guess how many days you showed up to trade in {year}?"
 msgstr "¿Adivinas cuántos días operaste en {year}?"
 
+#: src/components/Errors/gasErrors.tsx
+msgid "Not enough {gasTokenSymbol} or {nativeTokenSymbol} in your wallet to pay the network fee. <0>Swap</0> or <1>bridge</1> {gasTokenSymbol} or {nativeTokenSymbol}."
+msgstr "No hay suficiente {gasTokenSymbol} o {nativeTokenSymbol} en su monedero para pagar la comisión de red. <0>Intercambie</0> o <1>transfiera por puente</1> {gasTokenSymbol} o {nativeTokenSymbol}."
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "I trade like a seasoned pro"
 msgstr "Opero como un profesional experimentado"
@@ -15416,6 +15445,7 @@ msgstr "TRADERS REFERIDOS"
 msgid "Arrives"
 msgstr "Llega"
 
+#: src/components/Claims/Claims.tsx
 #: src/components/Claims/SettleAccruedCard.tsx
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Accrued"

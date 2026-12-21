@@ -4,7 +4,7 @@ import { useLingui } from "@lingui/react";
 import cx from "classnames";
 import React, { useCallback, useMemo } from "react";
 
-import { getExplorerUrl } from "config/chains";
+import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { ClaimCollateralAction, ClaimType } from "domain/synthetics/claimHistory";
@@ -28,6 +28,7 @@ import {
 
 export type ClaimCollateralHistoryRowProps = {
   claimAction: ClaimCollateralAction;
+  isSolana?: boolean;
 };
 
 export const claimCollateralEventTitles: Record<ClaimCollateralAction["eventName"], MessageDescriptor> = {
@@ -38,9 +39,8 @@ export const claimCollateralEventTitles: Record<ClaimCollateralAction["eventName
 export function ClaimCollateralHistoryRow(p: ClaimCollateralHistoryRowProps) {
   const { _ } = useLingui();
   const chainId = useSelector(selectChainId);
-  const { claimAction } = p;
-
-  const eventTitle = useMemo(() => _(claimCollateralEventTitles[claimAction.eventName]), [_, claimAction.eventName]);
+  const { claimAction, isSolana } = p;
+  const eventTitle = _(isSolana ? msg`Auto claimed funding fees` : claimCollateralEventTitles[claimAction.eventName]);
 
   const marketNamesJoined = useMemo(() => {
     return (
@@ -81,12 +81,14 @@ export function ClaimCollateralHistoryRow(p: ClaimCollateralHistoryRowProps) {
       <TableTd>
         <div className="flex">
           <div className="ClaimHistoryRow-action-handle font-medium">{eventTitle}</div>
-          <ExternalLink
-            className="ClaimHistoryRow-external-link ml-5"
-            href={`${getExplorerUrl(chainId)}tx/${claimAction.transactionHash}`}
-          >
-            <NewLink20ReactComponent />
-          </ExternalLink>
+          {claimAction.transactionHash && (
+            <ExternalLink
+              className="ClaimHistoryRow-external-link ml-5"
+              href={`${getExplorerUrl(isSolana ? SOLANA_NETWORK_ID : chainId)}tx/${claimAction.transactionHash}`}
+            >
+              <NewLink20ReactComponent />
+            </ExternalLink>
+          )}
         </div>
         <StandardTooltip
           handle={<span className="ClaimHistoryRow-time muted">{formattedTimestamp}</span>}

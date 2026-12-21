@@ -921,7 +921,10 @@ export function OrderEditor(p: Props) {
       } else {
         const positionOrder = p.order as PositionOrderInfo;
 
-        if (!isTriggerDecrease) {
+        if (
+          !isTriggerDecrease &&
+          (!isLimitIncreaseOrderType(positionOrder.orderType) || positionOrder.marketInfo.tradeMath !== "gmsol")
+        ) {
           setSizeInputValue(formatAmountFree(positionOrder.sizeDeltaUsd ?? 0n, USD_DECIMALS));
         }
         if (triggerPriceInputValue === "") {
