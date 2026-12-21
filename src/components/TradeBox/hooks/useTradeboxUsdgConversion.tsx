@@ -256,6 +256,7 @@ export function useTradeboxUsdgConversion({
     isMultichainSubmitDisabled,
   } = useExpressOrdersParams({
     label: "USDG conversion",
+    maxPayTokenAddress,
     nextStepGasPaymentParams: isConvertFirst ? orderStepGasPaymentParams : undefined,
     orderParams: batchParams,
     isGmxAccount: isFromTokenGmxAccount,

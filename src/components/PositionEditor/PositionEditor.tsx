@@ -1,6 +1,6 @@
 import { t, Trans } from "@lingui/macro";
 import pickBy from "lodash/pickBy";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory } from "react-router-dom";
 import { useKey, useLatest } from "react-use";
 import { Address } from "viem";
@@ -292,7 +292,13 @@ export function PositionEditor() {
   });
 
   const { formId, isActiveForm } = useActiveForm();
-  const submitButtonState = usePositionEditorButtonState(operation, isActiveForm);
+  const maxDepositKey = `${editingPositionKey}:${isCollateralTokenFromGmxAccount}:${collateralToken?.address}`;
+  const [maxDepositInput, setMaxDepositInput] = useState<{ key: string; value: string }>();
+  const maxPayTokenAddress =
+    isDeposit && maxDepositInput?.key === maxDepositKey && maxDepositInput.value === collateralInputValue
+      ? collateralToken?.address
+      : undefined;
+  const submitButtonState = usePositionEditorButtonState(operation, isActiveForm, maxPayTokenAddress);
   const { nativeDepositReserve } = submitButtonState;
   const gasPaymentToken = submitButtonState.expressParams?.gasPaymentParams.gasPaymentToken;
 
@@ -395,7 +401,9 @@ export function PositionEditor() {
       if (maxAvailableAmount === undefined || maxAvailableAmount === 0n) return;
 
       const decimals = isDeposit ? collateralToken?.decimals : position?.collateralToken?.decimals;
-      setCollateralInputValue(formatAmountFree((maxAvailableAmount * BigInt(percentage)) / 100n, decimals || 0));
+      const value = formatAmountFree((maxAvailableAmount * BigInt(percentage)) / 100n, decimals || 0);
+      setCollateralInputValue(value);
+      setMaxDepositInput(isDeposit && percentage === 100 ? { key: maxDepositKey, value } : undefined);
     },
     [
       maxAvailableAmount,
@@ -403,6 +411,7 @@ export function PositionEditor() {
       collateralToken?.decimals,
       position?.collateralToken?.decimals,
       setCollateralInputValue,
+      maxDepositKey,
     ]
   );
 

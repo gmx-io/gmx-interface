@@ -115,6 +115,7 @@ const kyberSwap2000 = makeBatch(2000, "kyberSwap");
 const pool500 = makeBatch(500, "pool");
 
 const executionGasLimit = 3_000_000n;
+const KEEP_GAS_WETH = 6_666_666_666_666_666n;
 const cappedGasLimits = { ...MOCK_GAS_LIMITS, maxRelayFeeSwapUsd: expandDecimals(100, USD_DECIMALS) };
 const createBatch = (gasPrice: bigint) => makeBatch(500, "usdc", (gasPrice + 30_000_000n) * executionGasLimit);
 
@@ -231,8 +232,8 @@ describe("Express gas price spikes TRD-319", () => {
   );
 
   it.each([
-    { balance: 330_000_000_000_000n },
-    { allowance: 330_000_000_000_000n },
+    { balance: KEEP_GAS_WETH + 200_000_000_000_000n },
+    { allowance: KEEP_GAS_WETH + 200_000_000_000_000n },
     { balance: 200_000_000_000_000n, allowance: 0n, isGmxAccount: true },
   ])("retains Express within the spending limit %o", async (options) => {
     const params = (await estimate(createBatch(28_000_000n), options))!;
@@ -271,17 +272,6 @@ describe("Express gas price spikes TRD-319", () => {
     );
   });
 
-  it("leaves wallet WETH for a follow-up order", async () => {
-    const balance = 330_000_000_000_000n;
-    const params = (await estimate(createBatch(28_000_000n), { balance }))!;
-    const next = (await estimate(createBatch(36_400_000n), {
-      balance: balance - params.gasPaymentParams.gasPaymentTokenAmount,
-      gasPrice: 36_400_000n,
-    }))!;
-    expect(next.gasPaymentValidations.isValid).toBe(true);
-    expect(balance - params.gasPaymentParams.gasPaymentTokenAmount).toBeGreaterThanOrEqual(200_400_200_000_000n);
-  });
-
   it.each([{ balance: 154_154_000_000_000n }, { balance: 200_000_000_000_000n }, { allowance: 200_000_000_000_000n }])(
     "keeps the original fee when the reserve leaves no room for extra gas %o",
     async (options) => {
@@ -304,26 +294,91 @@ describe("Express gas price spikes TRD-319", () => {
   });
 
   it.each([
-    { gasPrice: 50_000_000n, balance: 102_500_000n },
-    { gasPrice: 50_000_000n, balance: 103_000_000n },
-    { gasPrice: 20_000_000n, balance: 101_100_000n },
+    { payer: "wallet USDC", token: USDC, isGmxAccount: false },
+    { payer: "GMX Account USDC", token: USDC, isGmxAccount: true },
+    { payer: "wallet WETH", token: WETH, isGmxAccount: false },
   ])(
-    "keeps enough gas token for a following order after paying by a swapped token (%s)",
-    async ({ gasPrice, balance }) => {
-      const batch = makeBatch(100, "usdc", (gasPrice + 30_000_000n) * executionGasLimit);
-      const options = { gasPrice, token: USDC, balance };
-      const noBuffer = (await estimate(batch, {
-        ...options,
-        gasLimits: { ...cappedGasLimits, maxRelayFeeSwapUsd: 0n },
-      }))!;
-      const buffered = (await estimate(batch, { ...options, gasLimits: cappedGasLimits }))!;
-      const reserve = applyMinimalBuffer(applyMinimalBuffer(noBuffer.gasPaymentParams.gasPaymentTokenAmount));
+    "keeps open, stop loss, take profit and close on Express wherever the release fee fits ($payer)",
+    async ({ token, isGmxAccount }) => {
+      const gasPrice = 50_000_000n;
+      const executionFee = (gasPrice + 30_000_000n) * executionGasLimit;
+      const steps = [makeBatch(100, "usdc", executionFee), ...Array(3).fill(makeBatch(100, "usdc", executionFee, 0n))];
+      const options = { gasPrice, token, gasLimits: cappedGasLimits, isGmxAccount };
+      const usdToToken = (cents: bigint) =>
+        (cents * 10n ** BigInt(token.decimals)) / (token === WETH ? 300_000n : 100n);
+      const collateral = token === USDC ? 100_000_000n : 0n;
+      let buffered = 0;
 
-      expect(buffered.gasPaymentValidations.isValid).toBe(true);
-      expect(buffered.spikeBufferGasPrice).toBeGreaterThan(0n);
+      for (let spareCents = 50n; spareCents <= 6000n; spareCents += 50n) {
+        let release = collateral + usdToToken(spareCents);
+        let branch = release;
+        let releasePasses = true;
+        let branchPasses = true;
+        for (const batch of steps) {
+          const { gasPaymentParams, gasPaymentValidations, spikeBufferGasPrice } = (await estimate(batch, {
+            ...options,
+            balance: branch,
+          }))!;
+          const spent = gasPaymentParams.gasPaymentTokenAsCollateralAmount;
+          const releaseFee = getGasPaymentTokenAmountWithoutSpikeBuffer(gasPaymentParams);
+          releasePasses = releasePasses && release >= spent + applyMinimalBuffer(releaseFee);
+          release -= spent + releaseFee;
+          branchPasses = branchPasses && gasPaymentValidations.isValid;
+          branch -= spent + gasPaymentParams.gasPaymentTokenAmount;
+          if ((spikeBufferGasPrice ?? 0n) > 0n) buffered++;
+        }
+        expect(releasePasses && !branchPasses, `spare ${spareCents} cents`).toBe(false);
+      }
+
+      expect(buffered).toBeGreaterThan(0);
+    }
+  );
+
+  it.each([false, true])(
+    "spends only gas token above the Keep gas reserve unless Max is used (GMX Account %s)",
+    async (isGmxAccount) => {
+      const gasPrice = 50_000_000n;
+      const balance = 200_000_000n;
+      const options = { gasPrice, token: USDC, gasLimits: cappedGasLimits, isGmxAccount, balance };
+      const batch = (amount?: bigint) => makeBatch(100, "usdc", (gasPrice + 30_000_000n) * executionGasLimit, amount);
+      const { gasPaymentParams } = (await estimate(batch(), options))!;
+      const fullFee = getGasPaymentTokenAmountForMax(gasPaymentParams);
+      const { keepGasAmount, maxAvailableAmount, reserveAmount } = getMaxAvailableTokenAmount({
+        chainId: ARBITRUM,
+        fromTokenAddress: USDC.address,
+        fromTokenBalance: balance,
+        feeToken: gasPaymentParams.gasPaymentToken,
+        feeTokenAmount: fullFee,
+        fallbackFeeTokenAmount: undefined,
+        reserveToken: gasPaymentParams.gasPaymentToken,
+      });
+
+      const afterKeepGas = (await estimate(batch(keepGasAmount), options))!;
+      expect(afterKeepGas.gasPaymentParams.gasPaymentTokenAmount).toBe(fullFee);
+
+      for (let amount = keepGasAmount!; amount <= maxAvailableAmount; amount += 1_000_000n) {
+        const params = (await estimate(batch(amount), options))!;
+        const fee = params.gasPaymentParams.gasPaymentTokenAmount;
+        expect(
+          fee === getGasPaymentTokenAmountWithoutSpikeBuffer(params.gasPaymentParams) ||
+            balance - amount - fee >= reserveAmount!
+        ).toBe(true);
+      }
+
+      const afterMax = (await estimate(batch(maxAvailableAmount), {
+        ...options,
+        reservedGasPaymentTokenAmount: getNextStepGasPaymentReserve({
+          feeTokenAddress: USDC.address,
+          maxPayTokenAddress: USDC.address,
+        }),
+      }))!;
+      expect(afterMax.gasPaymentParams.gasPaymentTokenAmount).toBe(fullFee);
       expect(
-        balance - expandDecimals(100, USDC.decimals) - buffered.gasPaymentParams.gasPaymentTokenAmount
-      ).toBeGreaterThanOrEqual(reserve);
+        getNextStepGasPaymentReserve({
+          feeTokenAddress: USDC.address,
+          nextStepGasPaymentParams: gasPaymentParams,
+        })
+      ).toBeUndefined();
     }
   );
 

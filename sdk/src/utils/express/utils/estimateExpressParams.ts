@@ -3,6 +3,7 @@ import { size } from "viem";
 import type { ContractsChainId } from "configs/chains";
 import { EXPRESS_EXTRA_EXECUTION_FEE_BUFFER_BPS } from "configs/express";
 import { BASIS_POINTS_DIVISOR_BIGINT } from "configs/factors";
+import { getResidualGasReserveUsd } from "configs/fees";
 import { NATIVE_TOKEN_ADDRESS } from "configs/tokens";
 import { bigMath } from "utils/bigmath";
 import { type ErrorLike, extendError, isIgnoredEstimateGasError } from "utils/errors";
@@ -17,6 +18,7 @@ import { noopMetrics } from "utils/metrics";
 import { applyFactor } from "utils/numbers";
 import type { IRpc, StateOverrideEntry } from "utils/rpc";
 import { nowInSeconds } from "utils/time";
+import { convertToTokenAmount, convertToUsd } from "utils/tokens";
 import type { SignedTokenPermit, TokenData, TokensAllowanceData } from "utils/tokens/types";
 
 import {
@@ -379,30 +381,31 @@ export async function estimateExpressParams({
         return params && params.gasPaymentParams.gasPaymentTokenAmount <= limit ? { params, extra: scaled } : undefined;
       };
 
+      const forMax = quote(swapLimit);
+      const maxAmount = forMax?.params.gasPaymentParams.gasPaymentTokenAmount;
       const balance = (isGmxAccount ? gasPaymentToken.gmxAccountBalance : gasPaymentToken.walletBalance) ?? 0n;
       const spendable =
         isGmxAccount || gasPaymentToken.address === NATIVE_TOKEN_ADDRESS
           ? balance
           : bigMath.min(balance, getApprovedAmount(gasPaymentAllowanceData, gasPaymentToken.address, tokenPermits));
       const remaining = bigMath.max(0n, spendable - gasPaymentTokenAsCollateralAmount);
-      const needsSwap = gasPaymentToken.address !== relayerFeeToken.address;
-      const reserveForNextOrder = transactionParams.hasSizeIncrease ?? needsSwap;
+      const isRefundedInGasPaymentToken = isGmxAccount && gasPaymentToken.address === relayerFeeToken.address;
       const reservedGasPaymentTokenAmount =
         transactionParams.reservedGasPaymentTokenAmount ??
-        (reserveForNextOrder && (!isGmxAccount || needsSwap)
-          ? bigMath.mulDiv(
-              bigMath.mulDiv(gasPaymentTokenAmount, GAS_PAYMENT_FACTOR_BPS, BASIS_POINTS_DIVISOR_BIGINT, true),
-              GAS_PAYMENT_FACTOR_BPS,
-              BASIS_POINTS_DIVISOR_BIGINT,
-              true
-            )
-          : 0n);
+        (isRefundedInGasPaymentToken || maxAmount === undefined
+          ? 0n
+          : convertToTokenAmount(
+              getResidualGasReserveUsd(
+                chainId,
+                convertToUsd(maxAmount, gasPaymentToken.decimals, gasPaymentToken.prices.maxPrice) ?? 0n
+              ),
+              gasPaymentToken.decimals,
+              gasPaymentToken.prices.minPrice
+            ) ?? remaining);
       const paymentLimit = bigMath.min(
         bigMath.mulDiv(remaining + 1n, BASIS_POINTS_DIVISOR_BIGINT, GAS_PAYMENT_FACTOR_BPS, true) - 1n,
         remaining - reservedGasPaymentTokenAmount
       );
-      const forMax = quote(swapLimit);
-      const maxAmount = forMax?.params.gasPaymentParams.gasPaymentTokenAmount;
       const limited = maxAmount !== undefined && maxAmount > paymentLimit;
       const buffered = limited ? quote(paymentLimit) : forMax;
       if (buffered) {

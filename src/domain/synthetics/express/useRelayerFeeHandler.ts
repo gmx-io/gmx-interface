@@ -156,10 +156,12 @@ export function getNextStepGasPaymentReserve({
   nextStepGasPaymentParams?: GasPaymentParams;
   maxPayTokenAddress?: string;
 }) {
-  if (nextStepGasPaymentParams && nextStepGasPaymentParams.gasPaymentTokenAddress === feeTokenAddress) {
-    return applyMinimalBuffer(getGasPaymentTokenAmountForMax(nextStepGasPaymentParams));
+  if (maxPayTokenAddress === undefined || maxPayTokenAddress !== feeTokenAddress) {
+    return undefined;
   }
-  return maxPayTokenAddress !== undefined && maxPayTokenAddress === feeTokenAddress ? 0n : undefined;
+  return nextStepGasPaymentParams?.gasPaymentTokenAddress === feeTokenAddress
+    ? applyMinimalBuffer(getGasPaymentTokenAmountForMax(nextStepGasPaymentParams))
+    : 0n;
 }
 
 export function useExpressOrdersParams({

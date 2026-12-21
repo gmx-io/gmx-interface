@@ -15,7 +15,6 @@ import {
   RawRelayParamsPayload,
   RelayParamsPayload,
 } from "domain/synthetics/express";
-import { getIsSizeIncreaseBatch } from "domain/synthetics/orders/getIsSizeIncreaseBatch";
 import type { Subaccount } from "domain/synthetics/subaccount";
 import { getSubaccountValidations } from "domain/synthetics/subaccount/utils";
 import { TokenData, TokensData } from "domain/tokens";
@@ -213,7 +212,6 @@ function getBatchExpressEstimatorParams({
     executionFeeAmount: executionFeeAmount.feeTokenAmount,
     executionGasLimit: executionFeeAmount.gasLimit,
     hasCreateOrders: batchParams.createOrderParams.length > 0,
-    hasSizeIncrease: getIsSizeIncreaseBatch(batchParams),
     transactionPayloadGasLimit,
     transactionExternalCalls,
     subaccountActions,

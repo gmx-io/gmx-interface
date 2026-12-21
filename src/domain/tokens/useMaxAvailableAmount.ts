@@ -12,7 +12,7 @@ import { TokenData, convertToTokenAmount, convertToUsd } from "domain/synthetics
 import { useChainId } from "lib/chains";
 import { adjustForDecimals, formatAmountFree, formatBalanceAmount } from "lib/numbers";
 import { ContractsChainId, SourceChainId } from "sdk/configs/chains";
-import { getResidualGasUsd, RESIDUAL_GAS_AMOUNT_MULTIPLIER } from "sdk/configs/fees";
+import { getResidualGasReserveUsd } from "sdk/configs/fees";
 import { bigMath } from "sdk/utils/bigmath";
 
 import { getLowGasPaymentTokenBalanceWarning } from "components/Errors/LowGasPaymentTokenBalanceWarning";
@@ -119,8 +119,7 @@ export function getMaxAvailableTokenAmount({
     feeToken !== undefined && effectiveFee !== undefined
       ? convertToUsd(effectiveFee, feeToken.decimals, feeToken.prices.maxPrice)!
       : 0n;
-  const { min, max } = getResidualGasUsd(chainId);
-  const reserveUsd = bigMath.clamp(feeUsd * RESIDUAL_GAS_AMOUNT_MULTIPLIER, min, max);
+  const reserveUsd = getResidualGasReserveUsd(chainId, feeUsd);
 
   const reserveEligible = reserveToken !== undefined && reserveToken.address === fromTokenAddress;
   const reserveAmount = reserveEligible
