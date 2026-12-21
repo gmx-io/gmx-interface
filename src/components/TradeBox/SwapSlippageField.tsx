@@ -9,7 +9,9 @@ import {
   selectTradeboxAllowedSlippage,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useChainId } from "lib/chains";
 import { formatPercentage } from "lib/numbers";
+import { usePrevious } from "lib/usePrevious";
 
 import { MAX_PERCENTAGE_INPUT_VALUE, NUMBER_WITH_TWO_DECIMALS } from "components/PercentageInput/PercentageInput";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
@@ -20,6 +22,7 @@ import { useTradeboxChanges } from "./hooks/useTradeboxChanges";
 const SLIPPAGE_OPTIONS = [30, 50, 100, 150]; // basis points
 
 export function SwapSlippageField({ disabled }: { disabled?: boolean }) {
+  const { networkId } = useChainId();
   const { savedAllowedSlippage } = useSettings();
   const allowedSlippage = useSelector(selectTradeboxAllowedSlippage);
   const setAllowedSlippage = useSelector(selectSetTradeboxAllowedSlippage);
@@ -33,13 +36,28 @@ export function SwapSlippageField({ disabled }: { disabled?: boolean }) {
     return SLIPPAGE_OPTIONS.includes(allowedSlippage);
   }, [allowedSlippage]);
 
+  const prevSavedAllowedSlippage = usePrevious(savedAllowedSlippage);
+  const prevNetworkId = usePrevious(networkId);
+
   useEffect(() => {
-    if (tradeboxChanges.direction || tradeboxChanges.toTokenAddress) {
+    const isSavedSlippageChanged =
+      prevSavedAllowedSlippage !== undefined && prevSavedAllowedSlippage !== savedAllowedSlippage;
+    // useTradeboxState resets the order slippage on a network switch, so the custom input must follow.
+    const isNetworkChanged = prevNetworkId !== undefined && prevNetworkId !== networkId;
+    if (tradeboxChanges.direction || tradeboxChanges.toTokenAddress || isSavedSlippageChanged || isNetworkChanged) {
       setAllowedSlippage(savedAllowedSlippage);
       setIsCustom(false);
       setCustomValue("");
     }
-  }, [tradeboxChanges.direction, tradeboxChanges.toTokenAddress, savedAllowedSlippage, setAllowedSlippage]);
+  }, [
+    networkId,
+    prevNetworkId,
+    prevSavedAllowedSlippage,
+    tradeboxChanges.direction,
+    tradeboxChanges.toTokenAddress,
+    savedAllowedSlippage,
+    setAllowedSlippage,
+  ]);
 
   useEffect(() => {
     if (!isPresetValue && allowedSlippage > 0) {

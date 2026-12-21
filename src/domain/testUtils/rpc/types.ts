@@ -12,7 +12,7 @@ export type RpcResponder = {
 
 export type MockHttpResponse = { status?: number; body: string };
 
-/** Serves plain REST calls (oracle keeper, subsquid, LayerZero Scan). Undefined = not handled. */
+/** Serves plain REST calls (oracle keeper, indexer, LayerZero Scan). Undefined = not handled. */
 export type HttpResponder = (url: URL, request: HttpRequestInfo) => Promise<MockHttpResponse | undefined>;
 
 export type HttpRequestInfo = { method: string; body: string | undefined };

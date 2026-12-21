@@ -28,9 +28,10 @@ const getTradeTypeLabel = (tradeMode: TradeMode, tradePlace: TradePlace) => {
 interface Props {
   tradeType: TradeType;
   tradePlace: TradePlace;
+  isTwapAvailable?: boolean;
 }
 
-export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Props) {
+export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType, isTwapAvailable = true }: Props) {
   const isTradeBox = tradePlace === "tradebox";
   const typeString = isTradeBox ? "" : t`Close`;
   const contentByTradeType: Record<TradeType, ReactNode> = {
@@ -44,7 +45,8 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
             <Trans>
               {getTradeTypeLabel(TradeMode.Limit, tradePlace)} a long position when the price is below the trigger
               price.
-            </Trans>
+            </Trans>{" "}
+            <Trans>Newly created limit orders may not execute immediately.</Trans>
           </TooltipTitledText>
         ) : null}
         {isTradeBox ? (
@@ -52,15 +54,18 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
             <Trans>
               {getTradeTypeLabel(TradeMode.StopMarket, tradePlace)} a long position when the price is above the trigger
               price.
+            </Trans>{" "}
+            <Trans>Newly created stop market orders may not execute immediately.</Trans>
+          </TooltipTitledText>
+        ) : null}
+        {isTwapAvailable ? (
+          <TooltipTitledText title={<Trans>{typeString} Long TWAP</Trans>}>
+            <Trans>
+              {getTradeTypeLabel(TradeMode.Twap, tradePlace)} a long position in evenly distributed parts over a
+              specified time.
             </Trans>
           </TooltipTitledText>
         ) : null}
-        <TooltipTitledText title={<Trans>{typeString} Long TWAP</Trans>}>
-          <Trans>
-            {getTradeTypeLabel(TradeMode.Twap, tradePlace)} a long position in evenly distributed parts over a specified
-            time.
-          </Trans>
-        </TooltipTitledText>
         <TooltipReadMore href="https://docs.gmx.io/docs/trading/order-types/" />
       </TooltipContent>
     ),
@@ -74,7 +79,8 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
             <Trans>
               {getTradeTypeLabel(TradeMode.Limit, tradePlace)} a short position when the price is above the trigger
               price.
-            </Trans>
+            </Trans>{" "}
+            <Trans>Newly created limit orders may not execute immediately.</Trans>
           </TooltipTitledText>
         ) : null}
         {isTradeBox ? (
@@ -82,15 +88,18 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
             <Trans>
               {getTradeTypeLabel(TradeMode.StopMarket, tradePlace)} a short position when the price is below the trigger
               price.
+            </Trans>{" "}
+            <Trans>Newly created stop market orders may not execute immediately.</Trans>
+          </TooltipTitledText>
+        ) : null}
+        {isTwapAvailable ? (
+          <TooltipTitledText title={<Trans>{typeString} Short TWAP</Trans>}>
+            <Trans>
+              {getTradeTypeLabel(TradeMode.Twap, tradePlace)} a short position in evenly distributed parts over a
+              specified time.
             </Trans>
           </TooltipTitledText>
         ) : null}
-        <TooltipTitledText title={<Trans>{typeString} Short TWAP</Trans>}>
-          <Trans>
-            {getTradeTypeLabel(TradeMode.Twap, tradePlace)} a short position in evenly distributed parts over a
-            specified time.
-          </Trans>
-        </TooltipTitledText>
         <TooltipReadMore href="https://docs.gmx.io/docs/trading/order-types/" />
       </TooltipContent>
     ),
@@ -102,9 +111,11 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType }: Pro
         <TooltipTitledText title={<Trans>Swap Limit</Trans>}>
           <Trans>Swap tokens when the trigger price is reached</Trans>
         </TooltipTitledText>
-        <TooltipTitledText title={<Trans>Swap TWAP</Trans>}>
-          <Trans>Swap tokens in evenly distributed parts over a specified time</Trans>
-        </TooltipTitledText>
+        {isTwapAvailable ? (
+          <TooltipTitledText title={<Trans>Swap TWAP</Trans>}>
+            <Trans>Swap tokens in evenly distributed parts over a specified time</Trans>
+          </TooltipTitledText>
+        ) : null}
       </TooltipContent>
     ),
   };

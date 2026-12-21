@@ -5,12 +5,14 @@ import type {
   OrderStatus,
   PendingExpressTxnParams,
   PendingOrderData,
+  PositionDecreaseEvent,
 } from "context/SyntheticsEvents/types";
 import { getPendingOrderKey } from "context/SyntheticsEvents/utils";
 import { StatusCode } from "sdk/utils/express";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 
 import { getFailedSubmissionTriggerOrders, getSubmissionTxnHash } from "../failedSubmissionTriggerOrders";
+import { getClosedPositionTwapParts } from "../getClosedPositionTwapParts";
 
 const ACCOUNT = "0xc5D70274c31b82f9240ee6288c2Df5e371A732F3";
 const SUBMISSION_TXN = "0xaaaa000000000000000000000000000000000000000000000000000000000001";
@@ -111,5 +113,50 @@ describe("getSubmissionTxnHash", () => {
         getSubmissionTxnHash({ pendingOrder, pendingExpressTxns, relayTaskStatuses, repricedTxnHashes })
       )
     ).toEqual(["0xwallet", "0xspedupagain", SUBMISSION_TXN, OTHER_TAB_TXN, undefined]);
+  });
+});
+
+describe("remaining TWAP parts after a market close", () => {
+  it("offers cancellation only after this close executes and leaves the position empty", () => {
+    const chainId = 42161;
+    const pendingOrder = {
+      ...pendingMarketIncrease(1000, SUBMISSION_TXN),
+      orderType: OrderType.MarketDecrease,
+      twapExitCleanup: { chainId, orderKeys: ["exit-1", "exit-2"] },
+    };
+    const close = orderStatus("close", OrderType.MarketDecrease);
+    const event = {
+      account: ACCOUNT,
+      orderKey: close.key,
+      marketAddress: pendingOrder.marketAddress,
+      collateralTokenAddress: pendingOrder.initialCollateralTokenAddress,
+      isLong: true,
+      sizeInUsd: 0n,
+      orderType: OrderType.MarketDecrease,
+    } as PositionDecreaseEvent;
+    const params = {
+      chainId,
+      pendingOrder,
+      submissionTxnHash: SUBMISSION_TXN,
+      orderStatuses: { close, "exit-1": orderStatus("exit-1", OrderType.LimitDecrease, { executedTxnHash: "0xe1" }) },
+    };
+
+    expect(getClosedPositionTwapParts({ ...params, positionDecreaseEvents: [] })).toBeUndefined();
+    expect(
+      getClosedPositionTwapParts({
+        ...params,
+        orderStatuses: { close: { ...close, cancelledTxnHash: "0xc1" } },
+        positionDecreaseEvents: [],
+      })
+    ).toBeUndefined();
+    expect(
+      getClosedPositionTwapParts({ ...params, positionDecreaseEvents: [{ ...event, sizeInUsd: 1n }] })
+    ).toBeUndefined();
+    expect(
+      getClosedPositionTwapParts({ ...params, submissionTxnHash: OTHER_TAB_TXN, positionDecreaseEvents: [event] })
+    ).toBeUndefined();
+    expect(
+      getClosedPositionTwapParts({ ...params, positionDecreaseEvents: [event] })?.orders.map(({ key }) => key)
+    ).toEqual(["exit-2"]);
   });
 });

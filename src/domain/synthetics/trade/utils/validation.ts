@@ -244,6 +244,10 @@ export function getSwapError(p: {
     return { buttonErrorMessage: t`Select a token` };
   }
 
+  if (fromToken.address === toToken.address) {
+    return { buttonErrorMessage: t`Select different tokens` };
+  }
+
   if (isFromTokenGmxAccount && (fromToken.isNative || toToken.isNative)) {
     const wrappedToken = getWrappedToken(p.chainId);
     const nativeToken = fromToken.isNative ? fromToken : toToken;
@@ -334,6 +338,7 @@ export function getIncreaseError(p: {
   indexToken: TokenData | undefined;
   initialCollateralToken: TokenData | undefined;
   initialCollateralAmount: bigint | undefined;
+  additionalCollateralBalance?: bigint;
   initialCollateralUsd: bigint | undefined;
   targetCollateralToken: TokenData | undefined;
   collateralUsd: bigint | undefined;
@@ -417,7 +422,7 @@ export function getIncreaseError(p: {
     return { buttonErrorMessage: t`Enter an amount` };
   }
 
-  if (initialCollateralAmount > (initialCollateralToken.balance ?? 0n)) {
+  if (initialCollateralAmount > (initialCollateralToken.balance ?? 0n) + (p.additionalCollateralBalance ?? 0n)) {
     return { buttonErrorMessage: t`Insufficient ${initialCollateralToken?.symbol} balance` };
   }
 

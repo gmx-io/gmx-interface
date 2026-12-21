@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ARBITRUM } from "config/chains";
 import type { ExpressTxnParams } from "domain/synthetics/express";
 import { TokenPermitsCheckError, type TokenPermitsCheckResult } from "domain/tokens/checkTokenPermits";
+import { TransactionCancelledError } from "lib/errors/transactionCancelledError";
 import type { WalletSigner } from "lib/wallets";
 import type { BatchOrderTxnParams } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
@@ -91,7 +92,12 @@ function mockCheck(result: Partial<TokenPermitsCheckResult>) {
   });
 }
 
-function send(expressParams: ExpressTxnParams, batchParams: BatchOrderTxnParams, callback = vi.fn()) {
+function send(
+  expressParams: ExpressTxnParams,
+  batchParams: BatchOrderTxnParams,
+  callback = vi.fn(),
+  validateSubmission?: () => void
+) {
   return sendBatchOrderTxn({
     chainId: ARBITRUM,
     signer: { address: OWNER } as WalletSigner,
@@ -101,6 +107,7 @@ function send(expressParams: ExpressTxnParams, batchParams: BatchOrderTxnParams,
     expressParams,
     simulationParams: undefined,
     callback,
+    validateSubmission,
   });
 }
 
@@ -144,6 +151,27 @@ describe("sendBatchOrderTxn pre-send permit check", () => {
     expect(mocks.sendExpressTransaction).not.toHaveBeenCalled();
     expect(callback).toHaveBeenCalledWith(expect.objectContaining({ event: "Error" }));
     expect(callback).not.toHaveBeenCalledWith(expect.objectContaining({ event: "Submitted" }));
+  });
+
+  it.each(["signature", "relay retry"])("does not relay after the wallet changes during %s", async (phase) => {
+    const entered = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    let active = true;
+    const held = async () => {
+      entered.resolve();
+      await resume.promise;
+      if (phase === "relay retry") throw new Error("temporary relay error");
+      return { callData: "0x", to: ROUTER, feeToken: WETH, feeAmount: 1n };
+    };
+    (phase === "signature" ? mocks.buildAndSign : mocks.sendExpressTransaction).mockImplementationOnce(held);
+    const sent = send(makeExpressParams([]), makeBatchParams(), undefined, () => {
+      if (!active) throw new TransactionCancelledError();
+    });
+    await entered.promise;
+    active = false;
+    resume.resolve();
+    await expect(sent).rejects.toThrow("Transaction cancelled");
+    expect(mocks.sendExpressTransaction).toHaveBeenCalledTimes(phase === "signature" ? 0 : 1);
   });
 
   it("drops a stale permit from the relay call when the allowance already covers the spend", async () => {
