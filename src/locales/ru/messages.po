@@ -842,7 +842,6 @@ msgstr "Комиссии Express оплачиваются токеном опл�
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
-#: src/domain/synthetics/orders/useSendCancelOrdersTxn.ts
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "Торговля через GMX Account приостановлена. Это временно, наша команда уже работает над этим."
 
@@ -916,6 +915,8 @@ msgid "~2–10 min, separate step"
 msgstr "~2–10 мин, отдельным шагом"
 
 #: src/components/ChartTokenSelector/ArbitrumRecommendation.tsx
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainButtons.tsx
 msgid "Switch to {0}"
 msgstr "Переключиться на {0}"
@@ -4899,8 +4900,6 @@ msgstr "Не удалось получить вознаграждения пар
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
-#: src/components/OrderEditor/OrderEditor.tsx
-#: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
@@ -14890,6 +14889,10 @@ msgstr "Избегайте ценовых фитилей благодаря пр
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 msgid "Stake esGMX"
 msgstr "Стейкать esGMX"
+
+#: src/domain/synthetics/orders/useSwitchToCancelText.ts
+msgid "Switch to {0} to cancel"
+msgstr "Переключитесь на {0}, чтобы отменить"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "GMX pool"

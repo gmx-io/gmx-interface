@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { zeroAddress } from "viem";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
+import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET, type NetworkId } from "config/chains";
 import { StateCtx } from "context/SyntheticsStateContext/utils";
 import type { GmsolOrderSubmission } from "domain/gmsol/transactions/GmsolOrderSubmitter";
 import {
@@ -38,6 +38,11 @@ const boundary = vi.hoisted(() => ({
   pending: undefined as OrderTxnSender["pendingSubmission"],
   callback: vi.fn(),
   report: vi.fn(),
+  switchNetwork: vi.fn(),
+}));
+vi.mock("lib/wallets", async (original) => ({
+  ...(await original<object>()),
+  switchNetwork: boundary.switchNetwork,
 }));
 vi.mock("domain/synthetics/orders/useOrderTxnSender", async (original) => ({
   ...(await original<object>()),
@@ -65,6 +70,9 @@ vi.mock("domain/synthetics/express/useRelayerFeeHandler", () => ({
 }));
 vi.mock("domain/synthetics/sidecarOrders/useSidecarEntries", () => ({ useSidecarEntries: () => [] }));
 vi.mock("components/TradeBox/ExpressTradingWarningCard", () => ({ ExpressTradingWarningCard: () => null }));
+vi.mock("components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice", () => ({
+  GmxAccountTradingPausedNotice: () => <div>paused notice</div>,
+}));
 vi.mock("components/Modal/Modal", () => ({
   default: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
@@ -194,12 +202,14 @@ function open({
   syncing,
   evmFee,
   ordersError,
+  isPausedOnSourceChain,
 }: {
   existing?: Existing;
   onlySl?: boolean;
   syncing?: boolean;
   evmFee?: "loading" | "ready";
   ordersError?: Error;
+  isPausedOnSourceChain?: boolean;
 } = {}) {
   const evm = evmFee !== undefined;
   const { position, tokensData } = solana;
@@ -223,6 +233,10 @@ function open({
   if (evmFee === "ready") {
     state.globals.gasLimits = MOCK_GAS_LIMITS;
     state.globals.gasPrice = MOCK_GAS_PRICE;
+  }
+  if (isPausedOnSourceChain) {
+    state.uiFlags = { isExpressAvailable: { enabled: false, createdAt: "", updatedAt: "" } };
+    state.globals.srcChainId = SOURCE_BASE_MAINNET;
   }
   state.globals.ordersInfo.isSyncing = syncing;
   state.globals.ordersInfo.isLoading = false;
@@ -620,6 +634,19 @@ describe("Add TP/SL submission", () => {
       origin: OrderTxnOrigin.Triggers,
       target: { positionKey: solana.position.key, orderKey: undefined },
     });
+    expect(boundary.send).not.toHaveBeenCalled();
+  });
+
+  it("offers a network switch instead of a GMX Account TP/SL from another network while trading is paused TRD-256", async () => {
+    boundary.switchNetwork.mockResolvedValue(undefined);
+    const { view } = open({ evmFee: "ready", isPausedOnSourceChain: true });
+    const button = view.getByRole("button", { name: "Switch to Arbitrum" });
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(view.container.textContent).toContain("paused notice");
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(boundary.switchNetwork).toHaveBeenCalledWith(ARBITRUM, true, { fallbackToAppSelectionOnError: true });
     expect(boundary.send).not.toHaveBeenCalled();
   });
 

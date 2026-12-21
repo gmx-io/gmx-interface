@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { useKey } from "react-use";
 
-import { isSolanaNetwork } from "config/chains";
+import { getChainName, isSolanaNetwork } from "config/chains";
 import { DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS, USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -27,7 +27,7 @@ import {
   usePositionEditorOpenAtPrice,
   usePositionEditorPosition,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
-import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import { selectIsSwitchToSettlementChainRequired } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectClosedMarkets,
   selectMarketsInfoData,
@@ -76,6 +76,7 @@ import {
   selectOrderEditorTriggerRatio,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { isBoundaryAcceptablePrice } from "domain/prices";
 import { useOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
@@ -537,7 +538,7 @@ export function OrderEditor(p: Props) {
   });
 
   const expressError = useMemo(() => getExpressError({ expressParams, tokensData }), [expressParams, tokensData]);
-  const isGmxAccountActionPaused = useSelector(selectIsGmxAccountTradingPaused) && isGmxAccount;
+  const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
 
   const networkFee = useMemo(() => {
     if (isMultichainSubmitDisabled) {
@@ -740,7 +741,13 @@ export function OrderEditor(p: Props) {
 
     if (buttonOverride) return { text: buttonOverride.text, disabled: buttonOverride.disabled, onClick: onSubmit };
     if (isSubmitting) return { text: t`Updating order...`, disabled: true };
-    if (isGmxAccountActionPaused) return { text: t`GMX Account trading paused`, disabled: true };
+    if (isSwitchToSettlementChainRequired) {
+      return {
+        text: t`Switch to ${getChainName(chainId)}`,
+        disabled: false,
+        onClick: () => switchToSettlementChain(chainId, "orderEditor.switchToSettlementChain"),
+      };
+    }
 
     const readiness = takeValidationResult(
       getCommonError({ chainId: networkId, isConnected: sender.isWalletReady, hasOutdatedUi }),
@@ -865,7 +872,8 @@ export function OrderEditor(p: Props) {
     isExpressLoading,
     isMultichainSubmitDisabled,
     isGmxAccount,
-    isGmxAccountActionPaused,
+    isSwitchToSettlementChainRequired,
+    chainId,
     orderBatch,
     isSubmitting,
   ]);
@@ -1321,7 +1329,7 @@ export function OrderEditor(p: Props) {
             </AlertInfoCard>
           )}
 
-          {isGmxAccountActionPaused && <GmxAccountTradingPausedNotice onBeforeNavigation={p.onClose} />}
+          {isSwitchToSettlementChainRequired && <GmxAccountTradingPausedNotice onBeforeNavigation={p.onClose} />}
 
           {expressError.bannerErrorName && (
             <AlertInfoCard type="error" hideClose>

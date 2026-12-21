@@ -842,7 +842,6 @@ msgstr "Les frais Express sont payés avec le jeton de paiement du Gas de votre 
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
-#: src/domain/synthetics/orders/useSendCancelOrdersTxn.ts
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "Le trading avec GMX Account est en pause. C'est temporaire et notre équipe y travaille."
 
@@ -916,6 +915,8 @@ msgid "~2–10 min, separate step"
 msgstr "~2–10 min, étape séparée"
 
 #: src/components/ChartTokenSelector/ArbitrumRecommendation.tsx
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainButtons.tsx
 msgid "Switch to {0}"
 msgstr "Passer à {0}"
@@ -4899,8 +4900,6 @@ msgstr "Échec de la réclamation des récompenses d'affiliation"
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
-#: src/components/OrderEditor/OrderEditor.tsx
-#: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
@@ -14890,6 +14889,10 @@ msgstr "Évitez les mèches de prix grâce à des flux de prix Chainlink transpa
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 msgid "Stake esGMX"
 msgstr "Staker des esGMX"
+
+#: src/domain/synthetics/orders/useSwitchToCancelText.ts
+msgid "Switch to {0} to cancel"
+msgstr "Passer à {0} pour annuler"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "GMX pool"

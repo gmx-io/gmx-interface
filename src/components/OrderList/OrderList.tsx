@@ -30,6 +30,7 @@ import {
 import { OrderTypeFilterValue } from "domain/synthetics/orders/ordersFilters";
 import { filterOrdersByUiFilters } from "domain/synthetics/orders/useOrders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useBreakpoints } from "lib/useBreakpoints";
@@ -81,6 +82,7 @@ export function OrderList({
   const positionsData = usePositionsInfoData();
   const isLoading = useIsOrdersLoading();
   const ordersInfoError = useSelector(selectOrdersInfoError);
+  const switchToCancelText = useSwitchToCancelText();
   const hasCachedOrders = Object.keys(useSelector(selectOrdersInfoData) ?? {}).length > 0;
 
   const { isTablet: isContainerSmall } = useBreakpoints();
@@ -206,7 +208,9 @@ export function OrderList({
             )}
             {isContainerSmall && selectedOrdersKeys && selectedOrdersKeys.length > 0 && (
               <Button variant="secondary" onClick={onCancelSelectedOrders}>
-                <Plural value={selectedOrdersKeys.length} one="Cancel order" other="Cancel # orders" />
+                {switchToCancelText ?? (
+                  <Plural value={selectedOrdersKeys.length} one="Cancel order" other="Cancel # orders" />
+                )}
               </Button>
             )}
           </div>

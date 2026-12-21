@@ -2,6 +2,7 @@ import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import { type FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
+import { getChainName } from "config/chains";
 import { BASIS_POINTS_DIVISOR_BIGINT, USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { isSettlementChain } from "config/multichain";
@@ -17,6 +18,7 @@ import {
 import {
   selectIsExpressTransactionAvailable,
   selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
@@ -36,6 +38,7 @@ import {
   selectIsSetAcceptablePriceImpactEnabled,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { getIsGmxAccountPosition, getIsPositionActionGmxAccount } from "domain/synthetics/express/feeBalance";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
@@ -825,7 +828,7 @@ export function AddTPSLModal({
   const isGmxAccountPosition = isPositionBalanceLoading ? undefined : getIsGmxAccountPosition(position.lastSrcChainId);
   const isExpressAvailable = useSelector(selectIsExpressTransactionAvailable);
   const isGmxAccountExpressUnavailable = isGmxAccount && !isExpressAvailable;
-  const isGmxAccountActionPaused = isGmxAccount && isGmxAccountTradingPaused;
+  const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
 
   const triggerBatch = useMemo(() => {
     if (
@@ -1032,6 +1035,12 @@ export function AddTPSLModal({
 
   const submitButtonState = useMemo(() => {
     if (buttonOverride) return buttonOverride;
+    if (isSwitchToSettlementChainRequired) {
+      return {
+        text: t`Switch to ${getChainName(chainId)}`,
+        disabled: false,
+      };
+    }
     if (
       isExpressLoading ||
       isMultichainSubmitDisabled ||
@@ -1064,13 +1073,6 @@ export function AddTPSLModal({
       };
     }
 
-    if (isGmxAccountActionPaused) {
-      return {
-        text: t`GMX Account trading paused`,
-        disabled: true,
-      };
-    }
-
     if (isGmxAccountExpressUnavailable) {
       return {
         text: t`Network fee unavailable`,
@@ -1099,7 +1101,8 @@ export function AddTPSLModal({
     isOrdersLoading,
     isGmsolMarket,
     isGmxAccountBalanceLoading,
-    isGmxAccountActionPaused,
+    isSwitchToSettlementChainRequired,
+    chainId,
     isGmxAccountExpressUnavailable,
     isSubmitting,
     isCreationPending,
@@ -1113,6 +1116,10 @@ export function AddTPSLModal({
     event.preventDefault();
     if (buttonOverride) {
       if (!buttonOverride.disabled) await buttonOverride.onClick?.();
+      return;
+    }
+    if (isSwitchToSettlementChainRequired) {
+      switchToSettlementChain(chainId, "addTpsl.switchToSettlementChain");
       return;
     }
     if (
@@ -1343,9 +1350,11 @@ export function AddTPSLModal({
           )}
         </fieldset>
 
-        {isGmxAccountActionPaused && <GmxAccountTradingPausedNotice onBeforeNavigation={() => setIsVisible(false)} />}
+        {isSwitchToSettlementChainRequired && (
+          <GmxAccountTradingPausedNotice onBeforeNavigation={() => setIsVisible(false)} />
+        )}
 
-        {isGmxAccountExpressUnavailable && !isGmxAccountActionPaused && (
+        {isGmxAccountExpressUnavailable && !isSwitchToSettlementChainRequired && (
           <AlertInfoCard type="error" hideClose>
             {t`Express is unavailable right now, so this GMX Account action can't be sent`}
           </AlertInfoCard>

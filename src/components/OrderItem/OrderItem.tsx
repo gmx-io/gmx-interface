@@ -38,6 +38,7 @@ import {
 } from "domain/synthetics/orders";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { useDisabledCancelMarketOrderMessage } from "domain/synthetics/orders/useDisabledCancelMarketOrderMessage";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { FROZEN_ORDER_ERROR_KEY } from "domain/synthetics/orders/utils";
 import { PositionsInfoData, getNameByOrderType, getPositionKey } from "domain/synthetics/positions";
 import { convertToTokenAmount, convertToUsd, getTokensRatioByPrice } from "domain/synthetics/tokens";
@@ -693,6 +694,7 @@ function OrderItemLarge({
 
   const oracleSettings = useSelector(selectOracleSettings);
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
+  const switchToCancelText = useSwitchToCancelText();
 
   const [triggerPriceTruncRef, isTriggerPriceTruncated] = useIsTruncated();
   const [markPriceTruncRef, isMarkPriceTruncated] = useIsTruncated();
@@ -821,6 +823,8 @@ function OrderItemLarge({
                   isHandlerDisabled
                   content={disabledCancelMarketOrderMessage}
                 />
+              ) : switchToCancelText ? (
+                <StandardTooltip handle={cancelButton} variant="none" content={switchToCancelText} />
               ) : (
                 cancelButton
               )
@@ -901,9 +905,10 @@ function OrderItemSmall({
 
   const oracleSettings = useSelector(selectOracleSettings);
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
+  const switchToCancelText = useSwitchToCancelText();
   const cancelButton = (
     <Button variant="secondary" onClick={onCancelOrder} disabled={Boolean(disabledCancelMarketOrderMessage)}>
-      <Trans>Cancel</Trans>
+      {switchToCancelText ?? <Trans>Cancel</Trans>}
     </Button>
   );
 

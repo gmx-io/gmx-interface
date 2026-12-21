@@ -1,11 +1,11 @@
-import { t } from "@lingui/macro";
 import { useCallback } from "react";
 
 import { isSolanaNetwork } from "config/chains";
 import { getNetworkFeatures } from "config/features";
-import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import { selectIsSwitchToSettlementChainRequired } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { selectOrdersInfoData, selectOrdersInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -34,7 +34,7 @@ export function useSendCancelOrdersTxn() {
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
   const ordersInfoData = useSelector(selectOrdersInfoData);
   const ordersInfoError = useSelector(selectOrdersInfoError);
-  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
+  const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
 
   return useCallback(
     async ({
@@ -63,9 +63,8 @@ export function useSendCancelOrdersTxn() {
       let deselect = isEvm;
       try {
         if (isEvm && (!signer || !provider)) return undefined;
-        // from another network every cancel is a GMX Account action, so it can't fall back to the wallet
-        if (isEvm && srcChainId !== undefined && isGmxAccountTradingPaused) {
-          helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
+        if (isEvm && isSwitchToSettlementChainRequired) {
+          switchToSettlementChain(chainId, "cancelOrders.switchToSettlementChain");
           return undefined;
         }
         const ordersToCancel = isEvm
@@ -128,7 +127,7 @@ export function useSendCancelOrdersTxn() {
       srcChainId,
       supportsExpress,
       isEvmNetwork,
-      isGmxAccountTradingPaused,
+      isSwitchToSettlementChainRequired,
     ]
   );
 }

@@ -26,6 +26,7 @@ import {
   PositionOrderInfo,
 } from "domain/synthetics/orders";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { PositionInfo, getIsPositionInfoLoaded } from "domain/synthetics/positions";
 import type { TokenData } from "domain/synthetics/tokens";
 import { getDecreasePositionAmounts, getDecreaseReceiveOutputs } from "domain/synthetics/trade";
@@ -42,6 +43,7 @@ import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableTd, TableTr } from "components/Table/Table";
+import StandardTooltip from "components/Tooltip/StandardTooltip";
 
 import CloseIcon from "img/ic_close.svg?react";
 import EditIcon from "img/ic_edit.svg?react";
@@ -202,6 +204,7 @@ function useTPSLOrderViewModel({
   const proDiscountFactor = useProDiscountFactor();
   const isSetAcceptablePriceImpactEnabled = useSelector(selectIsSetAcceptablePriceImpactEnabled);
   const [isCancelling, cancelOrder] = useCancelOrder(order);
+  const switchToCancelText = useSwitchToCancelText();
   const isEditable = !useSelector(makeSelectIsSizeOrderInClosedPool(order.key));
 
   const isIncrease = isIncreaseOrderType(order.orderType);
@@ -389,6 +392,7 @@ function useTPSLOrderViewModel({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
   };
 }
 
@@ -413,6 +417,7 @@ function TPSLOrderCard({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
   } = useTPSLOrderViewModel({ order, position, marketDecimals, onEdit });
 
   return (
@@ -472,8 +477,12 @@ function TPSLOrderCard({
           onClick={handleCancel}
           disabled={isCancelling}
         >
-          <Trans>Cancel</Trans>
-          <CloseIcon className="ml-4 size-14" />
+          {switchToCancelText ?? (
+            <>
+              <Trans>Cancel</Trans>
+              <CloseIcon className="ml-4 size-14" />
+            </>
+          )}
         </Button>
       </div>
     </div>
@@ -501,7 +510,14 @@ export function TPSLOrderRow({
     handleCancel,
     isCancelling,
     isEditable,
+    switchToCancelText,
   } = useTPSLOrderViewModel({ order, position, marketDecimals, onEdit });
+
+  const cancelButton = (
+    <Button variant="ghost" className="!p-8" onClick={handleCancel} disabled={isCancelling}>
+      <CloseIcon className="size-16" />
+    </Button>
+  );
 
   return (
     <TableTr>
@@ -535,9 +551,11 @@ export function TPSLOrderRow({
               <EditIcon className="size-16" />
             </Button>
           )}
-          <Button variant="ghost" className="!p-8" onClick={handleCancel} disabled={isCancelling}>
-            <CloseIcon className="size-16" />
-          </Button>
+          {switchToCancelText ? (
+            <StandardTooltip handle={cancelButton} variant="none" content={switchToCancelText} />
+          ) : (
+            cancelButton
+          )}
         </div>
       </TableTd>
     </TableTr>

@@ -49,6 +49,7 @@ import { selectExecutionFeeBufferBps } from "context/SyntheticsStateContext/sele
 import { makeSelectMarketPriceDecimals } from "context/SyntheticsStateContext/selectors/statsSelectors";
 import { selectTradeboxAvailableTokensOptions } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { useInitCollateralCloseDestination } from "domain/synthetics/express/useInitCollateralCloseDestination";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
@@ -98,7 +99,6 @@ import { useTokenApproval } from "domain/tokens/useTokenApproval";
 import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
-import { SMART_WALLET_CHAIN_UNAVAILABLE_ERROR } from "lib/errors/customErrors";
 import { helperToast } from "lib/helperToast";
 import { useLocalizedMap } from "lib/i18n";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
@@ -110,7 +110,6 @@ import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
 import { useThrottledAsync } from "lib/useThrottledAsync";
-import { switchNetwork } from "lib/wallets";
 import { getContract } from "sdk/configs/contracts";
 import { getNativeToken, getToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
@@ -129,7 +128,6 @@ import {
   getTokenDisplaySymbol,
   SplitReceiveTokensLabel,
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
-import { getSmartWalletChainUnavailableToastContent } from "components/Errors/errorToasts";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarginDestinationSelector } from "components/MarginDestinationSelector/MarginDestinationSelector";
@@ -716,14 +714,7 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
     }
 
     if (isSwitchToSettlementChainRequired) {
-      switchNetwork(chainId, true, { fallbackToAppSelectionOnError: true }).catch((error) => {
-        if (error?.message === SMART_WALLET_CHAIN_UNAVAILABLE_ERROR) {
-          helperToast.error(getSmartWalletChainUnavailableToastContent(chainId));
-          return;
-        }
-
-        reportHandledRejection("positionSeller.switchToSettlementChain")(error);
-      });
+      switchToSettlementChain(chainId, "positionSeller.switchToSettlementChain");
       return;
     }
 

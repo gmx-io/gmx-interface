@@ -842,7 +842,6 @@ msgstr "Express 수수료는 지갑의 Gas 결제 토큰으로 지불됩니다. 
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
-#: src/domain/synthetics/orders/useSendCancelOrdersTxn.ts
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "GMX Account 거래가 일시 중지되었습니다. 일시적인 상황이며 팀에서 해결 중입니다."
 
@@ -916,6 +915,8 @@ msgid "~2–10 min, separate step"
 msgstr "~2–10분, 별도 단계"
 
 #: src/components/ChartTokenSelector/ArbitrumRecommendation.tsx
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainButtons.tsx
 msgid "Switch to {0}"
 msgstr "{0}(으)로 전환"
@@ -4899,8 +4900,6 @@ msgstr "제휴 보상 청구 실패"
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
-#: src/components/OrderEditor/OrderEditor.tsx
-#: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
@@ -14890,6 +14889,10 @@ msgstr "GMX 전용으로 설계된 투명하고 1초 미만의 Chainlink 가격 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 msgid "Stake esGMX"
 msgstr "esGMX 스테이킹"
+
+#: src/domain/synthetics/orders/useSwitchToCancelText.ts
+msgid "Switch to {0} to cancel"
+msgstr "취소하려면 {0}(으)로 전환"
 
 #: src/components/TradeBox/TradeBoxRows/PaxosRouteRows.tsx
 msgid "GMX pool"

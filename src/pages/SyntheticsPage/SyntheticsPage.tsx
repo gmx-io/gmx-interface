@@ -40,6 +40,7 @@ import type { OrderInfo, PositionOrderInfo } from "domain/synthetics/orders/type
 import { useIsCurrentOrderTxnTarget } from "domain/synthetics/orders/useOrderTxnSender";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { useSetOrdersAutoCancelByQueryParams } from "domain/synthetics/orders/useSetOrdersAutoCancelByQueryParams";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import {
   ClosingPoolOrdersView,
   useViewClosingPoolOrdersByQueryParams,
@@ -176,6 +177,7 @@ export function SyntheticsPage(p: Props) {
     orderTypesFilter,
     setOrderTypesFilter,
   } = useOrdersControl();
+  const switchToCancelText = useSwitchToCancelText();
 
   const { maxLiquidity: swapOutLiquidity } = useSelector(selectTradeboxMaxLiquidityPath);
   const tokensData = useTokensData();
@@ -449,7 +451,7 @@ export function SyntheticsPage(p: Props) {
           type="button"
           onClick={onCancelSelectedOrders}
         >
-          <Plural value={selectedOrderKeys.length} one="Cancel order" other="Cancel # orders" />
+          {switchToCancelText ?? <Plural value={selectedOrderKeys.length} one="Cancel order" other="Cancel # orders" />}
         </button>
       )}
       {[ListSection.Positions, ListSection.Orders].includes(listSection as ListSection) && (

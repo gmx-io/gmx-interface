@@ -3,10 +3,11 @@ import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { zeroAddress } from "viem";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
 import type { OrderStatuses, PendingOrderData, RelayTaskStatus } from "context/SyntheticsEvents/types";
+import { selectIsSwitchToSettlementChainRequired } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHistory/orderStatusesBackfill";
@@ -35,6 +36,9 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   evmWallet: true,
   networkId: 42161,
+  isSwitchRequired: false,
+  switchRequiredSelector: undefined as unknown,
+  switchNetwork: vi.fn(),
   setBatches: (update: (batches: PendingTpSlOrderBatch[]) => PendingTpSlOrderBatch[]) => {
     state.batches = update(state.batches);
   },
@@ -51,7 +55,17 @@ vi.mock("context/SyntheticsEvents", () => ({
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: { name: string }) =>
-    selector.name === "selectChainId" ? 42161 : selector.name === "selectOrdersInfoData" ? state.orders : undefined,
+    selector === state.switchRequiredSelector
+      ? state.isSwitchRequired
+      : selector.name === "selectChainId"
+        ? 42161
+        : selector.name === "selectOrdersInfoData"
+          ? state.orders
+          : undefined,
+}));
+vi.mock("lib/wallets", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  switchNetwork: state.switchNetwork,
 }));
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   usePositionsConstants: () => ({}),
@@ -165,7 +179,11 @@ function modal(props: Partial<ComponentProps<typeof OrdersModal>> = {}) {
     </I18nProvider>
   );
 }
+beforeAll(() => {
+  state.switchRequiredSelector = selectIsSwitchToSettlementChainRequired;
+});
 beforeEach(() => {
+  state.isSwitchRequired = false;
   i18n.load("en", {});
   i18n.activate("en");
   state.batches = [batch];
@@ -383,6 +401,20 @@ describe.each([false, true])("orders modal (mobile: %s)", (isMobile) => {
     view.rerender(modal({ setIsVisible }));
     expect(view.queryByRole("button", { name: "Cancel all" })).toBeNull();
     expect(view.getByRole("status")).toBeTruthy();
+  });
+
+  it("switches to Arbitrum instead of cancelling from another network while GMX Account trading is paused TRD-256", async () => {
+    state.isSwitchRequired = true;
+    state.switchNetwork.mockResolvedValue(undefined);
+    state.orders = { existing: confirmed("existing") };
+    const view = render(modal());
+    // Cancel all comes first; the mobile cards also carry the label on each row
+    fireEvent.click(view.getAllByRole("button", { name: "Switch to Arbitrum to cancel" })[0]);
+    await waitFor(() =>
+      expect(state.switchNetwork).toHaveBeenCalledWith(ARBITRUM, true, { fallbackToAppSelectionOnError: true })
+    );
+    expect(state.estimate).not.toHaveBeenCalled();
+    expect(state.send).not.toHaveBeenCalled();
   });
 
   it("waits for fetched data, then replaces each row and unlocks Add TP/SL", () => {
