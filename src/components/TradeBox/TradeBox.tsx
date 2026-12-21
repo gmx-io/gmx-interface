@@ -139,6 +139,7 @@ import BuyInputSection from "components/BuyInputSection/BuyInputSection";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import { MarketSelector } from "components/MarketSelector/MarketSelector";
+import { hasOpenModal } from "components/Modal/useModalKeyboard";
 import { LeverageValue } from "components/NumericValue/LeverageValue";
 import { NumericValue } from "components/NumericValue/NumericValue";
 import { UsdPriceValue } from "components/NumericValue/UsdPriceValue";
@@ -1041,7 +1042,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const handleFormSubmit = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
-      if (!isCursorInside && (!submitButtonState.disabled || shouldDisableValidation)) {
+      if (!hasOpenModal() && !isCursorInside && (!submitButtonState.disabled || shouldDisableValidation)) {
         wrappedOnSubmit();
       }
     },
@@ -1352,7 +1353,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
   useKey(
     "Enter",
-    () => {
+    (event) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing || hasOpenModal()) return;
       if (isCursorInside && (!submitButtonState.disabled || shouldDisableValidation)) {
         wrappedOnSubmit();
       }
