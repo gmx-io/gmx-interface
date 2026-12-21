@@ -47,6 +47,7 @@ import {
   selectTradeboxHasPendingInput,
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxIsFromTokenGmxAccount,
+  selectTradeboxIsWalletTpSlWhilePaused,
   selectTradeboxIsWrapOrUnwrap,
   selectTradeboxKeepLeverage,
   selectTradeboxLeverage,
@@ -258,7 +259,6 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     toTokenInputValue,
     setToTokenInputValue: setToTokenInputValueRaw,
     setFromTokenAddress: onSelectFromTokenAddress,
-    isFromTokenGmxAccount: isGmxAccountSourceSelected,
     setIsFromTokenGmxAccount,
     setTradeMode: onSelectTradeMode,
     focusedInput,
@@ -516,10 +516,9 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       executionFeeSavedByConversion: executionFeeSavedByUsdgConversion,
     });
 
-  const isPaused = useSelector(selectIsGmxAccountTradingPaused);
-  const isGmxAccountTradingPaused = isPaused && isFromTokenGmxAccount;
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused) && isFromTokenGmxAccount;
   const isTpSlSwitchRequired = isGmxAccountTradingPaused && isTrigger && srcChainId !== undefined;
-  const isWalletTpSlWhilePaused = isPaused && isTrigger && isGmxAccountSourceSelected && !isFromTokenGmxAccount;
+  const isWalletTpSlWhilePaused = useSelector(selectTradeboxIsWalletTpSlWhilePaused);
 
   const submitButtonState = useMemo(() => {
     if (isTpSlSwitchRequired) {
@@ -584,7 +583,6 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
     return gmxSubmitButtonState;
   }, [
-    chainId,
     isEvmSwapRouteEnabled,
     gmxSubmitButtonState,
     isConvertStepShown,

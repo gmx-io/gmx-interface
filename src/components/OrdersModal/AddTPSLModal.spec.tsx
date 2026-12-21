@@ -74,6 +74,10 @@ vi.mock("components/TradeBox/ExpressTradingWarningCard", () => ({ ExpressTrading
 vi.mock("components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice", () => ({
   GmxAccountTradingPausedNotice: () => <div>paused notice</div>,
 }));
+vi.mock("components/Errors/gasErrors", async (original) => ({
+  ...(await original<object>()),
+  ValidationBannerErrorContent: () => null,
+}));
 vi.mock("components/Modal/Modal", () => ({
   default: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
@@ -205,6 +209,7 @@ function open({
   ordersError,
   isPausedOnSourceChain,
   isPausedGmxAccountPosition,
+  walletEth,
 }: {
   existing?: Existing;
   onlySl?: boolean;
@@ -213,6 +218,7 @@ function open({
   ordersError?: Error;
   isPausedOnSourceChain?: boolean;
   isPausedGmxAccountPosition?: boolean;
+  walletEth?: bigint;
 } = {}) {
   const evm = evmFee !== undefined;
   const { position, tokensData } = solana;
@@ -230,7 +236,8 @@ function open({
       ? {
           [ETH_TOKEN.address]: ETH_TOKEN,
           [USDC_TOKEN.address]: USDC_TOKEN,
-          [NATIVE_ETH_TOKEN.address]: NATIVE_ETH_TOKEN,
+          [NATIVE_ETH_TOKEN.address]:
+            walletEth === undefined ? NATIVE_ETH_TOKEN : { ...NATIVE_ETH_TOKEN, walletBalance: walletEth },
         }
       : tokensData,
     positionsInfoData: { [selectedPosition.key]: selectedPosition },
@@ -667,6 +674,15 @@ describe("Add TP/SL submission", () => {
     });
     expect(boundary.send).toHaveBeenCalledTimes(1);
     expect(boundary.send.mock.calls[0][0].isGmxAccount).toBe(false);
+  });
+
+  it("asks for ETH before a paused GMX Account position's TP/SL goes from an empty wallet TRD-256", () => {
+    boundary.expressOrdersEnabled = true;
+    const { view } = open({ evmFee: "ready", isPausedGmxAccountPosition: true, walletEth: 0n });
+    const button = view.getByRole("button", { name: "Insufficient ETH in wallet" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    fireEvent.submit(button.closest("form")!);
+    expect(boundary.send).not.toHaveBeenCalled();
   });
 
   it("does not duplicate an existing order while the account snapshot is syncing", () => {

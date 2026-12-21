@@ -20,6 +20,7 @@ import {
   selectTradeboxIncreasePositionAmounts,
   selectTradeboxFees,
   selectTradeboxIsFromTokenGmxAccount,
+  selectTradeboxIsWalletTpSlWhilePaused,
 } from ".";
 import { selectTradeboxTradeTypeError } from "./selectTradeboxTradeErrors";
 
@@ -119,6 +120,8 @@ describe("tradeboxSelectors", () => {
       expect(selectTradeboxIsFromTokenGmxAccount(createSourceState(TradeMode.Trigger, SOURCE_BASE_MAINNET, true))).toBe(
         true
       );
+      expect(selectTradeboxIsWalletTpSlWhilePaused(createSourceState(TradeMode.Trigger, undefined, true))).toBe(true);
+      expect(selectTradeboxIsWalletTpSlWhilePaused(createSourceState(TradeMode.Market, undefined, true))).toBe(false);
     });
   });
 

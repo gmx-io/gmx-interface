@@ -578,6 +578,9 @@ export const selectTradeboxIsFromTokenGmxAccount = createSelector(
     q(selectTradeboxIsGmxAccountSourceSelected) &&
     !(q(selectTradeboxTradeFlags).isTrigger && q(selectSrcChainId) === undefined && q(selectIsGmxAccountTradingPaused))
 );
+export const selectTradeboxIsWalletTpSlWhilePaused = createSelector(
+  (q) => q(selectTradeboxIsGmxAccountSourceSelected) && !q(selectTradeboxIsFromTokenGmxAccount)
+);
 export const selectTradeboxToTokenAddress = (s: SyntheticsState) => s.tradebox.toTokenAddress;
 export const selectTradeboxMarketAddress = (s: SyntheticsState) =>
   selectOnlyOnTradeboxPage(s, s.tradebox.marketAddress);
