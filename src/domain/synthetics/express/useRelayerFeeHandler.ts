@@ -121,9 +121,7 @@ export function getExpressParamsRequest(expressParams: ExpressTxnParams): Expres
 }
 
 function matchesFeeReserve(params: ExpressTxnParams | undefined, reserved: bigint | undefined) {
-  return (
-    reserved === undefined || (params && getExpressParamsRequest(params)?.reservedGasPaymentTokenAmount === reserved)
-  );
+  return params !== undefined && getExpressParamsRequest(params)?.reservedGasPaymentTokenAmount === reserved;
 }
 
 function getExpressParamsRequestFromParams(p: {
@@ -149,16 +147,23 @@ function recordExpressParamsRequest(expressParams: ExpressTxnParams | undefined,
   return expressParams;
 }
 
-export function getNextStepGasPaymentReserve(
-  feeTokenAddress: string | undefined,
-  nextStepGasPaymentParams: GasPaymentParams | undefined
-) {
-  return nextStepGasPaymentParams && nextStepGasPaymentParams.gasPaymentTokenAddress === feeTokenAddress
-    ? applyMinimalBuffer(getGasPaymentTokenAmountForMax(nextStepGasPaymentParams))
-    : undefined;
+export function getNextStepGasPaymentReserve({
+  feeTokenAddress,
+  nextStepGasPaymentParams,
+  maxPayTokenAddress,
+}: {
+  feeTokenAddress: string | undefined;
+  nextStepGasPaymentParams?: GasPaymentParams;
+  maxPayTokenAddress?: string;
+}) {
+  if (nextStepGasPaymentParams && nextStepGasPaymentParams.gasPaymentTokenAddress === feeTokenAddress) {
+    return applyMinimalBuffer(getGasPaymentTokenAmountForMax(nextStepGasPaymentParams));
+  }
+  return maxPayTokenAddress !== undefined && maxPayTokenAddress === feeTokenAddress ? 0n : undefined;
 }
 
 export function useExpressOrdersParams({
+  maxPayTokenAddress,
   nextStepGasPaymentParams,
   orderParams,
   label,
@@ -168,6 +173,7 @@ export function useExpressOrdersParams({
   payTokenFeeToken,
 }: {
   orderParams: BatchOrderTxnParams | undefined;
+  maxPayTokenAddress?: string;
   nextStepGasPaymentParams?: GasPaymentParams;
   totalExecutionFee?: bigint;
   label?: string;
@@ -220,7 +226,11 @@ export function useExpressOrdersParams({
   );
   const prevBatchExternalCalls = usePrevious(batchExternalCalls);
 
-  const reservedGasPaymentTokenAmount = getNextStepGasPaymentReserve(feeTokenAddress, nextStepGasPaymentParams);
+  const reservedGasPaymentTokenAmount = getNextStepGasPaymentReserve({
+    feeTokenAddress,
+    nextStepGasPaymentParams,
+    maxPayTokenAddress,
+  });
   const estimationKey = `${reservedGasPaymentTokenAmount}:${executionFeeKey}:${requiredActions}:${externalSwapGasLimit}:${globalExpressParams?.gasPaymentTokenAddress}:${isGmxAccount}:${subaccount?.signedApproval.signature}`;
   const prevEstimationKey = usePrevious(estimationKey);
 

@@ -34,7 +34,7 @@ type Props = {
   onKeepGasClick?: () => void;
   onSelectFromTokenAddress: (tokenAddress: string, isGmxAccount: boolean) => void;
   fromTokenInputValue: string;
-  setFromTokenInputValue: (value: string, resetPriceImpact?: boolean) => void;
+  setFromTokenInputValue: (value: string, resetPriceImpact?: boolean, action?: "max") => void;
   setFocusedInput: (input: "from" | "to") => void;
   toTokenInputValue: string;
   setToTokenInputValue: (value: string, resetPriceImpact: boolean) => void;
@@ -248,7 +248,7 @@ export function TradeboxMarginFields({
         fromToken.isStable
       );
       setFocusedInput("from");
-      setFromTokenInputValue(formatted, true);
+      setFromTokenInputValue(formatted, true, Math.round(percentage) === 100 ? "max" : undefined);
     },
     [
       fromToken?.decimals,

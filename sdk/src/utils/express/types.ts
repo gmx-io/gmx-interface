@@ -109,6 +109,7 @@ export type ExpressTransactionEstimatorParams = {
   executionFeeAmount: bigint;
   executionGasLimit: bigint;
   hasCreateOrders?: boolean;
+  hasSizeIncrease?: boolean;
   reservedGasPaymentTokenAmount?: bigint;
   transactionPayloadGasLimit: bigint;
   transactionExternalCalls: ExternalCallsPayload | undefined;

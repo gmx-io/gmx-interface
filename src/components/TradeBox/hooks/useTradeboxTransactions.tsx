@@ -78,6 +78,7 @@ import type { WalletCallsBatch } from "lib/transactions/sendWalletCalls";
 import { getTradeInteractionKey, sendUserAnalyticsOrderConfirmClickEvent, userAnalytics } from "lib/userAnalytics";
 import { BatchOrderTxnParams, getBatchTotalExecutionFee } from "sdk/utils/orderTransactions";
 
+import { useUsdgConversionSession } from "./usdgConversionSession";
 import { useTradeboxOrderBatch } from "./useTradeboxOrderBatch";
 import type { TradeboxSidecars } from "./useTradeboxSidecars";
 
@@ -109,7 +110,7 @@ export function useTradeboxTransactions({
   const tokensData = useTokensData();
   const { shouldDisableValidationForTesting } = useSettings();
 
-  const { submitTradeboxTransaction } = useSelector(selectTradeboxState);
+  const { submitTradeboxTransaction, maxPayTokenAddress } = useSelector(selectTradeboxState);
   const { classicTokenPermits } = useTokenPermitsContext();
 
   const isFirstOrder = useSelector(selectIsFirstOrder);
@@ -179,10 +180,19 @@ export function useTradeboxTransactions({
     [expressFeeTokenAddress, setExpressFeeUsdByToken]
   );
 
+  const { orderAutoSubmitArm, lastConversion, owner } = useUsdgConversionSession();
+  const convertedMaxPayTokenAddress =
+    owner?.account === account &&
+    owner?.chainId === chainId &&
+    lastConversion?.marketAddress === marketInfo?.marketTokenAddress &&
+    fromToken?.address === collateralToken?.address
+      ? orderAutoSubmitArm?.confirmedOrder.maxPayTokenAddress
+      : undefined;
   const quote = useExpressOrdersParams({
     // a wrap or unwrap is not an order: its batch is empty, so an Express fee would be quoted for a Classic transaction
     orderParams: express && !isWrapOrUnwrap ? batchParams : undefined,
     label: "TradeBox",
+    maxPayTokenAddress: maxPayTokenAddress ?? convertedMaxPayTokenAddress,
     isGmxAccount: isFromTokenGmxAccount,
     canSwitchGasPaymentToken,
     gasPaymentTokenFallback: "skipApproval",

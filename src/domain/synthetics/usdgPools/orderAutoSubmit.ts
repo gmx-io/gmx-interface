@@ -19,6 +19,7 @@ const CONVERSION_DRIFT_BPS = 10n;
 export type OrderAutoSubmitStep = "wait" | "approve" | "submit" | "stop";
 
 export type ConfirmedUsdgOrder = {
+  maxPayTokenAddress?: string;
   setupKey: string;
   sizeDeltaUsd: bigint;
   sizeInputValue: string | undefined;

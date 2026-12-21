@@ -289,7 +289,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     marginDepositSuggestionHidden,
     setMarginDepositSuggestionHidden,
   } = useSelector(selectTradeboxFormState);
-  const { setToTokenAddress } = useSelector(selectTradeboxState);
+  const { setToTokenAddress, maxPayTokenAddress } = useSelector(selectTradeboxState);
 
   const hasPendingInput = useSelector(selectTradeboxHasPendingInput);
   useBlockAutoReload(hasPendingInput);
@@ -422,8 +422,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const setIsDismissedRef = useLatest(priceImpactWarningState.setIsDismissed);
 
   const setFromTokenInputValue = useCallback(
-    (value: string, resetPriceImpactAndSwapSlippage?: boolean) => {
-      setFromTokenInputValueRaw(value);
+    (value: string, resetPriceImpactAndSwapSlippage?: boolean, action?: "max") => {
+      setFromTokenInputValueRaw(value, action);
 
       if (resetPriceImpactAndSwapSlippage) {
         setIsDismissedRef.current(false);
@@ -479,6 +479,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
   const orderStepGasPaymentParams = gmxSubmitButtonState.expressParams?.gasPaymentParams;
   const usdgConversion = useTradeboxUsdgConversion({
+    maxPayTokenAddress,
     orderStepGasPaymentParams,
     enabled: isEvmSwapRouteEnabled,
     canSwitchGasPaymentToken: networkFeatures.express && isActiveForm,
@@ -713,7 +714,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const onMaxClick = useCallback(() => {
     if (maxAvailableAmount > 0n) {
       setFocusedInput("from");
-      setFromTokenInputValue(formattedMaxAvailableAmount, true);
+      setFromTokenInputValue(formattedMaxAvailableAmount, true, "max");
     }
   }, [maxAvailableAmount, formattedMaxAvailableAmount, setFocusedInput, setFromTokenInputValue]);
 
@@ -742,9 +743,9 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
 
   useRefillMaxOnFeeTokenChange({
     feeTokenAddress: gasPaymentTokenForMax?.address,
-    payTokenAddress: fromTokenAddress,
+    payTokenAddress: maxPayTokenAddress,
     inputValue: fromTokenInputValue,
-    selected: maxActions.selected,
+    selected: maxPayTokenAddress ? maxActions.selected : undefined,
     isReady: !maxActions.isLoading && (!expressOrdersEnabledForMax || expressGasPaymentTokenAmount !== undefined),
     maxAvailableAmount,
     onMaxClick,
@@ -812,7 +813,9 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
               ? getConvertFirstPayAmount({ payAmount: increaseAmounts.initialCollateralAmount, maxAvailableAmount })
               : increaseAmounts.initialCollateralAmount;
 
-          setFromTokenInputValue(payAmount > 0 ? formatAmountFree(payAmount, fromToken.decimals) : "", false);
+          if (payAmount !== fromTokenAmount) {
+            setFromTokenInputValue(payAmount > 0 ? formatAmountFree(payAmount, fromToken.decimals) : "", false);
+          }
         }
       }
     },

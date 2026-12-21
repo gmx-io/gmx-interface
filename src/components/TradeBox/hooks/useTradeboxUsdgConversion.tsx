@@ -117,6 +117,7 @@ export type TradeboxUsdgConversion = ReturnType<typeof useTradeboxUsdgConversion
  * submitted for a second signature.
  */
 export function useTradeboxUsdgConversion({
+  maxPayTokenAddress,
   orderStepGasPaymentParams,
   enabled,
   canSwitchGasPaymentToken,
@@ -124,6 +125,7 @@ export function useTradeboxUsdgConversion({
   setToTokenInputValue,
   setFocusedInput,
 }: {
+  maxPayTokenAddress?: string;
   orderStepGasPaymentParams: GasPaymentParams | undefined;
   enabled: boolean;
   canSwitchGasPaymentToken: boolean;
@@ -304,6 +306,7 @@ export function useTradeboxUsdgConversion({
   } = conversionSession;
   // the order the trader set up when converting; the auto submit only sends that one
   const orderSetupKey = JSON.stringify([
+    isFromTokenGmxAccount,
     tradeType,
     tradeMode,
     marketAddress,
@@ -354,6 +357,7 @@ export function useTradeboxUsdgConversion({
     }
 
     const confirmedOrder: ConfirmedUsdgOrder = {
+      maxPayTokenAddress,
       setupKey: orderSetupKey,
       sizeDeltaUsd: increaseAmounts.sizeDeltaUsd,
       sizeInputValue: leverageStrategy === "leverageBySize" ? toTokenInputValue : undefined,
@@ -435,6 +439,7 @@ export function useTradeboxUsdgConversion({
     leverageStrategy,
     makeOrderTxnCallback,
     marketAddress,
+    maxPayTokenAddress,
     orderSetupKey,
     orderStatuses,
     provider,

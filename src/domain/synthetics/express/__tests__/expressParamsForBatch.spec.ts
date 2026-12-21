@@ -8,7 +8,11 @@ import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import * as simulation from "domain/synthetics/orders/simulation";
 import { MOCK_GAS_LIMITS } from "domain/testUtils/mockChainData";
 import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
-import { applyMinimalBuffer } from "domain/tokens/useMaxAvailableAmount";
+import {
+  applyMinimalBuffer,
+  applyValidMinimalBuffer,
+  getMaxAvailableTokenAmount,
+} from "domain/tokens/useMaxAvailableAmount";
 import { EXPRESS_EXTERNAL_CALLS_MISMATCH_ERROR } from "lib/errors/customErrors";
 import * as gas from "lib/gas/gasPrice";
 import { expandDecimals, USD_DECIMALS } from "lib/numbers";
@@ -44,10 +48,9 @@ const WETH = getWrappedToken(ARBITRUM);
 function makeBatch(
   payUsd: number,
   route: "kyberSwap" | "pool" | "usdc",
-  executionFeeAmount = expandDecimals(1, 14)
+  executionFeeAmount = expandDecimals(1, 14),
+  payTokenAmount = expandDecimals(payUsd, USDT.decimals)
 ): BatchOrderTxnParams {
-  const payTokenAmount = expandDecimals(payUsd, USDT.decimals);
-
   return {
     createOrderParams: [
       buildIncreaseOrderPayload({
@@ -70,7 +73,7 @@ function makeBatch(
         payTokenAddress: route === "usdc" ? USDC.address : USDT.address,
         payTokenAmount,
         swapPath: route === "pool" ? [USDC_USDT_MARKET] : [],
-        collateralDeltaAmount: expandDecimals(payUsd, USDC.decimals),
+        collateralDeltaAmount: payTokenAmount,
         collateralTokenAddress: USDC.address,
         externalSwapQuote:
           route === "kyberSwap"
@@ -228,8 +231,8 @@ describe("Express gas price spikes TRD-319", () => {
   );
 
   it.each([
-    { balance: 200_000_000_000_000n },
-    { allowance: 200_000_000_000_000n },
+    { balance: 330_000_000_000_000n },
+    { allowance: 330_000_000_000_000n },
     { balance: 200_000_000_000_000n, allowance: 0n, isGmxAccount: true },
   ])("retains Express within the spending limit %o", async (options) => {
     const params = (await estimate(createBatch(28_000_000n), options))!;
@@ -241,12 +244,53 @@ describe("Express gas price spikes TRD-319", () => {
     expect(getGasPaymentTokenAmountForMax(params.gasPaymentParams)).toBe(full.gasPaymentParams.gasPaymentTokenAmount);
   });
 
-  it("keeps the original fee when only the original payment fits", async () => {
-    const params = (await estimate(createBatch(28_000_000n), { balance: 154_154_000_000_000n }))!;
-    expect(params.gasPaymentValidations.isValid).toBe(true);
-    expect(params.spikeBufferGasPrice).toBe(0n);
-    expect(params.gasPaymentParams.gasPaymentTokenAmount).toBe(118_580_000_000_000n);
+  it.each([100, 5000])("protects the current order after Max from %i USDC", async (input) => {
+    const options = { gasPrice: 70_000_000n, token: USDC, balance: 5_000_000_000n, gasLimits: cappedGasLimits };
+    const batch = (usd: number, amount?: bigint) => makeBatch(usd, "usdc", 100_000_000n * executionGasLimit, amount);
+    const { gasPaymentParams } = (await estimate(batch(input), options))!;
+    const { maxAvailableAmount } = getMaxAvailableTokenAmount({
+      chainId: ARBITRUM,
+      fromTokenAddress: USDC.address,
+      fromTokenBalance: options.balance,
+      feeToken: gasPaymentParams.gasPaymentToken,
+      feeTokenAmount: getGasPaymentTokenAmountForMax(gasPaymentParams),
+      fallbackFeeTokenAmount: undefined,
+      reserveToken: undefined,
+    });
+    const afterMax = (await estimate(batch(5000, maxAvailableAmount), {
+      ...options,
+      reservedGasPaymentTokenAmount: getNextStepGasPaymentReserve({
+        feeTokenAddress: USDC.address,
+        maxPayTokenAddress: USDC.address,
+      }),
+    }))!;
+    expect(afterMax.gasPaymentValidations.isValid).toBe(true);
+    expect(afterMax.executionFeeAmount).toBe(164_500_000n * executionGasLimit);
+    expect(options.balance - maxAvailableAmount).toBe(
+      applyValidMinimalBuffer(afterMax.gasPaymentParams.gasPaymentTokenAmount)
+    );
   });
+
+  it("leaves wallet WETH for a follow-up order", async () => {
+    const balance = 330_000_000_000_000n;
+    const params = (await estimate(createBatch(28_000_000n), { balance }))!;
+    const next = (await estimate(createBatch(36_400_000n), {
+      balance: balance - params.gasPaymentParams.gasPaymentTokenAmount,
+      gasPrice: 36_400_000n,
+    }))!;
+    expect(next.gasPaymentValidations.isValid).toBe(true);
+    expect(balance - params.gasPaymentParams.gasPaymentTokenAmount).toBeGreaterThanOrEqual(200_400_200_000_000n);
+  });
+
+  it.each([{ balance: 154_154_000_000_000n }, { balance: 200_000_000_000_000n }, { allowance: 200_000_000_000_000n }])(
+    "keeps the original fee when the reserve leaves no room for extra gas %o",
+    async (options) => {
+      const params = (await estimate(createBatch(28_000_000n), options))!;
+      expect(params.gasPaymentValidations.isValid).toBe(true);
+      expect(params.spikeBufferGasPrice).toBe(0n);
+      expect(params.gasPaymentParams.gasPaymentTokenAmount).toBe(118_580_000_000_000n);
+    }
+  );
 
   it("reserves collateral first and skips the spike when the swap cap is unknown", async () => {
     const gasPrice = 70_000_000n;
@@ -311,8 +355,18 @@ describe("Express gas price spikes TRD-319", () => {
       const batch = (price: bigint) => makeBatch(100, "usdc", (price + 30_000_000n) * executionGasLimit);
       const options = { token: USDC, gasLimits: cappedGasLimits, gasPrice: 70_000_000n, isGmxAccount };
       const order = (await estimate(batch(options.gasPrice), { ...options, balance }))!;
-      const reserve = getNextStepGasPaymentReserve(USDC.address, order.gasPaymentParams);
-      expect(getNextStepGasPaymentReserve(WETH.address, order.gasPaymentParams)).toBeUndefined();
+      const reserve = getNextStepGasPaymentReserve({
+        feeTokenAddress: USDC.address,
+        nextStepGasPaymentParams: order.gasPaymentParams,
+        maxPayTokenAddress: USDC.address,
+      });
+      expect(
+        getNextStepGasPaymentReserve({
+          feeTokenAddress: WETH.address,
+          nextStepGasPaymentParams: order.gasPaymentParams,
+          maxPayTokenAddress: USDC.address,
+        })
+      ).toBeUndefined();
       const conversion = (await estimate(batch(options.gasPrice), {
         ...options,
         balance,
