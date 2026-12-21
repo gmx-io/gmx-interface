@@ -516,7 +516,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       executionFeeSavedByConversion: executionFeeSavedByUsdgConversion,
     });
 
-  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused) && isFromTokenGmxAccount;
+  const isGmxAccountTradingPaused =
+    useSelector(selectIsGmxAccountTradingPaused) && isFromTokenGmxAccount && account !== undefined;
   const isTpSlSwitchRequired = isGmxAccountTradingPaused && isTrigger && srcChainId !== undefined;
   const isWalletTpSlWhilePaused = useSelector(selectTradeboxIsWalletTpSlWhilePaused);
 
