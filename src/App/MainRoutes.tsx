@@ -1,6 +1,6 @@
 import { msg, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
-import { Suspense, lazy, useEffect } from "react";
+import { ReactNode, Suspense, lazy, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "react-router-dom";
 import type { Address } from "viem";
 
@@ -53,20 +53,20 @@ function getChainIdFromSearch(search: string, fallbackChainId: ContractsChainId)
   return (NETWORK_SLUGS_ID_MAP[networkSlug ?? ""] as ContractsChainId | undefined) ?? fallbackChainId;
 }
 
-// Rendered inside the app layout, so the side nav and header stay on screen while a page chunk loads.
-function PageLoadingFallback({ title }: { title: string }) {
+// The layout sits outside the lazy boundary, so the side nav and header stay mounted while the page chunk loads.
+function LazyPageLayout({ title, children }: { title: string; children: ReactNode }) {
   return (
     <AppPageLayout title={title}>
-      <Trans>Loading...</Trans>
+      <Suspense fallback={<Trans>Loading...</Trans>}>{children}</Suspense>
     </AppPageLayout>
   );
 }
 
 const LazyUiPage = lazy(() => import("pages/UiPage/UiPage"));
 const UiPage = () => (
-  <Suspense fallback={<PageLoadingFallback title="UI page" />}>
+  <LazyPageLayout title="UI page">
     <LazyUiPage />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyDesignSystemPage = lazy(() => import("pages/DesignSystem/DesignSystemPage"));
@@ -78,56 +78,53 @@ const DesignSystemPage = () => (
 
 const LazyRpcDebug = lazy(() => import("pages/RpcDebug/RpcDebug"));
 const RpcDebugPage = () => (
-  <Suspense fallback={<PageLoadingFallback title="RPC Debug" />}>
+  <LazyPageLayout title="RPC Debug">
     <LazyRpcDebug />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyDebugOracleKeeper = lazy(() => import("pages/DebugOracleKeeper/DebugOracleKeeper"));
 const OracleDebugPage = () => (
-  <Suspense fallback={<PageLoadingFallback title="Oracle Keeper Debug" />}>
+  <LazyPageLayout title="Oracle Keeper Debug">
     <LazyDebugOracleKeeper />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyTestPermits = lazy(() =>
   import("pages/TestPermits/TestPermits").then((module) => ({ default: module.TestPermits }))
 );
 const TestPermitsPage = () => (
-  <Suspense fallback={<PageLoadingFallback title="Token Permit Testing" />}>
+  <LazyPageLayout title="Token Permit Testing">
     <LazyTestPermits />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyAccountEvents = lazy(() =>
   import("pages/AccountEvents/AccountEvents").then((module) => ({ default: module.AccountEvents }))
 );
 const AccountEventsPage = () => (
-  <Suspense fallback={<PageLoadingFallback title="Account Events" />}>
+  <LazyPageLayout title="Account Events">
     <LazyAccountEvents />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyDecodeError = lazy(() =>
   import("pages/DecodeError/DecodeError").then((module) => ({ default: module.DecodeError }))
 );
 const DecodeErrorPage = () => (
-  <Suspense fallback={<PageLoadingFallback title="Decode Error" />}>
+  <LazyPageLayout title="Decode Error">
     <LazyDecodeError />
-  </Suspense>
+  </LazyPageLayout>
 );
 
 const LazyStatsPage = lazy(() => import("pages/Stats/StatsPage").then((module) => ({ default: module.StatsPage })));
-// The layout stays outside the lazy chunk, so the side nav and header remain on screen while it loads.
 function StatsPage() {
   const { _ } = useLingui();
 
   return (
-    <AppPageLayout title={_(msg`Stats`)}>
-      <Suspense fallback={<Trans>Loading...</Trans>}>
-        <LazyStatsPage />
-      </Suspense>
-    </AppPageLayout>
+    <LazyPageLayout title={_(msg`Stats`)}>
+      <LazyStatsPage />
+    </LazyPageLayout>
   );
 }
 
@@ -186,11 +183,19 @@ const EVM_ONLY_PAGE_PATHS = [
 // stays out of the startup chunks.
 const LazyGmsolSyntheticsStateProvider = lazy(() => import("domain/gmsol/GmsolSyntheticsStateProvider"));
 
+// SyntheticsPage renders its own layout, whose header reads the lazy Solana trade state, so only the fallback gets
+// a plain layout here and the side nav and header mount again once the chunk loads.
 function SolanaTradePage({ openSettings }: { openSettings: () => void }) {
   const { _ } = useLingui();
 
   return (
-    <Suspense fallback={<PageLoadingFallback title={_(msg`Trade`)} />}>
+    <Suspense
+      fallback={
+        <AppPageLayout title={_(msg`Trade`)}>
+          <Trans>Loading...</Trans>
+        </AppPageLayout>
+      }
+    >
       <LazyGmsolSyntheticsStateProvider>
         <SyntheticsPage openSettings={openSettings} />
       </LazyGmsolSyntheticsStateProvider>
