@@ -1,4 +1,5 @@
-import { Trans } from "@lingui/macro";
+import { msg, Trans } from "@lingui/macro";
+import { useLingui } from "@lingui/react";
 import { Suspense, lazy, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "react-router-dom";
 import type { Address } from "viem";
@@ -39,6 +40,7 @@ import { EvmNetworksOnlyNotice } from "pages/SolanaNetwork/SolanaNetwork";
 import { SyntheticsPage } from "pages/SyntheticsPage/SyntheticsPage";
 import { SyntheticsStats } from "pages/SyntheticsStats/SyntheticsStats";
 
+import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import { EarnRedirect } from "components/Earn/EarnRedirect";
 import { getIsPwaInstallUiEnabled } from "components/PwaInstall/pwaPlatform";
 import { RedirectWithQuery } from "components/RedirectWithQuery/RedirectWithQuery";
@@ -107,11 +109,18 @@ const DecodeErrorPage = () => (
 );
 
 const LazyStatsPage = lazy(() => import("pages/Stats/StatsPage").then((module) => ({ default: module.StatsPage })));
-const StatsPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
-    <LazyStatsPage />
-  </Suspense>
-);
+// The layout stays outside the lazy chunk, so the side nav and header remain on screen while it loads.
+function StatsPage() {
+  const { _ } = useLingui();
+
+  return (
+    <AppPageLayout title={_(msg`Stats`)}>
+      <Suspense fallback={<Trans>Loading...</Trans>}>
+        <LazyStatsPage />
+      </Suspense>
+    </AppPageLayout>
+  );
+}
 
 const LazyWrappedPage = lazy(() =>
   import("pages/Wrapped/WrappedPage").then((module) => ({ default: module.WrappedPage }))
