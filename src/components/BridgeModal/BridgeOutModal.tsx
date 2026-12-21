@@ -15,7 +15,10 @@ import { getChainIcon } from "config/icons";
 import { getLayerZeroEndpointId, getStargatePoolAddress } from "config/multichain";
 import { useGmxAccountSettlementChainId } from "context/GmxAccountContext/hooks";
 import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
-import { selectGmxAccountExpressFeeTokenAddress } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectGmxAccountExpressFeeTokenAddress,
+  selectIsGmxAccountTradingPaused,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectDepositMarketTokensData,
   selectTokensData,
@@ -53,6 +56,7 @@ import { getSimulationErrorButtonContent } from "components/Errors/getSimulation
 import { SelectedPoolLabel } from "components/GmSwap/GmSwapBox/SelectedPool";
 import { useGmxAccountWithdrawNetworks } from "components/GmxAccountModal/hooks";
 import { wrapChainAction } from "components/GmxAccountModal/wrapChainAction";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { SlideModal } from "components/Modal/SlideModal";
 import { NetworkFeeValue, type NetworkFeeDetails } from "components/NetworkFeeRow/NetworkFeeValue";
 import { SimpleNetworkFeeRow } from "components/NetworkFeeRow/SimpleNetworkFeeRow";
@@ -88,6 +92,7 @@ export function BridgeOutModal({
   const isGlv = isGlvInfo(glvOrMarketInfo);
   const gasPaymentTokenAddress = useSelector(selectGmxAccountExpressFeeTokenAddress);
   const gasPaymentToken = getTokenData(tokensData, gasPaymentTokenAddress);
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
 
   const marketTokenDecimals = isGlv ? glvOrMarketInfo?.glvToken.decimals : marketToken?.decimals;
   let marketTokenPrice: bigint | undefined = undefined;
@@ -323,6 +328,13 @@ export function BridgeOutModal({
       };
     }
 
+    if (isGmxAccountTradingPaused) {
+      return {
+        text: t`GMX Account trading paused`,
+        disabled: true,
+      };
+    }
+
     if (!bridgeOutInputValue) {
       return {
         text: t`Enter an amount`,
@@ -409,6 +421,7 @@ export function BridgeOutModal({
     hasOutdatedUi,
     multipleWalletExtensionsChainError,
     isCreatingTxn,
+    isGmxAccountTradingPaused,
     bridgeOutInputValue,
     bridgeOutChain,
     gmxAccountMarketTokenBalance,
@@ -491,6 +504,8 @@ export function BridgeOutModal({
           item={NetworkItem}
           itemKey={networkItemKey}
         />
+
+        {isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice onBeforeNavigation={() => setIsVisible(false)} />}
 
         {buttonState.bannerErrorName && (
           <AlertInfoCard type="error" hideClose>

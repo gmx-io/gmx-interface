@@ -1,0 +1,88 @@
+import { i18n } from "@lingui/core";
+import { cleanup } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { ARBITRUM } from "config/chains";
+import { selectPoolsDetailsFlags, selectPoolsDetailsPaySource } from "context/PoolsDetailsContext/selectors";
+import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import type { GmPaySource } from "domain/synthetics/markets";
+import { renderHookProbe } from "domain/testUtils/renderHookProbe";
+
+import { useGmSwapSubmitState } from "./useGmSwapSubmitState";
+
+const state = vi.hoisted(() => ({ paySource: "gmxAccount" as GmPaySource, isPaused: true }));
+
+vi.mock("context/SyntheticsStateContext/utils", async (original) => ({
+  ...(await original<object>()),
+  useSelector: (selector: unknown) => {
+    if (selector === selectIsGmxAccountTradingPaused) return state.isPaused;
+    if (selector === selectPoolsDetailsPaySource) return state.paySource;
+    if (selector === selectPoolsDetailsFlags) return { isDeposit: true, isPair: false };
+    if (selector === selectChainId) return ARBITRUM;
+    return undefined;
+  },
+}));
+vi.mock("context/ConnectModalContext/ConnectModalContext", () => ({ useConnectModal: () => ({}) }));
+vi.mock("lib/wallets/useWallet", () => ({
+  default: () => ({ account: "0x0000000000000000000000000000000000000001" }),
+}));
+vi.mock("lib/wallets/useIsWalletInitializing", () => ({ useIsWalletInitializing: () => false }));
+vi.mock("lib/useHasOutdatedUi", async (original) => ({
+  ...(await original<object>()),
+  useHasOutdatedUi: () => false,
+}));
+vi.mock("lib/chains/getMultipleWalletExtensionsChainError", () => ({
+  useMultipleWalletExtensionsChainError: () => ({}),
+}));
+vi.mock("domain/multichain/useSourceChainNetworkFeeError", () => ({ useSourceChainNativeFeeError: () => undefined }));
+vi.mock("domain/synthetics/express/useGasPaymentTokenUnavailableToast", () => ({
+  useGasPaymentTokenUnavailableToast: () => undefined,
+}));
+vi.mock("domain/synthetics/express/useSwitchGasPaymentTokenIfRequired", () => ({
+  useSwitchGasPaymentTokenIfRequired: () => undefined,
+}));
+vi.mock("./lpTxn/useLpTransactions", () => ({
+  useLpTransactions: () => ({ isSubmitting: false, onSubmit: vi.fn(), isLoading: false, error: undefined }),
+}));
+vi.mock("./useTokensToApprove", () => ({
+  useTokensToApprove: () => ({
+    approve: vi.fn(),
+    isAllowanceLoaded: true,
+    isAllowanceLoading: false,
+    tokensToApproveSymbols: [],
+    isApproving: false,
+    approvalBatch: undefined,
+  }),
+}));
+
+function renderSubmitState() {
+  return renderHookProbe(useGmSwapSubmitState, {
+    allowGmDepositForTesting: false,
+    technicalFees: undefined,
+    technicalFeesError: undefined,
+    logicalFees: undefined,
+    glvAndMarketsInfoData: {},
+    onSent: vi.fn(),
+  }).result.current;
+}
+
+describe("useGmSwapSubmitState while GMX Account trading is paused TRD-256", () => {
+  beforeAll(() => {
+    i18n.load("en", {});
+    i18n.activate("en");
+  });
+  afterEach(cleanup);
+
+  it("disables buying with the GMX Account balance", () => {
+    state.paySource = "gmxAccount";
+
+    expect(renderSubmitState()).toEqual({ text: "GMX Account trading paused", disabled: true });
+  });
+
+  it("leaves buying from the source chain wallet to its own checks", () => {
+    state.paySource = "sourceChain";
+
+    expect(renderSubmitState().text).not.toBe("GMX Account trading paused");
+  });
+});

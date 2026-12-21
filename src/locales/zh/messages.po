@@ -841,6 +841,7 @@ msgid "Express fees are paid in your Wallet gas payment token. Change it in Sett
 msgstr "Express 费用以您钱包中的 Gas 支付代币支付。可在设置中更改。"
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
+#: src/components/SettingsModal/TradingSettings.tsx
 #: src/domain/synthetics/orders/useSendCancelOrdersTxn.ts
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "GMX Account 交易已暂停。这是暂时的，我们的团队正在处理。"
@@ -4894,9 +4895,14 @@ msgstr "执行后仓位将立即被清算。请减小规模。"
 msgid "Claiming affiliate rewards failed"
 msgstr "申领联盟奖励失败"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
+#: src/components/ClaimModal/ClaimModal.tsx
+#: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/TradeBox/TradeBox.tsx
 msgid "GMX Account trading paused"

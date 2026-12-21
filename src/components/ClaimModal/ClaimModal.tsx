@@ -7,6 +7,7 @@ import { useMarketsInfoData, useTokensData } from "context/SyntheticsStateContex
 import {
   selectGmxAccountExpressFeeTokenAddress,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import {
@@ -58,6 +59,7 @@ import Checkbox from "components/Checkbox/Checkbox";
 import { getTxnErrorToast } from "components/Errors/errorToasts";
 import { InsufficientGmxAccountGasTokenBalanceMessage } from "components/Errors/gasErrors";
 import { calculateNetworkFeeDetails } from "components/GmxAccountModal/calculateNetworkFeeDetails";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import Modal from "components/Modal/Modal";
 import { SimpleNetworkFeeRow } from "components/NetworkFeeRow/SimpleNetworkFeeRow";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
@@ -288,6 +290,7 @@ function ClaimModalMultichain(p: Props) {
   const errors = useArbitraryError(expressTxnParamsAsyncResult.error, { isGmxAccount: isGmxAccountClaim });
   const gmxAccountGasPaymentToken = useSelector(selectGmxAccountGasPaymentToken);
   const gmxAccountGasPaymentTokenAddress = useSelector(selectGmxAccountExpressFeeTokenAddress);
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
 
   const networkFee = useMemo((): ClaimNetworkFee => {
     const gasPaymentParams = expressTxnParamsAsyncResult.data?.gasPaymentParams;
@@ -432,6 +435,13 @@ function ClaimModalMultichain(p: Props) {
       };
     }
 
+    if (isGmxAccountTradingPaused) {
+      return {
+        text: t`GMX Account trading paused`,
+        disabled: true,
+      };
+    }
+
     if (errors?.isOutOfTokenError?.isGasPaymentToken) {
       return {
         text: getInsufficientFeeButtonMessage({
@@ -463,6 +473,7 @@ function ClaimModalMultichain(p: Props) {
   }, [
     hasOutdatedUi,
     isSubmitting,
+    isGmxAccountTradingPaused,
     errors,
     chainId,
     gmxAccountGasPaymentTokenAddress,
@@ -479,6 +490,7 @@ function ClaimModalMultichain(p: Props) {
       selection={selection}
       errors={errors}
       networkFee={networkFee}
+      isGmxAccountTradingPaused={isGmxAccountTradingPaused}
     />
   );
 }
@@ -490,6 +502,7 @@ function ClaimModalComponent(p: {
   selection: ClaimFundingSelection;
   errors?: ArbitraryExpressError;
   networkFee: ClaimNetworkFee;
+  isGmxAccountTradingPaused?: boolean;
 }) {
   const { isVisible, onClose, buttonState, selection, errors, networkFee } = p;
 
@@ -682,7 +695,8 @@ function ClaimModalComponent(p: {
           </Trans>
         </AlertInfo>
       )}
-      {errors?.isOutOfTokenError?.isGasPaymentToken && (
+      {p.isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice className="mb-15" onBeforeNavigation={onClose} />}
+      {!p.isGmxAccountTradingPaused && errors?.isOutOfTokenError?.isGasPaymentToken && (
         <AlertInfoCard type="error" hideClose className="mb-15">
           <InsufficientGmxAccountGasTokenBalanceMessage
             chainId={chainId}

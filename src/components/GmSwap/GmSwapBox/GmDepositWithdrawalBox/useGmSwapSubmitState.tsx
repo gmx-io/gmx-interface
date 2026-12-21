@@ -35,6 +35,7 @@ import { selectPoolsDetailsParams } from "context/PoolsDetailsContext/selectors/
 import {
   selectGmxAccountExpressFeeTokenAddress,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainExpressFeeTokenAddress,
   selectSettlementChainGasPaymentToken,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
@@ -416,6 +417,8 @@ export const useGmSwapSubmitState = ({
   const submit = useCallback(() => onSubmit(approvalBatch), [approvalBatch, onSubmit]);
 
   const isAvalancheGmxAccountWarning = paySource === "gmxAccount" && chainId === AVALANCHE && isDeposit;
+  // a GMX Account deposit or withdrawal goes through the relay; a source chain one is a wallet transaction to the bridge
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused) && paySource === "gmxAccount";
 
   return useMemo((): SubmitButtonState => {
     if (!account) {
@@ -437,6 +440,13 @@ export const useGmSwapSubmitState = ({
         text: t`Not supported`,
         disabled: true,
         onSubmit: submit,
+      };
+    }
+
+    if (isGmxAccountTradingPaused) {
+      return {
+        text: t`GMX Account trading paused`,
+        disabled: true,
       };
     }
 
@@ -539,6 +549,7 @@ export const useGmSwapSubmitState = ({
     account,
     isWalletInitializing,
     isAvalancheGmxAccountWarning,
+    isGmxAccountTradingPaused,
     multipleWalletExtensionsChainError,
     isAllowanceLoading,
     technicalFees,
