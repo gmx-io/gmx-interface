@@ -39,6 +39,7 @@ const boundary = vi.hoisted(() => ({
   callback: vi.fn(),
   report: vi.fn(),
   switchNetwork: vi.fn(),
+  expressOrdersEnabled: false,
 }));
 vi.mock("lib/wallets", async (original) => ({
   ...(await original<object>()),
@@ -63,7 +64,7 @@ vi.mock("lib/chains", async (original) => ({
 }));
 vi.mock("lib/metrics/reportHandledRejection", () => ({ reportHandledRejection: () => boundary.report }));
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ showCloseSizeInTokens: false }),
+  useSettings: () => ({ showCloseSizeInTokens: false, expressOrdersEnabled: boundary.expressOrdersEnabled }),
 }));
 vi.mock("domain/synthetics/express/useRelayerFeeHandler", () => ({
   useExpressOrdersParams: () => ({ expressParamsPromise: boundary.quote }),
@@ -203,6 +204,7 @@ function open({
   evmFee,
   ordersError,
   isPausedOnSourceChain,
+  isPausedGmxAccountPosition,
 }: {
   existing?: Existing;
   onlySl?: boolean;
@@ -210,11 +212,15 @@ function open({
   evmFee?: "loading" | "ready";
   ordersError?: Error;
   isPausedOnSourceChain?: boolean;
+  isPausedGmxAccountPosition?: boolean;
 } = {}) {
   const evm = evmFee !== undefined;
   const { position, tokensData } = solana;
   const selectedPosition = evm
-    ? { ...createMockPositionInfo({ account: MOCK_ACCOUNT }), lastSrcChainId: 0n }
+    ? {
+        ...createMockPositionInfo({ account: MOCK_ACCOUNT }),
+        lastSrcChainId: isPausedGmxAccountPosition ? BigInt(SOURCE_BASE_MAINNET) : 0n,
+      }
     : position;
   boundary.network = evm ? ARBITRUM : SOLANA_NETWORK_ID;
   const state = createMockSyntheticsState({
@@ -234,10 +240,10 @@ function open({
     state.globals.gasLimits = MOCK_GAS_LIMITS;
     state.globals.gasPrice = MOCK_GAS_PRICE;
   }
-  if (isPausedOnSourceChain) {
+  if (isPausedOnSourceChain || isPausedGmxAccountPosition) {
     state.uiFlags = { isExpressAvailable: { enabled: false, createdAt: "", updatedAt: "" } };
-    state.globals.srcChainId = SOURCE_BASE_MAINNET;
   }
+  if (isPausedOnSourceChain) state.globals.srcChainId = SOURCE_BASE_MAINNET;
   state.globals.ordersInfo.isSyncing = syncing;
   state.globals.ordersInfo.isLoading = false;
   state.globals.ordersInfo.error = ordersError;
@@ -286,6 +292,7 @@ beforeEach(() => {
   boundary.pending = undefined;
   boundary.triggerOrdersError.mockReset();
   boundary.quote = undefined;
+  boundary.expressOrdersEnabled = false;
 });
 afterEach(() => {
   cleanup();
@@ -648,6 +655,18 @@ describe("Add TP/SL submission", () => {
     });
     expect(boundary.switchNetwork).toHaveBeenCalledWith(ARBITRUM, true, { fallbackToAppSelectionOnError: true });
     expect(boundary.send).not.toHaveBeenCalled();
+  });
+
+  it("sends a GMX Account position's TP/SL from the wallet on Arbitrum while trading is paused TRD-256", async () => {
+    boundary.expressOrdersEnabled = true;
+    boundary.send.mockRejectedValue(new Error("Rejected by user"));
+    const { view } = open({ evmFee: "ready", isPausedGmxAccountPosition: true });
+    expect(view.container.textContent).toContain("so this TP/SL is sent from your wallet");
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: /^TP\/SL:/ }));
+    });
+    expect(boundary.send).toHaveBeenCalledTimes(1);
+    expect(boundary.send.mock.calls[0][0].isGmxAccount).toBe(false);
   });
 
   it("does not duplicate an existing order while the account snapshot is syncing", () => {

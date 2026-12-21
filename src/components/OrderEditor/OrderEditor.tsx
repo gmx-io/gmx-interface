@@ -27,7 +27,10 @@ import {
   usePositionEditorOpenAtPrice,
   usePositionEditorPosition,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
-import { selectIsSwitchToSettlementChainRequired } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectClosedMarkets,
   selectMarketsInfoData,
@@ -78,6 +81,7 @@ import {
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { isBoundaryAcceptablePrice } from "domain/prices";
+import { getIsGmxAccountOrder } from "domain/synthetics/express/feeBalance";
 import { useOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -436,7 +440,7 @@ export function OrderEditor(p: Props) {
   const isMaxLeverageActionOffered =
     isMaxLeverageError || (isResultingPositionBlocking && isResultingPositionMaxLeverageError);
 
-  const { savedAcceptablePriceImpactBuffer, isSetAcceptablePriceImpactEnabled } = useSettings();
+  const { savedAcceptablePriceImpactBuffer, isSetAcceptablePriceImpactEnabled, expressOrdersEnabled } = useSettings();
 
   const maxLeverageSearchParams = useMemo((): MaxLeverageIncreaseParams | undefined => {
     const positionOrder = p.order as PositionOrderInfo;
@@ -539,6 +543,12 @@ export function OrderEditor(p: Props) {
 
   const expressError = useMemo(() => getExpressError({ expressParams, tokensData }), [expressParams, tokensData]);
   const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
+  // an update the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
+  const isWalletUpdateWhilePaused =
+    useSelector(selectIsGmxAccountTradingPaused) &&
+    srcChainId === undefined &&
+    expressOrdersEnabled &&
+    getIsGmxAccountOrder(p.order);
 
   const networkFee = useMemo(() => {
     if (isMultichainSubmitDisabled) {
@@ -1330,6 +1340,12 @@ export function OrderEditor(p: Props) {
           )}
 
           {isSwitchToSettlementChainRequired && <GmxAccountTradingPausedNotice onBeforeNavigation={p.onClose} />}
+
+          {isWalletUpdateWhilePaused && (
+            <AlertInfoCard hideClose>
+              <Trans>GMX Account trading is paused, so this update is sent from your wallet.</Trans>
+            </AlertInfoCard>
+          )}
 
           {expressError.bannerErrorName && (
             <AlertInfoCard type="error" hideClose>

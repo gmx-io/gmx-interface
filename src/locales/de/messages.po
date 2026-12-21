@@ -9873,6 +9873,10 @@ msgstr "Ihr offener Entstaking-Antrag deckt bereits ab, was Sie jetzt vesten kö
 msgid "GMX newsletter and long-form updates"
 msgstr "GMX-Newsletter und ausführliche Aktualisierungen"
 
+#: src/components/OrdersModal/AddTPSLModal.tsx
+msgid "GMX Account trading is paused, so this TP/SL is sent from your wallet. The funds go to your {0} wallet."
+msgstr "Der GMX-Account-Handel ist pausiert, daher wird dieser TP/SL aus deiner Wallet gesendet. Das Guthaben geht an deine {0}-Wallet."
+
 #: src/components/NetRateChart/NetRateChart.tsx
 msgid "8h"
 msgstr "8h"
@@ -12078,6 +12082,10 @@ msgstr "Kontrarian"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
 msgstr "Open Interest Reservefaktor Shorts"
+
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "GMX Account trading is paused, so this update is sent from your wallet."
+msgstr "Der GMX-Account-Handel ist pausiert, daher wird diese Änderung aus deiner Wallet gesendet."
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Resize chart"

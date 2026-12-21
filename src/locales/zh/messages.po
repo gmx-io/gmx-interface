@@ -9873,6 +9873,10 @@ msgstr "您待处理的解除质押申请已覆盖您当前可归属的数量。
 msgid "GMX newsletter and long-form updates"
 msgstr "GMX 新闻通讯和长文更新"
 
+#: src/components/OrdersModal/AddTPSLModal.tsx
+msgid "GMX Account trading is paused, so this TP/SL is sent from your wallet. The funds go to your {0} wallet."
+msgstr "GMX Account 交易已暂停，因此此止盈/止损将从您的钱包发送。资金将转入您的 {0} 钱包。"
+
 #: src/components/NetRateChart/NetRateChart.tsx
 msgid "8h"
 msgstr "8 小时"
@@ -12078,6 +12082,10 @@ msgstr "逆向者"
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Open interest reserve factor shorts"
 msgstr "做空未平仓量储备系数"
+
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "GMX Account trading is paused, so this update is sent from your wallet."
+msgstr "GMX Account 交易已暂停，因此此更新将从您的钱包发送。"
 
 #: src/components/TVChart/ChartResizeHandle.tsx
 msgid "Resize chart"

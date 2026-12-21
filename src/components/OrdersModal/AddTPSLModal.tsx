@@ -829,6 +829,16 @@ export function AddTPSLModal({
   const isExpressAvailable = useSelector(selectIsExpressTransactionAvailable);
   const isGmxAccountExpressUnavailable = isGmxAccount && !isExpressAvailable;
   const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
+  // TP/SL the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
+  const isWalletTpSlWhilePaused =
+    isGmxAccountTradingPaused &&
+    !isGmxAccount &&
+    features.gmxAccount &&
+    getIsPositionActionGmxAccount({
+      srcChainId,
+      isExpressEnabled: expressOrdersEnabled,
+      positionLastSrcChainId: position.lastSrcChainId,
+    });
 
   const triggerBatch = useMemo(() => {
     if (
@@ -1352,6 +1362,15 @@ export function AddTPSLModal({
 
         {isSwitchToSettlementChainRequired && (
           <GmxAccountTradingPausedNotice onBeforeNavigation={() => setIsVisible(false)} />
+        )}
+
+        {isWalletTpSlWhilePaused && (
+          <AlertInfoCard hideClose>
+            <Trans>
+              GMX Account trading is paused, so this TP/SL is sent from your wallet. The funds go to your{" "}
+              {getChainName(chainId)} wallet.
+            </Trans>
+          </AlertInfoCard>
         )}
 
         {isGmxAccountExpressUnavailable && !isSwitchToSettlementChainRequired && (
