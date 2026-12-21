@@ -67,6 +67,7 @@ vi.mock("context/PoolsDetailsContext/selectors", () => ({
 
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
   selectChainId: () => ARBITRUM,
+  selectMarketsInfoData: () => ({}),
   selectUiFeeFactor: () => 0n,
   selectSwapFeeReceiverFactor: () => 0n,
 }));
