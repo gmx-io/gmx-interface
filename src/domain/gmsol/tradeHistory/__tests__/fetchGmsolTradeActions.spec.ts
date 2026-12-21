@@ -92,7 +92,7 @@ describe("fetchGmsolTradeActions", () => {
     };
     const api = createApi([tradeEvent()]);
     const positionLifecycle = { positionKey: POSITION, openingId: TRADE_ID, endId: TRADE_ID };
-    const page = await fetchGmsolTradeActions({ ...query, api, positionLifecycle, cursor: undefined, pageSize: 100 });
+    const page = await fetchGmsolTradeActions({ ...query, api, positionLifecycle, cursor: undefined });
 
     const expectedScope = {
       position: POSITION,
@@ -113,7 +113,6 @@ describe("fetchGmsolTradeActions", () => {
     const result = await fetchGmsolTradeActions({
       account: OWNER,
       cursor: undefined,
-      pageSize: 10,
       fromTxTimestamp: undefined,
       toTxTimestamp: undefined,
       marketsInfoData,
@@ -162,7 +161,6 @@ describe("fetchGmsolTradeActions", () => {
     const result = await fetchGmsolTradeActions({
       account: OWNER,
       cursor: undefined,
-      pageSize: 10,
       fromTxTimestamp: undefined,
       toTxTimestamp: undefined,
       marketsInfoData,
@@ -172,7 +170,7 @@ describe("fetchGmsolTradeActions", () => {
     expect(result.tradeActions[0]?.orderType).toBe(orderType);
   });
 
-  it("continues after a full index page when producing a smaller UI page", async () => {
+  it("returns a complete index batch with its continuation cursor", async () => {
     const events = Array.from({ length: 100 }, (_, index) =>
       tradeEvent(`event-${String(99 - index).padStart(3, "0")}`)
     );
@@ -180,15 +178,14 @@ describe("fetchGmsolTradeActions", () => {
     const result = await fetchGmsolTradeActions({
       account: OWNER,
       cursor: undefined,
-      pageSize: 1,
       fromTxTimestamp: undefined,
       toTxTimestamp: undefined,
       marketsInfoData,
       marketsDirectionsFilter: undefined,
       api,
     });
-    expect(result.tradeActions).toHaveLength(1);
-    expect(result.nextCursor).toBe("event-099");
+    expect(result.tradeActions).toHaveLength(100);
+    expect(result.nextCursor).toBe("event-000");
   });
 
   it("shows a completed standalone swap and excludes unrelated conversion events", async () => {
@@ -248,7 +245,6 @@ describe("fetchGmsolTradeActions", () => {
     const result = await fetchGmsolTradeActions({
       account: OWNER,
       cursor: undefined,
-      pageSize: 10,
       fromTxTimestamp: undefined,
       toTxTimestamp: undefined,
       marketsInfoData,
@@ -273,7 +269,6 @@ describe("fetchGmsolTradeActions", () => {
     fetchGmsolTradeActions({
       account: OWNER,
       cursor: undefined,
-      pageSize: 10,
       fromTxTimestamp: undefined,
       toTxTimestamp: undefined,
       marketsInfoData,
@@ -435,7 +430,6 @@ describe("fetchGmsolTradeActions", () => {
     );
     const api = createApi(events);
     const result = await page(api, {
-      pageSize: 100,
       ...filters,
     });
     expect(result).toMatchObject({ tradeActions: [], nextCursor: "event-000", isPartial: false });

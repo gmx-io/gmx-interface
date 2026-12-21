@@ -218,7 +218,6 @@ const ORDER_KINDS_QUERY = `query SolanaTradeHistoryRelated($orders: [String!]!) 
 export async function fetchGmsolTradeActions({
   account,
   cursor,
-  pageSize,
   fromTxTimestamp,
   toTxTimestamp,
   marketsInfoData,
@@ -229,7 +228,6 @@ export async function fetchGmsolTradeActions({
 }: {
   account: string | null | undefined;
   cursor: string | undefined;
-  pageSize: number;
   fromTxTimestamp: number | undefined;
   toTxTimestamp: number | undefined;
   marketsInfoData: Record<string, MarketInfo> | undefined;
@@ -357,9 +355,6 @@ export async function fetchGmsolTradeActions({
       continue;
     }
     tradeActions.push(action);
-    if (tradeActions.length === pageSize) {
-      return { tradeActions, nextCursor: id !== lastEventId || hasMore ? id : undefined, isPartial };
-    }
   }
 
   return { tradeActions, nextCursor: hasMore ? lastEventId : undefined, isPartial };

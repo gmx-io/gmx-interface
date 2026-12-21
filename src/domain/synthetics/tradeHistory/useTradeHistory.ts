@@ -221,14 +221,22 @@ export function useTradeHistory(
 
   useEffect(() => {
     if (!isSolana || !data?.length || isValidating || error || refreshInterval === 0) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible" || !navigator.onLine) return;
-      // Refresh the head and read any uncached pages connected to its new cursor.
-      void mutate(data, {
-        revalidate: (page, key) => !page || isHistoryHead(key),
-      }).catch(() => undefined);
-    }, refreshInterval ?? FREQUENT_UPDATE_INTERVAL);
-    return () => window.clearInterval(timer);
+    let stopped = false;
+    let timer: number;
+    const refresh = async () => {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        // Refresh the head and read any uncached pages connected to its new cursor.
+        await mutate(data, {
+          revalidate: (page, key) => !page || isHistoryHead(key),
+        }).catch(() => undefined);
+      }
+      if (!stopped) timer = window.setTimeout(refresh, refreshInterval ?? FREQUENT_UPDATE_INTERVAL);
+    };
+    timer = window.setTimeout(refresh, refreshInterval ?? FREQUENT_UPDATE_INTERVAL);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
   }, [data, error, isSolana, isValidating, mutate, refreshInterval]);
 
   const historyError = error ?? (isSolana && !marketsInfoData ? marketsInfoError : undefined);

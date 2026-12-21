@@ -10,7 +10,6 @@ import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSe
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { GmsolPositionHistoryAnchor } from "domain/gmsol/tradeHistory/gmsolPositionLifecycle";
 import { getMarketIndexName } from "domain/synthetics/markets";
-import { OrderType } from "domain/synthetics/orders/types";
 import { usePositionsConstantsRequest } from "domain/synthetics/positions/usePositionsConstants";
 import {
   isPositionTradeAction,
@@ -42,7 +41,7 @@ import PieChartIcon from "img/ic_pie_chart.svg?react";
 
 import { DateRangeSelect } from "../DateRangeSelect/DateRangeSelect";
 import { MarketFilterLongShort, MarketFilterLongShortItemData } from "../TableMarketFilter/MarketFilterLongShort";
-import { ActionFilter } from "./filters/ActionFilter";
+import { ActionFilter, type ActionFilterValue } from "./filters/ActionFilter";
 import { PositionLifecycleFilterHeader } from "./PositionLifecycleFilterHeader";
 import { TradeHistoryRow } from "./TradeHistoryRow/TradeHistoryRow";
 import { useDownloadAsCsv } from "./useDownloadAsCsv";
@@ -52,14 +51,6 @@ import "./TradeHistorySynthetics.scss";
 
 const TRADE_HISTORY_PREFETCH_SIZE = 100;
 const ENTITIES_PER_PAGE = TRADE_HISTORY_PER_PAGE;
-
-type ActionFilter = {
-  orderType: OrderType[];
-  eventName: TradeActionType;
-  isDepositOrWithdraw: boolean;
-  isTwap: boolean;
-  isAutoDeleveraging?: boolean;
-};
 
 type Props = {
   account: string | null | undefined;
@@ -91,8 +82,8 @@ export function TradeHistory(p: Props) {
   const [startDate, endDate] = hasExternalDateRange ? p.dateRange : [localStartDate, localEndDate];
   const setDateRange = hasExternalDateRange ? p.onDateRangeChange : setLocalDateRange;
   const [marketsDirectionsFilter, setMarketsDirectionsFilter] = useState<MarketFilterLongShortItemData[]>([]);
-  const [actionFilter, setActionFilter] = useState<ActionFilter[]>([]);
-  const [solanaActionFilter, setSolanaActionFilter] = useState<ActionFilter[]>([]);
+  const [actionFilter, setActionFilter] = useState<ActionFilterValue[]>([]);
+  const [solanaActionFilter, setSolanaActionFilter] = useState<ActionFilterValue[]>([]);
   const effectiveActionFilter = isSolana ? solanaActionFilter : actionFilter;
   const [positionLifecycleId, setPositionLifecycleId] = useState<string | undefined>();
   const [solanaSelection, setSolanaSelection] = useState<{
@@ -224,13 +215,13 @@ export function TradeHistory(p: Props) {
     },
     { errorRetryCount: 2 }
   );
-  usePrefetchTradeHistory(
-    isSolana && !isRestoringWallet,
+  usePrefetchTradeHistory({
+    enabled: isSolana && !isRestoringWallet,
     currentPage,
     pageCount,
     history,
-    Math.ceil(TRADE_HISTORY_PREFETCH_SIZE / ENTITIES_PER_PAGE)
-  );
+    pagesAhead: Math.ceil(TRADE_HISTORY_PREFETCH_SIZE / ENTITIES_PER_PAGE),
+  });
 
   useEffect(() => {
     if (isSolana && tradeActions && selectedPage !== currentPage) {

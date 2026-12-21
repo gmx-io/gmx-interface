@@ -208,24 +208,18 @@ const GROUPS: Groups = [
   },
 ];
 
+export type ActionFilterValue = {
+  orderType: OrderType[];
+  eventName: TradeActionType;
+  isDepositOrWithdraw: boolean;
+  isTwap: boolean;
+  isAutoDeleveraging?: boolean;
+};
+
 type Props = {
   executedOnly?: boolean;
-  value: {
-    orderType: OrderType[];
-    eventName: TradeActionType;
-    isDepositOrWithdraw: boolean;
-    isTwap: boolean;
-    isAutoDeleveraging?: boolean;
-  }[];
-  onChange: (
-    value: {
-      orderType: OrderType[];
-      eventName: TradeActionType;
-      isDepositOrWithdraw: boolean;
-      isTwap: boolean;
-      isAutoDeleveraging?: boolean;
-    }[]
-  ) => void;
+  value: ActionFilterValue[];
+  onChange: (value: ActionFilterValue[]) => void;
 };
 
 export function ActionFilter({ value, onChange, executedOnly = false }: Props) {

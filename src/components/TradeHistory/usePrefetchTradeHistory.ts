@@ -2,13 +2,19 @@ import { useEffect } from "react";
 
 import type { TradeHistoryResult } from "domain/synthetics/tradeHistory/useTradeHistory";
 
-export function usePrefetchTradeHistory(
-  enabled: boolean,
-  currentPage: number,
-  pageCount: number,
-  { error, hasMorePages, isValidating, loadedBatchCount, pageIndex, setPageIndex }: TradeHistoryResult,
-  pagesAhead = 1
-) {
+type Params = {
+  enabled: boolean;
+  currentPage: number;
+  pageCount: number;
+  pagesAhead?: number;
+  history: Pick<
+    TradeHistoryResult,
+    "error" | "hasMorePages" | "isValidating" | "loadedBatchCount" | "pageIndex" | "setPageIndex"
+  >;
+};
+
+export function usePrefetchTradeHistory({ enabled, currentPage, pageCount, history, pagesAhead = 1 }: Params) {
+  const { error, hasMorePages, isValidating, loadedBatchCount, pageIndex, setPageIndex } = history;
   useEffect(() => {
     if (
       !enabled ||

@@ -50,7 +50,7 @@ function PaginatedHistory({
     history.tradeActions,
     2
   );
-  usePrefetchTradeHistory(true, currentPage, pageCount, history, pagesAhead);
+  usePrefetchTradeHistory({ enabled: true, currentPage, pageCount, history, pagesAhead });
 
   return (
     <>

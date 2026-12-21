@@ -8,15 +8,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { HttpClient } from "sdk/utils/http/http";
 
-import { TradeHistory } from "./TradeHistory";
+import { TradeHistory } from "../TradeHistory";
 
 const { fetchPage, markets } = vi.hoisted(() => ({
   fetchPage: vi.fn(),
   markets: { market: {} },
 }));
 
-vi.mock("@privy-io/react-auth", () => import("../../../playwright/mocks/privyReactAuth"));
-vi.mock("@privy-io/wagmi", () => import("../../../playwright/mocks/privyWagmi"));
+vi.mock("@privy-io/react-auth", () => import("../../../../playwright/mocks/privyReactAuth"));
+vi.mock("@privy-io/wagmi", () => import("../../../../playwright/mocks/privyWagmi"));
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({ useSettings: () => ({}) }));
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   useMarketsInfoData: () => markets,
@@ -34,8 +34,8 @@ vi.mock("lib/indexers", () => ({ getEvmEnvioGraphClient: () => undefined }));
 vi.mock("lib/useBreakpoints", () => ({ useBreakpoints: () => ({}) }));
 vi.mock("lib/wallets/solanaWalletSession", () => ({ useSolanaWalletSession: () => ({ isRestoring: false }) }));
 vi.mock("components/TableMarketFilter/MarketFilterLongShort", () => ({ MarketFilterLongShort: () => null }));
-vi.mock("./filters/ActionFilter", () => ({ ActionFilter: () => null }));
-vi.mock("./useDownloadAsCsv", () => ({ useDownloadAsCsv: () => ({}) }));
+vi.mock("../filters/ActionFilter", () => ({ ActionFilter: () => null }));
+vi.mock("../useDownloadAsCsv", () => ({ useDownloadAsCsv: () => ({}) }));
 
 const SWR_TEST_CONFIG = { provider: () => new Map(), shouldRetryOnError: false, revalidateOnFocus: false };
 
