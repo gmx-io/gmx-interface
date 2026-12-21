@@ -526,7 +526,19 @@ export function useClaimAffiliatesModalState({ onClose }: { onClose: () => void 
         expressTxnParams,
       });
 
-      const receipt = await result.wait();
+      let receipt: Awaited<ReturnType<typeof result.wait>>;
+
+      try {
+        receipt = await result.wait();
+      } catch (error) {
+        // the relay gave no verdict, so the claim can still land: not a failure
+        metrics.pushError(error, "multichainClaimAffiliateRewards");
+        mutateAffiliateRewards();
+        helperToast.info(t`Taking longer than usual. Check your balance before claiming again.`, { autoClose: false });
+        onClose();
+        return;
+      }
+
       if (!receipt || receipt.status === "failed") {
         throw new Error("Transaction receipt status is failed");
       }

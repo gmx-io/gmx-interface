@@ -3110,6 +3110,10 @@ msgstr "選擇時間"
 msgid "GMX balance"
 msgstr "GMX 餘額"
 
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Taking longer than usual. Your order may still go through, check Orders and Positions."
+msgstr "耗時比平常更長。您的訂單仍可能成交，請查看訂單和倉位。"
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Sign transactions off-chain. Premium RPCs ensure reliability during network congestion.<0/><1/>Fees are paid in your gas payment token from the balance the action uses."
 msgstr "鏈下簽署交易。優質 RPC 確保在網路擁塞時的可靠性。<0/><1/>費用以您的 Gas 支付代幣從操作所使用的餘額中支付。"
@@ -3735,10 +3739,6 @@ msgstr "{low}時虧損。到{end}時盈利。"
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size. It needs an external route, which isn't available with One-Click Trading. Disable One-Click Trading to proceed."
 msgstr "GMX 池無法完成此規模的兌換。需要外部路由，但 One-Click Trading 不支援。請停用 One-Click Trading 以繼續。"
-
-#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
-msgid "The relay did not report an outcome for this operation"
-msgstr "中繼服務未回報此操作的結果"
 
 #: src/components/TradeBox/TradeBoxRows/SwapDebugRow.tsx
 msgid "Swap debug"
@@ -16708,6 +16708,10 @@ msgstr "買入 {gmOrGlvLabel} 失敗"
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr "若問題持續發生，<0/>請重新載入頁面或回報問題"
+
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+msgid "Taking longer than usual. Check your balance before claiming again."
+msgstr "耗時比平常更長。再次領取前請先檢查餘額。"
 
 #: src/components/PositionShare/PositionShare.tsx
 msgid "Don't show this again"

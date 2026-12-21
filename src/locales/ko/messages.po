@@ -3110,6 +3110,10 @@ msgstr "시간 선택"
 msgid "GMX balance"
 msgstr "GMX 잔액"
 
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Taking longer than usual. Your order may still go through, check Orders and Positions."
+msgstr "평소보다 시간이 더 걸리고 있습니다. 주문이 아직 처리될 수 있으니 주문과 포지션을 확인하세요."
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Sign transactions off-chain. Premium RPCs ensure reliability during network congestion.<0/><1/>Fees are paid in your gas payment token from the balance the action uses."
 msgstr "오프체인으로 거래에 서명합니다. 프리미엄 RPC가 네트워크 혼잡 시 안정성을 보장합니다.<0/><1/>수수료는 작업이 사용하는 잔액에서 Gas 결제 토큰으로 지불됩니다."
@@ -3735,10 +3739,6 @@ msgstr "{low}에는 손실. {end}까지 수익."
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size. It needs an external route, which isn't available with One-Click Trading. Disable One-Click Trading to proceed."
 msgstr "GMX 풀에서 이 스왑 규모를 체결할 수 없습니다. 외부 경로가 필요하지만 One-Click Trading에서는 사용할 수 없습니다. 계속하려면 One-Click Trading을 비활성화하십시오."
-
-#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
-msgid "The relay did not report an outcome for this operation"
-msgstr "릴레이가 이 작업의 결과를 보고하지 않았습니다"
 
 #: src/components/TradeBox/TradeBoxRows/SwapDebugRow.tsx
 msgid "Swap debug"
@@ -16708,6 +16708,10 @@ msgstr "{gmOrGlvLabel} 구매 실패"
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr "페이지를 새로고침하거나 문제가 지속되면 <0/> 보고해 주십시오"
+
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+msgid "Taking longer than usual. Check your balance before claiming again."
+msgstr "평소보다 시간이 더 걸리고 있습니다. 다시 청구하기 전에 잔액을 확인하세요."
 
 #: src/components/PositionShare/PositionShare.tsx
 msgid "Don't show this again"

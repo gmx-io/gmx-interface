@@ -102,6 +102,7 @@ export type PendingExpressTxnParams = {
   errorMessage?: ReactNode;
   isViewed?: boolean;
   sendFailed?: boolean;
+  isRelayOutcomeUnknown?: boolean;
 };
 
 export type RelayTaskStatus = {

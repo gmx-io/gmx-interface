@@ -3110,6 +3110,10 @@ msgstr "Выбрать время"
 msgid "GMX balance"
 msgstr "Баланс GMX"
 
+#: src/components/StatusNotification/OrderStatusNotification.tsx
+msgid "Taking longer than usual. Your order may still go through, check Orders and Positions."
+msgstr "Это занимает больше времени, чем обычно. Ордер ещё может пройти, проверьте ордера и позиции."
+
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Sign transactions off-chain. Premium RPCs ensure reliability during network congestion.<0/><1/>Fees are paid in your gas payment token from the balance the action uses."
 msgstr "Подписывайте транзакции вне сети. Премиальные RPC обеспечивают надёжность при перегрузке сети.<0/><1/>Комиссии оплачиваются вашим токеном оплаты Gas из баланса, который использует действие."
@@ -3735,10 +3739,6 @@ msgstr "В минусе в {low}. В плюсе к {end}."
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "GMX pools can't fill this swap size. It needs an external route, which isn't available with One-Click Trading. Disable One-Click Trading to proceed."
 msgstr "Пулы GMX не могут исполнить своп такого размера. Нужен внешний маршрут, который недоступен с One-Click Trading. Отключите One-Click Trading, чтобы продолжить."
-
-#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
-msgid "The relay did not report an outcome for this operation"
-msgstr "Ретранслятор не сообщил результат этой операции"
 
 #: src/components/TradeBox/TradeBoxRows/SwapDebugRow.tsx
 msgid "Swap debug"
@@ -16708,6 +16708,10 @@ msgstr "Не удалось купить {gmOrGlvLabel}"
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr "Перезагрузите страницу или сообщите о проблеме, если <0/> она сохраняется"
+
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+msgid "Taking longer than usual. Check your balance before claiming again."
+msgstr "Это занимает больше времени, чем обычно. Проверьте баланс, прежде чем запрашивать снова."
 
 #: src/components/PositionShare/PositionShare.tsx
 msgid "Don't show this again"
