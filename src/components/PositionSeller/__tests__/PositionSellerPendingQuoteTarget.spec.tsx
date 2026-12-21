@@ -669,13 +669,15 @@ describe("PositionSeller while GMX Account trading is paused TRD-256", () => {
     io.expressOrdersEnabled = true;
   });
 
-  const getPausedState = (walletEth: bigint) => {
+  const gmxAccountLong: typeof long = { ...long, lastSrcChainId: BigInt(SOURCE_BASE_MAINNET) };
+
+  const getPausedState = (walletEth: bigint, position = gmxAccountLong) => {
     const eth = { ...NATIVE_ETH_TOKEN, balance: walletEth, walletBalance: walletEth };
     return {
       ...createMockSyntheticsState({
         marketInfo: market,
         account: MOCK_ACCOUNT,
-        positionsInfoData: positions,
+        positionsInfoData: { ...positions, [long.key]: position },
         tokensData: { [ETH_TOKEN.address]: ETH_TOKEN, [USDC_TOKEN.address]: USDC_TOKEN, [eth.address]: eth },
       }),
       uiFlags: pausedFlags,
@@ -709,12 +711,12 @@ describe("PositionSeller while GMX Account trading is paused TRD-256", () => {
   });
 
   it("leaves a wallet close that never used the GMX Account to its usual checks", async () => {
-    io.expressOrdersEnabled = false;
     io.closeTxnCost.mockImplementation(() => new Promise<undefined>(() => undefined));
     try {
-      const view = render(<Surface positionKey={long.key} state={getPausedState(0n)} />);
+      const view = render(<Surface positionKey={long.key} state={getPausedState(0n, long)} />);
       expect((await view.findByRole("button", { name: /^Close / })).hasAttribute("disabled")).toBe(false);
       expect(io.closeTxnCost).not.toHaveBeenCalled();
+      expect(view.queryByText(/so this close is sent from your wallet/)).toBeNull();
     } finally {
       io.closeTxnCost.mockImplementation(async () => undefined);
     }

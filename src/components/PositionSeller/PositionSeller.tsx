@@ -50,6 +50,7 @@ import { makeSelectMarketPriceDecimals } from "context/SyntheticsStateContext/se
 import { selectTradeboxAvailableTokensOptions } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
+import { getIsGmxAccountPosition } from "domain/synthetics/express/feeBalance";
 import { useInitCollateralCloseDestination } from "domain/synthetics/express/useInitCollateralCloseDestination";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
@@ -524,7 +525,12 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
 
   const walletNativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
   // a close the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
-  const isWalletCloseWhilePaused = isDirectArbitrum && gmxAccount && expressOrdersEnabled && isGmxAccountTradingPaused;
+  const isWalletCloseWhilePaused =
+    isDirectArbitrum &&
+    gmxAccount &&
+    expressOrdersEnabled &&
+    isGmxAccountTradingPaused &&
+    (isReceiveToGmxAccount || getIsGmxAccountPosition(position?.lastSrcChainId));
   const getIsCurrentCloseTxnCostRequest = useGetIsCurrentRequest({
     isVisible,
     chainId,
