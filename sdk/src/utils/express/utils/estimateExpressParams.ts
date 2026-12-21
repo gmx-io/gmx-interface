@@ -396,7 +396,7 @@ export async function estimateExpressParams({
           : convertToTokenAmount(
               getResidualGasReserveUsd(
                 chainId,
-                convertToUsd(maxAmount, gasPaymentToken.decimals, gasPaymentToken.prices.maxPrice) ?? 0n
+                convertToUsd(gasPaymentTokenAmount, gasPaymentToken.decimals, gasPaymentToken.prices.maxPrice) ?? 0n
               ),
               gasPaymentToken.decimals,
               gasPaymentToken.prices.minPrice

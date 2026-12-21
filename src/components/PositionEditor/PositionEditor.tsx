@@ -52,7 +52,10 @@ import { makeSelectMarketPriceDecimals } from "context/SyntheticsStateContext/se
 import { selectTradeboxSetIsFromTokenGmxAccount } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
-import { getGasPaymentTokenAmountForMax } from "domain/synthetics/express/feeBalance";
+import {
+  getGasPaymentTokenAmountForMax,
+  getGasPaymentTokenAmountWithoutSpikeBuffer,
+} from "domain/synthetics/express/feeBalance";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { estimateExpressOrderFeeForMax } from "domain/synthetics/fees/utils/executionFee";
@@ -325,13 +328,17 @@ export function PositionEditor() {
         ? undefined
         : nativeDepositReserve.amount
       : executionFee?.feeTokenAmount;
+  const reserveFeeTokenAmountForMax =
+    expressEnabledForMax && expressGasPaymentParams
+      ? getGasPaymentTokenAmountWithoutSpikeBuffer(expressGasPaymentParams)
+      : undefined;
   const gasPrice = useSelector(selectGasPrice);
   const gasLimits = useSelector(selectGasLimits);
   const l1Reference = useSelector(selectL1ExpressOrderGasReference);
   const relayFeeToken = getExpressOrderSpikeBuffer(chainId)
     ? getByKey(tokensData, getRelayerFeeToken(chainId).address)
     : undefined;
-  const fallbackGasPaymentTokenAmountForMax =
+  const fallbackFeesForMax =
     expressEnabledForMax && executionFee && gasPaymentTokenForMax
       ? gasPrice !== undefined && gasLimits && tokensData && relayFeeToken
         ? estimateExpressOrderFeeForMax({
@@ -346,11 +353,14 @@ export function PositionEditor() {
             executionFee,
             bufferBps: executionFeeBufferBps ?? 0,
           })
-        : convertToTokenAmount(
-            executionFee.feeUsd,
-            gasPaymentTokenForMax.decimals,
-            gasPaymentTokenForMax.prices.minPrice
-          )
+        : {
+            amount: convertToTokenAmount(
+              executionFee.feeUsd,
+              gasPaymentTokenForMax.decimals,
+              gasPaymentTokenForMax.prices.minPrice
+            ),
+            amountWithoutSpikeBuffer: undefined,
+          }
       : undefined;
   const isMaxAmountLoading = expressEnabledForMax && submitButtonState.isExpressLoading;
 
@@ -364,7 +374,9 @@ export function PositionEditor() {
     isLoading: isMaxAmountLoading,
     feeToken: isDeposit ? gasPaymentTokenForMax : undefined,
     feeTokenAmount: isDeposit ? gasPaymentTokenAmountForMax : undefined,
-    fallbackFeeTokenAmount: isDeposit ? fallbackGasPaymentTokenAmountForMax : undefined,
+    fallbackFeeTokenAmount: isDeposit ? fallbackFeesForMax?.amount : undefined,
+    reserveFeeTokenAmount: isDeposit ? reserveFeeTokenAmountForMax : undefined,
+    fallbackReserveFeeTokenAmount: isDeposit ? fallbackFeesForMax?.amountWithoutSpikeBuffer : undefined,
     reserveToken: isDeposit && !isGmsol ? reserveTokenForMax : undefined,
     isFeeUpperBound: nativeDepositReserve !== undefined,
     isFeeEstimationFailed: nativeDepositReserve?.isUnavailable,

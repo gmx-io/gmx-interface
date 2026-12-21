@@ -77,25 +77,28 @@ export function estimateExpressOrderFeeForMax({
     needsSwap && !gasLimits.maxRelayFeeSwapUsd
       ? 0n
       : getExpressOrderSpikeBufferGasPrice({ chainId: params.chainId, gasPrice, bufferBps });
-  const amount = estimateBatchMinGasPaymentTokenAmount({
-    ...params,
-    gasPrice: gasPrice + extra,
-    createOrdersCount,
-    updateOrdersCount: 0,
-    cancelOrdersCount: 0,
-    executionFeeAmount:
-      (getExpressExecutionFeeAmount(params.chainId, executionFee) + extra * executionFee.gasLimit) *
-      BigInt(createOrdersCount),
-  });
+  const estimate = (extraGasPrice: bigint) =>
+    estimateBatchMinGasPaymentTokenAmount({
+      ...params,
+      gasPrice: gasPrice + extraGasPrice,
+      createOrdersCount,
+      updateOrdersCount: 0,
+      cancelOrdersCount: 0,
+      executionFeeAmount:
+        (getExpressExecutionFeeAmount(params.chainId, executionFee) + extraGasPrice * executionFee.gasLimit) *
+        BigInt(createOrdersCount),
+    });
+  const amountWithoutSpikeBuffer = estimate(0n);
+  const amount = extra === 0n ? amountWithoutSpikeBuffer : estimate(extra);
   if (extra === 0n || !needsSwap || gasLimits.maxRelayFeeSwapUsd === undefined) {
-    return amount;
+    return { amount, amountWithoutSpikeBuffer };
   }
   const swapLimit = convertToTokenAmount(
     gasLimits.maxRelayFeeSwapUsd,
     gasPaymentToken.decimals,
     gasPaymentToken.prices.maxPrice
   );
-  return swapLimit === undefined ? amount : bigMath.min(amount, swapLimit);
+  return { amount: swapLimit === undefined ? amount : bigMath.min(amount, swapLimit), amountWithoutSpikeBuffer };
 }
 
 export function getMaxPriorityFeePerGas(chainId: number, onChainMaxPriorityFeePerGas: bigint | undefined | null) {

@@ -78,7 +78,10 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
 import { useShowGmxAccountPayTokens } from "domain/multichain/useShowGmxAccountPayTokens";
 import { useSolanaUnwrapAll } from "domain/solana/solanaSwap";
-import { getGasPaymentTokenAmountForMax } from "domain/synthetics/express/feeBalance";
+import {
+  getGasPaymentTokenAmountForMax,
+  getGasPaymentTokenAmountWithoutSpikeBuffer,
+} from "domain/synthetics/express/feeBalance";
 import { getNetworkFeeGasPaymentParams } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import {
   getNetworkFeeSource,
@@ -594,21 +597,27 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const expressGasPaymentParams = submitButtonState.expressParams?.gasPaymentParams;
   // a convert-first order pays the conversion's fee and then its own, so Max keeps both; until the convert step is
   // shown only the order's estimate exists, and it stands in for the conversion's too
-  const orderStepGasPaymentTokenAmount = isConvertStepShown
+  const orderStepGasPaymentParamsForMax = isConvertStepShown
     ? orderStepGasPaymentParams !== undefined &&
       orderStepGasPaymentParams.gasPaymentTokenAddress === feeGasPaymentTokenData?.address
-      ? getGasPaymentTokenAmountForMax(orderStepGasPaymentParams)
-      : 0n
-    : isUsdgConvertFirstSetup && expressGasPaymentParams
-      ? getGasPaymentTokenAmountForMax(expressGasPaymentParams)
-      : 0n;
-  const expressGasPaymentTokenAmount =
+      ? orderStepGasPaymentParams
+      : undefined
+    : isUsdgConvertFirstSetup
+      ? expressGasPaymentParams
+      : undefined;
+  const expressGasPaymentParamsForMax =
     expressOrdersEnabledForMax &&
     (!getExpressOrderSpikeBuffer(chainId) || submitButtonState.expressParams?.executionGasLimit !== 0n) &&
     expressGasPaymentParams !== undefined &&
     expressGasPaymentParams.gasPaymentTokenAddress === feeGasPaymentTokenData?.address
-      ? getGasPaymentTokenAmountForMax(expressGasPaymentParams) + orderStepGasPaymentTokenAmount
+      ? expressGasPaymentParams
       : undefined;
+  const getExpressFeeForMax = (getAmount: typeof getGasPaymentTokenAmountForMax) =>
+    expressGasPaymentParamsForMax &&
+    getAmount(expressGasPaymentParamsForMax) +
+      (orderStepGasPaymentParamsForMax ? getAmount(orderStepGasPaymentParamsForMax) : 0n);
+  const expressGasPaymentTokenAmount = getExpressFeeForMax(getGasPaymentTokenAmountForMax);
+  const expressReserveFeeTokenAmount = getExpressFeeForMax(getGasPaymentTokenAmountWithoutSpikeBuffer);
 
   const gasPaymentTokenForMax = expressOrdersEnabledForMax ? feeGasPaymentTokenData : nativeToken;
   const gasPaymentTokenAmountForMax = expressOrdersEnabledForMax
@@ -622,7 +631,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const createOrdersCount =
     isTwap && getExpressOrderSpikeBuffer(chainId) ? changeTwapNumberOfPartsValue(Math.floor(twapParts)) : 1;
 
-  const fallbackFeeTokenAmountForMax = useMemo(() => {
+  const fallbackFeesForMax = useMemo(() => {
     if (!networkFeatures.networkFeeEstimate) return undefined;
     if ((!isSwap && !isIncrease) || !gasLimits || gasPrice === undefined || !tokensData) return undefined;
     const estimatedGasLimit = isSwap
@@ -632,10 +641,10 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     const executionFee = getExecutionFee(chainId, gasLimits, tokensData, estimatedGasLimit, gasPrice, oraclePriceCount);
 
     if (!expressOrdersEnabledForMax) {
-      return executionFee?.feeTokenAmount;
+      return { amount: executionFee?.feeTokenAmount, amountWithoutSpikeBuffer: undefined };
     }
 
-    const gasPaymentTokenAmount =
+    const fees =
       executionFee && feeGasPaymentTokenData && relayerFeeToken
         ? estimateExpressOrderFeeForMax({
             chainId,
@@ -653,9 +662,13 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
         : undefined;
 
     // a convert-first order also pays the conversion's fee
-    return gasPaymentTokenAmount !== undefined && isUsdgConvertFirstSetup
-      ? gasPaymentTokenAmount * 2n
-      : gasPaymentTokenAmount;
+    const ordersCount = isUsdgConvertFirstSetup ? 2n : 1n;
+    return (
+      fees && {
+        amount: fees.amount * ordersCount,
+        amountWithoutSpikeBuffer: fees.amountWithoutSpikeBuffer * ordersCount,
+      }
+    );
   }, [
     networkFeatures.networkFeeEstimate,
     createOrdersCount,
@@ -704,7 +717,10 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       : nativeFeeReserve
         ? nativeFeeReserve.amount
         : gasPaymentTokenAmountForMax,
-    fallbackFeeTokenAmount: isPaxosRouteActive || nativeFeeReserve ? undefined : fallbackFeeTokenAmountForMax,
+    fallbackFeeTokenAmount: isPaxosRouteActive || nativeFeeReserve ? undefined : fallbackFeesForMax?.amount,
+    reserveFeeTokenAmount: isPaxosRouteActive || nativeFeeReserve ? undefined : expressReserveFeeTokenAmount,
+    fallbackReserveFeeTokenAmount:
+      isPaxosRouteActive || nativeFeeReserve ? undefined : fallbackFeesForMax?.amountWithoutSpikeBuffer,
     reserveToken: isPaxosRouteActive || nativeFeeReserve ? undefined : reserveTokenForMax,
     isFeeEstimationFailed: nativeFeeReserve?.isUnavailable === true,
     isFeeUpperBound: nativeFeeReserve !== undefined,

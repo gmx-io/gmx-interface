@@ -67,6 +67,12 @@ const EMPTY_DETAILS: MaxAvailableTokenAmountDetails = {
   isInsufficientForFee: false,
 };
 
+function getEffectiveFeeTokenAmount(feeTokenAmount: bigint | undefined, fallbackFeeTokenAmount: bigint | undefined) {
+  return feeTokenAmount !== undefined && feeTokenAmount > 0n
+    ? feeTokenAmount
+    : fallbackFeeTokenAmount ?? feeTokenAmount;
+}
+
 export function getMaxAvailableTokenAmount({
   chainId,
   fromTokenAddress,
@@ -75,6 +81,8 @@ export function getMaxAvailableTokenAmount({
   feeToken,
   feeTokenAmount,
   fallbackFeeTokenAmount,
+  reserveFeeTokenAmount,
+  fallbackReserveFeeTokenAmount,
   reserveToken,
   isFeeEstimationFailed = false,
   isFeeUpperBound = false,
@@ -87,6 +95,8 @@ export function getMaxAvailableTokenAmount({
   feeToken: TokenData | undefined;
   feeTokenAmount: bigint | undefined;
   fallbackFeeTokenAmount: bigint | undefined;
+  reserveFeeTokenAmount?: bigint;
+  fallbackReserveFeeTokenAmount?: bigint;
   reserveToken: TokenData | undefined;
   isFeeEstimationFailed?: boolean;
   isFeeUpperBound?: boolean;
@@ -96,8 +106,7 @@ export function getMaxAvailableTokenAmount({
   }
 
   const sameSourceFee = feeToken !== undefined && feeToken.address === fromTokenAddress;
-  const effectiveFee =
-    feeTokenAmount !== undefined && feeTokenAmount > 0n ? feeTokenAmount : fallbackFeeTokenAmount ?? feeTokenAmount;
+  const effectiveFee = getEffectiveFeeTokenAmount(feeTokenAmount, fallbackFeeTokenAmount);
 
   if (sameSourceFee && effectiveFee === undefined) {
     return isFeeEstimationFailed
@@ -115,9 +124,13 @@ export function getMaxAvailableTokenAmount({
     (fromTokenBalance < feeHoldbackAmount || (fromTokenBalance === feeHoldbackAmount && additionalTokenBalance === 0n));
   const maxAvailableAmount = isInsufficientForFee ? 0n : fromTokenBalance - feeHoldbackAmount + additionalTokenBalance;
 
+  const reserveFee = getEffectiveFeeTokenAmount(
+    reserveFeeTokenAmount ?? feeTokenAmount,
+    fallbackReserveFeeTokenAmount ?? fallbackFeeTokenAmount
+  );
   const feeUsd =
-    feeToken !== undefined && effectiveFee !== undefined
-      ? convertToUsd(effectiveFee, feeToken.decimals, feeToken.prices.maxPrice)!
+    feeToken !== undefined && reserveFee !== undefined
+      ? convertToUsd(reserveFee, feeToken.decimals, feeToken.prices.maxPrice)!
       : 0n;
   const reserveUsd = getResidualGasReserveUsd(chainId, feeUsd);
 
@@ -343,6 +356,8 @@ export function useMaxAvailableAmount({
   feeToken,
   feeTokenAmount,
   fallbackFeeTokenAmount,
+  reserveFeeTokenAmount,
+  fallbackReserveFeeTokenAmount,
   reserveToken,
   isFeeEstimationFailed = false,
   isFeeUpperBound = false,
@@ -357,6 +372,8 @@ export function useMaxAvailableAmount({
   feeToken?: TokenData;
   feeTokenAmount?: bigint;
   fallbackFeeTokenAmount?: bigint;
+  reserveFeeTokenAmount?: bigint;
+  fallbackReserveFeeTokenAmount?: bigint;
   reserveToken?: TokenData;
   isFeeEstimationFailed?: boolean;
   isFeeUpperBound?: boolean;
@@ -379,6 +396,8 @@ export function useMaxAvailableAmount({
     feeToken,
     feeTokenAmount,
     fallbackFeeTokenAmount,
+    reserveFeeTokenAmount,
+    fallbackReserveFeeTokenAmount,
     reserveToken,
     isFeeEstimationFailed,
     isFeeUpperBound,

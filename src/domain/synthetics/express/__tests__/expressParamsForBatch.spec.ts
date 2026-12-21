@@ -351,8 +351,10 @@ describe("Express gas price spikes TRD-319", () => {
         feeToken: gasPaymentParams.gasPaymentToken,
         feeTokenAmount: fullFee,
         fallbackFeeTokenAmount: undefined,
+        reserveFeeTokenAmount: getGasPaymentTokenAmountWithoutSpikeBuffer(gasPaymentParams),
         reserveToken: gasPaymentParams.gasPaymentToken,
       });
+      expect(reserveAmount).toBe(expandDecimals(20, USDC.decimals));
 
       const afterKeepGas = (await estimate(batch(keepGasAmount), options))!;
       expect(afterKeepGas.gasPaymentParams.gasPaymentTokenAmount).toBe(fullFee);
