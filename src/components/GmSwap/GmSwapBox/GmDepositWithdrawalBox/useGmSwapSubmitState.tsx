@@ -417,8 +417,9 @@ export const useGmSwapSubmitState = ({
   const submit = useCallback(() => onSubmit(approvalBatch), [approvalBatch, onSubmit]);
 
   const isAvalancheGmxAccountWarning = paySource === "gmxAccount" && chainId === AVALANCHE && isDeposit;
-  // a GMX Account deposit or withdrawal goes through the relay; a source chain one is a wallet transaction to the bridge
-  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused) && paySource === "gmxAccount";
+  // GMX Account and source chain deposits and withdrawals are built on relay params, which the pause takes away
+  const isGmxAccountTradingPaused =
+    useSelector(selectIsGmxAccountTradingPaused) && (paySource === "gmxAccount" || paySource === "sourceChain");
 
   return useMemo((): SubmitButtonState => {
     if (!account) {

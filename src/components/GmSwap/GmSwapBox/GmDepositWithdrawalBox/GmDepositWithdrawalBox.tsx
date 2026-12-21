@@ -297,7 +297,8 @@ export function GmSwapBoxDepositWithdrawal() {
   });
 
   const shouldShowAvalancheGmxAccountWarning = paySource === "gmxAccount" && chainId === AVALANCHE && isDeposit;
-  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused) && paySource === "gmxAccount";
+  const isGmxAccountTradingPaused =
+    useSelector(selectIsGmxAccountTradingPaused) && (paySource === "gmxAccount" || paySource === "sourceChain");
 
   const gmSwapSubmitState = useGmSwapSubmitState({
     allowGmDepositForTesting,

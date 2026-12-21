@@ -74,14 +74,14 @@ describe("useGmSwapSubmitState while GMX Account trading is paused TRD-256", () 
   });
   afterEach(cleanup);
 
-  it("disables buying with the GMX Account balance", () => {
-    state.paySource = "gmxAccount";
+  it.each(["gmxAccount", "sourceChain"] as const)("disables buying paid from %s", (paySource) => {
+    state.paySource = paySource;
 
     expect(renderSubmitState()).toEqual({ text: "GMX Account trading paused", disabled: true });
   });
 
-  it("leaves buying from the source chain wallet to its own checks", () => {
-    state.paySource = "sourceChain";
+  it("leaves buying from the Arbitrum wallet to its own checks", () => {
+    state.paySource = "settlementChain";
 
     expect(renderSubmitState().text).not.toBe("GMX Account trading paused");
   });
