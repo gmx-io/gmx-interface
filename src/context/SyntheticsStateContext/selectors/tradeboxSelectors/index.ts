@@ -87,6 +87,7 @@ import { getIsValidTwapParams, getTwapPartDelaysSeconds } from "sdk/utils/twap";
 import {
   selectGmxAccountGasPaymentToken,
   selectIsExpressTransactionAvailable,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainGasPaymentToken,
   selectUnavailableGasPaymentTokenAddresses,
 } from "../expressSelectors";
@@ -102,6 +103,7 @@ import {
   selectOrdersInfoData,
   makeSelectPositionConstants,
   selectPositionsInfoData,
+  selectSrcChainId,
   selectSubaccountForChainAction,
   selectTokensData,
   selectUiFeeFactor,
@@ -569,7 +571,13 @@ export const selectTradeboxState = (s: SyntheticsState) => s.tradebox;
 export const selectTradeboxTradeType = (s: SyntheticsState) => s.tradebox.tradeType;
 export const selectTradeboxTradeMode = (s: SyntheticsState) => s.tradebox.tradeMode;
 export const selectTradeboxFromTokenAddress = (s: SyntheticsState) => s.tradebox.fromTokenAddress;
-export const selectTradeboxIsFromTokenGmxAccount = (s: SyntheticsState) => s.tradebox.isFromTokenGmxAccount;
+export const selectTradeboxIsGmxAccountSourceSelected = (s: SyntheticsState) => s.tradebox.isFromTokenGmxAccount;
+// like the position's TP/SL modal, a TP/SL on Arbitrum goes from the wallet while GMX Account trading is paused
+export const selectTradeboxIsFromTokenGmxAccount = createSelector(
+  (q) =>
+    q(selectTradeboxIsGmxAccountSourceSelected) &&
+    !(q(selectTradeboxTradeFlags).isTrigger && q(selectSrcChainId) === undefined && q(selectIsGmxAccountTradingPaused))
+);
 export const selectTradeboxToTokenAddress = (s: SyntheticsState) => s.tradebox.toTokenAddress;
 export const selectTradeboxMarketAddress = (s: SyntheticsState) =>
   selectOnlyOnTradeboxPage(s, s.tradebox.marketAddress);

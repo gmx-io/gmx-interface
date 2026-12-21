@@ -918,6 +918,7 @@ msgstr "~2–10분, 별도 단계"
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainButtons.tsx
+#: src/components/TradeBox/TradeBox.tsx
 msgid "Switch to {0}"
 msgstr "{0}(으)로 전환"
 
@@ -9874,6 +9875,7 @@ msgid "GMX newsletter and long-form updates"
 msgstr "GMX 뉴스레터 및 심층 업데이트"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/TradeBox/TradeBox.tsx
 msgid "GMX Account trading is paused, so this TP/SL is sent from your wallet. The funds go to your {0} wallet."
 msgstr "GMX Account 거래가 일시 중지되어 이 TP/SL은 지갑에서 전송됩니다. 자금은 {0} 지갑으로 갑니다."
 

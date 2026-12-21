@@ -918,6 +918,7 @@ msgstr "~2–10 мин, отдельным шагом"
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainButtons.tsx
+#: src/components/TradeBox/TradeBox.tsx
 msgid "Switch to {0}"
 msgstr "Переключиться на {0}"
 
@@ -9874,6 +9875,7 @@ msgid "GMX newsletter and long-form updates"
 msgstr "Рассылка и подробные обновления GMX"
 
 #: src/components/OrdersModal/AddTPSLModal.tsx
+#: src/components/TradeBox/TradeBox.tsx
 msgid "GMX Account trading is paused, so this TP/SL is sent from your wallet. The funds go to your {0} wallet."
 msgstr "Торговля через GMX Account приостановлена, поэтому этот TP/SL отправляется из вашего кошелька. Средства поступят на ваш кошелёк в {0}."
 

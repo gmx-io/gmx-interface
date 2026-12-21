@@ -4,7 +4,7 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "
 import { useKey, useLatest, usePrevious } from "react-use";
 import { zeroAddress } from "viem";
 
-import { GMX_ACCOUNT_PSEUDO_CHAIN_ID, isSolanaNetwork } from "config/chains";
+import { GMX_ACCOUNT_PSEUDO_CHAIN_ID, getChainName, isSolanaNetwork } from "config/chains";
 import { BASIS_POINTS_DIVISOR, USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext";
@@ -46,6 +46,7 @@ import {
   selectTradeboxReusableWrappedTokenBalance,
   selectTradeboxHasPendingInput,
   selectTradeboxIncreasePositionAmounts,
+  selectTradeboxIsFromTokenGmxAccount,
   selectTradeboxIsWrapOrUnwrap,
   selectTradeboxKeepLeverage,
   selectTradeboxLeverage,
@@ -75,6 +76,7 @@ import {
   selectTradeboxIsUsdgConvertFirstSetup,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { toastEnableExpress } from "domain/multichain/toastEnableExpress";
 import { useShowGmxAccountPayTokens } from "domain/multichain/useShowGmxAccountPayTokens";
 import { useSolanaUnwrapAll } from "domain/solana/solanaSwap";
@@ -259,7 +261,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     toTokenInputValue,
     setToTokenInputValue: setToTokenInputValueRaw,
     setFromTokenAddress: onSelectFromTokenAddress,
-    isFromTokenGmxAccount,
+    isFromTokenGmxAccount: isGmxAccountSourceSelected,
     setIsFromTokenGmxAccount,
     setTradeMode: onSelectTradeMode,
     focusedInput,
@@ -290,6 +292,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     setMarginDepositSuggestionHidden,
   } = useSelector(selectTradeboxFormState);
   const { setToTokenAddress } = useSelector(selectTradeboxState);
+  const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
 
   const hasPendingInput = useSelector(selectTradeboxHasPendingInput);
   useBlockAutoReload(hasPendingInput);
@@ -514,9 +517,26 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       isGmxAccount: isFromTokenGmxAccount,
     });
 
-  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused) && isFromTokenGmxAccount;
+  const isPaused = useSelector(selectIsGmxAccountTradingPaused);
+  const isGmxAccountTradingPaused = isPaused && isFromTokenGmxAccount;
+  const isTpSlSwitchRequired = isGmxAccountTradingPaused && isTrigger && srcChainId !== undefined;
+  const isWalletTpSlWhilePaused = isPaused && isTrigger && isGmxAccountSourceSelected && !isFromTokenGmxAccount;
 
   const submitButtonState = useMemo(() => {
+    if (isTpSlSwitchRequired) {
+      return {
+        ...gmxSubmitButtonState,
+        text: t`Switch to ${getChainName(chainId)}`,
+        disabled: false,
+        onSubmit: async () => {
+          switchToSettlementChain(chainId, "tradebox.switchToSettlementChain");
+          return false;
+        },
+        tooltipContent: null,
+        bannerErrorContent: null,
+      };
+    }
+
     if (isGmxAccountTradingPaused) {
       return {
         ...gmxSubmitButtonState,
@@ -566,8 +586,10 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     isEvmSwapRouteEnabled,
     gmxSubmitButtonState,
     isConvertStepShown,
+    chainId,
     isFromTokenGmxAccount,
     isGmxAccountTradingPaused,
+    isTpSlSwitchRequired,
     isOrderStepGasMissing,
     orderStepGasPaymentParams,
     paxosRoute.buttonState,
@@ -1584,6 +1606,15 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
           )}
 
           {isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice />}
+
+          {isWalletTpSlWhilePaused && (
+            <AlertInfoCard hideClose>
+              <Trans>
+                GMX Account trading is paused, so this TP/SL is sent from your wallet. The funds go to your{" "}
+                {getChainName(chainId)} wallet.
+              </Trans>
+            </AlertInfoCard>
+          )}
 
           {submitButtonState.bannerErrorContent && (
             <AlertInfoCard type="error" hideClose>
