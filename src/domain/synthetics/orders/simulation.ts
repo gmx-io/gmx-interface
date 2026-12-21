@@ -47,7 +47,6 @@ export async function simulateExecution(chainId: number, p: SimulateExecuteParam
   let provider: JsonRpcProvider;
 
   if (p.isExpress) {
-    // Use alchemy rpc for express transactions simulation to increase reliability
     provider = getExpressProvider(chainId) ?? getProvider(undefined, chainId);
   } else {
     provider = getProvider(undefined, chainId);

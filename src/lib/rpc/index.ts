@@ -86,7 +86,7 @@ export function useJsonRpcProvider(chainId: number, { isExpress = false }: { isE
     async function initializeProvider() {
       if (!rpcUrl) return;
 
-      const provider = new ethers.JsonRpcProvider(rpcUrl, chainId);
+      const provider = new ethers.JsonRpcProvider(rpcUrl, chainId, { staticNetwork: Network.from(chainId) });
 
       provider._start();
       await provider._waitUntilReady();
