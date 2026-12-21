@@ -1299,6 +1299,10 @@ msgstr "無効な担保トークンです。{tokenSymbol}は担保としてサ�
 msgid "A conversion is already waiting in your wallet. Try again after it executes."
 msgstr "ウォレットで変換がすでに待機中です。実行された後にもう一度お試しください。"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Includes Solana base and priority fees plus the max keeper execution fee. Unused execution lamports and order or position rent deposits are refunded when they close."
+msgstr ""
+
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Available from"
 msgstr "利用可能日"
@@ -2264,6 +2268,10 @@ msgstr "仮想ロングトークン ID"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Deactivating..."
 msgstr "無効化中..."
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Solana network fee"
+msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total pending claimable"
@@ -4177,6 +4185,7 @@ msgstr "あなたの答えは{guess}。"
 msgid "Open positions"
 msgstr "オープンポジション"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Blockchain gas fee (not GMX-specific). Doesn't impact your margin."
 msgstr "ブロックチェーンのGas手数料です（GMX固有ではありません）。証拠金には影響しません。"
@@ -6062,6 +6071,10 @@ msgstr "基本借入係数（ショート）"
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Staked esGMX"
 msgstr "ステーキング中のesGMX"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Refundable account rent"
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
@@ -13693,6 +13706,7 @@ msgstr "レイヤー1"
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for claiming. <0>Delegate voting power</0>"
 msgstr "未委任の{0} GMX DAO投票権の委任は、請求では任意です。<0>投票権を委任</0>"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Wallet transactions pay gas in {nativeTokenSymbol} from your Wallet"
 msgstr "ウォレット取引のGasはウォレットの{nativeTokenSymbol}で支払われます"
@@ -13982,6 +13996,10 @@ msgstr "ロング増加<0/>およびショート減少時の約定価格"
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Onchain name:"
 msgstr "オンチェーン名："
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Max keeper execution fee"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "Trade history"
@@ -16511,6 +16529,7 @@ msgstr "資金のブリッジ先..."
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/SimpleNetworkFeeRow.tsx
 #: src/components/OrderEditor/OrderEditor.tsx

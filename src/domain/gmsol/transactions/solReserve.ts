@@ -166,13 +166,31 @@ export function getGmsolWrapSolCosts({
   ];
 }
 
-export function getGmsolSolReserve(costs: readonly GmsolTransactionSolCost[], rent: GmsolRentExemptMinimums) {
-  let reserve = rent.wallet;
-  for (const { networkFee, keeperLamports, wrapLamports, createdAccounts } of costs) {
-    reserve += networkFee + keeperLamports + wrapLamports;
+export type GmsolSolFeeBreakdown = {
+  networkFeeLamports: bigint;
+  keeperFeeLamports: bigint;
+  rentDepositLamports: bigint;
+};
+
+export function getGmsolSolFeeBreakdown(
+  costs: readonly GmsolTransactionSolCost[],
+  rent: GmsolRentExemptMinimums
+): GmsolSolFeeBreakdown {
+  let networkFeeLamports = 0n;
+  let keeperFeeLamports = 0n;
+  let rentDepositLamports = 0n;
+  for (const { networkFee, keeperLamports, createdAccounts } of costs) {
+    networkFeeLamports += networkFee;
+    keeperFeeLamports += keeperLamports;
     for (const account of Object.keys(createdAccounts) as (keyof GmsolCreatedAccounts)[]) {
-      reserve += BigInt(createdAccounts[account]) * rent[account];
+      rentDepositLamports += BigInt(createdAccounts[account]) * rent[account];
     }
   }
-  return reserve;
+  return { networkFeeLamports, keeperFeeLamports, rentDepositLamports };
+}
+
+export function getGmsolSolReserve(costs: readonly GmsolTransactionSolCost[], rent: GmsolRentExemptMinimums) {
+  const { networkFeeLamports, keeperFeeLamports, rentDepositLamports } = getGmsolSolFeeBreakdown(costs, rent);
+  const wrapLamports = costs.reduce((total, cost) => total + cost.wrapLamports, 0n);
+  return rent.wallet + networkFeeLamports + keeperFeeLamports + rentDepositLamports + wrapLamports;
 }

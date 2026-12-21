@@ -1299,6 +1299,10 @@ msgstr "Token de garantie invalide. {tokenSymbol} n'est pas pris en charge comme
 msgid "A conversion is already waiting in your wallet. Try again after it executes."
 msgstr "Une conversion attend déjà dans votre portefeuille. Réessayez une fois qu'elle est exécutée."
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Includes Solana base and priority fees plus the max keeper execution fee. Unused execution lamports and order or position rent deposits are refunded when they close."
+msgstr ""
+
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Available from"
 msgstr "Disponible à partir du"
@@ -2264,6 +2268,10 @@ msgstr "Identifiant du jeton long virtuel"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Deactivating..."
 msgstr "Désactivation..."
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Solana network fee"
+msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total pending claimable"
@@ -4177,6 +4185,7 @@ msgstr "Tu as dit {guess}."
 msgid "Open positions"
 msgstr "Positions ouvertes"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Blockchain gas fee (not GMX-specific). Doesn't impact your margin."
 msgstr "Frais de Gas de la blockchain (non spécifiques à GMX). Ils n’ont aucune incidence sur votre marge."
@@ -6062,6 +6071,10 @@ msgstr "Facteur d'emprunt de base short"
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Staked esGMX"
 msgstr "esGMX staké"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Refundable account rent"
+msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
@@ -13693,6 +13706,7 @@ msgstr "Couche 1"
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for claiming. <0>Delegate voting power</0>"
 msgstr "Déléguer votre pouvoir de vote GMX DAO non délégué de {0} est facultatif pour réclamer. <0>Déléguer le pouvoir de vote</0>"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Wallet transactions pay gas in {nativeTokenSymbol} from your Wallet"
 msgstr "Les transactions du Portefeuille paient le gas en {nativeTokenSymbol} depuis votre Portefeuille"
@@ -13982,6 +13996,10 @@ msgstr "Prix d'exécution pour l'augmentation des longs<0/>et la diminution des 
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Onchain name:"
 msgstr "Nom onchain :"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Max keeper execution fee"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "Trade history"
@@ -16511,6 +16529,7 @@ msgstr "Bridge des fonds vers..."
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/SimpleNetworkFeeRow.tsx
 #: src/components/OrderEditor/OrderEditor.tsx

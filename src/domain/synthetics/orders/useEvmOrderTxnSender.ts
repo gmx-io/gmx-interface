@@ -102,6 +102,7 @@ export function useEvmOrderTxnSender(): EvmOrderTxnSender {
       getIsOrderBatchSendable: (orderBatch) =>
         Boolean(orderBatch?.evmTxnParams && signer && connectorClient && provider),
       getNativeFeeReserve: () => undefined,
+      getNativeNetworkFeeEstimate: () => undefined,
       registerNativePayWrapped: () => noop,
       makeOrderTxnCallback: (ctx) => ({ network: "evm", callback: makeOrderTxnCallback(ctx) }),
       sendOrderTxn: async ({ orderBatch, callback, ...options }) => {
