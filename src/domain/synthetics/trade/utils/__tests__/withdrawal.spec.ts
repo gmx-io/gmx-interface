@@ -239,13 +239,13 @@ describe("getWithdrawalAmounts into one token", () => {
     withdrawalFeeFactorBalanceWasImproved: parseUnits("0.0005", 30),
     withdrawalFeeFactorBalanceWasNotImproved: parseUnits("0.001", 30),
   };
-  // DOGE/USD [WETH-USDC] in the same virtual market, so a withdrawal from the sold market lowers its virtual inventory
-  const twinMarket: MarketInfo = { ...marketInfo, marketTokenAddress: "0x6853EA96FF216fAb11D2d930CE3C508556A4bdc4" };
+  // ANT/USD [WETH-USDC] in the same virtual market, so a withdrawal from the sold market lowers its virtual inventory
+  const twinMarket: MarketInfo = { ...marketInfo, marketTokenAddress: "0x22A6abF42686b8AD6813A509164Cf17969285Bb1" };
   // XRP/USD [WETH-USDC] in another virtual market keeps its virtual inventory
   const outsideMarket: MarketInfo = {
     ...marketInfo,
     marketTokenAddress: "0x0CCB4fAa6f1F1B30911619f1184082aB4E25813c",
-    virtualMarketId: "0x2d2e33bb8e8a8a2e2fe4bc04eb59edab9b7a3b4ef3ba0ee8452c5c5b48de1e3a",
+    virtualMarketId: "0x4cdf047af6bcf090983ce57032e6e50a0ce1adc3cc5c3a51621361a4591267e5",
   };
   const marketsInfoData = { [marketInfo.marketTokenAddress]: marketInfo };
   const marketToken: TokenData = {
@@ -441,6 +441,17 @@ describe("getWithdrawalAmounts into one token", () => {
       // the shorts' $15,150 profit on 15 WETH shorted for $60k, over the $85,009 of USDC left
       tooltip:
         "Withdrawal unavailable: selling this amount would raise short traders' PnL-to-pool ratio to 17.82%, above the 15% limit. Try a smaller amount or try again later",
+    },
+    {
+      name: "swaps through the sold pool and leaves the longs' profit above the withdrawal cap",
+      route: "sold",
+      pay: "70000",
+      longInterestUsd: "120000",
+      maxPnlFactorLong: "0.2",
+      expected: "Max profit limit reached",
+      // the contract checks the cap before the swap: the longs' $60k profit over the 65.021 WETH left at its min price
+      tooltip:
+        "Withdrawal unavailable: selling this amount would raise long traders' PnL-to-pool ratio to 30.86%, above the 20% limit. Try a smaller amount or try again later",
     },
     {
       name: "leaves the longs' profit under the withdrawal cap",
