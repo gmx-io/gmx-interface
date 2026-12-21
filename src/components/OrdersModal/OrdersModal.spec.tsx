@@ -50,6 +50,7 @@ vi.mock("context/SyntheticsEvents", () => ({
     setPendingTpSlOrderBatches: state.setBatches,
     orderStatuses: state.orderStatuses,
     relayTaskStatuses: state.relayTaskStatuses,
+    pendingExpressTxns: {},
   }),
 }));
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
