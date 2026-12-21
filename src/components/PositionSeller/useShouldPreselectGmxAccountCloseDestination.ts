@@ -25,7 +25,7 @@ import {
   getBatchTotalPayCollateralAmount,
 } from "sdk/utils/orderTransactions";
 
-const GMX_ACCOUNT_CHECK_TIMEOUT_MS = 10_000;
+export const GMX_ACCOUNT_CHECK_TIMEOUT_MS = 10_000;
 
 export function useShouldPreselectGmxAccountCloseDestination({
   isVisible,
@@ -147,7 +147,7 @@ export function useShouldPreselectGmxAccountCloseDestination({
   };
 }
 
-type EstimateRequest = {
+export type EstimateRequest = {
   requestedAt: number;
   chainId: number;
   account: string;
@@ -162,7 +162,7 @@ type EstimateRequest = {
  * later. Every async input of the decision counts only if its request, captured when it started, matches all of these
  * now; otherwise the caller treats it as missing
  */
-function useGetIsCurrentRequest({
+export function useGetIsCurrentRequest({
   isVisible,
   chainId,
   account,

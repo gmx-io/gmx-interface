@@ -27,6 +27,7 @@ import {
   usePositionEditorOpenAtPrice,
   usePositionEditorPosition,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
+import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectClosedMarkets,
   selectMarketsInfoData,
@@ -164,6 +165,7 @@ import {
   SplitReceiveTokensLabel,
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarginDepositInsufficientMessage } from "components/MarginRemediation/MarginRemediationActions";
 import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
@@ -535,6 +537,7 @@ export function OrderEditor(p: Props) {
   });
 
   const expressError = useMemo(() => getExpressError({ expressParams, tokensData }), [expressParams, tokensData]);
+  const isGmxAccountActionPaused = useSelector(selectIsGmxAccountTradingPaused) && isGmxAccount;
 
   const networkFee = useMemo(() => {
     if (isMultichainSubmitDisabled) {
@@ -737,6 +740,7 @@ export function OrderEditor(p: Props) {
 
     if (buttonOverride) return { text: buttonOverride.text, disabled: buttonOverride.disabled, onClick: onSubmit };
     if (isSubmitting) return { text: t`Updating order...`, disabled: true };
+    if (isGmxAccountActionPaused) return { text: t`GMX Account trading paused`, disabled: true };
 
     const readiness = takeValidationResult(
       getCommonError({ chainId: networkId, isConnected: sender.isWalletReady, hasOutdatedUi }),
@@ -861,6 +865,7 @@ export function OrderEditor(p: Props) {
     isExpressLoading,
     isMultichainSubmitDisabled,
     isGmxAccount,
+    isGmxAccountActionPaused,
     orderBatch,
     isSubmitting,
   ]);
@@ -1315,6 +1320,8 @@ export function OrderEditor(p: Props) {
               {marginDepositRisk.warning}
             </AlertInfoCard>
           )}
+
+          {isGmxAccountActionPaused && <GmxAccountTradingPausedNotice onBeforeNavigation={p.onClose} />}
 
           {expressError.bannerErrorName && (
             <AlertInfoCard type="error" hideClose>

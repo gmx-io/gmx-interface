@@ -171,6 +171,9 @@ export const selectUnavailableExpressFeeToken = createSelector((q) => {
     : undefined;
 });
 
+// every GMX Account order goes through the relay, unlike wallet orders that can fall back to a wallet transaction
+export const selectIsGmxAccountTradingPaused = createSelector((q) => !q(selectIsExpressAvailableFlag));
+
 export const selectIsExpressTransactionAvailable = createSelector((q) => {
   const chainId = q(selectChainId);
   const isExpressOrdersEnabledSetting = q(selectExpressOrdersEnabled);

@@ -1,7 +1,9 @@
+import { t } from "@lingui/macro";
 import { useCallback } from "react";
 
 import { isSolanaNetwork } from "config/chains";
 import { getNetworkFeatures } from "config/features";
+import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { selectOrdersInfoData, selectOrdersInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
@@ -32,6 +34,7 @@ export function useSendCancelOrdersTxn() {
   const estimateOrdersActionExpressParams = useEstimateOrdersActionExpressParams();
   const ordersInfoData = useSelector(selectOrdersInfoData);
   const ordersInfoError = useSelector(selectOrdersInfoError);
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
 
   return useCallback(
     async ({
@@ -60,6 +63,11 @@ export function useSendCancelOrdersTxn() {
       let deselect = isEvm;
       try {
         if (isEvm && (!signer || !provider)) return undefined;
+        // from another network every cancel is a GMX Account action, so it can't fall back to the wallet
+        if (isEvm && srcChainId !== undefined && isGmxAccountTradingPaused) {
+          helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
+          return undefined;
+        }
         const ordersToCancel = isEvm
           ? [
               ...orders,
@@ -120,6 +128,7 @@ export function useSendCancelOrdersTxn() {
       srcChainId,
       supportsExpress,
       isEvmNetwork,
+      isGmxAccountTradingPaused,
     ]
   );
 }

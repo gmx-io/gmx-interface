@@ -14,7 +14,10 @@ import {
   useUiFeeFactor,
   useUserReferralInfo,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
-import { selectIsExpressTransactionAvailable } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectIsExpressTransactionAvailable,
+  selectIsGmxAccountTradingPaused,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -121,6 +124,7 @@ import {
 import { InsufficientGmxAccountTokenBalanceMessage, ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import { ExitPriceRow } from "components/ExitPriceRow/ExitPriceRow";
 import { ExpandableRow } from "components/ExpandableRow";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
 import { NetworkFeeRow } from "components/NetworkFeeRow/NetworkFeeRow";
@@ -807,11 +811,13 @@ export function AddTPSLModal({
     );
   }, [positionOrders, position.sizeInUsd]);
 
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
   const isGmxAccount =
     features.gmxAccount &&
     getIsPositionActionGmxAccount({
       srcChainId,
-      isExpressEnabled: expressOrdersEnabled,
+      // on Arbitrum a paused GMX Account falls back to a wallet transaction, as with Express turned off
+      isExpressEnabled: expressOrdersEnabled && !isGmxAccountTradingPaused,
       positionLastSrcChainId: position.lastSrcChainId,
     });
   const isPositionBalanceLoading =
@@ -819,6 +825,7 @@ export function AddTPSLModal({
   const isGmxAccountPosition = isPositionBalanceLoading ? undefined : getIsGmxAccountPosition(position.lastSrcChainId);
   const isExpressAvailable = useSelector(selectIsExpressTransactionAvailable);
   const isGmxAccountExpressUnavailable = isGmxAccount && !isExpressAvailable;
+  const isGmxAccountActionPaused = isGmxAccount && isGmxAccountTradingPaused;
 
   const triggerBatch = useMemo(() => {
     if (
@@ -1057,6 +1064,13 @@ export function AddTPSLModal({
       };
     }
 
+    if (isGmxAccountActionPaused) {
+      return {
+        text: t`GMX Account trading paused`,
+        disabled: true,
+      };
+    }
+
     if (isGmxAccountExpressUnavailable) {
       return {
         text: t`Network fee unavailable`,
@@ -1085,6 +1099,7 @@ export function AddTPSLModal({
     isOrdersLoading,
     isGmsolMarket,
     isGmxAccountBalanceLoading,
+    isGmxAccountActionPaused,
     isGmxAccountExpressUnavailable,
     isSubmitting,
     isCreationPending,
@@ -1328,7 +1343,9 @@ export function AddTPSLModal({
           )}
         </fieldset>
 
-        {isGmxAccountExpressUnavailable && (
+        {isGmxAccountActionPaused && <GmxAccountTradingPausedNotice onBeforeNavigation={() => setIsVisible(false)} />}
+
+        {isGmxAccountExpressUnavailable && !isGmxAccountActionPaused && (
           <AlertInfoCard type="error" hideClose>
             {t`Express is unavailable right now, so this GMX Account action can't be sent`}
           </AlertInfoCard>

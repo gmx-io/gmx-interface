@@ -3,8 +3,9 @@ import cx from "classnames";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useKey, useLatest } from "react-use";
+import { zeroAddress } from "viem";
 
-import { ARBITRUM, GMX_ACCOUNT_PSEUDO_CHAIN_ID } from "config/chains";
+import { ARBITRUM, getChainName, GMX_ACCOUNT_PSEUDO_CHAIN_ID } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { getCollateralCloseDestinationDialogHiddenKey } from "config/localStorage";
@@ -21,6 +22,7 @@ import {
   usePositionSellerKeepLeverage,
   usePositionSellerLeverageDisabledByCollateral,
 } from "context/SyntheticsStateContext/hooks/positionSellerHooks";
+import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -56,12 +58,13 @@ import {
   getNetworkFeeGasPaymentParams,
   reportMultichainExpressSubmitError,
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
-import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
+import { getNetworkFeeSource, WALLET_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { getIsMarketClosed } from "domain/synthetics/markets/utils";
 import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marginDeposit";
 import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildClosePositionOrderBatch } from "domain/synthetics/orders/positionOrderBatches";
+import { estimateWalletBatchOrderTxnCost } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import {
   getTwapCloseOrders,
@@ -80,7 +83,13 @@ import { useCloseSizeInput } from "domain/synthetics/trade/useCloseSizeInput";
 import { useDebugExecutionPrice } from "domain/synthetics/trade/useExecutionPrice";
 import { ORDER_OPTION_TO_TRADE_MODE, OrderOption } from "domain/synthetics/trade/usePositionSellerState";
 import { usePriceImpactWarningState } from "domain/synthetics/trade/usePriceImpactWarningState";
-import { getCommonError, getExpressError, takeValidationResult } from "domain/synthetics/trade/utils/validation";
+import {
+  getCommonError,
+  getExpressError,
+  getNativeGasError,
+  takeValidationResult,
+  ValidationBannerErrorName,
+} from "domain/synthetics/trade/utils/validation";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { getIsSwapTooLargeToFill } from "domain/synthetics/usdgPools/usdcConversion";
 import { Token } from "domain/tokens";
@@ -89,16 +98,19 @@ import { useTokenApproval } from "domain/tokens/useTokenApproval";
 import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { useChainId } from "lib/chains";
 import { useMultipleWalletExtensionsChainError } from "lib/chains/getMultipleWalletExtensionsChainError";
+import { SMART_WALLET_CHAIN_UNAVAILABLE_ERROR } from "lib/errors/customErrors";
 import { helperToast } from "lib/helperToast";
 import { useLocalizedMap } from "lib/i18n";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { initDecreaseOrderMetricData, sendOrderSubmittedMetric, sendTxnValidationErrorMetric } from "lib/metrics/utils";
 import { expandDecimals, formatAmountFree, formatDeltaUsdParts, formatPercentage, parseValue } from "lib/numbers";
-import { EMPTY_ARRAY } from "lib/objects";
+import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
+import { useThrottledAsync } from "lib/useThrottledAsync";
+import { switchNetwork } from "lib/wallets";
 import { getContract } from "sdk/configs/contracts";
 import { getNativeToken, getToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
@@ -117,10 +129,13 @@ import {
   getTokenDisplaySymbol,
   SplitReceiveTokensLabel,
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
+import { getSmartWalletChainUnavailableToastContent } from "components/Errors/errorToasts";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarginDestinationSelector } from "components/MarginDestinationSelector/MarginDestinationSelector";
 import { MarketClosedPositionBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
+import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import Tabs from "components/Tabs/Tabs";
@@ -140,7 +155,12 @@ import SpinnerIcon from "img/ic_spinner.svg?react";
 
 import { MarginDestinationDialog } from "./MarginDestinationDialog";
 import { PositionSellerAdvancedRows } from "./PositionSellerAdvancedDisplayRows";
-import { useShouldPreselectGmxAccountCloseDestination } from "./useShouldPreselectGmxAccountCloseDestination";
+import {
+  type EstimateRequest,
+  GMX_ACCOUNT_CHECK_TIMEOUT_MS,
+  useGetIsCurrentRequest,
+  useShouldPreselectGmxAccountCloseDestination,
+} from "./useShouldPreselectGmxAccountCloseDestination";
 import { HighPriceImpactOrFeesWarningCard } from "../HighPriceImpactOrFeesWarningCard/HighPriceImpactOrFeesWarningCard";
 import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 import { getSplitReceiveSwapProfitFeeWarning } from "./SplitReceiveSwapProfitFeeWarning";
@@ -190,12 +210,16 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
   const settings = useSettings();
   const { shouldDisableValidationForTesting, expressOrdersEnabled } = settings;
   const isDirectArbitrum = networkId === ARBITRUM && srcChainId === undefined;
-  const canChooseDestination = isDirectArbitrum && expressOrdersEnabled;
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
+  // while GMX Account trading is paused, a close on Arbitrum stays available as a wallet transaction paying to the wallet
+  const isGmxAccountDestinationAvailable = expressOrdersEnabled && !isGmxAccountTradingPaused;
+  const canChooseDestination = isDirectArbitrum && isGmxAccountDestinationAvailable;
   const defaultReceiveToGmxAccount = settings.receiveToGmxAccount ?? false;
   const [chosenReceiveToGmxAccount, setChosenReceiveToGmxAccount] = useState<boolean>();
   const isReceiveToGmxAccount = chosenReceiveToGmxAccount ?? defaultReceiveToGmxAccount;
-  const effectiveIsReceiveToGmxAccount = gmxAccount && isReceiveToGmxAccount && expressOrdersEnabled;
+  const effectiveIsReceiveToGmxAccount = gmxAccount && isReceiveToGmxAccount && isGmxAccountDestinationAvailable;
   const isGmxAccount = gmxAccount && (srcChainId !== undefined || effectiveIsReceiveToGmxAccount);
+  const isSwitchToSettlementChainRequired = isGmxAccount && srcChainId !== undefined && isGmxAccountTradingPaused;
   const [isDestinationDialogVisible, setIsDestinationDialogVisible] = useState(false);
   const [isGmxAccountPreselectPending, setIsGmxAccountPreselectPending] = useState(false);
 
@@ -500,6 +524,63 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
   const expressParams = isGmxAccountPreselectPending ? undefined : destinationQuote.expressParams;
   const isExpressLoading = destinationQuote.isLoading || isGmxAccountPreselectPending;
 
+  const walletNativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+  // a close the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
+  const isWalletCloseWhilePaused = isDirectArbitrum && gmxAccount && expressOrdersEnabled && isGmxAccountTradingPaused;
+  const getIsCurrentCloseTxnCostRequest = useGetIsCurrentRequest({
+    isVisible,
+    chainId,
+    account,
+    orderParams: batchParams,
+  });
+  const { data: closeTxnCostResult } = useThrottledAsync(
+    async ({ params: { walletNativeBalance, ...params } }) => {
+      const request: EstimateRequest = {
+        requestedAt: Date.now(),
+        chainId: params.chainId,
+        account: params.account,
+        batchParams: params.batchParams,
+        balance: walletNativeBalance,
+      };
+
+      return { estimate: await estimateWalletBatchOrderTxnCost(params), request };
+    },
+    {
+      params:
+        isWalletCloseWhilePaused && account && batchParams && walletNativeBalance !== undefined
+          ? { chainId, account, batchParams, walletNativeBalance }
+          : undefined,
+      throttleMs: 5000,
+    }
+  );
+  const isCloseTxnCostCurrent =
+    closeTxnCostResult !== undefined &&
+    getIsCurrentCloseTxnCostRequest(closeTxnCostResult.request, walletNativeBalance);
+  const closeTxnCost = isCloseTxnCostCurrent ? closeTxnCostResult?.estimate : undefined;
+  // without a balance or an order there is nothing to estimate, so nothing to wait for
+  const isCloseTxnCostPending =
+    isWalletCloseWhilePaused &&
+    account !== undefined &&
+    batchParams !== undefined &&
+    walletNativeBalance !== undefined &&
+    !isCloseTxnCostCurrent;
+  const [isCloseTxnCostTimedOut, setIsCloseTxnCostTimedOut] = useState(false);
+
+  useEffect(() => {
+    setIsCloseTxnCostTimedOut(false);
+    if (!isCloseTxnCostPending) return;
+
+    // a stalled estimate falls back to the keeper fee check instead of blocking the close
+    const timeoutId = setTimeout(() => setIsCloseTxnCostTimedOut(true), GMX_ACCOUNT_CHECK_TIMEOUT_MS);
+    return () => clearTimeout(timeoutId);
+  }, [isCloseTxnCostPending]);
+
+  // the wallet pays the close transaction's gas on top of the keeper fee
+  const closeNativeFee =
+    executionFee === undefined
+      ? undefined
+      : executionFee.feeTokenAmount + (closeTxnCost && "gasCost" in closeTxnCost ? closeTxnCost.gasCost : 0n);
+
   const approvalTokens = useMemo(() => {
     const gasPaymentTokenToApprove = getGasPaymentTokenToApprove(expressParams);
     return gasPaymentTokenToApprove ? [gasPaymentTokenToApprove] : [];
@@ -557,11 +638,21 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
       tokensData,
     });
 
+    const nativeGasError = isWalletCloseWhilePaused
+      ? getNativeGasError({
+          chainId,
+          networkFee: closeNativeFee,
+          // the estimate fails before the gas is known when the balance can't cover the keeper fee plus the gas
+          nativeBalance: closeTxnCost && "isInsufficientFunds" in closeTxnCost ? 0n : walletNativeBalance,
+        })
+      : {};
+
     const validationResult = takeValidationResult(
       commonError,
       sender.blockingError,
       multipleWalletExtensionsChainError,
       decreaseError,
+      nativeGasError,
       sender.getOrderBatchError({ orderBatch, isGmxAccount, requiresSettledTradeData: false }),
       expressError
     );
@@ -572,6 +663,11 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
         bannerErrorName: validationResult.bannerErrorName,
         errorDescription: validationResult.buttonTooltipMessage,
       };
+    }
+
+    // without the gas estimate for this close and balance, the keeper fee alone can't tell that the wallet can pay
+    if (isCloseTxnCostPending && !isCloseTxnCostTimedOut) {
+      return { error: t`Loading...` };
     }
 
     if (isUsdcReceiveUnfillable) {
@@ -585,12 +681,17 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
     return {};
   }, [
     chainId,
+    closeNativeFee,
+    closeTxnCost,
     decreaseError,
     expressParams,
     hasOutdatedUi,
     isMarketClosed,
     isGmxAccount,
     isUsdcReceiveUnfillable,
+    isWalletCloseWhilePaused,
+    isCloseTxnCostPending,
+    isCloseTxnCostTimedOut,
     isSubmitting,
     isWalletReady,
     orderBatch,
@@ -598,11 +699,31 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
     tokensData,
     multipleWalletExtensionsChainError,
     sender,
+    walletNativeBalance,
   ]);
+
+  // a wallet short of gas needs the max network fee plus the transaction gas, not the estimate after refund
+  const isNetworkFeeRowPinned = bannerErrorName === ValidationBannerErrorName.insufficientNativeTokenBalance;
+  const requiredNativeFeeUsd =
+    executionFee && closeNativeFee !== undefined && executionFee.feeTokenAmount > 0n
+      ? bigMath.mulDiv(executionFee.feeUsd, closeNativeFee, executionFee.feeTokenAmount)
+      : undefined;
 
   async function submitOrder() {
     if (!isWalletReady) {
       openConnectModal?.();
+      return;
+    }
+
+    if (isSwitchToSettlementChainRequired) {
+      switchNetwork(chainId, true, { fallbackToAppSelectionOnError: true }).catch((error) => {
+        if (error?.message === SMART_WALLET_CHAIN_UNAVAILABLE_ERROR) {
+          helperToast.error(getSmartWalletChainUnavailableToastContent(chainId));
+          return;
+        }
+
+        reportHandledRejection("positionSeller.switchToSettlementChain")(error);
+      });
       return;
     }
 
@@ -981,6 +1102,13 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
       };
     }
 
+    if (isSwitchToSettlementChainRequired) {
+      return {
+        text: t`Switch to ${getChainName(chainId)} to close`,
+        disabled: false,
+      };
+    }
+
     if (!isAllowanceLoaded) {
       return {
         text: t`Loading...`,
@@ -1060,6 +1188,7 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
     buttonOverride,
     isMarketClosed,
     isMultichainSubmitDisabled,
+    isSwitchToSettlementChainRequired,
     localizedTradeModeLabels,
     localizedTradeTypeLabels,
     multipleWalletExtensionsChainError,
@@ -1227,7 +1356,18 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
                   </ToggleSwitch>
                 )}
 
-                {bannerErrorName && (
+                {isSwitchToSettlementChainRequired && <GmxAccountTradingPausedNotice onBeforeNavigation={onClose} />}
+
+                {isWalletCloseWhilePaused && !bannerErrorName && (
+                  <AlertInfoCard hideClose>
+                    <Trans>
+                      GMX Account trading is paused, so this close is sent from your wallet. The funds go to your{" "}
+                      {getChainName(chainId)} wallet.
+                    </Trans>
+                  </AlertInfoCard>
+                )}
+
+                {bannerErrorName && !isSwitchToSettlementChainRequired && (
                   <AlertInfoCard type="error" hideClose>
                     <ValidationBannerErrorContent
                       validationBannerErrorName={bannerErrorName}
@@ -1357,11 +1497,28 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
 
                 <FundingPayoutRow fundingPayout={decreaseAmounts?.fundingPayout} marketInfo={position?.marketInfo} />
 
+                {isNetworkFeeRowPinned && executionFee && (
+                  <SyntheticsInfoRow
+                    label={t`Network fee`}
+                    value={
+                      <NetworkFeeValue
+                        amount={closeNativeFee}
+                        usd={requiredNativeFeeUsd}
+                        decimals={executionFee.feeToken.decimals}
+                        symbol={executionFee.feeToken.symbol}
+                        source={WALLET_NETWORK_FEE_SOURCE}
+                        isExpress={false}
+                      />
+                    }
+                  />
+                )}
+
                 <PositionSellerAdvancedRows
                   triggerPriceInputValue={triggerPriceInputValue}
                   slippageInputId={slippageInputId}
                   gasPaymentParams={getNetworkFeeGasPaymentParams({ expressParams, tokensData })}
                   feeSource={getNetworkFeeSource({ isGmxAccount })}
+                  isNetworkFeeRowHidden={isNetworkFeeRowPinned}
                 />
               </div>
             </>

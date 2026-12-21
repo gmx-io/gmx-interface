@@ -5,6 +5,7 @@ import {
   makeSelectExpressGlobalParamsForGasPaymentToken,
   selectGmxAccountExpressGlobalParams,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainExpressGlobalParams,
   selectSettlementChainGasPaymentToken,
   selectUnavailableGasPaymentTokenAddresses,
@@ -56,7 +57,7 @@ export function useEstimateOrdersActionExpressParams() {
       const feeBalance = getOrdersActionFeeBalance({
         chainId,
         srcChainId: calcSelector(selectSrcChainId),
-        isExpressEnabled: calcSelector(selectExpressOrdersEnabled),
+        isExpressEnabled: calcSelector(selectExpressOrdersEnabled) && !calcSelector(selectIsGmxAccountTradingPaused),
         orders,
       });
 
@@ -128,7 +129,10 @@ export function useOrdersActionExpressParams({
 }): ExpressOrdersParamsResult & { isGmxAccount: boolean } {
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
-  const isExpressEnabled = useSelector(selectExpressOrdersEnabled);
+  const expressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
+  // on Arbitrum a paused GMX Account falls back to a wallet transaction, as with Express turned off
+  const isExpressEnabled = expressOrdersEnabled && !isGmxAccountTradingPaused;
   const tokensData = useSelector(selectTokensData);
   const feeBalance = getOrdersActionFeeBalance({ chainId, srcChainId, isExpressEnabled, orders });
   const { isGmxAccount } = feeBalance;
