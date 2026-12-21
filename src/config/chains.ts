@@ -97,8 +97,6 @@ const constants = {
   },
 };
 
-const ALCHEMY_WHITELISTED_DOMAINS = ["gmx.io", "app.gmx.io"];
-
 export const RPC_PROVIDERS: Record<UiContractsChain | typeof ETH_MAINNET, string[]> = {
   [ETH_MAINNET]: ["https://rpc.ankr.com/eth"],
   [ARBITRUM]: [
@@ -128,28 +126,28 @@ export const RPC_PROVIDERS: Record<UiContractsChain | typeof ETH_MAINNET, string
 };
 
 export const FALLBACK_PROVIDERS: Record<UiContractsChain, string[]> = {
-  [ARBITRUM]: ENV_ARBITRUM_RPC_URLS ? JSON.parse(ENV_ARBITRUM_RPC_URLS) : [getAlchemyArbitrumHttpUrl("fallback")],
-  [AVALANCHE]: ENV_AVALANCHE_RPC_URLS ? JSON.parse(ENV_AVALANCHE_RPC_URLS) : [getAlchemyAvalancheHttpUrl("fallback")],
+  [ARBITRUM]: ENV_ARBITRUM_RPC_URLS ? JSON.parse(ENV_ARBITRUM_RPC_URLS) : [getRpcProxyUrl(ARBITRUM, "fallback")],
+  [AVALANCHE]: ENV_AVALANCHE_RPC_URLS ? JSON.parse(ENV_AVALANCHE_RPC_URLS) : [getRpcProxyUrl(AVALANCHE, "fallback")],
   [AVALANCHE_FUJI]: [
     "https://endpoints.omniatech.io/v1/avax/fuji/public",
     "https://api.avax-test.network/ext/bc/C/rpc",
     "https://ava-testnet.public.blastapi.io/ext/bc/C/rpc",
   ],
-  [BOTANIX]: ENV_BOTANIX_RPC_URLS ? JSON.parse(ENV_BOTANIX_RPC_URLS) : [getAlchemyBotanixHttpUrl("fallback")],
+  [BOTANIX]: ENV_BOTANIX_RPC_URLS ? JSON.parse(ENV_BOTANIX_RPC_URLS) : RPC_PROVIDERS[BOTANIX],
 };
 
 export const PRIVATE_RPC_PROVIDERS: Record<UiContractsChain, string[]> = {
-  [ARBITRUM]: [getAlchemyArbitrumHttpUrl("largeAccount")],
-  [AVALANCHE]: [getAlchemyAvalancheHttpUrl("largeAccount")],
+  [ARBITRUM]: [getRpcProxyUrl(ARBITRUM, "largeAccount")],
+  [AVALANCHE]: [getRpcProxyUrl(AVALANCHE, "largeAccount")],
   [AVALANCHE_FUJI]: [],
-  [BOTANIX]: [getAlchemyBotanixHttpUrl("largeAccount")],
+  [BOTANIX]: RPC_PROVIDERS[BOTANIX],
 };
 
 export const EXPRESS_RPC_PROVIDERS: Record<UiContractsChain, string[]> = {
-  [ARBITRUM]: [getAlchemyArbitrumHttpUrl("express")],
-  [AVALANCHE]: [getAlchemyAvalancheHttpUrl("express")],
+  [ARBITRUM]: [getRpcProxyUrl(ARBITRUM, "express")],
+  [AVALANCHE]: [getRpcProxyUrl(AVALANCHE, "express")],
   [AVALANCHE_FUJI]: [],
-  [BOTANIX]: [getAlchemyBotanixHttpUrl("express")],
+  [BOTANIX]: RPC_PROVIDERS[BOTANIX],
 };
 
 export const getConstant = (chainId: number, key: string) => {
@@ -172,40 +170,19 @@ export function getExpressRpcUrl(chainId: number): string {
   return sample(EXPRESS_RPC_PROVIDERS[chainId]);
 }
 
-type AlchemyKeyPurpose = "fallback" | "largeAccount" | "express";
+type RpcProxyPurpose = "fallback" | "largeAccount" | "express";
 
-function getAlchemyKey(purpose: AlchemyKeyPurpose) {
-  if (ALCHEMY_WHITELISTED_DOMAINS.includes(self.location.host)) {
-    if (purpose === "fallback") {
-      return "NnWkTZJp8dNKXlCIfJwej";
-    } else if (purpose === "largeAccount") {
-      return "UnfP5Io4K9X8UZnUnFy2a";
-    } else if (purpose === "express") {
-      return "vZoYuLP1GVpvE0wpgPKwC";
-    }
-  }
-
-  return "EmVYwUw0N2tXOuG0SZfe5Z04rzBsCbr2";
+// rpc.gmx.io adds the provider keys on its side. It has no Botanix route, so Botanix uses public RPCs
+function getRpcProxyUrl(
+  chainId: typeof ARBITRUM | typeof AVALANCHE,
+  purpose: RpcProxyPurpose,
+  protocol: "https" | "wss" = "https"
+) {
+  return `${protocol}://rpc.gmx.io/${chainId}/${isDevelopment() ? "dev" : purpose}`;
 }
 
-export function getAlchemyArbitrumHttpUrl(purpose: AlchemyKeyPurpose) {
-  return `https://arb-mainnet.g.alchemy.com/v2/${getAlchemyKey(purpose)}`;
-}
-
-export function getAlchemyAvalancheHttpUrl(purpose: AlchemyKeyPurpose) {
-  return `https://avax-mainnet.g.alchemy.com/v2/${getAlchemyKey(purpose)}`;
-}
-
-export function getAlchemyArbitrumWsUrl(purpose: AlchemyKeyPurpose) {
-  return `wss://arb-mainnet.g.alchemy.com/v2/${getAlchemyKey(purpose)}`;
-}
-
-export function getAlchemyBotanixHttpUrl(purpose: AlchemyKeyPurpose) {
-  return `https://botanix-mainnet.g.alchemy.com/v2/${getAlchemyKey(purpose)}`;
-}
-
-export function getAlchemyBotanixWsUrl(purpose: AlchemyKeyPurpose) {
-  return `wss://botanix-mainnet.g.alchemy.com/v2/${getAlchemyKey(purpose)}`;
+export function getRpcProxyArbitrumWsUrl(purpose: RpcProxyPurpose) {
+  return getRpcProxyUrl(ARBITRUM, purpose, "wss");
 }
 
 export function getExplorerUrl(chainId) {

@@ -7,10 +7,9 @@ import {
   AVALANCHE_FUJI,
   BOTANIX,
   FALLBACK_PROVIDERS,
-  getAlchemyArbitrumWsUrl,
-  getAlchemyBotanixWsUrl,
   getExpressRpcUrl,
   getFallbackRpcUrl,
+  getRpcProxyArbitrumWsUrl,
 } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getIsLargeAccount } from "domain/stats/isLargeAccount";
@@ -38,7 +37,7 @@ export function getWsProvider(chainId: number): WebSocketProvider | JsonRpcProvi
 
   if (chainId === ARBITRUM) {
     return new ethers.WebSocketProvider(
-      getAlchemyArbitrumWsUrl(getIsLargeAccount() ? "largeAccount" : "fallback"),
+      getRpcProxyArbitrumWsUrl(getIsLargeAccount() ? "largeAccount" : "fallback"),
       network,
       { staticNetwork: network }
     );
@@ -48,20 +47,12 @@ export function getWsProvider(chainId: number): WebSocketProvider | JsonRpcProvi
     return new ethers.WebSocketProvider("wss://api.avax.network/ext/bc/C/ws", network, { staticNetwork: network });
   }
 
-  if (chainId === AVALANCHE_FUJI) {
-    const provider = new ethers.JsonRpcProvider(getCurrentRpcUrls(AVALANCHE_FUJI).primary, network, {
+  if (chainId === AVALANCHE_FUJI || chainId === BOTANIX) {
+    const provider = new ethers.JsonRpcProvider(getCurrentRpcUrls(chainId).primary, network, {
       staticNetwork: network,
     });
     provider.pollingInterval = 2000;
     return provider;
-  }
-
-  if (chainId === BOTANIX) {
-    return new ethers.WebSocketProvider(
-      getAlchemyBotanixWsUrl(getIsLargeAccount() ? "largeAccount" : "fallback"),
-      network,
-      { staticNetwork: network }
-    );
   }
 }
 
