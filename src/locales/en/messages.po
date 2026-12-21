@@ -3256,6 +3256,11 @@ msgstr "Frozen"
 msgid "Price impact rebates"
 msgstr "Price impact rebates"
 
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+#: src/components/TradeInfoIcon/TradeInfoIcon.tsx
+msgid "Newly created TWAP orders may not start immediately."
+msgstr "Newly created TWAP orders may not start immediately."
+
 #: src/components/TradeHistory/keys.ts
 msgid "Update Limit Swap"
 msgstr "Update Limit Swap"
