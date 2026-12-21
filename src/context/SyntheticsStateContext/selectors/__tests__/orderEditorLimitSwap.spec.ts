@@ -4,13 +4,15 @@ import { describe, expect, it } from "vitest";
 import { ARBITRUM } from "config/chains";
 import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
 import { createMockSyntheticsState, MOCK_ACCOUNT } from "domain/testUtils/mockSyntheticsState";
-import { formatAmountFree } from "lib/numbers";
+import { formatAmountFree, PRECISION } from "lib/numbers";
 import { getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
+import type { GasLimitsConfig } from "sdk/utils/fees/types";
 import { DecreasePositionSwapType, Order, OrderType, SwapOrderInfo } from "sdk/utils/orders/types";
 import { getOrderInfo } from "sdk/utils/orders/utils";
 import type { TokenData, TokensRatioAndSlippage } from "sdk/utils/tokens/types";
 
 import {
+  selectOrderEditorAdditionalExecutionFee,
   selectOrderEditorMarkRatio,
   selectOrderEditorMarkRatioInputValue,
   selectOrderEditorMinOutputAmount,
@@ -154,7 +156,10 @@ describe("limit swap order editor", () => {
       // the limit moves to the mark, below 1 GMX per AVAX after the prices crossed
       {
         order: placed,
-        first: { triggerRatioInputValue: selectOrderEditorMarkRatioInputValue(opened), selectedAllowedSwapSlippageBps: 0n },
+        first: {
+          triggerRatioInputValue: selectOrderEditorMarkRatioInputValue(opened),
+          selectedAllowedSwapSlippageBps: 0n,
+        },
         signedTrigger: "1.0199999999",
         firstFloor: "980.3921569",
         second: 50n,
@@ -222,5 +227,54 @@ describe("limit swap order editor", () => {
 
     expect(selectOrderEditorTriggerRatio(edit(state, { triggerRatioInputValue: "" }))).toBeUndefined();
     expect(selectOrderEditorTriggerRatio(edit(state, { triggerRatioInputValue: "0" }))).toBeUndefined();
+  });
+
+  it("tops up a delayed edit by the keeper fee of applyOrderUpdate", () => {
+    const avax = withPrice("AVAX", "20");
+    const gmx = withPrice("GMX", "20");
+    const eth = withPrice("ETH", "3000");
+    const opened = openEditor({
+      from: avax,
+      to: gmx,
+      fromAmount: parseUnits("1", 18),
+      minOutputAmount: parseUnits("1", 18),
+      triggerPrice: parseUnits("1", 30),
+    });
+    // gas price 1 and factor 1: the swap order estimate is 1000 + 100 wei, the apply fee 500k wei
+    const gasLimits = {
+      swapOrder: 1000n,
+      singleSwap: 100n,
+      estimatedGasFeeBaseAmount: 0n,
+      estimatedGasFeePerOraclePrice: 0n,
+      estimatedFeeMultiplierFactor: PRECISION,
+    } as GasLimitsConfig;
+
+    const topUp = (storedFee: bigint, delay: bigint) => {
+      const order = { ...opened.globals.ordersInfo.ordersInfoData!["0x01"], executionFee: storedFee };
+      const state = {
+        ...opened,
+        globals: {
+          ...opened.globals,
+          gasLimits,
+          gasPrice: 1n,
+          tokensDataResult: {
+            ...opened.globals.tokensDataResult,
+            tokensData: { ...opened.globals.tokensDataResult.tokensData, [eth.address]: eth },
+          },
+          ordersInfo: { ...opened.globals.ordersInfo, ordersInfoData: { [order.key]: order } },
+          orderChanges: {
+            ...opened.globals.orderChanges,
+            config: { delay, maxOraclePriceAge: 0n, pausedCancelOrderTypes: [], pausedUpdateOrderTypes: [] },
+          },
+        },
+      } as EditorState;
+
+      return selectOrderEditorAdditionalExecutionFee(state)?.feeTokenAmount;
+    };
+
+    expect(topUp(1100n, 0n)).toBeUndefined();
+    expect(topUp(1100n, 60n)).toBe(500_000n);
+    expect(topUp(501_099n, 60n)).toBe(1n);
+    expect(topUp(501_100n, 60n)).toBeUndefined();
   });
 });
