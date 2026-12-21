@@ -37,6 +37,14 @@ vi.mock("components/TableMarketFilter/MarketFilterLongShort", () => ({ MarketFil
 vi.mock("../filters/ActionFilter", () => ({ ActionFilter: () => null }));
 vi.mock("../useDownloadAsCsv", () => ({ useDownloadAsCsv: () => ({}) }));
 
+vi.mock("../TradeHistoryRow/TradeHistoryRow", () => ({
+  TradeHistoryRow: ({ tradeAction }: { tradeAction: { id: string } }) => (
+    <tr>
+      <td>{tradeAction.id}</td>
+    </tr>
+  ),
+}));
+
 const SWR_TEST_CONFIG = { provider: () => new Map(), shouldRetryOnError: false, revalidateOnFocus: false };
 
 afterEach(() => {
@@ -132,4 +140,53 @@ it("retries the selected Solana position lookup before loading its trades", asyn
   expect(fetchPage).toHaveBeenLastCalledWith(
     expect.objectContaining({ account: "owner", positionLifecycle: undefined })
   );
+});
+
+it("retries an older Solana cursor without losing the selected page or loaded rows", async () => {
+  i18n.load("en", {});
+  i18n.activate("en");
+  const olderPage = { tradeActions: [{ id: "older-trade", transactionHash: "known" }] };
+  const retry = Promise.withResolvers<typeof olderPage>();
+  let olderAttempts = 0;
+  fetchPage.mockReset().mockImplementation(({ cursor }) => {
+    if (cursor) {
+      if (olderAttempts++ === 0) throw new Error("SQD unavailable");
+      return retry.promise;
+    }
+    return {
+      tradeActions: Array.from({ length: 50 }, (_, index) => ({ id: `trade-${index}`, transactionHash: "known" })),
+      nextCursor: "older",
+    };
+  });
+  const view = render(
+    <I18nProvider i18n={i18n}>
+      <SWRConfig value={SWR_TEST_CONFIG}>
+        <TradeHistory account="owner" />
+      </SWRConfig>
+    </I18nProvider>
+  );
+
+  await view.findByText("trade-0");
+  await waitFor(() => expect(olderAttempts).toBe(1));
+  fireEvent.click(view.getByRole("button", { name: "Next" }));
+  expect(view.getByText("trade-25")).toBeTruthy();
+  expect(view.getByRole("button", { name: "2" }).getAttribute("aria-current")).toBe("page");
+  expect(view.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
+  expect(await view.findByText("Failed to load trade history")).toBeTruthy();
+
+  const retryButton = view.getByRole("button", { name: "Retry" });
+  fireEvent.click(retryButton);
+  await waitFor(() => expect(olderAttempts).toBe(2));
+  expect(view.getByText("trade-25")).toBeTruthy();
+  expect(view.getByRole("button", { name: "2" }).getAttribute("aria-current")).toBe("page");
+
+  await act(async () => retry.resolve(olderPage));
+  await waitFor(() => expect(view.queryByText("Failed to load trade history")).toBeNull());
+  expect(view.queryByRole("button", { name: "Retry" })).toBeNull();
+  expect(view.getByText("trade-25")).toBeTruthy();
+  expect(view.getByRole("button", { name: "2" }).getAttribute("aria-current")).toBe("page");
+  fireEvent.click(view.getByRole("button", { name: "Next" }));
+  expect(await view.findByText("older-trade")).toBeTruthy();
+  expect(view.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
+  expect(fetchPage.mock.calls.filter(([key]) => !key.cursor)).toHaveLength(1);
 });
