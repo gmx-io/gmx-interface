@@ -299,4 +299,11 @@ export const integrations: EcosystemGmxPage[] = [
     about: msg`Funded trading`,
     chainIds: [ARBITRUM],
   },
+  {
+    title: msg`Bitpont`,
+    link: "https://www.bitpont.com/perps/arbitrum/",
+    linkLabel: "bitpont.com",
+    about: msg`GMX V2 interface for ETH and BTC perpetuals`,
+    chainIds: [ARBITRUM],
+  },
 ];
