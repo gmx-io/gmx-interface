@@ -53,9 +53,18 @@ function getChainIdFromSearch(search: string, fallbackChainId: ContractsChainId)
   return (NETWORK_SLUGS_ID_MAP[networkSlug ?? ""] as ContractsChainId | undefined) ?? fallbackChainId;
 }
 
+// Rendered inside the app layout, so the side nav and header stay on screen while a page chunk loads.
+function PageLoadingFallback({ title }: { title: string }) {
+  return (
+    <AppPageLayout title={title}>
+      <Trans>Loading...</Trans>
+    </AppPageLayout>
+  );
+}
+
 const LazyUiPage = lazy(() => import("pages/UiPage/UiPage"));
 const UiPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <Suspense fallback={<PageLoadingFallback title="UI page" />}>
     <LazyUiPage />
   </Suspense>
 );
@@ -69,14 +78,14 @@ const DesignSystemPage = () => (
 
 const LazyRpcDebug = lazy(() => import("pages/RpcDebug/RpcDebug"));
 const RpcDebugPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <Suspense fallback={<PageLoadingFallback title="RPC Debug" />}>
     <LazyRpcDebug />
   </Suspense>
 );
 
 const LazyDebugOracleKeeper = lazy(() => import("pages/DebugOracleKeeper/DebugOracleKeeper"));
 const OracleDebugPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <Suspense fallback={<PageLoadingFallback title="Oracle Keeper Debug" />}>
     <LazyDebugOracleKeeper />
   </Suspense>
 );
@@ -85,7 +94,7 @@ const LazyTestPermits = lazy(() =>
   import("pages/TestPermits/TestPermits").then((module) => ({ default: module.TestPermits }))
 );
 const TestPermitsPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <Suspense fallback={<PageLoadingFallback title="Token Permit Testing" />}>
     <LazyTestPermits />
   </Suspense>
 );
@@ -94,7 +103,7 @@ const LazyAccountEvents = lazy(() =>
   import("pages/AccountEvents/AccountEvents").then((module) => ({ default: module.AccountEvents }))
 );
 const AccountEventsPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <Suspense fallback={<PageLoadingFallback title="Account Events" />}>
     <LazyAccountEvents />
   </Suspense>
 );
@@ -103,7 +112,7 @@ const LazyDecodeError = lazy(() =>
   import("pages/DecodeError/DecodeError").then((module) => ({ default: module.DecodeError }))
 );
 const DecodeErrorPage = () => (
-  <Suspense fallback={<Trans>Loading...</Trans>}>
+  <Suspense fallback={<PageLoadingFallback title="Decode Error" />}>
     <LazyDecodeError />
   </Suspense>
 );
@@ -178,8 +187,10 @@ const EVM_ONLY_PAGE_PATHS = [
 const LazyGmsolSyntheticsStateProvider = lazy(() => import("domain/gmsol/GmsolSyntheticsStateProvider"));
 
 function SolanaTradePage({ openSettings }: { openSettings: () => void }) {
+  const { _ } = useLingui();
+
   return (
-    <Suspense fallback={<Trans>Loading...</Trans>}>
+    <Suspense fallback={<PageLoadingFallback title={_(msg`Trade`)} />}>
       <LazyGmsolSyntheticsStateProvider>
         <SyntheticsPage openSettings={openSettings} />
       </LazyGmsolSyntheticsStateProvider>
