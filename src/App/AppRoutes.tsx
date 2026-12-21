@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from "react";
 import { useHistory, useLocation } from "react-router-dom";
-import { cssTransition, ToastContainer } from "react-toastify";
+import { cssTransition, ToastContainer, ToastContainerProps } from "react-toastify";
 import { zeroHash } from "viem";
 
 import { isSolanaNetwork } from "config/chains";
 import { REFERRAL_CODE_KEY } from "config/localStorage";
-import { TOAST_AUTO_CLOSE_TIME, TOAST_LIMIT } from "config/ui";
+import { TOAST_AUTO_CLOSE_TIME } from "config/ui";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSmartWalletSubaccountWarning } from "context/SubaccountContext/useSmartWalletSubaccountWarning";
 import { useTheme } from "context/ThemeContext/ThemeContext";
@@ -16,6 +16,7 @@ import { useSilentEmbeddedWalletOrderSigning } from "domain/synthetics/express/u
 import { useWrappedVisitEvent } from "domain/wrapped/useWrappedVisitEvent";
 import { useChainId } from "lib/chains";
 import { useRealChainIdWarning } from "lib/chains/useRealChainIdWarning";
+import { NOTICE_TOAST_CONTAINER_ID } from "lib/helperToast";
 import { dynamicActivate, locales } from "lib/i18n";
 import { REFERRAL_CODE_QUERY_PARAM } from "lib/legacy";
 import { useAccountInitedMetric, useOpenAppMetric } from "lib/metrics";
@@ -145,25 +146,30 @@ export function AppRoutes() {
 
   useRealChainIdWarning();
 
+  const toastContainerProps: ToastContainerProps = {
+    limit: 1,
+    transition: Zoom,
+    position: "bottom-right",
+    autoClose: TOAST_AUTO_CLOSE_TIME,
+    hideProgressBar: true,
+    newestOnTop: false,
+    closeOnClick: false,
+    draggable: false,
+    pauseOnHover: true,
+    theme,
+    icon: false,
+    closeButton: CloseToastButton,
+  };
+
   return (
     <>
       <div className="App w-full">
         <MainRoutes openSettings={openSettings} />
       </div>
-      <ToastContainer
-        limit={TOAST_LIMIT}
-        transition={Zoom}
-        position="bottom-right"
-        autoClose={TOAST_AUTO_CLOSE_TIME}
-        hideProgressBar={true}
-        newestOnTop={false}
-        closeOnClick={false}
-        draggable={false}
-        pauseOnHover
-        theme={theme}
-        icon={false}
-        closeButton={CloseToastButton}
-      />
+      <div className="ToastStack">
+        <ToastContainer containerId={NOTICE_TOAST_CONTAINER_ID} {...toastContainerProps} />
+        <ToastContainer {...toastContainerProps} />
+      </div>
       <WhatsNewToastContainer />
       {!isSolanaNetwork(networkId) && <EvmGlobalEffects />}
       <GmxAccountModal />

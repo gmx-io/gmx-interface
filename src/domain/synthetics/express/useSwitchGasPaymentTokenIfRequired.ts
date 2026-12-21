@@ -28,8 +28,7 @@ import { getIsConfirmedOutOfGasPaymentTokenBalance } from "sdk/utils/express";
 import { type FeeBalancePayability, getFeeBalancePayability } from "./feeBalance";
 import { ExpressTxnParams, GasPaymentValidations } from "./types";
 
-// one toast for every gas payment token notice: a newer notice replaces the shown one instead of stacking next to it
-export const GAS_PAYMENT_TOKEN_NOTICE_TOAST_ID = "gas-payment-token-notice";
+const GAS_PAYMENT_TOKEN_SWITCHED_TOAST_ID = "gas-payment-token-switched";
 
 const notifyGasPaymentTokenSwitched = ({
   fromSymbol,
@@ -44,7 +43,7 @@ const notifyGasPaymentTokenSwitched = ({
     ? t`Not enough ${fromSymbol} in your GMX Account for fees. Gas payment token switched to ${toSymbol}`
     : t`Not enough ${fromSymbol} in your wallet for fees. Gas payment token switched to ${toSymbol}`;
 
-  helperToast.infoOrUpdate(content, GAS_PAYMENT_TOKEN_NOTICE_TOAST_ID);
+  helperToast.infoOrUpdate(content, GAS_PAYMENT_TOKEN_SWITCHED_TOAST_ID);
 };
 
 export function findNextGasPaymentToken({

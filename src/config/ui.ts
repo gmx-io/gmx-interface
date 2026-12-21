@@ -1,6 +1,4 @@
 export const TOAST_AUTO_CLOSE_TIME = 7000;
-// an order status and a notice that comes up on its own, such as a gas payment token switch, fit side by side
-export const TOAST_LIMIT = 2;
 export const DEBUG_ORDER_TOAST_AUTO_CLOSE_TIME = 60_000;
 export const WS_LOST_FOCUS_TIMEOUT = 60_000;
 export const TRADE_LOST_FOCUS_TIMEOUT = 15_000;

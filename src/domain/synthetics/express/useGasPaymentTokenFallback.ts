@@ -26,12 +26,13 @@ import {
 } from "./gasPaymentTokenFallback";
 import type { ExpressTxnParams, GlobalExpressParams } from "./types";
 import { notifyGasPaymentTokenUnavailable } from "./useGasPaymentTokenUnavailableToast";
-import { GAS_PAYMENT_TOKEN_NOTICE_TOAST_ID } from "./useSwitchGasPaymentTokenIfRequired";
+
+const GAS_PAYMENT_TOKEN_NOT_APPROVED_TOAST_ID = "gas-payment-token-not-approved";
 
 const notifyGasPaymentTokenNotApproved = ({ fromSymbol, toSymbol }: { fromSymbol: string; toSymbol: string }) => {
   const content = t`${fromSymbol} is not approved for fees. This order pays its network fee in ${toSymbol}.`;
 
-  helperToast.infoOrUpdate(content, GAS_PAYMENT_TOKEN_NOTICE_TOAST_ID);
+  helperToast.infoOrUpdate(content, GAS_PAYMENT_TOKEN_NOT_APPROVED_TOAST_ID);
 };
 
 /**
