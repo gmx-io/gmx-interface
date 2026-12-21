@@ -124,10 +124,6 @@ msgstr "Paxos-Gebühr {fee} · ~2–10 Min., kann länger dauern"
 msgid "Reload now"
 msgstr "Jetzt neu laden"
 
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Solana support</0><1>GMX Express</1>"
-msgstr "<0>Solana-Unterstützung</0><1>GMX Express</1>"
-
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
@@ -200,10 +196,6 @@ msgstr "Genau in der Mitte"
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Your {token} long is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "Ihre {token}-Long-Position befindet sich im Pool {poolName}, der für neue Größe geschlossen ist. Diese Order eröffnet eine separate Position."
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Multichain</0><1>MegaETH support</1><2>Just-in-time liquidity</2>"
-msgstr "<0>Multichain</0><1>MegaETH-Unterstützung</1><2>Just-in-time-Liquidität</2>"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Create TWAP Swap"
@@ -487,7 +479,7 @@ msgstr "Abbrechen des Limit Swap"
 msgid "Waiting ({0, plural, one {# day left} other {# days left}})"
 msgstr "Wartet (noch {0, plural, one {# Tag} other {# Tage}})"
 
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
+#: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Roadmap"
 msgstr "Roadmap"
 
@@ -7861,8 +7853,6 @@ msgstr "<0>GMX führt Trades gegen einen dynamisch ausbalancierten Liquiditätsp
 msgid "W"
 msgstr "W"
 
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
@@ -10848,10 +10838,6 @@ msgstr "{walletShortfall} esGMX Ihres verbleibenden berechtigten Betrags befinde
 msgid "You chose to send the remaining margin to your <0>{chosenLabel}</0>. Make this the default destination when closing positions?"
 msgstr "Sie haben <0>{chosenLabel}</0> als Ziel für die verbleibende Margin gewählt. Soll dies beim Schließen von Positionen das Standardziel sein?"
 
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Market groups</0><1>Net open interest</1>"
-msgstr "<0>Marktgruppen</0><1>Netto Open Interest</1>"
-
 #: src/components/GmxAccountModal/WalletReceiveOptionsView.tsx
 msgid "Use debit/credit card, Apple Pay, or Google Pay where supported"
 msgstr "Nutzen Sie Debit-/Kreditkarte, Apple Pay oder Google Pay, sofern unterstützt"
@@ -12459,10 +12445,6 @@ msgstr "Handelsmodus"
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Vested claimable GMX"
 msgstr "Aus Vesting beanspruchbare GMX"
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Cross-margin</0><1>Cross-collateral</1>"
-msgstr "<0>Cross-Margin</0><1>Cross-Collateral</1>"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Fetching swap route ({0}/{1})..."
