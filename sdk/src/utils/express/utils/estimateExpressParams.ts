@@ -389,10 +389,9 @@ export async function estimateExpressParams({
           ? balance
           : bigMath.min(balance, getApprovedAmount(gasPaymentAllowanceData, gasPaymentToken.address, tokenPermits));
       const remaining = bigMath.max(0n, spendable - gasPaymentTokenAsCollateralAmount);
-      const isRefundedInGasPaymentToken = isGmxAccount && gasPaymentToken.address === relayerFeeToken.address;
       const reservedGasPaymentTokenAmount =
         transactionParams.reservedGasPaymentTokenAmount ??
-        (isRefundedInGasPaymentToken || maxAmount === undefined
+        (maxAmount === undefined
           ? 0n
           : convertToTokenAmount(
               getResidualGasReserveUsd(

@@ -234,7 +234,7 @@ describe("Express gas price spikes TRD-319", () => {
   it.each([
     { balance: KEEP_GAS_WETH + 200_000_000_000_000n },
     { allowance: KEEP_GAS_WETH + 200_000_000_000_000n },
-    { balance: 200_000_000_000_000n, allowance: 0n, isGmxAccount: true },
+    { balance: KEEP_GAS_WETH + 200_000_000_000_000n, allowance: 0n, isGmxAccount: true },
   ])("retains Express within the spending limit %o", async (options) => {
     const params = (await estimate(createBatch(28_000_000n), options))!;
     expect(params.gasPaymentValidations.isValid).toBe(true);
@@ -297,6 +297,7 @@ describe("Express gas price spikes TRD-319", () => {
     { payer: "wallet USDC", token: USDC, isGmxAccount: false },
     { payer: "GMX Account USDC", token: USDC, isGmxAccount: true },
     { payer: "wallet WETH", token: WETH, isGmxAccount: false },
+    { payer: "GMX Account WETH", token: WETH, isGmxAccount: true },
   ])(
     "keeps open, stop loss, take profit and close on Express wherever the release fee fits ($payer)",
     async ({ token, isGmxAccount }) => {
