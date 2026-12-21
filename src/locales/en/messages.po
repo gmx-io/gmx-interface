@@ -551,10 +551,6 @@ msgstr "Insufficient pool balance to claim this funding fee"
 msgid "Fees"
 msgstr "Fees"
 
-#: src/components/HistoryExport/HistoryExportModal.tsx
-msgid "CoinLedger Margin Gain manual CSV"
-msgstr "CoinLedger Margin Gain manual CSV"
-
 #: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
 msgid "Buyable"
 msgstr "Buyable"

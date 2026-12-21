@@ -96,11 +96,7 @@ export function useClaimsHistoryExport({
 
       if (format === "coinledger") {
         const provider = buildCoinLedgerClaimsExport(canonical.rows);
-        const filename = getHistoryExportFilename({
-          ...filenameParams,
-          format: "coinledger-margin-gain-manual",
-          extension: "csv",
-        });
+        const filename = getHistoryExportFilename({ ...filenameParams, format, extension: "csv" });
         downloadFile(filename, provider.csv, "text/csv;charset=utf-8");
       }
     },
