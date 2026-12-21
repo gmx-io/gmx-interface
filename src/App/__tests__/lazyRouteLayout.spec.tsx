@@ -4,19 +4,23 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { ARBITRUM, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
+
 import { MainRoutes } from "../MainRoutes";
 
+const network = vi.hoisted(() => ({ id: 0 as NetworkId }));
 const statsChunk = vi.hoisted(() => {
   let load: (() => void) | undefined;
   const loaded = new Promise<void>((resolve) => (load = resolve));
   return { loaded, load: () => load?.() };
 });
 
-const INITIAL_ENTRIES = ["/stats"];
+const STATS_ENTRIES = ["/stats"];
+const TRADE_ENTRIES = ["/trade"];
 // lingui id of "Stats"; a msg macro here would add this spec to the catalogs
 const STATS_MESSAGE_ID = "29Hx9U";
 
-vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: 42161, networkId: 42161 }) }));
+vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: ARBITRUM, networkId: network.id }) }));
 vi.mock("components/AppPageLayout/AppPageLayout", () => ({
   default: ({ title, children }: { title: string; children: React.ReactNode }) => (
     <div data-testid="app-page-layout" data-title={title}>
@@ -28,6 +32,8 @@ vi.mock("pages/Stats/StatsPage", async (importOriginal) => {
   await statsChunk.loaded;
   return importOriginal();
 });
+// the Solana trade chunk never finishes loading here
+vi.mock("domain/gmsol/GmsolSyntheticsStateProvider", () => new Promise(() => undefined));
 vi.mock("pages/Stats/StatsChartCard", () => ({ StatsChartCard: () => null }));
 vi.mock("pages/Stats/StatsOverview", () => ({ OverviewTop: () => null, SectionHeading: () => null }));
 vi.mock("pages/Stats/StatsSpecialCards", () => ({
@@ -40,10 +46,10 @@ vi.mock("pages/Stats/StatsSpecialCards", () => ({
   TreasuryKpis: () => null,
 }));
 
-function openStats() {
+function openPage(initialEntries: string[]) {
   render(
     <I18nProvider i18n={i18n}>
-      <MemoryRouter initialEntries={INITIAL_ENTRIES}>
+      <MemoryRouter initialEntries={initialEntries}>
         <MainRoutes openSettings={vi.fn()} />
       </MemoryRouter>
     </I18nProvider>
@@ -51,6 +57,7 @@ function openStats() {
 }
 
 beforeEach(() => {
+  network.id = ARBITRUM;
   i18n.loadAndActivate({ locale: "en", messages: {} });
   vi.stubGlobal("scrollTo", vi.fn());
 });
@@ -61,7 +68,7 @@ afterEach(() => {
 });
 
 it("keeps the app layout on screen while the Stats chunk loads, then shows the page inside it", async () => {
-  openStats();
+  openPage(STATS_ENTRIES);
 
   const layout = screen.getByTestId("app-page-layout");
   expect(layout.dataset.title).toBe("Stats");
@@ -77,9 +84,18 @@ it("keeps the app layout on screen while the Stats chunk loads, then shows the p
 });
 
 it("translates the layout title when the language changes", () => {
-  openStats();
+  openPage(STATS_ENTRIES);
 
   act(() => i18n.loadAndActivate({ locale: "de", messages: { [STATS_MESSAGE_ID]: "Statistiken" } }));
 
   expect(screen.getByTestId("app-page-layout").dataset.title).toBe("Statistiken");
+});
+
+it("keeps the app layout on screen while the Solana trade chunk loads", () => {
+  network.id = SOLANA_NETWORK_ID;
+  openPage(TRADE_ENTRIES);
+
+  const layout = screen.getByTestId("app-page-layout");
+  expect(layout.dataset.title).toBe("Trade");
+  expect(layout.textContent).toBe("Loading...");
 });
