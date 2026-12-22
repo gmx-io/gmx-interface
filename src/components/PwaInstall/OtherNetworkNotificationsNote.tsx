@@ -2,17 +2,17 @@ import { Trans } from "@lingui/macro";
 import cx from "classnames";
 
 import { ARBITRUM, getChainName, type NetworkId } from "config/chains";
+import {
+  getIsNotificationsSwitchOn,
+  useNotificationsContext,
+} from "context/NotificationsContext/NotificationsContextProvider";
 
 import BellIcon from "img/ic_bell.svg?react";
-
-import { getIsPwaInstallUiEnabled } from "./pwaPlatform";
-import { usePwaState } from "./pwaStore";
 
 /**
  * Notifications cover Arbitrum only. On the trade page, when they're on and the person looks at their positions on
  * another network, one line above the list says those positions get none. It reads the selected network, not the EVM
- * chainId, which stays on Arbitrum while Solana is selected. The notifications state is a placeholder: the build task
- * reads it from the Notifications tab's state.
+ * chainId, which stays on Arbitrum while Solana is selected.
  */
 export function OtherNetworkNotificationsNote({
   networkId,
@@ -23,11 +23,11 @@ export function OtherNetworkNotificationsNote({
   hasPositions: boolean;
   isMobile: boolean;
 }) {
-  const { notifications } = usePwaState();
+  const { status, isTurnedOn } = useNotificationsContext();
 
-  const isVisible = notifications === "on" && networkId !== ARBITRUM && hasPositions;
+  const isVisible = getIsNotificationsSwitchOn(status, isTurnedOn) && networkId !== ARBITRUM && hasPositions;
 
-  if (!getIsPwaInstallUiEnabled() || !isVisible) {
+  if (!isVisible) {
     return null;
   }
 
