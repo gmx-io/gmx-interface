@@ -156,11 +156,23 @@
 
 .wrapped-sheet {
   animation: wrapped-sheet 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  /* The sheet is always dark, so text colours keep their dark values in light mode too */
+  /* The sheet is always dark, so its colours keep their dark values in light mode too */
   --color-blue-text: #7885ff;
   --color-blue-text-raw: 120 133 255;
   --color-red-text: #ff506a;
   --color-red-text-raw: 255 80 106;
+  --color-red-900: #2d192d;
+  --color-red-900-raw: 45 25 45;
+  --color-slate-500: #646a8f;
+  --color-slate-500-raw: 100 106 143;
+  --color-slate-800: #1e2033;
+  --color-slate-800-raw: 30 32 51;
+  --color-warning-text: #ffe166;
+  --color-warning-text-raw: 255 225 102;
+  --color-typography-primary: #ffffff;
+  --color-typography-primary-raw: 255 255 255;
+  --color-typography-secondary: #a0a3c4;
+  --color-typography-secondary-raw: 160 163 196;
 }
 
 @keyframes wrapped-fade {
