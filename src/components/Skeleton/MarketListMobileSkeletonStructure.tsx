@@ -15,7 +15,7 @@ export default function MarketListMobileSkeletonStructure({ isSwap = false }: { 
     return (
       <tr>
         <td className="h-56 w-44 p-0" />
-        <td className="py-8 pl-12 pr-8 align-top">
+        <td className="py-8 pl-4 pr-8 align-top">
           <div className="flex items-start gap-6">
             <Skeleton circle width={16} height={16} inline containerClassName="flex" />
             <Line width={112} />
@@ -34,7 +34,7 @@ export default function MarketListMobileSkeletonStructure({ isSwap = false }: { 
   return (
     <tr>
       <td className="h-56 w-44 p-0" />
-      <td className="py-8 pl-12 pr-8 align-top">
+      <td className="py-8 pl-4 pr-0 align-top">
         <div className="flex flex-col items-start gap-4">
           <div className="flex items-start gap-6">
             <Skeleton circle width={16} height={16} inline containerClassName="flex" />
