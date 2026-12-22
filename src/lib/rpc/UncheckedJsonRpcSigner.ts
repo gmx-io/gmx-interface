@@ -1,4 +1,7 @@
 import { JsonRpcSigner, TransactionRequest, TransactionResponse } from "ethers";
+import type { Address, Hash } from "viem";
+
+import { watchWalletTransaction } from "lib/transactions/watchWalletTransaction";
 
 export class UncheckedJsonRpcSigner extends JsonRpcSigner {
   async estimateGas(tx: TransactionRequest): Promise<bigint> {
@@ -9,6 +12,12 @@ export class UncheckedJsonRpcSigner extends JsonRpcSigner {
 
   async sendTransaction(transaction: TransactionRequest): Promise<TransactionResponse> {
     return this.sendUncheckedTransaction(transaction).then((hash) => {
+      watchWalletTransaction({
+        chainId: Number(transaction.chainId),
+        account: this.address as Address,
+        hash: hash as Hash,
+      });
+
       return {
         hash,
         nonce: null,

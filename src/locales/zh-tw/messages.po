@@ -6708,6 +6708,10 @@ msgstr "複製使用者"
 msgid "A change is already pending for this order"
 msgstr "此訂單已有待處理的變更"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Transaction not found. Check your wallet."
+msgstr "找不到該交易。請查看您的錢包。"
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr "當價格低於觸發價格時，{0}做空倉位。"

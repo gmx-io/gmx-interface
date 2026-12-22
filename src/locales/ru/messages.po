@@ -6708,6 +6708,10 @@ msgstr "Копировать пользователей"
 msgid "A change is already pending for this order"
 msgstr "Для этого ордера уже есть ожидающее изменение"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Transaction not found. Check your wallet."
+msgstr "Транзакция не найдена. Проверьте кошелёк."
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr "{0} шорт-позицию, когда цена ниже цены активации."

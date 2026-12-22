@@ -6708,6 +6708,10 @@ msgstr "ユーザーをコピー"
 msgid "A change is already pending for this order"
 msgstr "この注文にはすでに保留中の変更があります"
 
+#: src/lib/transactions/watchWalletTransaction.ts
+msgid "Transaction not found. Check your wallet."
+msgstr "トランザクションが見つかりません。ウォレットを確認してください。"
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr "価格がトリガー価格を下回ったときに、ショートポジションを{0}。"
