@@ -9,6 +9,10 @@ export function hasOpenModal() {
   return Boolean(document.querySelector(`${OPEN_MODAL}, ${PRIVY_DIALOG}`));
 }
 
+export function isComposingKey(event: KeyboardEvent) {
+  return event.isComposing || event.keyCode === 229;
+}
+
 function updateModalActivity() {
   const modals = Array.from(document.querySelectorAll<HTMLElement>(OPEN_MODAL));
   const top = modals.sort((a, b) => Number(getComputedStyle(a).zIndex) - Number(getComputedStyle(b).zIndex)).at(-1);
@@ -45,7 +49,8 @@ export function useModalKeyboard({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Tab" && event.key !== "Escape" && event.key !== "Enter") return;
-      if (event.defaultPrevented || event.isComposing || modal.inert || document.querySelector(PRIVY_DIALOG)) return;
+      if (event.defaultPrevented || isComposingKey(event) || modal.inert || document.querySelector(PRIVY_DIALOG))
+        return;
 
       const target = event.target;
       const isUnfocused = !(target instanceof Element) || target === document.body;
@@ -63,7 +68,7 @@ export function useModalKeyboard({
         event.preventDefault();
         actions.current.setIsVisible(false);
       } else if (event.key === "Enter" && actions.current.onEnter) {
-        if (!isUnfocused && !(target instanceof HTMLInputElement && target.type === "text")) return;
+        if (!isUnfocused && target.closest('button, a[href], [role="button"], select, textarea')) return;
         event.preventDefault();
         if (!event.repeat) actions.current.onEnter();
       }
