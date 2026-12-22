@@ -839,6 +839,10 @@ msgstr "Swap Market"
 msgid "🔥 Longest trading streak"
 msgstr "🔥 Longest trading streak"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Share of total supply, Arbitrum and Avalanche"
+msgstr "Share of total supply, Arbitrum and Avalanche"
+
 #: src/components/TradeBox/TradeBoxRows/AdvancedDisplayRows.tsx
 msgid "Acceptable swap impact"
 msgstr "Acceptable swap impact"
@@ -1400,10 +1404,6 @@ msgstr "Decentralized money market"
 msgid "By claiming, you agree to the <0>GLP Reimbursement</0> terms"
 msgstr "By claiming, you agree to the <0>GLP Reimbursement</0> terms"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90."
-msgstr "GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90."
-
 #: src/components/GmAssetDropdown/GmAssetDropdown.tsx
 msgid "Add {marketName} to wallet"
 msgstr "Add {marketName} to wallet"
@@ -1542,10 +1542,6 @@ msgstr "{ordersCount, plural, one {# pending order will stop filling soon.} othe
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Year"
 msgstr "Year"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}"
-msgstr "In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}"
 
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
@@ -3633,7 +3629,6 @@ msgstr "Reserve factor shorts"
 msgid "Max deposit limit reached"
 msgstr "Max deposit limit reached"
 
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
 msgid "Total staked"
 msgstr "Total staked"
@@ -5774,6 +5769,10 @@ msgstr "Frontends"
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Claim successful"
 msgstr "Claim successful"
+
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Governance token of the protocol. 27% of protocol fees buy back GMX for stakers. <0>Read more</0>"
+msgstr "Governance token of the protocol. 27% of protocol fees buy back GMX for stakers. <0>Read more</0>"
 
 #: src/config/uiFlagEvents.tsx
 msgid "Solana service disruption"
@@ -7935,7 +7934,6 @@ msgstr "W"
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 #: src/components/Tooltip/TooltipBlocks.tsx
 #: src/components/TradeBox/TradeBox.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/UiPage/BannerTest.tsx
 msgid "Read more"
 msgstr "Read more"
@@ -10264,6 +10262,7 @@ msgstr "Trigger price for the order"
 #: src/components/SwapCard/SwapCard.tsx
 #: src/components/TVChart/Chart.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
+#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Price"
 msgstr "Price"
 
@@ -10542,10 +10541,6 @@ msgstr "Capital used"
 #: src/components/GmxAccountModal/WalletReceiveView.tsx
 msgid "{chainName} address"
 msgstr "{chainName} address"
-
-#: src/pages/Stats/StatsSpecialCards.tsx
-msgid "Share of total supply, Arbitrum and Avalanche."
-msgstr "Share of total supply, Arbitrum and Avalanche."
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Current endpoints ({0})"
@@ -11148,7 +11143,6 @@ msgstr "Sell {gmOrGlvLabel} failed. Your funds are safe in your GMX Account. Swi
 
 #: landing/src/pages/Home/HeaderMenu/HeaderMenu.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Governance"
 msgstr "Governance"
 
@@ -13283,6 +13277,10 @@ msgstr "Only 1 in {oneIn} GMX traders\\ndid more volume than me"
 msgid "TOTAL VOLUME"
 msgstr "TOTAL VOLUME"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "The chart shows the price at the end of each day, last 180 days"
+msgstr "The chart shows the price at the end of each day, last 180 days"
+
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Your own Wrapped is ready"
 msgstr "Your own Wrapped is ready"
@@ -14362,7 +14360,6 @@ msgid "Open {marketName} in explorer"
 msgstr "Open {marketName} in explorer"
 
 #: src/components/Earn/Discovery/EarnProductCard.tsx
-#: src/pages/Stats/StatsSpecialCards.tsx
 msgid "What is GMX?"
 msgstr "What is GMX?"
 

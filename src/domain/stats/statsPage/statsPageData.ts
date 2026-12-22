@@ -70,8 +70,8 @@ export type HolderRow = {
 /** The largest GMX holders (largest first) and what everyone else holds, in GMX. */
 export type GmxHolders = { rows: HolderRow[]; rest: { gmx: number; staked: number }; supply: number };
 
-/** GMX token snapshot: amounts in GMX, the rest in USD. */
-export type GmxTokenSnapshot = { price: number; supply: number; staked: number; stakedUsd: number; marketCap: number };
+/** GMX token snapshot: the supply in GMX, the rest in USD. asOf in UTC seconds. */
+export type GmxTokenSnapshot = { asOf: number; price: number; supply: number; marketCap: number };
 
 /** How the GMX supply splits, in GMX; liquidity is per venue (Uniswap, TraderJoe, GMX V2). */
 export type GmxDistribution = { supply: number; staked: number; notStaked: number; liquidity: Record<string, number> };
@@ -510,12 +510,10 @@ function readHolders(doc: RawObject): GmxHolders {
 
 function readGmxToken(doc: RawObject): GmxTokenSnapshot {
   readKind(doc, ["snapshot"]);
-  readTime(doc.asOf, "asOf");
   return {
+    asOf: readTime(doc.asOf, "asOf"),
     price: readAmount(doc.priceUsd, USD_DECIMALS, "priceUsd"),
     supply: readAmount(doc.totalSupply, TOKEN_DECIMALS, "totalSupply"),
-    staked: readAmount(doc.staked, TOKEN_DECIMALS, "staked"),
-    stakedUsd: readAmount(doc.stakedUsd, USD_DECIMALS, "stakedUsd"),
     marketCap: readAmount(doc.marketCapUsd, USD_DECIMALS, "marketCapUsd"),
   };
 }

@@ -39,27 +39,10 @@ export function StatsStatus({ state, className }: { state: StatsDataState; class
   );
 }
 
-/**
- * One card's error boundary: a card that breaks shows the app's error block in its place, the rest of the page stays.
- * className goes on the error block only (grid placement, the same as the card's own).
- */
-export function CardBoundary({
-  id,
-  wide,
-  className,
-  children,
-}: {
-  id: string;
-  wide?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
+/** One card's error boundary: a card that breaks shows the app's error block in its place, the rest of the page stays. */
+export function CardBoundary({ id, wide, children }: { id: string; wide?: boolean; children: ReactNode }) {
   return (
-    <ErrorBoundary
-      id={`Stats-${id}`}
-      variant="block"
-      wrapperClassName={cx("rounded-8", { "lg:col-span-2": wide }, className)}
-    >
+    <ErrorBoundary id={`Stats-${id}`} variant="block" wrapperClassName={cx("rounded-8", { "lg:col-span-2": wide })}>
       {children}
     </ErrorBoundary>
   );

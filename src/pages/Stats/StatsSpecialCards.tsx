@@ -3,7 +3,7 @@ import { plural, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
-import { ResponsiveContainer, Sankey, Tooltip, Treemap } from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Sankey, Tooltip, Treemap, XAxis, YAxis } from "recharts";
 
 import { USD_DECIMALS } from "config/factors";
 import {
@@ -20,6 +20,7 @@ import type {
   FeeFlow,
   FeeFlowOutput,
   FeeType,
+  GmxDistribution,
   GmxHolders,
   GmxTokenSnapshot,
   HolderRow,
@@ -27,23 +28,30 @@ import type {
   TopPeriod,
   TreasuryHoldings,
 } from "domain/stats/statsPage/statsPageData";
+import { type GmxPricePoint, useGmxPriceHistory } from "domain/stats/statsPage/useGmxPriceHistory";
 import { useStatsPageChart } from "domain/stats/statsPage/useStatsPageChart";
+import { SECONDS_IN_DAY } from "lib/dates";
 import { shortenAddress } from "lib/legacy";
 import { formatPercentage, formatUsd, numberToBigint } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
 
 import AddressView from "components/AddressView/AddressView";
 import { AppCard, AppCardSection } from "components/AppCard/AppCard";
-import Badge from "components/Badge/Badge";
 import Button from "components/Button/Button";
 import { BuyGmxModal } from "components/BuyGmxModal/BuyGmxModal";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
-import gmxCoinImage from "img/bg_coin_gmx.png";
-
 import { grainOptions } from "./StatsChartCard";
-import { ChartTip, ChartTipRow, TOOLTIP_WRAPPER_STYLE } from "./StatsChartParts";
+import {
+  ACTIVE_DOT,
+  AXIS_TICK,
+  ChartTip,
+  ChartTipRow,
+  GRID_PROPS,
+  LINE_CURSOR,
+  TOOLTIP_WRAPPER_STYLE,
+} from "./StatsChartParts";
 import {
   CARD_TITLE,
   InfoTitle,
@@ -58,7 +66,7 @@ import { CardBoundary, NO_VALUE, StatsStatus } from "./statsDataState";
 import { formatCompact, formatFull, formatPeriod, formatShare, formatSnapshotTime } from "./statsFormat";
 import { useChartMotion, useFadeIn } from "./statsMotion";
 import { OvBarChart, type OvRow, type StatItem, StatRow } from "./StatsOverview";
-import { CHAINS, CHART_COLORS, getTreasuryGroups, getTreasuryNote } from "./statsTabs";
+import { CHAINS, CHART_COLORS, DAILY_VIEW_DAYS, getTreasuryGroups, getTreasuryNote } from "./statsTabs";
 
 /* ---------------- shared card head ---------------- */
 function CardHead({
@@ -88,14 +96,10 @@ function CardHead({
   );
 }
 
-function Card({ children, span2, className }: { children: ReactNode; span2?: boolean; className?: string }) {
+function Card({ children, span2 }: { children: ReactNode; span2?: boolean }) {
   return (
     <section
-      className={cx(
-        "flex min-w-0 flex-col gap-12 rounded-8 bg-slate-900 p-adaptive",
-        { "lg:col-span-2": span2 },
-        className
-      )}
+      className={cx("flex min-w-0 flex-col gap-12 rounded-8 bg-slate-900 p-adaptive", { "lg:col-span-2": span2 })}
     >
       {children}
     </section>
@@ -506,7 +510,20 @@ export function TreasuryKpis() {
   );
 }
 
-function HoldingRow({ label, color, value, share }: { label: string; color: string; value: number; share: number }) {
+/** A part of a whole: its share as a figure and a bar. With a value, that is the main figure; a detail goes under the bar. */
+function ShareRow({
+  label,
+  color,
+  share,
+  value,
+  detail,
+}: {
+  label: string;
+  color: string;
+  share: number;
+  value?: string;
+  detail?: string;
+}) {
   const barStyle = useMemo(() => ({ width: share + "%", background: color }), [share, color]);
   return (
     <div className="flex flex-col gap-6">
@@ -516,13 +533,19 @@ function HoldingRow({ label, color, value, share }: { label: string; color: stri
           {label}
         </span>
         <span className="flex items-baseline gap-6 numbers">
-          <span className="font-medium">{formatCompact(value, "usd", 2)}</span>
-          <span className="text-body-small text-typography-secondary">{formatShare(share)}</span>
+          <span className="font-medium">{value ?? formatShare(share)}</span>
+          {value ? <span className="text-body-small text-typography-secondary">{formatShare(share)}</span> : null}
         </span>
       </div>
       <div className="h-6 overflow-hidden rounded-full bg-slate-800">
-        <div className="h-full rounded-full" style={barStyle} />
+        {/* a part too small for its bar stays visible as a dot */}
+        <div className={cx("h-full rounded-full", { "min-w-6": share > 0 })} style={barStyle} />
       </div>
+      {detail ? (
+        <span className="text-body-small !whitespace-normal text-right text-typography-secondary numbers">
+          {detail}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -557,7 +580,13 @@ export function HoldingsCard() {
       {dataState === "ready" ? (
         <div ref={fadeRef} className="flex flex-col gap-16 pt-4">
           {rows.map((r) => (
-            <HoldingRow key={r.a.key} label={r.a.label} color={r.a.color} value={r.v} share={(r.v / total) * 100} />
+            <ShareRow
+              key={r.a.key}
+              label={r.a.label}
+              color={r.a.color}
+              share={(r.v / total) * 100}
+              value={formatCompact(r.v, "usd", 2)}
+            />
           ))}
         </div>
       ) : (
@@ -568,132 +597,204 @@ export function HoldingsCard() {
 }
 
 /* ---------------- GMX token ---------------- */
-function gmxTokenItems(token: GmxTokenSnapshot | undefined): StatItem[] {
-  return [
-    { k: t`Price`, v: token && formatUsd(numberToBigint(token.price, USD_DECIMALS)) },
-    { k: t`Total supply`, v: token && formatCompact(token.supply, "count", 2) },
-    {
-      k: t`Total staked`,
-      v: token && formatCompact(token.stakedUsd, "usd", 2),
-      m: token ? formatCompact(token.staked, "count", 2) + " GMX" : undefined,
-    },
-    { k: t`Market cap`, v: token && formatCompact(token.marketCap, "usd", 2) },
-  ];
-}
-
-function GmxTokenKpis() {
-  const { data } = useStatsPageChart("gmx-token");
-  return <StatRow twoCols items={gmxTokenItems(data)} />;
-}
-
-function DistributionSegment({ label, share, color }: { label: string; share: number; color: string }) {
-  const style = useMemo(() => ({ flex: share, background: color }), [share, color]);
-  return <div title={label + ": " + formatShare(share)} style={style} />;
-}
-
 const GMX_TOKEN_DOCS_URL = "https://docs.gmx.io/docs/tokenomics/gmx-token/";
 
-/**
- * What the GMX token is for, with a way to buy it: Earn's "What is GMX?" card without its list, and the same Buy GMX
- * dialog, opened over the Stats page. It needs no data, so it shows while the figures load or have none.
- */
-function GmxAboutCard() {
+const formatGmxPrice = (price: number) => formatUsd(numberToBigint(price, USD_DECIMALS))!;
+
+const FIGURE_TITLE = "text-body-small font-medium text-typography-secondary";
+/** A size smaller below 375px, so the three figures also fit side by side on the smallest phones. */
+const TOKEN_FIGURE = "text-h2 numbers max-[374px]:text-20";
+
+/** Room for the half of the top and bottom price that is outside the chart. */
+const PRICE_MARGIN = { top: 5, right: 0, bottom: 5, left: 0 };
+/** Fits "$10.00". */
+const PRICE_SCALE_WIDTH = 44;
+/** The prices start at the card's left edge, like the text above them. */
+const PRICE_TICK = { ...AXIS_TICK, textAnchor: "start", dx: 8 - PRICE_SCALE_WIDTH };
+/** Without room after it, the last day would react to the pointer in the chart's last pixel only. */
+const PRICE_AXIS_PADDING = { right: 6 };
+
+/** Three even prices with the whole line between them, rounded to 10 cents: the chart's bottom, middle and top. */
+function getPriceScale(points: GmxPricePoint[]) {
+  const dimes = points.map((point) => point.price * 10);
+  const bottom = Math.floor(Math.min(...dimes));
+  const half = Math.max(1, Math.ceil((Math.max(...dimes) - bottom) / 2));
+  const ticks = [bottom, bottom + half, bottom + 2 * half].map((value) => value / 10);
+  return { ticks, domain: [ticks[0], ticks[2]] };
+}
+
+function GmxPriceChart({ token }: { token: GmxTokenSnapshot | undefined }) {
+  const { data: history, state } = useGmxPriceHistory(DAILY_VIEW_DAYS);
+  // the last day ends on the price the card shows, when that is from the same day
+  const points = useMemo(() => {
+    if (!history || !token) return history;
+    const last = history[history.length - 1];
+    const isSameDay = last.d === Math.floor(token.asOf / SECONDS_IN_DAY) * SECONDS_IN_DAY;
+    return isSameDay ? [...history.slice(0, -1), { ...last, price: token.price }] : history;
+  }, [history, token]);
+
+  if (!points) return <StatsStatus state={state} className="absolute inset-0 overflow-hidden" />;
+
+  const { ticks, domain } = getPriceScale(points);
+  return (
+    // the hover dot at the highest and lowest price shows past the chart's own box
+    <div className="absolute inset-0 [&_.recharts-surface]:overflow-visible">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={points} margin={PRICE_MARGIN}>
+          <CartesianGrid {...GRID_PROPS} />
+          <XAxis dataKey="d" hide padding={PRICE_AXIS_PADDING} />
+          <YAxis
+            domain={domain}
+            ticks={ticks}
+            interval={0}
+            tickFormatter={formatGmxPrice}
+            tick={PRICE_TICK}
+            axisLine={false}
+            tickLine={false}
+            width={PRICE_SCALE_WIDTH}
+          />
+          <Tooltip
+            cursor={LINE_CURSOR}
+            isAnimationActive={false}
+            wrapperStyle={TOOLTIP_WRAPPER_STYLE}
+            content={({ active, payload }) => {
+              if (!active || !payload?.length) return null;
+              const point = payload[0].payload as GmxPricePoint;
+              return (
+                <ChartTip head={formatPeriod(point.d, "D", true)}>
+                  <ChartTipRow label={t`Price`} value={formatGmxPrice(point.price)} />
+                </ChartTip>
+              );
+            }}
+          />
+          <Line
+            dataKey="price"
+            type="monotone"
+            stroke={CHART_COLORS.s1}
+            strokeWidth={2}
+            dot={false}
+            activeDot={ACTIVE_DOT}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** What the GMX token is for, its figures and price chart, and the app's Buy GMX dialog, opened over the page. */
+function GmxTokenCard() {
+  const { data: token } = useStatsPageChart("gmx-token");
   const [isBuyGmxModalVisible, setIsBuyGmxModalVisible] = useState(false);
   const openBuyGmxModal = useCallback(() => setIsBuyGmxModalVisible(true), []);
 
   return (
-    <section className="flex min-w-0 flex-col gap-16 rounded-8 bg-slate-900 p-adaptive">
-      <div className="flex items-start justify-between gap-12">
-        <img src={gmxCoinImage} alt="" className="size-40" loading="lazy" />
-        <Badge className="!bg-fill-accent">{t`Governance`}</Badge>
+    <Card>
+      <div className="flex grow flex-col gap-20 max-md:gap-16">
+        <div className="flex flex-col gap-6">
+          <h3 className={CARD_TITLE}>GMX</h3>
+          {/* text-balance keeps the link off a line of its own; 3px lower, it stands on the sentence's line */}
+          <p className="text-body-medium text-balance text-typography-secondary">
+            <Trans>
+              Governance token of the protocol. 27% of protocol fees buy back GMX for stakers.{" "}
+              <ExternalLink
+                href={GMX_TOKEN_DOCS_URL}
+                variant="icon"
+                className="text-body-small align-[-3px] font-medium text-typography-primary"
+              >
+                Read more
+              </ExternalLink>
+            </Trans>
+          </p>
+        </div>
+        <div className="flex grow flex-col gap-16 max-md:gap-12">
+          {/* shared rows keep the figures on one line when a title wraps; the columns are as wide as the figures from
+              the start, so nothing moves when these arrive */}
+          <div
+            className={cx(
+              "grid grid-flow-col grid-cols-[minmax(72px,auto)_minmax(88px,auto)_auto] grid-rows-[auto_auto] items-baseline justify-start gap-x-24 gap-y-4",
+              "max-[374px]:grid-cols-[minmax(56px,min-content)_minmax(74px,min-content)_minmax(86px,min-content)] max-[374px]:justify-between max-[374px]:gap-x-8"
+            )}
+          >
+            <InfoTitle
+              title={t`Price`}
+              note={t`The chart shows the price at the end of each day, last 180 days`}
+              className={FIGURE_TITLE}
+            />
+            <span className={TOKEN_FIGURE}>{token ? formatGmxPrice(token.price) : NO_VALUE}</span>
+            <span className={FIGURE_TITLE}>{t`Total supply`}</span>
+            <span className={TOKEN_FIGURE}>{token ? formatCompact(token.supply, "count", 2) : NO_VALUE}</span>
+            <span className={FIGURE_TITLE}>{t`Market cap`}</span>
+            <span className={TOKEN_FIGURE}>{token ? formatCompact(token.marketCap, "usd", 2) : NO_VALUE}</span>
+          </div>
+          <div className="relative mt-8 min-h-[104px] grow">
+            <GmxPriceChart token={token} />
+          </div>
+          <Button variant="primary" className="w-full justify-center" onClick={openBuyGmxModal}>
+            {t`Buy GMX`}
+          </Button>
+        </div>
       </div>
-      <div className="flex flex-col gap-12">
-        <h3 className={CARD_TITLE}>{t`What is GMX?`}</h3>
-        <p className="text-body-medium text-typography-secondary">
-          {t`GMX is the governance token of the GMX protocol. 27% of protocol fees buy back GMX, which will be distributed to stakers when GMX reaches $90.`}
-        </p>
-        <ExternalLink href={GMX_TOKEN_DOCS_URL} variant="icon" className="text-body-small self-start font-medium">
-          {t`Read more`}
-        </ExternalLink>
-      </div>
-      <Button variant="primary" className="mt-auto w-full justify-center" onClick={openBuyGmxModal}>
-        {t`Buy GMX`}
-      </Button>
       <BuyGmxModal isVisible={isBuyGmxModalVisible} setIsVisible={setIsBuyGmxModalVisible} />
-    </section>
+    </Card>
   );
 }
 
-/**
- * The GMX token block: what the token is for, its figures (gmx-token) and how its supply splits (gmx-distribution),
- * each figure card with its own document. Three columns on wide screens; on tablets the distribution card goes under
- * the other two, and phones stack all three. The figures fill the height of their row.
- */
-export function GmxTokenTop() {
+/** The GMX pools the page has always shown, in their order. Any other pool in the data follows them. */
+const LIQUIDITY_VENUES = ["Uniswap", "TraderJoe", "GMX V2"];
+
+/** How the GMX supply splits. Without a price, the amounts are in GMX only. */
+function GmxSupplyRows({ data, price }: { data: GmxDistribution; price: number | undefined }) {
+  const { supply, staked, notStaked, liquidity } = data;
+  const share = (gmx: number) => (supply ? (gmx / supply) * 100 : 0);
+  const amount = (gmx: number) =>
+    (price === undefined ? "" : formatCompact(gmx * price, "usd", 2) + " · ") + formatCompact(gmx, "count", 2) + " GMX";
+  const inLiquidity = Object.values(liquidity).reduce((sum, gmx) => sum + gmx, 0);
+  // no-break spaces inside a pool: a line that is too long breaks between two of them
+  const venues = [...new Set([...LIQUIDITY_VENUES, ...Object.keys(liquidity)])]
+    .map((venue) => (venue + " " + formatShare(share(liquidity[venue] ?? 0))).replace(/ /g, "\u00a0"))
+    .join("\u00a0· ");
   return (
-    <div className="grid gap-8 md:grid-cols-2 xl:grid-cols-3">
-      <CardBoundary id="gmxAbout">
-        <GmxAboutCard />
-      </CardBoundary>
-      <CardBoundary id="gmxToken">
-        <GmxTokenKpis />
-      </CardBoundary>
-      <CardBoundary id="gmxDistribution" className="md:col-span-2 xl:col-span-1">
-        <GmxDistributionCard />
-      </CardBoundary>
+    <div className="flex flex-col gap-24 pt-12">
+      <ShareRow label={t`Staked`} color={CHART_COLORS.staked} share={share(staked)} detail={amount(staked)} />
+      <ShareRow
+        label={t`Not staked`}
+        color={CHART_COLORS.notStaked}
+        share={share(notStaked)}
+        detail={amount(notStaked)}
+      />
+      <ShareRow label={t`In liquidity`} color={CHART_COLORS.lp} share={share(inLiquidity)} detail={venues} />
     </div>
   );
 }
 
 function GmxDistributionCard() {
-  const { data } = useStatsPageChart("gmx-distribution");
-  const ready = data !== undefined;
-  const { supply, staked, notStaked, liquidity } = data ?? { supply: 0, staked: 0, notStaked: 0, liquidity: {} };
-  const share = (v: number) => (supply ? (v / supply) * 100 : 0);
-  // the source names the venues "Uniswap", "TraderJoe" and "GMX V2"
-  const venue = (name: string) => share(liquidity[name] ?? 0);
-  const segs = [
-    { k: "staked", label: t`Staked`, v: share(staked), c: CHART_COLORS.staked },
-    { k: "free", label: t`Not staked`, v: share(notStaked), c: CHART_COLORS.notStaked },
-    { k: "liq", label: t`In liquidity`, v: share(supply - staked - notStaked), c: CHART_COLORS.lp },
-  ];
-  const pct = (v: number) => (ready ? formatShare(v) : NO_VALUE);
-  const uniswap = pct(venue("Uniswap"));
-  const traderJoe = pct(venue("TraderJoe"));
-  const gmxV2 = pct(venue("GMX V2"));
+  const { data, state } = useStatsPageChart("gmx-distribution");
+  const { data: token } = useStatsPageChart("gmx-token");
   return (
-    <Card className="md:col-span-2 xl:col-span-1">
-      <CardHead title={t`GMX distribution`} note={t`Share of total supply, Arbitrum and Avalanche.`} />
-      <div className="grid grid-cols-3 gap-12">
-        {segs.map((s) => (
-          <div key={s.k} className="flex flex-col gap-2">
-            <span className="text-body-small flex items-center gap-6 text-typography-secondary">
-              <Dot color={s.c} />
-              {s.label}
-            </span>
-            <span className="text-h3 numbers">{pct(s.v)}</span>
-          </div>
-        ))}
-      </div>
-      {ready ? (
-        <div
-          className="flex h-8 gap-2 overflow-hidden rounded-full"
-          role="img"
-          aria-label={segs.map((x) => x.label + " " + formatShare(x.v)).join(", ")}
-        >
-          {segs.map((x) => (
-            <DistributionSegment key={x.k} label={x.label} share={x.v} color={x.c} />
-          ))}
-        </div>
+    <Card>
+      <CardHead title={t`GMX distribution`} note={t`Share of total supply, Arbitrum and Avalanche`} />
+      {data ? (
+        <GmxSupplyRows data={data} price={token?.price} />
       ) : (
-        <div className="h-8 rounded-full bg-slate-800" />
+        // as tall as the rows, so nothing moves when they arrive
+        <StatsStatus state={state} className="min-h-[215px] grow" />
       )}
-      <div className="text-body-small text-typography-secondary">
-        <Trans>
-          In liquidity: Uniswap {uniswap} · TraderJoe {traderJoe} · GMX V2 {gmxV2}
-        </Trans>
-      </div>
     </Card>
+  );
+}
+
+/** The top of the GMX token section: the token, and how its supply splits. */
+export function GmxTokenTop() {
+  return (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <CardBoundary id="gmxToken">
+        <GmxTokenCard />
+      </CardBoundary>
+      <CardBoundary id="gmxDistribution">
+        <GmxDistributionCard />
+      </CardBoundary>
+    </div>
   );
 }
 
