@@ -79,7 +79,7 @@ export function useTokenRecentPricesRequest(
   // Propagate frames at most every WS_PRICES_THROTTLE_MS: the channel carries the whole token set on
   // any token's change, so re-deriving tokensData per frame would be a render storm.
   const [wsFrame, setWsFrame] = useState<WsFrame>();
-  const [, rerender] = useReducer((count: number) => count + 1, 0);
+  const [renderCount, rerender] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     if (!store) {
       return;
@@ -176,15 +176,26 @@ export function useTokenRecentPricesRequest(
     },
   });
 
-  // a wsPrices flip or a new poll interval changes the key: keep this chain's last prices until the new key answers
+  // a wsPrices flip or a new poll interval changes the key: keep this chain's last prices until the new key answers,
+  // but not past PRICES_CACHE_TTL after the last answer
   const lastDataRef = useRef<{ chainId: ContractsChainId; data: NonNullable<typeof keyData> }>();
   if (!key) {
     lastDataRef.current = undefined;
   } else if (keyData) {
     lastDataRef.current = { chainId, data: keyData };
   }
+  const lastData = lastDataRef.current?.chainId === chainId ? lastDataRef.current.data : undefined;
   const previousData =
-    isLoading && !error && lastDataRef.current?.chainId === chainId ? lastDataRef.current.data : undefined;
+    isLoading && !error && lastData && Date.now() - lastData.updatedAt < PRICES_CACHE_TTL ? lastData : undefined;
+  const previousDataExpiresAt = previousData && previousData.updatedAt + PRICES_CACHE_TTL;
+  useEffect(() => {
+    if (previousDataExpiresAt === undefined) {
+      return;
+    }
+    // renderCount re-arms the timer if it fires early
+    const timer = setTimeout(rerender, Math.max(0, previousDataExpiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [previousDataExpiresAt, renderCount]);
   const data = keyData ?? previousData;
 
   const restPricesData = data?.pricesData;
