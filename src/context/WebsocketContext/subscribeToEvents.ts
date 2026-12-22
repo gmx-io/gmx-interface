@@ -526,6 +526,8 @@ function createV2EventFilters(account: string): {
           "OrderCancelled",
           "OrderUpdated",
           "OrderExecuted",
+          "OrderCancelRequested",
+          "OrderUpdateRequested",
 
           "GlvDepositCreated",
           "GlvDepositCancelled",

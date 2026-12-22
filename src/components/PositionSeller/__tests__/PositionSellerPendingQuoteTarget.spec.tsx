@@ -50,7 +50,10 @@ const io = vi.hoisted(() => ({
 }));
 vi.mock("lib/chains", async (original) => ({
   ...(await original<object>()),
-  useChainId: () => ({ chainId: ARBITRUM, networkId: io.network ?? ARBITRUM }),
+  useChainId: () => {
+    const network = { chainId: ARBITRUM, networkId: io.network ?? ARBITRUM };
+    return { ...network, latestNetworkRef: { current: network } };
+  },
 }));
 vi.mock("@wagmi/core", async (original) => ({ ...(await original<object>()), getAccount: io.liveAccount }));
 vi.mock("wagmi", async (original) => ({ ...(await original<object>()), useConfig: () => wagmiConfig }));

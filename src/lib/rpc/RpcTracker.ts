@@ -104,6 +104,11 @@ export class RpcTracker {
     return this.providersMap[endpoint];
   }
 
+  // On development hosts several purposes share one URL, and getRpcConfig returns only the last of them
+  hasPurpose(endpoint: string, purpose: RpcPurpose): boolean {
+    return this.getChainProviders().some((provider) => provider.url === endpoint && provider.purpose === purpose);
+  }
+
   private checkForSkip(endpoint: string): void {
     const rpcConfig = this.getRpcConfig(endpoint);
 
@@ -282,15 +287,17 @@ export class RpcTracker {
       return byPorpose && byBlockNumber;
     });
 
-    if (!this.getIsLargeAccount()) {
-      // for default accounts set alhcemy as afallback manually because we don't test it in tracking
-      const firstFallbackStats = endpointsStats.find(
-        (result) => result.endpoint !== primary && this.getRpcConfig(result.endpoint)?.purpose === "fallback"
-      );
+    // Add the private fallback manually when checkForSkip keeps it out of tracking
+    const privatePurpose: RpcPurpose = this.getIsLargeAccount() ? "largeAccount" : "fallback";
+    const firstFallbackStats = endpointsStats.find(
+      (result) =>
+        result.endpoint !== primary &&
+        this.hasPurpose(result.endpoint, privatePurpose) &&
+        this.getRpcConfig(result.endpoint)?.purpose !== "largeAccount"
+    );
 
-      if (firstFallbackStats) {
-        filtered = uniqBy(filtered.concat([firstFallbackStats]), "endpoint");
-      }
+    if (firstFallbackStats) {
+      filtered = uniqBy(filtered.concat([firstFallbackStats]), "endpoint");
     }
 
     const avgResponseTime = getAvgResponseTime(filtered);

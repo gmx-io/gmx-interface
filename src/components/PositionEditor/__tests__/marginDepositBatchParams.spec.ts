@@ -115,7 +115,7 @@ describe("buildMarginDepositBatchParams", () => {
       replacingOrderKey: "0xorderkey",
     });
 
-    expect(batchParams.cancelOrderParams).toEqual([{ orderKey: "0xorderkey" }]);
+    expect(batchParams.cancelOrderParams).toEqual([{ orderKey: "0xorderkey", orderType: OrderType.LimitIncrease }]);
     expect(batchParams.createOrderParams).toHaveLength(1);
   });
 });

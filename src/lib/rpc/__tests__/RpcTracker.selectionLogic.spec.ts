@@ -891,6 +891,9 @@ describe("Selection logic", () => {
           createMockEndpointStats(testRpcConfigs.defaultPrimary.url, {
             checkResult: { success: true, stats: { responseTime: 10, blockNumber: 1000000 } },
           }),
+          createMockEndpointStats(testRpcConfigs.fallback.url, {
+            checkResult: { success: true, stats: { responseTime: 20, blockNumber: 1000000 } },
+          }),
           createMockEndpointStats(testRpcConfigs.largeAccount.url, {
             checkResult: { success: true, stats: { responseTime: 200, blockNumber: 1000000 } },
           }),
@@ -901,6 +904,22 @@ describe("Selection logic", () => {
 
         expect(result).toEqual(expectedFallbacks);
         verifyFallbackTrackerSelection(tracker, stats, expectedPrimary, expectedFallbacks);
+      });
+
+      it("should not add largeAccount to fallbacks when its check failed", () => {
+        mockGetRpcProvidersWithTestConfigs(testRpcConfigsArray);
+        const tracker = new RpcTracker(createMockRpcTrackerParams());
+        tracker.getIsLargeAccount = () => true;
+
+        const result = tracker.selectNextFallbacks({
+          endpointsStats: [
+            createMockEndpointStats(testRpcConfigs.defaultSecondary.url),
+            createMockEndpointStats(testRpcConfigs.largeAccount.url, { checkResult: { success: false } }),
+          ],
+          primary: testRpcConfigs.defaultPrimary.url,
+        });
+
+        expect(result).toEqual([testRpcConfigs.defaultSecondary.url]);
       });
 
       it("should prefer largeAccount purpose for large account fallback selection", () => {

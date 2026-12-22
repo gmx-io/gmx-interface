@@ -25,6 +25,11 @@ export function formatDateTime(time: number, options?: DateFormatOptions) {
   return formatDateFn(time * 1000, "dd MMM yyyy, h:mm a", getDateFormatOptions(options));
 }
 
+// with seconds: a delayed order change takes effect a few seconds after its request
+export function formatTimeOfDay(time: number) {
+  return formatDateFn(time * 1000, "h:mm:ss a");
+}
+
 export function formatDate(time: number, options?: DateFormatOptions) {
   return formatDateFn(time * 1000, "dd MMM yyyy", getDateFormatOptions(options));
 }

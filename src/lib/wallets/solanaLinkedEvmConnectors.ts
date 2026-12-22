@@ -5,6 +5,7 @@ import type { Config } from "wagmi";
 import { SOLANA_LINKED_EVM_CONNECTORS_LOCAL_STORAGE_KEY } from "config/localStorage";
 import { Storage } from "lib/storage/Storage";
 
+import { getAnnouncedProviders } from "./announceInjectedProviders";
 import { getWagmiConfig } from "./walletConfig";
 
 // A Solana connect also authorizes the same extension's EVM provider (Phantom keeps one permission per site),
@@ -27,26 +28,15 @@ export function getSolanaLinkedEvmConnectorIds(): string[] {
   return getLinkedConnectorsStorage().get("connectorIds") ?? [];
 }
 
-type AnnounceProviderEvent = Event & { detail?: { info?: { name?: string; rdns?: string } } };
-
 // Privy's EIP-6963 connectors use the provider rdns as the wagmi connector id.
 export function getInjectedEvmConnectorIds(walletName: string, browserWindow: Window = window): string[] {
-  const connectorIds: string[] = [];
   const name = walletName.toLowerCase();
 
-  const handleAnnounce = (event: Event) => {
-    const info = (event as AnnounceProviderEvent).detail?.info;
-    if (info?.rdns && info.name?.toLowerCase() === name) {
-      connectorIds.push(info.rdns);
-    }
-  };
-
-  // Wallets answer requestProvider synchronously.
-  browserWindow.addEventListener("eip6963:announceProvider", handleAnnounce);
-  browserWindow.dispatchEvent(new Event("eip6963:requestProvider"));
-  browserWindow.removeEventListener("eip6963:announceProvider", handleAnnounce);
-
-  return uniq(connectorIds);
+  return uniq(
+    getAnnouncedProviders(browserWindow).flatMap(({ info }) =>
+      info?.rdns && info.name?.toLowerCase() === name ? [info.rdns] : []
+    )
+  );
 }
 
 function removeConnections(config: Config, connectorIds: string[]) {

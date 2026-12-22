@@ -365,7 +365,7 @@ function getEmptySubaccountApproval(chainId: ContractsChainId, subaccountAddress
   };
 }
 
-function getIsEmptySubaccountApproval(subaccountApproval: SignedSubaccountApproval): boolean {
+export function getIsEmptySubaccountApproval(subaccountApproval: SignedSubaccountApproval): boolean {
   return (
     subaccountApproval.signature === ZERO_DATA &&
     subaccountApproval.nonce === 0n &&

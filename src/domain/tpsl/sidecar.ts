@@ -16,6 +16,7 @@ import type { TokenData } from "domain/synthetics/tokens";
 import { getDecreasePositionAmounts } from "domain/synthetics/trade";
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { bigMath } from "sdk/utils/bigmath";
+import { isDelayedOrderType } from "sdk/utils/orderChanges/utils";
 import {
   CancelOrderTxnParams,
   DecreasePositionOrderParams,
@@ -338,6 +339,8 @@ export type TpSlBatchInputs = {
   isOrdersLoading: boolean;
   entries: TpSlPayloadEntry[];
   userReferralCode: string | undefined;
+  /** selectOrderChangeApplyFee */
+  orderChangeApplyFee: bigint | undefined;
 };
 
 export function buildTpSlBatchParams(p: TpSlBatchInputs & { tradeMath: MarketInfo["tradeMath"] }) {
@@ -375,7 +378,14 @@ export function buildTpSlBatchParams(p: TpSlBatchInputs & { tradeMath: MarketInf
           autoCancel: isGmsol ? false : order.autoCancel,
           validFromTime: 0n,
           decreasePositionSwapType: order.decreasePositionSwapType,
-          executionFeeTopUp: isGmsol ? 0n : bigMath.max(0n, (entry.executionFeeAmount ?? 0n) - order.executionFee),
+          executionFeeTopUp: isGmsol
+            ? 0n
+            : bigMath.max(
+                0n,
+                (entry.executionFeeAmount ?? 0n) +
+                  (isDelayedOrderType(order.orderType) ? p.orderChangeApplyFee ?? 0n : 0n) -
+                  order.executionFee
+              ),
           executionGasLimit: isGmsol ? 0n : entry.executionGasLimit,
           ...getOrderPayoutAddresses(order),
         });
