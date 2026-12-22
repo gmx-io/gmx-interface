@@ -395,6 +395,7 @@ msgstr "앱 열기"
 msgid "Virtual inventory for positions"
 msgstr "포지션에 대한 가상 재고"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Your wallet switches to {0} to send this"
 msgstr "전송을 위해 지갑이 {0}(으)로 전환됩니다"
@@ -837,6 +838,7 @@ msgstr "Express 수수료는 지갑의 Gas 결제 토큰으로 지불됩니다. 
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "GMX Account 거래가 일시 중지되었습니다. 일시적인 상황이며 팀에서 해결 중입니다."
@@ -6285,6 +6287,7 @@ msgid "Current margin"
 msgstr "현재 증거금"
 
 #: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/keys.ts
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
@@ -7398,6 +7401,7 @@ msgstr "외부 스왑 실패 처리"
 msgid "Debug"
 msgstr "디버그"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
@@ -8847,6 +8851,7 @@ msgstr "정산 네트워크가 Arbitrum으로 변경되었으나 $12.50이 Base 
 msgid "Results are available in Swap"
 msgstr "스왑에 검색 결과가 있습니다"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Paused"
@@ -9987,6 +9992,7 @@ msgstr "유동성 확보를 보장합니다."
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Claims/Claims.tsx
 #: src/components/EmptyTableContent/EmptyTableContent.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
@@ -10376,6 +10382,7 @@ msgstr "일"
 msgid "{fromSymbol} can't pay network fees right now, so GMX Account actions can't be sent until it can."
 msgstr "현재 {fromSymbol}(으)로 네트워크 수수료를 지불할 수 없어, 지불이 가능해질 때까지 GMX Account 작업을 전송할 수 없습니다."
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/domain/synthetics/markets/createSourceChainGlvWithdrawalTxn.ts
 #: src/domain/synthetics/markets/createSourceChainWithdrawalTxn.ts
@@ -13286,6 +13293,7 @@ msgstr "수령할 보상 선택"
 msgid "Open fee"
 msgstr "개시 수수료"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Withdrawing to {0} is temporarily paused"
 msgstr "{0}(으)로의 출금이 일시 중지되었습니다"
@@ -13712,6 +13720,7 @@ msgstr "<0>추천 프로그램 문서</0>를 확인하시거나 <1>GMX Telegram<
 msgid "Edit order"
 msgstr "주문 수정"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/getGmSwapSimulationError.ts
 #: src/components/GmxAccountModal/WithdrawalView.tsx

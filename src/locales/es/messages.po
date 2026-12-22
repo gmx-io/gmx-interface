@@ -395,6 +395,7 @@ msgstr "Abrir aplicación"
 msgid "Virtual inventory for positions"
 msgstr "Inventario virtual para posiciones"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Your wallet switches to {0} to send this"
 msgstr "Tu wallet cambiará a {0} para enviar esto"
@@ -837,6 +838,7 @@ msgstr "Las comisiones Express se pagan con el token de pago de Gas de su Monede
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "El trading con GMX Account está en pausa. Es temporal y nuestro equipo está trabajando en ello."
@@ -6285,6 +6287,7 @@ msgid "Current margin"
 msgstr "Margen actual"
 
 #: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/keys.ts
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
@@ -7398,6 +7401,7 @@ msgstr "Forzar fallo de intercambios externos"
 msgid "Debug"
 msgstr "Depuración"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
@@ -8847,6 +8851,7 @@ msgstr "La red de compensación se ha cambiado a Arbitrum, pero quedan $12.50 en
 msgid "Results are available in Swap"
 msgstr "Hay resultados disponibles en Swap"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Paused"
@@ -9987,6 +9992,7 @@ msgstr "Garantiza la liquidez disponible."
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Claims/Claims.tsx
 #: src/components/EmptyTableContent/EmptyTableContent.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
@@ -10376,6 +10382,7 @@ msgstr "D"
 msgid "{fromSymbol} can't pay network fees right now, so GMX Account actions can't be sent until it can."
 msgstr "{fromSymbol} no puede pagar las comisiones de red en este momento, por lo que las acciones de GMX Account no se pueden enviar hasta que pueda hacerlo."
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/domain/synthetics/markets/createSourceChainGlvWithdrawalTxn.ts
 #: src/domain/synthetics/markets/createSourceChainWithdrawalTxn.ts
@@ -13286,6 +13293,7 @@ msgstr "Seleccionar recompensas a reclamar"
 msgid "Open fee"
 msgstr "Comisión de apertura"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Withdrawing to {0} is temporarily paused"
 msgstr "Las retiradas a {0} están pausadas temporalmente"
@@ -13712,6 +13720,7 @@ msgstr "Visite la <0>documentación sobre referidos</0> o pregunte en el <1>Tele
 msgid "Edit order"
 msgstr "Editar orden"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/getGmSwapSimulationError.ts
 #: src/components/GmxAccountModal/WithdrawalView.tsx

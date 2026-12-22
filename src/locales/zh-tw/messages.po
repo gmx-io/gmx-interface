@@ -395,6 +395,7 @@ msgstr "開啟應用程式"
 msgid "Virtual inventory for positions"
 msgstr "倉位虛擬庫存"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Your wallet switches to {0} to send this"
 msgstr "您的錢包將切換至 {0} 以送出此交易"
@@ -837,6 +838,7 @@ msgstr "Express 費用以您錢包中的 Gas 支付代幣支付。可在設定�
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "GMX Account 交易已暫停。這是暫時的，我們的團隊正在處理。"
@@ -6285,6 +6287,7 @@ msgid "Current margin"
 msgstr "目前保證金"
 
 #: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/keys.ts
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
@@ -7398,6 +7401,7 @@ msgstr "強制外部兌換失敗"
 msgid "Debug"
 msgstr "除錯"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
@@ -8847,6 +8851,7 @@ msgstr "結算網路已切換至 Arbitrum，但您的 Base GMX Account 中仍有
 msgid "Results are available in Swap"
 msgstr "兌換中有可用結果"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/components/Wrapped/WrappedStory.tsx
 msgid "Paused"
@@ -9987,6 +9992,7 @@ msgstr "確保可用流動性。"
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Claims/Claims.tsx
 #: src/components/EmptyTableContent/EmptyTableContent.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
@@ -10376,6 +10382,7 @@ msgstr "日"
 msgid "{fromSymbol} can't pay network fees right now, so GMX Account actions can't be sent until it can."
 msgstr "{fromSymbol} 目前無法支付網路費用，因此在恢復之前無法送出 GMX Account 操作。"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 #: src/domain/synthetics/markets/createSourceChainGlvWithdrawalTxn.ts
 #: src/domain/synthetics/markets/createSourceChainWithdrawalTxn.ts
@@ -13286,6 +13293,7 @@ msgstr "選擇要領取的獎勵"
 msgid "Open fee"
 msgstr "開倉費用"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Withdrawing to {0} is temporarily paused"
 msgstr "提取至 {0} 已暫時暫停"
@@ -13712,6 +13720,7 @@ msgstr "請參閱<0>推薦計畫文件</0>，或在 <1>GMX Telegram</1> 中詢�
 msgid "Edit order"
 msgstr "編輯訂單"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/getGmSwapSimulationError.ts
 #: src/components/GmxAccountModal/WithdrawalView.tsx

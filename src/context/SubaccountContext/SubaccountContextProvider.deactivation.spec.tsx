@@ -351,7 +351,13 @@ describe("SubaccountContextProvider.tryDisableSubaccount", () => {
     expect(getIsSubaccountStoredLocally()).toBe(true);
   });
 
-  it("keeps the session on another network while GMX Account trading is paused TRD-256", async () => {
+  it.each([
+    { name: "this browser's session", remove: (context: SubaccountState) => context.tryDisableSubaccount() },
+    {
+      name: "another session",
+      remove: (context: SubaccountState) => context.removeSubaccountSessions([SUBACCOUNT_ADDRESS]),
+    },
+  ])("keeps $name on another network while GMX Account trading is paused TRD-256", async ({ remove }) => {
     chainState.srcChainId = SRC_CHAIN_ID;
     mocks.selectIsGmxAccountTradingPaused.mockReturnValue(true);
 
@@ -359,7 +365,7 @@ describe("SubaccountContextProvider.tryDisableSubaccount", () => {
 
     let result: boolean | undefined;
     await act(async () => {
-      result = await context.current.tryDisableSubaccount();
+      result = await remove(context.current);
     });
 
     expect(result).toBe(false);
