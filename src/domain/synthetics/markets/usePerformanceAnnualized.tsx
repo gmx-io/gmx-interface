@@ -44,9 +44,11 @@ export function usePerformanceAnnualized({
     }, {} as PerformanceData);
   }, [data]);
 
+  const isWholeListEmpty = !address && data?.length === 0;
+
   return {
     performance,
     error,
-    isLoading: isLoading && !error,
+    isLoading: (isLoading || isWholeListEmpty) && !error,
   };
 }
