@@ -2572,6 +2572,7 @@ msgstr "Solo lista blanca"
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 #: src/components/PositionList/PositionList.tsx
+#: src/components/TradeHistory/TradeHistory.tsx
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Retry"
 msgstr "Reintentar"
@@ -17171,6 +17172,15 @@ msgstr "Error al actualizar {orderText}"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "Éxito"
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "Cambio neto del margen"
+
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+#: src/components/TradeHistory/filters/ActionFilter.tsx
+msgid "Auto-Deleveraging"
+msgstr "Desapalancamiento automático"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "The trait that stood out most in your year"

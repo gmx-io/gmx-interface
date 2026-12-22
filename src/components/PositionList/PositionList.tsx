@@ -42,7 +42,9 @@ type Props = {
   onSelectPositionClick: (key: string, tradeMode?: TradeMode, showCurtain?: boolean) => void;
   onClosePositionClick: (key: string) => void;
   onOrdersClick: (positionKey: string, orderKey: string | undefined) => void;
-  onViewPositionHistory?: (position: Pick<PositionInfo, "contractKey" | "increasedAtTime">) => void;
+  onViewPositionHistory?: (
+    position: Pick<PositionInfo, "contractKey" | "increasedAtTime" | "tradeId" | "updatedAtSlot">
+  ) => void;
   onCancelOrder: (key: string) => void;
   openSettings: () => void;
   hideActions?: boolean;
@@ -300,8 +302,14 @@ const PositionItemWrapper = memo(
       [onOrdersClick, position.key]
     );
     const handleViewPositionHistory = useCallback(
-      () => onViewPositionHistory?.({ contractKey: position.contractKey, increasedAtTime: position.increasedAtTime }),
-      [onViewPositionHistory, position.contractKey, position.increasedAtTime]
+      () =>
+        onViewPositionHistory?.({
+          contractKey: position.contractKey,
+          increasedAtTime: position.increasedAtTime,
+          tradeId: position.tradeId,
+          updatedAtSlot: position.updatedAtSlot,
+        }),
+      [onViewPositionHistory, position.contractKey, position.increasedAtTime, position.tradeId, position.updatedAtSlot]
     );
 
     const isPositionOwner = account === position.account;
