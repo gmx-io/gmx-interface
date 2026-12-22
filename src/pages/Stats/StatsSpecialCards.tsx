@@ -67,6 +67,7 @@ import { formatCompact, formatFull, formatPeriod, formatShare, formatSnapshotTim
 import { useChartMotion, useFadeIn } from "./statsMotion";
 import { OvBarChart, type OvRow, type StatItem, StatRow } from "./StatsOverview";
 import { CHAINS, CHART_COLORS, DAILY_VIEW_DAYS, getTreasuryGroups, getTreasuryNote } from "./statsTabs";
+import { useGmxBlockTesterData } from "./tester/gmxBlockTester"; // rewards-tester
 
 /* ---------------- shared card head ---------------- */
 function CardHead({
@@ -624,7 +625,7 @@ function getPriceScale(points: GmxPricePoint[]) {
 }
 
 function GmxPriceChart({ token }: { token: GmxTokenSnapshot | undefined }) {
-  const { data: history, state } = useGmxPriceHistory(DAILY_VIEW_DAYS);
+  const { data: history, state } = useGmxBlockTesterData("history", useGmxPriceHistory(DAILY_VIEW_DAYS)); // rewards-tester
   // the last day ends on the price the card shows, when that is from the same day
   const points = useMemo(() => {
     if (!history || !token) return history;
@@ -684,7 +685,7 @@ function GmxPriceChart({ token }: { token: GmxTokenSnapshot | undefined }) {
 
 /** What the GMX token is for, its figures and price chart, and the app's Buy GMX dialog, opened over the page. */
 function GmxTokenCard() {
-  const { data: token } = useStatsPageChart("gmx-token");
+  const { data: token } = useGmxBlockTesterData("token", useStatsPageChart("gmx-token")); // rewards-tester
   const [isBuyGmxModalVisible, setIsBuyGmxModalVisible] = useState(false);
   const openBuyGmxModal = useCallback(() => setIsBuyGmxModalVisible(true), []);
 
@@ -769,8 +770,8 @@ function GmxSupplyRows({ data, price }: { data: GmxDistribution; price: number |
 }
 
 function GmxDistributionCard() {
-  const { data, state } = useStatsPageChart("gmx-distribution");
-  const { data: token } = useStatsPageChart("gmx-token");
+  const { data, state } = useGmxBlockTesterData("distribution", useStatsPageChart("gmx-distribution")); // rewards-tester
+  const { data: token } = useGmxBlockTesterData("token", useStatsPageChart("gmx-token")); // rewards-tester
   return (
     <Card>
       <CardHead title={t`GMX distribution`} note={t`Share of total supply, Arbitrum and Avalanche`} />

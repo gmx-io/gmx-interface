@@ -19,6 +19,7 @@ import {
   TreasuryKpis,
 } from "./StatsSpecialCards";
 import { type CardConfig, getStatsTabs, type SectionTop, TAB_IDS, type TabId } from "./statsTabs";
+import { GmxBlockTesterPanel } from "./tester/GmxBlockTesterPanel"; // rewards-tester
 
 const SECTION_TOPS: Record<SectionTop, () => JSX.Element> = {
   treasuryKpis: TreasuryKpis,
@@ -115,6 +116,7 @@ export function StatsPage() {
           </p>
         </div>
       </div>
+      <GmxBlockTesterPanel /* rewards-tester */ />
     </>
   );
 }
