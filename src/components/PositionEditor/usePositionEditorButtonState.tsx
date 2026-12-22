@@ -285,6 +285,7 @@ export function usePositionEditorButtonState(
     isGmxAccount: isCollateralTokenFromGmxAccount,
     canSwitchGasPaymentToken,
     gasPaymentTokenFallback: "skipApproval",
+    classicTokenPermits: tokenApprovals ? classicTokenPermits : undefined,
   });
 
   const approvalTokens = useMemo(() => {

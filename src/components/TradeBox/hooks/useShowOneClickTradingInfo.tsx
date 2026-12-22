@@ -27,11 +27,8 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { ExpressTxnParams } from "domain/synthetics/express";
-import {
-  getIsConfirmedOutOfGasPaymentTokenBalance,
-  getOrderRelayRouterAddress,
-} from "domain/synthetics/express/expressOrderUtils";
-import { getTotalRelayerFeeTokenAmountWithoutSpikeBuffer } from "domain/synthetics/express/feeBalance";
+import { getOrderRelayRouterAddress } from "domain/synthetics/express/expressOrderUtils";
+import { getIsWalletClassicFallback } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import {
   getIsSubaccountActionsExceeded,
   getIsSubaccountApprovalInvalid,
@@ -41,7 +38,6 @@ import {
   getSubaccountExpiresAt,
 } from "domain/synthetics/subaccount";
 import { useLocalStorageSerializeKey } from "lib/localStorage";
-import { getByKey } from "lib/objects";
 import { NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 
 export function useExpressTradingWarnings({
@@ -50,19 +46,20 @@ export function useExpressTradingWarnings({
   payTokenAddress,
   isGmxAccount,
   showExternalSwapWarnings,
+  canFallBackToClassic,
 }: {
   isWrapOrUnwrap: boolean;
   payTokenAddress: string | undefined;
   expressParams: ExpressTxnParams | undefined;
   isGmxAccount: boolean;
   showExternalSwapWarnings: boolean;
+  canFallBackToClassic: boolean | undefined;
 }) {
   const account = useSelector(selectAccount);
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
   const tradeFlags = useSelector(selectTradeboxTradeFlags);
   const tokensData = useSelector(selectTokensData);
-  const nativeToken = getByKey(tokensData, NATIVE_TOKEN_ADDRESS);
   const isExpressTransactionAvailable = useSelector(selectIsExpressTransactionAvailable);
   const rawSubaccount = useSelector(selectRawSubaccount);
   const isLegacySubaccountActive = useSelector(selectIsLegacySubaccountActive);
@@ -177,11 +174,7 @@ export function useExpressTradingWarnings({
       (subaccountValidations?.isActionsExceeded ?? getIsSubaccountActionsExceeded(rawSubaccount, 1)) &&
       allowedActionsWarningDismissedKey !== allowedActionsWarningKey,
     shouldShowOutOfGasPaymentBalanceWarning:
-      expressParams !== undefined &&
-      getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations) &&
-      !isGmxAccount &&
-      nativeToken?.walletBalance !== undefined &&
-      nativeToken.walletBalance > getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(expressParams.gasPaymentParams),
+      !isGmxAccount && getIsWalletClassicFallback({ expressParams, tokensData, canFallBackToClassic }),
     shouldShowSubaccountApprovalInvalidWarning: isSubaccountApprovalInvalid && !isSubaccountApprovalForAnotherNetwork,
     shouldShowSubaccountApprovalForAnotherNetworkWarning: isSubaccountApprovalForAnotherNetwork,
     shouldShowExternalSwapSubaccountBlockedWarning:

@@ -47,6 +47,7 @@ import {
   selectTradeboxUsdgMaxInstantAmount,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import type { GasPaymentParams } from "domain/synthetics/express/types";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
@@ -249,6 +250,7 @@ export function useTradeboxUsdgConversion({
     userReferralInfo?.referralCodeForTxn,
   ]);
 
+  const { classicTokenPermits } = useTokenPermitsContext();
   const {
     expressParams,
     expressParamsPromise,
@@ -261,6 +263,7 @@ export function useTradeboxUsdgConversion({
     orderParams: batchParams,
     isGmxAccount: isFromTokenGmxAccount,
     canSwitchGasPaymentToken,
+    classicTokenPermits,
   });
 
   const approvalTokens = useMemo(() => {
@@ -391,6 +394,7 @@ export function useTradeboxUsdgConversion({
         batchParams,
         isGmxAccount: isFromTokenGmxAccount,
         expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
+        tokenPermits: classicTokenPermits,
         simulationParams: shouldDisableValidationForTesting ? undefined : { tokensData, blockTimestampData },
         callback: (event) => {
           orderTxnCallback(event);
@@ -429,6 +433,7 @@ export function useTradeboxUsdgConversion({
     batchParams,
     blockTimestampData,
     chainId,
+    classicTokenPermits,
     conversionSwapAmounts,
     expressParamsPromise,
     fromToken?.symbol,

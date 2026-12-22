@@ -9,6 +9,7 @@ import {
 import { BASIS_POINTS_DIVISOR, BASIS_POINTS_DIVISOR_BIGINT, USD_DECIMALS } from "config/factors";
 import { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { createSelector } from "context/SyntheticsStateContext/utils";
+import { filterSolanaSwapTokens } from "domain/solana/solanaSwap";
 import { resolveGasPaymentTokenAddress } from "domain/synthetics/express/gasPaymentTokenFallback";
 import type { ExternalSwapBlockReason } from "domain/synthetics/externalSwaps/types";
 import {
@@ -587,11 +588,16 @@ export const selectTradeboxSwapTokens = createSelector((q) => {
   const { isSwap } = q(selectTradeboxTradeFlags);
   const chainId = q(selectChainId);
   const isFromTokenGmxAccount = q(selectTradeboxIsFromTokenGmxAccount);
+  const swapRouting = q(selectSwapRouting);
 
   // Native token is wallet-only, so it is hidden for GMX Account swaps.
   const sourceTokens = isFromTokenGmxAccount ? swapTokens.filter((token) => !token.isNative) : swapTokens;
 
-  if (isSwap || chainId !== MEGAETH) {
+  if (isSwap) {
+    return filterSolanaSwapTokens(sourceTokens, swapRouting);
+  }
+
+  if (chainId !== MEGAETH) {
     return sourceTokens;
   }
 
@@ -600,19 +606,16 @@ export const selectTradeboxSwapTokens = createSelector((q) => {
 
 export const selectTradeboxMarginPayTokens = createSelector((q) => {
   const { swapTokens } = q(selectTradeboxAvailableTokensOptions);
-  return q(selectTradeboxMarketInfo)?.tradeMath === "gmsol"
-    ? getNoSwapPayTokens(swapTokens, q(selectTradeboxCollateralToken))
-    : swapTokens;
-});
+  if (q(selectTradeboxMarketInfo)?.tradeMath !== "gmsol") return swapTokens;
 
-export function getNoSwapPayTokens(swapTokens: TokenData[], collateralToken: TokenData | undefined): TokenData[] {
-  return collateralToken
-    ? swapTokens.filter(
-        (token) =>
-          token.address === collateralToken.address || getWrappedTokenAddress(token) === collateralToken.address
-      )
-    : [];
-}
+  const collateralToken = q(selectTradeboxCollateralToken);
+  if (!collateralToken) return [];
+  return swapTokens.filter(
+    (token) =>
+      getWrappedTokenAddress(token) === collateralToken.address ||
+      Boolean(q(makeSelectFindSwapPath(token.address, collateralToken.address))(0n))
+  );
+});
 
 export const selectTradeboxFromTokenInputValue = (s: SyntheticsState) => s.tradebox.fromTokenInputValue;
 const selectTradeboxSetFromTokenInputValue = (s: SyntheticsState) => s.tradebox.setFromTokenInputValue;

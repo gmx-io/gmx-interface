@@ -8,6 +8,7 @@ import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
 import * as simulation from "domain/synthetics/orders/simulation";
 import { MOCK_GAS_LIMITS } from "domain/testUtils/mockChainData";
 import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
+import type { TokenData, TokensData } from "domain/tokens";
 import {
   applyMinimalBuffer,
   applyValidMinimalBuffer,
@@ -33,7 +34,11 @@ import {
   getBatchExternalCalls,
 } from "sdk/utils/orderTransactions";
 
-import { buildAndSignExpressBatchOrderTxn, estimateBatchExpressParams } from "../expressOrderUtils";
+import {
+  buildAndSignExpressBatchOrderTxn,
+  estimateBatchExpressParams,
+  getBatchExpressEstimatorParams,
+} from "../expressOrderUtils";
 import { getGasPaymentTokenAmountForMax, getGasPaymentTokenAmountWithoutSpikeBuffer } from "../feeBalance";
 import { getMatchingExpressParamsPromise, getNextStepGasPaymentReserve } from "../useRelayerFeeHandler";
 
@@ -553,6 +558,22 @@ describe("Express params estimated for another order TRD-39", () => {
       expected ? getBatchExternalCalls(expected) : undefined
     );
   });
+});
+
+it("passes the Classic execution fee of the batch, which keeps the priority allowance that Express leaves out TRD-323", () => {
+  const ethPrice = expandDecimals(3000, USD_DECIMALS);
+  const params = getBatchExpressEstimatorParams({
+    signer: { address: ACCOUNT } as WalletSigner,
+    batchParams: pool500,
+    gasLimits: MOCK_GAS_LIMITS,
+    gasPaymentToken: USDC as TokenData,
+    isGmxAccount: false,
+    chainId: ARBITRUM,
+    tokensData: { [WETH.address]: { ...WETH, prices: { minPrice: ethPrice, maxPrice: ethPrice } } } as TokensData,
+  });
+
+  expect(params?.classicExecutionFeeAmount).toBe(expandDecimals(1, 14));
+  expect(params?.executionFeeAmount).toBeLessThan(expandDecimals(1, 14));
 });
 
 describe("order admission after simulation", () => {

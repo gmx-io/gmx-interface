@@ -42,6 +42,7 @@ const notifyGasPaymentTokenNotApproved = ({ fromSymbol, toSymbol }: { fromSymbol
  */
 export type PayTokenFeeToken = {
   address: string | undefined;
+  payTokenAddress: string | undefined;
   setFeeUsdByToken: Dispatch<SetStateAction<Record<string, bigint>>>;
 };
 

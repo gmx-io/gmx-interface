@@ -122,6 +122,26 @@ export function resolveGasPaymentTokenAddress({
   );
 }
 
+export function getIsFeeInPayToken({
+  expressParams,
+  gasPaymentTokenAddress,
+  payTokenAddress,
+  isGmxAccount,
+}: {
+  expressParams: ExpressTxnParams | undefined;
+  gasPaymentTokenAddress: string | undefined;
+  payTokenAddress: string | undefined;
+  isGmxAccount: boolean;
+}): boolean {
+  if (isGmxAccount || !expressParams || !gasPaymentTokenAddress || !payTokenAddress) {
+    return false;
+  }
+
+  const feeTokenAddress = expressParams.gasPaymentParams.gasPaymentTokenAddress;
+
+  return feeTokenAddress !== gasPaymentTokenAddress && feeTokenAddress === payTokenAddress;
+}
+
 function getPayTokenFeeTokenAddress({
   chainId,
   payTokenAddress,

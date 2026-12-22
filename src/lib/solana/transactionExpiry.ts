@@ -24,16 +24,25 @@ export async function isSolanaTransactionExpired(
   lastValidBlockHeight: bigint | undefined,
   abortSignal?: AbortSignal
 ) {
+  return (await recheckSolanaTransactionExpiry(signature, lastValidBlockHeight, abortSignal)).expired;
+}
+
+export async function recheckSolanaTransactionExpiry(
+  signature: string,
+  lastValidBlockHeight: bigint | undefined,
+  abortSignal?: AbortSignal
+) {
   // An RPC tip observed after signing need not be ahead of the node that supplied the blockhash.
-  if (lastValidBlockHeight === undefined) return false;
+  if (lastValidBlockHeight === undefined) return { expired: false, status: undefined };
   const rpc = getSolanaRpc();
   const finalized = await rpc
     .getEpochInfo({ commitment: "finalized" })
     .send({ abortSignal: abortSignal ?? AbortSignal.timeout(SOLANA_RPC_TIMEOUT_MS) });
-  if (finalized.blockHeight <= lastValidBlockHeight || abortSignal?.aborted) return false;
+  if (finalized.blockHeight <= lastValidBlockHeight || abortSignal?.aborted)
+    return { expired: false, status: undefined };
   const {
     context,
     value: [status],
   } = await fetchSolanaSignatureStatus({ rpc, signature: toSignature(signature), abortSignal });
-  return status === null && context.slot >= finalized.absoluteSlot;
+  return { expired: status === null && context.slot >= finalized.absoluteSlot, status };
 }

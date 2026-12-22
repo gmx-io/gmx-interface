@@ -59,7 +59,7 @@ import { nowInSeconds } from "sdk/utils/time";
 
 import { estimateBatchGasLimit, GasLimitsConfig } from "../fees";
 
-const GAS_SIMULATION_TIMEOUT_MS = 3_000;
+export const GAS_SIMULATION_TIMEOUT_MS = 3_000;
 
 export async function estimateBatchExpressParams({
   reservedGasPaymentTokenAmount,
@@ -143,7 +143,7 @@ export async function estimateWithApproximateFallback(
   return simulated ?? estimate("approximate");
 }
 
-function getBatchExpressEstimatorParams({
+export function getBatchExpressEstimatorParams({
   signer,
   batchParams,
   gasLimits,
@@ -164,12 +164,14 @@ function getBatchExpressEstimatorParams({
 }): ExpressTransactionEstimatorParams | undefined {
   const payAmounts = getBatchTotalPayCollateralAmount(batchParams);
   const gasPaymentTokenAsCollateralAmount = getByKey(payAmounts, gasPaymentToken.address) ?? 0n;
+  const allowEmptyBatch = estimationMethod === "approximate";
   const executionFeeAmount = getBatchTotalExecutionFee({
     batchParams: getExpressBatchOrderParams(chainId, batchParams),
     chainId,
     tokensData,
-    allowEmptyBatch: estimationMethod === "approximate",
+    allowEmptyBatch,
   });
+  const classicExecutionFee = getBatchTotalExecutionFee({ batchParams, chainId, tokensData, allowEmptyBatch });
   const transactionExternalCalls = getBatchExternalCalls(batchParams);
   const subaccountActions = getBatchRequiredActions(batchParams);
   const transactionPayloadGasLimit = estimateBatchGasLimit({
@@ -181,7 +183,7 @@ function getBatchExpressEstimatorParams({
     isGmxAccount,
   });
 
-  if (!executionFeeAmount) {
+  if (!executionFeeAmount || !classicExecutionFee) {
     return undefined;
   }
 
@@ -210,6 +212,7 @@ function getBatchExpressEstimatorParams({
     account: signer.address,
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount: executionFeeAmount.feeTokenAmount,
+    classicExecutionFeeAmount: classicExecutionFee.feeTokenAmount,
     executionGasLimit: executionFeeAmount.gasLimit,
     hasCreateOrders: batchParams.createOrderParams.length > 0,
     transactionPayloadGasLimit,
@@ -247,7 +250,7 @@ export async function estimateExpressParams({
   rpc?: IRpc;
   stateOverride?: StateOverrideEntry[];
 }): Promise<ExpressTxnParams | undefined> {
-  return sdkEstimateExpressParams({
+  const expressParams = await sdkEstimateExpressParams({
     chainId,
     isGmxAccount,
     transactionParams,
@@ -264,6 +267,8 @@ export async function estimateExpressParams({
     getSubaccountValidations,
     metrics,
   });
+
+  return expressParams && { ...expressParams, classicExecutionFeeAmount: transactionParams.classicExecutionFeeAmount };
 }
 
 export {

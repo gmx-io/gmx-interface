@@ -230,8 +230,12 @@ export function TradeboxMarginFields({
     (e: ChangeEvent<HTMLInputElement>) => {
       setFocusedInput("from");
       setFromTokenInputValue(e.target.value, true);
+      // Clearing linked inputs must not depend on a quote being available.
+      if (isLeverageSliderEnabled && e.target.value === "") {
+        setToTokenInputValue("", false);
+      }
     },
-    [setFocusedInput, setFromTokenInputValue]
+    [isLeverageSliderEnabled, setFocusedInput, setFromTokenInputValue, setToTokenInputValue]
   );
 
   const handleMarginPercentageChange = useCallback(
@@ -276,6 +280,9 @@ export function TradeboxMarginFields({
       markFieldInteraction();
       setFocusedInput("to");
       const nextValue = e.target.value;
+      if (isLeverageSliderEnabled && nextValue === "") {
+        setFromTokenInputValue("", false);
+      }
 
       if (sizeDisplayMode === "token") {
         setToTokenInputValue(nextValue, true);
@@ -292,9 +299,11 @@ export function TradeboxMarginFields({
     },
     [
       canConvert,
+      isLeverageSliderEnabled,
       keepTypedSizeUsd,
       markFieldInteraction,
       sizeDisplayMode,
+      setFromTokenInputValue,
       setFocusedInput,
       setToTokenInputValue,
       toTokenInputValue,

@@ -456,6 +456,7 @@ export async function estimateSettlementChainRemoveSubaccountExpressParams({
       isValid: true,
       gasPaymentTokenAsCollateralAmount: 0n,
       executionFeeAmount: 0n,
+      classicExecutionFeeAmount: 0n,
       executionGasLimit: 0n,
       transactionPayloadGasLimit: 0n,
       transactionExternalCalls: undefined,

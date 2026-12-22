@@ -1,7 +1,5 @@
-import { zeroAddress } from "viem";
-
 import type { ExpressTxnParams, GasPaymentParams } from "domain/synthetics/express";
-import { getTotalRelayerFeeTokenAmountWithoutSpikeBuffer } from "domain/synthetics/express/feeBalance";
+import { getCanWalletPayClassic } from "domain/synthetics/express/feeBalance";
 import {
   PositionInfo,
   getIsPositionBelowMinCollateralForLeverage,
@@ -133,8 +131,5 @@ export function getShouldSwitchNetworkFeeSource({
   if (canPay(!isGmxAccount)) return true;
   if (!isGmxAccount) return false;
 
-  const nativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
-  return (
-    nativeBalance !== undefined && nativeBalance >= getTotalRelayerFeeTokenAmountWithoutSpikeBuffer(gasPaymentParams)
-  );
+  return getCanWalletPayClassic({ expressParams, tokensData });
 }

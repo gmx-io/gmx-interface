@@ -17,9 +17,9 @@ import { ClaimAction, ClaimCollateralAction, ClaimFundingFeeAction, ClaimMarketI
 
 export type ClaimCollateralHistoryResult = {
   claimActions?: ClaimAction[];
+  error?: unknown;
   isLoading: boolean;
   hasMorePages: boolean;
-  pageIndex: number;
   setPageIndex: (...args: Parameters<SWRInfiniteResponse["setSize"]>) => void;
 };
 
@@ -47,6 +47,7 @@ export function useClaimCollateralHistory(
   chainId: number,
   p: {
     pageSize: number;
+    disabled?: boolean;
     fromTxTimestamp?: number;
     toTxTimestamp?: number;
     eventName?: string[];
@@ -61,7 +62,7 @@ export function useClaimCollateralHistory(
   const account = useSelector(selectAccount);
   const client = getEvmEnvioGraphClient(chainId);
 
-  const queryDisabled = !chainId || !client || !account;
+  const queryDisabled = p.disabled || !chainId || !client || !account;
 
   const key = (pageIndex: number) => {
     if (queryDisabled) {
@@ -150,7 +151,6 @@ export function useClaimCollateralHistory(
     claimActions,
     isLoading,
     hasMorePages,
-    pageIndex,
     setPageIndex,
   };
 }

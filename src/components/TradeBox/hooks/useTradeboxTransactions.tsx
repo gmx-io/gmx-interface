@@ -5,6 +5,7 @@ import { getNetworkFeatures } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChartHeaderInfo } from "context/SyntheticsStateContext/selectors/chartSelectors";
+import { selectSettlementChainGasPaymentToken } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -43,6 +44,7 @@ import {
   selectTradeboxTwapDuration,
   selectTradeboxTwapNumberOfParts,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
+import { selectTradeboxIsUsdgConvertFirst } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import {
   selectTradeboxIsGmsol,
   selectTradeboxPrimaryOrder,
@@ -51,6 +53,7 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { useUserReferralCode } from "domain/referrals";
 import type { ExpressTxnParams } from "domain/synthetics/express";
+import { getIsFeeInPayToken } from "domain/synthetics/express/gasPaymentTokenFallback";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
   getExpressParamsForSubmit,
@@ -117,10 +120,12 @@ export function useTradeboxTransactions({
   const blockTimestampData = useSelector(selectBlockTimestampData);
   const isLeverageSliderEnabled = useSelector(selectIsLeverageSliderEnabled);
   const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
+  const isUsdgConvertFirst = useSelector(selectTradeboxIsUsdgConvertFirst);
   const swapAmounts = useSelector(selectTradeboxSwapAmounts);
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const fromToken = useSelector(selectTradeboxFromToken);
   const isFromTokenGmxAccount = useSelector(selectTradeboxIsFromTokenGmxAccount);
+  const settlementChainGasPaymentToken = useSelector(selectSettlementChainGasPaymentToken);
   const toTokenAddress = useSelector(selectTradeboxToTokenAddress);
   const marketInfo = useSelector(selectTradeboxMarketInfo);
   const collateralToken = useSelector(selectTradeboxCollateralToken);
@@ -175,9 +180,10 @@ export function useTradeboxTransactions({
 
   const expressFeeTokenAddress = useSelector(selectTradeboxExpressFeeTokenAddress);
   const setExpressFeeUsdByToken = useSelector(selectTradeboxSetExpressFeeUsdByToken);
+  const payTokenAddress = isSwap || isIncrease ? fromToken?.address : undefined;
   const payTokenFeeToken = useMemo(
-    () => ({ address: expressFeeTokenAddress, setFeeUsdByToken: setExpressFeeUsdByToken }),
-    [expressFeeTokenAddress, setExpressFeeUsdByToken]
+    () => ({ address: expressFeeTokenAddress, payTokenAddress, setFeeUsdByToken: setExpressFeeUsdByToken }),
+    [expressFeeTokenAddress, payTokenAddress, setExpressFeeUsdByToken]
   );
 
   const { orderAutoSubmitArm, lastConversion, owner } = useUsdgConversionSession();
@@ -197,6 +203,8 @@ export function useTradeboxTransactions({
     canSwitchGasPaymentToken,
     gasPaymentTokenFallback: "skipApproval",
     payTokenFeeToken,
+    isGasPaymentTokenSpentFirst: isUsdgConvertFirst,
+    classicTokenPermits,
   });
   const expressParams = express ? quote.expressParams : undefined;
   const fastExpressParams = express ? quote.fastExpressParams : undefined;
@@ -406,6 +414,12 @@ export function useTradeboxTransactions({
           additionalErrorContent: undefined,
           actionName,
           collateralSymbol,
+          canFallBackToClassic: !getIsFeeInPayToken({
+            expressParams: fulfilledExpressParams,
+            gasPaymentTokenAddress: settlementChainGasPaymentToken?.address,
+            payTokenAddress: isSwap || isIncrease ? fromToken?.address : undefined,
+            isGmxAccount: isFromTokenGmxAccount,
+          }),
           onInternalSwapFallback: () => {
             if (!isCurrentTarget()) return;
             setShouldFallbackToInternalSwap(true);
@@ -427,6 +441,7 @@ export function useTradeboxTransactions({
       srcChainId,
       classicTokenPermits,
       collateralToken?.symbol,
+      fromToken?.address,
       fromToken?.symbol,
       initOrderMetricData,
       isCurrentTarget,
@@ -440,6 +455,7 @@ export function useTradeboxTransactions({
       marketsInfoData,
       setShouldFallbackToInternalSwap,
       setShouldForceExternalSwap,
+      settlementChainGasPaymentToken?.address,
       shouldDisableValidationForTesting,
       slippageInputId,
       tokensData,
