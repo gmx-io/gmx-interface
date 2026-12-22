@@ -309,7 +309,8 @@ export function PoolsDetailsHeader({ glvOrMarketInfo, marketToken, timeRange, la
         )}
       </div>
 
-      {canBridgeOutMarket && (
+      {/* a balance refetch can briefly fail the check, which would close the window mid-input */}
+      {(canBridgeOutMarket || openedTransferModal === "transferOut") && (
         <BridgeOutModal
           isVisible={openedTransferModal === "transferOut"}
           setIsVisible={(newIsVisible) => setOpenedTransferModal(newIsVisible ? "transferOut" : undefined)}

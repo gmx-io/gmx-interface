@@ -175,9 +175,9 @@ const useIsFirstWithdrawal = () => {
   return isFirstWithdrawal;
 };
 
-type WithdrawalNetworkOption = { id: number; name: string; disabled?: boolean; isPaused?: boolean };
+export type WithdrawalNetworkOption = { id: number; name: string; disabled?: boolean; isPaused?: boolean };
 
-function getFilteredNetworks({
+export function getFilteredNetworks({
   networks,
   unwrappedSelectedTokenAddress,
   chainId,
