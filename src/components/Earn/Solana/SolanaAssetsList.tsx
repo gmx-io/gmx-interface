@@ -72,7 +72,7 @@ export function SolanaAssetsList({ data, chainId }: { data: SolanaEarnData; chai
 
       {!hasAnyAssets && (
         <div className="flex h-full flex-col items-center justify-center gap-12 p-20">
-          <EarnIcon className="size-20 text-blue-300" />
+          <EarnIcon className="size-20 text-blue-text" />
           <span className="text-body-small text-center font-medium text-typography-secondary">
             {account ? <Trans>No GM or GLV yet</Trans> : <Trans>Connect wallet to see your assets</Trans>}
           </span>

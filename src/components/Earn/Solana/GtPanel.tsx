@@ -96,7 +96,7 @@ export function GtPanel({ gt, isLoading }: { gt: SolanaEarnGtData | undefined; i
           value={
             <EarningValue value={gt?.potentialValueUsd} isLoading={isLoading} isAvailable={isLoading || isAvailable}>
               {(usd) => (
-                <span className="text-blue-100 numbers">
+                <span className="text-blue-text numbers dark:text-blue-100">
                   ~<UsdValue usd={usd} />
                 </span>
               )}
