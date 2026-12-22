@@ -4,11 +4,18 @@ import { maxUint256 } from "viem";
 import { GMSOL_MARKETS, GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
 import { SOLANA_TOKEN_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_TOKENS } from "config/gmsol/tokens";
-import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount } from "sdk/utils/gmsol";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "domain/tpsl/utils";
+import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount, U128_MAX } from "sdk/utils/gmsol";
 
-import { isGmsolIncreaseKind, isGmsolMarketKind } from "./orderKinds";
-import type { GmsolCreateOrder, GmsolOrderUpdate, GmsolSwapOrder } from "./types";
-import { toGmsolOrderSize } from "../orders/orderSize";
+import { isGmsolIncreaseKind, isGmsolMarketKind, isGmsolTriggerKind } from "./orderKinds";
+import type { GmsolCreateOrder, GmsolOrderUpdate, GmsolPositionOrderKind, GmsolSwapOrder } from "./types";
+
+/** TP/SL execution caps oversized requests to the position; other order kinds require finite sizes. */
+function toGmsolOrderSize(sizeDeltaUsd: bigint, kind: GmsolPositionOrderKind) {
+  return isGmsolTriggerKind(kind) && sizeDeltaUsd === FULL_POSITION_CLOSE_SIZE_DELTA_USD
+    ? U128_MAX
+    : appUsdToGmsolUsd(sizeDeltaUsd, "floor");
+}
 
 type PriceInput = { price: bigint; decimals: number; isLong: boolean };
 

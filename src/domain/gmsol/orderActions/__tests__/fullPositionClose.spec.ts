@@ -35,7 +35,7 @@ describe("Solana full-position TP/SL TRD-413", () => {
         if (action.type !== "create") throw Error("Expected create");
         const encoded = toGmsolOrderParams(action.orders[0]);
         expect(encoded.size).toBe(nativeMax);
-        const orders = loadOrders(makeApiOrder(key, { orderType, isLong, sizeDeltaUsd: nativeMax * 10n ** 10n }));
+        const orders = loadOrders(makeApiOrder(key, { orderType, isLong, sizeDeltaUsd: maxUint256 }));
         const order = orders[key];
         if (order.isSwap || order.isTwap) throw Error("Expected position order");
         expect(order.sizeDeltaUsd).toBe(maxUint256);
