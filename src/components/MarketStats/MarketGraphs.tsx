@@ -212,7 +212,7 @@ export function MarketGraphs({
                       performance,
                       glvApyInfoData,
                       marketsTokensApyData,
-                      tokenPrice: marketToken?.prices.minPrice,
+                      tokenPrice: marketToken?.prices?.minPrice,
                     })
               }
               isLoading={isValueLoading}

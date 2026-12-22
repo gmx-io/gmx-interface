@@ -20,7 +20,7 @@ import { selectPoolsDetailsDepositCollateralSwapAmountOut } from "context/PoolsD
 import { selectSwapFeeReceiverFactor } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { getAvailableUsdLiquidityForCollateral } from "domain/synthetics/markets";
-import { isGlvInfo } from "domain/synthetics/markets/glv";
+import { getPricedGlvToken, isGlvInfo } from "domain/synthetics/markets/glv";
 import { TokensData } from "domain/synthetics/tokens";
 import { getDepositAmounts } from "domain/synthetics/trade/utils/deposit";
 import { getGmSwapError } from "domain/synthetics/trade/utils/validation";
@@ -72,7 +72,9 @@ export const useBestGmPoolAddressForGlv = ({
   const swapFeeReceiverFactor = useSelector(selectSwapFeeReceiverFactor);
 
   const markets = useMemo(() => {
-    if (!isEligible || !glvInfo) {
+    const glvToken = getPricedGlvToken(glvInfo);
+
+    if (!isEligible || !glvInfo || !glvToken) {
       return [];
     }
 
@@ -108,7 +110,7 @@ export const useBestGmPoolAddressForGlv = ({
         strategy: focusedInput === "market" ? "byMarketToken" : "byCollaterals",
         isMarketTokenDeposit: false,
         glvInfo,
-        glvToken: glvInfo.glvToken,
+        glvToken,
       });
 
       const longTokenLiquidityUsd = getAvailableUsdLiquidityForCollateral(marketInfo, true);
@@ -123,7 +125,7 @@ export const useBestGmPoolAddressForGlv = ({
         payShortToken: marketInfo.shortToken,
         marketTokenAmount,
         glvTokenAmount: isDeposit ? amounts.glvTokenAmount : glvTokenAmount ?? 0n,
-        glvToken: glvInfo.glvToken,
+        glvToken,
         glvTokenUsd: amounts?.glvTokenUsd,
         marketTokenUsd: amounts?.marketTokenUsd,
         longTokenAmount: amounts?.longTokenAmount,
