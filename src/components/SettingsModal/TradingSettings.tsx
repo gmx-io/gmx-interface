@@ -133,12 +133,13 @@ function ExpressTradingSection({
     </TooltipContent>
   ) : undefined;
 
+  const pausedTooltip = t`GMX Account trading is paused. This is temporary, and our team is working on it.`;
   const oneClickDisabledTooltip =
     expressDisabledTooltip ??
     (isContractAccount
       ? t`One-Click Trading is unavailable for smart wallets`
       : isOneClickPaused
-        ? t`GMX Account trading is paused. This is temporary, and our team is working on it.`
+        ? pausedTooltip
         : undefined);
 
   const handleSelectGasPaymentToken = useCallback(
@@ -191,8 +192,9 @@ function ExpressTradingSection({
           </Trans>
         }
         icon={<ExpressIcon className="size-28" />}
-        disabled={isExpressTradingDisabled}
-        disabledTooltip={expressDisabledTooltip}
+        // from an active One-Click session this ends it, which other networks can't do while paused
+        disabled={isExpressTradingDisabled || (isOneClickPaused && tradingMode === TradingMode.Express1CT)}
+        disabledTooltip={expressDisabledTooltip ?? (isOneClickPaused ? pausedTooltip : undefined)}
         chip={
           <Chip variant="outline">
             <Trans>Optimal</Trans>

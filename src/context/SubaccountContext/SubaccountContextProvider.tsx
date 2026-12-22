@@ -7,6 +7,7 @@ import type { ContractsChainId, SourceChainId } from "config/chains";
 import {
   selectExpressGlobalParams,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainExpressFeeTokenAddress,
   selectSettlementChainExpressGlobalParams,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
@@ -928,6 +929,12 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
 
   const tryDisableSubaccount = useCallback(async (): Promise<boolean> => {
     if (!signer || !subaccount?.address || !account) {
+      return false;
+    }
+
+    // on other networks the removal is relayed, so it waits for the pause like activation does
+    if (srcChainId !== undefined && calcSelector(selectIsGmxAccountTradingPaused)) {
+      helperToast.error(t`GMX Account trading is paused. This is temporary, and our team is working on it.`);
       return false;
     }
 
