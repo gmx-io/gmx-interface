@@ -1031,10 +1031,7 @@ export const selectOrderEditorPositionOrderError = createSelector((q) => {
 
   return getPositionOrderError({
     positionOrder,
-    hasSizeChange:
-      !order.isTwap &&
-      positionOrder.marketInfo.tradeMath !== "gmsol" &&
-      q(selectOrderEditorUpdateSizeDeltaUsd) !== positionOrder.sizeDeltaUsd,
+    hasSizeChange: !order.isTwap && q(selectOrderEditorUpdateSizeDeltaUsd) !== positionOrder.sizeDeltaUsd,
     markPrice,
     sizeDeltaUsd,
     triggerPrice,
