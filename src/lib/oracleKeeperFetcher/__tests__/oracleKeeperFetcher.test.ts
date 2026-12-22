@@ -125,10 +125,14 @@ describe("OracleKeeperFetcher tickers completeness", () => {
 
   let fetchMock: ReturnType<typeof vi.fn>;
 
-  const serve = (responses: { [endpoint: string]: string[] | Error }) => {
-    fetchMock.mockImplementation((url: string) => {
+  const serve = (responses: { [endpoint: string]: string[] | Error | "hang" }) => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       const endpoint = Object.keys(responses).find((candidate) => url.startsWith(candidate));
       const response = endpoint ? responses[endpoint] : undefined;
+
+      if (response === "hang") {
+        return new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+      }
 
       if (!response || response instanceof Error) {
         return Promise.reject(response ?? new Error(`Unexpected request ${url}`));
@@ -239,6 +243,52 @@ describe("OracleKeeperFetcher tickers completeness", () => {
     expect(tickers.map((t) => t.tokenAddress)).toEqual([ETH, BTC]);
     expect(partialReports()).toBe(1);
   });
+
+  test.each([
+    { method: "fetchTickers", erroring: [], hanging: [mainUrl] },
+    { method: "fetch24hPrices", erroring: [], hanging: [mainUrl] },
+    { method: "fetchTickers", erroring: [mainUrl], hanging: [fallbackUrl] },
+  ] as const)(
+    "$method aborts a keeper that doesn't answer in 10 s and reports a timeout to it: $hanging.0 hanging TRD-401",
+    async ({ method, erroring, hanging }) => {
+      const fetcher = new OracleKeeperFetcher({ chainId });
+      const all = [mainUrl, fallbackUrl, secondFallbackUrl];
+      const response = (endpoint: string) => {
+        if (hanging.includes(endpoint)) return "hang" as const;
+        return erroring.includes(endpoint) ? new Error("down") : [ETH];
+      };
+      serve(Object.fromEntries(all.map((endpoint) => [endpoint, response(endpoint)])));
+      // the tracker's own low-priority health checks are not the request under test
+      const signalOf = (endpoint: string) =>
+        fetchMock.mock.calls
+          .map(([url, init]) => ({ url, init: init as RequestInit }))
+          .find(({ url, init }) => url.startsWith(endpoint) && init.priority !== "low")!.init.signal!;
+
+      const result = fetcher[method]();
+      let settled = false;
+      void result.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toBe(true);
+      expect(await result).toEqual([ticker(ETH)]);
+      expect(hanging.map((endpoint) => signalOf(endpoint).reason?.name)).toEqual(["TimeoutError"]);
+      expect(all.map((endpoint) => failureCount(fetcher, endpoint))).toEqual(
+        all.map((endpoint) => (erroring.includes(endpoint) || hanging.includes(endpoint) ? 1 : 0))
+      );
+      const failureReasons = pushCounterMock.mock.calls
+        .filter(([event]) => event === "oracleKeeper.failure")
+        .map(([, data]) => data.reason);
+      expect(failureReasons).toEqual([...erroring.map(() => undefined), "timeout"]);
+
+      // the answered request's timer was cleared, so it is never aborted later
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(
+        signalOf(all.find((endpoint) => !erroring.includes(endpoint) && !hanging.includes(endpoint))!).aborted
+      ).toBe(false);
+    }
+  );
 
   test("returns the last incomplete response instead of rejecting when the remaining endpoints fail", async () => {
     const fetcher = new OracleKeeperFetcher({ chainId });

@@ -397,6 +397,7 @@ export type OracleKeeperFailureCounter = {
   data: {
     chainId: number;
     method: string;
+    reason?: "timeout";
   };
 };
 
