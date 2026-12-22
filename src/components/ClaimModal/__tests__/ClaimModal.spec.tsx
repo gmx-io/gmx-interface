@@ -45,6 +45,10 @@ vi.mock("context/GmxAccountContext/hooks", () => ({
   useGmxAccountModalOpen: () => [false, vi.fn()],
   useGmxAccountWithdrawalViewChain: () => [undefined, vi.fn()],
 }));
+vi.mock("components/GmxAccountModal/hooks", async (original) => ({
+  ...(await original<object>()),
+  useAvailableToTradeAssetSettlementChain: () => ({ gmxAccountUsd: 0n }),
+}));
 vi.mock("domain/multichain/arbitraryRelayParams", () => ({
   useArbitraryRelayParamsAndPayload: () => ({
     data: { gasPaymentParams: { gasPaymentToken: USDC_TOKEN, gasPaymentTokenAmount: 10_000n } },
