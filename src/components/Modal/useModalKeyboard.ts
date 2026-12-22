@@ -15,21 +15,24 @@ function isComposingKey(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
-function isEnterTaken(target: EventTarget | null) {
-  const isOnControl = target instanceof Element && Boolean(target.closest(CONTROL_WITH_ENTER));
-  return isOnControl || Boolean(document.querySelector(OPEN_LIST));
+function handleEnter(event: KeyboardEvent, onEnter: (() => void) | undefined) {
+  if (event.target instanceof Element && event.target.closest(CONTROL_WITH_ENTER)) return;
+
+  const isListOpen = Boolean(document.querySelector(OPEN_LIST));
+  if (isListOpen || onEnter) event.preventDefault();
+  if (!isListOpen && !event.repeat) onEnter?.();
 }
 
 export function stopEnterPropagation(event: ReactKeyboardEvent) {
   if (event.key === "Enter") event.stopPropagation();
 }
 
-export function usePageEnter(onEnter: (() => void) | undefined) {
+export function usePageEnter(onEnter?: () => void) {
   useKey(
     "Enter",
     (event) => {
-      if (event.defaultPrevented || event.repeat || isComposingKey(event)) return;
-      if (!hasOpenModal() && !isEnterTaken(event.target)) onEnter?.();
+      if (event.defaultPrevented || isComposingKey(event) || hasOpenModal()) return;
+      handleEnter(event, onEnter);
     },
     {},
     [onEnter]
@@ -90,10 +93,8 @@ export function useModalKeyboard({
       } else if (event.key === "Escape" && !event.repeat) {
         event.preventDefault();
         actions.current.setIsVisible(false);
-      } else if (event.key === "Enter" && actions.current.onEnter) {
-        if (isEnterTaken(target)) return;
-        event.preventDefault();
-        if (!event.repeat) actions.current.onEnter();
+      } else if (event.key === "Enter") {
+        handleEnter(event, actions.current.onEnter);
       }
     };
 
