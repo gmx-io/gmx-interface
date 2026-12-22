@@ -359,6 +359,10 @@ msgstr "Limit fehlgeschlagen"
 msgid "Performance"
 msgstr "Wertentwicklung"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Persistent account rent"
+msgstr ""
+
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Open fees"
 msgstr "Eröffnungsgebühren"
@@ -2285,6 +2289,10 @@ msgstr "Virtuelle Long-Token-ID"
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Deactivating..."
 msgstr "Wird deaktiviert..."
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Solana network fee"
+msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Total pending claimable"
@@ -4241,6 +4249,7 @@ msgstr "Du hast {guess} gesagt."
 msgid "Open positions"
 msgstr "Offene Positionen"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Blockchain gas fee (not GMX-specific). Doesn't impact your margin."
 msgstr "Gasgebühr der Blockchain (nicht spezifisch für GMX). Wirkt sich nicht auf Ihre Margin aus."
@@ -8636,6 +8645,10 @@ msgstr "esGMX-Belohnungen"
 #: src/domain/synthetics/positions/utils.ts
 msgid "TP"
 msgstr "TP"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Refundable order/position rent"
+msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "In liquidity (LP pools)"
@@ -13887,6 +13900,7 @@ msgstr "Layer 1"
 msgid "Delegating your undelegated {0} GMX DAO voting power is optional for claiming. <0>Delegate voting power</0>"
 msgstr "Die Delegierung Ihrer nicht delegierten {0} GMX DAO-Stimmrechte ist zum Beanspruchen optional. <0>Stimmrechte delegieren</0>"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/domain/synthetics/fees/networkFeeSource.ts
 msgid "Wallet transactions pay gas in {nativeTokenSymbol} from your Wallet"
 msgstr "Wallet-Transaktionen bezahlen das Gas in {nativeTokenSymbol} aus Ihrer Wallet"
@@ -14180,6 +14194,10 @@ msgstr "Ausführungspreise für die Erhöhung von Longs<0/>und die Reduzierung v
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Onchain name:"
 msgstr "Onchain-Name:"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Max keeper execution fee"
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistory.tsx
 msgid "Trade history"
@@ -15256,6 +15274,10 @@ msgstr "Abrechnung von {positionName} fehlgeschlagen"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Illustrative, based on a ~0.05% effective fee.<0/>Real earnings depend on referral tier and each trader's activity."
 msgstr "Nur zur Veranschaulichung, basierend auf einer effektiven Gebühr von ~0,05%.<0/>Tatsächliche Einnahmen hängen von der Affiliate-Stufe und der Aktivität jedes Traders ab."
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Includes Solana base and priority fees, the max keeper execution fee, and any one-time user or token account rent. Unused execution lamports and order or position rent deposits are refunded when they close; persistent account rent stays in those accounts."
+msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Starts with the first reward round."
@@ -16760,6 +16782,7 @@ msgstr "Bridging der Mittel nach..."
 #: src/components/GmxAccountModal/DepositView.tsx
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 #: src/components/NetworkFeeRow/SimpleNetworkFeeRow.tsx
 #: src/components/OrderEditor/OrderEditor.tsx

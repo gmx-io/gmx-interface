@@ -352,21 +352,28 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     if (isMobile && isCurrentTarget()) setExternalIsCurtainOpen(false);
   }, [isMobile, isCurrentTarget, setExternalIsCurtainOpen]);
   const sidecars = useTradeboxSidecars();
-  const nativeFeeReserve = sender.getNativeFeeReserve({
-    // A SOL→WSOL wrap and a swap build different transactions, so each needs its own fee and rent reserve.
-    action: isSwap ? (isWrapOrUnwrap ? "wrap" : "swap") : "increase",
+  // A SOL→WSOL wrap and a swap build different transactions, so each needs its own fee and rent reserve.
+  const nativeFeeAction = isSwap ? (isWrapOrUnwrap ? "wrap" : "swap") : "increase";
+  const nativeFeeParams = {
+    action: nativeFeeAction,
     marketInfo,
     hasPosition: selectedPosition !== undefined,
     payTokenAddress: isIncrease ? fromTokenAddress : undefined,
     swapTokenAddresses:
       isSwap && fromTokenAddress !== undefined && toTokenAddress !== undefined
-        ? [fromTokenAddress, toTokenAddress]
+        ? ([fromTokenAddress, toTokenAddress] as const)
         : undefined,
     sidecarEntries:
       isIncrease && sidecars.isEnabled && (!isLimit || networkFeatures.tpSlWithLimitIncrease)
         ? sidecars.entries
         : EMPTY_ARRAY,
-  });
+  } as const;
+  const nativeFeeReserve = sender.getNativeFeeReserve(nativeFeeParams);
+  // SOL⇄WSOL hides Execution details, so a wrap has no fee row.
+  const nativeNetworkFee =
+    nativeFeeAction === "wrap"
+      ? undefined
+      : sender.getNativeNetworkFeeEstimate?.({ ...nativeFeeParams, action: nativeFeeAction });
   const existingPositionForPreview = useSelector(selectTradeboxExistingPositionForPreview);
   const showIncreaseLiquidationRiskWarning = useSelector(selectTradeboxIncreaseLiquidationRiskWarning);
   const showIncreaseFreshPositionWarning = useSelector(selectTradeboxIncreaseFreshPositionWarning);
@@ -1788,6 +1795,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
               })}
               totalExecutionFee={submitButtonState.totalExecutionFee}
               feeSource={getNetworkFeeSource({ isGmxAccount: isFromTokenGmxAccount })}
+              nativeNetworkFee={nativeNetworkFee}
             />
           )}
         </div>
