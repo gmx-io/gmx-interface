@@ -16,6 +16,7 @@ import { PositionInfo } from "domain/synthetics/positions";
 import type { PositionsLifecycleFees } from "domain/synthetics/positions/lifetimeFees";
 import { usePositionsLifecycleFees } from "domain/synthetics/positions/usePositionsLifecycleFees";
 import { TradeMode } from "domain/synthetics/trade";
+import { useChainId } from "lib/chains";
 import { getByKey } from "lib/objects";
 import { userAnalytics } from "lib/userAnalytics";
 import { SharePositionClickEvent } from "lib/userAnalytics/types";
@@ -27,6 +28,7 @@ import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableConten
 import { OrderEditorContainer } from "components/OrderEditorContainer/OrderEditorContainer";
 import { PositionItem } from "components/PositionItem/PositionItem";
 import PositionShare from "components/PositionShare/PositionShare";
+import { OtherNetworkNotificationsNote } from "components/PwaInstall/OtherNetworkNotificationsNote";
 import { Sorter, useSorterHandlers } from "components/Sorter/Sorter";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
@@ -35,6 +37,8 @@ import { type PositionSortField, sortPositionsByField } from "./sortPositionsByF
 import { SymbolSortDropdown } from "./SymbolSortDropdown";
 
 type Props = {
+  /** The trade page shows a note when notifications are on and the network is not Arbitrum. */
+  showOtherNetworkNotificationsNote?: boolean;
   onSelectPositionClick: (key: string, tradeMode?: TradeMode, showCurtain?: boolean) => void;
   onClosePositionClick: (key: string) => void;
   onOrdersClick: (positionKey: string, orderKey: string | undefined) => void;
@@ -57,6 +61,8 @@ export function PositionList(p: Props) {
   } = p;
   const positionsInfoData = usePositionsInfoData();
   const chainId = useSelector(selectChainId);
+  // The Arbitrum-only notifications note needs the selected network: chainId stays on Arbitrum while Solana is selected.
+  const { networkId } = useChainId();
   const showPnlAfterFees = useSelector(selectShowPnlAfterFees);
   const [isPositionShareModalOpen, setIsPositionShareModalOpen] = useState(false);
   const [positionToShareKey, setPositionToShareKey] = useState<string>();
@@ -112,6 +118,9 @@ export function PositionList(p: Props) {
           {retryButton}
         </AlertInfo>
       )}
+      {p.showOtherNetworkNotificationsNote ? (
+        <OtherNetworkNotificationsNote networkId={networkId} hasPositions={positions.length > 0} isMobile={isMobile} />
+      ) : null}
       {isMobile && (
         <>
           <EmptyTableContent isLoading={isLoading} isEmpty={positions.length === 0} emptyText={positionsEmptyText} />

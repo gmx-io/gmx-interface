@@ -14,6 +14,7 @@ import { mockWagmiConfig, noop } from "domain/testUtils/mockSyntheticsState";
 import { MockSyntheticsStateProvider } from "domain/testUtils/MockSyntheticsStateProvider";
 import { solanaActiveSession } from "lib/solana/activeSession";
 import { SolanaWalletSessionContext } from "lib/wallets/solanaWalletSession";
+import { OrderType } from "sdk/utils/orders/types";
 
 import {
   loadOrders,
@@ -72,8 +73,16 @@ export default function GmsolOrderEditorFixture({
   storedTriggerUsd,
   storedSizeUsd = 100,
   positionLoaded = true,
+  limitIncrease = false,
+  offline = false,
   children,
-}: PropsWithChildren<{ storedTriggerUsd: number; storedSizeUsd?: number; positionLoaded?: boolean }>) {
+}: PropsWithChildren<{
+  storedTriggerUsd: number;
+  storedSizeUsd?: number;
+  positionLoaded?: boolean;
+  limitIncrease?: boolean;
+  offline?: boolean;
+}>) {
   const [ready, setReady] = useState(false);
   const [requests, setRequests] = useState<Outgoing[]>([]);
   const [signRequests, setSignRequests] = useState(0);
@@ -105,7 +114,9 @@ export default function GmsolOrderEditorFixture({
       return {
         ...lease,
         submit(action, options) {
-          const submission = lease.submit(action, options);
+          const submission = offline
+            ? Promise.reject(new Error("Offline order editor test"))
+            : lease.submit(action, options);
           const entry: Outgoing =
             action.type === "update"
               ? {
@@ -129,18 +140,24 @@ export default function GmsolOrderEditorFixture({
       setIsSolanaNetworkSelected(previouslySelected);
       setAbFlagEnabled("solanaNetwork", previouslyEnabled);
     };
-  }, [wallet]);
+  }, [offline, wallet]);
 
   const orders = useMemo(
     () =>
       loadOrders(
         makeApiOrder(orderKey, {
-          sizeDeltaUsd: BigInt(storedSizeUsd) * usd,
+          ...(limitIncrease
+            ? {
+                orderType: OrderType.LimitIncrease,
+                sizeDeltaUsd: 100n * usd + usd / 1_000n,
+                initialCollateralDeltaAmount: 1_000_000_000n,
+              }
+            : { sizeDeltaUsd: BigInt(storedSizeUsd) * usd }),
           triggerPrice: (BigInt(storedTriggerUsd) * usd) / 10n ** BigInt(marketInfo.indexToken.decimals),
           acceptablePrice: 0n,
         })
       ),
-    [storedSizeUsd, storedTriggerUsd]
+    [limitIncrease, storedSizeUsd, storedTriggerUsd]
   );
   if (!ready) return null;
   return (

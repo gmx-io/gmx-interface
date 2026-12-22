@@ -1,7 +1,7 @@
 import { t } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
-import { ReactNode, useCallback, useState } from "react";
+import { ReactNode, Ref, useCallback, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { getNetworkFeatures } from "config/features";
@@ -34,6 +34,9 @@ import sparkleIcon from "img/sparkle.svg";
 import TradeIcon from "img/trade.svg?react";
 
 import { BottomMenuSection } from "./BottomMenuSection";
+
+// Menu items that have a Solana version of their page.
+const SOLANA_NAV_KEYS = ["trade", "earn", "wrapped"];
 
 function SideNav({ className }: { className?: string }) {
   const [isCollapsed, setIsCollapsed] = useLocalStorageSerializeKey("is-side-nav-collapsed", false);
@@ -119,6 +122,8 @@ export interface NavItemProps {
   onClick?: () => void;
   to?: string;
   external?: boolean;
+  /** Lets a popup anchor to the item, e.g. the "Install app" popup on computers. */
+  buttonRef?: Ref<HTMLButtonElement>;
   /** wraps the item inside its list row (a highlight around it) */
   renderContent?: (content: ReactNode) => ReactNode;
 }
@@ -132,10 +137,12 @@ export function NavItem({
   onClick,
   to,
   external,
+  buttonRef,
   renderContent,
 }: NavItemProps) {
   const button = (
     <button
+      ref={buttonRef}
       aria-label={ariaLabel}
       className={cx("group cursor-pointer select-none py-1 text-left", { "w-full": !isCollapsed })}
       onClick={onClick}
@@ -274,7 +281,7 @@ export function MenuSection({
   return (
     <ul className="flex list-none flex-col px-0">
       {mainNavItems
-        .filter((item) => showEvmPages || item.key === "trade" || item.key === "wrapped")
+        .filter((item) => showEvmPages || SOLANA_NAV_KEYS.includes(item.key))
         .map((item) => (
           <NavItem
             key={item.key}

@@ -21,6 +21,13 @@ function readInitializer(path: string, name: string, root = candidateRoot()) {
   throw new Error(`Missing ${name} in ${join(root, path)}`);
 }
 
+// A number constant from the app source next to this suite, for files whose path aliases the suite can't import.
+export function readSourceNumber(path: string, name: string) {
+  const { initializer } = readInitializer(path, name, ".");
+  if (!ts.isNumericLiteral(initializer)) throw new Error(`${name} in ${path} is not a number literal`);
+  return Number(initializer.text);
+}
+
 export function readObject(path: string, name: string, root = candidateRoot()) {
   const { source, file, initializer } = readInitializer(path, name, root);
   if (!ts.isObjectLiteralExpression(initializer)) throw new Error(`${name} in ${path} is not an object literal`);

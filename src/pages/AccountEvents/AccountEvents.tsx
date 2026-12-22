@@ -19,7 +19,6 @@ import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 import { abis } from "sdk/abis";
 
 import AddressView from "components/AddressView/AddressView";
-import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import Button from "components/Button/Button";
 import ExternalLink from "components/ExternalLink/ExternalLink";
 import Loader from "components/Loader/Loader";
@@ -264,19 +263,19 @@ export function AccountEvents() {
 
   if (!account) {
     return (
-      <AppPageLayout title="Account Events">
+      <>
         <div className="default-container page-layout">
           <PageTitle title={t`Account events`} className="p-12" />
           <div className="text-center text-red-text">
             <Trans>Connect wallet or add an address to the URL</Trans>
           </div>
         </div>
-      </AppPageLayout>
+      </>
     );
   }
 
   return (
-    <AppPageLayout title="Account Events">
+    <>
       <div className="default-container page-layout">
         <PageTitle
           title={t`Account events`}
@@ -409,6 +408,6 @@ export function AccountEvents() {
           </div>
         )}
       </div>
-    </AppPageLayout>
+    </>
   );
 }

@@ -36,6 +36,36 @@
   }
 }
 
+// the gas payment token notice and the main toast have their own containers, stacked in one fixed box with the
+// notice on top
+.ToastStack {
+  position: fixed;
+  z-index: 10001;
+  right: calc(3rem + var(--safe-area-inset-right));
+  bottom: calc(3rem + var(--safe-area-inset-bottom));
+
+  & .Toastify__toast-container {
+    position: static;
+  }
+
+  & .Toastify:not(:empty) + .Toastify:not(:empty) {
+    margin-top: 0.8rem;
+  }
+
+  @media (max-width: 768px) {
+    bottom: var(--safe-area-inset-bottom);
+
+    & .Toastify:has(+ .Toastify:not(:empty)) .Toastify__toast {
+      border-bottom-left-radius: 8px !important;
+      border-bottom-right-radius: 8px !important;
+    }
+  }
+
+  @media screen and (max-width: 480px) {
+    right: var(--safe-area-inset-right);
+  }
+}
+
 .Toastify__toast {
   position: relative;
   display: block;

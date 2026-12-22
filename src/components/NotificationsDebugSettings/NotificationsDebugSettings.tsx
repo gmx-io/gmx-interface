@@ -50,7 +50,7 @@ export function NotificationsDebugSettings() {
               <Trans>Connect wallet</Trans>
             </Button>
           )}
-          <Button variant="secondary" disabled={isBusy || !canTurnOn} onClick={turnOn}>
+          <Button variant="secondary" disabled={isBusy || !canTurnOn} onClick={() => turnOn()}>
             <Trans>Turn on</Trans>
           </Button>
           <Button variant="secondary" disabled={isBusy || (!isOn && status !== "limitReached")} onClick={turnOff}>

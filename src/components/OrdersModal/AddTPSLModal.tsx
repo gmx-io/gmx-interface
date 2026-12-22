@@ -1364,7 +1364,7 @@ export function AddTPSLModal({
         />
 
         {remainingPositionWarning && <RemainingPositionWarningCard warning={remainingPositionWarning} />}
-        {isMarketClosed && <MarketClosedBanner state="stopWaits" />}
+        {isMarketClosed && <MarketClosedBanner state="tpslWaits" />}
 
         {isAutoCancelOrdersLimitExceeded && (
           <MaxAutoCancelOrdersWarning allowedAutoCancelOrdersNumber={allowedAutoCancelOrdersNumber} />
