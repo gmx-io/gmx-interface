@@ -247,18 +247,16 @@ function useTPSLOrderViewModel({
       return <UsdValue usd={order.sizeDeltaUsd} displayPlus />;
     }
 
+    if (isFullPositionCloseSizeDeltaUsd(order.sizeDeltaUsd, position?.sizeInUsd)) {
+      return <Trans>Full position close</Trans>;
+    }
+
     if (!position) {
       return (
         <span className="whitespace-nowrap">
           -<UsdValue usd={order.sizeDeltaUsd} />
         </span>
       );
-    }
-
-    const isFullClose = isFullPositionCloseSizeDeltaUsd(order.sizeDeltaUsd, position.sizeInUsd);
-
-    if (isFullClose) {
-      return <Trans>Full position close</Trans>;
     }
 
     const sizePercentage =
