@@ -196,7 +196,8 @@ it.each<{ name: string; wallet: Wallet; states: string[]; asked: string[] }>([
   expect(requests).toEqual(row.states.includes("shown") && !row.name.includes("failed") ? [] : row.asked);
 });
 
-type Step = { session?: Partial<Session>; wallet?: Wallet; ms?: number };
+// inject: a wallet the browser adds after the page started
+type Step = { session?: Partial<Session>; wallet?: Wallet; inject?: string[]; ms?: number };
 
 // the hook remembers the wallet's answer and the end of the wait for the whole page, so each case loads it afresh
 async function loadFresh() {
@@ -238,7 +239,9 @@ async function play(steps: Step[], view: { rerender: () => void }) {
     const prevStatus = session.current.status;
     session.current = { ...session.current, ...step.session };
     if (step.wallet) wallet.current = step.wallet;
+    if (step.inject) vi.stubGlobal("ethereum", provider(step.inject));
     act(() => {
+      if (step.inject) window.dispatchEvent(new Event("ethereum#initialized"));
       if (session.current.status !== prevStatus)
         session.listeners.forEach((fn) => fn(session.current.status, prevStatus));
       view.rerender();
@@ -254,6 +257,7 @@ const CONNECT_NO_TRADES: Step[] = [
   { session: { status: "connecting" } },
   { session: { status: "connected" }, wallet: { networkId: ARBITRUM, evm: NO_TRADES } },
 ];
+const METAMASK_MOBILE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 MetaMaskMobile";
 const DISCONNECT: Step = { session: { status: "disconnected" }, wallet: { networkId: ARBITRUM } };
 
 it.each<{
@@ -263,6 +267,7 @@ it.each<{
   announced?: string[];
   listed?: string[];
   start?: Partial<Session>;
+  userAgent?: string;
   wallet?: Wallet;
   steps: Step[];
   states: string[];
@@ -365,6 +370,27 @@ it.each<{
     shownStates: [false, true],
   },
   {
+    name: "an approved wallet without cards that MetaMask's in-app browser injects at 1.5 s",
+    userAgent: METAMASK_MOBILE,
+    steps: [{ ms: 1_500 }, { inject: [NO_TRADES] }, ...CONNECT_NO_TRADES],
+    states: ["pending", "hidden"],
+    shownStates: [false],
+  },
+  {
+    name: "MetaMask's in-app browser that injects an unapproved wallet at 1 s",
+    userAgent: METAMASK_MOBILE,
+    steps: [{ ms: 1_000 }, { inject: [], ms: 100 }],
+    states: ["pending", "shown"],
+    shownStates: [false, true],
+  },
+  {
+    name: "MetaMask's in-app browser without a wallet after 3 s",
+    userAgent: METAMASK_MOBILE,
+    steps: [{ ms: 100 }, { ms: 3_000 }],
+    states: ["pending", "shown"],
+    shownStates: [false, true],
+  },
+  {
     name: "a restored session with cards disconnected",
     accounts: [TRADER],
     wallet: { networkId: ARBITRUM, isRestoring: true },
@@ -402,6 +428,7 @@ it.each<{
   },
 ])("ECO-101: $name while Privy loads: $states, the menu shows once at most", async (row) => {
   session.current = { ...LOADING, ...row.start };
+  if (row.userAgent) vi.spyOn(navigator, "userAgent", "get").mockReturnValue(row.userAgent);
   wallet.current = row.wallet ?? { networkId: ARBITRUM };
   if (row.accounts) {
     vi.stubGlobal("ethereum", {
