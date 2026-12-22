@@ -1130,6 +1130,10 @@ msgstr ""
 msgid "NET RATE"
 msgstr ""
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Verify wallet"
+msgstr ""
+
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/ClaimModal.tsx
 msgid "No rewards"
 msgstr ""
@@ -1328,6 +1332,10 @@ msgstr ""
 msgid "Scalper"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel ready"
+msgstr ""
+
 #: src/components/Referrals/traders/dashboard/ReferralsTradersContent.tsx
 msgid "This account has no active referral code"
 msgstr ""
@@ -1350,6 +1358,10 @@ msgstr ""
 
 #: landing/src/pages/Home/LiqiuditySection/LiqiuditySection.tsx
 msgid "in liquidity"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit ready"
 msgstr ""
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
@@ -1583,6 +1595,10 @@ msgstr ""
 
 #: src/lib/chains/getMultipleWalletExtensionsChainError.tsx
 msgid "Transaction blocked"
+msgstr ""
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. Sign a free message to confirm that you control it there."
 msgstr ""
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
@@ -1821,6 +1837,10 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
 msgid "Staking rewards are paused. 27% of protocol fees are accumulating in the Treasury instead, to be distributed when GMX reaches $90, subject to DAO governance. Your share is based on staking power (duration × amount staked)."
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Canceling..."
 msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
@@ -2083,6 +2103,7 @@ msgstr ""
 msgid "Deposited"
 msgstr ""
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Signing..."
 msgstr ""
@@ -2426,6 +2447,10 @@ msgstr ""
 msgid "V1 interface"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Wait until the previous deposit cancel completes"
+msgstr ""
+
 #: src/components/Referrals/traders/faq.tsx
 msgid "How do I know if a code is good?"
 msgstr ""
@@ -2527,6 +2552,10 @@ msgstr ""
 msgid "0x"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill as a full close."
+msgstr ""
+
 #: src/components/TradeHistory/TradeHistory.tsx
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "RPNL"
@@ -2622,6 +2651,10 @@ msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Which side did you take more often?"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finish edit failed"
 msgstr ""
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
@@ -2747,6 +2780,10 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 msgid "Projected fees for the next 365 days: each pool's or vault's base fee APY applied to your current balance. Excludes incentives. An estimate, not a measured figure."
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close. Until then, the order can still fill with size {activeSize}."
 msgstr ""
 
 #: src/domain/synthetics/orders/cancelOrdersTxn.ts
@@ -3007,6 +3044,10 @@ msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Telegram bot for GMX position updates"
+msgstr ""
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Cancel TP/SL"
 msgstr ""
 
 #: src/components/TradeBox/ExpressTradingWarningCard.tsx
@@ -3279,6 +3320,11 @@ msgstr ""
 msgid "Max network fee buffer"
 msgstr ""
 
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
+msgid "Takes effect"
+msgstr ""
+
 #: src/components/StatusNotification/GmStatusNotification.tsx
 msgid "Shift order cancelled"
 msgstr ""
@@ -3397,6 +3443,10 @@ msgstr ""
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "May take a few minutes to appear. Check back later"
+msgstr ""
+
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Requesting edit..."
 msgstr ""
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
@@ -3619,6 +3669,10 @@ msgstr ""
 msgid "Sparkle"
 msgstr ""
 
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Request edit"
+msgstr ""
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserve factor shorts"
 msgstr ""
@@ -3728,6 +3782,10 @@ msgstr ""
 
 #: src/context/TokensFavoritesContext/TokensFavoritesContextProvider.tsx
 msgid "Layer 2"
+msgstr ""
+
+#: src/domain/synthetics/orders/useDelayedEntryCancelFollowUp.tsx
+msgid "Your entry order was cancelled, but its TP/SL orders are still open."
 msgstr ""
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
@@ -4026,6 +4084,10 @@ msgstr ""
 msgid "GMX Chinese Community Group"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finish cancel failed"
+msgstr ""
+
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "It's not in the Share menu"
 msgstr ""
@@ -4201,6 +4263,10 @@ msgstr ""
 msgid "Up to {maxInstantText} can be converted instantly. <0>Use max instant</0>. Trades paid in USDG need no conversion."
 msgstr ""
 
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Paused for smart wallets"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useTradeboxUsdgConversion.tsx
 msgid "Nothing can be converted instantly right now. Trades paid in USDG need no conversion."
 msgstr ""
@@ -4258,6 +4324,11 @@ msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 msgid "Liquidated as max leverage of {formattedMaxLeverage} was exceeded when accounting for fees."
+msgstr ""
+
+#: src/domain/synthetics/orders/cancelOrdersTxn.ts
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Requesting cancel..."
 msgstr ""
 
 #: src/domain/synthetics/paxosTransit/tradeboxRoutes.ts
@@ -4395,6 +4466,11 @@ msgstr ""
 #: src/pages/Announcements/Announcements.tsx
 #: src/pages/Announcements/Announcements.tsx
 msgid "Announcements"
+msgstr ""
+
+#: src/components/OrderEditor/OrderEditor.tsx
+#: src/components/OrdersModal/AddTPSLModal.tsx
+msgid "After {0}"
 msgstr ""
 
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
@@ -5033,6 +5109,10 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/ConversionRouteSelector.tsx
 msgid "Conversion"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the order is a full close and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
 msgstr ""
 
 #: src/components/Errors/getContractErrorMessage.ts
@@ -5682,6 +5762,10 @@ msgstr ""
 msgid "Net price impact / fees"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the trigger price is {requested}. Until then, the order can still fill at {active}."
+msgstr ""
+
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Stacked bar"
 msgstr ""
@@ -5707,6 +5791,10 @@ msgstr ""
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: landing/src/pages/ReferralTerms/ReferralTerms.tsx
 msgid "Referral terms"
+msgstr ""
+
+#: src/components/OrderEditor/OrderEditor.tsx
+msgid "Max network fee includes the fee to apply this edit. Unused fees refunded on execution."
 msgstr ""
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
@@ -5864,6 +5952,10 @@ msgstr ""
 
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Force markets closed"
+msgstr ""
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "This order type can't be changed with a delay"
 msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -6596,6 +6688,10 @@ msgstr ""
 msgid "Copy users"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "A change is already pending for this order"
+msgstr ""
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr ""
@@ -6661,6 +6757,10 @@ msgstr ""
 msgid "Swap submitted"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Finish edit"
+msgstr ""
+
 #: src/components/GmxAccountModal/WalletSendView.tsx
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Stargate isn't accepting {tokenSymbol} transfers to {destinationNetworkName} right now. Try another asset."
@@ -6715,6 +6815,10 @@ msgstr ""
 
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "What people are building."
+msgstr ""
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "The change hasn't taken effect yet. Try again later"
 msgstr ""
 
 #: src/domain/tokens/approveTokens.tsx
@@ -6954,6 +7058,10 @@ msgstr ""
 msgid "Swap to"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Until then, the order can still fill."
+msgstr ""
+
 #: src/components/GmxAccountModal/InsufficientWntBanner.tsx
 msgid "<0>Buy</0> {wrappedNativeTokenSymbol}."
 msgstr ""
@@ -7046,6 +7154,10 @@ msgstr ""
 msgid "No tokens matched"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper"
+msgstr ""
+
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Error sending permit for {0}: {1}"
 msgstr ""
@@ -7131,6 +7243,10 @@ msgstr ""
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "Sell, then convert"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Until then, the order can still fill at {price}."
 msgstr ""
 
 #: src/components/TradeHistory/keys.ts
@@ -8092,6 +8208,7 @@ msgid "Enter a price"
 msgstr ""
 
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Updating..."
 msgstr ""
 
@@ -8195,6 +8312,10 @@ msgstr ""
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 msgid "No assets in your wallet"
+msgstr ""
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Wallet verification failed"
 msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
@@ -8838,6 +8959,7 @@ msgid "{share} of your volume bucked the crowd"
 msgstr ""
 
 #: src/components/OrderItem/TwapOrdersList/TwapOrdersList.tsx
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
 msgid "Pending"
 msgstr ""
 
@@ -9350,6 +9472,7 @@ msgid "Approval signing failed"
 msgstr ""
 
 #: src/components/OrderEditor/OrderEditor.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "margin deposit"
 msgstr ""
 
@@ -9405,6 +9528,10 @@ msgstr ""
 
 #: landing/src/pages/TraderAffiliateProgram/HeroSection.tsx
 msgid "Active affiliates"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+msgid "Retry request"
 msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
@@ -9583,6 +9710,10 @@ msgstr ""
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Display"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "No keeper completed the cancel. Finish it to get your collateral back. Needs a signature and gas."
 msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -9936,13 +10067,18 @@ msgstr ""
 #: src/components/Referrals/traders/joinCode/getReferralCodeButtonState.tsx
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
+#: src/context/SyntheticsStateContext/hooks/orderChangesHooks.ts
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
 #: src/domain/multichain/useWithdrawBlockedError.tsx
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
 #: src/domain/synthetics/orders/orderTxnSender.ts
@@ -10405,6 +10541,10 @@ msgstr ""
 msgid "Debug swaps"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finishing edit..."
+msgstr ""
+
 #: src/components/Claims/ClaimableCard.tsx
 msgid "Positive funding fees ready to claim.<0/><1/>Available after changing position size, adjusting collateral, or clicking \"Settle\"."
 msgstr ""
@@ -10535,6 +10675,10 @@ msgstr ""
 
 #: src/pages/TestPermits/TestPermits.tsx
 msgid "Permit signed for {0}"
+msgstr ""
+
+#: src/domain/multichain/useCrossChainDepositWalletError.tsx
+msgid "Funds from other networks are first credited to your address on {chainName}. GMX can't verify that you control this smart wallet there, so this action is paused. Use funds on {chainName} or a different wallet."
 msgstr ""
 
 #: src/domain/synthetics/orders/prepareOrderTxn.ts
@@ -10780,6 +10924,10 @@ msgstr ""
 #: src/pages/Download/DownloadPage.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Or use the browser menu"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Change these orders one at a time"
 msgstr ""
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
@@ -11332,6 +11480,10 @@ msgstr ""
 msgid "<0>Your {walletName} is not deployed on {0} yet</0><1/><2>Make any transaction from it on {1}, then try again</2>"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper"
+msgstr ""
+
 #: src/components/TenderlySettings/TenderlySettings.tsx
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Project"
@@ -11350,8 +11502,16 @@ msgstr ""
 msgid "Receive to wallet"
 msgstr ""
 
+#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+msgid "Cancel request sent. Takes effect at {time}"
+msgstr ""
+
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Holder"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill as a full close at {active}."
 msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
@@ -11421,6 +11581,10 @@ msgstr ""
 
 #: src/components/Errors/gasErrors.tsx
 msgid "Insufficient {nativeTokenSymbol} in your Wallet for gas on {chainName}. <0>Swap</0> or <1>bridge</1> {nativeTokenSymbol}."
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeBatch.ts
+msgid "Cancel current {orderTypeName} first"
 msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
@@ -11680,6 +11844,10 @@ msgstr ""
 
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Higher tiers"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "No keeper completed the edit. Finish it to apply the new values. Needs a signature and gas."
 msgstr ""
 
 #: src/pages/DebugOracleKeeper/DebugOracleKeeper.tsx
@@ -12098,6 +12266,10 @@ msgstr ""
 msgid "Full-screen charts and one tap to open from your home screen"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancels of {orderTypeName} orders are paused"
+msgstr ""
+
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
 msgstr ""
@@ -12150,6 +12322,10 @@ msgstr ""
 
 #: src/domain/tokens/approveTokens.tsx
 msgid "Permit approval could not be completed."
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "{count, plural, one {# order with a pending change is not included.} other {# orders with a pending change are not included.}}"
 msgstr ""
 
 #: src/components/Referrals/traders/joinCode/ReferralCodeFormSettlementChain.tsx
@@ -12388,6 +12564,11 @@ msgstr ""
 #: src/components/TVChart/ChartHeader.tsx
 #: src/components/TVChart/ChartHeader.tsx
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Edit request failed"
 msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
@@ -13929,6 +14110,10 @@ msgstr ""
 msgid "This close"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize}. Until then, the order can still fill with size {activeSize}."
+msgstr ""
+
 #: src/components/SettingsModal/DisplaySettings.tsx
 msgid "When on, leverage is set manually and determines margin and position size. When off, margin and size are set freely, and leverage is derived."
 msgstr ""
@@ -14118,6 +14303,10 @@ msgstr ""
 
 #: src/pages/SolanaNetwork/SolanaNetwork.tsx
 msgid "EVM networks only"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Cancel finished"
 msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/TradeHistoryRow.tsx
@@ -14469,6 +14658,11 @@ msgstr ""
 msgid "All chains"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
+#: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
+msgid "Cancel request failed"
+msgstr ""
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "BLOCK"
 msgstr ""
@@ -14722,6 +14916,10 @@ msgstr ""
 msgid "Total portfolio value"
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Then the size is {requestedSize} and the trigger price is {requested}. Until then, the order can still fill with size {activeSize} at {active}."
+msgstr ""
+
 #: src/components/MarketClosedBadge/MarketClosedBadge.tsx
 msgid "GLV buys and sells are unavailable while any market in this GLV is closed."
 msgstr ""
@@ -14732,6 +14930,10 @@ msgstr ""
 
 #: landing/src/pages/Builders/SupportSection/SupportSection.tsx
 msgid "Integrating or shipping"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Finishing cancel..."
 msgstr ""
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
@@ -15007,6 +15209,10 @@ msgstr ""
 msgid "All earnings auto-compound"
 msgstr ""
 
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Auto-cancel can't be changed while order edits are delayed"
+msgstr ""
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Use the TP/SL button to set TP/SL orders."
 msgstr ""
@@ -15188,6 +15394,10 @@ msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Other holders"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit takes effect at {time}. Until then, the order can still fill."
 msgstr ""
 
 #: src/components/GmSwap/GmFees/GmFees.tsx
@@ -15483,6 +15693,10 @@ msgstr ""
 
 #: src/components/SwitchToSettlementChain/SwitchToSettlementChainWarning.tsx
 msgid "Liquidity only available on {chainNames} or {lastChainName}. Switch networks to continue."
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edits of {orderTypeName} orders are paused"
 msgstr ""
 
 #: src/components/GmxAccountModal/GmxAccountModalShared.tsx
@@ -15784,6 +15998,10 @@ msgstr ""
 msgid "Negative funding fees"
 msgstr "[!! Negative funding fees !!]"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Finish cancel"
+msgstr ""
+
 #: src/pages/Ecosystem/Ecosystem.tsx
 #: src/pages/Ecosystem/Ecosystem.tsx
 #: src/pages/Ecosystem/Ecosystem.tsx
@@ -15838,8 +16056,16 @@ msgstr ""
 msgid "Price impact rebates ready to claim."
 msgstr ""
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel takes effect at {time}. Until then, the order can still fill."
+msgstr ""
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{typeString} Short Market"
+msgstr ""
+
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Order changes are no longer delayed. Refresh and try again"
 msgstr ""
 
 #: src/components/TenderlySettings/TenderlySettings.tsx
@@ -15852,6 +16078,10 @@ msgstr ""
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "High acceptable price impact set. Current impact: {0}."
+msgstr ""
+
+#: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+msgid "Edit request sent. Takes effect at {time}"
 msgstr ""
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
@@ -16409,6 +16639,10 @@ msgstr ""
 msgid "Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or leave, the USDG stays in your account."
 msgstr ""
 
+#: src/components/Errors/getContractErrorMessage.ts
+msgid "Only a keeper can finish this change for now. Try again later"
+msgstr ""
+
 #: src/domain/wrapped/wrappedLabels.ts
 msgid "RWA Explorer"
 msgstr ""
@@ -16724,6 +16958,10 @@ msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Deposits paused"
+msgstr ""
+
+#: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
+msgid "Edit finished"
 msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts

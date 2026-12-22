@@ -75,6 +75,13 @@ export const CONTRACTS = {
     ChainlinkPriceFeedProvider: "0x90218fbb064b1475E4382b041Cc7ccF08AF718B0",
     ClaimHandler: "0xc581aF9d20b1d95e456e4Bb9E3039aa0d48F9891",
 
+    OrderChangeHandler: "0xb671c007F8f982457707dDD93861C5027ad0DB0b",
+    OrderChangeRouter: "0x2b5aE23eD0C1f8900BfeB7FB18eCD2cBcC9bA25b",
+    GelatoRelayOrderChangeRouter: "0x6a9401b954913CBe9447fA0896C8307Ff743eb18",
+    SubaccountGelatoRelayOrderChangeRouter: "0x69D88133Dcb3BC949e29F844cB02b6419625D824",
+    MultichainOrderChangeRouter: "0x02567Da1EBEE3616980089C71f3cc2E113c40Aa8",
+    MultichainSubaccountOrderChangeRouter: "0x29A3D6d0e741FD61F88c8193d643328f94F1EF64",
+
     // External
     ExternalHandler: "0x389CEf541397e872dC04421f166B5Bc2E0b374a5",
     KyberSwapRouter: "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5",
@@ -155,6 +162,13 @@ export const CONTRACTS = {
 
     ChainlinkPriceFeedProvider: "0x86E284921273E1442f32ebd1b567Ce988Cf50dfE",
     ClaimHandler: "0xE08885EA7860f19e5fb2AECbA892e8A6BA505C86",
+
+    OrderChangeHandler: "0x965952644fDCb8BeE9Db2Ce0A3B1506Ffe4B6D19",
+    OrderChangeRouter: "0x89edC4e8e14466Ead5BdF4Eee227eeeF1C11C9d5",
+    GelatoRelayOrderChangeRouter: "0xf2908C889d251D57942e87a5263E4feD18bbC31D",
+    SubaccountGelatoRelayOrderChangeRouter: "0xF191C2bB2792AFC98A1f9E499DA96763feE1e7C2",
+    MultichainOrderChangeRouter: "0xc68867745c73c54F5726a1f23dC9A89721D31A15",
+    MultichainSubaccountOrderChangeRouter: "0x3D8c4Dd348cD69865842F58F6EA8DF5D5906b30D",
 
     // External
     ExternalHandler: "0xD149573a098223a9185433290a5A5CDbFa54a8A9",
@@ -356,6 +370,14 @@ export const CONTRACTS = {
     ChainlinkPriceFeedProvider: "0x7780E11552D5d070f971C5683466F9eB110afF32",
     ReferralStorage: "0xBbCdA58c228Bb29B5769778181c81Ac8aC546c11",
     ClaimHandler: "0x511512C6dbD5fFC0c4f1A14E5f4De66D2BAF2d3E",
+
+    // 2.2.2 delayed order changes: a chain without these keeps cancels and edits on the routers above
+    OrderChangeHandler: "0x6281619aBFE960E23614400f617E5A531AA3eABd",
+    OrderChangeRouter: "0xD6DA84844c07FCCEf9bF5a7C55290DCD3E02Aa5d",
+    GelatoRelayOrderChangeRouter: "0x0848d9af1d225246289d2e2D01E4e6ecCDe54b89",
+    SubaccountGelatoRelayOrderChangeRouter: "0xE5F37d9F651DCaA44C5a8443380e8c99a3B44A93",
+    MultichainOrderChangeRouter: "0xaFCC976319E2eefaf5a9Ee59f5D41Ed7ecC521fF",
+    MultichainSubaccountOrderChangeRouter: "0x2dB03cd4ff4C9B59b478497DD56cB3a3632bba10",
 
     // External
     Multicall: "0xD84793ae65842fFac5C20Ab8eaBD699ea1FC79F3",

@@ -6,6 +6,7 @@ import {
   selectChainId,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { getNativeGasError, type ValidationResult } from "domain/synthetics/trade/utils/validation";
 import { getByKey } from "lib/objects";
@@ -32,6 +33,7 @@ export function useWalletOrderTxnNativeFee({
   const chainId = useSelector(selectChainId);
   const account = useSelector(selectAccount);
   const tokensData = useSelector(selectTokensData);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const walletNativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
   const getIsCurrentRequest = useGetIsCurrentRequest({ isVisible, chainId, account, orderParams: batchParams });
   const txnValue = useMemo(
@@ -55,7 +57,7 @@ export function useWalletOrderTxnNativeFee({
     {
       params:
         isEnabled && account && batchParams && walletNativeBalance !== undefined
-          ? { chainId, account, batchParams, walletNativeBalance }
+          ? { chainId, account, batchParams, orderChangeConfig, walletNativeBalance }
           : undefined,
       throttleMs: 5000,
     }

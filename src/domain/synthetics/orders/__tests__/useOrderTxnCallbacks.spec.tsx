@@ -7,10 +7,12 @@ import { zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PendingTransaction } from "context/PendingTxnsContext/PendingTxnsContext";
+import { markOrderChangeRequestConfirmed } from "domain/synthetics/orderChanges/orderChangeRequestToasts";
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
+import { helperToast } from "lib/helperToast";
 import { sendTokenPermitMetric } from "lib/metrics/tokenPermitMetrics";
 import { expandDecimals } from "lib/numbers";
 import { TxnEventBuilder } from "lib/transactions";
@@ -37,6 +39,9 @@ const state = vi.hoisted(() => ({
   disableTokenPermits: vi.fn(),
   isPermitSignatureErrorOnSimulation: false,
   isPermitNonceUsed: false as boolean | undefined,
+  orderChangeApplyFee: undefined as bigint | undefined,
+  ordersInfoData: {} as Record<string, unknown>,
+  setPendingOrderUpdate: vi.fn(),
 }));
 
 vi.mock("context/SyntheticsEvents", async (importOriginal) => ({
@@ -47,6 +52,7 @@ vi.mock("context/SyntheticsEvents", async (importOriginal) => ({
       state.batches = update(state.batches);
     },
     setPendingOrder: state.setPendingOrder,
+    setPendingOrderUpdate: state.setPendingOrderUpdate,
     setPendingExpressTxn: state.setPendingExpressTxn,
     updatePendingExpressTxn: state.updatePendingExpressTxn,
   }),
@@ -89,10 +95,15 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
     selector({
       globals: {
         gasPrice: 1_330_000_000n,
-        ordersInfo: { ordersInfoData: {} },
+        ordersInfo: { ordersInfoData: state.ordersInfoData },
         tokensDataResult: { tokensData: { [zeroAddress]: { walletBalance: state.nativeWalletBalance } } },
       },
     }),
+}));
+vi.mock("context/SyntheticsStateContext/selectors/orderChangesSelectors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  selectOrderChangeApplyFee: () => state.orderChangeApplyFee,
+  selectOrderChangeConfig: () => undefined,
 }));
 vi.mock("lib/chains", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -137,20 +148,30 @@ const batchParams = buildTriggerOrdersBatch({
     executionGasLimit: 1n,
   })),
   userReferralCode: undefined,
+  orderChangeApplyFee: undefined,
 }).orderBatch.evmTxnParams!;
 
 let callback: ReturnType<ReturnType<typeof useOrderTxnCallbacks>["makeOrderTxnCallback"]>;
+let keepOtherToasts: boolean | undefined;
 function Harness() {
-  callback = useOrderTxnCallbacks().makeOrderTxnCallback({ actionName: "Add TP/SL", ...state.callbackCtx });
+  callback = useOrderTxnCallbacks().makeOrderTxnCallback({
+    actionName: "Add TP/SL",
+    keepOtherToasts,
+    ...state.callbackCtx,
+  });
   return null;
 }
 
-function events(mode: "wallet" | "express" | "one-click" | "gmx-account", tokenPermits: SignedTokenPermit[] = []) {
+function events(
+  mode: "wallet" | "express" | "one-click" | "gmx-account",
+  tokenPermits: SignedTokenPermit[] = [],
+  params: BatchOrderTxnCtx["batchParams"] = batchParams
+) {
   state.srcChainId = mode === "gmx-account" ? 1 : undefined;
   render(<Harness />);
   return new TxnEventBuilder<BatchOrderTxnCtx>({
     batchId: "batch",
-    batchParams,
+    batchParams: params,
     signer: {} as BatchOrderTxnCtx["signer"],
     walletTokenPermits: mode === "wallet" ? tokenPermits : undefined,
     expressParams:
@@ -180,6 +201,9 @@ beforeEach(() => {
   state.nativeWalletBalance = undefined;
   state.classicTxnCost = undefined;
   state.callbackCtx = {};
+  state.orderChangeApplyFee = undefined;
+  state.ordersInfoData = {};
+  keepOtherToasts = undefined;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -215,6 +239,16 @@ describe.each(["wallet", "express", "one-click", "gmx-account"] as const)("%s TP
       expect(state.updatePendingExpressTxn).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task" }));
     }
   });
+});
+
+it("keeps the toasts of the first Classic split transaction from the second one", () => {
+  keepOtherToasts = true;
+  const builder = events("wallet");
+  callback(builder.Submitted());
+  callback(builder.Sent({ type: "wallet", transactionHash: "tx" }));
+  expect(state.pendingTxns[0]).toMatchObject({ hash: "tx", keepOtherToasts: true });
+  callback(builder.Error(new Error("Rejected")));
+  expect(state.errorToast).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ keepOtherToasts: true }));
 });
 
 it.each(["wallet", "express"] as const)("clears only the rejected %s batch and preserves error feedback", (mode) => {
@@ -280,6 +314,92 @@ it.each([
     expected ? "Not enough USDC or ETH in your wallet to pay the network fee" : "Insufficient USDC in your Wallet"
   );
 });
+
+describe("delayed cancel request toast", () => {
+  const ORDER_KEY = "0x0000000000000000000000000000000000000000000000000000000000000001";
+  const cancelBatch = {
+    createOrderParams: [],
+    updateOrderParams: [],
+    cancelOrderParams: [{ orderKey: ORDER_KEY, orderType: OrderType.LimitDecrease }],
+    isDelayedOrderChange: true,
+  } as unknown as BatchOrderTxnCtx["batchParams"];
+
+  it("shows the requesting toast under the order's id, so the request event replaces it", () => {
+    const builder = events("wallet", [], cancelBatch);
+    callback(builder.Sent({ type: "wallet", transactionHash: "0xsent" }));
+
+    expect(helperToast.success).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toastId: `order-change-request-${ORDER_KEY}` })
+    );
+  });
+
+  it("shows no requesting toast once the request event arrived before the transaction hash", () => {
+    markOrderChangeRequestConfirmed("0xconfirmed");
+    const builder = events("wallet", [], cancelBatch);
+    callback(builder.Sent({ type: "wallet", transactionHash: "0xconfirmed" }));
+
+    expect(helperToast.success).not.toHaveBeenCalled();
+  });
+});
+
+function buildEditUpdates(count: number, gasLimit: bigint) {
+  return [OrderType.LimitDecrease, OrderType.StopLossDecrease].slice(0, count).map((orderType) =>
+    buildUpdateOrderPayload({
+      chainId: 42161,
+      orderType,
+      orderKey: String(orderType),
+      indexTokenAddress: position.indexToken.address,
+      sizeDeltaUsd: position.sizeInUsd,
+      triggerPrice: expandDecimals(2000, 30),
+      acceptablePrice: 0n,
+      minOutputAmount: 0n,
+      autoCancel: true,
+      validFromTime: 0n,
+      decreasePositionSwapType: 0,
+      executionFeeTopUp: 0n,
+      executionGasLimit: gasLimit,
+    })
+  );
+}
+
+it.each([false, true])(
+  "counts the apply fee in the gas quote of a delayed Classic edit only, delayed: %s",
+  (isDelayedOrderChange) => {
+    // apply fee of 2,987,876 gas at the quoted 1.33 gwei
+    state.orderChangeApplyFee = 2_987_876n * 1_330_000_000n;
+    const builder = events("wallet");
+    const gasLimit = 23_808_889n;
+    builder.ctx.batchParams = {
+      createOrderParams: [],
+      updateOrderParams: buildEditUpdates(1, gasLimit),
+      cancelOrderParams: [],
+      isDelayedOrderChange,
+    };
+    callback(builder.Sent({ type: "wallet", transactionHash: "edit" }));
+    expect(state.pendingTxns[0].editGasEstimate).toEqual({
+      gasPrice: 1_330_000_000n,
+      gasLimit: isDelayedOrderChange ? gasLimit + 2_987_876n : gasLimit,
+    });
+  }
+);
+
+it.each([false, true])(
+  "shows the requested values of a Classic edit at once only when it isn't delayed: %s",
+  (isDelayed) => {
+    const updates = buildEditUpdates(1, 1n);
+    state.ordersInfoData = { [updates[0].params.orderKey]: { key: updates[0].params.orderKey } };
+    const builder = events("wallet");
+    builder.ctx.batchParams = {
+      createOrderParams: [],
+      updateOrderParams: updates,
+      cancelOrderParams: [],
+      isDelayedOrderChange: isDelayed,
+    };
+    callback(builder.Sent({ type: "wallet", transactionHash: "edit" }));
+    expect(state.setPendingOrderUpdate).toHaveBeenCalledTimes(isDelayed ? 0 : 1);
+  }
+);
 
 it.each([1, 2])("carries the UI gas quote into the pending transaction for %i Classic edits TRD-334", (count) => {
   const builder = events("wallet");

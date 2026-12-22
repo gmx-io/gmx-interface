@@ -25,6 +25,18 @@ export type GasPriceData =
       maxPriorityFeePerGas: bigint;
     };
 
+/** The contract requires an execution fee for the transaction's own gas price: a send at most at this price keeps the fee
+ * that was estimated with it enough */
+export function capGasPriceData(gasPriceData: GasPriceData, maxGasPrice: bigint): GasPriceData {
+  if ("gasPrice" in gasPriceData) {
+    return { gasPrice: bigMath.min(gasPriceData.gasPrice, maxGasPrice) };
+  }
+
+  const maxFeePerGas = bigMath.min(gasPriceData.maxFeePerGas, maxGasPrice);
+
+  return { maxFeePerGas, maxPriorityFeePerGas: bigMath.min(gasPriceData.maxPriorityFeePerGas, maxFeePerGas) };
+}
+
 export async function getGasPrice(provider: Provider, chainId: number): Promise<GasPriceData> {
   try {
     let maxFeePerGas = getMaxFeePerGas(chainId as ContractsChainId);

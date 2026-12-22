@@ -31,6 +31,10 @@ import {
   selectMarketsInfoData,
   selectSrcChainId,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectOrderChangeApplyFee,
+  selectOrderChangeConfig,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import {
   selectBreakdownNetPriceImpactEnabled,
@@ -49,6 +53,7 @@ import {
 import { estimateExecuteDecreaseOrderGasLimit, estimateOrderOraclePriceCount } from "domain/synthetics/fees";
 import { getNetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { getIsMarketClosed } from "domain/synthetics/markets/utils";
+import { formatOrderChangeDelay } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   DecreasePositionSwapType,
   isLimitDecreaseOrderType,
@@ -115,6 +120,8 @@ import {
 import { bigMath } from "sdk/utils/bigmath";
 import { getCappedPriceImpactPercentageFromFees } from "sdk/utils/fees";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
+import { OrderChangeBatchRoute } from "sdk/utils/orderChanges/types";
+import { getIsOrderChangeEnabled, getOrderChangeBatchRoute } from "sdk/utils/orderChanges/utils";
 import { getBatchTotalExecutionFee } from "sdk/utils/orderTransactions";
 
 import { useActiveForm } from "components/ActiveFormScope/ActiveFormScope";
@@ -841,6 +848,7 @@ export function AddTPSLModal({
       positionLastSrcChainId: position.lastSrcChainId,
     });
 
+  const orderChangeApplyFee = useSelector(selectOrderChangeApplyFee);
   const triggerBatch = useMemo(() => {
     if (
       !account ||
@@ -897,6 +905,7 @@ export function AddTPSLModal({
         },
       ],
       userReferralCode: userReferralInfo?.referralCodeForTxn,
+      orderChangeApplyFee,
     });
   }, [
     position,
@@ -920,6 +929,7 @@ export function AddTPSLModal({
     isGmxAccount,
     isGmxAccountPosition,
     isOrdersLoading,
+    orderChangeApplyFee,
   ]);
 
   const orderBatch = triggerBatch?.orderBatch;
@@ -961,6 +971,18 @@ export function AddTPSLModal({
     isVisible,
     batchParams,
   });
+
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+  // an edit or cancel of an existing TP/SL in this batch waits for the delay
+  const orderChangeDelay =
+    orderBatch?.evmTxnParams &&
+    getOrderChangeBatchRoute({
+      batchParams: orderBatch.evmTxnParams,
+      isOrderChangeEnabled: getIsOrderChangeEnabled(orderChangeConfig),
+      canCreateOrders: true,
+    }) !== OrderChangeBatchRoute.Default
+      ? orderChangeConfig?.delay
+      : undefined;
 
   const submitError = useMemo(() => {
     if (sender.blockingError.buttonErrorMessage) return sender.blockingError.buttonErrorMessage;
@@ -1552,6 +1574,9 @@ export function AddTPSLModal({
             })}
             feeSource={feeSource}
           />
+          {orderChangeDelay !== undefined && (
+            <SyntheticsInfoRow label={t`Takes effect`} value={t`After ${formatOrderChangeDelay(orderChangeDelay)}`} />
+          )}
           {breakdownNetPriceImpactEnabled && (
             <SyntheticsInfoRow
               label={t`Stored price impact`}

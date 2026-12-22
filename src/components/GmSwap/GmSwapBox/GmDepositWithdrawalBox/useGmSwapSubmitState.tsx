@@ -46,6 +46,7 @@ import {
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useSourceChainNativeFeeError } from "domain/multichain/useSourceChainNetworkFeeError";
 import { ExpressEstimationInsufficientGasPaymentTokenBalanceError } from "domain/synthetics/express/expressOrderUtils";
 import type { GasPaymentValidations } from "domain/synthetics/express/types";
@@ -421,6 +422,7 @@ export const useGmSwapSubmitState = ({
   // GMX Account and source chain deposits and withdrawals are built on relay params, which the pause takes away
   const isGmxAccountTradingPaused =
     useSelector(selectIsGmxAccountTradingPaused) && (paySource === "gmxAccount" || paySource === "sourceChain");
+  const depositWalletError = useCrossChainDepositWalletError(paySource === "sourceChain" ? srcChainId : undefined);
 
   return useMemo((): SubmitButtonState => {
     if (!account) {
@@ -470,6 +472,15 @@ export const useGmSwapSubmitState = ({
           </>
         ),
         disabled: true,
+      };
+    }
+
+    if (depositWalletError) {
+      return {
+        text: depositWalletError.text,
+        disabled: depositWalletError.disabled,
+        onSubmit: depositWalletError.onClick,
+        errorDescription: depositWalletError.errorDescription,
       };
     }
 
@@ -559,6 +570,7 @@ export const useGmSwapSubmitState = ({
     error.buttonErrorMessage,
     error.buttonTooltipMessage,
     error.bannerErrorName,
+    depositWalletError,
     isApproving,
     tokensToApproveSymbols,
     isAllowanceLoaded,

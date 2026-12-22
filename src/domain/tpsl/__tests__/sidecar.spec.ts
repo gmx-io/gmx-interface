@@ -108,6 +108,7 @@ const baseParams = {
   isGmxAccountPosition: false,
   isOrdersLoading: false,
   userReferralCode: undefined,
+  orderChangeApplyFee: undefined,
 };
 
 describe("EVM trigger order batches", () => {
@@ -132,13 +133,16 @@ describe("EVM trigger order batches", () => {
   });
 
   it.each([
-    { storedFee: 1000n, estimatedFee: 1500n, expectedTopUp: 500n },
-    { storedFee: 2000n, estimatedFee: 1500n, expectedTopUp: 0n },
+    { storedFee: 1000n, estimatedFee: 1500n, applyFee: undefined, expectedTopUp: 500n },
+    { storedFee: 2000n, estimatedFee: 1500n, applyFee: undefined, expectedTopUp: 0n },
+    { storedFee: 1500n, estimatedFee: 1500n, applyFee: 300n, expectedTopUp: 300n },
+    { storedFee: 1800n, estimatedFee: 1500n, applyFee: 300n, expectedTopUp: 0n },
   ])(
-    "tops up the stored fee $storedFee of the updated order to the estimate $estimatedFee",
-    ({ storedFee, estimatedFee, expectedTopUp }) => {
+    "tops up the stored fee $storedFee of the updated order to the estimate $estimatedFee plus the apply fee $applyFee",
+    ({ storedFee, estimatedFee, applyFee, expectedTopUp }) => {
       const result = buildTriggerOrdersBatch({
         ...baseParams,
+        orderChangeApplyFee: applyFee,
         entries: [
           {
             amounts: makeAmounts({ isFullClose: true }),

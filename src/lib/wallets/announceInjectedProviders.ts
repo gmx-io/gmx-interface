@@ -18,3 +18,26 @@ export function watchInjectedProviderAnnouncements(browserWindow: Window = windo
     browserWindow.removeEventListener("ethereum#initialized", requestAnnouncements);
   };
 }
+
+type AnnouncedProvider = {
+  info?: { name?: string; rdns?: string };
+  provider?: { request?: (args: { method: string }) => Promise<unknown> };
+};
+
+// Wallets answer requestProvider synchronously.
+export function getAnnouncedProviders(browserWindow: Window = window): AnnouncedProvider[] {
+  const announced: AnnouncedProvider[] = [];
+
+  const handleAnnounce = (event: Event) => {
+    const detail = (event as CustomEvent<AnnouncedProvider | undefined>).detail;
+    if (detail) {
+      announced.push(detail);
+    }
+  };
+
+  browserWindow.addEventListener("eip6963:announceProvider", handleAnnounce);
+  browserWindow.dispatchEvent(new Event("eip6963:requestProvider"));
+  browserWindow.removeEventListener("eip6963:announceProvider", handleAnnounce);
+
+  return announced;
+}

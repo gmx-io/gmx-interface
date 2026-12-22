@@ -55,7 +55,10 @@ const io = vi.hoisted(() => ({
 }));
 vi.mock("lib/chains", async (original) => ({
   ...(await original<object>()),
-  useChainId: () => ({ chainId: ARBITRUM, networkId: io.network ?? ARBITRUM, srcChainId: io.srcChainId }),
+  useChainId: () => {
+    const network = { chainId: ARBITRUM, networkId: io.network ?? ARBITRUM, srcChainId: io.srcChainId };
+    return { ...network, latestNetworkRef: { current: network } };
+  },
 }));
 vi.mock("domain/synthetics/orders/sendBatchOrderTxn", async (original) => ({
   ...(await original<object>()),

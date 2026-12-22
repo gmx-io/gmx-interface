@@ -14,6 +14,7 @@ import {
   useClosingPositionKeyState,
   useTokensData,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { useCancellableOrderKeys } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useCancellingOrdersKeysState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { useOrderErrorsCount } from "context/SyntheticsStateContext/hooks/orderHooks";
 import { selectChartToken } from "context/SyntheticsStateContext/selectors/chartSelectors";
@@ -44,6 +45,7 @@ import {
 import { OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { OrderTypeFilterValue } from "domain/synthetics/orders/ordersFilters";
 import type { OrderInfo, PositionOrderInfo } from "domain/synthetics/orders/types";
+import { useDelayedEntryCancelFollowUp } from "domain/synthetics/orders/useDelayedEntryCancelFollowUp";
 import { useIsCurrentOrderTxnTarget } from "domain/synthetics/orders/useOrderTxnSender";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { useSetOrdersAutoCancelByQueryParams } from "domain/synthetics/orders/useSetOrdersAutoCancelByQueryParams";
@@ -80,6 +82,7 @@ import Badge, { BadgeIndicator } from "components/Badge/Badge";
 import Checkbox from "components/Checkbox/Checkbox";
 import { Claims } from "components/Claims/Claims";
 import ErrorBoundary from "components/Errors/ErrorBoundary";
+import { BulkCancelExcludedTooltip } from "components/OrderChangeStatus/OrderChangeStatus";
 import { OrderList } from "components/OrderList/OrderList";
 import { OrdersModal, type TpSlTabType } from "components/OrdersModal/OrdersModal";
 import { PositionEditor } from "components/PositionEditor/PositionEditor";
@@ -129,6 +132,7 @@ export function SyntheticsPage(p: Props) {
   const historyAccount = useAccount();
   const calcSelector = useCalcSelector();
   const { setPendingTxns } = usePendingTxns();
+  useDelayedEntryCancelFollowUp();
 
   const {
     tradeAction: shareSuccessTradeAction,
@@ -177,6 +181,7 @@ export function SyntheticsPage(p: Props) {
   const {
     isCancelOrdersProcessing,
     selectedOrderKeys,
+    cancellableOrderKeys,
     setSelectedOrderKeys,
     deselectAfterCancel,
     onCancelSelectedOrders,
@@ -268,7 +273,7 @@ export function SyntheticsPage(p: Props) {
 
     const title = getPageTitle(
       currentTokenPriceStr +
-      ` | ${prefix}${chartToken?.symbol}${chartToken?.symbol ? " " : ""}${chartToken?.isStable ? "" : "USD"}`
+        ` | ${prefix}${chartToken?.symbol}${chartToken?.symbol ? " " : ""}${chartToken?.isStable ? "" : "USD"}`
     );
     document.title = title;
   }, [chartToken, isSwap]);
@@ -367,12 +372,12 @@ export function SyntheticsPage(p: Props) {
     setOrdersModalState(
       visible
         ? (prev) => ({
-          ...prev,
-          isVisible: true,
-        })
+            ...prev,
+            isVisible: true,
+          })
         : {
-          isVisible: false,
-        }
+            isVisible: false,
+          }
     );
   }, []);
 
@@ -456,15 +461,19 @@ export function SyntheticsPage(p: Props) {
 
   const actions = (
     <div className="flex shrink-0 items-center gap-16 px-12">
-      {listSection === ListSection.Orders && selectedOrderKeys.length > 0 && (
-        <button
-          className="text-[13px] font-medium text-typography-secondary hover:text-slate-400"
-          disabled={isCancelOrdersProcessing}
-          type="button"
-          onClick={onCancelSelectedOrders}
-        >
-          {switchToCancelText ?? <Plural value={selectedOrderKeys.length} one="Cancel order" other="Cancel # orders" />}
-        </button>
+      {listSection === ListSection.Orders && cancellableOrderKeys.length > 0 && (
+        <BulkCancelExcludedTooltip excludedCount={selectedOrderKeys.length - cancellableOrderKeys.length}>
+          <button
+            className="text-[13px] font-medium text-typography-secondary hover:text-slate-400"
+            disabled={isCancelOrdersProcessing}
+            type="button"
+            onClick={onCancelSelectedOrders}
+          >
+            {switchToCancelText ?? (
+              <Plural value={cancellableOrderKeys.length} one="Cancel order" other="Cancel # orders" />
+            )}
+          </button>
+        </BulkCancelExcludedTooltip>
       )}
       {[ListSection.Positions, ListSection.Orders].includes(listSection as ListSection) && (
         <Checkbox
@@ -575,9 +584,7 @@ export function SyntheticsPage(p: Props) {
             <div className="absolute">
               <TradeBoxResponsiveContainer />
             </div>
-            {showSwapCard && (
-              <SwapCard maxLiquidityUsd={swapOutLiquidity} fromToken={fromToken} toToken={toToken} />
-            )}
+            {showSwapCard && <SwapCard maxLiquidityUsd={swapOutLiquidity} fromToken={fromToken} toToken={toToken} />}
           </>
         ) : (
           <div className="w-[40rem] shrink-0">
@@ -731,6 +738,7 @@ function useOrdersControl() {
     () => selectedOrderKeysRaw.filter((key) => getByKey(ordersInfoData, key)),
     [ordersInfoData, selectedOrderKeysRaw]
   );
+  const cancellableOrderKeys = useCancellableOrderKeys(selectedOrderKeys);
 
   const onCancelSelectedOrders = useCallback(
     async function cancelSelectedOrders() {
@@ -738,7 +746,7 @@ function useOrdersControl() {
         helperToast.error(getPageOutdatedError());
         return;
       }
-      const orders = selectedOrderKeys.map((key) => getByKey(ordersInfoData, key)).filter(defined) as OrderInfo[];
+      const orders = cancellableOrderKeys.map((key) => getByKey(ordersInfoData, key)).filter(defined) as OrderInfo[];
 
       const orderKeys = orders.flatMap(getOrderKeys);
       setCanellingOrdersKeys((p) => uniq(p.concat(orderKeys)));
@@ -755,7 +763,14 @@ function useOrdersControl() {
         setCanellingOrdersKeys((p) => p.filter((e) => !orderKeys.includes(e)));
       }
     },
-    [deselectAfterCancel, hasOutdatedUi, ordersInfoData, selectedOrderKeys, sendCancelOrdersTxn, setCanellingOrdersKeys]
+    [
+      deselectAfterCancel,
+      hasOutdatedUi,
+      ordersInfoData,
+      cancellableOrderKeys,
+      sendCancelOrdersTxn,
+      setCanellingOrdersKeys,
+    ]
   );
 
   const onCancelOrder = useCallback(
@@ -791,6 +806,7 @@ function useOrdersControl() {
     onCancelSelectedOrders,
     onCancelOrder,
     selectedOrderKeys,
+    cancellableOrderKeys,
     deselectAfterCancel,
     setSelectedOrderKeys: setSelectedOrderKeysRaw,
     marketsDirectionsFilter,
