@@ -4,7 +4,7 @@ import {
   clearRecoveryQueryParam,
   getIsReloadingFromNetwork,
   getRecoveryUrl,
-  reloadFromNetwork,
+  recoverFromNetwork,
 } from "lib/pwa/recoveryNavigation";
 import { getSessionStorage } from "lib/pwa/sessionStorage";
 
@@ -98,6 +98,8 @@ export function registerPreloadErrorRecovery(options: PreloadErrorRecoveryOption
 
     if (!storage) {
       reportError(getRecoveryFailure(error, "session storage unavailable"));
+      // No automatic reload here, but a browser reload must not read the broken file from the cache again
+      void window.__refetchBrokenAssets?.();
       return;
     }
 
@@ -106,14 +108,15 @@ export function registerPreloadErrorRecovery(options: PreloadErrorRecoveryOption
       reportError(
         getRecoveryFailure(error, storeResult === "already-recovered" ? "reload already attempted" : "storage error")
       );
+      void window.__refetchBrokenAssets?.();
       return;
     }
 
-    event.preventDefault();
+    // No event.preventDefault(): it makes Vite go on and request the next file of the import, too late for the refetch
     if (reloadPage) {
       reloadPage(getRecoveryUrl(error.buildId));
     } else {
-      reloadFromNetwork(error.buildId);
+      void recoverFromNetwork(error.buildId);
     }
   };
 
