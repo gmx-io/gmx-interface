@@ -11,7 +11,7 @@ export function hasOpenModal() {
   return Boolean(document.querySelector(`${OPEN_MODAL}, ${PRIVY_DIALOG}`));
 }
 
-function isComposingKey(event: KeyboardEvent) {
+export function isComposingKey(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 

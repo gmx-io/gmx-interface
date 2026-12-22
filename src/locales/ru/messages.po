@@ -1159,6 +1159,10 @@ msgstr "Подтвердить кошелёк"
 msgid "No rewards"
 msgstr "Нет вознаграждений"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the previous open position"
+msgstr "Перейти к предыдущей открытой позиции"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "PROVIDER"
 msgstr "ПРОВАЙДЕР"
@@ -2765,6 +2769,10 @@ msgstr "Нет SL-ордеров"
 msgid "Manual leverage"
 msgstr "Ручная настройка кредитного плеча"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Keyboard shortcuts"
+msgstr "Горячие клавиши"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Limit Swap"
 msgstr "Неудачный Limit Swap"
@@ -3385,6 +3393,10 @@ msgstr "Средства поступают на ваш подключённый
 msgid "Co-marketing, ecosystem distribution, and selective incentives"
 msgstr "Совместный маркетинг, дистрибуция в экосистеме и выборочные стимулы"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the next open position"
+msgstr "Перейти к следующей открытой позиции"
+
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Missing parameters. Refresh and retry"
@@ -3596,6 +3608,10 @@ msgstr "Макс. {0}"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "No fees in this period."
 msgstr "За этот период комиссий нет."
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open this list"
+msgstr "Открыть этот список"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
@@ -5080,6 +5096,10 @@ msgstr "Активность трейдеров"
 msgid "Trigger price"
 msgstr "Цена активации"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Move through the market list"
+msgstr "Перемещаться по списку рынков"
+
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
 msgstr "Нет AB-флагов"
@@ -6100,6 +6120,10 @@ msgstr "APR комиссий"
 #: src/domain/synthetics/positions/utils.ts
 msgid "SL"
 msgstr "SL"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open market search"
+msgstr "Открыть поиск рынка"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "Referral vs organic"
@@ -7954,6 +7978,10 @@ msgstr "Узнать о Builder Program"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "First the pool pays out USDG to your wallet, then you confirm the conversion to USDC. If the conversion fails, the USDG stays in your wallet."
 msgstr "Сначала пул выплачивает USDG на ваш кошелёк, затем вы подтверждаете конвертацию в USDC. Если конвертация не удастся, USDG останутся в вашем кошельке."
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open the highlighted market"
+msgstr "Открыть выделенный рынок"
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Purpose: {0} | public: {1}"
@@ -16017,6 +16045,10 @@ msgstr "Вывести из вестинга"
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Account events"
 msgstr "События аккаунта"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Close this list"
+msgstr "Закрыть этот список"
 
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx

@@ -1,6 +1,11 @@
 import { createSelector } from "../utils";
 import { selectPositionsInfoData } from "./globalSelectors";
-import { selectTradeboxMarketsSortMap } from "./tradeboxSelectors";
+import {
+  selectTradeboxMarketAddress,
+  selectTradeboxMarketsSortMap,
+  selectTradeboxSelectedPositionKey,
+  selectTradeboxTradeFlags,
+} from "./tradeboxSelectors";
 
 export const selectPositionsInfoDataSortedByMarket = createSelector((q) => {
   const positionsInfoData = q(selectPositionsInfoData);
@@ -18,4 +23,18 @@ export const selectPositionsInfoDataSortedByMarket = createSelector((q) => {
     return aMarketIdx - bMarketIdx;
   });
   return sortedPositions;
+});
+
+export const selectCurrentPositionKey = createSelector((q) => {
+  const { isSwap, isLong } = q(selectTradeboxTradeFlags);
+  const marketAddress = q(selectTradeboxMarketAddress);
+  const selectedPositionKey = q(selectTradeboxSelectedPositionKey);
+
+  if (isSwap) return undefined;
+
+  const positions = q(selectPositionsInfoDataSortedByMarket).filter(
+    (position) => position.marketAddress === marketAddress && position.isLong === isLong
+  );
+
+  return (positions.find((position) => position.key === selectedPositionKey) ?? positions[0])?.key;
 });

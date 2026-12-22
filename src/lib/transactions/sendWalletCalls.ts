@@ -24,6 +24,7 @@ import { sleep } from "lib/sleep";
 import { disableWalletBatchingForSession, getWalletBatchingSessionKey } from "lib/wallets/walletBatchingSession";
 import { getWagmiConfig } from "lib/wallets/walletConfig";
 import { withNormalizedWalletRequestErrors } from "lib/wallets/walletRequestErrors";
+import { walletRequestTracker } from "lib/wallets/walletRequestTracker";
 import { withFallback } from "lib/withFallback";
 import { getViemChain } from "sdk/configs/chains";
 
@@ -106,12 +107,14 @@ export async function sendWalletCalls({
     });
 
     validateBeforeSend?.();
-    ({ id } = await sendCalls(withNormalizedWalletRequestErrors(client), {
-      account: account as Address,
-      calls,
-      chain: getViemChain(chainId),
-      forceAtomic: true,
-    }));
+    ({ id } = await walletRequestTracker.track(() =>
+      sendCalls(withNormalizedWalletRequestErrors(client), {
+        account: account as Address,
+        calls,
+        chain: getViemChain(chainId),
+        forceAtomic: true,
+      })
+    ));
   } catch (error) {
     if (isTransactionCancelledError(error)) throw error;
     report(getSendFailureOutcome(error), error);

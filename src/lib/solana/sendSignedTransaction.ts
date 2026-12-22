@@ -8,6 +8,7 @@ import {
 
 import { createAnySignal } from "lib/abortSignalHelpers";
 import { sleepWithSignal } from "lib/sleep";
+import { walletRequestTracker } from "lib/wallets/walletRequestTracker";
 
 import { SOLANA_RPC_TIMEOUT_MS } from "./constants";
 import type { SolanaRpc } from "./rpc";
@@ -29,12 +30,14 @@ export class SolanaWalletPromptTimeoutError extends Error {
 
 export function withSolanaWalletPromptTimeout<T>(prompt: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
+  const signature = Promise.race([
     prompt,
     new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new SolanaWalletPromptTimeoutError()), WALLET_PROMPT_TIMEOUT_MS);
     }),
   ]).finally(() => clearTimeout(timer));
+
+  return walletRequestTracker.track(() => signature);
 }
 
 export function broadcastSolanaTransaction({

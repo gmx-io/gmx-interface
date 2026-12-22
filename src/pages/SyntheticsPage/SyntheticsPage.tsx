@@ -102,6 +102,8 @@ import type { OpenChartTPSLModalParams } from "components/TVChartContainer/useCh
 import logoIcon from "img/logo-icon.svg";
 import LogoText from "img/logo-text.svg?react";
 
+import { TradePageShortcuts } from "./TradePageShortcuts";
+
 export type Props = {
   openSettings: () => void;
 };
@@ -674,6 +676,7 @@ export function SyntheticsPage(p: Props) {
           </div>
         )}
       </div>
+      {!isTablet && <TradePageShortcuts onSelectPosition={onSelectPositionClick} />}
       {ordersModalState.isVisible && (
         <OrdersModal
           isVisible={ordersModalState.isVisible}

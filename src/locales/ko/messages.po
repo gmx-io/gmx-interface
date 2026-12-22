@@ -1159,6 +1159,10 @@ msgstr "지갑 확인"
 msgid "No rewards"
 msgstr "보상 없음"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the previous open position"
+msgstr "이전 오픈 포지션으로 이동"
+
 #: src/pages/RpcDebug/parts.tsx
 msgid "PROVIDER"
 msgstr "제공자"
@@ -2765,6 +2769,10 @@ msgstr "SL 주문 없음"
 msgid "Manual leverage"
 msgstr "수동 레버리지"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Keyboard shortcuts"
+msgstr "키보드 단축키"
+
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Limit Swap"
 msgstr "Limit Swap 실패"
@@ -3385,6 +3393,10 @@ msgstr "자금은 GMX Account가 아닌 {chainName}의 연결된 지갑으로 �
 msgid "Co-marketing, ecosystem distribution, and selective incentives"
 msgstr "공동 마케팅, 생태계 배포 및 선별적 인센티브"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Go to the next open position"
+msgstr "다음 오픈 포지션으로 이동"
+
 #: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/BridgeModal/BridgeOutModal.tsx
 msgid "Missing parameters. Refresh and retry"
@@ -3596,6 +3608,10 @@ msgstr "최대 {0}"
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "No fees in this period."
 msgstr "이 기간에는 수수료가 없습니다."
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open this list"
+msgstr "이 목록 열기"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 #: src/pages/Stats/statsTabs.ts
@@ -5080,6 +5096,10 @@ msgstr "트레이더 활동"
 msgid "Trigger price"
 msgstr "조건가"
 
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Move through the market list"
+msgstr "마켓 목록에서 이동"
+
 #: src/components/AbFlagsSettings/AbFlagsSettings.tsx
 msgid "No AB flags"
 msgstr "AB 플래그 없음"
@@ -6100,6 +6120,10 @@ msgstr "수수료 APR"
 #: src/domain/synthetics/positions/utils.ts
 msgid "SL"
 msgstr "SL"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open market search"
+msgstr "마켓 검색 열기"
 
 #: src/pages/Stats/statsTabs.ts
 msgid "Referral vs organic"
@@ -7954,6 +7978,10 @@ msgstr "Builder Program 살펴보기"
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/PaxosTransitExecutionRows.tsx
 msgid "First the pool pays out USDG to your wallet, then you confirm the conversion to USDC. If the conversion fails, the USDG stays in your wallet."
 msgstr "먼저 풀에서 지갑으로 USDG가 지급되고, 그다음 USDC로의 변환을 확인합니다. 변환이 실패하면 USDG는 지갑에 남습니다."
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Open the highlighted market"
+msgstr "강조 표시된 마켓 열기"
 
 #: src/components/SettingsModal/RpcDebugSettings.tsx
 msgid "Purpose: {0} | public: {1}"
@@ -16017,6 +16045,10 @@ msgstr "베스팅에서 출금"
 #: src/pages/AccountEvents/AccountEvents.tsx
 msgid "Account events"
 msgstr "계정 이벤트"
+
+#: src/components/TradeShortcuts/TradeShortcutsModal.tsx
+msgid "Close this list"
+msgstr "이 목록 닫기"
 
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
