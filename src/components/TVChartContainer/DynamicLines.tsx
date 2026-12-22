@@ -15,6 +15,7 @@ import {
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
 import { formatTriggerPriceInputValue, usesStoredTriggerPrice } from "domain/synthetics/orders/triggerPriceInput";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { numberToBigint } from "lib/numbers";
 import { getByKey } from "lib/objects";
@@ -45,6 +46,7 @@ export function DynamicLines({
   const ordersInfoData = useSelector(selectOrdersInfoData);
   const { pendingOrdersUpdates } = useSyntheticsEvents();
   const hasOutdatedUi = useHasOutdatedUi();
+  const switchToCancelText = useSwitchToCancelText();
 
   const onCancelOrder = useCallback(
     async (key: string) => {
@@ -117,6 +119,7 @@ export function DynamicLines({
       tvWidgetRef={tvWidgetRef}
       isMobile={isMobile}
       bodyFontSizePt={bodyFontSizePt}
+      switchToCancelText={switchToCancelText}
       isEdited={editingOrderState?.orderKey === line.id}
       isPending={(isSubmitting && editingOrderState?.orderKey === line.id) || line.id in pendingOrdersUpdates}
     />
