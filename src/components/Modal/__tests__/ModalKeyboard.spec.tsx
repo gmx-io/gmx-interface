@@ -1,13 +1,19 @@
+import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { useKey } from "react-use";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { DateRangeSelect } from "components/DateRangeSelect/DateRangeSelect";
 import { SelectorBase } from "components/SelectorBase/SelectorBase";
 import { TableFilterBase } from "components/TableFilterBase/TableFilterBase";
 
 import Modal from "../Modal";
 import ModalWithPortal from "../ModalWithPortal";
 import { hasOpenModal } from "../useModalKeyboard";
+
+i18n.load("en", {});
+i18n.activate("en");
 
 afterEach(cleanup);
 
@@ -70,6 +76,8 @@ it("submits from a slider but leaves Enter to buttons and IME input TRD-387", ()
 it.each([
   {
     name: "selector",
+    role: "textbox",
+    option: "Search",
     popover: (
       <SelectorBase label="Open" modalLabel="Market">
         <input aria-label="Search" />
@@ -78,22 +86,38 @@ it.each([
   },
   {
     name: "table filter",
+    role: "textbox",
+    option: "Search",
     popover: (
       <TableFilterBase label="Open">
         <input aria-label="Search" />
       </TableFilterBase>
     ),
   },
-])("keeps Enter inside an open $name instead of submitting the page order TRD-387", ({ popover }) => {
+  {
+    name: "date filter",
+    role: "button",
+    option: "30d",
+    popover: <DateRangeSelect onChange={vi.fn()} renderHandle={() => "Open"} />,
+  },
+])("keeps Enter inside an open $name instead of submitting the page order TRD-387", ({ role, option, popover }) => {
   const submitOrder = vi.fn();
+  const handleOption = vi.fn();
   function Page() {
     useKey("Enter", submitOrder);
     return popover;
   }
-  const view = render(<Page />);
+  const view = render(
+    <I18nProvider i18n={i18n}>
+      <Page />
+    </I18nProvider>
+  );
 
   fireEvent.click(view.getByText("Open"));
-  fireEvent.keyDown(view.getByLabelText("Search"), { key: "Enter" });
+  const optionElement = view.getByRole(role, { name: option });
+  optionElement.addEventListener("keydown", handleOption);
+  expect(fireEvent.keyDown(optionElement, { key: "Enter" })).toBe(true);
+  expect(handleOption).toHaveBeenCalledTimes(1);
   expect(submitOrder).not.toHaveBeenCalled();
 
   fireEvent.keyDown(document.body, { key: "Enter" });

@@ -21,6 +21,7 @@ import { toCalendarDateByUtcDay, type DateRange } from "lib/dates";
 import { type Locale } from "lib/i18n";
 
 import Button from "components/Button/Button";
+import { stopEnterPropagation } from "components/Modal/useModalKeyboard";
 
 import CalendarIcon from "img/ic_calendar.svg?react";
 import ChevronEdgeLeft from "img/ic_chevron_edge_left.svg?react";
@@ -186,7 +187,12 @@ export function DateRangeSelect({
             )}
           </Popover.Button>
           <Portal>
-            <Popover.Panel className="DateRangeSelect-popover" ref={refs.setFloating} style={floatingStyles}>
+            <Popover.Panel
+              className="DateRangeSelect-popover"
+              ref={refs.setFloating}
+              style={floatingStyles}
+              onKeyDown={stopEnterPropagation}
+            >
               <Calendar
                 onChange={onDateRangeChange}
                 value={startDate && endDate ? ([startDate, endDate] as [Date, Date]) : null}
