@@ -1,5 +1,9 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { useKey } from "react-use";
 import { afterEach, expect, it, vi } from "vitest";
+
+import { SelectorBase } from "components/SelectorBase/SelectorBase";
+import { TableFilterBase } from "components/TableFilterBase/TableFilterBase";
 
 import Modal from "../Modal";
 import ModalWithPortal from "../ModalWithPortal";
@@ -61,4 +65,37 @@ it("submits from a slider but leaves Enter to buttons and IME input TRD-387", ()
 
   fireEvent.keyDown(view.getByRole("slider"), { key: "Enter" });
   expect(submit).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  {
+    name: "selector",
+    popover: (
+      <SelectorBase label="Open" modalLabel="Market">
+        <input aria-label="Search" />
+      </SelectorBase>
+    ),
+  },
+  {
+    name: "table filter",
+    popover: (
+      <TableFilterBase label="Open">
+        <input aria-label="Search" />
+      </TableFilterBase>
+    ),
+  },
+])("keeps Enter inside an open $name instead of submitting the page order TRD-387", ({ popover }) => {
+  const submitOrder = vi.fn();
+  function Page() {
+    useKey("Enter", submitOrder);
+    return popover;
+  }
+  const view = render(<Page />);
+
+  fireEvent.click(view.getByText("Open"));
+  fireEvent.keyDown(view.getByLabelText("Search"), { key: "Enter" });
+  expect(submitOrder).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(document.body, { key: "Enter" });
+  expect(submitOrder).toHaveBeenCalledTimes(1);
 });

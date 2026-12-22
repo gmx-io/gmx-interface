@@ -1,4 +1,4 @@
-import { RefObject, useEffect } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, RefObject, useEffect } from "react";
 import { useLatest } from "react-use";
 import { tabbable } from "tabbable";
 
@@ -11,6 +11,10 @@ export function hasOpenModal() {
 
 export function isComposingKey(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
+}
+
+export function stopEnterPropagation(event: ReactKeyboardEvent) {
+  if (event.key === "Enter") event.stopPropagation();
 }
 
 function updateModalActivity() {
