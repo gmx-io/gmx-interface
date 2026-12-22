@@ -151,10 +151,10 @@ export function toGmsolUpdateParams(p: GmsolOrderUpdate): UpdateOrderParams {
     // This ABI's Option cannot distinguish "leave unchanged" from "clear the existing price".
     throw new Error("Updating an unlimited price is not supported by the pinned SDK");
   }
-  if (p.sizeDeltaUsd !== undefined && toGmsolOrderSize(p.sizeDeltaUsd, p.kind) === 0n)
-    throw new Error("Updated size rounds to zero");
+  const size = p.sizeDeltaUsd === undefined ? undefined : toGmsolOrderSize(p.sizeDeltaUsd, p.kind);
+  if (size === 0n) throw new Error("Updated size rounds to zero");
   return {
-    size_delta_value: p.sizeDeltaUsd === undefined ? undefined : toGmsolOrderSize(p.sizeDeltaUsd, p.kind),
+    size_delta_value: size,
     acceptable_price:
       p.acceptablePrice === undefined
         ? undefined
