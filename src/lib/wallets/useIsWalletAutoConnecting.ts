@@ -3,10 +3,8 @@ import { useConfig } from "wagmi";
 
 import { getAnnouncedProviders } from "./announceInjectedProviders";
 
-type InjectedProvider = { request?: (args: { method: string }) => Promise<unknown> };
+type InjectedProvider = { request?: (args: { method: string }) => Promise<unknown>; providers?: InjectedProvider[] };
 
-// right after the browser starts MetaMask takes a few seconds to answer
-const INJECTED_ACCOUNTS_TIMEOUT_MS = 3_000;
 // Privy may fail to load or never try: past this, a wallet that hasn't connected is not waited for
 const AUTO_CONNECT_MAX_WAIT_MS = 10_000;
 // shared by the whole page, so a menu mounted later neither asks the wallet again nor starts its own wait
@@ -25,21 +23,21 @@ async function hasApprovedAccount(provider: InjectedProvider): Promise<boolean> 
 }
 
 // eth_accounts never prompts: it lists the accounts that already approved the site, and those Privy connects on load.
-// With two wallets installed only one of them is window.ethereum, so every announced one is asked too
+// The wallets are the ones Privy looks at: announced through EIP-6963, in window.ethereum.providers, and window.ethereum.
+// One that doesn't answer is waited for until the overall cap, as Privy waits for it too
 function checkInjectedAccount(): Promise<boolean> {
+  const ethereum: InjectedProvider | undefined = window.ethereum;
+  const legacyProviders = Array.isArray(ethereum?.providers) ? ethereum.providers : [];
   const providers = new Set<InjectedProvider | undefined>([
-    window.ethereum,
     ...getAnnouncedProviders().map(({ provider }) => provider),
+    ...legacyProviders,
+    ethereum,
   ]);
   const answers = Array.from(providers)
     .filter((provider): provider is InjectedProvider => Boolean(provider?.request))
     .map(hasApprovedAccount);
 
-  return new Promise((resolve) => {
-    setTimeout(() => resolve(false), INJECTED_ACCOUNTS_TIMEOUT_MS);
-    answers.forEach((answer) => void answer.then((hasAccount) => hasAccount && resolve(true)));
-    void Promise.all(answers).then((results) => resolve(results.includes(true)));
-  });
+  return Promise.all(answers).then((results) => results.includes(true));
 }
 
 /**

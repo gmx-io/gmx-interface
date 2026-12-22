@@ -261,6 +261,7 @@ it.each<{
   accounts?: Accounts;
   answerMs?: number;
   announced?: string[];
+  listed?: string[];
   start?: Partial<Session>;
   wallet?: Wallet;
   steps: Step[];
@@ -289,9 +290,9 @@ it.each<{
   },
   {
     // the first step's rerender runs the effect React left pending when the flag answered
-    name: "an extension that doesn't answer",
+    name: "an extension that doesn't answer until the 10 s cap",
     accounts: "no answer",
-    steps: [{ ms: 100 }, { ms: 3_000 }],
+    steps: [{ ms: 100 }, { ms: 9_700 }, { ms: 200 }],
     states: ["pending", "shown"],
     shownStates: [false, true],
   },
@@ -303,19 +304,26 @@ it.each<{
     shownStates: [false],
   },
   {
-    name: "an approved wallet without cards that answers in 2 s",
+    name: "an approved wallet without cards that answers in 4 s",
     accounts: [NO_TRADES],
-    answerMs: 2_000,
+    answerMs: 4_000,
+    steps: [{ ms: 2_000 }, ...CONNECT_NO_TRADES],
+    states: ["pending", "hidden"],
+    shownStates: [false],
+  },
+  {
+    name: "an approved wallet without cards next to an unapproved window.ethereum",
+    accounts: [],
+    announced: [NO_TRADES],
     steps: CONNECT_NO_TRADES,
     states: ["pending", "hidden"],
     shownStates: [false],
   },
   {
-    name: "an approved wallet without cards next to a window.ethereum that doesn't answer",
-    accounts: "no answer",
-    announced: [NO_TRADES],
-    // Privy connects the wallet after the 3 s limit
-    steps: [{ ms: 2_000 }, ...CONNECT_NO_TRADES],
+    name: "an approved wallet without cards only in window.ethereum.providers",
+    accounts: [],
+    listed: [NO_TRADES],
+    steps: CONNECT_NO_TRADES,
     states: ["pending", "hidden"],
     shownStates: [false],
   },
@@ -395,7 +403,12 @@ it.each<{
 ])("ECO-101: $name while Privy loads: $states, the menu shows once at most", async (row) => {
   session.current = { ...LOADING, ...row.start };
   wallet.current = row.wallet ?? { networkId: ARBITRUM };
-  if (row.accounts) vi.stubGlobal("ethereum", provider(row.accounts, row.answerMs));
+  if (row.accounts) {
+    vi.stubGlobal("ethereum", {
+      ...provider(row.accounts, row.answerMs),
+      providers: row.listed && [provider(row.listed)],
+    });
+  }
   if (row.announced) announce(row.announced);
   const view = mount(await loadFresh());
   await play(row.steps, view);
