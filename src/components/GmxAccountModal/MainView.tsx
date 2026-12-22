@@ -392,7 +392,7 @@ function GmxAccountBlock({ showDisconnectButton }: { showDisconnectButton: boole
         </Button>
       )}
 
-      {isTradingPaused && <GmxAccountTradingPausedNotice hasWithdrawLink={hasBalance} />}
+      {isTradingPaused && <GmxAccountTradingPausedNotice />}
 
       {srcChainId !== undefined && (
         <ConnectedToSourceChainBanner srcChainId={srcChainId} settlementChainId={settlementChainId} />

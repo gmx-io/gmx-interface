@@ -94,6 +94,10 @@ vi.mock("context/TokensBalancesContext/TokensBalancesContextProvider", () => ({
   useTokensBalancesUpdates: () => ({}),
 }));
 vi.mock("lib/useBlockNumber", () => ({ useBlockNumber: () => undefined }));
+vi.mock("components/GmxAccountModal/hooks", async (original) => ({
+  ...(await original<object>()),
+  useAvailableToTradeAssetSettlementChain: () => ({ gmxAccountUsd: 0n }),
+}));
 vi.mock("lib/helperToast", () => ({ helperToast: { error: vi.fn(), info: vi.fn() } }));
 // Observe requests without substituting for either sender or its lifecycle callback.
 vi.mock(import("domain/synthetics/orders/useOrderTxnSender"), async (original) => {
