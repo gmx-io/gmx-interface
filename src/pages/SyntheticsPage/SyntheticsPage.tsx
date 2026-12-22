@@ -9,7 +9,11 @@ import { isSolanaNetwork } from "config/chains";
 import { getSyntheticsListSectionKey } from "config/localStorage";
 import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
-import { useClosingPositionKeyState, useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import {
+  useAccount,
+  useClosingPositionKeyState,
+  useTokensData,
+} from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { useCancellingOrdersKeysState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { useOrderErrorsCount } from "context/SyntheticsStateContext/hooks/orderHooks";
 import { selectChartToken } from "context/SyntheticsStateContext/selectors/chartSelectors";
@@ -121,6 +125,7 @@ export function SyntheticsPage(p: Props) {
   const { chainId, networkId } = useChainId();
   const isSolana = isSolanaNetwork(networkId);
   const { account } = useWallet();
+  const historyAccount = useAccount();
   const calcSelector = useCalcSelector();
   const { setPendingTxns } = usePendingTxns();
 
@@ -142,7 +147,7 @@ export function SyntheticsPage(p: Props) {
   );
 
   const [viewPositionHistory, setViewPositionHistory] =
-    useState<Pick<PositionInfo, "contractKey" | "increasedAtTime">>();
+    useState<Pick<PositionInfo, "contractKey" | "increasedAtTime" | "tradeId" | "updatedAtSlot">>();
 
   const tabsContentTabletRef = useRef<HTMLDivElement>(null);
 
@@ -211,7 +216,7 @@ export function SyntheticsPage(p: Props) {
   );
 
   const handleViewPositionHistory = useCallback(
-    (position: Pick<PositionInfo, "contractKey" | "increasedAtTime">) => {
+    (position: Pick<PositionInfo, "contractKey" | "increasedAtTime" | "tradeId" | "updatedAtSlot">) => {
       setListSection(ListSection.Trades);
       setViewPositionHistory(position);
     },
@@ -405,7 +410,7 @@ export function SyntheticsPage(p: Props) {
         </div>
       ),
       [ListSection.Orders]: renderOrdersTabTitle(),
-      [ListSection.Trades]: t`Trades`,
+      [ListSection.Trades]: <Trans>Trades</Trans>,
       [ListSection.Claims]:
         totalClaimables > 0 ? (
           <div className="flex gap-4">
@@ -413,7 +418,7 @@ export function SyntheticsPage(p: Props) {
             <Badge>{totalClaimables}</Badge>
           </div>
         ) : (
-          t`Claims`
+          <Trans>Claims</Trans>
         ),
     }),
     [positionsCount, renderOrdersTabTitle, totalClaimables]
@@ -543,7 +548,7 @@ export function SyntheticsPage(p: Props) {
               {listSection === ListSection.Trades && (
                 <ErrorBoundary id="SyntheticsPage-TradeHistory" variant="block">
                   <TradeHistory
-                    account={account}
+                    account={historyAccount}
                     viewPositionHistory={viewPositionHistory}
                     onViewPositionHistoryConsumed={handleViewPositionHistoryConsumed}
                   />
@@ -641,7 +646,7 @@ export function SyntheticsPage(p: Props) {
             {listSection === ListSection.Trades && (
               <ErrorBoundary id="SyntheticsPage-TradeHistory-Mobile" variant="block" wrapperClassName="rounded-t-8">
                 <TradeHistory
-                  account={account}
+                  account={historyAccount}
                   viewPositionHistory={viewPositionHistory}
                   onViewPositionHistoryConsumed={handleViewPositionHistoryConsumed}
                 />
