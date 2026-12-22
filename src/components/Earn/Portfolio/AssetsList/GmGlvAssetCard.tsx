@@ -16,7 +16,7 @@ import {
 } from "domain/synthetics/markets";
 import { isGlvInfo } from "domain/synthetics/markets/glv";
 import { Mode, Operation } from "domain/synthetics/markets/types";
-import { formatPercentage } from "lib/numbers";
+import { formatBalanceAmount, formatPercentage } from "lib/numbers";
 import { EarnPagePortfolioItemType, sendEarnPortfolioItemClickEvent } from "lib/userAnalytics/earnEvents";
 import { ContractsChainId } from "sdk/configs/chains";
 import { getNormalizedTokenSymbol } from "sdk/configs/tokens";
@@ -87,11 +87,13 @@ function EarningsStrip({
   earnings,
   isLoading,
   isAvailable,
+  isValueUnavailable,
   attributionScope,
 }: {
   earnings: AssetCardEarnings | undefined;
   isLoading: boolean;
   isAvailable: boolean;
+  isValueUnavailable: boolean;
   attributionScope: EarningAttributionScope | undefined;
 }) {
   const isAttributable = attributionScope === undefined;
@@ -117,7 +119,12 @@ function EarningsStrip({
         </EarningValue>
       </EarningsStripCell>
       <EarningsStripCell label={<Trans>Expected 365d</Trans>} align="center">
-        <EarningValue value={earnings?.expected365d} isLoading={isLoading} isAvailable={isAvailable} skeletonWidth={40}>
+        <EarningValue
+          value={earnings?.expected365d}
+          isLoading={isLoading}
+          isAvailable={isAvailable && !isValueUnavailable}
+          skeletonWidth={40}
+        >
           {(value) => (
             <span className="whitespace-nowrap text-blue-100">
               ~<UsdValue usd={value} />
@@ -162,6 +169,7 @@ export function GmGlvAssetCard({
 
   const balance = multichainMarketTokenBalances?.totalBalance ?? 0n;
   const balanceUsd = multichainMarketTokenBalances?.totalBalanceUsd ?? 0n;
+  const isValueUnavailable = isGlv && !marketInfo.glvToken.prices;
   const symbol = isGlv ? "GLV" : "GM";
   const hasMultichainBreakdown = useHasMultichainBreakdown(multichainMarketTokenBalances);
   const attributionScope: EarningAttributionScope | undefined = hasBalanceOutsideWallet
@@ -235,6 +243,7 @@ export function GmGlvAssetCard({
           earnings={earnings}
           isLoading={isEarningsLoading}
           isAvailable={isEarningsAvailable}
+          isValueUnavailable={isValueUnavailable}
           attributionScope={attributionScope}
         />
         {showMegaethPointsBadge && (
@@ -254,7 +263,9 @@ export function GmGlvAssetCard({
           qa={`lp-balance-${marketAddress}`}
           value={
             balance !== 0n ? (
-              tooltipContent ? (
+              isValueUnavailable ? (
+                formatBalanceAmount(balance, PLATFORM_TOKEN_DECIMALS, symbol)
+              ) : tooltipContent ? (
                 <StandardTooltip
                   handle={
                     <AmountWithUsdBalance

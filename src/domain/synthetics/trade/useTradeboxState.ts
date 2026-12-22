@@ -770,6 +770,10 @@ export function useTradeboxState(
         return;
       }
 
+      if (swapRouting && Object.keys(swapRouting.graph).length === 0) {
+        return;
+      }
+
       const effectiveSwapTokens = filterSolanaSwapTokens(swapTokens, swapRouting);
 
       if (!isSwap || !effectiveSwapTokens.length) {

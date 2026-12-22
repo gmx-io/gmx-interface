@@ -276,7 +276,7 @@ describe("GMSOL order notifications from transaction events", () => {
     emit(e.Error(error));
     expect(state()).toMatchObject({
       submission,
-      signatures: submission === "unknown" ? [creation.signature] : [],
+      signatures: submission === "unknown" || failure === "expired" ? [creation.signature] : [],
       failure,
     });
     if (failure === "signatureExpired") {

@@ -6,6 +6,7 @@ import { usePendingTxns } from "context/PendingTxnsContext/PendingTxnsContext";
 import {
   selectPoolsDetailsFlags,
   selectPoolsDetailsGlvInfo,
+  selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsIsFirstBuy,
   selectPoolsDetailsIsTransitRoute,
   selectPoolsDetailsGlvOrMarketAddress,
@@ -124,6 +125,7 @@ export const useWithdrawalTransactions = ({
   const isFirstBuy = useSelector(selectPoolsDetailsIsFirstBuy);
 
   const glvInfo = useSelector(selectPoolsDetailsGlvInfo);
+  const glvToken = useSelector(selectPoolsDetailsGlvTokenData);
   const isGlv = glvInfo !== undefined && selectedMarketForGlv !== undefined;
   const marketInfo = useSelector(selectPoolsDetailsMarketInfo);
   const marketToken = useSelector(selectPoolsDetailsMarketTokenData);
@@ -180,7 +182,7 @@ export const useWithdrawalTransactions = ({
             executionFeeTokenAmount: params?.executionFee,
             executionFeeTokenDecimals,
             glvAddress: glvInfo.glvTokenAddress,
-            glvToken: glvInfo.glvToken,
+            glvToken,
             longTokenAmount,
             shortTokenAmount,
             marketTokenAmount,
@@ -217,6 +219,7 @@ export const useWithdrawalTransactions = ({
     srcChainId,
     paySource,
     glvInfo,
+    glvToken,
     selectedMarketForGlv,
     chainId,
     longTokenAddress,
@@ -361,8 +364,6 @@ export const useWithdrawalTransactions = ({
           });
       } else if (paySource === "settlementChain") {
         const fees = technicalFees?.kind === "settlementChain" ? technicalFees.fees : undefined;
-        const glvToken = glvInfo?.glvToken;
-
         if (!fees || !tokensData || !glvToken) {
           helperToast.error(t`Order submission failed`, {
             tradingErrorInfo: { actionName: "GM Withdrawal", requestId: metricData.requestId },
@@ -397,7 +398,7 @@ export const useWithdrawalTransactions = ({
     [
       isWithdrawal,
       getWithdrawalMetricData,
-      glvInfo,
+      glvToken,
       amounts,
       transferRequests,
       tokensData,

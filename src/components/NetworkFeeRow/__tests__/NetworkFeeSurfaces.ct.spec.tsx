@@ -257,10 +257,10 @@ test.describe("Network fee row: token, USD and paying balance (FEDEV-4282)", () 
 
       await page.locator(getDataQALocator("margin-input")).fill("1000");
 
-      const blockedButton = page.getByRole("button", { name: "Insufficient USDC in Wallet" });
+      const blockedButton = page.getByRole("button", { name: "Insufficient USDC or ETH in wallet" });
       await expect(blockedButton).toBeVisible({ timeout: 20_000 });
       await expect(blockedButton).toBeDisabled();
-      await expect(page.getByText(/Insufficient USDC in your Wallet for Express fees/)).toBeVisible();
+      await expect(page.getByText(/Not enough USDC or ETH in your wallet to pay the network fee/)).toBeVisible();
     });
   });
 
@@ -278,8 +278,8 @@ test.describe("Network fee row: token, USD and paying balance (FEDEV-4282)", () 
       await openExecutionDetails(page);
       await expectFeeValue(feeRow(page), "USDC", "Wallet");
 
-      await expect(page.getByRole("button", { name: "Insufficient USDC in Wallet" })).toHaveCount(0);
-      await expect(page.getByText(/Insufficient USDC in your Wallet for Express fees/)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Insufficient USDC or ETH in wallet" })).toHaveCount(0);
+      await expect(page.getByText(/Not enough USDC or ETH in your wallet to pay the network fee/)).toHaveCount(0);
     });
 
     test("Express with a gas payment token that is not approved: the Classic fallback is quoted in ETH", async ({
@@ -302,10 +302,10 @@ test.describe("Network fee row: token, USD and paying balance (FEDEV-4282)", () 
     }) => {
       await mount(<NetworkFeeSurfaceStory surface="addTpsl" express zeroBalances />);
 
-      const blockedButton = page.getByRole("button", { name: "Insufficient USDC in Wallet" });
+      const blockedButton = page.getByRole("button", { name: "Insufficient USDC or ETH in wallet" });
       await expect(blockedButton).toBeVisible({ timeout: 20_000 });
       await expect(blockedButton).toBeDisabled();
-      await expect(page.getByText(/Insufficient USDC in your Wallet for Express fees/)).toBeVisible();
+      await expect(page.getByText(/Not enough USDC or ETH in your wallet to pay the network fee/)).toBeVisible();
     });
 
     test("GMX Account: gas payment token from the GMX Account", async ({ mount, page }) => {

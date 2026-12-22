@@ -339,8 +339,8 @@ describe("reconciling a stored record", () => {
   const confirmed = { err: null, confirmationStatus: "confirmed", slot: 3n };
   const failed = { ...confirmed, err: { InstructionError: [0, { Custom: 1 }] } };
   const rows: [Partial<PendingGmsolSubmission>, unknown, unknown[]][] = [
-    [{}, null, ["failed", "expired", [], 0n]],
-    [prepared, null, ["failed", "prepared", [setup], 5n]],
+    [{}, null, ["failed", "expired", [orders], 0n]],
+    [prepared, null, ["failed", "prepared", [setup, orders], 5n]],
     [prepared, failed, ["failed", "prepared", [setup, orders], 5n]],
     [{ ...prepared, confirmedSignatures: ["setup"] }, null, ["unknown", undefined, [orders], 0n]],
     [{ ...prepared, wrappedLamports: "5.0" }, null, ["unknown", undefined, [orders], 0n]],
@@ -348,13 +348,13 @@ describe("reconciling a stored record", () => {
     [preparing, confirmed, ["failed", "prepared", [orders], 7n]],
     [{ ...prepared, ...preparing }, confirmed, ["failed", "prepared", [setup, orders], 12n]],
     [{ ...prepared, ...preparing }, failed, ["failed", "prepared", [setup, orders], 5n]],
-    [{ ...prepared, ...preparing }, null, ["failed", "prepared", [setup], 5n]],
+    [{ ...prepared, ...preparing }, null, ["failed", "prepared", [setup, orders], 5n]],
     [{ operation: "prepare", orderAddresses: [] }, confirmed, ["failed", "prepared", [orders], 0n]],
     [{ ...preparing, ownWrapLamports: "7.0" }, confirmed, ["unknown", undefined, [orders], 0n]],
     [{ ...preparing, ownWrapLamports: 7 as never }, confirmed, ["unknown", undefined, [orders], 0n]],
     [{ ownWrapLamports: "7.0" }, confirmed, ["unknown", undefined, [orders], 0n]],
-    [{ origin: "close" }, null, ["failed", "expired", [], 0n]],
-    [{ origin: "swap" as never }, null, ["failed", "expired", [], 0n]],
+    [{ origin: "close" }, null, ["failed", "expired", [orders], 0n]],
+    [{ origin: "swap" as never }, null, ["failed", "expired", [orders], 0n]],
   ];
   it.each(rows)(
     "reconciles each stored record shape into the setup, expiry or unresolved state TRD-72: row %#",

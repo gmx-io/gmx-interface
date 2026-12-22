@@ -8,11 +8,11 @@ import { getChainSlug, getExplorerUrl } from "config/chains";
 import { useMarketsInfoData } from "context/SyntheticsStateContext/hooks/globalsHooks";
 import { selectChainId } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { isDecreaseOrderType, isLiquidationOrderType, isSwapOrderType } from "domain/synthetics/orders";
+import { isDecreaseOrderType, isLiquidationOrderType } from "domain/synthetics/orders";
 import {
   isPositionTradeAction,
   PositionTradeAction,
-  SwapTradeAction,
+  isSwapTradeAction,
   TradeAction,
   TradeActionType,
 } from "domain/synthetics/tradeHistory";
@@ -21,6 +21,7 @@ import {
   getIsUsdgPartialClose,
   getUsdgPartialCloseSwapLegId,
 } from "domain/synthetics/tradeHistory/useUsdgPartialCloseSwapLegs";
+import { useChainId } from "lib/chains";
 import { EMPTY_ARRAY } from "lib/objects";
 import { userAnalytics } from "lib/userAnalytics";
 import { SharePositionClickEvent } from "lib/userAnalytics/types";
@@ -68,6 +69,7 @@ type Props = {
   minCollateralUsd: bigint;
   shouldDisplayAccount?: boolean;
   showDebugValues?: boolean;
+  transactionHash?: string;
   onSelectPositionLifecycle?: (tradeAction: PositionTradeAction) => void;
   usdgPartialCloseSwapLegsById?: Record<string, LifecycleSwapLeg>;
 };
@@ -263,10 +265,14 @@ function getFullCloseCandidate(tradeAction: TradeAction): PositionTradeAction | 
   return isFullCloseCandidate ? tradeAction : undefined;
 }
 
-function FeesTooltipContent({ tradeAction, feesLines }: { tradeAction: TradeAction; feesLines: Line[] }) {
+function FeesTooltipContent({
+  fullCloseCandidate,
+  feesLines,
+}: {
+  fullCloseCandidate: PositionTradeAction | undefined;
+  feesLines: Line[];
+}) {
   const chainId = useSelector(selectChainId);
-
-  const fullCloseCandidate = getFullCloseCandidate(tradeAction);
 
   const { settlement, isLoading } = useLifecycleSettlement(chainId, fullCloseCandidate);
 
@@ -330,21 +336,24 @@ export function TradeHistoryRow({
   tradeAction,
   shouldDisplayAccount,
   showDebugValues,
+  transactionHash = tradeAction.transactionHash,
   onSelectPositionLifecycle,
   usdgPartialCloseSwapLegsById,
-}: Props) {
+  isSolanaExecution = false,
+}: Props & { isSolanaExecution?: boolean }) {
   const chainId = useSelector(selectChainId);
+  const { networkId } = useChainId();
   const { account } = useWallet();
   const marketsInfoData = useMarketsInfoData();
 
+  const swapMarkets = isSwapTradeAction(tradeAction) ? marketsInfoData : undefined;
   const msg = useMemo(() => {
-    if (isSwapOrderType(tradeAction.orderType!)) {
-      return formatSwapMessage(tradeAction as SwapTradeAction, marketsInfoData);
-    }
-
-    return formatPositionMessage(tradeAction as PositionTradeAction, minCollateralUsd);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSwapOrderType(tradeAction.orderType!) && marketsInfoData, minCollateralUsd.toString(), tradeAction.id]);
+    const priceSource =
+      isSolanaExecution && tradeAction.eventName === TradeActionType.OrderExecuted ? "execution" : "order";
+    return isSwapTradeAction(tradeAction)
+      ? formatSwapMessage(tradeAction, swapMarkets, true, priceSource)
+      : formatPositionMessage(tradeAction, minCollateralUsd, true, priceSource);
+  }, [swapMarkets, minCollateralUsd, tradeAction, isSolanaExecution]);
 
   const renderTimestamp = useCallback(() => <TooltipRow label="UTC" value={msg.timestampUTC} />, [msg.timestampUTC]);
 
@@ -388,7 +397,7 @@ export function TradeHistoryRow({
   const feesLines = useMemo(() => {
     const breakdownLines = msg.feesTooltip ?? EMPTY_ARRAY;
 
-    if (!isPositionTradeAction(tradeAction) || !getIsUsdgPartialClose(chainId, tradeAction)) {
+    if (isSolanaExecution || !isPositionTradeAction(tradeAction) || !getIsUsdgPartialClose(chainId, tradeAction)) {
       return breakdownLines;
     }
 
@@ -406,11 +415,12 @@ export function TradeHistoryRow({
     });
 
     return breakdownLines.length === 0 ? payoutLines.slice(1) : [...breakdownLines, ...payoutLines];
-  }, [chainId, msg.feesTooltip, tradeAction, usdgPartialCloseSwapLegsById]);
+  }, [chainId, isSolanaExecution, msg.feesTooltip, tradeAction, usdgPartialCloseSwapLegsById]);
 
+  const fullCloseCandidate = isSolanaExecution ? undefined : getFullCloseCandidate(tradeAction);
   const renderFeesTooltipContent = useCallback(
-    () => <FeesTooltipContent tradeAction={tradeAction} feesLines={feesLines} />,
-    [feesLines, tradeAction]
+    () => <FeesTooltipContent fullCloseCandidate={fullCloseCandidate} feesLines={feesLines} />,
+    [feesLines, fullCloseCandidate]
   );
 
   const marketTooltipHandle = useMemo(
@@ -442,16 +452,17 @@ export function TradeHistoryRow({
   }, [setIsShareModalOpen]);
 
   const shouldDisplayShareButton =
+    !isSolanaExecution &&
     isDecreaseOrderType(tradeAction.orderType) &&
     tradeAction.eventName === TradeActionType.OrderExecuted &&
     account === tradeAction.account &&
     !tradeAction.twapParams;
 
-  const isFullCloseSettlementCandidate = getFullCloseCandidate(tradeAction) !== undefined;
-
   const shouldDisplayPositionLifecycleButton =
     isPositionTradeAction(tradeAction) &&
-    Boolean(tradeAction.positionLifecycleId) &&
+    (isSolanaExecution
+      ? tradeAction.eventName === TradeActionType.OrderExecuted && Boolean(tradeAction.positionKey)
+      : Boolean(tradeAction.positionLifecycleId)) &&
     Boolean(onSelectPositionLifecycle);
 
   const handleSelectPositionLifecycleClick = useCallback(() => {
@@ -469,15 +480,15 @@ export function TradeHistoryRow({
         })}
       >
         <TableTd>
-          <div className="flex">
-            <div className="flex items-center gap-4">
+          <div className="flex min-w-0">
+            <div className="flex min-w-0 items-center gap-4">
               {msg.actionComment ? (
                 <StandardTooltip
                   className={cx("TradeHistoryRow-action-handle")}
                   handleClassName={cx("TradeHistoryRow-action-handle", {
                     "text-red-500": msg.isActionError,
                   })}
-                  handle={<span className="font-medium">{msg.action}</span>}
+                  handle={<span className="truncate font-medium">{msg.action}</span>}
                   renderContent={renderActionTooltipContent}
                 />
               ) : (
@@ -489,15 +500,17 @@ export function TradeHistoryRow({
                   {msg.action}
                 </span>
               )}
-              <ExternalLink
-                className="TradeHistoryRow-external-link size-12"
-                href={`${getExplorerUrl(chainId)}tx/${tradeAction.transactionHash}`}
-              >
-                <NewLinkIconThin />
-              </ExternalLink>
+              {transactionHash && (
+                <ExternalLink
+                  className="TradeHistoryRow-external-link size-12 shrink-0"
+                  href={`${getExplorerUrl(isSolanaExecution ? networkId : chainId)}tx/${transactionHash}`}
+                >
+                  <NewLinkIconThin />
+                </ExternalLink>
+              )}
             </div>
             <div className="flex flex-row items-center">
-              {showDebugValues && (
+              {showDebugValues && !isSolanaExecution && (
                 <Link
                   to={`/parsetx/${getChainSlug(chainId)}/${tradeAction.transactionHash}`}
                   className="text-body-small ml-5 text-typography-secondary hover:text-typography-primary"
@@ -589,7 +602,7 @@ export function TradeHistoryRow({
           )}
         </TableTd>
         <TableTd>
-          {feesLines.length > 0 || isFullCloseSettlementCandidate ? (
+          {feesLines.length > 0 || fullCloseCandidate ? (
             <StandardTooltip
               handle={
                 msg.fees ? (
@@ -641,7 +654,7 @@ export function TradeHistoryRow({
           </div>
         </TableTd>
       </TableTr>
-      {isPositionTradeAction(tradeAction) ? (
+      {shouldDisplayShareButton && isPositionTradeAction(tradeAction) ? (
         <ShareClosedPosition
           tradeAction={tradeAction}
           isShareModalOpen={isShareModalOpen}

@@ -329,6 +329,7 @@ describe("Edit collateral submission", () => {
       l1GasLimit: 0n,
       gasPrice: 1n,
       executionFeeAmount: 0n,
+      classicExecutionFeeAmount: 0n,
       executionGasLimit: 0n,
       estimationMethod: "estimateGas",
       relayParamsPayload: getRawRelayerParams({
