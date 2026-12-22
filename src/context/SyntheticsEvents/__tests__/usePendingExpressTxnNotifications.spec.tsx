@@ -1,5 +1,8 @@
+import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
 import { cleanup, render } from "@testing-library/react";
-import { SetStateAction, useRef } from "react";
+import { ReactNode, SetStateAction, useRef } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { helperToast } from "lib/helperToast";
@@ -125,6 +128,47 @@ describe("usePendingExpressTxnNotifications", () => {
 
       expect(getFailedEvents()).toEqual(failedEvents);
       expect(errorToastSpy).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it.each([
+    { shouldSuggestNativeToken: true, isNativeTokenNamed: true },
+    { shouldSuggestNativeToken: false, isNativeTokenNamed: false },
+  ])(
+    "names ETH in the toast of a relay fee balance rejection only when the send suggested it: $shouldSuggestNativeToken TRD-323",
+    async ({ shouldSuggestNativeToken, isNativeTokenNamed }) => {
+      i18n.load("en", {});
+      i18n.activate("en");
+      const errorToastSpy = vi.spyOn(helperToast, "error");
+
+      renderUntilSettled(
+        {
+          txn: {
+            key: "txn",
+            taskId: "task",
+            gasPaymentTokenAddress: USDC,
+            isGmxAccount: false,
+            payAmounts: { [USDC]: 10n ** 6n },
+            getShouldSuggestNativeToken: async () => shouldSuggestNativeToken,
+            isViewed: true,
+          },
+        },
+        {
+          task: { taskId: "task", statusCode: StatusCode.Rejected, message: "ERC20: transfer amount exceeds balance" },
+        }
+      );
+      await vi.advanceTimersByTimeAsync(500);
+
+      const toastText = render(
+        <I18nProvider i18n={i18n}>
+          <MemoryRouter>{errorToastSpy.mock.calls[0][0] as ReactNode}</MemoryRouter>
+        </I18nProvider>
+      ).container.textContent;
+      expect(toastText).toContain(
+        isNativeTokenNamed
+          ? "Not enough USDC or ETH in your wallet to pay the network fee"
+          : "Insufficient USDC in your Wallet"
+      );
     }
   );
 

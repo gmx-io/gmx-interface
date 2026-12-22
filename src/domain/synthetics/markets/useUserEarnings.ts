@@ -92,10 +92,10 @@ export const useUserEarnings = (chainId: ContractsChainId, srcChainId: SourceCha
       const apy = marketsTokensApyData[marketAddress];
       const token = marketTokensData[marketAddress];
       const balance = multichainMarketTokensBalances[marketAddress]?.totalBalance ?? token?.balance;
+      // a market whose price request failed has no token data
+      const price = token?.prices.maxPrice;
 
-      if (apy === undefined || balance === undefined || balance === 0n) return;
-
-      const price = token.prices.maxPrice;
+      if (apy === undefined || balance === undefined || balance === 0n || price === undefined) return;
       const marketExpected365d = bigMath.mulDiv(apy * balance, price, expandDecimals(1, GMX_DECIMALS + USD_DECIMALS));
 
       result.allMarkets.expected365d = result.allMarkets.expected365d + marketExpected365d;

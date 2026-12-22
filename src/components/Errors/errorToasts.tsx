@@ -67,6 +67,7 @@ export type AdditionalErrorParams = {
 export type ExpressTxnErrorContext = {
   gasPaymentTokenAddress: string;
   isGmxAccount: boolean;
+  shouldSuggestNativeToken?: boolean;
   /** Every token the transaction pulls from the paying balance, the gas payment token included */
   payTokenAddresses?: string[];
   possiblyInsufficientTokenAddresses?: string[];
@@ -76,6 +77,22 @@ export type InsufficientBalanceToastBanner =
   | { kind: "fee"; validationBannerErrorName: ValidationBannerErrorName; gasPaymentTokenAddress: string }
   | { kind: "payToken"; isGmxAccount: boolean; tokenAddress: string }
   | { kind: "unknown"; isGmxAccount: boolean; gasPaymentTokenAddress: string; payTokenAddresses: string[] };
+
+function getFeeToastBannerErrorName({
+  isGmxAccount,
+  shouldSuggestNativeToken,
+}: {
+  isGmxAccount: boolean;
+  shouldSuggestNativeToken: boolean;
+}): ValidationBannerErrorName {
+  if (isGmxAccount) {
+    return ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance;
+  }
+
+  return shouldSuggestNativeToken
+    ? ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance
+    : ValidationBannerErrorName.insufficientWalletGasTokenBalance;
+}
 
 export function getInsufficientBalanceToastBanner({
   chainId,
@@ -97,13 +114,11 @@ export function getInsufficientBalanceToastBanner({
     return undefined;
   }
 
-  const { gasPaymentTokenAddress, isGmxAccount } = expressTxn;
+  const { gasPaymentTokenAddress, isGmxAccount, shouldSuggestNativeToken = false } = expressTxn;
 
   const feeBanner: InsufficientBalanceToastBanner = {
     kind: "fee",
-    validationBannerErrorName: isGmxAccount
-      ? ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance
-      : ValidationBannerErrorName.insufficientWalletGasTokenBalance,
+    validationBannerErrorName: getFeeToastBannerErrorName({ isGmxAccount, shouldSuggestNativeToken }),
     gasPaymentTokenAddress,
   };
 
