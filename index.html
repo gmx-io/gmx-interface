@@ -141,12 +141,8 @@
         window.__uiFlagsPrefetch = {};
         var isSolanaSelected = false;
         try {
-          // Skip the EVM ui-flags prefetch when Solana is selected (SELECTED_SOLANA_NETWORK) and the solanaNetwork AB flag is on
-          var flags = JSON.parse(localStorage.getItem("ab-flags") || "{}");
-          isSolanaSelected =
-            localStorage.getItem("SELECTED_SOLANA_NETWORK") === "true" &&
-            flags.solanaNetwork &&
-            flags.solanaNetwork.enabled === true;
+          // Solana is enabled for everyone, including before ab.ts updates older flag values.
+          isSolanaSelected = localStorage.getItem("SELECTED_SOLANA_NETWORK") === "true";
         } catch (e) {}
         (isSolanaSelected
           ? []
