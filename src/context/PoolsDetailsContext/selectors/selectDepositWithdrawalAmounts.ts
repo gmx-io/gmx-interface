@@ -6,6 +6,7 @@ import {
   selectPoolsDetailsFlags,
   selectPoolsDetailsFocusedInput,
   selectPoolsDetailsGlvInfo,
+  selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsIsMarketTokenDeposit,
   selectPoolsDetailsIsTransitRoute,
   selectPoolsDetailsLongTokenAddress,
@@ -50,7 +51,7 @@ export const selectPoolsDetailsSourceChainBridgedToken = createSelector((q): Tok
   const glvInfo = q(selectPoolsDetailsGlvInfo);
 
   if (isWithdrawal) {
-    return glvInfo ? glvInfo.glvToken : q(selectPoolsDetailsMarketTokenData);
+    return glvInfo ? q(selectPoolsDetailsGlvTokenData) : q(selectPoolsDetailsMarketTokenData);
   }
 
   if (isDeposit && glvInfo && q(selectPoolsDetailsIsMarketTokenDeposit)) {
@@ -106,7 +107,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
 
   const { isDeposit, isWithdrawal } = q(selectPoolsDetailsFlags);
   const glvInfo = q(selectPoolsDetailsGlvInfo);
-  const glvToken = glvInfo?.glvToken;
+  const glvToken = q(selectPoolsDetailsGlvTokenData);
   const marketInfo = q(selectPoolsDetailsMarketInfo);
   const marketTokensData = q(selectPoolsDetailsMarketTokensData);
   const marketToken = q(selectPoolsDetailsMarketTokenData);
@@ -136,7 +137,7 @@ export const selectDepositWithdrawalAmounts = createSelector((q): DepositAmounts
   const bridgedToken = q(selectPoolsDetailsSourceChainBridgedToken);
   const isBridgedAmountTyped = q(selectPoolsDetailsIsBridgedAmountTyped);
 
-  if (!marketInfo || !marketToken || !marketTokensData) {
+  if (!marketInfo || !marketToken || !marketTokensData || (glvInfo && !glvToken)) {
     return undefined;
   }
 

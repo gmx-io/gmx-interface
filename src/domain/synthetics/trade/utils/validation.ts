@@ -18,6 +18,7 @@ import {
 } from "config/factors";
 import { getMappedTokenId } from "config/multichain";
 import { isDepositDisabledMarket, isShiftIntoDisabledMarket } from "config/static/markets";
+import { getCanWalletPayClassic } from "domain/synthetics/express/feeBalance";
 import { ExpressTxnParams } from "domain/synthetics/express/types";
 import {
   GMX_ACCOUNT_NETWORK_FEE_SOURCE,
@@ -59,7 +60,6 @@ import {
   formatUsd,
   roundWithDecimals,
 } from "lib/numbers";
-import { getByKey } from "lib/objects";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
 import { getNativeToken, getWrappedToken } from "sdk/configs/tokens";
 import { MAX_TWAP_NUMBER_OF_PARTS, MIN_TWAP_NUMBER_OF_PARTS } from "sdk/configs/twap";
@@ -79,6 +79,7 @@ import {
   WithdrawalAmounts,
 } from "sdk/utils/trade/types";
 
+import { getIsLimitIncreasePriceInvalid } from "./common";
 import { getIsPositionLiquidatableAtPrice } from "./warnings";
 import { getWithdrawalPnlFactorExceeded, getWithdrawalPoolDecreaseAmounts } from "./withdrawal";
 import { getMaxUsdBuyableAmountInMarketWithGm, getSellableInfoGlvInMarket, isGlvInfo } from "../../markets/glv";
@@ -99,6 +100,7 @@ export enum ValidationBannerErrorName {
   insufficientNativeTokenBalance = "insufficientNativeTokenBalance",
   insufficientNativeTokenForApproval = "insufficientNativeTokenForApproval",
   insufficientWalletGasTokenBalance = "insufficientWalletGasTokenBalance",
+  insufficientWalletGasAndNativeTokenBalance = "insufficientWalletGasAndNativeTokenBalance",
   insufficientGmxAccountCurrentGasTokenBalance = "insufficientGmxAccountCurrentGasTokenBalance",
   insufficientGmxAccountWntBalance = "insufficientGmxAccountWntBalance",
   insufficientSourceChainNativeTokenBalance = "insufficientSourceChainNativeTokenBalance",
@@ -122,6 +124,48 @@ export function getInsufficientFeeButtonMessage({
       return t`Insufficient ${tokenSymbol} on ${chainName}`;
     }
   }
+}
+
+function getInsufficientWalletGasAndNativeTokenButtonMessage({
+  chainId,
+  gasTokenSymbol,
+}: {
+  chainId: number;
+  gasTokenSymbol: string;
+}): string {
+  const nativeTokenSymbol = getNativeToken(chainId).symbol;
+  return t`Insufficient ${gasTokenSymbol} or ${nativeTokenSymbol} in wallet`;
+}
+
+export function getInsufficientNetworkFeeError({
+  chainId,
+  tokenSymbol,
+  isGmxAccount,
+  canFallBackToClassic,
+}: {
+  chainId: number;
+  tokenSymbol: string;
+  isGmxAccount: boolean;
+  canFallBackToClassic: boolean;
+}): { buttonErrorMessage: string; bannerErrorName: ValidationBannerErrorName } {
+  if (isGmxAccount) {
+    return {
+      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: GMX_ACCOUNT_NETWORK_FEE_SOURCE }),
+      bannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
+    };
+  }
+
+  if (!canFallBackToClassic) {
+    return {
+      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: WALLET_NETWORK_FEE_SOURCE }),
+      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
+    };
+  }
+
+  return {
+    buttonErrorMessage: getInsufficientWalletGasAndNativeTokenButtonMessage({ chainId, gasTokenSymbol: tokenSymbol }),
+    bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
+  };
 }
 
 export type ValidationResult =
@@ -168,36 +212,21 @@ export function getExpressError(p: {
     return {};
   }
 
-  const tokenSymbol = expressParams.gasPaymentParams.gasPaymentToken.symbol;
-
-  const isMultichainExpressError =
-    expressParams.gasPaymentValidations.isOutGasTokenBalance && expressParams.isGmxAccount;
-
-  if (isMultichainExpressError) {
-    return {
-      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: GMX_ACCOUNT_NETWORK_FEE_SOURCE }),
-      bannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
-    };
-  }
-
-  const nativeToken = getByKey(tokensData, zeroAddress);
-
-  const isInsufficientNativeTokenBalance =
-    nativeToken?.walletBalance === undefined ||
-    nativeToken.walletBalance < expressParams.gasPaymentParams.totalRelayerFeeTokenAmount;
-
-  const isNativeExpressError =
+  const { isGmxAccount } = expressParams;
+  const isNetworkFeeError =
     expressParams.gasPaymentValidations.isOutGasTokenBalance &&
-    (isInsufficientNativeTokenBalance || !canFallBackToClassic);
+    (isGmxAccount || !canFallBackToClassic || !getCanWalletPayClassic({ expressParams, tokensData }));
 
-  if (isNativeExpressError) {
-    return {
-      buttonErrorMessage: getInsufficientFeeButtonMessage({ tokenSymbol, feeSource: WALLET_NETWORK_FEE_SOURCE }),
-      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
-    };
+  if (!isNetworkFeeError) {
+    return {};
   }
 
-  return {};
+  return getInsufficientNetworkFeeError({
+    chainId: expressParams.chainId,
+    tokenSymbol: expressParams.gasPaymentParams.gasPaymentToken.symbol,
+    isGmxAccount,
+    canFallBackToClassic,
+  });
 }
 
 export function getSwapError(p: {
@@ -410,6 +439,15 @@ export function getIncreaseError(p: {
 
   if (!targetCollateralToken) {
     return { buttonErrorMessage: t`Select a collateral` };
+  }
+
+  // Solana quotes are unavailable for invalid limits; explain the price before checking quote-dependent amounts.
+  if (
+    marketInfo.tradeMath === "gmsol" &&
+    isLimit &&
+    getIsLimitIncreasePriceInvalid({ isLong, triggerPrice, markPrice })
+  ) {
+    return { buttonErrorMessage: isLong ? t`Set limit price below mark price` : t`Set limit price above mark price` };
   }
 
   if (
@@ -1111,7 +1149,7 @@ export function getGmSwapError(p: {
     swapFeeReceiverFactor,
   } = p;
 
-  if (!marketInfo || !marketToken) {
+  if (!marketInfo || !marketToken || (glvInfo && !glvToken)) {
     return { buttonErrorMessage: t`Loading...` };
   }
 

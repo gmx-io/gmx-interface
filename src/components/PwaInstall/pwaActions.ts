@@ -54,16 +54,9 @@ export function closeNotificationsOnCard() {
   setPwaState({ isNotificationsOnCardVisible: false, isNudgeDoneThisSession: true });
 }
 
-/**
- * The tap on "Turn on notifications" is what lets the browser show its permission prompt (Safari allows it only after a
- * tap). Placeholder for the build task, which connects it to the Notifications tab (useNotificationsContext):
- * - call turnOn(): the browser's prompt, then a wallet signature at the 10-device limit;
- * - status "on": show "Notifications are on";
- * - refused prompt ("blocked"): set notifications to "blocked", and the offer never returns;
- * - "turnOnFailed" or "limitReached": open Settings on the Notifications tab, where those states and "Try again" live.
- */
-export function turnOnNotifications() {
-  setPwaState({ notifications: "on", isNotificationsOnCardVisible: true, isNudgeDoneThisSession: true });
+/** The offer's turn-on runs in the Notifications tab's state; PwaLayer shows its result. */
+export function startOfferTurnOn() {
+  setPwaState({ offerTurnOn: "requested", isNudgeDoneThisSession: true });
 }
 
 export function closeWelcomeCard() {
@@ -75,13 +68,11 @@ export function recordCompletedTrade() {
   setPwaState({ hasCompletedTrade: true });
 }
 
-/**
- * Moment for the notifications offer: a position opened on Arbitrum. The offer appears from the 5th one.
- * The build task calls this when a position opens and takes the count from the connected account's history.
- */
-export function recordArbitrumPositionOpened() {
-  setPwaState((prev) => ({
-    hasOpenArbitrumPosition: true,
-    arbitrumPositionsOpened: prev.arbitrumPositionsOpened + 1,
-  }));
+/** Moment for the notifications offer: a position opened on Arbitrum. The offer appears from the 5th one. */
+export function recordArbitrumPositionOpened({ account, orderKey }: { account: string; orderKey: string }) {
+  setPwaState((prev) =>
+    prev.arbitrumPositionsOpenedThisSession.some((opening) => opening.orderKey === orderKey)
+      ? {}
+      : { arbitrumPositionsOpenedThisSession: [...prev.arbitrumPositionsOpenedThisSession, { account, orderKey }] }
+  );
 }

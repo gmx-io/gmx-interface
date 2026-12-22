@@ -71,6 +71,7 @@ import { selectTradeboxDraftError } from "context/SyntheticsStateContext/selecto
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { ExpressTxnParams } from "domain/synthetics/express";
+import { getIsFeeInPayToken } from "domain/synthetics/express/gasPaymentTokenFallback";
 import { findNextGasPaymentToken } from "domain/synthetics/express/useSwitchGasPaymentTokenIfRequired";
 import {
   getExpressTokenPermitBlockReason,
@@ -448,13 +449,12 @@ export function useTradeboxButtonState({
   const externalSwapBlockReason = useSelector(selectExternalSwapBlockReason);
 
   // follows the estimate rather than the resolved token, which runs ahead of it while a new estimate loads
-  const isFeeInPayToken =
-    !isFromTokenGmxAccount &&
-    (isSwap || isIncrease) &&
-    expressParams !== undefined &&
-    gasPaymentToken !== undefined &&
-    expressParams.gasPaymentParams.gasPaymentTokenAddress !== gasPaymentToken.address &&
-    expressParams.gasPaymentParams.gasPaymentTokenAddress === fromToken?.address;
+  const isFeeInPayToken = getIsFeeInPayToken({
+    expressParams,
+    gasPaymentTokenAddress: gasPaymentToken?.address,
+    payTokenAddress: isSwap || isIncrease ? fromToken?.address : undefined,
+    isGmxAccount: isFromTokenGmxAccount,
+  });
 
   const { _ } = useLingui();
   const { buttonErrorText, tooltipContent, bannerErrorContent } = useMemo((): {

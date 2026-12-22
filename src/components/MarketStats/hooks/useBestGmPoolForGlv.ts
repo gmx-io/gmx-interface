@@ -25,7 +25,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { getAvailableUsdLiquidityForCollateral } from "domain/synthetics/markets";
-import { isGlvInfo } from "domain/synthetics/markets/glv";
+import { getPricedGlvToken, isGlvInfo } from "domain/synthetics/markets/glv";
 import { TokenData, TokensData } from "domain/synthetics/tokens";
 import { getDepositAmounts } from "domain/synthetics/trade/utils/deposit";
 import { getGmSwapError } from "domain/synthetics/trade/utils/validation";
@@ -82,7 +82,9 @@ export const useBestGmPoolAddressForGlv = ({
   const marketsInfoData = useSelector(selectMarketsInfoData);
 
   const markets = useMemo(() => {
-    if (!isEligible || !glvInfo) {
+    const glvToken = getPricedGlvToken(glvInfo);
+
+    if (!isEligible || !glvInfo || !glvToken) {
       return [];
     }
 
@@ -119,7 +121,7 @@ export const useBestGmPoolAddressForGlv = ({
           uiFeeFactor,
           strategy: "byMarketToken",
           glvInfo,
-          glvToken: glvInfo.glvToken,
+          glvToken,
           glvTokenAmount: glvTokenAmount ?? 0n,
           createFindSwapPath: withdrawalCreateFindSwapPath,
           chainId,
@@ -148,7 +150,7 @@ export const useBestGmPoolAddressForGlv = ({
           strategy: focusedInput === "market" ? "byMarketToken" : "byCollaterals",
           isMarketTokenDeposit: false,
           glvInfo,
-          glvToken: glvInfo.glvToken,
+          glvToken,
         });
 
       const longTokenLiquidityUsd = getAvailableUsdLiquidityForCollateral(marketInfo, true);
@@ -168,7 +170,7 @@ export const useBestGmPoolAddressForGlv = ({
           payShortToken: marketInfo.shortToken,
           marketTokenAmount,
           glvTokenAmount: isDeposit ? poolAmounts.glvTokenAmount : glvTokenAmount ?? 0n,
-          glvToken: glvInfo.glvToken,
+          glvToken,
           glvTokenUsd: poolAmounts.glvTokenUsd,
           marketTokenUsd: poolAmounts.marketTokenUsd,
           longTokenAmount: poolAmounts.longTokenAmount,

@@ -53,4 +53,17 @@ describe("filterSolanaSwapTokens", () => {
       "USDT",
     ]);
   });
+
+  it("keeps only SOL/WSOL when Solana swapRouting graph is empty (no route-less tokens offered during refresh) TRD-110", () => {
+    const emptyRouting: SwapRouting = {
+      wrappedNativeTokenAddress: wsol.address,
+      tokenSwapPaths: {},
+      graph: {},
+    };
+
+    expect(filterSolanaSwapTokens([sol, wsol, usdc, usdt], emptyRouting).map((t) => t.symbol)).toEqual([
+      "SOL",
+      "WSOL",
+    ]);
+  });
 });

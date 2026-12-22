@@ -23,7 +23,7 @@ import {
 import { createSelector } from "context/SyntheticsStateContext/utils";
 import { getAreBothCollateralsCrossChain } from "domain/multichain/areBothCollateralsCrossChain";
 import { getIsPoolClosed, getMintableMarketTokens, isMarketInfo } from "domain/synthetics/markets";
-import { isGlvInfo } from "domain/synthetics/markets/glv";
+import { getPricedGlvToken, isGlvInfo } from "domain/synthetics/markets/glv";
 import { Mode, Operation } from "domain/synthetics/markets/types";
 import { getHasNoOnChainBalance } from "domain/synthetics/tokens";
 import { getDirectDepositAccess, getIsDirectDepositBlocked } from "domain/synthetics/whitelists/utils";
@@ -314,13 +314,12 @@ export const selectPoolsDetailsMarketTokenData = createSelector((q) => {
 
 export const selectPoolsDetailsGlvTokenData = createSelector((q) => {
   const glvInfo = q(selectPoolsDetailsGlvInfo);
-  return glvInfo?.glvToken;
+  return getPricedGlvToken(glvInfo);
 });
 
 export const selectPoolsDetailsMarketOrGlvTokenData = createSelector((q) => {
-  const glvTokenData = q(selectPoolsDetailsGlvTokenData);
-  if (glvTokenData) {
-    return glvTokenData;
+  if (q(selectPoolsDetailsGlvInfo)) {
+    return q(selectPoolsDetailsGlvTokenData);
   }
 
   return q(selectPoolsDetailsMarketTokenData);

@@ -14,7 +14,6 @@ import { _debugMulticall, type MulticallDebugState } from "lib/multicall/_debug"
 import { getCurrentRpcUrls, getRpcTrackerByChainId } from "lib/rpc/useRpcUrls";
 import { usePrevious } from "lib/usePrevious";
 
-import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import Card from "components/Card/Card";
 import { Table, TableTd, TableTh, TableTheadTr, TableTr } from "components/Table/Table";
 
@@ -295,7 +294,7 @@ export default function RpcDebug() {
   if (trackerError) throw trackerError;
 
   return (
-    <AppPageLayout title="RPC Debug">
+    <>
       <div className="default-container">
         <Card title={t`RPC debug`}>
           <div className="App-card-content">
@@ -334,7 +333,7 @@ export default function RpcDebug() {
           </div>
         </Card>
       </div>
-    </AppPageLayout>
+    </>
   );
 }
 

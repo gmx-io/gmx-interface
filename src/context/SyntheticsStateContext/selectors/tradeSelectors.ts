@@ -13,7 +13,7 @@ import {
   getNextPositionValuesForIncreaseTrade,
   getTriggerDecreaseOrderType,
 } from "domain/synthetics/trade";
-import { getAvailableTradeQuote } from "domain/synthetics/trade/utils/common";
+import { getAvailableTradeQuote, getIsLimitIncreasePriceInvalid } from "domain/synthetics/trade/utils/common";
 import { getIsPositionLiquidatedBeforeTrigger } from "domain/synthetics/trade/utils/warnings";
 import { EMPTY_ARRAY, EMPTY_OBJECT, getByKey } from "lib/objects";
 import { getMarketsByChainId } from "sdk/configs/markets";
@@ -322,6 +322,19 @@ export const makeSelectIncreasePositionAmounts = ({
       !initialCollateralToken ||
       !collateralToken ||
       !marketInfo
+    ) {
+      return undefined;
+    }
+
+    // An invalid Solana limit must not turn a trigger-priced route failure into a zero-size input backfill.
+    if (
+      marketInfo.tradeMath === "gmsol" &&
+      tradeMode === TradeMode.Limit &&
+      getIsLimitIncreasePriceInvalid({
+        isLong: tradeFlags.isLong,
+        triggerPrice,
+        markPrice: getMarkPrice({ prices: indexToken.prices, isIncrease: true, isLong: tradeFlags.isLong }),
+      })
     ) {
       return undefined;
     }

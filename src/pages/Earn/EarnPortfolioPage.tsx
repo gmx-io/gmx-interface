@@ -61,7 +61,8 @@ export default function EarnPortfolioPage() {
       const balanceUsd = getByKey(multichainMarketTokensBalances, tokenAddress)?.totalBalanceUsd;
 
       const filteredBalanceUsd = getPlatformTokenBalanceAfterThreshold(balanceUsd);
-      return filteredBalanceUsd !== 0n && balance !== undefined && balance > 0n;
+      const isValueUnavailable = isGlvInfo(info) && !info.glvToken.prices;
+      return (isValueUnavailable || filteredBalanceUsd !== 0n) && balance !== undefined && balance > 0n;
     });
   }, [marketTokensData, marketsInfoData, multichainMarketTokensBalances]);
 

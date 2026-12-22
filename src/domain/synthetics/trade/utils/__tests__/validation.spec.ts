@@ -2,7 +2,7 @@
 import { zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 
-import { ARBITRUM, SOURCE_BASE_MAINNET } from "config/chains";
+import { ARBITRUM, AVALANCHE, SOURCE_BASE_MAINNET } from "config/chains";
 import { selectTradeboxReusableWrappedTokenBalance } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { ExpressTxnParams } from "domain/synthetics/express";
@@ -146,6 +146,30 @@ const baseIncreaseParams = {
   resultingPositionMarginState: undefined,
   isResultingPositionCheckBlocking: false,
 };
+
+it("explains invalid Solana limit prices before unavailable quote amounts TRD-383", () => {
+  for (const tradeMath of ["gmsol", undefined] as const) {
+    for (const isLong of [true, false]) {
+      const result = getIncreaseError({
+        ...baseIncreaseParams,
+        marketInfo: { ...marketInfo, tradeMath },
+        isLimit: true,
+        isLong,
+        triggerPrice: expandDecimals(isLong ? 60000 : 40000, 30),
+        initialCollateralUsd: undefined,
+        sizeDeltaUsd: undefined,
+        fees: undefined,
+      });
+      expect(result.buttonErrorMessage).toBe(
+        tradeMath === "gmsol"
+          ? isLong
+            ? "Set limit price below mark price"
+            : "Set limit price above mark price"
+          : "Enter an amount"
+      );
+    }
+  }
+});
 
 it("uses reusable WSOL for atomic collateral validation and Max while reserving fees from native SOL", async () => {
   const {
@@ -831,9 +855,9 @@ describe("getInsufficientFeeButtonMessage", () => {
 });
 
 describe("getExpressError", () => {
-  const makeExpressParams = (overrides: { isGmxAccount: boolean; isOutGasTokenBalance: boolean }) =>
+  const makeExpressParams = (overrides: { isGmxAccount: boolean; isOutGasTokenBalance: boolean; chainId?: number }) =>
     ({
-      chainId: ARBITRUM,
+      chainId: overrides.chainId ?? ARBITRUM,
       isGmxAccount: overrides.isGmxAccount,
       gasPaymentValidations: {
         isGasPaymentTokenBalanceLoaded: true,
@@ -846,6 +870,8 @@ describe("getExpressError", () => {
         gasPaymentToken: tokensData.USDC,
         totalRelayerFeeTokenAmount: expandDecimals(1, 18),
       },
+      // on Arbitrum a Classic execution fee also pays the priority allowance that Express leaves out
+      classicExecutionFeeAmount: expandDecimals(11, 17),
     }) as unknown as ExpressTxnParams;
 
   const withNativeWalletBalance = (walletBalance: bigint) => ({
@@ -857,11 +883,11 @@ describe("getExpressError", () => {
     expect(getExpressError({ expressParams: undefined, tokensData })).toEqual({});
   });
 
-  it("names the gas token and the GMX Account when its balance is insufficient", () => {
+  it("names the gas token and the GMX Account when its balance is insufficient, even with ETH in the wallet", () => {
     expect(
       getExpressError({
         expressParams: makeExpressParams({ isGmxAccount: true, isOutGasTokenBalance: true }),
-        tokensData,
+        tokensData: withNativeWalletBalance(expandDecimals(10, 18)),
       })
     ).toEqual({
       buttonErrorMessage: "Insufficient USDC in GMX Account",
@@ -869,7 +895,7 @@ describe("getExpressError", () => {
     });
   });
 
-  it("names the gas token and the wallet when the wallet lacks both the gas token and native token", () => {
+  it("names the gas token, the native token and the wallet when the wallet lacks both", () => {
     const walletTokensData = withNativeWalletBalance(expandDecimals(1, 17));
 
     expect(
@@ -878,10 +904,85 @@ describe("getExpressError", () => {
         tokensData: walletTokensData,
       })
     ).toEqual({
-      buttonErrorMessage: "Insufficient USDC in wallet",
-      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasTokenBalance,
+      buttonErrorMessage: "Insufficient USDC or ETH in wallet",
+      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
     });
   });
+
+  it("names the chain's native token TRD-323", () => {
+    expect(
+      getExpressError({
+        expressParams: makeExpressParams({ isGmxAccount: false, isOutGasTokenBalance: true, chainId: AVALANCHE }),
+        tokensData: withNativeWalletBalance(0n),
+      }).buttonErrorMessage
+    ).toBe("Insufficient USDC or AVAX in wallet");
+  });
+
+  it("names the gas token and the native token when the native token covers the Express fee but not the Classic execution fee TRD-323", () => {
+    const walletTokensData = withNativeWalletBalance(expandDecimals(11, 17) - 1n);
+
+    expect(
+      getExpressError({
+        expressParams: makeExpressParams({ isGmxAccount: false, isOutGasTokenBalance: true }),
+        tokensData: walletTokensData,
+      })
+    ).toEqual({
+      buttonErrorMessage: "Insufficient USDC or ETH in wallet",
+      bannerErrorName: ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance,
+    });
+  });
+
+  it.each([
+    {
+      case: "1 wei short of the Classic execution fee and gas",
+      classicExecutionFeeAmount: expandDecimals(11, 17),
+      classicTxnCost: { gasCost: expandDecimals(1, 17) },
+      walletEth: expandDecimals(12, 17) - 1n,
+      isBlocked: true,
+    },
+    {
+      case: "covering the Classic execution fee and gas",
+      classicExecutionFeeAmount: expandDecimals(11, 17),
+      classicTxnCost: { gasCost: expandDecimals(1, 17) },
+      walletEth: expandDecimals(12, 17),
+      isBlocked: false,
+    },
+    {
+      case: "below the Express fee, covering the Classic execution fee and gas",
+      classicExecutionFeeAmount: expandDecimals(5, 17),
+      classicTxnCost: { gasCost: expandDecimals(1, 17) },
+      walletEth: expandDecimals(6, 17),
+      isBlocked: false,
+    },
+    {
+      case: "below the Express fee, without a Classic gas estimate",
+      classicExecutionFeeAmount: expandDecimals(5, 17),
+      classicTxnCost: undefined,
+      walletEth: expandDecimals(6, 17),
+      isBlocked: true,
+    },
+    {
+      case: "the node refused the Classic gas estimate for funds",
+      classicExecutionFeeAmount: expandDecimals(5, 17),
+      classicTxnCost: { isInsufficientFunds: true as const },
+      walletEth: expandDecimals(10, 18),
+      isBlocked: true,
+    },
+  ])(
+    "blocks the wallet by what a Classic send needs: native token $case TRD-323",
+    ({ classicExecutionFeeAmount, classicTxnCost, walletEth, isBlocked }) => {
+      const { bannerErrorName } = getExpressError({
+        expressParams: {
+          ...makeExpressParams({ isGmxAccount: false, isOutGasTokenBalance: true }),
+          classicExecutionFeeAmount,
+          classicTxnCost,
+        },
+        tokensData: withNativeWalletBalance(walletEth),
+      });
+
+      expect(bannerErrorName === ValidationBannerErrorName.insufficientWalletGasAndNativeTokenBalance).toBe(isBlocked);
+    }
+  );
 
   it("returns no error for the wallet when the native token covers the fee", () => {
     const walletTokensData = withNativeWalletBalance(expandDecimals(10, 18));
