@@ -4,12 +4,14 @@ import type { OrderStatusTitleData } from "domain/synthetics/orders/getOrderStat
 import type { OrderBatchEntryRef, OrderTxnTarget } from "domain/synthetics/orders/orderBatch";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 import { TxnEventBuilder, type TransactionWaiterResult, type TxnCallback } from "lib/transactions/types";
+import type { OrderType } from "sdk/utils/orders/types";
 
 import {
   getIsGmsolOrderSubmitting,
   type GmsolOrderSubmission,
   type GmsolSubmissionRequest,
 } from "./GmsolOrderSubmitter";
+import { GMSOL_ORDER_TYPES } from "./orderKinds";
 import {
   getPendingGmsolSubmission,
   type GmsolSubmissionOrigin,
@@ -207,7 +209,7 @@ type CheckParams = Pick<SubmitParams, "acquire" | "callback" | "onCallbackError"
     | { automatic: true }
     | (Pick<SubmitParams, "origin" | "target" | "legacyTrackExecution"> & {
         automatic?: false;
-        onPartialConfirm?: (confirmedEntries: OrderBatchEntryRef[]) => void;
+        onPartialConfirm?: (confirmedOrderTypes: OrderType[]) => void;
       })
   );
 
@@ -237,7 +239,9 @@ export async function checkGmsolOrderTxn(params: CheckParams): Promise<boolean> 
     if (params.automatic) return true;
     if (!ownsConfirmedRecord(confirmed, params)) return false;
     if (confirmed.batchRemainder && confirmed.batchRemainder.unsentCount > 0) {
-      params.onPartialConfirm?.(confirmed.batchRemainder.confirmedEntries ?? []);
+      params.onPartialConfirm?.(
+        (confirmed.batchRemainder.confirmedOrderKinds ?? []).map((kind) => GMSOL_ORDER_TYPES[kind])
+      );
       return false;
     }
     return true;
@@ -395,7 +399,6 @@ export async function sendGmsolOrderTxn(
               options: {
                 origin,
                 target,
-                entries: step.entries,
                 onBroadcastStart: ensureSubmitted,
                 onProgress,
               },

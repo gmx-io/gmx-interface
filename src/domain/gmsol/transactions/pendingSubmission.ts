@@ -3,7 +3,6 @@ import { signature as solanaSignature } from "@solana/kit";
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY } from "config/localStorage";
-import type { OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
 import { getSolanaRpc } from "lib/solana/rpc";
 import {
   fetchSolanaSignatureStatus,
@@ -14,7 +13,7 @@ import { fetchSolanaTransactionLogs } from "lib/solana/transactionFailure";
 import { Storage } from "lib/storage/Storage";
 
 import { GmsolPendingSubmissionError } from "./errors";
-import type { GmsolCreateOrder } from "./types";
+import type { GmsolCreateOrder, GmsolPositionOrderKind } from "./types";
 
 // The order flow that sent a submission: a status check closes a modal only for a submission of its own origin.
 export type GmsolSubmissionOrigin = "tradebox" | "close" | "editCollateral" | "triggers" | "update" | "cancel";
@@ -23,8 +22,11 @@ export type GmsolSubmissionTarget = { positionKey: string | undefined; orderKey:
 
 export type PendingGmsolBatchRemainder = {
   unsentCount: number;
+  // Of unsentCount, the cancellations: their orders stay open.
+  unsentCancelCount?: number;
   unsentOrderKinds?: GmsolCreateOrder["kind"][];
-  confirmedEntries?: OrderBatchEntryRef[];
+  // Kinds this transaction creates or updates. Batch entry indexes would point into a form that may have changed.
+  confirmedOrderKinds?: GmsolPositionOrderKind[];
 };
 
 // Older records have neither key; keep their original wire shape and origin.

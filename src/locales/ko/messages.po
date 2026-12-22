@@ -8658,6 +8658,10 @@ msgstr "유동성 풀 내(LP 풀)"
 msgid "Your savings (at 25%)"
 msgstr "예상 절감액 (25% 기준)"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not created. Submit it separately if still needed."
+msgstr "익절매 주문이 생성되지 않았습니다. 필요한 경우 별도로 제출하십시오."
+
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 msgid "Buy GMX on GMX swap"
 msgstr "GMX 스왑에서 GMX 구매"
@@ -9005,6 +9009,10 @@ msgstr "노련한 프로처럼 거래해요"
 msgid "No open orders"
 msgstr "열려 있는 주문이 없습니다"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation was not sent; that order is still open.} other {# signed cancellations were not sent; those orders are still open.}}"
+msgstr "{cancelCount, plural, other {서명된 취소 요청 #건이 전송되지 않았습니다. 해당 주문은 여전히 유효합니다.}}"
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Full history unavailable for this position"
 msgstr "이 포지션의 전체 내역을 확인할 수 없습니다"
@@ -9285,6 +9293,10 @@ msgstr "허용된 작업"
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Switch to a limit order"
 msgstr "지정가 주문으로 전환"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not created. Submit it separately to protect your position."
+msgstr "손절매 주문이 생성되지 않았습니다. 포지션을 보호하려면 별도로 제출하십시오."
 
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "Your discount is now active!"
@@ -10012,6 +10024,10 @@ msgstr "8시간"
 msgid "Click Install"
 msgstr "설치를 클릭하세요"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Order not sent"
+msgstr "주문 미전송"
+
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "TP price"
 msgstr "TP 가격"
@@ -10599,6 +10615,10 @@ msgstr "제휴 대시보드"
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The remaining position would exceed the maximum allowed leverage. Close a larger part, withdraw less, or add margin first. Remaining margin: {remainingCollateralUsdText}, required: {minCollateralUsdForLeverageText}"
 msgstr "남은 포지션이 최대 허용 레버리지를 초과하게 됩니다. 더 많은 부분을 종료하거나, 인출 금액을 줄이거나, 먼저 증거금을 추가하세요. 잔여 증거금: {remainingCollateralUsdText}, 필요: {minCollateralUsdForLeverageText}"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order was not sent.} other {# other signed orders were not sent.}}"
+msgstr "{count, plural, other {서명된 다른 주문 #건이 전송되지 않았습니다.}}"
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx

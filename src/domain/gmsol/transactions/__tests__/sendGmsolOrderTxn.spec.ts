@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { TxnEventName } from "lib/transactions/types";
+import { OrderType } from "sdk/utils/orders/types";
 
 import type { GmsolOrderSubmission } from "../GmsolOrderSubmitter";
 import type { PendingGmsolSubmission } from "../pendingSubmission";
@@ -290,7 +291,7 @@ it("emits batch error only for the failing step with hasUnsentBatchSteps and kee
     batchRemainder: {
       unsentCount: 1,
       unsentOrderKinds: ["StopLossDecrease"],
-      confirmedEntries: [{ list: OrderBatchEntryList.Create, index: 0 }],
+      confirmedOrderKinds: ["LimitDecrease"],
     },
   };
   state.record = partialRecord;
@@ -308,7 +309,7 @@ it("emits batch error only for the failing step with hasUnsentBatchSteps and kee
   });
 
   expect(shouldClose).toBe(false);
-  expect(onPartialConfirm).toHaveBeenCalledWith([{ list: OrderBatchEntryList.Create, index: 0 }]);
+  expect(onPartialConfirm).toHaveBeenCalledWith([OrderType.LimitDecrease]);
   const confirmedEvent = params.callback.mock.calls.find(([e]) => e.event === "Confirmed")?.[0];
   expect(confirmedEvent?.data.batchRemainder).toEqual(partialRecord.batchRemainder);
 });

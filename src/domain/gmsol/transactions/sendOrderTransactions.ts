@@ -23,7 +23,6 @@ import { GMSOL_LOOKUP_TABLE_ADDRESSES } from "config/gmsol/lookupTables";
 import { SOLANA_SYSTEM_PROGRAM_ID } from "config/gmsol/program";
 import { GMSOL_NATIVE_TOKEN, GMSOL_TOKENS } from "config/gmsol/tokens";
 import { fetchSolanaTradingEnabled } from "domain/gmsol/fetchSolanaTradingEnabled";
-import type { OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
 import type { OrderErrorContext } from "lib/errors";
 import { fetchSolanaBalances } from "lib/solana/balances";
 import { copySolanaBytes, isSameSolanaBytes } from "lib/solana/bytes";
@@ -65,7 +64,12 @@ import {
   type PendingGmsolBatchRemainder,
 } from "./pendingSubmission";
 import { GMSOL_RENT_ACCOUNT_SIZES, getGmsolSolReserve } from "./solReserve";
-import type { GmsolLookupTableAddresses, GmsolOrderAction, GmsolTransactionPlan } from "./types";
+import type {
+  GmsolLookupTableAddresses,
+  GmsolOrderAction,
+  GmsolPositionOrderKind,
+  GmsolTransactionPlan,
+} from "./types";
 import {
   decodeGmsolTransaction,
   getGmsolGroupLifetime,
@@ -965,11 +969,17 @@ export async function sendGmsolOrderTransactions({
   return { signatures, slot, refreshErrors, trackingRequests };
 }
 
+/** The order kinds an action creates or updates; a cancel or swap changes no TP/SL row. */
+function getChangedOrderKinds(action: GmsolOrderAction): GmsolPositionOrderKind[] {
+  if (action.type === "create") return action.orders.map((order) => order.kind);
+  if (action.type === "update") return [action.order.kind];
+  return [];
+}
+
 export type GmsolPlanBatchItem = {
   plan: GmsolTransactionPlan;
   origin: GmsolSubmissionOrigin | undefined;
   target?: GmsolSubmissionTarget;
-  entries?: readonly OrderBatchEntryRef[];
   onProgress?: (progress: GmsolTransactionProgress) => void;
   onBroadcastStart?: () => void;
 };
@@ -1056,11 +1066,14 @@ export async function sendGmsolOrderPlanBatch({
       const unsentOrderKinds = unsentItems.flatMap((unsent) =>
         unsent.plan.action.type === "create" ? unsent.plan.action.orders.map((order) => order.kind) : []
       );
+      const unsentCancelCount = unsentItems.filter((unsent) => unsent.plan.action.type === "cancel").length;
+      const confirmedOrderKinds = getChangedOrderKinds(plan.action);
       const batchRemainder: PendingGmsolBatchRemainder | undefined = unsentItems.length
         ? {
             unsentCount: unsentItems.length,
+            ...(unsentCancelCount ? { unsentCancelCount } : {}),
             ...(unsentOrderKinds.length ? { unsentOrderKinds } : {}),
-            ...(item.entries?.length ? { confirmedEntries: [...item.entries] } : {}),
+            ...(confirmedOrderKinds.length ? { confirmedOrderKinds } : {}),
           }
         : undefined;
       const { signature, slot, trackingRequest } = await broadcastAndConfirmAttempt({

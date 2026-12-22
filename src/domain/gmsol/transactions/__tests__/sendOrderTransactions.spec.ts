@@ -52,7 +52,6 @@ import {
 } from "domain/gmsol/transactions/sendOrderTransactions";
 import type { GmsolTransactionPlan } from "domain/gmsol/transactions/types";
 import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "domain/gmsol/transactions/validateTransaction";
-import { OrderBatchEntryList } from "domain/synthetics/orders/orderBatch";
 import { parseError } from "lib/errors";
 import { sleep } from "lib/sleep";
 import { solanaActiveSession } from "lib/solana/activeSession";
@@ -2285,13 +2284,11 @@ describe("sendOrderTransactions", () => {
         },
       });
       const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
-      const tpEntry = { list: OrderBatchEntryList.Create, index: 0 };
-      const slEntry = { list: OrderBatchEntryList.Create, index: 1 };
 
       const batchResult = await sendGmsolOrderPlanBatch({
         items: [
-          { plan: tpPlan, origin: "triggers", entries: [tpEntry] },
-          { plan: slPlan, origin: "triggers", entries: [slEntry] },
+          { plan: tpPlan, origin: "triggers" },
+          { plan: slPlan, origin: "triggers" },
         ],
         getWalletAddress: () => owner,
         signTransaction: vi.fn(signTransactionBytes),
@@ -2306,11 +2303,11 @@ describe("sendOrderTransactions", () => {
       expect(getPendingGmsolSubmission(owner)).toMatchObject({
         signature: batchResult.error?.pendingSignature,
         origin: "triggers",
-        batchRemainder: {
-          unsentCount: 1,
-          unsentOrderKinds: ["StopLossDecrease"],
-          confirmedEntries: [tpEntry],
-        },
+      });
+      expect(getPendingGmsolSubmission(owner)?.batchRemainder).toEqual({
+        unsentCount: 1,
+        unsentOrderKinds: ["StopLossDecrease"],
+        confirmedOrderKinds: ["LimitDecrease"],
       });
     });
 

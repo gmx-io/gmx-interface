@@ -205,8 +205,30 @@ export function SolanaOrderStatusNotification({
 
 function getBatchRemainderDetail(batchRemainder: SolanaOrderNotificationState["batchRemainder"]) {
   if (!batchRemainder || batchRemainder.unsentCount <= 0) return undefined;
-  const kinds = batchRemainder.unsentOrderKinds ?? [];
-  if (batchRemainder.unsentCount === 1 && kinds.length === 1) {
+  const cancelCount = batchRemainder.unsentCancelCount ?? 0;
+  const orderCount = batchRemainder.unsentCount - cancelCount;
+  const orderDetail = getUnsentOrdersDetail(orderCount, batchRemainder.unsentOrderKinds ?? []);
+  // An unsent cancellation leaves its order open, e.g. the previous TP/SL next to its confirmed replacement.
+  const cancelDetail =
+    cancelCount > 0
+      ? plural(cancelCount, {
+          one: "# signed cancellation was not sent; that order is still open.",
+          other: "# signed cancellations were not sent; those orders are still open.",
+        })
+      : undefined;
+  if (orderDetail && cancelDetail) {
+    return (
+      <>
+        {orderDetail} {cancelDetail}
+      </>
+    );
+  }
+  return orderDetail ?? cancelDetail;
+}
+
+function getUnsentOrdersDetail(count: number, kinds: readonly string[]) {
+  if (count <= 0) return undefined;
+  if (count === 1 && kinds.length === 1) {
     if (kinds[0] === "StopLossDecrease") {
       return <Trans>Stop-Loss order was not created. Submit it separately to protect your position.</Trans>;
     }
@@ -214,7 +236,7 @@ function getBatchRemainderDetail(batchRemainder: SolanaOrderNotificationState["b
       return <Trans>Take-Profit order was not created. Submit it separately if still needed.</Trans>;
     }
   }
-  return plural(batchRemainder.unsentCount, {
+  return plural(count, {
     one: "# other signed order was not sent.",
     other: "# other signed orders were not sent.",
   });

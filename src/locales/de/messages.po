@@ -8658,6 +8658,10 @@ msgstr "In Liquiditätspools (LP-Pools)"
 msgid "Your savings (at 25%)"
 msgstr "Ihre Ersparnis (bei 25%)"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not created. Submit it separately if still needed."
+msgstr "Take-Profit-Order wurde nicht erstellt. Reichen Sie sie bei Bedarf separat ein."
+
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 msgid "Buy GMX on GMX swap"
 msgstr "GMX über GMX Swap kaufen"
@@ -9005,6 +9009,10 @@ msgstr "Du tradest wie ein erfahrener Profi"
 msgid "No open orders"
 msgstr "Keine offenen Orders"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation was not sent; that order is still open.} other {# signed cancellations were not sent; those orders are still open.}}"
+msgstr "{cancelCount, plural, one {# signierte Stornierung wurde nicht gesendet; diese Order ist weiterhin offen.} other {# signierte Stornierungen wurden nicht gesendet; diese Orders sind weiterhin offen.}}"
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Full history unavailable for this position"
 msgstr "Vollständiger Verlauf für diese Position nicht verfügbar"
@@ -9285,6 +9293,10 @@ msgstr "Erlaubte Aktionen"
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Switch to a limit order"
 msgstr "Zu einer Limit-Order wechseln"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not created. Submit it separately to protect your position."
+msgstr "Stop-Loss-Order wurde nicht erstellt. Reichen Sie sie separat ein, um Ihre Position abzusichern."
 
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "Your discount is now active!"
@@ -10012,6 +10024,10 @@ msgstr "8h"
 msgid "Click Install"
 msgstr "Klicken Sie auf Installieren"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Order not sent"
+msgstr "Order nicht gesendet"
+
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "TP price"
 msgstr "TP-Preis"
@@ -10599,6 +10615,10 @@ msgstr "Affiliate-Dashboard"
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The remaining position would exceed the maximum allowed leverage. Close a larger part, withdraw less, or add margin first. Remaining margin: {remainingCollateralUsdText}, required: {minCollateralUsdForLeverageText}"
 msgstr "Die verbleibende Position würde den maximal zulässigen Hebel überschreiten. Schließen Sie einen größeren Teil, heben Sie weniger ab oder fügen Sie zuerst Margin hinzu. Verbleibende Margin: {remainingCollateralUsdText}, erforderlich: {minCollateralUsdForLeverageText}"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order was not sent.} other {# other signed orders were not sent.}}"
+msgstr "{count, plural, one {# weitere signierte Order wurde nicht gesendet.} other {# weitere signierte Orders wurden nicht gesendet.}}"
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx

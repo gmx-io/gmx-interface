@@ -9,6 +9,7 @@ import type { ValidationResult } from "domain/synthetics/trade/utils/validation"
 import type { WalletCallsBatch } from "lib/transactions/sendWalletCalls";
 import type { TransactionWaiterResult, TxnCallback } from "lib/transactions/types";
 import type { MarketInfo } from "sdk/utils/markets/types";
+import type { OrderType } from "sdk/utils/orders/types";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import type { OrderBatch, OrderBatchEntryRef, OrderTxnOrigin, OrderTxnTarget } from "./orderBatch";
@@ -64,7 +65,8 @@ export type NativeNetworkFeeEstimateResult = {
 type CheckOrderTxnParams = {
   origin: OrderTxnOrigin;
   target: OrderTxnTarget;
-  onPartialConfirm?: (confirmedEntries: OrderBatchEntryRef[]) => void;
+  /** A confirmed earlier transaction left signed orders unsent: the order types it created or updated. */
+  onPartialConfirm?: (confirmedOrderTypes: OrderType[]) => void;
 };
 
 export type OrderTxnSender = {
@@ -172,8 +174,8 @@ export function getOrderTxnButtonOverride({
         origin,
         target,
         onPartialConfirm: onPartialConfirm
-          ? (confirmedEntries) => {
-              if (isCurrentTarget()) onPartialConfirm(confirmedEntries);
+          ? (confirmedOrderTypes) => {
+              if (isCurrentTarget()) onPartialConfirm(confirmedOrderTypes);
             }
           : undefined,
       });

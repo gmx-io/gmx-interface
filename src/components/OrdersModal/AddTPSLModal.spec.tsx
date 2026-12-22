@@ -629,21 +629,28 @@ describe("Add TP/SL submission", () => {
     expect(boundary.send).not.toHaveBeenCalled();
   });
 
-  it("keeps the modal open with SL filled in when checking a pending TP confirms only TP TRD-412", async () => {
-    const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
-      onPartialConfirm?.([C0]);
-      return false;
-    });
-    boundary.pending = { check, isChecking: false };
-    const { view, close, success } = open();
-    await act(async () => {
-      fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
-    });
-    expect(close).not.toHaveBeenCalled();
-    expect(success).not.toHaveBeenCalled();
-    expect(view.queryByDisplayValue(tpPriceInput)).toBeNull();
-    expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
-  });
+  it.each([
+    { label: "the form it was sent from", onlySl: false },
+    // The TP was the batch's first create; a form with only SL now has the SL at that entry index.
+    { label: "a form that now holds only the SL", onlySl: true },
+  ])(
+    "keeps the modal open with SL filled in when a check confirms only the TP, from $label TRD-412",
+    async ({ onlySl }) => {
+      const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
+        onPartialConfirm?.([OrderType.LimitDecrease]);
+        return false;
+      });
+      boundary.pending = { check, isChecking: false };
+      const { view, close, success } = open({ onlySl });
+      await act(async () => {
+        fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
+      });
+      expect(close).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+      expect(view.queryByDisplayValue(tpPriceInput)).toBeNull();
+      expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
+    }
+  );
 
   it("does not duplicate an existing order while the account snapshot is syncing", () => {
     const { view } = open({ existing: "replace TP", syncing: true });

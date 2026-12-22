@@ -1005,23 +1005,37 @@ export function AddTPSLModal({
     triggerOrdersError,
   ]);
 
+  const clearRows = useCallback((rows: { tp: boolean; sl: boolean }) => {
+    if (rows.tp) {
+      setTpPriceInput("");
+      setTpRowKey((key) => key + 1);
+    }
+    if (rows.sl) {
+      setSlPriceInput("");
+      setSlRowKey((key) => key + 1);
+    }
+  }, []);
+
   const clearSentRows = useCallback(
     (sentEntries: OrderBatchEntryRef[]) => {
       if (!triggerBatch) return;
       // A confirmed create/update clears its row even if the replacement's later cancel or sibling order failed.
-      const [tpSent, slSent] = triggerBatch.rowEntries.map(
-        (entry) => entry && sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index)
+      const [tp, sl] = triggerBatch.rowEntries.map((entry) =>
+        Boolean(entry && sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index))
       );
-      if (tpSent) {
-        setTpPriceInput("");
-        setTpRowKey((key) => key + 1);
-      }
-      if (slSent) {
-        setSlPriceInput("");
-        setSlRowKey((key) => key + 1);
-      }
+      clearRows({ tp, sl });
     },
-    [triggerBatch]
+    [clearRows, triggerBatch]
+  );
+
+  // A status check can run after the form changed, so match the confirmed order by type, not by batch entry index.
+  const clearConfirmedRows = useCallback(
+    (confirmedOrderTypes: OrderType[]) =>
+      clearRows({
+        tp: confirmedOrderTypes.includes(OrderType.LimitDecrease),
+        sl: confirmedOrderTypes.includes(OrderType.StopLossDecrease),
+      }),
+    [clearRows]
   );
 
   const buttonOverride = getOrderTxnButtonOverride({
@@ -1031,7 +1045,7 @@ export function AddTPSLModal({
     isCurrentTarget,
     isSubmitting,
     onChecked: () => setIsVisible(false),
-    onPartialConfirm: clearSentRows,
+    onPartialConfirm: clearConfirmedRows,
   });
 
   const closeSizeReset = closeSize.reset;
