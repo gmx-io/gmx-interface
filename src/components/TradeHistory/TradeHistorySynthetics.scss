@@ -1,6 +1,6 @@
 .TradeHistorySynthetics {
   &-table {
-    width: max(100%, 1120px) !important;
+    width: max(100%, 1308px) !important;
 
     // Table causes global layout issues on mobile
     margin-right: -10px;
@@ -23,13 +23,13 @@
   }
 
   &-action-column {
-    width: 16%;
+    width: 268px;
   }
   &-market-column {
     width: 16%;
   }
   &-size-column {
-    width: 20%;
+    width: auto;
   }
   &-price-column {
     width: 16%;
