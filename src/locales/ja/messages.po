@@ -4365,6 +4365,10 @@ msgstr "アドレス"
 msgid "Update Take-Profit"
 msgstr "テイクプロフィットを更新"
 
+#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
+msgid "Insufficient {wrappedNativeTokenSymbol} for fees in your GMX Account."
+msgstr "GMX Account内の手数料に使う{wrappedNativeTokenSymbol}が不足しています。"
+
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Deposit from {sourceChainName} failed"
 msgstr "{sourceChainName}からの入金に失敗しました"
@@ -5047,10 +5051,6 @@ msgstr "現在の市場価格でトークンをスワップします"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "マーケティングキット + 共同マーケティング"
-
-#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
-msgid "Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account."
-msgstr "GMX Account内のGas代に使う{wrappedNativeTokenSymbol}が不足しています。"
 
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
