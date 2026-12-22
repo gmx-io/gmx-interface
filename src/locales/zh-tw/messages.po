@@ -124,10 +124,6 @@ msgstr "Paxos 手續費 {fee} · 約 2–10 分鐘，可能更久"
 msgid "Reload now"
 msgstr "立即重新載入"
 
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Solana support</0><1>GMX Express</1>"
-msgstr "<0>Solana 支援</0><1>GMX Express</1>"
-
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
@@ -200,10 +196,6 @@ msgstr "正好在中間"
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Your {token} long is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "您的 {token} 多頭倉位位於 {poolName} 池，該池已不再接受新增規模。此訂單將建立另一個倉位。"
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Multichain</0><1>MegaETH support</1><2>Just-in-time liquidity</2>"
-msgstr "<0>多鏈</0><1>MegaETH 支援</1><2>即時流動性</2>"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Create TWAP Swap"
@@ -487,7 +479,7 @@ msgstr "Limit Swap 已取消"
 msgid "Waiting ({0, plural, one {# day left} other {# days left}})"
 msgstr "等待中（剩餘 {0, plural, other {# 天}}）"
 
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
+#: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Roadmap"
 msgstr "路線圖"
 
@@ -7865,8 +7857,6 @@ msgstr "<0>GMX 的交易是透過動態平衡的流動性池執行，不同於�
 msgid "W"
 msgstr "週"
 
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
@@ -10865,10 +10855,6 @@ msgstr "您剩餘符合資格的數量中有 {walletShortfall} esGMX 不在您�
 msgid "You chose to send the remaining margin to your <0>{chosenLabel}</0>. Make this the default destination when closing positions?"
 msgstr "您已選擇將剩餘保證金轉至您的 <0>{chosenLabel}</0>。是否將此設為平倉時的預設目的地？"
 
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Market groups</0><1>Net open interest</1>"
-msgstr "<0>市場群組</0><1>淨未平倉量</1>"
-
 #: src/components/GmxAccountModal/WalletReceiveOptionsView.tsx
 msgid "Use debit/credit card, Apple Pay, or Google Pay where supported"
 msgstr "在支援的情況下，可使用簽帳金融卡/信用卡、Apple Pay 或 Google Pay"
@@ -12476,10 +12462,6 @@ msgstr "交易模式"
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Vested claimable GMX"
 msgstr "已歸屬可領取的 GMX"
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Cross-margin</0><1>Cross-collateral</1>"
-msgstr "<0>全倉保證金</0><1>交叉抵押品</1>"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Fetching swap route ({0}/{1})..."

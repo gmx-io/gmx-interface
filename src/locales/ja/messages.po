@@ -124,10 +124,6 @@ msgstr "Paxos手数料 {fee} · 約2–10分、さらにかかる場合あり"
 msgid "Reload now"
 msgstr "今すぐ再読み込み"
 
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Solana support</0><1>GMX Express</1>"
-msgstr "<0>Solana サポート</0><1>GMX Express</1>"
-
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/TradeHistory/TradeHistory.tsx
@@ -200,10 +196,6 @@ msgstr "ちょうど真ん中"
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Your {token} long is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "{token}のロングポジションは{poolName}プールにありますが、このプールは新規サイズを受け付けていません。この注文では別のポジションが作成されます。"
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Multichain</0><1>MegaETH support</1><2>Just-in-time liquidity</2>"
-msgstr "<0>マルチチェーン</0><1>MegaETH対応</1><2>ジャストインタイム流動性</2>"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Create TWAP Swap"
@@ -487,7 +479,7 @@ msgstr "Limit Swapのキャンセル"
 msgid "Waiting ({0, plural, one {# day left} other {# days left}})"
 msgstr "待機中（残り{0, plural, other {#日}}）"
 
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
+#: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Roadmap"
 msgstr "ロードマップ"
 
@@ -7865,8 +7857,6 @@ msgstr "<0>GMXは、従来の注文板とは異なり、動的にバランスが
 msgid "W"
 msgstr "週"
 
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
@@ -10865,10 +10855,6 @@ msgstr "残りの対象数量のうち{walletShortfall} esGMXがウォレット�
 msgid "You chose to send the remaining margin to your <0>{chosenLabel}</0>. Make this the default destination when closing positions?"
 msgstr "残りの証拠金の送付先として<0>{chosenLabel}</0>を選択しました。ポジション決済時のデフォルトの送付先に設定しますか？"
 
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Market groups</0><1>Net open interest</1>"
-msgstr "<0>マーケットグループ</0><1>ネット建玉</1>"
-
 #: src/components/GmxAccountModal/WalletReceiveOptionsView.tsx
 msgid "Use debit/credit card, Apple Pay, or Google Pay where supported"
 msgstr "対応している場合は、デビット/クレジットカード、Apple Pay、Google Payをご利用いただけます"
@@ -12476,10 +12462,6 @@ msgstr "トレーディングモード"
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Vested claimable GMX"
 msgstr "権利確定済みの受取可能GMX"
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Cross-margin</0><1>Cross-collateral</1>"
-msgstr "<0>クロスマージン</0><1>クロス担保</1>"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Fetching swap route ({0}/{1})..."
