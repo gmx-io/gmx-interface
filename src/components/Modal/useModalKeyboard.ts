@@ -1,20 +1,39 @@
 import { type KeyboardEvent as ReactKeyboardEvent, RefObject, useEffect } from "react";
-import { useLatest } from "react-use";
+import { useKey, useLatest } from "react-use";
 import { tabbable } from "tabbable";
 
 const OPEN_MODAL = "[data-modal-open]";
+const OPEN_LIST = '[data-headlessui-state~="open"]';
+const CONTROL_WITH_ENTER = 'button, a[href], [role="button"], select, textarea';
 const PRIVY_DIALOG = "#privy-dialog";
 
 export function hasOpenModal() {
   return Boolean(document.querySelector(`${OPEN_MODAL}, ${PRIVY_DIALOG}`));
 }
 
-export function isComposingKey(event: KeyboardEvent) {
+function isComposingKey(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
+}
+
+function isEnterTaken(target: EventTarget | null) {
+  const isOnControl = target instanceof Element && Boolean(target.closest(CONTROL_WITH_ENTER));
+  return isOnControl || Boolean(document.querySelector(OPEN_LIST));
 }
 
 export function stopEnterPropagation(event: ReactKeyboardEvent) {
   if (event.key === "Enter") event.stopPropagation();
+}
+
+export function usePageEnter(onEnter: (() => void) | undefined) {
+  useKey(
+    "Enter",
+    (event) => {
+      if (event.defaultPrevented || event.repeat || isComposingKey(event)) return;
+      if (!hasOpenModal() && !isEnterTaken(event.target)) onEnter?.();
+    },
+    {},
+    [onEnter]
+  );
 }
 
 function updateModalActivity() {
@@ -72,7 +91,7 @@ export function useModalKeyboard({
         event.preventDefault();
         actions.current.setIsVisible(false);
       } else if (event.key === "Enter" && actions.current.onEnter) {
-        if (!isUnfocused && target.closest('button, a[href], [role="button"], select, textarea')) return;
+        if (isEnterTaken(target)) return;
         event.preventDefault();
         if (!event.repeat) actions.current.onEnter();
       }

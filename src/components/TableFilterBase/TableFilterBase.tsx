@@ -4,7 +4,6 @@ import cx from "classnames";
 import { PropsWithChildren } from "react";
 
 import Button from "components/Button/Button";
-import { stopEnterPropagation } from "components/Modal/useModalKeyboard";
 
 import FilterIcon from "img/ic_filter.svg?react";
 
@@ -54,12 +53,7 @@ export function TableFilterBase({ popupPlacement, isActive, label, children, asB
           </div>
         </Popover.Button>
         <FloatingPortal>
-          <Popover.Panel
-            ref={refs.setFloating}
-            style={floatingStyles}
-            className="TableFilterBase-filter-popover"
-            onKeyDown={stopEnterPropagation}
-          >
+          <Popover.Panel ref={refs.setFloating} style={floatingStyles} className="TableFilterBase-filter-popover">
             {children}
           </Popover.Panel>
         </FloatingPortal>
