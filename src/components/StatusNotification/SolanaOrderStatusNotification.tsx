@@ -1,9 +1,12 @@
-import { t, Trans } from "@lingui/macro";
+import { plural, t, Trans } from "@lingui/macro";
 import { useEffect } from "react";
 import { toast } from "react-toastify";
 
 import { getExplorerUrl, SOLANA_NETWORK_ID } from "config/chains";
-import type { SolanaOrderNotificationState } from "domain/gmsol/orderTracking/types";
+import type {
+  SolanaOrderNotificationState,
+  SolanaOrderNotificationStepState,
+} from "domain/gmsol/orderTracking/types";
 import { getOrderStatusTitle, type OrderStatusTitleData } from "domain/synthetics/orders/getOrderStatusTitle";
 import { formatTokenAmount } from "lib/numbers";
 import { mustNeverExist } from "lib/types";
@@ -37,7 +40,7 @@ function getSolanaNotificationTitle(
 }
 
 function getSubmissionDisplay(
-  submission: SolanaOrderNotificationState["submission"],
+  submission: SolanaOrderNotificationStepState["submission"],
   operation: SolanaOrderNotificationState["operation"]
 ): { text: JSX.Element; status: TransactionStatusType } {
   const isWrapOrUnwrap = operation === "wrap" || operation === "unwrapAll";
@@ -54,6 +57,8 @@ function getSubmissionDisplay(
       ) : (
         <Trans>Order request sent</Trans>
       )
+    ) : submission === "notSent" ? (
+      <Trans>Order not sent</Trans>
     ) : submission === "failed" ? (
       operation === "wrap" ? (
         <Trans>Wrap failed</Trans>
@@ -78,7 +83,7 @@ function getSubmissionDisplay(
   const status: TransactionStatusType =
     submission === "submitted"
       ? "success"
-      : submission === "failed"
+      : submission === "failed" || submission === "notSent"
         ? "error"
         : submission === "unknown"
           ? "muted"
@@ -94,14 +99,17 @@ export function SolanaOrderStatusNotification({
   toastId: number;
 }) {
   const isOwnerCancel = state.execution === "cancelled" && state.cancelledBy === "owner";
-  const hasError = state.submission === "failed" || (state.execution === "cancelled" && !isOwnerCancel);
+  const hasUnsentOrders = Boolean(state.batchRemainder && state.batchRemainder.unsentCount > 0);
+  const hasError =
+    state.submission === "failed" || hasUnsentOrders || (state.execution === "cancelled" && !isOwnerCancel);
   const showExecutionStatus =
     state.trackExecution &&
     (state.submission === "submitted" || (state.submission === "sending" && state.orders.length === 1));
   const isCompleted =
-    state.submission === "failed" ||
-    (state.submission === "submitted" &&
-      (!state.trackExecution || state.execution !== "unresolved" || !state.isTracking));
+    !hasUnsentOrders &&
+    (state.submission === "failed" ||
+      (state.submission === "submitted" &&
+        (!state.trackExecution || state.execution !== "unresolved" || !state.isTracking)));
 
   useToastAutoClose(isCompleted, toastId);
 
@@ -121,6 +129,7 @@ export function SolanaOrderStatusNotification({
         : state.submission === "submitted" && state.isTracking
           ? "loading"
           : "muted";
+  const batchRemainderDetail = getBatchRemainderDetail(state.batchRemainder);
   const detail =
     getFailureDetail(state.failure) ??
     (isOwnerCancel ? (
@@ -177,6 +186,9 @@ export function SolanaOrderStatusNotification({
               />
             )}
             {index === 0 && detail && <div className="mt-8 break-words text-typography-secondary">{detail}</div>}
+            {index === 0 && batchRemainderDetail && (
+              <div className="mt-8 break-words text-typography-secondary">{batchRemainderDetail}</div>
+            )}
             {/* Every gmsol operation, a swap included, reports its failure detail the same way. */}
             {index === 0 && state.insufficientSol && (
               <div className="mt-8 break-words text-typography-secondary">
@@ -189,6 +201,23 @@ export function SolanaOrderStatusNotification({
       })}
     </div>
   );
+}
+
+function getBatchRemainderDetail(batchRemainder: SolanaOrderNotificationState["batchRemainder"]) {
+  if (!batchRemainder || batchRemainder.unsentCount <= 0) return undefined;
+  const kinds = batchRemainder.unsentOrderKinds ?? [];
+  if (batchRemainder.unsentCount === 1 && kinds.length === 1) {
+    if (kinds[0] === "StopLossDecrease") {
+      return <Trans>Stop-Loss order was not created. Submit it separately to protect your position.</Trans>;
+    }
+    if (kinds[0] === "LimitDecrease") {
+      return <Trans>Take-Profit order was not created. Submit it separately if still needed.</Trans>;
+    }
+  }
+  return plural(batchRemainder.unsentCount, {
+    one: "# other signed order was not sent.",
+    other: "# other signed orders were not sent.",
+  });
 }
 
 function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {

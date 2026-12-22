@@ -61,7 +61,11 @@ export type NativeNetworkFeeEstimateResult = {
   isUnavailable: boolean;
 };
 
-type CheckOrderTxnParams = { origin: OrderTxnOrigin; target: OrderTxnTarget };
+type CheckOrderTxnParams = {
+  origin: OrderTxnOrigin;
+  target: OrderTxnTarget;
+  onPartialConfirm?: (confirmedEntries: OrderBatchEntryRef[]) => void;
+};
 
 export type OrderTxnSender = {
   isWalletReady: boolean;
@@ -142,6 +146,7 @@ export function getOrderTxnButtonOverride({
   isSubmitting,
   isCurrentTarget,
   onChecked,
+  onPartialConfirm,
 }: CheckOrderTxnParams & {
   sender: OrderTxnSender;
   isSubmitting: boolean;
@@ -163,7 +168,16 @@ export function getOrderTxnButtonOverride({
     // Never fall through to a submit if this record disappears between render and click.
     onClick: async () => {
       if (!isCurrentTarget()) return;
-      if ((await pendingSubmission.check({ origin, target })) && isCurrentTarget()) onChecked();
+      const isComplete = await pendingSubmission.check({
+        origin,
+        target,
+        onPartialConfirm: onPartialConfirm
+          ? (confirmedEntries) => {
+              if (isCurrentTarget()) onPartialConfirm(confirmedEntries);
+            }
+          : undefined,
+      });
+      if (isComplete && isCurrentTarget()) onChecked();
     },
   };
 }

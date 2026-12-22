@@ -13,6 +13,7 @@ import {
 import {
   getPendingGmsolSubmission,
   type GmsolSubmissionOrigin,
+  type PendingGmsolBatchRemainder,
   type PendingGmsolSubmission,
 } from "./pendingSubmission";
 import type { GmsolOrderTrackingRequest, GmsolTransactionProgress } from "./sendOrderTransactions";
@@ -27,6 +28,8 @@ export type GmsolOrderStep = {
 
 export type GmsolOrderTxnCtx = {
   automaticRecovery?: boolean;
+  batchRemainder?: PendingGmsolBatchRemainder;
+  hasUnsentBatchSteps?: boolean;
   batchId: string;
   session: ActiveSolanaSession;
   origin: GmsolSubmissionOrigin | undefined;
@@ -151,6 +154,8 @@ async function checkRecord({
           session,
           origin: pending.origin,
           automaticRecovery: automatic,
+          batchRemainder:
+            pending.batchRemainder && pending.batchRemainder.unsentCount > 0 ? pending.batchRemainder : undefined,
           step: {
             ...step,
             operation: pending.operation,
@@ -198,7 +203,13 @@ function markAutomaticCheck(session: ActiveSolanaSession, signature: string) {
 }
 
 type CheckParams = Pick<SubmitParams, "acquire" | "callback" | "onCallbackError"> &
-  ({ automatic: true } | (Pick<SubmitParams, "origin" | "target" | "legacyTrackExecution"> & { automatic?: false }));
+  (
+    | { automatic: true }
+    | (Pick<SubmitParams, "origin" | "target" | "legacyTrackExecution"> & {
+        automatic?: false;
+        onPartialConfirm?: (confirmedEntries: OrderBatchEntryRef[]) => void;
+      })
+  );
 
 /** A stale status button is a read, never a request to submit the current form. */
 export async function checkGmsolOrderTxn(params: CheckParams): Promise<boolean> {
@@ -222,7 +233,14 @@ export async function checkGmsolOrderTxn(params: CheckParams): Promise<boolean> 
       emit: dispatch.emit,
       automatic: params.automatic,
     });
-    return confirmed !== undefined && (params.automatic || ownsConfirmedRecord(confirmed, params));
+    if (confirmed === undefined) return false;
+    if (params.automatic) return true;
+    if (!ownsConfirmedRecord(confirmed, params)) return false;
+    if (confirmed.batchRemainder && confirmed.batchRemainder.unsentCount > 0) {
+      params.onPartialConfirm?.(confirmed.batchRemainder.confirmedEntries ?? []);
+      return false;
+    }
+    return true;
   } finally {
     lease.release();
     dispatch.report();
@@ -304,9 +322,12 @@ function createStepProgressObserver({
         );
     }
   };
-  const emitError = (error: Parameters<ReturnType<typeof events>["Error"]>[0]) => {
+  const emitError = (
+    error: Parameters<ReturnType<typeof events>["Error"]>[0],
+    options?: { hasUnsentBatchSteps?: boolean }
+  ) => {
     ensureSubmitted();
-    emit(events({ ...ctx, transaction }).Error(error));
+    emit(events({ ...ctx, transaction, ...(options?.hasUnsentBatchSteps ? { hasUnsentBatchSteps: true } : {}) }).Error(error));
   };
   return { ensureSubmitted, onProgress, emitError };
 }
@@ -374,6 +395,7 @@ export async function sendGmsolOrderTxn(
               options: {
                 origin,
                 target,
+                entries: step.entries,
                 onBroadcastStart: ensureSubmitted,
                 onProgress,
               },
@@ -384,9 +406,13 @@ export async function sendGmsolOrderTxn(
               sentEntries.push(...executableSteps[i].entries);
             }
             if (batchResult.error !== undefined) {
-              const startIndex = batchResult.results.length;
-              for (let i = startIndex; i < observers.length; i++) {
-                observers[i].emitError(batchResult.error);
+              const failedIndex = batchResult.failedIndex;
+              if (failedIndex !== undefined && observers[failedIndex]) {
+                observers[failedIndex].emitError(batchResult.error, {
+                  hasUnsentBatchSteps: failedIndex < observers.length - 1,
+                });
+              } else {
+                observers[0].emitError(batchResult.error);
               }
             }
             return result();

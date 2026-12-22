@@ -55,7 +55,7 @@ import {
   isTwapOrder,
   OrderType,
 } from "domain/synthetics/orders";
-import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
+import { getIsOrderBatchSent, OrderTxnOrigin, type OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildTriggerOrdersBatch } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
@@ -1005,6 +1005,25 @@ export function AddTPSLModal({
     triggerOrdersError,
   ]);
 
+  const clearSentRows = useCallback(
+    (sentEntries: OrderBatchEntryRef[]) => {
+      if (!triggerBatch) return;
+      // A confirmed create/update clears its row even if the replacement's later cancel or sibling order failed.
+      const [tpSent, slSent] = triggerBatch.rowEntries.map(
+        (entry) => entry && sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index)
+      );
+      if (tpSent) {
+        setTpPriceInput("");
+        setTpRowKey((key) => key + 1);
+      }
+      if (slSent) {
+        setSlPriceInput("");
+        setSlRowKey((key) => key + 1);
+      }
+    },
+    [triggerBatch]
+  );
+
   const buttonOverride = getOrderTxnButtonOverride({
     sender,
     origin: OrderTxnOrigin.Triggers,
@@ -1012,6 +1031,7 @@ export function AddTPSLModal({
     isCurrentTarget,
     isSubmitting,
     onChecked: () => setIsVisible(false),
+    onPartialConfirm: clearSentRows,
   });
 
   const closeSizeReset = closeSize.reset;
@@ -1167,18 +1187,7 @@ export function AddTPSLModal({
         setIsVisible(false);
         onSuccess?.();
       } else {
-        // A confirmed create/update clears its row even if the replacement's later cancel failed.
-        const [tpSent, slSent] = triggerBatch.rowEntries.map(
-          (entry) => entry && result.sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index)
-        );
-        if (tpSent) {
-          setTpPriceInput("");
-          setTpRowKey((key) => key + 1);
-        }
-        if (slSent) {
-          setSlPriceInput("");
-          setSlRowKey((key) => key + 1);
-        }
+        clearSentRows(result.sentEntries);
       }
     } catch (error) {
       reportHandledRejection("addTPSLModal.submit")(error);

@@ -542,4 +542,63 @@ describe("GMSOL order notifications from transaction events", () => {
       })
     );
   });
+
+  it("marks remaining batch steps as notSent on ambiguous TP and preserves batchRemainder on recovery check TRD-412", () => {
+    const { emit, state } = mount();
+    const baseTitle = {
+      txnType: "create" as const,
+      isLong: true,
+      isTwap: false,
+      sizeDeltaUsd: 100n,
+      initialCollateralDeltaAmount: 0n,
+      minOutputAmount: 0n,
+      shouldUnwrapNativeToken: false,
+      marketInfo: undefined,
+      initialCollateralToken: undefined,
+      targetCollateralToken: undefined,
+    };
+    const tpTitle = { ...baseTitle, orderType: OrderType.LimitDecrease };
+    const slTitle = { ...baseTitle, orderType: OrderType.StopLossDecrease };
+    const batchTitles = [tpTitle, slTitle];
+    const tpEvent = events({
+      hasUnsentBatchSteps: true,
+      step: {
+        index: 0,
+        count: 2,
+        titles: [tpTitle],
+        batch: { titles: batchTitles, trackExecution: false },
+      },
+    });
+    emit(tpEvent.Submitted());
+    emit(
+      tpEvent.Error(
+        new GmsolTransactionError({
+          parentError: new Error("504 Gateway Timeout"),
+          errorContext: "sending",
+          submittedSignatures: [],
+          pendingSignature: creation.signature,
+          failedSignature: undefined,
+          confirmedSignatures: [],
+          trackingRequests: [],
+          wrappedLamports: 0n,
+        })
+      )
+    );
+    expect(state()?.stepStates).toEqual([{ submission: "unknown", signature: undefined }, { submission: "notSent" }]);
+
+    const batchRemainder = { unsentCount: 1, unsentOrderKinds: ["StopLossDecrease" as const] };
+    const recovery = events({
+      batchId: "recovery-batch",
+      automaticRecovery: true,
+      batchRemainder,
+      step: { trackExecution: false },
+    });
+    emit(recovery.Submitted());
+    emit(recovery.Confirmed({ ...creation, trackingRequest: creation }));
+    expect(state()).toMatchObject({
+      submission: "submitted",
+      signatures: [creation.signature],
+      batchRemainder,
+    });
+  });
 });

@@ -479,10 +479,12 @@ describe("Add TP/SL submission", () => {
         if (event === "click") fireEvent.click(button);
         else fireEvent.submit(button.closest("form")!);
       });
-      expect(check).toHaveBeenCalledWith({
-        origin: OrderTxnOrigin.Triggers,
-        target: { positionKey: solana.position.key, orderKey: undefined },
-      });
+      expect(check).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origin: OrderTxnOrigin.Triggers,
+          target: { positionKey: solana.position.key, orderKey: undefined },
+        })
+      );
       expect(boundary.callback).not.toHaveBeenCalled();
       expect(boundary.send).not.toHaveBeenCalled();
       expect(close).not.toHaveBeenCalled();
@@ -496,10 +498,12 @@ describe("Add TP/SL submission", () => {
     boundary.pending = { check, isChecking: false };
     const { view, close, success, showOther } = open();
     fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
-    expect(check).toHaveBeenCalledWith({
-      origin: OrderTxnOrigin.Triggers,
-      target: { positionKey: solana.position.key, orderKey: undefined },
-    });
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origin: OrderTxnOrigin.Triggers,
+        target: { positionKey: solana.position.key, orderKey: undefined },
+      })
+    );
     showOther();
     await act(async () => {
       response.resolve(true);
@@ -616,11 +620,29 @@ describe("Add TP/SL submission", () => {
     await act(async () => {
       fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
     });
-    expect(check).toHaveBeenCalledWith({
-      origin: OrderTxnOrigin.Triggers,
-      target: { positionKey: solana.position.key, orderKey: undefined },
-    });
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origin: OrderTxnOrigin.Triggers,
+        target: { positionKey: solana.position.key, orderKey: undefined },
+      })
+    );
     expect(boundary.send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the modal open with SL filled in when checking a pending TP confirms only TP TRD-412", async () => {
+    const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
+      onPartialConfirm?.([C0]);
+      return false;
+    });
+    boundary.pending = { check, isChecking: false };
+    const { view, close, success } = open();
+    await act(async () => {
+      fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
+    });
+    expect(close).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    expect(view.queryByDisplayValue(tpPriceInput)).toBeNull();
+    expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
   });
 
   it("does not duplicate an existing order while the account snapshot is syncing", () => {

@@ -1,3 +1,4 @@
+import type { OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
 import type { OrderErrorContext } from "lib/errors";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
 
@@ -35,6 +36,7 @@ type CheckPendingOptions = {
 type SubmitOptions = {
   origin: GmsolSubmissionOrigin | undefined;
   target?: GmsolSubmissionTarget;
+  entries?: readonly OrderBatchEntryRef[];
   onProgress?: (progress: GmsolTransactionProgress) => void;
   onBroadcastStart?: () => void;
 };
@@ -227,6 +229,7 @@ async function sendGmsolOrderBatch({
           positionKey: options.target.positionKey,
           orderKey: options.target.orderKey,
         },
+        entries: options?.entries,
         onProgress: options?.onProgress,
         onBroadcastStart: options?.onBroadcastStart,
       });

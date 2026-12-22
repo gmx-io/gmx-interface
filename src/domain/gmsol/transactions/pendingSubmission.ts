@@ -3,6 +3,7 @@ import { signature as solanaSignature } from "@solana/kit";
 import { getIsSolanaNetworkEnabled } from "config/ab";
 import { SOLANA_NETWORK_ID } from "config/chains";
 import { GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY } from "config/localStorage";
+import type { OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
 import { getSolanaRpc } from "lib/solana/rpc";
 import {
   fetchSolanaSignatureStatus,
@@ -13,11 +14,18 @@ import { fetchSolanaTransactionLogs } from "lib/solana/transactionFailure";
 import { Storage } from "lib/storage/Storage";
 
 import { GmsolPendingSubmissionError } from "./errors";
+import type { GmsolCreateOrder } from "./types";
 
 // The order flow that sent a submission: a status check closes a modal only for a submission of its own origin.
 export type GmsolSubmissionOrigin = "tradebox" | "close" | "editCollateral" | "triggers" | "update" | "cancel";
 
 export type GmsolSubmissionTarget = { positionKey: string | undefined; orderKey: string | undefined };
+
+export type PendingGmsolBatchRemainder = {
+  unsentCount: number;
+  unsentOrderKinds?: GmsolCreateOrder["kind"][];
+  confirmedEntries?: OrderBatchEntryRef[];
+};
 
 // Older records have neither key; keep their original wire shape and origin.
 export type PendingGmsolSubmission = Partial<GmsolSubmissionTarget> & {
@@ -33,6 +41,8 @@ export type PendingGmsolSubmission = Partial<GmsolSubmissionTarget> & {
   wrappedLamports?: string;
   // Only a "prepare" record has it: what its own transaction wraps, while wrappedLamports counts earlier ones.
   ownWrapLamports?: string;
+  // Present when a batch stopped on an ambiguous transaction with remaining signed orders never sent.
+  batchRemainder?: PendingGmsolBatchRemainder;
 };
 
 // A fresh Storage re-reads localStorage, so reads see other tabs and the read-back before broadcast proves the write.

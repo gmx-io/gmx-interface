@@ -1,6 +1,7 @@
 import {
   isSolanaError,
   SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE,
+  SOLANA_ERROR__TRANSACTION_ERROR__ALREADY_PROCESSED,
   type Base64EncodedWireTransaction,
   type Signature,
 } from "@solana/kit";
@@ -60,6 +61,15 @@ export function broadcastSolanaTransaction({
 
 export function getIsSolanaPreflightFailure(error: unknown) {
   return isSolanaError(error, SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE);
+}
+
+export function getIsSolanaAlreadyProcessed(error: unknown) {
+  if (isSolanaError(error, SOLANA_ERROR__TRANSACTION_ERROR__ALREADY_PROCESSED)) return true;
+  if (!isSolanaError(error, SOLANA_ERROR__JSON_RPC__SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE)) return false;
+  return (
+    isSolanaError(error.cause, SOLANA_ERROR__TRANSACTION_ERROR__ALREADY_PROCESSED) ||
+    /already been processed/i.test(error.message)
+  );
 }
 
 function confirmationRpcSignal(signal: AbortSignal) {
