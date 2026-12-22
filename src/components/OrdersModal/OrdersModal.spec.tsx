@@ -5,9 +5,12 @@ import type { ComponentProps, ReactNode } from "react";
 import { zeroAddress } from "viem";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM, SOLANA_NETWORK_ID } from "config/chains";
+import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET } from "config/chains";
 import type { OrderStatuses, PendingOrderData, RelayTaskStatus } from "context/SyntheticsEvents/types";
-import { selectIsSwitchToSettlementChainRequired } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
 import { getOrderCreatedDataFromPendingOrder } from "domain/synthetics/tradeHistory/orderStatusesBackfill";
@@ -39,6 +42,10 @@ const state = vi.hoisted(() => ({
   isSwitchRequired: false,
   switchRequiredSelector: undefined as unknown,
   switchNetwork: vi.fn(),
+  isPaused: false,
+  pausedSelector: undefined as unknown,
+  walletEth: 0n,
+  walletTxnCost: vi.fn(),
   setBatches: (update: (batches: PendingTpSlOrderBatch[]) => PendingTpSlOrderBatch[]) => {
     state.batches = update(state.batches);
   },
@@ -58,15 +65,23 @@ vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   useSelector: (selector: { name: string }) =>
     selector === state.switchRequiredSelector
       ? state.isSwitchRequired
-      : selector.name === "selectChainId"
-        ? 42161
-        : selector.name === "selectOrdersInfoData"
-          ? state.orders
-          : undefined,
+      : selector === state.pausedSelector || selector.name === "selectExpressOrdersEnabled"
+        ? state.isPaused
+        : selector.name === "selectTokensData"
+          ? { "0x0000000000000000000000000000000000000000": { walletBalance: state.walletEth } }
+          : selector.name === "selectChainId"
+            ? 42161
+            : selector.name === "selectOrdersInfoData"
+              ? state.orders
+              : undefined,
 }));
 vi.mock("lib/wallets", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   switchNetwork: state.switchNetwork,
+}));
+vi.mock("domain/synthetics/orders/sendBatchOrderTxn", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  estimateWalletBatchOrderTxnCost: state.walletTxnCost,
 }));
 vi.mock("context/SyntheticsStateContext/hooks/globalsHooks", () => ({
   usePositionsConstants: () => ({}),
@@ -182,9 +197,11 @@ function modal(props: Partial<ComponentProps<typeof OrdersModal>> = {}) {
 }
 beforeAll(() => {
   state.switchRequiredSelector = selectIsSwitchToSettlementChainRequired;
+  state.pausedSelector = selectIsGmxAccountTradingPaused;
 });
 beforeEach(() => {
   state.isSwitchRequired = false;
+  state.isPaused = false;
   i18n.load("en", {});
   i18n.activate("en");
   state.batches = [batch];
@@ -226,6 +243,22 @@ describe("release cancel hook through the selected sender", () => {
     expect(onDeselect).toHaveBeenCalledTimes(1);
     expect(sent?.wait).toBe(wait);
     expect(wait).not.toHaveBeenCalled();
+  });
+
+  it("asks for ETH instead of sending a paused GMX Account cancel the wallet can't pay the gas for TRD-256", async () => {
+    state.isPaused = true;
+    state.walletEth = 1n;
+    state.walletTxnCost.mockResolvedValue({ gasCost: 2n });
+    state.send.mockResolvedValue({ sentEntries: [{ list: OrderBatchEntryList.Cancel, index: 0 }], wait: vi.fn() });
+    const { result, rerender } = renderHookProbe(useSendCancelOrdersTxn, undefined);
+    const orders = [{ ...confirmed("first"), srcChainId: BigInt(SOURCE_BASE_MAINNET) }];
+    await result.current({ orders, collateralSymbol: "USDC" });
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    expect(state.send).not.toHaveBeenCalled();
+    state.walletEth = 2n;
+    rerender();
+    await result.current({ orders, collateralSymbol: "USDC" });
+    expect(state.send).toHaveBeenCalledTimes(1);
   });
 
   it("only EVM's rejected single-row attempt runs its release selection cleanup", async () => {

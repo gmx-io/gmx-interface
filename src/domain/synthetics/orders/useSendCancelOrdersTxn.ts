@@ -1,11 +1,21 @@
-import { useCallback } from "react";
+import { createElement, useCallback } from "react";
+import { zeroAddress } from "viem";
 
 import { isSolanaNetwork } from "config/chains";
 import { getNetworkFeatures } from "config/features";
-import { selectIsSwitchToSettlementChainRequired } from "context/SyntheticsStateContext/selectors/expressSelectors";
-import { selectOrdersInfoData, selectOrdersInfoError } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectOrdersInfoData,
+  selectOrdersInfoError,
+  selectTokensData,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
+import { getIsGmxAccountOrder } from "domain/synthetics/express/feeBalance";
 import { useEstimateOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -13,14 +23,18 @@ import {
 } from "domain/synthetics/express/validateMultichainExpressSubmit";
 import { useChainId } from "lib/chains";
 import { helperToast } from "lib/helperToast";
+import { getByKey } from "lib/objects";
 import { getPageOutdatedError } from "lib/useHasOutdatedUi";
 import { isPositionOrder } from "sdk/utils/orders";
 import type { OrderInfo } from "sdk/utils/orders/types";
+
+import { InsufficientNativeTokenBalanceMessage } from "components/Errors/gasErrors";
 
 import { useEvmOrderTxnSenderContext } from "./EvmOrderTxnSenderProvider";
 import { getIsOrderBatchSent } from "./orderBatch";
 import { fetchOrphanedTriggerOrdersToCancel } from "./orphanedTriggerOrders";
 import { buildCancelOrdersBatch } from "./positionOrderBatches";
+import { estimateWalletBatchOrderTxnCost } from "./sendBatchOrderTxn";
 import { useOrderTxnSender } from "./useOrderTxnSender";
 
 export function useSendCancelOrdersTxn() {
@@ -35,6 +49,9 @@ export function useSendCancelOrdersTxn() {
   const ordersInfoData = useSelector(selectOrdersInfoData);
   const ordersInfoError = useSelector(selectOrdersInfoError);
   const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
+  const expressOrdersEnabled = useSelector(selectExpressOrdersEnabled);
+  const tokensData = useSelector(selectTokensData);
 
   return useCallback(
     async ({
@@ -101,6 +118,32 @@ export function useSendCancelOrdersTxn() {
           return undefined;
         }
 
+        // a cancel the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
+        if (
+          orderBatch.evmTxnParams &&
+          signer &&
+          !isGmxAccount &&
+          srcChainId === undefined &&
+          isGmxAccountTradingPaused &&
+          expressOrdersEnabled &&
+          ordersToCancel.some(getIsGmxAccountOrder)
+        ) {
+          const txnCost = await estimateWalletBatchOrderTxnCost({
+            chainId,
+            account: signer.address,
+            batchParams: orderBatch.evmTxnParams,
+          });
+          const walletNativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
+          if (
+            txnCost &&
+            ("isInsufficientFunds" in txnCost ||
+              (walletNativeBalance !== undefined && txnCost.gasCost > walletNativeBalance))
+          ) {
+            helperToast.error(createElement(InsufficientNativeTokenBalanceMessage, { chainId }));
+            return undefined;
+          }
+        }
+
         const result = await sender.sendOrderTxn({
           orderBatch,
           expressParams: getExpressParamsForSubmit(estimate?.expressParams),
@@ -128,6 +171,9 @@ export function useSendCancelOrdersTxn() {
       supportsExpress,
       isEvmNetwork,
       isSwitchToSettlementChainRequired,
+      isGmxAccountTradingPaused,
+      expressOrdersEnabled,
+      tokensData,
     ]
   );
 }
