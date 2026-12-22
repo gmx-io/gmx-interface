@@ -511,7 +511,7 @@ describe("sendOrderTransactions", () => {
       const { transactionCosts } = await validateGmsolTransactionPlan(plan);
       const current = new Set(transactionCosts[0].preparations.map((item) => item.address));
       const escrow = transactionCosts[1].preparations.find(
-        (item) => item.kind === "tokenAccount" && !current.has(item.address)
+        (item) => item.kind === "escrowTokenAccount" && !current.has(item.address)
       )!;
       const prefunded = rentFor(0n);
       // The three requests need six escrows, three keeper fees, the actual message fee and wallet floor.

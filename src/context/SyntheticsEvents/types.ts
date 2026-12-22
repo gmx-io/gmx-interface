@@ -205,8 +205,8 @@ export type SyntheticsEventsContextType = MultichainEventsState &
 export type SetPendingOrder = (data: PendingOrderData | PendingOrderData[]) => void;
 export type SetPendingOrderUpdate = (data: PendingOrderData, remove?: "remove") => void;
 export type SetPendingPosition = (update: PendingPositionUpdate) => void;
-export type SetPendingDeposit = (data: PendingDepositData) => void;
-export type SetPendingWithdrawal = (data: PendingWithdrawalData) => void;
+export type SetPendingDeposit = (data: PendingDepositData, relayResult?: Promise<void>) => void;
+export type SetPendingWithdrawal = (data: PendingWithdrawalData, relayResult?: Promise<void>) => void;
 export type SetPendingShift = (data: PendingShiftData) => void;
 export type SetPendingFundingFeeSettlement = (data: PendingFundingFeeSettlementData) => void;
 
@@ -365,6 +365,8 @@ export type PendingShiftData = {
 
 export type OrderStatus = MultiTransactionStatus<OrderCreatedEventData> & {
   cancellationReasonBytes?: string;
+  // a delayed cancel or edit was requested, see OrderChangeHandler
+  changeRequestedTxnHash?: string;
 };
 export type DepositStatus = MultiTransactionStatus<DepositCreatedEventData | GLVDepositCreatedEventData>;
 export type WithdrawalStatus = MultiTransactionStatus<WithdrawalCreatedEventData>;

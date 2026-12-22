@@ -25,6 +25,42 @@ export type NativeFeeReserve = { amount: bigint | undefined; isUnavailable: bool
 /** What the native pay funds; each needs a different fee and rent reserve. */
 export type NativeFeeReserveAction = "increase" | "swap" | "wrap";
 
+export type NativeFeeReserveParams = {
+  action: NativeFeeReserveAction;
+  marketInfo: MarketInfo | undefined;
+  hasPosition: boolean;
+  sidecarEntries: readonly SidecarOrderEntry[];
+  payTokenAddress?: string;
+  /** A swap's pay and receive tokens; existing wallet accounts for them need no rent. */
+  swapTokenAddresses?: readonly [from: string, to: string];
+};
+
+/** SOL⇄WSOL hides Execution details, so only orders get a fee row. */
+export type NativeNetworkFeeEstimateParams = NativeFeeReserveParams & {
+  action: Exclude<NativeFeeReserveAction, "wrap">;
+};
+
+export type NativeNetworkFeeEstimate = {
+  decimals: number;
+  symbol: string;
+  totalFeeAmount: bigint;
+  totalFeeUsd: bigint;
+  networkFeeAmount: bigint;
+  networkFeeUsd: bigint;
+  keeperFeeAmount: bigint;
+  keeperFeeUsd: bigint;
+  persistentRentAmount: bigint;
+  persistentRentUsd: bigint;
+  refundableRentAmount: bigint;
+  refundableRentUsd: bigint;
+};
+
+export type NativeNetworkFeeEstimateResult = {
+  estimate: NativeNetworkFeeEstimate | undefined;
+  isLoading: boolean;
+  isUnavailable: boolean;
+};
+
 type CheckOrderTxnParams = { origin: OrderTxnOrigin; target: OrderTxnTarget };
 
 export type OrderTxnSender = {
@@ -43,15 +79,8 @@ export type OrderTxnSender = {
     requiresSettledTradeData: boolean;
   }) => ValidationResult & { phase?: "prerequisite" };
   getIsOrderBatchSendable: (orderBatch: OrderBatch | undefined) => boolean;
-  getNativeFeeReserve: (params: {
-    action: NativeFeeReserveAction;
-    marketInfo: MarketInfo | undefined;
-    hasPosition: boolean;
-    sidecarEntries: readonly SidecarOrderEntry[];
-    payTokenAddress?: string;
-    /** A swap's pay and receive tokens; existing wallet accounts for them need no rent. */
-    swapTokenAddresses?: readonly [from: string, to: string];
-  }) => NativeFeeReserve | undefined;
+  getNativeFeeReserve: (params: NativeFeeReserveParams) => NativeFeeReserve | undefined;
+  getNativeNetworkFeeEstimate?: (params: NativeNetworkFeeEstimateParams) => NativeNetworkFeeEstimateResult | undefined;
   registerNativePayWrapped: (params: { origin: OrderTxnOrigin; onNativePayWrapped: () => boolean }) => () => void;
   makeOrderTxnCallback: (ctx: CallbackUiCtx) => OrderTxnCallback;
   sendOrderTxn: (params: {
@@ -83,6 +112,7 @@ const unavailableSolanaSender: OrderTxnSender = {
   getTriggerOrdersError: () => t`Loading...`,
   getIsOrderBatchSendable: () => false,
   getNativeFeeReserve: () => ({ amount: undefined, isUnavailable: true }),
+  getNativeNetworkFeeEstimate: () => ({ estimate: undefined, isLoading: true, isUnavailable: false }),
   registerNativePayWrapped: () => noop,
   makeOrderTxnCallback: () => ({ network: "solana", callback: unavailable }),
   sendOrderTxn: async () => unavailable(),

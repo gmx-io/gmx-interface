@@ -10,10 +10,12 @@ import { useConnectModal } from "context/ConnectModalContext/ConnectModalContext
 import { selectExpressGlobalParams } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { type MultichainAction, MultichainActionType } from "domain/multichain/codecs/CodecUiHelper";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { toastCustomOrStargateError } from "domain/multichain/toastCustomOrStargateError";
 import { SendParam } from "domain/multichain/types";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useMultichainReferralDepositToken } from "domain/multichain/useMultichainReferralDepositToken";
 import {
   createRelayEmptyParamsPayload,
@@ -223,6 +225,7 @@ function CreateReferralCodeSettlement({ onSuccess, initialCode, variant }: Props
 function CreateReferralCodeMultichain({ onSuccess, initialCode, variant }: Props) {
   const { chainId, srcChainId } = useChainId();
   const { account, signer } = useWallet();
+  const depositWalletError = useCrossChainDepositWalletError(srcChainId);
   const { openConnectModal } = useConnectModal();
   const { isConnected } = useAccount();
   const [referralCode, setReferralCode] = useState(initialCode ?? "");
@@ -292,6 +295,7 @@ function CreateReferralCodeMultichain({ onSuccess, initialCode, variant }: Props
         const relayParamsPayload = createRelayEmptyParamsPayload(chainId as SettlementChainId, globalExpressParams);
         const referralCodeHex = encodeReferralCode(referralCode);
 
+        assertCrossChainDepositWallet(signer, account);
         const signature = await signRegisterCode({
           chainId: chainId as SettlementChainId,
           srcChainId,
@@ -326,6 +330,7 @@ function CreateReferralCodeMultichain({ onSuccess, initialCode, variant }: Props
           chainId: srcChainId,
           to: sourceChainStargateAddress,
           signer,
+          validateBeforeSend: () => assertCrossChainDepositWallet(signer, account),
           callData: encodeFunctionData({
             abi: abis.IStargate,
             functionName: "send",
@@ -375,6 +380,7 @@ function CreateReferralCodeMultichain({ onSuccess, initialCode, variant }: Props
   const buttonState = useMemo((): {
     text: React.ReactNode;
     bannerErrorName?: ValidationBannerErrorName;
+    errorDescription?: React.ReactNode;
     disabled: boolean;
     onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   } => {
@@ -408,6 +414,9 @@ function CreateReferralCodeMultichain({ onSuccess, initialCode, variant }: Props
     }
     if (referralCodeCheckStatus === "taken") {
       return { text: t`Code already taken`, disabled: true };
+    }
+    if (depositWalletError) {
+      return { ...depositWalletError, onSubmit: depositWalletError.onClick };
     }
     if (hasNoTokensOnSourceChain) {
       return { text: t`No tokens on source chain`, disabled: true };
@@ -450,6 +459,7 @@ function CreateReferralCodeMultichain({ onSuccess, initialCode, variant }: Props
     error,
     isValidating,
     referralCodeCheckStatus,
+    depositWalletError,
     hasNoTokensOnSourceChain,
     sourceChainNativeFeeError,
     isTokensLoading,
@@ -503,7 +513,7 @@ function CreateReferralCodeMultichain({ onSuccess, initialCode, variant }: Props
       error={error}
       referralCodeCheckStatus={referralCodeCheckStatus}
       rpcFailedChains={rpcFailedChains}
-      hasNoTokensOnSourceChain={hasNoTokensOnSourceChain}
+      hasNoTokensOnSourceChain={!depositWalletError && hasNoTokensOnSourceChain}
       srcChainId={srcChainId}
       isProcessing={isSubmitting}
       isConnected={isConnected}
@@ -573,6 +583,7 @@ function CreateReferralCodeLayout({
   buttonState: {
     text: React.ReactNode;
     bannerErrorName?: ValidationBannerErrorName;
+    errorDescription?: React.ReactNode;
     disabled: boolean;
     onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   };
@@ -583,7 +594,7 @@ function CreateReferralCodeLayout({
 }) {
   const isWrapped = variant === "wrapped";
   const submitButton = (
-    <ButtonTooltipWrapper content={error} isHandlerDisabled={buttonState.disabled}>
+    <ButtonTooltipWrapper content={buttonState.errorDescription ?? error} isHandlerDisabled={buttonState.disabled}>
       <Button
         type="submit"
         variant="primary"

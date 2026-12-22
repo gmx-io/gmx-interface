@@ -28,6 +28,7 @@ import {
   selectMarketsInfoData,
   selectMaxAutoCancelOrders,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectPendingOrderChanges } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { makeSelectOrdersByPositionKey } from "context/SyntheticsStateContext/selectors/orderSelectors";
 import {
   selectPositionSellerAvailableReceiveTokens,
@@ -300,11 +301,15 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
 
   const decreaseAmounts = useSelector(selectPositionSellerDecreaseAmounts);
   const positionOrders = useSelector(makeSelectOrdersByPositionKey(position?.key));
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
 
   // only market 100% closes: a TWAP close executes over a window where the deposit still protects the position
   const marginDepositCancelParams = useMemo(
-    () => (isMarket && decreaseAmounts?.isFullClose ? getMarginDepositCancelOrderParams(positionOrders) : EMPTY_ARRAY),
-    [isMarket, decreaseAmounts?.isFullClose, positionOrders]
+    () =>
+      isMarket && decreaseAmounts?.isFullClose
+        ? getMarginDepositCancelOrderParams(positionOrders, pendingOrderChanges)
+        : EMPTY_ARRAY,
+    [isMarket, decreaseAmounts?.isFullClose, pendingOrderChanges, positionOrders]
   );
 
   const twapCloseOrders = useMemo(

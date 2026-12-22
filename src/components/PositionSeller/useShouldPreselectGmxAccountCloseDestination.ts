@@ -7,6 +7,7 @@ import {
   selectChainId,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import type { ExpressTxnParams } from "domain/synthetics/express/types";
 import {
@@ -42,6 +43,7 @@ export function useShouldPreselectGmxAccountCloseDestination({
   const account = useSelector(selectAccount);
   const tokensData = useSelector(selectTokensData);
   const unavailableTokenAddresses = useSelector(selectUnavailableGasPaymentTokenAddresses);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
   const payAmounts = useMemo(() => (orderParams ? getBatchTotalPayCollateralAmount(orderParams) : {}), [orderParams]);
   const classicExecutionFeeAmount =
     orderParams && tokensData
@@ -67,7 +69,7 @@ export function useShouldPreselectGmxAccountCloseDestination({
     {
       params:
         isClassicWalletClose && account && orderParams
-          ? { chainId, account, batchParams: orderParams, walletNativeBalance }
+          ? { chainId, account, batchParams: orderParams, orderChangeConfig, walletNativeBalance }
           : undefined,
       throttleMs: 5000,
     }

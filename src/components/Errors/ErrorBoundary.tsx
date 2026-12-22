@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { reportAppLoadError } from "lib/appStartup";
 import { metrics } from "lib/metrics";
+import { reloadPage } from "lib/pwa/recoveryNavigation";
 
 import Button from "components/Button/Button";
 
@@ -175,7 +176,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   }
 
   handleReload = () => {
-    window.location.reload();
+    void reloadPage();
   };
 
   render() {

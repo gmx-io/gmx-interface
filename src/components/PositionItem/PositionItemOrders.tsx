@@ -2,6 +2,7 @@ import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
 import { Fragment, useCallback, useMemo } from "react";
 
+import { useOrderChangeUiState } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useEditingOrderState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import { useCancelOrder, usePositionOrdersWithErrors } from "context/SyntheticsStateContext/hooks/orderHooks";
 import {
@@ -26,6 +27,7 @@ import { getByKey } from "lib/objects";
 
 import Button from "components/Button/Button";
 import { UsdValue } from "components/NumericValue/UsdValue";
+import { FinishOrderChangeButton } from "components/OrderChangeStatus/OrderChangeStatus";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
 import { TooltipContent, TooltipTitle } from "components/Tooltip/TooltipBlocks";
 
@@ -141,7 +143,14 @@ function PositionItemOrder({
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
   const isSizeOrderInClosedPool = useSelector(makeSelectIsSizeOrderInClosedPool(order.key));
 
-  const isDisabled = isCancelling || Boolean(disabledCancelMarketOrderMessage);
+  const orderChange = useOrderChangeUiState(order);
+  // plain lines in the slot of order errors: this list sits in a tooltip on desktop
+  const orderChangeLine =
+    orderChange.label ??
+    (orderChange.isLoading ? undefined : orderChange.editDisabledReason ?? orderChange.cancelDisabledReason);
+
+  const isDisabled =
+    isCancelling || Boolean(disabledCancelMarketOrderMessage) || Boolean(orderChange.cancelDisabledReason);
 
   const cancelButton = (
     <Button variant="secondary" disabled={isDisabled} onClick={cancel} className="px-8">
@@ -158,12 +167,25 @@ function PositionItemOrder({
             <ChevronRightIcon className="ml-4 size-14" />
           </div>
         </Button>
-        {!hideActions && !isSizeOrderInClosedPool && !isTwapOrder(order) && !isMarketOrderType(order.orderType) && (
-          <Button variant="secondary" onClick={handleEditClick} className="px-8">
-            <EditIcon className="size-16" />
-          </Button>
+        {!hideActions && orderChange.finishLabel && (
+          <FinishOrderChangeButton state={orderChange} variant="secondary" withTooltip={false} />
         )}
         {!hideActions &&
+          !orderChange.finishLabel &&
+          !isSizeOrderInClosedPool &&
+          !isTwapOrder(order) &&
+          !isMarketOrderType(order.orderType) && (
+            <Button
+              variant="secondary"
+              onClick={handleEditClick}
+              className="px-8"
+              disabled={Boolean(orderChange.editDisabledReason)}
+            >
+              <EditIcon className="size-16" />
+            </Button>
+          )}
+        {!hideActions &&
+          !orderChange.finishLabel &&
           (disabledCancelMarketOrderMessage ? (
             <StandardTooltip
               handle={cancelButton}
@@ -176,6 +198,7 @@ function PositionItemOrder({
           ))}
       </div>
 
+      {orderChangeLine && <div className="mt-8 text-start text-yellow-300">{orderChangeLine}</div>}
       {errors.length !== 0 && (
         <div className="mt-8 flex flex-col gap-8 text-start">
           {errors.map((err) => (

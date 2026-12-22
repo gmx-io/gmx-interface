@@ -1865,4 +1865,151 @@ describe("Solana order sender contract", () => {
     expect(boundary.sign).not.toHaveBeenCalled();
     expect(boundary.broadcast).not.toHaveBeenCalled();
   });
+
+  it("estimates Solana network fees for connected and disconnected orders and handles loading/error states", () => {
+    const clearedTp = getDefaultEntry<SidecarOrderEntry>("tp", { txnType: "create" });
+    const activeTp: SidecarOrderEntry = { ...clearedTp, price: { ...clearedTp.price, value: 120n * 10n ** 30n } };
+    const solPrice = tokensData[GMSOL_NATIVE_TOKEN.address]!.prices.minPrice;
+    const toUsd = (lamports: bigint) => (lamports * solPrice) / 10n ** 9n;
+    const baseIncrease = {
+      action: "increase" as const,
+      marketInfo,
+      hasPosition: true,
+      payTokenAddress: wsol.address,
+      sidecarEntries: [] as SidecarOrderEntry[],
+    };
+
+    const loadedState = {
+      globals: {
+        ...globals,
+        marketsInfo: { marketsInfoData, isLoading: false },
+        tokensDataResult: { tokensData },
+      },
+      balances: {
+        ...loadingBalances,
+        initializedTokenMints: [wsol.address, usdc.address],
+        isLoading: false,
+      },
+      selectedMarketAddress: marketInfo.marketTokenAddress,
+    };
+
+    const connected = mount({
+      withSigner: true,
+      rentLoaded: true,
+      preparedWallet: { hasUser: true, tokenMints: [wsol.address, usdc.address] },
+      state: loadedState,
+    });
+    const direct = connected.result.current.getNativeNetworkFeeEstimate?.(baseIncrease);
+    expect(direct).toEqual({
+      isLoading: false,
+      isUnavailable: false,
+      estimate: {
+        decimals: 9,
+        symbol: "SOL",
+        networkFeeAmount: 75_000n,
+        networkFeeUsd: toUsd(75_000n),
+        keeperFeeAmount: 300_000n,
+        keeperFeeUsd: toUsd(300_000n),
+        persistentRentAmount: 0n,
+        persistentRentUsd: 0n,
+        totalFeeAmount: 375_000n,
+        totalFeeUsd: toUsd(375_000n),
+        refundableRentAmount: 2n * 2_039_280n + 18_100_000n,
+        refundableRentUsd: toUsd(2n * 2_039_280n + 18_100_000n),
+      },
+    });
+
+    // Adding TP/SL increases network fee, keeper fee, and refundable order rent without persistent rent.
+    const withTpSl = connected.result.current.getNativeNetworkFeeEstimate?.({
+      ...baseIncrease,
+      sidecarEntries: [activeTp],
+    });
+    expect(withTpSl?.estimate?.networkFeeAmount).toBe(150_000n);
+    expect(withTpSl?.estimate?.keeperFeeAmount).toBe(600_000n);
+    expect(withTpSl?.estimate?.persistentRentAmount).toBe(0n);
+    expect(withTpSl?.estimate?.totalFeeAmount).toBe(750_000n);
+    expect(withTpSl?.estimate?.refundableRentAmount).toBeGreaterThan(direct!.estimate!.refundableRentAmount);
+
+    // Routed collateral splits the extra pay-token escrow (refundable) from the missing wallet ATA (persistent).
+    const routed = connected.result.current.getNativeNetworkFeeEstimate?.({
+      ...baseIncrease,
+      payTokenAddress: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+    });
+    expect(routed?.estimate?.persistentRentAmount).toBe(2_039_280n);
+    expect(routed?.estimate?.totalFeeAmount).toBe(375_000n + 2_039_280n);
+    expect(routed?.estimate?.refundableRentAmount).toBe(direct!.estimate!.refundableRentAmount + 2_039_280n);
+
+    // Standalone swap uses swap compute units (45,000 + 300,000 = 345,000 lamports) and zero persistent rent when prepared.
+    const swap = connected.result.current.getNativeNetworkFeeEstimate?.({
+      action: "swap",
+      marketInfo: undefined,
+      hasPosition: false,
+      swapTokenAddresses: [sol.address, usdc.address],
+      sidecarEntries: [],
+    });
+    expect(swap?.estimate?.networkFeeAmount).toBe(45_000n);
+    expect(swap?.estimate?.keeperFeeAmount).toBe(300_000n);
+    expect(swap?.estimate?.persistentRentAmount).toBe(0n);
+    expect(swap?.estimate?.totalFeeAmount).toBe(345_000n);
+    expect(swap?.estimate?.refundableRentAmount).toBe(2n * 2_039_280n + 18_100_000n);
+    connected.unmount();
+
+    // Disconnected wallet separates persistent user/wallet-ATA rent (included in totalFeeAmount) from refundable order/position rent.
+    const disconnected = mount({
+      connected: false,
+      withSigner: false,
+      rentLoaded: true,
+      state: {
+        ...loadedState,
+        balances: loadingBalances,
+      },
+    });
+    const disconnectedEstimate = disconnected.result.current.getNativeNetworkFeeEstimate?.({
+      ...baseIncrease,
+      hasPosition: false,
+    });
+    expect(disconnectedEstimate?.isLoading).toBe(false);
+    expect(disconnectedEstimate?.isUnavailable).toBe(false);
+    expect(disconnectedEstimate?.estimate?.persistentRentAmount).toBe(4_510_080n + 2n * 2_039_280n);
+    expect(disconnectedEstimate?.estimate?.totalFeeAmount).toBe(675_000n + 4_510_080n + 2n * 2_039_280n);
+    expect(disconnectedEstimate?.estimate?.refundableRentAmount).toBe(
+      5_623_680n + 2n * 18_100_000n + 4n * 2_039_280n
+    );
+    disconnected.unmount();
+
+    // Loading state while rent minimums have not resolved yet.
+    const loading = mount({
+      connected: false,
+      withSigner: false,
+      rentLoaded: false,
+      state: {
+        ...loadedState,
+        balances: loadingBalances,
+      },
+    });
+    expect(loading.result.current.getNativeNetworkFeeEstimate?.(baseIncrease)).toEqual({
+      estimate: undefined,
+      isLoading: true,
+      isUnavailable: false,
+    });
+    loading.unmount();
+
+    // Unavailable state when rent RPC read fails.
+    const errored = mount({
+      connected: false,
+      withSigner: false,
+      rentLoaded: false,
+      rentError: new Error("rent failed"),
+      state: {
+        ...loadedState,
+        balances: loadingBalances,
+      },
+    });
+    expect(errored.result.current.getNativeNetworkFeeEstimate?.(baseIncrease)).toEqual({
+      estimate: undefined,
+      isLoading: false,
+      isUnavailable: true,
+    });
+    errored.unmount();
+  });
 });
