@@ -704,7 +704,7 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
     view.unmount();
   });
 
-  it("sends the position size for Max on a partial Solana stop TRD-306", () => {
+  it("sends persistent full coverage for Max on a partial Solana stop TRD-413", () => {
     const position = makePosition();
     const { state, getPlan } = editor({
       storedSize: 100n * usd,
@@ -713,9 +713,7 @@ describe("order editor → neutral batch → Solana intent (offline)", () => {
       positions: { [position.key]: position },
     });
     state.orderEditor.closeSizeInputState = { value: { kind: "percentage", percent: 100 }, onChange: vi.fn() };
-    expect(getPlan().steps).toMatchObject([
-      { action: { type: "update", changes: { sizeDeltaUsd: position.sizeInUsd } } },
-    ]);
+    expect(getPlan().steps).toMatchObject([{ action: { type: "update", changes: { sizeDeltaUsd: FULL } } }]);
   });
 
   it("keeps a price-only edit full-close before and after the owner's position shrinks", () => {

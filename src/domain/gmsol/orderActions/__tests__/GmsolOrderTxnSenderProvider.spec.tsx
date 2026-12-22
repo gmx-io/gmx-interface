@@ -796,7 +796,10 @@ describe("Solana order sender contract", () => {
         });
         expect(submit).toHaveBeenCalledTimes(blocked ? 0 : 1);
         if (failed === "none" && batch === trigger) {
-          expect(submit.mock.calls[0][0]).toMatchObject({ type: "create", orders: [{ sizeDeltaUsd: 240n * usd }] });
+          expect(submit.mock.calls[0][0]).toMatchObject({
+            type: "create",
+            orders: [{ sizeDeltaUsd: FULL_POSITION_CLOSE_SIZE_DELTA_USD }],
+          });
         }
       }
     }

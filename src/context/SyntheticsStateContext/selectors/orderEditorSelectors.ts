@@ -947,7 +947,7 @@ export const selectOrderEditorIsQuoteUnavailable = createSelector((q) => {
 export const selectOrderEditorUpdateSizeDeltaUsd = createSelector((q) => {
   const order = q(selectOrderEditorOrder);
   const inputSizeUsd = q(selectOrderEditorSizeDeltaUsd);
-  if (!order || order.isTwap || order.isSwap || order.marketInfo.tradeMath === "gmsol" || inputSizeUsd === undefined) {
+  if (!order || order.isTwap || order.isSwap || inputSizeUsd === undefined) {
     return inputSizeUsd;
   }
 

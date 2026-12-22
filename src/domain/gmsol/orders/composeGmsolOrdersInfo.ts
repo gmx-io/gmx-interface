@@ -10,9 +10,10 @@ import type { TokensData } from "sdk/utils/tokens/types";
 
 import { getAccountGapError, type GmsolMarketsUnavailableError } from "../markets/gmsolMarketsUnavailable";
 import { resolveGmsolAccountSnapshot } from "../resolveGmsolAccountSnapshot";
+import { normalizeGmsolOrderSize } from "./orderSize";
 
 function toApiOrder(apiOrder: ApiOrderInfo): ApiOrderInfo {
-  const order = { ...apiOrder };
+  const order = { ...apiOrder, sizeDeltaUsd: normalizeGmsolOrderSize(apiOrder.sizeDeltaUsd, apiOrder.orderType) };
   delete order.actionState;
   delete order.orderAccount;
   delete order.positionAccount;

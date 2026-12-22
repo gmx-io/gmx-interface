@@ -8,6 +8,7 @@ import { appTokenPriceToGmsolUnitPrice, appUsdToGmsolUsd, toGmsolTokenAmount } f
 
 import { isGmsolIncreaseKind, isGmsolMarketKind } from "./orderKinds";
 import type { GmsolCreateOrder, GmsolOrderUpdate, GmsolSwapOrder } from "./types";
+import { toGmsolOrderSize } from "../orders/orderSize";
 
 type PriceInput = { price: bigint; decimals: number; isLong: boolean };
 
@@ -52,7 +53,7 @@ export function toGmsolOrderParams(order: GmsolCreateOrder): CreateOrderParams {
   if (unlimited && (order.acceptablePrice === maxUint256) !== (order.isLong === isIncrease)) {
     throw new Error("Invalid unlimited acceptable price direction");
   }
-  const size = appUsdToGmsolUsd(order.sizeDeltaUsd, "floor");
+  const size = toGmsolOrderSize(order.sizeDeltaUsd, order.kind);
   if (size === 0n && !isCollateralOnly) throw new Error("Order size rounds to zero");
   return {
     market_token: order.market.marketTokenAddress,
@@ -143,10 +144,10 @@ export function toGmsolUpdateParams(p: GmsolOrderUpdate): UpdateOrderParams {
     // This ABI's Option cannot distinguish "leave unchanged" from "clear the existing price".
     throw new Error("Updating an unlimited price is not supported by the pinned SDK");
   }
-  if (p.sizeDeltaUsd !== undefined && appUsdToGmsolUsd(p.sizeDeltaUsd, "floor") === 0n)
+  if (p.sizeDeltaUsd !== undefined && toGmsolOrderSize(p.sizeDeltaUsd, p.kind) === 0n)
     throw new Error("Updated size rounds to zero");
   return {
-    size_delta_value: p.sizeDeltaUsd === undefined ? undefined : appUsdToGmsolUsd(p.sizeDeltaUsd, "floor"),
+    size_delta_value: p.sizeDeltaUsd === undefined ? undefined : toGmsolOrderSize(p.sizeDeltaUsd, p.kind),
     acceptable_price:
       p.acceptablePrice === undefined
         ? undefined

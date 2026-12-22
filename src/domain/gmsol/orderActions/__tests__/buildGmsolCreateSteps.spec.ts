@@ -270,6 +270,7 @@ describe("order batch -> canonical Solana create steps (P7)", () => {
     for (const triggerOrderType of [OrderType.LimitDecrease, OrderType.StopLossDecrease] as const) {
       const amounts = decrease(position, 40n * usd, triggerOrderType);
       const primary = buildTradeboxTriggerParams({
+        tradeMath: "gmsol",
         commonParams: common,
         marketAddress: position.marketAddress,
         indexTokenAddress: position.indexToken.address,
@@ -300,7 +301,7 @@ describe("order batch -> canonical Solana create steps (P7)", () => {
     }
   });
 
-  it("matches replacement cancels by kind and position, not list index; updates don't resize full-close orders", () => {
+  it("matches replacement cancels by kind and position, not list index; explicit full-close updates upgrade fixed orders TRD-413", () => {
     const orders = loadOrders(
       makeApiOrder(tpKey, { decreasePositionSwapType: DecreasePositionSwapType.SwapPnlTokenToCollateralToken }),
       makeApiOrder(slKey, {
