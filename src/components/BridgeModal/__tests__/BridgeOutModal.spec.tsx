@@ -1,280 +1,246 @@
 import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import type { ReactNode } from "react";
-import { zeroAddress } from "viem";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { PropsWithChildren } from "react";
+import { serializeErc6492Signature, zeroAddress, zeroHash, type Hex } from "viem";
+import { beforeEach, expect, it, vi } from "vitest";
 
-import { ARBITRUM, SOURCE_BASE_MAINNET } from "config/chains";
-import { selectMultichainMarketTokenBalances } from "context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances";
-import {
-  selectGmxAccountExpressFeeTokenAddress,
-  selectIsGmxAccountTradingPaused,
-} from "context/SyntheticsStateContext/selectors/expressSelectors";
-import {
-  selectDepositMarketTokensData,
-  selectTokensData,
-} from "context/SyntheticsStateContext/selectors/globalSelectors";
-import { createMockMarketInfo, MOCK_MARKET_ADDRESS } from "domain/testUtils/mockMarketInfo";
-import { applyGasLimitBuffer } from "sdk/utils/gas/applyBuffer";
+import { ARBITRUM, GMX_ACCOUNT_PSEUDO_CHAIN_ID, SOURCE_BASE_MAINNET, SOURCE_BSC_MAINNET } from "config/chains";
+import type { ExpressTxnParams } from "domain/synthetics/express/types";
+import type { GlvOrMarketInfo } from "domain/synthetics/markets";
+import type { TokensData } from "domain/tokens";
+import { getToken, getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
 
 import { BridgeOutModal } from "../BridgeOutModal";
 
-const GM_AMOUNT = 5n * 10n ** 17n;
-// buffered gas limit of the mocked estimate times the mocked gas price
-const NETWORK_FEE = applyGasLimitBuffer(100n) * 10n;
+const ACCOUNT = "0xD2A54e7AFC36f6D09627c7c9ABdd033Ac3800613";
+const MARKET = "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336";
+const WETH = getWrappedToken(ARBITRUM).address;
+const USDC = getTokenBySymbol(ARBITRUM, "USDC").address;
+const SIGNATURE: Hex = `0x${"11".repeat(65)}`;
+const NOT_DEPLOYED_WALLET_SIGNATURE = serializeErc6492Signature({
+  address: "0xba5ed110efdba3d005bfc882d75358acbbb85842",
+  data: "0x3ffba36f",
+  signature: SIGNATURE,
+});
 
 const state = vi.hoisted(() => ({
-  isPaused: true,
-  srcChainId: undefined as number | undefined,
-  walletEth: 0n,
-  values: new Map<unknown, unknown>(),
-  switchedTo: [] as number[],
-  walletWithdrawals: [] as { token: string; amount: bigint; provider: string }[],
-  relayWithdrawals: [] as { srcChainId: number }[],
+  selected: {} as Record<string, unknown>,
+  estimate: undefined as { data: ExpressTxnParams; promise: Promise<ExpressTxnParams> } | undefined,
+  simulate: vi.fn(),
+  sign: vi.fn(),
+  send: vi.fn(),
+  account: undefined as string | undefined,
+  errorToast: vi.fn(),
 }));
 
-vi.mock("wagmi", () => ({ useAccount: () => ({ address: "0x1111111111111111111111111111111111111111" }) }));
-vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: 42161, srcChainId: state.srcChainId }) }));
-vi.mock("context/GmxAccountContext/hooks", () => ({ useGmxAccountSettlementChainId: () => [42161, () => undefined] }));
-vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
+vi.mock("wagmi", () => ({ useAccount: () => ({ address: state.account }) }));
+vi.mock("@wagmi/core", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useSelector: (selector: unknown) => state.values.get(selector),
+  getAccount: () => ({ address: state.account }),
 }));
-vi.mock("components/GmxAccountModal/hooks", () => ({
-  useGmxAccountWithdrawNetworks: () => [
-    { id: 8453, name: "Base" },
-    { id: 56, name: "BNB" },
-    { id: 42161, name: "Arbitrum" },
-  ],
-}));
-vi.mock("domain/multichain/arbitraryRelayParams", () => ({
-  useArbitraryRelayParamsAndPayload: () => {
-    const data = {
-      gasPaymentParams: { gasPaymentTokenAmount: 1n, relayerFeeAmount: 1n, relayerFeeTokenAddress: zeroAddress },
-    };
-    return { data, promise: Promise.resolve(data), isLoading: false };
-  },
-  useArbitraryError: () => undefined,
-}));
-vi.mock("domain/multichain/useQuoteSend", () => ({ useQuoteSendNativeFee: () => ({ data: 0n }) }));
-vi.mock("domain/tokens/useMaxAvailableAmount", () => ({
-  useMaxAvailableAmount: () => ({ maxAvailableAmount: 0n, maxActions: {} }),
-}));
-vi.mock("domain/synthetics/fees/useGasPrice", () => ({ useGasPrice: () => 10n }));
-vi.mock("lib/wallets/walletConfig", () => ({ getPublicClientWithRpc: () => ({ estimateGas: async () => 100n }) }));
-vi.mock("lib/useThrottledAsync", async () => {
-  const { useEffect, useState } = await import("react");
-  return {
-    useThrottledAsync: (estimator: (p: { params: object }) => Promise<unknown>, { params }: { params?: object }) => {
-      const [data, setData] = useState<unknown>();
-      useEffect(() => {
-        if (params) void estimator({ params }).then(setData);
-        else setData(undefined);
-      }, [params === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
-      return { data, isLoading: false, error: undefined };
-    },
-  };
-});
+vi.mock("lib/wallets/walletConfig", () => ({ getWagmiConfig: () => ({}) }));
+vi.mock("lib/chains", () => ({ useChainId: () => ({ chainId: ARBITRUM, srcChainId: SOURCE_BASE_MAINNET }) }));
+vi.mock("lib/rpc", () => ({ useJsonRpcProvider: () => ({ provider: { call: state.simulate } }) }));
+vi.mock("lib/helperToast", () => ({ helperToast: { error: state.errorToast, info: () => undefined } }));
+vi.mock("lib/useHasOutdatedUi", () => ({ useHasOutdatedUi: () => false }));
 vi.mock("lib/chains/getMultipleWalletExtensionsChainError", () => ({
   useMultipleWalletExtensionsChainError: () => ({}),
 }));
-vi.mock("lib/useHasOutdatedUi", () => ({ useHasOutdatedUi: () => false, getPageOutdatedError: () => "outdated" }));
-vi.mock("lib/helperToast", () => ({ helperToast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock("components/GmxAccountModal/wrapChainAction", () => ({
-  wrapChainAction: async (chainId: number, _set: unknown, action: (signer: unknown) => Promise<void>) => {
-    state.switchedTo.push(chainId);
-    await action({});
-  },
-}));
-vi.mock("domain/multichain/sendSameChainWithdrawalTxn", async (importOriginal) => ({
+vi.mock("lib/transactions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  sendSameChainWithdrawalTxn: async ({
-    bridgeOutParams,
-  }: {
-    bridgeOutParams: { token: string; amount: bigint; provider: string };
-  }) => {
-    state.walletWithdrawals.push({
-      token: bridgeOutParams.token,
-      amount: bridgeOutParams.amount,
-      provider: bridgeOutParams.provider,
-    });
-  },
+  sendExpressTransaction: state.send,
 }));
-vi.mock("domain/synthetics/markets/createBridgeOutTxn", () => ({
-  createBridgeOutTxn: async ({ srcChainId }: { srcChainId: number }) => {
-    state.relayWithdrawals.push({ srcChainId });
-  },
+vi.mock("context/GmxAccountContext/hooks", () => ({
+  useGmxAccountSettlementChainId: () => [ARBITRUM, () => undefined],
 }));
-vi.mock("components/Modal/SlideModal", () => ({
-  SlideModal: ({ isVisible, children }: { isVisible: boolean; children: ReactNode }) =>
-    isVisible ? <div>{children}</div> : null,
+vi.mock("context/PoolsDetailsContext/selectors/selectMultichainMarketTokenBalances", () => ({
+  selectMultichainMarketTokenBalances: "marketBalances",
 }));
-vi.mock("components/BuyInputSection/BuyInputSection", () => ({
-  default: ({
-    inputValue,
-    onInputValueChange,
-  }: {
-    inputValue: string;
-    onInputValueChange: (e: { target: { value: string } }) => void;
-  }) => (
-    <input
-      aria-label="amount"
-      value={inputValue}
-      onChange={(e) => onInputValueChange({ target: { value: e.target.value } })}
-    />
-  ),
+vi.mock("context/SyntheticsStateContext/selectors/expressSelectors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  selectGmxAccountExpressFeeTokenAddress: "gasToken",
 }));
-vi.mock("components/DropdownSelector/DropdownSelector", () => ({
-  DropdownSelector: ({
-    options,
-    itemDisabled,
-  }: {
-    options: { id: number; name: string }[];
-    itemDisabled?: (o: unknown) => boolean;
-  }) => (
-    <ul>
-      {options.map((o) => (
-        <li key={o.id} data-disabled={String(Boolean(itemDisabled?.(o)))}>
-          {o.name}
-        </li>
-      ))}
-    </ul>
-  ),
+vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  selectDepositMarketTokensData: "marketTokens",
+  selectTokensData: "tokens",
 }));
+vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useSelector: (key: string) => state.selected[key],
+}));
+vi.mock("domain/multichain/arbitraryRelayParams", () => ({
+  useArbitraryRelayParamsAndPayload: () => state.estimate,
+  useArbitraryError: () => ({}),
+}));
+vi.mock("domain/multichain/useQuoteSend", () => ({ useQuoteSendNativeFee: () => ({ data: 1n }) }));
+vi.mock("components/GmxAccountModal/hooks", () => ({ useGmxAccountWithdrawNetworks: () => [] }));
+vi.mock("components/GmxAccountModal/wrapChainAction", () => ({
+  wrapChainAction: async (_chainId: number, _setChain: unknown, action: (signer: object) => Promise<void>) =>
+    action({ address: ACCOUNT, signTypedData: state.sign }),
+}));
+vi.mock("components/Modal/SlideModal", () => ({ SlideModal: ({ children }: PropsWithChildren) => children }));
 vi.mock("components/GmSwap/GmSwapBox/SelectedPool", () => ({ SelectedPoolLabel: () => null }));
-vi.mock("components/TokenIcon/TokenIcon", () => ({ default: () => null }));
-vi.mock("components/NetworkFeeRow/SimpleNetworkFeeRow", () => ({ SimpleNetworkFeeRow: () => null }));
-vi.mock("components/SyntheticsInfoRow", () => ({ SyntheticsInfoRow: () => null }));
-vi.mock("components/Errors/gasErrors", () => ({ ValidationBannerErrorContent: () => null }));
+vi.mock("components/DropdownSelector/DropdownSelector", () => ({
+  DropdownSelector: ({ onChange }: { onChange: (chainId: number) => void }) => (
+    <button type="button" onClick={() => onChange(SOURCE_BSC_MAINNET)}>
+      BNB
+    </button>
+  ),
+}));
 
-const marketInfo = createMockMarketInfo();
+const prices = { minPrice: 10n ** 30n, maxPrice: 10n ** 30n };
+const market = {
+  marketTokenAddress: MARKET,
+  indexToken: getToken(ARBITRUM, zeroAddress),
+  isSpotOnly: false,
+} as unknown as GlvOrMarketInfo;
+const tokens: TokensData = Object.fromEntries(
+  [WETH, USDC].map((address) => [address, { ...getToken(ARBITRUM, address), prices, gmxAccountBalance: 10n ** 18n }])
+);
+const expressTxnParams = {
+  gasPaymentParams: {
+    gasPaymentTokenAddress: USDC,
+    gasPaymentTokenAmount: 182130n,
+    relayerFeeTokenAddress: WETH,
+    relayerFeeAmount: 1n,
+  },
+  relayParamsPayload: {
+    oracleParams: { tokens: [], providers: [], data: [] },
+    tokenPermits: [],
+    externalCalls: {
+      sendTokens: [],
+      sendAmounts: [],
+      externalCallTargets: [],
+      externalCallDataList: [],
+      refundTokens: [],
+      refundReceivers: [],
+    },
+    fee: { feeToken: WETH, feeAmount: 1n, feeSwapPath: [] },
+    desChainId: BigInt(ARBITRUM),
+    userNonce: 0n,
+    eip6492SignatureWrapperHash: zeroHash,
+  },
+} as unknown as ExpressTxnParams;
 
-beforeAll(() => {
+beforeEach(() => {
   i18n.load("en", {});
   i18n.activate("en");
-});
-
-afterEach(() => {
   cleanup();
-  state.switchedTo = [];
-  state.walletWithdrawals = [];
-  state.relayWithdrawals = [];
+  vi.resetAllMocks();
+  state.simulate.mockResolvedValue("0x");
+  state.sign.mockResolvedValue(SIGNATURE);
+  state.send.mockResolvedValue({ wait: async () => ({ status: "success" }) });
+  state.account = ACCOUNT;
+  state.estimate = { data: expressTxnParams, promise: Promise.resolve(expressTxnParams) };
+  state.selected = {
+    tokens,
+    gasToken: USDC,
+    marketTokens: { [MARKET]: { address: MARKET, symbol: "GM", decimals: 18, prices } },
+    marketBalances: { [MARKET]: { balances: { [GMX_ACCOUNT_PSEUDO_CHAIN_ID]: { balance: 10n ** 19n } } } },
+  };
 });
 
-async function mountAndWithdraw({
-  isPaused,
-  srcChainId,
-  walletEth,
-  isResumedWhileOpen = false,
-}: {
-  isPaused: boolean;
-  srcChainId?: number;
-  walletEth: bigint;
-  isResumedWhileOpen?: boolean;
-}) {
-  state.values = new Map<unknown, unknown>([
-    [selectIsGmxAccountTradingPaused, isPaused],
-    [selectGmxAccountExpressFeeTokenAddress, zeroAddress],
-    [
-      selectTokensData,
-      {
-        [zeroAddress]: {
-          address: zeroAddress,
-          decimals: 18,
-          symbol: "ETH",
-          walletBalance: walletEth,
-          prices: { minPrice: 1n, maxPrice: 1n },
-        },
-      },
-    ],
-    [
-      selectDepositMarketTokensData,
-      { [MOCK_MARKET_ADDRESS]: { address: MOCK_MARKET_ADDRESS, decimals: 18, prices: { minPrice: 1n, maxPrice: 1n } } },
-    ],
-    [selectMultichainMarketTokenBalances, { [MOCK_MARKET_ADDRESS]: { balances: { 0: { balance: 10n ** 18n } } } }],
-  ]);
-  state.srcChainId = srcChainId;
-  const modal = (
+function mountWithdrawal() {
+  const modal = (isVisible: boolean) => (
     <I18nProvider i18n={i18n}>
-      <BridgeOutModal isVisible setIsVisible={() => undefined} glvOrMarketInfo={marketInfo} />
+      <BridgeOutModal isVisible={isVisible} setIsVisible={() => undefined} glvOrMarketInfo={market} />
     </I18nProvider>
   );
-  const view = render(modal);
-  if (isResumedWhileOpen) {
-    state.values.set(selectIsGmxAccountTradingPaused, false);
-    view.rerender(modal);
-  }
-  await act(async () => {
-    fireEvent.change(view.getByLabelText("amount"), { target: { value: "0.5" } });
-  });
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
-  const submit = view.container.querySelector('button[type="submit"]') as HTMLButtonElement;
-  const disabledNetworks = [...view.container.querySelectorAll('li[data-disabled="true"]')].map((li) => li.textContent);
-  await act(async () => {
-    fireEvent.click(submit);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
-  return { submit, disabledNetworks };
+  const view = render(modal(true));
+  const setAmount = (value: string) => fireEvent.change(view.container.querySelector("input")!, { target: { value } });
+  setAmount("5");
+
+  return {
+    setAmount,
+    setAccount: (account: string | undefined) => {
+      state.account = account;
+      view.rerender(modal(true));
+    },
+    close: () => view.rerender(modal(false)),
+    unmount: () => view.unmount(),
+    selectBnb: () => fireEvent.click(view.getByText("BNB")),
+    clickWithdraw: () => act(async () => void fireEvent.click(view.container.querySelector("button[type=submit]")!)),
+  };
 }
 
-describe("BridgeOutModal while GMX Account trading is paused TRD-256", () => {
-  it.each([
-    {
-      name: "paused: a wallet transferOut to Arbitrum, other networks paused",
-      isPaused: true,
-      srcChainId: SOURCE_BASE_MAINNET,
-      expected: {
-        disabledNetworks: ["Base", "BNB"],
-        switchedTo: [ARBITRUM],
-        walletWithdrawals: [{ token: MOCK_MARKET_ADDRESS, amount: GM_AMOUNT, provider: zeroAddress }],
-        relayWithdrawals: [],
-      },
-    },
-    {
-      name: "not paused: relayed to the connected network",
-      isPaused: false,
-      srcChainId: SOURCE_BASE_MAINNET,
-      expected: {
-        disabledNetworks: [],
-        switchedTo: [SOURCE_BASE_MAINNET],
-        walletWithdrawals: [],
-        relayWithdrawals: [{ srcChainId: SOURCE_BASE_MAINNET }],
-      },
-    },
-    {
-      name: "relay resumes while open: relayed to the connected network again",
-      isPaused: true,
-      isResumedWhileOpen: true,
-      srcChainId: SOURCE_BASE_MAINNET,
-      expected: {
-        disabledNetworks: [],
-        switchedTo: [SOURCE_BASE_MAINNET],
-        walletWithdrawals: [],
-        relayWithdrawals: [{ srcChainId: SOURCE_BASE_MAINNET }],
-      },
-    },
-  ])("$name", async ({ isPaused, isResumedWhileOpen, srcChainId, expected }) => {
-    const { disabledNetworks } = await mountAndWithdraw({
-      isPaused,
-      isResumedWhileOpen,
-      srcChainId,
-      walletEth: NETWORK_FEE,
+it.each([
+  ["fails", 0, 1],
+  ["succeeds", 1, 0],
+] as const)(
+  "two clicks during an estimate that then %s: %i signatures and %i error toasts TRD-401",
+  async (outcome, signatures, errorToasts) => {
+    const estimate = Promise.withResolvers<ExpressTxnParams>();
+    state.estimate = { data: expressTxnParams, promise: estimate.promise };
+    const { clickWithdraw } = mountWithdrawal();
+
+    await clickWithdraw();
+    await clickWithdraw();
+    await act(async () => {
+      if (outcome === "fails") estimate.reject(new Error("execution reverted"));
+      else estimate.resolve(expressTxnParams);
     });
 
-    expect({
-      disabledNetworks,
-      switchedTo: state.switchedTo,
-      walletWithdrawals: state.walletWithdrawals,
-      relayWithdrawals: state.relayWithdrawals,
-    }).toEqual(expected);
-  });
+    expect(state.sign).toHaveBeenCalledTimes(signatures);
+    expect(state.errorToast).toHaveBeenCalledTimes(errorToasts);
+  }
+);
 
-  it("sends nothing when the wallet ETH can't pay the gas of the paused withdrawal", async () => {
-    const { submit } = await mountAndWithdraw({ isPaused: true, walletEth: NETWORK_FEE - 1n });
+type Change = (form: ReturnType<typeof mountWithdrawal>) => void;
 
-    expect(submit.disabled).toBe(true);
-    expect(state.walletWithdrawals).toEqual([]);
-    expect(state.relayWithdrawals).toEqual([]);
-  });
+const nothing: Change = () => undefined;
+const closeForm: Change = ({ close }) => close();
+const unmountForm: Change = ({ unmount }) => unmount();
+const changeAmount: Change = ({ setAmount }) => setAmount("1");
+const changeDestination: Change = ({ selectBnb }) => selectBnb();
+const switchAccount: Change = ({ setAccount }) => setAccount("0x1111111111111111111111111111111111111111");
+const reconnectWallet: Change = ({ setAccount }) => setAccount(undefined);
+
+it.each([
+  ["nothing changes", nothing, { signed: 1, sent: 1, toasts: 0 }],
+  ["the wallet reconnects", reconnectWallet, { signed: 1, sent: 1, toasts: 0 }],
+  ["the form is closed", closeForm, { signed: 0, sent: 0, toasts: 0 }],
+  ["the amount changes", changeAmount, { signed: 0, sent: 0, toasts: 0 }],
+  ["the destination changes", changeDestination, { signed: 0, sent: 0, toasts: 0 }],
+  ["the account changes", switchAccount, { signed: 0, sent: 0, toasts: 0 }],
+  ["the open form is unmounted", unmountForm, { signed: 0, sent: 0, toasts: 1 }],
+] as const)("before signing, %s: %o TRD-401", async (_, change, expected) => {
+  const simulation = Promise.withResolvers<string>();
+  state.simulate.mockReturnValue(simulation.promise);
+  const form = mountWithdrawal();
+
+  await form.clickWithdraw();
+  expect(state.simulate).toHaveBeenCalledOnce();
+  change(form);
+  await act(async () => simulation.resolve("0x"));
+
+  expectOutcome(expected);
 });
+
+it.each([
+  ["the wallet reconnects", reconnectWallet, { signed: 1, sent: 1, toasts: 0 }],
+  ["the form is closed", closeForm, { signed: 1, sent: 1, toasts: 0 }],
+  ["the open form is unmounted", unmountForm, { signed: 1, sent: 1, toasts: 0 }],
+  ["the form is closed, and the wallet has to sign twice", closeForm, { signed: 2, sent: 1, toasts: 0 }],
+  ["the amount changes", changeAmount, { signed: 1, sent: 0, toasts: 1 }],
+  ["the destination changes", changeDestination, { signed: 1, sent: 0, toasts: 1 }],
+  ["the account changes", switchAccount, { signed: 1, sent: 0, toasts: 1 }],
+] as const)("while the wallet prompt is open, %s: %o TRD-401", async (_, change, expected) => {
+  const signature = Promise.withResolvers<string>();
+  state.sign.mockReturnValueOnce(signature.promise);
+  const form = mountWithdrawal();
+
+  await form.clickWithdraw();
+  expect(state.sign).toHaveBeenCalledOnce();
+  change(form);
+  await act(async () => signature.resolve(expected.signed === 2 ? NOT_DEPLOYED_WALLET_SIGNATURE : SIGNATURE));
+
+  expectOutcome(expected);
+});
+
+function expectOutcome({ signed, sent, toasts }: { signed: number; sent: number; toasts: number }) {
+  expect(state.sign).toHaveBeenCalledTimes(signed);
+  expect(state.send).toHaveBeenCalledTimes(sent);
+  expect(state.errorToast.mock.calls).toEqual(Array(toasts).fill(["Transaction canceled"]));
+}

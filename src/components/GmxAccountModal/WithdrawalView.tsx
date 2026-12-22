@@ -1,7 +1,6 @@
 import { addressToBytes32 } from "@layerzerolabs/lz-v2-utilities";
 import { t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { type Provider } from "ethers";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Skeleton from "react-loading-skeleton";
 import { Address, encodeAbiParameters, encodeEventTopics, isHex, toHex, zeroAddress } from "viem";
@@ -50,7 +49,6 @@ import {
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useArbitraryError, useArbitraryRelayParamsAndPayload } from "domain/multichain/arbitraryRelayParams";
-import { fallbackCustomError } from "domain/multichain/fallbackCustomError";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { isStringEqualInsensitive, matchLogRequest } from "domain/multichain/progress/LongCrossChainTask";
 import {
@@ -67,11 +65,13 @@ import { useMultichainQuoteFeeUsd } from "domain/multichain/useMultichainQuoteFe
 import { useQuoteOft, useQuoteOftProbe } from "domain/multichain/useQuoteOft";
 import { useQuoteOftLimits } from "domain/multichain/useQuoteOftLimits";
 import { useQuoteSendNativeFee } from "domain/multichain/useQuoteSend";
-import { callRelayTransaction } from "domain/synthetics/express/callRelayTransaction";
+import { type RelayOutcomeUnknownError, waitForRelayTxn } from "domain/multichain/waitForRelayTxn";
 import { buildAndSignBridgeOutTxn } from "domain/synthetics/express/expressOrderUtils";
+import { simulateBridgeOutTxn } from "domain/synthetics/express/simulateBridgeOutTxn";
 import { ExpressTransactionBuilder, ExpressTxnParams, RawRelayParamsPayload } from "domain/synthetics/express/types";
 import { GMX_ACCOUNT_NETWORK_FEE_SOURCE, WALLET_NETWORK_FEE_SOURCE } from "domain/synthetics/fees/networkFeeSource";
 import { useGasPrice } from "domain/synthetics/fees/useGasPrice";
+import { getIsWntInsufficientForBridgeOut } from "domain/synthetics/markets/feeEstimation/stargateTransferFees";
 import { getBalanceByBalanceType, TokensData, useTokensDataRequest } from "domain/synthetics/tokens";
 import {
   getInsufficientFeeButtonMessage,
@@ -296,6 +296,7 @@ function useWithdrawViewTransactions({
   const [selectedTokenAddress] = useGmxAccountWithdrawalViewTokenAddress();
   const isSameChain = withdrawalViewChain === chainId;
   const { provider } = useJsonRpcProvider(chainId);
+  const gasPaymentTokenAddress = useSelector(selectGmxAccountExpressFeeTokenAddress);
   const isFirstWithdrawal = useIsFirstWithdrawal();
   const [, setSettlementChainId] = useGmxAccountSettlementChainId();
   const [isVisibleOrView, setIsVisibleOrView] = useGmxAccountModalOpen();
@@ -481,7 +482,7 @@ function useWithdrawViewTransactions({
 
       const sendWithdrawal = async (signer: WalletSigner) => {
         validateWithdrawal();
-        await simulateWithdraw({
+        await simulateBridgeOutTxn({
           chainId: chainId as SettlementChainId,
           relayerFeeTokenAddress: gasPaymentParams.relayerFeeTokenAddress,
           relayerFeeAmount: gasPaymentParams.relayerFeeAmount,
@@ -524,7 +525,14 @@ function useWithdrawViewTransactions({
 
         setIsVisibleOrView("transferHistory");
 
-        const txResult = await receipt.wait();
+        const txResult = await waitForRelayTxn(receipt).catch((error: RelayOutcomeUnknownError) => {
+          toastCustomOrStargateError(chainId, error);
+          sendTxnErrorMetric(metricData.metricId, error, "unknown");
+        });
+
+        if (!txResult) {
+          return;
+        }
 
         if (txResult.status === "success") {
           sendTxnSentMetric(metricData.metricId);
@@ -541,6 +549,7 @@ function useWithdrawViewTransactions({
             const relayError = extractRelayTaskError(txResult.relayStatus);
             const toastParams = getTxnErrorToast(chainId, parseError(relayError), {
               defaultMessage: t`Withdrawal failed`,
+              expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
             });
 
             helperToast.error(toastParams.errorContent, {
@@ -561,6 +570,7 @@ function useWithdrawViewTransactions({
       const prettyError = toastCustomOrStargateError(chainId, error, {
         actionName: "Multichain Withdrawal",
         metricId: metricData.metricId,
+        expressTxn: { gasPaymentTokenAddress, isGmxAccount: true },
       });
       sendTxnErrorMetric(metricData.metricId, prettyError, "unknown");
     } finally {
@@ -571,6 +581,7 @@ function useWithdrawViewTransactions({
     bridgeOutParams,
     chainId,
     expressTxnParamsAsyncResult.promise,
+    gasPaymentTokenAddress,
     inputAmountUsd,
     isFirstWithdrawal,
     provider,
@@ -623,8 +634,6 @@ export const WithdrawalView = () => {
 
   const unwrappedSelectedTokenAddress =
     selectedTokenAddress !== undefined ? convertTokenAddress(chainId, selectedTokenAddress, "native") : undefined;
-  const wrappedNativeTokenAddress = getContract(chainId, "NATIVE_TOKEN");
-  const wrappedNativeToken = getByKey(tokensData, wrappedNativeTokenAddress);
 
   const selectedTokenSettlementChainTokenId = unwrappedSelectedTokenAddress
     ? getMultichainTokenId(chainId, unwrappedSelectedTokenAddress)
@@ -1189,37 +1198,13 @@ export const WithdrawalView = () => {
     }
   }, [someGasPaymentTokenAmount]);
 
-  const showWntWarning = useMemo(() => {
-    if (
-      wrappedNativeTokenAddress === zeroAddress ||
-      !wrappedNativeToken ||
-      wrappedNativeToken.gmxAccountBalance === undefined
-    ) {
-      return false;
-    }
-
-    if (wrappedNativeToken.gmxAccountBalance === 0n) {
-      return true;
-    }
-
-    const someWntFee = wntFee ?? lastValidNetworkFees.wntFee ?? baseNativeFee;
-
-    if (someWntFee === undefined) {
-      return false;
-    }
-
-    const value = (unwrappedSelectedTokenAddress === zeroAddress ? inputAmount : 0n) ?? 0n;
-
-    return wrappedNativeToken.gmxAccountBalance - value < someWntFee;
-  }, [
-    baseNativeFee,
-    inputAmount,
-    lastValidNetworkFees.wntFee,
-    unwrappedSelectedTokenAddress,
-    wntFee,
-    wrappedNativeToken,
-    wrappedNativeTokenAddress,
-  ]);
+  const isOutOfWntBalance = getIsWntInsufficientForBridgeOut({
+    chainId,
+    tokensData,
+    bufferedNativeFee: baseNativeFee,
+    gasPaymentParams: (expressTxnParamsAsyncResult.data ?? baseExpressTxnParamsAsyncResult.data)?.gasPaymentParams,
+    bridgedWntAmount: unwrappedSelectedTokenAddress === zeroAddress ? inputAmount : 0n,
+  });
 
   const { gasPaymentTokenForMax, gasPaymentTokenAmountForMax } = useMemo(() => {
     if (isSameChain) {
@@ -1368,6 +1353,9 @@ export const WithdrawalView = () => {
     setIsSettingsVisible,
   ]);
 
+  const estimationError =
+    expressTxnParamsAsyncResult.error ?? (baseNativeFee === undefined ? baseNativeFeeError : undefined);
+
   let buttonState: {
     text: React.ReactNode;
     bannerErrorName?: ValidationBannerErrorName;
@@ -1426,7 +1414,11 @@ export const WithdrawalView = () => {
       text: t`Withdraw`,
       disabled: true,
     };
-  } else if (isNetworkFeeLoading || bridgeOutParams === undefined) {
+  } else if (
+    isNetworkFeeLoading ||
+    bridgeOutParams === undefined ||
+    (!isSameChain && isOutOfWntBalance === undefined && !estimationError)
+  ) {
     buttonState = {
       text: (
         <>
@@ -1455,7 +1447,7 @@ export const WithdrawalView = () => {
         bannerErrorName: ValidationBannerErrorName.insufficientGmxAccountCurrentGasTokenBalance,
         disabled: true,
       };
-    } else if (showWntWarning) {
+    } else if (isOutOfWntBalance) {
       buttonState = {
         text: getInsufficientFeeButtonMessage({
           tokenSymbol: getWrappedToken(chainId).symbol,
@@ -1474,11 +1466,11 @@ export const WithdrawalView = () => {
         text: t`Receive amount below minimum`,
         disabled: true,
       };
-    } else if (expressTxnParamsAsyncResult.error) {
+    } else if (estimationError) {
       buttonState = {
         ...getSimulationErrorButtonContent({
           chainId,
-          error: expressTxnParamsAsyncResult.error,
+          error: estimationError,
           fallbackText: t`Error simulating withdrawal`,
         }),
         disabled: true,
@@ -2017,48 +2009,4 @@ function WithdrawAssetItem({ option }: { option: TokenData }) {
 
 function withdrawAssetItemKey(option: TokenData) {
   return option.address;
-}
-
-async function simulateWithdraw({
-  provider,
-  signer,
-  chainId,
-  srcChainId,
-  relayParamsPayload,
-  relayerFeeTokenAddress,
-  relayerFeeAmount,
-  params,
-}: {
-  provider: Provider;
-  signer: WalletSigner;
-  chainId: SettlementChainId;
-  srcChainId: SourceChainId;
-  relayerFeeTokenAddress: string;
-  relayerFeeAmount: bigint;
-  relayParamsPayload: RawRelayParamsPayload;
-  params: BridgeOutParams;
-}): Promise<void> {
-  if (!provider) {
-    throw new Error("Provider is required");
-  }
-
-  const { callData, to } = await buildAndSignBridgeOutTxn({
-    signer,
-    account: signer.address,
-    chainId,
-    srcChainId,
-    relayParamsPayload,
-    params,
-    emptySignature: true,
-    relayerFeeTokenAddress,
-    relayerFeeAmount: relayerFeeAmount,
-  });
-
-  await fallbackCustomError(async () => {
-    await callRelayTransaction({
-      calldata: callData,
-      provider,
-      relayRouterAddress: to as Address,
-    });
-  }, "simulation");
 }

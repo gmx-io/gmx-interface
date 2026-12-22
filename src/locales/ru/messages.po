@@ -4213,6 +4213,7 @@ msgstr "Бонусный APR выплачивается в виде аирдро
 msgid "Coin"
 msgstr "Монета"
 
+#: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
 msgstr "Назад"
@@ -4372,6 +4373,10 @@ msgstr "Адрес"
 #: src/components/TradeHistory/keys.ts
 msgid "Update Take-Profit"
 msgstr "Обновление тейк-профита"
+
+#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
+msgid "Insufficient {wrappedNativeTokenSymbol} for fees in your GMX Account."
+msgstr "Недостаточно {wrappedNativeTokenSymbol} для оплаты комиссий в вашем GMX Account."
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Deposit from {sourceChainName} failed"
@@ -5066,10 +5071,6 @@ msgstr "Обмен токенов по текущей рыночной цене"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "Маркетинг-кит + совместный маркетинг"
-
-#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
-msgid "Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account."
-msgstr "Недостаточно {wrappedNativeTokenSymbol} для оплаты Gas в вашем GMX Account."
 
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
@@ -10114,6 +10115,11 @@ msgstr "Прямые депозиты в этот пул доступны адр
 msgid "Position would be liquidatable"
 msgstr "Позиция будет подлежать ликвидации"
 
+#: src/components/TradeHistory/filters/ActionFilter.tsx
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Auto-Deleveraging"
+msgstr "Автоматическое снижение плеча"
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
@@ -11228,6 +11234,10 @@ msgstr "Рынок закрыт"
 msgid "Wrap failed"
 msgstr ""
 
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "Чистое изменение маржи"
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Share position"
 msgstr "Поделиться позицией"
@@ -12276,6 +12286,7 @@ msgstr "Снайпер"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "Части этого ордера могут не исполниться: при их срабатывании ликвидности может быть недостаточно"
 
+#: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
 msgstr "Далее"
@@ -12839,6 +12850,7 @@ msgid "Tap Share in the toolbar"
 msgstr "Нажмите «Поделиться» на панели инструментов"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+#: src/domain/multichain/waitForRelayTxn.ts
 msgid "Transaction status unknown. Check your balance before retrying."
 msgstr "Статус транзакции неизвестен. Проверьте баланс перед повторной попыткой."
 
@@ -13760,10 +13772,6 @@ msgstr "Позиция подлежала бы ликвидации при те�
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Switch to {0} to close"
 msgstr "Переключитесь на {0}, чтобы закрыть"
-
-#: src/pages/Earn/EarnPageLayout.tsx
-msgid "Earn rewards with GLV/GM and GT"
-msgstr ""
 
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0>With a 75.5% majority vote, GMX has selected LayerZero as its messaging partner for multichain expansion! The integration brings GMX:</0><1><2>The ability to expand to 125+ chains</2><3>Full ownership of all contracts and security</3><4>Fast, zero-slippage transfers</4><5>Battle-tested rails already trusted by billions of dollars in assets and hundreds of applications... <6>see more</6></5></1>"
@@ -16450,6 +16458,8 @@ msgstr "Установить стоп-лосс для шорта @ {formattedPri
 msgid "Pick one to lock it in"
 msgstr "Выберите вариант, чтобы зафиксировать его"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
@@ -17113,15 +17123,6 @@ msgstr "Не удалось обновить {orderText}"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "Успешно"
-
-#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-msgid "Net margin change"
-msgstr "Чистое изменение маржи"
-
-#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/components/TradeHistory/filters/ActionFilter.tsx
-msgid "Auto-Deleveraging"
-msgstr "Автоматическое снижение плеча"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "The trait that stood out most in your year"

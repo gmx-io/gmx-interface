@@ -4213,6 +4213,7 @@ msgstr "額外 APR 以 {airdropTokenTitle} 空投形式發放。"
 msgid "Coin"
 msgstr "硬幣"
 
+#: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
 msgstr "上一頁"
@@ -4372,6 +4373,10 @@ msgstr "地址"
 #: src/components/TradeHistory/keys.ts
 msgid "Update Take-Profit"
 msgstr "更新止盈"
+
+#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
+msgid "Insufficient {wrappedNativeTokenSymbol} for fees in your GMX Account."
+msgstr "您的 GMX Account 中 {wrappedNativeTokenSymbol} 不足以支付費用。"
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Deposit from {sourceChainName} failed"
@@ -5066,10 +5071,6 @@ msgstr "以當前市場價格兌換代幣"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "行銷工具包 + 聯合行銷"
-
-#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
-msgid "Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account."
-msgstr "您的 GMX Account 中 {wrappedNativeTokenSymbol} 不足以支付 Gas 費用。"
 
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
@@ -10114,6 +10115,11 @@ msgstr "此池的直接存入僅對白名單地址開放。GLV [USDG] 讓您一�
 msgid "Position would be liquidatable"
 msgstr "倉位將面臨清算"
 
+#: src/components/TradeHistory/filters/ActionFilter.tsx
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Auto-Deleveraging"
+msgstr "自動減倉"
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
@@ -11228,6 +11234,10 @@ msgstr "市場已休市"
 msgid "Wrap failed"
 msgstr ""
 
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "保證金淨變化"
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Share position"
 msgstr "分享倉位"
@@ -12276,6 +12286,7 @@ msgstr "狙擊手"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "此訂單的部分內容可能無法執行：觸發時流動性可能不足"
 
+#: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
 msgstr "下一頁"
@@ -12839,6 +12850,7 @@ msgid "Tap Share in the toolbar"
 msgstr "點一下工具列中的「分享」"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+#: src/domain/multichain/waitForRelayTxn.ts
 msgid "Transaction status unknown. Check your balance before retrying."
 msgstr "交易狀態未知。請在重試前檢查您的餘額。"
 
@@ -13760,10 +13772,6 @@ msgstr "按目前價格，倉位將可被清算"
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Switch to {0} to close"
 msgstr "切換至 {0} 以平倉"
-
-#: src/pages/Earn/EarnPageLayout.tsx
-msgid "Earn rewards with GLV/GM and GT"
-msgstr ""
 
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0>With a 75.5% majority vote, GMX has selected LayerZero as its messaging partner for multichain expansion! The integration brings GMX:</0><1><2>The ability to expand to 125+ chains</2><3>Full ownership of all contracts and security</3><4>Fast, zero-slippage transfers</4><5>Battle-tested rails already trusted by billions of dollars in assets and hundreds of applications... <6>see more</6></5></1>"
@@ -16450,6 +16458,8 @@ msgstr "設定做空止損 @ {formattedPrice}"
 msgid "Pick one to lock it in"
 msgstr "選擇一個以鎖定答案"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
@@ -17113,15 +17123,6 @@ msgstr "{orderText} 更新失敗"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "成功"
-
-#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-msgid "Net margin change"
-msgstr "保證金淨變化"
-
-#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/components/TradeHistory/filters/ActionFilter.tsx
-msgid "Auto-Deleveraging"
-msgstr "自動減倉"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "The trait that stood out most in your year"

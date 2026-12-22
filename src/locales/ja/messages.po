@@ -4213,6 +4213,7 @@ msgstr "ボーナスAPRは{airdropTokenTitle}のエアドロップとして支�
 msgid "Coin"
 msgstr "コイン"
 
+#: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Previous"
 msgstr "前へ"
@@ -4372,6 +4373,10 @@ msgstr "アドレス"
 #: src/components/TradeHistory/keys.ts
 msgid "Update Take-Profit"
 msgstr "テイクプロフィットを更新"
+
+#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
+msgid "Insufficient {wrappedNativeTokenSymbol} for fees in your GMX Account."
+msgstr "GMX Account内の手数料に使う{wrappedNativeTokenSymbol}が不足しています。"
 
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Deposit from {sourceChainName} failed"
@@ -5066,10 +5071,6 @@ msgstr "現在の市場価格でトークンをスワップします"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "マーケティングキット + 共同マーケティング"
-
-#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
-msgid "Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account."
-msgstr "GMX Account内のGas代に使う{wrappedNativeTokenSymbol}が不足しています。"
 
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
@@ -10114,6 +10115,11 @@ msgstr "このプールへの直接入金はホワイトリスト登録済みア
 msgid "Position would be liquidatable"
 msgstr "ポジションが清算対象となります"
 
+#: src/components/TradeHistory/filters/ActionFilter.tsx
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Auto-Deleveraging"
+msgstr "自動デレバレッジ"
+
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 #: src/components/Footer/constants.tsx
 msgid "Media kit"
@@ -11228,6 +11234,10 @@ msgstr "マーケット休止中"
 msgid "Wrap failed"
 msgstr ""
 
+#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
+msgid "Net margin change"
+msgstr "証拠金の純増減"
+
 #: src/components/PositionDropdown/PositionDropdown.tsx
 msgid "Share position"
 msgstr "ポジションを共有"
@@ -12276,6 +12286,7 @@ msgstr "スナイパー"
 msgid "Parts of this order may not execute: liquidity may be insufficient when they trigger"
 msgstr "この注文の一部は約定しない可能性があります：トリガー時に流動性が不足する可能性があります"
 
+#: src/components/Pagination/Pagination.tsx
 #: src/pages/PriceImpactRebatesStats/PriceImpactRebatesStats.tsx
 msgid "Next"
 msgstr "次へ"
@@ -12839,6 +12850,7 @@ msgid "Tap Share in the toolbar"
 msgstr "ツールバーの「共有」をタップ"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+#: src/domain/multichain/waitForRelayTxn.ts
 msgid "Transaction status unknown. Check your balance before retrying."
 msgstr "トランザクションのステータスが不明です。再試行する前に残高を確認してください。"
 
@@ -13760,10 +13772,6 @@ msgstr "現在価格ではポジションが清算対象になります"
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Switch to {0} to close"
 msgstr "決済するには{0}に切り替え"
-
-#: src/pages/Earn/EarnPageLayout.tsx
-msgid "Earn rewards with GLV/GM and GT"
-msgstr ""
 
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0>With a 75.5% majority vote, GMX has selected LayerZero as its messaging partner for multichain expansion! The integration brings GMX:</0><1><2>The ability to expand to 125+ chains</2><3>Full ownership of all contracts and security</3><4>Fast, zero-slippage transfers</4><5>Battle-tested rails already trusted by billions of dollars in assets and hundreds of applications... <6>see more</6></5></1>"
@@ -16450,6 +16458,8 @@ msgstr "ショートのストップロスを{formattedPrice}に設定"
 msgid "Pick one to lock it in"
 msgstr "1つ選んで確定"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
@@ -17113,15 +17123,6 @@ msgstr "{orderText}の更新に失敗しました"
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
 msgid "Success"
 msgstr "成功"
-
-#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-msgid "Net margin change"
-msgstr "証拠金の純増減"
-
-#: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
-#: src/components/TradeHistory/filters/ActionFilter.tsx
-msgid "Auto-Deleveraging"
-msgstr "自動デレバレッジ"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "The trait that stood out most in your year"

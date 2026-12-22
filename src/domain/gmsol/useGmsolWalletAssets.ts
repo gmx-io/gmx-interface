@@ -14,9 +14,7 @@ import { resolveGmsolTokensData, type GmsolTokensSnapshot } from "./tokens/resol
 import { useGmsolWalletBalances } from "./useGmsolWalletBalances";
 import { SOLANA_WALLET_TOKENS } from "./walletTokens";
 
-export function getSolanaWalletPricesKey(url: string) {
-  return ["solanaWalletPrices", SOLANA_NETWORK_ID, url] as const;
-}
+const SOLANA_WALLET_PRICES_KEY = ["solanaWalletPrices", SOLANA_NETWORK_ID];
 
 export function useGmsolWalletAssets(owner: string | undefined) {
   const { networkId } = useChainId();
@@ -24,7 +22,7 @@ export function useGmsolWalletAssets(owner: string | undefined) {
   const arbitrumFetcher = useOracleKeeperFetcher(ARBITRUM);
 
   const balances = useGmsolWalletBalances(owner);
-  const pricesKey = enabled ? getSolanaWalletPricesKey(arbitrumFetcher.url) : null;
+  const pricesKey = enabled ? SOLANA_WALLET_PRICES_KEY : null;
   const prices = useSWRWithFreshness<GmsolTokenPricesData | undefined>(
     pricesKey,
     () => fetchGmsolPrices(arbitrumFetcher),
