@@ -147,6 +147,30 @@ const baseIncreaseParams = {
   isResultingPositionCheckBlocking: false,
 };
 
+it("explains invalid Solana limit prices before unavailable quote amounts TRD-383", () => {
+  for (const tradeMath of ["gmsol", undefined] as const) {
+    for (const isLong of [true, false]) {
+      const result = getIncreaseError({
+        ...baseIncreaseParams,
+        marketInfo: { ...marketInfo, tradeMath },
+        isLimit: true,
+        isLong,
+        triggerPrice: expandDecimals(isLong ? 60000 : 40000, 30),
+        initialCollateralUsd: undefined,
+        sizeDeltaUsd: undefined,
+        fees: undefined,
+      });
+      expect(result.buttonErrorMessage).toBe(
+        tradeMath === "gmsol"
+          ? isLong
+            ? "Set limit price below mark price"
+            : "Set limit price above mark price"
+          : "Enter an amount"
+      );
+    }
+  }
+});
+
 it("uses reusable WSOL for atomic collateral validation and Max while reserving fees from native SOL", async () => {
   const {
     sol,
