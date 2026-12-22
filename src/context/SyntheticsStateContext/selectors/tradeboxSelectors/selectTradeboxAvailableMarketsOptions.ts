@@ -32,7 +32,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { createSelector } from "context/SyntheticsStateContext/utils";
-import { getCappedPositionImpactUsd, getFeeItem } from "domain/synthetics/fees";
+import { getFeeItem } from "domain/synthetics/fees";
 import { getJitMaxReservedUsd } from "domain/synthetics/jit/utils";
 import {
   getAvailableUsdLiquidityForPosition,
@@ -223,15 +223,13 @@ export const selectTradeboxAvailableMarketsOptions = createSelector((q) => {
         continue;
       }
 
-      const { positionFeeUsd, sizeDeltaUsd, sizeDeltaInTokens } = marketIncreasePositionAmounts;
-      const { priceImpactDeltaUsd } = getCappedPositionImpactUsd(liquidMarket, sizeDeltaUsd, isLong, true, {
-        shouldCapNegativeImpact: true,
-        sizeDeltaInTokens,
-      });
+      const { positionFeeUsd, sizeDeltaUsd, positionPriceImpactDeltaUsd, potentialPriceImpactDiffUsd } =
+        marketIncreasePositionAmounts;
+      const netPriceImpactUsd = positionPriceImpactDeltaUsd + potentialPriceImpactDiffUsd;
 
       // Compare net costs before rounding to whole basis points.
       result.openFeeFactors[liquidMarket.marketTokenAddress] = getFeeItem(
-        positionFeeUsd - priceImpactDeltaUsd,
+        positionFeeUsd - netPriceImpactUsd,
         sizeDeltaUsd
       )!.precisePercentage;
     }
