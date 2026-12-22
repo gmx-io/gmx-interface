@@ -1140,7 +1140,7 @@ export function getGmSwapError(p: {
     typedReceiveAmount,
   } = p;
 
-  if (!marketInfo || !marketToken) {
+  if (!marketInfo || !marketToken || (glvInfo && !glvToken)) {
     return { buttonErrorMessage: t`Loading...` };
   }
 

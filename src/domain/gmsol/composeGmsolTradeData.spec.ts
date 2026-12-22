@@ -97,7 +97,7 @@ it("ages each price from its ticker updatedAt and keeps a missing one only withi
     expect(resolve(undefined, { [index]: price(updatedAt) }, 1_000).tokensData).toBeUndefined();
   }
   expect(
-    resolveGmsolTokensData({ previous: partial, scope: "fallback keeper", response: undefined, now: 1_000 }).tokensData
+    resolveGmsolTokensData({ previous: partial, scope: "another scope", response: undefined, now: 1_000 }).tokensData
   ).toBeUndefined();
 });
 

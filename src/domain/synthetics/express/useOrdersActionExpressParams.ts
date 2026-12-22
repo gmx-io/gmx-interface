@@ -17,6 +17,7 @@ import {
   selectSubaccountForSettlementChainAction,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
 import {
@@ -124,6 +125,7 @@ export function useEstimateOrdersActionExpressParams() {
                   account: signer.address,
                   batchParams,
                   approximateGasLimit,
+                  orderChangeConfig: calcSelector(selectOrderChangeConfig),
                 }),
             });
           }

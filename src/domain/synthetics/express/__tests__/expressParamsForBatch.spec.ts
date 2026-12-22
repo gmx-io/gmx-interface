@@ -166,6 +166,7 @@ function estimate(batchParams: BatchOrderTxnParams, options: EstimateOptions = {
     requireValidations: false,
     estimationMethod: "approximate",
     subaccount: undefined,
+    orderChangeConfig: undefined,
     globalExpressParams: {
       ...buildGlobalExpressParams({
         chainId: ARBITRUM,

@@ -16,7 +16,7 @@ import {
   RelayParamsPayload,
 } from "domain/synthetics/express";
 import type { Subaccount } from "domain/synthetics/subaccount";
-import { getSubaccountValidations } from "domain/synthetics/subaccount/utils";
+import { getIsEmptySubaccountApproval, getSubaccountValidations } from "domain/synthetics/subaccount/utils";
 import { TokenData, TokensData } from "domain/tokens";
 import { getRelayTokenPermits } from "domain/tokens/permitUtils";
 import { extendError } from "lib/errors";
@@ -42,6 +42,8 @@ import {
   getReferralCodeTypedData,
 } from "sdk/utils/express";
 import { getEmptyBridgeFeeParams } from "sdk/utils/multichain/api";
+import type { OrderChangeConfig } from "sdk/utils/orderChanges/types";
+import { getOrderChangeRouterContractName } from "sdk/utils/orderChanges/utils";
 import {
   BatchOrderTxnParams,
   getBatchExternalCalls,
@@ -58,6 +60,7 @@ import { hashSubaccountApproval } from "sdk/utils/subaccount";
 import { nowInSeconds } from "sdk/utils/time";
 
 import { estimateBatchGasLimit, GasLimitsConfig } from "../fees";
+import { routeOrderChangeBatch } from "../orderChanges/orderChangeBatch";
 
 export const GAS_SIMULATION_TIMEOUT_MS = 3_000;
 
@@ -72,6 +75,7 @@ export async function estimateBatchExpressParams({
   requireValidations,
   estimationMethod = "approximate",
   subaccount,
+  orderChangeConfig,
 }: {
   chainId: ContractsChainId;
   isGmxAccount: boolean;
@@ -83,14 +87,24 @@ export async function estimateBatchExpressParams({
   estimationMethod: ExpressParamsEstimationMethod;
   requireValidations: boolean;
   subaccount: Subaccount | undefined;
+  // the relay router that takes the batch, so the gas estimate simulates the same call that is sent
+  orderChangeConfig: OrderChangeConfig | undefined;
 }): Promise<ExpressTxnParams | undefined> {
   if (!globalExpressParams) {
     return undefined;
   }
 
+  const routedBatchParams = routeOrderChangeBatch({
+    batchParams,
+    config: orderChangeConfig,
+    canCreateOrders: true,
+  }).batchParams;
+
+  const batchSubaccount = getExpressBatchSubaccount(routedBatchParams, subaccount);
+
   const transactionParams = getBatchExpressEstimatorParams({
     signer,
-    batchParams,
+    batchParams: routedBatchParams,
     gasLimits: globalExpressParams.gasLimits,
     gasPaymentToken: globalExpressParams.gasPaymentToken,
     chainId,
@@ -124,10 +138,18 @@ export async function estimateBatchExpressParams({
     estimationMethod,
     requireValidations,
     isGmxAccount,
-    subaccount,
+    subaccount: batchSubaccount,
   });
 
   return expressParams;
+}
+
+// the 1CT order change router keeps its own approval nonces: an approval not yet applied on chain can't go
+// through it, so that batch is signed by the main wallet. An applied one is sent as an empty approval
+export function getExpressBatchSubaccount(batchParams: BatchOrderTxnParams, subaccount: Subaccount | undefined) {
+  return batchParams.isDelayedOrderChange && subaccount && !getIsEmptySubaccountApproval(subaccount.signedApproval)
+    ? undefined
+    : subaccount;
 }
 
 /**
@@ -309,7 +331,16 @@ export async function buildAndSignExpressBatchOrderTxn({
   const messageSigner = subaccount ? subaccount!.signer : signer;
   const crossChainId = isGmxAccount ? await getMultichainInfoFromSigner(signer, chainId) : undefined;
   const effectiveSrcChainId = isGmxAccount ? crossChainId ?? chainId : undefined;
-  const relayRouterAddress = getOrderRelayRouterAddress(chainId, subaccount !== undefined, isGmxAccount);
+  const relayRouterAddress = batchParams.isDelayedOrderChange
+    ? getContract(
+        chainId,
+        getOrderChangeRouterContractName({
+          isRelay: true,
+          isSubaccount: subaccount !== undefined,
+          isMultichain: isGmxAccount,
+        })
+      )
+    : getOrderRelayRouterAddress(chainId, subaccount !== undefined, isGmxAccount);
   const expressBatchParams = getExpressBatchOrderParams(chainId, batchParams, spikeBufferGasPrice);
 
   const relayPayload: RelayParamsPayload = {

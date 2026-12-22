@@ -441,6 +441,7 @@ export function marketTokenAmountToUsd(marketInfo: MarketInfo, marketToken: Toke
 // falls back to $1 in useMarketTokensData, so anything derived from the price is meaningless
 export function getIsPoolTokenPriceInvalid(glvOrMarketInfo: GlvOrMarketInfo, poolToken: ProgressiveTokenData): boolean {
   return (
+    glvOrMarketInfo.poolValueMin === undefined ||
     glvOrMarketInfo.poolValueMin <= 0n ||
     (poolToken.totalSupply !== undefined && poolToken.totalSupply < expandDecimals(1, poolToken.decimals))
   );

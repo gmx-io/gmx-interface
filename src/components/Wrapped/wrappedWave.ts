@@ -17,16 +17,27 @@ const RAMP: [number, number, number, number][] = [
   [1, 0x08, 0x13, 0x4e],
 ];
 const LEVELS = 12;
-const COLORS = Array.from({ length: LEVELS }, (_, i) => {
-  const t = i / (LEVELS - 1);
-  let k = 1;
-  while (k < RAMP.length - 1 && RAMP[k][0] < t) k++;
-  const [p0, r0, g0, b0] = RAMP[k - 1];
-  const [p1, r1, g1, b1] = RAMP[k];
-  const u = (t - p0) / (p1 - p0 || 1);
-  const mix = (a: number, b: number) => Math.round(a + (b - a) * u);
-  return `rgb(${mix(r0, r1)},${mix(g0, g1)},${mix(b0, b1)})`;
-});
+function getRampColors(ramp: [number, number, number, number][]) {
+  return Array.from({ length: LEVELS }, (_, i) => {
+    const t = i / (LEVELS - 1);
+    let k = 1;
+    while (k < ramp.length - 1 && ramp[k][0] < t) k++;
+    const [p0, r0, g0, b0] = ramp[k - 1];
+    const [p1, r1, g1, b1] = ramp[k];
+    const u = (t - p0) / (p1 - p0 || 1);
+    const mix = (a: number, b: number) => Math.round(a + (b - a) * u);
+    return `rgb(${mix(r0, r1)},${mix(g0, g1)},${mix(b0, b1)})`;
+  });
+}
+const COLORS = getRampColors(RAMP);
+// the menu item's entrance in the light theme: a GMX blue front and the white card's pale blue middle, so no dark
+// bar crosses the light menu
+export const LIGHT_WAVE_COLORS = getRampColors([
+  [0, 0x2d, 0x42, 0xfc],
+  [0.35, 0x5a, 0x6c, 0xff],
+  [0.7, 0x9c, 0xa9, 0xff],
+  [1, 0xe8, 0xec, 0xff],
+]);
 const SOLID = LEVELS - 1;
 
 // 8 x 8 ordered-dither thresholds (Bayer), 0..1
@@ -207,7 +218,8 @@ export function playCardWave(
   look: CardWaveLook,
   // called once when the wave is over (played out, or stopped by a newer tap)
   onEnd?: () => void,
-  durationMs = CARD_WAVE_MS
+  durationMs = CARD_WAVE_MS,
+  colors = COLORS
 ) {
   const box = card.getBoundingClientRect();
   const W = box.width,
@@ -335,7 +347,7 @@ export function playCardWave(
     }
     ctx.clearRect(0, 0, W, H);
     for (let k = 0; k < LEVELS; k++) {
-      ctx.fillStyle = COLORS[k];
+      ctx.fillStyle = colors[k];
       ctx.fill(paths[k]);
     }
   };

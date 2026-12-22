@@ -12,6 +12,7 @@ import {
   selectPoolsDetailsFlags,
   selectPoolsDetailsFocusedInput,
   selectPoolsDetailsGlvInfo,
+  selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsIsDirectDepositBlocked,
   selectPoolsDetailsIsMarketTokenDeposit,
   selectPoolsDetailsIsTransitRoute,
@@ -44,6 +45,7 @@ import {
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useSourceChainNativeFeeError } from "domain/multichain/useSourceChainNetworkFeeError";
 import { ExpressEstimationInsufficientGasPaymentTokenBalanceError } from "domain/synthetics/express/expressOrderUtils";
 import type { GasPaymentValidations } from "domain/synthetics/express/types";
@@ -127,7 +129,7 @@ export const useGmSwapSubmitState = ({
   const paySource = useSelector(selectPoolsDetailsPaySource);
   const isMarketTokenDeposit = useSelector(selectPoolsDetailsIsMarketTokenDeposit);
   const glvInfo = useSelector(selectPoolsDetailsGlvInfo);
-  const glvToken = glvInfo?.glvToken;
+  const glvToken = useSelector(selectPoolsDetailsGlvTokenData);
   const marketTokensData = useSelector(selectPoolsDetailsMarketTokensData);
   const marketToken = useSelector(selectPoolsDetailsMarketTokenData);
 
@@ -416,6 +418,7 @@ export const useGmSwapSubmitState = ({
   const submit = useCallback(() => onSubmit(approvalBatch), [approvalBatch, onSubmit]);
 
   const isAvalancheGmxAccountWarning = paySource === "gmxAccount" && chainId === AVALANCHE && isDeposit;
+  const depositWalletError = useCrossChainDepositWalletError(paySource === "sourceChain" ? srcChainId : undefined);
 
   return useMemo((): SubmitButtonState => {
     if (!account) {
@@ -458,6 +461,15 @@ export const useGmSwapSubmitState = ({
           </>
         ),
         disabled: true,
+      };
+    }
+
+    if (depositWalletError) {
+      return {
+        text: depositWalletError.text,
+        disabled: depositWalletError.disabled,
+        onSubmit: depositWalletError.onClick,
+        errorDescription: depositWalletError.errorDescription,
       };
     }
 
@@ -546,6 +558,7 @@ export const useGmSwapSubmitState = ({
     error.buttonErrorMessage,
     error.buttonTooltipMessage,
     error.bannerErrorName,
+    depositWalletError,
     isApproving,
     tokensToApproveSymbols,
     isAllowanceLoaded,
