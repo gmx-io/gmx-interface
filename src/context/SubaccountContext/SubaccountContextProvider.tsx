@@ -778,7 +778,9 @@ export function SubaccountContextProvider({ children }: { children: React.ReactN
 
             if (storedConfig && getIsLegacySubaccountConfig(storedConfig)) {
               pendingLegacyApprovals = findStoredSubaccountApprovals(chainId, account, storedConfig.address);
-              keepLegacySubaccountConfig(chainId, account, storedConfig);
+              if (!keepLegacySubaccountConfig(chainId, account, storedConfig)) {
+                throw new Error("Unable to keep previous One-Click config");
+              }
             }
 
             writeStoredSubaccountConfig(chainId, account, config);

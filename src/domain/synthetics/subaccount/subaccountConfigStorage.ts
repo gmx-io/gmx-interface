@@ -58,12 +58,17 @@ export function readStoredLegacySubaccountConfig(
   });
 }
 
-export function keepLegacySubaccountConfig(chainId: number, account: string, config: SubaccountSerializedConfig): void {
-  if (readStoredLegacySubaccountConfig(chainId, account)) {
-    return;
+export function keepLegacySubaccountConfig(
+  chainId: number,
+  account: string,
+  config: SubaccountSerializedConfig
+): boolean {
+  if (!readStoredLegacySubaccountConfig(chainId, account)) {
+    writeLocalStorageItem(getLegacySubaccountConfigKey(chainId, account), config, {
+      serializer: serializeSubaccountConfig,
+    });
   }
 
-  writeLocalStorageItem(getLegacySubaccountConfigKey(chainId, account), config, {
-    serializer: serializeSubaccountConfig,
-  });
+  // a full storage refuses the write without an error
+  return Boolean(readStoredLegacySubaccountConfig(chainId, account));
 }
