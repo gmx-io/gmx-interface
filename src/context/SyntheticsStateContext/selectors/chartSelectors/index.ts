@@ -1,6 +1,11 @@
 import { QueryFunction } from "@taskworld.com/rereselect";
 
-import { selectChainId, selectJitLiquidityMap } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectChartDataProvider } from "context/SyntheticsStateContext/selectors/chartDataSelectors";
+import {
+  selectChainId,
+  selectJitLiquidityMap,
+  selectSwapRouting,
+} from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
   selectTradeboxAvailableTokensOptions,
   selectTradeboxFromTokenAddress,
@@ -10,6 +15,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { createSelector } from "context/SyntheticsStateContext/utils";
+import { filterSolanaSwapTokens } from "domain/solana/solanaSwap";
 import { getBorrowingFactorPerPeriod, getFundingFactorPerPeriod } from "domain/synthetics/fees";
 import { getJitLiquidityInfo } from "domain/synthetics/jit/utils";
 import {
@@ -36,10 +42,12 @@ function getAvailableChartTokensInternal(q: QueryFunction<SyntheticsState>, forS
     selectTradeboxAvailableTokensOptions
   );
 
-  const availableChartTokens = forSwap ? swapTokens : indexTokens;
+  const swapRouting = q(selectSwapRouting);
+  const availableChartTokens = forSwap ? filterSolanaSwapTokens(swapTokens, swapRouting) : indexTokens;
   const currentSortReferenceList = forSwap ? sortedLongAndShortTokens : sortedIndexTokensWithPoolValue;
 
   const chainId = q(selectChainId);
+  const getChartSymbol = q(selectChartDataProvider)?.getChartSymbol;
   // These markets supply charts for their own index mints, independent of the EVM chart-symbol catalogue.
   let marketChartAddresses: Set<string> | undefined;
   if (!forSwap) {
@@ -51,7 +59,21 @@ function getAvailableChartTokensInternal(q: QueryFunction<SyntheticsState>, forS
   }
 
   return availableChartTokens
-    .filter((token) => marketChartAddresses?.has(token.address) || isChartAvailableForToken(chainId, token.symbol))
+    .filter((token) => {
+      if (marketChartAddresses?.has(token.address)) {
+        return true;
+      }
+
+      if (forSwap && getChartSymbol) {
+        try {
+          return isChartAvailableForToken(chainId, getChartSymbol(token.address));
+        } catch {
+          return false;
+        }
+      }
+
+      return isChartAvailableForToken(chainId, token.symbol);
+    })
     .sort(createTokenSortSequenceComparator(currentSortReferenceList));
 }
 

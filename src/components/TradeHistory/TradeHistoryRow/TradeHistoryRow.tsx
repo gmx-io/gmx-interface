@@ -480,15 +480,15 @@ export function TradeHistoryRow({
         })}
       >
         <TableTd>
-          <div className="flex">
-            <div className="flex items-center gap-4">
+          <div className="flex min-w-0">
+            <div className="flex min-w-0 items-center gap-4">
               {msg.actionComment ? (
                 <StandardTooltip
                   className={cx("TradeHistoryRow-action-handle")}
                   handleClassName={cx("TradeHistoryRow-action-handle", {
                     "text-red-500": msg.isActionError,
                   })}
-                  handle={<span className="font-medium">{msg.action}</span>}
+                  handle={<span className="truncate font-medium">{msg.action}</span>}
                   renderContent={renderActionTooltipContent}
                 />
               ) : (
@@ -502,7 +502,7 @@ export function TradeHistoryRow({
               )}
               {transactionHash && (
                 <ExternalLink
-                  className="TradeHistoryRow-external-link size-12"
+                  className="TradeHistoryRow-external-link size-12 shrink-0"
                   href={`${getExplorerUrl(isSolanaExecution ? networkId : chainId)}tx/${transactionHash}`}
                 >
                   <NewLinkIconThin />

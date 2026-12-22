@@ -21,11 +21,11 @@ const WBTC_MINT = "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh";
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 describe("gmsol token lookup", () => {
-  it("includes Solana ETH in Crypto and Layer 1 using native ETH metadata", () => {
-    const eth = getGmsolTokenBySymbol("ETH")!;
-    const crypto = applyTopLevelFilter([eth], { topLevelTab: "crypto", favoriteAddresses: [] });
-    expect(crypto).toEqual([eth]);
-    expect(applySubCategoryFilter(crypto, { topLevelTab: "crypto", subCategoryTab: "layer1" })).toEqual([eth]);
+  it("includes Solana ETH and native SOL in Crypto and Layer 1 using Arbitrum metadata", () => {
+    const tokens = [getGmsolTokenBySymbol("ETH")!, getGmsolNativeToken()];
+    const crypto = applyTopLevelFilter(tokens, { topLevelTab: "crypto", favoriteAddresses: [] });
+    expect(crypto).toEqual(tokens);
+    expect(applySubCategoryFilter(crypto, { topLevelTab: "crypto", subCategoryTab: "layer1" })).toEqual(tokens);
   });
 
   it("keeps base58 case, native SOL and collateral twins", () => {

@@ -26,6 +26,7 @@ export type GmsolOrderStep = {
 };
 
 export type GmsolOrderTxnCtx = {
+  automaticRecovery?: boolean;
   batchId: string;
   session: ActiveSolanaSession;
   origin: GmsolSubmissionOrigin | undefined;
@@ -127,39 +128,44 @@ async function checkRecord({
   legacyTrackExecution,
   session,
   emit,
+  automatic = false,
 }: {
   lease: GmsolOrderSubmission;
-  record: PendingGmsolSubmission;
+  record: PendingGmsolSubmission | undefined;
   batchId: string;
   step: { index: number; count: number };
   legacyTrackExecution: boolean | undefined;
   session: ActiveSolanaSession;
   emit: Emit;
+  automatic?: boolean;
 }): Promise<PendingGmsolSubmission | undefined> {
   let checked: PendingGmsolSubmission | undefined;
   let ctx: GmsolOrderTxnCtx | undefined;
   try {
     const result = await lease.checkPending({
+      shouldCheck: automatic ? (signature) => markAutomaticCheck(session, signature) : undefined,
       onChecking(pending) {
         checked = pending;
         ctx = {
           batchId,
           session,
           origin: pending.origin,
+          automaticRecovery: automatic,
           step: {
             ...step,
             operation: pending.operation,
-            trackExecution: pending.trackExecution ?? legacyTrackExecution ?? false,
+            trackExecution: pending.trackExecution ?? (!automatic && (legacyTrackExecution ?? false)),
             entries: [],
             titles: [],
           },
           transaction: undefined,
         };
-        emit(events(ctx).Submitted());
+        if (!automatic) emit(events(ctx).Submitted());
       },
     });
     const signature = result.signatures[0];
-    if (!ctx || !checked) return undefined;
+    if (!ctx || !checked || (automatic && !lease.isActive())) return undefined;
+    if (automatic) emit(events(ctx).Submitted());
     emit(
       events({ ...ctx, transaction: { index: 0, count: 1 } }).Confirmed({
         signature,
@@ -167,19 +173,41 @@ async function checkRecord({
         trackingRequest: result.trackingRequests[0],
       })
     );
-    return signature === record.signature && lease.isActive() ? checked : undefined;
+    return (automatic || signature === record?.signature) && lease.isActive() ? checked : undefined;
   } catch (error) {
-    if (ctx) emit(events(ctx).Error(error));
+    if (ctx && (!automatic || lease.isActive())) {
+      if (automatic) emit(events(ctx).Submitted());
+      emit(events(ctx).Error(error));
+    }
     return undefined;
   }
 }
 
+// A wallet session survives trading route remounts. Manual checks can always retry.
+const automaticallyCheckedSignatures = new WeakMap<ActiveSolanaSession, Set<string>>();
+
+function markAutomaticCheck(session: ActiveSolanaSession, signature: string) {
+  let signatures = automaticallyCheckedSignatures.get(session);
+  if (!signatures) {
+    signatures = new Set();
+    automaticallyCheckedSignatures.set(session, signatures);
+  }
+  if (signatures.has(signature)) return false;
+  signatures.add(signature);
+  return true;
+}
+
+type CheckParams = Pick<SubmitParams, "acquire" | "callback" | "onCallbackError"> &
+  ({ automatic: true } | (Pick<SubmitParams, "origin" | "target" | "legacyTrackExecution"> & { automatic?: false }));
+
 /** A stale status button is a read, never a request to submit the current form. */
-export async function checkGmsolOrderTxn(params: SubmitParams): Promise<boolean> {
+export async function checkGmsolOrderTxn(params: CheckParams): Promise<boolean> {
   const session = solanaActiveSession.getSession();
   if (!session || getIsGmsolOrderSubmitting()) return false;
   const record = getPendingGmsolSubmission(session.owner);
-  if (!record) return false;
+  if (!record || (params.automatic && automaticallyCheckedSignatures.get(session)?.has(record.signature))) {
+    return false;
+  }
   const lease = params.acquire({ owner: session.owner, holder: "check" });
   if (!lease) return false;
   const dispatch = getEventDispatch(params);
@@ -190,10 +218,11 @@ export async function checkGmsolOrderTxn(params: SubmitParams): Promise<boolean>
       session,
       batchId: uniqueId("gmsol-order-batch-"),
       step: { index: 0, count: 1 },
-      legacyTrackExecution: params.legacyTrackExecution,
+      legacyTrackExecution: params.automatic ? undefined : params.legacyTrackExecution,
       emit: dispatch.emit,
+      automatic: params.automatic,
     });
-    return confirmed !== undefined && ownsConfirmedRecord(confirmed, params);
+    return confirmed !== undefined && (params.automatic || ownsConfirmedRecord(confirmed, params));
   } finally {
     lease.release();
     dispatch.report();

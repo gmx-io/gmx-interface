@@ -64,26 +64,31 @@ export function getExpressParamsForSubmit(expressParams: ExpressTxnParams | unde
   return expressParams && getIsValidExpressParams(expressParams) ? expressParams : undefined;
 }
 
-export function getNetworkFeeGasPaymentParams({
-  expressParams,
-  tokensData,
-  canApproveGasPaymentToken = true,
-  canFallBackToClassic,
-}: {
+type WalletClassicFallbackParams = {
   expressParams: ExpressTxnParams | undefined;
   tokensData: TokensData | undefined;
   canApproveGasPaymentToken?: boolean;
   canFallBackToClassic?: boolean;
-}): GasPaymentParams | undefined {
-  const isWalletClassicFallback =
+};
+
+export function getIsWalletClassicFallback({
+  expressParams,
+  tokensData,
+  canApproveGasPaymentToken = true,
+  canFallBackToClassic,
+}: WalletClassicFallbackParams): boolean {
+  return (
     expressParams !== undefined &&
     !expressParams.isGmxAccount &&
     (canApproveGasPaymentToken
       ? getIsConfirmedOutOfGasPaymentTokenBalance(expressParams.gasPaymentValidations)
       : !getIsValidExpressParams(expressParams)) &&
-    getExpressError({ expressParams, tokensData, canFallBackToClassic }).buttonErrorMessage === undefined;
+    getExpressError({ expressParams, tokensData, canFallBackToClassic }).buttonErrorMessage === undefined
+  );
+}
 
-  return isWalletClassicFallback ? undefined : expressParams?.gasPaymentParams;
+export function getNetworkFeeGasPaymentParams(p: WalletClassicFallbackParams): GasPaymentParams | undefined {
+  return getIsWalletClassicFallback(p) ? undefined : p.expressParams?.gasPaymentParams;
 }
 
 export function reportMultichainExpressSubmitError({

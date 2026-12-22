@@ -96,8 +96,8 @@ export function decodeGmsolInstruction(
   );
   if (!name) throw new Error("Unexpected gmsol instruction");
   const names: readonly string[] = orderAbi[name].accounts;
-  // Swap orders append the swap-path market accounts after the named accounts; callers that allow them
-  // must validate every extra account themselves.
+  // Routed swap and increase orders append path-market accounts after named accounts. Callers that
+  // allow them must validate every extra account themselves.
   if (options.allowExtraAccounts ? accounts.length < names.length : accounts.length !== names.length)
     throw new Error("Unexpected instruction account count");
   const accountMap = Object.fromEntries(names.map((key, index) => [key, accounts[index]]));
@@ -114,8 +114,8 @@ export function decodeGmsolStoreInstruction(ix: Instruction, options: { allowExt
 }
 
 /** Normalize the zero bound for direct position orders without changing any other instruction bytes. */
-export function compactCreateOrderData(data: Uint8Array, accounts: readonly string[]) {
-  const decoded = decodeGmsolInstruction(data, accounts);
+export function compactCreateOrderData(data: Uint8Array, accounts: readonly string[], allowExtraAccounts = false) {
+  const decoded = decodeGmsolInstruction(data, accounts, { allowExtraAccounts });
   if (decoded.name !== "create_order_v2") return data;
   decoded.reader.read(GMSOL_CREATE_ORDER_NONCE_BYTES); // Nonce precedes the order parameters.
   let range: { start: number; end: number } | undefined;

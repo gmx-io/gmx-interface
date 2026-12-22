@@ -13,7 +13,7 @@ import {
 } from "./tradeboxSelectors";
 import { createSelector } from "../utils";
 
-export type ClosedMarketOrderState = "blocked" | "limitWaits" | "stopWaits";
+export type ClosedMarketOrderState = "blocked" | "limitWaits" | "stopWaits" | "tpslWaits";
 
 export const selectTradeboxIsMarketClosed = createSelector((q) => {
   if (!q(selectTradeboxTradeFlags).isPosition) {
@@ -34,7 +34,11 @@ export const selectTradeboxClosedMarketOrderState = createSelector((q): ClosedMa
     return "blocked";
   }
 
-  if (isTrigger || q(selectTradeboxTradeMode) === TradeMode.StopMarket) {
+  if (isTrigger) {
+    return "tpslWaits";
+  }
+
+  if (q(selectTradeboxTradeMode) === TradeMode.StopMarket) {
     return "stopWaits";
   }
 

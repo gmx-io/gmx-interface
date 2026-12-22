@@ -103,7 +103,7 @@ function turnOnResults() {
   return mocks.pushEvent.mock.calls
     .map(([{ data }]) => data)
     .filter(({ action }) => action === "TurnOnResult")
-    .map(({ result, isRetry }) => [result, isRetry]);
+    .map(({ result, isRetry, source }) => [result, isRetry, source]);
 }
 
 const requestPermission = vi.fn(async (): Promise<NotificationPermission> => {
@@ -207,8 +207,23 @@ describe("NotificationsContextProvider", () => {
     await waitFor(() => expect(result.current.status).toBe("on"));
     expect(requestPermission).toHaveBeenCalledOnce();
     expect(turnOnResults()).toEqual([
-      ["failed", false],
-      ["on", true],
+      ["failed", false, "notificationsTab"],
+      ["on", true, "notificationsTab"],
+    ]);
+  });
+
+  it("counts a retry for the offer when the failed turn-on came from it", async () => {
+    mocks.registerThisDevice.mockRejectedValueOnce(new NotificationsApiError("unavailable", 503));
+    const { result } = renderNotifications();
+
+    act(() => result.current.turnOn("notificationsOffer"));
+    await waitFor(() => expect(result.current.status).toBe("turnOnFailed"));
+    act(() => result.current.retry());
+
+    await waitFor(() => expect(result.current.status).toBe("on"));
+    expect(turnOnResults()).toEqual([
+      ["failed", false, "notificationsOffer"],
+      ["on", true, "notificationsOffer"],
     ]);
   });
 
@@ -596,7 +611,7 @@ describe("NotificationsContextProvider", () => {
 
     act(() => result.current.turnOn());
 
-    await waitFor(() => expect(turnOnResults()).toEqual([[expected, false]]));
+    await waitFor(() => expect(turnOnResults()).toEqual([[expected, false, "notificationsTab"]]));
   });
 
   it("shows the test cooldown", async () => {
