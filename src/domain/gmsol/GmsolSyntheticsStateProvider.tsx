@@ -13,6 +13,7 @@ import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermits
 import { useGmsolWalletBalances } from "domain/gmsol/useGmsolWalletBalances";
 import { useInitExternalSwapState } from "domain/synthetics/externalSwaps/useInitExternalSwapState";
 import type { MarketsInfoResult, MarketsResult } from "domain/synthetics/markets";
+import { EMPTY_ORDER_CHANGES_RESULT } from "domain/synthetics/orderChanges/useOrderChangesRequest";
 import { useOrderEditorState } from "domain/synthetics/orders/useOrderEditorState";
 import type { AggregatedOrdersDataResult } from "domain/synthetics/orders/useOrdersInfo";
 import type { PositionsInfoResult } from "domain/synthetics/positions";
@@ -340,6 +341,7 @@ export default function GmsolSyntheticsStateProvider({ children }: { children: R
         markets,
         marketsInfo,
         ordersInfo,
+        orderChanges: EMPTY_ORDER_CHANGES_RESULT,
         positionsConstants: {
           minCollateralUsd: undefined,
           minPositionSizeUsd: undefined,

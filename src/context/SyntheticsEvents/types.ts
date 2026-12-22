@@ -365,6 +365,8 @@ export type PendingShiftData = {
 
 export type OrderStatus = MultiTransactionStatus<OrderCreatedEventData> & {
   cancellationReasonBytes?: string;
+  // a delayed cancel or edit was requested, see OrderChangeHandler
+  changeRequestedTxnHash?: string;
 };
 export type DepositStatus = MultiTransactionStatus<DepositCreatedEventData | GLVDepositCreatedEventData>;
 export type WithdrawalStatus = MultiTransactionStatus<WithdrawalCreatedEventData>;

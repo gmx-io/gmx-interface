@@ -21,6 +21,7 @@ import {
   isHex,
   numberToHex,
   type Address,
+  type ReplacementReason,
   type Hex,
   zeroAddress,
 } from "viem";
@@ -44,6 +45,12 @@ type ISignerTransactionParams = Pick<
   | "maxFeePerGas"
   | "maxPriorityFeePerGas"
 >;
+
+// the receipt of a replacement is returned for the original hash: only a sped-up copy carries the same call, a wallet
+// cancel or another transaction at that nonce did not do what was sent
+export function getIsReplacementExecuted(replacement: ReplacementReason | undefined) {
+  return replacement === undefined || replacement === "repriced";
+}
 
 export type ISignerSendTransactionParams = ISignerTransactionParams & { chainId: number };
 
@@ -212,11 +219,19 @@ export class ISigner implements ISignerInterface {
           nonce: params.nonce !== undefined ? Number(params.nonce) : undefined,
         }).then((hash) => ({
           hash,
-          wait: () =>
-            signer.waitForTransactionReceipt({ hash }).then((receipt) => ({
+          wait: async () => {
+            let replacement: ReplacementReason | undefined;
+            const receipt = await signer.waitForTransactionReceipt({
+              hash,
+              onReplaced: ({ reason }) => {
+                replacement = reason;
+              },
+            });
+            return {
               blockNumber: Number(receipt.blockNumber),
-              status: receipt.status === "success" ? 1 : 0,
-            })),
+              status: receipt.status === "success" && getIsReplacementExecuted(replacement) ? 1 : 0,
+            };
+          },
         }));
       },
       ethers: (signer: EthersSigner) =>

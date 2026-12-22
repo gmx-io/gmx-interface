@@ -18,6 +18,10 @@ import { MarketsInfoData, useMarketsInfoRequest } from "domain/synthetics/market
 import { isGlvEnabled } from "domain/synthetics/markets/glv";
 import { useGlvMarketsInfo } from "domain/synthetics/markets/useGlvMarkets";
 import {
+  dismissOrderChangeRequestToast,
+  markOrderChangeRequestConfirmed,
+} from "domain/synthetics/orderChanges/orderChangeRequestToasts";
+import {
   isDecreaseOrderType,
   isIncreaseOrderType,
   isLiquidationOrderType,
@@ -39,6 +43,7 @@ import { TokenBalanceType } from "domain/tokens";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
 import { useChainId } from "lib/chains";
 import { pushErrorNotification, pushSuccessNotification } from "lib/contracts";
+import { formatTimeOfDay } from "lib/dates";
 import { ErrorLike } from "lib/errors";
 import { helperToast } from "lib/helperToast";
 import { metrics } from "lib/metrics";
@@ -63,6 +68,7 @@ import { TokenApproveResultEvent } from "lib/userAnalytics/types";
 import useWallet from "lib/wallets/useWallet";
 import { getToken, getWrappedToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { StatusCode } from "sdk/utils/express";
+import { PendingOrderChangeKind, type PendingOrderChange } from "sdk/utils/orderChanges/types";
 import { decodeOrderTwapParams } from "sdk/utils/twap/uiFeeReceiver";
 
 import { FeesSettlementStatusNotification } from "components/StatusNotification/FeesSettlementStatusNotification";
@@ -201,6 +207,40 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
     });
   }, [currentAccount, provider, setWebsocketTokenBalancesUpdates]);
 
+  const handleOrderChangeRequested = (
+    eventData: EventLogData,
+    txnParams: EventTxnParams,
+    kind: PendingOrderChange["kind"]
+  ) => {
+    const key = eventData.bytes32Items.items.key;
+    const account = eventData.addressItems.items.account;
+
+    if (account !== currentAccount) {
+      return;
+    }
+
+    setOrderStatuses((old) =>
+      old[key]
+        ? updateByKey(old, key, { changeRequestedTxnHash: txnParams.transactionHash, isViewed: false })
+        : setByKey(old, key, { key, createdAt: Date.now(), changeRequestedTxnHash: txnParams.transactionHash })
+    );
+
+    // the order keeps its active values until the change takes effect
+    setPendingOrdersUpdates((old) => deleteByKey(old, key));
+
+    markOrderChangeRequestConfirmed(txnParams.transactionHash);
+    dismissOrderChangeRequestToast(key);
+
+    const time = formatTimeOfDay(Number(eventData.uintItems.items.effectiveTime));
+
+    helperToast.success(
+      kind === PendingOrderChangeKind.Cancel
+        ? t`Cancel request sent. Takes effect at ${time}`
+        : t`Edit request sent. Takes effect at ${time}`,
+      { toastId: `order-change-requested-${key}`, keepOtherToasts: true }
+    );
+  };
+
   // use ref to avoid re-subscribing on state changes
   eventLogHandlers.current = {
     OrderCreated: (eventData: EventLogData, txnParams: EventTxnParams) => {
@@ -294,6 +334,14 @@ export function SyntheticsEventsProvider({ children }: { children: ReactNode }) 
       setAwaitingBackfillOrders((old) =>
         old.filter((order) => !(order.txnType === "update" && order.orderKey === key))
       );
+    },
+
+    OrderCancelRequested: (eventData: EventLogData, txnParams: EventTxnParams) => {
+      handleOrderChangeRequested(eventData, txnParams, PendingOrderChangeKind.Cancel);
+    },
+
+    OrderUpdateRequested: (eventData: EventLogData, txnParams: EventTxnParams) => {
+      handleOrderChangeRequested(eventData, txnParams, PendingOrderChangeKind.Update);
     },
 
     OrderExecuted: (eventData: EventLogData, txnParams: EventTxnParams) => {

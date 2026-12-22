@@ -11,6 +11,7 @@ import {
   selectGasPaymentTokenAllowance,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { selectTokenPermits } from "context/SyntheticsStateContext/selectors/tokenPermitsSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
 import { convertToUsd, type TokenData } from "domain/tokens";
@@ -170,7 +171,8 @@ export function useEstimateBatchExpressParamsWithApprovedGasToken() {
   const calcSelector = useCalcSelector();
 
   return useCallback(
-    (params: Omit<Parameters<typeof estimateBatchExpressParams>[0], "estimationMethod">) => {
+    (params: Omit<Parameters<typeof estimateBatchExpressParams>[0], "estimationMethod" | "orderChangeConfig">) => {
+      const orderChangeConfig = calcSelector(selectOrderChangeConfig);
       const unavailableTokenAddresses = calcSelector(selectUnavailableGasPaymentTokenAddresses);
       const gasPaymentToken = params.globalExpressParams?.gasPaymentToken;
 
@@ -190,7 +192,7 @@ export function useEstimateBatchExpressParamsWithApprovedGasToken() {
         payAmounts: getBatchTotalPayCollateralAmount(params.batchParams),
         estimate: (globalExpressParams) =>
           estimateWithApproximateFallback((estimationMethod) =>
-            estimateBatchExpressParams({ ...params, globalExpressParams, estimationMethod })
+            estimateBatchExpressParams({ ...params, globalExpressParams, estimationMethod, orderChangeConfig })
           ),
         getGlobalExpressParamsForGasPaymentToken: (gasPaymentTokenAddress) =>
           calcSelector(makeSelectExpressGlobalParamsForGasPaymentToken(gasPaymentTokenAddress)),
