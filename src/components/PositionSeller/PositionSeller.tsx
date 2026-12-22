@@ -3,7 +3,6 @@ import cx from "classnames";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useKey, useLatest } from "react-use";
-import { zeroAddress } from "viem";
 
 import { ARBITRUM, getChainName, GMX_ACCOUNT_PSEUDO_CHAIN_ID } from "config/chains";
 import { USD_DECIMALS } from "config/factors";
@@ -66,8 +65,8 @@ import { getMarginDepositCancelOrderParams } from "domain/synthetics/orders/marg
 import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildClosePositionOrderBatch } from "domain/synthetics/orders/positionOrderBatches";
-import { estimateWalletBatchOrderTxnCost } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
+import { useWalletOrderTxnNativeFee } from "domain/synthetics/orders/useWalletOrderTxnNativeFee";
 import {
   getTwapCloseOrders,
   getTwapCloseAutoCancelSlots,
@@ -88,7 +87,6 @@ import { usePriceImpactWarningState } from "domain/synthetics/trade/usePriceImpa
 import {
   getCommonError,
   getExpressError,
-  getNativeGasError,
   takeValidationResult,
   ValidationBannerErrorName,
 } from "domain/synthetics/trade/utils/validation";
@@ -106,11 +104,10 @@ import { useLocalStorageSerializeKey } from "lib/localStorage";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { initDecreaseOrderMetricData, sendOrderSubmittedMetric, sendTxnValidationErrorMetric } from "lib/metrics/utils";
 import { expandDecimals, formatAmountFree, formatDeltaUsdParts, formatPercentage, parseValue } from "lib/numbers";
-import { EMPTY_ARRAY, getByKey } from "lib/objects";
+import { EMPTY_ARRAY } from "lib/objects";
 import { useHasOutdatedUi } from "lib/useHasOutdatedUi";
 import { userAnalytics } from "lib/userAnalytics";
 import type { TokenApproveClickEvent, TokenApproveResultEvent } from "lib/userAnalytics/types";
-import { useThrottledAsync } from "lib/useThrottledAsync";
 import { getContract } from "sdk/configs/contracts";
 import { getNativeToken, getToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { bigMath } from "sdk/utils/bigmath";
@@ -154,12 +151,7 @@ import SpinnerIcon from "img/ic_spinner.svg?react";
 
 import { MarginDestinationDialog } from "./MarginDestinationDialog";
 import { PositionSellerAdvancedRows } from "./PositionSellerAdvancedDisplayRows";
-import {
-  type EstimateRequest,
-  GMX_ACCOUNT_CHECK_TIMEOUT_MS,
-  useGetIsCurrentRequest,
-  useShouldPreselectGmxAccountCloseDestination,
-} from "./useShouldPreselectGmxAccountCloseDestination";
+import { useShouldPreselectGmxAccountCloseDestination } from "./useShouldPreselectGmxAccountCloseDestination";
 import { HighPriceImpactOrFeesWarningCard } from "../HighPriceImpactOrFeesWarningCard/HighPriceImpactOrFeesWarningCard";
 import { SyntheticsInfoRow } from "../SyntheticsInfoRow";
 import { getSplitReceiveSwapProfitFeeWarning } from "./SplitReceiveSwapProfitFeeWarning";
@@ -523,7 +515,6 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
   const expressParams = isGmxAccountPreselectPending ? undefined : destinationQuote.expressParams;
   const isExpressLoading = destinationQuote.isLoading || isGmxAccountPreselectPending;
 
-  const walletNativeBalance = getByKey(tokensData, zeroAddress)?.walletBalance;
   // a close the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
   const isWalletCloseWhilePaused =
     isDirectArbitrum &&
@@ -531,59 +522,15 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
     expressOrdersEnabled &&
     isGmxAccountTradingPaused &&
     (isReceiveToGmxAccount || getIsGmxAccountPosition(position?.lastSrcChainId));
-  const getIsCurrentCloseTxnCostRequest = useGetIsCurrentRequest({
+  const {
+    nativeFee: closeNativeFee,
+    nativeGasError,
+    isPending: isCloseTxnCostPending,
+  } = useWalletOrderTxnNativeFee({
+    isEnabled: Boolean(isWalletCloseWhilePaused),
     isVisible,
-    chainId,
-    account,
-    orderParams: batchParams,
+    batchParams,
   });
-  const { data: closeTxnCostResult } = useThrottledAsync(
-    async ({ params: { walletNativeBalance, ...params } }) => {
-      const request: EstimateRequest = {
-        requestedAt: Date.now(),
-        chainId: params.chainId,
-        account: params.account,
-        batchParams: params.batchParams,
-        balance: walletNativeBalance,
-      };
-
-      return { estimate: await estimateWalletBatchOrderTxnCost(params), request };
-    },
-    {
-      params:
-        isWalletCloseWhilePaused && account && batchParams && walletNativeBalance !== undefined
-          ? { chainId, account, batchParams, walletNativeBalance }
-          : undefined,
-      throttleMs: 5000,
-    }
-  );
-  const isCloseTxnCostCurrent =
-    closeTxnCostResult !== undefined &&
-    getIsCurrentCloseTxnCostRequest(closeTxnCostResult.request, walletNativeBalance);
-  const closeTxnCost = isCloseTxnCostCurrent ? closeTxnCostResult?.estimate : undefined;
-  // without a balance or an order there is nothing to estimate, so nothing to wait for
-  const isCloseTxnCostPending =
-    isWalletCloseWhilePaused &&
-    account !== undefined &&
-    batchParams !== undefined &&
-    walletNativeBalance !== undefined &&
-    !isCloseTxnCostCurrent;
-  const [isCloseTxnCostTimedOut, setIsCloseTxnCostTimedOut] = useState(false);
-
-  useEffect(() => {
-    setIsCloseTxnCostTimedOut(false);
-    if (!isCloseTxnCostPending) return;
-
-    // a stalled estimate falls back to the keeper fee check instead of blocking the close
-    const timeoutId = setTimeout(() => setIsCloseTxnCostTimedOut(true), GMX_ACCOUNT_CHECK_TIMEOUT_MS);
-    return () => clearTimeout(timeoutId);
-  }, [isCloseTxnCostPending]);
-
-  // the wallet pays the close transaction's gas on top of the keeper fee
-  const closeNativeFee =
-    executionFee === undefined
-      ? undefined
-      : executionFee.feeTokenAmount + (closeTxnCost && "gasCost" in closeTxnCost ? closeTxnCost.gasCost : 0n);
 
   const approvalTokens = useMemo(() => {
     const gasPaymentTokenToApprove = getGasPaymentTokenToApprove(expressParams);
@@ -642,15 +589,6 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
       tokensData,
     });
 
-    const nativeGasError = isWalletCloseWhilePaused
-      ? getNativeGasError({
-          chainId,
-          networkFee: closeNativeFee,
-          // the estimate fails before the gas is known when the balance can't cover the keeper fee plus the gas
-          nativeBalance: closeTxnCost && "isInsufficientFunds" in closeTxnCost ? 0n : walletNativeBalance,
-        })
-      : {};
-
     const validationResult = takeValidationResult(
       commonError,
       sender.blockingError,
@@ -670,7 +608,7 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
     }
 
     // without the gas estimate for this close and balance, the keeper fee alone can't tell that the wallet can pay
-    if (isCloseTxnCostPending && !isCloseTxnCostTimedOut) {
+    if (isCloseTxnCostPending) {
       return { error: t`Loading...` };
     }
 
@@ -685,17 +623,14 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
     return {};
   }, [
     chainId,
-    closeNativeFee,
-    closeTxnCost,
+    nativeGasError,
     decreaseError,
     expressParams,
     hasOutdatedUi,
     isMarketClosed,
     isGmxAccount,
     isUsdcReceiveUnfillable,
-    isWalletCloseWhilePaused,
     isCloseTxnCostPending,
-    isCloseTxnCostTimedOut,
     isSubmitting,
     isWalletReady,
     orderBatch,
@@ -703,7 +638,6 @@ function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string)
     tokensData,
     multipleWalletExtensionsChainError,
     sender,
-    walletNativeBalance,
   ]);
 
   // a wallet short of gas needs the max network fee plus the transaction gas, not the estimate after refund
