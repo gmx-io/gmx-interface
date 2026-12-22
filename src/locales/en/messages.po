@@ -359,6 +359,10 @@ msgstr "Failed Limit"
 msgid "Performance"
 msgstr "Performance"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Persistent account rent"
+msgstr "Persistent account rent"
+
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Open fees"
 msgstr "Open fees"
@@ -1298,10 +1302,6 @@ msgstr "Invalid collateral token. {tokenSymbol} isn't supported as collateral"
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "A conversion is already waiting in your wallet. Try again after it executes."
 msgstr "A conversion is already waiting in your wallet. Try again after it executes."
-
-#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
-msgid "Includes Solana base and priority fees plus the max keeper execution fee. Unused execution lamports and order or position rent deposits are refunded when they close."
-msgstr "Includes Solana base and priority fees plus the max keeper execution fee. Unused execution lamports and order or position rent deposits are refunded when they close."
 
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Available from"
@@ -6072,10 +6072,6 @@ msgstr "Base borrowing factor short"
 msgid "Staked esGMX"
 msgstr "Staked esGMX"
 
-#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
-msgid "Refundable account rent"
-msgstr "Refundable account rent"
-
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 msgstr "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
@@ -8524,6 +8520,10 @@ msgstr "esGMX rewards"
 #: src/domain/synthetics/positions/utils.ts
 msgid "TP"
 msgstr "TP"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Refundable order/position rent"
+msgstr "Refundable order/position rent"
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "In liquidity (LP pools)"
@@ -15055,6 +15055,10 @@ msgstr "{positionName} failed to settle"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Illustrative, based on a ~0.05% effective fee.<0/>Real earnings depend on referral tier and each trader's activity."
 msgstr "Illustrative, based on a ~0.05% effective fee.<0/>Real earnings depend on referral tier and each trader's activity."
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Includes Solana base and priority fees, the max keeper execution fee, and any one-time user or token account rent. Unused execution lamports and order or position rent deposits are refunded when they close; persistent account rent stays in those accounts."
+msgstr "Includes Solana base and priority fees, the max keeper execution fee, and any one-time user or token account rent. Unused execution lamports and order or position rent deposits are refunded when they close; persistent account rent stays in those accounts."
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Starts with the first reward round."

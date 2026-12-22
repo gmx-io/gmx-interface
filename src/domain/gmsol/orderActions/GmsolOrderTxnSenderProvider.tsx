@@ -689,11 +689,9 @@ export function GmsolOrderTxnSenderProvider({
           return { estimate: undefined, isLoading: true, isUnavailable: false };
         }
 
-        const { networkFeeLamports, keeperFeeLamports, rentDepositLamports } = getGmsolSolFeeBreakdown(
-          getActionSolCosts(params, { tokenMints, hasUser }),
-          rentData
-        );
-        const totalFeeAmount = networkFeeLamports + keeperFeeLamports;
+        const { networkFeeLamports, keeperFeeLamports, refundableRentLamports, persistentRentLamports } =
+          getGmsolSolFeeBreakdown(getActionSolCosts(params, { tokenMints, hasUser }), rentData);
+        const totalFeeAmount = networkFeeLamports + keeperFeeLamports + persistentRentLamports;
         // Every input is defined here, so the conversion always returns a value.
         const toUsd = (lamports: bigint) => convertToUsd(lamports, solToken.decimals, solPrice)!;
         return {
@@ -706,8 +704,10 @@ export function GmsolOrderTxnSenderProvider({
             networkFeeUsd: toUsd(networkFeeLamports),
             keeperFeeAmount: keeperFeeLamports,
             keeperFeeUsd: toUsd(keeperFeeLamports),
-            rentDepositAmount: rentDepositLamports,
-            rentDepositUsd: toUsd(rentDepositLamports),
+            persistentRentAmount: persistentRentLamports,
+            persistentRentUsd: toUsd(persistentRentLamports),
+            refundableRentAmount: refundableRentLamports,
+            refundableRentUsd: toUsd(refundableRentLamports),
           },
           isLoading: false,
           isUnavailable: false,

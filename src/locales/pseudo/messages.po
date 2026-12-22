@@ -359,6 +359,10 @@ msgstr ""
 msgid "Performance"
 msgstr ""
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Persistent account rent"
+msgstr ""
+
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Open fees"
 msgstr "[!! Open fees !!]"
@@ -1297,10 +1301,6 @@ msgstr ""
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "A conversion is already waiting in your wallet. Try again after it executes."
-msgstr ""
-
-#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
-msgid "Includes Solana base and priority fees plus the max keeper execution fee. Unused execution lamports and order or position rent deposits are refunded when they close."
 msgstr ""
 
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
@@ -6072,10 +6072,6 @@ msgstr ""
 msgid "Staked esGMX"
 msgstr ""
 
-#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
-msgid "Refundable account rent"
-msgstr ""
-
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 msgstr ""
@@ -8523,6 +8519,10 @@ msgstr ""
 #: src/components/TVChartContainer/constants.ts
 #: src/domain/synthetics/positions/utils.ts
 msgid "TP"
+msgstr ""
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Refundable order/position rent"
 msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -15054,6 +15054,10 @@ msgstr ""
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Illustrative, based on a ~0.05% effective fee.<0/>Real earnings depend on referral tier and each trader's activity."
+msgstr ""
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Includes Solana base and priority fees, the max keeper execution fee, and any one-time user or token account rent. Unused execution lamports and order or position rent deposits are refunded when they close; persistent account rent stays in those accounts."
 msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx

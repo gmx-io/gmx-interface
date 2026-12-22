@@ -359,6 +359,10 @@ msgstr "Сбой лимитного ордера"
 msgid "Performance"
 msgstr "Доходность"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Persistent account rent"
+msgstr ""
+
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Open fees"
 msgstr "Комиссии за открытие"
@@ -1298,10 +1302,6 @@ msgstr "Некорректный токен обеспечения. {tokenSymbol
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "A conversion is already waiting in your wallet. Try again after it executes."
 msgstr "Конвертация уже ждёт в вашем кошельке. Попробуйте снова, когда она исполнится."
-
-#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
-msgid "Includes Solana base and priority fees plus the max keeper execution fee. Unused execution lamports and order or position rent deposits are refunded when they close."
-msgstr ""
 
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Available from"
@@ -6072,10 +6072,6 @@ msgstr "Базовый фактор заимствования шорт"
 msgid "Staked esGMX"
 msgstr "esGMX в стейкинге"
 
-#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
-msgid "Refundable account rent"
-msgstr ""
-
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 msgstr "Я подтверждаю, что потеряю <0>вознаграждения на сумму {0}</0>, если продолжу"
@@ -8524,6 +8520,10 @@ msgstr "Вознаграждения esGMX"
 #: src/domain/synthetics/positions/utils.ts
 msgid "TP"
 msgstr "TP"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Refundable order/position rent"
+msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "In liquidity (LP pools)"
@@ -15055,6 +15055,10 @@ msgstr "{positionName} — ошибка расчёта"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Illustrative, based on a ~0.05% effective fee.<0/>Real earnings depend on referral tier and each trader's activity."
 msgstr "Пример расчёта при эффективной комиссии ~0,05%.<0/>Фактический доход зависит от реферального уровня и активности каждого трейдера."
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Includes Solana base and priority fees, the max keeper execution fee, and any one-time user or token account rent. Unused execution lamports and order or position rent deposits are refunded when they close; persistent account rent stays in those accounts."
+msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Starts with the first reward round."

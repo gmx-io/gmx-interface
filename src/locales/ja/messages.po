@@ -359,6 +359,10 @@ msgstr "指値失敗"
 msgid "Performance"
 msgstr "パフォーマンス"
 
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Persistent account rent"
+msgstr ""
+
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Open fees"
 msgstr "オープン手数料"
@@ -1298,10 +1302,6 @@ msgstr "無効な担保トークンです。{tokenSymbol}は担保としてサ�
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "A conversion is already waiting in your wallet. Try again after it executes."
 msgstr "ウォレットで変換がすでに待機中です。実行された後にもう一度お試しください。"
-
-#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
-msgid "Includes Solana base and priority fees plus the max keeper execution fee. Unused execution lamports and order or position rent deposits are refunded when they close."
-msgstr ""
 
 #: src/components/Earn/Portfolio/UnstakeRequests/UnstakeRequests.tsx
 msgid "Available from"
@@ -6072,10 +6072,6 @@ msgstr "基本借入係数（ショート）"
 msgid "Staked esGMX"
 msgstr "ステーキング中のesGMX"
 
-#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
-msgid "Refundable account rent"
-msgstr ""
-
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "I acknowledge that I will lose <0>{0} in rewards</0> if I proceed"
 msgstr "続行すると<0>{0}分の報酬</0>を失うことを確認しました"
@@ -8524,6 +8520,10 @@ msgstr "esGMX報酬"
 #: src/domain/synthetics/positions/utils.ts
 msgid "TP"
 msgstr "TP"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Refundable order/position rent"
+msgstr ""
 
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "In liquidity (LP pools)"
@@ -15055,6 +15055,10 @@ msgstr "{positionName}の手数料精算に失敗しました"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Illustrative, based on a ~0.05% effective fee.<0/>Real earnings depend on referral tier and each trader's activity."
 msgstr "実効手数料約0.05%に基づく参考値です。<0/>実際の収益はリファラルティアと各トレーダーの取引状況によって異なります。"
+
+#: src/components/NetworkFeeRow/NativeNetworkFeeRow.tsx
+msgid "Includes Solana base and priority fees, the max keeper execution fee, and any one-time user or token account rent. Unused execution lamports and order or position rent deposits are refunded when they close; persistent account rent stays in those accounts."
+msgstr ""
 
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
 msgid "Starts with the first reward round."

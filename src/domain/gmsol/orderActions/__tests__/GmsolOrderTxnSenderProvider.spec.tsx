@@ -1910,32 +1910,36 @@ describe("Solana order sender contract", () => {
         networkFeeUsd: toUsd(75_000n),
         keeperFeeAmount: 300_000n,
         keeperFeeUsd: toUsd(300_000n),
+        persistentRentAmount: 0n,
+        persistentRentUsd: 0n,
         totalFeeAmount: 375_000n,
         totalFeeUsd: toUsd(375_000n),
-        rentDepositAmount: 2n * 2_039_280n + 18_100_000n,
-        rentDepositUsd: toUsd(2n * 2_039_280n + 18_100_000n),
+        refundableRentAmount: 2n * 2_039_280n + 18_100_000n,
+        refundableRentUsd: toUsd(2n * 2_039_280n + 18_100_000n),
       },
     });
 
-    // Adding TP/SL increases network fee, keeper fee, and rent deposit.
+    // Adding TP/SL increases network fee, keeper fee, and refundable order rent without persistent rent.
     const withTpSl = connected.result.current.getNativeNetworkFeeEstimate?.({
       ...baseIncrease,
       sidecarEntries: [activeTp],
     });
     expect(withTpSl?.estimate?.networkFeeAmount).toBe(150_000n);
     expect(withTpSl?.estimate?.keeperFeeAmount).toBe(600_000n);
+    expect(withTpSl?.estimate?.persistentRentAmount).toBe(0n);
     expect(withTpSl?.estimate?.totalFeeAmount).toBe(750_000n);
-    expect(withTpSl?.estimate?.rentDepositAmount).toBeGreaterThan(direct!.estimate!.rentDepositAmount);
+    expect(withTpSl?.estimate?.refundableRentAmount).toBeGreaterThan(direct!.estimate!.refundableRentAmount);
 
-    // Routed collateral increases rent deposit for the extra pay-token escrow (+ missing ATA).
+    // Routed collateral splits the extra pay-token escrow (refundable) from the missing wallet ATA (persistent).
     const routed = connected.result.current.getNativeNetworkFeeEstimate?.({
       ...baseIncrease,
       payTokenAddress: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
     });
-    expect(routed?.estimate?.totalFeeAmount).toBe(375_000n);
-    expect(routed?.estimate?.rentDepositAmount).toBe(direct!.estimate!.rentDepositAmount + 2n * 2_039_280n);
+    expect(routed?.estimate?.persistentRentAmount).toBe(2_039_280n);
+    expect(routed?.estimate?.totalFeeAmount).toBe(375_000n + 2_039_280n);
+    expect(routed?.estimate?.refundableRentAmount).toBe(direct!.estimate!.refundableRentAmount + 2_039_280n);
 
-    // Standalone swap uses swap compute units (45,000 + 300,000 = 345,000 lamports).
+    // Standalone swap uses swap compute units (45,000 + 300,000 = 345,000 lamports) and zero persistent rent when prepared.
     const swap = connected.result.current.getNativeNetworkFeeEstimate?.({
       action: "swap",
       marketInfo: undefined,
@@ -1945,10 +1949,12 @@ describe("Solana order sender contract", () => {
     });
     expect(swap?.estimate?.networkFeeAmount).toBe(45_000n);
     expect(swap?.estimate?.keeperFeeAmount).toBe(300_000n);
+    expect(swap?.estimate?.persistentRentAmount).toBe(0n);
     expect(swap?.estimate?.totalFeeAmount).toBe(345_000n);
+    expect(swap?.estimate?.refundableRentAmount).toBe(2n * 2_039_280n + 18_100_000n);
     connected.unmount();
 
-    // Disconnected wallet still gets a conservative preview once rent and SOL price are available.
+    // Disconnected wallet separates persistent user/wallet-ATA rent (included in totalFeeAmount) from refundable order/position rent.
     const disconnected = mount({
       connected: false,
       withSigner: false,
@@ -1964,8 +1970,11 @@ describe("Solana order sender contract", () => {
     });
     expect(disconnectedEstimate?.isLoading).toBe(false);
     expect(disconnectedEstimate?.isUnavailable).toBe(false);
-    expect(disconnectedEstimate?.estimate?.totalFeeAmount).toBe(675_000n);
-    expect(disconnectedEstimate?.estimate?.rentDepositAmount).toBeGreaterThan(0n);
+    expect(disconnectedEstimate?.estimate?.persistentRentAmount).toBe(4_510_080n + 2n * 2_039_280n);
+    expect(disconnectedEstimate?.estimate?.totalFeeAmount).toBe(675_000n + 4_510_080n + 2n * 2_039_280n);
+    expect(disconnectedEstimate?.estimate?.refundableRentAmount).toBe(
+      5_623_680n + 2n * 18_100_000n + 4n * 2_039_280n
+    );
     disconnected.unmount();
 
     // Loading state while rent minimums have not resolved yet.

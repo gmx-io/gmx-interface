@@ -36,8 +36,21 @@ const READY_NATIVE_NETWORK_FEE: NativeNetworkFeeEstimateResult = {
     networkFeeUsd: (USD * 1n) / 100n,
     keeperFeeAmount: 300_000n,
     keeperFeeUsd: (USD * 4n) / 100n,
-    rentDepositAmount: 22_178_560n,
-    rentDepositUsd: (USD * 300n) / 100n,
+    persistentRentAmount: 0n,
+    persistentRentUsd: 0n,
+    refundableRentAmount: 22_178_560n,
+    refundableRentUsd: (USD * 300n) / 100n,
+  },
+};
+const FIRST_TIME_NATIVE_NETWORK_FEE: NativeNetworkFeeEstimateResult = {
+  isLoading: false,
+  isUnavailable: false,
+  estimate: {
+    ...READY_NATIVE_NETWORK_FEE.estimate!,
+    totalFeeAmount: 375_000n + 8_588_640n,
+    totalFeeUsd: (USD * 120n) / 100n,
+    persistentRentAmount: 8_588_640n,
+    persistentRentUsd: (USD * 115n) / 100n,
   },
 };
 const LOADING_NATIVE_NETWORK_FEE: NativeNetworkFeeEstimateResult = {
@@ -135,7 +148,8 @@ it("displays Solana network fee breakdown, loading, and unavailable states in Ex
     expect(document.body.textContent).toContain("Wallet");
     expect(document.body.textContent).toContain("Solana network fee");
     expect(document.body.textContent).toContain("Max keeper execution fee");
-    expect(document.body.textContent).toContain("Refundable account rent");
+    expect(document.body.textContent).not.toContain("Persistent account rent");
+    expect(document.body.textContent).toContain("Refundable order/position rent");
     expect(document.body.textContent).toMatch(/\+\$\s*3\.00/);
     expect(document.body.querySelector(".text-green-500")?.textContent).toMatch(/\+\$\s*3\.00/);
     expect(document.body.textContent).toContain("Wallet transactions pay gas in SOL from your Wallet");
@@ -143,6 +157,38 @@ it("displays Solana network fee breakdown, loading, and unavailable states in Ex
     vi.useRealTimers();
   }
   view.unmount();
+
+  const firstTimeView = render(
+    <I18nProvider i18n={i18n}>
+      <TradeBoxAdvancedGroups
+        slippageInputId="test"
+        gasPaymentParams={undefined}
+        totalExecutionFee={undefined}
+        feeSource={undefined}
+        nativeNetworkFee={FIRST_TIME_NATIVE_NETWORK_FEE}
+      />
+    </I18nProvider>
+  );
+  const firstTimeRow = firstTimeView.getByText("Network fee").closest("[data-qa='info-row-network-fee']") as HTMLElement;
+  expect(firstTimeRow.textContent).toMatch(/-0\.00896\d*\s*SOL/);
+  expect(firstTimeRow.textContent).toMatch(/-\$\s*1\.20/);
+
+  vi.useFakeTimers();
+  try {
+    const tooltipTrigger = firstTimeRow.querySelector(".text-right .Tooltip-handle") as HTMLElement;
+    fireEvent.mouseEnter(tooltipTrigger);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(document.body.textContent).toContain("Persistent account rent");
+    expect(document.body.textContent).toMatch(/-\$\s*1\.15/);
+    expect(document.body.textContent).toContain("Refundable order/position rent");
+    expect(document.body.querySelectorAll(".text-green-500")).toHaveLength(1);
+    expect(document.body.querySelector(".text-green-500")?.textContent).toMatch(/\+\$\s*3\.00/);
+  } finally {
+    vi.useRealTimers();
+  }
+  firstTimeView.unmount();
 
   const loadingView = render(
     <I18nProvider i18n={i18n}>

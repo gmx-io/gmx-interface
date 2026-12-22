@@ -68,14 +68,28 @@ export function NativeNetworkFeeRow({ estimateResult }: Props) {
                   />
                 }
               />
-              {estimate.rentDepositAmount > 0n && (
+              {estimate.persistentRentAmount > 0n && (
                 <TooltipRow
-                  label={t`Refundable account rent`}
+                  label={t`Persistent account rent`}
                   value={
                     <AmountWithUsdBalance
-                      amount={estimate.rentDepositAmount}
+                      amount={-estimate.persistentRentAmount}
                       decimals={estimate.decimals}
-                      usd={estimate.rentDepositUsd}
+                      usd={-estimate.persistentRentUsd}
+                      symbol={estimate.symbol}
+                      allowWrap
+                    />
+                  }
+                />
+              )}
+              {estimate.refundableRentAmount > 0n && (
+                <TooltipRow
+                  label={t`Refundable order/position rent`}
+                  value={
+                    <AmountWithUsdBalance
+                      amount={estimate.refundableRentAmount}
+                      decimals={estimate.decimals}
+                      usd={estimate.refundableRentUsd}
                       symbol={estimate.symbol}
                       signed
                       allowWrap
@@ -88,8 +102,9 @@ export function NativeNetworkFeeRow({ estimateResult }: Props) {
             </TooltipRows>
             <TooltipFootnote>
               <Trans>
-                Includes Solana base and priority fees plus the max keeper execution fee. Unused execution lamports
-                and order or position rent deposits are refunded when they close.
+                Includes Solana base and priority fees, the max keeper execution fee, and any one-time user or token
+                account rent. Unused execution lamports and order or position rent deposits are refunded when they
+                close; persistent account rent stays in those accounts.
               </Trans>
             </TooltipFootnote>
             <TooltipDivider />

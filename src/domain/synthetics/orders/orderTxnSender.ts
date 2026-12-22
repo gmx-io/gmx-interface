@@ -49,8 +49,10 @@ export type NativeNetworkFeeEstimate = {
   networkFeeUsd: bigint;
   keeperFeeAmount: bigint;
   keeperFeeUsd: bigint;
-  rentDepositAmount: bigint;
-  rentDepositUsd: bigint;
+  persistentRentAmount: bigint;
+  persistentRentUsd: bigint;
+  refundableRentAmount: bigint;
+  refundableRentUsd: bigint;
 };
 
 export type NativeNetworkFeeEstimateResult = {
