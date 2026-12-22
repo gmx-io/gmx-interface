@@ -1234,8 +1234,8 @@ msgstr ""
 
 #: landing/src/pages/Builders/Footer/BuildersFooter.tsx
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
+#: src/App/MainRoutes.tsx
 #: src/components/SideNav/SideNav.tsx
-#: src/pages/Stats/StatsPage.tsx
 #: src/pages/Stats/StatsPage.tsx
 msgid "Stats"
 msgstr "Статистика"
@@ -5864,6 +5864,7 @@ msgid "Express Trading is unavailable with the network's native token {0}. Consi
 msgstr "Express Trading недоступен для нативного токена сети {0}. Рекомендуем использовать вместо него {1}."
 
 #: landing/src/pages/Home/HeroSection/HeroSection.tsx
+#: src/App/MainRoutes.tsx
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "Trade"
@@ -9876,12 +9877,6 @@ msgstr "Лимитные, стоп-маркет и TP/SL ордера по-пр�
 msgid "Ensures available liquidity."
 msgstr "Обеспечивает доступную ликвидность."
 
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
