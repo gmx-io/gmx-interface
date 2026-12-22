@@ -24,9 +24,9 @@ import {
   selectTradeboxIsClosedToNewPendingOrders,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxClosingPool";
 import { useSelector } from "context/SyntheticsStateContext/utils";
-import { getFeeItem } from "domain/synthetics/fees";
 import { getJitLiquidityInfo } from "domain/synthetics/jit/utils";
 import { getMarketClosingState } from "domain/synthetics/markets/closingMarkets";
+import { getPoolSwitchMarketAddress } from "domain/synthetics/markets/getPoolSwitchMarket";
 import { Market, MarketInfo } from "domain/synthetics/markets/types";
 import {
   getAvailableUsdLiquidityForPosition,
@@ -36,7 +36,6 @@ import {
 import { formatLeverage } from "domain/synthetics/positions/utils";
 import { useChainId } from "lib/chains";
 import { formatAmountForMetrics } from "lib/metrics";
-import { BN_ZERO } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { getAnalyticsOrderTypeByTradeMode, userAnalytics } from "lib/userAnalytics";
 import {
@@ -48,8 +47,6 @@ import { TradeMode } from "sdk/utils/trade";
 
 import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
 import { ColorfulButtonLink } from "components/ColorfulBanner/ColorfulBanner";
-
-const SHOW_HAS_BETTER_FEES_WARNING_THRESHOLD_BPS = 1; // +0.01%
 
 const useTradeboxPoolWarnings = () => {
   const { chainId } = useChainId();
@@ -100,10 +97,17 @@ const useTradeboxPoolWarnings = () => {
 
   const isNoSufficientLiquidityInAnyMarket = marketsOptions?.isNoSufficientLiquidityInAnyMarket;
   const isNoSufficientLiquidityInMarketWithPosition = marketsOptions?.isNoSufficientLiquidityInMarketWithPosition;
-  const minOpenFeesMarket = (marketsOptions?.minOpenFeesMarket?.marketAddress &&
-    getByKey(marketsInfoData, marketsOptions?.minOpenFeesMarket.marketAddress)) as MarketInfo | undefined;
-
   const isOutPositionLiquidity = marketInfo !== undefined && !hasEnoughLiquidity(marketInfo);
+  const suggestedMarketAddress =
+    marketInfo &&
+    marketsOptions.openFeeFactors &&
+    getPoolSwitchMarketAddress({
+      chainId,
+      selectedMarketAddress: marketInfo.marketTokenAddress,
+      openFeeFactors: marketsOptions.openFeeFactors,
+      isOutOfLiquidity: isOutPositionLiquidity,
+    });
+  const suggestedMarket = getByKey(marketsInfoData, suggestedMarketAddress);
   const marketWithOrder = marketsOptions?.marketWithOrder;
 
   const now = Date.now();
@@ -112,21 +116,6 @@ const useTradeboxPoolWarnings = () => {
   const isMarketWithOrderClosing =
     marketWithOrder !== undefined &&
     getMarketClosingState(chainId, marketWithOrder.marketTokenAddress, now) !== undefined;
-  const isMinOpenFeesMarketClosing =
-    minOpenFeesMarket !== undefined &&
-    getMarketClosingState(chainId, minOpenFeesMarket.marketTokenAddress, now) !== undefined;
-
-  const positionFeeBeforeDiscountBps =
-    increaseAmounts &&
-    getFeeItem((increaseAmounts.positionFeeUsd + increaseAmounts.feeDiscountUsd) * -1n, increaseAmounts.sizeDeltaUsd)
-      ?.bps;
-
-  const improvedOpenFeesDeltaBps =
-    increaseAmounts?.acceptablePriceDeltaBps !== undefined
-      ? (marketsOptions.minOpenFeesMarket?.openFeesBps ?? BN_ZERO) -
-        (positionFeeBeforeDiscountBps ?? BN_ZERO) -
-        increaseAmounts.acceptablePriceDeltaBps
-      : undefined;
 
   const showHasExistingPositionButNotEnoughLiquidityWarning =
     !hasExistingPosition &&
@@ -139,10 +128,7 @@ const useTradeboxPoolWarnings = () => {
     marketWithPosition &&
     !isSelectedMarket(marketWithPosition);
   const showHasNoSufficientLiquidityInAnyMarketWarning = isNoSufficientLiquidityInAnyMarket;
-  const showHasInsufficientLiquidityAndPositionWarning =
-    isOutPositionLiquidity && minOpenFeesMarket && !isSelectedMarket(minOpenFeesMarket) && hasExistingPosition;
-  const showHasInsufficientLiquidityAndNoPositionWarning =
-    isOutPositionLiquidity && minOpenFeesMarket && !isSelectedMarket(minOpenFeesMarket) && !hasExistingPosition;
+  const showInsufficientLiquidity = isIncrease && isOutPositionLiquidity && !isNoSufficientLiquidityInAnyMarket;
 
   const showHasExistingOrderWarning =
     !hasExistingPosition &&
@@ -152,20 +138,15 @@ const useTradeboxPoolWarnings = () => {
     hasEnoughLiquidity(marketWithOrder) &&
     !isSelectedMarket(marketWithOrder);
 
-  const canShowHasBetterExecutionFeesWarning =
+  const showHasBetterOpenFeesWarning =
     !showHasExistingPositionWarning &&
     !hasExistingPosition &&
     !hasExistingOrder &&
     !collateralWithPosition &&
     !marketWithOrder &&
     isIncrease &&
-    minOpenFeesMarket &&
-    !isSelectedMarket(minOpenFeesMarket) &&
-    (improvedOpenFeesDeltaBps !== undefined
-      ? improvedOpenFeesDeltaBps >= SHOW_HAS_BETTER_FEES_WARNING_THRESHOLD_BPS
-      : undefined);
-
-  const showHasBetterOpenFeesWarning = canShowHasBetterExecutionFeesWarning && !isMinOpenFeesMarketClosing;
+    !isOutPositionLiquidity &&
+    suggestedMarket !== undefined;
 
   const isFirstOrder = !accountStats || accountStats.closedCount === 0;
   const marketName = marketInfo ? marketInfo.name : "";
@@ -184,11 +165,7 @@ const useTradeboxPoolWarnings = () => {
       return;
     }
 
-    if (
-      showHasNoSufficientLiquidityInAnyMarketWarning ||
-      showHasInsufficientLiquidityAndPositionWarning ||
-      showHasInsufficientLiquidityAndPositionWarning
-    ) {
+    if (showHasNoSufficientLiquidityInAnyMarketWarning || (showInsufficientLiquidity && hasExistingPosition)) {
       userAnalytics.pushEvent<TradeBoxWarningShownEvent>(
         {
           event: "TradeBoxAction",
@@ -227,7 +204,7 @@ const useTradeboxPoolWarnings = () => {
     isLong,
     marketName,
     marketPoolName,
-    showHasInsufficientLiquidityAndPositionWarning,
+    showInsufficientLiquidity,
     showHasNoSufficientLiquidityInAnyMarketWarning,
     subaccount,
     tradeMode,
@@ -241,8 +218,8 @@ const useTradeboxPoolWarnings = () => {
           action: "LowerFeeInDifferentPoolWarningShown",
           sourcePool: marketPoolName,
           sourcePair: marketName,
-          pool: minOpenFeesMarket?.marketTokenAddress,
-          pair: minOpenFeesMarket?.name,
+          pool: suggestedMarket?.marketTokenAddress,
+          pair: suggestedMarket?.name,
         },
       });
     }
@@ -250,8 +227,8 @@ const useTradeboxPoolWarnings = () => {
     showHasBetterOpenFeesWarning,
     marketPoolName,
     marketName,
-    minOpenFeesMarket?.name,
-    minOpenFeesMarket?.marketTokenAddress,
+    suggestedMarket?.name,
+    suggestedMarket?.marketTokenAddress,
   ]);
 
   const showHasExistingOrderButNoLiquidityWarning =
@@ -263,8 +240,7 @@ const useTradeboxPoolWarnings = () => {
     !showClosingPoolWarning &&
     !showHasExistingPositionWarning &&
     !showHasNoSufficientLiquidityInAnyMarketWarning &&
-    !showHasInsufficientLiquidityAndPositionWarning &&
-    !showHasInsufficientLiquidityAndNoPositionWarning &&
+    !showInsufficientLiquidity &&
     !showHasExistingOrderWarning &&
     !showHasBetterOpenFeesWarning &&
     !showHasExistingPositionButNotEnoughLiquidityWarning &&
@@ -368,37 +344,26 @@ const useTradeboxPoolWarnings = () => {
     );
   }
 
-  if (showHasInsufficientLiquidityAndNoPositionWarning) {
+  if (showInsufficientLiquidity) {
     warning.push(
-      <AlertInfoCard key="showHasInsufficientLiquidityAndNoPositionWarning" type="error" hideClose>
-        <Trans>
-          Insufficient liquidity in {marketInfo ? getMarketPoolName(marketInfo) : "..."} pool. Select a different pool.
-        </Trans>
-        {hasEnoughLiquidity(minOpenFeesMarket) && !isMinOpenFeesMarketClosing && (
-          <ColorfulButtonLink
-            color="blue"
-            onClick={() => setUserSelectedMarketAddress(minOpenFeesMarket!.marketTokenAddress)}
-          >
-            <Trans>Switch to {getMarketPoolName(minOpenFeesMarket)} pool</Trans>
-          </ColorfulButtonLink>
+      <AlertInfoCard key="showInsufficientLiquidity" type="error" hideClose>
+        {hasExistingPosition && suggestedMarket ? (
+          <Trans>
+            Insufficient liquidity in {marketInfo ? getMarketPoolName(marketInfo) : "..."} pool. Choosing a different
+            pool creates a new position.
+          </Trans>
+        ) : (
+          <Trans>
+            Insufficient liquidity in {marketInfo ? getMarketPoolName(marketInfo) : "..."} pool. Select a different
+            pool.
+          </Trans>
         )}
-      </AlertInfoCard>
-    );
-  }
-
-  if (showHasInsufficientLiquidityAndPositionWarning) {
-    warning.push(
-      <AlertInfoCard key="showHasInsufficientLiquidityAndPositionWarning" type="error" hideClose>
-        <Trans>
-          Insufficient liquidity in {marketInfo ? getMarketPoolName(marketInfo) : "..."} pool. Choosing a different pool
-          creates a new position.
-        </Trans>
-        {!isMinOpenFeesMarketClosing && (
+        {suggestedMarket && (
           <ColorfulButtonLink
             color="blue"
-            onClick={() => setUserSelectedMarketAddress(marketsOptions.minOpenFeesMarket?.marketAddress)}
+            onClick={() => setUserSelectedMarketAddress(suggestedMarket.marketTokenAddress)}
           >
-            <Trans>Switch to {getMarketPoolName(minOpenFeesMarket)} pool</Trans>
+            <Trans>Switch to {getMarketPoolName(suggestedMarket)} pool</Trans>
           </ColorfulButtonLink>
         )}
       </AlertInfoCard>
@@ -445,15 +410,15 @@ const useTradeboxPoolWarnings = () => {
 
   if (showHasBetterOpenFeesWarning) {
     const onSwitchPoolClick = () => {
-      setUserSelectedMarketAddress(minOpenFeesMarket.marketTokenAddress);
+      setUserSelectedMarketAddress(suggestedMarket.marketTokenAddress);
       userAnalytics.pushEvent<TradeBoxWarningSwitchPoolClickEvent>({
         event: "TradeBoxAction",
         data: {
           action: "WarningSwitchPoolClick",
           sourcePool: marketPoolName,
           sourcePair: marketName,
-          pool: minOpenFeesMarket.marketTokenAddress,
-          pair: minOpenFeesMarket.name,
+          pool: suggestedMarket.marketTokenAddress,
+          pair: suggestedMarket.name,
         },
       });
     };
@@ -462,7 +427,7 @@ const useTradeboxPoolWarnings = () => {
       <AlertInfoCard key="showHasBetterOpenFeesWarning">
         <Trans>
           <span className="cursor-pointer font-medium text-blue-300 underline" onClick={onSwitchPoolClick}>
-            Switch to {getMarketPoolName(minOpenFeesMarket)} pool
+            Switch to {getMarketPoolName(suggestedMarket)} pool
           </span>{" "}
           for potentially lower price impact
         </Trans>
