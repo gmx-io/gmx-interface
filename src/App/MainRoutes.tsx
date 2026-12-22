@@ -26,8 +26,6 @@ import EarnAdditionalOpportunitiesPage from "pages/Earn/EarnAdditionalOpportunit
 import EarnDiscoveryPage from "pages/Earn/EarnDiscoveryPage";
 import EarnDistributionsPage from "pages/Earn/EarnDistributionsPage";
 import EarnPortfolioPage from "pages/Earn/EarnPortfolioPage";
-import SolanaEarnDiscoveryPage from "pages/Earn/SolanaEarnDiscoveryPage";
-import SolanaEarnPortfolioPage from "pages/Earn/SolanaEarnPortfolioPage";
 import Ecosystem from "pages/Ecosystem/Ecosystem";
 import Jobs from "pages/Jobs/Jobs";
 import { CompetitionRedirect, LeaderboardPage } from "pages/LeaderboardPage/LeaderboardPage";
@@ -44,7 +42,6 @@ import { SyntheticsStats } from "pages/SyntheticsStats/SyntheticsStats";
 
 import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import { EarnRedirect } from "components/Earn/EarnRedirect";
-import { SolanaEarnRedirect } from "components/Earn/Solana/SolanaEarnRedirect";
 import { getIsPwaInstallUiEnabled } from "components/PwaInstall/pwaPlatform";
 import { RedirectWithQuery } from "components/RedirectWithQuery/RedirectWithQuery";
 
@@ -221,15 +218,6 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/rpc-debug">
         <RpcDebugPage />
-      </Route>
-      <Route exact path="/earn">
-        <SolanaEarnRedirect />
-      </Route>
-      <Route exact path="/earn/portfolio">
-        <SolanaEarnPortfolioPage />
-      </Route>
-      <Route exact path="/earn/discover">
-        <SolanaEarnDiscoveryPage />
       </Route>
       {getIsPwaInstallUiEnabled() && (
         <Route exact path="/download">
