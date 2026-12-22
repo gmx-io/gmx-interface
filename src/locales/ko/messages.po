@@ -842,6 +842,7 @@ msgstr "Express 수수료는 지갑의 Gas 결제 토큰으로 지불됩니다. 
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "GMX Account 거래가 일시 중지되었습니다. 일시적인 상황이며 팀에서 해결 중입니다."
 
@@ -12846,6 +12847,10 @@ msgstr "메트릭 디버그"
 msgid "Tap Share in the toolbar"
 msgstr ""
 
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "트랜잭션 상태를 알 수 없습니다. 다시 시도하기 전에 잔액을 확인하십시오."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "수수료가 금액 초과"
@@ -16755,10 +16760,6 @@ msgstr "{gmOrGlvLabel} 구매 실패"
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr "페이지를 새로고침하거나 문제가 지속되면 <0/> 보고해 주십시오"
-
-#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
-msgid "Taking longer than usual. Check your balance before claiming again."
-msgstr "평소보다 시간이 더 걸리고 있습니다. 다시 청구하기 전에 잔액을 확인하세요."
 
 #: src/components/PositionShare/PositionShare.tsx
 msgid "Don't show this again"

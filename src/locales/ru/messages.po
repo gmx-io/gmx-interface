@@ -842,6 +842,7 @@ msgstr "Комиссии Express оплачиваются токеном опл�
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "Торговля через GMX Account приостановлена. Это временно, наша команда уже работает над этим."
 
@@ -12846,6 +12847,10 @@ msgstr "Отладка метрик"
 msgid "Tap Share in the toolbar"
 msgstr ""
 
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "Статус транзакции неизвестен. Проверьте баланс перед повторной попыткой."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "Комиссии превышают сумму"
@@ -16755,10 +16760,6 @@ msgstr "Не удалось купить {gmOrGlvLabel}"
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr "Перезагрузите страницу или сообщите о проблеме, если <0/> она сохраняется"
-
-#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
-msgid "Taking longer than usual. Check your balance before claiming again."
-msgstr "Это занимает больше времени, чем обычно. Проверьте баланс, прежде чем запрашивать снова."
 
 #: src/components/PositionShare/PositionShare.tsx
 msgid "Don't show this again"

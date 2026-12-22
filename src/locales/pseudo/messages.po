@@ -842,6 +842,7 @@ msgstr ""
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr ""
 
@@ -12846,6 +12847,10 @@ msgstr ""
 msgid "Tap Share in the toolbar"
 msgstr ""
 
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr ""
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr ""
@@ -16754,10 +16759,6 @@ msgstr ""
 
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
-msgstr ""
-
-#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
-msgid "Taking longer than usual. Check your balance before claiming again."
 msgstr ""
 
 #: src/components/PositionShare/PositionShare.tsx

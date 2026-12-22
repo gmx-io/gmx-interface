@@ -536,7 +536,7 @@ export function useClaimAffiliatesModalState({ onClose }: { onClose: () => void 
         // the relay gave no verdict, so the claim can still land: not a failure
         metrics.pushError(error, "multichainClaimAffiliateRewards");
         mutateAffiliateRewards();
-        helperToast.info(t`Taking longer than usual. Check your balance before claiming again.`, { autoClose: false });
+        helperToast.info(t`Transaction status unknown. Check your balance before retrying.`, { autoClose: false });
         onClose();
         return;
       }

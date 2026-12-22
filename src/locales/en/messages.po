@@ -842,6 +842,7 @@ msgstr "Express fees are paid in your Wallet gas payment token. Change it in Set
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "GMX Account trading is paused. This is temporary, and our team is working on it."
 
@@ -12846,6 +12847,10 @@ msgstr "Metrics debug"
 msgid "Tap Share in the toolbar"
 msgstr "Tap Share in the toolbar"
 
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "Transaction status unknown. Check your balance before retrying."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "Fees exceed amount"
@@ -16755,10 +16760,6 @@ msgstr "Buy {gmOrGlvLabel} failed"
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr "Reload the page or report the issue if the <0/> problem persists"
-
-#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
-msgid "Taking longer than usual. Check your balance before claiming again."
-msgstr "Taking longer than usual. Check your balance before claiming again."
 
 #: src/components/PositionShare/PositionShare.tsx
 msgid "Don't show this again"

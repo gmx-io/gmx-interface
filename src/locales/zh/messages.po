@@ -842,6 +842,7 @@ msgstr "Express 费用以您钱包中的 Gas 支付代币支付。可在设置�
 
 #: src/components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice.tsx
 #: src/components/SettingsModal/TradingSettings.tsx
+#: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "GMX Account trading is paused. This is temporary, and our team is working on it."
 msgstr "GMX Account 交易已暂停。这是暂时的，我们的团队正在处理。"
 
@@ -12846,6 +12847,10 @@ msgstr "指标调试"
 msgid "Tap Share in the toolbar"
 msgstr ""
 
+#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "交易状态未知。请在重试前检查您的余额。"
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "费用超过金额"
@@ -16755,10 +16760,6 @@ msgstr "买入 {gmOrGlvLabel} 失败"
 #: src/components/Errors/ErrorBoundary.tsx
 msgid "Reload the page or report the issue if the <0/> problem persists"
 msgstr "如果问题持续存在，请刷新页面或<0/>报告问题"
-
-#: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
-msgid "Taking longer than usual. Check your balance before claiming again."
-msgstr "耗时比平常更长。再次领取前请先检查余额。"
 
 #: src/components/PositionShare/PositionShare.tsx
 msgid "Don't show this again"
