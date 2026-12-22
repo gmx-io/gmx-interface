@@ -5,6 +5,7 @@ export const UI_VERSION = staticConfig.uiVersion;
 
 export const isWebWorker = Boolean(self.WorkerGlobalScope);
 
+// index.html repeats this list for the startup error report
 const PRODUCTION_HOSTS = ["gmx.io", "gmxapp.io", "gmxalt.io"];
 
 export function isDevelopment() {
