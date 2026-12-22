@@ -198,7 +198,7 @@ function PositionItemOrder({
           ))}
       </div>
 
-      {orderChangeLine && <div className="mt-8 text-start text-yellow-300">{orderChangeLine}</div>}
+      {orderChangeLine && <div className="mt-8 text-start text-warning-text">{orderChangeLine}</div>}
       {errors.length !== 0 && (
         <div className="mt-8 flex flex-col gap-8 text-start">
           {errors.map((err) => (

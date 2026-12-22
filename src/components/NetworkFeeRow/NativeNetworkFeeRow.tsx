@@ -96,7 +96,7 @@ export function NativeNetworkFeeRow({ estimateResult }: Props) {
                       suffix={<NetworkFeeSourceIcon source={WALLET_NETWORK_FEE_SOURCE} />}
                     />
                   }
-                  valueClassName="text-green-500"
+                  valueClassName="text-green-text"
                 />
               )}
             </TooltipRows>

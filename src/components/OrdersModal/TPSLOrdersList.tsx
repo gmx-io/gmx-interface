@@ -499,7 +499,7 @@ function TPSLOrderCard({
             )}
             <Button
               variant="secondary"
-              className="hover:!text-red-300 flex-1 !bg-red-900 !text-red-400 hover:!bg-red-700/25"
+              className="flex-1 !bg-red-900 !text-red-text hover:!bg-red-700/25"
               onClick={handleCancel}
               disabled={isCancelling || Boolean(orderChange.cancelDisabledReason)}
             >
