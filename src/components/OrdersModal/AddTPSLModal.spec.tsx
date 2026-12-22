@@ -40,10 +40,15 @@ const boundary = vi.hoisted(() => ({
   report: vi.fn(),
   switchNetwork: vi.fn(),
   expressOrdersEnabled: false,
+  walletTxnCost: vi.fn(),
 }));
 vi.mock("lib/wallets", async (original) => ({
   ...(await original<object>()),
   switchNetwork: boundary.switchNetwork,
+}));
+vi.mock("domain/synthetics/orders/sendBatchOrderTxn", async (original) => ({
+  ...(await original<object>()),
+  estimateWalletBatchOrderTxnCost: boundary.walletTxnCost,
 }));
 vi.mock("domain/synthetics/orders/useOrderTxnSender", async (original) => ({
   ...(await original<object>()),
@@ -209,7 +214,6 @@ function open({
   ordersError,
   isPausedOnSourceChain,
   isPausedGmxAccountPosition,
-  walletEth,
 }: {
   existing?: Existing;
   onlySl?: boolean;
@@ -218,7 +222,6 @@ function open({
   ordersError?: Error;
   isPausedOnSourceChain?: boolean;
   isPausedGmxAccountPosition?: boolean;
-  walletEth?: bigint;
 } = {}) {
   const evm = evmFee !== undefined;
   const { position, tokensData } = solana;
@@ -236,8 +239,7 @@ function open({
       ? {
           [ETH_TOKEN.address]: ETH_TOKEN,
           [USDC_TOKEN.address]: USDC_TOKEN,
-          [NATIVE_ETH_TOKEN.address]:
-            walletEth === undefined ? NATIVE_ETH_TOKEN : { ...NATIVE_ETH_TOKEN, walletBalance: walletEth },
+          [NATIVE_ETH_TOKEN.address]: NATIVE_ETH_TOKEN,
         }
       : tokensData,
     positionsInfoData: { [selectedPosition.key]: selectedPosition },
@@ -300,6 +302,7 @@ beforeEach(() => {
   boundary.triggerOrdersError.mockReset();
   boundary.quote = undefined;
   boundary.expressOrdersEnabled = false;
+  boundary.walletTxnCost.mockReset().mockResolvedValue({ gasCost: 1n });
 });
 afterEach(() => {
   cleanup();
@@ -669,17 +672,20 @@ describe("Add TP/SL submission", () => {
     boundary.send.mockRejectedValue(new Error("Rejected by user"));
     const { view } = open({ evmFee: "ready", isPausedGmxAccountPosition: true });
     expect(view.container.textContent).toContain("so this TP/SL is sent from your wallet");
+    const button = await view.findByRole("button", { name: /^TP\/SL:/ });
     await act(async () => {
-      fireEvent.click(view.getByRole("button", { name: /^TP\/SL:/ }));
+      fireEvent.click(button);
     });
     expect(boundary.send).toHaveBeenCalledTimes(1);
     expect(boundary.send.mock.calls[0][0].isGmxAccount).toBe(false);
   });
 
-  it("asks for ETH before a paused GMX Account position's TP/SL goes from an empty wallet TRD-256", () => {
+  it("asks for ETH when a paused GMX Account position's TP/SL can't pay the keeper fee plus the gas TRD-256", async () => {
     boundary.expressOrdersEnabled = true;
-    const { view } = open({ evmFee: "ready", isPausedGmxAccountPosition: true, walletEth: 0n });
-    const button = view.getByRole("button", { name: "Insufficient ETH in wallet" });
+    // the wallet covers the keeper fee (the case above sends), but not the transaction gas on top
+    boundary.walletTxnCost.mockResolvedValue({ gasCost: NATIVE_ETH_TOKEN.walletBalance });
+    const { view } = open({ evmFee: "ready", isPausedGmxAccountPosition: true });
+    const button = await view.findByRole("button", { name: "Insufficient ETH in wallet" });
     expect(button.hasAttribute("disabled")).toBe(true);
     fireEvent.submit(button.closest("form")!);
     expect(boundary.send).not.toHaveBeenCalled();

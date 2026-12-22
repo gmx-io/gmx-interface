@@ -1,7 +1,6 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import { type FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { zeroAddress } from "viem";
 
 import { getChainName } from "config/chains";
 import { BASIS_POINTS_DIVISOR_BIGINT, USD_DECIMALS } from "config/factors";
@@ -61,6 +60,7 @@ import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/or
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildTriggerOrdersBatch } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
+import { useWalletOrderTxnNativeFee } from "domain/synthetics/orders/useWalletOrderTxnNativeFee";
 import {
   PositionInfo,
   formatCloseSizeInTokens,
@@ -90,11 +90,7 @@ import {
   MaxAutoCancelOrdersWarning,
   useMaxAutoCancelOrdersState,
 } from "domain/synthetics/trade/useMaxAutoCancelOrdersState";
-import {
-  getExpressError,
-  getNativeGasError,
-  ValidationBannerErrorName,
-} from "domain/synthetics/trade/utils/validation";
+import { getExpressError, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
 import { buildTpSlInputPositionData, getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
 import {
@@ -116,7 +112,6 @@ import {
   formatUsdParts,
   parseValue,
 } from "lib/numbers";
-import { getByKey } from "lib/objects";
 import { bigMath } from "sdk/utils/bigmath";
 import { getCappedPriceImpactPercentageFromFees } from "sdk/utils/fees";
 import { getExecutionFee } from "sdk/utils/fees/executionFee";
@@ -961,17 +956,11 @@ export function AddTPSLModal({
     [expressParams, isGmxAccountBalanceLoading, tokensData]
   );
   const feeSource = getNetworkFeeSource({ isGmxAccount });
-  const nativeGasError = useMemo(
-    () =>
-      isWalletTpSlWhilePaused
-        ? getNativeGasError({
-            chainId,
-            networkFee: totalExecutionFee?.feeTokenAmount,
-            nativeBalance: getByKey(tokensData, zeroAddress)?.walletBalance,
-          })
-        : {},
-    [chainId, isWalletTpSlWhilePaused, tokensData, totalExecutionFee?.feeTokenAmount]
-  );
+  const { nativeGasError, isPending: isWalletTxnCostPending } = useWalletOrderTxnNativeFee({
+    isEnabled: Boolean(isWalletTpSlWhilePaused),
+    isVisible,
+    batchParams,
+  });
 
   const submitError = useMemo(() => {
     if (sender.blockingError.buttonErrorMessage) return sender.blockingError.buttonErrorMessage;
@@ -1075,7 +1064,8 @@ export function AddTPSLModal({
       isMultichainSubmitDisabled ||
       isPositionBalanceLoading ||
       (isOrdersLoading && !isGmsolMarket) ||
-      isGmxAccountBalanceLoading
+      isGmxAccountBalanceLoading ||
+      isWalletTxnCostPending
     ) {
       return {
         text: (
@@ -1130,6 +1120,7 @@ export function AddTPSLModal({
     isOrdersLoading,
     isGmsolMarket,
     isGmxAccountBalanceLoading,
+    isWalletTxnCostPending,
     isSwitchToSettlementChainRequired,
     chainId,
     isGmxAccountExpressUnavailable,
