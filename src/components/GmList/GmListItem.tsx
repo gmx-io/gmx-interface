@@ -170,6 +170,7 @@ export function GmListItem({
   };
 
   const isPriceInvalid = getIsPoolTokenPriceInvalid(marketOrGlv, token);
+  const isValueUnavailable = isGlv && !token.prices;
   const marketPerformance = isPriceInvalid ? undefined : performance?.[token.address];
   const marketPerformanceSnapshots = isPriceInvalid ? undefined : performanceSnapshots?.[token.address];
 
@@ -225,7 +226,10 @@ export function GmListItem({
         </div>
 
         <div className="flex flex-col gap-10 border-t border-slate-600 pt-8">
-          <SyntheticsInfoRow label={<Trans>TVL (supply)</Trans>} value={<PoolTvl token={token} />} />
+          <SyntheticsInfoRow
+            label={<Trans>TVL (supply)</Trans>}
+            value={isValueUnavailable ? "N/A" : <PoolTvl token={token} />}
+          />
           <SyntheticsInfoRow
             label={<Trans>Balance</Trans>}
             value={
@@ -344,9 +348,7 @@ export function GmListItem({
         </div>
         {showDebugValues && <span style={tokenAddressStyle}>{marketOrGlvTokenAddress}</span>}
       </TableTdActionable>
-      <TableTdActionable>
-        <PoolTvl token={token} multiline />
-      </TableTdActionable>
+      <TableTdActionable>{isValueUnavailable ? "N/A" : <PoolTvl token={token} multiline />}</TableTdActionable>
       <TableTdActionable>
         <GmTokensBalanceInfo
           token={token}

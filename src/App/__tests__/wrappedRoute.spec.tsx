@@ -18,6 +18,9 @@ vi.mock("context/SyntheticsStateContext/SyntheticsStateContextProvider", () => (
   SyntheticsStateContextProvider: () => null,
 }));
 vi.mock("pages/Wrapped/WrappedPage", () => ({ WrappedPage: () => <div>wrapped-page</div> }));
+vi.mock("components/AppPageLayout/AppPageLayout", () => ({
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 
 const QUERY = "?ref=CODE&card=closing&score=3-5&type=nightOwl&utm_source=wrapped2026";
 const INITIAL_ENTRIES = [`/wrapped${QUERY}`];

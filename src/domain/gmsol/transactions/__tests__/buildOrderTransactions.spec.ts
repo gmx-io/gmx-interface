@@ -2,6 +2,7 @@ import type { Instruction } from "@solana/kit";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
+import { GMSOL_MARKETS, GMSOL_MAX_SWAP_PATH_LENGTH } from "config/gmsol/markets";
 import {
   GMSOL_STORE_PROGRAM_ID,
   SOLANA_COMPUTE_BUDGET_PROGRAM_ID,
@@ -9,10 +10,14 @@ import {
   SOLANA_SYSTEM_PROGRAM_ID,
   SOLANA_TOKEN_PROGRAM_ID,
 } from "config/gmsol/program";
+import { GMSOL_NATIVE_TOKEN } from "config/gmsol/tokens";
 import { makePosition, sol, wsol } from "domain/gmsol/orderActions/__tests__/orderBatchScenario";
 import { buildGmsolDepositAction } from "domain/gmsol/orderActions/buildOrderActions";
+import { buildGmsolAttachedTrigger } from "domain/gmsol/tradebox/buildTradeboxOrderAction";
+import { decodeGmsolStoreInstruction, readCreateOrderParams } from "domain/gmsol/transactions/decodeInstruction";
 import { copySolanaBytes } from "lib/solana/bytes";
 import { mockMarginCheckMarketInfo, mockTokensData } from "sdk/test/mock";
+import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 import { getAcceptablePriceInfo } from "sdk/utils/prices";
 
 import { decodeGmsolTransaction, validateGmsolTransactionPlan } from "../validateTransaction";
@@ -62,6 +67,108 @@ describe("buildOrderTransactions", () => {
   );
 
   describe("create order encoding", () => {
+    it.each([
+      {
+        name: "USDC pays WBTC collateral through one market for a market increase",
+        kind: "MarketIncrease" as const,
+        payToken: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        swapPath: ["7RNev94wKusSmFEqo3gvv1d1zMweP6sa2LtjJjroAvym"],
+        payWithNativeSol: false,
+      },
+      {
+        name: "native SOL pays USDC collateral for a market increase in BTC/USD [USDC-USDC]",
+        kind: "MarketIncrease" as const,
+        payToken: GMSOL_NATIVE_TOKEN.wrappedAddress!,
+        swapPath: [solMarket.marketTokenAddress],
+        payWithNativeSol: true,
+        positionMarket: GMSOL_MARKETS.find(
+          (item) => item.marketTokenAddress === "Dqq58gS1TgRMDouUbdvhhzc51XXTNHG921WLxH9X2eB8"
+        ),
+      },
+      {
+        name: "native SOL pays WBTC collateral through two markets for a limit increase",
+        kind: "LimitIncrease" as const,
+        payToken: GMSOL_NATIVE_TOKEN.wrappedAddress!,
+        swapPath: ["BvC73rarCMrhEnk3JmqaLntpnrwfUCR5eTrf7HQu6ieg", "7RNev94wKusSmFEqo3gvv1d1zMweP6sa2LtjJjroAvym"],
+        payWithNativeSol: true,
+      },
+    ])("builds $name", async ({ kind, payToken, swapPath, payWithNativeSol, positionMarket }) => {
+      const market =
+        positionMarket ??
+        GMSOL_MARKETS.find(
+          (item) =>
+            item.longTokenAddress === item.shortTokenAddress &&
+            item.longTokenAddress === "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"
+        )!;
+      const routedOrder = {
+        ...order(kind, true, market),
+        payToken,
+        payWithNativeSol,
+        swapPath,
+        minOutput: kind === "LimitIncrease" ? 0n : 700_000n,
+        unwrapNative: payWithNativeSol,
+      };
+      const plan = await build([routedOrder], false, await frozenTables(market));
+      const costs = await validateGmsolTransactionPlan(plan);
+      const createInstruction = instructionsOf(plan)
+        .flat()
+        .map((ix) => ({ ix, decoded: decodeGmsolStoreInstruction(ix, { allowExtraAccounts: true }) }))
+        .find(({ decoded }) => decoded?.name === "create_order_v2");
+      const create = createInstruction?.decoded;
+      create?.reader.read(32);
+      const createParams = create && readCreateOrderParams(create.reader);
+
+      expect(costs.orderAddresses).toHaveLength(1);
+      expect(createParams?.swapPathLength).toBe(BigInt(swapPath.length));
+      expect(createParams?.minOutput ?? 0n).toBe(routedOrder.minOutput);
+      expect(GMSOL_MAX_SWAP_PATH_LENGTH).toBeGreaterThanOrEqual(swapPath.length);
+    });
+
+    it("keeps a routed market increase and attached TP/SL orders together", async () => {
+      const positionMarket = GMSOL_MARKETS.find(
+        (item) =>
+          item.longTokenAddress === item.shortTokenAddress &&
+          item.longTokenAddress === "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"
+      )!;
+      const swapMarket = GMSOL_MARKETS.find(
+        (item) => item.marketTokenAddress === "7RNev94wKusSmFEqo3gvv1d1zMweP6sa2LtjJjroAvym"
+      )!;
+      const primary = {
+        ...order("MarketIncrease", true, positionMarket),
+        payToken: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        swapPath: [swapMarket.marketTokenAddress],
+        minOutput: 700_000n,
+      };
+      const triggers = ([OrderType.LimitDecrease, OrderType.StopLossDecrease] as const).map((triggerOrderType) =>
+        buildGmsolAttachedTrigger({
+          primary,
+          existingPositionSizeUsd: undefined,
+          decrease: {
+            triggerOrderType,
+            sizeDeltaUsd: primary.sizeDeltaUsd,
+            collateralDeltaAmount: 0n,
+            triggerPrice: 90000n * 10n ** 30n,
+            acceptablePrice: 100000n * 10n ** 30n,
+            decreaseSwapType: DecreasePositionSwapType.NoSwap,
+          },
+        })
+      );
+      const plan = await build([primary, ...triggers], true, await frozenTables(positionMarket));
+
+      const costs = await validateGmsolTransactionPlan(plan);
+      const routeLengths = instructionsOf(plan)
+        .flat()
+        .flatMap((ix) => {
+          const decoded = decodeGmsolStoreInstruction(ix, { allowExtraAccounts: true });
+          if (decoded?.name !== "create_order_v2") return [];
+          decoded.reader.read(32);
+          return [readCreateOrderParams(decoded.reader).swapPathLength];
+        });
+
+      expect(costs.orderAddresses).toHaveLength(3);
+      expect(routeLengths).toEqual([1n, 0n, 0n]);
+    });
+
     it.each([
       ["MarketIncrease", true],
       ["MarketIncrease", false],

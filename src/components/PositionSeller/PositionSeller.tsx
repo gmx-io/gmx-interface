@@ -119,6 +119,7 @@ import {
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
 import { MarginDestinationSelector } from "components/MarginDestinationSelector/MarginDestinationSelector";
+import { MarketClosedPositionBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
 import { DeltaUsdValue } from "components/NumericValue/DeltaUsdValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
@@ -153,13 +154,13 @@ import "./PositionSeller.scss";
 const PNL_TOOLTIP_THRESHOLD = expandDecimals(10000, USD_DECIMALS);
 const ORDER_OPTIONS = [{ value: OrderOption.Market }, { value: OrderOption.Twap }];
 
-export function PositionSeller() {
+export function PositionSeller({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string) => void } = {}) {
   const { networkId, srcChainId } = useChainId();
   const account = useSelector(selectAccount);
-  return <PositionSellerForm key={`${networkId}:${srcChainId}:${account}`} />;
+  return <PositionSellerForm key={`${networkId}:${srcChainId}:${account}`} onOpenTpSl={onOpenTpSl} />;
 }
 
-function PositionSellerForm() {
+function PositionSellerForm({ onOpenTpSl }: { onOpenTpSl?: (positionKey: string) => void }) {
   const [closingPositionKey, setClosingPositionKey] = useClosingPositionKeyState();
 
   const onClose = useCallback(() => {
@@ -1196,6 +1197,7 @@ function PositionSellerForm() {
                     sizeUsd={decreaseAmounts?.sizeDeltaUsd}
                     marketInfo={position.marketInfo}
                     type="decrease"
+                    isSummaryHidden={isMarketClosed}
                   />
                 </div>
               )}
@@ -1260,7 +1262,7 @@ function PositionSellerForm() {
                   </AlertInfoCard>
                 )}
 
-                {marginDepositCancelParams.length > 0 && (
+                {marginDepositCancelParams.length > 0 && !isMarketClosed && (
                   <AlertInfoCard hideClose>
                     <Plural
                       value={marginDepositCancelParams.length}
@@ -1312,6 +1314,20 @@ function PositionSellerForm() {
                       </span>
                     </div>
                   </ColorfulBanner>
+                )}
+
+                {isMarketClosed && (
+                  <MarketClosedPositionBanner
+                    action="close"
+                    onAction={
+                      onOpenTpSl
+                        ? () => {
+                            onClose();
+                            onOpenTpSl(position.key);
+                          }
+                        : undefined
+                    }
+                  />
                 )}
 
                 <ButtonTooltipWrapper content={buttonState.errorDescription} isHandlerDisabled={buttonState.disabled}>
