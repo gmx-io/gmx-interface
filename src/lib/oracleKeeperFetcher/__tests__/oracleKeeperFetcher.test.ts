@@ -244,11 +244,11 @@ describe("OracleKeeperFetcher tickers completeness", () => {
     expect(partialReports()).toBe(1);
   });
 
-  test.each([
+  test.each<{ method: "fetchTickers" | "fetch24hPrices"; erroring: string[]; hanging: string[] }>([
     { method: "fetchTickers", erroring: [], hanging: [mainUrl] },
     { method: "fetch24hPrices", erroring: [], hanging: [mainUrl] },
     { method: "fetchTickers", erroring: [mainUrl], hanging: [fallbackUrl] },
-  ] as const)(
+  ])(
     "$method aborts a keeper that doesn't answer in 10 s and reports a timeout to it: $hanging.0 hanging TRD-401",
     async ({ method, erroring, hanging }) => {
       const fetcher = new OracleKeeperFetcher({ chainId });
