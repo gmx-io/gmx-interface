@@ -23,6 +23,7 @@ import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useTheme } from "context/ThemeContext/ThemeContext";
 import { OrderType, isDecreaseOrderType, isIncreaseOrderType } from "domain/synthetics/orders";
 import { getPositionKey } from "domain/synthetics/positions";
+import { getIsPositionOpening } from "domain/synthetics/positions/utils";
 import { parseContractPrice } from "domain/synthetics/tokens";
 import { processRawTradeActions } from "domain/synthetics/tradeHistory/processTradeActions";
 import { fetchRawTradeActions } from "domain/synthetics/tradeHistory/useTradeHistory";
@@ -538,7 +539,7 @@ export default function TVChartContainer({
       const liveGenesisByKey = new Map<string, number>();
       if (mode === "current") {
         (inc || []).forEach((e) => {
-          if (e.sizeDeltaUsd === 0n || e.sizeInUsd !== e.sizeDeltaUsd) return;
+          if (!getIsPositionOpening(e)) return;
           if (acc && e.account && !isSameAddress(e.account, acc)) return;
           const key = getNormalizedPositionKey(e.account, e.marketAddress, e.collateralTokenAddress, e.isLong);
           const ts = Number(e.increasedAtTime);

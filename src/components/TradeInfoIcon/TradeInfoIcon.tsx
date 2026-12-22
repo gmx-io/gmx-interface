@@ -1,6 +1,8 @@
 import { Trans, t } from "@lingui/macro";
 import { ReactNode } from "react";
 
+import { getNetworkFeatures } from "config/features";
+import { useChainId } from "lib/chains";
 import { TradeMode, TradeType } from "sdk/utils/trade/types";
 
 import StandardTooltip from "components/Tooltip/StandardTooltip";
@@ -32,6 +34,8 @@ interface Props {
 }
 
 export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType, isTwapAvailable = true }: Props) {
+  const { networkId } = useChainId();
+  const isStopMarketAvailable = getNetworkFeatures(networkId).stopMarket;
   const isTradeBox = tradePlace === "tradebox";
   const typeString = isTradeBox ? "" : t`Close`;
   const contentByTradeType: Record<TradeType, ReactNode> = {
@@ -49,7 +53,7 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType, isTwa
             <Trans>Newly created limit orders may not execute immediately.</Trans>
           </TooltipTitledText>
         ) : null}
-        {isTradeBox ? (
+        {isTradeBox && isStopMarketAvailable ? (
           <TooltipTitledText title={<Trans>{typeString} Long Stop Market</Trans>}>
             <Trans>
               {getTradeTypeLabel(TradeMode.StopMarket, tradePlace)} a long position when the price is above the trigger
@@ -83,7 +87,7 @@ export default function TradeBoxLongShortInfoIcon({ tradePlace, tradeType, isTwa
             <Trans>Newly created limit orders may not execute immediately.</Trans>
           </TooltipTitledText>
         ) : null}
-        {isTradeBox ? (
+        {isTradeBox && isStopMarketAvailable ? (
           <TooltipTitledText title={<Trans>{typeString} Short Stop Market</Trans>}>
             <Trans>
               {getTradeTypeLabel(TradeMode.StopMarket, tradePlace)} a short position when the price is below the trigger

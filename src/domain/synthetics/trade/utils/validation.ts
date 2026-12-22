@@ -77,6 +77,7 @@ import {
   TriggerThresholdType,
 } from "sdk/utils/trade/types";
 
+import { getIsLimitIncreasePriceInvalid } from "./common";
 import { getIsPositionLiquidatableAtPrice } from "./warnings";
 import { getMaxUsdBuyableAmountInMarketWithGm, getSellableInfoGlvInMarket, isGlvInfo } from "../../markets/glv";
 
@@ -435,6 +436,15 @@ export function getIncreaseError(p: {
 
   if (!targetCollateralToken) {
     return { buttonErrorMessage: t`Select a collateral` };
+  }
+
+  // Solana quotes are unavailable for invalid limits; explain the price before checking quote-dependent amounts.
+  if (
+    marketInfo.tradeMath === "gmsol" &&
+    isLimit &&
+    getIsLimitIncreasePriceInvalid({ isLong, triggerPrice, markPrice })
+  ) {
+    return { buttonErrorMessage: isLong ? t`Set limit price below mark price` : t`Set limit price above mark price` };
   }
 
   if (
@@ -1130,7 +1140,7 @@ export function getGmSwapError(p: {
     typedReceiveAmount,
   } = p;
 
-  if (!marketInfo || !marketToken) {
+  if (!marketInfo || !marketToken || (glvInfo && !glvToken)) {
     return { buttonErrorMessage: t`Loading...` };
   }
 

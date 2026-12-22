@@ -55,7 +55,7 @@ msgstr "이 브라우저"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Then open GMX from the Home Screen. You'll connect once there, since {browserName} and the app don't share a session."
-msgstr ""
+msgstr "그런 다음 홈 화면에서 GMX를 여세요. {browserName}와 앱은 세션을 공유하지 않으므로 앱에서 한 번 연결해야 합니다."
 
 #: src/pages/AccountDashboard/DailyAndCumulativePnLControls.tsx
 msgid "Monthly"
@@ -123,10 +123,6 @@ msgstr "Paxos 수수료 {fee} · ~2–10분, 더 걸릴 수 있음"
 #: src/components/WhatsNewToast/WhatsNewToastContainer.tsx
 msgid "Reload now"
 msgstr "지금 새로고침"
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Solana support</0><1>GMX Express</1>"
-msgstr "<0>Solana 지원</0><1>GMX Express</1>"
 
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
 #: src/components/ChartTokenSelector/ChartTokenSelector.tsx
@@ -200,10 +196,6 @@ msgstr "정확히 한가운데"
 #: src/components/TradeboxPoolWarnings/TradeboxPoolWarnings.tsx
 msgid "Your {token} long is in the {poolName} pool, which is closed to new size. This order opens a separate position."
 msgstr "{token} 롱 포지션은 {poolName} 풀에 있으며, 이 풀은 새로운 크기를 받지 않습니다. 이 주문은 별도의 포지션을 엽니다."
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Multichain</0><1>MegaETH support</1><2>Just-in-time liquidity</2>"
-msgstr "<0>멀티체인</0><1>MegaETH 지원</1><2>적시 유동성 공급</2>"
 
 #: src/components/TradeHistory/keys.ts
 msgid "Create TWAP Swap"
@@ -464,6 +456,7 @@ msgid "One-Click Trading is unavailable for smart wallets"
 msgstr "One-Click Trading은 스마트 지갑에서 사용할 수 없습니다"
 
 #: src/pages/Earn/EarnPageLayout.tsx
+#: src/pages/Earn/EarnPageLayout.tsx
 msgid "Discover"
 msgstr "탐색"
 
@@ -491,7 +484,7 @@ msgstr "Limit Swap 취소됨"
 msgid "Waiting ({0, plural, one {# day left} other {# days left}})"
 msgstr "대기 중 ({0, plural, other {#일 남음}})"
 
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
+#: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Roadmap"
 msgstr "로드맵"
 
@@ -507,6 +500,7 @@ msgstr "받는 사람"
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
 #: landing/src/pages/TraderAffiliateProgram/FaqSection.tsx
+#: src/components/Earn/Discovery/EarnFaq.tsx
 #: src/components/Earn/Discovery/EarnFaq.tsx
 #: src/components/Referrals/affiliates/dashboard/AffiliatesStats.tsx
 #: src/components/Referrals/affiliates/ReferralsAffiliatesTab.tsx
@@ -587,7 +581,7 @@ msgstr "Market Increase 만료됨"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Install"
-msgstr ""
+msgstr "설치를 탭하세요"
 
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
@@ -684,7 +678,7 @@ msgstr "{gmOrGlvLabel} 판매 실패"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Or add GMX to the Dock on this Mac"
-msgstr ""
+msgstr "또는 이 Mac의 Dock에 GMX를 추가하세요"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
@@ -729,6 +723,7 @@ msgid "Top {rollingPct}"
 msgstr "상위 {rollingPct}"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
 msgid "GM"
@@ -1098,6 +1093,10 @@ msgstr "수수료 무료 한도 부족"
 msgid "..."
 msgstr "..."
 
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
+msgid "Lifetime GT rewards"
+msgstr ""
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Since position opened"
 msgstr "포지션 개설 이후"
@@ -1109,6 +1108,10 @@ msgstr "외부 애그리게이터에서 스왑"
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Classic"
 msgstr "클래식"
+
+#: src/components/Earn/Discovery/EarnProductCard.tsx
+msgid "Turn GT into USDC through buybacks"
+msgstr ""
 
 #: src/components/PositionItem/PositionItem.tsx
 #: src/pages/AccountDashboard/HistoricalLists.tsx
@@ -1254,8 +1257,8 @@ msgstr ""
 
 #: landing/src/pages/Builders/Footer/BuildersFooter.tsx
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
+#: src/App/MainRoutes.tsx
 #: src/components/SideNav/SideNav.tsx
-#: src/pages/Stats/StatsPage.tsx
 #: src/pages/Stats/StatsPage.tsx
 msgid "Stats"
 msgstr "통계"
@@ -1505,7 +1508,7 @@ msgstr "Solana의 GMX"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Open the browser menu ⋮"
-msgstr ""
+msgstr "브라우저 메뉴 ⋮를 여세요"
 
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
@@ -1517,7 +1520,7 @@ msgstr "귀하가 추천한 트레이더의 거래량"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Turn on One-Click Trading"
-msgstr ""
+msgstr "One-Click Trading 켜기"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "out of every 10 of my trades closed in profit"
@@ -1590,6 +1593,10 @@ msgstr "1위"
 #: src/lib/chains/getMultipleWalletExtensionsChainError.tsx
 msgid "Transaction blocked"
 msgstr "트랜잭션 차단됨"
+
+#: src/components/Earn/Discovery/EarnFaq.tsx
+msgid "Buying GLV/GM tokens means providing liquidity to GMX markets and becoming a liquidity provider (LP). On Solana, 1% of fees generated from trading, liquidations, borrowing, and swaps goes to LPs. They can also stake GLV/GM to earn GT rewards, which can be converted into USDC through GT buybacks."
+msgstr ""
 
 #: src/components/TVChartContainer/useChartContextMenu.ts
 msgid "Show line values in tokens"
@@ -1703,6 +1710,10 @@ msgstr "스왑 수수료 계수 (양의 PI)"
 #: src/components/ClaimModal/ClaimModal.tsx
 msgid "Insufficient pool balance"
 msgstr "풀 잔액 부족"
+
+#: src/components/Earn/Solana/GtPanel.tsx
+msgid "USDC you received for your GT in the last buyback"
+msgstr ""
 
 #: src/components/MarketSelector/GmPoolsSelectorForGlvMarket.tsx
 #: src/components/MarketSelector/PoolSelector.tsx
@@ -2010,7 +2021,7 @@ msgstr "자동 취소 TP/SL 주문은 최대 {allowedAutoCancelOrdersNumber}건�
 #: src/components/PwaInstall/InstallSteps.tsx
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Scroll down and tap Add to Home Screen"
-msgstr ""
+msgstr "아래로 스크롤하여 홈 화면에 추가를 탭하세요"
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Rank among accounts for this metric and period"
@@ -2675,6 +2686,7 @@ msgid "Affiliate address:"
 msgstr "추천인 주소:"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 #: src/components/MarketStats/MarketGraphs.tsx
 #: src/components/Referrals/shared/TimeRangeFilter.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
@@ -2718,7 +2730,7 @@ msgstr "코드를 입력하세요"
 #: src/pages/Download/DownloadPage.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Get the GMX app"
-msgstr ""
+msgstr "GMX 앱 받기"
 
 #: src/pages/AccountTransfer/BeginAccountTransfer/BeginAccountTransfer.tsx
 msgid "Sender has withdrawn all tokens from the Legacy vesting vault"
@@ -3004,7 +3016,7 @@ msgstr "페이지를 찾을 수 없습니다"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Wallet and messenger browsers can't install apps. Open GMX in Chrome."
-msgstr ""
+msgstr "지갑 및 메신저 브라우저에서는 앱을 설치할 수 없습니다. Chrome에서 GMX를 여세요."
 
 #: src/components/NetworkFeeRow/NetworkFeeRow.tsx
 msgid "Estimated fee refund"
@@ -3327,7 +3339,7 @@ msgstr "기존 포지션은 WETH-USDC 풀에 있지만 해당 풀에는 이 주�
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Wallet and messenger browsers can't install apps. Open this page in Chrome."
-msgstr ""
+msgstr "지갑 및 메신저 브라우저에서는 앱을 설치할 수 없습니다. Chrome에서 이 페이지를 여세요."
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed withdraw"
@@ -3397,7 +3409,7 @@ msgstr "<0/> 수령"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Computer"
-msgstr ""
+msgstr "컴퓨터"
 
 #: src/components/Referrals/affiliates/createCode/AddAffiliateCode.tsx
 #: src/components/ShareModal/CreateReferralCode.tsx
@@ -3441,7 +3453,7 @@ msgstr "맞힌 개수"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Notifications are on"
-msgstr ""
+msgstr "알림이 켜져 있습니다"
 
 #: src/components/SettingsModal/SettingsModal.tsx
 msgid "Number of parts must be between {MIN_TWAP_NUMBER_OF_PARTS} and {MAX_TWAP_NUMBER_OF_PARTS}"
@@ -3774,7 +3786,7 @@ msgstr "펀딩 APR"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Add funds"
-msgstr ""
+msgstr "자금 추가"
 
 #: src/components/TradeBox/components/SideOrderEntry.tsx
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
@@ -3822,6 +3834,7 @@ msgstr "문의하기"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set limit price below mark price"
@@ -3986,6 +3999,10 @@ msgstr "GMX 개선에 도움을 주십시오. 보안을 위해 당사는 먼저 
 msgid "Cancel margin deposit"
 msgstr "증거금 입금 취소"
 
+#: src/components/Earn/Discovery/EarnProductCard.tsx
+msgid "Points"
+msgstr ""
+
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "The order changed. Review it again before submitting."
 msgstr ""
@@ -4030,9 +4047,13 @@ msgstr "인센티브 제외"
 msgid "GMX Chinese Community Group"
 msgstr "GMX 중국어 커뮤니티 그룹"
 
+#: src/components/Earn/Solana/GtPanel.tsx
+msgid "Current sellable GT"
+msgstr ""
+
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "It's not in the Share menu"
-msgstr ""
+msgstr "공유 메뉴에 없습니다"
 
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 msgid "Buying {symbol}..."
@@ -4156,6 +4177,10 @@ msgstr "코드를 공유하여 보상을 받으십시오!"
 msgid "{trades, plural, one {# time you took the side the market needed.} other {# times you took the side the market needed.}}"
 msgstr "{trades, plural, other {마켓에 필요한 쪽을 #번 택했어요.}}"
 
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
+msgid "Unclaimed GT from staking"
+msgstr ""
+
 #: src/pages/DebugOracleKeeper/parts.tsx
 msgid "Tickers simulation"
 msgstr "티커 시뮬레이션"
@@ -4171,7 +4196,7 @@ msgstr "STIP.b 거래 인센티브"
 
 #: src/components/PwaInstall/OtherNetworkNotificationsNote.tsx
 msgid "Notifications cover Arbitrum only, so positions on this network don't get any"
-msgstr ""
+msgstr "알림은 Arbitrum만 대상으로 하므로 이 네트워크의 포지션에 대한 알림은 오지 않습니다"
 
 #: src/components/AllowedSwapSlippageInputRowImpl/AllowedSwapSlippageInputRowImpl.tsx
 msgid "High slippage set. Current swap impact: {0}."
@@ -4418,13 +4443,14 @@ msgstr "순 요율 환산:"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "You're in a wallet or messenger app"
-msgstr ""
+msgstr "지갑 또는 메신저 앱에서 열었습니다"
 
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Paid in {nativeTokenSymbol} from your Wallet because your Wallet does not have enough {walletGasTokenSymbol} for Express"
 msgstr "지갑에 Express에 필요한 {walletGasTokenSymbol}이(가) 부족하여 지갑의 {nativeTokenSymbol}(으)로 지불됩니다"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 msgid "Lifetime LP rewards"
 msgstr "누적 LP 보상"
 
@@ -4439,6 +4465,10 @@ msgstr "Legacy 볼트에서 출금할 항목이 없습니다"
 #: src/components/Errors/errorToasts.tsx
 msgid "Express relayer is temporarily unavailable.<0/><1/>Try again shortly or switch to Classic Trading in <2>settings</2>"
 msgstr "Express 릴레이어를 일시적으로 사용할 수 없습니다.<0/><1/>잠시 후 다시 시도하거나 <2>설정</2>에서 Classic Trading으로 전환하십시오"
+
+#: src/components/Earn/Solana/GtPanel.tsx
+msgid "Potential GT value"
+msgstr ""
 
 #: landing/src/pages/Home/SocialSection/SocialSection.tsx
 msgid "Subscribe"
@@ -4472,7 +4502,7 @@ msgstr "모든 미결 포지션의 미실현 PnL"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "These browsers can't add apps to the Home Screen. Open GMX in Safari or Chrome."
-msgstr ""
+msgstr "이러한 브라우저에서는 홈 화면에 앱을 추가할 수 없습니다. Safari 또는 Chrome에서 GMX를 여세요."
 
 #: src/pages/AccountDashboard/dailyAndCumulativePnLDebug.tsx
 #: src/pages/AccountDashboard/generalPerformanceDetailsDebug.tsx
@@ -4649,7 +4679,7 @@ msgstr "GMX 프리미엄 RPC로 더 빠른 실행"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Connect your wallet or use a passkey"
-msgstr ""
+msgstr "지갑을 연결하거나 패스키를 사용하세요"
 
 #: src/components/GmxAccountModal/AvailableToTradeAssetsView.tsx
 msgid "No assets in your GMX Account"
@@ -4673,7 +4703,7 @@ msgstr ""
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Or install it on this computer. It opens in its own window, without browser tabs."
-msgstr ""
+msgstr "또는 이 컴퓨터에 설치하세요. 브라우저 탭 없이 별도 창에서 열립니다."
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Your typical position lasted {duration}"
@@ -4813,13 +4843,17 @@ msgstr "지갑 & GMX Account"
 msgid "Fee flow"
 msgstr "수수료 흐름"
 
+#: src/components/Earn/Solana/SolanaAssetsList.tsx
+msgid "No GM or GLV yet"
+msgstr ""
+
 #: src/components/TenderlySettings/TenderlySettings.tsx
 msgid "Tenderly settings"
 msgstr "Tenderly 설정"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "You're in the GMX app. You're all set."
-msgstr ""
+msgstr "GMX 앱을 사용 중입니다. 모든 준비가 완료되었습니다."
 
 #: src/components/Referrals/shared/modals/ClaimAffiliatesModal.tsx
 msgid "Swap all rewards into one asset"
@@ -4847,6 +4881,7 @@ msgstr "청산 시 지갑 수령액"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 #: src/components/GmList/GlvList.tsx
 #: src/components/GmList/GlvList.tsx
 #: src/pages/PoolsDetails/PoolsDetails.tsx
@@ -5000,6 +5035,10 @@ msgstr "외부 경로는 Market Swap에만 사용됩니다"
 #: src/components/SettingsModal/TradingSettings.tsx
 msgid "Express needs {gasPaymentTokensText} in your GMX Account. Deposit one of them."
 msgstr "Express를 사용하려면 GMX Account에 {gasPaymentTokensText}이(가) 필요합니다. 그중 하나를 입금하십시오."
+
+#: src/components/Earn/Discovery/EarnProductCard.tsx
+msgid "Mint earlier at a lower cost"
+msgstr ""
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Pending borrowing fees from all open positions"
@@ -5236,6 +5275,7 @@ msgid "Price impact too high. Impact: {negativeImpactAmountText}, input: {amount
 msgstr "가격 영향이 너무 높습니다. 영향: {negativeImpactAmountText}, 입력: {amountAfterFeesText}"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
+#: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "What networks are supported?"
 msgstr "지원되는 네트워크는 무엇인가요?"
 
@@ -5406,7 +5446,7 @@ msgstr "실현 수수료"
 #: src/components/PwaInstall/PwaCards.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Full-screen charts, one tap to open, and notifications for Limit, Stop Market and TP/SL orders and liquidations on Arbitrum"
-msgstr ""
+msgstr "전체 화면 차트, 탭 한 번으로 열기, Arbitrum의 지정가, 스탑 마켓, TP/SL 주문 및 청산 알림"
 
 #: src/components/PositionEditor/usePositionEditorButtonState.tsx
 msgid "Accrued borrow and funding fees are deducted from the deposit before it improves the position's margin, so the deposit must also cover them."
@@ -5487,7 +5527,7 @@ msgstr "GLV 유동성 부족"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "You're already using the GMX app"
-msgstr ""
+msgstr "이미 GMX 앱을 사용 중입니다"
 
 #: landing/src/pages/Builders/EcosystemSection/EcosystemSection.tsx
 msgid "AI agents"
@@ -5548,6 +5588,7 @@ msgstr "{first}, {second} 외 {restCount}개"
 msgid "Signing approval..."
 msgstr "승인 서명 중..."
 
+#: src/components/Earn/Discovery/EarnFaq.tsx
 #: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "What's the difference between GLV and GM?"
 msgstr "GLV와 GM의 차이점은 무엇입니까?"
@@ -5633,7 +5674,7 @@ msgstr "USDG 발행사, 별도 트랜잭션, 보통 2–10분 소요"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Wallet and messenger browsers can't add apps to the Home Screen. Open this page in Safari or Chrome."
-msgstr ""
+msgstr "지갑 및 메신저 브라우저에서는 홈 화면에 앱을 추가할 수 없습니다. Safari 또는 Chrome에서 이 페이지를 여세요."
 
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Wide"
@@ -5895,6 +5936,7 @@ msgid "Express Trading is unavailable with the network's native token {0}. Consi
 msgstr "네트워크 기본 토큰 {0}에서는 Express Trading을 사용할 수 없습니다. 대신 {1} 사용을 고려하십시오."
 
 #: landing/src/pages/Home/HeroSection/HeroSection.tsx
+#: src/App/MainRoutes.tsx
 #: src/components/SideNav/SideNav.tsx
 #: src/pages/SyntheticsPage/SyntheticsPage.tsx
 msgid "Trade"
@@ -6140,6 +6182,10 @@ msgstr "2단계: 수령"
 msgid "The approved amount is lower than the required amount. Approve again or reduce the amount"
 msgstr "승인된 수량이 필요한 수량보다 적습니다. 다시 승인하거나 수량을 줄이십시오"
 
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
+msgid "Total GT"
+msgstr ""
+
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrdersModal/AddTPSLModal.tsx
 msgid "Close the full position, change the trigger price, or add margin."
@@ -6157,6 +6203,10 @@ msgstr "오류명:"
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Market composition"
 msgstr "마켓 구성"
+
+#: src/components/Earn/Discovery/EarnProductCard.tsx
+msgid "Manage GT"
+msgstr ""
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "When your Limit, Take-Profit, Stop-Loss or Stop Market order executes"
@@ -6251,7 +6301,7 @@ msgstr "소리 켜기"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Get notified on this device"
-msgstr ""
+msgstr "이 기기에서 알림 받기"
 
 #: landing/src/pages/Home/FaqSection/FaqSection.tsx
 msgid "<0>Liquidity providers receive 63% of all trading and liquidation fees. By depositing WBTC, ETH, USDC, or other supported assets, you can earn up to ~35% annualized yield on the largest pools.</0><1><2> GM pools – choose single-market exposure for targeted returns</2><3> GLV vaults – auto-diversify across markets for a hands-off strategy</3></1><4>Historically, both options have outperformed standard LP benchmarks. See live stats on the pools page.</4>"
@@ -6525,6 +6575,10 @@ msgstr "최대 수익 한도에 도달했습니다"
 msgid "Parts of this order may not execute: the resulting position would exceed the maximum allowed leverage when they trigger. Increase the position's margin or cancel the order."
 msgstr "이 주문의 일부가 실행되지 않을 수 있습니다: 트리거 시 결과 포지션이 최대 허용 레버리지를 초과하게 됩니다. 포지션의 증거금을 늘리거나 주문을 취소하세요."
 
+#: src/components/Earn/Discovery/EarnFaq.tsx
+msgid "The full GT Points system and features are currently available only on Solana. GLV vaults and GM tokens vary by chain. Visit the Pools page to see the liquidity options available on your connected network."
+msgstr ""
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "Maximum collateral capacity reached"
 msgstr "최대 담보 한도에 도달했습니다"
@@ -6678,7 +6732,7 @@ msgstr "{chainName} 데이터"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "A wallet connected in Safari doesn't carry over to the app. A passkey keeps you signed in."
-msgstr ""
+msgstr "Safari에서 연결한 지갑은 앱으로 이어지지 않습니다. 패스키를 사용하면 로그인 상태가 유지됩니다."
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
@@ -6736,7 +6790,7 @@ msgstr "다이아몬드 핸드"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Add to Home Screen is hidden in private browsing. Open GMX in a normal tab."
-msgstr ""
+msgstr "개인정보 보호 브라우징에서는 홈 화면에 추가가 표시되지 않습니다. 일반 탭에서 GMX를 여세요."
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
@@ -6758,7 +6812,7 @@ msgstr "UI 플래그와 관계없이 지갑 일괄 처리 활성화"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Get GMX on your phone"
-msgstr ""
+msgstr "휴대폰에서 GMX 이용하기"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/GmxAssetCard.tsx
 msgid "All projected rewards and estimated distributions are best-effort estimations only. Actual distribution is subject to DAO governance."
@@ -6786,7 +6840,7 @@ msgstr "수신자 주소"
 
 #: src/components/PwaInstall/InstallSheet.tsx
 msgid "Install GMX on this computer"
-msgstr ""
+msgstr "이 컴퓨터에 GMX 설치"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueCalculator.tsx
 msgid "Monthly volume routed"
@@ -6836,6 +6890,7 @@ msgstr "인프라"
 msgid "{positionName} fees settled"
 msgstr "{positionName} 수수료 정산 완료"
 
+#: src/pages/Earn/EarnPageLayout.tsx
 #: src/pages/Earn/EarnPageLayout.tsx
 msgid "Portfolio"
 msgstr "포트폴리오"
@@ -6963,6 +7018,10 @@ msgstr "{wrappedNativeTokenSymbol} <0>구매</0>."
 msgid "GMX on Solana (known as GMTrade) is served from a separate domain"
 msgstr "Solana의 GMX(GMTrade로 알려짐)는 별도의 도메인에서 제공됩니다"
 
+#: src/components/Earn/Discovery/EarnFaq.tsx
+msgid "Can LPs unstake or sell GLV/GM anytime?"
+msgstr ""
+
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
 #: src/components/OrderList/filters/OrderTypeFilter.tsx
@@ -7061,7 +7120,7 @@ msgstr "청산까지 가격 변동"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Turn on notifications"
-msgstr ""
+msgstr "알림 켜기"
 
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
 msgid "Test"
@@ -7115,7 +7174,7 @@ msgstr "GMX 풀에서 이 스왑 규모를 체결할 수 없습니다. 외부 �
 #: src/components/PwaInstall/InstallSheet.tsx
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Add GMX to your Home Screen"
-msgstr ""
+msgstr "홈 화면에 GMX 추가"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Per 1h"
@@ -7236,6 +7295,7 @@ msgstr "높은 스왑 이익 수수료"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 #: src/components/GmList/GmList.tsx
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "GM pools"
@@ -7415,7 +7475,7 @@ msgstr "누적 중..."
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Choose Add to Dock"
-msgstr ""
+msgstr "Dock에 추가를 선택하세요"
 
 #: src/components/SettingsModal/DebugSettings.tsx
 msgid "Show the full Wrapped story from test data"
@@ -7703,7 +7763,7 @@ msgstr "GLV 구매"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Go to Trade"
-msgstr ""
+msgstr "거래로 이동"
 
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
 msgid "Buy {gmOrGlvLabel} failed."
@@ -7888,8 +7948,6 @@ msgstr "<0>GMX는 기존 주문장 방식과 달리 동적으로 균형이 조�
 msgid "W"
 msgstr "주"
 
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
-#: landing/src/pages/Home/RoadmapSection/RoadmapSection.tsx
 #: src/components/Earn/Discovery/EarnProductCard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
 #: src/components/Referrals/affiliates/createCode/CreateAffiliateWizard.tsx
@@ -8023,7 +8081,7 @@ msgstr "기존 포지션은 USDC를 담보로 사용합니다. 선택한 담보�
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Scan with your phone's camera to open GMX with the steps to add it to your Home Screen"
-msgstr ""
+msgstr "휴대폰 카메라로 스캔하면 홈 화면에 추가하는 방법과 함께 GMX가 열립니다"
 
 #: src/context/SubaccountContext/SubaccountContextProvider.tsx
 msgid "Settings updated"
@@ -8100,6 +8158,10 @@ msgstr "업데이트 중…"
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Eligible amount"
 msgstr "적격 수량"
+
+#: src/components/Earn/Discovery/EarnProductCard.tsx
+msgid "More GT, higher VIP tier and benefits"
+msgstr ""
 
 #: src/components/TradeHistory/keys.ts
 msgid "Failed Market Increase"
@@ -8205,6 +8267,7 @@ msgstr "동결된 주문은 승인된 Keeper만 실행할 수 있습니다"
 
 #: src/components/Earn/AdditionalOpportunities/OpportunityAssets.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/GmDepositWithdrawalBox.tsx
 #: src/components/TokenSelector/MultichainMarketTokenSelector.tsx
 #: src/domain/multichain/progress/MultichainTransferProgressView.tsx
@@ -8214,7 +8277,7 @@ msgstr "GLV"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "iPhone"
-msgstr ""
+msgstr "iPhone"
 
 #: src/components/PositionItem/PositionItem.tsx
 msgid "PnL after all fees"
@@ -8515,7 +8578,7 @@ msgstr "추천 코드 생성에 실패했습니다"
 #: src/components/PwaInstall/PwaCards.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Install"
-msgstr ""
+msgstr "설치"
 
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The Legacy vault has no GMX left for new deposits. Try again later."
@@ -8886,7 +8949,7 @@ msgstr "분할 수"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Open GMX in your browser to install"
-msgstr ""
+msgstr "설치하려면 브라우저에서 GMX를 여세요"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 msgid "Edit Limit Increase: {suffix}"
@@ -8990,7 +9053,7 @@ msgstr "전체 네트워크"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap ••• next to the address bar, then Share"
-msgstr ""
+msgstr "주소 표시줄 옆의 •••를 탭한 다음 공유를 탭하세요"
 
 #: src/components/SettleAccruedFundingFeeModal/SettleAccruedFundingFeeModal.tsx
 msgid "Select positions"
@@ -9011,6 +9074,7 @@ msgstr "활성, 만료 없음, 작업 무제한"
 #: src/components/AppHeader/AppHeaderUser.tsx
 #: src/components/Earn/Portfolio/AssetsList/AssetsList.tsx
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OldVaultPanel.tsx
+#: src/components/Earn/Solana/SolanaAssetsList.tsx
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/useGmSwapSubmitState.tsx
 #: src/components/GmSwap/GmSwapBox/GmShiftBox/useShiftSubmitState.tsx
 #: src/components/NotificationsDebugSettings/NotificationsDebugSettings.tsx
@@ -9110,7 +9174,7 @@ msgstr "무기한 선물"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "Add to Dock"
-msgstr ""
+msgstr "Dock에 추가"
 
 #: src/domain/synthetics/express/useGasPaymentTokenUnavailableToast.ts
 msgid "{fromSymbol} can't pay network fees right now. They are paid in {toSymbol} instead."
@@ -9167,7 +9231,7 @@ msgstr "알림이 새 지갑으로 옮겨지지 않았습니다"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Trade without signing every order"
-msgstr ""
+msgstr "주문마다 서명하지 않고 거래하세요"
 
 #: src/pages/DecodeError/DecodeError.tsx
 msgid "Enter hex error data above to decode it"
@@ -9282,7 +9346,7 @@ msgstr "손절매 가격은 기준가보다 높게 설정해야 합니다"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Know when a Limit, Stop Market or TP/SL order executes, or a position is liquidated on Arbitrum"
-msgstr ""
+msgstr "Arbitrum에서 지정가, 스탑 마켓, TP/SL 주문이 체결되거나 포지션이 청산되면 알려드립니다"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 msgid "Your accounts are prepared and the SOL for this order is now WSOL in your wallet. Pay is set to WSOL. Submit again to place the order."
@@ -9373,6 +9437,10 @@ msgstr "지갑 {short}"
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Position may still liquidate from fees alone (funding + borrowing), reducing margin over time."
 msgstr "수수료(펀딩 + 차입)만으로도 시간이 지남에 따라 증거금이 감소하여 포지션이 여전히 청산될 수 있습니다."
+
+#: src/components/Earn/Solana/GtPanel.tsx
+msgid "Estimated value of your total GT, including unclaimed GT, based on the current minting price. Actual realizable value depends on future sellable quota and buyback prices."
+msgstr ""
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "Let's start big:"
@@ -9720,6 +9788,7 @@ msgid "TVL/CAP"
 msgstr "TVL/수용량"
 
 #: src/components/Earn/Portfolio/AssetsList/AssetsList.tsx
+#: src/components/Earn/Solana/SolanaAssetsList.tsx
 msgid "Connect wallet to see your assets"
 msgstr "자산을 확인하려면 지갑을 연결하십시오"
 
@@ -9900,7 +9969,7 @@ msgstr "8시간"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Click Install"
-msgstr ""
+msgstr "설치를 클릭하세요"
 
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "TP price"
@@ -9914,12 +9983,6 @@ msgstr "지정가, 스탑 마켓, TP/SL 주문은 계속 생성할 수 있지만
 msgid "Ensures available liquidity."
 msgstr "유동성 확보를 보장합니다."
 
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
-#: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
 #: src/App/MainRoutes.tsx
@@ -10073,6 +10136,10 @@ msgstr "{poolName} 풀의 남은 여유에 비해 너무 큽니다. 취소한 �
 msgid "Updating {updateOrdersCount} TP/SL orders..."
 msgstr "{updateOrdersCount}개 TP/SL 주문 업데이트 중..."
 
+#: src/components/Earn/Discovery/EarnFaq.tsx
+msgid "How do LPs earn rewards?"
+msgstr ""
+
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
 msgid "Execution price didn't meet acceptable price"
 msgstr "체결가가 허용 가격을 충족하지 못했습니다"
@@ -10151,6 +10218,10 @@ msgstr "wstETH APR"
 msgid "GMX Account withdrawals are limited by Stargate bridge liquidity. Try an amount smaller than <0>{upperLimitFormatted}</0>."
 msgstr "GMX Account 출금은 Stargate 브릿지 유동성에 의해 제한됩니다. <0>{upperLimitFormatted}</0>보다 작은 금액으로 시도하십시오."
 
+#: src/components/Earn/Discovery/EarnProductCard.tsx
+msgid "Earn GT from trading, LP, and referrals"
+msgstr ""
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Estimated time to liquidation"
 msgstr "청산까지 예상 시간"
@@ -10199,6 +10270,10 @@ msgstr "GLV보다 적극적인 관리가 필요합니다"
 #: src/components/Errors/LowGasPaymentTokenBalanceWarning.tsx
 msgid "Low {symbol} balance. This amount leaves little for future fees on your GMX Account."
 msgstr "{symbol} 잔액이 부족합니다. 이 금액으로는 향후 GMX Account 수수료를 지불하기에 여유가 거의 없습니다."
+
+#: src/components/Earn/Solana/GtPanel.tsx
+msgid "Maximum value of your currently sellable GT based on the current minting price, the maximum possible buyback price. Actual buyback value may be lower."
+msgstr ""
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
 #: src/components/TradeHistory/TradeHistoryRow/utils/position.ts
@@ -10331,7 +10406,7 @@ msgstr "증거금 편집"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "This browser can't install apps. Open GMX in Chrome, Edge or Safari on a Mac."
-msgstr ""
+msgstr "이 브라우저에서는 앱을 설치할 수 없습니다. Chrome, Edge 또는 Mac의 Safari에서 GMX를 여세요."
 
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 msgid "TP/SL orders exceed the position"
@@ -10623,6 +10698,7 @@ msgid "Win rate"
 msgstr "승률"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LifetimeEarningsTooltip.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 msgid "GM and GLV include markets you no longer hold"
 msgstr "GM과 GLV에는 더 이상 보유하지 않는 마켓도 포함됩니다"
 
@@ -10780,7 +10856,7 @@ msgstr "네트워크를 Arbitrum으로 전환한 후 지갑을 연결하세요"
 #: src/pages/Download/DownloadPage.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Or use the browser menu"
-msgstr ""
+msgstr "또는 브라우저 메뉴를 사용하세요"
 
 #: landing/src/pages/Home/HeroSection/AnimatedTitle.tsx
 msgid "from {BLOCKCHAIN_COUNT} blockchains"
@@ -10898,10 +10974,6 @@ msgstr "남은 적격 수량 중 {walletShortfall} esGMX가 지갑에 없습니�
 msgid "You chose to send the remaining margin to your <0>{chosenLabel}</0>. Make this the default destination when closing positions?"
 msgstr "남은 증거금을 <0>{chosenLabel}</0>(으)로 보내도록 선택했습니다. 포지션 청산 시 이 위치를 기본 전송 대상으로 설정하시겠습니까?"
 
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Market groups</0><1>Net open interest</1>"
-msgstr "<0>마켓 그룹</0><1>순 미결제약정</1>"
-
 #: src/components/GmxAccountModal/WalletReceiveOptionsView.tsx
 msgid "Use debit/credit card, Apple Pay, or Google Pay where supported"
 msgstr "지원되는 경우 직불/신용카드, Apple Pay 또는 Google Pay를 사용할 수 있습니다"
@@ -10942,7 +11014,7 @@ msgstr "One-Click Trading은 외부 경로를 사용하지 않으며, 외부 경
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap ≡ in the address bar, then Share"
-msgstr ""
+msgstr "주소 표시줄의 ≡를 탭한 다음 공유를 탭하세요"
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 msgid "Realized PnL before fees"
@@ -11191,6 +11263,7 @@ msgid "TokenTerminal"
 msgstr "TokenTerminal"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Summary"
 msgstr "요약"
@@ -11303,6 +11376,10 @@ msgstr "청산"
 msgid "Add TP/SL"
 msgstr "TP/SL 추가"
 
+#: src/components/Earn/Solana/GtPanel.tsx
+msgid "Max sellable value"
+msgstr ""
+
 #: src/components/GmxAccountModal/WalletReceiveOptionsView.tsx
 msgid "How would you like to add funds?"
 msgstr "어떤 방법으로 자금을 추가하시겠습니까?"
@@ -11394,6 +11471,7 @@ msgstr "시장 운영 시간 중에는 약 2시간 이내에 답변드립니다.
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/domain/synthetics/orders/getPositionOrderError.tsx
+#: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Set limit price above mark price"
@@ -11490,6 +11568,7 @@ msgid "Zero-fee conversion is paused until {reopenTime}."
 msgstr "수수료 무료 변환은 {reopenTime}까지 일시 중지됩니다."
 
 #: src/components/Earn/Portfolio/AssetsList/AssetsList.tsx
+#: src/components/Earn/Solana/SolanaAssetsList.tsx
 msgid "My assets"
 msgstr "내 자산"
 
@@ -11825,6 +11904,10 @@ msgstr "인내는 보상받는다"
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardPositionsTable.tsx
+#: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
+#: src/pages/PoolsDetails/PoolsDetailsAbout.tsx
+#: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
+#: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
 #: src/pages/PoolsDetails/PoolsDetailsHeader.tsx
 msgid "N/A"
 msgstr "N/A"
@@ -12028,7 +12111,7 @@ msgstr "지갑 또는 GMX Account에서 거래"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Wallet and messenger browsers can't add apps to the Home Screen. Open GMX in Safari or Chrome."
-msgstr ""
+msgstr "지갑 및 메신저 브라우저에서는 홈 화면에 앱을 추가할 수 없습니다. Safari 또는 Chrome에서 GMX를 여세요."
 
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Min position size: {0}"
@@ -12040,7 +12123,7 @@ msgstr "GMX에서 계속 거래하거나 증거금을 재사용할 계획인 경
 
 #: src/components/PwaInstall/InstallAppNavItem.tsx
 msgid "Install app"
-msgstr ""
+msgstr "앱 설치"
 
 #: landing/src/pages/Home/LiqiuditySection/PoolCard.tsx
 #: src/components/Stake/GMXAprTooltip.tsx
@@ -12083,7 +12166,7 @@ msgstr "스테이킹된 GMX"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Open the browser menu and tap Share"
-msgstr ""
+msgstr "브라우저 메뉴를 열고 공유를 탭하세요"
 
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Real-time referral dashboard"
@@ -12091,7 +12174,7 @@ msgstr "실시간 추천 대시보드"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Full-screen charts and one tap to open from your home screen"
-msgstr ""
+msgstr "전체 화면 차트와 홈 화면에서 탭 한 번으로 열기"
 
 #: landing/src/pages/Builders/FaqSection/FaqSection.tsx
 msgid "Chains"
@@ -12371,6 +12454,10 @@ msgstr "기존 포지션은 {0} 풀에 있습니다. 선택한 풀을 사용하�
 msgid "At the Take-Profit price, the remaining position would exceed max leverage and the order may not execute."
 msgstr "익절매 가격에서는 남은 포지션이 최대 레버리지를 초과하여 주문이 체결되지 않을 수 있습니다."
 
+#: src/components/Earn/Discovery/EarnFaq.tsx
+msgid "Yes, GLV/GM can generally be unstaked and sold at any time. However, for markets with trading hours, selling is only available while the market is open. In rare cases where your liquidity is being used for active trades, you can sell once those positions are closed."
+msgstr ""
+
 #: src/components/Wrapped/wrappedCards.ts
 msgid "A little optimistic.\\nYou picked {guess}."
 msgstr "조금 낙관적이었네요.\\n{guess}을(를) 골랐어요."
@@ -12439,7 +12526,7 @@ msgstr "기업이신가요? Paxos로 USDG 1:1 발행하기"
 
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 msgid "This browser can't install apps on a computer"
-msgstr ""
+msgstr "이 브라우저에서는 컴퓨터에 앱을 설치할 수 없습니다"
 
 #: src/components/BridgeModal/BridgeInModal.tsx
 #: src/components/BridgeModal/BridgeInModal.tsx
@@ -12513,10 +12600,6 @@ msgstr "거래 모드"
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
 msgid "Vested claimable GMX"
 msgstr "베스팅 완료 수령 가능 GMX"
-
-#: landing/src/pages/Home/RoadmapSection/Quareters.tsx
-msgid "<0>Cross-margin</0><1>Cross-collateral</1>"
-msgstr "<0>교차 증거금</0><1>교차 담보</1>"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Fetching swap route ({0}/{1})..."
@@ -12690,7 +12773,7 @@ msgstr "디버그 제어"
 
 #: src/pages/Download/DownloadPage.tsx
 msgid "Android"
-msgstr ""
+msgstr "Android"
 
 #: src/pages/LeaderboardPage/components/LeaderboardNavigation.tsx
 msgid "Concluded"
@@ -12744,6 +12827,10 @@ msgstr "{networkLabel}의 {addressLabel}"
 msgid "Phoenix"
 msgstr "피닉스"
 
+#: src/components/Earn/Discovery/EarnProductCard.tsx
+msgid "GT Points are the incentive points of GMX on Solana, rewarding users for trading, providing liquidity, and making referrals. 99% of Solana protocol fees fund daily GT buybacks, allowing eligible GT to be converted into USDC rewards."
+msgstr ""
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/components/ClaimModal/ClaimModal.tsx
@@ -12791,7 +12878,7 @@ msgstr "{formattedPrice}에 숏 지정가 설정"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Install app or Add to home screen"
-msgstr ""
+msgstr "앱 설치 또는 홈 화면에 추가를 탭하세요"
 
 #: src/components/Referrals/shared/cards/ShareReferralCardModal.tsx
 msgid "So far, my referrals have saved {totalDiscountsFormatted} total in discounts with my code: {referralCode}"
@@ -12845,7 +12932,7 @@ msgstr "메트릭 디버그"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Share in the toolbar"
-msgstr ""
+msgstr "도구 막대에서 공유를 탭하세요"
 
 #: src/components/Referrals/shared/modals/useClaimAffiliatesModalState.ts
 msgid "Transaction status unknown. Check your balance before retrying."
@@ -13021,7 +13108,7 @@ msgstr "수수료"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Share in the address bar"
-msgstr ""
+msgstr "주소 표시줄에서 공유를 탭하세요"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/OrphanVaultPanel.tsx
 msgid "Stop vesting"
@@ -13298,7 +13385,7 @@ msgstr "자산 유형"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "You're in the GMX app"
-msgstr ""
+msgstr "GMX 앱을 사용 중입니다"
 
 #: src/pages/DebugOracleKeeper/parts.tsx
 msgid "ENDPOINT"
@@ -13346,7 +13433,7 @@ msgstr "최대 예약 {directionLabel}"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "In the menu bar, click File"
-msgstr ""
+msgstr "메뉴 막대에서 파일을 클릭하세요"
 
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "Show all"
@@ -13679,7 +13766,7 @@ msgstr "USDC-USDG 풀을 양방향으로 제한합니다. 안전 마진을 위�
 #: src/components/PwaInstall/InstallSheet.tsx
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Install the GMX app"
-msgstr ""
+msgstr "GMX 앱 설치"
 
 #: src/components/NetworkDropdown/NetworkDropdown.tsx
 msgid "Wallet trading only on these networks"
@@ -13767,6 +13854,10 @@ msgstr "현재 가격에서 포지션이 청산될 수 있습니다"
 #: src/components/PositionSeller/PositionSeller.tsx
 msgid "Switch to {0} to close"
 msgstr "종료하려면 {0}(으)로 전환"
+
+#: src/pages/Earn/EarnPageLayout.tsx
+msgid "Earn rewards with GLV/GM and GT"
+msgstr ""
 
 #: landing/src/pages/Home/SocialSection/SocialSlider.tsx
 msgid "<0>With a 75.5% majority vote, GMX has selected LayerZero as its messaging partner for multichain expansion! The integration brings GMX:</0><1><2>The ability to expand to 125+ chains</2><3>Full ownership of all contracts and security</3><4>Fast, zero-slippage transfers</4><5>Battle-tested rails already trusted by billions of dollars in assets and hundreds of applications... <6>see more</6></5></1>"
@@ -14126,7 +14217,7 @@ msgstr "30일 일평균"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Add to Home Screen"
-msgstr ""
+msgstr "홈 화면에 추가"
 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "{share} of your volume was gold"
@@ -14224,7 +14315,7 @@ msgstr "주문을 수정할 수 없습니다. 해당 유형은 수정을 지원�
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Deposit to start trading"
-msgstr ""
+msgstr "입금하고 거래를 시작하세요"
 
 #: src/components/Claims/ClaimHistoryRow/ClaimFundingFeesHistoryRow.tsx
 #: src/components/Claims/ClaimHistoryRow/ClaimFundingFeesHistoryRow.tsx
@@ -14387,7 +14478,7 @@ msgstr "풀 잔액"
 
 #: src/components/PwaInstall/OtherNetworkNotificationsNote.tsx
 msgid "Notifications cover Arbitrum only, so positions on {chainName} don't get any"
-msgstr ""
+msgstr "알림은 Arbitrum만 대상으로 하므로 {chainName}의 포지션에 대한 알림은 오지 않습니다"
 
 #: landing/src/pages/Builders/RevenueSection/RevenueSection.tsx
 msgid "Up to 25% of GMX trading fees, paid directly to you"
@@ -14535,6 +14626,7 @@ msgid "Whale"
 msgstr "고래"
 
 #: src/components/Earn/Discovery/EarnFaq.tsx
+#: src/components/Earn/Discovery/EarnFaq.tsx
 msgid "GM earns fees from one market. GLV holds multiple GM tokens and auto-rebalances across related markets. Both auto-compound returns. Choose GM for single-market exposure or GLV to diversify across multiple pools."
 msgstr "GM은 단일 시장에서 수수료를 획득합니다. GLV는 여러 GM 토큰을 보유하며 관련 시장 간 자동 리밸런싱을 수행합니다. 두 토큰 모두 수익을 자동으로 재투자합니다. 단일 시장 익스포저를 원하면 GM을, 여러 풀에 분산 투자하려면 GLV를 선택하십시오."
 
@@ -14604,6 +14696,10 @@ msgstr "Top N"
 msgid "Fulfilling shift request..."
 msgstr "시프트 요청을 실행하는 중..."
 
+#: src/components/Earn/Discovery/EarnProductCard.tsx
+msgid "What is GT?"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useTradeButtonState.tsx
 #: src/domain/gmsol/tradebox/tradeboxErrorMessages.ts
 msgid "Review your TP/SL orders"
@@ -14667,7 +14763,7 @@ msgstr "· {0} 대기 중"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "You're in a private tab"
-msgstr ""
+msgstr "개인정보 보호 탭에서 열었습니다"
 
 #: src/pages/Ecosystem/ecosystemConstants.tsx
 msgid "Blockhive"
@@ -14705,6 +14801,10 @@ msgstr "네트워크 변경"
 msgid "Requesting unstake..."
 msgstr "언스테이킹 요청 중..."
 
+#: src/components/Earn/Solana/GtPanel.tsx
+msgid "Last buyback"
+msgstr ""
+
 #: src/components/TradeBox/hooks/useCollateralInTooltipContent.tsx
 msgid "Pure {indexSymbol} long. Exposure is only from the position."
 msgstr "순수 {indexSymbol} 롱. 익스포저는 포지션에서만 발생합니다."
@@ -14714,6 +14814,7 @@ msgid "Couldn't load your referral code, so shared links won't include it. Reope
 msgstr "추천 코드를 불러오지 못해 공유 링크에 포함되지 않습니다. 이 창을 다시 열어 다시 시도하세요."
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 msgid "Total portfolio value"
 msgstr "총 포트폴리오 가치"
 
@@ -14750,7 +14851,7 @@ msgstr "GMX Account"
 #: src/components/PwaInstall/InstallSteps.tsx
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap Add"
-msgstr ""
+msgstr "추가를 탭하세요"
 
 #: src/components/OrderEditor/OrderEditor.tsx
 #: src/components/OrderEditor/OrderEditor.tsx
@@ -14846,7 +14947,7 @@ msgstr "추천 코드 생성을 건너뛰시겠습니까?"
 
 #: src/components/PwaInstall/PwaCards.tsx
 msgid "Notification settings"
-msgstr ""
+msgstr "알림 설정"
 
 #: src/domain/multichain/SettlementChainWarningContainer.tsx
 msgid "Settlement network changed to {0}, but {1} remains in your {2} GMX Account"
@@ -15289,6 +15390,10 @@ msgstr "조건가 입력"
 msgid "Unable to calculate market depth"
 msgstr "시장 깊이를 계산할 수 없습니다"
 
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
+msgid "GT buybacks"
+msgstr ""
+
 #: src/components/SettingsModal/NotificationsSettings.tsx
 msgid "Do Not Disturb can silence or delay notifications"
 msgstr "방해 금지 모드는 알림을 무음 처리하거나 지연시킬 수 있습니다"
@@ -15615,7 +15720,7 @@ msgstr "상태"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Choose Cast, save and share, then Install page as app"
-msgstr ""
+msgstr "전송, 저장, 공유를 선택한 다음 페이지를 앱으로 설치를 선택하세요"
 
 #: src/components/GmxAccountModal/DepositView.tsx
 msgid "30s"
@@ -15624,7 +15729,7 @@ msgstr "30초"
 #: src/components/PwaInstall/DesktopInstallPopup.tsx
 #: src/pages/Download/DownloadPage.tsx
 msgid "Install on this computer"
-msgstr ""
+msgstr "이 컴퓨터에 설치"
 
 #: src/components/Wrapped/WrappedShareMenu.tsx
 msgid "Save image"
@@ -15700,7 +15805,7 @@ msgstr "대신 {alternativeGasTokenSymbol}(으)로 수수료 지불"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Click Add"
-msgstr ""
+msgstr "추가를 클릭하세요"
 
 #: src/components/UserIncentiveDistribution/ClaimableAmounts.tsx
 msgid "Claim funds"
@@ -15844,6 +15949,10 @@ msgstr "트랜잭션 시뮬레이션"
 #: src/components/Referrals/traders/faq.tsx
 msgid "Where can I read more?"
 msgstr "자세한 내용은 어디에서 확인할 수 있습니까?"
+
+#: src/components/Earn/Solana/GtPanel.tsx
+msgid "GT"
+msgstr ""
 
 #: src/components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow.tsx
 msgid "High acceptable price impact set. Current impact: {0}."
@@ -16016,6 +16125,10 @@ msgstr "취소된"
 msgid "GMX dashboards and analytics"
 msgstr "GMX 대시보드 및 분석"
 
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
+msgid "GT balance"
+msgstr ""
+
 #: src/components/MarketStats/components/CompositionTable.tsx
 msgid "{column}"
 msgstr "{column}"
@@ -16152,6 +16265,7 @@ msgstr "EIP-4844, 3월 20-27일"
 
 #: src/components/Earn/Portfolio/EarningsOverview/LpPanel.tsx
 #: src/components/Earn/Portfolio/EarningsOverview/StakingPanel.tsx
+#: src/components/Earn/Solana/GtPanel.tsx
 msgid "Lifetime rewards"
 msgstr "누적 보상"
 
@@ -16377,7 +16491,7 @@ msgstr ""
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "I don't see Add to Home Screen"
-msgstr ""
+msgstr "홈 화면에 추가가 보이지 않습니다"
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "short"
@@ -16559,7 +16673,7 @@ msgstr "링크 복사"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Tap ⋮ in the browser bar"
-msgstr ""
+msgstr "브라우저 표시줄의 ⋮를 탭하세요"
 
 #: src/domain/synthetics/express/useSwitchGasPaymentTokenIfRequired.ts
 msgid "Not enough {fromSymbol} in your GMX Account for fees. Gas payment token switched to {toSymbol}"
@@ -16944,13 +17058,14 @@ msgstr "롱 풀 한도"
 
 #: src/components/PwaInstall/InstallSteps.tsx
 msgid "Scroll to the bottom of the Share menu, tap Edit Actions, then add Add to Home Screen"
-msgstr ""
+msgstr "공유 메뉴 맨 아래로 스크롤하여 동작 편집을 탭한 다음 홈 화면에 추가를 추가하세요"
 
 #: src/components/ShareModal/CreateReferralCode.tsx
 msgid "Friends get off"
 msgstr "친구 할인"
 
 #: src/components/Earn/Portfolio/EarningsOverview/EarningsBand.tsx
+#: src/components/Earn/Solana/SolanaEarningsBand.tsx
 msgid "Total lifetime earned"
 msgstr "누적 총 수익"
 

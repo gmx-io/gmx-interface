@@ -916,8 +916,8 @@ export function GmSwapBoxDepositWithdrawal() {
                       marketInfo={glvOrMarketInfo}
                       tokenBalancesData={marketTokenBalancesData}
                       marketTokenPrice={
-                        glvToken
-                          ? getMidPrice(glvToken.prices)
+                        glvInfo
+                          ? glvToken && getMidPrice(glvToken.prices)
                           : marketToken
                             ? getMidPrice(marketToken.prices)
                             : undefined

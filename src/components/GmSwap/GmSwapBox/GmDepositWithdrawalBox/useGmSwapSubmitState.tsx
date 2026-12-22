@@ -12,6 +12,7 @@ import {
   selectPoolsDetailsFlags,
   selectPoolsDetailsFocusedInput,
   selectPoolsDetailsGlvInfo,
+  selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsIsDirectDepositBlocked,
   selectPoolsDetailsIsMarketTokenDeposit,
   selectPoolsDetailsIsTransitRoute,
@@ -128,7 +129,7 @@ export const useGmSwapSubmitState = ({
   const paySource = useSelector(selectPoolsDetailsPaySource);
   const isMarketTokenDeposit = useSelector(selectPoolsDetailsIsMarketTokenDeposit);
   const glvInfo = useSelector(selectPoolsDetailsGlvInfo);
-  const glvToken = glvInfo?.glvToken;
+  const glvToken = useSelector(selectPoolsDetailsGlvTokenData);
   const marketTokensData = useSelector(selectPoolsDetailsMarketTokensData);
   const marketToken = useSelector(selectPoolsDetailsMarketTokenData);
 

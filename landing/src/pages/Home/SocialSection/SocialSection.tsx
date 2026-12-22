@@ -104,6 +104,14 @@ export function SocialSection() {
             >
               <Trans>Media kit</Trans>
             </a>
+            <a
+              href="https://docs.gmx.io/docs/roadmap/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="duration-180 transition-colors hover:text-white active:text-white/80"
+            >
+              <Trans>Roadmap</Trans>
+            </a>
             <a className="inline sm:hidden" href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">
               <Trans>Terms and conditions</Trans>
             </a>

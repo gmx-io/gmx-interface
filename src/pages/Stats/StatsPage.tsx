@@ -2,7 +2,6 @@ import { t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import { Fragment, useEffect, useState } from "react";
 
-import AppPageLayout from "components/AppPageLayout/AppPageLayout";
 import PageTitle from "components/PageTitle/PageTitle";
 import Tabs from "components/Tabs/Tabs";
 
@@ -74,7 +73,7 @@ export function StatsPage() {
   const current = tabs.find((x) => x.id === tab) ?? tabs[0];
 
   return (
-    <AppPageLayout title={t`Stats`}>
+    <>
       <PageTitle isTop title={t`Stats`} qa="stats-page" />
 
       <div className="mt-12 flex grow flex-col gap-8">
@@ -116,6 +115,6 @@ export function StatsPage() {
           </p>
         </div>
       </div>
-    </AppPageLayout>
+    </>
   );
 }

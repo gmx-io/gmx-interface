@@ -232,6 +232,19 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
   const { networkId } = useChainId();
   const networkFeatures = getNetworkFeatures(networkId);
   const isSolana = isSolanaNetwork(networkId);
+  // Keep the last resolved token metadata per network so Solana selectors do not blank out or flash EVM ETH
+  // while tokensData briefly refreshes after returning from a background tab.
+  const lastInfoTokensRef = useRef<{ networkId: number; infoTokens: typeof infoTokens }>({
+    networkId,
+    infoTokens: {},
+  });
+  if (lastInfoTokensRef.current.networkId !== networkId) {
+    lastInfoTokensRef.current = { networkId, infoTokens: {} };
+  }
+  if (Object.keys(infoTokens).length > 0) {
+    lastInfoTokensRef.current.infoTokens = infoTokens;
+  }
+  const selectorInfoTokens = Object.keys(infoTokens).length > 0 ? infoTokens : lastInfoTokensRef.current.infoTokens;
   const showGmxAccountPayTokens = useShowGmxAccountPayTokens(chainId);
   const gasLimits = useSelector(selectGasLimits);
   const gasPrice = useSelector(selectGasPrice);
@@ -1114,9 +1127,9 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             (!showGmxAccountPayTokens ? (
               <TokenSelector
                 label={t`Pay`}
-                chainId={chainId}
+                chainId={isSolana ? networkId : chainId}
                 tokenAddress={fromTokenAddress}
-                tokenInfo={infoTokens[fromTokenAddress]}
+                tokenInfo={selectorInfoTokens[fromTokenAddress]}
                 onSelectToken={(token) => {
                   handleSelectFromTokenAddress(token.address, false);
                 }}
@@ -1172,7 +1185,10 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
                 topLeftLabel={isTwap ? t`Receive (approximate)` : t`Receive`}
                 bottomLeftValue={
                   !isTwap && receiveUsdOut !== undefined ? (
-                    <UsdValue usd={focusedInput === "from" ? receiveUsdOut : toUsd} />
+                    <UsdValue
+                      usd={isWrapOrUnwrap ? payUsd : focusedInput === "from" ? receiveUsdOut : toUsd}
+                      roundMode={isWrapOrUnwrap ? "floor" : undefined}
+                    />
                   ) : undefined
                 }
                 bottomRightValue={
@@ -1209,10 +1225,10 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
                 {toTokenAddress && (
                   <TokenSelector
                     label={t`Receive`}
-                    chainId={chainId}
+                    chainId={isSolana ? networkId : chainId}
                     tokenAddress={toTokenAddress}
                     // Solana mints are not in the SDK token config, so the selector cannot look them up by chainId.
-                    tokenInfo={infoTokens[toTokenAddress]}
+                    tokenInfo={selectorInfoTokens[toTokenAddress]}
                     onSelectToken={handleSelectToTokenAddress}
                     tokens={receiveSwapTokens}
                     infoTokens={infoTokens}
@@ -1686,108 +1702,111 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
         </div>
       </div>
 
-      <div className={cx("flex flex-col gap-14 rounded-8 bg-slate-900", isTwap ? "p-4" : "p-12 pb-16")}>
-        {isPaxosRouteActive && fromToken && toToken && (
-          <PaxosRouteDetailsRows paxosRoute={paxosRoute} fromToken={fromToken} toToken={toToken} />
-        )}
-        {((isSwap && !isTwap && !isPaxosRouteActive && !hideSolanaSwapDetails) ||
-          (isIncrease && marketInfo?.tradeMath === "gmsol")) && <MinReceiveRow allowedSlippage={allowedSlippage} />}
-        {usdgConversion.isConvertFirst && (
-          <SyntheticsInfoRow
-            label={
-              <StandardTooltip
-                handle={t`Steps`}
-                content={
-                  <Trans>
-                    Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or
-                    leave, the USDG stays in your account.
-                  </Trans>
-                }
-              />
-            }
-            value={<Trans>Convert, then place order</Trans>}
-          />
-        )}
-        {isTrigger && selectedPosition && decreaseAmounts?.receiveUsd !== undefined && (
-          <SyntheticsInfoRow
-            label={t`Receive`}
-            value={
-              <NumericValue
-                parts={formatTokenAmountWithUsdParts(
-                  decreaseAmounts.receiveTokenAmount,
-                  decreaseAmounts.receiveUsd,
-                  collateralToken?.symbol,
-                  collateralToken?.decimals
-                )}
-              />
-            }
-            valueClassName="numbers"
-          />
-        )}
+      {!hideSolanaSwapDetails && (
+        <div className={cx("flex flex-col gap-14 rounded-8 bg-slate-900", isTwap ? "p-4" : "p-12 pb-16")}>
+          {isPaxosRouteActive && fromToken && toToken && (
+            <PaxosRouteDetailsRows paxosRoute={paxosRoute} fromToken={fromToken} toToken={toToken} />
+          )}
+          {((isSwap && !isTwap && !isPaxosRouteActive) || (isIncrease && marketInfo?.tradeMath === "gmsol")) && (
+            <MinReceiveRow allowedSlippage={allowedSlippage} />
+          )}
+          {usdgConversion.isConvertFirst && (
+            <SyntheticsInfoRow
+              label={
+                <StandardTooltip
+                  handle={t`Steps`}
+                  content={
+                    <Trans>
+                      Your USDC converts to USDG first, then the order asks for a second signature. If you reject it or
+                      leave, the USDG stays in your account.
+                    </Trans>
+                  }
+                />
+              }
+              value={<Trans>Convert, then place order</Trans>}
+            />
+          )}
+          {isTrigger && selectedPosition && decreaseAmounts?.receiveUsd !== undefined && (
+            <SyntheticsInfoRow
+              label={t`Receive`}
+              value={
+                <NumericValue
+                  parts={formatTokenAmountWithUsdParts(
+                    decreaseAmounts.receiveTokenAmount,
+                    decreaseAmounts.receiveUsd,
+                    collateralToken?.symbol,
+                    collateralToken?.decimals
+                  )}
+                />
+              }
+              valueClassName="numbers"
+            />
+          )}
 
-        {(isIncrease || isTrigger) && (
-          <FundingPayoutRow
-            fundingPayout={isIncrease ? increaseAmounts?.fundingPayout : decreaseAmounts?.fundingPayout}
-            marketInfo={marketInfo}
-          />
-        )}
+          {(isIncrease || isTrigger) && (
+            <FundingPayoutRow
+              fundingPayout={isIncrease ? increaseAmounts?.fundingPayout : decreaseAmounts?.fundingPayout}
+              marketInfo={marketInfo}
+            />
+          )}
 
-        {isTrigger && (
-          <SyntheticsInfoRow
-            label={t`PnL`}
-            value={
-              <ValueTransition
-                from={numberParts(
-                  formatDeltaUsdParts(decreaseAmounts?.estimatedPnl),
-                  " (",
-                  formatPercentage(decreaseAmounts?.estimatedPnlPercentage, { signed: true }),
-                  ")"
-                )}
-                to={
-                  decreaseAmounts?.sizeDeltaUsd && decreaseAmounts.sizeDeltaUsd > 0
-                    ? numberParts(
-                        formatDeltaUsdParts(nextPositionValues?.nextPnl),
-                        " (",
-                        formatPercentage(nextPositionValues?.nextPnlPercentage, { signed: true }),
-                        ")"
-                      )
-                    : undefined
-                }
-              />
-            }
-          />
-        )}
-        {!(isTrigger && !selectedPosition) && !isSwap && !isTwap && (
-          <SyntheticsInfoRow
-            label={t`Liquidation price`}
-            value={
-              <ValueTransition
-                from={
-                  existingPositionForPreview
-                    ? formatLiquidationPriceParts(existingPositionForPreview.liquidationPrice, {
-                        visualMultiplier: toToken?.visualMultiplier,
-                      })
-                    : undefined
-                }
-                to={nextLiqPriceFormatted}
-              />
-            }
-          />
-        )}
-        {!isTwap && !isPaxosRouteActive && !hideSolanaSwapDetails && <PriceImpactFeesRow />}
-        {!isPaxosRouteActive && !hideSolanaSwapDetails && (
-          <TradeBoxAdvancedGroups
-            slippageInputId={submitButtonState.slippageInputId}
-            gasPaymentParams={getNetworkFeeGasPaymentParams({
-              expressParams: submitButtonState.expressParams,
-              tokensData,
-              canFallBackToClassic: !submitButtonState.isFeeInPayToken,
-            })}
-            totalExecutionFee={submitButtonState.totalExecutionFee}
-            feeSource={getNetworkFeeSource({ isGmxAccount: isFromTokenGmxAccount })}
-          />
-        )}
-      </div>
+          {isTrigger && (
+            <SyntheticsInfoRow
+              label={t`PnL`}
+              value={
+                <ValueTransition
+                  from={numberParts(
+                    formatDeltaUsdParts(decreaseAmounts?.estimatedPnl),
+                    " (",
+                    formatPercentage(decreaseAmounts?.estimatedPnlPercentage, { signed: true }),
+                    ")"
+                  )}
+                  to={
+                    decreaseAmounts?.sizeDeltaUsd && decreaseAmounts.sizeDeltaUsd > 0
+                      ? numberParts(
+                          formatDeltaUsdParts(nextPositionValues?.nextPnl),
+                          " (",
+                          formatPercentage(nextPositionValues?.nextPnlPercentage, { signed: true }),
+                          ")"
+                        )
+                      : undefined
+                  }
+                />
+              }
+            />
+          )}
+          {!(isTrigger && !selectedPosition) && !isSwap && !isTwap && (
+            <SyntheticsInfoRow
+              label={t`Liquidation price`}
+              value={
+                <ValueTransition
+                  from={
+                    existingPositionForPreview
+                      ? formatLiquidationPriceParts(existingPositionForPreview.liquidationPrice, {
+                          visualMultiplier: toToken?.visualMultiplier,
+                        })
+                      : undefined
+                  }
+                  to={nextLiqPriceFormatted}
+                />
+              }
+            />
+          )}
+          {!isTwap && !isPaxosRouteActive && <PriceImpactFeesRow />}
+          {!isPaxosRouteActive && (
+            <TradeBoxAdvancedGroups
+              slippageInputId={submitButtonState.slippageInputId}
+              gasPaymentParams={getNetworkFeeGasPaymentParams({
+                expressParams: submitButtonState.expressParams,
+                tokensData,
+                canFallBackToClassic: !submitButtonState.isFeeInPayToken,
+              })}
+              totalExecutionFee={submitButtonState.totalExecutionFee}
+              feeSource={getNetworkFeeSource({ isGmxAccount: isFromTokenGmxAccount })}
+            />
+          )}
+        </div>
+      )}
     </form>
   );
 }
