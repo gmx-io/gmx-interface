@@ -1,10 +1,21 @@
-import { describe, expect, it } from "vitest";
+import type { JsonRpcProvider } from "ethers";
+import { createPublicClient, custom } from "viem";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ARBITRUM } from "config/chains";
 import type { ExpressTxnParams } from "domain/synthetics/express";
+import { sendBatchOrderTxn } from "domain/synthetics/orders/sendBatchOrderTxn";
+import * as simulation from "domain/synthetics/orders/simulation";
+import { MOCK_GAS_LIMITS } from "domain/testUtils/mockChainData";
+import { createMockSubaccount } from "domain/testUtils/mockSubaccount";
+import type { TokenData, TokensData } from "domain/tokens";
 import { EXPRESS_EXTERNAL_CALLS_MISMATCH_ERROR } from "lib/errors/customErrors";
+import * as gas from "lib/gas/gasPrice";
 import { expandDecimals, USD_DECIMALS } from "lib/numbers";
+import * as rpc from "lib/rpc";
+import * as relay from "lib/transactions/sendExpressTransaction";
 import type { WalletSigner } from "lib/wallets";
+import * as walletConfig from "lib/wallets/walletConfig";
 import { getContract } from "sdk/configs/contracts";
 import { getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
 import { mockExternalSwap } from "sdk/test/mock";
@@ -16,7 +27,7 @@ import {
   getBatchExternalCalls,
 } from "sdk/utils/orderTransactions";
 
-import { buildAndSignExpressBatchOrderTxn } from "../expressOrderUtils";
+import { buildAndSignExpressBatchOrderTxn, getBatchExpressEstimatorParams } from "../expressOrderUtils";
 import { getMatchingExpressParamsPromise } from "../useRelayerFeeHandler";
 
 const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
@@ -150,5 +161,80 @@ describe("Express params estimated for another order TRD-39", () => {
     expect(expressParams?.relayParamsPayload.externalCalls).toEqual(
       expected ? getBatchExternalCalls(expected) : undefined
     );
+  });
+});
+
+it("passes the Classic execution fee of the batch, which keeps the priority allowance that Express leaves out TRD-323", () => {
+  const ethPrice = expandDecimals(3000, USD_DECIMALS);
+  const params = getBatchExpressEstimatorParams({
+    signer: { address: ACCOUNT } as WalletSigner,
+    batchParams: pool500,
+    gasLimits: MOCK_GAS_LIMITS,
+    gasPaymentToken: USDC as TokenData,
+    isGmxAccount: false,
+    chainId: ARBITRUM,
+    tokensData: { [WETH.address]: { ...WETH, prices: { minPrice: ethPrice, maxPrice: ethPrice } } } as TokensData,
+  });
+
+  expect(params?.classicExecutionFeeAmount).toBe(expandDecimals(1, 14));
+  expect(params?.executionFeeAmount).toBeLessThan(expandDecimals(1, 14));
+});
+
+describe("order admission after simulation", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each(["classic", "express", "1CT"] as const)("does not prompt or broadcast a stale %s order", async (mode) => {
+    const entered = Promise.withResolvers<void>();
+    const simulated = Promise.withResolvers<void>();
+    vi.spyOn(simulation, "simulateExecution").mockImplementation(async () => {
+      entered.resolve();
+      await simulated.promise;
+    });
+    const provider = {} as JsonRpcProvider;
+    vi.spyOn(rpc, "getProvider").mockReturnValue(provider);
+    vi.spyOn(gas, "getGasPrice").mockResolvedValue({ gasPrice: 1n });
+    const client = createPublicClient({ transport: custom({ request: async () => "0x186a0" }) });
+    vi.spyOn(walletConfig, "getPublicClientWithRpc").mockReturnValue(client);
+    const broadcast = vi.spyOn(relay, "sendExpressTransaction").mockRejectedValue(new Error("unexpected relay"));
+    const sendTransaction = vi.fn().mockResolvedValue({ hash: "0x1234" });
+    const signTypedData = vi.fn().mockRejectedValue(new Error("unexpected signature"));
+    const signer = { address: ACCOUNT, sendTransaction, signTypedData } as unknown as WalletSigner;
+    const express = makeExpressParams(pool500);
+    express.gasPaymentValidations = {
+      isGasPaymentTokenBalanceLoaded: true,
+      isOutGasTokenBalance: false,
+      needGasPaymentTokenApproval: false,
+      isValid: true,
+    };
+    const oneClickSign = vi.fn().mockRejectedValue(new Error("unexpected 1CT signature"));
+    if (mode === "1CT") {
+      const subaccount = createMockSubaccount();
+      express.subaccount = {
+        ...subaccount,
+        signer: { address: subaccount.address, signTypedData: oneClickSign, signMessage: vi.fn() },
+      };
+    }
+    let active = true;
+    const sent = sendBatchOrderTxn({
+      chainId: ARBITRUM,
+      signer,
+      provider,
+      batchParams: pool500,
+      isGmxAccount: false,
+      expressParams: mode === "classic" ? undefined : express,
+      simulationParams: { tokensData: {}, blockTimestampData: undefined },
+      callback: undefined,
+      validateSubmission: () => {
+        if (!active) throw new Error("session changed");
+      },
+    });
+    await entered.promise;
+    active = false;
+    simulated.resolve();
+    await expect(sent).rejects.toThrow("session changed");
+    expect(sendTransaction).not.toHaveBeenCalled();
+    expect(signTypedData).not.toHaveBeenCalled();
+    expect(oneClickSign).not.toHaveBeenCalled();
+    expect(broadcast).not.toHaveBeenCalled();
   });
 });

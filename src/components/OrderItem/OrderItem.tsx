@@ -65,7 +65,7 @@ import { MarketClosedBadge } from "components/MarketClosedBadge/MarketClosedBadg
 import { MarketWithDirectionLabel } from "components/MarketWithDirectionLabel/MarketWithDirectionLabel";
 import { NumericValue } from "components/NumericValue/NumericValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
-import { SwapMarketLabel } from "components/SwapMarketLabel/SwapMarketLabel";
+import { SwapMarketIcons, SwapMarketLabel } from "components/SwapMarketLabel/SwapMarketLabel";
 import { TableTd, TableTr } from "components/Table/Table";
 import TokenIcon from "components/TokenIcon/TokenIcon";
 import StandardTooltip from "components/Tooltip/StandardTooltip";
@@ -100,7 +100,10 @@ export function OrderItem(p: Props) {
     setEditingOrderState({ orderKey: p.order.key, source: "PositionsList" });
   }, [p.order.key, setEditingOrderState]);
 
-  const isEditable = !useSelector(makeSelectIsSizeOrderInClosedPool(p.order.key));
+  const isInClosedPool = useSelector(makeSelectIsSizeOrderInClosedPool(p.order.key));
+  // gmsol can cancel a swap order but never update it, so the editor would only reach a refusal.
+  const isGmsolSwap = p.order.solana !== undefined && isSwapOrderType(p.order.orderType);
+  const isEditable = !isInClosedPool && !isGmsolSwap;
 
   const isCurrentMarket = useSelector(selectTradeboxSelectedOrderKey) === getOrderTradeboxKey(p.order);
 
@@ -333,7 +336,7 @@ function SizeWithIcon({
   const { sizeDeltaUsd } = order;
   if (isFullClosePositionOrder(order, positionSizeUsd)) {
     return (
-      <span className={className}>
+      <span className={cx(className, "hyphens-auto [overflow-wrap:anywhere]")}>
         <Trans>Full position close</Trans>
       </span>
     );
@@ -720,49 +723,64 @@ function OrderItemLarge({
         </TableTd>
       )}
       <TableTd onClick={onSelectOrderClick} className="cursor-pointer">
-        {isSwap ? (
-          <StandardTooltip
-            handle={
-              <span className="font-medium">
-                <SwapMarketLabel fromSymbol={swapPathTokenSymbols?.at(0)} toSymbol={swapPathTokenSymbols?.at(-1)} />
-              </span>
-            }
-            content={
-              <>
-                {swapPathMarketFullNames?.map((market, index) => (
-                  <span key={market.indexName}>
-                    {index > 0 && " → "}
-                    <span>{market.indexName}</span>
-                    <span className="subtext leading-1">[{market.poolName}]</span>
-                  </span>
-                ))}
-              </>
-            }
-          />
-        ) : (
-          <>
+        {/* The icons sit before the tooltip handle, so the dotted line starts at the market name */}
+        <div className="flex items-center gap-4">
+          {isSwap ? (
+            <SwapMarketIcons fromSymbol={swapPathTokenSymbols?.at(0)} toSymbol={swapPathTokenSymbols?.at(-1)} />
+          ) : (
+            <TokenIcon className="size-20" displaySize={20} symbol={tokenSymbol} />
+          )}
+          {isSwap ? (
             <StandardTooltip
               handle={
-                <MarketWithDirectionLabel indexName={indexName} isLong={order.isLong} tokenSymbol={tokenSymbol} />
+                <span className="font-medium">
+                  <SwapMarketLabel
+                    fromSymbol={swapPathTokenSymbols?.at(0)}
+                    toSymbol={swapPathTokenSymbols?.at(-1)}
+                    withIcons={false}
+                  />
+                </span>
+              }
+              content={
+                <>
+                  {swapPathMarketFullNames?.map((market, index) => (
+                    <span key={market.indexName}>
+                      {index > 0 && " → "}
+                      <span>{market.indexName}</span>
+                      <span className="subtext">[{market.poolName}]</span>
+                    </span>
+                  ))}
+                </>
+              }
+            />
+          ) : (
+            <StandardTooltip
+              handle={
+                <MarketWithDirectionLabel
+                  indexName={indexName}
+                  isLong={order.isLong}
+                  tokenSymbol={tokenSymbol}
+                  withIcon={false}
+                />
               }
               content={
                 <TooltipRow
                   label={t`Market`}
                   value={
-                    <div className="flex items-center">
+                    <div className="flex items-baseline">
                       <span>{indexName && indexName}</span>
-                      <span className="subtext leading-1">{poolName && `[${poolName}]`}</span>
+                      <span className="subtext">{poolName && `[${poolName}]`}</span>
                     </div>
                   }
                 />
               }
             />
-            {isMarketClosed && (
-              <div className="mt-4 flex">
-                <MarketClosedBadge label="marketClosed" isTruncatable />
-              </div>
-            )}
-          </>
+          )}
+        </div>
+        {isMarketClosed && (
+          <div className="mt-4 flex">
+            <MarketClosedBadge label="marketClosed" />
+          </div>
         )}
       </TableTd>
       <TableTd>
@@ -1088,7 +1106,7 @@ function OrderItemTypeLabel({ order, className }: { order: OrderInfo; className?
       <StandardTooltip
         as="span"
         variant="none"
-        className="min-w-0 truncate rounded-4 bg-yellow-300/20 px-4 py-2 text-12 font-medium text-yellow-300"
+        className="whitespace-nowrap rounded-4 bg-yellow-300/20 px-4 py-2 text-12 font-medium text-yellow-text"
         handle={<Trans>Frozen</Trans>}
         content={<span className={cx({ "text-red-500": frozenError.level === "error" })}>{frozenError.msg}</span>}
       />

@@ -16,6 +16,7 @@ import {
   selectTradeboxDecreasePositionAmounts,
   selectTradeboxFees,
   selectTradeboxFromToken,
+  selectTradeboxReusableWrappedTokenBalance,
   selectTradeboxFromTokenAmount,
   selectTradeboxExistingPositionForPreview,
   selectTradeboxIncreasePositionAmounts,
@@ -42,6 +43,7 @@ import {
 import { selectTradeboxClosingPoolTradeError } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxClosingPool";
 import { selectTradeboxUsdgMaxInstantAmount } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import { createSelector } from "context/SyntheticsStateContext/utils";
+import { getIsLimitIncreasePriceInvalid } from "domain/synthetics/trade/utils/common";
 import {
   ValidationButtonTooltipName,
   ValidationResult,
@@ -246,6 +248,7 @@ const selectTradeboxIncreaseTradeError = createSelector((q) => {
     marketInfo,
     indexToken: toToken,
     initialCollateralToken: fromToken,
+    additionalCollateralBalance: q(selectTradeboxReusableWrappedTokenBalance),
     initialCollateralAmount: fromTokenAmount,
     initialCollateralUsd: increaseAmounts?.initialCollateralUsd,
     targetCollateralToken: collateralToken,
@@ -311,13 +314,13 @@ const selectTradeboxDecreaseTradeError = createSelector((q) => {
     numberOfParts,
     remainingPositionMarginState: undefined,
     shouldValidateLeftoverCollateral: true,
-    isInsufficientCollateralForCosts: false,
+    isInsufficientCollateralForCosts: !isTwap && (decreaseAmounts?.unpaidCostUsd ?? 0n) > 0n,
   });
 });
 
 const DEFAULT_TRADE_ERROR: ValidationResult = {};
 export const selectTradeboxTradeTypeError = createSelector((q) => {
-  const { isSwap, isIncrease, isTrigger } = q(selectTradeboxTradeFlags);
+  const { isSwap, isIncrease, isTrigger, isLimit, isLong } = q(selectTradeboxTradeFlags);
   let tradeError: ValidationResult = DEFAULT_TRADE_ERROR;
 
   if (!isSwap && q(selectTradeboxMarketInfo)?.tradeMath === "gmsol") {
@@ -326,7 +329,18 @@ export const selectTradeboxTradeTypeError = createSelector((q) => {
       : q(selectTradeboxCloseSizeUsd) > 0n;
     const amounts = isIncrease ? q(selectTradeboxIncreasePositionAmounts) : q(selectTradeboxDecreasePositionAmounts);
     if (hasInput && !amounts) {
-      return { buttonErrorMessage: t`Unable to calculate this order` };
+      const hasInvalidLimitPrice =
+        isIncrease &&
+        isLimit &&
+        getIsLimitIncreasePriceInvalid({
+          isLong,
+          triggerPrice: q(selectTradeboxTriggerPrice),
+          markPrice: q(selectTradeboxMarkPrice),
+        });
+      // Invalid limits deliberately have no quote; let field validation explain the price.
+      if (!hasInvalidLimitPrice) {
+        return { buttonErrorMessage: t`Unable to calculate this order` };
+      }
     }
   }
 

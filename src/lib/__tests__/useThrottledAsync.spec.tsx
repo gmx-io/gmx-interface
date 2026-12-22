@@ -56,10 +56,42 @@ describe("useThrottledAsync", () => {
       }
     }
   );
+
+  it.each([false, true])("clears stale estimates when params go away (trailing=%s) TRD-337", async (trailing) => {
+    let resolveInFlight: (value: string) => void = () => undefined;
+    const estimator = vi.fn(({ params }: { params: { x: number } }) =>
+      params === firstParams
+        ? Promise.resolve("first estimate")
+        : new Promise<string>((resolve) => {
+            resolveInFlight = resolve;
+          })
+    );
+    let state: AsyncResult<string> | undefined;
+
+    function TestComponent({ params }: { params: { x: number } | undefined }) {
+      state = useThrottledAsync(estimator, { params, throttleMs: 5000, trailing, resetWithoutParams: true });
+      return null;
+    }
+
+    const view = render(<TestComponent params={firstParams} />);
+    await advance(20);
+    expect(state?.data).toBe("first estimate");
+
+    await advance(5000);
+    view.rerender(<TestComponent params={nextParams} />);
+    view.rerender(<TestComponent params={queuedParams} />);
+    view.rerender(<TestComponent params={undefined} />);
+    await act(async () => resolveInFlight("next estimate"));
+    await advance(5000);
+
+    expect(estimator).toHaveBeenCalledTimes(2);
+    expect(state?.data).toBeUndefined();
+  });
 });
 
 const firstParams = { x: 1 };
 const nextParams = { x: 2 };
+const queuedParams = { x: 3 };
 
 describe("useThrottledAsync with a rejecting estimator", () => {
   it("marks the loading promise handled while consumers awaiting state.promise still get the rejection", async () => {

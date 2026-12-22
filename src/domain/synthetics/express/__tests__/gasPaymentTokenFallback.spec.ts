@@ -7,6 +7,7 @@ import { getTokenBySymbol } from "sdk/configs/tokens";
 import {
   estimateWithApprovedGasPaymentToken,
   estimateWithGmxAccountGasPaymentTokenFallback,
+  getIsFeeInPayToken,
   resolveGasPaymentTokenAddress,
 } from "../gasPaymentTokenFallback";
 import type { ExpressTxnParams, GlobalExpressParams } from "../types";
@@ -426,4 +427,24 @@ describe("estimateWithGmxAccountGasPaymentTokenFallback", () => {
       expect(estimate).toHaveBeenCalledTimes(estimates);
     }
   );
+});
+
+describe("getIsFeeInPayToken", () => {
+  it.each([
+    { name: "the fee moved to the pay token", fee: WETH, pay: WETH, isGmxAccount: false, expected: true },
+    { name: "the selected token is also the pay token", fee: USDC, pay: USDC, isGmxAccount: false, expected: false },
+    { name: "the fee moved to another token", fee: USDT, pay: WETH, isGmxAccount: false, expected: false },
+    { name: "the GMX Account pays", fee: WETH, pay: WETH, isGmxAccount: true, expected: false },
+    { name: "the order has no pay token", fee: WETH, pay: undefined, isGmxAccount: false, expected: false },
+    { name: "there is no estimate", fee: undefined, pay: WETH, isGmxAccount: false, expected: false },
+  ])("is $expected when $name", ({ fee, pay, isGmxAccount, expected }) => {
+    expect(
+      getIsFeeInPayToken({
+        expressParams: fee && ({ gasPaymentParams: { gasPaymentTokenAddress: fee.address } } as ExpressTxnParams),
+        gasPaymentTokenAddress: USDC.address,
+        payTokenAddress: pay?.address,
+        isGmxAccount,
+      })
+    ).toBe(expected);
+  });
 });

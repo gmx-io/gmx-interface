@@ -47,6 +47,7 @@ import {
   selectTradeboxUsdgMaxInstantAmount,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/tradeboxUsdgConversionSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { useTokenPermitsContext } from "context/TokenPermitsContext/TokenPermitsContextProvider";
 import { useExpressOrdersParams } from "domain/synthetics/express/useRelayerFeeHandler";
 import {
   getExpressParamsForSubmit,
@@ -116,11 +117,13 @@ export type TradeboxUsdgConversion = ReturnType<typeof useTradeboxUsdgConversion
  * submitted for a second signature.
  */
 export function useTradeboxUsdgConversion({
+  enabled,
   canSwitchGasPaymentToken,
   setFromTokenInputValue,
   setToTokenInputValue,
   setFocusedInput,
 }: {
+  enabled: boolean;
   canSwitchGasPaymentToken: boolean;
   setFromTokenInputValue: (value: string, resetPriceImpactAndSwapSlippage?: boolean) => void;
   setToTokenInputValue: (value: string, resetPriceImpactAndSwapSlippage: boolean) => void;
@@ -151,14 +154,18 @@ export function useTradeboxUsdgConversion({
   const isTpSlEnabled = useSelector(selectTradeboxIsTPSLEnabled);
   const [tpEntries] = useSelector(makeSelectTradeboxSidecarOrdersState("tp"));
   const [slEntries] = useSelector(makeSelectTradeboxSidecarOrdersState("sl"));
-  const isTooLarge = useSelector(selectTradeboxIsUsdgConversionTooLarge);
+  const isUsdgConversionTooLarge = useSelector(selectTradeboxIsUsdgConversionTooLarge);
+  const isTooLarge = enabled && isUsdgConversionTooLarge;
   const maxInstantAmount = useSelector(selectTradeboxUsdgMaxInstantAmount);
-  const isConvertFirst = useSelector(selectTradeboxIsUsdgConvertFirst) && !isTooLarge;
+  const isUsdgConvertFirst = useSelector(selectTradeboxIsUsdgConvertFirst);
+  const isConvertFirst = enabled && isUsdgConvertFirst && !isTooLarge;
   const conversionSwapAmounts = useSelector(selectTradeboxUsdgConvertFirstSwapAmounts);
   const { isFromTokenGmxAccount, setFromTokenAddress } = useSelector(selectTradeboxFormState);
   const allowedSlippage = useSavedAllowedSlippage();
   const { shouldDisableValidationForTesting } = useSettings();
-  const { account, signer } = useWallet();
+  const { account: walletAccount, signer } = useWallet();
+  // The selected Solana network can retain the EVM business chainId. Do not retain an EVM conversion arm with it.
+  const account = enabled ? walletAccount : undefined;
   const { provider } = useJsonRpcProvider(chainId);
   const { makeOrderTxnCallback } = useOrderTxnCallbacks();
   const { orderStatuses, relayTaskStatuses } = useSyntheticsEvents();
@@ -169,7 +176,7 @@ export function useTradeboxUsdgConversion({
   const executionFee = useMemo(() => {
     const swapsCount = conversionSwapAmounts?.swapStrategy.swapPathStats?.swapPath.length;
 
-    if (!gasLimits || gasPrice === undefined || !tokensData || swapsCount === undefined) {
+    if (!enabled || !gasLimits || gasPrice === undefined || !tokensData || swapsCount === undefined) {
       return undefined;
     }
 
@@ -183,7 +190,7 @@ export function useTradeboxUsdgConversion({
       gasPrice,
       estimateOrderOraclePriceCount(swapsCount)
     );
-  }, [chainId, conversionSwapAmounts, gasLimits, gasPrice, tokensData]);
+  }, [enabled, chainId, conversionSwapAmounts, gasLimits, gasPrice, tokensData]);
 
   const batchParams: BatchOrderTxnParams | undefined = useMemo(() => {
     const swapPath = conversionSwapAmounts?.swapStrategy.swapPathStats?.swapPath;
@@ -238,6 +245,7 @@ export function useTradeboxUsdgConversion({
     userReferralInfo?.referralCodeForTxn,
   ]);
 
+  const { classicTokenPermits } = useTokenPermitsContext();
   const {
     expressParams,
     expressParamsPromise,
@@ -248,6 +256,7 @@ export function useTradeboxUsdgConversion({
     orderParams: batchParams,
     isGmxAccount: isFromTokenGmxAccount,
     canSwitchGasPaymentToken,
+    classicTokenPermits,
   });
 
   const approvalTokens = useMemo(() => {
@@ -268,10 +277,10 @@ export function useTradeboxUsdgConversion({
   const permitBlockReason = getExpressTokenPermitBlockReason(expressParams);
 
   const { tokensToApprove, isAllowanceLoaded, isApproving, handleApprove } = useTokenApproval({
-    chainId,
-    spenderAddress: getContract(chainId, "SyntheticsRouter"),
+    chainId: enabled ? chainId : undefined,
+    spenderAddress: enabled ? getContract(chainId, "SyntheticsRouter") : undefined,
     tokens: approvalTokens,
-    allowPermit: permitBlockReason === undefined,
+    allowPermit: enabled && permitBlockReason === undefined,
     skip: isFromTokenGmxAccount || !isConvertFirst,
     metric: {
       flow: "trade",
@@ -320,6 +329,7 @@ export function useTradeboxUsdgConversion({
   }, []);
 
   const onConvert = useCallback(async () => {
+    if (!enabled) return;
     if (isAllowanceLoaded && tokensToApprove.length > 0) {
       if (!isApproving) {
         handleApprove();
@@ -375,6 +385,7 @@ export function useTradeboxUsdgConversion({
         batchParams,
         isGmxAccount: isFromTokenGmxAccount,
         expressParams: getExpressParamsForSubmit(fulfilledExpressParams),
+        tokenPermits: classicTokenPermits,
         simulationParams: shouldDisableValidationForTesting ? undefined : { tokensData, blockTimestampData },
         callback: (event) => {
           orderTxnCallback(event);
@@ -409,9 +420,11 @@ export function useTradeboxUsdgConversion({
       resetConversion();
     }
   }, [
+    enabled,
     batchParams,
     blockTimestampData,
     chainId,
+    classicTokenPermits,
     conversionSwapAmounts,
     expressParamsPromise,
     fromToken?.symbol,

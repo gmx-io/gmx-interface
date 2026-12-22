@@ -9,6 +9,7 @@ import {
   selectPoolsDetailsFirstTokenAddress,
   selectPoolsDetailsFlags,
   selectPoolsDetailsGlvInfo,
+  selectPoolsDetailsGlvTokenData,
   selectPoolsDetailsGlvOrMarketAddress,
   selectPoolsDetailsIsFirstBuy,
   selectPoolsDetailsIsMarketTokenDeposit,
@@ -101,6 +102,7 @@ export const useDepositTransactions = ({
   const { isDeposit } = useSelector(selectPoolsDetailsFlags);
 
   const glvInfo = useSelector(selectPoolsDetailsGlvInfo);
+  const glvToken = useSelector(selectPoolsDetailsGlvTokenData);
   const marketInfo = useSelector(selectPoolsDetailsMarketInfo);
   const marketToken = useSelector(selectPoolsDetailsMarketTokenData);
   const firstTokenAddress = useSelector(selectPoolsDetailsFirstTokenAddress);
@@ -221,7 +223,7 @@ export const useDepositTransactions = ({
         executionFeeTokenAmount: params?.executionFee,
         executionFeeTokenDecimals: getWrappedToken(chainId)!.decimals,
         glvAddress: glvInfo!.glvTokenAddress,
-        glvToken: glvInfo!.glvToken,
+        glvToken,
         longTokenAmount,
         shortTokenAmount,
         marketTokenAmount,
@@ -258,6 +260,7 @@ export const useDepositTransactions = ({
     paySource,
     chainId,
     glvInfo,
+    glvToken,
     params?.executionFee,
     glvTokenAmount,
     glvTokenUsd,
@@ -688,8 +691,6 @@ export const useDepositTransactions = ({
             throw error;
           });
       } else if (paySource === "settlementChain") {
-        const glvToken = glvInfo?.glvToken;
-
         if (!tokensData || !glvToken) {
           helperToast.error(t`Error submitting order`, {
             tradingErrorInfo: {
@@ -752,7 +753,7 @@ export const useDepositTransactions = ({
       isDeposit,
       getDepositMetricData,
       walletTxnTokenPermits,
-      glvInfo,
+      glvToken,
       tokensData,
       signer,
       rawParams,

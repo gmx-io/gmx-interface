@@ -10,6 +10,7 @@ import { usePositionsConstants } from "context/SyntheticsStateContext/hooks/glob
 import {
   selectChainId,
   selectClosedMarkets,
+  selectProDiscountFactor,
   selectUserReferralInfo,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import {
@@ -106,6 +107,7 @@ export function PositionItem(p: Props) {
   const isCurrentMarket = tradeboxSelectedPositionKey === p.position.key;
   const chainId = useSelector(selectChainId);
   const userReferralInfo = useSelector(selectUserReferralInfo);
+  const proDiscountFactor = useSelector(selectProDiscountFactor);
   const closedMarkets = useSelector(selectClosedMarkets);
   const isMarketClosed = getIsMarketClosed(closedMarkets, p.position.marketAddress);
   const [showSizeInTokens, setShowSizeInTokens] = useState(false);
@@ -433,6 +435,7 @@ export function PositionItem(p: Props) {
       position: p.position,
       minCollateralUsd,
       userReferralInfo,
+      proDiscountFactor,
     });
     const showOffHoursWarning = offHoursLiqRisk.showWarning;
     const offHoursLiqPrice = offHoursLiqRisk.offHoursLiqPrice;
@@ -567,17 +570,18 @@ export function PositionItem(p: Props) {
     const qaAttr = `position-item-${indexName}-${poolName}-${p.position.isLong ? "Long" : "Short"}`;
 
     return (
-      <TableTr hoverable={true} data-qa={qaAttr}>
+      <TableTr hoverable={true} data-qa={qaAttr} className="h-72">
         <TableTd
           data-qa="position-handle"
-          className={cx("flex", {
+          className={cx({
             "shadow-[inset_2px_0_0] shadow-cold-blue-500": isCurrentMarket,
           })}
           onClick={() => p.onSelectPositionClick?.()}
         >
           {/* title */}
           <div className={cx("Position-item-info relative")}>
-            <div className="Exchange-list-title">
+            {/* A flex row, so the 20px icon line stays 20px (inline-block added 5px under it) */}
+            <div className="Exchange-list-title !flex items-center">
               <div className="inline-flex items-center gap-4">
                 <TokenIcon className="PositionList-token-icon" symbol={p.position.indexToken.symbol} displaySize={20} />
                 <StandardTooltip
@@ -605,9 +609,9 @@ export function PositionItem(p: Props) {
                         <TooltipRow
                           label={t`Pool`}
                           value={
-                            <div className="flex items-center">
+                            <div className="flex items-baseline">
                               <span>{indexName && indexName}</span>
-                              <span className="subtext leading-1">{poolName && `[${poolName}]`}</span>
+                              <span className="subtext">{poolName && `[${poolName}]`}</span>
                             </div>
                           }
                         />
@@ -639,7 +643,7 @@ export function PositionItem(p: Props) {
             </div>
             {isMarketClosed && (
               <div className="mt-4 flex">
-                <MarketClosedBadge label="marketClosed" isTruncatable />
+                <MarketClosedBadge label="marketClosed" />
               </div>
             )}
           </div>
@@ -810,7 +814,7 @@ export function PositionItem(p: Props) {
               <Trans>Pool</Trans>
             </div>
             <div>
-              <div className="flex items-start">
+              <div className="flex items-baseline">
                 <span>{indexName && indexName}</span>
                 <span className="subtext">{poolName && `[${poolName}]`}</span>
               </div>

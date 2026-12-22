@@ -7,7 +7,8 @@ import { convertToTokenAmount, convertToUsd } from "domain/synthetics/tokens";
 import type { TokenData } from "domain/synthetics/tokens";
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { DUST_USD } from "lib/legacy";
-import { MaxUint256 } from "lib/numbers";
+import { expandDecimals, MaxUint256 } from "lib/numbers";
+import { bigMath } from "sdk/utils/bigmath";
 import type { UserReferralInfo } from "sdk/utils/referrals/types";
 import { getTriggerDecreaseRemainingPositionMarginState } from "sdk/utils/trade/decreaseMarginCheck";
 
@@ -49,8 +50,46 @@ export function getPositionCloseSizeDeltaUsdForDisplay(sizeDeltaUsd: bigint, pos
     : sizeDeltaUsd;
 }
 
+export function getPositionCloseSizeDeltaUsdForUpdate({
+  inputSizeDeltaUsd,
+  storedSizeDeltaUsd,
+  positionSizeUsd,
+}: {
+  inputSizeDeltaUsd: bigint;
+  storedSizeDeltaUsd: bigint;
+  positionSizeUsd: bigint | undefined;
+}) {
+  return inputSizeDeltaUsd === getPositionCloseSizeDeltaUsdForDisplay(storedSizeDeltaUsd, positionSizeUsd)
+    ? storedSizeDeltaUsd
+    : inputSizeDeltaUsd;
+}
+
 export function getPositionCloseSizeDeltaUsdForPayload(sizeDeltaUsd: bigint, isFullClose: boolean) {
   return isFullClose ? FULL_POSITION_CLOSE_SIZE_DELTA_USD : sizeDeltaUsd;
+}
+
+export function getEditedOrderSizeDeltaUsd({
+  order,
+  inputSizeUsd,
+  positionSizeUsd,
+  isMaxSelected,
+}: {
+  order: Pick<OrderInfo, "orderType" | "sizeDeltaUsd">;
+  inputSizeUsd: bigint;
+  positionSizeUsd: bigint | undefined;
+  isMaxSelected: boolean;
+}) {
+  if (!isTriggerDecreaseOrderType(order.orderType)) return inputSizeUsd;
+
+  if (isMaxSelected && inputSizeUsd > 0n && isFullPositionCloseSizeDeltaUsd(inputSizeUsd, positionSizeUsd)) {
+    return FULL_POSITION_CLOSE_SIZE_DELTA_USD;
+  }
+
+  return getPositionCloseSizeDeltaUsdForUpdate({
+    inputSizeDeltaUsd: inputSizeUsd,
+    storedSizeDeltaUsd: order.sizeDeltaUsd,
+    positionSizeUsd,
+  });
 }
 
 export function isTriggerBeyondLiquidation({
@@ -93,6 +132,11 @@ export type TpSlRemainingPositionEntry = {
   decreaseAmounts: DecreasePositionAmounts | undefined;
   getDecreaseAmountsWithoutKeepLeverage: () => DecreasePositionAmounts | undefined;
 };
+
+// like Close: the contract reverts a partial close whose costs exceed both the collateral and the profit
+export function getIsTpSlCostUnpayable(decreaseAmounts: DecreasePositionAmounts | undefined) {
+  return decreaseAmounts !== undefined && !decreaseAmounts.isFullClose && decreaseAmounts.unpaidCostUsd > 0n;
+}
 
 export type TpSlRemainingPositionWarning = {
   isTakeProfitAboveMaxLeverage: boolean;
@@ -194,6 +238,60 @@ export function getCappedTpSlLossUsd({
   }
 
   return capLossAtCollateral(pnlUsd, collateralUsd);
+}
+
+export function getTpSlCollateralUsdAtPrice({
+  collateralUsd,
+  collateralAmountInIndexTokens,
+  indexTokenDecimals,
+  price,
+}: {
+  collateralUsd: bigint;
+  collateralAmountInIndexTokens: bigint | undefined;
+  indexTokenDecimals: number;
+  price: bigint | undefined;
+}): bigint {
+  if (collateralAmountInIndexTokens === undefined || price === undefined || price === 0n) {
+    return collateralUsd;
+  }
+
+  return bigMath.mulDiv(collateralAmountInIndexTokens, price, expandDecimals(1, indexTokenDecimals));
+}
+
+export type TpSlEstimatedPnl = {
+  pnlUsd: bigint;
+  pnlPercentage?: bigint;
+};
+
+export function getCappedTpSlEstimatedPnl({
+  estimatedPnl,
+  collateralUsd,
+  triggerPrice,
+  liquidationPrice,
+  isLong,
+}: {
+  estimatedPnl: TpSlEstimatedPnl;
+  collateralUsd: bigint;
+  triggerPrice: bigint | undefined;
+  liquidationPrice: bigint | undefined;
+  isLong: boolean;
+}): TpSlEstimatedPnl {
+  const pnlUsd = getCappedTpSlLossUsd({
+    pnlUsd: estimatedPnl.pnlUsd,
+    collateralUsd,
+    triggerPrice,
+    liquidationPrice,
+    isLong,
+  });
+
+  if (pnlUsd === estimatedPnl.pnlUsd) {
+    return estimatedPnl;
+  }
+
+  return {
+    pnlUsd,
+    pnlPercentage: collateralUsd > 0n ? bigMath.mulDiv(pnlUsd, 10000n, collateralUsd) : estimatedPnl.pnlPercentage,
+  };
 }
 
 export function calculateTotalSizeUsd(p: {

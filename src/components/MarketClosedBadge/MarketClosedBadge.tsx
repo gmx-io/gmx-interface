@@ -6,20 +6,17 @@ import { TooltipContent, TooltipRow, TooltipText, TooltipTitle } from "component
 
 type Props = {
   poolName?: string;
+  poolType?: "GM" | "GLV";
   label?: "closed" | "marketClosed";
-  isTruncatable?: boolean;
   className?: string;
 };
 
-export function MarketClosedBadge({ poolName, label = "closed", isTruncatable = false, className }: Props) {
+export function MarketClosedBadge({ poolName, poolType, label = "closed", className }: Props) {
   return (
     <StandardTooltip
-      className={cx(isTruncatable ? "min-w-0 max-w-full" : "shrink-0", className)}
-      handleClassName={cx(
-        "whitespace-nowrap rounded-full bg-yellow-300/20 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-yellow-300",
-        { "max-w-full": isTruncatable }
-      )}
-      contentClassName={cx("gap-4", { "min-w-0": isTruncatable })}
+      className={cx("shrink-0", className)}
+      handleClassName="whitespace-nowrap rounded-full bg-yellow-300/20 px-6 py-[1.5px] text-12 font-medium leading-[1.25] text-yellow-text"
+      contentClassName="gap-4"
       variant="iconStroke"
       iconClassName="!size-12"
       shouldStopPropagation="touch"
@@ -29,19 +26,31 @@ export function MarketClosedBadge({ poolName, label = "closed", isTruncatable = 
           <TooltipTitle>
             <Trans>Market closed</Trans>
           </TooltipTitle>
-          <TooltipText>
-            <Trans>
-              Limit, Stop Market and TP/SL orders can still be created, but execute only after the market reopens.
-            </Trans>
-          </TooltipText>
-          <TooltipText>
-            <Trans>Market orders, TWAP, Close, withdrawals and "Now" deposits are unavailable until then.</Trans>
-          </TooltipText>
+          {poolType === "GLV" ? (
+            <TooltipText>
+              <Trans>GLV buys and sells are unavailable while any market in this GLV is closed.</Trans>
+            </TooltipText>
+          ) : poolType === "GM" ? (
+            <TooltipText>
+              <Trans>Buys, sells and shifts through this pool are unavailable until the market reopens.</Trans>
+            </TooltipText>
+          ) : (
+            <>
+              <TooltipText>
+                <Trans>
+                  Limit, Stop Market and TP/SL orders can still be created, but execute only after the market reopens.
+                </Trans>
+              </TooltipText>
+              <TooltipText>
+                <Trans>Market orders, TWAP, Close, withdrawals and "Now" deposits are unavailable until then.</Trans>
+              </TooltipText>
+            </>
+          )}
           {poolName && <TooltipRow label={t`Pool`} value={poolName} />}
         </TooltipContent>
       }
     >
-      <span className={cx({ truncate: isTruncatable })}>
+      <span>
         {label === "marketClosed" ? <Trans>Market closed</Trans> : <Trans context="Market state">Closed</Trans>}
       </span>
     </StandardTooltip>

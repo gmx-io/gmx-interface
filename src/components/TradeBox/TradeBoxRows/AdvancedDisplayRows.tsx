@@ -1,17 +1,23 @@
 import { t, Trans } from "@lingui/macro";
 import { ReactNode, useCallback, useMemo } from "react";
+import { maxUint256 } from "viem";
 
+import { getNetworkFeatures } from "config/features";
 import {
   selectIsSetAcceptablePriceImpactEnabled,
   selectShowDebugValues,
 } from "context/SyntheticsStateContext/selectors/settingsSelectors";
+import { selectSelectedMarketVisualMultiplier } from "context/SyntheticsStateContext/selectors/shared/marketSelectors";
 import {
+  selectIsWaitingForExternalSwapQuote,
+  selectTradeboxAllowedSlippage,
   selectTradeboxAdvancedOptions,
+  selectTradeboxCollateralToken,
   selectTradeboxDecreasePositionAmounts,
   selectTradeboxDefaultTriggerAcceptablePriceImpactBps,
   selectTradeboxFees,
   selectTradeboxIncreasePositionAmounts,
-  selectTradeboxMarkPrice,
+  selectTradeboxMarketInfo,
   selectTradeboxNextPositionValues,
   selectTradeboxExistingPositionForPreview,
   selectTradeboxSelectedTriggerAcceptablePriceImpactBps,
@@ -20,6 +26,7 @@ import {
   selectTradeboxTradeFeesType,
   selectTradeboxTradeFlags,
   selectTradeboxTriggerPrice,
+  selectTradeboxToToken,
 } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { selectTradeboxCollateralSpreadInfo } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxCollateralSpreadInfo";
 import { selectTradeboxLiquidityInfo } from "context/SyntheticsStateContext/selectors/tradeboxSelectors/selectTradeboxLiquidityInfo";
@@ -28,16 +35,22 @@ import { GasPaymentParams } from "domain/synthetics/express";
 import type { NetworkFeeSource } from "domain/synthetics/fees/networkFeeSource";
 import { OrderType } from "domain/synthetics/orders";
 import { formatLeverageParts } from "domain/synthetics/positions";
+import { useChainId } from "lib/chains";
 import { formatUsdParts } from "lib/numbers";
 import { ExecutionFee } from "sdk/utils/fees/types";
 import { isStopIncreaseOrderType } from "sdk/utils/orders";
+import { getEntryPrice } from "sdk/utils/positions";
 import { convertToUsd } from "sdk/utils/tokens";
+import { applySlippageToPrice } from "sdk/utils/trade/trade";
 
 import { AcceptablePriceImpactInputRow } from "components/AcceptablePriceImpactInputRow/AcceptablePriceImpactInputRow";
 import { ExitPriceRow } from "components/ExitPriceRow/ExitPriceRow";
 import { ExpandableRow } from "components/ExpandableRow";
 import { NetworkFeeRow } from "components/NetworkFeeRow/NetworkFeeRow";
+import { NumericValue } from "components/NumericValue/NumericValue";
+import { UsdPriceValue } from "components/NumericValue/UsdPriceValue";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
+import StandardTooltip from "components/Tooltip/StandardTooltip";
 import { TradeFeesRow } from "components/TradeFeesRow/TradeFeesRow";
 import { ValueTransition } from "components/ValueTransition/ValueTransition";
 
@@ -145,6 +158,32 @@ function ExistingPositionInfoRows() {
   );
 }
 
+// a new limit position funded by an aggregator swap gets the margin the quote delivers, which can differ from the slider
+function NewPositionFundedMarginRows() {
+  const existingPosition = useSelector(selectTradeboxExistingPositionForPreview);
+  const nextPositionValues = useSelector(selectTradeboxNextPositionValues);
+  const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
+  const collateralToken = useSelector(selectTradeboxCollateralToken);
+
+  if (existingPosition || !increaseAmounts || increaseAmounts.sizeDeltaUsd <= 0n) {
+    return null;
+  }
+
+  return (
+    <>
+      <SyntheticsInfoRow
+        label={t`Margin (${collateralToken?.symbol})`}
+        value={<NumericValue parts={formatUsdParts(nextPositionValues?.nextCollateralUsd)} fallback="-" />}
+      />
+      <SyntheticsInfoRow
+        label={t`Leverage`}
+        value={<NumericValue parts={formatLeverageParts(nextPositionValues?.nextLeverage)} fallback="-" />}
+        valueClassName="numbers"
+      />
+    </>
+  );
+}
+
 export function TradeBoxAdvancedGroups({
   slippageInputId,
   gasPaymentParams,
@@ -156,6 +195,11 @@ export function TradeBoxAdvancedGroups({
   totalExecutionFee: ExecutionFee | undefined;
   feeSource: NetworkFeeSource | undefined;
 }) {
+  const { networkId } = useChainId();
+  const features = getNetworkFeatures(networkId);
+  const tradeMath = useSelector(selectTradeboxMarketInfo)?.tradeMath;
+  const toToken = useSelector(selectTradeboxToToken);
+  const allowedSlippage = useSelector(selectTradeboxAllowedSlippage);
   const options = useSelector(selectTradeboxAdvancedOptions);
   const setOptions = useSelector(selectTradeboxSetAdvancedOptions);
   const tradeFlags = useSelector(selectTradeboxTradeFlags);
@@ -168,6 +212,7 @@ export function TradeBoxAdvancedGroups({
   const increaseAmounts = useSelector(selectTradeboxIncreasePositionAmounts);
   const decreaseAmounts = useSelector(selectTradeboxDecreasePositionAmounts);
   const limitPrice = useSelector(selectTradeboxTriggerPrice);
+  const isWaitingForExternalSwapQuote = useSelector(selectIsWaitingForExternalSwapQuote);
 
   const setUserSelectedAcceptablePriceImpactBps = useSelector(selectTradeboxSetUserSelectedAcceptablePriceImpactBps);
   const selectedTriggerAcceptablePriceImpactBps = useSelector(selectTradeboxSelectedTriggerAcceptablePriceImpactBps);
@@ -189,6 +234,10 @@ export function TradeBoxAdvancedGroups({
     return decreaseAmounts && decreaseAmounts.triggerOrderType === OrderType.StopLossDecrease;
   }, [decreaseAmounts, increaseAmounts, isLimit, limitPrice]);
 
+  // the aggregator swap of a limit increase runs at order creation, bounded by this slippage
+  const isLimitExternalSwap =
+    isLimit && !isSwap && (increaseAmounts?.swapStrategy.type === "externalSwap" || isWaitingForExternalSwapQuote);
+
   const collateralSpreadInfo = useSelector(selectTradeboxCollateralSpreadInfo);
 
   const hasError = useMemo(() => {
@@ -206,7 +255,58 @@ export function TradeBoxAdvancedGroups({
   );
 
   const isVisible = options.advancedDisplay;
-  const markPrice = useSelector(selectTradeboxMarkPrice);
+  const marketInfo = useSelector(selectTradeboxMarketInfo);
+  const visualMultiplier = useSelector(selectSelectedMarketVisualMultiplier);
+  let executionPriceRow: ReactNode;
+  if (features.executionPriceRow && !isSwap) {
+    const bound = isTrigger ? decreaseAmounts?.acceptablePrice : increaseAmounts?.acceptablePrice;
+    const acceptablePrice =
+      bound !== undefined && bound > 0n && bound < maxUint256 ? (
+        <UsdPriceValue
+          price={isMarket && !isTrigger ? applySlippageToPrice(allowedSlippage, bound, true, isLong) : bound}
+          visualMultiplier={toToken?.visualMultiplier}
+        />
+      ) : undefined;
+
+    if (isTrigger) {
+      // ExitPriceRow already shows the impact-adjusted decrease price.
+      executionPriceRow = acceptablePrice && <SyntheticsInfoRow label={t`Acceptable price`} value={acceptablePrice} />;
+    } else {
+      const executionPrice = (
+        <UsdPriceValue
+          price={
+            increaseAmounts && toToken
+              ? getEntryPrice({
+                  sizeInUsd: increaseAmounts.sizeDeltaUsd,
+                  sizeInTokens: increaseAmounts.sizeDeltaInTokens,
+                  indexToken: toToken,
+                })
+              : undefined
+          }
+          visualMultiplier={toToken?.visualMultiplier}
+        />
+      );
+      executionPriceRow = (
+        <SyntheticsInfoRow
+          label={t`Execution price`}
+          value={
+            acceptablePrice ? (
+              <StandardTooltip
+                handle={executionPrice}
+                content={
+                  <div>
+                    {t`Acceptable price`}: {acceptablePrice}
+                  </div>
+                }
+              />
+            ) : (
+              executionPrice
+            )
+          }
+        />
+      );
+    }
+  }
 
   return (
     <ExpandableRow
@@ -220,7 +320,14 @@ export function TradeBoxAdvancedGroups({
       wrapped
     >
       {isTrigger ? (
-        <ExitPriceRow isSwap={isSwap} fees={fees} price={isTrigger ? limitPrice : markPrice} isLong={isLong} />
+        <ExitPriceRow
+          fees={fees}
+          price={limitPrice}
+          isLong={isLong}
+          sizeDeltaInTokens={decreaseAmounts?.sizeDeltaInTokens}
+          indexTokenDecimals={marketInfo?.indexToken.decimals}
+          visualMultiplier={visualMultiplier}
+        />
       ) : null}
       {(isLimit || isTrigger || isTwap) && !isSwap && isSetAcceptablePriceImpactEnabled && (
         <>
@@ -240,9 +347,12 @@ export function TradeBoxAdvancedGroups({
         </>
       )}
 
-      <TradeFeesRow {...fees} feesType={feesType} />
+      {executionPriceRow}
+      <TradeFeesRow {...fees} feesType={feesType} tradeMath={tradeMath} />
       {showDebugValues && <SwapDebugRow />}
-      <NetworkFeeRow executionFee={totalExecutionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
+      {features.networkFeeEstimate && (
+        <NetworkFeeRow executionFee={totalExecutionFee} gasPaymentParams={gasPaymentParams} feeSource={feeSource} />
+      )}
 
       {isTwap && isSwap ? (
         <SyntheticsInfoRow label={<Trans>Acceptable swap impact</Trans>} value={<Trans>N/A</Trans>} />
@@ -256,9 +366,10 @@ export function TradeBoxAdvancedGroups({
       {!isTwap && (
         <>
           {isMarket && !isSwap && <CollateralSpreadRow />}
-          {isMarket && !isSwap && <AllowedSlippageRow slippageInputId={slippageInputId} />}
-          {!isSwap && <NextStoredImpactRows />}
+          {!isSwap && (isMarket || isLimitExternalSwap) && <AllowedSlippageRow slippageInputId={slippageInputId} />}
+          {!isSwap && features.pendingPriceImpact && <NextStoredImpactRows />}
           <LeverageInfoRows />
+          {isLimitExternalSwap && <NewPositionFundedMarginRows />}
           <EntryPriceRow />
           <ExistingPositionInfoRows />
         </>

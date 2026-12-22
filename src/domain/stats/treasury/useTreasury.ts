@@ -34,6 +34,7 @@ const TREASURY_ADDRESSES: {
 ];
 
 const addresses = TREASURY_ADDRESSES.map((item) => item.address);
+export const TREASURY_WALLET_ADDRESSES: readonly string[] = addresses;
 const venusAddresses = TREASURY_ADDRESSES.filter((item) => item.hasVenus).map((item) => item.address);
 const pendleAddresses = TREASURY_ADDRESSES.filter((item) => item.hasPendle).map((item) => item.address);
 

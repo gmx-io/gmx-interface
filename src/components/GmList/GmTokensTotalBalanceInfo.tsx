@@ -61,7 +61,7 @@ export const GmTokensBalanceInfo = ({
     token && balance !== 0n ? (
       <TokenValuesInfoCell
         value={formatBalanceAmount(balance, token.decimals)}
-        usd={balanceUsd !== 0n ? <UsdValue usd={balanceUsd} /> : "..."}
+        usd={balanceUsd !== 0n ? <UsdValue usd={balanceUsd} /> : isGlv && !token.prices ? "N/A" : "..."}
         symbol={token.symbol}
         singleLine={singleLine}
         isLoading={isMultichainBalancesLoading}

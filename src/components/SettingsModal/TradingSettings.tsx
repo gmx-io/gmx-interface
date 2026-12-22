@@ -2,8 +2,8 @@ import { t, Trans } from "@lingui/macro";
 import { useCallback, useMemo } from "react";
 import { useAccount } from "wagmi";
 
-import { ARBITRUM, AVALANCHE, getChainName, getViemChain } from "config/chains";
-import { DEFAULT_SLIPPAGE_AMOUNT } from "config/factors";
+import { ARBITRUM, AVALANCHE, getChainName, getViemChain, type SourceChainId } from "config/chains";
+import { DEFAULT_SLIPPAGE_AMOUNT, MAX_EXECUTION_FEE_BUFFER_BPS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { CHAIN_ID_TO_NETWORK_ICON } from "config/icons";
 import { MULTICHAIN_SOURCE_TO_SETTLEMENTS_MAPPING } from "config/multichain";
@@ -24,7 +24,7 @@ import { EMPTY_ARRAY, getByKey } from "lib/objects";
 import { useConnectedEmbeddedWallet } from "lib/wallets/useConnectedEmbeddedWallet";
 import { useIsContractAccount, useWalletCanSignTypedData } from "lib/wallets/useWalletSessionChains";
 import { getGasPaymentTokens } from "sdk/configs/express";
-import { getNativeToken } from "sdk/configs/tokens";
+import { getNativeToken, getWrappedToken } from "sdk/configs/tokens";
 
 import { DropdownSelector } from "components/DropdownSelector/DropdownSelector";
 import { ExpressTradingCannotSignBanner } from "components/ExpressTradingCannotSignBanner/ExpressTradingCannotSignBanner";
@@ -56,18 +56,12 @@ interface TradingSettingsProps {
   onClose: () => void;
 }
 
-export function TradingSettings({
+function ExpressTradingSection({
   tradingMode,
   handleTradingModeChange,
-  onChangeSlippage,
-  onChangeExecutionFeeBufferBps,
-  onChangeTwapNumberOfParts,
-  onBlurTwapNumberOfParts,
-  numberOfParts,
   onClose,
-}: TradingSettingsProps) {
-  const { chainId, srcChainId, networkId } = useChainId();
-  const features = getNetworkFeatures(networkId);
+}: Pick<TradingSettingsProps, "tradingMode" | "handleTradingModeChange" | "onClose">) {
+  const { chainId, srcChainId } = useChainId();
   const { isConnected } = useAccount();
   const settings = useSettings();
   const subaccountState = useSubaccountContext();
@@ -75,9 +69,6 @@ export function TradingSettings({
   const { canSignTypedData } = useWalletCanSignTypedData();
   const { isContractAccount } = useIsContractAccount();
   const isEmbeddedWallet = useConnectedEmbeddedWallet() !== undefined;
-  const [settlementChainId, setSettlementChainId] = useGmxAccountSettlementChainId();
-  const { emptyGmxAccounts } = useEmptyGmxAccounts([AVALANCHE]);
-  const isAvalancheEmpty = emptyGmxAccounts?.[AVALANCHE] === true;
   const isOutOfGasPaymentBalance =
     srcChainId === undefined
       ? isWalletOutOfGasPaymentBalance && isGmxAccountOutOfGasPaymentBalance
@@ -90,6 +81,9 @@ export function TradingSettings({
   const { gasPaymentTokensText } = useGasPaymentTokensText(chainId);
   const { tokensData } = useTokensDataRequest(chainId, srcChainId);
   const gasPaymentTokens = getGasPaymentTokens(chainId);
+  const wrappedNativeToken = getWrappedToken(chainId);
+  const wrappedNativeTokenSymbol = wrappedNativeToken.symbol;
+  const isWrappedNativeTokenGasPaymentToken = gasPaymentTokens.includes(wrappedNativeToken.address);
 
   const hasWalletGasPaymentTokenBalance = useMemo(
     () =>
@@ -119,7 +113,14 @@ export function TradingSettings({
   ) : isExpressTradingDisabled ? (
     <TooltipContent>
       <TooltipText>
-        <Trans>Express needs {gasPaymentTokensText} in your Wallet. Swap or bridge one of them.</Trans>
+        {isWrappedNativeTokenGasPaymentToken ? (
+          <Trans>
+            Express needs {gasPaymentTokensText} in your Wallet. Wrap {nativeTokenSymbol} to {wrappedNativeTokenSymbol},
+            or swap or bridge one of them.
+          </Trans>
+        ) : (
+          <Trans>Express needs {gasPaymentTokensText} in your Wallet. Swap or bridge one of them.</Trans>
+        )}
       </TooltipText>
       {showGmxAccountGasPaymentTokenSelector && (
         <TooltipText>
@@ -148,187 +149,217 @@ export function TradingSettings({
   );
 
   return (
+    <SettingsSection>
+      <div className="text-14 font-medium text-typography-primary">
+        <Trans>Trading mode</Trans>
+      </div>
+      {!srcChainId && (
+        <SettingButton
+          title={<Trans>Classic</Trans>}
+          description={<Trans>On-chain signing for every transaction</Trans>}
+          info={
+            <Trans>
+              Sign each transaction on-chain using your own RPC, typically provided by your wallet.
+              <br />
+              <br />
+              Gas payments in {nativeTokenSymbol}.
+            </Trans>
+          }
+          icon={<HourGlassIcon className="size-28" />}
+          active={tradingMode === TradingMode.Classic}
+          onClick={() => handleTradingModeChange(TradingMode.Classic)}
+        />
+      )}
+
+      <SettingButton
+        title={<Trans>Express</Trans>}
+        description={<Trans>High execution reliability using premium RPCs</Trans>}
+        info={
+          <Trans>
+            Sign transactions off-chain. Premium RPCs ensure reliability during network congestion.
+            <br />
+            <br />
+            Fees are paid in your gas payment token from the balance the action uses.
+          </Trans>
+        }
+        icon={<ExpressIcon className="size-28" />}
+        disabled={isExpressTradingDisabled}
+        disabledTooltip={expressDisabledTooltip}
+        chip={
+          <Chip variant="outline">
+            <Trans>Optimal</Trans>
+          </Chip>
+        }
+        active={tradingMode === TradingMode.Express}
+        onClick={() => handleTradingModeChange(TradingMode.Express)}
+      />
+
+      <SettingButton
+        title={<Trans>Express + One-Click</Trans>}
+        description={<Trans>Seamless trading with Express reliability</Trans>}
+        icon={<OneClickIcon className="size-28" />}
+        disabled={isExpressTradingDisabled || isContractAccount}
+        disabledTooltip={oneClickDisabledTooltip}
+        info={
+          <Trans>
+            GMX executes transactions without individual signing. Trades use GMX-sponsored premium RPCs for reliability,
+            even during network congestion.
+            <br />
+            <br />
+            Fees are paid in your gas payment token from the balance the action uses.
+          </Trans>
+        }
+        chip={
+          <Chip variant="blue">
+            <Trans>Fastest</Trans>
+          </Chip>
+        }
+        active={tradingMode === TradingMode.Express1CT}
+        onClick={() => handleTradingModeChange(TradingMode.Express1CT)}
+      />
+
+      {canSignTypedData ? (
+        isOutOfGasPaymentBalance && <ExpressTradingOutOfGasBanner onClose={onClose} />
+      ) : (
+        <ExpressTradingCannotSignBanner />
+      )}
+
+      <OldSubaccountWithdraw />
+
+      {/* An active session keeps its limits visible even when express trading is unavailable. */}
+      {(Boolean(subaccountState.subaccount && getIsSubaccountActive(subaccountState.subaccount)) ||
+        (isConnected && !isExpressTradingDisabled && !isContractAccount)) && <OneClickAdvancedSettings />}
+
+      <OneClickSessions />
+
+      {isEmbeddedWallet && settings.expressOrdersEnabled && (
+        <ToggleSwitch isChecked={settings.confirmOrderSignatures} setIsChecked={settings.setConfirmOrderSignatures}>
+          <LabelWithTooltip
+            className="font-medium"
+            label={t`Confirm order signatures`}
+            tooltip={
+              <Trans>
+                Show the confirmation window when signing Express orders, including edits, cancellations and collateral
+                changes. Other signatures, such as approvals, pool deposits and One-Click activation, always ask for
+                confirmation.
+              </Trans>
+            }
+          />
+        </ToggleSwitch>
+      )}
+
+      {settings.expressOrdersEnabled && (
+        <div className="flex flex-col gap-8">
+          <div className="text-14 font-medium text-typography-secondary">
+            <Trans>Gas payment token</Trans>
+          </div>
+          <div className="text-12 text-typography-secondary">
+            {srcChainId === undefined ? (
+              <Trans>
+                Used for Express and One-Click fees only, paid from the balance the action uses. Classic transactions,
+                same-chain GMX Account transfers, and bridges pay gas in {nativeTokenSymbol} from your Wallet.
+              </Trans>
+            ) : (
+              <Trans>
+                Used for Express and One-Click fees only, paid from the balance the action uses. Bridges pay gas in{" "}
+                {srcChainNativeTokenSymbol} from your {srcChainName} wallet.
+              </Trans>
+            )}
+          </div>
+          {showWalletGasPaymentTokenSelector && (
+            <GasPaymentTokenSelector
+              balanceType={TokenBalanceType.Wallet}
+              currentTokenAddress={settings.gasPaymentTokenAddress}
+              label={<Trans>Wallet</Trans>}
+              onSelectToken={handleSelectGasPaymentToken}
+            />
+          )}
+          {showGmxAccountGasPaymentTokenSelector && (
+            <GasPaymentTokenSelector
+              balanceType={TokenBalanceType.GmxAccount}
+              currentTokenAddress={settings.gmxAccountGasPaymentTokenAddress}
+              label={<Trans>GMX Account</Trans>}
+              onSelectToken={handleSelectGmxAccountGasPaymentToken}
+            />
+          )}
+        </div>
+      )}
+    </SettingsSection>
+  );
+}
+
+function SettlementChainSection({ srcChainId }: { srcChainId: SourceChainId }) {
+  const { isConnected } = useAccount();
+  const [settlementChainId, setSettlementChainId] = useGmxAccountSettlementChainId();
+  const { emptyGmxAccounts } = useEmptyGmxAccounts([AVALANCHE]);
+  const isAvalancheEmpty = emptyGmxAccounts?.[AVALANCHE] === true;
+
+  if (isAvalancheEmpty || !isConnected) {
+    return null;
+  }
+
+  return (
+    <SettingsSection className="mt-2">
+      <div className="flex items-center justify-between">
+        <LabelWithTooltip
+          className="font-medium"
+          tooltip={t`Network for your GMX Account and positions. Balances and positions don't transfer between networks.`}
+          label={t`Settlement chain`}
+        />
+        <DropdownSelector
+          slim
+          variant="ghost"
+          value={settlementChainId}
+          onChange={setSettlementChainId}
+          options={MULTICHAIN_SOURCE_TO_SETTLEMENTS_MAPPING[srcChainId]}
+          item={({ option }) => (
+            <div className="flex items-center gap-8 text-typography-primary">
+              <img src={CHAIN_ID_TO_NETWORK_ICON[option]} alt={getChainName(option)} className="size-20" />
+              <span>{getChainName(option)}</span>
+            </div>
+          )}
+          button={
+            <div className="flex items-center gap-4 text-typography-primary">
+              <img
+                src={CHAIN_ID_TO_NETWORK_ICON[settlementChainId]}
+                alt={getChainName(settlementChainId)}
+                className="size-20"
+              />
+              <span>{getChainName(settlementChainId)}</span>
+            </div>
+          }
+        />
+      </div>
+      <SettlementChainWarningContainer />
+    </SettingsSection>
+  );
+}
+
+export function TradingSettings({
+  tradingMode,
+  handleTradingModeChange,
+  onChangeSlippage,
+  onChangeExecutionFeeBufferBps,
+  onChangeTwapNumberOfParts,
+  onBlurTwapNumberOfParts,
+  numberOfParts,
+  onClose,
+}: TradingSettingsProps) {
+  const { srcChainId, networkId } = useChainId();
+  const features = getNetworkFeatures(networkId);
+  const settings = useSettings();
+
+  return (
     <div>
       {features.express && (
-        <>
-          <SettingsSection>
-            <div className="text-14 font-medium text-typography-primary">
-              <Trans>Trading mode</Trans>
-            </div>
-            {!srcChainId && (
-              <SettingButton
-                title={<Trans>Classic</Trans>}
-                description={<Trans>On-chain signing for every transaction</Trans>}
-                info={
-                  <Trans>
-                    Sign each transaction on-chain using your own RPC, typically provided by your wallet.
-                    <br />
-                    <br />
-                    Gas payments in {nativeTokenSymbol}.
-                  </Trans>
-                }
-                icon={<HourGlassIcon className="size-28" />}
-                active={tradingMode === TradingMode.Classic}
-                onClick={() => handleTradingModeChange(TradingMode.Classic)}
-              />
-            )}
-
-            <SettingButton
-              title={<Trans>Express</Trans>}
-              description={<Trans>High execution reliability using premium RPCs</Trans>}
-              info={
-                <Trans>
-                  Sign transactions off-chain. Premium RPCs ensure reliability during network congestion.
-                  <br />
-                  <br />
-                  Fees are paid in your gas payment token from the balance the action uses.
-                </Trans>
-              }
-              icon={<ExpressIcon className="size-28" />}
-              disabled={isExpressTradingDisabled}
-              disabledTooltip={expressDisabledTooltip}
-              chip={
-                <Chip variant="outline">
-                  <Trans>Optimal</Trans>
-                </Chip>
-              }
-              active={tradingMode === TradingMode.Express}
-              onClick={() => handleTradingModeChange(TradingMode.Express)}
-            />
-
-            <SettingButton
-              title={<Trans>Express + One-Click</Trans>}
-              description={<Trans>Seamless trading with Express reliability</Trans>}
-              icon={<OneClickIcon className="size-28" />}
-              disabled={isExpressTradingDisabled || isContractAccount}
-              disabledTooltip={oneClickDisabledTooltip}
-              info={
-                <Trans>
-                  GMX executes transactions without individual signing. Trades use GMX-sponsored premium RPCs for
-                  reliability, even during network congestion.
-                  <br />
-                  <br />
-                  Fees are paid in your gas payment token from the balance the action uses.
-                </Trans>
-              }
-              chip={
-                <Chip variant="blue">
-                  <Trans>Fastest</Trans>
-                </Chip>
-              }
-              active={tradingMode === TradingMode.Express1CT}
-              onClick={() => handleTradingModeChange(TradingMode.Express1CT)}
-            />
-
-            {canSignTypedData ? (
-              isOutOfGasPaymentBalance && <ExpressTradingOutOfGasBanner onClose={onClose} />
-            ) : (
-              <ExpressTradingCannotSignBanner />
-            )}
-
-            <OldSubaccountWithdraw />
-
-            {/* An active session keeps its limits visible even when express trading is unavailable. */}
-            {(Boolean(subaccountState.subaccount && getIsSubaccountActive(subaccountState.subaccount)) ||
-              (isConnected && !isExpressTradingDisabled && !isContractAccount)) && <OneClickAdvancedSettings />}
-
-            <OneClickSessions />
-
-            {isEmbeddedWallet && settings.expressOrdersEnabled && (
-              <ToggleSwitch
-                isChecked={settings.confirmOrderSignatures}
-                setIsChecked={settings.setConfirmOrderSignatures}
-              >
-                <LabelWithTooltip
-                  className="font-medium"
-                  label={t`Confirm order signatures`}
-                  tooltip={
-                    <Trans>
-                      Show the confirmation window when signing Express orders, including edits, cancellations and
-                      collateral changes. Other signatures, such as approvals, pool deposits and One-Click activation,
-                      always ask for confirmation.
-                    </Trans>
-                  }
-                />
-              </ToggleSwitch>
-            )}
-
-            {settings.expressOrdersEnabled && (
-              <div className="flex flex-col gap-8">
-                <div className="text-14 font-medium text-typography-secondary">
-                  <Trans>Gas payment token</Trans>
-                </div>
-                <div className="text-12 text-typography-secondary">
-                  {srcChainId === undefined ? (
-                    <Trans>
-                      Used for Express and One-Click fees only, paid from the balance the action uses. Classic
-                      transactions, same-chain GMX Account transfers, and bridges pay gas in {nativeTokenSymbol} from
-                      your Wallet.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Used for Express and One-Click fees only, paid from the balance the action uses. Bridges pay gas
-                      in {srcChainNativeTokenSymbol} from your {srcChainName} wallet.
-                    </Trans>
-                  )}
-                </div>
-                {showWalletGasPaymentTokenSelector && (
-                  <GasPaymentTokenSelector
-                    balanceType={TokenBalanceType.Wallet}
-                    currentTokenAddress={settings.gasPaymentTokenAddress}
-                    label={<Trans>Wallet</Trans>}
-                    onSelectToken={handleSelectGasPaymentToken}
-                  />
-                )}
-                {showGmxAccountGasPaymentTokenSelector && (
-                  <GasPaymentTokenSelector
-                    balanceType={TokenBalanceType.GmxAccount}
-                    currentTokenAddress={settings.gmxAccountGasPaymentTokenAddress}
-                    label={<Trans>GMX Account</Trans>}
-                    onSelectToken={handleSelectGmxAccountGasPaymentToken}
-                  />
-                )}
-              </div>
-            )}
-          </SettingsSection>
-        </>
+        <ExpressTradingSection
+          tradingMode={tradingMode}
+          handleTradingModeChange={handleTradingModeChange}
+          onClose={onClose}
+        />
       )}
 
-      {srcChainId && !isAvalancheEmpty && isConnected && (
-        <SettingsSection className="mt-2">
-          <div className="flex items-center justify-between">
-            <LabelWithTooltip
-              className="font-medium"
-              tooltip={t`Network for your GMX Account and positions. Balances and positions don't transfer between networks.`}
-              label={t`Settlement chain`}
-            />
-            <DropdownSelector
-              slim
-              variant="ghost"
-              value={settlementChainId}
-              onChange={setSettlementChainId}
-              options={MULTICHAIN_SOURCE_TO_SETTLEMENTS_MAPPING[srcChainId]}
-              item={({ option }) => (
-                <div className="flex items-center gap-8 text-typography-primary">
-                  <img src={CHAIN_ID_TO_NETWORK_ICON[option]} alt={getChainName(option)} className="size-20" />
-                  <span>{getChainName(option)}</span>
-                </div>
-              )}
-              button={
-                <div className="flex items-center gap-4 text-typography-primary">
-                  <img
-                    src={CHAIN_ID_TO_NETWORK_ICON[settlementChainId]}
-                    alt={getChainName(settlementChainId)}
-                    className="size-20"
-                  />
-                  <span>{getChainName(settlementChainId)}</span>
-                </div>
-              }
-            />
-          </div>
-          <SettlementChainWarningContainer />
-        </SettingsSection>
-      )}
+      {srcChainId !== undefined && <SettlementChainSection srcChainId={srcChainId} />}
 
       <SettingsSection className="mt-2">
         <InputSetting
@@ -379,12 +410,12 @@ export function TradingSettings({
             defaultValue={30}
             value={parseFloat(String(settings.executionFeeBufferBps))}
             onChange={onChangeExecutionFeeBufferBps}
-            maxValue={1000 * 100}
+            maxValue={MAX_EXECUTION_FEE_BUFFER_BPS}
             suggestions={EMPTY_ARRAY}
           />
         )}
 
-        {chainId === ARBITRUM && srcChainId === undefined && settings.expressOrdersEnabled && (
+        {features.express && networkId === ARBITRUM && srcChainId === undefined && settings.expressOrdersEnabled && (
           <div className="flex w-full items-center justify-between">
             <LabelWithTooltip
               className="font-medium"
@@ -399,38 +430,44 @@ export function TradingSettings({
           </div>
         )}
 
-        <ToggleSwitch isChecked={settings.isAutoCancelTPSL} setIsChecked={settings.setIsAutoCancelTPSL}>
-          <LabelWithTooltip
-            tooltip={
-              <TooltipContent>
-                <TooltipText>
-                  <Trans>
-                    TP/SL orders auto-cancel when the position closes. Applies only to orders created after enabling.
-                  </Trans>
-                </TooltipText>
-                <TooltipReadMore href="https://docs.gmx.io/docs/trading/order-types/#auto-cancel-tpsl" />
-              </TooltipContent>
-            }
-            label={t`Auto-cancel TP/SL`}
+        {features.autoCancelTpsl && (
+          <ToggleSwitch isChecked={settings.isAutoCancelTPSL} setIsChecked={settings.setIsAutoCancelTPSL}>
+            <LabelWithTooltip
+              tooltip={
+                <TooltipContent>
+                  <TooltipText>
+                    <Trans>
+                      TP/SL orders auto-cancel when the position closes. Applies only to orders created after enabling.
+                    </Trans>
+                  </TooltipText>
+                  <TooltipReadMore href="https://docs.gmx.io/docs/trading/order-types/#auto-cancel-tpsl" />
+                </TooltipContent>
+              }
+              label={t`Auto-cancel TP/SL`}
+              className="font-medium"
+            />
+          </ToggleSwitch>
+        )}
+
+        {features.externalSwaps && (
+          <ToggleSwitch
+            isChecked={settings.externalSwapsEnabled}
+            setIsChecked={settings.setExternalSwapsEnabled}
             className="font-medium"
-          />
-        </ToggleSwitch>
+          >
+            <Trans>Enable external swaps</Trans>
+          </ToggleSwitch>
+        )}
 
-        <ToggleSwitch
-          isChecked={settings.externalSwapsEnabled}
-          setIsChecked={settings.setExternalSwapsEnabled}
-          className="font-medium"
-        >
-          <Trans>Enable external swaps</Trans>
-        </ToggleSwitch>
-
-        <ToggleSwitch
-          isChecked={settings.isSetAcceptablePriceImpactEnabled}
-          setIsChecked={settings.setIsSetAcceptablePriceImpactEnabled}
-          className="font-medium"
-        >
-          <Trans>Set acceptable price impact</Trans>
-        </ToggleSwitch>
+        {features.acceptablePriceImpactSetting && (
+          <ToggleSwitch
+            isChecked={settings.isSetAcceptablePriceImpactEnabled}
+            setIsChecked={settings.setIsSetAcceptablePriceImpactEnabled}
+            className="font-medium"
+          >
+            <Trans>Set acceptable price impact</Trans>
+          </ToggleSwitch>
+        )}
       </SettingsSection>
     </div>
   );

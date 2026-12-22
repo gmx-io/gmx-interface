@@ -242,46 +242,38 @@ export function useUpdateInputAmounts() {
       }
     } else if (["first", "second"].includes(focusedInput)) {
       const isLongFocused = focusedInput === "first";
-      const focusedAmount = isLongFocused ? amounts.longTokenAmount : amounts.shortTokenAmount;
+      const inputAmount = isGlv ? amounts.glvTokenAmount : amounts.marketTokenAmount;
 
-      if (focusedAmount <= 0n) {
-        if (isLongFocused) {
-          setSecondTokenInputValue("");
-        } else {
-          setFirstTokenInputValue("");
-        }
+      // Either input can hold the typed token, and writing a quote over the typed one changes what the user typed
+      const isFirstInputTyped =
+        isSameCollaterals ||
+        !isTokenMatch(firstTokenWrappedAddress, isLongFocused ? shortTokenAddress : longTokenAddress);
+      const setOtherTokenInputValue = isFirstInputTyped ? setSecondTokenInputValue : setFirstTokenInputValue;
+
+      if (inputAmount <= 0n) {
+        setOtherTokenInputValue("");
         setMarketOrGlvTokenInputValue("");
         return;
       }
 
-      setMarketOrGlvTokenInputValue(formatTokenAmount(amounts.marketTokenAmount, PLATFORM_TOKEN_DECIMALS));
+      setMarketOrGlvTokenInputValue(formatTokenAmount(inputAmount, PLATFORM_TOKEN_DECIMALS));
 
       if (!isSameCollaterals) {
-        if (isLongFocused) {
-          updateTokenInputForMatch({
-            token: secondToken,
-            tokenWrappedAddress: secondTokenWrappedAddress,
-            longTokenAddress,
-            shortTokenAddress,
-            amounts,
-            setInputValue: setSecondTokenInputValue,
-          });
-        } else {
-          updateTokenInputForMatch({
-            token: firstToken,
-            tokenWrappedAddress: firstTokenWrappedAddress,
-            longTokenAddress,
-            shortTokenAddress,
-            amounts,
-            setInputValue: setFirstTokenInputValue,
-          });
-        }
+        updateTokenInputForMatch({
+          token: isFirstInputTyped ? secondToken : firstToken,
+          tokenWrappedAddress: isFirstInputTyped ? secondTokenWrappedAddress : firstTokenWrappedAddress,
+          longTokenAddress,
+          shortTokenAddress,
+          amounts,
+          setInputValue: setOtherTokenInputValue,
+        });
       }
     }
   }, [
     amounts,
     hasMarketInfo,
     focusedInput,
+    isGlv,
     collateralSwapTokens,
     transitAmountOut,
     isSameCollaterals,

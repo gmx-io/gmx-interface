@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { ARBITRUM_SEPOLIA, AVALANCHE_FUJI } from "config/chains";
+import { ARBITRUM, ARBITRUM_SEPOLIA, AVALANCHE_FUJI } from "config/chains";
 import type { SyntheticsState } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
 import { ORDER_EDITOR_RECEIVE_MODE_FLAG } from "domain/synthetics/uiFlags/uiFlags";
 import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE } from "domain/testUtils/mockChainData";
@@ -18,10 +18,13 @@ import {
 import { FULL_POSITION_CLOSE_SIZE_DELTA_USD as FULL } from "domain/tpsl/utils";
 import { expandDecimals } from "lib/numbers";
 import { DecreasePositionSwapType, OrderType, type PositionOrderInfo } from "sdk/utils/orders/types";
+import { buildUpdateOrderPayload } from "sdk/utils/orderTransactions";
 import { convertToTokenAmount } from "sdk/utils/tokens";
 import type { TokenData } from "sdk/utils/tokens/types";
 
 import {
+  makeSelectOrderEditorOrderBatch,
+  selectOrderEditorIsWaitingForPosition,
   selectOrderEditorReceiveTokens,
   selectOrderEditorDecreasePositionSwapType,
   selectOrderEditorExecutionFee,
@@ -183,16 +186,125 @@ describe("order editor receive mode PRO-4070", () => {
     ["swap path", { mode: ToCollateral, swapPath: [SWAP_MARKET], separated: true }, false, ToCollateral, true, 0n],
     ["2.2c chain", { mode: NoSwap, chainId: AVALANCHE_FUJI, separated: false }, false, NoSwap, true, 0n],
     ["limit increase", { mode: NoSwap, type: LimitIncrease, trigger: 1800, separated: false }, false, NoSwap, true, 0n],
+    // TRD-18: a stored withdrawal was sized for its mode; only a MaxUint256 close kept whole ignores it at execution
+    [
+      "half close, stored withdrawal",
+      { mode: ToCollateral, ...HALF, withdrawal: USDC_200, separated: true },
+      false,
+      ToCollateral,
+      true,
+      0n,
+    ],
+    [
+      "full close, stored withdrawal",
+      { mode: ToCollateral, orderSize: FULL, withdrawal: USDC_1000, separated: true },
+      true,
+      NoSwap,
+      false,
+      -1n,
+    ],
+    [
+      "exact-size full close, stored withdrawal",
+      { mode: ToCollateral, withdrawal: USDC_1000, separated: true },
+      false,
+      ToCollateral,
+      true,
+      0n,
+    ],
+    [
+      "full close cut to half, stored withdrawal",
+      { mode: ToCollateral, orderSize: FULL, withdrawal: USDC_1000, size: 1000, separated: true },
+      false,
+      ToCollateral,
+      false,
+      0n,
+    ],
   ])("%s", (_, p, isShown, sentMode, isNoChange, extraSwaps) => {
     const state = makeState(p);
     const gas = (s: SyntheticsState) => selectOrderEditorExecutionFee(s)?.gasLimit ?? 0n;
 
-    expect(Boolean(selectOrderEditorReceiveTokens(state))).toBe(isShown);
+    expect(Boolean(selectOrderEditorReceiveTokens(state)?.canSwitchMode)).toBe(isShown);
     if (p.noPosition) expect(selectOrderEditorReceiveOutputs(state)).toEqual([]);
     expect(selectOrderEditorIsReceiveSeparated(state)).toBe(p.separated ?? p.mode === NoSwap);
     expect(selectOrderEditorDecreasePositionSwapType(state)).toBe(sentMode);
     expect(selectOrderEditorPositionOrderError(state)).toEqual(isNoChange ? noChange : undefined);
     expect(gas(state) - gas(makeState({ ...p, separated: undefined }))).toBe(extraSwaps * MOCK_GAS_LIMITS.singleSwap);
+  });
+
+  it.each([
+    ["absent", true],
+    [false, true],
+    [true, false],
+  ] as const)("retains EVM's full-close receive-token readiness with keeper flag %s", (keeperFlag, waiting) => {
+    const state = makeState({ mode: NoSwap, noPosition: true, orderSize: FULL, size: 0, keeperFlag });
+    expect(selectOrderEditorIsWaitingForPosition(state)).toBe(waiting);
+  });
+
+  it("allows Max alone to convert an exact-size fixed stop to full close TRD-306", () => {
+    const fixed = makeState({ chainId: ARBITRUM, mode: NoSwap, ...SL, size: 2000 });
+    const max = makeState({ chainId: ARBITRUM, mode: NoSwap, ...SL, size: 2000 });
+    max.orderEditor.closeSizeInputState = { value: { kind: "percentage", percent: 100 }, onChange: vi.fn() };
+    const getBatch = makeSelectOrderEditorOrderBatch(expandDecimals(2000, 30), true, true, undefined);
+    expect(selectOrderEditorPositionOrderError(fixed)).toEqual(noChange);
+    expect(selectOrderEditorPositionOrderError(max)).toBeUndefined();
+    expect(getBatch(fixed)?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(
+      expandDecimals(2000, 30)
+    );
+    expect(getBatch(max)?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(FULL);
+  });
+
+  it("keeps a fixed stop when the position shrinks to less than $1 above it during editing TRD-306", () => {
+    const size = expandDecimals(19995, 29);
+    const state = makeState({ chainId: ARBITRUM, mode: NoSwap, ...SL, size: 1999.5, orderSize: size });
+    expect(selectOrderEditorPositionOrderError(state)).toEqual(noChange);
+
+    const edited = { ...state, orderEditor: { ...state.orderEditor, triggerPriceInputValue: "1850" } };
+    expect(selectOrderEditorPositionOrderError(edited)).toBeUndefined();
+    const batch = makeSelectOrderEditorOrderBatch(size, true, true, undefined)(edited);
+    expect(batch?.updateOrderParams[0].triggerPrice).toBe(expandDecimals(1850, 30));
+    expect(batch?.evmTxnParams?.updateOrderParams[0].updatePayload.sizeDeltaUsd).toBe(size);
+  });
+
+  it("encodes the edited EVM trigger with the stored size, payout, time and fee top-up", () => {
+    const state = makeState({ chainId: ARBITRUM, mode: NoSwap, orderSize: FULL });
+    const order = state.globals.ordersInfo.ordersInfoData!["0xorder"];
+    Object.assign(order, {
+      receiver: MOCK_ACCOUNT,
+      cancellationReceiver: USDC_ADDRESS,
+      callbackContract: ETH_ADDRESS,
+      autoCancel: true,
+      validFromTime: 987n,
+      executionFee: 0n,
+    });
+    state.orderEditor.triggerPriceInputValue = "2500";
+    state.orderEditor.acceptablePrice = expandDecimals(2475, 30);
+    const fee = selectOrderEditorExecutionFee(state)!;
+    const expected = buildUpdateOrderPayload({
+      chainId: ARBITRUM,
+      orderKey: order.key,
+      orderType: OrderType.LimitDecrease,
+      indexTokenAddress: ETH_ADDRESS,
+      autoCancel: true,
+      validFromTime: 987n,
+      receiver: MOCK_ACCOUNT,
+      cancellationReceiver: USDC_ADDRESS,
+      callbackContract: ETH_ADDRESS,
+      sizeDeltaUsd: FULL,
+      triggerPrice: expandDecimals(2500, 30),
+      acceptablePrice: expandDecimals(2475, 30),
+      minOutputAmount: 0n,
+      decreasePositionSwapType: NoSwap,
+      executionFeeTopUp: fee.feeTokenAmount,
+      executionGasLimit: fee.gasLimit,
+    });
+    expect(makeSelectOrderEditorOrderBatch(expandDecimals(2000, 30), true, false, undefined)(state)).toBeUndefined();
+    const batch = makeSelectOrderEditorOrderBatch(expandDecimals(2000, 30), true, true, undefined)(state);
+    expect(batch?.updateOrderParams).toEqual([expected.params]);
+    expect(batch?.evmTxnParams).toEqual({
+      createOrderParams: [],
+      updateOrderParams: [expected],
+      cancelOrderParams: [],
+    });
   });
 
   it("still checks a new trigger or size against the mark for a pending take-profit", () => {

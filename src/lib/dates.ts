@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 export type DateRange = [startDate: Date | undefined, endDate: Date | undefined];
 export type SetDateRange = (dateRange: DateRange) => void;
 
-const UTC_DATE_FORMAT_OPTIONS = { in: tz("UTC") };
+export const UTC_DATE_FORMAT_OPTIONS = { in: tz("UTC") };
 
 export const SECONDS_IN_DAY = 86400;
 export const ONE_YEAR_SECONDS = SECONDS_IN_DAY * 365;

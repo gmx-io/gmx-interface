@@ -5,15 +5,23 @@ import { withRetry } from "viem";
 import { ContractsChainId } from "config/chains";
 import { getSwapDebugSettings } from "config/externalSwaps";
 import { ExpressTxnParams } from "domain/synthetics/express";
-import { buildAndSignExpressBatchOrderTxn } from "domain/synthetics/express/expressOrderUtils";
+import {
+  buildAndSignExpressBatchOrderTxn,
+  GAS_SIMULATION_TIMEOUT_MS,
+} from "domain/synthetics/express/expressOrderUtils";
 import { GlvShiftParam } from "domain/synthetics/jit/utils";
 import { isLimitOrderType, isTriggerDecreaseOrderType } from "domain/synthetics/orders";
 import { TokensData } from "domain/tokens";
+import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
 import { checkTokenPermitsBeforeSend, getWalletTxnTokenPermits } from "domain/tokens/checkTokenPermitsBeforeSend";
-import { extendError } from "lib/errors";
+import { type ErrorLike, extendError, parseError, TxErrorType } from "lib/errors";
+import { isTransactionCancelledError } from "lib/errors/transactionCancelledError";
+import { getGasPrice } from "lib/gas/gasPrice";
+import { getProvider } from "lib/rpc";
+import { sleep } from "lib/sleep";
 import { sendExpressTransaction } from "lib/transactions/sendExpressTransaction";
 import { assertNoPendingWalletBatch, type WalletCall, type WalletCallsBatch } from "lib/transactions/sendWalletCalls";
-import { sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
+import { estimateWalletTransactionGasLimit, sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
 import { TxnCallback, TxnEventBuilder } from "lib/transactions/types";
 import { BlockTimestampData } from "lib/useBlockTimestampRequest";
 import { WalletSigner } from "lib/wallets";
@@ -65,6 +73,7 @@ export async function sendBatchOrderTxn({
   tokenPermits,
   walletCallsBatch,
   batchFlow,
+  validateSubmission,
 }: {
   chainId: ContractsChainId;
   signer: WalletSigner;
@@ -78,6 +87,7 @@ export async function sendBatchOrderTxn({
   tokenPermits?: SignedTokenPermit[];
   walletCallsBatch?: WalletCallsBatch;
   batchFlow?: string;
+  validateSubmission?: (internalWalletChainId?: number) => void;
 }) {
   const encodedBatchParams = encodeJitBatchOrderMetadata(batchParams, simulationParams);
   const eventBuilder = new TxnEventBuilder<BatchOrderTxnCtx>({
@@ -123,6 +133,7 @@ export async function sendBatchOrderTxn({
       eventBuilder.ctx = { ...eventBuilder.ctx, walletTokenPermits, stalePermits: checked.stalePermits };
     }
 
+    validateSubmission?.();
     callback?.(eventBuilder.Submitted());
 
     let runSimulation: () => Promise<void> = DEFAULT_RUN_SIMULATION;
@@ -166,20 +177,21 @@ export async function sendBatchOrderTxn({
         relayerFeeAmount: expressParams.gasPaymentParams.relayerFeeAmount,
         subaccount: expressParams.subaccount,
         isGmxAccount,
+        validateBeforeSign: validateSubmission,
       });
 
+      validateSubmission?.();
       callback?.(eventBuilder.Sending());
 
       const res = withRetry(
-        () =>
-          sendExpressTransaction({
-            chainId,
-            txnData,
-          }),
+        () => {
+          validateSubmission?.();
+          return sendExpressTransaction({ chainId, txnData });
+        },
         {
           retryCount: 3,
           delay: 300,
-          shouldRetry: ({ error }) => !isPermanentRelayError(error),
+          shouldRetry: ({ error }) => !isTransactionCancelledError(error) && !isPermanentRelayError(error),
         }
       )
         .then(async (res) => {
@@ -218,6 +230,7 @@ export async function sendBatchOrderTxn({
       runSimulation,
       walletCallsBatch,
       batchFlow,
+      validateBeforeSend: validateSubmission,
       callback: (event) => {
         callback?.(eventBuilder.extend(event));
       },
@@ -227,6 +240,116 @@ export async function sendBatchOrderTxn({
 
     throw error;
   }
+}
+
+export type WalletTxnCostEstimate = { gasCost: bigint; isApproximate?: boolean } | { isInsufficientFunds: true };
+
+type WalletTxnGasLimitEstimate = { gasLimit: bigint | undefined; isInsufficientFunds: boolean };
+
+const FAILED_WALLET_TXN_GAS_LIMIT_ESTIMATE: WalletTxnGasLimitEstimate = {
+  gasLimit: undefined,
+  isInsufficientFunds: false,
+};
+
+async function estimateWalletBatchOrderGasLimit({
+  chainId,
+  account,
+  params,
+  tokenPermits,
+}: {
+  chainId: ContractsChainId;
+  account: string;
+  params: BatchOrderTxnParams;
+  tokenPermits: SignedTokenPermit[] | undefined;
+}): Promise<WalletTxnGasLimitEstimate> {
+  const walletTokenPermits = tokenPermits?.length
+    ? await getWalletTxnTokenPermits({
+        chainId,
+        tokenPermits,
+        requiredAmounts: getBatchTotalPayCollateralAmount(params),
+      }).then(
+        ({ validPermits }) => validPermits,
+        (error) => {
+          if (error instanceof TokenPermitsCheckError) {
+            throw error;
+          }
+
+          return undefined;
+        }
+      )
+    : [];
+
+  if (walletTokenPermits === undefined) {
+    return FAILED_WALLET_TXN_GAS_LIMIT_ESTIMATE;
+  }
+
+  const { callData, value } = getBatchOrderMulticallPayload({
+    chainId,
+    params,
+    tokenPermits: walletTokenPermits,
+  });
+
+  return estimateWalletTransactionGasLimit({
+    chainId,
+    from: account,
+    to: getContract(chainId, "ExchangeRouter"),
+    callData,
+    value,
+  }).then(
+    (gasLimit) => ({ gasLimit, isInsufficientFunds: false }),
+    (error) => ({
+      gasLimit: undefined,
+      isInsufficientFunds: parseError(error as ErrorLike)?.txErrorType === TxErrorType.NotEnoughFunds,
+    })
+  );
+}
+
+/**
+ * The gas a wallet (Classic) send of the batch costs on top of its value (the execution fees), estimated the way
+ * `sendWalletTransaction` does. The node refuses the gas estimate when the balance can't cover value plus gas, so that
+ * refusal is an answer, not a missing estimate
+ */
+export async function estimateWalletBatchOrderTxnCost({
+  chainId,
+  account,
+  batchParams,
+  tokenPermits,
+  approximateGasLimit,
+}: {
+  chainId: ContractsChainId;
+  account: string;
+  batchParams: BatchOrderTxnParams;
+  tokenPermits?: SignedTokenPermit[];
+  approximateGasLimit?: bigint;
+}): Promise<WalletTxnCostEstimate | undefined> {
+  const gasPricePromise = getGasPrice(getProvider(undefined, chainId), chainId).catch(() => undefined);
+  const gasLimitPromise = estimateWalletBatchOrderGasLimit({
+    chainId,
+    account,
+    params: encodeJitBatchOrderMetadata(batchParams, undefined),
+    tokenPermits,
+  });
+  const gasLimitResult = await (approximateGasLimit === undefined
+    ? gasLimitPromise
+    : Promise.race([
+        gasLimitPromise,
+        sleep(GAS_SIMULATION_TIMEOUT_MS).then(() => FAILED_WALLET_TXN_GAS_LIMIT_ESTIMATE),
+      ]));
+
+  if (gasLimitResult.isInsufficientFunds) {
+    return { isInsufficientFunds: true };
+  }
+
+  const gasPriceData = await gasPricePromise;
+  const gasLimit = gasLimitResult.gasLimit ?? approximateGasLimit;
+
+  if (gasLimit === undefined || gasPriceData === undefined) {
+    return undefined;
+  }
+
+  const gasCost = gasLimit * ("gasPrice" in gasPriceData ? gasPriceData.gasPrice : gasPriceData.maxFeePerGas);
+
+  return gasLimitResult.gasLimit === undefined ? { gasCost, isApproximate: true } : { gasCost };
 }
 
 async function checkExpressTokenPermits({

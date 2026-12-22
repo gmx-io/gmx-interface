@@ -1,4 +1,5 @@
 import { ChangeEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLatest } from "react-use";
 
 import { TRADEBOX_SIZE_DENOMINATION_KEY } from "config/localStorage";
 import { useTokensData } from "context/SyntheticsStateContext/hooks/globalsHooks";
@@ -79,6 +80,7 @@ export function TradeboxMarginFields({
         ? { sizeInputValue: "", toTokenInputValue: "" }
         : undefined
   );
+  const latestTypedSizeUsd = useLatest(typedSizeUsd);
   const previousToTokenInputValue = usePrevious(toTokenInputValue);
 
   const toToken = getByKey(tokensData, toTokenAddress);
@@ -108,14 +110,17 @@ export function TradeboxMarginFields({
 
   const keepTypedSizeUsd = useCallback(
     (next: TypedSizeUsd | undefined) => {
+      const isKept =
+        getIsSameTypedSizeUsd(typedSizeUsdRef.current, next) && getIsSameTypedSizeUsd(latestTypedSizeUsd.current, next);
       typedSizeUsdRef.current = next;
-      setTypedSizeUsd((prev) =>
-        prev?.sizeInputValue === next?.sizeInputValue && prev?.toTokenInputValue === next?.toTokenInputValue
-          ? prev
-          : next
-      );
+
+      // The size sync effect runs again after every trade box render, so a write that changes nothing would
+      // render the trade box once more and loop whenever that render isn't a no-op.
+      if (isKept) return;
+
+      setTypedSizeUsd((prev) => (getIsSameTypedSizeUsd(prev, next) ? prev : next));
     },
-    [setTypedSizeUsd]
+    [latestTypedSizeUsd, setTypedSizeUsd]
   );
 
   const marginPercentage = useMemo(
@@ -225,8 +230,12 @@ export function TradeboxMarginFields({
     (e: ChangeEvent<HTMLInputElement>) => {
       setFocusedInput("from");
       setFromTokenInputValue(e.target.value, true);
+      // Clearing linked inputs must not depend on a quote being available.
+      if (isLeverageSliderEnabled && e.target.value === "") {
+        setToTokenInputValue("", false);
+      }
     },
-    [setFocusedInput, setFromTokenInputValue]
+    [isLeverageSliderEnabled, setFocusedInput, setFromTokenInputValue, setToTokenInputValue]
   );
 
   const handleMarginPercentageChange = useCallback(
@@ -271,6 +280,9 @@ export function TradeboxMarginFields({
       markFieldInteraction();
       setFocusedInput("to");
       const nextValue = e.target.value;
+      if (isLeverageSliderEnabled && nextValue === "") {
+        setFromTokenInputValue("", false);
+      }
 
       if (sizeDisplayMode === "token") {
         setToTokenInputValue(nextValue, true);
@@ -287,9 +299,11 @@ export function TradeboxMarginFields({
     },
     [
       canConvert,
+      isLeverageSliderEnabled,
       keepTypedSizeUsd,
       markFieldInteraction,
       sizeDisplayMode,
+      setFromTokenInputValue,
       setFocusedInput,
       setToTokenInputValue,
       toTokenInputValue,
@@ -383,4 +397,8 @@ export function TradeboxMarginFields({
       />
     </div>
   );
+}
+
+function getIsSameTypedSizeUsd(a: TypedSizeUsd | undefined, b: TypedSizeUsd | undefined) {
+  return a?.sizeInputValue === b?.sizeInputValue && a?.toTokenInputValue === b?.toTokenInputValue;
 }

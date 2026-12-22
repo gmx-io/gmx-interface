@@ -447,6 +447,38 @@ describe("getSwapPathStats", () => {
     expect(result.totalFeesDeltaUsd).toBeLessThan(0n);
   });
 
+  it("gives the next market the tokens the previous one paid out, at their min price like the contract TRD-244", () => {
+    const btcMinPrice = expandDecimals(19_990, 30);
+    const spreadTokensData = {
+      ...tokensData,
+      BTC: { ...tokensData.BTC, prices: { minPrice: btcMinPrice, maxPrice: expandDecimals(20_010, 30) } },
+    };
+    const marketsInfoData = createMockMarketsInfoData(spreadTokensData, ["BTC-BTC-WETH", "BTC-BTC-USDC"], {
+      "BTC-BTC-WETH": {
+        longPoolAmount: usdToToken(100_000, spreadTokensData.BTC),
+        shortPoolAmount: usdToToken(100_000, tokensData.WETH),
+      },
+      "BTC-BTC-USDC": {
+        longPoolAmount: usdToToken(100_000, spreadTokensData.BTC),
+        shortPoolAmount: usdToToken(100_000, tokensData.USDC),
+      },
+    });
+
+    const result = getSwapPathStats({
+      marketsInfoData,
+      swapPath: ["BTC-BTC-WETH", "BTC-BTC-USDC"],
+      initialCollateralAddress: tokensData.WETH.address,
+      wrappedNativeTokenAddress: tokensData.WETH.address,
+      usdIn: 1_000n * dollar,
+      shouldUnwrapNativeToken: false,
+      shouldApplyPriceImpact: true,
+      swapPricingType: SwapPricingType.Swap,
+    });
+    const [firstStep, secondStep] = result!.swapSteps;
+
+    expect(secondStep.amountIn).toBe(firstStep.amountOut);
+  });
+
   it("returns undefined when swap path contains market unrelated to initial collateral token", () => {
     const result = getSwapPathStats({
       marketsInfoData: testMarketsInfoData,

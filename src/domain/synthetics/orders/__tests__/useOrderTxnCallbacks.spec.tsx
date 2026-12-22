@@ -1,26 +1,34 @@
 import { i18n } from "@lingui/core";
+import { I18nProvider } from "@lingui/react";
 import { cleanup, render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { zeroAddress } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PendingTransaction } from "context/PendingTxnsContext/PendingTxnsContext";
 import type { DecreasePositionAmounts } from "domain/synthetics/trade";
 import { createMockPositionInfo } from "domain/testUtils/mockPositionInfo";
 import { TokenPermitsCheckError } from "domain/tokens/checkTokenPermits";
-import { buildTpSlBatchPayloads } from "domain/tpsl/sidecar";
 import type { PendingTpSlOrderBatch } from "domain/tpsl/types";
 import { sendTokenPermitMetric } from "lib/metrics/tokenPermitMetrics";
 import { expandDecimals } from "lib/numbers";
 import { TxnEventBuilder } from "lib/transactions";
 import { OrderType } from "sdk/utils/orders/types";
+import { buildUpdateOrderPayload } from "sdk/utils/orderTransactions";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
-import type { BatchOrderTxnCtx } from "../sendBatchOrderTxn";
-import { useOrderTxnCallbacks } from "../useOrderTxnCallbacks";
+import { buildTriggerOrdersBatch } from "../positionOrderBatches";
+import type { BatchOrderTxnCtx, WalletTxnCostEstimate } from "../sendBatchOrderTxn";
+import { type CallbackUiCtx, useOrderTxnCallbacks } from "../useOrderTxnCallbacks";
 
 const state = vi.hoisted(() => ({
   batches: [] as PendingTpSlOrderBatch[],
   pendingTxns: [] as PendingTransaction[],
   srcChainId: undefined as number | undefined,
+  nativeWalletBalance: undefined as bigint | undefined,
+  classicTxnCost: undefined as WalletTxnCostEstimate | undefined,
+  callbackCtx: {} as CallbackUiCtx,
   setPendingOrder: vi.fn(),
   setPendingExpressTxn: vi.fn(),
   updatePendingExpressTxn: vi.fn(),
@@ -78,7 +86,13 @@ vi.mock("context/TokensBalancesContext/TokensBalancesContextProvider", () => ({
 vi.mock("context/SyntheticsStateContext/utils", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSelector: (selector: (s: unknown) => unknown) =>
-    selector({ globals: { ordersInfo: { ordersInfoData: {} }, tokensDataResult: {} } }),
+    selector({
+      globals: {
+        gasPrice: 1_330_000_000n,
+        ordersInfo: { ordersInfoData: {} },
+        tokensDataResult: { tokensData: { [zeroAddress]: { walletBalance: state.nativeWalletBalance } } },
+      },
+    }),
 }));
 vi.mock("lib/chains", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -86,13 +100,18 @@ vi.mock("lib/chains", async (importOriginal) => ({
 }));
 vi.mock("lib/useBlockNumber", () => ({ useBlockNumber: () => 1n }));
 vi.mock("lib/helperToast", () => ({ helperToast: { success: vi.fn(), error: state.errorToast } }));
+vi.mock("../sendBatchOrderTxn", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  estimateWalletBatchOrderTxnCost: async () => state.classicTxnCost,
+}));
 vi.mock("domain/synthetics/subaccount", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getRemainingSubaccountActions: () => 100n,
 }));
 
 const position = createMockPositionInfo({ account: "0x1111111111111111111111111111111111111111" });
-const batchParams = buildTpSlBatchPayloads({
+const batchParams = buildTriggerOrdersBatch({
+  position,
   chainId: 42161,
   account: position.account,
   marketAddress: position.marketAddress,
@@ -118,11 +137,11 @@ const batchParams = buildTpSlBatchPayloads({
     executionGasLimit: 1n,
   })),
   userReferralCode: undefined,
-});
+}).orderBatch.evmTxnParams!;
 
 let callback: ReturnType<ReturnType<typeof useOrderTxnCallbacks>["makeOrderTxnCallback"]>;
 function Harness() {
-  callback = useOrderTxnCallbacks().makeOrderTxnCallback({ actionName: "Add TP/SL" });
+  callback = useOrderTxnCallbacks().makeOrderTxnCallback({ actionName: "Add TP/SL", ...state.callbackCtx });
   return null;
 }
 
@@ -139,7 +158,12 @@ function events(mode: "wallet" | "express" | "one-click" | "gmx-account", tokenP
         ? undefined
         : ({
             isGmxAccount: mode === "gmx-account",
-            gasPaymentParams: { gasPaymentTokenAddress: position.collateralTokenAddress, gasPaymentTokenAmount: 1n },
+            gasPaymentParams: {
+              gasPaymentTokenAddress: position.collateralTokenAddress,
+              gasPaymentTokenAmount: 1n,
+              totalRelayerFeeTokenAmount: 1n,
+            },
+            classicExecutionFeeAmount: 2n,
             gasLimit: 1n,
             relayParamsPayload: { tokenPermits, externalCalls: { externalCallDataList: [] } },
             subaccount: mode === "one-click" ? { signedApproval: {} } : undefined,
@@ -153,6 +177,9 @@ beforeEach(() => {
   state.batches = [];
   state.pendingTxns = [];
   state.isPermitSignatureErrorOnSimulation = false;
+  state.nativeWalletBalance = undefined;
+  state.classicTxnCost = undefined;
+  state.callbackCtx = {};
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -203,6 +230,80 @@ it.each(["wallet", "express"] as const)("clears only the rejected %s batch and p
   } else {
     expect(state.updatePendingExpressTxn).not.toHaveBeenCalled();
   }
+});
+
+it.each([
+  {
+    name: "ETH can't pay the Classic execution fee",
+    nativeWalletBalance: 1n,
+    classicTxnCost: undefined,
+    canFallBackToClassic: undefined,
+    expected: true,
+  },
+  {
+    name: "ETH pays the Classic execution fee but not its gas",
+    nativeWalletBalance: 2n,
+    classicTxnCost: { gasCost: 1n },
+    canFallBackToClassic: undefined,
+    expected: true,
+  },
+  {
+    name: "ETH pays the Classic execution fee and gas",
+    nativeWalletBalance: 3n,
+    classicTxnCost: { gasCost: 1n },
+    canFallBackToClassic: undefined,
+    expected: false,
+  },
+  {
+    name: "the order can't go Classic",
+    nativeWalletBalance: 1n,
+    classicTxnCost: undefined,
+    canFallBackToClassic: false,
+    expected: false,
+  },
+])("lets the failure toast of an Express send suggest ETH only when $name TRD-323", async ({ expected, ...p }) => {
+  state.nativeWalletBalance = p.nativeWalletBalance;
+  state.classicTxnCost = p.classicTxnCost;
+  state.callbackCtx = { canFallBackToClassic: p.canFallBackToClassic };
+  const builder = events("express");
+  callback(builder.Sending());
+  callback(builder.Error(new Error("execution reverted: ERC20: transfer amount exceeds balance")));
+
+  await expect(state.setPendingExpressTxn.mock.calls[0][0].getShouldSuggestNativeToken()).resolves.toBe(expected);
+  await vi.waitFor(() => expect(state.errorToast).toHaveBeenCalled());
+  const toastText = render(
+    <I18nProvider i18n={i18n}>
+      <MemoryRouter>{state.errorToast.mock.calls[0][0] as ReactNode}</MemoryRouter>
+    </I18nProvider>
+  ).container.textContent;
+  expect(toastText).toContain(
+    expected ? "Not enough USDC or ETH in your wallet to pay the network fee" : "Insufficient USDC in your Wallet"
+  );
+});
+
+it.each([1, 2])("carries the UI gas quote into the pending transaction for %i Classic edits TRD-334", (count) => {
+  const builder = events("wallet");
+  const gasLimit = 4_123_486n;
+  const updates = [OrderType.LimitDecrease, OrderType.StopLossDecrease].slice(0, count).map((orderType) =>
+    buildUpdateOrderPayload({
+      chainId: 42161,
+      orderType,
+      orderKey: String(orderType),
+      indexTokenAddress: position.indexToken.address,
+      sizeDeltaUsd: position.sizeInUsd,
+      triggerPrice: expandDecimals(2000, 30),
+      acceptablePrice: 0n,
+      minOutputAmount: 0n,
+      autoCancel: true,
+      validFromTime: 0n,
+      decreasePositionSwapType: 0,
+      executionFeeTopUp: 0n,
+      executionGasLimit: gasLimit,
+    })
+  );
+  builder.ctx.batchParams = { createOrderParams: [], updateOrderParams: updates, cancelOrderParams: [] };
+  callback(builder.Sent({ type: "wallet", transactionHash: "edit" }));
+  expect(state.pendingTxns[0].editGasEstimate).toEqual({ gasPrice: 1_330_000_000n, gasLimit });
 });
 
 it("removes a wallet batch when receipt polling reports an on-chain failure", () => {

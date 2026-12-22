@@ -123,7 +123,7 @@ export async function createSourceChainDepositTxn({
         : undefined,
     callData: encodeFunctionData({
       abi: abis.IStargate,
-      functionName: "sendToken",
+      functionName: "send",
       args: [sendParams, quoteFromNativeFee(ensuredFees.txnEstimatedNativeFee), params.addresses.receiver],
     }),
     value,

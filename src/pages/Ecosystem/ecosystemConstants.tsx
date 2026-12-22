@@ -2,6 +2,7 @@ import { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/macro";
 
 import { ARBITRUM, AVALANCHE, ContractsChainId } from "config/chains";
+import { GMX_TELEGRAM_URL } from "config/links";
 
 type EcosystemGmxPage = {
   title: MessageDescriptor;
@@ -54,6 +55,27 @@ export const gmxPages: EcosystemGmxPage[] = [
     about: msg`GMX newsletter and long-form updates`,
     chainIds: [ARBITRUM, AVALANCHE],
   },
+  {
+    title: msg`GMX Main Telegram Group`,
+    link: GMX_TELEGRAM_URL,
+    linkLabel: "t.me",
+    about: msg`General GMX discussion`,
+    chainIds: [],
+  },
+  {
+    title: msg`GMX Unofficial Trading Chat`,
+    link: "https://t.me/+8jPrF-Vq5yY4YjZl",
+    linkLabel: "t.me",
+    about: msg`Community discussion about trading`,
+    chainIds: [],
+  },
+  {
+    title: msg`GMX Chinese Community Group`,
+    link: "https://t.me/+J6eUJtabL3ZkZTI1",
+    linkLabel: "t.me",
+    about: msg`GMX discussion in Chinese`,
+    chainIds: [],
+  },
 ];
 
 type EcosystemCommunityProject = {
@@ -95,15 +117,6 @@ export const communityProjects: EcosystemCommunityProject[] = [
     chainIds: [ARBITRUM, AVALANCHE],
   },
   {
-    title: msg`Copin`,
-    link: "https://app.copin.io",
-    linkLabel: "copin.io",
-    about: msg`Explore, analyze, and copy on-chain traders`,
-    creatorLabel: "@0xanol",
-    creatorLink: "https://x.com/0xanol",
-    chainIds: [ARBITRUM],
-  },
-  {
     title: msg`GMX V2 Telegram & Discord analytics`,
     link: "https://t.me/gmx_v2_bot",
     linkLabel: "t.me",
@@ -136,20 +149,11 @@ export const dashboardProjects: EcosystemDashboardProject[] = [
   },
   {
     title: msg`TokenTerminal`,
-    link: "https://tokenterminal.com/terminal/projects/gmx",
+    link: "https://tokenterminal.com/explorer/projects/gmx",
     linkLabel: "tokenterminal.com",
     about: msg`GMX fundamentals`,
     creatorLabel: "@tokenterminal",
     creatorLink: "https://x.com/tokenterminal",
-    chainIds: [ARBITRUM, AVALANCHE],
-  },
-  {
-    title: msg`Saulius GMX analytics`,
-    link: "https://dune.com/saulius/gmx-analytics",
-    linkLabel: "dune.com",
-    about: msg`Protocol analytics`,
-    creatorLabel: "@sliux",
-    creatorLink: "https://x.com/sliux",
     chainIds: [ARBITRUM, AVALANCHE],
   },
 ];
@@ -180,30 +184,6 @@ export const integrations: EcosystemGmxPage[] = [
     chainIds: [ARBITRUM],
   },
   {
-    title: msg`Yield Yak optimizer`,
-    link: "https://yieldyak.com/",
-    linkLabel: "yieldyak.com",
-    about: msg`Yield optimizer on Avalanche`,
-
-    chainIds: [AVALANCHE],
-  },
-  {
-    title: msg`Stabilize Protocol`,
-    link: "https://www.stabilize.finance/",
-    linkLabel: "stabilize.finance",
-    about: msg`Yield vaults`,
-
-    chainIds: [ARBITRUM],
-  },
-  {
-    title: msg`DODO`,
-    link: "https://dodoex.io/",
-    linkLabel: "dodoex.io",
-    about: msg`Decentralized trading protocol`,
-
-    chainIds: [ARBITRUM, AVALANCHE],
-  },
-  {
     title: msg`KyberSwap`,
     link: "https://kyberswap.com/",
     linkLabel: "kyberswap.com",
@@ -212,51 +192,28 @@ export const integrations: EcosystemGmxPage[] = [
     chainIds: [ARBITRUM, AVALANCHE],
   },
   {
-    title: msg`ParaSwap`,
-    link: "https://www.paraswap.io/",
-    linkLabel: "paraswap.io",
+    title: msg`Velora`,
+    link: "https://www.velora.xyz/",
+    linkLabel: "velora.xyz",
     about: msg`DEX aggregator`,
 
     chainIds: [ARBITRUM, AVALANCHE],
   },
   {
     title: msg`1inch`,
-    link: "https://1inch.io/",
-    linkLabel: "1inch.io",
+    link: "https://1inch.com/",
+    linkLabel: "1inch.com",
     about: msg`DEX aggregator`,
-
-    chainIds: [ARBITRUM, AVALANCHE],
-  },
-  {
-    title: msg`Yield Yak Swap`,
-    link: "https://yieldyak.com/swap",
-    linkLabel: "yieldyak.com",
-    about: msg`DEX aggregator`,
-
-    chainIds: [AVALANCHE],
-  },
-  {
-    title: msg`Beefy`,
-    link: "https://app.beefy.com/",
-    linkLabel: "beefy.com",
-    about: msg`GLP and GMX autocompounding vaults`,
 
     chainIds: [ARBITRUM, AVALANCHE],
   },
   {
     title: msg`Dolomite`,
-    link: "https://app.dolomite.io/balances",
+    link: "https://app.dolomite.io/discover",
     linkLabel: "dolomite.io",
     about: msg`Decentralized money market`,
 
     chainIds: [ARBITRUM],
-  },
-  {
-    title: msg`Symbiosis`,
-    link: "https://app.symbiosis.finance/",
-    linkLabel: "symbiosis.finance",
-    about: msg`DEX aggregator`,
-    chainIds: [ARBITRUM, AVALANCHE],
   },
   {
     title: msg`0x`,
@@ -266,74 +223,11 @@ export const integrations: EcosystemGmxPage[] = [
     chainIds: [ARBITRUM, AVALANCHE],
   },
   {
-    title: msg`Harmonix`,
-    link: "https://harmonix.fi/",
-    linkLabel: "harmonix.fi",
-    about: msg`Yield optimizations`,
-    chainIds: [ARBITRUM, AVALANCHE],
-  },
-  {
-    title: msg`Perpie`,
-    link: "https://www.perpie.io/",
-    linkLabel: "perpie.io",
-    about: msg`Telegram bot`,
-    chainIds: [ARBITRUM],
-  },
-  {
-    title: msg`RabbitHole`,
-    link: "https://rabbithole.gg/",
-    linkLabel: "rabbithole.gg",
-    about: msg`Onchain quests and rewards`,
-    chainIds: [ARBITRUM],
-  },
-  {
-    title: msg`Vaultka`,
-    link: "https://www.vaultka.com/",
-    linkLabel: "vaultka.com",
-    about: msg`Yield vaults`,
-    chainIds: [ARBITRUM],
-  },
-  {
     title: msg`Tradao`,
     link: "https://www.tradao.xyz/#/",
     linkLabel: "tradao.xyz",
     about: msg`Derivatives portfolio tracker`,
     chainIds: [ARBITRUM, AVALANCHE],
-  },
-  {
-    title: msg`DeltaPrime`,
-    link: "https://deltaprime.io/",
-    linkLabel: "deltaprime.io",
-    about: msg`DeFi margin protocol`,
-    chainIds: [ARBITRUM, AVALANCHE],
-  },
-  {
-    title: msg`D2.Finance`,
-    link: "https://d2.finance/",
-    linkLabel: "d2.finance",
-    about: msg`Option-based vaults`,
-    chainIds: [ARBITRUM],
-  },
-  {
-    title: msg`Umami DAO`,
-    link: "https://umami.finance/",
-    linkLabel: "umami.finance",
-    about: msg`Yield vaults`,
-    chainIds: [ARBITRUM],
-  },
-  {
-    title: msg`BonsaiDAO`,
-    link: "https://www.bonsaidao.xyz/",
-    linkLabel: "bonsaidao.xyz",
-    about: msg`Decentralized yield products`,
-    chainIds: [ARBITRUM],
-  },
-  {
-    title: msg`Pear Protocol`,
-    link: "https://www.pear.garden/",
-    linkLabel: "pear.garden",
-    about: msg`Pairs trading`,
-    chainIds: [ARBITRUM],
   },
   {
     title: msg`Solv Finance`,
@@ -351,15 +245,15 @@ export const integrations: EcosystemGmxPage[] = [
   },
   {
     title: msg`Venus`,
-    link: "https://app.venus.io/#/?chainId=42161",
+    link: "https://venus.io/",
     linkLabel: "venus.io",
     about: msg`Lending and borrowing`,
     chainIds: [ARBITRUM],
   },
   {
     title: msg`Toros`,
-    link: "https://x.com/torosfinance/",
-    linkLabel: "x.com",
+    link: "https://toros.finance/",
+    linkLabel: "toros.finance",
     about: msg`Leveraged tokens with protection`,
     chainIds: [ARBITRUM],
   },
@@ -368,6 +262,41 @@ export const integrations: EcosystemGmxPage[] = [
     link: "https://www.elfa.ai/",
     linkLabel: "elfa.ai",
     about: msg`AI trading assistant`,
+    chainIds: [ARBITRUM],
+  },
+  {
+    title: msg`Verus`,
+    link: "https://www.verusapp.io/",
+    linkLabel: "verusapp.io",
+    about: msg`Perps aggregator`,
+    chainIds: [ARBITRUM],
+  },
+  {
+    title: msg`Blockhive`,
+    link: "https://www.blockhivetechnologies.com/",
+    linkLabel: "blockhivetechnologies.com",
+    about: msg`Bitcoin market intelligence`,
+    chainIds: [],
+  },
+  {
+    title: msg`Foxify`,
+    link: "https://www.foxify.trade/",
+    linkLabel: "foxify.trade",
+    about: msg`Funded trading`,
+    chainIds: [],
+  },
+  {
+    title: msg`Denaria`,
+    link: "https://denaria.finance/",
+    linkLabel: "denaria.finance",
+    about: msg`Mobile perps trading`,
+    chainIds: [ARBITRUM],
+  },
+  {
+    title: msg`Doji`,
+    link: "https://app.dojifunded.com/",
+    linkLabel: "dojifunded.com",
+    about: msg`Funded trading`,
     chainIds: [ARBITRUM],
   },
 ];

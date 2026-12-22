@@ -50,16 +50,22 @@ export function getWithdrawableUnstakeAmount({
   return bigMath.max(bigMath.min(executableAmount, stakedTokenAmount, unreservedAmount), 0n);
 }
 
+// RewardRouterV3 counts the GMX and Legacy vault reserves even while their sbfGMX is in the wallet,
+// so the wallet balance alone can show no reserve
 export function getReservedForVestingAmount({
   stakedAmount,
   sbfGmxBalance,
+  vaultPairAmount,
 }: {
   stakedAmount: bigint;
   sbfGmxBalance: bigint | undefined;
+  vaultPairAmount: bigint;
 }) {
   if (sbfGmxBalance === undefined) {
     return 0n;
   }
 
-  return stakedAmount > sbfGmxBalance ? stakedAmount - sbfGmxBalance : 0n;
+  const walletReservedAmount = stakedAmount > sbfGmxBalance ? stakedAmount - sbfGmxBalance : 0n;
+
+  return bigMath.min(bigMath.max(walletReservedAmount, vaultPairAmount), stakedAmount);
 }

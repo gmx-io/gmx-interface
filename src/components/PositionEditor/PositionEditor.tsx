@@ -69,17 +69,13 @@ import {
   getShouldDefaultToUsdc,
 } from "domain/synthetics/usdgPools/usdcConversion";
 import { DEFAULT_MAX_ACTIONS_STATE, MaxActionsState, useMaxAvailableAmount } from "domain/tokens/useMaxAvailableAmount";
+import { getWrappedTokenAddress } from "domain/tokens/utils";
 import { useChainId } from "lib/chains";
 import { useLocalizedMap } from "lib/i18n";
 import { formatAmountFree, formatBalanceAmount, formatTokenAmountWithUsdParts } from "lib/numbers";
 import { getByKey } from "lib/objects";
 import { usePrevious } from "lib/usePrevious";
-import {
-  convertTokenAddress,
-  getTokenVisualMultiplier,
-  getWrappedToken,
-  NATIVE_TOKEN_ADDRESS,
-} from "sdk/configs/tokens";
+import { getNativeToken, getTokenVisualMultiplier, getWrappedToken, NATIVE_TOKEN_ADDRESS } from "sdk/configs/tokens";
 import { getMaxNegativeImpactBps } from "sdk/utils/fees/priceImpact";
 
 import { useActiveForm } from "components/ActiveFormScope/ActiveFormScope";
@@ -87,7 +83,7 @@ import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
 import Button from "components/Button/Button";
 import { EmbeddedActionButton } from "components/Button/EmbeddedActionButton";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
-import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
+import { MarketClosedBanner, MarketClosedPositionBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import { MaxActions } from "components/MaxActions/MaxActions";
 import Modal from "components/Modal/Modal";
 import NumberInput from "components/NumberInput/NumberInput";
@@ -126,6 +122,7 @@ export function PositionEditor() {
   const tokensData = useTokensData();
   const nativeToken = getByKey(tokensData, NATIVE_TOKEN_ADDRESS);
   const position = usePositionEditorPosition();
+  const isGmsol = position?.marketInfo?.tradeMath === "gmsol";
   const fundingPayout = useMemo(
     () =>
       position?.marketInfo?.tradeMath === "gmsol"
@@ -149,6 +146,7 @@ export function PositionEditor() {
   const [operation, setOperation] = usePositionEditorOperation();
   const canDeposit = features.collateralDeposit;
   const canWithdraw = features.collateralWithdrawal;
+  const canDepositAtPrice = features.collateralDepositAtPrice;
 
   useEffect(() => {
     if (position && !canDeposit && !canWithdraw) {
@@ -173,6 +171,41 @@ export function PositionEditor() {
   const replacingOrder = usePositionEditorReplacingOrder();
   const isAtPriceDeposit = isDeposit && depositMode === "atPrice";
   const isMarketClosed = useSelector(selectPositionEditorIsMarketClosed);
+
+  useEffect(
+    // a closed market takes only "At price" deposits, so the window opens there; "Now" stays one tap away
+    function openAtPriceWhileMarketClosed() {
+      if (!isVisible || editingPositionKey === prevEditingPositionKey || !isMarketClosed || !canDepositAtPrice) {
+        return;
+      }
+
+      if (canDeposit && operation !== Operation.Deposit) {
+        setOperation(Operation.Deposit);
+      }
+
+      if (depositMode === "now") {
+        setDepositMode("atPrice");
+      }
+    },
+    [
+      canDeposit,
+      canDepositAtPrice,
+      depositMode,
+      editingPositionKey,
+      isMarketClosed,
+      isVisible,
+      operation,
+      prevEditingPositionKey,
+      setDepositMode,
+      setOperation,
+    ]
+  );
+
+  useEffect(() => {
+    if (depositMode === "atPrice" && !canDepositAtPrice) {
+      setDepositMode("now");
+    }
+  }, [canDepositAtPrice, depositMode, setDepositMode]);
 
   const [selectedCollateralAddress, setSelectedCollateralAddress] = usePositionEditorSelectedCollateralAddress();
   const [isCollateralTokenFromGmxAccount, setIsCollateralTokenFromGmxAccount] =
@@ -207,19 +240,20 @@ export function PositionEditor() {
   const setTradeboxIsFromTokenGmxAccount = useSelector(selectTradeboxSetIsFromTokenGmxAccount);
   const history = useHistory();
 
-  // a selected conversion token isn't the position collateral, so collateral options are keyed off the position
+  // The chosen payment or payout (native SOL or a conversion token) can differ from the position collateral.
   const collateralOptionsAddress =
-    depositConversionTokenAddress !== undefined ? position?.collateralTokenAddress : selectedCollateralAddress;
+    isGmsol || depositConversionTokenAddress !== undefined
+      ? position?.collateralTokenAddress
+      : selectedCollateralAddress;
+  const collateralMint =
+    collateralOptionsAddress === NATIVE_TOKEN_ADDRESS
+      ? (nativeToken ?? getNativeToken(networkId))?.wrappedAddress ?? collateralOptionsAddress
+      : collateralOptionsAddress;
 
-  const filteredTokensData = useMemo(() => {
-    return pickBy(
-      tokensData,
-      (token) =>
-        token.address === collateralOptionsAddress ||
-        token.wrappedAddress === collateralOptionsAddress ||
-        convertTokenAddress(chainId, token.address, "native") === collateralOptionsAddress
-    );
-  }, [chainId, collateralOptionsAddress, tokensData]);
+  const filteredTokensData = useMemo(
+    () => pickBy(tokensData, (token) => getWrappedTokenAddress(token) === collateralMint),
+    [collateralMint, tokensData]
+  );
 
   const options = useMemo(
     () => getCollateralOptions(Object.values(filteredTokensData), srcChainId, features.gmxAccount),
@@ -240,6 +274,10 @@ export function PositionEditor() {
       return true;
     }
 
+    if (isGmsol) {
+      return options.length > 1;
+    }
+
     if (srcChainId === undefined) {
       if (selectedCollateralAddress === getWrappedToken(chainId)?.address) {
         return true;
@@ -249,7 +287,7 @@ export function PositionEditor() {
     }
 
     return false;
-  }, [chainId, depositConversionTokenAddress, selectedCollateralAddress, srcChainId]);
+  }, [chainId, depositConversionTokenAddress, isGmsol, options.length, selectedCollateralAddress, srcChainId]);
 
   const onClose = useCallback(() => {
     setEditingPositionKey(undefined);
@@ -276,6 +314,7 @@ export function PositionEditor() {
 
   const { formId, isActiveForm } = useActiveForm();
   const submitButtonState = usePositionEditorButtonState(operation, isActiveForm);
+  const { nativeDepositReserve } = submitButtonState;
   const gasPaymentToken = submitButtonState.expressParams?.gasPaymentParams.gasPaymentToken;
 
   const settlementChainGasPaymentToken = useSelector(selectSettlementChainGasPaymentToken);
@@ -286,14 +325,18 @@ export function PositionEditor() {
       ? settlementChainGasPaymentToken
       : undefined;
 
-  const expressEnabledForMax = expressOrdersEnabled && !collateralToken?.isNative;
+  const expressEnabledForMax = !isGmsol && expressOrdersEnabled && !collateralToken?.isNative;
   const expressGasPaymentParams = submitButtonState.expressParams?.gasPaymentParams;
   const gasPaymentTokenForMax = expressEnabledForMax
     ? expressGasPaymentParams?.gasPaymentToken ?? reserveTokenForMax
     : nativeToken;
   const gasPaymentTokenAmountForMax = expressEnabledForMax
     ? expressGasPaymentParams?.gasPaymentTokenAmount
-    : executionFee?.feeTokenAmount;
+    : nativeDepositReserve
+      ? nativeDepositReserve.isUnavailable
+        ? undefined
+        : nativeDepositReserve.amount
+      : executionFee?.feeTokenAmount;
   const fallbackGasPaymentTokenAmountForMax =
     expressEnabledForMax && executionFee && gasPaymentTokenForMax
       ? convertToTokenAmount(executionFee.feeUsd, gasPaymentTokenForMax.decimals, gasPaymentTokenForMax.prices.minPrice)
@@ -311,7 +354,9 @@ export function PositionEditor() {
     feeToken: isDeposit ? gasPaymentTokenForMax : undefined,
     feeTokenAmount: isDeposit ? gasPaymentTokenAmountForMax : undefined,
     fallbackFeeTokenAmount: isDeposit ? fallbackGasPaymentTokenAmountForMax : undefined,
-    reserveToken: isDeposit ? reserveTokenForMax : undefined,
+    reserveToken: isDeposit && !isGmsol ? reserveTokenForMax : undefined,
+    isFeeUpperBound: nativeDepositReserve !== undefined,
+    isFeeEstimationFailed: nativeDepositReserve?.isUnavailable,
     isGmxAccount: isCollateralTokenFromGmxAccount,
   });
 
@@ -468,18 +513,18 @@ export function PositionEditor() {
     collateralDeltaAmount > 0n &&
     (!isAtPriceDeposit || triggerPrice !== undefined);
 
-  const latestOnSubmit = useLatest(submitButtonState.onSubmit);
+  const latestButtonState = useLatest(submitButtonState);
 
   useKey(
     "Enter",
-    () => {
-      if (isVisible && !submitButtonState.disabled) {
-        submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-        latestOnSubmit.current();
-      }
+    (event) => {
+      if (!isVisible || event.defaultPrevented || event.repeat || latestButtonState.current.disabled) return;
+      event.preventDefault();
+      submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      latestButtonState.current.onSubmit();
     },
     {},
-    [isVisible, submitButtonState.disabled, latestOnSubmit]
+    [isVisible, latestButtonState]
   );
 
   useEffect(
@@ -672,7 +717,7 @@ export function PositionEditor() {
               className="PositionEditor-tabs"
               qa="operation-tabs"
             />
-            {isDeposit && (
+            {isDeposit && canDepositAtPrice && (
               <Tabs
                 onChange={setDepositMode}
                 selectedValue={depositMode}
@@ -785,7 +830,7 @@ export function PositionEditor() {
                 <div data-token-selector>
                   {hasMultipleTokens ? (
                     <PositionEditorCollateralSelector
-                      chainId={chainId}
+                      networkId={networkId}
                       selectedTokenSymbol={collateralToken?.symbol}
                       isCollateralTokenFromGmxAccount={isCollateralTokenFromGmxAccount}
                       options={options}
@@ -865,6 +910,12 @@ export function PositionEditor() {
               />
 
               {isMarketClosed && isAtPriceDeposit && <MarketClosedBanner state="limitWaits" />}
+              {isMarketClosed && !isAtPriceDeposit && (
+                <MarketClosedPositionBanner
+                  action={isDeposit ? "depositNow" : "withdraw"}
+                  onAction={isDeposit ? () => setDepositMode("atPrice") : undefined}
+                />
+              )}
 
               {isConversionTooLarge ? (
                 <>

@@ -62,9 +62,9 @@ export function FaqSection() {
               <p>
                 Yes, we encourage you to build on top of GMX or integrate it into your DeFi app. GMX is fully composable
                 and already integrated with hundreds of protocols across the ecosystem, including notable names like
-                Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, Compound, and Beefy. You can
-                interact directly with GMX smart contracts or use available APIs and SDKs to plug into trading,
-                liquidity, or data flows. Check out the{" "}
+                Pendle, Dolomite, Radiant, Silo Finance, Venus Protocol, Abracadabra, and Compound. You can interact
+                directly with GMX smart contracts or use available APIs and SDKs to plug into trading, liquidity, or
+                data flows. Check out the{" "}
                 <a href="https://docs.gmx.io/docs/api/overview/" className="cursor-pointer text-blue-400">
                   GMX Developer Docs
                 </a>{" "}

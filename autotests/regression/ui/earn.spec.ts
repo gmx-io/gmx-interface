@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 
 import { getTokenBySymbol } from "../../../sdk/src/configs/tokens";
 import { test } from "../fixtures/browser";
+import { selectNetwork } from "../fixtures/network";
 
 test("13.01 13.13 Discover cards open the GMX buy modal with this chain's GMX venues and the GM/GLV pool list", async ({
   page,
@@ -14,7 +15,6 @@ test("13.01 13.13 Discover cards open the GMX buy modal with this chain's GMX ve
   await page.getByRole("button", { name: "Buy GMX", exact: true }).click();
   await expect(page.getByText("Buy on other platforms", { exact: true })).toBeVisible();
   const gmx = getTokenBySymbol(chainId, "GMX").address;
-  const network = chainId === 42161 ? "arbitrum" : "avalanche";
   for (const [venue, href] of [
     [
       "Uniswap",
@@ -26,12 +26,12 @@ test("13.01 13.13 Discover cards open the GMX buy modal with this chain's GMX ve
     ["Matcha", `https://www.matcha.xyz/markets/${chainId}/${gmx}`],
     ["Binance", "https://www.binance.com/en/trade/GMX_USDT"],
     ["Bybit", "https://www.bybit.com/en-US/trade/spot/GMX/USDT"],
-    ["Banxa", `https://gmx.banxa.com/?coinType=GMX&fiatType=USD&fiatAmount=500&blockchain=${network}`],
   ]) {
     const link = page.getByRole("link", { name: venue, exact: true });
     await expect(link).toHaveAttribute("href", href);
     await expect(link).toHaveAttribute("target", "_blank");
   }
+  await expect(page.getByRole("link", { name: "Banxa", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Buy GMX on GMX swap", exact: true }).click();
   await expect(page).toHaveURL(/\/trade\/swap/);
   await expect(page.getByTestId("receive-selector")).toContainText("GMX");
@@ -47,11 +47,15 @@ test("13.01 13.13 Discover cards open the GMX buy modal with this chain's GMX ve
   }
 });
 
-test("13.07 opportunity category shows exactly the cards tagged with it and survives reload", async ({ page }) => {
+test("13.07 opportunity category shows exactly the cards tagged with it and survives reload", async ({
+  page,
+  chainId,
+}) => {
   await page.goto("/earn/additional_opportunities/all");
+  if (chainId !== 42161) await selectNetwork(page, "Arbitrum");
   const names = page.getByRole("heading", { level: 3 });
   await expect(names.first()).toBeVisible();
-  const category = "Lending and borrowing";
+  const category = "Looping";
   // Each card's header row lists its category badges.
   const tagged = await names.evaluateAll(
     (headings, label) =>
@@ -66,9 +70,9 @@ test("13.07 opportunity category shows exactly the cards tagged with it and surv
   expect(tagged.length).toBeGreaterThan(0);
   expect(tagged.length).toBeLessThan(await names.count());
   await page.getByRole("button", { name: category, exact: true }).click();
-  await expect(page).toHaveURL(/additional_opportunities\/lending-and-borrowing$/);
+  await expect(page).toHaveURL(/additional_opportunities\/looping$/);
   await expect(names).toHaveText(tagged);
   await page.reload();
-  await expect(page).toHaveURL(/additional_opportunities\/lending-and-borrowing$/);
+  await expect(page).toHaveURL(/additional_opportunities\/looping$/);
   await expect(names).toHaveText(tagged);
 });

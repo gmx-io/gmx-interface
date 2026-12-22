@@ -9,6 +9,8 @@ import { createMockMarketInfo, MOCK_MARKET_ADDRESS } from "domain/testUtils/mock
 import { ETH_TOKEN, USDC_TOKEN } from "domain/testUtils/mockTokens";
 import { expandDecimals } from "lib/numbers";
 import { mockMarketsInfoData, mockTokensData } from "sdk/test/mock";
+import { DecreasePositionSwapType, type OrderInfo, type TwapOrderInfo } from "sdk/utils/orders/types";
+import { buildTwapOrdersPayloads, type DecreasePositionOrderParams } from "sdk/utils/orderTransactions";
 import { createFindSwapPath } from "sdk/utils/swap/swapPath";
 import { convertToTokenAmount, convertToUsd } from "sdk/utils/tokens";
 import {
@@ -28,6 +30,9 @@ import {
   getOrderIncreaseNextPositionValues,
   getOrderIncreaseProjection,
   getOrderIncreaseResultingPositionMarginState,
+  getTwapCloseAutoCancelSlots,
+  getTwapClosePartsWithoutAutoCancel,
+  withTwapCloseAutoCancel,
 } from "../utils";
 
 type RemediationActionElement = ReactElement<{ positionKey?: string; orderKey?: string }>;
@@ -77,6 +82,7 @@ const baseParams = {
   marketsInfoData,
   positionsInfoData: {},
   isSetAcceptablePriceImpactEnabled: false,
+  proDiscountFactor: undefined,
 };
 
 const nextValues = (nextLiqPrice: bigint) => ({ nextLiqPrice }) as NextPositionValues;
@@ -185,6 +191,114 @@ describe("getOrderErrors — resulting position liquidatable at trigger price", 
 
     const action = getAction(result.errors.find((error) => error.key === "resultingLiquidatable"));
     expect(action.props.positionKey).toBe(positionKey);
+  });
+});
+
+describe("getOrderErrors — TP acceptable price", () => {
+  const ACCOUNT = "0x2222222222222222222222222222222222222222";
+  const usd = (value: number) => expandDecimals(value, 30);
+
+  // an ETH market balanced in USD, so the close impact is the same at any price. The contract moves a TP's execution
+  // price by impact / size at the position's entry price; for a whole $100k close that is impact / tokens:
+  // - long opened at $1,000 (100 ETH), TP $2,500, impact −$595: −5.95 = 23.8 bps adverse, signed with 54 bps → fills
+  // - short opened at $3,000 (33.33 ETH), TP $2,000, impact −$680: +20.4 = 102 bps adverse, signed with 97 bps → frozen
+  // - at 1/35 and 1/40 of those factors the impact is −$17: 0.68 bps for the long, 0.85 bps for a short opened at $1,000
+  //   (100 ETH), both signed at the trigger → frozen
+  it.each([
+    {
+      isLong: true,
+      mark: 2_400,
+      entry: 1_000,
+      trigger: 2_500,
+      factor: 35n,
+      longOi: 200_000,
+      shortOi: 1_000_000,
+      signedBps: 54n,
+      warns: false,
+      isWholePosition: false,
+    },
+    {
+      isLong: false,
+      mark: 2_100,
+      entry: 3_000,
+      trigger: 2_000,
+      factor: 40n,
+      longOi: 1_000_000,
+      shortOi: 200_000,
+      signedBps: 97n,
+      warns: true,
+      isWholePosition: true,
+    },
+    {
+      isLong: true,
+      mark: 2_400,
+      entry: 1_000,
+      trigger: 2_500,
+      factor: 1n,
+      longOi: 200_000,
+      shortOi: 1_000_000,
+      signedBps: 0n,
+      warns: true,
+      isWholePosition: false,
+    },
+    {
+      isLong: false,
+      mark: 2_100,
+      entry: 1_000,
+      trigger: 2_000,
+      factor: 1n,
+      longOi: 1_000_000,
+      shortOi: 200_000,
+      signedBps: 0n,
+      warns: true,
+      isWholePosition: false,
+    },
+  ])("long $isLong at entry $entry, TP $trigger with factor $factor signed with $signedBps bps", (c) => {
+    const ethTokens = mockTokensData({ ETH: { prices: { minPrice: usd(c.mark), maxPrice: usd(c.mark) } } });
+    const ethMarket = mockMarketsInfoData(ethTokens, ["ETH-ETH-USDC"], {
+      "ETH-ETH-USDC": {
+        useOpenInterestInTokensForBalance: false,
+        longInterestUsd: usd(c.longOi),
+        shortInterestUsd: usd(c.shortOi),
+        positionImpactFactorNegative: expandDecimals(c.factor, 20),
+        positionImpactFactorPositive: expandDecimals(c.factor, 20),
+      },
+    })["ETH-ETH-USDC"];
+    const position = mockPositionInfo(
+      {
+        marketInfo: ethMarket,
+        collateralTokenAddress: ethTokens.USDC.address,
+        account: ACCOUNT,
+        isLong: c.isLong,
+        sizeInUsd: usd(100_000),
+        collateralUsd: usd(10_000),
+      },
+      { sizeInTokens: (expandDecimals(100_000, 18) / BigInt(c.entry)) as bigint }
+    );
+    const triggerPrice = usd(c.trigger);
+    const delta = (triggerPrice * c.signedBps) / 10_000n;
+    const order = makeIncreaseOrder(OrderType.LimitDecrease, {
+      account: ACCOUNT,
+      marketAddress: ethMarket.marketTokenAddress,
+      marketInfo: ethMarket,
+      indexToken: ethMarket.indexToken,
+      initialCollateralTokenAddress: ethTokens.USDC.address,
+      isLong: c.isLong,
+      // a whole-position TP stores MaxUint256
+      sizeDeltaUsd: c.isWholePosition ? 2n ** 256n - 1n : usd(100_000),
+      triggerPrice,
+      acceptablePrice: c.isLong ? triggerPrice - delta : triggerPrice + delta,
+    });
+
+    const result = getOrderErrors({
+      order,
+      marketsInfoData: { [ethMarket.marketTokenAddress]: ethMarket },
+      positionsInfoData: { [position.key]: position },
+      isSetAcceptablePriceImpactEnabled: true,
+      proDiscountFactor: undefined,
+    });
+
+    expect(result.errors.some((e) => e.key === "acceptablePrice")).toBe(c.warns);
   });
 });
 
@@ -764,6 +878,7 @@ describe("getOrderErrors — resulting position margin, end-to-end from order + 
         projection,
         minCollateralUsd,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
         isPnlInLeverage: false,
       }),
       resultingPositionMarginState: getOrderIncreaseResultingPositionMarginState({
@@ -969,6 +1084,7 @@ describe("getOrderIncreaseProjection", () => {
     isSetAcceptablePriceImpactEnabled: true,
     minCollateralUsd: expandDecimals(1, 30),
     userReferralInfo: undefined,
+    proDiscountFactor: undefined,
   };
 
   it("keeps a stop increase a stop instead of pricing it as a limit", () => {
@@ -1000,6 +1116,7 @@ describe("getOrderIncreaseProjection", () => {
       projection,
       minCollateralUsd: baseArgs.minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       isPnlInLeverage: false,
     })!;
 
@@ -1020,6 +1137,7 @@ describe("getOrderIncreaseProjection", () => {
         projection,
         minCollateralUsd: baseArgs.minCollateralUsd,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
         isPnlInLeverage: false,
       })
     ).toBeUndefined();
@@ -1061,6 +1179,7 @@ describe("getOrderIncreaseProjection", () => {
       projection,
       minCollateralUsd: baseArgs.minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       isPnlInLeverage: false,
     });
 
@@ -1086,6 +1205,7 @@ describe("getOrderIncreaseProjection", () => {
       projection,
       minCollateralUsd: baseArgs.minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       isPnlInLeverage: false,
     })!;
 
@@ -1153,6 +1273,7 @@ describe("getOrderIncreaseProjection", () => {
       projection,
       minCollateralUsd: baseArgs.minCollateralUsd,
       userReferralInfo: undefined,
+      proDiscountFactor: undefined,
       isPnlInLeverage: false,
     })!;
 
@@ -1306,6 +1427,7 @@ describe("getOrderIncreaseProjection — saved swap route", () => {
         projection,
         minCollateralUsd,
         userReferralInfo: undefined,
+        proDiscountFactor: undefined,
         isPnlInLeverage: false,
       }),
       resultingPositionMarginState: getOrderIncreaseResultingPositionMarginState({
@@ -1333,6 +1455,7 @@ describe("getOrderIncreaseResultingPositionMarginState", () => {
     isSetAcceptablePriceImpactEnabled: false,
     minCollateralUsd: expandDecimals(1, 30),
     userReferralInfo: undefined,
+    proDiscountFactor: undefined,
   };
 
   function makeLosingPosition(sizeInUsd: bigint, valueAtOracle: bigint, collateralUsd: bigint) {
@@ -1488,5 +1611,87 @@ describe("getOrderIncreaseResultingPositionMarginState — degraded inputs never
   it("gives up instead of reading an unroutable swap deposit as an empty one", () => {
     // the swap yields nothing, so the deposit cannot be valued — the healthy order must not be flagged
     expect(runProjection(makeSwapCollateralOrder(tokensData.ETH))).toBeUndefined();
+  });
+});
+
+describe("TWAP close parts and the position's auto-cancel slots", () => {
+  // DataStore MAX_AUTO_CANCEL_ORDERS on Arbitrum: the contract reverts an order that takes a position past it
+  const MAX_AUTO_CANCEL_ORDERS = 11n;
+  const order = (orderType: OrderType, autoCancel = true) => ({ isTwap: false, orderType, autoCancel }) as OrderInfo;
+  const tp = order(OrderType.LimitDecrease);
+  const sl = order(OrderType.StopLossDecrease);
+  const twap = (parts: boolean[]) =>
+    ({
+      isTwap: true,
+      orderType: OrderType.LimitDecrease,
+      autoCancel: parts[0],
+      orders: parts.map((autoCancel) => order(OrderType.LimitDecrease, autoCancel)),
+    }) as unknown as TwapOrderInfo;
+  const closeParams: DecreasePositionOrderParams = {
+    chainId: ARBITRUM,
+    receiver: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    executionFeeAmount: 10n ** 16n,
+    executionGasLimit: 0n,
+    referralCode: undefined,
+    uiFeeReceiver: undefined,
+    allowedSlippage: 0,
+    autoCancel: false,
+    validFromTime: 0n,
+    marketAddress: "0x70d95587d40A2caf56bd97485aB3Eec10Bee6336",
+    indexTokenAddress: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+    isLong: true,
+    sizeDeltaUsd: expandDecimals(10_000, 30),
+    sizeDeltaInTokens: expandDecimals(3, 18),
+    acceptablePrice: 0n,
+    triggerPrice: undefined,
+    collateralTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    collateralDeltaAmount: 0n,
+    swapPath: [],
+    externalSwapQuote: undefined,
+    receiveTokenAddress: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    minOutputUsd: 0n,
+    decreasePositionSwapType: DecreasePositionSwapType.NoSwap,
+    orderType: OrderType.LimitDecrease,
+  };
+
+  // parts execute in order, so the last ones outlive an early close and get the free slots
+  it.each([
+    { name: "a slot stays free for a later TP and a later SL", existing: [], parts: 11, expected: "00111111111" },
+    {
+      name: "TP and SL already listed take their own slots",
+      existing: [tp, tp, sl],
+      parts: 11,
+      expected: "00011111111",
+    },
+    { name: "the free slots go to the last parts", existing: Array(8).fill(tp), parts: 5, expected: "00011" },
+    {
+      name: "only auto-cancel LimitDecrease and StopLossDecrease orders take slots, each TWAP part its own",
+      existing: [
+        sl,
+        twap([true, true, false, true]),
+        order(OrderType.LimitDecrease, false),
+        order(OrderType.LimitIncrease),
+      ],
+      parts: 8,
+      expected: "00111111",
+    },
+    { name: "no free slots", existing: Array(11).fill(sl), parts: 3, expected: "000" },
+    { name: "more auto-cancel orders than the max", existing: Array(12).fill(sl), parts: 3, expected: "000" },
+    { name: "the max is not loaded yet", existing: [], parts: 3, max: undefined, expected: "000" },
+  ])("$name", ({ existing, parts, expected, ...row }) => {
+    const built = withTwapCloseAutoCancel(
+      buildTwapOrdersPayloads(closeParams, { duration: { hours: 1, minutes: 0 }, numberOfParts: parts }),
+      getTwapCloseAutoCancelSlots(existing, "max" in row ? row.max : MAX_AUTO_CANCEL_ORDERS)
+    );
+
+    expect(built.map(({ orderPayload }) => (orderPayload.autoCancel ? "1" : "0")).join("")).toBe(expected);
+    expect(built.every(({ params, orderPayload }) => params.autoCancel === orderPayload.autoCancel)).toBe(true);
+
+    // only parts without auto-cancel need a separate cancellation after a full close
+    const closeTwap = twap(built.map(({ orderPayload }) => orderPayload.autoCancel));
+    const closeParts: OrderInfo[] = closeTwap.orders;
+    expect(getTwapClosePartsWithoutAutoCancel([closeTwap]).map((part) => closeParts.indexOf(part))).toEqual(
+      [...expected].flatMap((flag, index) => (flag === "0" ? [index] : []))
+    );
   });
 });

@@ -83,6 +83,7 @@ export const MARKET_LIST_KEY = hashString("MARKET_LIST");
 export const POSITION_LIST_KEY = hashString("POSITION_LIST");
 export const ORDER_LIST_KEY = hashString("ORDER_LIST");
 export const ACCOUNT_ORDER_LIST_KEY = hashString("ACCOUNT_ORDER_LIST");
+export const ACCOUNT_POSITION_LIST_KEY = hashString("ACCOUNT_POSITION_LIST");
 export const CLAIMABLE_FUNDING_AMOUNT = hashString("CLAIMABLE_FUNDING_AMOUNT");
 export const VIRTUAL_TOKEN_ID_KEY = hashString("VIRTUAL_TOKEN_ID");
 export const VIRTUAL_MARKET_ID_KEY = hashString("VIRTUAL_MARKET_ID");
@@ -120,6 +121,7 @@ export const GASLESS_FEATURE_DISABLED_KEY = hashString("GASLESS_FEATURE_DISABLED
 export const SIGNAL_UNSTAKE_FEATURE_DISABLED_KEY = hashString("SIGNAL_UNSTAKE_FEATURE_DISABLED");
 export const INCENTIVE_VESTER_DEPOSIT_FEATURE_DISABLED_KEY = hashString("INCENTIVE_VESTER_DEPOSIT_FEATURE_DISABLED");
 export const INCENTIVE_VESTER_CLAIM_FEATURE_DISABLED_KEY = hashString("INCENTIVE_VESTER_CLAIM_FEATURE_DISABLED");
+export const INCENTIVE_VESTER_TRANSFER_FEATURE_DISABLED_KEY = hashString("INCENTIVE_VESTER_TRANSFER_FEATURE_DISABLED");
 export const GELATO_RELAY_FEE_MULTIPLIER_FACTOR_KEY = hashString("GELATO_RELAY_FEE_MULTIPLIER_FACTOR");
 export const REQUEST_EXPIRATION_TIME_KEY = hashString("REQUEST_EXPIRATION_TIME");
 
@@ -334,6 +336,10 @@ export function accountOrderListKey(account: string) {
   return hashData(["bytes32", "address"], [ACCOUNT_ORDER_LIST_KEY, account]);
 }
 
+export function accountPositionListKey(account: string) {
+  return hashData(["bytes32", "address"], [ACCOUNT_POSITION_LIST_KEY, account]);
+}
+
 export function minCollateralFactorKey(market: string) {
   return hashData(["bytes32", "address"], [MIN_COLLATERAL_FACTOR_KEY, market]);
 }
@@ -472,6 +478,10 @@ export function incentiveVesterDepositFeatureDisabledKey(vester: string) {
 
 export function incentiveVesterClaimFeatureDisabledKey(vester: string) {
   return hashData(["bytes32", "address"], [INCENTIVE_VESTER_CLAIM_FEATURE_DISABLED_KEY, vester]);
+}
+
+export function incentiveVesterTransferFeatureDisabledKey(vester: string) {
+  return hashData(["bytes32", "address"], [INCENTIVE_VESTER_TRANSFER_FEATURE_DISABLED_KEY, vester]);
 }
 
 export function claimTermsKey(distributionId: bigint) {

@@ -59,7 +59,7 @@ import { nowInSeconds } from "sdk/utils/time";
 
 import { estimateBatchGasLimit, GasLimitsConfig } from "../fees";
 
-const GAS_SIMULATION_TIMEOUT_MS = 3_000;
+export const GAS_SIMULATION_TIMEOUT_MS = 3_000;
 
 export async function estimateBatchExpressParams({
   signer,
@@ -141,7 +141,7 @@ export async function estimateWithApproximateFallback(
   return simulated ?? estimate("approximate");
 }
 
-function getBatchExpressEstimatorParams({
+export function getBatchExpressEstimatorParams({
   signer,
   batchParams,
   gasLimits,
@@ -162,12 +162,14 @@ function getBatchExpressEstimatorParams({
 }): ExpressTransactionEstimatorParams | undefined {
   const payAmounts = getBatchTotalPayCollateralAmount(batchParams);
   const gasPaymentTokenAsCollateralAmount = getByKey(payAmounts, gasPaymentToken.address) ?? 0n;
+  const allowEmptyBatch = estimationMethod === "approximate";
   const executionFeeAmount = getBatchTotalExecutionFee({
     batchParams: getExpressBatchOrderParams(chainId, batchParams),
     chainId,
     tokensData,
-    allowEmptyBatch: estimationMethod === "approximate",
+    allowEmptyBatch,
   });
+  const classicExecutionFee = getBatchTotalExecutionFee({ batchParams, chainId, tokensData, allowEmptyBatch });
   const transactionExternalCalls = getBatchExternalCalls(batchParams);
   const subaccountActions = getBatchRequiredActions(batchParams);
   const transactionPayloadGasLimit = estimateBatchGasLimit({
@@ -179,7 +181,7 @@ function getBatchExpressEstimatorParams({
     isGmxAccount,
   });
 
-  if (!executionFeeAmount) {
+  if (!executionFeeAmount || !classicExecutionFee) {
     return undefined;
   }
 
@@ -207,6 +209,7 @@ function getBatchExpressEstimatorParams({
     account: signer.address,
     gasPaymentTokenAsCollateralAmount,
     executionFeeAmount: executionFeeAmount.feeTokenAmount,
+    classicExecutionFeeAmount: classicExecutionFee.feeTokenAmount,
     executionGasLimit: executionFeeAmount.gasLimit,
     transactionPayloadGasLimit,
     transactionExternalCalls,
@@ -243,7 +246,7 @@ export async function estimateExpressParams({
   rpc?: IRpc;
   stateOverride?: StateOverrideEntry[];
 }): Promise<ExpressTxnParams | undefined> {
-  return sdkEstimateExpressParams({
+  const expressParams = await sdkEstimateExpressParams({
     chainId,
     isGmxAccount,
     transactionParams,
@@ -260,6 +263,8 @@ export async function estimateExpressParams({
     getSubaccountValidations,
     metrics,
   });
+
+  return expressParams && { ...expressParams, classicExecutionFeeAmount: transactionParams.classicExecutionFeeAmount };
 }
 
 export {
@@ -278,6 +283,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   signer,
   isGmxAccount,
   emptySignature = false,
+  validateBeforeSign,
 }: {
   signer: WalletSigner;
   chainId: ContractsChainId;
@@ -288,6 +294,7 @@ export async function buildAndSignExpressBatchOrderTxn({
   isGmxAccount: boolean;
   subaccount: Subaccount | undefined;
   emptySignature?: boolean;
+  validateBeforeSign?: (internalWalletChainId?: number) => void;
 }): Promise<ExpressTxnData> {
   if (!isEqual(relayParamsPayload.externalCalls, getBatchExternalCalls(batchParams))) {
     throw new Error(EXPRESS_EXTERNAL_CALLS_MISMATCH_ERROR);
@@ -330,6 +337,8 @@ export async function buildAndSignExpressBatchOrderTxn({
       verificationChainId: chainId,
       canSkipEmbeddedWalletConfirmation: getIsBatchPayoutOnlyToAccount(expressBatchParams, signer.address),
       relayParams: relayPayload,
+      validateBeforeSign,
+      validateOnSwitchedChain: validateBeforeSign,
     };
 
     signature = await signTypedData(signatureParams);

@@ -7,7 +7,11 @@ import { ContractsChainId } from "config/chains";
 import { isDevelopment } from "config/env";
 import { getNetworkFeatures } from "config/features";
 import { SyntheticsStateContextProvider } from "context/SyntheticsStateContext/SyntheticsStateContextProvider";
+import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
+import { useWrappedAvailability } from "domain/wrapped/useWrappedAvailability";
 import { useChainId } from "lib/chains";
+import useIsWindowVisible from "lib/useIsWindowVisible";
+import { useSettled } from "lib/useSettled";
 import { AccountDashboard } from "pages/AccountDashboard/AccountDashboard";
 import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDashboardUrl";
 import { NETWORK_QUERY_PARAM, NETWORK_SLUGS_ID_MAP } from "pages/AccountDashboard/constants";
@@ -15,7 +19,7 @@ import BeginAccountTransfer from "pages/AccountTransfer/BeginAccountTransfer/Beg
 import CompleteAccountTransfer from "pages/AccountTransfer/CompleteAccountTransfer/CompleteAccountTransfer";
 import { AccountsRouter } from "pages/Actions/ActionsRouter";
 import AnnouncementsPage from "pages/Announcements/Announcements";
-import DashboardV2 from "pages/Dashboard/DashboardV2";
+import DownloadPage from "pages/Download/DownloadPage";
 import { getBuyGmxDeepLinkUrl } from "pages/Earn/buyGmxDeepLink";
 import EarnAdditionalOpportunitiesPage from "pages/Earn/EarnAdditionalOpportunitiesPage";
 import EarnDiscoveryPage from "pages/Earn/EarnDiscoveryPage";
@@ -39,6 +43,7 @@ import { SyntheticsStats } from "pages/SyntheticsStats/SyntheticsStats";
 
 import { EarnRedirect } from "components/Earn/EarnRedirect";
 import { SolanaEarnRedirect } from "components/Earn/Solana/SolanaEarnRedirect";
+import { getIsPwaInstallUiEnabled } from "components/PwaInstall/pwaPlatform";
 import { RedirectWithQuery } from "components/RedirectWithQuery/RedirectWithQuery";
 
 const LEGACY_TRADER_PROFILE_PATHS = ["/accounts/:account", "/actions/:account"];
@@ -104,6 +109,41 @@ const DecodeErrorPage = () => (
   </Suspense>
 );
 
+const LazyStatsPage = lazy(() => import("pages/Stats/StatsPage").then((module) => ({ default: module.StatsPage })));
+const StatsPage = () => (
+  <Suspense fallback={<Trans>Loading...</Trans>}>
+    <LazyStatsPage />
+  </Suspense>
+);
+
+const LazyWrappedPage = lazy(() =>
+  import("pages/Wrapped/WrappedPage").then((module) => ({ default: module.WrappedPage }))
+);
+const WrappedPage = () => (
+  <Suspense fallback={null}>
+    <LazyWrappedPage />
+  </Suspense>
+);
+
+const WRAPPED_FLAG_MAX_WAIT_MS = 10_000;
+
+function RedirectAfterWait() {
+  const isWaitOver = useSettled(false, WRAPPED_FLAG_MAX_WAIT_MS);
+
+  return isWaitOver ? <RedirectWithQuery to="/trade" /> : null;
+}
+
+function WrappedRoute() {
+  const { isEnabled, isPending } = useWrappedAvailability();
+  const isWindowVisible = useIsWindowVisible();
+
+  if (isEnabled) return <WrappedPage />;
+  if (!isPending) return <RedirectWithQuery to="/trade" />;
+
+  // a friend's link must not be lost while the flag is on its way; SWR may not ask for it until the tab is shown
+  return isWindowVisible ? <RedirectAfterWait /> : null;
+}
+
 // EVM features a user reaches by switching the network. /jobs, /ecosystem, /announcements and /parsetx
 // are not listed on purpose (TRD-142): on Solana they render the 404 like unknown paths.
 const EVM_ONLY_PAGE_PATHS = [
@@ -166,6 +206,14 @@ function SolanaRoutes({ openSettings }: { openSettings: () => void }) {
       <Route exact path="/earn/discover">
         <SolanaEarnDiscoveryPage />
       </Route>
+      {getIsPwaInstallUiEnabled() && (
+        <Route exact path="/download">
+          <DownloadPage />
+        </Route>
+      )}
+      <Route exact path="/wrapped">
+        <WrappedRoute />
+      </Route>
       <Route path={EVM_ONLY_PAGE_PATHS}>
         <EvmNetworksOnlyNotice />
       </Route>
@@ -212,9 +260,10 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
         <PriceImpactRebatesStatsPage />
       </Route>
       <Route exact path="/stats">
-        <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="stats">
-          <DashboardV2 />
-        </SyntheticsStateContextProvider>
+        <StatsPage />
+      </Route>
+      <Route exact path="/wrapped">
+        <WrappedRoute />
       </Route>
       <Route exact path="/monitor">
         <SyntheticsStats />
@@ -256,7 +305,9 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       </Route>
       <Route exact path="/trade/:tradeType?">
         <SyntheticsStateContextProvider skipLocalReferralCode={false} pageType="trade">
-          <SyntheticsPage openSettings={openSettings} />
+          <EvmOrderTxnSenderProvider>
+            <SyntheticsPage openSettings={openSettings} />
+          </EvmOrderTxnSenderProvider>
         </SyntheticsStateContextProvider>
       </Route>
       <Route exact path="/jobs">
@@ -268,6 +319,11 @@ export function MainRoutes({ openSettings }: { openSettings: () => void }) {
       <Route exact path="/announcements">
         <AnnouncementsPage />
       </Route>
+      {getIsPwaInstallUiEnabled() && (
+        <Route exact path="/download">
+          <DownloadPage />
+        </Route>
+      )}
       <Route path="/leaderboard/">
         <SyntheticsStateContextProvider skipLocalReferralCode pageType="leaderboard">
           <LeaderboardPage />

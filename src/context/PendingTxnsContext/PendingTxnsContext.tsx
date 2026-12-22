@@ -17,6 +17,7 @@ import type { ReplacementReturnType } from "viem";
 import { getExplorerUrl, isSolanaNetwork } from "config/chains";
 import { getIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
+import type { EditGasEstimate } from "domain/synthetics/fees/utils/executionFee";
 import { useChainId } from "lib/chains";
 import { parseError } from "lib/errors";
 import { getCallStaticError } from "lib/errors/additionalValidation";
@@ -45,6 +46,7 @@ export type PendingTransaction = {
   messageDetails?: ReactNode;
   metricId?: OrderMetricId;
   data?: PendingTransactionData;
+  editGasEstimate?: EditGasEstimate;
   actionName?: TradingActionName;
   onError?: () => void;
   onSuccess?: () => void;
@@ -58,11 +60,14 @@ export type SetPendingTransactions = Dispatch<SetStateAction<PendingTransaction[
 type PendingTxnsContextType = {
   pendingTxns: PendingTransaction[];
   setPendingTxns: SetPendingTransactions;
+  // a sped-up transaction's hash -> the hash it was mined under
+  repricedTxnHashes: Record<string, string>;
 };
 
 const PendingTxnsContext = createContext<PendingTxnsContextType>({
   pendingTxns: [],
   setPendingTxns: () => null,
+  repricedTxnHashes: {},
 });
 
 export function usePendingTxns() {
@@ -112,6 +117,7 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
   const { networkId } = useChainId();
   const isSolana = isSolanaNetwork(networkId);
   const [pendingTxns, setPendingTxns] = useState<PendingTransaction[]>([]);
+  const [repricedTxnHashes, setRepricedTxnHashes] = useState<Record<string, string>>({});
   const latestPendingTxns = useLatest(pendingTxns);
   const isMounted = useMountedState();
 
@@ -127,6 +133,7 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
       const hash = replacement.transactionReceipt.transactionHash;
       if (replacement.reason === "repriced") {
         pendingTxn.onReplaced?.(hash);
+        setRepricedTxnHashes((old) => ({ ...old, [pendingTxn.hash]: hash }));
         setPendingTxns((txns) => txns.map((txn) => (txn === pendingTxn ? { ...txn, hash } : txn)));
       } else {
         pendingTxn.onError?.();
@@ -139,7 +146,10 @@ export function PendingTxnsContextProvider({ children }: { children: ReactNode }
     [isMounted, latestPendingTxns, setPendingTxns]
   );
 
-  const state = useMemo(() => ({ pendingTxns, setPendingTxns }), [pendingTxns, setPendingTxns]);
+  const state = useMemo(
+    () => ({ pendingTxns, setPendingTxns, repricedTxnHashes }),
+    [pendingTxns, setPendingTxns, repricedTxnHashes]
+  );
 
   return (
     <PendingTxnsContext.Provider value={state}>
@@ -221,6 +231,7 @@ function PendingTxnsPoller({
                   estimatedExecutionFee: pendingTxn.data?.estimatedExecutionFee,
                   estimatedExecutionGasLimit: pendingTxn.data?.estimatedExecutionGasLimit,
                   estimatedOrders: pendingTxn.data?.estimatedOrders,
+                  editGasEstimate: pendingTxn.editGasEstimate,
                   txUrl,
                   errorMessage: errorData?.errorMessage,
                   shouldOfferExpress: !expressOrdersEnabled,

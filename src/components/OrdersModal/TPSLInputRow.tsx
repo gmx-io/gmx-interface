@@ -5,7 +5,7 @@ import cx from "classnames";
 import { ChangeEvent, RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { USD_DECIMALS } from "config/factors";
-import { getCappedTpSlLossUsd } from "domain/tpsl/utils";
+import { getCappedTpSlEstimatedPnl, getCappedTpSlLossUsd, getTpSlCollateralUsdAtPrice } from "domain/tpsl/utils";
 import { calculateDisplayDecimals, expandDecimals, formatAmount, parseValue, removeTrailingZeros } from "lib/numbers";
 import { usePrevious } from "lib/usePrevious";
 import { bigMath } from "sdk/utils/bigmath";
@@ -46,6 +46,7 @@ type Props = {
   };
   carryOverKey?: string;
   existingOrderKey?: string;
+  isDisabled?: boolean;
 };
 
 export function TPSLInputRow({
@@ -60,6 +61,7 @@ export function TPSLInputRow({
   estimatedPnl: estimatedPnlProp,
   carryOverKey,
   existingOrderKey,
+  isDisabled = false,
 }: Props) {
   const priceInputRef = useRef<HTMLInputElement>(null);
   const secondInputRef = useRef<HTMLInputElement>(null);
@@ -84,13 +86,9 @@ export function TPSLInputRow({
   const tokenPrecision = expandDecimals(1, indexTokenDecimals);
 
   const getCollateralUsdForPnl = useCallback(
-    (price: bigint | undefined) => {
-      if (collateralAmountInIndexTokens === undefined) return collateralUsd;
-      if (price === undefined || price === 0n) return collateralUsd;
-
-      return bigMath.mulDiv(collateralAmountInIndexTokens, price, tokenPrecision);
-    },
-    [collateralAmountInIndexTokens, collateralUsd, tokenPrecision]
+    (price: bigint | undefined) =>
+      getTpSlCollateralUsdAtPrice({ collateralUsd, collateralAmountInIndexTokens, indexTokenDecimals, price }),
+    [collateralAmountInIndexTokens, collateralUsd, indexTokenDecimals]
   );
 
   const isStopLoss = type === "stopLoss";
@@ -342,25 +340,26 @@ export function TPSLInputRow({
 
   const convertGainLossValue = useCallback(
     (value: string, fromMode: TPSLDisplayMode, toMode: TPSLDisplayMode): string => {
-      if (collateralUsd === 0n) return "";
+      const pnlCollateralUsd = getCollateralUsdForPnl(currentPriceValue);
+      if (pnlCollateralUsd === 0n) return "";
 
       if (fromMode === "percentage" && toMode === "usd") {
         const parsed = parseValue(value, 2);
         if (parsed === undefined || parsed <= 0n) return "";
-        const targetPnlUsd = bigMath.mulDiv(collateralUsd, parsed, 10000n);
+        const targetPnlUsd = bigMath.mulDiv(pnlCollateralUsd, parsed, 10000n);
         return String(removeTrailingZeros(formatAmount(bigMath.abs(targetPnlUsd), USD_DECIMALS, 2)));
       }
 
       if (fromMode === "usd" && toMode === "percentage") {
         const parsed = parseValue(value, USD_DECIMALS);
         if (parsed === undefined || parsed <= 0n) return "";
-        const percentage = bigMath.mulDiv(parsed, 10000n, collateralUsd);
+        const percentage = bigMath.mulDiv(parsed, 10000n, pnlCollateralUsd);
         return String(removeTrailingZeros(formatAmount(percentage, 2, 2)));
       }
 
       return value;
     },
-    [collateralUsd]
+    [currentPriceValue, getCollateralUsdForPnl]
   );
 
   const handleDisplayModeChange = useCallback(
@@ -389,21 +388,13 @@ export function TPSLInputRow({
     const base = estimatedPnlProp ?? derivedEstimatedPnl;
     if (!base) return base;
 
-    const pnlCollateralUsd = getCollateralUsdForPnl(currentPriceValue);
-    const cappedPnlUsd = getCappedTpSlLossUsd({
-      pnlUsd: base.pnlUsd,
-      collateralUsd: pnlCollateralUsd,
+    return getCappedTpSlEstimatedPnl({
+      estimatedPnl: base,
+      collateralUsd: getCollateralUsdForPnl(currentPriceValue),
       triggerPrice: currentPriceValue,
       liquidationPrice,
       isLong,
     });
-    if (cappedPnlUsd === base.pnlUsd) return base;
-
-    return {
-      pnlUsd: cappedPnlUsd,
-      pnlPercentage:
-        pnlCollateralUsd > 0n ? bigMath.mulDiv(cappedPnlUsd, 10000n, pnlCollateralUsd) : base.pnlPercentage,
-    };
   }, [
     priceError,
     estimatedPnlProp,
@@ -471,6 +462,7 @@ export function TPSLInputRow({
                     inputRef={priceInputRef}
                     onValueChange={handlePriceChange}
                     placeholder={priceLabel}
+                    isDisabled={isDisabled}
                   />
                 </div>
                 <span className="text-13 text-typography-secondary">USD</span>
@@ -495,6 +487,7 @@ export function TPSLInputRow({
                   inputRef={secondInputRef}
                   onValueChange={handleGainLossChange}
                   placeholder={secondLabel}
+                  isDisabled={isDisabled}
                 />
               </div>
               <DisplayModeSelector

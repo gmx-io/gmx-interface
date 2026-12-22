@@ -121,7 +121,7 @@ export async function createSourceChainGlvDepositTxn({
     signer,
     callData: encodeFunctionData({
       abi: abis.IStargate,
-      functionName: params.isMarketTokenDeposit ? "send" : "sendToken",
+      functionName: "send",
       args: [sendParams, quoteFromNativeFee(ensuredFees.txnEstimatedNativeFee), params.addresses.receiver],
     }),
     value,

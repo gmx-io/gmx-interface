@@ -1,4 +1,4 @@
-import { TokenData } from "domain/synthetics/tokens";
+import { ProgressiveTokenData, TokenData } from "domain/synthetics/tokens";
 import type { ERC20Address } from "domain/tokens";
 import { Market, MarketInfo, MarketPoolTokens } from "sdk/utils/markets/types";
 
@@ -23,7 +23,8 @@ export type GlvInfoData = {
 };
 
 export type GlvInfo = {
-  glvToken: TokenData & {
+  // prices and pool values are undefined while a market of the GLV has no price and there is no GLV ticker price
+  glvToken: ProgressiveTokenData & {
     contractSymbol: string;
   };
   glvTokenAddress: string;
@@ -34,12 +35,13 @@ export type GlvInfo = {
   name: string;
   longToken: TokenData;
   shortToken: TokenData;
+  marketAddresses: string[];
   markets: GlvMarket[];
   shiftLastExecutedAt: bigint;
   shiftMinInterval: bigint;
   isDisabled: boolean;
-  poolValueMax: bigint;
-  poolValueMin: bigint;
+  poolValueMax: bigint | undefined;
+  poolValueMin: bigint | undefined;
   data: string;
   isGlv: true;
 };
