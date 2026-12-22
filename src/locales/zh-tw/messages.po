@@ -4358,6 +4358,10 @@ msgstr "地址"
 msgid "Update Take-Profit"
 msgstr "更新止盈"
 
+#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
+msgid "Insufficient {wrappedNativeTokenSymbol} for fees in your GMX Account."
+msgstr "您的 GMX Account 中 {wrappedNativeTokenSymbol} 不足以支付費用。"
+
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Deposit from {sourceChainName} failed"
 msgstr "從 {sourceChainName} 存入失敗"
@@ -5040,10 +5044,6 @@ msgstr "以當前市場價格兌換代幣"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "行銷工具包 + 聯合行銷"
-
-#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
-msgid "Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account."
-msgstr "您的 GMX Account 中 {wrappedNativeTokenSymbol} 不足以支付 Gas 費用。"
 
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
@@ -12792,6 +12792,10 @@ msgstr "指標除錯"
 msgid "Tap Share in the toolbar"
 msgstr "點一下工具列中的「分享」"
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "交易狀態未知。請在重試前檢查您的餘額。"
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "手續費超過金額"
@@ -16378,6 +16382,8 @@ msgstr "設定做空止損 @ {formattedPrice}"
 msgid "Pick one to lock it in"
 msgstr "選擇一個以鎖定答案"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx

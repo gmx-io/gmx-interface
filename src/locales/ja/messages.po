@@ -4358,6 +4358,10 @@ msgstr "アドレス"
 msgid "Update Take-Profit"
 msgstr "テイクプロフィットを更新"
 
+#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
+msgid "Insufficient {wrappedNativeTokenSymbol} for fees in your GMX Account."
+msgstr "GMX Account内の手数料に使う{wrappedNativeTokenSymbol}が不足しています。"
+
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Deposit from {sourceChainName} failed"
 msgstr "{sourceChainName}からの入金に失敗しました"
@@ -5040,10 +5044,6 @@ msgstr "現在の市場価格でトークンをスワップします"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "マーケティングキット + 共同マーケティング"
-
-#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
-msgid "Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account."
-msgstr "GMX Account内のGas代に使う{wrappedNativeTokenSymbol}が不足しています。"
 
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
@@ -12792,6 +12792,10 @@ msgstr "メトリクスデバッグ"
 msgid "Tap Share in the toolbar"
 msgstr "ツールバーの「共有」をタップ"
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "トランザクションのステータスが不明です。再試行する前に残高を確認してください。"
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "手数料が金額を超過"
@@ -16378,6 +16382,8 @@ msgstr "ショートのストップロスを{formattedPrice}に設定"
 msgid "Pick one to lock it in"
 msgstr "1つ選んで確定"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx

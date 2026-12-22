@@ -4358,6 +4358,10 @@ msgstr "Adresse"
 msgid "Update Take-Profit"
 msgstr "Mise à jour du Take-Profit"
 
+#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
+msgid "Insufficient {wrappedNativeTokenSymbol} for fees in your GMX Account."
+msgstr "{wrappedNativeTokenSymbol} insuffisant pour les frais dans votre GMX Account."
+
 #: src/components/GmxAccountModal/TransferDetailsView.tsx
 msgid "Deposit from {sourceChainName} failed"
 msgstr "Le dépôt depuis {sourceChainName} a échoué"
@@ -5040,10 +5044,6 @@ msgstr "Échangez des jetons au prix actuel du marché"
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Marketing kit + co-marketing"
 msgstr "Kit marketing + co-marketing"
-
-#: src/components/GmxAccountModal/InsufficientWntBanner.tsx
-msgid "Insufficient {wrappedNativeTokenSymbol} for gas in your GMX Account."
-msgstr "{wrappedNativeTokenSymbol} insuffisant pour le Gas dans votre GMX Account."
 
 #: src/components/Referrals/distributions/table/RebatesDistributionTable.tsx
 #: src/components/UserIncentiveDistribution/UserIncentiveDistribution.tsx
@@ -12792,6 +12792,10 @@ msgstr "Débogage des métriques"
 msgid "Tap Share in the toolbar"
 msgstr "Touchez Partager dans la barre d'outils"
 
+#: src/domain/multichain/waitForRelayTxn.ts
+msgid "Transaction status unknown. Check your balance before retrying."
+msgstr "Statut de la transaction inconnu. Vérifiez votre solde avant de réessayer."
+
 #: src/domain/synthetics/trade/utils/validation.ts
 msgid "Fees exceed amount"
 msgstr "Les frais dépassent le montant"
@@ -16378,6 +16382,8 @@ msgstr "Définir le Stop-Loss du short @ {formattedPrice}"
 msgid "Pick one to lock it in"
 msgstr "Choisis-en une pour la valider"
 
+#: src/components/BridgeModal/BridgeOutModal.tsx
+#: src/components/BridgeModal/BridgeOutModal.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/Errors/errorToasts.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
