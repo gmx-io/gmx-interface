@@ -1095,6 +1095,7 @@ describe("Solana order sender contract", () => {
           errorContext: "sending",
           submittedSignatures: [signature],
           confirmedSignatures: [signature],
+          preparedSignatures: [signature],
           pendingSignature: undefined,
           failedSignature: undefined,
           trackingRequests: [],
@@ -2014,5 +2015,23 @@ describe("Solana order sender contract", () => {
       isUnavailable: true,
     });
     errored.unmount();
+  });
+
+  it("updates pendingSubmission across open tabs on storage events TRD-448", () => {
+    const view = mount();
+    expect(view.result.current.pendingSubmission).toBeUndefined();
+
+    act(() => {
+      store({ origin: "triggers" });
+      window.dispatchEvent(new StorageEvent("storage", { key: GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY }));
+    });
+    expect(view.result.current.pendingSubmission).toBeDefined();
+
+    act(() => {
+      setPendingGmsolSubmission(owner, undefined);
+      window.dispatchEvent(new StorageEvent("storage", { key: GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY }));
+    });
+    expect(view.result.current.pendingSubmission).toBeUndefined();
+    view.unmount();
   });
 });

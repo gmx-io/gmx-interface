@@ -1,5 +1,9 @@
+import { signature as solanaSignature } from "@solana/kit";
+
 import type { OrderErrorContext } from "lib/errors";
 import { solanaActiveSession, type ActiveSolanaSession } from "lib/solana/activeSession";
+import { getSolanaRpc } from "lib/solana/rpc";
+import { fetchSolanaSignatureStatus, isSolanaStatusConfirmed } from "lib/solana/transactionExpiry";
 
 import {
   createPreparedSubmissionError,
@@ -11,12 +15,17 @@ import {
 import {
   clearPendingGmsolSubmission,
   getPendingGmsolSubmission,
+  isGmsolBatchActive,
   reconcileGmsolSubmission,
+  waitForGmsolBatchIdle,
   type GmsolSubmissionOrigin,
   type GmsolSubmissionTarget,
+  type PendingGmsolBatchRemainder,
+  type PendingGmsolNextBatchStep,
   type PendingGmsolSubmission,
 } from "./pendingSubmission";
 import {
+  dedupeConfirmedOrders,
   prepareGmsolOrderTransactions,
   sendGmsolOrderPlanBatch,
   sendGmsolOrderTransactions,
@@ -35,6 +44,7 @@ type CheckPendingOptions = {
 type SubmitOptions = {
   origin: GmsolSubmissionOrigin | undefined;
   target?: GmsolSubmissionTarget;
+  triggerPrice?: bigint;
   onProgress?: (progress: GmsolTransactionProgress) => void;
   onBroadcastStart?: () => void;
 };
@@ -227,6 +237,7 @@ async function sendGmsolOrderBatch({
           positionKey: options.target.positionKey,
           orderKey: options.target.orderKey,
         },
+        triggerPrice: options?.triggerPrice,
         onProgress: options?.onProgress,
         onBroadcastStart: options?.onBroadcastStart,
       });
@@ -261,6 +272,117 @@ async function sendGmsolOrderBatch({
     },
     onConfirmed: async ({ slot }) => onConfirmed({ owner, slot: getGmsolApiSlot(slot) }),
   });
+}
+
+type GmsolBatchContinuation = {
+  status: "yes" | "no" | "unknown";
+  batchRemainder?: PendingGmsolBatchRemainder;
+};
+
+function narrowBatchRemainder(
+  remainder: PendingGmsolBatchRemainder,
+  confirmedSteps: readonly PendingGmsolNextBatchStep[],
+  remainingSteps: readonly PendingGmsolNextBatchStep[]
+): PendingGmsolBatchRemainder {
+  const confirmedOrders = dedupeConfirmedOrders([
+    ...(remainder.confirmedOrders ?? []),
+    ...confirmedSteps.flatMap((step) => step.changedOrders ?? []),
+  ]);
+  const confirmedOrderKinds = [...new Set([...(remainder.confirmedOrderKinds ?? []), ...confirmedOrders.map((o) => o.kind)])];
+  const unsentCancelCount = remainingSteps.filter((step) => step.isCancel).length;
+  const unsentOrderKinds = remainingSteps.flatMap((step) => step.createKinds ?? []);
+  const unsentUpdateOrderKinds = remainingSteps.flatMap((step) => step.updateKinds ?? []);
+  const nextSignatures = remainingSteps.map((step) => step.signature);
+  return {
+    unsentCount: remainingSteps.length,
+    hasConfirmedSteps: true,
+    ...(unsentCancelCount ? { unsentCancelCount } : {}),
+    ...(unsentOrderKinds.length ? { unsentOrderKinds } : {}),
+    ...(unsentUpdateOrderKinds.length ? { unsentUpdateOrderKinds } : {}),
+    ...(nextSignatures.length ? { nextSignatures } : {}),
+    ...(remainingSteps.length > 1 ? { nextSteps: [...remainingSteps] } : {}),
+    ...(confirmedOrderKinds.length ? { confirmedOrderKinds } : {}),
+    ...(confirmedOrders.length ? { confirmedOrders } : {}),
+  };
+}
+
+async function didGmsolBatchContinue(
+  owner: string,
+  previous: Pick<PendingGmsolSubmission, "signature" | "batchRemainder">,
+  signal: AbortSignal
+): Promise<GmsolBatchContinuation> {
+  const remainder = previous.batchRemainder;
+  if (!remainder || remainder.unsentCount <= 0) return { status: "no" };
+  const nextSteps = remainder.nextSteps;
+  const nextSignatures = nextSteps?.map((step) => step.signature) ?? remainder.nextSignatures;
+  const isStoredNextStep = (current: PendingGmsolSubmission | undefined) =>
+    current !== undefined &&
+    current.signature !== previous.signature &&
+    (nextSignatures ? nextSignatures.includes(current.signature) : true);
+
+  let current = getPendingGmsolSubmission(owner);
+  if (current?.signature === previous.signature || isStoredNextStep(current)) {
+    const active = await isGmsolBatchActive(owner);
+    // A tab still sending the rest may yet fail to send it: wait until it ends, then read the outcome on chain.
+    if (active === true && !(await waitForGmsolBatchIdle(owner, signal))) return { status: "unknown" };
+    current = getPendingGmsolSubmission(owner);
+    if (current?.signature === previous.signature) {
+      return { status: active === "unknown" ? "unknown" : "no" };
+    }
+  }
+  if (!nextSignatures?.length) return { status: "unknown" };
+  let confirmedPrefixCount = 0;
+  const withNarrowedRemainder = (status: "no" | "unknown"): GmsolBatchContinuation =>
+    nextSteps && confirmedPrefixCount > 0
+      ? {
+          status,
+          batchRemainder: narrowBatchRemainder(
+            remainder,
+            nextSteps.slice(0, confirmedPrefixCount),
+            nextSteps.slice(confirmedPrefixCount)
+          ),
+        }
+      : { status };
+  try {
+    const rpc = getSolanaRpc();
+    for (let index = 0; index < nextSignatures.length; index++) {
+      const { value } = await fetchSolanaSignatureStatus({
+        rpc,
+        signature: solanaSignature(nextSignatures[index]),
+      });
+      const nextStatus = value[0];
+      if (!nextStatus || !isSolanaStatusConfirmed(nextStatus)) {
+        return withNarrowedRemainder("unknown");
+      }
+      if (nextStatus.err !== null) {
+        return withNarrowedRemainder("no");
+      }
+      confirmedPrefixCount = index + 1;
+    }
+    return { status: "yes" };
+  } catch {
+    return withNarrowedRemainder("unknown");
+  }
+}
+
+// Covers another tab's remaining sends and confirmations; past it the remainder reads as unknown.
+const BATCH_CONTINUATION_WAIT_MS = 150_000;
+
+async function waitForBatchContinuation(
+  session: ActiveSolanaSession,
+  previous: Pick<PendingGmsolSubmission, "signature" | "batchRemainder">
+) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), BATCH_CONTINUATION_WAIT_MS);
+  const stopWatchingSession = solanaActiveSession.subscribe(() => {
+    if (!solanaActiveSession.getIsCurrent(session)) controller.abort();
+  });
+  try {
+    return await didGmsolBatchContinue(session.owner, previous, controller.signal);
+  } finally {
+    clearTimeout(timeoutId);
+    stopWatchingSession();
+  }
 }
 
 async function checkPendingGmsolSubmission({
@@ -304,7 +426,11 @@ async function checkPendingGmsolSubmission({
     refreshErrors.push(error);
   }
   requireGmsol(solanaActiveSession.getIsCurrent(session), "Solana order session changed");
-  clearPendingGmsolSubmission(owner, previous.signature);
+  const batchContinuation = await waitForBatchContinuation(session, previous);
+  requireGmsol(solanaActiveSession.getIsCurrent(session), "Solana order session changed");
+  if (batchContinuation.status !== "yes") {
+    clearPendingGmsolSubmission(owner, previous.signature);
+  }
   if (previous.operation === "prepare") {
     throw createPreparedSubmissionError({
       parentError: new Error("Previous account preparation confirmed. Submit the order again."),
@@ -319,5 +445,11 @@ async function checkPendingGmsolSubmission({
     trackingRequests: previous.orderAddresses.length
       ? [{ signature: previous.signature, slot: previous.slot, owner, orderAddresses: previous.orderAddresses }]
       : [],
+    ...(batchContinuation.status === "yes"
+      ? { batchContinued: true }
+      : batchContinuation.status === "unknown"
+        ? { batchContinued: "unknown" }
+        : {}),
+    ...(batchContinuation.batchRemainder ? { batchRemainder: batchContinuation.batchRemainder } : {}),
   };
 }

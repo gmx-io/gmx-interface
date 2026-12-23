@@ -62,11 +62,16 @@ export type NativeNetworkFeeEstimateResult = {
   isUnavailable: boolean;
 };
 
+export type PartiallyConfirmedOrder = {
+  orderType: OrderType;
+  triggerPrice?: bigint;
+};
+
 type CheckOrderTxnParams = {
   origin: OrderTxnOrigin;
   target: OrderTxnTarget;
-  /** A confirmed earlier transaction left signed orders unsent: the order types it created or updated. */
-  onPartialConfirm?: (confirmedOrderTypes: OrderType[]) => void;
+  /** A confirmed earlier transaction left signed orders unsent: the orders it created or updated. */
+  onPartialConfirm?: (confirmedOrders: PartiallyConfirmedOrder[]) => void;
 };
 
 export type OrderTxnSender = {

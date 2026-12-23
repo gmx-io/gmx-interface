@@ -18,7 +18,11 @@ import {
   subscribeToGmsolOrderSubmitter,
   type GmsolSubmissionRequest,
 } from "domain/gmsol/transactions/GmsolOrderSubmitter";
-import { getPendingGmsolSubmission, type GmsolSubmissionOrigin } from "domain/gmsol/transactions/pendingSubmission";
+import {
+  getPendingGmsolSubmission,
+  subscribeToPendingGmsolSubmissions,
+  type GmsolSubmissionOrigin,
+} from "domain/gmsol/transactions/pendingSubmission";
 import {
   checkGmsolOrderTxn,
   getUnsentGmsolOrderTxnResult,
@@ -82,6 +86,14 @@ const reportCallbackError = reportHandledRejection("solana.orderCallback");
 type PayControls = { session: ActiveSolanaSession; byOrigin: Map<GmsolSubmissionOrigin, () => boolean> };
 let mountedPayControls: PayControls | undefined;
 const subscribeToSession = (listener: () => void) => solanaActiveSession.subscribe(listener);
+const subscribeToPendingSubmission = (listener: () => void) => {
+  const stopSubmitter = subscribeToGmsolOrderSubmitter(listener);
+  const stopStorage = subscribeToPendingGmsolSubmissions(listener);
+  return () => {
+    stopSubmitter();
+    stopStorage();
+  };
+};
 const getActiveSession = () => solanaActiveSession.getSession();
 
 function blocksMarket(error: Error | undefined, marketAddress: string | undefined) {
@@ -229,7 +241,9 @@ export function GmsolOrderTxnSenderProvider({
   const wallet = useSolanaWalletSession();
   const sdk = useGmxSdk(SOLANA_NETWORK_ID);
   const holder = useSyncExternalStore(subscribeToGmsolOrderSubmitter, () => gmsolOrderSubmitter.getHolder());
-  const hasPendingSubmission = Boolean(wallet.address && getPendingGmsolSubmission(wallet.address));
+  const hasPendingSubmission = useSyncExternalStore(subscribeToPendingSubmission, () =>
+    Boolean(wallet.address && getPendingGmsolSubmission(wallet.address))
+  );
   const acquire = useCallback(
     ({ owner, holder }: GmsolSubmissionRequest) => {
       if (owner !== wallet.address || (holder === "send" && !sdk)) return undefined;
@@ -598,7 +612,14 @@ export function GmsolOrderTxnSenderProvider({
 
       const entryCount =
         orderBatch.createOrderParams.length + orderBatch.updateOrderParams.length + orderBatch.cancelOrderParams.length;
-      const result = await sendGmsolOrderTxn({ ...submission, steps, entryCount, canSend, shouldSkipStep });
+      const result = await sendGmsolOrderTxn({
+        ...submission,
+        steps,
+        updateOrderParams: orderBatch.updateOrderParams,
+        entryCount,
+        canSend,
+        shouldSkipStep,
+      });
       // A failure or reconciliation has its own toast. Name skipped cancels last only after all sendable ones confirmed.
       if (
         skippedCancels?.length &&

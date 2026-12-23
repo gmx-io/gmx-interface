@@ -12,6 +12,7 @@ export type SolanaOrderNotificationState = {
   orders: readonly OrderStatusTitleData[];
   stepStates?: readonly SolanaOrderNotificationStepState[];
   batchRemainder?: PendingGmsolBatchRemainder;
+  isBatchRemainderUnknown?: boolean;
   submission: "sending" | "submitted" | "failed" | "unknown";
   signatures: readonly string[];
   trackExecution: boolean;

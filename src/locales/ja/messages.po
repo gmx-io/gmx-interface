@@ -1494,6 +1494,10 @@ msgstr "価格が不安定です。<0>許容スリッページを増やしてく
 msgid "{chartHeight} pixels"
 msgstr ""
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation may not have been sent. Check your orders.} other {# signed cancellations may not have been sent. Check your orders.}}"
+msgstr "{cancelCount, plural, other {署名済みのキャンセル # 件が送信されていない可能性があります。注文を確認してください。}}"
+
 #: src/components/GmSwap/GmSwapBox/GmDepositWithdrawalBox/usePaxosTransitState.tsx
 #: src/components/TradeBox/hooks/useTradeboxPaxosRoute.tsx
 msgid "The approval has not executed yet. Convert again after it executes."
@@ -3162,6 +3166,10 @@ msgstr "マーケット情報"
 msgid "Slippage must be less than 5%"
 msgstr "スリッページは5%未満に設定してください"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "The transaction expired before it landed."
+msgstr "トランザクションがブロックチェーンに到達する前に期限切れになりました。"
+
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Virtual inventory tracks the imbalance of tokens across similar markets, e.g. ETH/USDC, ETH/USDT."
@@ -3668,6 +3676,10 @@ msgstr "グループ化"
 msgid "GMX claims CSV"
 msgstr "GMXクレームCSV"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order update may not have been sent. Check your orders."
+msgstr "ストップロス注文の更新が送信されていない可能性があります。注文を確認してください。"
+
 #: src/components/Errors/errorToasts.tsx
 msgid "Switching to external swap route. Try again"
 msgstr "外部スワップルートに切り替えています。もう一度お試しください"
@@ -3709,6 +3721,10 @@ msgstr "{0, plural, other {#日}}"
 #: src/components/GmxAccountModal/WithdrawalView.tsx
 msgid "Amount is below the withdrawal limit. Try an amount larger than <0>{lowerLimitFormatted}</0>."
 msgstr "金額が出金下限を下回っています。<0>{lowerLimitFormatted}</0>より大きい金額をお試しください。"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order may not have been sent. Check your orders.} other {# other signed orders may not have been sent. Check your orders.}}"
+msgstr "{count, plural, other {他の署名済み注文 # 件が送信されていない可能性があります。注文を確認してください。}}"
 
 #: src/components/AprInfo/AprInfo.tsx
 #: src/components/AprInfo/UsdgLaunchBoostAprInfo.tsx
@@ -4869,6 +4885,10 @@ msgstr "{gmOrGlvSymbol}を売却"
 #: src/components/TableOptionsFilter/TableOptionsFilter.tsx
 msgid "Clear selection"
 msgstr "選択をクリア"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order may not have been sent. Check your orders."
+msgstr "テイクプロフィット注文が送信されていない可能性があります。注文を確認してください。"
 
 #: src/pages/PoolsDetails/PoolsDetails.tsx
 msgid "Exposure to market traders' PnL"
@@ -6792,6 +6812,10 @@ msgstr "この注文にはすでに保留中の変更があります"
 msgid "Transaction not found. Check your wallet."
 msgstr "トランザクションが見つかりません。ウォレットを確認してください。"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order update may not have been sent. Check your orders."
+msgstr "テイクプロフィット注文の更新が送信されていない可能性があります。注文を確認してください。"
+
 #: src/components/TradeInfoIcon/TradeInfoIcon.tsx
 msgid "{0} a short position when the price is below the trigger price."
 msgstr "価格がトリガー価格を下回ったときに、ショートポジションを{0}。"
@@ -8549,6 +8573,10 @@ msgstr "資金の受け取りに失敗しました"
 #: src/pages/AccountDashboard/PerformanceShare.tsx
 msgid "Stats for the selected period aren't available. Showing the nearest available period instead."
 msgstr "選択した期間の統計は利用できません。代わりに最も近い利用可能な期間を表示します。"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not updated. Submit it separately if still needed."
+msgstr "テイクプロフィット注文は更新されませんでした。必要な場合は個別に送信してください。"
 
 #: src/components/Referrals/traders/faq.tsx
 msgid "Which fees get discounted?"
@@ -12369,6 +12397,10 @@ msgstr "Denaria"
 msgid "Min funding factor (short)"
 msgstr "最小ファンディングファクター（ショート）"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not updated. Submit it separately to protect your position."
+msgstr "ストップロス注文は更新されませんでした。ポジションを保護するため、個別に送信してください。"
+
 #: src/domain/synthetics/positions/utils.ts
 msgid "market"
 msgstr "成行"
@@ -13747,6 +13779,10 @@ msgstr "{period} · 期間途中"
 #: src/components/Referrals/traders/faq.tsx
 msgid "All valid codes give you at least a 5% discount. Premium affiliates (Tier 2/3) offer a 10% discount. You'll see the exact discount percentage after the code has been applied."
 msgstr "有効なコードでは、少なくとも5%の割引を受けられます。プレミアムアフィリエイト（Tier 2/3）では10%の割引を受けられます。正確な割引率は、コードの適用後に表示されます。"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order may not have been sent. Check your orders."
+msgstr "ストップロス注文が送信されていない可能性があります。注文を確認してください。"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "LIQUIDITY SHORT"

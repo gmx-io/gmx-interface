@@ -81,6 +81,7 @@ export class GmsolTransactionError extends Error implements ErrorLike {
   readonly pendingSignature;
   readonly failedSignature;
   readonly confirmedSignatures;
+  readonly preparedSignatures;
   readonly trackingRequests;
   readonly wrappedLamports;
 
@@ -91,6 +92,7 @@ export class GmsolTransactionError extends Error implements ErrorLike {
     pendingSignature: string | undefined;
     failedSignature: string | undefined;
     confirmedSignatures: readonly string[];
+    preparedSignatures?: readonly string[];
     trackingRequests: readonly GmsolOrderTrackingRequest[];
     wrappedLamports: bigint;
   }) {
@@ -104,17 +106,18 @@ export class GmsolTransactionError extends Error implements ErrorLike {
     this.pendingSignature = pendingSignature;
     this.failedSignature = params.failedSignature;
     this.confirmedSignatures = params.confirmedSignatures;
+    this.preparedSignatures = params.preparedSignatures ?? [];
     this.trackingRequests = params.trackingRequests;
     this.wrappedLamports = params.wrappedLamports;
   }
 }
 
-// Only the last transaction of a plan places orders, so an earlier confirmed one prepared the accounts.
+// An earlier confirmed transaction without order creation prepared the accounts.
 export function hasOnlyPreparationConfirmed({
   confirmedSignatures,
-  trackingRequests,
-}: Pick<GmsolTransactionError, "confirmedSignatures" | "trackingRequests">) {
-  return confirmedSignatures.length > 0 && trackingRequests.length === 0;
+  preparedSignatures,
+}: Pick<GmsolTransactionError, "confirmedSignatures" | "preparedSignatures">) {
+  return confirmedSignatures.length > 0 && preparedSignatures.length === confirmedSignatures.length;
 }
 
 // A reconciled preparation carries the same evidence as one that confirmed during this send.
@@ -136,6 +139,7 @@ export function createPreparedSubmissionError({
     pendingSignature: undefined,
     failedSignature,
     confirmedSignatures,
+    preparedSignatures: confirmedSignatures,
     trackingRequests: [],
     wrappedLamports,
   });

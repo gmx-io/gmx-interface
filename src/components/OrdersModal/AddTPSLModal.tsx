@@ -1,6 +1,7 @@
 import { Trans, t } from "@lingui/macro";
 import cx from "classnames";
 import { type FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { useLatest } from "react-use";
 
 import { getChainName } from "config/chains";
 import { BASIS_POINTS_DIVISOR_BIGINT, USD_DECIMALS } from "config/factors";
@@ -62,7 +63,7 @@ import {
   OrderType,
 } from "domain/synthetics/orders";
 import { getIsOrderBatchSent, OrderTxnOrigin, type OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
-import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
+import { getOrderTxnButtonOverride, type PartiallyConfirmedOrder } from "domain/synthetics/orders/orderTxnSender";
 import { buildTriggerOrdersBatch } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
 import { useWalletOrderTxnNativeFee } from "domain/synthetics/orders/useWalletOrderTxnNativeFee";
@@ -1037,6 +1038,8 @@ export function AddTPSLModal({
     nativeGasError.buttonErrorMessage,
   ]);
 
+  const latestTriggerPrices = useLatest({ tp: tpTriggerPrice, sl: slTriggerPrice });
+
   const clearRows = useCallback((rows: { tp: boolean; sl: boolean }) => {
     if (rows.tp) {
       setTpPrice(EMPTY_PRICE_INPUT);
@@ -1060,14 +1063,22 @@ export function AddTPSLModal({
     [clearRows, triggerBatch]
   );
 
-  // A status check can run after the form changed, so match the confirmed order by type, not by batch entry index.
+  // A status check can run after the form changed, so match both order type and the signed trigger price.
   const clearConfirmedRows = useCallback(
-    (confirmedOrderTypes: OrderType[]) =>
+    (confirmedOrders: PartiallyConfirmedOrder[]) => {
+      const current = latestTriggerPrices.current;
+      const matches = (orderType: OrderType, triggerPrice: bigint | undefined) =>
+        triggerPrice !== undefined &&
+        confirmedOrders.some(
+          (order) =>
+            order.orderType === orderType && (order.triggerPrice === undefined || order.triggerPrice === triggerPrice)
+        );
       clearRows({
-        tp: confirmedOrderTypes.includes(OrderType.LimitDecrease),
-        sl: confirmedOrderTypes.includes(OrderType.StopLossDecrease),
-      }),
-    [clearRows]
+        tp: matches(OrderType.LimitDecrease, current.tp),
+        sl: matches(OrderType.StopLossDecrease, current.sl),
+      });
+    },
+    [clearRows, latestTriggerPrices]
   );
 
   const buttonOverride = getOrderTxnButtonOverride({

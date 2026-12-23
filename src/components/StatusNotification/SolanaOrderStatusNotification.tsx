@@ -99,14 +99,23 @@ export function SolanaOrderStatusNotification({
   toastId: number;
 }) {
   const isOwnerCancel = state.execution === "cancelled" && state.cancelledBy === "owner";
-  const hasUnsentOrders = Boolean(state.batchRemainder && state.batchRemainder.unsentCount > 0);
+  const isPending = state.submission === "unknown";
+  const isRemainderPending = isPending || Boolean(state.isBatchRemainderUnknown);
+  const batchRemainderDetail = getBatchRemainderDetail(
+    state.batchRemainder,
+    state.submission,
+    state.isBatchRemainderUnknown
+  );
+  const hasRemainderDetail = batchRemainderDetail !== undefined;
   const hasError =
-    state.submission === "failed" || hasUnsentOrders || (state.execution === "cancelled" && !isOwnerCancel);
+    state.submission === "failed" ||
+    (!isRemainderPending && hasRemainderDetail) ||
+    (state.execution === "cancelled" && !isOwnerCancel);
   const showExecutionStatus =
     state.trackExecution &&
     (state.submission === "submitted" || (state.submission === "sending" && state.orders.length === 1));
   const isCompleted =
-    !hasUnsentOrders &&
+    !hasRemainderDetail &&
     (state.submission === "failed" ||
       (state.submission === "submitted" &&
         (!state.trackExecution || state.execution !== "unresolved" || !state.isTracking)));
@@ -129,9 +138,11 @@ export function SolanaOrderStatusNotification({
         : state.submission === "submitted" && state.isTracking
           ? "loading"
           : "muted";
-  const batchRemainderDetail = getBatchRemainderDetail(state.batchRemainder);
+  const hasConfirmedSteps = Boolean(
+    state.batchRemainder?.hasConfirmedSteps || state.stepStates?.some((step) => step.submission === "submitted")
+  );
   const detail =
-    getFailureDetail(state.failure) ??
+    getFailureDetail(state.failure, hasConfirmedSteps) ??
     (isOwnerCancel ? (
       <Trans>Canceled by you</Trans>
     ) : state.execution === "cancelled" ? (
@@ -203,18 +214,62 @@ export function SolanaOrderStatusNotification({
   );
 }
 
-function getBatchRemainderDetail(batchRemainder: SolanaOrderNotificationState["batchRemainder"]) {
-  if (!batchRemainder || batchRemainder.unsentCount <= 0) return undefined;
-  const cancelCount = batchRemainder.unsentCancelCount ?? 0;
-  const orderCount = batchRemainder.unsentCount - cancelCount;
-  const orderDetail = getUnsentOrdersDetail(orderCount, batchRemainder.unsentOrderKinds ?? []);
+function getBatchRemainderDetail(
+  batchRemainder: SolanaOrderNotificationState["batchRemainder"],
+  submission: SolanaOrderNotificationState["submission"],
+  isBatchRemainderUnknown = false
+) {
+  if (!batchRemainder || submission === "sending") return undefined;
+  const isPending = submission === "unknown" || isBatchRemainderUnknown;
+  const didStepLand = submission === "submitted";
+  const unsentCancelCount = batchRemainder.unsentCancelCount ?? 0;
+  const stepCancelCount = !didStepLand && batchRemainder.isStepCancel ? 1 : 0;
+  const cancelCount = unsentCancelCount + stepCancelCount;
+  const unsentOrderCount = Math.max(0, batchRemainder.unsentCount - unsentCancelCount);
+  const unsentCreateKinds = batchRemainder.unsentOrderKinds ?? [];
+  const unsentUpdateKinds = batchRemainder.unsentUpdateOrderKinds ?? [];
+  const stepCreateKinds = didStepLand ? [] : batchRemainder.stepOrderKinds ?? [];
+  const stepUpdateKinds = didStepLand ? [] : batchRemainder.stepUpdateOrderKinds ?? [];
+  const stepOrderCount = stepCreateKinds.length + stepUpdateKinds.length;
+  const stepHasUnlistedStopLoss =
+    (stepCreateKinds.includes("StopLossDecrease") || stepUpdateKinds.includes("StopLossDecrease")) &&
+    !unsentCreateKinds.includes("StopLossDecrease") &&
+    !unsentUpdateKinds.includes("StopLossDecrease");
+  const unsentDetail = getUnsentOrdersDetail({
+    count: unsentOrderCount,
+    createKinds: unsentCreateKinds,
+    updateKinds: unsentUpdateKinds,
+    isPending,
+  });
+  const stepDetail =
+    unsentOrderCount === 0 || stepHasUnlistedStopLoss
+      ? getUnsentOrdersDetail({
+          count: stepOrderCount,
+          createKinds: stepCreateKinds,
+          updateKinds: stepUpdateKinds,
+          isPending,
+        })
+      : undefined;
+  const orderDetail =
+    stepDetail && unsentDetail ? (
+      <>
+        {stepDetail} {unsentDetail}
+      </>
+    ) : (
+      stepDetail ?? unsentDetail
+    );
   // An unsent cancellation leaves its order open, e.g. the previous TP/SL next to its confirmed replacement.
   const cancelDetail =
     cancelCount > 0
-      ? plural(cancelCount, {
-          one: "# signed cancellation was not sent; that order is still open.",
-          other: "# signed cancellations were not sent; those orders are still open.",
-        })
+      ? isPending
+        ? plural(cancelCount, {
+            one: "# signed cancellation may not have been sent. Check your orders.",
+            other: "# signed cancellations may not have been sent. Check your orders.",
+          })
+        : plural(cancelCount, {
+            one: "# signed cancellation was not sent; that order is still open.",
+            other: "# signed cancellations were not sent; those orders are still open.",
+          })
       : undefined;
   if (orderDetail && cancelDetail) {
     return (
@@ -226,23 +281,62 @@ function getBatchRemainderDetail(batchRemainder: SolanaOrderNotificationState["b
   return orderDetail ?? cancelDetail;
 }
 
-function getUnsentOrdersDetail(count: number, kinds: readonly string[]) {
+function getUnsentOrdersDetail({
+  count,
+  createKinds,
+  updateKinds,
+  isPending,
+}: {
+  count: number;
+  createKinds: readonly string[];
+  updateKinds: readonly string[];
+  isPending: boolean;
+}) {
   if (count <= 0) return undefined;
-  if (count === 1 && kinds.length === 1) {
-    if (kinds[0] === "StopLossDecrease") {
-      return <Trans>Stop-Loss order was not created. Submit it separately to protect your position.</Trans>;
+  if (count === 1 && createKinds.length === 1 && updateKinds.length === 0) {
+    if (createKinds[0] === "StopLossDecrease") {
+      return isPending ? (
+        <Trans>Stop-Loss order may not have been sent. Check your orders.</Trans>
+      ) : (
+        <Trans>Stop-Loss order was not created. Submit it separately to protect your position.</Trans>
+      );
     }
-    if (kinds[0] === "LimitDecrease") {
-      return <Trans>Take-Profit order was not created. Submit it separately if still needed.</Trans>;
+    if (createKinds[0] === "LimitDecrease") {
+      return isPending ? (
+        <Trans>Take-Profit order may not have been sent. Check your orders.</Trans>
+      ) : (
+        <Trans>Take-Profit order was not created. Submit it separately if still needed.</Trans>
+      );
     }
   }
-  return plural(count, {
-    one: "# other signed order was not sent.",
-    other: "# other signed orders were not sent.",
-  });
+  if (count === 1 && updateKinds.length === 1 && createKinds.length === 0) {
+    if (updateKinds[0] === "StopLossDecrease") {
+      return isPending ? (
+        <Trans>Stop-Loss order update may not have been sent. Check your orders.</Trans>
+      ) : (
+        <Trans>Stop-Loss order was not updated. Submit it separately to protect your position.</Trans>
+      );
+    }
+    if (updateKinds[0] === "LimitDecrease") {
+      return isPending ? (
+        <Trans>Take-Profit order update may not have been sent. Check your orders.</Trans>
+      ) : (
+        <Trans>Take-Profit order was not updated. Submit it separately if still needed.</Trans>
+      );
+    }
+  }
+  return isPending
+    ? plural(count, {
+        one: "# other signed order may not have been sent. Check your orders.",
+        other: "# other signed orders may not have been sent. Check your orders.",
+      })
+    : plural(count, {
+        one: "# other signed order was not sent.",
+        other: "# other signed orders were not sent.",
+      });
 }
 
-function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {
+function getFailureDetail(failure: SolanaOrderNotificationState["failure"], hasConfirmedSteps = false) {
   switch (failure) {
     case "paySetToWsol":
       return (
@@ -258,7 +352,11 @@ function getFailureDetail(failure: SolanaOrderNotificationState["failure"]) {
         </Trans>
       );
     case "expired":
-      return <Trans>The transaction expired before it landed. Nothing was executed.</Trans>;
+      return hasConfirmedSteps ? (
+        <Trans>The transaction expired before it landed.</Trans>
+      ) : (
+        <Trans>The transaction expired before it landed. Nothing was executed.</Trans>
+      );
     case "signatureExpired":
       return <Trans>The transaction expired and was not sent. Please try again.</Trans>;
     case "walletTimeout":
