@@ -1,10 +1,10 @@
 import { t } from "@lingui/macro";
 
-import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   getDisplayedPnlFactors,
   getWithdrawalPnlFactorExceededMessage,
 } from "domain/synthetics/markets/pnlFactorMessages";
+import { getOrderChangePendingMessage } from "domain/synthetics/orderChanges/orderChangeTexts";
 import {
   ErrorData,
   ErrorLike,
