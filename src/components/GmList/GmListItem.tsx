@@ -271,9 +271,13 @@ export function GmListItem({
           <SyntheticsInfoRow
             label={<PerformanceLabel />}
             value={
-              marketPerformance
-                ? formatPercentage(marketPerformance, { bps: false, signed: true, showPlus: false })
-                : "N/A"
+              performanceLoading ? (
+                <Skeleton width={60} count={1} baseColor="#B4BBFF1A" highlightColor="#B4BBFF1A" />
+              ) : marketPerformance ? (
+                formatPercentage(marketPerformance, { bps: false, signed: true, showPlus: false })
+              ) : (
+                "N/A"
+              )
             }
             valueClassName={marketPerformance ? "numbers" : undefined}
           />
