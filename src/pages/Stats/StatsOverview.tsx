@@ -62,7 +62,24 @@ const OV_GRAINS: Grain[] = ["D", "W", "M", "Y"];
 
 const OV_MARGIN = { top: 10, right: 4, bottom: 0, left: 0 };
 const SPARK_MARGIN = { top: 6, right: 0, bottom: 0, left: 0 };
-const SPARK_DOMAIN: [string, string] = ["dataMin", "dataMax"];
+/**
+ * Room under a sparkline's lowest day, as a share of its range: the lowest day sits a fifth of the way up, so a fall
+ * doesn't look like a drop to zero.
+ */
+const SPARK_FLOOR = 0.25;
+
+/** The sparkline's scale: its days' range, with SPARK_FLOOR of room below. A flat line sits in the middle. */
+function sparkDomain(points: { v: number }[]): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const { v } of points) {
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+  }
+  if (!points.length) return [0, 1];
+  const span = max - min || Math.abs(max) || 1;
+  return [min - span * SPARK_FLOOR, max > min ? max : max + span * SPARK_FLOOR];
+}
 const NO_VALUES: DailyValues = new Float64Array(0);
 const OV_BARS = barShapes(partialFade);
 
@@ -302,6 +319,7 @@ export function StatSparkCard({
     for (let i = Math.max(0, axis.n - 30); i < axis.n; i++) out.push({ d: axis.days[i], v: values[i] });
     return out;
   }, [axis, values]);
+  const domain = useMemo(() => sparkDomain(data), [data]);
   const behind = ready && latestDay !== undefined && axis.end < latestDay;
   const ownDay = formatPeriod(axis.end, "D", true);
   return (
@@ -326,7 +344,7 @@ export function StatSparkCard({
           {ready ? (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data} margin={SPARK_MARGIN}>
-                <YAxis hide domain={SPARK_DOMAIN} />
+                <YAxis hide domain={domain} />
                 <XAxis dataKey="d" hide />
                 <Tooltip
                   cursor={LINE_CURSOR}
@@ -340,9 +358,11 @@ export function StatSparkCard({
                     ) : null
                   }
                 />
+                {/* the fill reaches the card's bottom edge, under the room below the lowest day */}
                 <Area
                   dataKey="v"
                   type="linear"
+                  baseValue="dataMin"
                   stroke={CHART_COLORS.s1}
                   strokeWidth={1.6}
                   fill={CHART_COLORS.s1}
