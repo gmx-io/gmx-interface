@@ -14,6 +14,7 @@ import { selectChartHeaderInfo } from "context/SyntheticsStateContext/selectors/
 import { selectTradeboxClosedMarketOrderState } from "context/SyntheticsStateContext/selectors/closedMarketsSelectors";
 import {
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
   selectSettlementChainGasPaymentToken,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
@@ -134,6 +135,7 @@ import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
 import Button from "components/Button/Button";
 import BuyInputSection from "components/BuyInputSection/BuyInputSection";
 import ExternalLink from "components/ExternalLink/ExternalLink";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import { MarketSelector } from "components/MarketSelector/MarketSelector";
 import { LeverageValue } from "components/NumericValue/LeverageValue";
@@ -531,7 +533,21 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
       executionFeeSavedByConversion: executionFeeSavedByUsdgConversion,
     });
 
+  const isGmxAccountTradingPaused =
+    useSelector(selectIsGmxAccountTradingPaused) && isFromTokenGmxAccount && account !== undefined;
+
   const submitButtonState = useMemo(() => {
+    if (isGmxAccountTradingPaused) {
+      return {
+        ...gmxSubmitButtonState,
+        text: t`GMX Account trading paused`,
+        disabled: true,
+        onSubmit: async () => false,
+        tooltipContent: null,
+        bannerErrorContent: null,
+      };
+    }
+
     if (isEvmSwapRouteEnabled && paxosRoute.buttonState) {
       return { ...gmxSubmitButtonState, ...paxosRoute.buttonState, tooltipContent: null, bannerErrorContent: null };
     }
@@ -574,6 +590,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
     gmxSubmitButtonState,
     isConvertStepShown,
     isFromTokenGmxAccount,
+    isGmxAccountTradingPaused,
     isOrderStepGasMissing,
     orderStepGasPaymentParams,
     paxosRoute.buttonState,
@@ -1478,11 +1495,7 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
             qa="trade-mode"
             className="w-full px-12"
             rightContent={
-              <TradeInfoIcon
-                tradeType={tradeType}
-                tradePlace="tradebox"
-                isTwapAvailable={isTwapModeAvailable}
-              />
+              <TradeInfoIcon tradeType={tradeType} tradePlace="tradebox" isTwapAvailable={isTwapModeAvailable} />
             }
             regularOptionClassname="!px-0"
             tabsWrapperClassName="gap-12"
@@ -1595,6 +1608,8 @@ function TradeBoxForm({ isMobile, activeFormId, wallet }: TradeBoxProps & { wall
               <Trans>Could not refresh your fee discount. Fees are estimated without it.</Trans>
             </AlertInfoCard>
           )}
+
+          {isGmxAccountTradingPaused && <GmxAccountTradingPausedNotice />}
 
           {submitButtonState.bannerErrorContent && (
             <AlertInfoCard type="error" hideClose>

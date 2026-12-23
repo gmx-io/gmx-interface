@@ -39,6 +39,7 @@ import {
 } from "domain/synthetics/orders";
 import { isMarginDepositOrder } from "domain/synthetics/orders/marginDeposit";
 import { useDisabledCancelMarketOrderMessage } from "domain/synthetics/orders/useDisabledCancelMarketOrderMessage";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { FROZEN_ORDER_ERROR_KEY } from "domain/synthetics/orders/utils";
 import { PositionsInfoData, getNameByOrderType, getPositionKey } from "domain/synthetics/positions";
 import { convertToTokenAmount, convertToUsd, getTokensRatioByPrice } from "domain/synthetics/tokens";
@@ -700,6 +701,7 @@ function OrderItemLarge({
 
   const oracleSettings = useSelector(selectOracleSettings);
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
+  const switchToCancelText = useSwitchToCancelText();
   const orderChange = useOrderChangeUiState(order);
   const cancelDisabledReason = disabledCancelMarketOrderMessage ?? orderChange.cancelDisabledReason;
 
@@ -848,7 +850,11 @@ function OrderItemLarge({
                   </DisabledReasonTooltip>
                 )}
                 {onCancelOrder ? (
-                  <DisabledReasonTooltip reason={cancelDisabledReason}>{cancelButton}</DisabledReasonTooltip>
+                  !cancelDisabledReason && switchToCancelText ? (
+                    <StandardTooltip handle={cancelButton} variant="none" content={switchToCancelText} />
+                  ) : (
+                    <DisabledReasonTooltip reason={cancelDisabledReason}>{cancelButton}</DisabledReasonTooltip>
+                  )
                 ) : null}
               </>
             )}
@@ -928,11 +934,12 @@ function OrderItemSmall({
 
   const oracleSettings = useSelector(selectOracleSettings);
   const disabledCancelMarketOrderMessage = useDisabledCancelMarketOrderMessage(order, oracleSettings);
+  const switchToCancelText = useSwitchToCancelText();
   const orderChange = useOrderChangeUiState(order);
   const cancelDisabledReason = disabledCancelMarketOrderMessage ?? orderChange.cancelDisabledReason;
   const cancelButton = (
     <Button variant="secondary" onClick={onCancelOrder} disabled={Boolean(cancelDisabledReason)}>
-      <Trans>Cancel</Trans>
+      {switchToCancelText ?? <Trans>Cancel</Trans>}
     </Button>
   );
 
