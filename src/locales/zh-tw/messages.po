@@ -8687,6 +8687,10 @@ msgstr "流動性池中（LP 池）"
 msgid "Your savings (at 25%)"
 msgstr "您節省的金額（以 25% 計算）"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not created. Submit it separately if still needed."
+msgstr "止盈訂單未建立。如仍需要，請單獨提交。"
+
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 msgid "Buy GMX on GMX swap"
 msgstr "在 GMX 兌換中買入 GMX"
@@ -9037,6 +9041,10 @@ msgstr "你的交易像經驗豐富的老手"
 msgid "No open orders"
 msgstr "沒有未結訂單"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation was not sent; that order is still open.} other {# signed cancellations were not sent; those orders are still open.}}"
+msgstr "{cancelCount, plural, other {# 筆已簽署的撤單未發送，對應訂單仍有效。}}"
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Full history unavailable for this position"
 msgstr "此倉位的完整歷史不可用"
@@ -9317,6 +9325,10 @@ msgstr "允許的操作"
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Switch to a limit order"
 msgstr "切換為限價單"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not created. Submit it separately to protect your position."
+msgstr "止損訂單未建立。請單獨提交以保護您的倉位。"
 
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "Your discount is now active!"
@@ -10048,6 +10060,10 @@ msgstr "8小時"
 msgid "Click Install"
 msgstr "按一下「安裝」"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Order not sent"
+msgstr "訂單未發送"
+
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "TP price"
 msgstr "TP 價格"
@@ -10642,6 +10658,10 @@ msgstr "推廣夥伴儀表板"
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The remaining position would exceed the maximum allowed leverage. Close a larger part, withdraw less, or add margin first. Remaining margin: {remainingCollateralUsdText}, required: {minCollateralUsdForLeverageText}"
 msgstr "剩餘倉位將超過允許的最大槓桿。請平掉更大部分、減少提取金額，或先增加保證金。剩餘保證金：{remainingCollateralUsdText}，要求：{minCollateralUsdForLeverageText}"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order was not sent.} other {# other signed orders were not sent.}}"
+msgstr "{count, plural, other {另有 # 筆已簽署訂單未發送。}}"
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx

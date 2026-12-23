@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { OrderBatchEntryList, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
 import { TxnEventName } from "lib/transactions/types";
+import { OrderType } from "sdk/utils/orders/types";
 
 import type { GmsolOrderSubmission } from "../GmsolOrderSubmitter";
 import type { PendingGmsolSubmission } from "../pendingSubmission";
@@ -14,8 +15,14 @@ import {
 import { order } from "./orderFixtures";
 
 const session = vi.hoisted(() => ({ owner: "owner" }));
-const state = vi.hoisted(() => ({ busy: false, record: undefined as PendingGmsolSubmission | undefined }));
-vi.mock("lib/solana/activeSession", () => ({ solanaActiveSession: { getSession: () => session } }));
+const state = vi.hoisted(() => ({
+  busy: false,
+  record: undefined as PendingGmsolSubmission | undefined,
+  batchSigner: undefined as (() => Promise<Uint8Array[]>) | undefined,
+}));
+vi.mock("lib/solana/activeSession", () => ({
+  solanaActiveSession: { getSession: () => session, getBatchSigner: () => state.batchSigner },
+}));
 vi.mock("../GmsolOrderSubmitter", () => ({ getIsGmsolOrderSubmitting: () => state.busy }));
 vi.mock("../pendingSubmission", () => ({ getPendingGmsolSubmission: () => state.record }));
 
@@ -35,13 +42,17 @@ const step = (index: number): GmsolOrderStep => ({
 });
 
 function setup() {
-  const lease = {
+  const lease: GmsolOrderSubmission & {
+    submit: ReturnType<typeof vi.fn<GmsolOrderSubmission["submit"]>>;
+    checkPending: ReturnType<typeof vi.fn<GmsolOrderSubmission["checkPending"]>>;
+    release: ReturnType<typeof vi.fn<GmsolOrderSubmission["release"]>>;
+  } = {
     owner: session.owner,
     isActive: () => true,
     submit: vi.fn<GmsolOrderSubmission["submit"]>(),
     checkPending: vi.fn<GmsolOrderSubmission["checkPending"]>(),
-    release: vi.fn(),
-  } satisfies GmsolOrderSubmission;
+    release: vi.fn<GmsolOrderSubmission["release"]>(),
+  };
   const acquire = vi.fn(() => lease);
   const callback = vi.fn<GmsolOrderTxnCallback>();
   const onCallbackError = vi.fn();
@@ -51,6 +62,7 @@ function setup() {
 beforeEach(() => {
   state.busy = false;
   state.record = undefined;
+  state.batchSigner = undefined;
 });
 
 it("returns the refs of complete steps only and settles a partial batch with the most recent sent signature", async () => {
@@ -245,4 +257,59 @@ it("binds notifications to the actual replace-at-click record and never closes f
   expect(await checkGmsolOrderTxn(params)).toBe(false);
   expect(params.callback).not.toHaveBeenCalled();
   expect(lease.submit).not.toHaveBeenCalled();
+});
+
+it("emits batch error only for the failing step with hasUnsentBatchSteps and keeps modal open on partial check TRD-412", async () => {
+  const { lease, params } = setup();
+  const batchError = new Error("504 Gateway Timeout");
+  const submitBatch = vi.fn().mockResolvedValue({
+    results: [],
+    failedIndex: 0,
+    error: batchError,
+  });
+  lease.submitBatch = submitBatch;
+  state.batchSigner = vi.fn();
+
+  const sendResult = await sendGmsolOrderTxn({
+    ...params,
+    steps: [step(0), step(1)],
+    entryCount: 2,
+    canSend: () => true,
+  });
+
+  expect(sendResult.sentEntries).toEqual([]);
+  const errorEvents = params.callback.mock.calls.filter(([e]) => e.event === "Error");
+  expect(errorEvents).toHaveLength(1);
+  expect(errorEvents[0][0].data.step.index).toBe(0);
+  expect(errorEvents[0][0].data.hasUnsentBatchSteps).toBe(true);
+
+  params.callback.mockClear();
+  const partialRecord: PendingGmsolSubmission = {
+    ...record,
+    origin: OrderTxnOrigin.Triggers,
+    positionKey: "position-A",
+    batchRemainder: {
+      unsentCount: 1,
+      unsentOrderKinds: ["StopLossDecrease"],
+      confirmedOrderKinds: ["LimitDecrease"],
+    },
+  };
+  state.record = partialRecord;
+  lease.checkPending.mockImplementation(async (options) => {
+    options!.onChecking!(partialRecord);
+    return { signatures: [partialRecord.signature], slot: 2n, refreshErrors: [], trackingRequests: [] };
+  });
+  const onPartialConfirm = vi.fn();
+
+  const shouldClose = await checkGmsolOrderTxn({
+    ...params,
+    origin: OrderTxnOrigin.Triggers,
+    target: { positionKey: "position-A", orderKey: undefined },
+    onPartialConfirm,
+  });
+
+  expect(shouldClose).toBe(false);
+  expect(onPartialConfirm).toHaveBeenCalledWith([OrderType.LimitDecrease]);
+  const confirmedEvent = params.callback.mock.calls.find(([e]) => e.event === "Confirmed")?.[0];
+  expect(confirmedEvent?.data.batchRemainder).toEqual(partialRecord.batchRemainder);
 });

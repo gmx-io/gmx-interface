@@ -510,10 +510,12 @@ describe("Add TP/SL submission", () => {
         if (event === "click") fireEvent.click(button);
         else fireEvent.submit(button.closest("form")!);
       });
-      expect(check).toHaveBeenCalledWith({
-        origin: OrderTxnOrigin.Triggers,
-        target: { positionKey: solana.position.key, orderKey: undefined },
-      });
+      expect(check).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origin: OrderTxnOrigin.Triggers,
+          target: { positionKey: solana.position.key, orderKey: undefined },
+        })
+      );
       expect(boundary.callback).not.toHaveBeenCalled();
       expect(boundary.send).not.toHaveBeenCalled();
       expect(close).not.toHaveBeenCalled();
@@ -527,10 +529,12 @@ describe("Add TP/SL submission", () => {
     boundary.pending = { check, isChecking: false };
     const { view, close, success, showOther } = open();
     fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
-    expect(check).toHaveBeenCalledWith({
-      origin: OrderTxnOrigin.Triggers,
-      target: { positionKey: solana.position.key, orderKey: undefined },
-    });
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origin: OrderTxnOrigin.Triggers,
+        target: { positionKey: solana.position.key, orderKey: undefined },
+      })
+    );
     showOther();
     await act(async () => {
       response.resolve(true);
@@ -647,12 +651,37 @@ describe("Add TP/SL submission", () => {
     await act(async () => {
       fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
     });
-    expect(check).toHaveBeenCalledWith({
-      origin: OrderTxnOrigin.Triggers,
-      target: { positionKey: solana.position.key, orderKey: undefined },
-    });
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origin: OrderTxnOrigin.Triggers,
+        target: { positionKey: solana.position.key, orderKey: undefined },
+      })
+    );
     expect(boundary.send).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { label: "the form it was sent from", onlySl: false },
+    // The TP was the batch's first create; a form with only SL now has the SL at that entry index.
+    { label: "a form that now holds only the SL", onlySl: true },
+  ])(
+    "keeps the modal open with SL filled in when a check confirms only the TP, from $label TRD-412",
+    async ({ onlySl }) => {
+      const check = vi.fn().mockImplementation(async ({ onPartialConfirm }) => {
+        onPartialConfirm?.([OrderType.LimitDecrease]);
+        return false;
+      });
+      boundary.pending = { check, isChecking: false };
+      const { view, close, success } = open({ onlySl });
+      await act(async () => {
+        fireEvent.click(view.getByRole("button", { name: "Check transaction status" }));
+      });
+      expect(close).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+      expect(view.queryByDisplayValue(tpPriceInput)).toBeNull();
+      expect(view.getByDisplayValue(slPriceInput)).toBeTruthy();
+    }
+  );
 
   it("offers a network switch instead of a GMX Account TP/SL from another network while trading is paused TRD-256", async () => {
     boundary.switchNetwork.mockResolvedValue(undefined);

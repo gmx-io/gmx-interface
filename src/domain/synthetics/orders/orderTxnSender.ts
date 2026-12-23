@@ -9,6 +9,7 @@ import type { ValidationResult } from "domain/synthetics/trade/utils/validation"
 import type { WalletCallsBatch } from "lib/transactions/sendWalletCalls";
 import type { TransactionWaiterResult, TxnCallback } from "lib/transactions/types";
 import type { MarketInfo } from "sdk/utils/markets/types";
+import type { OrderType } from "sdk/utils/orders/types";
 import type { SignedTokenPermit } from "sdk/utils/tokens/types";
 
 import type { OrderBatch, OrderBatchEntryRef, OrderTxnOrigin, OrderTxnTarget } from "./orderBatch";
@@ -61,7 +62,12 @@ export type NativeNetworkFeeEstimateResult = {
   isUnavailable: boolean;
 };
 
-type CheckOrderTxnParams = { origin: OrderTxnOrigin; target: OrderTxnTarget };
+type CheckOrderTxnParams = {
+  origin: OrderTxnOrigin;
+  target: OrderTxnTarget;
+  /** A confirmed earlier transaction left signed orders unsent: the order types it created or updated. */
+  onPartialConfirm?: (confirmedOrderTypes: OrderType[]) => void;
+};
 
 export type OrderTxnSender = {
   isWalletReady: boolean;
@@ -142,6 +148,7 @@ export function getOrderTxnButtonOverride({
   isSubmitting,
   isCurrentTarget,
   onChecked,
+  onPartialConfirm,
 }: CheckOrderTxnParams & {
   sender: OrderTxnSender;
   isSubmitting: boolean;
@@ -163,7 +170,16 @@ export function getOrderTxnButtonOverride({
     // Never fall through to a submit if this record disappears between render and click.
     onClick: async () => {
       if (!isCurrentTarget()) return;
-      if ((await pendingSubmission.check({ origin, target })) && isCurrentTarget()) onChecked();
+      const isComplete = await pendingSubmission.check({
+        origin,
+        target,
+        onPartialConfirm: onPartialConfirm
+          ? (confirmedOrderTypes) => {
+              if (isCurrentTarget()) onPartialConfirm(confirmedOrderTypes);
+            }
+          : undefined,
+      });
+      if (isComplete && isCurrentTarget()) onChecked();
     },
   };
 }

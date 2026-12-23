@@ -2272,6 +2272,86 @@ describe("sendOrderTransactions", () => {
       expect(getPendingGmsolSubmission(owner)).toBeUndefined();
     });
 
+    it("persists unsent SL remainder when TP broadcast is ambiguous in a batch TRD-412", async () => {
+      const tables = await frozenTables();
+      transport.tables = tables;
+      const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+      const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+      mockFreshBlockhash();
+      transport.rpc.sendTransaction.mockReturnValueOnce({
+        send: async () => {
+          throw new Error("504 Gateway Timeout");
+        },
+      });
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+
+      const batchResult = await sendGmsolOrderPlanBatch({
+        items: [
+          { plan: tpPlan, origin: "triggers" },
+          { plan: slPlan, origin: "triggers" },
+        ],
+        getWalletAddress: () => owner,
+        signTransaction: vi.fn(signTransactionBytes),
+        signAllTransactions: signAll,
+        onConfirmed: async () => undefined,
+      });
+
+      expect(batchResult.results).toHaveLength(0);
+      expect(batchResult.failedIndex).toBe(0);
+      expect(batchResult.error?.pendingSignature).toBeDefined();
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(1);
+      expect(getPendingGmsolSubmission(owner)).toMatchObject({
+        signature: batchResult.error?.pendingSignature,
+        origin: "triggers",
+      });
+      expect(getPendingGmsolSubmission(owner)?.batchRemainder).toEqual({
+        unsentCount: 1,
+        unsentOrderKinds: ["StopLossDecrease"],
+        confirmedOrderKinds: ["LimitDecrease"],
+      });
+    });
+
+    it("confirms TP and continues to SL when RPC answers AlreadyProcessed to sendTransaction TRD-412", async () => {
+      const tables = await frozenTables();
+      transport.tables = tables;
+      const tpPlan = await build([order("LimitDecrease", true)], false, tables);
+      const slPlan = await build([order("StopLossDecrease", true)], false, tables);
+      mockFreshBlockhash();
+      const alreadyProcessed = getSolanaErrorFromJsonRpcError({
+        code: -32002,
+        message: "Transaction simulation failed: This transaction has already been processed",
+        data: { err: "AlreadyProcessed", logs: [] },
+      });
+      transport.rpc.sendTransaction.mockReturnValueOnce({
+        send: async () => {
+          throw alreadyProcessed;
+        },
+      });
+      let nextSlot = 2n;
+      transport.rpc.getSignatureStatuses.mockImplementation(() => {
+        const slot = nextSlot++;
+        return { send: async () => ({ context: { slot }, value: [{ ...confirmed, slot }] }) };
+      });
+      const signAll = vi.fn(async (txs: Uint8Array[]) => Promise.all(txs.map((tx) => signTransactionBytes(tx))));
+
+      const batchResult = await sendGmsolOrderPlanBatch({
+        items: [
+          { plan: tpPlan, origin: "triggers" },
+          { plan: slPlan, origin: "triggers" },
+        ],
+        getWalletAddress: () => owner,
+        signTransaction: vi.fn(signTransactionBytes),
+        signAllTransactions: signAll,
+        onConfirmed: async () => undefined,
+      });
+
+      expect(batchResult.error).toBeUndefined();
+      expect(batchResult.failedIndex).toBeUndefined();
+      expect(batchResult.results).toHaveLength(2);
+      expect(transport.rpc.sendTransaction).toHaveBeenCalledTimes(2);
+      expect(getPendingGmsolSubmission(owner)).toBeUndefined();
+    });
+
     it("signs a split atomic increase with TP/SL across multiple groups in one batch prompt when signAllTransactions is available", async () => {
       const tables = await frozenTables(solMarket);
       transport.tables = tables;

@@ -8687,6 +8687,10 @@ msgstr "В пулах ликвидности (LP-пулы)"
 msgid "Your savings (at 25%)"
 msgstr "Ваша экономия (при 25%)"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Take-Profit order was not created. Submit it separately if still needed."
+msgstr "Ордер тейк-профит не создан. При необходимости отправьте его отдельно."
+
 #: src/components/BuyGmxModal/BuyGmxModal.tsx
 msgid "Buy GMX on GMX swap"
 msgstr "Купить GMX через обмен GMX"
@@ -9037,6 +9041,10 @@ msgstr "Вы торгуете как опытный профи"
 msgid "No open orders"
 msgstr "Нет открытых ордеров"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{cancelCount, plural, one {# signed cancellation was not sent; that order is still open.} other {# signed cancellations were not sent; those orders are still open.}}"
+msgstr "{cancelCount, plural, one {# подписанная отмена не отправлена; этот ордер остаётся открытым.} few {# подписанные отмены не отправлены; эти ордера остаются открытыми.} many {# подписанных отмен не отправлено; эти ордера остаются открытыми.} other {# подписанной отмены не отправлено; эти ордера остаются открытыми.}}"
+
 #: src/components/PositionItem/PositionItem.tsx
 msgid "Full history unavailable for this position"
 msgstr "Полная история этой позиции недоступна"
@@ -9317,6 +9325,10 @@ msgstr "Разрешённые действия"
 #: src/components/MarketClosedBanner/MarketClosedBanner.tsx
 msgid "Switch to a limit order"
 msgstr "Переключиться на лимитный ордер"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Stop-Loss order was not created. Submit it separately to protect your position."
+msgstr "Ордер стоп-лосс не создан. Отправьте его отдельно, чтобы защитить вашу позицию."
 
 #: src/components/Referrals/traders/joinCode/JoinReferralWizard.tsx
 msgid "Your discount is now active!"
@@ -10048,6 +10060,10 @@ msgstr "8ч"
 msgid "Click Install"
 msgstr "Нажмите «Установить»"
 
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "Order not sent"
+msgstr "Ордер не отправлен"
+
 #: src/components/OrdersModal/TPSLInputRow.tsx
 msgid "TP price"
 msgstr "Цена TP"
@@ -10642,6 +10658,10 @@ msgstr "Панель управления аффилиата"
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "The remaining position would exceed the maximum allowed leverage. Close a larger part, withdraw less, or add margin first. Remaining margin: {remainingCollateralUsdText}, required: {minCollateralUsdForLeverageText}"
 msgstr "Оставшаяся позиция превысит максимально допустимое плечо. Закройте большую часть, выведите меньше или сначала добавьте маржу. Оставшаяся маржа: {remainingCollateralUsdText}, требуется: {minCollateralUsdForLeverageText}"
+
+#: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+msgid "{count, plural, one {# other signed order was not sent.} other {# other signed orders were not sent.}}"
+msgstr "{count, plural, one {Ещё # подписанный ордер не отправлен.} few {Ещё # подписанных ордера не отправлены.} many {Ещё # подписанных ордеров не отправлено.} other {Ещё # подписанного ордера не отправлено.}}"
 
 #: src/pages/AccountDashboard/GeneralPerformanceDetails.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardAccountsTable.tsx
