@@ -30,10 +30,20 @@ export function consumeUiFlagsPrefetch(url: string): Promise<unknown> | undefine
     return undefined;
   }
 
+  return waitForPrefetch(prefetched, PREFETCH_WAIT_TIMEOUT_MS);
+}
+
+export function peekUiFlagsPrefetch(key: string, timeoutMs: number) {
+  const request = window.__uiFlagsPrefetch?.[key];
+  return request && waitForPrefetch(request, timeoutMs).catch(() => null);
+}
+
+function waitForPrefetch(prefetched: Promise<unknown>, timeoutMs: number) {
+  let timer: number;
   return Promise.race([
     prefetched,
     new Promise<null>((resolve) => {
-      window.setTimeout(() => resolve(null), PREFETCH_WAIT_TIMEOUT_MS);
+      timer = window.setTimeout(() => resolve(null), timeoutMs);
     }),
-  ]);
+  ]).finally(() => window.clearTimeout(timer));
 }

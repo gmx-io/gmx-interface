@@ -1,4 +1,5 @@
 import type { UiFlags } from "domain/synthetics/uiFlags/uiFlags";
+import { peekUiFlagsPrefetch } from "lib/oracleKeeperFetcher/uiFlagsPrefetch";
 import { Storage } from "lib/storage/Storage";
 
 import { isDevelopment } from "./env";
@@ -11,11 +12,11 @@ import {
 
 // Public discovery is decided once, before wallet setup. A later change must never stop
 // an existing session, signature check or order watcher. solanaTrading remains independent.
-const useQaSettings = isDevelopment();
-let available = false;
+// Undefined delegates to the existing QA switch. Production always starts closed.
+let available = isDevelopment() ? undefined : false;
 
 export function getSolanaLaunchAvailability() {
-  return useQaSettings ? undefined : available;
+  return available;
 }
 
 function hasPreviousSession() {
@@ -30,29 +31,14 @@ function hasPreviousSession() {
 }
 
 export async function initializeSolanaLaunch() {
-  if (useQaSettings || available) return;
+  if (available !== false) return;
 
   if (hasPreviousSession()) {
     available = true;
     return;
   }
 
-  // Share the HTML Arbitrum request without consuming the EVM fetcher's copy or using persisted flags.
-  const request = window.__uiFlagsPrefetch?.["https://arbitrum-api.gmxinfra.io/ui-flags/v2"];
-  if (!request) return;
-
-  let timer: number | undefined;
-  try {
-    const flags = (await Promise.race([
-      request,
-      new Promise<undefined>((resolve) => {
-        timer = window.setTimeout(() => resolve(undefined), 1500);
-      }),
-    ])) as UiFlags | undefined;
-    available = flags?.isSolanaNetworkEnabled?.enabled === true;
-  } catch {
-    // A keeper outage must not prevent EVM startup.
-  } finally {
-    window.clearTimeout(timer);
-  }
+  // Leave the shared request available for the EVM fetcher.
+  const flags = (await peekUiFlagsPrefetch("arbitrum", 1500)) as UiFlags | null | undefined;
+  available = flags?.isSolanaNetworkEnabled?.enabled === true;
 }

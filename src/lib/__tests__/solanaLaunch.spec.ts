@@ -52,6 +52,7 @@ async function load(enabled: unknown, host = "app.gmx.io") {
 describe("Solana launch through HTML and wallet startup", () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
     delete window.__uiFlagsPrefetch;
@@ -70,6 +71,12 @@ describe("Solana launch through HTML and wallet startup", () => {
     const fresh = await load(true);
     expect(startWallet).toHaveBeenCalledOnce();
     expect(fresh.getIsSolanaNetworkSelected()).toBe(false);
+    const { consumeUiFlagsPrefetch } = await import("lib/oracleKeeperFetcher/uiFlagsPrefetch");
+    vi.spyOn(performance, "now").mockReturnValueOnce(100);
+    await expect(consumeUiFlagsPrefetch("https://arbitrum-api.gmxinfra.io/ui-flags/v2")).resolves.toMatchObject({
+      isSolanaNetworkEnabled: { enabled: true },
+    });
+    expect(window.__uiFlagsPrefetch?.arbitrum).toBeUndefined();
     expect((await import("config/ab")).getAbFlags().solanaNetwork).toBe(false);
     fresh.setIsSolanaNetworkSelected(true);
     const returning = await load(false);
@@ -114,6 +121,15 @@ describe("Solana launch through HTML and wallet startup", () => {
     expect(startWallet).toHaveBeenCalledOnce();
   });
 
+  it("keeps discovery closed when the keeper rejects", async () => {
+    vi.resetModules();
+    vi.stubGlobal("location", new URL("https://app.gmx.io"));
+    const launch = await import("config/solanaLaunch");
+    window.__uiFlagsPrefetch = { arbitrum: Promise.reject(new Error("offline")) };
+    await launch.initializeSolanaLaunch();
+    expect(launch.getSolanaLaunchAvailability()).toBe(false);
+  });
+
   it("bounds an unavailable keeper and ignores late responses", async () => {
     vi.resetModules();
     vi.stubGlobal("location", new URL("https://app.gmx.io"));
@@ -121,7 +137,7 @@ describe("Solana launch through HTML and wallet startup", () => {
     vi.useFakeTimers();
     let finish!: (value: unknown) => void;
     window.__uiFlagsPrefetch = {
-      "https://arbitrum-api.gmxinfra.io/ui-flags/v2": new Promise((resolve) => {
+      arbitrum: new Promise((resolve) => {
         finish = resolve;
       }),
     };
