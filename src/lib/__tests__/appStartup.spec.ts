@@ -169,7 +169,9 @@ describe("app load failure report", () => {
     const flags = Object.fromEntries(AB_FLAG_NAMES.map((flag) => [flag, enabled.includes(flag)]));
     expect(getIsFlagEnabled("abSdk3")).toBe(flags.abSdk3);
     expect(getAbFlags()).toEqual(flags);
-    expect(JSON.parse(localStorage.getItem(AB_FLAG_STORAGE_KEY)!).solanaNetwork).toEqual({ enabled: true });
+    const { solanaNetwork, ...otherStoredFlags } = JSON.parse(localStorage.getItem(AB_FLAG_STORAGE_KEY)!);
+    expect(solanaNetwork).toEqual({ enabled: true });
+    if (mode !== "manual") expect(JSON.stringify(otherStoredFlags)).not.toContain("true");
     (await import("lib/appStartup")).showAppLoadError(createError("Failed to start"));
     await flush();
     expect(getSent()[0].customFields.abFlags).toEqual(flags);
