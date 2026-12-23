@@ -25,8 +25,9 @@ import {
   UpdateOrderParams,
 } from "sdk/utils/orderTransactions";
 import { getCollateralAmountInIndexTokens } from "sdk/utils/positions";
+import { getDecreasePositionSizeDeltaInTokens } from "sdk/utils/trade/decrease";
 
-import { FULL_POSITION_CLOSE_SIZE_DELTA_USD } from "./utils";
+import { FULL_POSITION_CLOSE_SIZE_DELTA_USD, isFullPositionCloseSizeDeltaUsd } from "./utils";
 
 export type BuildTpSlPositionInfoParams = {
   positionKey?: string;
@@ -241,6 +242,35 @@ export function getTpSlDecreaseAmounts(p: {
     proDiscountFactor: p.proDiscountFactor,
     feeDiscountFactor: p.feeDiscountFactor,
   });
+}
+
+/** A trigger quote may predict a full liquidation; the order must still preserve the requested partial size. */
+export function getTpSlOrderAmounts({
+  amounts,
+  position,
+  closeSizeUsd,
+  keepLeverage,
+}: {
+  amounts: DecreasePositionAmounts | undefined;
+  position: PositionInfo;
+  closeSizeUsd: bigint;
+  keepLeverage: boolean;
+}): DecreasePositionAmounts | undefined {
+  if (!amounts || position.marketInfo?.tradeMath !== "gmsol" || position.sizeInUsd <= 0n) return amounts;
+
+  const isFullClose = isFullPositionCloseSizeDeltaUsd(closeSizeUsd, position.sizeInUsd);
+  const sizeDeltaUsd = isFullClose ? position.sizeInUsd : closeSizeUsd;
+  return {
+    ...amounts,
+    isFullClose,
+    sizeDeltaUsd,
+    sizeDeltaInTokens: getDecreasePositionSizeDeltaInTokens({ ...position, sizeDeltaUsd }),
+    collateralDeltaAmount: isFullClose
+      ? position.collateralAmount
+      : keepLeverage
+        ? bigMath.mulDiv(position.collateralAmount, sizeDeltaUsd, position.sizeInUsd)
+        : 0n,
+  };
 }
 
 export type TpSlCreatePayloadEntry = {

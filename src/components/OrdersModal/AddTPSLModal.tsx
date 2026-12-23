@@ -97,7 +97,7 @@ import {
 } from "domain/synthetics/trade/useMaxAutoCancelOrdersState";
 import { getExpressError, ValidationBannerErrorName } from "domain/synthetics/trade/utils/validation";
 import { getIsHighSwapProfitFee } from "domain/synthetics/trade/utils/warnings";
-import { buildTpSlInputPositionData, getTpSlDecreaseAmounts } from "domain/tpsl/sidecar";
+import { buildTpSlInputPositionData, getTpSlDecreaseAmounts, getTpSlOrderAmounts } from "domain/tpsl/sidecar";
 import {
   FULL_POSITION_CLOSE_SIZE_DELTA_USD,
   getIsTpSlCostUnpayable,
@@ -861,8 +861,22 @@ export function AddTPSLModal({
       return undefined;
     }
 
-    const tpCreateAmounts = tpPriceError ? undefined : tpDecreaseAmounts;
-    const slCreateAmounts = slPriceError ? undefined : slDecreaseAmounts;
+    const tpCreateAmounts = tpPriceError
+      ? undefined
+      : getTpSlOrderAmounts({
+          amounts: tpDecreaseAmounts,
+          position,
+          closeSizeUsd,
+          keepLeverage,
+        });
+    const slCreateAmounts = slPriceError
+      ? undefined
+      : getTpSlOrderAmounts({
+          amounts: slDecreaseAmounts,
+          position,
+          closeSizeUsd,
+          keepLeverage,
+        });
 
     if (!tpCreateAmounts && !slCreateAmounts) {
       return undefined;
@@ -909,6 +923,8 @@ export function AddTPSLModal({
     });
   }, [
     position,
+    closeSizeUsd,
+    keepLeverage,
     isGmsolMarket,
     triggerOrdersError,
     tpDecreaseAmounts,
