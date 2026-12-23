@@ -85,7 +85,7 @@ describe("tabs", () => {
 });
 
 describe("EVM line on top", () => {
-  it("draws EVM's line again over Solana in open interest and GM pool value by chain only", () => {
+  it("is set for open interest and GM pool value by chain only, where EVM is the bottom of the stack", () => {
     const onTop = TAB_IDS.flatMap(chartCards).filter((c) => c.lineOnTop);
 
     expect(onTop.map((c) => [c.id, c.lineOnTop])).toEqual([
