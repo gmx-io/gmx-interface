@@ -381,7 +381,6 @@ msgstr "Может занять несколько минут"
 
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
-#: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Other"
 msgstr "Прочее"
@@ -488,6 +487,7 @@ msgstr "По цене"
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
@@ -1538,6 +1538,10 @@ msgstr "Откройте меню браузера ⋮"
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "Не удалось обновить открытые позиции. Данные в этом списке могут быть устаревшими."
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through the 20 referral codes with the most volume in the shown periods, each in its own colour. Hover a bar for each code's volume, and for the period's other codes and total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "Объём торгов через 20 реферальных кодов с наибольшим объёмом за показанные периоды, у каждого свой цвет. Наведите курсор на столбец, чтобы увидеть объём каждого кода, а также прочие коды и итог за период. Объём недельный, поэтому неделя относится к месяцу и году своего понедельника. Одно и то же имя кода в EVM и в Solana — это два разных кода. Собственные скидочные коды GMX считаются органическими и не показываются."
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
@@ -2730,6 +2734,8 @@ msgstr "Адрес аффилиата:"
 #: src/components/Referrals/shared/TimeRangeFilter.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
+#: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsLiquidationMap.tsx
@@ -7274,6 +7280,7 @@ msgstr "Введите адрес получателя"
 #: src/pages/AccountDashboard/DailyAndCumulativePnLChart.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -8618,10 +8625,6 @@ msgstr "Нажмите на значок слева от адресной стр
 msgid "Users"
 msgstr "Пользователи"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through each referral code: the eight codes with the most volume in the shown periods, and the rest added up as Other. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "Объём торгов через каждый реферальный код: восемь кодов с наибольшим объёмом за показанные периоды, остальные суммированы в «Прочее». Объём недельный, поэтому неделя относится к месяцу и году своего понедельника. Одно и то же имя кода в EVM и в Solana — это два разных кода. Собственные скидочные коды GMX считаются органическими и не показываются."
-
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -9081,6 +9084,7 @@ msgstr "Пул {poolName} закрывается и не принимает но
 msgid "s:"
 msgstr "s:"
 
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "(partial)"
 msgstr "(неполный период)"
@@ -14291,6 +14295,7 @@ msgstr "Заявка на вывод из стейкинга отменена"
 
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
 #: src/components/Wrapped/WrappedStory.tsx
+#: src/pages/Stats/StatsChartCard.tsx
 msgid "Referral code"
 msgstr "Реферальный код"
 
@@ -15548,6 +15553,10 @@ msgstr "Продать GM за {0} в пределах лимитов ниже. 
 #: src/components/Wrapped/wrappedCards.ts
 msgid "is how much GMX paid me for balancing the pools."
 msgstr "заплатил мне GMX за балансировку пулов."
+
+#: src/pages/Stats/StatsChartCard.tsx
+msgid "{n, plural, one {# other code} other {# other codes}}"
+msgstr "{n, plural, one {# другой код} few {# других кода} many {# других кодов} other {# других кода}}"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserved positive impact"

@@ -121,9 +121,10 @@ export type StatsSeries = DailySeries & { label: string; color: string };
 export type ChartType = "stackedBar" | "bar" | "line" | "area" | "pct" | "barCum" | "flowTotal";
 
 /**
- * Series too many to draw one by one (referral codes). The card draws the `count` largest of the periods it shows, in
- * the palette's order, and adds up the rest as Other. Rows come from rowsByGrain: each key's value, and the sum of all
- * keys under ALL_KEY. `labels` names every key.
+ * Series too many to draw one by one (referral codes). The card draws the `count` keys with the most in the periods it
+ * shows, each in its own colour, and leaves the rest out of the bars: the tooltip and the table add them up with the
+ * period's total. Rows come from rowsByGrain: each key's value, the sum of all keys under ALL_KEY, and the number of
+ * keys with a value under COUNT_KEY. `labels` names every key.
  */
 export type TopSeries = { count: number; labels: Map<string, string> };
 
@@ -355,10 +356,16 @@ const referralSeries = () => [
 /* ---------------- volume by referral code ---------------- */
 /** The row key that holds the sum of all keys of a row (TopSeries). */
 export const ALL_KEY = "_all";
-/** The series that adds up the keys outside the largest ones (TopSeries). */
+/** The view row key that adds up a period's keys outside the drawn ones (TopSeries). */
 export const OTHER_KEY = "other";
+/** The row key with the number of keys that have a value in the period (TopSeries). */
+export const COUNT_KEY = "_n";
 const NO_VALUES: DailyValues = new Float64Array(0);
-/** The colours of the largest codes, by size. */
+/**
+ * The colours of the largest codes, by size: the palette's eight, then twelve more. Picked and ordered so that codes
+ * next to each other in the stack stay apart, also under colour-blind simulation (OKLab ΔE ×100: at least 19 for normal
+ * vision and 11 for protan and deutan, on the dark card).
+ */
 const TOP_PALETTE = [
   CHART_COLORS.s1,
   CHART_COLORS.s2,
@@ -368,9 +375,21 @@ const TOP_PALETTE = [
   CHART_COLORS.s6,
   CHART_COLORS.s7,
   CHART_COLORS.s8,
+  "#48DBFB",
+  "#E84393",
+  "#3D51FF",
+  "#F28E2B",
+  "#E056FD",
+  "#A29B3B",
+  "#A55EEA",
+  "#1ABC9C",
+  "#8E44AD",
+  "#FFE166",
+  "#B37FEB",
+  "#BADC58",
 ];
 
-/** The `top.count` keys with the most in rows si to ei, largest first, then Other when there are more keys. */
+/** The `top.count` keys with the most in rows si to ei, largest first. */
 export function pickTopSeries(top: TopSeries, rows: StatsRow[], si: number, ei: number): StatsSeries[] {
   const sums = new Map<string, number>();
   for (let i = Math.max(0, si); i <= ei && i < rows.length; i++) {
@@ -379,19 +398,16 @@ export function pickTopSeries(top: TopSeries, rows: StatsRow[], si: number, ei: 
     }
   }
   const ranked = [...sums].filter(([, sum]) => sum > 0).sort((a, b) => b[1] - a[1]);
-  const series = ranked
+  return ranked
     .slice(0, top.count)
     .map(([key], i) =>
       S({ key, label: top.labels.get(key) ?? key, color: TOP_PALETTE[i % TOP_PALETTE.length] }, NO_VALUES)
     );
-  if (ranked.length > top.count)
-    series.push(S({ key: OTHER_KEY, label: t`Other`, color: CHART_COLORS.other }, NO_VALUES));
-  return series;
 }
 
 /** Weekly data: a week counts in the month and year of its Monday. There are no daily values. */
 export const REFERRAL_CODE_GRAINS: Grain[] = ["W", "M", "Y"];
-const TOP_CODES = 8;
+const TOP_CODES = 20;
 const CODE_LABEL_LENGTH = 20;
 const HEX_CODE = /^0x[0-9a-f]{20,}$/i;
 
@@ -404,12 +420,15 @@ export function referralCodeLabel(code: string) {
 
 type KeyedCode = { key: string; code: ReferralCodeVolume };
 
-/** One row per period from the axis start: each code's volume under its key, and all of them under ALL_KEY. */
+/**
+ * One row per period from the axis start: each code's volume under its key, all of them under ALL_KEY, and the number
+ * of codes with volume under COUNT_KEY.
+ */
 export function referralCodeRows(axis: StatsAxis, codes: KeyedCode[], grain: Grain): StatsRow[] {
   const rows: StatsRow[] = [];
   const byStart = new Map<number, StatsRow>();
   for (let d = bucketStart(axis.start, grain); d <= axis.end; d = bucketEnd(d, grain) + SECONDS_IN_DAY) {
-    const row = { d, p: bucketEnd(d, grain) > axis.end, [ALL_KEY]: 0 } as StatsRow;
+    const row = { d, p: bucketEnd(d, grain) > axis.end, [ALL_KEY]: 0, [COUNT_KEY]: 0 } as StatsRow;
     rows.push(row);
     byStart.set(d, row);
   }
@@ -417,8 +436,10 @@ export function referralCodeRows(axis: StatsAxis, codes: KeyedCode[], grain: Gra
     code.weeks.forEach((week, i) => {
       const row = byStart.get(bucketStart(week, grain));
       if (!row) return;
-      row[key] = ((row[key] as number | undefined) ?? 0) + code.volume[i];
+      const before = (row[key] as number | undefined) ?? 0;
+      row[key] = before + code.volume[i];
       row[ALL_KEY] = (row[ALL_KEY] as number) + code.volume[i];
+      if (before <= 0 && (row[key] as number) > 0) row[COUNT_KEY] = (row[COUNT_KEY] as number) + 1;
     });
   }
   return rows;
@@ -944,7 +965,7 @@ function buildTabs(): TabConfig[] {
               types: ["stackedBar"],
               grains: REFERRAL_CODE_GRAINS,
               defaultGrain: "M",
-              note: t`Trading volume through each referral code: the eight codes with the most volume in the shown periods, and the rest added up as Other. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown.`,
+              note: t`Trading volume through the 20 referral codes with the most volume in the shown periods, each in its own colour. Hover a bar for each code's volume, and for the period's other codes and total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown.`,
             }),
             chartCard({
               id: "ref-volume",

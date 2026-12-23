@@ -1,6 +1,6 @@
-import { t, Trans } from "@lingui/macro";
+import { plural, t, Trans } from "@lingui/macro";
 import cx from "classnames";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   Area,
   Bar,
@@ -63,7 +63,7 @@ import {
   type SegOption,
 } from "./StatsControls";
 import { NO_VALUE, type StatsDataState, StatsStatus } from "./statsDataState";
-import { formatCompact, formatFull, formatPeriod, formatShare } from "./statsFormat";
+import { formatCompact, formatFull, formatPeriod, formatShare, type Unit } from "./statsFormat";
 import { MAX_ANIMATED_BARS, seriesMotion, useChartMotion, useFadeIn } from "./statsMotion";
 import { StatsRangeSelector } from "./StatsRangeSelector";
 import {
@@ -71,6 +71,7 @@ import {
   CHART_COLORS,
   type ChartCardConfig,
   type ChartType,
+  COUNT_KEY,
   defaultChartStart,
   OTHER_KEY,
   overlapsSpike,
@@ -119,18 +120,27 @@ const num = (r: ViewRow, k: string) => (r[k] as number) ?? 0;
 /** A row's real value: a shortened spike row keeps it under `<key>Real`. */
 const real = (r: ViewRow, k: string) => (r[k + "Real"] as number | undefined) ?? num(r, k);
 
-/** A period of a card with too many series (TopSeries): the shown series' values, and the rest added up as Other. */
+/**
+ * A period of a card with too many series (TopSeries): the drawn series' values, the rest added up under OTHER_KEY,
+ * and the period's total and number of keys, for the tooltip and the table.
+ */
 function topSeriesRow(r: ViewRow, series: StatsSeries[]): ViewRow {
-  const o = { d: r.d, p: r.p } as ViewRow;
+  const o = { d: r.d, p: r.p, [ALL_KEY]: num(r, ALL_KEY), [COUNT_KEY]: num(r, COUNT_KEY) } as ViewRow;
   let shownSum = 0;
   for (const s of series) {
-    if (s.key === OTHER_KEY) continue;
     o[s.key] = num(r, s.key);
     shownSum += num(r, s.key);
   }
   o[OTHER_KEY] = Math.max(0, num(r, ALL_KEY) - shownSum);
   return o;
 }
+
+/** A period's drawn series with a value, largest first (TopSeries). */
+const byValue = (r: ViewRow, series: StatsSeries[]) =>
+  series.filter((s) => num(r, s.key) > 0).sort((a, b) => num(r, b.key) - num(r, a.key));
+
+/** "3 other codes": a period's codes outside the drawn ones (TopSeries). */
+const otherCodes = (n: number) => plural(n, { one: "# other code", other: "# other codes" });
 
 /** The series drawn below the axis (cfg.mirror), or null. The % share view keeps every series above it. */
 function mirroredKeys(cfg: ChartCardConfig, type: ChartType) {
@@ -210,7 +220,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   const to = range?.[1] ? Math.min(axis.end, toUtcDayEndByCalendarDate(range[1])) : axis.end;
   const [si, ei] = sliceRows(rows, grain, from, to);
 
-  // with too many series to draw (referral codes), the largest of the shown periods
+  // with too many series to draw (referral codes), the largest of the shown periods; the rest stays out of the bars
   const series = useMemo(
     () => (top ? pickTopSeries(top, rows, si, ei) : sourceSeries),
     [top, rows, si, ei, sourceSeries]
@@ -311,7 +321,7 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
       cursor={cursor}
       isAnimationActive={false}
       wrapperStyle={TOOLTIP_WRAPPER_STYLE}
-      content={<CardTip grain={grain} cfg={cfg} shown={shown} type={type} />}
+      content={<CardTip grain={grain} cfg={cfg} shown={shown} type={type} rest={Boolean(top)} />}
     />
   );
   const partialLine =
@@ -517,7 +527,8 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   }
   const composite = type === "flowTotal" || cfg.composite;
   const tableKeys = composite || type === "barCum" ? (cfg.composite ? series : [shown[0]]) : shown;
-  const showLegend = series.length > 1 && !cfg.composite;
+  // the referral codes have no legend: the tooltip names a period's codes
+  const showLegend = series.length > 1 && !cfg.composite && !top;
   const noteText = [
     cfg.note,
     cfg.kind === "stock" || cfg.composite ? t`Stocks show the end-of-period value.` : null,
@@ -633,7 +644,11 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
       ) : null}
 
       <div ref={fadeRef} className="flex min-w-0 flex-1 flex-col">
-        {table && dataState === "ready" ? (
+        {table && dataState === "ready" && top ? (
+          <div className="-mx-16 max-h-[300px] overflow-auto md:-mx-20">
+            <CodeTable view={view} series={shown} grain={grain} unit={cfg.unit} />
+          </div>
+        ) : table && dataState === "ready" ? (
           <div className="-mx-16 max-h-[300px] overflow-auto md:-mx-20">
             <Table>
               <thead className="sticky top-0 bg-slate-900">
@@ -722,6 +737,92 @@ export function StatsChartCard({ cfg }: { cfg: ChartCardConfig }) {
   );
 }
 
+/**
+ * The table of the referral codes (TopSeries): per period, its drawn codes largest first, the other codes added up,
+ * and the period's total.
+ */
+function CodeTable({
+  view,
+  series,
+  grain,
+  unit,
+}: {
+  view: ViewRow[];
+  series: StatsSeries[];
+  grain: Grain;
+  unit: Unit;
+}) {
+  return (
+    <Table>
+      <thead className="sticky top-0 bg-slate-900">
+        <TableTheadTr>
+          <TableTh>
+            <Trans>Period</Trans>
+          </TableTh>
+          <TableTh>
+            <Trans>Referral code</Trans>
+          </TableTh>
+          <TableTh className="!text-right">
+            <Trans>Volume</Trans>
+          </TableTh>
+        </TableTheadTr>
+      </thead>
+      <tbody>
+        {view
+          .slice()
+          .reverse()
+          .map((r) => {
+            const codes = byValue(r, series);
+            const others = num(r, COUNT_KEY) - codes.length;
+            // the period heads its first line only
+            const period = (
+              <>
+                {formatPeriod(r.d, grain, true)}
+                {r.p ? (
+                  <span className="text-typography-secondary">
+                    {" "}
+                    <Trans>(partial)</Trans>
+                  </span>
+                ) : null}
+              </>
+            );
+            return (
+              <Fragment key={r.d}>
+                {codes.map((s, i) => (
+                  <TableTr key={s.key}>
+                    <TableTd className="whitespace-nowrap">{i === 0 ? period : null}</TableTd>
+                    <TableTd className="whitespace-nowrap">{s.label}</TableTd>
+                    <TableTd className="whitespace-nowrap text-right numbers">
+                      {formatFull(num(r, s.key), unit)}
+                    </TableTd>
+                  </TableTr>
+                ))}
+                {others > 0 ? (
+                  <TableTr>
+                    <TableTd className="whitespace-nowrap">{codes.length ? null : period}</TableTd>
+                    <TableTd className="whitespace-nowrap text-typography-secondary">{otherCodes(others)}</TableTd>
+                    <TableTd className="whitespace-nowrap text-right numbers">
+                      {formatFull(num(r, OTHER_KEY), unit)}
+                    </TableTd>
+                  </TableTr>
+                ) : null}
+                <TableTr>
+                  <TableTd className="whitespace-nowrap">{codes.length || others > 0 ? null : period}</TableTd>
+                  <TableTd className="font-medium">
+                    <Trans>Total</Trans>
+                  </TableTd>
+                  <TableTd className="whitespace-nowrap text-right font-medium numbers">
+                    {formatFull(num(r, ALL_KEY), unit)}
+                  </TableTd>
+                </TableTr>
+              </Fragment>
+            );
+          })}
+      </tbody>
+    </Table>
+  );
+}
+
 function CardTip({
   active,
   payload,
@@ -729,6 +830,7 @@ function CardTip({
   cfg,
   shown,
   type,
+  rest,
 }: {
   active?: boolean;
   payload?: { payload: ViewRow }[];
@@ -736,12 +838,27 @@ function CardTip({
   cfg: ChartCardConfig;
   shown: StatsSeries[];
   type: ChartType;
+  /** The card draws only its largest series (TopSeries): list the period's by size, then the rest and the total. */
+  rest?: boolean;
 }) {
   if (!active || !payload || !payload.length) return null;
   const r = payload[0].payload;
   const unit = cfg.unit;
   const period = formatPeriod(r.d, grain, true);
   const head = r.p ? t`${period} · partial` : period;
+  if (rest) {
+    const codes = byValue(r, shown);
+    const others = num(r, COUNT_KEY) - codes.length;
+    return (
+      <ChartTip head={head} dense>
+        {codes.map((s) => (
+          <ChartTipRow key={s.key} label={s.label} color={s.color} value={formatFull(num(r, s.key), unit)} />
+        ))}
+        {others > 0 ? <ChartTipRow label={otherCodes(others)} value={formatFull(num(r, OTHER_KEY), unit)} /> : null}
+        <ChartTipRow total label={t`Total`} value={formatFull(num(r, ALL_KEY), unit)} />
+      </ChartTip>
+    );
+  }
   if (type === "barCum") {
     const k = shown[0];
     return (

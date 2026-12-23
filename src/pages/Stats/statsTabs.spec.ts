@@ -8,6 +8,7 @@ import {
   CHAINS,
   CHART_COLORS,
   type ChartCardConfig,
+  COUNT_KEY,
   defaultChartStart,
   getStatsTabs,
   liquidationTiles,
@@ -215,18 +216,20 @@ describe("referrals tab", () => {
     const [all, evm, sol] = card("ref-code-volume").select(data).variants!;
     const months = all.rowsByGrain!.M!;
 
-    expect(months.map((r) => [r.d, r.p, r.c0, r.c1, r[ALL_KEY]])).toEqual([
-      [ts("2026-11-01"), false, 11, undefined, 11],
-      [ts("2026-12-01"), true, 7, 3, 10],
+    expect(months.map((r) => [r.d, r.p, r.c0, r.c1, r[ALL_KEY], r[COUNT_KEY]])).toEqual([
+      [ts("2026-11-01"), false, 11, undefined, 11, 1],
+      [ts("2026-12-01"), true, 7, 3, 10, 2],
     ]);
     // the last week ends after the last published day
     expect(all.rowsByGrain!.W!.map((r) => r.p)).toEqual([false, false, true]);
     expect([all.top!.labels.get("c0"), all.top!.labels.get("c1")]).toEqual(["NAME · EVM", "NAME · Solana"]);
     expect([evm.top!.labels.get("c0"), evm.top!.labels.has("c1")]).toEqual(["NAME", false]);
+    // the 20 codes with the most volume in the shown periods
+    expect(all.top!.count).toBe(20);
     expect(sol.rowsByGrain!.M!.map((r) => r[ALL_KEY])).toEqual([0, 3]);
   });
 
-  it("draws the largest codes of the shown periods, and adds up the rest as Other", () => {
+  it("draws the codes with the most volume in the shown periods, and leaves the rest out of the bars", () => {
     const labels = new Map([
       ["c0", "A"],
       ["c1", "B"],
@@ -236,13 +239,25 @@ describe("referrals tab", () => {
     const rows = [row(0, { c0: 10, c1: 1, [ALL_KEY]: 11 }), row(1, { c1: 5, c2: 4, [ALL_KEY]: 9 })];
 
     const pick = (si: number, ei: number) => pickTopSeries({ count: 2, labels }, rows, si, ei).map((s) => s.label);
-    expect(pick(0, 1)).toEqual(["A", "B", "Other"]);
+    expect(pick(0, 1)).toEqual(["A", "B"]);
     // the second period alone: B and C lead, A has nothing there
     expect(pick(1, 1)).toEqual(["B", "C"]);
-    expect(pickTopSeries({ count: 2, labels }, rows, 0, 1).map((s) => s.key)).toEqual(["c0", "c1", OTHER_KEY]);
+    expect(pickTopSeries({ count: 2, labels }, rows, 0, 1).map((s) => s.key)).not.toContain(OTHER_KEY);
   });
 
-  it("shortens long codes and hex codes for the legend", () => {
+  it("gives each of the 20 codes its own colour", () => {
+    const keys = Array.from({ length: 21 }, (_, i) => "c" + i);
+    const row = Object.fromEntries([["d", 0], ["p", false], ...keys.map((k, i) => [k, 100 - i])]);
+    const top = pickTopSeries({ count: 20, labels: new Map(keys.map((k) => [k, k])) }, [row], 0, 0);
+
+    expect(top.map((s) => s.key)).toEqual(keys.slice(0, 20));
+    expect(new Set(top.map((s) => s.color)).size).toBe(20);
+    // the eight largest keep the page's colours
+    const { s1, s2, s3, s4, s5, s6, s7, s8 } = CHART_COLORS;
+    expect(top.slice(0, 8).map((s) => s.color)).toEqual([s1, s2, s3, s4, s5, s6, s7, s8]);
+  });
+
+  it("shortens long codes and hex codes for the tooltip and table", () => {
     expect(referralCodeLabel("NAME")).toBe("NAME");
     expect(referralCodeLabel("A_VERY_LONG_REFERRAL_CODE_NAME")).toBe("A_VERY_LONG_REFERRA…");
     expect(referralCodeLabel("0x" + "ab".repeat(32))).toBe("0xabab...abab");

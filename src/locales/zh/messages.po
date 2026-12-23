@@ -381,7 +381,6 @@ msgstr "可能需要几分钟"
 
 #: src/pages/Stats/statsTabs.ts
 #: src/pages/Stats/statsTabs.ts
-#: src/pages/Stats/statsTabs.ts
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Other"
 msgstr "其他"
@@ -488,6 +487,7 @@ msgstr "按价格"
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
 #: src/components/Wrapped/wrappedCards.ts
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
 msgid "Volume"
@@ -1538,6 +1538,10 @@ msgstr "打开浏览器菜单 ⋮"
 #: src/components/PositionList/PositionList.tsx
 msgid "Could not refresh open positions. This list may be out of date."
 msgstr "无法刷新未平仓位。此列表可能已过时。"
+
+#: src/pages/Stats/statsTabs.ts
+msgid "Trading volume through the 20 referral codes with the most volume in the shown periods, each in its own colour. Hover a bar for each code's volume, and for the period's other codes and total. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
+msgstr "显示期间内交易量最高的 20 个推荐码的交易量，每个推荐码各有颜色。将鼠标悬停在柱子上，可查看每个推荐码的交易量，以及该期间的其他推荐码和合计。交易量按周统计，因此每周计入其周一所在的月份和年份。EVM 和 Solana 上同名的推荐码是两个不同的推荐码。GMX 自有的折扣码计入自然部分，不在此显示。"
 
 #: src/components/Referrals/affiliates/dashboard/AffiliatesOverviewChartCards.tsx
 msgid "Volume traded by your referred traders"
@@ -2730,6 +2734,8 @@ msgstr "推广者地址："
 #: src/components/Referrals/shared/TimeRangeFilter.tsx
 #: src/pages/LeaderboardPage/components/LeaderboardContainer.tsx
 #: src/pages/Pools/PoolsTimeRangeFilter.tsx
+#: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsLiquidationMap.tsx
@@ -7274,6 +7280,7 @@ msgstr "输入接收方地址"
 #: src/pages/AccountDashboard/DailyAndCumulativePnLChart.tsx
 #: src/pages/AccountDashboard/PerformanceShareCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsLiquidationMap.tsx
 #: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsSpecialCards.tsx
@@ -8618,10 +8625,6 @@ msgstr "点击地址栏左侧的图标 →“通知”→“允许”"
 msgid "Users"
 msgstr "用户"
 
-#: src/pages/Stats/statsTabs.ts
-msgid "Trading volume through each referral code: the eight codes with the most volume in the shown periods, and the rest added up as Other. The volume is weekly, so a week counts in the month and year of its Monday. The same code name on EVM and on Solana is two codes. GMX's own discount codes count as organic and are not shown."
-msgstr "通过每个推荐码的交易量：显示期间内交易量最高的 8 个推荐码，其余合计为“其他”。交易量按周统计，因此每周计入其周一所在的月份和年份。EVM 和 Solana 上同名的推荐码是两个不同的推荐码。GMX 自有的折扣码计入自然部分，不在此显示。"
-
 #: src/pages/DebugOracleKeeper/parts.tsx
 #: src/pages/RpcDebug/parts.tsx
 msgid "Primary"
@@ -9081,6 +9084,7 @@ msgstr "{poolName} 池即将关闭，不再接受新的限价单。"
 msgid "s:"
 msgstr "s："
 
+#: src/pages/Stats/StatsChartCard.tsx
 #: src/pages/Stats/StatsChartCard.tsx
 msgid "(partial)"
 msgstr "（不完整）"
@@ -14291,6 +14295,7 @@ msgstr "解除质押请求已取消"
 
 #: src/components/ShareModal/ShareCardReferralCodeStat.tsx
 #: src/components/Wrapped/WrappedStory.tsx
+#: src/pages/Stats/StatsChartCard.tsx
 msgid "Referral code"
 msgstr "推荐码"
 
@@ -15548,6 +15553,10 @@ msgstr "卖出 GM 以获取 {0}，上限如下所示。剩余代币为未平仓�
 #: src/components/Wrapped/wrappedCards.ts
 msgid "is how much GMX paid me for balancing the pools."
 msgstr "是 GMX 为我平衡池子支付的金额。"
+
+#: src/pages/Stats/StatsChartCard.tsx
+msgid "{n, plural, one {# other code} other {# other codes}}"
+msgstr "{n, plural, other {其他 # 个推荐码}}"
 
 #: src/pages/SyntheticsStats/SyntheticsStats.tsx
 msgid "Reserved positive impact"

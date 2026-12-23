@@ -70,11 +70,13 @@ export function barShapes(style: (row: StatsRow) => { fillOpacity?: number; fill
 export const partialFade = (row: StatsRow) => ({ fillOpacity: row.p ? PARTIAL_OPACITY : 1 });
 
 /* Chart hover popup in the design system's standard tooltip look. */
-export function ChartTip({ head, children }: { head: ReactNode; children: ReactNode }) {
+/** `dense`: closer rows, for a long list (a period's referral codes). */
+export function ChartTip({ head, children, dense }: { head: ReactNode; children: ReactNode; dense?: boolean }) {
   return (
     <div
       className={cx(
-        "Tooltip-popup text-body-small flex min-w-[200px] flex-col gap-4",
+        "Tooltip-popup text-body-small flex min-w-[200px] flex-col",
+        dense ? "gap-1" : "gap-4",
         STANDARD_TOOLTIP_LOOK.popupClassName
       )}
     >
