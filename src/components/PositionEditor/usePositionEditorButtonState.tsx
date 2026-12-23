@@ -18,7 +18,10 @@ import {
   usePositionEditorPositionState,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
 import { useSavedAllowedSlippage } from "context/SyntheticsStateContext/hooks/settingsHooks";
-import { selectIsExpressTransactionAvailable } from "context/SyntheticsStateContext/selectors/expressSelectors";
+import {
+  selectIsExpressTransactionAvailable,
+  selectIsGmxAccountTradingPaused,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccount,
   selectBlockTimestampData,
@@ -118,6 +121,7 @@ type PositionEditorButtonState = {
   isExpressLoading: boolean;
   nativeDepositReserve: NativeFeeReserve | undefined;
   bannerErrorName: ValidationBannerErrorName | undefined;
+  isGmxAccountTradingPaused?: boolean;
 };
 
 export function usePositionEditorButtonState(
@@ -269,6 +273,8 @@ export function usePositionEditorButtonState(
     triggerPrice,
   ]);
   const batchParams = orderBatch?.evmTxnParams;
+
+  const isGmxAccountActionPaused = useSelector(selectIsGmxAccountTradingPaused) && isCollateralTokenFromGmxAccount;
 
   const {
     expressParams,
@@ -703,6 +709,18 @@ export function usePositionEditorButtonState(
       errorBannerContent: null,
       bannerErrorName: undefined,
       disabled: !shouldDisableValidationForTesting,
+    };
+  }
+
+  if (isGmxAccountActionPaused) {
+    return {
+      ...commonParams,
+      text: t`GMX Account trading paused`,
+      tooltipContent: null,
+      errorBannerContent: null,
+      bannerErrorName: undefined,
+      disabled: true,
+      isGmxAccountTradingPaused: true,
     };
   }
 

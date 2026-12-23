@@ -1,21 +1,26 @@
 import { expect, test } from "@playwright/test";
 import { erc20Abi, getAddress, type Address } from "viem";
 
+import { abis } from "../../../sdk/src/abis";
+import { getContract } from "../../../sdk/src/configs/contracts";
+import { maxFundingFactorPerSecondKey } from "../../../sdk/src/configs/dataStore";
 import { getApiUrl } from "../../../sdk/src/configs/api";
 import { MARKETS } from "../../../sdk/src/configs/markets";
 import { getOracleKeeperUrl } from "../../../sdk/src/configs/oracleKeeper";
 import { getTokensMap } from "../../../sdk/src/configs/tokens";
+import { fundingBreach, recheckFundingCaps, type FundingMarket } from "../fixtures/fundingCap";
 import { closedMarketAddresses } from "../fixtures/marketConfig";
 import { productionChains, publicClient } from "../fixtures/productionChains";
 
-type ApiMarket = Record<string, string> & {
-  marketTokenAddress: string;
-  indexTokenAddress: string;
-  longTokenAddress: string;
-  shortTokenAddress: string;
-  isDisabled: boolean;
-  isSpotOnly: boolean;
-};
+type ApiMarket = Record<string, string> &
+  FundingMarket & {
+    marketTokenAddress: string;
+    indexTokenAddress: string;
+    longTokenAddress: string;
+    shortTokenAddress: string;
+    isDisabled: boolean;
+    isSpotOnly: boolean;
+  };
 
 const FACTOR = 10 ** 30;
 const SECONDS_PER_YEAR = 365 * 24 * 60 * 60;
@@ -142,16 +147,14 @@ for (const { name, id: chainId } of productionChains) {
   });
 
   test(`23.05 ${name} borrowing, funding and fee factors are within bounds`, async () => {
-    const problems = (await enabledConfiguredMarkets(chainId)).flatMap((market) => {
-      const maxFunding = Math.max(
-        factor(market, "maxFundingFactorPerSecondLong"),
-        factor(market, "maxFundingFactorPerSecondShort")
-      );
+    test.slow();
+    const markets = await enabledConfiguredMarkets(chainId);
+    expect(markets.length).toBeGreaterThan(0);
+    const problems = markets.flatMap((market) => {
       const checks: Record<string, boolean> = {
         "borrowing APR for longs <= 1000%": factor(market, "borrowingFactorPerSecondForLongs") * SECONDS_PER_YEAR <= 10,
         "borrowing APR for shorts <= 1000%":
           factor(market, "borrowingFactorPerSecondForShorts") * SECONDS_PER_YEAR <= 10,
-        "funding <= configured maximum": factor(market, "fundingFactorPerSecond") <= maxFunding * (1 + 1e-9),
         "swap fee <= 1%": factor(market, "swapFeeFactorForBalanceWasNotImproved") <= 0.01,
       };
       if (!market.isSpotOnly) {
@@ -167,5 +170,31 @@ for (const { name, id: chainId } of productionChains) {
         .map(([check]) => `${market.marketTokenAddress}: ${check}`);
     });
     expect(problems).toEqual([]);
+
+    const breaches = markets.flatMap((market) => {
+      const breach = fundingBreach(market);
+      return breach ? [{ market, ...breach }] : [];
+    });
+    if (!breaches.length) return;
+
+    const caps = await publicClient(chainId).multicall({
+      allowFailure: false,
+      contracts: breaches.map(({ market }) => ({
+        address: getContract(chainId, "DataStore"),
+        abi: abis.DataStore,
+        functionName: "getUint" as const,
+        args: [maxFundingFactorPerSecondKey(market.marketTokenAddress, market.longsPayShorts)],
+      })),
+    });
+    await recheckFundingCaps(
+      breaches.map(({ market, key, funding }, i) => ({
+        address: market.marketTokenAddress,
+        key,
+        funding,
+        onChainCap: caps[i],
+      })),
+      async () =>
+        new Map((await enabledConfiguredMarkets(chainId)).map((market) => [market.marketTokenAddress, market]))
+    );
   });
 }

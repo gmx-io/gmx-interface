@@ -395,8 +395,10 @@ async function validateWrapTransaction(
     reader.end();
   }
   // An upper bound: the idempotent setup funds the wallet's WSOL account only when it is missing.
-  const createdAccounts = { ...createEmptyGmsolCreatedAccounts(), tokenAccount: ataSeen ? 1 : 0 };
-  const preparations: GmsolAccountPreparation[] = ataSeen ? [{ address: wrappedAta, kind: "tokenAccount" }] : [];
+  const createdAccounts = { ...createEmptyGmsolCreatedAccounts(), walletTokenAccount: ataSeen ? 1 : 0 };
+  const preparations: GmsolAccountPreparation[] = ataSeen
+    ? [{ address: wrappedAta, kind: "walletTokenAccount" }]
+    : [];
   if (action.type === "wrap") {
     requireGmsol(transferSeen && syncSeen && !closeSeen && lamports === action.lamports, "Unexpected wrap amount");
     return {
@@ -564,7 +566,10 @@ export async function validateGmsolTransactionPlan(plan: GmsolTransactionPlan) {
             accounts[SOLANA_ATA_CREATE_ACCOUNTS.tokenProgram] === SOLANA_TOKEN_PROGRAM_ID,
           "Invalid ATA setup"
         );
-        prepare({ address: accounts[SOLANA_ATA_CREATE_ACCOUNTS.tokenAccount], kind: "tokenAccount" });
+        prepare({
+          address: accounts[SOLANA_ATA_CREATE_ACCOUNTS.tokenAccount],
+          kind: accounts[SOLANA_ATA_CREATE_ACCOUNTS.owner] === owner ? "walletTokenAccount" : "escrowTokenAccount",
+        });
       } else if (ix.programAddress === SOLANA_SYSTEM_PROGRAM_ID) {
         requireGmsol(
           reader.uint(4) === BigInt(SOLANA_SYSTEM_TRANSFER_INSTRUCTION) &&

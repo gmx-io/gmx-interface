@@ -41,6 +41,7 @@ import {
   selectGmxAccountExpressFeeTokenAddress,
   selectGmxAccountExpressGlobalParams,
   selectGmxAccountGasPaymentToken,
+  selectIsGmxAccountTradingPaused,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectExpressOrdersEnabled,
@@ -174,22 +175,35 @@ const useIsFirstWithdrawal = () => {
   return isFirstWithdrawal;
 };
 
-function getFilteredNetworks({
+export type WithdrawalNetworkOption = { id: number; name: string; disabled?: boolean; isPaused?: boolean };
+
+export function getFilteredNetworks({
   networks,
   unwrappedSelectedTokenAddress,
   chainId,
+  isCrossChainPaused,
 }: {
   networks: { id: number; name: string }[];
   unwrappedSelectedTokenAddress: string | undefined;
   chainId: number;
-}): { id: number; name: string; disabled?: boolean }[] {
-  if (!unwrappedSelectedTokenAddress) {
+  isCrossChainPaused: boolean;
+}): WithdrawalNetworkOption[] {
+  if (!unwrappedSelectedTokenAddress && !isCrossChainPaused) {
     return networks;
   }
 
   return networks
-    .map((network): { id: number; name: string; disabled?: boolean } => {
+    .map((network): WithdrawalNetworkOption => {
       if (network.id === chainId) {
+        return network;
+      }
+
+      // a withdrawal to another network is relayed; to the settlement chain it is a wallet transaction
+      if (isCrossChainPaused) {
+        return { ...network, disabled: true, isPaused: true };
+      }
+
+      if (!unwrappedSelectedTokenAddress) {
         return network;
       }
 
@@ -595,7 +609,7 @@ function useWithdrawViewTransactions({
 }
 
 export const WithdrawalView = () => {
-  const { chainId } = useChainId();
+  const { chainId, srcChainId } = useChainId();
   const [withdrawalViewChain, setWithdrawalViewChain] = useGmxAccountWithdrawalViewChain();
   const isSameChain = withdrawalViewChain === chainId;
   const { address: account } = useAccount();
@@ -608,6 +622,7 @@ export const WithdrawalView = () => {
 
   const { tokensData } = useTokensDataRequest(chainId, withdrawalViewChain);
   const networks = useGmxAccountWithdrawNetworks();
+  const isTradingPaused = useSelector(selectIsGmxAccountTradingPaused);
   const globalExpressParams = useSelector(selectGmxAccountExpressGlobalParams);
   const relayerFeeToken = getByKey(tokensData, globalExpressParams?.relayerFeeTokenAddress);
   const gasPaymentToken = useSelector(selectGmxAccountGasPaymentToken);
@@ -642,8 +657,9 @@ export const WithdrawalView = () => {
         networks,
         unwrappedSelectedTokenAddress,
         chainId,
+        isCrossChainPaused: isTradingPaused,
       }),
-    [unwrappedSelectedTokenAddress, networks, chainId]
+    [unwrappedSelectedTokenAddress, networks, chainId, isTradingPaused]
   );
 
   const tokenOptions = useMemo(() => getWithdrawalTokenOptions({ chainId, tokensData }), [chainId, tokensData]);
@@ -1324,11 +1340,18 @@ export const WithdrawalView = () => {
   const { setIsSettingsVisible } = useSettings();
 
   useEffect(() => {
-    if (withdrawalViewChain !== undefined && !isSameChain && !expressOrdersEnabled) {
+    if (withdrawalViewChain !== undefined && !isSameChain && !expressOrdersEnabled && !isTradingPaused) {
       setExpressOrdersEnabled(true);
       toastEnableExpress(() => setIsSettingsVisible(true));
     }
-  }, [withdrawalViewChain, isSameChain, expressOrdersEnabled, setExpressOrdersEnabled, setIsSettingsVisible]);
+  }, [
+    withdrawalViewChain,
+    isSameChain,
+    expressOrdersEnabled,
+    isTradingPaused,
+    setExpressOrdersEnabled,
+    setIsSettingsVisible,
+  ]);
 
   const estimationError =
     expressTxnParamsAsyncResult.error ?? (baseNativeFee === undefined ? baseNativeFeeError : undefined);
@@ -1689,7 +1712,11 @@ export const WithdrawalView = () => {
   const isGmxBalanceLoading = shouldShowInfoRowPlaceholder && isGmxAccountUsdLoading;
 
   const networkItemDisabledMessage = useCallback(
-    (option: { id: number; name: string; disabled?: boolean | string }) => {
+    (option: WithdrawalNetworkOption) => {
+      if (option.isPaused) {
+        return t`Withdrawing to ${option.name} is temporarily paused`;
+      }
+
       return t`Withdrawing ${selectedToken?.symbol} to ${option.name} is not supported`;
     },
     [selectedToken?.symbol]
@@ -1891,6 +1918,12 @@ export const WithdrawalView = () => {
         </AlertInfoCard>
       )}
 
+      {isTradingPaused && isSameChain && srcChainId !== undefined && (
+        <AlertInfoCard className="mb-16" hideClose>
+          <Trans>Your wallet switches to {getChainName(chainId)} to send this</Trans>
+        </AlertInfoCard>
+      )}
+
       {!isInsufficientBalance && (
         <>
           {buttonState.bannerErrorName && (
@@ -1934,13 +1967,18 @@ function networkItemDisabled(option: { id: number; name: string; disabled?: bool
   return !!option.disabled;
 }
 
-function NetworkItem({ option }: { option: { id: number; name: string; disabled?: boolean } }) {
+function NetworkItem({ option }: { option: WithdrawalNetworkOption }) {
   return (
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-8">
         <img src={CHAIN_ID_TO_NETWORK_ICON[option.id as AnyChainId]} alt={option.name} className="size-20" />
         <span className="text-body-large">{option.name}</span>
       </div>
+      {option.isPaused && (
+        <span className="text-body-small text-typography-secondary">
+          <Trans>Paused</Trans>
+        </span>
+      )}
     </div>
   );
 }

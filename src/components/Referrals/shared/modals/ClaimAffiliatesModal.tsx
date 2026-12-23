@@ -10,6 +10,7 @@ import { AmountWithUsdBalance } from "components/AmountWithUsd/AmountWithUsd";
 import Button from "components/Button/Button";
 import Checkbox from "components/Checkbox/Checkbox";
 import { InsufficientGmxAccountGasTokenBalanceMessage } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import ModalWithPortal from "components/Modal/ModalWithPortal";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import { UsdValue } from "components/NumericValue/UsdValue";
@@ -247,7 +248,9 @@ export function ClaimAffiliatesModal({ onClose }: Props) {
           </AlertInfoCard>
         )}
 
-        {state.errors?.isOutOfTokenError?.isGasPaymentToken ? (
+        {state.isGmxAccountTradingPaused ? (
+          <GmxAccountTradingPausedNotice onBeforeNavigation={onClose} />
+        ) : state.errors?.isOutOfTokenError?.isGasPaymentToken ? (
           <AlertInfoCard type="error" hideClose>
             <InsufficientGmxAccountGasTokenBalanceMessage
               chainId={chainId}

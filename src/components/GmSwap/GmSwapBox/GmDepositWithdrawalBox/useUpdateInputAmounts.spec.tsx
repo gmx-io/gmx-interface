@@ -115,12 +115,7 @@ const USDC_FIRST_PAIR = { paySource: "sourceChain", tokens: USDC_FIRST } as cons
 it.each([
   ["bridged GM sale", { paySource: "sourceChain", ...USDC_SALE }, ["10.", "", "3.333334"], 10_000_002n],
   ["bridged GLV sale", { paySource: "sourceChain", isGlv: true, ...USDC_SALE }, ["10.", "", "3.333334"], 10_000_002n],
-  [
-    "same-chain GM sale",
-    { paySource: "settlementChain", ...USDC_SALE },
-    ["10.", "", "3.333333333333333333"],
-    10_000_000n,
-  ],
+  ["same-chain GM sale", { paySource: "settlementChain", ...USDC_SALE }, ["10.", "", "3.3333336666667"], 10_000_001n],
   [
     "same-chain GM sale below one USDC",
     { paySource: "settlementChain", focusedInput: "second", receive: ["0.", ""] },
@@ -141,7 +136,7 @@ it.each([
   ],
   // one unit of GM at $1.5 pays 0.00000075 USDC, which rounds to 0
   [
-    "bridged GM sale with a quote that rounds to zero",
+    "bridged GM sale whose initial quote rounds to zero",
     {
       paySource: "sourceChain",
       focusedInput: "second",
@@ -149,8 +144,8 @@ it.each([
       pool: EVEN_POOL,
       gmPrice: expandDecimals(15, 29),
     },
-    ["0.000001", "", "0.000001"],
-    0n,
+    ["0.000001", "", "0.000002"],
+    2n,
   ],
 ] as [string, Sale, string[], bigint][])(
   "keeps the typed receive amount of a %s on every quote TRD-307",

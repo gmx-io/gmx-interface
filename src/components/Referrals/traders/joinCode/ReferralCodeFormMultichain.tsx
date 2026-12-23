@@ -6,10 +6,12 @@ import type { SettlementChainId } from "config/chains";
 import { getViemChain } from "config/chains";
 import { selectExpressGlobalParams } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { assertCrossChainDepositWallet } from "domain/multichain/assertCrossChainDepositWallet";
 import { type MultichainAction, MultichainActionType } from "domain/multichain/codecs/CodecUiHelper";
 import { getMultichainTransferSendParams } from "domain/multichain/getSendParams";
 import { toastCustomOrStargateError } from "domain/multichain/toastCustomOrStargateError";
 import { SendParam } from "domain/multichain/types";
+import { useCrossChainDepositWalletError } from "domain/multichain/useCrossChainDepositWalletError";
 import { useMultichainReferralDepositToken } from "domain/multichain/useMultichainReferralDepositToken";
 import {
   createRelayEmptyParamsPayload,
@@ -33,6 +35,7 @@ import { encodeReferralCode, REFERRAL_CODE_REGEX } from "sdk/utils/referrals";
 import Button from "components/Button/Button";
 import { NetworkFeeValue } from "components/NetworkFeeRow/NetworkFeeValue";
 import { SyntheticsInfoRow } from "components/SyntheticsInfoRow";
+import { ButtonTooltipWrapper } from "components/Tooltip/ButtonTooltipWrapper";
 
 import { getReferralCodeButtonState } from "./getReferralCodeButtonState";
 import { ReferralCodeInput } from "./ReferralCodeInput";
@@ -48,6 +51,7 @@ export function ReferralCodeFormMultichain({
 }) {
   const { chainId, srcChainId } = useChainId();
   const { account, signer } = useWallet();
+  const depositWalletError = useCrossChainDepositWalletError(srcChainId);
   const [referralCode, setReferralCode] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const [isValidating, setIsValidating] = useState(false);
@@ -71,9 +75,7 @@ export function ReferralCodeFormMultichain({
     amountToApprove: quoteResult.data?.amount,
   });
 
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-
+  async function handleSubmit() {
     if (!account || srcChainId === undefined) {
       return;
     }
@@ -99,6 +101,7 @@ export function ReferralCodeFormMultichain({
 
       const referralCodeHex = encodeReferralCode(referralCode);
 
+      assertCrossChainDepositWallet(signer, account);
       const signature = await signSetTraderReferralCode({
         chainId: chainId as SettlementChainId,
         srcChainId,
@@ -137,6 +140,7 @@ export function ReferralCodeFormMultichain({
         chainId: srcChainId,
         to: sourceChainStargateAddress,
         signer,
+        validateBeforeSend: () => assertCrossChainDepositWallet(signer, account),
         callData: encodeFunctionData({
           abi: abis.IStargate,
           functionName: "send",
@@ -182,12 +186,10 @@ export function ReferralCodeFormMultichain({
     referralCodeExists,
     isLoadingQuote: quoteResult.isLoading || !quoteResult.data || !isAllowanceLoaded,
     needsApproval,
+    depositWalletError: depositWalletError && { ...depositWalletError, onSubmit: depositWalletError.onClick },
     depositTokenSymbol: sourceChainDepositTokenId?.symbol,
     onSubmit: handleSubmit,
-    onApprove: (event: React.FormEvent) => {
-      event.preventDefault();
-      handleApprove();
-    },
+    onApprove: handleApprove,
   });
 
   useEffect(() => {
@@ -217,7 +219,13 @@ export function ReferralCodeFormMultichain({
   }, []);
 
   return (
-    <form onSubmit={buttonState.onSubmit} className="flex flex-col gap-12">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        buttonState.onSubmit?.(event);
+      }}
+      className="flex flex-col gap-12"
+    >
       <ReferralCodeInput ref={inputRef} disabled={isSubmitting} value={referralCode} onChange={setReferralCode} />
       {srcChainId && (
         <SyntheticsInfoRow
@@ -240,9 +248,11 @@ export function ReferralCodeFormMultichain({
         />
       )}
 
-      <Button variant="primary-action" type="submit" disabled={buttonState.disabled}>
-        {buttonState.text}
-      </Button>
+      <ButtonTooltipWrapper content={buttonState.errorDescription} isHandlerDisabled={buttonState.disabled}>
+        <Button variant="primary-action" type="submit" disabled={buttonState.disabled}>
+          {buttonState.text}
+        </Button>
+      </ButtonTooltipWrapper>
     </form>
   );
 }

@@ -9,6 +9,7 @@ import { UI_FEE_RECEIVER_ACCOUNT } from "config/ui";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
 import { useSyntheticsEvents } from "context/SyntheticsEvents";
+import { getRelayOutcomeUnknownTaskIds } from "context/SyntheticsEvents/utils";
 import { useSavedAllowedSlippage } from "context/SyntheticsStateContext/hooks/settingsHooks";
 import {
   selectBlockTimestampData,
@@ -168,7 +169,7 @@ export function useTradeboxUsdgConversion({
   const account = enabled ? walletAccount : undefined;
   const { provider } = useJsonRpcProvider(chainId);
   const { makeOrderTxnCallback } = useOrderTxnCallbacks();
-  const { orderStatuses, relayTaskStatuses } = useSyntheticsEvents();
+  const { orderStatuses, relayTaskStatuses, pendingExpressTxns } = useSyntheticsEvents();
 
   const usdgToken = collateralTokenAddress ? tokensData?.[collateralTokenAddress] : undefined;
   const usdcAddress = fromToken?.address;
@@ -450,14 +451,21 @@ export function useTradeboxUsdgConversion({
   ]);
 
   const relayTaskStatusCode = relayTaskId ? relayTaskStatuses[relayTaskId]?.statusCode : undefined;
+  const isRelayOutcomeUnknown = relayTaskId
+    ? getRelayOutcomeUnknownTaskIds(pendingExpressTxns).has(relayTaskId)
+    : false;
 
   useEffect(
     function releaseFailedRelay() {
-      if (relayTaskStatusCode === StatusCode.Rejected || relayTaskStatusCode === StatusCode.Reverted) {
+      if (
+        relayTaskStatusCode === StatusCode.Rejected ||
+        relayTaskStatusCode === StatusCode.Reverted ||
+        isRelayOutcomeUnknown
+      ) {
         resetConversion();
       }
     },
-    [relayTaskStatusCode, resetConversion]
+    [relayTaskStatusCode, isRelayOutcomeUnknown, resetConversion]
   );
 
   useEffect(

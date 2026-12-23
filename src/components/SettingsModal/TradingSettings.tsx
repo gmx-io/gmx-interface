@@ -13,6 +13,7 @@ import { useSettings } from "context/SettingsContext/SettingsContextProvider";
 import { useSubaccountContext } from "context/SubaccountContext/SubaccountContextProvider";
 import { SettlementChainWarningContainer } from "domain/multichain/SettlementChainWarningContainer";
 import { useEmptyGmxAccounts } from "domain/multichain/useEmptyGmxAccounts";
+import { useIsGmxAccountTradingPaused } from "domain/multichain/useIsGmxAccountTradingPaused";
 import { useIsOutOfGasPaymentBalance } from "domain/synthetics/express/useIsOutOfGasPaymentBalance";
 import { getIsSubaccountActive } from "domain/synthetics/subaccount";
 import { getBalanceByBalanceType } from "domain/synthetics/tokens";
@@ -69,6 +70,8 @@ function ExpressTradingSection({
   const { canSignTypedData } = useWalletCanSignTypedData();
   const { isContractAccount } = useIsContractAccount();
   const isEmbeddedWallet = useConnectedEmbeddedWallet() !== undefined;
+  // on other networks a One-Click session can only trade from the GMX Account
+  const isOneClickPaused = useIsGmxAccountTradingPaused() && srcChainId !== undefined;
   const isOutOfGasPaymentBalance =
     srcChainId === undefined
       ? isWalletOutOfGasPaymentBalance && isGmxAccountOutOfGasPaymentBalance
@@ -130,8 +133,14 @@ function ExpressTradingSection({
     </TooltipContent>
   ) : undefined;
 
+  const pausedTooltip = t`GMX Account trading is paused. This is temporary, and our team is working on it.`;
   const oneClickDisabledTooltip =
-    expressDisabledTooltip ?? (isContractAccount ? t`One-Click Trading is unavailable for smart wallets` : undefined);
+    expressDisabledTooltip ??
+    (isContractAccount
+      ? t`One-Click Trading is unavailable for smart wallets`
+      : isOneClickPaused
+        ? pausedTooltip
+        : undefined);
 
   const handleSelectGasPaymentToken = useCallback(
     (tokenAddress: string) => {
@@ -183,8 +192,9 @@ function ExpressTradingSection({
           </Trans>
         }
         icon={<ExpressIcon className="size-28" />}
-        disabled={isExpressTradingDisabled}
-        disabledTooltip={expressDisabledTooltip}
+        // from an active One-Click session this ends it, which other networks can't do while paused
+        disabled={isExpressTradingDisabled || (isOneClickPaused && tradingMode === TradingMode.Express1CT)}
+        disabledTooltip={expressDisabledTooltip ?? (isOneClickPaused ? pausedTooltip : undefined)}
         chip={
           <Chip variant="outline">
             <Trans>Optimal</Trans>
@@ -198,7 +208,7 @@ function ExpressTradingSection({
         title={<Trans>Express + One-Click</Trans>}
         description={<Trans>Seamless trading with Express reliability</Trans>}
         icon={<OneClickIcon className="size-28" />}
-        disabled={isExpressTradingDisabled || isContractAccount}
+        disabled={isExpressTradingDisabled || isContractAccount || isOneClickPaused}
         disabledTooltip={oneClickDisabledTooltip}
         info={
           <Trans>

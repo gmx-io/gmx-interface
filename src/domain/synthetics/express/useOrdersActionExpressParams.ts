@@ -5,6 +5,7 @@ import {
   makeSelectExpressGlobalParamsForGasPaymentToken,
   selectGmxAccountExpressGlobalParams,
   selectGmxAccountGasPaymentToken,
+  selectIsOrdersActionExpressEnabled,
   selectSettlementChainExpressGlobalParams,
   selectSettlementChainGasPaymentToken,
   selectUnavailableGasPaymentTokenAddresses,
@@ -17,7 +18,7 @@ import {
   selectSubaccountForSettlementChainAction,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
-import { selectExpressOrdersEnabled } from "context/SyntheticsStateContext/selectors/settingsSelectors";
+import { selectOrderChangeConfig } from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { useCalcSelector, useSelector } from "context/SyntheticsStateContext/utils";
 import {
   estimateWalletBatchOrderTxnCost,
@@ -85,7 +86,7 @@ export function useEstimateOrdersActionExpressParams() {
       const feeBalance = getOrdersActionFeeBalance({
         chainId,
         srcChainId: calcSelector(selectSrcChainId),
-        isExpressEnabled: calcSelector(selectExpressOrdersEnabled),
+        isExpressEnabled: calcSelector(selectIsOrdersActionExpressEnabled),
         orders,
       });
 
@@ -124,6 +125,7 @@ export function useEstimateOrdersActionExpressParams() {
                   account: signer.address,
                   batchParams,
                   approximateGasLimit,
+                  orderChangeConfig: calcSelector(selectOrderChangeConfig),
                 }),
             });
           }
@@ -166,7 +168,7 @@ export function useOrdersActionExpressParams({
 }): ExpressOrdersParamsResult & { isGmxAccount: boolean } {
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
-  const isExpressEnabled = useSelector(selectExpressOrdersEnabled);
+  const isExpressEnabled = useSelector(selectIsOrdersActionExpressEnabled);
   const tokensData = useSelector(selectTokensData);
   const feeBalance = getOrdersActionFeeBalance({ chainId, srcChainId, isExpressEnabled, orders });
   const { isGmxAccount } = feeBalance;
