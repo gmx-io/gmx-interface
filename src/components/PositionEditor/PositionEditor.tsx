@@ -83,6 +83,7 @@ import { AlertInfoCard } from "components/AlertInfo/AlertInfoCard";
 import Button from "components/Button/Button";
 import { EmbeddedActionButton } from "components/Button/EmbeddedActionButton";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarketClosedBanner, MarketClosedPositionBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import { MaxActions } from "components/MaxActions/MaxActions";
 import Modal from "components/Modal/Modal";
@@ -855,6 +856,10 @@ export function PositionEditor() {
                 executionFeeUsd={executionFee?.feeUsd}
                 maxNegativeImpactBps={position.marketInfo ? getMaxNegativeImpactBps(position.marketInfo) : undefined}
               />
+
+              {submitButtonState.isGmxAccountTradingPaused && (
+                <GmxAccountTradingPausedNotice onBeforeNavigation={onClose} />
+              )}
 
               {submitButtonState.bannerErrorName && (
                 <AlertInfoCard type="error" hideClose>

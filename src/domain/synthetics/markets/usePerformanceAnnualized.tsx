@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import useSWR from "swr";
+import useSWR, { unstable_serialize, useSWRConfig } from "swr";
 
 import { getUiApiCacheKey } from "config/api";
 import { useGmxSdk } from "context/GmxSdkContext/GmxSdkContext";
@@ -22,11 +22,16 @@ export function usePerformanceAnnualized({
   address?: string;
 }) {
   const sdk = useGmxSdk(chainId as ContractsChainId);
+  const { cache } = useSWRConfig();
+  const key = sdk ? ["usePerformanceAnnualized", getUiApiCacheKey(chainId as ContractsChainId), period, address] : null;
 
-  const { data, error, isLoading } = useSWR<PerformanceAnnualized[]>(
-    sdk ? ["usePerformanceAnnualized", getUiApiCacheKey(chainId as ContractsChainId), period, address] : null,
-    () => sdk!.fetchPerformanceAnnualized({ period, address })
-  );
+  const { data, error, isLoading } = useSWR<PerformanceAnnualized[]>(key, async () => {
+    const nextPerformance = await sdk!.fetchPerformanceAnnualized({ period, address });
+    if (nextPerformance.length > 0) return nextPerformance;
+
+    const lastPerformance: PerformanceAnnualized[] | undefined = cache.get(unstable_serialize(key))?.data;
+    return lastPerformance ?? nextPerformance;
+  });
 
   const performance = useMemo(() => {
     if (!data) return {};
@@ -39,9 +44,11 @@ export function usePerformanceAnnualized({
     }, {} as PerformanceData);
   }, [data]);
 
+  const isWholeListEmpty = !address && data?.length === 0;
+
   return {
     performance,
     error,
-    isLoading: isLoading && !error,
+    isLoading: (isLoading || isWholeListEmpty) && !error,
   };
 }

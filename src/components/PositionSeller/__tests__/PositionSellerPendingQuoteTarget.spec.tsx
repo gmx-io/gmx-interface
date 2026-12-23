@@ -7,13 +7,14 @@ import { SWRConfig, unstable_serialize } from "swr";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setAbFlagEnabled } from "config/ab";
-import { ARBITRUM, SOLANA_NETWORK_ID, type NetworkId } from "config/chains";
+import { ARBITRUM, SOLANA_NETWORK_ID, SOURCE_BASE_MAINNET, type NetworkId, type SourceChainId } from "config/chains";
 import { DEFAULT_SLIPPAGE_AMOUNT } from "config/factors";
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import { StateCtx } from "context/SyntheticsStateContext/utils";
 import { EvmOrderTxnSenderProvider } from "domain/synthetics/orders/EvmOrderTxnSenderProvider";
 import type { OrderTxnSender } from "domain/synthetics/orders/orderTxnSender";
+import type { WalletTxnCostEstimate } from "domain/synthetics/orders/sendBatchOrderTxn";
 import { usePositionSellerState } from "domain/synthetics/trade/usePositionSellerState";
 import { MOCK_GAS_LIMITS, MOCK_GAS_PRICE } from "domain/testUtils/mockChainData";
 import { createMockMarketInfo } from "domain/testUtils/mockMarketInfo";
@@ -24,6 +25,7 @@ import { metrics } from "lib/metrics/Metrics";
 import { OrderCreationTracker } from "lib/metrics/orderCreationTracking";
 import { sendWalletTransaction } from "lib/transactions/sendWalletTransaction";
 import { TxnEventBuilder } from "lib/transactions/types";
+import { switchNetwork } from "lib/wallets";
 import { getPublicClientWithRpc } from "lib/wallets/walletConfig";
 
 import { PositionSeller } from "../PositionSeller";
@@ -40,6 +42,7 @@ const unexpectedRequests = vi.hoisted(() => {
 
 const io = vi.hoisted(() => ({
   network: undefined as NetworkId | undefined,
+  srcChainId: undefined as SourceChainId | undefined,
   status: vi.fn(),
   quote: undefined as Promise<undefined> | undefined,
   send: vi.fn<(request: Parameters<OrderTxnSender["sendOrderTxn"]>[0]) => void>(),
@@ -47,10 +50,28 @@ const io = vi.hoisted(() => ({
   walletAction: vi.fn(),
   close: vi.fn(),
   report: vi.fn(),
+  closeTxnCost: vi.fn(async (): Promise<WalletTxnCostEstimate | undefined> => undefined),
+  expressOrdersEnabled: false,
 }));
 vi.mock("lib/chains", async (original) => ({
   ...(await original<object>()),
-  useChainId: () => ({ chainId: ARBITRUM, networkId: io.network ?? ARBITRUM }),
+  useChainId: () => {
+    const network = { chainId: ARBITRUM, networkId: io.network ?? ARBITRUM, srcChainId: io.srcChainId };
+    return { ...network, latestNetworkRef: { current: network } };
+  },
+}));
+vi.mock("domain/synthetics/orders/sendBatchOrderTxn", async (original) => ({
+  ...(await original<object>()),
+  estimateWalletBatchOrderTxnCost: io.closeTxnCost,
+}));
+vi.mock("lib/wallets", async (original) => ({
+  ...(await original<object>()),
+  switchNetwork: vi.fn(async () => undefined),
+}));
+vi.mock("context/GmxAccountContext/hooks", async (original) => ({
+  ...(await original<object>()),
+  useGmxAccountModalOpen: () => [false, vi.fn()],
+  useGmxAccountWithdrawalViewChain: () => [undefined, vi.fn()],
 }));
 vi.mock("@wagmi/core", async (original) => ({ ...(await original<object>()), getAccount: io.liveAccount }));
 vi.mock("wagmi", async (original) => ({ ...(await original<object>()), useConfig: () => wagmiConfig }));
@@ -76,6 +97,10 @@ vi.mock("context/TokensBalancesContext/TokensBalancesContextProvider", () => ({
   useTokensBalancesUpdates: () => ({}),
 }));
 vi.mock("lib/useBlockNumber", () => ({ useBlockNumber: () => undefined }));
+vi.mock("components/GmxAccountModal/hooks", async (original) => ({
+  ...(await original<object>()),
+  useAvailableToTradeAssetSettlementChain: () => ({ gmxAccountUsd: 0n }),
+}));
 vi.mock("lib/helperToast", () => ({ helperToast: { error: vi.fn(), info: vi.fn() } }));
 // Observe requests without substituting for either sender or its lifecycle callback.
 vi.mock(import("domain/synthetics/orders/useOrderTxnSender"), async (original) => {
@@ -110,7 +135,11 @@ vi.mock("domain/tokens/useTokenApproval", () => ({
   useTokenApproval: () => ({ tokensToApprove: [], isAllowanceLoaded: true }),
 }));
 vi.mock("context/SettingsContext/SettingsContextProvider", () => ({
-  useSettings: () => ({ savedAllowedSlippage: DEFAULT_SLIPPAGE_AMOUNT, showCloseSizeInTokens: false }),
+  useSettings: () => ({
+    savedAllowedSlippage: DEFAULT_SLIPPAGE_AMOUNT,
+    showCloseSizeInTokens: false,
+    expressOrdersEnabled: io.expressOrdersEnabled,
+  }),
 }));
 vi.mock("context/ConnectModalContext/ConnectModalContext", () => ({ useConnectModal: () => ({}) }));
 vi.mock("lib/chains/getMultipleWalletExtensionsChainError", () => ({
@@ -265,7 +294,9 @@ beforeEach(() => {
   i18n.activate("en");
   vi.clearAllMocks();
   io.network = undefined;
+  io.srcChainId = undefined;
   io.quote = undefined;
+  io.expressOrdersEnabled = false;
   io.liveAccount.mockReturnValue(liveAccount);
   metrics.orderCreationTracker = new OrderCreationTracker();
   vi.spyOn(metrics, "pushEvent").mockImplementation(() => undefined);
@@ -634,5 +665,93 @@ describe("PositionSeller pending quote target", () => {
       setIsSolanaNetworkSelected(false);
       setAbFlagEnabled("solanaNetwork", false);
     }
+  });
+});
+
+describe("PositionSeller while GMX Account trading is paused TRD-256", () => {
+  const pausedFlags = { isExpressAvailable: { enabled: false, createdAt: "", updatedAt: "" } };
+  const pausedBase = { ...base, uiFlags: pausedFlags };
+
+  beforeEach(() => {
+    io.expressOrdersEnabled = true;
+  });
+
+  const gmxAccountLong: typeof long = { ...long, lastSrcChainId: BigInt(SOURCE_BASE_MAINNET) };
+
+  const getPausedState = (walletEth: bigint, position = gmxAccountLong) => {
+    const eth = { ...NATIVE_ETH_TOKEN, balance: walletEth, walletBalance: walletEth };
+    return {
+      ...createMockSyntheticsState({
+        marketInfo: market,
+        account: MOCK_ACCOUNT,
+        positionsInfoData: { ...positions, [long.key]: position },
+        tokensData: { [ETH_TOKEN.address]: ETH_TOKEN, [USDC_TOKEN.address]: USDC_TOKEN, [eth.address]: eth },
+      }),
+      uiFlags: pausedFlags,
+    };
+  };
+
+  it("keeps the Arbitrum close as a wallet transaction and shows the ETH fee a short wallet needs", async () => {
+    io.closeTxnCost.mockResolvedValue({ isInsufficientFunds: true });
+    const view = render(<Surface positionKey={long.key} state={getPausedState(0n)} />);
+    const button = await view.findByRole("button", { name: "Insufficient ETH in wallet" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(view.getByText(/Insufficient ETH in your Wallet for gas/)).toBeTruthy();
+    expect(view.getAllByText("Network fee").length).toBeGreaterThan(0);
+  });
+
+  it("counts the close transaction's gas on top of the keeper fee", async () => {
+    io.closeTxnCost.mockResolvedValue({ gasCost: 2n * 10n ** 18n });
+    const short = render(<Surface positionKey={long.key} state={getPausedState(10n ** 18n)} />);
+    expect((await short.findByRole("button", { name: "Insufficient ETH in wallet" })).hasAttribute("disabled")).toBe(
+      true
+    );
+    // the 2 ETH of gas is in the amount the wallet needs, next to the much smaller keeper fee
+    expect(short.container.textContent).toMatch(/Network fee-2\.\d*[1-9]\d*\sETH/);
+    short.unmount();
+
+    io.closeTxnCost.mockResolvedValue({ gasCost: 1n });
+    const enough = render(<Surface positionKey={long.key} state={getPausedState(10n ** 18n)} />);
+    expect((await enough.findByRole("button", { name: /^Close / })).hasAttribute("disabled")).toBe(false);
+    expect(enough.queryByText(/Insufficient ETH in your Wallet for gas/)).toBeNull();
+    expect(enough.getByText(/so this close is sent from your wallet/)).toBeTruthy();
+  });
+
+  it("leaves a wallet close that never used the GMX Account to its usual checks", async () => {
+    io.closeTxnCost.mockImplementation(() => new Promise<undefined>(() => undefined));
+    try {
+      const view = render(<Surface positionKey={long.key} state={getPausedState(0n, long)} />);
+      expect((await view.findByRole("button", { name: /^Close / })).hasAttribute("disabled")).toBe(false);
+      expect(io.closeTxnCost).not.toHaveBeenCalled();
+      expect(view.queryByText(/so this close is sent from your wallet/)).toBeNull();
+    } finally {
+      io.closeTxnCost.mockImplementation(async () => undefined);
+    }
+  });
+
+  it("waits for the gas estimate before offering the close, and falls back to the keeper fee when it stalls", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    io.closeTxnCost.mockImplementation(() => new Promise<undefined>(() => undefined));
+    try {
+      const view = render(<Surface positionKey={long.key} state={getPausedState(10n ** 18n)} />);
+      expect((await view.findByRole("button", { name: "Loading..." })).hasAttribute("disabled")).toBe(true);
+
+      await act(async () => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect((await view.findByRole("button", { name: /^Close / })).hasAttribute("disabled")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      io.closeTxnCost.mockImplementation(async () => undefined);
+    }
+  });
+
+  it("offers a switch to Arbitrum instead of a GMX Account close from another network", () => {
+    io.srcChainId = SOURCE_BASE_MAINNET;
+    const view = render(<Surface positionKey={long.key} state={pausedBase} />);
+    fireEvent.click(view.getByRole("button", { name: "Switch to Arbitrum to close" }));
+    expect(switchNetwork).toHaveBeenCalledWith(ARBITRUM, true, { fallbackToAppSelectionOnError: true });
+    expect(io.send).not.toHaveBeenCalled();
+    expect(view.getByText(/GMX Account trading is paused/)).toBeTruthy();
   });
 });

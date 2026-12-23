@@ -7,6 +7,7 @@ import { ApplyReferralCodeButtonContent } from "./ApplyReferralCodeButtonContent
 
 export type ReferralCodeButtonState = {
   text: React.ReactNode;
+  errorDescription?: React.ReactNode;
   disabled?: boolean;
   onSubmit?: (event: React.FormEvent) => void;
 };
@@ -23,6 +24,7 @@ type Params = {
   isApproving?: boolean;
   isLoadingQuote?: boolean;
   needsApproval?: boolean;
+  depositWalletError?: ReferralCodeButtonState;
   depositTokenSymbol?: string;
   onApprove?: (event: React.FormEvent) => void;
 };
@@ -39,6 +41,7 @@ export function getReferralCodeButtonState({
   isApproving = false,
   isLoadingQuote = false,
   needsApproval = false,
+  depositWalletError,
   depositTokenSymbol,
   onApprove,
 }: Params): ReferralCodeButtonState {
@@ -67,6 +70,9 @@ export function getReferralCodeButtonState({
   }
   if (!referralCodeExists) {
     return { text: t`Code not found`, disabled: true };
+  }
+  if (depositWalletError) {
+    return depositWalletError;
   }
   if (isLoadingQuote) {
     return { text: t`Loading...`, disabled: true };

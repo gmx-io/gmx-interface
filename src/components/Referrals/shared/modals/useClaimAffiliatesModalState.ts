@@ -8,6 +8,7 @@ import { useAccount } from "wagmi";
 import {
   selectGasPaymentToken,
   selectGmxAccountExpressFeeTokenAddress,
+  selectIsGmxAccountTradingPaused,
 } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
 import { useArbitraryError, useArbitraryRelayParamsAndPayload } from "domain/multichain/arbitraryRelayParams";
@@ -389,6 +390,7 @@ export function useClaimAffiliatesModalState({ onClose }: { onClose: () => void 
   });
 
   const errors = useArbitraryError(expressTxnParamsAsyncResult.error, { isGmxAccount: isGmxAccountClaim });
+  const isGmxAccountTradingPaused = useSelector(selectIsGmxAccountTradingPaused) && isGmxAccountClaim;
   const fallbackGasPaymentTokenAmount = useMemo(() => {
     if (srcChainId === undefined || !gasPaymentToken || swapEstimatedNetworkFeeAmount <= 0n) {
       return undefined;
@@ -526,7 +528,19 @@ export function useClaimAffiliatesModalState({ onClose }: { onClose: () => void 
         expressTxnParams,
       });
 
-      const receipt = await result.wait();
+      let receipt: Awaited<ReturnType<typeof result.wait>>;
+
+      try {
+        receipt = await result.wait();
+      } catch (error) {
+        // the relay gave no verdict, so the claim can still land: not a failure
+        metrics.pushError(error, "multichainClaimAffiliateRewards");
+        mutateAffiliateRewards();
+        helperToast.info(t`Transaction status unknown. Check your balance before retrying.`, { autoClose: false });
+        onClose();
+        return;
+      }
+
       if (!receipt || receipt.status === "failed") {
         throw new Error("Transaction receipt status is failed");
       }
@@ -679,6 +693,8 @@ export function useClaimAffiliatesModalState({ onClose }: { onClose: () => void 
       return { text: getPageOutdatedError(), disabled: true };
     } else if (isSubmitting) {
       return { text: t`Claiming...`, disabled: true };
+    } else if (isGmxAccountTradingPaused) {
+      return { text: t`GMX Account trading paused`, disabled: true };
     } else if (selectedMarketAddresses.length === 0) {
       return { text: t`No rewards selected`, disabled: true };
     } else if (isSwapEnabled && !swapTargetTokenAddress) {
@@ -731,6 +747,7 @@ export function useClaimAffiliatesModalState({ onClose }: { onClose: () => void 
     hasSwapRouteErrorForSubmit,
     isExpressParamsLoading,
     isFallbackOutOfGasPaymentTokenBalance,
+    isGmxAccountTradingPaused,
     isSubmitting,
     isSwapEnabled,
     isSwapRouteLoadingForSubmit,
@@ -780,6 +797,7 @@ export function useClaimAffiliatesModalState({ onClose }: { onClose: () => void 
 
     errors,
     isOutOfTokenErrorToken,
+    isGmxAccountTradingPaused,
 
     submitButtonState,
     handleSubmit,

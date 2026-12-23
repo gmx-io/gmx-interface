@@ -6,14 +6,21 @@ import {
   useMarketsInfoData,
   usePositionsInfoData,
 } from "context/SyntheticsStateContext/hooks/globalsHooks";
+import { useCancellableOrderKeys } from "context/SyntheticsStateContext/hooks/orderChangesHooks";
 import { useCancellingOrdersKeysState } from "context/SyntheticsStateContext/hooks/orderEditorHooks";
 import {
   selectChainId,
   selectOrdersInfoData,
   selectOrdersInfoError,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
+import {
+  selectLoadingOrderKeys,
+  selectOrderChangeConfig,
+  selectPendingOrderChanges,
+} from "context/SyntheticsStateContext/selectors/orderChangesSelectors";
 import { selectTradeboxAvailableTokensOptions } from "context/SyntheticsStateContext/selectors/tradeboxSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { getIsOrderCancelBlocked } from "domain/synthetics/orderChanges/orderChangeBatch";
 import {
   OrderInfo,
   PositionOrderInfo,
@@ -30,6 +37,7 @@ import {
 import { OrderTypeFilterValue } from "domain/synthetics/orders/ordersFilters";
 import { filterOrdersByUiFilters } from "domain/synthetics/orders/useOrders";
 import { useSendCancelOrdersTxn } from "domain/synthetics/orders/useSendCancelOrdersTxn";
+import { useSwitchToCancelText } from "domain/synthetics/orders/useSwitchToCancelText";
 import { reportHandledRejection } from "lib/metrics/reportHandledRejection";
 import { EMPTY_ARRAY } from "lib/objects";
 import { useBreakpoints } from "lib/useBreakpoints";
@@ -41,6 +49,7 @@ import { AlertInfo } from "components/AlertInfo/AlertInfo";
 import Button from "components/Button/Button";
 import Checkbox from "components/Checkbox/Checkbox";
 import { EmptyTableContent } from "components/EmptyTableContent/EmptyTableContent";
+import { BulkCancelExcludedTooltip } from "components/OrderChangeStatus/OrderChangeStatus";
 import { OrderEditorContainer } from "components/OrderEditorContainer/OrderEditorContainer";
 import { Table, TableTh, TableTheadTr } from "components/Table/Table";
 import { TableScrollFadeContainer } from "components/TableScrollFade/TableScrollFade";
@@ -81,6 +90,7 @@ export function OrderList({
   const positionsData = usePositionsInfoData();
   const isLoading = useIsOrdersLoading();
   const ordersInfoError = useSelector(selectOrdersInfoError);
+  const switchToCancelText = useSwitchToCancelText();
   const hasCachedOrders = Object.keys(useSelector(selectOrdersInfoData) ?? {}).length > 0;
 
   const { isTablet: isContainerSmall } = useBreakpoints();
@@ -96,12 +106,26 @@ export function OrderList({
     orderTypesFilter: orderTypesFilter,
   });
 
+  const cancellableOrderKeys = useCancellableOrderKeys(selectedOrdersKeys ?? EMPTY_ARRAY);
+  const pendingOrderChanges = useSelector(selectPendingOrderChanges);
+  const loadingOrderKeys = useSelector(selectLoadingOrderKeys);
+  const orderChangeConfig = useSelector(selectOrderChangeConfig);
+
+  const selectableOrders = useMemo(
+    () =>
+      orders.filter(
+        (order) => !getIsOrderCancelBlocked({ order, pendingOrderChanges, loadingOrderKeys, config: orderChangeConfig })
+      ),
+    [loadingOrderKeys, orderChangeConfig, orders, pendingOrderChanges]
+  );
+
   const [onlySomeOrdersSelected, areAllOrdersSelected] = useMemo(() => {
     const onlySomeSelected =
-      selectedOrdersKeys && selectedOrdersKeys.length > 0 && selectedOrdersKeys.length < orders.length;
-    const allSelected = orders.length > 0 && orders.every((o) => selectedOrdersKeys?.includes(o.key));
+      selectedOrdersKeys && selectedOrdersKeys.length > 0 && selectedOrdersKeys.length < selectableOrders.length;
+    const allSelected =
+      selectableOrders.length > 0 && selectableOrders.every((o) => selectedOrdersKeys?.includes(o.key));
     return [onlySomeSelected, allSelected];
-  }, [selectedOrdersKeys, orders]);
+  }, [selectedOrdersKeys, selectableOrders]);
 
   const orderRefs = useRef<{ [key: string]: HTMLElement | null }>({});
 
@@ -140,9 +164,7 @@ export function OrderList({
       return;
     }
 
-    const allSelectedOrders = orders.map((o) => o.key);
-
-    setSelectedOrderKeys?.(allSelectedOrders);
+    setSelectedOrderKeys?.(selectableOrders.map((o) => o.key));
   }
 
   async function onCancelOrder(order: OrderInfo) {
@@ -204,10 +226,16 @@ export function OrderList({
             ) : (
               <div />
             )}
-            {isContainerSmall && selectedOrdersKeys && selectedOrdersKeys.length > 0 && (
-              <Button variant="secondary" onClick={onCancelSelectedOrders}>
-                <Plural value={selectedOrdersKeys.length} one="Cancel order" other="Cancel # orders" />
-              </Button>
+            {isContainerSmall && cancellableOrderKeys.length > 0 && (
+              <BulkCancelExcludedTooltip
+                excludedCount={(selectedOrdersKeys?.length ?? 0) - cancellableOrderKeys.length}
+              >
+                <Button variant="secondary" onClick={onCancelSelectedOrders}>
+                  {switchToCancelText ?? (
+                    <Plural value={cancellableOrderKeys.length} one="Cancel order" other="Cancel # orders" />
+                  )}
+                </Button>
+              </BulkCancelExcludedTooltip>
             )}
           </div>
           {isContainerSmall && (
