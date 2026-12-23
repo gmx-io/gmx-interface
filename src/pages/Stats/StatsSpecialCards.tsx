@@ -1,8 +1,18 @@
+import { autoUpdate, shift, useFloating } from "@floating-ui/react";
 import type { MessageDescriptor } from "@lingui/core";
 import { plural, t, Trans } from "@lingui/macro";
 import { useLingui } from "@lingui/react";
 import cx from "classnames";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useCopyToClipboard } from "react-use";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Sankey, Tooltip, Treemap, XAxis, YAxis } from "recharts";
 
@@ -377,32 +387,48 @@ const HOLDERS_MAP_HEIGHT = 330;
 
 /**
  * A square's details, pinned: they stay open, so their text can be selected and copied, and a button copies the
- * holder's address. They open from the square's centre towards the middle of the map, so they stay inside it.
+ * holder's address. They open from the square's centre towards the middle of the map, moved as far as needed to stay
+ * inside the map and the screen.
  */
 function PinnedHolderDetails({
   pin,
+  mapRef,
   parts,
   supply,
   onClose,
 }: {
   pin: PinnedHolder;
+  mapRef: RefObject<HTMLDivElement>;
   parts: HoldPart[];
   supply: number;
   onClose: () => void;
 }) {
   const [, copyToClipboard] = useCopyToClipboard();
-  const style = useMemo(
-    () => ({
-      left: pin.x,
-      top: pin.y,
-      transform: `translate(${pin.left ? "-100%" : "0"}, ${pin.up ? "-100%" : "0"})`,
-    }),
-    [pin]
-  );
+  const { refs, floatingStyles } = useFloating({
+    placement: `${pin.up ? "top" : "bottom"}-${pin.left ? "end" : "start"}`,
+    middleware: [shift({ boundary: mapRef.current ?? undefined, crossAxis: true })],
+    whileElementsMounted: autoUpdate,
+  });
+  useLayoutEffect(() => {
+    refs.setPositionReference({
+      contextElement: mapRef.current ?? undefined,
+      getBoundingClientRect: () => {
+        const map = mapRef.current?.getBoundingClientRect();
+        return new DOMRect((map?.x ?? 0) + pin.x, (map?.y ?? 0) + pin.y);
+      },
+    });
+  }, [pin, mapRef, refs]);
   const address = pin.d.full;
   return (
-    <div className="absolute z-10 select-text" style={style} role="dialog" aria-label={t`Holder details`}>
+    <div
+      ref={refs.setFloating}
+      className="z-10 w-max max-w-full select-text"
+      style={floatingStyles}
+      role="dialog"
+      aria-label={t`Holder details`}
+    >
       <ChartTip
+        className="!max-w-full"
         head={
           <div className="flex items-start justify-between gap-8">
             <div className="break-all">
@@ -580,7 +606,13 @@ export function HoldersCard() {
               </Treemap>
             </ResponsiveContainer>
             {pinned ? (
-              <PinnedHolderDetails pin={pinned} parts={parts} supply={supply} onClose={() => setPinned(null)} />
+              <PinnedHolderDetails
+                pin={pinned}
+                mapRef={mapRef}
+                parts={parts}
+                supply={supply}
+                onClose={() => setPinned(null)}
+              />
             ) : null}
           </div>
         ) : (
