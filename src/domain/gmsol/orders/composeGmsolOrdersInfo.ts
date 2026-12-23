@@ -17,6 +17,8 @@ function toApiOrder(apiOrder: ApiOrderInfo): ApiOrderInfo {
   delete order.orderAccount;
   delete order.positionAccount;
   delete order.rentReceiver;
+  delete order.pendingChange;
+  delete order.pendingEffectiveAt;
   return order;
 }
 
@@ -56,6 +58,8 @@ export function composeGmsolOrdersInfo(
         referrer: apiOrder.referrer,
         callback: apiOrder.callback,
         escrowTokens: apiOrder.escrowTokens,
+        pendingChange: apiOrder.pendingChange,
+        pendingEffectiveAt: apiOrder.pendingEffectiveAt,
       };
     }
 

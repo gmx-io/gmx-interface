@@ -10,6 +10,7 @@ import { buildTradeboxGmsolBatch, buildTradeboxTriggerParams } from "domain/synt
 import { ARBITRUM } from "sdk/configs/chains";
 import { DecreasePositionSwapType, OrderType } from "sdk/utils/orders/types";
 
+import { getGmsolOrderChangeConfig } from "../../orderChanges/gmsolOrderChangeState";
 import { buildGmsolOrderSteps } from "../buildGmsolOrderSteps";
 import { frozenP7 } from "./fixtures/frozenP7";
 import {
@@ -329,6 +330,12 @@ describe("order batch -> canonical Solana create steps (P7)", () => {
       refusals: [],
       steps: [frozenP7.replacement.create, frozenP7.replacement.cancel, frozenP7.replacement.update],
     });
+    // with a delay the new order would exist while the replaced one can still fill
+    const settings = { requestChangeDelay: 60n, oracleMaxAge: 3600n, requestExpiration: 3600n };
+    const delayed = { isActive: true, settings, config: getGmsolOrderChangeConfig(settings), pendingOrderChanges: {} };
+    const refused = mapBatch(orderBatch, position, orders, delayed);
+    expect(refused.steps).toEqual([]);
+    expect(new Set(refused.refusals.map(({ reason }) => reason))).toEqual(new Set(["orderChangeReplace"]));
     for (const bad of [
       { ...tp, initialCollateralTokenAddress: usdc.address },
       { ...tp, isLong: false },

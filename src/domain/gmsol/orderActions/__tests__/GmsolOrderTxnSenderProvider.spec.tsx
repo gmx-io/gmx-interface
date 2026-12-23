@@ -15,11 +15,17 @@ import { GMSOL_PENDING_SUBMISSIONS_LOCAL_STORAGE_KEY } from "config/localStorage
 import { setIsSolanaNetworkSelected } from "config/solanaNetwork";
 import { GmxSdkProvider } from "context/GmxSdkContext/GmxSdkContext";
 import { GmsolMarketsUnavailableError } from "domain/gmsol/markets/gmsolMarketsUnavailable";
+import { getGmsolOrderChangeConfig } from "domain/gmsol/orderChanges/gmsolOrderChangeState";
+import { DISABLED_GMSOL_ORDER_CHANGES } from "domain/gmsol/orderChanges/orderChangesSource";
 import { composeGmsolOrdersInfo, getGmsolOrdersInfoResult } from "domain/gmsol/orders/composeGmsolOrdersInfo";
 import { gmsolOrderNotifications } from "domain/gmsol/orderTracking/GmsolOrderNotificationStore";
 import { buildGmsolTokensData } from "domain/gmsol/tokens/buildGmsolTokensData";
 import { GmsolTransactionError } from "domain/gmsol/transactions/errors";
-import { gmsolOrderSubmitter, type GmsolOrderSubmission } from "domain/gmsol/transactions/GmsolOrderSubmitter";
+import {
+  getIsGmsolOrderSubmitting,
+  gmsolOrderSubmitter,
+  type GmsolOrderSubmission,
+} from "domain/gmsol/transactions/GmsolOrderSubmitter";
 import {
   getPendingGmsolSubmission,
   setPendingGmsolSubmission,
@@ -48,6 +54,7 @@ import { solanaActiveSession } from "lib/solana/activeSession";
 import { Storage } from "lib/storage/Storage";
 import { TxnEventName } from "lib/transactions/types";
 import { SolanaWalletSessionContext } from "lib/wallets/solanaWalletSession";
+import { PendingOrderChangeKind, type PendingOrderChangesData } from "sdk/utils/orderChanges/types";
 import { OrderType } from "sdk/utils/orders/types";
 import { getPositionKey } from "sdk/utils/positions";
 
@@ -82,7 +89,13 @@ const boundary = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 vi.mock("react-toastify", () => ({
-  toast: Object.assign(boundary.toast, { dismiss: vi.fn(), update: vi.fn(), error: vi.fn(), isActive: () => false }),
+  toast: Object.assign(boundary.toast, {
+    dismiss: vi.fn(),
+    update: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+    isActive: () => false,
+  }),
 }));
 vi.mock("lib/solana/rpc", () => ({
   getSolanaRpc: () => ({
@@ -141,7 +154,8 @@ function store(fields: Partial<StoredRecord>) {
 type ProviderState = Pick<
   ComponentProps<typeof GmsolOrderTxnSenderProvider>,
   "globals" | "balances" | "selectedMarketAddress"
->;
+> &
+  Partial<Pick<ComponentProps<typeof GmsolOrderTxnSenderProvider>, "orderChanges">>;
 const loadingBalances: ProviderState["balances"] = {
   data: undefined,
   initializedTokenMints: undefined,
@@ -236,6 +250,7 @@ function mount({
               balances={walletBalances}
               selectedMarketAddress={undefined}
               tradeboxIsMarket={tradeboxIsMarket}
+              orderChanges={DISABLED_GMSOL_ORDER_CHANGES}
               {...state}
             >
               {setPay && <TradeboxPay setPay={setPay} />}
@@ -716,6 +731,139 @@ describe("Solana order sender contract", () => {
       }
     }
   );
+
+  describe("delayed cancels", () => {
+    const [requested, pending, market] = [
+      "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR",
+      "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+      "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
+    ];
+    const settings = { requestChangeDelay: 60n, oracleMaxAge: 3600n, requestExpiration: 3600n };
+
+    function mountDelayed(pendingOrderChanges: PendingOrderChangesData, withMarketOrder = false) {
+      const api = [
+        makeApiOrder(requested, { orderType: OrderType.LimitDecrease }),
+        makeApiOrder(pending, { orderType: OrderType.StopLossDecrease }),
+        // updated long before request_expiration, so the owner can close it directly
+        ...(withMarketOrder ? [makeApiOrder(market, { orderType: OrderType.MarketDecrease })] : []),
+      ];
+      const composed = composeGmsolOrdersInfo(api, { marketsInfoData, tokensData, previousData: undefined });
+      const txns = { request: vi.fn().mockResolvedValue({ effectiveTime: 1_765_000_060n }), finish: vi.fn() };
+      const mutatePendingOrderChanges = vi.fn();
+      const state: ProviderState = {
+        globals: {
+          ...globals,
+          marketsInfo: { isLoading: false, marketsInfoData },
+          tokensDataResult: { tokensData },
+          ordersInfo: getGmsolOrdersInfoResult({
+            composed,
+            cached: composed.data,
+            requestError: undefined,
+            isSyncing: false,
+            marketsUnavailable: undefined,
+          }),
+        },
+        balances: loadingBalances,
+        selectedMarketAddress: undefined,
+        orderChanges: {
+          isActive: true,
+          settings,
+          config: getGmsolOrderChangeConfig(settings),
+          pendingOrderChanges,
+          txns,
+          mutatePendingOrderChanges,
+        },
+      };
+      const view = mount({ state, withSigner: true });
+      const batch = buildCancelOrdersBatch({
+        orders: [composed.data[requested], composed.data[pending], ...(withMarketOrder ? [composed.data[market]] : [])],
+        isEvm: false,
+      });
+      return { view, txns, batch, mutatePendingOrderChanges };
+    }
+
+    it("holds the submission lease while a request waits for the wallet, so a second click sends nothing", async () => {
+      const { view, txns, batch } = mountDelayed({});
+      let confirm!: (value: { effectiveTime: bigint }) => void;
+      txns.request.mockImplementationOnce(() => new Promise((resolve) => (confirm = resolve)));
+
+      await act(async () => {
+        const first = view.result.current.sendOrderTxn({ ...request, orderBatch: batch });
+        expect((await view.result.current.sendOrderTxn({ ...request, orderBatch: batch })).sentEntries).toEqual([]);
+        confirm({ effectiveTime: 1_765_000_060n });
+        await first;
+      });
+
+      expect(txns.request).toHaveBeenCalledTimes(2);
+      expect(getIsGmsolOrderSubmitting()).toBe(false);
+    });
+
+    it("requests the delayed cancels after the market order cancel of the same batch is sent", async () => {
+      const { view, txns, batch, mutatePendingOrderChanges } = mountDelayed({}, true);
+      const original = gmsolOrderSubmitter.acquire.bind(gmsolOrderSubmitter);
+      const submit = vi
+        .fn()
+        .mockResolvedValue({ signatures: ["sig"], slot: 1n, refreshErrors: [], trackingRequests: [] });
+      vi.spyOn(gmsolOrderSubmitter, "acquire").mockImplementationOnce((params) => {
+        const lease = original(params)!;
+        return { ...lease, submit, submitBatch: undefined };
+      });
+
+      let result!: Awaited<ReturnType<OrderTxnSender["sendOrderTxn"]>>;
+      await act(async () => {
+        result = await view.result.current.sendOrderTxn({ ...request, orderBatch: batch });
+      });
+
+      expect(submit).toHaveBeenCalledOnce();
+      expect(txns.request.mock.calls.map(([{ request }]) => request.orderKey)).toEqual([requested, pending]);
+      expect(result.sentEntries).toHaveLength(3);
+      expect(mutatePendingOrderChanges).toHaveBeenCalledOnce();
+    });
+
+    it("names a refused one without counting the cancels it only requested as canceled", async () => {
+      const { view, txns, batch } = mountDelayed({
+        [pending]: {
+          orderKey: pending,
+          kind: PendingOrderChangeKind.Cancel,
+          effectiveTime: 1_765_000_030n,
+          sizeDeltaUsd: 0n,
+          triggerPrice: 0n,
+        },
+      });
+      const notice = vi.spyOn(helperToast, "error");
+
+      let result!: Awaited<ReturnType<OrderTxnSender["sendOrderTxn"]>>;
+      await act(async () => {
+        result = await view.result.current.sendOrderTxn({ ...request, orderBatch: batch });
+      });
+
+      expect(txns.request).toHaveBeenCalledOnce();
+      expect(txns.request.mock.calls[0][0].request).toMatchObject({ kind: "cancel", orderKey: requested });
+      expect(result.sentEntries).toEqual([{ list: OrderBatchEntryList.Cancel, index: 0 }]);
+      const content = notice.mock.lastCall?.[0];
+      if (typeof content === "function") throw new Error("Expected a cancellation notice");
+      const { container } = render(<>{content}</>);
+      expect(container.textContent).toMatch(/^Not sent: .*A change is already pending for this order$/);
+    });
+
+    it("stops requesting when the wallet switches during the batch", async () => {
+      const { view, txns, batch } = mountDelayed({});
+      txns.request.mockImplementationOnce(async () => {
+        solanaActiveSession.publishWallet({
+          address: undefined,
+          signTransaction: undefined,
+          signAllTransactions: undefined,
+        });
+        return { effectiveTime: 1_765_000_060n };
+      });
+
+      await act(async () => {
+        await view.result.current.sendOrderTxn({ ...request, orderBatch: batch });
+      });
+
+      expect(txns.request).toHaveBeenCalledOnce();
+    });
+  });
 
   it("explains the signing requirement and refuses a new order before acquiring a submission", async () => {
     const acquire = vi.spyOn(gmsolOrderSubmitter, "acquire");

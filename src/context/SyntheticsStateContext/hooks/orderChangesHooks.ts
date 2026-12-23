@@ -26,9 +26,11 @@ import {
   makeSelectIsOrderChangeLoading,
   makeSelectOrderPendingChange,
   selectCompletedOrderKeys,
+  selectFinishOrderChanges,
   selectMutatePendingOrderChanges,
   selectOrderChangeConfig,
   selectPendingOrderChanges,
+  selectShowsOrderChangeFinishTime,
 } from "../selectors/orderChangesSelectors";
 import { useSelector } from "../utils";
 
@@ -93,10 +95,18 @@ export function useOrderChangeUiState(order: OrderInfo): OrderChangeUiState {
       : computedStatus;
   const label = pendingChange && status ? getPendingOrderChangeLabel({ kind: pendingChange.kind, status }) : undefined;
 
+  const showsFinishTime = useSelector(selectShowsOrderChangeFinishTime);
   const description = useMemo(
     () =>
-      pendingChange && status ? getPendingOrderChangeDescription({ order, change: pendingChange, status }) : undefined,
-    [order, pendingChange, status]
+      pendingChange && status
+        ? getPendingOrderChangeDescription({
+            order,
+            change: pendingChange,
+            status,
+            finishTime: showsFinishTime ? pendingChange.effectiveTime + maxOraclePriceAge : undefined,
+          })
+        : undefined,
+    [maxOraclePriceAge, order, pendingChange, showsFinishTime, status]
   );
 
   const { editDisabledReason, cancelDisabledReason } = useMemo(() => {
@@ -171,12 +181,31 @@ export function useFinishOrderChange(changes: PendingOrderChange[]) {
   const chainId = useSelector(selectChainId);
   const srcChainId = useSelector(selectSrcChainId);
   const mutatePendingOrderChanges = useSelector(selectMutatePendingOrderChanges);
+  const finishOrderChanges = useSelector(selectFinishOrderChanges);
   const { signer } = useWallet();
   const { setPendingTxns } = usePendingTxns();
   const [isFinishing, setIsFinishing] = useState(false);
 
   const onFinish = useCallback(async () => {
-    if (!changes.length || !signer) {
+    if (!changes.length) {
+      return;
+    }
+
+    if (finishOrderChanges) {
+      setIsFinishing(true);
+
+      try {
+        await finishOrderChanges(changes);
+      } catch (error) {
+        reportHandledRejection("orderChanges.finish")(error);
+      } finally {
+        setIsFinishing(false);
+      }
+
+      return;
+    }
+
+    if (!signer) {
       return;
     }
 
@@ -201,7 +230,7 @@ export function useFinishOrderChange(changes: PendingOrderChange[]) {
     } finally {
       setIsFinishing(false);
     }
-  }, [chainId, changes, mutatePendingOrderChanges, setPendingTxns, signer, srcChainId]);
+  }, [chainId, changes, finishOrderChanges, mutatePendingOrderChanges, setPendingTxns, signer, srcChainId]);
 
   return { onFinish, isFinishing };
 }

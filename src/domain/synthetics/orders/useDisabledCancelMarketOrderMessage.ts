@@ -9,22 +9,31 @@ export const useDisabledCancelMarketOrderMessage = (
   order: OrderInfo,
   oracleSettings: OracleSettingsData | undefined
 ) => {
-  const [diff, setDiff] = useState(
-    oracleSettings
-      ? Number(order.updatedAtTime) + Number(oracleSettings.requestExpirationTime) - Date.now() / 1000
-      : null
-  );
+  const cancelableAt = oracleSettings
+    ? Number(order.updatedAtTime) + Number(oracleSettings.requestExpirationTime)
+    : undefined;
+  const [diff, setDiff] = useState(cancelableAt === undefined ? null : cancelableAt - Date.now() / 1000);
 
+  // the settings can arrive after the row mounts, so the countdown starts from them, not from the first render
   useEffect(() => {
-    if (!oracleSettings) return;
+    if (cancelableAt === undefined) {
+      setDiff(null);
+      return;
+    }
+
+    const update = () => {
+      const next = cancelableAt - Date.now() / 1000;
+      setDiff(next);
+      return next > 0;
+    };
+
+    if (!update()) return;
+
     const interval = setInterval(() => {
-      if (diff && diff > 0) {
-        const time = Date.now() / 1000;
-        setDiff(Number(order.updatedAtTime) + Number(oracleSettings.requestExpirationTime) - time);
-      }
+      if (!update()) clearInterval(interval);
     }, 1000);
     return () => clearInterval(interval);
-  }, [order.updatedAtTime, oracleSettings, diff]);
+  }, [cancelableAt]);
 
   if (!oracleSettings || !isMarketOrderType(order.orderType)) return undefined;
 

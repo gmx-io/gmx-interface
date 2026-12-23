@@ -505,6 +505,7 @@ msgid "FAQ"
 msgstr "FAQ"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order updated"
 msgstr "Order updated"
 
@@ -581,6 +582,7 @@ msgstr "Expired Market Increase"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
 msgstr "Unable to load trading data"
@@ -2157,6 +2159,10 @@ msgstr "Withdraw all tokens from the GMX and GLP vesting vaults before the trans
 msgid "Go to affiliate dashboard"
 msgstr "Go to affiliate dashboard"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
@@ -2612,6 +2618,7 @@ msgstr "Set TP price below limit price"
 msgid "Which side did you take more often?"
 msgstr "Which side did you take more often?"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
 msgstr "Finish edit failed"
@@ -3280,6 +3287,7 @@ msgid "Secure & permissionless"
 msgstr "Secure & permissionless"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order executed"
 msgstr "Order executed"
 
@@ -4015,6 +4023,7 @@ msgstr "Excludes incentives"
 msgid "GMX Chinese Community Group"
 msgstr "GMX Chinese Community Group"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish cancel failed"
 msgstr "Finish cancel failed"
@@ -5003,6 +5012,8 @@ msgid "The Legacy vault is paused. Try again later."
 msgstr "The Legacy vault is paused. Try again later."
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Request cannot be canceled yet. Try again after the cancellation delay."
 msgstr "Request cannot be canceled yet. Try again after the cancellation delay."
 
@@ -5424,6 +5435,7 @@ msgid "Stop vesting & withdraw"
 msgstr "Stop vesting & withdraw"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Position not found. It may have been closed."
 msgstr "Position not found. It may have been closed."
 
@@ -5647,6 +5659,7 @@ msgstr "Stacked bar"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order canceled"
 msgstr "Order canceled"
 
@@ -6682,6 +6695,7 @@ msgid "What people are building."
 msgstr "What people are building."
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "The change hasn't taken effect yet. Try again later"
 msgstr "The change hasn't taken effect yet. Try again later"
 
@@ -10655,6 +10669,7 @@ msgstr "Sell GLV"
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "Switch the network to Arbitrum, then connect a wallet"
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "Change these orders one at a time"
 msgstr "Change these orders one at a time"
@@ -11220,6 +11235,7 @@ msgid "Receive to wallet"
 msgstr "Receive to wallet"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Cancel request sent. Takes effect at {time}"
 msgstr "Cancel request sent. Takes effect at {time}"
 
@@ -12252,6 +12268,7 @@ msgstr "Show line values in USD"
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Edit request failed"
@@ -13928,6 +13945,7 @@ msgstr "Top 20 · all time"
 msgid "EVM networks only"
 msgstr "EVM networks only"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Cancel finished"
 msgstr "Cancel finished"
@@ -14269,6 +14287,7 @@ msgstr "SNAPSHOT"
 msgid "All chains"
 msgstr "All chains"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Cancel request failed"
@@ -15637,6 +15656,7 @@ msgid "{typeString} Short Market"
 msgstr "{typeString} Short Market"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Order changes are no longer delayed. Refresh and try again"
 msgstr "Order changes are no longer delayed. Refresh and try again"
 
@@ -15653,6 +15673,7 @@ msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "High acceptable price impact set. Current impact: {0}."
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Edit request sent. Takes effect at {time}"
 msgstr "Edit request sent. Takes effect at {time}"
 
@@ -16423,6 +16444,10 @@ msgstr "Join an anonymous one-on-one chat to share your experience"
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"
 msgstr "Your own contact on Telegram"
@@ -16512,6 +16537,7 @@ msgstr "Withdraw submitted"
 msgid "Deposits paused"
 msgstr "Deposits paused"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Edit finished"
 msgstr "Edit finished"

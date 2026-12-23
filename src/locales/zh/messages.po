@@ -505,6 +505,7 @@ msgid "FAQ"
 msgstr "常见问题解答"
 
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order updated"
 msgstr ""
 
@@ -581,6 +582,7 @@ msgstr "Market Increase 已过期"
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
 #: src/domain/gmsol/orderActions/GmsolOrderTxnSenderProvider.tsx
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 msgid "Unable to load trading data"
 msgstr ""
@@ -2157,6 +2159,10 @@ msgstr "转账前请从 GMX 和 GLP 归属期金库中提取所有代币"
 msgid "Go to affiliate dashboard"
 msgstr "前往推广者仪表盘"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Edit took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "编辑已生效。正在等待 keeper。如果没有 keeper 完成，您可以在 {time} 自行完成。"
+
 #: src/components/Errors/getContractErrorMessage.ts
 msgid "This amount is not ready to withdraw yet. Ready now: {executableAmountText} GMX / esGMX"
 msgstr "该数量尚不可提取。当前可提取：{executableAmountText} GMX / esGMX"
@@ -2612,6 +2618,7 @@ msgstr "将 TP 价格设为低于限价"
 msgid "Which side did you take more often?"
 msgstr "你更常站在哪一边？"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish edit failed"
 msgstr "完成编辑失败"
@@ -3280,6 +3287,7 @@ msgid "Secure & permissionless"
 msgstr "安全且无需许可"
 
 #: src/components/SettingsModal/NotificationsSettings.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order executed"
 msgstr "订单已执行"
 
@@ -4015,6 +4023,7 @@ msgstr "不包含激励"
 msgid "GMX Chinese Community Group"
 msgstr "GMX 中文社区群"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Finish cancel failed"
 msgstr "完成取消失败"
@@ -5003,6 +5012,8 @@ msgid "The Legacy vault is paused. Try again later."
 msgstr "Legacy 金库已暂停，请稍后再试。"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Request cannot be canceled yet. Try again after the cancellation delay."
 msgstr "请求暂时无法取消。请在取消延迟结束后重试。"
 
@@ -5424,6 +5435,7 @@ msgid "Stop vesting & withdraw"
 msgstr "停止归属并提取"
 
 #: src/components/TradeHistory/TradeHistoryRow/utils/shared.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Position not found. It may have been closed."
 msgstr "未找到仓位。该仓位可能已平仓。"
 
@@ -5647,6 +5659,7 @@ msgstr "堆叠柱状图"
 #: src/components/StatusNotification/OrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
 #: src/components/StatusNotification/SolanaOrderStatusNotification.tsx
+#: src/domain/gmsol/orderChanges/_debug.tsx
 msgid "Order canceled"
 msgstr "订单已取消"
 
@@ -6682,6 +6695,7 @@ msgid "What people are building."
 msgstr "大家在构建什么。"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "The change hasn't taken effect yet. Try again later"
 msgstr "更改尚未生效。请稍后重试"
 
@@ -10655,6 +10669,7 @@ msgstr "卖出 GLV"
 msgid "Switch the network to Arbitrum, then connect a wallet"
 msgstr "将网络切换到 Arbitrum，然后连接钱包"
 
+#: src/domain/gmsol/orderActions/orderStepRefusalMessages.ts
 #: src/domain/synthetics/orderChanges/orderChangeBatch.ts
 msgid "Change these orders one at a time"
 msgstr "请逐个更改这些订单"
@@ -11220,6 +11235,7 @@ msgid "Receive to wallet"
 msgstr "接收至钱包"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Cancel request sent. Takes effect at {time}"
 msgstr "已发送取消请求。将于 {time} 生效"
 
@@ -12252,6 +12268,7 @@ msgstr "以 USD 显示线条数值"
 msgid "Open interest (<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>)"
 msgstr "未平仓量（<0>{longOIPercentage}</0>/<1>{shortOIPercentage}</1>）"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Edit request failed"
@@ -13928,6 +13945,7 @@ msgstr "前 20 名 · 所有时间"
 msgid "EVM networks only"
 msgstr "仅限 EVM 网络"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Cancel finished"
 msgstr "取消已完成"
@@ -14269,6 +14287,7 @@ msgstr "快照"
 msgid "All chains"
 msgstr "所有链"
 
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 #: src/domain/synthetics/orderChanges/orderChangeRetryToast.tsx
 #: src/domain/synthetics/orders/useOrderTxnCallbacks.tsx
 msgid "Cancel request failed"
@@ -15637,6 +15656,7 @@ msgid "{typeString} Short Market"
 msgstr "{typeString} 做空市价单"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/gmsol/orderChanges/gmsolOrderChangeState.ts
 msgid "Order changes are no longer delayed. Refresh and try again"
 msgstr "订单更改已不再延迟。请刷新后重试"
 
@@ -15653,6 +15673,7 @@ msgid "High acceptable price impact set. Current impact: {0}."
 msgstr "已设置较高的可接受价格影响。当前影响：{0}。"
 
 #: src/context/SyntheticsEvents/SyntheticsEventsProvider.tsx
+#: src/domain/gmsol/orderChanges/sendOrderChangeRequests.ts
 msgid "Edit request sent. Takes effect at {time}"
 msgstr "已发送编辑请求。将于 {time} 生效"
 
@@ -16423,6 +16444,10 @@ msgstr "加入匿名一对一聊天分享您的体验"
 msgid "{longOrShort} positions {fundingAction} a funding fee of {fundingRate} per hour and do not pay a borrow fee"
 msgstr "{longOrShort} 仓位每小时{fundingAction} {fundingRate} 的资金费用，且无需支付借贷费用"
 
+#: src/domain/synthetics/orderChanges/orderChangeTexts.ts
+msgid "Cancel took effect. Waiting for a keeper. If none completes it, you can finish it at {time}."
+msgstr "取消已生效。正在等待 keeper。如果没有 keeper 完成，您可以在 {time} 自行完成。"
+
 #: landing/src/components/TraderAffiliateWidget/TraderAffiliateWidget.tsx
 msgid "Your own contact on Telegram"
 msgstr "您在 Telegram 上的专属联系人"
@@ -16512,6 +16537,7 @@ msgstr "提取已提交"
 msgid "Deposits paused"
 msgstr "存入已暂停"
 
+#: src/domain/gmsol/orderChanges/useGmsolOrderChanges.ts
 #: src/domain/synthetics/orderChanges/finishOrderChangeTxn.ts
 msgid "Edit finished"
 msgstr "编辑已完成"

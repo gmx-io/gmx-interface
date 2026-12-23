@@ -1,12 +1,14 @@
 import { getSolanaResponseHandler } from "utils/http/solana";
 import type { IHttp, SolanaReadOptions } from "utils/http/types";
-import { assertApiRecords, readApiString, readApiUnsignedInteger } from "utils/http/validation";
+import { assertApiRecords, readApiString, readApiUnsignedBigInt, readApiUnsignedInteger } from "utils/http/validation";
 import { deserializeBigIntsInObject } from "utils/numbers";
 import { isRecord } from "utils/objects";
 
 import type { ApiOrderInfo, SolanaApiOrderFields } from "./types";
 
 const ORDERS_ENDPOINT = "/v1/orders";
+// served only by an API that knows PROT-341, so they do not tell a Solana record from an EVM one
+const OPTIONAL_SOLANA_FIELDS = new Set<string>(["pendingChange", "pendingEffectiveAt"]);
 
 function getSolanaFieldReaders(endpoint: string): {
   [K in keyof SolanaApiOrderFields]: (value: unknown, name: string) => SolanaApiOrderFields[K];
@@ -52,17 +54,22 @@ function getSolanaFieldReaders(endpoint: string): {
         shortToken: readNullableString(tokens.shortToken, `${name}.shortToken`),
       };
     },
+    pendingChange: (value, name) =>
+      value == null ? undefined : readApiUnsignedInteger({ record: { [name]: value }, name, endpoint }),
+    pendingEffectiveAt: (value, name) =>
+      value == null ? undefined : readApiUnsignedBigInt({ record: { [name]: value }, name, endpoint }),
   };
 }
 
 export function parseApiOrders(orders: unknown, endpoint: string): ApiOrderInfo[] {
   assertApiRecords(orders, endpoint);
   const solanaFields = Object.entries(getSolanaFieldReaders(endpoint));
+  const requiredSolanaFields = solanaFields.filter(([name]) => !OPTIONAL_SOLANA_FIELDS.has(name));
 
   return orders.map((raw) => {
     const order: Record<string, unknown> = deserializeBigIntsInObject(raw, { handleInts: true });
-    // Solana records carry all of these and EVM records none; read raw, so all-digit base58 keys stay strings
-    if (solanaFields.some(([name]) => raw[name] !== undefined)) {
+    // Solana records carry all of the required ones and EVM records none; read raw, so all-digit base58 keys stay strings
+    if (requiredSolanaFields.some(([name]) => raw[name] !== undefined)) {
       for (const [name, read] of solanaFields) {
         order[name] = read(raw[name], name);
       }

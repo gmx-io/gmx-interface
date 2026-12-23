@@ -31,7 +31,7 @@ import { getDecreasePositionAmounts } from "sdk/utils/trade/decrease";
 import { getIncreasePositionAmounts } from "sdk/utils/trade/increase";
 import type { DecreasePositionAmounts } from "sdk/utils/trade/types";
 
-import { buildGmsolOrderSteps } from "../buildGmsolOrderSteps";
+import { buildGmsolOrderSteps, type GmsolOrderStepsInput } from "../buildGmsolOrderSteps";
 import { capturedMarketConfig as market, capturedMarketValues } from "./fixtures/solWsolUsdcMarket";
 
 export const usd = 10n ** 30n;
@@ -159,7 +159,12 @@ export function loadOrders(...apiOrders: ApiOrderInfo[]) {
   return composeGmsolOrdersInfo(apiOrders, { marketsInfoData, tokensData, previousData: undefined }).data;
 }
 
-export function mapBatch(orderBatch: OrderBatch, position = makePosition(), ordersInfoData: OrdersInfoData = {}) {
+export function mapBatch(
+  orderBatch: OrderBatch,
+  position = makePosition(),
+  ordersInfoData: OrdersInfoData = {},
+  orderChanges?: GmsolOrderStepsInput["orderChanges"]
+) {
   return buildGmsolOrderSteps({
     orderBatch,
     session: { owner },
@@ -168,6 +173,7 @@ export function mapBatch(orderBatch: OrderBatch, position = makePosition(), orde
     positionsInfoData: { [position.key]: position },
     ordersInfoData,
     closedMarkets: undefined,
+    orderChanges,
   });
 }
 
