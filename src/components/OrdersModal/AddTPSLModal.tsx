@@ -233,20 +233,6 @@ export function AddTPSLModal({
     return getMarkPrice({ prices: position.indexToken.prices, isLong: position.isLong, isIncrease: false });
   }, [position.indexToken.prices, position.isLong]);
 
-  const positionData = useMemo(
-    () =>
-      buildTpSlInputPositionData({
-        position,
-        collateralUsd: position.collateralUsd,
-        collateralToken,
-        indexToken,
-        indexTokenDecimals: indexToken?.decimals ?? 18,
-        visualMultiplier,
-        referencePrice: markPrice,
-      })!,
-    [position, collateralToken, indexToken, visualMultiplier, markPrice]
-  );
-
   const tpPriceEntry = useMemo(
     () => getDefaultEntryField(USD_DECIMALS, { input: tpPriceInput }, visualMultiplier),
     [tpPriceInput, visualMultiplier]
@@ -277,6 +263,21 @@ export function AddTPSLModal({
   const { closeSizeInput, closePercentage } = closeSize;
 
   const closeSizeUsd = editTPSLSize ? closeSize.closeSizeUsd : position.sizeInUsd;
+
+  const positionData = useMemo(
+    () =>
+      buildTpSlInputPositionData({
+        position,
+        closeSizeUsd,
+        collateralUsd: position.collateralUsd,
+        collateralToken,
+        indexToken,
+        indexTokenDecimals: indexToken?.decimals ?? 18,
+        visualMultiplier,
+        referencePrice: markPrice,
+      })!,
+    [position, closeSizeUsd, collateralToken, indexToken, visualMultiplier, markPrice]
+  );
 
   const sizeUsdEntry = useMemo(() => getDefaultEntryField(USD_DECIMALS, { value: closeSizeUsd }), [closeSizeUsd]);
 

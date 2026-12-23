@@ -59,13 +59,14 @@ export function SideOrderEntry({ type, entry, entriesInfo }: Props) {
           liquidationPrice: undefined,
           isLong,
         },
+        closeSizeUsd: entry.order?.sizeDeltaUsd,
         collateralUsd,
         collateralToken: mockPosition?.collateralToken,
         indexToken: marketInfo?.indexToken,
         indexTokenDecimals: marketInfo?.indexToken?.decimals ?? 18,
         visualMultiplier: marketInfo?.indexToken?.visualMultiplier ?? 1,
       })!,
-    [mockPosition, collateralUsd, isLong, marketInfo]
+    [mockPosition, entry.order?.sizeDeltaUsd, collateralUsd, isLong, marketInfo]
   );
 
   const handlePriceChange = useCallback(

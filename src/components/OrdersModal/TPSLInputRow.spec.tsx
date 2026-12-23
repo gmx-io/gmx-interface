@@ -284,6 +284,15 @@ describe("TPSLInputRow after a switch between Long and Short", () => {
       gainLossBefore: "",
       expected: { price: "110", gainLoss: "" },
     },
+    {
+      name: "keeps a long TP price as typed when a short cannot reach its Gain",
+      type: "takeProfit",
+      from: positionData,
+      to: shortPositionData,
+      typedPrice: "250",
+      gainLossBefore: "1500",
+      expected: { price: "250", gainLoss: "100" },
+    },
   ] as const)("$name PRO-4416", ({ type, from, to, typedPrice, gainLossBefore, expected, ...testCase }) => {
     const defaultDisplayMode = "defaultDisplayMode" in testCase ? testCase.defaultDisplayMode : undefined;
     const priceErrorBefore = "priceErrorBefore" in testCase ? testCase.priceErrorBefore : undefined;
@@ -322,6 +331,30 @@ describe("TPSLInputRow after a switch between Long and Short", () => {
     expect({ price: row.priceInput().value, gainLoss: row.gainLossInput().value }).toEqual({
       price: "120",
       gainLoss: "190",
+    });
+  });
+});
+
+describe("TPSLInputRow with a typed Gain or Loss that no price gives", () => {
+  const long = { ...positionData, liquidationPrice: expandDecimals(92, 30) };
+  const short = { ...shortPositionData, liquidationPrice: expandDecimals(108, 30) };
+  const indexTokenCollateral = { collateralAmountInIndexTokens: expandDecimals(1, 17) };
+
+  it.each([
+    { name: "a long SL", type: "stopLoss", data: long },
+    { name: "a short TP", type: "takeProfit", data: short },
+    { name: "a short SL with index token collateral", type: "stopLoss", data: { ...short, ...indexTokenCollateral } },
+    { name: "a long TP with index token collateral", type: "takeProfit", data: { ...long, ...indexTokenCollateral } },
+  ] as const)("clears the price of the previous digit for $name TRD-445", ({ type, data }) => {
+    const row = renderTradeboxRow({ type, positionData: data });
+
+    fireEvent.change(row.gainLossInput(), { target: { value: "5" } });
+    expect(row.priceInput().value).not.toBe("");
+    fireEvent.change(row.gainLossInput(), { target: { value: "5000" } });
+
+    expect({ price: row.priceInput().value, gainLoss: row.gainLossInput().value }).toEqual({
+      price: "",
+      gainLoss: "5000",
     });
   });
 });

@@ -14,7 +14,7 @@ import { MARKETS } from "sdk/configs/markets";
 import { getTokenBySymbol, getWrappedToken } from "sdk/configs/tokens";
 import { getPositionKey } from "sdk/utils/positions";
 
-import { buildTpSlPositionInfo } from "../sidecar";
+import { buildTpSlInputPositionData, buildTpSlPositionInfo } from "../sidecar";
 
 const CHAIN_ID = ARBITRUM;
 const ACCOUNT = "0x1234567890123456789012345678901234567890";
@@ -62,6 +62,21 @@ describe("buildTpSlPositionInfo", () => {
 
     expect(result?.contractKey).toBe(
       hashedPositionKey(ACCOUNT, marketInfo.marketTokenAddress, USDC_TOKEN.address, true)
+    );
+  });
+});
+
+describe("buildTpSlInputPositionData", () => {
+  it.each([
+    { order: "a fixed-size order", closeSizeUsd: expandDecimals(500, 30), sizeInTokens: expandDecimals(25, 16) },
+    { order: "less than $1 left", closeSizeUsd: expandDecimals(19995, 29), sizeInTokens: expandDecimals(1, 18) },
+    { order: "a full-position order", closeSizeUsd: MaxUint256, sizeInTokens: expandDecimals(1, 18) },
+    { order: "a new order", closeSizeUsd: undefined, sizeInTokens: expandDecimals(1, 18) },
+  ])("counts Gain and Loss on the size the order closes: $order TRD-445", ({ closeSizeUsd, sizeInTokens }) => {
+    const position = createMockPositionInfo({ account: ACCOUNT });
+
+    expect(buildTpSlInputPositionData({ position, closeSizeUsd, indexTokenDecimals: 18 })?.sizeInTokens).toBe(
+      sizeInTokens
     );
   });
 });

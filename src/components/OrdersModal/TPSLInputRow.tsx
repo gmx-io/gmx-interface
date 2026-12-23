@@ -149,7 +149,7 @@ export function TPSLInputRow({
           ? positionValueUsd + absPnl
           : positionValueUsd - absPnl;
 
-      if (targetPositionValueUsd <= 0n) return undefined;
+      if (targetPositionValueUsd <= 0n) return 0n;
 
       return bigMath.mulDiv(targetPositionValueUsd, tokenPrecision, sizeInTokens);
     },
@@ -168,7 +168,7 @@ export function TPSLInputRow({
           const percentageTerm = bigMath.mulDiv(collateralAmountInIndexTokens, signedTargetPnlPercentage, 10000n);
           const denominator = isLong ? sizeInTokens - percentageTerm : sizeInTokens + percentageTerm;
 
-          if (denominator <= 0n) return undefined;
+          if (denominator <= 0n) return 0n;
 
           const price = bigMath.mulDiv(pnlReferencePrice, sizeInTokens, denominator);
           return clampPriceForStopLoss(price);
@@ -180,7 +180,7 @@ export function TPSLInputRow({
 
       const targetPnlUsd = bigMath.mulDiv(pnlCollateralUsd, targetPnlPercentage, 10000n);
       const price = calculatePriceFromPnlUsd(targetPnlUsd);
-      if (price === undefined) return undefined;
+      if (price === undefined || price === 0n) return price;
 
       return clampPriceForStopLoss(price);
     },
@@ -255,7 +255,8 @@ export function TPSLInputRow({
 
       const calculateFn = mode === "percentage" ? calculatePriceFromPnlPercentage : calculatePriceFromPnlUsd;
       const price = calculateFn(parsed);
-      return price !== undefined && price > 0n ? formatPrice(price) : undefined;
+      if (price === undefined) return undefined;
+      return price > 0n ? formatPrice(price) : "";
     },
     [calculatePriceFromPnlPercentage, calculatePriceFromPnlUsd, formatPrice]
   );
@@ -308,7 +309,7 @@ export function TPSLInputRow({
       lastEditedField !== "gainLoss" &&
       !existingOrderKey &&
       previousSecondFieldValue &&
-      calculatePriceFromGainLoss(previousSecondFieldValue, displayMode) !== undefined
+      calculatePriceFromGainLoss(previousSecondFieldValue, displayMode)
     ) {
       setLastEditedField("gainLoss");
       setGainLossInputValue(previousSecondFieldValue);
