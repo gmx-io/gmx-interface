@@ -76,7 +76,7 @@ export function Chart({ onOpenChartTPSLModal, isResizable = false }: Props) {
   );
   const [tab, setTab] = useLocalStorageSerializeKey("chart-tab", "PRICE");
   const { isSwap } = useSelector(selectTradeboxTradeFlags);
-  const activeTab = tab || "PRICE";
+  const activeTab = tab && TABS.includes(tab) ? tab : "PRICE";
 
   const priceTabContent = (
     <ErrorBoundary id="Chart-TVChart" variant="block">
@@ -124,7 +124,7 @@ export function Chart({ onOpenChartTPSLModal, isResizable = false }: Props) {
           )
         ) : (
           <>
-            <ChartTabs tab={tab} setTab={setTab} />
+            <ChartTabs tab={activeTab} setTab={setTab} />
 
             {activeTabContent}
           </>

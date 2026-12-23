@@ -413,7 +413,11 @@
             var payload = {
               event: "error",
               isError: true,
-              isDev: location.host.indexOf("gmx.io") === -1 && !readStorage("localStorage", "production-preview"),
+              // The hosts must match PRODUCTION_HOSTS in src/config/env.ts
+              isDev:
+                ["gmx.io", "gmxapp.io", "gmxalt.io"].every(function (productionHost) {
+                  return location.host.indexOf(productionHost) === -1;
+                }) && !readStorage("localStorage", "production-preview"),
               host: location.host,
               url: scrub(location.href),
               version: "%VITE_APP_VERSION%",
