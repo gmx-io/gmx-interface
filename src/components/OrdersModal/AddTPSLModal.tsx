@@ -61,7 +61,7 @@ import {
   isTwapOrder,
   OrderType,
 } from "domain/synthetics/orders";
-import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/orderBatch";
+import { getIsOrderBatchSent, OrderTxnOrigin, type OrderBatchEntryRef } from "domain/synthetics/orders/orderBatch";
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { buildTriggerOrdersBatch } from "domain/synthetics/orders/positionOrderBatches";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
@@ -1033,6 +1033,39 @@ export function AddTPSLModal({
     nativeGasError.buttonErrorMessage,
   ]);
 
+  const clearRows = useCallback((rows: { tp: boolean; sl: boolean }) => {
+    if (rows.tp) {
+      setTpPriceInput("");
+      setTpRowKey((key) => key + 1);
+    }
+    if (rows.sl) {
+      setSlPriceInput("");
+      setSlRowKey((key) => key + 1);
+    }
+  }, []);
+
+  const clearSentRows = useCallback(
+    (sentEntries: OrderBatchEntryRef[]) => {
+      if (!triggerBatch) return;
+      // A confirmed create/update clears its row even if the replacement's later cancel or sibling order failed.
+      const [tp, sl] = triggerBatch.rowEntries.map((entry) =>
+        Boolean(entry && sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index))
+      );
+      clearRows({ tp, sl });
+    },
+    [clearRows, triggerBatch]
+  );
+
+  // A status check can run after the form changed, so match the confirmed order by type, not by batch entry index.
+  const clearConfirmedRows = useCallback(
+    (confirmedOrderTypes: OrderType[]) =>
+      clearRows({
+        tp: confirmedOrderTypes.includes(OrderType.LimitDecrease),
+        sl: confirmedOrderTypes.includes(OrderType.StopLossDecrease),
+      }),
+    [clearRows]
+  );
+
   const buttonOverride = getOrderTxnButtonOverride({
     sender,
     origin: OrderTxnOrigin.Triggers,
@@ -1040,6 +1073,7 @@ export function AddTPSLModal({
     isCurrentTarget,
     isSubmitting,
     onChecked: () => setIsVisible(false),
+    onPartialConfirm: clearConfirmedRows,
   });
 
   const closeSizeReset = closeSize.reset;
@@ -1209,18 +1243,7 @@ export function AddTPSLModal({
         setIsVisible(false);
         onSuccess?.();
       } else {
-        // A confirmed create/update clears its row even if the replacement's later cancel failed.
-        const [tpSent, slSent] = triggerBatch.rowEntries.map(
-          (entry) => entry && result.sentEntries.some((sent) => sent.list === entry.list && sent.index === entry.index)
-        );
-        if (tpSent) {
-          setTpPriceInput("");
-          setTpRowKey((key) => key + 1);
-        }
-        if (slSent) {
-          setSlPriceInput("");
-          setSlRowKey((key) => key + 1);
-        }
+        clearSentRows(result.sentEntries);
       }
     } catch (error) {
       reportHandledRejection("addTPSLModal.submit")(error);

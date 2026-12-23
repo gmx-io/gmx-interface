@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { toast } from "react-toastify";
 
 import { GmsolSubmissionExpiredError, GmsolTransactionError } from "domain/gmsol/transactions/errors";
+import type { PendingGmsolBatchRemainder } from "domain/gmsol/transactions/pendingSubmission";
 import type { GmsolOrderTrackingRequest } from "domain/gmsol/transactions/sendOrderTransactions";
 import { refreshGmsolAccountDataAfterTransaction } from "domain/gmsol/useGmsolAccountData";
 import { helperToast } from "lib/helperToast";
@@ -37,6 +38,8 @@ type NotificationTarget = {
 type NotificationFailure = NotificationTarget & {
   stepKey: string;
   stepIndex?: number;
+  hasUnsentBatchSteps?: boolean;
+  batchRemainder?: PendingGmsolBatchRemainder;
   error: unknown;
   onPrepared: (() => boolean) | undefined;
 };
@@ -199,6 +202,7 @@ class GmsolOrderNotificationStore {
   confirm({
     stepKey,
     stepIndex,
+    batchRemainder,
     signature,
     trackingRequest,
     isLast,
@@ -206,6 +210,7 @@ class GmsolOrderNotificationStore {
   }: NotificationTarget & {
     stepKey: string;
     stepIndex?: number;
+    batchRemainder?: PendingGmsolBatchRemainder;
     signature: string;
     trackingRequest: GmsolOrderTrackingRequest | undefined;
     isLast: boolean;
@@ -230,6 +235,7 @@ class GmsolOrderNotificationStore {
       toastId: step.toastId,
       signatures: step.confirmedSignatures,
       trackingRequests: step.trackingRequests,
+      batchRemainder,
       failure: undefined,
     });
   }
@@ -245,7 +251,10 @@ class GmsolOrderNotificationStore {
     }
   }
 
-  private applyFailure({ error, onPrepared, stepIndex, ...target }: NotificationFailure, step: PendingStep) {
+  private applyFailure(
+    { error, onPrepared, stepIndex, hasUnsentBatchSteps, batchRemainder, ...target }: NotificationFailure,
+    step: PendingStep
+  ) {
     if (!solanaActiveSession.getIsCurrent(target.session)) return;
     const sendError = error instanceof GmsolTransactionError ? error : undefined;
     const cause = sendError?.parentError ?? error;
@@ -277,6 +286,9 @@ class GmsolOrderNotificationStore {
             if (stepIndex !== undefined && idx === stepIndex) {
               return { submission: failure.submission, signature: sent };
             }
+            if (hasUnsentBatchSteps && stepIndex !== undefined && idx > stepIndex) {
+              return { submission: "notSent" as const };
+            }
             return { submission: failure.submission };
           });
           this.update(step.toastId, { stepStates: nextSteps });
@@ -288,6 +300,7 @@ class GmsolOrderNotificationStore {
         toastId: step.toastId,
         signatures: evidence.confirmedSignatures,
         trackingRequests: evidence.trackingRequests,
+        batchRemainder,
         failure,
       });
     }
@@ -300,11 +313,13 @@ class GmsolOrderNotificationStore {
     signatures,
     trackingRequests,
     trackExecution,
+    batchRemainder,
     failure,
   }: NotificationTarget & {
     signatures: readonly string[];
     trackingRequests: readonly GmsolOrderTrackingRequest[] | undefined;
     toastId: number | undefined;
+    batchRemainder?: PendingGmsolBatchRemainder;
     failure:
       | Pick<SolanaOrderNotificationState, "submission" | "signatures" | "failure" | "insufficientSol" | "debug">
       | undefined;
@@ -316,6 +331,7 @@ class GmsolOrderNotificationStore {
       : undefined;
     this.update(toastId, {
       ...(failure ?? { submission: signatures.length ? "submitted" : "unknown", signatures }),
+      ...(batchRemainder ? { batchRemainder } : {}),
       isTracking: Boolean(requests?.length),
     });
     if (!requests?.length || !solanaActiveSession.getIsCurrent(session)) return;
