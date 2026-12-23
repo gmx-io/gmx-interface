@@ -77,9 +77,13 @@ describe("Solana launch through HTML and wallet startup", () => {
       isSolanaNetworkEnabled: { enabled: true },
     });
     expect(window.__uiFlagsPrefetch?.arbitrum).toBeUndefined();
-    expect((await import("config/ab")).getAbFlags().solanaNetwork).toBe(false);
+    const { getAbFlags, getIsSolanaNetworkEnabled } = await import("config/ab");
+    expect(getAbFlags().solanaNetwork).toBe(false);
+    expect(getIsSolanaNetworkEnabled()).toBe(true);
+    expect((await import("config/solanaLaunch")).getSolanaLaunchStatus()).toBe("on");
     fresh.setIsSolanaNetworkSelected(true);
     const returning = await load(false);
+    expect((await import("config/solanaLaunch")).getSolanaLaunchStatus()).toBe("session");
     expect(returning.fetchMock).not.toHaveBeenCalled();
     expect(returning.getIsSolanaNetworkSelected()).toBe(true);
     returning.setIsSolanaNetworkSelected(false);
@@ -127,12 +131,75 @@ describe("Solana launch through HTML and wallet startup", () => {
     const launch = await import("config/solanaLaunch");
     window.__uiFlagsPrefetch = { arbitrum: Promise.reject(new Error("offline")) };
     await launch.initializeSolanaLaunch();
+    expect(launch.getSolanaLaunchStatus()).toBe("missing");
     expect(launch.getSolanaLaunchAvailability()).toBe(false);
   });
 
-  it("bounds an unavailable keeper and ignores late responses", async () => {
+  it("reports blocked storage through the entry point", async () => {
     vi.resetModules();
-    vi.stubGlobal("location", new URL("https://app.gmx.io"));
+    vi.clearAllMocks();
+    const blocked = new DOMException("Storage blocked", "SecurityError");
+    const spy = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw blocked;
+    });
+    try {
+      await import("../../index");
+      await vi.waitFor(() => expect(failure).toHaveBeenCalledWith(blocked));
+      expect(render).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it.each(["/trade?chainId=solana", "/#/trade?chainId=solana"])("honors slow Solana links %s", async (path) => {
+    vi.resetModules();
+    vi.stubGlobal("location", new URL(path, "https://app.gmx.io"));
+    const launch = await import("config/solanaLaunch");
+    vi.useFakeTimers();
+    window.__uiFlagsPrefetch = {
+      arbitrum: new Promise((resolve) =>
+        setTimeout(() => resolve({ isSolanaNetworkEnabled: { enabled: true } }), 2500)
+      ),
+    };
+    const ready = vi.fn();
+    const pending = launch.initializeSolanaLaunch().then(ready);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(ready).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    await pending;
+    expect(launch.getSolanaLaunchStatus()).toBe("on");
+    expect(launch.getSolanaLaunchAvailability()).toBe(true);
+  });
+
+  it("starts EVM before a hung request and keeps wallet configuration fixed on late ON", async () => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    vi.stubGlobal("location", new URL("https://app.gmx.io/trade"));
+    let finish!: (value: unknown) => void;
+    window.__uiFlagsPrefetch = {
+      arbitrum: new Promise((resolve) => {
+        finish = resolve;
+      }),
+    };
+    await import("../../index");
+    await vi.waitFor(() => expect(render).toHaveBeenCalledOnce(), { timeout: 10000 });
+    const launch = await import("config/solanaLaunch");
+    expect(launch.getSolanaLaunchStatus()).toBe("pending");
+    const notify = vi.fn();
+    const unsubscribe = launch.subscribeSolanaLaunch(notify);
+    finish({ isSolanaNetworkEnabled: { enabled: true } });
+    await Promise.resolve();
+    expect(notify).toHaveBeenCalledOnce();
+    expect(launch.getSolanaLaunchStatus()).toBe("late-on");
+    expect(launch.getSolanaLaunchAvailability()).toBe(false);
+    expect(startWallet).not.toHaveBeenCalled();
+    expect(render).toHaveBeenCalledOnce();
+    unsubscribe();
+  });
+
+  it("bounds a hung deep link and reports late approval without changing the active network", async () => {
+    vi.resetModules();
+    vi.stubGlobal("location", new URL("https://app.gmx.io/trade?chainId=solana"));
     const launch = await import("config/solanaLaunch");
     vi.useFakeTimers();
     let finish!: (value: unknown) => void;
@@ -142,8 +209,9 @@ describe("Solana launch through HTML and wallet startup", () => {
       }),
     };
     const pending = launch.initializeSolanaLaunch();
-    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(5000);
     await pending;
+    expect(launch.getSolanaLaunchStatus()).toBe("timeout");
     finish({ isSolanaNetworkEnabled: { enabled: true } });
     await Promise.resolve();
     expect(launch.getSolanaLaunchAvailability()).toBe(false);

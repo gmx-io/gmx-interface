@@ -1,8 +1,10 @@
+import { t } from "@lingui/macro";
 import { useEffect, useRef } from "react";
 import { useHistory } from "react-router-dom";
 import { useAccount } from "wagmi";
 
 import type { SettlementChainId } from "config/chains";
+import { getSolanaLaunchStatus } from "config/solanaLaunch";
 import {
   getChainIdFromSearchParam,
   getSettlementChainIdForSelectedChain,
@@ -59,6 +61,16 @@ export function useChainIdSearchParam({
       deleteChainIdParam();
       selectSolanaNetworkInApp();
       return;
+    }
+
+    if (chainIdParam === SOLANA_SEARCH_PARAM && requestedChainId === undefined) {
+      const status = getSolanaLaunchStatus();
+      if (status && status !== "qa" && status !== "off" && status !== "late-off") {
+        // Keep the requested network in the URL for a deliberate retry. Never switch on a late reply.
+        processedChainIdParamRef.current = chainIdParam;
+        helperToast.info(t`Solana could not be opened. Reload to retry when ready.`);
+        return;
+      }
     }
 
     if (requestedChainId === undefined) {

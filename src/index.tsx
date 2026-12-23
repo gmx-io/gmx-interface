@@ -1,4 +1,4 @@
-import { initializeSolanaLaunch } from "config/solanaLaunch";
+import { beginWalletSetup, initializeSolanaLaunch } from "config/solanaLaunch";
 import { showAppLoadError } from "lib/appStartup";
 import { getIsReloadingFromNetwork } from "lib/pwa/recoveryNavigation";
 import { registerPreloadErrorRecovery } from "lib/pwa/registerPreloadErrorRecovery";
@@ -6,7 +6,10 @@ import { registerPreloadErrorRecovery } from "lib/pwa/registerPreloadErrorRecove
 registerPreloadErrorRecovery();
 
 void Promise.all([initializeSolanaLaunch(), import("./App/bootstrap")])
-  .then(([, { bootstrap }]) => bootstrap())
+  .then(([, { bootstrap }]) => {
+    beginWalletSetup();
+    return bootstrap();
+  })
   .catch((error: unknown) => {
     if (!getIsReloadingFromNetwork()) {
       showAppLoadError(error);
