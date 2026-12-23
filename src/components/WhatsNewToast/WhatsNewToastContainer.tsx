@@ -34,6 +34,7 @@ import { USDG_POOLS_ANNOUNCEMENT_CAMPAIGN } from "components/UsdgPoolsAnnounceme
 import { useWrappedAnnouncement, WrappedAnnouncement } from "components/Wrapped/WrappedAnnouncement";
 
 import { setMenuNewsCount, useIsMenuNewsHidden, useNewsSlotTarget } from "./newsSlots";
+import { useNewsTester } from "./tester/newsTester"; // rewards-tester
 import { useWhatsNewAnnouncements } from "./useWhatsNewAnnouncements";
 import { WhatsNewCard, WhatsNewToast } from "./WhatsNewToast";
 
@@ -314,6 +315,8 @@ function MessagePlacements({
   urgent: TopRightMessage[];
   news: TopRightMessage[];
 }) {
+  const newsTester = useNewsTester(); // rewards-tester
+  if (newsTester) ({ toastMessage, urgent, news } = { toastMessage: undefined, ...newsTester }); // rewards-tester
   const isSideMenuShown = useMedia(`(min-width: ${BREAKPOINTS.tablet}px)`);
   const menuTarget = useNewsSlotTarget("menu");
   const tradeTarget = useNewsSlotTarget("trade");
