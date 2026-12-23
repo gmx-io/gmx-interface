@@ -283,10 +283,13 @@ const holdParts = (d: HolderDatum, parts: HoldPart[]) =>
 // Labels sit on fixed chart colours, so they use black in both themes (the design system has no token for this yet).
 export const LABEL_ON_FILL = "var(--color-black)";
 
+type HolderCell = HolderDatum & { x: number; y: number; width: number; height: number; depth: number };
+
 function TreeCell(
-  p: HolderDatum & { x: number; y: number; width: number; height: number; depth: number },
+  p: HolderCell,
   parts: HoldPart[],
-  supply: number
+  supply: number,
+  onPin: (cell: HolderCell, opener: SVGGElement) => void
 ) {
   const { x, y, width, height, depth, name } = p;
   if (depth !== 1 || !width || !height) return <g />;
@@ -305,7 +308,17 @@ function TreeCell(
   // under the address: who holds it, when known, then its share of supply
   const lines = p.label ? [fitLabel(p.label, width), share] : [share];
   return (
-    <g>
+    <g
+      className="group outline-none"
+      role="button"
+      tabIndex={0}
+      aria-label={[name, p.label, share].filter(Boolean).join(", ")}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onPin(p, event.currentTarget);
+      }}
+    >
       {rects}
       <rect
         x={x}
@@ -316,6 +329,18 @@ function TreeCell(
         stroke="var(--color-slate-900)"
         strokeWidth={3}
         rx={4}
+      />
+      {/* the focus ring is inside the square: the squares drawn next would cover an outer one */}
+      <rect
+        x={x + 3}
+        y={y + 3}
+        width={Math.max(1, width - 6)}
+        height={Math.max(1, height - 6)}
+        fill="none"
+        stroke={LABEL_ON_FILL}
+        className="opacity-0 group-focus-visible:opacity-100"
+        strokeWidth={2}
+        rx={2}
       />
       {show ? (
         <text x={x + 8} y={y + 18} fill={LABEL_ON_FILL} fontSize={12} fontWeight={600}>
@@ -380,8 +405,11 @@ function HolderDetails({ d, parts, supply }: { d: HolderDatum; parts: HoldPart[]
   );
 }
 
-/** A square's details kept open after a click: where they open (the square's centre), and towards which side. */
-type PinnedHolder = { d: HolderDatum; x: number; y: number; left: boolean; up: boolean };
+/**
+ * A square's details kept open after a click: where they open (the square's centre), and towards which side. `opener`
+ * is the square when it was opened from the keyboard: the details take the focus, and give it back when they close.
+ */
+type PinnedHolder = { d: HolderDatum; x: number; y: number; left: boolean; up: boolean; opener?: SVGGElement };
 
 const HOLDERS_MAP_HEIGHT = 330;
 
@@ -418,13 +446,23 @@ function PinnedHolderDetails({
       },
     });
   }, [pin, mapRef, refs]);
+  const { opener } = pin;
+  useEffect(() => {
+    if (!opener) return;
+    refs.floating.current?.focus({ preventScroll: true });
+    return () => {
+      // the focus was in the details, not on something clicked outside
+      if (document.activeElement === document.body) opener.focus({ preventScroll: true });
+    };
+  }, [opener, refs]);
   const address = pin.d.full;
   return (
     <div
       ref={refs.setFloating}
-      className="z-10 w-max max-w-full select-text"
+      className="z-10 w-max max-w-full select-text outline-none"
       style={floatingStyles}
       role="dialog"
+      tabIndex={-1}
       aria-label={t`Holder details`}
     >
       <ChartTip
@@ -476,8 +514,7 @@ export function HoldersCard() {
   const mapRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState<PinnedHolder | null>(null);
   // a click on a square pins its details; a click on the same square, outside the map or Escape closes them
-  const pin = useCallback((node: unknown) => {
-    const cell = node as HolderDatum & { x: number; y: number; width: number; height: number; depth: number };
+  const pin = useCallback((cell: HolderCell, opener?: SVGGElement) => {
     // the squares are the root's children; the root itself is the whole map
     if (cell.depth !== 1) return;
     const d: HolderDatum = {
@@ -492,7 +529,7 @@ export function HoldersCard() {
     const x = cell.x + cell.width / 2;
     const y = cell.y + cell.height / 2;
     setPinned((current) =>
-      current?.d.name === d.name ? null : { d, x, y, left: x > width / 2, up: y > HOLDERS_MAP_HEIGHT / 2 }
+      current?.d.name === d.name ? null : { d, x, y, left: x > width / 2, up: y > HOLDERS_MAP_HEIGHT / 2, opener }
     );
   }, []);
   useEffect(() => {
@@ -581,8 +618,8 @@ export function HoldersCard() {
                 nameKey="name"
                 isAnimationActive={false}
                 className="cursor-pointer"
-                onClick={pin}
-                content={((p: never) => TreeCell(p, parts, supply)) as never}
+                onClick={(node: unknown) => pin(node as HolderCell)}
+                content={((p: HolderCell) => TreeCell(p, parts, supply, pin)) as never}
               >
                 <Tooltip
                   isAnimationActive={false}

@@ -239,4 +239,14 @@ test("18.09 partial (GMX holders map): a click keeps a holder's details open ins
     await page.keyboard.press("Escape");
     await expect(details).toHaveCount(0);
   }
+  // the same from the keyboard
+  const square = map.getByRole("button").first();
+  await square.focus();
+  await page.keyboard.press("Enter");
+  await expect(details).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(details.getByRole("button", { name: "Copy address", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(square).toBeFocused();
 });
