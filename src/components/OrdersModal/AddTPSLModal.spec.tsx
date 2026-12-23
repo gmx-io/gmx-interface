@@ -450,8 +450,6 @@ describe("Add TP/SL submission", () => {
     for (const [isLong, isTp, price] of [
       [true, false, "40"],
       [false, false, "200"],
-      [true, true, "125"],
-      [false, true, "85"],
     ] as const) {
       for (const keepLeverage of [true, false]) {
         boundary.send.mockClear().mockResolvedValue({ sentEntries: [], wait: vi.fn() });
@@ -475,7 +473,7 @@ describe("Add TP/SL submission", () => {
         const encoded = toGmsolOrderParams(action.orders[0]);
         expect(action.orders[0].kind).toBe(isTp ? "LimitDecrease" : "StopLossDecrease");
         expect(encoded.size).toBe(50n * 10n ** 20n);
-        expect(encoded.amount).toBe(keepLeverage ? 250_000_000n : 0n);
+        expect(encoded.amount).toBe(0n);
         view.unmount();
       }
     }

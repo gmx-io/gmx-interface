@@ -249,27 +249,25 @@ export function getTpSlOrderAmounts({
   amounts,
   position,
   closeSizeUsd,
-  keepLeverage,
 }: {
   amounts: DecreasePositionAmounts | undefined;
   position: PositionInfo;
   closeSizeUsd: bigint;
-  keepLeverage: boolean;
 }): DecreasePositionAmounts | undefined {
-  if (!amounts || position.marketInfo?.tradeMath !== "gmsol" || position.sizeInUsd <= 0n) return amounts;
+  if (
+    !amounts?.isFullClose ||
+    position.marketInfo?.tradeMath !== "gmsol" ||
+    position.sizeInUsd <= 0n ||
+    isFullPositionCloseSizeDeltaUsd(closeSizeUsd, position.sizeInUsd)
+  )
+    return amounts;
 
-  const isFullClose = isFullPositionCloseSizeDeltaUsd(closeSizeUsd, position.sizeInUsd);
-  const sizeDeltaUsd = isFullClose ? position.sizeInUsd : closeSizeUsd;
   return {
     ...amounts,
-    isFullClose,
-    sizeDeltaUsd,
-    sizeDeltaInTokens: getDecreasePositionSizeDeltaInTokens({ ...position, sizeDeltaUsd }),
-    collateralDeltaAmount: isFullClose
-      ? position.collateralAmount
-      : keepLeverage
-        ? bigMath.mulDiv(position.collateralAmount, sizeDeltaUsd, position.sizeInUsd)
-        : 0n,
+    isFullClose: false,
+    sizeDeltaUsd: closeSizeUsd,
+    sizeDeltaInTokens: getDecreasePositionSizeDeltaInTokens({ ...position, sizeDeltaUsd: closeSizeUsd }),
+    collateralDeltaAmount: 0n,
   };
 }
 

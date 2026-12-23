@@ -867,7 +867,6 @@ export function AddTPSLModal({
           amounts: tpDecreaseAmounts,
           position,
           closeSizeUsd,
-          keepLeverage,
         });
     const slCreateAmounts = slPriceError
       ? undefined
@@ -875,7 +874,6 @@ export function AddTPSLModal({
           amounts: slDecreaseAmounts,
           position,
           closeSizeUsd,
-          keepLeverage,
         });
 
     if (!tpCreateAmounts && !slCreateAmounts) {
@@ -924,7 +922,6 @@ export function AddTPSLModal({
   }, [
     position,
     closeSizeUsd,
-    keepLeverage,
     isGmsolMarket,
     triggerOrdersError,
     tpDecreaseAmounts,

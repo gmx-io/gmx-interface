@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { toGmsolOrderParams, toGmsolUpdateParams } from "domain/gmsol/transactions/orderInputs";
 import { prepareInitialEntries, MAX_PERCENTAGE } from "domain/synthetics/sidecarOrders/utils";
+import { getTpSlDecreaseAmounts, getTpSlOrderAmounts } from "domain/tpsl/sidecar";
 import { getPositionCloseSizeDeltaUsdForDisplay, isFullClosePositionOrder } from "domain/tpsl/utils";
 import { OrderType } from "sdk/utils/orders/types";
 
@@ -23,6 +24,75 @@ const key = "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR";
 const nativeMax = (1n << 128n) - 1n;
 
 describe("Solana full-position TP/SL TRD-413", () => {
+  it("keeps partial quotes intact and suppresses withdrawal only when a partial input was quoted as full", () => {
+    let partial = 0;
+    let promoted = 0;
+    for (const isLong of [true, false]) {
+      for (const keepLeverage of [true, false]) {
+        for (const closeBps of [5000n, 7500n, 9000n, 9980n, 10000n]) {
+          for (const [kind, price] of [
+            [OrderType.StopLossDecrease, isLong ? 90n : 110n],
+            [OrderType.StopLossDecrease, isLong ? 95n : 105n],
+            [OrderType.StopLossDecrease, isLong ? 99n : 101n],
+            [OrderType.StopLossDecrease, isLong ? 40n : 200n],
+            [OrderType.LimitDecrease, isLong ? 125n : 85n],
+          ] as const) {
+            const base = makePosition(isLong);
+            const position = {
+              ...base,
+              sizeInUsd: base.sizeInUsd * 5n,
+              sizeInTokens: base.sizeInTokens * 5n,
+              collateralAmount: base.collateralAmount * 2n,
+            };
+            const closeSizeUsd = (position.sizeInUsd * closeBps) / 10000n;
+            const amounts = getTpSlDecreaseAmounts({
+              position,
+              closeSizeUsd,
+              triggerPrice: price * usd,
+              triggerOrderType: kind,
+              keepLeverage,
+              isLimit: false,
+              limitPrice: undefined,
+              minCollateralUsd: usd,
+              minPositionSizeUsd: usd,
+              uiFeeFactor: 0n,
+              userReferralInfo: undefined,
+              isSetAcceptablePriceImpactEnabled: true,
+            });
+            expect(amounts).toBeDefined();
+            expect(
+              getTpSlOrderAmounts({
+                amounts,
+                position: { ...position, marketInfo: { ...position.marketInfo, tradeMath: undefined } },
+                closeSizeUsd,
+              })
+            ).toBe(amounts);
+
+            const payload = getTpSlOrderAmounts({ amounts, position, closeSizeUsd })!;
+            if (closeBps === 10000n || !amounts!.isFullClose) {
+              expect(payload).toBe(amounts);
+              partial++;
+            } else {
+              expect(payload.isFullClose).toBe(false);
+              expect(payload.sizeDeltaUsd).toBe(closeSizeUsd);
+              expect(payload.collateralDeltaAmount).toBe(0n);
+              const mapped = mapBatch(makeTriggers(position, [{ amounts: payload }]).orderBatch, position);
+              expect(mapped.refusals).toEqual([]);
+              const action = mapped.steps[0].action;
+              if (action.type !== "create") throw Error("Expected create");
+              const encoded = toGmsolOrderParams(action.orders[0]);
+              expect(encoded.size).toBe(closeSizeUsd / 10n ** 10n);
+              expect(encoded.amount).toBe(0n);
+              promoted++;
+            }
+          }
+        }
+      }
+    }
+    expect(partial).toBeGreaterThan(0);
+    expect(promoted).toBeGreaterThan(0);
+  });
+
   it("preserves full coverage through create, API reload, an increase and a price-only edit", () => {
     for (const isLong of [true, false])
       for (const orderType of [OrderType.LimitDecrease, OrderType.StopLossDecrease] as const) {
