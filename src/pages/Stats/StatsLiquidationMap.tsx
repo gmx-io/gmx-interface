@@ -24,8 +24,8 @@ import {
 } from "./statsTabs";
 
 const MAP_HEIGHT = 330;
-/** The document is the largest of the page (3.3 MB): it loads once the card comes this close to the screen. */
-const LOAD_MARGIN = { rootMargin: "400px" };
+/** The document is by far the largest of its tab (3.3 MB): it loads once the card comes this close to the screen. */
+const LOAD_MARGIN = "400px";
 
 function periodOptions(): SegOption<LiquidationPeriod>[] {
   return [
@@ -117,7 +117,10 @@ function TileTip({ tile, total }: { tile: LiquidationTile; total: number }) {
  */
 export function LiquidationMapCard() {
   const cardRef = useRef<HTMLDivElement>(null);
-  const intersection = useIntersection(cardRef, LOAD_MARGIN);
+  // the margin only extends the element that scrolls, so that has to be the root: the page scrolls inside its layout
+  const [scroller, setScroller] = useState<Element | null>(null);
+  useEffect(() => setScroller(cardRef.current?.closest("[data-page-scroller]") ?? null), []);
+  const intersection = useIntersection(cardRef, { root: scroller, rootMargin: LOAD_MARGIN });
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     if (intersection?.isIntersecting) setSeen(true);
