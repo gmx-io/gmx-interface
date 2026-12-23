@@ -163,7 +163,12 @@
         try {
           if (localStorage.getItem("SELECTED_SOLANA_NETWORK") === "true") {
             var flags = window.__getStartupAbFlags();
-            isSolanaSelected = flags && flags.solanaNetwork;
+            // A returning production session stays on Solana even when public discovery is off.
+            var production = ["gmx.io", "gmxapp.io", "gmxalt.io"].some(function (host) {
+              return location.host.includes(host);
+            });
+            isSolanaSelected =
+              production || !!localStorage.getItem("production-preview") || (flags && flags.solanaNetwork);
           }
         } catch (e) {}
         (isSolanaSelected
@@ -182,9 +187,10 @@
             ]
         ).forEach(function (urls) {
           try {
+            var isArbitrum = urls[0].includes("arbitrum-api");
             var attempt = function (i) {
               if (i >= urls.length) return Promise.resolve(null);
-              var opts = {};
+              var opts = isArbitrum ? { cache: "no-store" } : {};
               try {
                 if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
                   opts.signal = AbortSignal.timeout(10000);
@@ -199,6 +205,7 @@
                 });
             };
             var promise = attempt(0);
+            if (isArbitrum) window.__uiFlagsPrefetch.arbitrum = promise;
             urls.forEach(function (url) {
               window.__uiFlagsPrefetch[url] = promise;
             });

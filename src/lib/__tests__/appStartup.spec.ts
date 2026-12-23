@@ -137,10 +137,10 @@ describe("app load failure report", () => {
     ["release.gmx-interface.pages.dev", "EVM", ["abSdk3", "solanaNetwork", "abWebsocket"], 2],
     ["release.gmx-interface.pages.dev", "manual", ["abWebsocket", "useTestApi"], 2],
     ["release.gmx-interface.pages.dev", "manual", ["abSdk3", "abWebsocket", "useTestApi"], 2],
-    ["release.gmx-interface.pages.dev", "production-preview", [], 2],
+    ["release.gmx-interface.pages.dev", "production-preview", [], 0],
     ["8f7f52ef.gmx-interface.pages.dev", "Solana", [], 2],
     ["release-139-1.gmx-interface.pages.dev", "Solana", [], 2],
-    ["app.gmx.io", "Solana", [], 2],
+    ["app.gmx.io", "Solana", [], 0],
   ])("%s %s enabled=%j TRD-385", async (host, mode, enabled, requests) => {
     vi.stubGlobal("location", new URL(`https://${host}`));
     if (mode !== "EVM") localStorage.setItem("SELECTED_SOLANA_NETWORK", "true");
