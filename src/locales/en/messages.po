@@ -40,6 +40,10 @@ msgstr "Wallet not connected"
 msgid "No rewards selected"
 msgstr "No rewards selected"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Price, last 180 days"
+msgstr "Price, last 180 days"
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -1572,6 +1576,7 @@ msgstr "{ordersCount, plural, one {# pending order will stop filling soon.} othe
 msgid "Year"
 msgstr "Year"
 
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
 msgstr "End of day, last 30 days."
@@ -7990,6 +7995,10 @@ msgstr "For affiliates"
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Talk to the desk"
 msgstr "Talk to the desk"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market."
+msgstr "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market."
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "No resting orders"
@@ -15973,10 +15982,6 @@ msgstr "Referral code updated"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "Increase the position's margin"
-
-#: src/pages/Stats/StatsLiquidationMap.tsx
-msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
-msgstr "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

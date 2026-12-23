@@ -243,10 +243,14 @@ function labelBesideType(d: HolderDatum) {
   return d.label && d.label !== holderTypeLabel(d.type) ? d.label : undefined;
 }
 
-// SVG text neither wraps nor clips: shorten a label that would run past its square (~6.5 px a character at 11 px)
-export function fitLabel(text: string, width: number) {
-  const max = Math.floor((width - 16) / 6.5);
-  return text.length <= max ? text : text.slice(0, Math.max(1, max - 1)) + "…";
+/**
+ * SVG text neither wraps nor clips: shorten a label that would run past its square, at about `charWidth` px a
+ * character (~6.5 px at 11 px) with `pad` px of padding in all. Empty when fewer than `minChars` characters would show.
+ */
+export function fitLabel(text: string, width: number, { charWidth = 6.5, pad = 16, minChars = 1 } = {}) {
+  const max = Math.floor((width - pad) / charWidth);
+  if (text.length <= max) return text;
+  return max - 1 >= minChars ? text.slice(0, max - 1) + "…" : "";
 }
 
 type HolderDatum = {
@@ -875,8 +879,12 @@ function GmxTokenCard() {
             <span className={FIGURE_TITLE}>{t`Market cap`}</span>
             <span className={TOKEN_FIGURE}>{token ? formatCompact(token.marketCap, "usd", 2) : NO_VALUE}</span>
           </div>
-          <div className="relative mt-8 min-h-[104px] grow">
-            <GmxPriceChart token={token} />
+          {/* says what the line is: the price at the end of each day, last 180 days */}
+          <div className="mt-8 flex grow flex-col gap-8">
+            <span className="text-body-small text-typography-secondary">{t`Price, last 180 days`}</span>
+            <div className="relative min-h-[104px] grow">
+              <GmxPriceChart token={token} />
+            </div>
           </div>
           <Button variant="primary" className="w-full justify-center" onClick={openBuyGmxModal}>
             {t`Buy GMX`}

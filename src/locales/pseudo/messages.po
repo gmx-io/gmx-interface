@@ -40,6 +40,10 @@ msgstr ""
 msgid "No rewards selected"
 msgstr ""
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Price, last 180 days"
+msgstr ""
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -1572,6 +1576,7 @@ msgstr ""
 msgid "Year"
 msgstr ""
 
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
 msgstr ""
@@ -7989,6 +7994,10 @@ msgstr ""
 
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Talk to the desk"
+msgstr ""
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market."
 msgstr ""
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
@@ -15972,10 +15981,6 @@ msgstr ""
 
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
-msgstr ""
-
-#: src/pages/Stats/StatsLiquidationMap.tsx
-msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
 msgstr ""
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx

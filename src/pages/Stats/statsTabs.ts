@@ -449,13 +449,16 @@ export const LIQUIDATION_PERIOD_DAYS = { D: 1, W: 7, M: 30, Y: 365 };
 export type LiquidationPeriod = keyof typeof LIQUIDATION_PERIOD_DAYS;
 
 /** At most this many markets get a square of their own; the rest are added up in one. */
-const MAX_LIQUIDATION_TILES = 20;
-/** A market under this share of the period's liquidations goes into the added-up square. */
-const MIN_LIQUIDATION_TILE_SHARE = 0.01;
+const MAX_LIQUIDATION_TILES = 100;
+/**
+ * A market under this share of the period's liquidations goes into the added-up square: its own would be too small to
+ * point at. On 2026-12-22 that left under 1% in the added-up square for every period, with 59 squares over 30 days.
+ */
+const MIN_LIQUIDATION_TILE_SHARE = 0.0005;
 
 /**
  * Each market's liquidations over the axis days fromIdx to toIdx, largest first, without the markets that have none.
- * `tiles` keeps the largest markets (at most 20, each at least 1% of the total) and adds up the rest in one tile
+ * `tiles` keeps the largest markets (at most 100, each at least 0.05% of the total) and adds up the rest in one tile
  * named by `otherName`, with the number of markets it holds.
  */
 export function liquidationTiles(
@@ -921,7 +924,7 @@ function buildTabs(): TabConfig[] {
               breakdown: byChainLabel,
               unit: "count",
               kind: "flow",
-              types: ["line", "stackedBar"],
+              types: ["stackedBar"],
               defaultGrain: "M",
               spike: codeSpike,
               note:
@@ -952,7 +955,7 @@ function buildTabs(): TabConfig[] {
               unit: "usd",
               kind: "flow",
               variantSeg: chainLabel,
-              types: ["line", "stackedBar", "pct"],
+              types: ["stackedBar", "pct"],
               defaultGrain: "M",
               note:
                 t`Volume of traders with a referral code and without one. Together they are the trading volume.` +
@@ -968,7 +971,8 @@ function buildTabs(): TabConfig[] {
               unit: "count",
               kind: "flow",
               variantSeg: chainLabel,
-              types: ["stackedBar", "line", "pct"],
+              types: ["stackedBar", "pct"],
+              defaultGrain: "M",
               spike: walletSpike,
               note:
                 t`A wallet counts on the day of its first trade, as referral when it had a referral code that day. Together they are the new traders.` +

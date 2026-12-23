@@ -59,9 +59,9 @@ test("18.01 18.02 18.03 the Stats overview shows the latest day's volume, open i
     await positive(headline(page, title), title);
     await expect(card(page, title)).not.toContainText(invalid);
   }
-  // open interest per network, as on the previous Stats page: Arbitrum and Avalanche are EVM; no MegaETH
+  // the info note lists open interest per network, as on the previous Stats page: Arbitrum and Avalanche are EVM
   const openInterest = await positive(headline(page, "Open interest"), "Open interest");
-  const popup = await openTooltip(page, card(page, "Open interest").locator(".Tooltip-handle").last(), "Arbitrum");
+  const popup = await openTooltip(page, card(page, "Open interest").locator(".Tooltip-handle").first(), "Arbitrum");
   const networks = await popup.locator(".numbers").allInnerTexts();
   await expect(popup).not.toContainText("MegaETH");
   expect(networks).toHaveLength(4);

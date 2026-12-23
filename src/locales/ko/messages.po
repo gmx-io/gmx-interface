@@ -40,6 +40,10 @@ msgstr "지갑이 연결되지 않음"
 msgid "No rewards selected"
 msgstr "선택된 보상 없음"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Price, last 180 days"
+msgstr "가격, 최근 180일"
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -1572,6 +1576,7 @@ msgstr "{ordersCount, plural, other {대기 중인 주문 #개가 곧 체결되�
 msgid "Year"
 msgstr "연도"
 
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
 msgstr "일 마감 기준, 최근 30일."
@@ -7990,6 +7995,10 @@ msgstr "제휴자를 위한"
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Talk to the desk"
 msgstr "데스크와 상담하기"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market."
+msgstr "기간 중 청산된 포지션 규모를 마켓별로 보여 줍니다. 각 마켓의 풀과 체인을 합산합니다. 롱 포지션이 더 많이 청산되면 사각형이 초록색, 숏 포지션이 더 많으면 빨간색입니다. 기간 청산액의 0.05% 이상인 마켓은 각자의 사각형을 가집니다. 나머지는 회색 사각형 하나로 합산됩니다. 표에는 모든 마켓이 나옵니다."
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "No resting orders"
@@ -15973,10 +15982,6 @@ msgstr "추천 코드가 업데이트되었습니다"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "포지션 증거금 늘리기"
-
-#: src/pages/Stats/StatsLiquidationMap.tsx
-msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
-msgstr "기간 중 청산된 포지션 규모를 마켓별로 보여 줍니다. 각 마켓의 풀과 체인을 합산합니다. 롱 포지션이 더 많이 청산되면 사각형이 초록색, 숏 포지션이 더 많으면 빨간색입니다. 최대 20개 마켓이 각자의 사각형을 가지며, 각각 기간 청산액의 1% 이상입니다. 나머지는 회색 사각형 하나로 합산됩니다. 표에는 모든 마켓이 나옵니다."
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

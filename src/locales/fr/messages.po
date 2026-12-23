@@ -40,6 +40,10 @@ msgstr "Portefeuille non connecté"
 msgid "No rewards selected"
 msgstr "Aucune récompense sélectionnée"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Price, last 180 days"
+msgstr "Prix, 180 derniers jours"
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -1572,6 +1576,7 @@ msgstr "{ordersCount, plural, one {# ordre en attente cessera bientôt d'être e
 msgid "Year"
 msgstr "Année"
 
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
 msgstr "Fin de journée, 30 derniers jours."
@@ -7990,6 +7995,10 @@ msgstr "Pour les affiliés"
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Talk to the desk"
 msgstr "Parler à l'équipe"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market."
+msgstr "La taille des positions liquidées sur la période, par marché : les pools et les chaînes de chaque marché sont additionnés. Un carré est vert quand davantage de positions longues ont été liquidées, et rouge quand ce sont davantage de positions courtes. Chaque marché représentant au moins 0,05 % des liquidations de la période a son propre carré ; les autres sont additionnés dans un carré gris. Le tableau liste tous les marchés."
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "No resting orders"
@@ -15973,10 +15982,6 @@ msgstr "Code de parrainage mis à jour"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "Augmentez la marge de la position"
-
-#: src/pages/Stats/StatsLiquidationMap.tsx
-msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
-msgstr "La taille des positions liquidées sur la période, par marché : les pools et les chaînes de chaque marché sont additionnés. Un carré est vert quand davantage de positions longues ont été liquidées, et rouge quand ce sont davantage de positions courtes. Jusqu'à 20 marchés ont leur propre carré, chacun avec au moins 1 % des liquidations de la période ; les autres sont additionnés dans un carré gris. Le tableau liste tous les marchés."
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

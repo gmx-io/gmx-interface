@@ -44,10 +44,34 @@ function tileColor(tile: LiquidationTile) {
 
 type TileDatum = LiquidationTile & { size: number };
 
+/**
+ * Small labels (10 px, about 6.6 px a character in the app's font), so that more squares get one: the market's name,
+ * or only its asset when the name doesn't fit, and its total under it when there is room. A square too narrow for 3
+ * letters stays blank.
+ */
+const LABEL_SIZE = 10;
+const LABEL_PAD = 5;
+const LABEL_FIT = { charWidth: 6.6, pad: 2 * LABEL_PAD, minChars: 3 };
+
+/** The market's asset, without its USD side: BTC for BTC/USD, JPY for USD/JPY. */
+function marketAsset(name: string) {
+  const [base, quote] = name.split("/");
+  if (quote === undefined) return name;
+  return base === "USD" ? quote : base;
+}
+
+function tileLabel(name: string, width: number, height: number) {
+  if (height < 18) return "";
+  const full = fitLabel(name, width, LABEL_FIT);
+  return full === name ? full : fitLabel(marketAsset(name), width, LABEL_FIT);
+}
+
 function LiquidationCell(p: TileDatum & { x: number; y: number; width: number; height: number; depth: number }) {
   const { x, y, width, height, depth } = p;
   if (depth !== 1 || !width || !height) return <g />;
-  const show = width > 56 && height > 30;
+  const name = tileLabel(p.name, width, height);
+  const value = formatCompact(p.total, "usd");
+  const showValue = name !== "" && height >= 30 && fitLabel(value, width, LABEL_FIT) === value;
   return (
     <g>
       <rect
@@ -60,14 +84,14 @@ function LiquidationCell(p: TileDatum & { x: number; y: number; width: number; h
         stroke="var(--color-slate-900)"
         strokeWidth={3}
       />
-      {show ? (
-        <text x={x + 8} y={y + 18} fill={LABEL_ON_FILL} fontSize={12} fontWeight={600}>
-          {fitLabel(p.name, width)}
+      {name ? (
+        <text x={x + LABEL_PAD} y={y + 13} fill={LABEL_ON_FILL} fontSize={LABEL_SIZE} fontWeight={600}>
+          {name}
         </text>
       ) : null}
-      {show && height > 44 ? (
-        <text x={x + 8} y={y + 34} fill={LABEL_ON_FILL} fontSize={11} fontWeight={500}>
-          {formatCompact(p.total, "usd")}
+      {showValue ? (
+        <text x={x + LABEL_PAD} y={y + 26} fill={LABEL_ON_FILL} fontSize={LABEL_SIZE} fontWeight={500}>
+          {value}
         </text>
       ) : null}
     </g>
@@ -195,7 +219,7 @@ export function LiquidationMapCard() {
       <Card>
         <CardHead
           title={t`Liquidations`}
-          note={t`The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market.`}
+          note={t`The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market.`}
           eyebrow={t`By market`}
           tools={
             <>

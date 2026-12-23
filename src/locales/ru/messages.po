@@ -40,6 +40,10 @@ msgstr "Кошелёк не подключен"
 msgid "No rewards selected"
 msgstr "Вознаграждения не выбраны"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Price, last 180 days"
+msgstr "Цена за последние 180 дней"
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -1572,6 +1576,7 @@ msgstr "{ordersCount, plural, one {# отложенный ордер скоро 
 msgid "Year"
 msgstr "Год"
 
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
 msgstr "На конец дня, последние 30 дней."
@@ -7990,6 +7995,10 @@ msgstr "Для аффилиатов"
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Talk to the desk"
 msgstr "Поговорить с деском"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market."
+msgstr "Размер ликвидированных за период позиций по рынкам: пулы и сети каждого рынка суммируются. Квадрат зелёный, если ликвидировано больше лонг-позиций, и красный, если больше шорт-позиций. Собственный квадрат получает каждый рынок, на который приходится не меньше 0,05% ликвидаций за период; остальные суммируются в одном сером квадрате. В таблице перечислены все рынки."
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "No resting orders"
@@ -15973,10 +15982,6 @@ msgstr "Реферальный код обновлён"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "Увеличьте маржу позиции"
-
-#: src/pages/Stats/StatsLiquidationMap.tsx
-msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
-msgstr "Размер ликвидированных за период позиций по рынкам: пулы и сети каждого рынка суммируются. Квадрат зелёный, если ликвидировано больше лонг-позиций, и красный, если больше шорт-позиций. Собственный квадрат получают до 20 рынков, у каждого не меньше 1% ликвидаций за период; остальные суммируются в одном сером квадрате. В таблице перечислены все рынки."
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

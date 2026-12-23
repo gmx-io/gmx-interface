@@ -127,28 +127,31 @@ describe("liquidations", () => {
       short: Float64Array.from(short),
     });
     const markets = [
-      market("BTC/USD", [100, 600], [0, 300]),
-      market("ETH/USD", [50, 0], [500, 0]),
-      market("DOGE/USD", [0, 5], [0, 2]),
-      market("PEPE/USD", [0, 1], [0, 0]),
-      market("NONE/USD", [9, 0], [0, 0]),
+      market("BTC/USD", [1000, 6000], [0, 3000]),
+      market("ETH/USD", [500, 0], [5000, 0]),
+      market("DOGE/USD", [0, 15], [0, 5]),
+      market("PEPE/USD", [0, 4], [0, 0]),
+      market("WIF/USD", [0, 0], [0, 3]),
+      market("NONE/USD", [90, 0], [0, 0]),
     ];
 
     // the last day only: NONE/USD had liquidations before it
     const day = liquidationTiles(markets, 1, 1, "Other markets");
-    expect(day.total).toBe(908);
+    expect(day.total).toBe(9027);
     expect(day.tiles.map((m) => [m.name, m.total, m.markets])).toEqual([
-      ["BTC/USD", 900, 1],
-      // under 1% of the total: added up
-      ["Other markets", 8, 2],
+      ["BTC/USD", 9000, 1],
+      // at least 0.05% of the total
+      ["DOGE/USD", 20, 1],
+      // under 0.05%: added up
+      ["Other markets", 7, 2],
     ]);
-    expect(day.rows.map((m) => m.name)).toEqual(["BTC/USD", "DOGE/USD", "PEPE/USD"]);
+    expect(day.rows.map((m) => m.name)).toEqual(["BTC/USD", "DOGE/USD", "PEPE/USD", "WIF/USD"]);
 
-    // both days: a single small market keeps its own square
-    expect(liquidationTiles(markets.slice(0, 3), 0, 1, "Other markets").tiles.map((m) => m.name)).toEqual([
+    // a single small market left keeps its own square
+    expect(liquidationTiles(markets.slice(0, 4), 1, 1, "Other markets").tiles.map((m) => m.name)).toEqual([
       "BTC/USD",
-      "ETH/USD",
       "DOGE/USD",
+      "PEPE/USD",
     ]);
   });
 });
@@ -169,6 +172,12 @@ describe("referrals tab", () => {
     expect(card("ref-new").spike?.from).toBe(ts("2023-09-26"));
     // the code volume is weekly: no daily bars
     expect(card("ref-code-volume")).toMatchObject({ grains: ["W", "M", "Y"], types: ["stackedBar"] });
+    // bars only, monthly by default: codes created by any period, the splits as amounts or % share
+    expect(card("ref-codes")).toMatchObject({ types: ["stackedBar"], defaultGrain: "M" });
+    expect(card("ref-codes").grains).toBeUndefined();
+    for (const id of ["ref-volume", "ref-new"]) {
+      expect(card(id)).toMatchObject({ types: ["stackedBar", "pct"], defaultGrain: "M" });
+    }
   });
 
   it("splits volume and new traders into referral and organic, for all chains or one", () => {

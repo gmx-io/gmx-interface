@@ -40,6 +40,10 @@ msgstr "錢包未連接"
 msgid "No rewards selected"
 msgstr "未選擇獎勵"
 
+#: src/pages/Stats/StatsSpecialCards.tsx
+msgid "Price, last 180 days"
+msgstr "價格，最近 180 天"
+
 #: src/components/ClaimablePositionPriceImpactRebateModal/ClaimablePositionPriceImpactRebateModal.tsx
 #: src/domain/synthetics/claimHistory/claimPriceImpactRebate.ts
 msgid "Price impact rebates claimed"
@@ -1572,6 +1576,7 @@ msgstr "{ordersCount, plural, other {# 筆掛單即將無法成交。}}"
 msgid "Year"
 msgstr "年"
 
+#: src/pages/Stats/StatsOverview.tsx
 #: src/pages/Stats/StatsOverview.tsx
 msgid "End of day, last 30 days."
 msgstr "日終數值，最近 30 天。"
@@ -7990,6 +7995,10 @@ msgstr "面向推廣者"
 #: landing/src/pages/TraderAffiliateProgram/ContactSection.tsx
 msgid "Talk to the desk"
 msgstr "與 VIP 團隊洽談"
+
+#: src/pages/Stats/StatsLiquidationMap.tsx
+msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Every market with at least 0.05% of the period's liquidations gets a square of its own; the rest are added up in one grey square. The table lists every market."
+msgstr "該期間被清算倉位的規模，依市場劃分：每個市場的池與鏈合併計算。多頭倉位被清算較多時方塊為綠色，空頭較多時為紅色。佔該期間清算額至少 0.05% 的市場各有自己的方塊；其餘合併為一個灰色方塊。表格列出所有市場。"
 
 #: src/components/OrdersModal/TPSLOrdersList.tsx
 msgid "No resting orders"
@@ -15973,10 +15982,6 @@ msgstr "推薦碼已更新"
 #: src/domain/synthetics/orders/utils.tsx
 msgid "Increase the position's margin"
 msgstr "增加倉位保證金"
-
-#: src/pages/Stats/StatsLiquidationMap.tsx
-msgid "The size of the positions liquidated in the period, by market: each market's pools and chains are added up. A square is green when more long positions were liquidated, and red when more short ones were. Up to 20 markets get a square of their own, each with at least 1% of the period's liquidations; the rest are added up in one grey square. The table lists every market."
-msgstr "該期間被清算倉位的規模，依市場劃分：每個市場的池與鏈合併計算。多頭倉位被清算較多時方塊為綠色，空頭較多時為紅色。最多 20 個市場擁有各自的方塊，每個至少佔該期間清算額的 1%；其餘合併為一個灰色方塊。表格列出所有市場。"
 
 #: src/components/Earn/Portfolio/AssetsList/GmxAssetCard/StakeModal.tsx
 msgid "Withdraw from vesting"

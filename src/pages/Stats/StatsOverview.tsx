@@ -34,8 +34,7 @@ import { type DateRange, toUtcDayEndByCalendarDate, toUtcDayStartByCalendarDate 
 import { bigintToNumber } from "lib/numbers";
 import { useBreakpoints } from "lib/useBreakpoints";
 
-import StandardTooltip from "components/Tooltip/StandardTooltip";
-import { TooltipRow, TooltipRows, TooltipTotal } from "components/Tooltip/TooltipBlocks";
+import { TooltipContent, TooltipRow, TooltipRows, TooltipText, TooltipTotal } from "components/Tooltip/TooltipBlocks";
 
 import { grainOptions } from "./StatsChartCard";
 import {
@@ -300,17 +299,15 @@ export function StatSparkCard({
   values,
   state,
   latestDay,
-  headlineTip,
 }: {
   title: string;
   unit: Unit;
-  note?: string;
+  /** The info icon's note: text, or rows like the open interest per network. */
+  note?: ReactNode;
   axis: StatsAxis;
   values: DailyValues;
   state: StatsDataState;
   latestDay?: number;
-  /** Opens from the figure, like the open interest per network. */
-  headlineTip?: ReactNode;
 }) {
   const ready = state === "ready" && values.length > 0;
   const headline = ready ? formatCompact(values[values.length - 1], unit, 2) : NO_VALUE;
@@ -327,13 +324,7 @@ export function StatSparkCard({
       <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-8">
         <div className="flex flex-col gap-8">
           <InfoTitle heading title={title} note={note} className={SMALL_CARD_TITLE} />
-          <div className="text-h2 numbers">
-            {ready && headlineTip ? (
-              <StandardTooltip handle={headline} content={headlineTip} variant="underline" position="bottom-start" />
-            ) : (
-              headline
-            )}
-          </div>
+          <div className="text-h2 numbers">{headline}</div>
           {ready ? <Deltas a={values} /> : null}
           {behind ? <div className="text-body-small text-typography-secondary">{t`As of ${ownDay} (UTC)`}</div> : null}
         </div>
@@ -380,8 +371,8 @@ export function StatSparkCard({
   );
 }
 
-/** Open interest per network on the figure's day, as on the previous Stats page. */
-function OpenInterestByNetwork({
+/** The open interest note, with the open interest per network on the figure's day, as on the previous Stats page. */
+function OpenInterestNote({
   series,
   day,
 }: {
@@ -390,12 +381,15 @@ function OpenInterestByNetwork({
 }) {
   const usd = (value: number) => formatCompact(value, "usd", 2);
   return (
-    <TooltipRows>
-      <TooltipRow label="Arbitrum" value={usd(series.arbitrum[day])} />
-      <TooltipRow label="Avalanche" value={usd(series.avalanche[day])} />
-      <TooltipRow label="Solana" value={usd(series.sol[day])} />
-      <TooltipTotal label={t`Total`} value={usd(series.evm[day] + series.sol[day])} />
-    </TooltipRows>
+    <TooltipContent>
+      <TooltipText>{t`End of day, last 30 days.`}</TooltipText>
+      <TooltipRows>
+        <TooltipRow label="Arbitrum" value={usd(series.arbitrum[day])} />
+        <TooltipRow label="Avalanche" value={usd(series.avalanche[day])} />
+        <TooltipRow label="Solana" value={usd(series.sol[day])} />
+        <TooltipTotal label={t`Total`} value={usd(series.evm[day] + series.sol[day])} />
+      </TooltipRows>
+    </TooltipContent>
   );
 }
 
@@ -406,12 +400,13 @@ function OpenInterestCard({ latestDay }: { latestDay?: number }) {
     <StatSparkCard
       title={t`Open interest`}
       unit="usd"
-      note={t`End of day, last 30 days.`}
+      note={
+        data?.axis.n ? <OpenInterestNote series={data.series} day={data.axis.n - 1} /> : t`End of day, last 30 days.`
+      }
       axis={data?.axis ?? EMPTY_AXIS}
       values={values}
       state={state}
       latestDay={latestDay}
-      headlineTip={data?.axis.n ? <OpenInterestByNetwork series={data.series} day={data.axis.n - 1} /> : undefined}
     />
   );
 }
