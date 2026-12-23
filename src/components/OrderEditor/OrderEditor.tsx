@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react";
 import { useCallback, useEffect, useMemo } from "react";
 import { useKey } from "react-use";
 
-import { isSolanaNetwork } from "config/chains";
+import { getChainName, isSolanaNetwork } from "config/chains";
 import { DEFAULT_ALLOWED_SWAP_SLIPPAGE_BPS, USD_DECIMALS } from "config/factors";
 import { getNetworkFeatures } from "config/features";
 import { useSettings } from "context/SettingsContext/SettingsContextProvider";
@@ -27,6 +27,10 @@ import {
   usePositionEditorOpenAtPrice,
   usePositionEditorPosition,
 } from "context/SyntheticsStateContext/hooks/positionEditorHooks";
+import {
+  selectIsGmxAccountTradingPaused,
+  selectIsSwitchToSettlementChainRequired,
+} from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectClosedMarkets,
   selectMarketsInfoData,
@@ -76,7 +80,9 @@ import {
   selectOrderEditorTriggerRatio,
 } from "context/SyntheticsStateContext/selectors/orderEditorSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
+import { switchToSettlementChain } from "domain/multichain/switchToSettlementChain";
 import { isBoundaryAcceptablePrice } from "domain/prices";
+import { getIsGmxAccountOrder } from "domain/synthetics/express/feeBalance";
 import { useOrdersActionExpressParams } from "domain/synthetics/express/useOrdersActionExpressParams";
 import {
   getExpressParamsForSubmit,
@@ -106,6 +112,7 @@ import { getIsOrderBatchSent, OrderTxnOrigin } from "domain/synthetics/orders/or
 import { getOrderTxnButtonOverride } from "domain/synthetics/orders/orderTxnSender";
 import { formatTriggerPriceInputValue, usesStoredTriggerPrice } from "domain/synthetics/orders/triggerPriceInput";
 import { useIsCurrentOrderTxnTarget, useOrderTxnSender } from "domain/synthetics/orders/useOrderTxnSender";
+import { useWalletOrderTxnNativeFee } from "domain/synthetics/orders/useWalletOrderTxnNativeFee";
 import {
   formatAcceptablePriceParts,
   formatLeverage,
@@ -167,6 +174,7 @@ import {
   SplitReceiveTokensLabel,
 } from "components/DecreaseReceiveOutput/DecreaseReceiveOutput";
 import { ValidationBannerErrorContent } from "components/Errors/gasErrors";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarginDepositInsufficientMessage } from "components/MarginRemediation/MarginRemediationActions";
 import { MarketClosedBanner } from "components/MarketClosedBanner/MarketClosedBanner";
 import Modal from "components/Modal/Modal";
@@ -438,7 +446,7 @@ export function OrderEditor(p: Props) {
   const isMaxLeverageActionOffered =
     isMaxLeverageError || (isResultingPositionBlocking && isResultingPositionMaxLeverageError);
 
-  const { savedAcceptablePriceImpactBuffer, isSetAcceptablePriceImpactEnabled } = useSettings();
+  const { savedAcceptablePriceImpactBuffer, isSetAcceptablePriceImpactEnabled, expressOrdersEnabled } = useSettings();
 
   const maxLeverageSearchParams = useMemo((): MaxLeverageIncreaseParams | undefined => {
     const positionOrder = p.order as PositionOrderInfo;
@@ -540,6 +548,18 @@ export function OrderEditor(p: Props) {
   });
 
   const expressError = useMemo(() => getExpressError({ expressParams, tokensData }), [expressParams, tokensData]);
+  const isSwitchToSettlementChainRequired = useSelector(selectIsSwitchToSettlementChainRequired);
+  // an update the user could have sent from the GMX Account is sent from the wallet instead, paid in ETH
+  const isWalletUpdateWhilePaused =
+    useSelector(selectIsGmxAccountTradingPaused) &&
+    srcChainId === undefined &&
+    expressOrdersEnabled &&
+    getIsGmxAccountOrder(p.order);
+  const { nativeGasError, isPending: isWalletTxnCostPending } = useWalletOrderTxnNativeFee({
+    isEnabled: isWalletUpdateWhilePaused,
+    isVisible: true,
+    batchParams: orderBatch?.evmTxnParams,
+  });
 
   const networkFee = useMemo(() => {
     if (isMultichainSubmitDisabled) {
@@ -595,7 +615,7 @@ export function OrderEditor(p: Props) {
       return expressError.buttonErrorMessage;
     }
 
-    return positionOrderError ?? expressError.buttonErrorMessage;
+    return positionOrderError ?? nativeGasError.buttonErrorMessage ?? expressError.buttonErrorMessage;
   }, [
     isSubmitting,
     p.order.orderType,
@@ -607,6 +627,7 @@ export function OrderEditor(p: Props) {
     markRatio,
     isEvmNetwork,
     expressError,
+    nativeGasError.buttonErrorMessage,
   ]);
 
   const showResultingPositionMaxLeverageWarning =
@@ -742,6 +763,13 @@ export function OrderEditor(p: Props) {
 
     if (buttonOverride) return { text: buttonOverride.text, disabled: buttonOverride.disabled, onClick: onSubmit };
     if (isSubmitting) return { text: t`Updating order...`, disabled: true };
+    if (isSwitchToSettlementChainRequired) {
+      return {
+        text: t`Switch to ${getChainName(chainId)}`,
+        disabled: false,
+        onClick: () => switchToSettlementChain(chainId, "orderEditor.switchToSettlementChain"),
+      };
+    }
 
     const readiness = takeValidationResult(
       getCommonError({ chainId: networkId, isConnected: sender.isWalletReady, hasOutdatedUi }),
@@ -807,7 +835,7 @@ export function OrderEditor(p: Props) {
       };
     }
 
-    if (expressOrderParams && (isExpressLoading || isMultichainSubmitDisabled)) {
+    if ((expressOrderParams && (isExpressLoading || isMultichainSubmitDisabled)) || isWalletTxnCostPending) {
       return {
         text: (
           <>
@@ -866,7 +894,10 @@ export function OrderEditor(p: Props) {
     expressOrderParams,
     isExpressLoading,
     isMultichainSubmitDisabled,
+    isWalletTxnCostPending,
     isGmxAccount,
+    isSwitchToSettlementChainRequired,
+    chainId,
     orderBatch,
     isSubmitting,
   ]);
@@ -1338,6 +1369,25 @@ export function OrderEditor(p: Props) {
           {marginDepositRisk?.warning !== undefined && (
             <AlertInfoCard type="warning" hideClose>
               {marginDepositRisk.warning}
+            </AlertInfoCard>
+          )}
+
+          {isSwitchToSettlementChainRequired && <GmxAccountTradingPausedNotice onBeforeNavigation={p.onClose} />}
+
+          {isWalletUpdateWhilePaused && (
+            <AlertInfoCard hideClose>
+              <Trans>GMX Account trading is paused, so this update is sent from your wallet.</Trans>
+            </AlertInfoCard>
+          )}
+
+          {nativeGasError.bannerErrorName && (
+            <AlertInfoCard type="error" hideClose>
+              <ValidationBannerErrorContent
+                validationBannerErrorName={nativeGasError.bannerErrorName}
+                chainId={chainId}
+                srcChainId={srcChainId}
+                onBeforeNavigation={p.onClose}
+              />
             </AlertInfoCard>
           )}
 

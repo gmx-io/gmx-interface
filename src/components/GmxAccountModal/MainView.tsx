@@ -27,6 +27,7 @@ import { isMultichainFundingItemLoading } from "domain/multichain/isMultichainFu
 import type { MultichainFundingHistoryItem } from "domain/multichain/types";
 import { useDisconnectAndClose } from "domain/multichain/useDisconnectAndClose";
 import { useGmxAccountFundingHistory } from "domain/multichain/useGmxAccountFundingHistory";
+import { useIsGmxAccountTradingPaused } from "domain/multichain/useIsGmxAccountTradingPaused";
 import { useSolanaWalletAssets } from "domain/solana/SolanaWalletAssetsContext";
 import { useChainId } from "lib/chains";
 import { formatRelativeDateWithComma } from "lib/dates";
@@ -45,6 +46,7 @@ import { buildAccountDashboardUrl } from "pages/AccountDashboard/buildAccountDas
 import { Amount } from "components/Amount/Amount";
 import Button from "components/Button/Button";
 import { ColorfulBanner } from "components/ColorfulBanner/ColorfulBanner";
+import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MODAL_ANIMATION_DURATION_MS } from "components/Modal/Modal";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import SearchInput from "components/SearchInput/SearchInput";
@@ -316,6 +318,7 @@ function GmxAccountBlock({ showDisconnectButton }: { showDisconnectButton: boole
   const { gmxAccountUsd } = useAvailableToTradeAssetSettlementChain();
   const { hasAnyDepositFunds, isEligibilityLoading } = useGmxAccountDepositEligibility();
   const handleDisconnect = useDisconnectAndClose();
+  const isTradingPaused = useIsGmxAccountTradingPaused();
 
   const hasBalance = gmxAccountUsd !== undefined && gmxAccountUsd > 0n;
 
@@ -388,6 +391,8 @@ function GmxAccountBlock({ showDisconnectButton }: { showDisconnectButton: boole
           <Trans>Deposit to GMX Account</Trans>
         </Button>
       )}
+
+      {isTradingPaused && <GmxAccountTradingPausedNotice />}
 
       {srcChainId !== undefined && (
         <ConnectedToSourceChainBanner srcChainId={srcChainId} settlementChainId={settlementChainId} />

@@ -2,6 +2,7 @@ import mapValues from "lodash/mapValues";
 
 import { isSettlementChain, MULTI_CHAIN_PLATFORM_TOKENS_MAP } from "config/multichain";
 import { getPaxosTransitConfig } from "config/paxosTransit";
+import { selectIsGmxAccountTradingPaused } from "context/SyntheticsStateContext/selectors/expressSelectors";
 import {
   selectAccountWhitelistsResult,
   selectChainId,
@@ -733,7 +734,9 @@ export const selectPoolsDetailsCanBridgeInMarket = createSelector((q) => {
 
 export const selectPoolsDetailsCanBridgeOutMarket = createSelector((q) => {
   const isCrossChainMarket = q(selectPoolsDetailsIsCrossChainMarket);
-  if (!isCrossChainMarket) {
+  // while paused, selling is paused too, and the withdrawal to the settlement chain wallet takes any GM or GLV
+  const canWithdrawToSettlementChainOnly = q(selectIsGmxAccountTradingPaused) && isSettlementChain(q(selectChainId));
+  if (!isCrossChainMarket && !canWithdrawToSettlementChainOnly) {
     return false;
   }
   const selectedGlvOrMarketAddress = q(selectPoolsDetailsGlvOrMarketAddress);
