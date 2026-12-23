@@ -17,6 +17,7 @@ import {
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { selectShiftAvailableMarkets } from "context/SyntheticsStateContext/selectors/shiftSelectors";
 import {
+  makeSelectCreateFindSwapPath,
   makeSelectFindSwapPath,
   makeSelectMaxLiquidityPath,
 } from "context/SyntheticsStateContext/selectors/tradeSelectors";
@@ -791,18 +792,38 @@ export const selectPoolsDetailsWithdrawalFindSwapPath = createSelector((q) => {
 
   // if we want long token in the end, we need to swap short to long
   if (longTokenAddress === receiveTokenAddress) {
-    return q(makeSelectFindSwapPath(shortTokenAddress, receiveTokenAddress, SwapPricingType.Withdrawal));
+    return q(makeSelectFindSwapPath(shortTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
   }
 
   // if we want short token in the end, we need to swap long to short
   if (shortTokenAddress === receiveTokenAddress) {
-    return q(makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Withdrawal));
+    return q(makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
   }
 
   if (longTokenAddress === shortTokenAddress) {
-    return q(makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Withdrawal));
+    return q(makeSelectFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
   }
 
   // Invariant that useEffect must fix.
+  return undefined;
+});
+
+export const selectPoolsDetailsWithdrawalCreateFindSwapPath = createSelector((q) => {
+  const receiveTokenAddress = q(selectPoolsDetailsWithdrawalReceiveTokenAddress);
+  const longTokenAddress = q(selectPoolsDetailsLongTokenAddress);
+  const shortTokenAddress = q(selectPoolsDetailsShortTokenAddress);
+
+  if (!receiveTokenAddress || !longTokenAddress || !shortTokenAddress || longTokenAddress === shortTokenAddress) {
+    return undefined;
+  }
+
+  if (receiveTokenAddress === longTokenAddress) {
+    return q(makeSelectCreateFindSwapPath(shortTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
+  }
+
+  if (receiveTokenAddress === shortTokenAddress) {
+    return q(makeSelectCreateFindSwapPath(longTokenAddress, receiveTokenAddress, SwapPricingType.Swap));
+  }
+
   return undefined;
 });

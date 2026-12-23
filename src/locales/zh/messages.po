@@ -5244,7 +5244,7 @@ msgstr "继续买入"
 msgid "Wait one minute between tests"
 msgstr "两次测试之间请等待一分钟"
 
-#: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/synthetics/markets/pnlFactorMessages.ts
 msgid "Withdrawal unavailable: selling this amount would raise long traders' PnL-to-pool ratio to {pnlToPoolRatioText}, above the {maxPnlRatioText} limit. Try a smaller amount or try again later"
 msgstr "暂无法提取：卖出此数量将使做多交易者的 PnL 占池比率升至 {pnlToPoolRatioText}，超过 {maxPnlRatioText} 的上限。请减少数量或稍后再试"
 
@@ -6618,6 +6618,8 @@ msgid "Share of GMX"
 msgstr "在 GMX 中的占比"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max profit limit reached"
 msgstr "已达到最大利润上限"
 
@@ -8795,6 +8797,7 @@ msgstr "订单超过最大杠杆。请减小规模。"
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient {0} liquidity"
 msgstr "{0} 流动性不足"
 
@@ -9602,7 +9605,7 @@ msgstr "快速查询链上历史数据"
 msgid "A new version of GMX is ready. Reload when you are done to switch to it."
 msgstr "GMX 新版本已就绪。完成当前操作后刷新即可切换。"
 
-#: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/synthetics/markets/pnlFactorMessages.ts
 msgid "Withdrawal unavailable: selling this amount would raise short traders' PnL-to-pool ratio to {pnlToPoolRatioText}, above the {maxPnlRatioText} limit. Try a smaller amount or try again later"
 msgstr "暂无法提取：卖出此数量将使做空交易者的 PnL 占池比率升至 {pnlToPoolRatioText}，超过 {maxPnlRatioText} 的上限。请减少数量或稍后再试"
 

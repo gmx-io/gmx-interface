@@ -5244,7 +5244,7 @@ msgstr "Continuer vers l'achat"
 msgid "Wait one minute between tests"
 msgstr "Attendez une minute entre deux tests"
 
-#: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/synthetics/markets/pnlFactorMessages.ts
 msgid "Withdrawal unavailable: selling this amount would raise long traders' PnL-to-pool ratio to {pnlToPoolRatioText}, above the {maxPnlRatioText} limit. Try a smaller amount or try again later"
 msgstr "Retrait indisponible : vendre ce montant porterait le ratio PnL/pool des traders long à {pnlToPoolRatioText}, au-dessus de la limite de {maxPnlRatioText}. Essayez un montant plus faible ou réessayez plus tard"
 
@@ -6618,6 +6618,8 @@ msgid "Share of GMX"
 msgstr "Part de GMX"
 
 #: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Max profit limit reached"
 msgstr "Limite de profit maximum atteinte"
 
@@ -8795,6 +8797,7 @@ msgstr "L'ordre dépasse l'effet de levier maximum. Réduisez la taille."
 
 #: src/domain/synthetics/trade/utils/validation.ts
 #: src/domain/synthetics/trade/utils/validation.ts
+#: src/domain/synthetics/trade/utils/validation.ts
 msgid "Insufficient {0} liquidity"
 msgstr "Liquidité {0} insuffisante"
 
@@ -9602,7 +9605,7 @@ msgstr "Interrogez rapidement les données historiques de la chaîne"
 msgid "A new version of GMX is ready. Reload when you are done to switch to it."
 msgstr "Une nouvelle version de GMX est prête. Rechargez la page une fois que vous avez terminé pour l'utiliser."
 
-#: src/components/Errors/getContractErrorMessage.ts
+#: src/domain/synthetics/markets/pnlFactorMessages.ts
 msgid "Withdrawal unavailable: selling this amount would raise short traders' PnL-to-pool ratio to {pnlToPoolRatioText}, above the {maxPnlRatioText} limit. Try a smaller amount or try again later"
 msgstr "Retrait indisponible : vendre ce montant porterait le ratio PnL/pool des traders short à {pnlToPoolRatioText}, au-dessus de la limite de {maxPnlRatioText}. Essayez un montant plus faible ou réessayez plus tard"
 

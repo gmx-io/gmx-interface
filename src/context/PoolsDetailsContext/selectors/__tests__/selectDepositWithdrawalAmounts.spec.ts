@@ -64,10 +64,12 @@ vi.mock("context/PoolsDetailsContext/selectors", () => ({
   selectPoolsDetailsTransitAmountOut: () => undefined,
   selectPoolsDetailsWithdrawalReceiveTokenAddress: () => undefined,
   selectPoolsDetailsWithdrawalFindSwapPath: () => undefined,
+  selectPoolsDetailsWithdrawalCreateFindSwapPath: () => undefined,
 }));
 
 vi.mock("context/SyntheticsStateContext/selectors/globalSelectors", () => ({
   selectChainId: () => ARBITRUM,
+  selectMarketsInfoData: () => ({}),
   selectUiFeeFactor: () => 0n,
   selectSwapFeeReceiverFactor: () => 0n,
 }));

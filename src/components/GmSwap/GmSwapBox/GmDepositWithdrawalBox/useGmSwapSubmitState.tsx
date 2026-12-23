@@ -26,6 +26,7 @@ import {
   selectPoolsDetailsPayShortToken,
   selectPoolsDetailsPaySource,
   selectPoolsDetailsShortTokenAddress,
+  selectPoolsDetailsWithdrawalReceiveTokenAddress,
 } from "context/PoolsDetailsContext/selectors";
 import {
   selectDepositWithdrawalAmounts,
@@ -43,6 +44,7 @@ import {
 import {
   selectChainId,
   selectSrcChainId,
+  selectSwapFeeReceiverFactor,
   selectTokensData,
 } from "context/SyntheticsStateContext/selectors/globalSelectors";
 import { useSelector } from "context/SyntheticsStateContext/utils";
@@ -143,6 +145,8 @@ export const useGmSwapSubmitState = ({
   const isTransitRoute = useSelector(selectPoolsDetailsIsTransitRoute);
   const payLongToken = useSelector(selectPoolsDetailsPayLongToken);
   const payShortToken = useSelector(selectPoolsDetailsPayShortToken);
+  const withdrawalReceiveTokenAddress = useSelector(selectPoolsDetailsWithdrawalReceiveTokenAddress);
+  const swapFeeReceiverFactor = useSelector(selectSwapFeeReceiverFactor);
 
   const marketInfo = useSelector(selectPoolsDetailsMarketInfo);
   const directDepositAccess = useSelector(selectPoolsDetailsDirectDepositAccess);
@@ -179,6 +183,11 @@ export const useGmSwapSubmitState = ({
   } = amounts ?? {};
 
   const initialShortTokenAmount = (amounts as DepositAmounts | undefined)?.initialShortTokenAmount;
+
+  const withdrawalReceiveToken =
+    !isDeposit && marketInfo && !marketInfo.isSameCollaterals
+      ? [marketInfo.longToken, marketInfo.shortToken].find((token) => token.address === withdrawalReceiveTokenAddress)
+      : undefined;
 
   const {
     isSubmitting,
@@ -231,7 +240,16 @@ export const useGmSwapSubmitState = ({
     srcChainId,
     marketToken,
     directDepositAccess,
-    typedReceiveAmount: focusedInput === "market" ? marketOrGlvTokenAmount : undefined,
+    typedReceiveAmount: isDeposit
+      ? focusedInput === "market"
+        ? marketOrGlvTokenAmount
+        : undefined
+      : withdrawalReceiveToken && focusedInput !== "market"
+        ? firstTokenAmount
+        : undefined,
+    withdrawalReceiveToken,
+    withdrawalAmounts: isDeposit ? undefined : (amounts as WithdrawalAmounts | undefined),
+    swapFeeReceiverFactor,
   });
 
   const depositMinOutputError = getGmDepositMinOutputError({
