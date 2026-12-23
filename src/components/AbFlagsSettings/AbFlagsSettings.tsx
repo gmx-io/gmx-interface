@@ -1,14 +1,14 @@
 import { t, Trans } from "@lingui/macro";
 import { useCallback, useState } from "react";
 
-import { AB_FLAG_NAMES, getAbStorage, setAbFlagEnabled } from "config/ab";
+import { AB_FLAG_NAMES, getAbFlags, setAbFlagEnabled } from "config/ab";
 
 import { ExpandableRow } from "components/ExpandableRow";
 import ToggleSwitch from "components/ToggleSwitch/ToggleSwitch";
 
 export function AbFlagSettings() {
   const [isShown, setIsShown] = useState(false);
-  const [abStorage, setAbStorage] = useState({ ...getAbStorage() });
+  const [abFlags, setAbFlags] = useState(getAbFlags);
 
   const toggleAbFlags = useCallback((value: boolean) => {
     setIsShown(value);
@@ -32,10 +32,10 @@ export function AbFlagSettings() {
           {AB_FLAG_NAMES.map((flag) => (
             <ToggleSwitch
               key={flag}
-              isChecked={Boolean(abStorage[flag]?.enabled)}
+              isChecked={abFlags[flag]}
               setIsChecked={(checked) => {
                 setAbFlagEnabled(flag, checked);
-                setAbStorage({ ...getAbStorage() });
+                setAbFlags(getAbFlags());
                 // Privy and the Solana wallet connectors are set up once, when the app mounts.
                 if (flag === "solanaNetwork") {
                   document.location.reload();
