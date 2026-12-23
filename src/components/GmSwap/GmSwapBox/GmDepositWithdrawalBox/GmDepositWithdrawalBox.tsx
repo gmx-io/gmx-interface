@@ -108,6 +108,7 @@ import BuyInputSection from "components/BuyInputSection/BuyInputSection";
 import { GmxAccountTradingPausedNotice } from "components/GmxAccountTradingPausedNotice/GmxAccountTradingPausedNotice";
 import { MarketClosedBadge } from "components/MarketClosedBadge/MarketClosedBadge";
 import { useBestGmPoolAddressForGlv } from "components/MarketStats/hooks/useBestGmPoolForGlv";
+import { usePageEnter } from "components/Modal/useModalKeyboard";
 import { UsdValue } from "components/NumericValue/UsdValue";
 import { SwitchToSettlementChainButtons } from "components/SwitchToSettlementChain/SwitchToSettlementChainButtons";
 import { SwitchToSettlementChainWarning } from "components/SwitchToSettlementChain/SwitchToSettlementChainWarning";
@@ -655,6 +656,8 @@ export function GmSwapBoxDepositWithdrawal() {
     },
     [submitState]
   );
+
+  usePageEnter();
   // #endregion
 
   // #region Effects

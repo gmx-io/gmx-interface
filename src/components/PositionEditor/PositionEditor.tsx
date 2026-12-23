@@ -2,7 +2,6 @@ import { t, Trans } from "@lingui/macro";
 import pickBy from "lodash/pickBy";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useHistory } from "react-router-dom";
-import { useKey, useLatest } from "react-use";
 import { Address } from "viem";
 
 import { getChainName } from "config/chains";
@@ -514,19 +513,11 @@ export function PositionEditor() {
     collateralDeltaAmount > 0n &&
     (!isAtPriceDeposit || triggerPrice !== undefined);
 
-  const latestButtonState = useLatest(submitButtonState);
-
-  useKey(
-    "Enter",
-    (event) => {
-      if (!isVisible || event.defaultPrevented || event.repeat || latestButtonState.current.disabled) return;
-      event.preventDefault();
-      submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-      latestButtonState.current.onSubmit();
-    },
-    {},
-    [isVisible, latestButtonState]
-  );
+  const handleEnter = useCallback(() => {
+    if (submitButtonState.disabled) return;
+    submitButtonRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    submitButtonState.onSubmit();
+  }, [submitButtonState]);
 
   useEffect(
     function initCollateral() {
@@ -695,6 +686,7 @@ export function PositionEditor() {
     <div className="PositionEditor">
       <Modal
         activeFormId={formId}
+        onEnter={handleEnter}
         className="PositionEditor-modal"
         isVisible={Boolean(position) && (canDeposit || canWithdraw)}
         setIsVisible={onClose}
